@@ -59,9 +59,14 @@ class Library:
 
     def twice(self, album, key, mbid, ms):
         """A song that comes twice on an album: every place gets a song of its own, and the first one at a place keeps its song."""
-        family = self.rows("""SELECT v.id, v.track_id, v.source_id, ifnull(v.disc_no,1)*10000+v.track_no FROM track_versions v WHERE v.album_id=?1 AND v.track_no IS NOT NULL AND v.missing_since IS NULL
-              AND (json_extract(v.meta_json,'$.key')=?2 OR (?3 IS NOT NULL AND json_extract(v.meta_json,'$.mbid')=?3)) AND abs(v.duration_ms-?4)<=2000
-              AND NOT EXISTS(SELECT 1 FROM track_pins p WHERE p.source_id=v.source_id AND p.item=v.item) ORDER BY v.id""", album, key, mbid, ms)
+        songs = self.rows("""SELECT v.id, v.track_id, v.source_id, ifnull(v.disc_no,1)*10000+v.track_no, json_extract(v.meta_json,'$.key'), json_extract(v.meta_json,'$.mbid') FROM track_versions v
+            WHERE v.album_id=? AND v.track_no IS NOT NULL AND v.missing_since IS NULL AND abs(v.duration_ms-?)<=2000
+              AND NOT EXISTS(SELECT 1 FROM track_pins p WHERE p.source_id=v.source_id AND p.item=v.item) ORDER BY v.id""", album, ms)
+        names, before = {key, mbid} - {None}, 0
+        while len(names) > before:                                      # also what is only connected through a third one
+            before = len(names)
+            names |= {n for *_, k, m in songs if {k, m} & names for n in (k, m) if n}
+        family = [s[:4] for s in songs if {s[4], s[5]} & names]
         places = {}
         for _, _, source, place in family:
             places.setdefault(source, set()).add(place)
@@ -71,15 +76,20 @@ class Library:
         for _, track, _, place in family:
             if place not in home and track not in home.values():
                 home[place] = track
-        moved = set()
+        moved = {}
         for version, track, _, place in family:
             if place not in home:
-                home[place] = self.add("INSERT INTO tracks(title,sort_title,duration_ms,match_key,added_at) SELECT title,sort_title,duration_ms,match_key,added_at FROM tracks WHERE id=?", track)
+                home[place] = self.add("INSERT INTO tracks(title,sort_title,duration_ms,mbid,match_key,added_at) SELECT title,sort_title,duration_ms,mbid,match_key,added_at FROM tracks WHERE id=?", track)
             if home[place] != track:
                 self.add("UPDATE track_versions SET track_id=? WHERE id=?", home[place], version)
-                moved |= {track, home[place]}
-        for track in moved:
-            self.tidy(track)
+                moved.setdefault(track, set()).add(home[place])
+        for track, to in moved.items():
+            for t in to:
+                self.renew(t)
+            if len(to) == 1 and not self.one("SELECT 1 FROM track_versions WHERE track_id=?", track):
+                self.join(*to, track)                                   # nothing is left of it, so what the user did goes along
+            else:
+                self.tidy(track)
 
     def upsert(self, source, item, title, key, ms, album=None, disc=None, no=None, artists=(("A", "a"),), genres=(), mbid=None, codec="flac", reading="", at=0):
         meta = json.dumps({"sortTitle": title.lower(), "reading": reading, "artists": artists, "genres": genres, "mbid": mbid, "key": key})
@@ -111,8 +121,16 @@ class Library:
         for (t,) in self.rows("SELECT DISTINCT track_id FROM track_versions WHERE source_id=? AND missing_since=?", source, began):
             self.renew(t)
 
-    def join(self, keep, gone):
-        """Both are one song: versions and everything the user did go to `keep`. Joining by hand pins the items as well."""
+    def join(self, keep, gone, by_hand=False):
+        """Both are one song: versions and everything the user did go to `keep`. Joined by hand, it also stays that way."""
+        if keep == gone or self.one("""SELECT 1 FROM lyrics a JOIN lyrics b ON b.lang=a.lang AND b.origin=a.origin AND b.body<>a.body WHERE a.origin='user' AND a.track_id=? AND b.track_id=?""", keep, gone):
+            return False                                                # two texts the user wrote: `Conflict` when joining by hand
+        if by_hand:
+            old, pin = (self.one("SELECT pin FROM tracks WHERE id=?", t) for t in (gone, keep))
+            pin = pin or f"joined-{keep}"                               # the store takes a random one
+            self.add("UPDATE tracks SET pin=NULL WHERE id=?", gone), self.add("UPDATE tracks SET pin=? WHERE id=?", pin, keep)
+            self.add("UPDATE track_pins SET pin=? WHERE pin=?", pin, old)       # also for items that are away just now
+            self.add("INSERT INTO track_pins SELECT source_id,item,? FROM track_versions WHERE track_id IN (?,?) ON CONFLICT DO UPDATE SET pin=excluded.pin", pin, keep, gone)
         for table in ("track_versions", "plays", "bookmarks", "playlist_items", "queue_items"):
             self.add(f"UPDATE {table} SET track_id=?1 WHERE track_id=?2", keep, gone)
         self.add("UPDATE OR IGNORE lyrics SET track_id=?1 WHERE track_id=?2 AND origin='user'", keep, gone)
@@ -122,6 +140,7 @@ class Library:
         self.add("UPDATE tracks SET (trim_start_ms,trim_end_ms)=(SELECT trim_start_ms,trim_end_ms FROM tracks WHERE id=?2) WHERE id=?1 AND trim_start_ms=0 AND trim_end_ms IS NULL", keep, gone)
         self.add("DELETE FROM tracks WHERE id=?", gone)
         self.renew(keep)
+        return True
 
     # ---- what a song shows ----
     def renew(self, track):
@@ -217,6 +236,17 @@ def songs():
             same &= sorted(two.rows("SELECT group_concat(DISTINCT track_no), count(*) FROM track_versions GROUP BY track_id")) == [(str(n), sources) for n in sorted(places, key=str)]
         yield f"{len(places)} times on an album in {sources} sources: the same songs in every order", same
         yield f"{len(places)} times on an album in {sources} sources: a like stays with the one that was liked", kept
+    same = kept = True                                                  # B calls it differently, and only C connects the two names
+    for order in itertools.permutations([(0, 1, "x|a", None), (0, 11, "x|a", None), (1, 1, "y|a", "id"), (2, 1, "x|a", "id")]):
+        two = Library()
+        ids = [two.source(str(s)) for s in range(3)]
+        for s, n, key, mbid in order:
+            track = two.upsert(ids[s], str(n), "X", key, 60000, "Album", 1, n, mbid=mbid)
+            if s == 1: two.add("INSERT INTO track_state(track_id,liked) VALUES(?,1) ON CONFLICT DO UPDATE SET liked=1", track)
+        same &= sorted(two.rows("SELECT group_concat(DISTINCT track_no), count(*) FROM track_versions GROUP BY track_id")) == [("1", 3), ("11", 1)]
+        kept &= two.rows("SELECT v.track_no FROM track_state s JOIN track_versions v ON v.track_id=s.track_id AND v.source_id=? WHERE s.liked", ids[0]) == [(1,)]
+    yield "connected only through a third source: one song in every order", same
+    yield "connected only through a third source: the like comes along", kept
     yield "another numbering in another source: still one song", lib.upsert(a, "m1", "Many", "many|a", 90000, "Box", 2, 3) == lib.upsert(b, "m1", "Many", "many|a", 90000, "Box", None, 15)
     u1, u2 = (lib.upsert(a, i, "Untitled", "untitled|a", ms, "Loose") for i, ms in (("u1", 4000), ("u2", 9000)))
     yield "no numbers: they stay apart", u1 != u2 and lib.upsert(a, "u3", "Untitled", "untitled|a", 4100, "Loose") not in (u1, u2)
@@ -244,6 +274,12 @@ def songs():
     yield "a third source joins the main one", lib.upsert(c, "c1", "Same", "same|a", 100000, "Y", 1, 1, mbid="m") == main
     lib.leave("item='s2'")
     yield "gone, expired and back: still the split one", lib.upsert(b, "s2", "Same", "same|a", 100000, "Y", 1, 1, mbid="m") == own
+    lib.join(main, own, by_hand=True)
+    lib.leave("item='s1'")
+    yield "joined by hand: stays so after a scan, an absence and new tags", {lib.upsert(b, "s2", "Same", "same|a", 100000, "Y", 1, 1, mbid="m"), lib.upsert(a, "s1", "Now Different", "different|a", 170000, "X", 1, 1)} == {main}
+    x, y = (lib.upsert(a, i, i, i + "|a", 100000, "X", 1, n) for i, n in (("x", 7), ("y", 8)))
+    for track, text in ((x, "mine"), (y, "also mine")): lib.add("INSERT INTO lyrics(track_id,origin,format,body,fetched_at) VALUES(?,'user','plain',?,0)", track, text)
+    yield "two texts the user wrote: nothing is joined, nothing is lost", not lib.join(x, y, by_hand=True) and not lib.join(x, x) and lib.one("SELECT count(*) FROM lyrics") == 2
     k = lib.upsert(a, "k1", "Old", "old|a", 90000, "K", 1, 1)
     lib.add("INSERT INTO track_state(track_id,liked) VALUES(?,1)", k)
     yield "new tags in a file keep its likes", lib.upsert(a, "k1", "New", "new|a", 90000, "K", 1, 1) == k and lib.shown(k)[0] == "New"

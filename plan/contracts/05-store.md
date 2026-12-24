@@ -106,7 +106,7 @@ The first rule that fits decides. A wrong split is a small annoyance, a wrong jo
 6. **A song that comes twice on an album is two songs.** An item never joins a track of which its own source still has another item on the same album, unless both carry the same track number and disc (none counts as disc 1). As soon as one source has the song at two places of an album, the numbers decide for all sources: every place has one track, the oldest item of a track keeps it and with it everything the user did, the others move to the track of their place. So the order of the scans does not matter. As long as no source has it twice, different numbers mean nothing: editions and taggers differ.
 7. **Renamed and moved files.** At the end of a complete scan some items are missing. When nothing is left of a track, and this scan started exactly one track for a single item with the same key, album and duration, that is the same song: they are joined, and the old track stays. When there is more than one candidate, nobody guesses. `missing_since` is the first time an item was not found; later scans do not move it.
 
-**Joining** two tracks keeps what the user did with either: liked when one of them is, the rating and trim of the one that stays or else of the other, plays added up, bookmarks, own lyrics, places in playlists and queues.
+**Joining** two tracks keeps what the user did with either: liked when one of them is, the rating and trim of the one that stays or else of the other, plays added up, bookmarks, own lyrics, places in playlists and queues. When the user wrote different lyrics for both in one language, joining by hand answers `Conflict`, and nothing joins them by itself. Joining by hand pins, so it stays that way.
 
 ## What a song shows
 
