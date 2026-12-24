@@ -50,6 +50,9 @@ internal fun Project.configureCommonAndroid(extension: CommonExtension) {
             resValues = false
             shaders = false
         }
+
+        // Robolectric needs merged manifests/resources in non-UI modules too (e.g. :playback, :offline).
+        testOptions.unitTests.isIncludeAndroidResources = true
     }
 
     extensions.configure<KotlinAndroidExtension> {

@@ -36,7 +36,6 @@ class AndroidComposeConventionPlugin : Plugin<Project> {
 
     private fun Project.configureCompose(extension: CommonExtension) {
         extension.buildFeatures.compose = true
-        extension.testOptions.unitTests.isIncludeAndroidResources = true
 
         val catalog = libs
         dependencies {
