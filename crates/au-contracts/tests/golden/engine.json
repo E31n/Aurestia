@@ -1,0 +1,621 @@
+{
+"Notice": [
+{"action":{"kind":"playback","value":{"kind":"toggle"}},"args":{"press":"args"},"key":"key","level":"info"}
+],
+"NoticeLevel": [
+"info",
+"success",
+"warning",
+"error"
+],
+"UiRequest": [
+{"kind":"open","route":{"id":7,"kind":"home","text":"text"}},
+{"grants":[],"id":"id","kind":"command"},
+{"ask":true,"kind":"browse","url":"url"},
+{"kind":"raise"}
+],
+"Intent": [
+{"kind":"playback","value":{"kind":"toggle"}},
+{"kind":"queue","value":{"kind":"play","shuffle":"tracks","start":{"index":300,"kind":"place"},"what":{"kind":"tracks","value":[2]}}},
+{"kind":"library","value":{"kind":"setLiked","on":true,"what":{"kind":"tracks","value":[4]}}},
+{"kind":"playlist","value":{"kind":"create","name":"name","source":5,"what":{"kind":"tracks","value":[]}}},
+{"kind":"source","value":{"config":{"baseUrl":"baseUrl","enabled":true,"id":6,"kind":"local","name":"name","options":{"rows":4},"priority":-70,"username":"username"},"kind":"add","secret":"hunter2"}},
+{"kind":"lyrics","value":{"kind":"refetch"}},
+{"kind":"theme","value":{"kind":"setMode","mode":"light"}},
+{"kind":"home","value":{"kind":"apply","preset":8}},
+{"kind":"widget","value":{"kind":"inspect","source":{"kind":"folder","value":"value"}}},
+{"kind":"download","value":{"kind":"add","quality":"kbps320","what":{"kind":"tracks","value":[9]}}},
+{"kind":"settings","value":{"key":"theme.contrast","kind":"set","value":{"rows":4}}},
+{"kind":"sound","value":{"curve":{"bands":[{"freqHz":3.5,"gainDb":4.5,"on":true,"q":5.5,"shape":"lowShelf"}],"preampDb":2.5},"id":1,"kind":"saveEq","name":"name"}},
+{"kind":"connect","value":{"kind":"makePairLink"}}
+],
+"PlaybackIntent": [
+{"kind":"toggle"},
+{"kind":"play"},
+{"kind":"pause"},
+{"kind":"stop"},
+{"kind":"next"},
+{"kind":"previous"},
+{"kind":"seekTo","ms":600,"play":5,"sequence":2},
+{"deltaMs":-80,"kind":"seekBy"},
+{"kind":"setVolume","value":9.5},
+{"kind":"setMuted","on":true},
+{"kind":"setSpeed","value":1.5},
+{"kind":"setPitch","semitones":2.5},
+{"kind":"setLoop","range":{"endMs":400,"startMs":300}},
+{"curve":{"bands":[],"preampDb":5.5},"kind":"setEq"},
+{"kind":"setGainMode","mode":"off"},
+{"kind":"setCrossfade","ms":600},
+{"kind":"setBalance","value":7.5},
+{"kind":"setMono","on":true},
+{"kind":"setSkipSilence","on":true},
+{"kind":"setAmbient","layers":[{"sound":"sound","volume":8.5}]},
+{"kind":"sleep","mode":{"kind":"after","minutes":900}},
+{"kind":"stopAfterCurrent","on":true},
+{"kind":"selectVersion","track":1,"version":2},
+{"device":"device","kind":"selectOutput"}
+],
+"SleepMode": [
+{"kind":"off"},
+{"kind":"after","minutes":300},
+{"kind":"endOfTrack"},
+{"kind":"endOfQueue"}
+],
+"QueueIntent": [
+{"kind":"play","shuffle":"tracks","start":{"index":500,"kind":"place"},"what":{"kind":"tracks","value":[4]}},
+{"kind":"playNext","what":{"kind":"tracks","value":[6]}},
+{"kind":"append","what":{"kind":"tracks","value":[7]}},
+{"kind":"remove","ordinals":[800],"queue":6},
+{"before":100,"kind":"move","ordinal":900,"queue":6},
+{"kind":"jumpTo","ordinal":200,"queue":6},
+{"kind":"clear","queue":6},
+{"kind":"setShuffle","mode":"tracks"},
+{"kind":"setRepeat","mode":"all"},
+{"kind":"switch","queue":3},
+{"icon":"icon","kind":"create","name":"name"},
+{"kind":"rename","name":"name","queue":4},
+{"kind":"delete","queue":5}
+],
+"PlayTarget": [
+{"kind":"tracks","value":[6]},
+{"kind":"album","value":7},
+{"kind":"artist","value":8},
+{"kind":"playlist","value":9},
+{"kind":"folder","value":{"path":"path","source":1}},
+{"kind":"liked"},
+{"kind":"mix","value":{"kind":"songRadio","seed":2}},
+{"kind":"list","value":{"filter":{"kind":"liked"},"sort":{"by":"artist","descending":true}}},
+{"kind":"remote","value":{"items":[{"addedAt":null,"album":null,"albumArtist":null,"artists":[],"compilation":null,"coverKey":null,"discNo":null,"durationMs":400,"format":{"bitDepth":null,"bitrateKbps":null,"channels":null,"codec":"flac","sampleRateHz":null},"gain":{"albumDb":null,"albumPeak":null,"trackDb":null,"trackPeak":null},"genres":[],"item":"item","lastPlayedAt":null,"liked":null,"mbidAlbum":null,"mbidRecording":null,"modifiedAt":null,"path":null,"playCount":null,"rating":null,"sizeBytes":null,"title":"title","trackNo":null,"year":null}],"source":3}}
+],
+"Start": [
+{"kind":"first"},
+{"index":500,"kind":"place"},
+{"id":6,"kind":"song"}
+],
+"ShuffleMode": [
+"off",
+"tracks",
+"albums",
+"smart"
+],
+"RepeatMode": [
+"off",
+"all",
+"one"
+],
+"MixKind": [
+{"kind":"songRadio","seed":7},
+{"kind":"vibeRadio","seed":8},
+{"kind":"forgottenFavorites"},
+{"kind":"recentlyAdded"},
+{"kind":"onThisDay"},
+{"kind":"mostPlayed"}
+],
+"LibraryIntent": [
+{"kind":"setLiked","on":true,"what":{"kind":"tracks","value":[9]}},
+{"kind":"setRating","rating":2,"what":{"kind":"tracks","value":[1]}},
+{"kind":"setTrim","track":3,"trim":{"endMs":500,"startMs":400}},
+{"endMs":800,"kind":"addBookmark","label":"label","note":"note","startMs":700,"track":6},
+{"id":9,"kind":"editBookmark","label":"label","note":"note"},
+{"id":1,"kind":"removeBookmark"},
+{"kind":"splitVersion","version":2},
+{"keep":3,"kind":"mergeTracks","merge":4}
+],
+"PlaylistIntent": [
+{"kind":"create","name":"name","source":5,"what":{"kind":"tracks","value":[]}},
+{"id":6,"kind":"rename","name":"name"},
+{"id":7,"kind":"delete"},
+{"id":8,"kind":"add","what":{"kind":"tracks","value":[9]}},
+{"id":1,"kind":"remove","spots":[{"index":200,"track":3}]},
+{"from":{"index":500,"track":6},"id":4,"kind":"move","to":700},
+{"id":8,"kind":"saveSmart","name":"name","rules":{"limit":900,"matchAll":true,"rules":[{"field":"title","negate":true,"op":"is","value":{"kind":"text","value":"value"}}],"sort":{"by":"artist","descending":true}}},
+{"id":1,"kind":"keepMine"},
+{"id":2,"kind":"takeTheirs"}
+],
+"Spot": [
+{"index":300,"track":4}
+],
+"SourceIntent": [
+{"config":{"baseUrl":"baseUrl","enabled":true,"id":7,"kind":"local","name":"name","options":{"rows":4},"priority":-80,"username":"username"},"kind":"add","secret":"hunter2"},
+{"config":{"baseUrl":"baseUrl","enabled":true,"id":9,"kind":"local","name":"name","options":{"rows":4},"priority":-10,"username":"username"},"kind":"update","secret":"hunter2"},
+{"id":2,"kind":"remove"},
+{"id":3,"kind":"setEnabled","on":true},
+{"id":4,"kind":"setPriority","priority":-50},
+{"full":true,"id":6,"kind":"rescan"},
+{"id":7,"kind":"cancelScan"}
+],
+"LyricsIntent": [
+{"kind":"refetch"},
+{"artist":"artist","kind":"search","title":"title"},
+{"key":"key","kind":"select"},
+{"body":"body","kind":"setText"},
+{"kind":"setOffset","ms":-80},
+{"kind":"setLayers","layers":{"reading":true,"romanized":true,"translation":true}},
+{"kind":"translate"}
+],
+"ThemeIntent": [
+{"kind":"setMode","mode":"light"},
+{"accent":"#E9B44C","kind":"setAccent"},
+{"kind":"setContrast","percent":9},
+{"kind":"setReduceMotion","on":true}
+],
+"HomeIntent": [
+{"kind":"apply","preset":1},
+{"kind":"saveAs","name":"name"},
+{"kind":"rename","name":"name","preset":2},
+{"kind":"delete","preset":3},
+{"kind":"edit","op":{"kind":"moveTiles","layout":"landscape","tiles":[{"id":"id","rect":[4.0,8.0,40.0,20.0]}]}},
+{"kind":"undo"},
+{"kind":"redo"},
+{"action":{"name":"playback.toggle"},"kind":"act"},
+{"kind":"sound","sound":{"kind":"skin","name":"name"}},
+{"kind":"saveSkin","skin":{"author":"author","badge":{"corner":"square","fill":"#1B1D21","ink":"ink"},"bar":{"edge":"top","overhang":4.5,"thickness":3.5},"base":"light","emblems":{"press":{"layers":[{"beats":8.5,"by":9.5,"color":"color","motion":"spin","opacity":7.5,"path":"path","pivot":[0.25,0.75]}]}},"fonts":{"body":{"family":"family","file":"file","weight":70},"caps":true,"display":{"family":"family","file":"file","weight":60},"numeral":{"family":"family","file":"file","weight":80},"tracking":9.5},"gauge":{"fill":"fill","round":false,"track":"track","width":5.5},"icon":{"folder":"folder","stroke":1.5,"watermark":2.5},"id":"id","license":"license","looks":{"hero":{"corner":"square","cornerSize":4.5,"fill":"#1B1D21","frosted":true,"ink":"ink","inkMuted":"inkMuted","shadow":5.5}},"motion":{"beat":6.5,"entrance":"fade","press":"flash"},"name":"name","ornaments":{"hero":[]},"sfx":{"press":"sfx"}}},
+{"id":"id","kind":"deleteSkin"},
+{"file":{"kind":"path","value":"value"},"kind":"importPack"},
+{"allowHosts":["allowHosts"],"grants":["do:queue"],"kind":"confirmImport","review":"review"},
+{"kind":"retryArt"}
+],
+"WidgetIntent": [
+{"kind":"inspect","source":{"kind":"folder","value":"value"}},
+{"grants":["do:queue"],"kind":"install","review":"review"},
+{"id":"now-playing","kind":"remove"},
+{"grants":["do:queue"],"id":"now-playing","kind":"setGrants"},
+{"config":{"rows":4},"height":2.5,"id":"now-playing","instance":"instance","kind":"mount","width":1.5},
+{"instance":"instance","kind":"unmount"},
+{"instance":"instance","kind":"press","node":"node"},
+{"id":"now-playing","kind":"saveOwn","manifest":{"rows":4}},
+{"config":{"rows":4},"height":4.5,"instance":"instance","kind":"preview","manifest":{"rows":4},"width":3.5}
+],
+"DownloadIntent": [
+{"kind":"add","quality":"kbps320","what":{"kind":"tracks","value":[5]}},
+{"kind":"cancel","version":6},
+{"kind":"remove","what":{"kind":"tracks","value":[7]}},
+{"bytes":8000,"kind":"setCacheLimit"},
+{"kind":"pauseAll"},
+{"kind":"resumeAll"}
+],
+"SettingsIntent": [
+{"key":"theme.contrast","kind":"set","value":{"rows":4}},
+{"key":"theme.contrast","kind":"reset"},
+{"kind":"login","secret":"hunter2","service":"listenBrainz"},
+{"kind":"logout","service":"listenBrainz"}
+],
+"LoginService": [
+"listenBrainz",
+"lastFm",
+"translate"
+],
+"SoundIntent": [
+{"curve":{"bands":[{"freqHz":2.5,"gainDb":3.5,"on":true,"q":4.5,"shape":"lowShelf"}],"preampDb":1.5},"id":9,"kind":"saveEq","name":"name"},
+{"id":5,"kind":"deleteEq"},
+{"kind":"importEq","name":"name","text":"text"},
+{"key":"key","kind":"useHeadphones"},
+{"device":"device","kind":"saveDevice"},
+{"device":"device","kind":"forgetDevice"}
+],
+"ConnectIntent": [
+{"kind":"makePairLink"},
+{"kind":"pair","link":"link"},
+{"device":"device","kind":"unpair"},
+{"device":"device","kind":"control"},
+{"device":"device","kind":"moveTo"},
+{"device":"device","kind":"moveHere"},
+{"kind":"createRoom","name":"name"},
+{"kind":"joinRoom","link":"link"},
+{"kind":"leaveRoom"},
+{"guestsCanAdd":true,"kind":"setRoom","shareAudio":true}
+],
+"FileInput": [
+{"kind":"path","value":"value"},
+{"kind":"bytes","value":[1,2,3]}
+],
+"PlaybackSlice": [
+{"ambient":[{"sound":"sound","volume":3.5}],"atMonoMs":6000,"buffered":[{"endMs":100,"startMs":900}],"dsp":{"balance":8.5,"crossfadeMs":500,"eq":{"bands":[],"preampDb":4.5},"gainMode":"off","mono":true,"muted":true,"pitchSemitones":7.5,"preampDb":3.5,"skipSilence":true,"speed":6.5,"volume":2.5},"durationMs":800,"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":null},"format":{"bitDepth":null,"bitrateKbps":null,"channels":null,"codec":"flac","sampleRateHz":null},"loopRange":{"endMs":100,"startMs":900},"output":{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":null},"outputs":[{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":null}],"play":6000,"positionMs":500,"seekSequence":7000,"sleep":{"endsAtMonoMs":null,"mode":{"kind":"after","minutes":200}},"status":"loading","stopAfterCurrent":true,"track":{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":800,"genres":[],"id":7,"key":null,"state":{"addedAt":1766500000002,"lastPlayedAt":null,"liked":true,"playCount":900,"rating":null,"skipCount":100},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":300},"versions":[],"year":null},"transcoded":true,"version":4}
+],
+"PlayStatus": [
+"idle",
+"loading",
+"playing",
+"paused",
+"buffering",
+"failed"
+],
+"SleepState": [
+{"endsAtMonoMs":5000,"mode":{"kind":"after","minutes":400}}
+],
+"QueueSlice": [
+{"active":6,"afterCurrentMs":12345678900,"count":200,"current":{"artist":"artist","cover":null,"durationMs":500,"ordinal":300,"origin":"userNext","title":"title","track":4},"next":[{"artist":"artist","cover":null,"durationMs":900,"ordinal":700,"origin":"userNext","title":"title","track":8}],"place":600,"queues":[{"count":800,"currentTitle":null,"icon":"icon","id":7,"name":"name","positionMs":900,"speed":1.5}],"repeat":"all","revision":1000,"shuffle":"tracks"}
+],
+"QueueItem": [
+{"artist":"artist","cover":4,"durationMs":500,"ordinal":200,"origin":"userNext","title":"title","track":3}
+],
+"ItemOrigin": [
+"context",
+"userNext",
+"autoplay"
+],
+"QueueSummary": [
+{"count":700,"currentTitle":"currentTitle","icon":"icon","id":6,"name":"name","positionMs":800,"speed":9.5}
+],
+"LibrarySlice": [
+{"albums":200,"analysed":500,"artists":300,"revision":6000,"totalMs":4000,"tracks":100}
+],
+"SourcesSlice": [
+{"sources":[{"capabilities":41,"config":{"baseUrl":null,"enabled":true,"id":7,"kind":"local","name":"name","options":{"rows":4},"priority":-80,"username":null},"lastSyncAt":null,"state":{"kind":"idle"},"tracks":900}]}
+],
+"SourceStatus": [
+{"capabilities":41,"config":{"baseUrl":"baseUrl","enabled":true,"id":2,"kind":"local","name":"name","options":{"rows":4},"priority":-30,"username":"username"},"lastSyncAt":1766500000005,"state":{"kind":"idle"},"tracks":400}
+],
+"SourceState": [
+{"kind":"idle"},
+{"done":600,"kind":"syncing","total":700},
+{"kind":"offline"},
+{"kind":"needsLogin"},
+{"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":8},"kind":"failed"}
+],
+"LyricsSlice": [
+{"choices":[{"foundAs":null,"key":"key","lang":null,"origin":{"kind":"embedded"},"sync":"none"}],"doc":{"credits":[],"lang":null,"lines":[],"origin":{"kind":"embedded"},"sync":"none"},"layers":{"reading":true,"romanized":true,"translation":true},"offsetMs":-10,"state":"loading","track":9}
+],
+"ThemeSlice": [
+{"accent":"#E9B44C","contrast":2,"mode":"light","reduceMotion":true,"tokens":{"accent":"#E9B44C","accentInk":"#E9B44C","accentSoft":"#E9B44C","background":"#E9B44C","border":"#E9B44C","borderStrong":"#E9B44C","danger":"#E9B44C","focus":"#E9B44C","ink":"#E9B44C","inkMuted":"#E9B44C","inkSubtle":"#E9B44C","lyricActive":"#E9B44C","lyricIdle":"#E9B44C","overlay":"#E9B44C","positive":"#E9B44C","scrim":"#E9B44C","selection":"#E9B44C","surface":"#E9B44C","surfaceRaised":"#E9B44C","viz1":"#E9B44C","viz2":"#E9B44C","viz3":"#E9B44C","warning":"#E9B44C"}}
+],
+"HomeSlice": [
+{"canRedo":true,"canUndo":true,"copyOnEdit":true,"doc":{"hero":{"anchor":[0.25,0.75],"art":{"fallback":"fallback","kind":"link","url":"url"},"flip":true,"height":9.5,"idle":"breathe","parallax":1.5},"id":"id","layouts":{"landscape":{"tiles":[{"actions":{"tap":{"name":"playback.toggle"}},"config":{"rows":4},"hidden":true,"id":"id","locked":true,"rect":[4.0,8.0,40.0,20.0],"style":{"variant":"hero"},"widget":"widget"}]},"portrait":{"tiles":[{"actions":{"tap":{"name":"playback.toggle"}},"config":{"rows":4},"hidden":true,"id":"id","locked":true,"rect":[4.0,8.0,40.0,20.0],"style":{"variant":"hero"},"widget":"widget"}]}},"motion":{"beat":4.5,"gyro":3.5,"idle":5.5,"pointer":2.5},"name":"name","scene":{"art":{"fallback":"fallback","kind":"link","url":"url"},"blur":6.5,"dim":5.5,"effects":[{"amount":8.5,"effect":"embers"}],"fit":"contain","focal":[0.25,0.75],"parallax":7.5,"reactions":[{"when":"tap"}],"scale":4.5},"schema":300,"skin":{"accent":"#E9B44C","id":"id"}},"hero":{"height":900,"kind":"ready","moving":true,"page":"page","path":"path","width":800},"pendingImport":{"actions":[],"artHosts":[],"author":"author","hasSkin":true,"id":"id","license":"license","name":"name","wants":[],"warnings":[],"widgets":[]},"pictures":{"press":{"height":200,"kind":"ready","moving":true,"page":null,"path":"path","width":100}},"presets":[{"active":true,"builtin":true,"id":3,"name":"name","skin":"skin"}],"problems":[{"message":"message","path":"path"}],"scene":{"height":700,"kind":"ready","moving":true,"page":"page","path":"path","width":600},"skin":{"author":"author","badge":{"corner":"square","fill":"#1B1D21","ink":"ink"},"bar":{"edge":"top","overhang":6.5,"thickness":5.5},"base":"light","emblems":{"press":{"layers":[{"beats":1.5,"by":2.5,"color":"color","motion":"spin","opacity":9.5,"path":"path","pivot":[0.25,0.75]}]}},"fonts":{"body":{"family":"family","file":"file","weight":90},"caps":true,"display":{"family":"family","file":"file","weight":80},"numeral":{"family":"family","file":"file","weight":10},"tracking":2.5},"gauge":{"fill":"fill","round":false,"track":"track","width":7.5},"icon":{"folder":"folder","stroke":3.5,"watermark":4.5},"id":"id","license":"license","looks":{"hero":{"corner":"square","cornerSize":6.5,"fill":"#1B1D21","frosted":true,"ink":"ink","inkMuted":"inkMuted","shadow":7.5}},"motion":{"beat":8.5,"entrance":"fade","press":"flash"},"name":"name","ornaments":{"hero":[]},"sfx":{"press":"sfx"}},"skins":[{"author":"author","badge":{"corner":"square","fill":"#1B1D21","ink":"ink"},"bar":{"edge":"top","overhang":3.5,"thickness":2.5},"base":"light","fonts":{"body":{"family":"family","weight":60},"caps":true,"display":{"family":"family","weight":50},"numeral":{"family":"family","weight":70},"tracking":8.5},"gauge":{"fill":"fill","round":false,"track":"track","width":4.5},"icon":{"stroke":9.5,"watermark":1.5},"id":"id","license":"license","looks":{"hero":{"corner":"square","cornerSize":3.5,"fill":"#1B1D21","frosted":true,"ink":"ink","inkMuted":"inkMuted","shadow":4.5}},"motion":{"beat":5.5,"entrance":"fade","press":"flash"},"name":"name"}]}
+],
+"WidgetsSlice": [
+{"installed":[{"author":"author","default":[28.0,22.0],"emblem":null,"grants":[],"id":"now-playing","kind":"blocks","max":[28.0,22.0],"min":[28.0,22.0],"name":"name","origin":"builtin","settings":[],"state":{"kind":"ready"},"version":"version"}],"problems":{"press":[]},"review":{"addedSinceLast":[],"artHosts":[],"id":"id","info":{"author":"author","default":[28.0,22.0],"emblem":null,"grants":[],"id":"now-playing","kind":"blocks","max":[28.0,22.0],"min":[28.0,22.0],"name":"name","origin":"builtin","settings":[],"state":{"kind":"ready"},"version":"version"},"problems":[],"wants":[]}}
+],
+"DownloadsSlice": [
+{"cacheBytes":8000,"cacheLimit":9000,"freeBytes":1000,"items":[{"bytesDone":6000,"bytesTotal":null,"error":null,"state":"queued","title":"title","track":4,"version":5}],"paused":true,"usedBytes":7000}
+],
+"SettingsSlice": [
+{"logins":[{"service":"listenBrainz","state":{"kind":"off"}}],"values":{"theme.contrast":{"rows":4}}}
+],
+"LoginStatus": [
+{"service":"listenBrainz","state":{"kind":"off"}}
+],
+"LoginState": [
+{"kind":"off"},
+{"kind":"waiting","url":"url"},
+{"kind":"on","name":"name"},
+{"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":2},"kind":"failed"}
+],
+"SoundSlice": [
+{"activeEq":5,"devices":[{"device":"device","eq":null,"gainMode":null,"name":"name","quality":null,"volume":null}],"eqProfiles":[{"curve":{"bands":[],"preampDb":4.5},"id":3,"name":"name","origin":"builtin"}]}
+],
+"EqProfile": [
+{"curve":{"bands":[{"freqHz":8.5,"gainDb":9.5,"on":true,"q":1.5,"shape":"lowShelf"}],"preampDb":7.5},"id":6,"name":"name","origin":"builtin"}
+],
+"EqOrigin": [
+"builtin",
+"headphones",
+"imported",
+"user"
+],
+"DeviceProfile": [
+{"device":"device","eq":2,"gainMode":"off","name":"name","quality":"kbps320","volume":3.5}
+],
+"SystemSlice": [
+{"battery":{"charging":true,"percent":4},"network":"metered","version":"version","warnings":[{"kind":"secretsInFile"}]}
+],
+"SystemWarning": [
+{"kind":"secretsInFile"},
+{"kind":"storageMayBeCleared"},
+{"kind":"partFailed","name":"name"},
+{"from":1766500000005,"kind":"databaseRestored"},
+{"kind":"databaseRebuilt"}
+],
+"ConnectSlice": [
+{"controlling":"controlling","devices":[{"id":"id","kind":"desktop","name":"name","online":true,"playing":null}],"pairLink":"pairLink","relay":{"kind":"connecting"},"room":{"guestsCanAdd":true,"link":"link","name":"name","people":[],"shareAudio":true}}
+],
+"LinkState": [
+{"kind":"off"},
+{"kind":"connecting"},
+{"kind":"online"},
+{"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":6},"kind":"failed"}
+],
+"PeerDevice": [
+{"id":"id","kind":"desktop","name":"name","online":true,"playing":"playing"}
+],
+"DeviceKind": [
+"desktop",
+"phone",
+"tablet",
+"browser"
+],
+"RoomState": [
+{"guestsCanAdd":true,"link":"link","name":"name","people":[{"host":true,"id":"id","me":true,"name":"name"}],"shareAudio":true}
+],
+"Person": [
+{"host":true,"id":"id","me":true,"name":"name"}
+],
+"Query": [
+{"config":{"baseUrl":"baseUrl","enabled":true,"id":5,"kind":"local","name":"name","options":{"rows":4},"priority":-60,"username":"username"},"kind":"testSource","secret":"hunter2"},
+{"filter":{"kind":"liked"},"kind":"tracks","limit":800,"offset":700,"sort":{"by":"artist","descending":true}},
+{"filter":{"kind":"artist","value":9},"kind":"albums","limit":200,"offset":100,"sort":{"by":"artist","descending":true}},
+{"kind":"artists","limit":400,"offset":300},
+{"id":5,"kind":"album"},
+{"id":6,"kind":"artist"},
+{"kind":"playlists"},
+{"id":7,"kind":"playlistItems","limit":900,"offset":800},
+{"kind":"folder","limit":300,"offset":200,"path":"path","source":1},
+{"kind":"search","limit":400,"text":"text"},
+{"kind":"searchSource","limit":600,"source":5,"text":"text"},
+{"kind":"queue","limit":900,"offset":800,"queue":7},
+{"kind":"recent","limit":100,"what":"added"},
+{"kind":"bookmarks","track":2},
+{"kind":"stats","range":"week"},
+{"id":3,"kind":"cover","px":400},
+{"key":"key","kind":"remoteCover","px":600,"source":5},
+{"ids":[7],"kind":"tracksByIds"},
+{"kind":"mixes"},
+{"kind":"headphones","limit":800,"text":"text"},
+{"kind":"artPreview","link":"link"},
+{"kind":"exportPack","preset":9},
+{"kind":"widgetCatalog"},
+{"id":"now-playing","kind":"widgetManifest"},
+{"kind":"canvas","track":1},
+{"kind":"blob","path":"path"}
+],
+"QueryResult": [
+{"kind":"sourceHealth","value":{"capabilities":41,"latencyMs":100,"serverName":"serverName","serverVersion":null,"warning":null}},
+{"kind":"tracks","value":{"items":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":300,"genres":[],"id":2,"key":null,"state":{"addedAt":1766500000006,"lastPlayedAt":null,"liked":true,"playCount":400,"rating":null,"skipCount":500},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":700},"versions":[],"year":null}],"offset":900,"total":800}},
+{"kind":"albums","value":{"items":[{"addedAt":1766500000004,"artist":null,"compilation":true,"cover":null,"durationMs":3000,"id":1,"title":"title","trackCount":200,"year":null}],"offset":600,"total":500}},
+{"kind":"artists","value":{"items":[{"albumCount":800,"cover":null,"id":7,"name":"name","trackCount":900}],"offset":200,"total":100}},
+{"kind":"album","value":{"album":{"addedAt":1766500000009,"artist":{"id":4,"name":"name"},"compilation":true,"cover":6,"durationMs":8000,"id":3,"title":"title","trackCount":700,"year":50},"discs":[[]]}},
+{"kind":"artist","value":{"albums":[{"addedAt":1766500000008,"artist":null,"compilation":true,"cover":null,"durationMs":7000,"id":5,"title":"title","trackCount":600,"year":null}],"appearsOn":[{"addedAt":1766500000003,"artist":null,"compilation":true,"cover":null,"durationMs":2000,"id":9,"title":"title","trackCount":100,"year":null}],"artist":{"albumCount":200,"cover":4,"id":1,"name":"name","trackCount":300},"top":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":500,"genres":[],"id":4,"key":null,"state":{"addedAt":1766500000008,"lastPlayedAt":null,"liked":true,"playCount":600,"rating":null,"skipCount":700},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":900},"versions":[],"year":null}]}},
+{"kind":"playlists","value":[{"cover":null,"durationMs":3000,"id":1,"kind":"manual","name":"name","rules":null,"source":null,"sync":"localOnly","trackCount":200,"updatedAt":1766500000004}]},
+{"kind":"folder","value":{"folders":[{"name":"name","path":"path","tracks":500}],"parent":"parent","path":"path","tracks":{"items":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":700,"genres":[],"id":6,"key":null,"state":{"addedAt":1766500000001,"lastPlayedAt":null,"liked":true,"playCount":800,"rating":null,"skipCount":900},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":200},"versions":[],"year":null}],"offset":400,"total":300}}},
+{"kind":"search","value":{"albums":[{"addedAt":1766500000005,"artist":null,"compilation":true,"cover":null,"durationMs":4000,"id":2,"title":"title","trackCount":300,"year":null}],"artists":[{"albumCount":700,"cover":null,"id":6,"name":"name","trackCount":800}],"lyrics":[{"line":"line","startMs":null,"track":{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":500,"genres":[],"id":4,"key":null,"state":{"addedAt":1766500000008,"lastPlayedAt":null,"liked":true,"playCount":600,"rating":null,"skipCount":700},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":900},"versions":[],"year":null}}],"playlists":[{"cover":null,"durationMs":2000,"id":9,"kind":"manual","name":"name","rules":null,"source":null,"sync":"localOnly","trackCount":100,"updatedAt":1766500000003}],"tracks":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":600,"genres":[],"id":5,"key":null,"state":{"addedAt":1766500000009,"lastPlayedAt":null,"liked":true,"playCount":700,"rating":null,"skipCount":800},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":100},"versions":[],"year":null}]}},
+{"kind":"live","value":[{"known":null,"track":{"addedAt":null,"album":null,"albumArtist":null,"artists":[],"compilation":null,"coverKey":null,"discNo":null,"durationMs":100,"format":{"bitDepth":null,"bitrateKbps":null,"channels":null,"codec":"flac","sampleRateHz":null},"gain":{"albumDb":null,"albumPeak":null,"trackDb":null,"trackPeak":null},"genres":[],"item":"item","lastPlayedAt":null,"liked":null,"mbidAlbum":null,"mbidRecording":null,"modifiedAt":null,"path":null,"playCount":null,"rating":null,"sizeBytes":null,"title":"title","trackNo":null,"year":null}}]},
+{"kind":"queue","value":{"items":[{"artist":"artist","cover":null,"durationMs":400,"ordinal":200,"origin":"userNext","title":"title","track":3}],"offset":600,"revision":7000,"total":500}},
+{"kind":"recent","value":[{"album":null,"at":1766500000008,"track":null}]},
+{"kind":"bookmarks","value":[{"createdAt":1766500000003,"endMs":null,"id":9,"label":"label","note":"note","startMs":200,"track":1}]},
+{"kind":"stats","value":{"byDay":[{"day":-80,"listenedMs":9000}],"byHour":[1000],"discovered":700,"listenedMs":5000,"plays":400,"streakDays":600,"topAlbums":[{"cover":null,"id":35,"listenedMs":7000,"name":"name","plays":600}],"topArtists":[{"cover":null,"id":14,"listenedMs":4000,"name":"name","plays":300}],"topTracks":[{"cover":null,"id":56,"listenedMs":1000,"name":"name","plays":900}]}},
+{"kind":"cover","value":{"kind":"path","value":"value"}},
+{"kind":"mixes","value":[{"because":null,"count":300,"covers":[],"kind":{"kind":"songRadio","seed":2}}]},
+{"kind":"headphones","value":[{"key":"key","measuredBy":"measuredBy","name":"name"}]},
+{"kind":"artPreview","value":{"Ok":{"bytes":6000,"hasAlpha":true,"height":500,"imageUrl":"imageUrl","link":"link","page":null,"path":"path","width":400}}},
+{"kind":"widgetCatalog","value":{"actions":[{"args":[],"label":"label","name":"name","needs":"do:queue"}],"data":[{"label":"label","list":true,"path":"path","sample":{"rows":4}}]}},
+{"kind":"widgetManifest","value":{"rows":4}},
+{"kind":"canvas","value":"value"},
+{"kind":"bytes","value":[1,2,3]}
+],
+"TrackFilter": [
+{"kind":"all"},
+{"kind":"liked"},
+{"kind":"album","value":7},
+{"kind":"artist","value":8},
+{"kind":"genre","value":"value"},
+{"kind":"source","value":9},
+{"kind":"rules","value":{"limit":100,"matchAll":true,"rules":[{"field":"title","negate":true,"op":"is","value":{"kind":"text","value":"value"}}],"sort":{"by":"artist","descending":true}}}
+],
+"AlbumFilter": [
+{"kind":"all"},
+{"kind":"artist","value":2},
+{"kind":"genre","value":"value"},
+{"kind":"compilations"},
+{"kind":"source","value":3}
+],
+"TrackSort": [
+{"by":"artist","descending":true}
+],
+"TrackSortKey": [
+"title",
+"artist",
+"album",
+"added",
+"lastPlayed",
+"playCount",
+"duration",
+"rating"
+],
+"AlbumSort": [
+{"by":"artist","descending":true}
+],
+"AlbumSortKey": [
+"title",
+"artist",
+"year",
+"added"
+],
+"RecentKind": [
+"added",
+"played",
+"onThisDay"
+],
+"StatsRange": [
+"week",
+"month",
+"year",
+"all"
+],
+"SmartRules": [
+{"limit":400,"matchAll":true,"rules":[{"field":"title","negate":true,"op":"is","value":{"kind":"text","value":"value"}}],"sort":{"by":"artist","descending":true}}
+],
+"Rule": [
+{"field":"title","negate":true,"op":"is","value":{"kind":"text","value":"value"}}
+],
+"RuleField": [
+"title",
+"artist",
+"album",
+"albumArtist",
+"genre",
+"year",
+"durationMs",
+"rating",
+"liked",
+"playCount",
+"skipCount",
+"lastPlayed",
+"added",
+"bpm",
+"key",
+"codec",
+"lossless",
+"source",
+"inPlaylist"
+],
+"RuleOp": [
+"is",
+"contains",
+"startsWith",
+"greaterThan",
+"lessThan",
+"between",
+"withinDays"
+],
+"RuleValue": [
+{"kind":"text","value":"value"},
+{"kind":"number","value":5.25},
+{"kind":"range","value":{"from":6.25,"to":7.25}},
+{"kind":"flag","value":true},
+{"kind":"days","value":800},
+{"kind":"id","value":63}
+],
+"QueueEntry": [
+{"album":2,"artist":3,"durationMs":400,"lastPlayedAt":1766500000006,"origin":"userNext","rating":5,"track":1}
+],
+"MixCard": [
+{"because":"because","count":900,"covers":[8],"kind":{"kind":"songRadio","seed":7}}
+],
+"HeadphoneHit": [
+{"key":"key","measuredBy":"measuredBy","name":"name"}
+],
+"TrackPage": [
+{"items":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":200,"genres":[],"id":1,"key":null,"state":{"addedAt":1766500000005,"lastPlayedAt":null,"liked":true,"playCount":300,"rating":null,"skipCount":400},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":600},"versions":[],"year":null}],"offset":800,"total":700}
+],
+"AlbumPage": [
+{"items":[{"addedAt":1766500000003,"artist":null,"compilation":true,"cover":null,"durationMs":2000,"id":9,"title":"title","trackCount":100,"year":null}],"offset":500,"total":400}
+],
+"ArtistPage": [
+{"items":[{"albumCount":700,"cover":null,"id":6,"name":"name","trackCount":800}],"offset":100,"total":900}
+],
+"QueuePage": [
+{"items":[{"artist":"artist","cover":null,"durationMs":400,"ordinal":200,"origin":"userNext","title":"title","track":3}],"offset":600,"revision":7000,"total":500}
+],
+"AlbumDetail": [
+{"album":{"addedAt":1766500000005,"artist":{"id":9,"name":"name"},"compilation":true,"cover":2,"durationMs":4000,"id":8,"title":"title","trackCount":300,"year":10},"discs":[[]]}
+],
+"ArtistDetail": [
+{"albums":[{"addedAt":1766500000004,"artist":null,"compilation":true,"cover":null,"durationMs":3000,"id":1,"title":"title","trackCount":200,"year":null}],"appearsOn":[{"addedAt":1766500000008,"artist":null,"compilation":true,"cover":null,"durationMs":7000,"id":5,"title":"title","trackCount":600,"year":null}],"artist":{"albumCount":700,"cover":9,"id":6,"name":"name","trackCount":800},"top":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":100,"genres":[],"id":9,"key":null,"state":{"addedAt":1766500000004,"lastPlayedAt":null,"liked":true,"playCount":200,"rating":null,"skipCount":300},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":500},"versions":[],"year":null}]}
+],
+"FolderPage": [
+{"folders":[{"name":"name","path":"path","tracks":600}],"parent":"parent","path":"path","tracks":{"items":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":800,"genres":[],"id":7,"key":null,"state":{"addedAt":1766500000002,"lastPlayedAt":null,"liked":true,"playCount":900,"rating":null,"skipCount":100},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":300},"versions":[],"year":null}],"offset":500,"total":400}}
+],
+"FolderEntry": [
+{"name":"name","path":"path","tracks":600}
+],
+"SearchHits": [
+{"albums":[{"addedAt":1766500000007,"artist":null,"compilation":true,"cover":null,"durationMs":6000,"id":4,"title":"title","trackCount":500,"year":null}],"artists":[{"albumCount":900,"cover":null,"id":8,"name":"name","trackCount":100}],"lyrics":[{"line":"line","startMs":null,"track":{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":700,"genres":[],"id":6,"key":null,"state":{"addedAt":1766500000001,"lastPlayedAt":null,"liked":true,"playCount":800,"rating":null,"skipCount":900},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":200},"versions":[],"year":null}}],"playlists":[{"cover":null,"durationMs":4000,"id":2,"kind":"manual","name":"name","rules":null,"source":null,"sync":"localOnly","trackCount":300,"updatedAt":1766500000005}],"tracks":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":800,"genres":[],"id":7,"key":null,"state":{"addedAt":1766500000002,"lastPlayedAt":null,"liked":true,"playCount":900,"rating":null,"skipCount":100},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":300},"versions":[],"year":null}]}
+],
+"LyricHit": [
+{"line":"line","startMs":400,"track":{"album":{"id":5,"title":"title"},"artists":[{"id":4,"name":"name"}],"bpm":2.5,"cover":1,"discNo":60,"durationMs":900,"genres":["genres"],"id":3,"key":{"minor":true,"pitchClass":3},"state":{"addedAt":1766500000008,"lastPlayedAt":1766500000007,"liked":true,"playCount":500,"rating":4,"skipCount":600},"title":"title","trackNo":70,"trim":{"endMs":100,"startMs":900},"versions":[{"album":null,"availability":"online","format":{"bitDepth":null,"bitrateKbps":null,"channels":null,"codec":"flac","sampleRateHz":null},"gain":{"albumDb":null,"albumPeak":null,"trackDb":null,"trackPeak":null},"id":2,"item":"item","sizeBytes":null,"source":3,"title":"title"}],"year":80}}
+],
+"LiveHit": [
+{"known":{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":600,"genres":[],"id":5,"key":null,"state":{"addedAt":1766500000009,"lastPlayedAt":null,"liked":true,"playCount":700,"rating":null,"skipCount":800},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":100},"versions":[],"year":null},"track":{"addedAt":1766500000003,"album":"album","albumArtist":"albumArtist","artists":["artists"],"compilation":true,"coverKey":"coverKey","discNo":50,"durationMs":800,"format":{"bitDepth":1,"bitrateKbps":300,"channels":2,"codec":"flac","sampleRateHz":900},"gain":{"albumDb":7.5,"albumPeak":8.5,"trackDb":5.5,"trackPeak":6.5},"genres":["genres"],"item":"item","lastPlayedAt":1766500000002,"liked":true,"mbidAlbum":"mbidAlbum","mbidRecording":"mbidRecording","modifiedAt":1766500000004,"path":"path","playCount":100,"rating":9,"sizeBytes":4000,"title":"title","trackNo":60,"year":70}}
+],
+"RecentItem": [
+{"album":{"addedAt":1766500000006,"artist":null,"compilation":true,"cover":null,"durationMs":5000,"id":3,"title":"title","trackCount":400,"year":null},"at":1766500000002,"track":{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":800,"genres":[],"id":7,"key":null,"state":{"addedAt":1766500000002,"lastPlayedAt":null,"liked":true,"playCount":900,"rating":null,"skipCount":100},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":300},"versions":[],"year":null}}
+],
+"Bookmark": [
+{"createdAt":1766500000008,"endMs":700,"id":4,"label":"label","note":"note","startMs":600,"track":5}
+],
+"StatsReport": [
+{"byDay":[{"day":-40,"listenedMs":5000}],"byHour":[6000],"discovered":300,"listenedMs":1000,"plays":900,"streakDays":200,"topAlbums":[{"cover":null,"id":7,"listenedMs":3000,"name":"name","plays":200}],"topArtists":[{"cover":null,"id":49,"listenedMs":9000,"name":"name","plays":800}],"topTracks":[{"cover":null,"id":28,"listenedMs":6000,"name":"name","plays":500}]}
+],
+"Ranked": [
+{"cover":1,"id":49,"listenedMs":9000,"name":"name","plays":800}
+],
+"DayTotal": [
+{"day":-20,"listenedMs":3000}
+],
+"CoverData": [
+{"kind":"path","value":"value"},
+{"kind":"bytes","value":[1,2,3]}
+],
+"DownloadItem": [
+{"bytesDone":6000,"bytesTotal":7000,"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":null},"state":"queued","title":"title","track":4,"version":5}
+],
+"DownloadState": [
+"queued",
+"running",
+"done",
+"failed",
+"paused"
+],
+"Quality": [
+"original",
+"kbps320",
+"kbps256",
+"kbps192",
+"kbps128",
+"kbps96"
+],
+"ShuffleRules": [
+{"albumGap":1,"artistGap":9,"recencyWeight":2.5,"skipRatingAtMost":4,"skipUnderS":30}
+],
+"TranslateService": [
+{"kind":"myMemory"},
+{"kind":"libreTranslate","url":"url"}
+],
+"CloseAction": [
+"ask",
+"tray",
+"quit"
+],
+"SettingKey": [
+"playback.quality.wifi",
+"playback.quality.metered",
+"playback.dsp",
+"playback.autoplay",
+"playback.automix",
+"shuffle.rules",
+"cache.limit_bytes",
+"downloads.quality",
+"downloads.folder",
+"downloads.metered",
+"library.analysis",
+"lyrics.online",
+"lyrics.translate_always",
+"lyrics.layers",
+"lyrics.translate_to",
+"lyrics.translate_service",
+"theme.mode",
+"theme.accent",
+"theme.contrast",
+"theme.reduce_motion",
+"scrobble.listenbrainz",
+"scrobble.lastfm",
+"art.zerochan_user",
+"home.show_on_start",
+"connect.relay",
+"connect.device_name",
+"discord.presence",
+"desktop.close_action",
+"app.language",
+"privacy.offline_only",
+"ui.columns"
+]
+}

@@ -1,0 +1,34 @@
+{
+"RouteKind": [
+"home",
+"player",
+"lyrics",
+"queue",
+"visualizer",
+"sound",
+"ambient",
+"tracks",
+"albums",
+"album",
+"artists",
+"artist",
+"playlists",
+"playlist",
+"folders",
+"search",
+"recent",
+"mixes",
+"bookmarks",
+"downloads",
+"sources",
+"stats",
+"settings",
+"customise",
+"widgetBuilder",
+"onboarding",
+"connect"
+],
+"Route": [
+{"id":14,"kind":"home","text":"text"}
+]
+}

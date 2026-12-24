@@ -1,0 +1,66 @@
+{
+"PlayToken": [
+1000
+],
+"PlayItem": [
+{"album":6,"durationMs":500,"format":{"bitDepth":5,"bitrateKbps":700,"channels":6,"codec":"flac","sampleRateHz":400},"gain":{"albumDb":1.5,"albumPeak":2.5,"trackDb":8.5,"trackPeak":9.5},"mix":{"bassSwapMs":300,"inMs":800,"lengthMs":900,"outMs":700,"pitchSemitones":2.5,"tempoRatio":1.5},"source":{"kind":"file","path":"path"},"token":2000,"track":3,"trim":{"endMs":400,"startMs":300}}
+],
+"MixPlan": [
+{"bassSwapMs":900,"inMs":500,"lengthMs":600,"outMs":400,"pitchSemitones":8.5,"tempoRatio":7.5}
+],
+"AudioEvent": [
+{"durationMs":600,"format":{"bitDepth":3,"bitrateKbps":500,"channels":4,"codec":"flac","sampleRateHz":200},"kind":"loaded","token":1000},
+{"kind":"started","token":7000},
+{"kind":"paused","token":8000},
+{"atMonoMs":3000,"heardMs":400,"kind":"position","ms":200,"seq":100,"token":9000},
+{"kind":"waiting","on":true,"token":5000},
+{"kind":"buffered","spans":[{"endMs":800,"startMs":700}],"token":6000},
+{"from":9000,"heardMs":200,"kind":"advanced","to":1000},
+{"heardMs":400,"kind":"ended","token":3000},
+{"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":6},"kind":"failed","token":5000},
+{"kind":"stored","path":"path","token":7000},
+{"devices":[{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":null}],"kind":"outputsChanged"},
+{"device":"device","kind":"outputLost"}
+],
+"OutputDevice": [
+{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":800}
+],
+"OutputKind": [
+"speakers",
+"headphones",
+"bluetooth",
+"usb",
+"hdmi",
+"cast",
+"unknown"
+],
+"Span": [
+{"endMs":100,"startMs":900}
+],
+"AmbientLayer": [
+{"sound":"sound","volume":2.5}
+],
+"TapInfo": [
+{"playing":true,"sampleRateHz":300,"written":400}
+],
+"DspSettings": [
+{"balance":2.5,"crossfadeMs":800,"eq":{"bands":[],"preampDb":7.5},"gainMode":"off","mono":true,"muted":true,"pitchSemitones":1.5,"preampDb":6.5,"skipSilence":true,"speed":9.5,"volume":5.5}
+],
+"GainMode": [
+"off",
+"track",
+"album",
+"auto"
+],
+"EqCurve": [
+{"bands":[{"freqHz":4.5,"gainDb":5.5,"on":true,"q":6.5,"shape":"lowShelf"}],"preampDb":3.5}
+],
+"EqBand": [
+{"freqHz":7.5,"gainDb":8.5,"on":true,"q":9.5,"shape":"lowShelf"}
+],
+"EqShape": [
+"peak",
+"lowShelf",
+"highShelf"
+]
+}

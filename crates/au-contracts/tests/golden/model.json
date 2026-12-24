@@ -1,0 +1,70 @@
+{
+"Track": [
+{"album":{"id":9,"title":"title"},"artists":[{"id":8,"name":"name"}],"bpm":6.5,"cover":5,"discNo":10,"durationMs":400,"genres":["genres"],"id":7,"key":{"minor":true,"pitchClass":7},"state":{"addedAt":1766500000003,"lastPlayedAt":1766500000002,"liked":true,"playCount":900,"rating":8,"skipCount":100},"title":"title","trackNo":20,"trim":{"endMs":500,"startMs":400},"versions":[{"album":null,"availability":"online","format":{"bitDepth":null,"bitrateKbps":null,"channels":null,"codec":"flac","sampleRateHz":null},"gain":{"albumDb":null,"albumPeak":null,"trackDb":null,"trackPeak":null},"id":6,"item":"item","sizeBytes":null,"source":7,"title":"title"}],"year":30}
+],
+"ArtistRef": [
+{"id":8,"name":"name"}
+],
+"AlbumRef": [
+{"id":9,"title":"title"}
+],
+"TrackState": [
+{"addedAt":1766500000005,"lastPlayedAt":1766500000004,"liked":true,"playCount":200,"rating":1,"skipCount":300}
+],
+"TrackVersion": [
+{"album":{"id":8,"title":"title"},"availability":"online","format":{"bitDepth":1,"bitrateKbps":300,"channels":2,"codec":"flac","sampleRateHz":900},"gain":{"albumDb":7.5,"albumPeak":8.5,"trackDb":5.5,"trackPeak":6.5},"id":6,"item":"item","sizeBytes":4000,"source":7,"title":"title"}
+],
+"Availability": [
+"online",
+"local",
+"downloaded",
+"missing"
+],
+"AudioFormat": [
+{"bitDepth":1,"bitrateKbps":300,"channels":2,"codec":"flac","sampleRateHz":900}
+],
+"Codec": [
+"flac",
+"alac",
+"wav",
+"aiff",
+"mp3",
+"aac",
+"heAac",
+"opus",
+"vorbis",
+"other"
+],
+"ReplayGain": [
+{"albumDb":6.5,"albumPeak":7.5,"trackDb":4.5,"trackPeak":5.5}
+],
+"Trim": [
+{"endMs":900,"startMs":800}
+],
+"MusicalKey": [
+{"minor":true,"pitchClass":1}
+],
+"Album": [
+{"addedAt":1766500000008,"artist":{"id":3,"name":"name"},"compilation":true,"cover":5,"durationMs":7000,"id":2,"title":"title","trackCount":600,"year":40}
+],
+"Artist": [
+{"albumCount":100,"cover":3,"id":9,"name":"name","trackCount":200}
+],
+"Playlist": [
+{"cover":7,"durationMs":6000,"id":4,"kind":"manual","name":"name","rules":{"limit":null,"matchAll":true,"rules":[],"sort":{"by":"artist","descending":true}},"source":8,"sync":"localOnly","trackCount":500,"updatedAt":1766500000009}
+],
+"PlaylistKind": [
+"manual",
+"smart",
+"mix"
+],
+"SyncState": [
+"localOnly",
+"synced",
+"pending",
+"conflict"
+],
+"MatchKey": [
+{"album":"album","artist":"artist","durationS":10,"mbid":"mbid","title":"title"}
+]
+}

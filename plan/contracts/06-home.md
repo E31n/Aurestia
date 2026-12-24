@@ -9,7 +9,7 @@ Reference document: [`golden/signal-lobby.json`](golden/signal-lobby.json). Wire
 ## Document
 
 ```rust
-pub struct HomeDoc { pub schema: u32 /* 1 */, pub id: String, pub name: String, pub scene: Scene, pub hero: Option<Hero>, pub skin: SkinRef, pub motion: Motion, pub layouts: Layouts }
+pub struct HomeDoc { pub schema: u32 /* missing means 1, whatever the app writes by now */, pub id: String, pub name: String, pub scene: Scene, pub hero: Option<Hero>, pub skin: SkinRef, pub motion: Motion, pub layouts: Layouts }
 pub struct Point { pub x: f32, pub y: f32 }     pub struct Size { pub w: f32, pub h: f32 }     pub struct Rect { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }     // in JSON: [x, y], [w, h], [x, y, w, h]
 pub struct Scene { pub art: ArtRef, pub fit: Fit, pub focal: Point, pub scale: f32, pub dim: f32, pub blur: f32, pub parallax: f32, pub effects: Vec<Effect>, pub reactions: Vec<Reaction> }
 pub struct Hero { pub art: ArtRef, pub anchor: Point, pub height: f32, pub flip: bool, pub parallax: f32, pub idle: Idle, pub reactions: Vec<Reaction> }
@@ -19,7 +19,7 @@ pub struct Reaction { pub when: Trigger, pub spot: Option<Rect> /* part of the p
 pub enum SoundRef { Skin { name: String }, Link { url: String }, File { path: String } }
 pub enum Trigger { Tap, Double, Hold, Hover, Open /* the lobby appears */, Song /* a new one starts */, Like, Playing, Paused }     pub enum Gesture { Hop, Nod, Shake, Notes /* fly off where it was touched */ }
 pub struct SkinRef { pub id: String, pub accent: Accent }
-pub enum Accent { Auto, Fixed { hex: String } }                  // Auto follows the playing cover
+pub enum Accent { Auto, Fixed { color: Rgba } }                  // Auto follows the playing cover. In documents "auto" or a colour
 pub struct Motion { pub pointer: f32, pub gyro: f32, pub beat: f32, pub idle: f32 /* particles, emblems, light */ }                // 0 = off, 1 = normal
 pub struct Layouts { pub landscape: Layout, pub portrait: Layout }
 pub struct Layout { pub tiles: Vec<Tile> }                       // later tiles lie on top

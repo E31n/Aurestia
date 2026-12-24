@@ -1,0 +1,38 @@
+{
+"TrackId": [
+1
+],
+"AlbumId": [
+2
+],
+"ArtistId": [
+3
+],
+"PlaylistId": [
+4
+],
+"SourceId": [
+5
+],
+"QueueId": [
+6
+],
+"VersionId": [
+7
+],
+"BookmarkId": [
+8
+],
+"CoverId": [
+9
+],
+"PresetId": [
+10
+],
+"EqProfileId": [
+11
+],
+"WidgetId": [
+"now-playing"
+]
+}

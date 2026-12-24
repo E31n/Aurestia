@@ -21,9 +21,10 @@ The names every task builds against. Freezing them is what lets tasks run at the
 - Frozen after FND-03: change a contract only through a `CCR-<n>` task ([orchestration](../orchestration.md#changing-a-contract)).
 - Additive changes only: new optional field, new enum variant, new defaulted trait method. Anything else needs the owner.
 - Every public enum is `#[non_exhaustive]`. UI code always has a fallback arm.
-- Everything that crosses a boundary derives `Clone, Debug, PartialEq, Serialize, Deserialize`. JSON is `camelCase`. Only [`Secret`](01-core.md#platform) refuses to be written, except on purpose.
+- Everything that crosses a boundary derives `Clone, Debug, PartialEq, Serialize, Deserialize`. JSON is `camelCase`. Only [`Secret`](01-core.md#platform) refuses to be written, except on purpose. What carries a key but has to travel (stream addresses, header values, invitations, login pages) is `Private`: written like any text, but `***` in a log.
 - Boundaries are real: in the browser the engine runs in a worker and talks to the page in messages, on Android it talks to Kotlin. So shared types have named fields and no tuples, no fixed arrays, no `usize`, no references. Bytes are `Vec<u8>` with `serde_bytes`.
-- When writing, a field that equals its default is left out. When reading, a missing field gets its default.
+- In documents that people share (lobby, skin, a widget's frame) a field that equals its default is left out when writing and gets its default when it is missing. Messages between the engine and the screens carry every field, except inside these documents and in an `Action`, which leaves out empty `args` and missing `grants`.
+- A `Result` is `{ "Ok": … }` or `{ "Err": … }`. Flags (`Capabilities`) are their number.
 - Enums in JSON: no variant has data → a plain string (`"cover"`). Variants with named fields → `{ "kind": "link", "url": "…" }`. An enum that also has `Variant(value)` → `{ "kind": "tracks", "value": [1, 2] }`, then for all of its variants. Shorter forms exist only where a doc shows them ([06-home](06-home.md#document), [07-widgets](07-widgets.md#blocks)).
 - Documents that travel between people and versions (lobby, skin, widget manifest, packs) are read with [`au_contracts::json::read_tolerant`](01-core.md#reading-documents): what an app does not understand is left out and named, the rest is kept. Such a document is never written over, the first change makes a copy. So a new variant needs no new `schema`.
 - The short forms are the same in JSON and in MessagePack.

@@ -1,0 +1,15 @@
+{
+"Rgba": [
+"#E9B44C",
+"#E9B44C80"
+],
+"ThemeMode": [
+"system",
+"light",
+"dark",
+"amoled"
+],
+"ThemeTokens": [
+{"accent":"#E9B44C","accentInk":"#E9B44C","accentSoft":"#E9B44C","background":"#E9B44C","border":"#E9B44C","borderStrong":"#E9B44C","danger":"#E9B44C","focus":"#E9B44C","ink":"#E9B44C","inkMuted":"#E9B44C","inkSubtle":"#E9B44C","lyricActive":"#E9B44C","lyricIdle":"#E9B44C","overlay":"#E9B44C","positive":"#E9B44C","scrim":"#E9B44C","selection":"#E9B44C","surface":"#E9B44C","surfaceRaised":"#E9B44C","viz1":"#E9B44C","viz2":"#E9B44C","viz3":"#E9B44C","warning":"#E9B44C"}
+]
+}

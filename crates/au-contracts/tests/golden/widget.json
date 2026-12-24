@@ -1,0 +1,191 @@
+{
+"WidgetFrame": [
+{"revision":3000,"root":{"enter":"fade","fill":"accent","grow":5.5,"h":7.5,"hold":"hold","kind":"space","label":"label","opacity":1.5,"pad":8.5,"press":"press","pulse":2.5,"round":9.5,"w":6.5}}
+],
+"Node": [
+{"align":"center","children":[{"kind":"space"}],"enter":"fade","fill":"accent","gap":4.5,"grow":8.5,"h":1.5,"hold":"hold","justify":"center","kind":"column","label":"label","opacity":4.5,"pad":2.5,"press":"press","pulse":5.5,"round":3.5,"w":9.5},
+{"align":"center","children":[{"kind":"space"}],"gap":5.5,"justify":"center","kind":"row"},
+{"children":[{"kind":"space"}],"kind":"stack"},
+{"children":[{"kind":"space"}],"columns":6,"gap":7.5,"kind":"grid"},
+{"children":[{"kind":"space"}],"kind":"scroll"},
+{"children":[{"kind":"space"}],"everyS":8.5,"kind":"carousel"},
+{"align":"center","color":"accent","kind":"text","lines":9,"role":"display","scale":1.5,"value":{"kind":"fixed","value":"value"}},
+{"kind":"cover","of":2,"size":3.5},
+{"art":{"height":500,"kind":"ready","moving":true,"page":"page","path":"path","width":400},"fit":"contain","kind":"picture"},
+{"color":"accent","kind":"icon","name":"name","size":6.5},
+{"kind":"emblem","size":7.5},
+{"color":"accent","kind":"bar","track":"accent","value":{"kind":"fixed","value":8.5}},
+{"children":[{"kind":"space"}],"color":"accent","kind":"ring","size":1.5,"track":"accent","value":{"kind":"fixed","value":9.5},"width":2.5},
+{"color":"accent","kind":"chart","style":"line","values":[3.5]},
+{"kind":"stars","track":5,"value":4},
+{"bars":6,"color":"accent","kind":"spectrum","style":"style"},
+{"color":"accent","kind":"lyric","lines":7,"translation":true},
+{"icon":"icon","kind":"button","look":"filled","text":"text"},
+{"color":"accent","kind":"slider","of":{"kind":"volume"}},
+{"color":"accent","icon":"icon","kind":"toggle","of":{"kind":"volume"}},
+{"kind":"space"}
+],
+"Common": [
+{"enter":"fade","fill":"accent","grow":6.5,"h":8.5,"hold":"hold","label":"label","opacity":2.5,"pad":9.5,"press":"press","pulse":3.5,"round":1.5,"w":7.5}
+],
+"Block": [
+{"align":"center","children":[{"kind":"space"}],"gap":4.5,"justify":"center","kind":"column"},
+{"align":"center","children":[{"kind":"space"}],"gap":5.5,"justify":"center","kind":"row"},
+{"children":[{"kind":"space"}],"kind":"stack"},
+{"children":[{"kind":"space"}],"columns":6,"gap":7.5,"kind":"grid"},
+{"children":[{"kind":"space"}],"kind":"scroll"},
+{"children":[{"kind":"space"}],"everyS":8.5,"kind":"carousel"},
+{"align":"center","color":"accent","kind":"text","lines":9,"role":"display","scale":1.5,"value":{"kind":"fixed","value":"value"}},
+{"kind":"cover","of":2,"size":3.5},
+{"art":{"height":500,"kind":"ready","moving":true,"page":"page","path":"path","width":400},"fit":"contain","kind":"picture"},
+{"color":"accent","kind":"icon","name":"name","size":6.5},
+{"kind":"emblem","size":7.5},
+{"color":"accent","kind":"bar","track":"accent","value":{"kind":"fixed","value":8.5}},
+{"children":[{"kind":"space"}],"color":"accent","kind":"ring","size":1.5,"track":"accent","value":{"kind":"fixed","value":9.5},"width":2.5},
+{"color":"accent","kind":"chart","style":"line","values":[3.5]},
+{"kind":"stars","track":5,"value":4},
+{"bars":6,"color":"accent","kind":"spectrum","style":"style"},
+{"color":"accent","kind":"lyric","lines":7,"translation":true},
+{"icon":"icon","kind":"button","look":"filled","text":"text"},
+{"color":"accent","kind":"slider","of":{"kind":"volume"}},
+{"color":"accent","icon":"icon","kind":"toggle","of":{"kind":"volume"}},
+{"kind":"space"}
+],
+"TextValue": [
+{"kind":"fixed","value":"value"},
+{"kind":"live","value":"position"}
+],
+"NumberValue": [
+{"kind":"fixed","value":8.5},
+{"kind":"live","value":"position"}
+],
+"Live": [
+"position",
+"left",
+"progress",
+"volume",
+"level",
+"beat",
+"clock",
+"sleep"
+],
+"Bind": [
+{"kind":"volume"},
+{"kind":"position"},
+{"kind":"speed"},
+{"kind":"pitch"},
+{"kind":"crossfade"},
+{"kind":"shuffle"},
+{"kind":"repeat"},
+{"kind":"liked"},
+{"kind":"muted"},
+{"kind":"eq"},
+{"kind":"autoplay"},
+{"kind":"ambient","sound":"sound"}
+],
+"Color": [
+"accent",
+"#E9B44C80"
+],
+"TextRole": [
+"display",
+"title",
+"body",
+"label",
+"mono",
+"numeral"
+],
+"Align": [
+"start",
+"center",
+"end",
+"stretch"
+],
+"Justify": [
+"start",
+"center",
+"end",
+"between"
+],
+"TextAlign": [
+"start",
+"center",
+"end"
+],
+"Enter": [
+"none",
+"fade",
+"slide",
+"type"
+],
+"ChartStyle": [
+"bars",
+"line",
+"heat"
+],
+"ButtonLook": [
+"filled",
+"soft",
+"plain"
+],
+"Permission": [
+"library",
+"do:queue",
+"net:api.example.com",
+"storage"
+],
+"WidgetSource": [
+{"kind":"folder","value":"value"},
+{"kind":"zip","value":{"kind":"path","value":"value"}},
+{"kind":"url","value":"value"}
+],
+"WidgetKind": [
+"blocks",
+"script"
+],
+"WidgetOrigin": [
+"builtin",
+"installed",
+"own"
+],
+"WidgetInfo": [
+{"author":"author","default":[28.0,22.0],"emblem":{"layers":[{"beats":2.5,"by":3.5,"color":"color","motion":"spin","opacity":1.5,"path":"path","pivot":[0.25,0.75]}]},"grants":["do:queue"],"id":"now-playing","kind":"blocks","max":[28.0,22.0],"min":[28.0,22.0],"name":"name","origin":"builtin","settings":[{"default":{"rows":4},"key":"key","kind":"text","label":"label","max":90}],"state":{"kind":"ready"},"version":"version"}
+],
+"WidgetState": [
+{"kind":"ready"},
+{"kind":"suspended","reason":"reason"},
+{"kind":"broken","reason":"reason"}
+],
+"WidgetReview": [
+{"addedSinceLast":["do:queue"],"artHosts":["artHosts"],"id":"id","info":{"author":"author","default":[28.0,22.0],"emblem":{"layers":[{"beats":6.5,"by":7.5,"color":"color","motion":"spin","opacity":5.5,"path":"path","pivot":[0.25,0.75]}]},"grants":["do:queue"],"id":"now-playing","kind":"blocks","max":[28.0,22.0],"min":[28.0,22.0],"name":"name","origin":"builtin","settings":[{"default":{"rows":4},"key":"key","kind":"text","label":"label","max":40}],"state":{"kind":"ready"},"version":"version"},"problems":[{"message":"message","path":"path"}],"wants":["do:queue"]}
+],
+"SettingField": [
+{"default":{"rows":4},"key":"key","kind":"text","label":"label","max":80}
+],
+"FieldKind": [
+{"kind":"text","max":30},
+{"kind":"number","max":5.25,"min":4.25,"step":6.25},
+{"kind":"toggle"},
+{"kind":"choice","options":["options"]},
+{"kind":"color"},
+{"kind":"icon"},
+{"kind":"picture"},
+{"kind":"font"},
+{"kind":"playlist"},
+{"kind":"album"},
+{"kind":"artist"},
+{"kind":"source"},
+{"kind":"mix"},
+{"kind":"page"},
+{"kind":"action"}
+],
+"WidgetCatalog": [
+{"actions":[{"args":[],"label":"label","name":"name","needs":"do:queue"}],"data":[{"label":"label","list":true,"path":"path","sample":{"rows":4}}]}
+],
+"DataEntry": [
+{"label":"label","list":true,"path":"path","sample":{"rows":4}}
+],
+"ActionEntry": [
+{"args":[{"default":{"rows":4},"key":"key","kind":"text","label":"label","max":70}],"label":"label","name":"name","needs":"do:queue"}
+]
+}

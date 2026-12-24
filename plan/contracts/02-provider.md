@@ -55,15 +55,15 @@ pub struct RemoteTrack {
 pub struct StreamRequest { pub max_kbps: Option<u32>, pub accept: Vec<Codec>, pub start_ms: u32 }
 pub enum StreamSource {
     File { path: String },
-    Http { url: String, headers: Vec<Header>, supports_range: bool, content_length: Option<u64>, expires_at: Option<UnixMs>, format: AudioFormat },
+    Http { url: Private /* often with a token */, headers: Vec<Header>, supports_range: bool, content_length: Option<u64>, expires_at: Option<UnixMs>, format: AudioFormat },
     Blob { key: String },              // browser storage
 }
-pub struct Header { pub name: String, pub value: String }
+pub struct Header { pub name: String, pub value: Private }
 pub struct PlaybackReport { pub item: String, pub state: ReportState, pub position_ms: u32, pub started_at: UnixMs, pub rate: f32 }
 pub enum ReportState { Started, Progress, Paused, Stopped, Scrobble }
 pub struct RemotePlaylist { pub key: String, pub name: String, pub items: Vec<String>, pub revision: Option<String>, pub writable: bool }
 pub enum PlaylistWrite { Create { name: String, items: Vec<String> }, Replace { key: String, items: Vec<String>, base: Option<String> },
-                         Rename { key: String, name: String }, Delete { key: String } }
+                         Rename { key: String, name: String, base: Option<String> }, Delete { key: String, base: Option<String> } }     // base: the revision the user was looking at. None: this source has none
 pub struct SimilarItem { pub item: String, pub score: f32 }
 ```
 

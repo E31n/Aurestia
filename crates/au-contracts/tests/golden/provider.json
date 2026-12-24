@@ -1,0 +1,62 @@
+{
+"SourceKind": [
+"local",
+"subsonic",
+"jellyfin",
+"httpPlugin"
+],
+"SourceConfig": [
+{"baseUrl":"baseUrl","enabled":true,"id":7,"kind":"local","name":"name","options":{"rows":4},"priority":-80,"username":"username"}
+],
+"Health": [
+{"capabilities":41,"latencyMs":900,"serverName":"serverName","serverVersion":"serverVersion","warning":"warning"}
+],
+"Stamp": [
+{"modifiedAt":1766500000002,"sizeBytes":1000}
+],
+"ScanBatch": [
+{"done":400,"removed":["removed"],"total":500,"upserts":[{"addedAt":null,"album":null,"albumArtist":null,"artists":[],"compilation":null,"coverKey":null,"discNo":null,"durationMs":300,"format":{"bitDepth":null,"bitrateKbps":null,"channels":null,"codec":"flac","sampleRateHz":null},"gain":{"albumDb":null,"albumPeak":null,"trackDb":null,"trackPeak":null},"genres":[],"item":"item","lastPlayedAt":null,"liked":null,"mbidAlbum":null,"mbidRecording":null,"modifiedAt":null,"path":null,"playCount":null,"rating":null,"sizeBytes":null,"title":"title","trackNo":null,"year":null}]}
+],
+"SyncCursor": [
+"42"
+],
+"RemoteTrack": [
+{"addedAt":1766500000004,"album":"album","albumArtist":"albumArtist","artists":["artists"],"compilation":true,"coverKey":"coverKey","discNo":60,"durationMs":900,"format":{"bitDepth":2,"bitrateKbps":400,"channels":3,"codec":"flac","sampleRateHz":100},"gain":{"albumDb":8.5,"albumPeak":9.5,"trackDb":6.5,"trackPeak":7.5},"genres":["genres"],"item":"item","lastPlayedAt":1766500000003,"liked":true,"mbidAlbum":"mbidAlbum","mbidRecording":"mbidRecording","modifiedAt":1766500000005,"path":"path","playCount":200,"rating":1,"sizeBytes":5000,"title":"title","trackNo":70,"year":80}
+],
+"StreamRequest": [
+{"accept":["flac"],"maxKbps":600,"startMs":700}
+],
+"StreamSource": [
+{"kind":"file","path":"path"},
+{"contentLength":8000,"expiresAt":1766500000009,"format":{"bitDepth":2,"bitrateKbps":400,"channels":3,"codec":"flac","sampleRateHz":100},"headers":[{"name":"name","value":"value"}],"kind":"http","supportsRange":true,"url":"url"},
+{"key":"key","kind":"blob"}
+],
+"Header": [
+{"name":"name","value":"value"}
+],
+"PlaybackReport": [
+{"item":"item","positionMs":500,"rate":7.5,"startedAt":1766500000006,"state":"started"}
+],
+"ReportState": [
+"started",
+"progress",
+"paused",
+"stopped",
+"scrobble"
+],
+"RemotePlaylist": [
+{"items":["items"],"key":"key","name":"name","revision":"revision","writable":true}
+],
+"PlaylistWrite": [
+{"items":["items"],"kind":"create","name":"name"},
+{"base":"base","items":["items"],"key":"key","kind":"replace"},
+{"base":"base","key":"key","kind":"rename","name":"name"},
+{"base":"base","key":"key","kind":"delete"}
+],
+"SimilarItem": [
+{"item":"item","score":8.5}
+],
+"Capabilities": [
+41
+]
+}
