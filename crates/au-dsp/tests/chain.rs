@@ -316,7 +316,7 @@ fn mono_and_balance() {
     let center = render_stereo(&full, 0.2, 0.6);
     assert!(
         center
-            .chunks_exact(2)
+            .as_chunks::<2>().0.iter()
             .all(|frame| (frame[0] - 0.2).abs() < 1e-6 && (frame[1] - 0.6).abs() < 1e-6)
     );
 
@@ -330,7 +330,7 @@ fn mono_and_balance() {
     );
     assert!(
         right
-            .chunks_exact(2)
+            .as_chunks::<2>().0.iter()
             .all(|frame| frame[0].abs() < 1e-6 && (frame[1] - 0.6).abs() < 1e-6)
     );
 
@@ -343,7 +343,7 @@ fn mono_and_balance() {
         0.6,
     );
     assert!(
-        left.chunks_exact(2)
+        left.as_chunks::<2>().0.iter()
             .all(|frame| (frame[0] - 0.2).abs() < 1e-6 && frame[1].abs() < 1e-6)
     );
 
@@ -356,7 +356,7 @@ fn mono_and_balance() {
         0.2,
     );
     assert!(
-        mono.chunks_exact(2)
+        mono.as_chunks::<2>().0.iter()
             .all(|frame| (frame[0] - 0.4).abs() < 1e-6 && (frame[1] - 0.4).abs() < 1e-6)
     );
 
@@ -372,7 +372,7 @@ fn mono_and_balance() {
     );
     assert!(
         mono_right
-            .chunks_exact(2)
+            .as_chunks::<2>().0.iter()
             .all(|frame| (frame[0] - 0.2).abs() < 1e-6 && (frame[1] - 0.4).abs() < 1e-6)
     );
 
