@@ -11,4 +11,5 @@ pub mod queues;
 pub mod search;
 pub mod settings;
 pub mod smart;
+pub mod sources;
 pub mod state;

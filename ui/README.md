@@ -53,8 +53,31 @@ impl Render for Queue {
 - **State lives in entities.** What is made in `render` is gone after the frame. Keep a `SliderState`, an `InputState` or a `ScrollHandle` in the view, and the `Subscription` to it as well: dropping it ends it.
 - **A family of letters that is not installed panics.** Use the family that is there. Ours comes with the kit and is set for everything.
 - **Sheets, dialogs, menus and notices** are drawn by the root of the window. `gpui_kit::open_window` adds it. A test that opens a window by itself wraps its view in `Root::new(view, window, cx)`.
-- **Icons** are `IconName` of the kit, which is all of Lucide. The app registers `gpui_kit::assets::AllAssets`. In the browser they are fetched from our own server.
+- **Icons** come from `au_ui_kit::Assets`. The app and every test window need it: `application().with_assets(au_ui_kit::Assets)`. See "Icons".
 - **In the browser** futures need not be `Send`, except in an `Asset`. There, wait for the engine in `cx.spawn` and hand over the result.
+
+## Icons
+
+The filled icons of the set Solar, in one colour: `au_ui_kit::IconName::MusicNote`, or `icon("music-note")` when the name comes from a layout. All names are in [icons/solar.txt](au-ui-kit/icons/solar.txt) and [own.txt](au-ui-kit/icons/own.txt). Never use `gpui_kit::assets::IconName`: those are thin outlines of another set.
+
+The same thing has the same icon everywhere:
+
+| For | Icon | For | Icon |
+|---|---|---|---|
+| Play, pause, stop | `Play`, `Pause`, `Stop` | Previous, next | `SkipPrevious`, `SkipNext` |
+| Shuffle, repeat, repeat one | `Shuffle`, `Repeat`, `RepeatOne` | Like | `Heart`, on or off by its colour |
+| Queue, playlists | `Playlist`, `Playlist2` | Play next, add to queue, add to playlist | `ListArrowUp`, `ListArrowDown`, `ListPlus` |
+| Lyrics | `ChatSquareQuote` | Search | `Search` |
+| Song, album, artist, artists | `MusicNote`, `Vinyl`, `UserSpeakRounded`, `UsersGroupRounded` | Library, folder | `MusicLibrary2`, `Folder` |
+| Lobby, widgets | `HomeSmile`, `Widget5` | Mixes | `StarsMinimalistic` |
+| Downloads, downloaded | `CloudDownload`, `CheckCircle` | Sources: server, this computer | `Server`, `Monitor` |
+| Output, headphones, cast | `Speaker`, `HeadphonesRound`, `Screencast` | Volume, quiet, muted | `VolumeLoud`, `VolumeSmall`, `VolumeCross` |
+| Sound and equaliser, visualiser | `Tuning3`, `Soundwave` | Statistics, recent | `Chart2`, `History` |
+| Settings, edit, more | `Settings`, `Pen`, `MenuDots` | Add, remove, close, done | `Add`, `Minus`, `Close`, `Check` |
+| Bin, copy, share, link | `TrashBinTrash`, `Copy`, `Share`, `Link` | Back, open, unfold | `ArrowLeft`, `AltArrowRight`, `AltArrowDown` |
+| Help, warning, failure | `InfoCircle`, `DangerTriangle`, `DangerCircle` | Sleep timer, bookmark, stars | `AlarmSleep`, `Bookmark`, `Star` |
+
+Nothing fits, or it is hard to read at 16 px? Draw one in the same manner (24 × 24, filled or lines of 2.5, round ends) into `own.txt` and add it here.
 
 ## Tests
 

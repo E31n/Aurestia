@@ -25,7 +25,7 @@ The core turns either into a **frame**: the finished tree with real values. GPUI
       { "kind": "row", "gap": 1, "press": { "name": "queue.play", "args": { "playlist": "{config.playlist}", "start": "{index}" } }, "children": [
         { "kind": "cover", "of": "{item.cover}", "size": 4 },
         { "kind": "text", "value": "{item.title}", "role": "body", "lines": 1, "grow": 1 },
-        { "kind": "icon", "name": "audio-lines", "if": "item.track == playing.track" } ] },
+        { "kind": "icon", "name": "soundwave", "if": "item.track == playing.track" } ] },
       "empty": { "kind": "text", "value": "Pick a playlist in this tile's settings", "role": "body" } } ] } }
 ```
 
@@ -69,6 +69,8 @@ Items have `id`, `title`, `name`, `artist`, `album`, `cover`, `count`, `duration
 
 - `{path}` anywhere in a string. A string that is only `{path}` keeps its type, so `"limit": "{config.rows}"` is a number and `"in": "{songs}"` a list.
 - `{path|filter}` formats: `time`, `hours`, `number`, `percent`, `clock`, `date`, `ago`, `upper`, `round`, `or:<text>`, `plural:<one>,<many>`. Several filters run from left to right.
+- `time` takes seconds (`2:41`), `hours` minutes (`2 h 30 min`), `percent` 0 to 1, and `clock`, `date` and `ago` milliseconds since 1970, shown as the clock on the wall has it. So `playing.position`, `duration` and `left` are in seconds. Text that is no number passes through as it is. `{{` and `}}` give braces.
+- A missing value is not equal to a number, `true` or `false`, and counts as empty text beside a text. A list shows at most 200 entries.
 - A missing value is empty text. Nothing in a widget can make a tile fail.
 - `"if"` hides a block: `"playing.active"`, `"!lyrics.line"`, `"queue.left > 0"`, `"item.track == playing.track"`. One comparison (`==`, `!=`, `>`, `>=`, `<`, `<=`) of a path with a path, a number, `true`, `false` or a `'text'`.
 - `each` repeats `show` for every entry of a list, with `item` and `index`; `empty` is shown when there is none.
@@ -114,7 +116,7 @@ Any app feature can be put on a tap, a double tap, a long press or the scroll wh
 | `text` | `value`, `role` (`display`, `title`, `body`, `label`, `mono`, `numeral`), `color`, `align`, `lines`, `scale` |
 | `cover` | `of`, `size` |
 | `picture` | `art`: a file of the widget, a link, or a setting of kind `picture`; `fit` |
-| `icon` | `name`, `size`, `color` |
+| `icon` | `name` (one of [the app's icons](10-ui.md#icons)), `size`, `color` |
 | `emblem` | `size`: the moving sign of the widget this frame belongs to, from the skin or the widget itself. In a preview: of the manifest being edited |
 | `bar`, `ring` | `value` 0 to 1, `color`, `track`; `ring` also `size`, `width`, `children` in its middle |
 | `chart` | `values`, `style` (`bars`, `line`, `heat`), `color` |

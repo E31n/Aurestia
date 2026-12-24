@@ -2,9 +2,11 @@
 #![cfg(test)]
 
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use au_audio::decode::{ByteSource, Decoded, Decoder};
-use au_contracts::error::ErrorCode;
+use au_audio::decode::{ByteSource, Decoded, Decoder, is_not_yet};
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::model::{AudioFormat, Codec};
 use au_testkit::audio_files::{fixture, sine};
 
@@ -216,4 +218,92 @@ fn unsupported_is_named() {
         "error names HE-AAC: {}",
         error.message
     );
+}
+
+/// A stream of which the beginning and the end have arrived, and the middle not before `whole` says so.
+struct Arriving {
+    bytes: Cursor<&'static [u8]>,
+    whole: Arc<AtomicBool>,
+    broken: bool,
+}
+
+impl Read for Arriving {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let (at, len) = (self.bytes.position() as usize, self.bytes.get_ref().len());
+        let missing = len / 2..len / 10 * 9;
+        let some = match at {
+            _ if self.whole.load(Ordering::Relaxed) => buffer.len(),
+            at if at < missing.start => buffer.len().min(missing.start - at),
+            at if at >= missing.end => buffer.len(),
+            _ if self.broken => {
+                return Err(io::Error::other(CoreError::new(
+                    ErrorCode::Offline,
+                    "the server is gone",
+                )));
+            }
+            _ => return Err(io::ErrorKind::WouldBlock.into()),
+        };
+        self.bytes.read(&mut buffer[..some])
+    }
+}
+
+impl Seek for Arriving {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        self.bytes.seek(to)
+    }
+}
+
+impl ByteSource for Arriving {
+    fn len(&self) -> Option<u64> {
+        Some(self.bytes.get_ref().len() as u64)
+    }
+
+    fn is_live(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn a_late_stream_goes_on_at_the_same_frame() {
+    // The fixtures in Ogg are too small for this: when such a file is opened, its last 64 KiB are read too.
+    for (name, codec) in [("sine-1.flac", Codec::Flac), ("hires.flac", Codec::Flac)] {
+        let file: &'static [u8] = Box::leak(std::fs::read(fixture(name)).unwrap().into_boxed_slice());
+        let whole = decode_all(&mut open_fixture(name, hint(codec)));
+        let whole_stream = Arc::new(AtomicBool::new(false));
+        let open = |broken| {
+            let bytes = Cursor::new(file);
+            let whole = whole_stream.clone();
+            Decoder::open(Box::new(Arriving { bytes, whole, broken }), hint(codec))
+                .unwrap_or_else(|error| panic!("{name}: {error}"))
+        };
+        let run = |decoder: &mut Decoder, samples: &mut Vec<f32>| loop {
+            match decoder.next(samples) {
+                Ok(Decoded::Frames(_)) => {}
+                Ok(Decoded::End) => break None,
+                Err(error) => break Some(error),
+            }
+        };
+        let mut decoder = open(false);
+        let mut samples = Vec::new();
+        let late = run(&mut decoder, &mut samples).expect("half of the file is missing");
+        assert!(is_not_yet(&late), "{name}: {late:?}");
+        assert!(!samples.is_empty() && samples.len() < whole.len(), "{name}");
+
+        whole_stream.store(true, Ordering::Relaxed);
+        let channels = usize::from(decoder.format().channels.unwrap());
+        decoder.seek_frame((samples.len() / channels) as u64).unwrap();
+        assert_eq!(run(&mut decoder, &mut samples), None, "{name}");
+        assert_eq!(samples.len(), whole.len(), "{name}");
+        let worst = samples
+            .iter()
+            .zip(&whole)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f32::max);
+        assert!(worst < 1e-4, "{name}: {worst}");
+
+        // What a stream says about itself comes out as it is.
+        whole_stream.store(false, Ordering::Relaxed);
+        let error = run(&mut open(true), &mut Vec::new()).expect("it breaks off");
+        assert_eq!(error.code, ErrorCode::Offline, "{name}");
+    }
 }

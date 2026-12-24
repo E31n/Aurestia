@@ -21,6 +21,8 @@ pub(crate) struct AtomicStats {
     frames_filled: AtomicUsize,
     underruns: AtomicUsize,
     underrun_frames: AtomicUsize,
+    /// From the ring to the ear.
+    delay_frames: AtomicUsize,
 }
 
 impl AtomicStats {
@@ -32,6 +34,15 @@ impl AtomicStats {
             underruns: self.underruns.load(Ordering::Relaxed) as u64,
             underrun_frames: self.underrun_frames.load(Ordering::Relaxed) as u64,
         }
+    }
+
+    pub(crate) fn delay_frames(&self) -> usize {
+        self.delay_frames.load(Ordering::Relaxed)
+    }
+
+    #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+    pub(crate) fn set_delay_frames(&self, frames: usize) {
+        self.delay_frames.store(frames, Ordering::Relaxed);
     }
 
     fn record(&self, requested: usize, filled: usize) {
@@ -61,6 +72,8 @@ pub(crate) struct DeviceConsumer {
     channels: usize,
     fade_frames: usize,
     fade_in_remaining: usize,
+    /// The end of what was dropped. It fades out while the new fades in.
+    old: Vec<f32>,
     stats: Arc<AtomicStats>,
 }
 
@@ -72,6 +85,7 @@ impl DeviceConsumer {
             channels,
             fade_frames,
             fade_in_remaining: 0,
+            old: vec![0.0; fade_frames * channels],
             stats,
         }
     }
@@ -88,11 +102,23 @@ impl DeviceConsumer {
             return;
         }
 
-        let read = ring.read_index();
+        let (heard, read) = ring.places();
+        let fade_frames = self.fade_frames.max(1);
+        if read != heard {
+            let left = read.wrapping_sub(heard);
+            let gain = 1.0 - self.fade_in_remaining as f32 / fade_frames as f32;
+            for (index, old) in self.old.iter_mut().enumerate() {
+                *old = if index < left {
+                    ring.sample(heard.wrapping_add(index)) * gain
+                } else {
+                    0.0
+                };
+            }
+            self.fade_in_remaining = fade_frames;
+        }
         let available_frames = ring.available_from(read) / channels;
         let take = available_frames.min(frames);
         let underrun = take < frames;
-        let fade_frames = self.fade_frames.max(1);
         let fade_out_frames = take.clamp(1, fade_frames);
         let fade_start = take.saturating_sub(fade_out_frames);
         let mut fade_remaining = self.fade_in_remaining;
@@ -100,11 +126,14 @@ impl DeviceConsumer {
         for (frame_index, frame) in out.chunks_exact_mut(channels).enumerate() {
             if frame_index < take {
                 let mut gain = 1.0f32;
+                let mut old = None;
                 if fade_remaining > 0 {
                     let progressed = fade_frames - fade_remaining;
                     gain = (progressed as f32 / fade_frames as f32).clamp(0.0, 1.0);
+                    old = self.old.get(progressed * channels..);
                     fade_remaining -= 1;
                 }
+                let old_gain = 1.0 - gain;
                 if underrun && frame_index >= fade_start {
                     let step = (frame_index - fade_start + 1) as f32 / fade_out_frames as f32;
                     gain *= (1.0 - step).clamp(0.0, 1.0);
@@ -113,7 +142,8 @@ impl DeviceConsumer {
                 for (channel, cell) in frame.iter_mut().enumerate() {
                     let raw = ring.sample(base.wrapping_add(channel));
                     let clean = if raw.is_finite() { raw } else { 0.0 };
-                    *cell = S::from_f32(clean * gain);
+                    let old = old.and_then(|old| old.get(channel)).map_or(0.0, |old| old * old_gain);
+                    *cell = S::from_f32(clean * gain + old);
                 }
             } else {
                 for cell in frame.iter_mut() {
@@ -129,6 +159,7 @@ impl DeviceConsumer {
         ring.commit_read(read.wrapping_add(consumed));
         if underrun {
             self.fade_in_remaining = fade_frames;
+            self.old.fill(0.0);
         } else {
             self.fade_in_remaining = fade_remaining;
         }
