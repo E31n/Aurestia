@@ -5,7 +5,7 @@
   python plan/tools/plan.py claim ID --owner O --env E        lock a task through tri
   python plan/tools/plan.py brief ID [--review] [-o FILE]     one self-contained brief for the builder, or for a reviewer
   python plan/tools/plan.py verify ID                         did task/ID change only its own files?
-  python plan/tools/plan.py done ID [--approved-by NAME]      release a merged task
+  python plan/tools/plan.py done ID COMMIT [--approved-by NAME]   release a task whose approved commit is merged
   python plan/tools/plan.py drop ID --reason WHY              release without finishing
   python plan/tools/plan.py check                             validate cards, graph, coverage, links
   python plan/tools/plan.py index                             rewrite plan/TASKS.md
@@ -307,16 +307,12 @@ def has_branch(repo: Path, tid: str) -> bool:
     return bool(git("rev-parse", "--verify", "--quiet", f"refs/heads/task/{tid}", cwd=repo, ok=False))
 
 
-def merged(repo: Path, tid: str) -> str | None:
-    """The commit of task/<ID> that `merge(<ID>): …` brought into develop. The branch may have moved on since."""
-    log = git("log", BRANCH, "--merges", "--format=%P%x09%s", cwd=repo, ok=False)
-    for parents, _, subject in (line.partition("\t") for line in log.splitlines()):
-        if not subject.startswith(f"merge({tid})"):
-            continue
-        commit = parents.split()[1]
-        if not has_branch(repo, tid) or subprocess.run(["git", "merge-base", "--is-ancestor", commit, f"task/{tid}"], cwd=repo).returncode == 0:
-            return commit
-    return None
+def merged(repo: Path, tid: str, commit: str) -> bool:
+    """Did a `merge(<ID>): …` on develop itself bring in exactly this commit?"""
+    full = git("rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}", cwd=repo, ok=False).strip()
+    log = git("log", BRANCH, "--first-parent", "--merges", "--format=%P%x09%s", cwd=repo, ok=False)
+    merges = (line.partition("\t") for line in log.splitlines())
+    return bool(full) and any(subject.startswith(f"merge({tid}): ") and parents.split()[1:] == [full] for parents, _, subject in merges)
 
 
 def left_behind(repo: Path, tid: str, commit: str) -> list[str]:
@@ -404,13 +400,12 @@ def run(args: argparse.Namespace, plan: Plan) -> int:
         print(f"ok: task/{t.id} changes only its own files")
         return 0
     if args.cmd == "done":
-        commit = merged(repo, t.id)
-        if not commit:
-            raise PlanError(f"task/{t.id} is not merged into {BRANCH}. Merge with: git merge --no-ff <approved commit> -m \"merge({t.id}): {t.title}\"")
+        if not merged(repo, t.id, args.commit):
+            raise PlanError(f"{args.commit} is not merged into {BRANCH} as {t.id}. Merge with: git merge --no-ff {args.commit} -m \"merge({t.id}): {t.title}\"")
         if t.gate == "owner" and not args.approved_by:
             raise PlanError(f"{t.id} needs the owner's approval: add --approved-by <name> once they said yes")
         reason = f"merged, approved by {args.approved_by}" if args.approved_by else "merged"
-        if late := left_behind(repo, t.id, commit):
+        if late := left_behind(repo, t.id, args.commit):
             print(f"note: task/{t.id} has commits after the merged one. Nobody approved them and they are not in {BRANCH}:", *late, sep="\n  ")
     else:
         reason = f"dropped: {args.reason}"
@@ -439,6 +434,7 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
             p.add_argument("-o", "--output")
             p.add_argument("--review", action="store_true")
         if name == "done":
+            p.add_argument("commit", help="the commit with the approvals")
             p.add_argument("--approved-by")
         if name == "drop":
             p.add_argument("--reason", required=True)
