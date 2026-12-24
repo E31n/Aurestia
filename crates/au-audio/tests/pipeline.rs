@@ -16,7 +16,7 @@ use au_contracts::model::{AudioFormat, Codec, ReplayGain, Trim};
 use au_contracts::provider::StreamSource;
 use au_contracts::rt::{BoxFut, Runtime};
 use au_dsp::chain::{LengthNode, Moved};
-use au_testkit::audio_files::{fixture, wav};
+use au_testkit::audio_files::{fixture, sine, wav};
 use au_testkit::{FakeEars, FakeRuntime};
 use tokio::sync::watch;
 
@@ -98,6 +98,7 @@ fn gapless_through_the_pipeline() {
     assert!(rig.after(1_500).contains(&AudioEvent::Ended { token: PlayToken(2), heard_ms: 1_500 }));
     let output = rig.device.recorded();
     matches_pcm(&output[..144_000], &[reference(1), reference(2)].concat());
+    matches_pcm(&output[..144_000], &sine(440.0, 3.0, 48_000));
     assert_eq!(rig.device.underruns(), 0);
 }
 
@@ -473,15 +474,16 @@ impl LengthNode for Delayed {
     fn configure(&mut self, _: &DspSettings, _: u32, _: usize) {}
 
     fn process(&mut self, input: &[f32], output: &mut [f32]) -> Moved {
-        let mut moved = Moved::default();
-        for (&frame, out) in input.as_chunks::<2>().0.iter().zip(output.as_chunks_mut::<2>().0) {
+        let out = output.as_chunks_mut::<2>().0;
+        let used = (input.len() / 2).min(out.len());
+        let mut made = 0;
+        for &frame in &input.as_chunks::<2>().0[..used] {
             if let Some(previous) = self.0.replace(frame) {
-                *out = previous;
-                moved.made += 1;
+                out[made] = previous;
+                made += 1;
             }
-            moved.used += 1;
         }
-        moved
+        Moved { used, made }
     }
 
     fn finish(&mut self, output: &mut [f32]) -> usize {
@@ -581,4 +583,31 @@ fn the_first_song_can_choose_the_output_rate() {
     assert!(device.recorded().len() >= 2 * 9_600);
     clock.advance_ms(400);
     assert!(ears.take().contains(&AudioEvent::Ended { token: PlayToken(1), heard_ms: 500 }));
+}
+
+struct SlowOpen(Arc<dyn Runtime>);
+
+impl ByteOpener for SlowOpen {
+    fn open(&self, source: StreamSource) -> BoxFut<'static, Result<Opened, CoreError>> {
+        let delay = self.0.sleep_ms(100);
+        Box::pin(async move {
+            delay.await;
+            Files.open(source).await
+        })
+    }
+}
+
+#[test]
+fn waiting_for_an_open_does_not_block_a_new_seek() {
+    let rig = Rig::with(|rt, sink| RustAudio::new(rt.clone(), sink, Arc::new(SlowOpen(rt))));
+    rig.audio.load(song(1), 0, true);
+    let early = rig.after(50);
+    assert_eq!(early, vec![AudioEvent::Waiting { token: PlayToken(1), on: true }]);
+    rig.audio.seek(PlayToken(1), 400, 1);
+    let events = rig.after(350);
+    assert!(events.contains(&AudioEvent::Waiting { token: PlayToken(1), on: false }));
+    assert!(events.contains(&AudioEvent::Position {
+        token: PlayToken(1), seq: 1, ms: 650, at_mono_ms: 350, heard_ms: 250,
+    }));
+    matches_pcm(&rig.device.recorded()[..4_800], &reference(1)[400 * 48..500 * 48]);
 }

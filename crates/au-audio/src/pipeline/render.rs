@@ -129,7 +129,6 @@ impl Pipeline {
         let sample_rate = self.info.sample_rate_hz;
         let fade = matches!(self.mode, Mode::Fade);
         let total = frames(30, sample_rate).max(1) as f32;
-        let overlay = self.sounds.busy();
         let start = self.clock.given;
         self.chain.process_with(Block { samples, channels: 2, sample_rate }, |block| {
             if fade {
@@ -140,10 +139,13 @@ impl Pipeline {
                     self.fade_left -= 1;
                 }
             }
-            // Capture the music before a short effect is mixed in. With no overlay we can take
-            // the actual device samples, including volume and limiting, below.
-            if overlay && run.is_some() {
-                self.tap.write(start, block.samples);
+            // Keep the volume ramp and limiter history of the music independent of short sounds.
+            // Even the release of a loud effect must not change what the visualiser sees.
+            let dry = &mut self.dry[..2 * n];
+            dry.copy_from_slice(block.samples);
+            self.monitor.process(Block { samples: dry, channels: 2, sample_rate });
+            if run.is_some() {
+                self.tap.write(start, dry);
             }
             self.sounds.mix(block);
         });
@@ -151,9 +153,6 @@ impl Pipeline {
             self.mode = Mode::Idle;
         }
         if let Some(run) = run {
-            if !overlay {
-                self.tap.write(start, samples);
-            }
             self.clock.music(run);
         }
     }

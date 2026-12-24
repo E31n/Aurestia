@@ -33,6 +33,7 @@ pub(super) struct Control {
     cursor: Option<Cursor>,
     range: Option<Span>,
     playing: bool,
+    opening_wait: bool,
     pause_at: Option<u64>,
     position_at: u64,
 }
@@ -55,6 +56,7 @@ impl Control {
             cursor: None,
             range: None,
             playing: false,
+            opening_wait: false,
             pause_at: None,
             position_at: 0,
         }
@@ -84,15 +86,23 @@ impl Control {
                 Wake::Stream(token, Err(error)) => self.failed(token, error),
                 Wake::Change(Err(broadcast::error::RecvError::Closed)) => watching = false,
                 Wake::Change(change) => self.device_change(change.unwrap_or(DeviceChange::Changed), now),
-                Wake::Tick => {}
+                Wake::Tick => {
+                    if self.playing && self.cursor.is_none() && !self.opening_wait && let Some(song) = &self.current {
+                        self.opening_wait = true;
+                        self.emit(AudioEvent::Waiting { token: song.item.token, on: true });
+                    }
+                }
             }
             self.maintain(now);
         }
     }
 
     fn delay(&self, now: u64) -> u64 {
-        if self.playing || self.sounds.busy() {
+        if self.playing {
             return 10.min(self.position_at.saturating_sub(now).max(1));
+        }
+        if self.sounds.busy() {
+            return 10;
         }
         if let Some(at) = self.pause_at && self.output.running() {
             let elapsed = now.saturating_sub(at);
@@ -173,20 +183,20 @@ impl Control {
             Command::Dsp(dsp) => self.output.pipeline().configure(dsp),
             Command::Ambient(layers) => self.output.pipeline().ambient(layers),
             Command::Sound(path, volume) => self.sounds.play(path, volume),
-            Command::Output(wish) => {
-                if self.output.wish != wish {
-                    self.output.wish = wish;
-                    self.output.stop();
-                    if self.playing && self.cursor.is_some() {
-                        self.begin();
-                    }
+            Command::Output(wish) if self.output.wish != wish => {
+                self.output.wish = wish;
+                self.output.stop();
+                if self.playing && self.cursor.is_some() {
+                    self.begin();
                 }
             }
+            Command::Output(_) => {}
         }
     }
 
     fn clear(&mut self) {
         self.playing = false;
+        self.opening_wait = false;
         self.pause_at = None;
         self.range = None;
         self.current = None;
@@ -250,6 +260,12 @@ impl Control {
         if let Some(cursor) = self.cursor {
             self.rebuild(mode);
             self.emit(AudioEvent::Paused { token: cursor.token });
+        } else if let Some(song) = &self.current {
+            let token = song.item.token;
+            if std::mem::take(&mut self.opening_wait) {
+                self.emit(AudioEvent::Waiting { token, on: false });
+            }
+            self.emit(AudioEvent::Paused { token });
         }
     }
 
@@ -308,6 +324,9 @@ impl Control {
         let mut pipe = self.output.pipeline();
         pipe.reset(info, self.cursor, mode, self.current.as_ref().map(|s| &s.item), self.next.as_ref().map(|s| &s.item));
         if let Some((token, batch)) = initial {
+            if std::mem::take(&mut self.opening_wait) {
+                pipe.waiting_for_first_frame();
+            }
             pipe.feed(token, batch);
         }
     }

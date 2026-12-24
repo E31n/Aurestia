@@ -65,6 +65,8 @@ pub(crate) struct Pipeline {
     gate: Stage,
     stretch: Stage,
     chain: Chain,
+    monitor: Chain,
+    dry: Vec<f32>,
     settings: DspSettings,
     ambient: Vec<AmbientLayer>,
     track: Option<Track>,
@@ -91,6 +93,8 @@ impl Pipeline {
             gate: Stage::new(gate),
             stretch: Stage::new(stretch),
             chain: Chain::new(&settings, info.sample_rate_hz, 2),
+            monitor: Chain::new(&DspSettings::default(), info.sample_rate_hz, 2),
+            dry: vec![0.0; 4_096],
             settings,
             ambient: Vec::new(),
             track: None,
@@ -105,6 +109,7 @@ impl Pipeline {
         self.gate.configure(&settings, self.info.sample_rate_hz);
         self.stretch.configure(&settings, self.info.sample_rate_hz);
         self.chain.update(&settings);
+        self.monitor.update(&monitor_settings(&settings));
         self.settings = settings;
     }
 
@@ -138,8 +143,10 @@ impl Pipeline {
         self.stretch.configure(&self.settings, rate);
         if self.info.sample_rate_hz != rate {
             self.chain = Chain::new(&self.settings, rate, 2);
+            self.monitor = Chain::new(&monitor_settings(&self.settings), rate, 2);
         } else {
             self.chain.reset();
+            self.monitor.reset();
         }
         self.chain.set_ambient(&self.ambient);
         self.info = info;
@@ -154,6 +161,10 @@ impl Pipeline {
         }
         self.next = next.map(|item| Input::new(item, same));
         self.joined || self.draining
+    }
+
+    pub fn waiting_for_first_frame(&mut self) {
+        self.clock.waiting = true;
     }
 
     pub fn promote(&mut self) {
@@ -179,4 +190,9 @@ impl Pipeline {
         let events = self.clock.sync(now, self.info.sample_rate_hz, &self.tap);
         (self.clock.cursor, events, self.changed)
     }
+}
+
+// The music reaching process_with already contains every effect except volume and limiting.
+fn monitor_settings(settings: &DspSettings) -> DspSettings {
+    DspSettings { muted: settings.muted, volume: settings.volume, ..Default::default() }
 }

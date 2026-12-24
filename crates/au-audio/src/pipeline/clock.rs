@@ -56,7 +56,7 @@ pub(super) struct Clock {
     ahead: u64,
     at: u64,
     silence: Option<Silence>,
-    waiting: bool,
+    pub waiting: bool,
     tap_from: Option<u64>,
 }
 
