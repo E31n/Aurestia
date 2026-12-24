@@ -3,7 +3,7 @@ name: TRI Validate
 on:
   pull_request:
   push:
-    branches: [main, master]
+    branches: [critical]
 
 permissions:
   contents: read

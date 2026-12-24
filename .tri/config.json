@@ -3,10 +3,9 @@
   "templateVersion": "1.0.0",
   "stateBranch": "tri/state",
   "protectedBranches": [
-    "main",
-    "master"
+    "critical"
   ],
-  "maxConcurrentWorkers": 3,
+  "maxConcurrentWorkers": 2,
   "requireArchitectureReview": true,
   "requireIndependentReview": true,
   "requireHumanMergeApproval": true,
