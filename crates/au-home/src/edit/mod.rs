@@ -366,10 +366,7 @@ impl Span {
     }
 
     fn finite(self) -> bool {
-        self.start.is_finite()
-            && self.size.is_finite()
-            && self.cross_start.is_finite()
-            && self.cross_size.is_finite()
+        self.start.is_finite() && self.size.is_finite() && self.cross_start.is_finite() && self.cross_size.is_finite()
     }
 }
 

@@ -71,9 +71,7 @@ pub struct Fixed {
 /// Reads a lobby as far as this app understands it, then fixes what it can.
 pub fn open(value: Value) -> Result<Opened, CoreError> {
     let (doc, mut notes) = read_tolerant::<HomeDoc>(value);
-    let mut doc = doc.ok_or_else(|| {
-        CoreError::new(ErrorCode::InvalidInput, "the document is not a readable lobby")
-    })?;
+    let mut doc = doc.ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "the document is not a readable lobby"))?;
     let newer = doc.schema > HomeDoc::SCHEMA;
     migrate(&mut doc);
     let fixed = validate(&doc);
@@ -225,9 +223,7 @@ fn check_tile_rect(tile: &mut Tile, kind: LayoutKind, path: &str, notes: &mut Ve
         note(
             notes,
             format!("{path}.rect"),
-            format!(
-                "the rectangle was clamped inside the canvas, at least {MIN_TILE_W} × {MIN_TILE_H} units"
-            ),
+            format!("the rectangle was clamped inside the canvas, at least {MIN_TILE_W} × {MIN_TILE_H} units"),
         );
     }
 }
@@ -276,14 +272,7 @@ fn check_tile_style(tile: &mut Tile, path: &str, notes: &mut Vec<Problem>) {
     );
 }
 
-fn check_style_value(
-    field: &mut Option<f32>,
-    low: f32,
-    high: f32,
-    path: String,
-    name: &str,
-    notes: &mut Vec<Problem>,
-) {
+fn check_style_value(field: &mut Option<f32>, low: f32, high: f32, path: String, name: &str, notes: &mut Vec<Problem>) {
     let Some(value) = *field else { return };
     let fixed = finite_or(value, low).clamp(low, high);
     if fixed != value {

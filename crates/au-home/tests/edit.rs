@@ -615,10 +615,7 @@ fn snap_to_grid_neighbours_and_equal_gaps() {
 #[test]
 fn place_free_avoids_existing_tiles() {
     let empty = layout(Vec::new());
-    assert_eq!(
-        place_free(&empty, Size { w: 10.0, h: 8.0 }),
-        Point { x: 2.0, y: 2.0 }
-    );
+    assert_eq!(place_free(&empty, Size { w: 10.0, h: 8.0 }), Point { x: 2.0, y: 2.0 });
     let busy = layout(vec![
         tile("a", [2.0, 2.0, 40.0, 20.0]),
         tile("b", [2.0, 22.0, 40.0, 20.0]),
@@ -866,8 +863,5 @@ fn style_overrides_survive_a_skin_change() {
     let tile = &changed.layouts.landscape.tiles[0];
     assert_eq!(tile.style, style, "every style override stays on the tile");
     assert_eq!(tile.config, json!({ "playlist": "late-night" }));
-    assert_eq!(
-        tile.actions.tap.as_ref().expect("the action stays").name,
-        "app.open"
-    );
+    assert_eq!(tile.actions.tap.as_ref().expect("the action stays").name, "app.open");
 }

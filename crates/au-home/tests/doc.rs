@@ -52,8 +52,24 @@ fn out_of_range_is_clamped_and_noted() {
     assert!(opened.copy_on_edit, "fixing the document keeps the original JSON");
 
     let landscape = &opened.doc.layouts.landscape.tiles;
-    assert_eq!(landscape[0].rect, Rect { x: 0.0, y: 0.0, w: 6.0, h: 90.0 });
-    assert_eq!(landscape[1].rect, Rect { x: 140.0, y: 70.0, w: 20.0, h: 20.0 });
+    assert_eq!(
+        landscape[0].rect,
+        Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 6.0,
+            h: 90.0
+        }
+    );
+    assert_eq!(
+        landscape[1].rect,
+        Rect {
+            x: 140.0,
+            y: 70.0,
+            w: 20.0,
+            h: 20.0
+        }
+    );
     assert_eq!(landscape[0].style.opacity, Some(1.0));
     assert_eq!(landscape[0].style.text_scale, Some(0.5));
     assert_eq!(landscape[0].style.corner_size, Some(0.0));
@@ -64,7 +80,15 @@ fn out_of_range_is_clamped_and_noted() {
     assert_eq!(landscape[1].style.pad, Some(0.0));
 
     let portrait = &opened.doc.layouts.portrait.tiles;
-    assert_eq!(portrait[0].rect, Rect { x: 80.0, y: 150.0, w: 6.0, h: 5.0 });
+    assert_eq!(
+        portrait[0].rect,
+        Rect {
+            x: 80.0,
+            y: 150.0,
+            w: 6.0,
+            h: 5.0
+        }
+    );
 
     assert_close(opened.doc.scene.focal.x, 0.0, "focal x");
     assert_close(opened.doc.scene.focal.y, 1.0, "focal y");
@@ -93,7 +117,11 @@ fn out_of_range_is_clamped_and_noted() {
     }
 
     let again = validate(&opened.doc);
-    assert!(again.notes.is_empty(), "a checked document is already clean: {:#?}", again.notes);
+    assert!(
+        again.notes.is_empty(),
+        "a checked document is already clean: {:#?}",
+        again.notes
+    );
     assert_eq!(again.doc, opened.doc);
 }
 
@@ -114,7 +142,10 @@ fn unknown_widget_and_action_are_kept() {
     let reaction = &opened.doc.scene.reactions[0];
     assert_eq!(reaction.action.as_ref().expect("action stays").name, "sing.song");
     assert!(
-        opened.notes.iter().any(|note| note.path == "layouts.landscape.tiles[0].actions.tap"),
+        opened
+            .notes
+            .iter()
+            .any(|note| note.path == "layouts.landscape.tiles[0].actions.tap"),
         "the unknown action is named: {:#?}",
         opened.notes
     );
@@ -128,7 +159,10 @@ fn unknown_widget_and_action_are_kept() {
         "the note says which action is unknown"
     );
     assert!(
-        !opened.notes.iter().any(|note| note.path == "layouts.landscape.tiles[0].actions.hold"),
+        !opened
+            .notes
+            .iter()
+            .any(|note| note.path == "layouts.landscape.tiles[0].actions.hold"),
         "a known action is not noted"
     );
     assert!(opened.copy_on_edit, "a noted part keeps the original JSON");
@@ -170,7 +204,11 @@ fn newer_or_incomplete_is_never_written_over() {
     let golden = signal_lobby();
     let original = golden.clone();
     let opened = open(golden.clone()).expect("the reference lobby opens");
-    assert!(opened.notes.is_empty(), "the reference lobby is clean: {:#?}", opened.notes);
+    assert!(
+        opened.notes.is_empty(),
+        "the reference lobby is clean: {:#?}",
+        opened.notes
+    );
     assert!(!opened.copy_on_edit);
     assert_eq!(golden, original, "reading does not change the original JSON");
 
@@ -190,9 +228,15 @@ fn newer_or_incomplete_is_never_written_over() {
         .remove("rect");
     let incomplete_before = incomplete.clone();
     let opened = open(incomplete.clone()).expect("the readable rest opens");
-    assert!(opened.copy_on_edit, "a document with a part left out is copied before the first edit");
     assert!(
-        opened.notes.iter().any(|note| note.path == "layouts.landscape.tiles[3]"),
+        opened.copy_on_edit,
+        "a document with a part left out is copied before the first edit"
+    );
+    assert!(
+        opened
+            .notes
+            .iter()
+            .any(|note| note.path == "layouts.landscape.tiles[3]"),
         "the left-out tile is named: {:#?}",
         opened.notes
     );
@@ -232,9 +276,7 @@ fn reactions_are_checked() {
     hero_reactions[3] = json!({ "when": "hold", "action": "app.open" });
     hero_reactions[4] = json!({ "when": "hover", "action": "track.like" });
     hero_reactions[5]["say"] = json!("short");
-    let scene_reactions: Vec<Value> = (0..25)
-        .map(|_| json!({ "when": "song", "gesture": "nod" }))
-        .collect();
+    let scene_reactions: Vec<Value> = (0..25).map(|_| json!({ "when": "song", "gesture": "nod" })).collect();
     let value = json!({
         "scene": { "reactions": scene_reactions },
         "hero": { "art": { "kind": "builtin", "id": "muse-01" }, "reactions": hero_reactions }
@@ -282,7 +324,11 @@ fn reactions_are_checked() {
     );
 
     let again = validate(&fixed.doc);
-    assert!(again.notes.is_empty(), "a checked document is already clean: {:#?}", again.notes);
+    assert!(
+        again.notes.is_empty(),
+        "a checked document is already clean: {:#?}",
+        again.notes
+    );
     assert_eq!(again.doc, fixed.doc);
 }
 
