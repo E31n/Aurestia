@@ -23,6 +23,8 @@ _au_first() { # name and value of the user's setting, then defaults: the first f
   for dir in "$@"; do [ -d "$dir" ] && { echo "$dir"; return; }; done
 }
 
+_au_set() { if [ -n "$2" ]; then export "$1=$2"; else unset "$1"; fi; }
+
 _au_enter() {
   local jobs=4 tools='' arg common main dir free tool missing
   for arg in "$@"; do
@@ -37,21 +39,17 @@ _au_enter() {
   esac
   common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || { echo "enter.sh: run this inside the Aurestia checkout" >&2; return 1; }
   command -v cargo >/dev/null || { echo "enter.sh: cargo is not on PATH. Install Rust from https://rustup.rs" >&2; return 1; }
-  main="$(dirname "$common")"
+  main="$(cd "$(dirname "$common")" && pwd)" || return 1
 
   dir="${AU_TARGET_DIR:-$(dirname "$main")/au-target}"
   case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac
   export CARGO_TARGET_DIR="$dir"
   export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS="$jobs"
 
-  dir="$(_au_first ANDROID_HOME "$ANDROID_HOME" "$ANDROID_SDK_ROOT" "$HOME/Android/Sdk" "$HOME/Library/Android/sdk")"
-  [ -n "$dir" ] && export ANDROID_HOME="$dir"
-  if [ -z "$ANDROID_NDK_HOME" ] && [ -d "$ANDROID_HOME/ndk" ]; then
-    dir="$(ls "$ANDROID_HOME/ndk" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
-    [ -n "$dir" ] && export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$dir"
-  fi
-  dir="$(_au_first JAVA_HOME "$JAVA_HOME" "/Applications/Android Studio.app/Contents/jbr/Contents/Home" /opt/android-studio/jbr "$HOME/android-studio/jbr")"
-  [ -n "$dir" ] && export JAVA_HOME="$dir"
+  _au_set ANDROID_HOME "$(_au_first ANDROID_HOME "$ANDROID_HOME" "$ANDROID_SDK_ROOT" "$HOME/Android/Sdk" "$HOME/Library/Android/sdk")"
+  dir="$(ls "$ANDROID_HOME/ndk" 2>/dev/null | grep -E '^[0-9]+(\.[0-9]+)+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
+  _au_set ANDROID_NDK_HOME "$(_au_first ANDROID_NDK_HOME "$ANDROID_NDK_HOME" "${dir:+$ANDROID_HOME/ndk/$dir}")"
+  _au_set JAVA_HOME "$(_au_first JAVA_HOME "$JAVA_HOME" "/Applications/Android Studio.app/Contents/jbr/Contents/Home" /opt/android-studio/jbr "$HOME/android-studio/jbr")"
 
   if [ -n "$tools" ]; then
     rustup toolchain install || return 1 # what rust-toolchain.toml asks for
@@ -61,7 +59,10 @@ _au_enter() {
 
   mkdir -p "$CARGO_TARGET_DIR" || return 1
   free="$(df -Pk "$CARGO_TARGET_DIR" | awk 'NR == 2 { print int($4 / 1048576) }')"
-  [ "$free" -lt "${AU_MIN_FREE_GB:-5}" ] && echo "Warning: only $free GB free for the build output. CARGO_HOME and GRADLE_USER_HOME can move the downloads elsewhere." >&2
+  for dir in "$CARGO_TARGET_DIR" "${CARGO_HOME:-$HOME/.cargo}" "${GRADLE_USER_HOME:-$HOME/.gradle}"; do
+    [ -d "$dir" ] && df -Pk "$dir"
+  done | awk -v limit="${AU_MIN_FREE_GB:-5}" '$4 ~ /^[0-9]+$/ && $4 < limit * 1048576 && !seen[$6]++ {
+    printf "Warning: only %d GB free on %s. CARGO_HOME and GRADLE_USER_HOME can move downloads to another drive.\n", $4 / 1048576, $6 }' >&2
   missing="$(_au_missing | tr '\n' ' ')"
   echo "Aurestia builds into $CARGO_TARGET_DIR ($free GB free).${missing:+ Missing: ${missing}To install: . tools/enter.sh --tools}"
 }

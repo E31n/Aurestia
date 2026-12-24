@@ -5,7 +5,7 @@ Tests for tools/enter.ps1 and tools/enter.sh:
 Every case runs in a fresh PowerShell that looks like one started from Git Bash: no Visual Studio
 variables, and Git's own link.exe first on PATH. Without -Shell, both PowerShell versions are tested.
 #>
-param([string[]]$Only, [string[]]$Shell, [int]$AtOnce = 4)
+param([string[]]$Only, [string[]]$Shell, [int]$AtOnce = [Math]::Max(2, [Environment]::ProcessorCount / 2))
 $ErrorActionPreference = 'Stop'
 $root = (Get-Item -LiteralPath $PSScriptRoot).Parent.Parent.FullName
 
@@ -43,6 +43,26 @@ $cases.a_32_bit_developer_shell_becomes_64_bit = {
     & ./tools/enter.ps1 | Out-Null
     Assert ($env:LIB -match '\\x64' -and $env:LIB -notmatch '\\x86' -and $env:VSCMD_ARG_TGT_ARCH -eq 'x64') "LIB is $env:LIB"
 }
+$cases.half_prepared_shell_is_completed = {
+    $env:INCLUDE = $env:LIB = 'D:\left\over'      # some programs leave these behind without the rest of Visual Studio
+    & ./tools/enter.ps1 | Out-Null
+    Assert ((Get-Command link.exe).Source -match '\\VC\\Tools\\MSVC\\' -and $env:LIB -match '\\um\\x64') "LIB is $env:LIB"
+}
+$cases.failed_installs_stop = {
+    & ./tools/enter.ps1 | Out-Null
+    $fake = Join-Path $env:CARGO_TARGET_DIR "enter-fake-$PID"
+    New-Item -ItemType Directory -Force $fake | Out-Null
+    try {
+        $env:PATH = "$fake;$env:PATH"
+        Set-Content "$fake/cargo.cmd" "@if `"%2`"==`"--list`" exit /b 0`r`n@exit /b 7"
+        foreach ($code in 3, 0) {
+            Set-Content "$fake/rustup.cmd" "@exit /b $code"
+            $message = try { & ./tools/enter.ps1 -Tools | Out-Null; 'no error' } catch { "$_" }
+            $expected = if ($code) { 'Rust toolchain failed with code 3' } else { 'trunk failed with code 7' }
+            Assert ($message -match $expected) "expected '$expected', got '$message'"
+        }
+    } finally { Remove-Item -Recurse -Force $fake }
+}
 $cases.git_helpers_stay = {
     & ./tools/enter.ps1 | Out-Null
     Assert ([bool](Get-Command sh.exe -ErrorAction SilentlyContinue)) 'sh.exe is gone from PATH, git push needs it'
@@ -71,6 +91,9 @@ $cases.one_target_for_all_worktrees = {
     $env:AU_TARGET_DIR = Join-Path (Split-Path -Parent $main) 'elsewhere'
     & ./tools/enter.ps1 | Out-Null
     Assert ($env:CARGO_TARGET_DIR -eq $env:AU_TARGET_DIR) 'AU_TARGET_DIR is ignored'
+    $env:AU_TARGET_DIR = '\\server\share\target'
+    $said = & ./tools/enter.ps1
+    Assert ("$said" -match [regex]::Escape("into $env:AU_TARGET_DIR.")) "for a network folder it said: $said"
 }
 $cases.low_memory_and_back = {
     & ./tools/enter.ps1 -LowMemory | Out-Null
@@ -120,8 +143,13 @@ $cases.sh_works_on_linux = {
     # Only the name of the system is faked. The script runs as it would on Linux.
     $said = & $bash -c 'uname() { echo Linux; }; . tools/enter.sh >/dev/null && . tools/enter.sh --low-memory >/dev/null && echo $CARGO_TARGET_DIR,$CARGO_BUILD_JOBS,$CARGO_INCREMENTAL'
     Assert ("$said" -match '/au-target,1,0$') "said: $said"
-    $said = & $bash -c 'uname() { echo Linux; }; AU_TARGET_DIR=out JAVA_HOME=/nowhere; . tools/enter.sh 2>&1 >/dev/null; echo $CARGO_TARGET_DIR; rmdir out'
-    Assert ("$said" -match "JAVA_HOME is '/nowhere'.* /.+/out$") "own settings: $said"
+    $said = & $bash -c 'uname() { echo Linux; }; AU_TARGET_DIR=out-$$ JAVA_HOME=/nowhere; . tools/enter.sh 2>&1 >/dev/null; echo $CARGO_TARGET_DIR; rmdir out-$$'
+    Assert ("$said" -match "JAVA_HOME is '/nowhere'.* /.+/out-\d+$") "own settings: $said"
+    $said = & $bash -c 'uname() { echo Linux; }; o=out-$$; mkdir -p $o/ndk/9.1.2 $o/ndk/28.0.1 $o/ndk/old; AU_TARGET_DIR=$o ANDROID_HOME=$PWD/$o ANDROID_NDK_HOME=/nowhere; . tools/enter.sh 2>&1 >/dev/null; echo $ANDROID_NDK_HOME; rm -r $o'
+    Assert ("$said" -match "ANDROID_NDK_HOME is '/nowhere'.* /.+/ndk/28\.0\.1$") "newest NDK: $said"
+    # Every folder pretends to be on a drive of its own with 3 GB free.
+    $said = & $bash -c 'uname() { echo Linux; }; df() { echo; echo disk 1 1 3145728 1% /mnt/${2##*/}; }; GRADLE_USER_HOME=$PWD/plan; . tools/enter.sh 2>&1 >/dev/null'
+    Assert ("$said" -match '3 GB free on /mnt/au-target' -and "$said" -match '3 GB free on /mnt/plan') "full drives: $said"
     $said = & $bash -c '. tools/enter.sh 2>&1 || echo code $?'
     Assert ("$said" -match 'enter\.ps1.*code 1') "on Windows it said: $said"
 }
@@ -144,6 +172,7 @@ $freshPath = @($gitTools, [Environment]::GetEnvironmentVariable('Path', 'Machine
 Push-Location $root; $ErrorActionPreference = 'Continue'; cargo --version 2>$null | Out-Null; $ErrorActionPreference = 'Stop'; Pop-Location
 
 $waiting = [Collections.Queue]::new()
+$Only = @($Only -split ',' | Where-Object { $_ })      # with -File, a list arrives as one text
 foreach ($name in $cases.Keys) {
     if ($Only -and $name -notin $Only) { continue }
     foreach ($exe in $shells) { $waiting.Enqueue(@($name, $exe)) }
@@ -154,7 +183,7 @@ function Start-Case($name, $exe) {
     $code = "$helpers`n`$root = '$root'`nSet-Location `$root`n$($cases[$name])"
     $info = New-Object Diagnostics.ProcessStartInfo
     $info.FileName = (Get-Command $exe).Source
-    $info.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
+    $info.Arguments = '-NoProfile -NonInteractive -OutputFormat Text -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
     $info.UseShellExecute = $false
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true

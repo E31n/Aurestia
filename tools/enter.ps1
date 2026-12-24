@@ -41,10 +41,9 @@ if ((& $onSystemDrive $target) -and !(& $onSystemDrive $main)) {
 # ---- Visual Studio ---------------------------------------------------------------------------------
 function Import-VisualStudio {
     if ($env:AU_VCVARS -and !(Test-Path -LiteralPath $env:AU_VCVARS)) { throw "AU_VCVARS is '$env:AU_VCVARS', but there is no such file." }
-    if ($env:INCLUDE -and $env:LIB) {
-        if ($env:VSCMD_ARG_TGT_ARCH -in $null, '', 'x64') { return }
+    if ($env:VSCMD_ARG_TGT_ARCH -notin $null, '', 'x64') {
         $env:INCLUDE = $env:LIB = $env:LIBPATH = $null      # "Developer PowerShell for VS" is for 32-bit programs unless told otherwise
-    }
+    } elseif ($env:INCLUDE -and $env:LIB -and $env:VCToolsInstallDir) { return }
     $scripts = @($env:AU_VCVARS)
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
     if (Test-Path -LiteralPath $vswhere) {
@@ -102,19 +101,24 @@ function Get-MissingTools {
     $have = Invoke-Quietly { cargo install --list } | Where-Object { $_ -match '^([\w-]+) v([\d.]+)' } | ForEach-Object { "$($Matches[1]) $($Matches[2])" }
     $wanted.Keys | Where-Object { "$_ $($wanted[$_])" -notin $have }
 }
-$missing = @(Get-MissingTools)
+function Install-Part([string]$What, [scriptblock]$Command) {
+    $ErrorActionPreference = 'Continue'      # progress goes to stderr
+    & $Command
+    if ($LASTEXITCODE) { throw "Installing $What failed with code $LASTEXITCODE. The reason is above." }
+}
 if ($Tools) {
     Push-Location $root
     try {
-        $ErrorActionPreference = 'Continue'
-        rustup toolchain install       # what rust-toolchain.toml asks for
-        foreach ($name in $missing) { cargo install --locked --target-dir "$target\helper-build" "$name@$($wanted[$name])" }
+        Install-Part 'the Rust toolchain' { rustup toolchain install }      # what rust-toolchain.toml asks for
+        foreach ($name in Get-MissingTools) {
+            Install-Part $name { cargo install --locked --target-dir "$target\helper-build" "$name@$($wanted[$name])" }
+        }
     } finally {
-        $ErrorActionPreference = 'Stop'; Pop-Location
+        Pop-Location
         Remove-Item -Recurse -Force "$target\helper-build" -ErrorAction SilentlyContinue
     }
-    $missing = @(Get-MissingTools)
 }
+$missing = @(Get-MissingTools)
 
 # ---- room on the drives ------------------------------------------------------------------------------
 $limit = if ($env:AU_MIN_FREE_GB) { [double]$env:AU_MIN_FREE_GB } else { 5 }
@@ -136,5 +140,5 @@ if ($Json) {
     [ordered]@{ root = $root; main = $main; target = $target; link = $link; android = $android; ndk = $ndk; java = $java; missingTools = $missing } | ConvertTo-Json -Compress
 } else {
     $room = $free[[IO.Path]::GetPathRoot($target)]
-    "Aurestia builds into $target ($room GB free)." + $(if ($missing) { " Missing: $(($missing | ForEach-Object { "$_ $($wanted[$_])" }) -join ', '). To install: ./tools/enter.ps1 -Tools" })
+    "Aurestia builds into $target$(if ($null -ne $room) { " ($room GB free)" })." + $(if ($missing) { " Missing: $(($missing | ForEach-Object { "$_ $($wanted[$_])" }) -join ', '). To install: ./tools/enter.ps1 -Tools" })
 }
