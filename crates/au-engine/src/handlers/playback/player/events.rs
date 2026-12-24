@@ -68,7 +68,7 @@ impl Player {
                 }
             }
             AudioEvent::OutputsChanged { devices } => self.sound.outputs = devices,
-            AudioEvent::OutputLost { device } => self.output_lost(&device),
+            AudioEvent::OutputLost { .. } => self.output_lost(),
             _ => {}
         }
     }
@@ -91,6 +91,7 @@ impl Player {
         let Some(load) = self.load_of(token) else { return };
         load.open = true;
         load.runs = true;
+        load.paused_itself = false;
         let by_itself = load.asked.is_none();
         load.asked = load.asked.filter(|on| !*on);
         if by_itself {
@@ -102,11 +103,13 @@ impl Player {
     }
 
     fn paused(&mut self, token: PlayToken) {
+        let was_wanted = self.wish == Wish::Play;
         let Some(load) = self.load_of(token) else { return };
         load.runs = false;
         let by_itself = load.asked.is_none();
         load.asked = load.asked.filter(|on| *on);
-        if by_itself && self.wish == Wish::Play {
+        if by_itself && was_wanted {
+            load.paused_itself = true;
             self.wish = Wish::Pause;
         }
     }
@@ -142,16 +145,14 @@ impl Player {
         }
     }
 
-    /// It never goes on somewhere else by itself: not everybody around has to hear what was in the headphones.
-    fn output_lost(&mut self, device: &str) {
-        let was_wanted = self.wish == Wish::Play;
+    /// It never goes on somewhere else by itself: not everybody around has to hear what was in the headphones. When
+    /// somebody presses play after that, the backend plays on what is there.
+    fn output_lost(&mut self) {
+        // The backend may have told about its pause first.
+        let is_news = self.wish == Wish::Play || self.load().is_some_and(|load| load.paused_itself);
         self.pause();
-        if was_wanted {
+        if is_news {
             self.say(NoticeLevel::Warning, "playback.output-lost");
-        }
-        // But when somebody presses play after that, it plays on what is there.
-        if self.sound.let_go_of(device) {
-            self.out.push(Effect::Output(None));
         }
     }
 }

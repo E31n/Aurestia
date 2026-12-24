@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use au_contracts::engine::{PlaybackSlice, QueueItem, QueueSlice};
-use au_contracts::ids::TrackId;
+use au_contracts::ids::{TrackId, VersionId};
 
 use super::Player;
 use super::play::{Play, Stage};
@@ -36,7 +36,7 @@ impl Player {
         slice.status = self.status();
         slice.play = self.last_play;
         slice.track = play.and_then(|play| self.songs.get(play.track)).cloned();
-        slice.version = play.and_then(|play| self.version_of(play));
+        slice.version = play.and_then(Self::version_of);
         slice.format = load.map(|load| load.format);
         slice.position_ms = self.clock.ms;
         slice.at_mono_ms = self.clock.at_mono_ms;
@@ -55,7 +55,7 @@ impl Player {
     }
 
     /// The one that the backend has, else the one that was heard last.
-    fn version_of(&self, play: &Play) -> Option<au_contracts::ids::VersionId> {
+    fn version_of(play: &Play) -> Option<VersionId> {
         let loaded = play.stage.load().map(|load| load.found.version.id);
         loaded.or(play.version.map(|(version, _)| version))
     }

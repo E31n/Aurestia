@@ -88,6 +88,8 @@ pub struct Load {
     pub open: bool,
     /// The backend has said that it plays.
     pub runs: bool,
+    /// It has paused without being asked, for a phone call or because its output is gone.
+    pub paused_itself: bool,
     /// What the backend was asked for and has not confirmed yet. What it says until then is from before.
     pub asked: Option<bool>,
     /// There is nothing to play since this moment.
@@ -174,6 +176,7 @@ impl Load {
             found,
             open: false,
             runs: false,
+            paused_itself: false,
             asked: autoplay.then_some(true),
             waiting_since: None,
             seq: 0,
@@ -358,13 +361,13 @@ impl Player {
     pub(super) fn hand_in(&mut self, found: Box<Found>) {
         let token = self.new_token(found.version.id);
         let autoplay = self.wish == Wish::Play;
+        self.take_back();
         self.out.push(Effect::Load {
             item: found.item(token, None),
             start_ms: self.clock.at(self.around.mono_ms),
             autoplay,
         });
         self.deck = Some(token);
-        self.ahead.let_go();
         self.enter(|_| Stage::Loaded(Load::new(token, found, autoplay)));
     }
 
@@ -372,7 +375,7 @@ impl Player {
     pub(super) fn clear_deck(&mut self) {
         if self.deck.is_some() && self.load().is_none() {
             self.deck = None;
-            self.ahead.let_go();
+            self.take_back();
             self.out.push(Effect::Stop);
         }
     }

@@ -63,14 +63,6 @@ impl Ahead {
         self.passed.clear();
         self.asked = false;
     }
-
-    /// The backend has something new, and nothing behind it.
-    pub fn let_go(&mut self) {
-        if let Next::Ready(ready) = &mut self.next {
-            ready.token = None;
-            ready.opened = None;
-        }
-    }
 }
 
 // ---- preparing ----------------------------------------------------------------------------------------------
@@ -183,6 +175,17 @@ impl Player {
         self.out
             .push(Effect::Preload(Some(ready.found.item(token, ready.found.mix))));
         self.ahead.next = Next::Ready(ready);
+    }
+
+    /// The backend gets something new and shall not go on from there to what it was given for the old one. What was found
+    /// stays good, and it gets it again.
+    pub(super) fn take_back(&mut self) {
+        if let Next::Ready(ready) = &mut self.ahead.next
+            && ready.token.take().is_some()
+        {
+            ready.opened = None;
+            self.out.push(Effect::Preload(None));
+        }
     }
 
     /// The backend cannot play what it was given for later. Another version steps in, or the next song.

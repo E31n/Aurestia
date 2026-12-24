@@ -25,11 +25,6 @@ impl Sound {
             .and_then(|key| self.outputs.iter().find(|device| device.key == *key));
         chosen.or_else(|| self.outputs.iter().find(|device| device.is_default))
     }
-
-    /// Whether the user had chosen this one. It is forgotten.
-    pub fn let_go_of(&mut self, device: &str) -> bool {
-        self.chosen.take_if(|key| *key == device).is_some()
-    }
 }
 
 impl Player {
