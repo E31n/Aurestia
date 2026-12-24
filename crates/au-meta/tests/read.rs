@@ -1,4 +1,5 @@
 //! Reading tags, covers and sidecar lyrics out of real files.
+#![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
 use std::fs;
