@@ -5,3 +5,5 @@ pub mod handlers;
 pub mod policy;
 pub mod query;
 pub mod session;
+#[doc(hidden)]
+pub mod spine;
