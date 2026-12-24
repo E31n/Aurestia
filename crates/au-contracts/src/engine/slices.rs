@@ -53,6 +53,17 @@ impl PlaybackSlice {
             return self.position_ms;
         }
         let since = mono_ms.saturating_sub(self.at_mono_ms) as f64 * f64::from(self.dsp.speed);
+        if let Some(Span { start_ms, end_ms }) = self.loop_range
+            && start_ms < end_ms
+            && end_ms <= self.duration_ms
+            && self.position_ms <= end_ms
+        {
+            let position = f64::from(self.position_ms) + since;
+            if position >= f64::from(end_ms) {
+                let offset = (position - f64::from(end_ms)) % f64::from(end_ms - start_ms);
+                return start_ms + offset as u32;
+            }
+        }
         let end = self.duration_ms.max(self.position_ms);
         ((f64::from(self.position_ms) + since) as u32).min(end)
     }
@@ -278,11 +289,20 @@ pub struct DownloadsSlice {
 }
 
 /// Read it through its methods, like `autoplay()` or `theme_mode()`. They always give a valid value.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsSlice {
     pub values: Arc<BTreeMap<SettingKey, Value>>,
     pub logins: Vec<LoginStatus>,
+}
+
+impl std::fmt::Debug for SettingsSlice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SettingsSlice")
+            .field("settings", &self.values.len())
+            .field("logins", &self.logins.len())
+            .finish()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -16,8 +16,9 @@ pub use self::editing::*;
 pub use self::skin::*;
 
 document! {
-    pub struct HomeDoc: Default {
-        pub schema: u32 = HomeDoc::SCHEMA,
+    pub struct HomeDoc {
+        /// Files without a version are always from the original format.
+        pub schema: u32 = 1,
         pub id: String = String::new(),
         pub name: String = String::new(),
         pub scene: Scene = Scene::default(),
@@ -28,6 +29,21 @@ document! {
     }
 }
 
+impl Default for HomeDoc {
+    fn default() -> Self {
+        Self {
+            schema: Self::SCHEMA,
+            id: String::new(),
+            name: String::new(),
+            scene: Scene::default(),
+            hero: None,
+            skin: SkinRef::default(),
+            motion: Motion::default(),
+            layouts: Layouts::default(),
+        }
+    }
+}
+
 impl HomeDoc {
     /// The newest one this app can read completely.
     pub const SCHEMA: u32 = 1;
@@ -35,7 +51,7 @@ impl HomeDoc {
 
 /// A place. In documents `[x, y]`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(from = "[f32; 2]", into = "[f32; 2]")]
+#[serde(try_from = "[f32; 2]", into = "[f32; 2]")]
 pub struct Point {
     pub x: f32,
     pub y: f32,
@@ -43,7 +59,7 @@ pub struct Point {
 
 /// In documents `[w, h]`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(from = "[f32; 2]", into = "[f32; 2]")]
+#[serde(try_from = "[f32; 2]", into = "[f32; 2]")]
 pub struct Size {
     pub w: f32,
     pub h: f32,
@@ -51,7 +67,7 @@ pub struct Size {
 
 /// In documents `[x, y, w, h]`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(from = "[f32; 4]", into = "[f32; 4]")]
+#[serde(try_from = "[f32; 4]", into = "[f32; 4]")]
 pub struct Rect {
     pub x: f32,
     pub y: f32,
@@ -59,9 +75,14 @@ pub struct Rect {
     pub h: f32,
 }
 
-impl From<[f32; 2]> for Point {
-    fn from([x, y]: [f32; 2]) -> Self {
-        Self { x, y }
+impl TryFrom<[f32; 2]> for Point {
+    type Error = &'static str;
+    fn try_from(values: [f32; 2]) -> Result<Self, Self::Error> {
+        if !values.into_iter().all(f32::is_finite) {
+            return Err("expected finite coordinates");
+        }
+        let [x, y] = values;
+        Ok(Self { x, y })
     }
 }
 impl From<Point> for [f32; 2] {
@@ -69,9 +90,14 @@ impl From<Point> for [f32; 2] {
         [p.x, p.y]
     }
 }
-impl From<[f32; 2]> for Size {
-    fn from([w, h]: [f32; 2]) -> Self {
-        Self { w, h }
+impl TryFrom<[f32; 2]> for Size {
+    type Error = &'static str;
+    fn try_from(values: [f32; 2]) -> Result<Self, Self::Error> {
+        if !values.into_iter().all(f32::is_finite) {
+            return Err("expected finite coordinates");
+        }
+        let [w, h] = values;
+        Ok(Self { w, h })
     }
 }
 impl From<Size> for [f32; 2] {
@@ -79,9 +105,14 @@ impl From<Size> for [f32; 2] {
         [s.w, s.h]
     }
 }
-impl From<[f32; 4]> for Rect {
-    fn from([x, y, w, h]: [f32; 4]) -> Self {
-        Self { x, y, w, h }
+impl TryFrom<[f32; 4]> for Rect {
+    type Error = &'static str;
+    fn try_from(values: [f32; 4]) -> Result<Self, Self::Error> {
+        if !values.into_iter().all(f32::is_finite) {
+            return Err("expected finite coordinates");
+        }
+        let [x, y, w, h] = values;
+        Ok(Self { x, y, w, h })
     }
 }
 impl From<Rect> for [f32; 4] {

@@ -39,8 +39,8 @@ macro_rules! document {
         impl<'de> serde::Deserialize<'de> for $name {
             fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
                 #[derive(serde::Deserialize)]
-                #[serde(rename_all = "camelCase")]
-                struct Fields { $(#[serde(default)] $field: Option<$ty>),+ }
+                #[serde(rename_all = "camelCase", deny_unknown_fields)]
+                struct Fields { $(#[serde(default, deserialize_with = "crate::json::field")] $field: Option<$ty>),+ }
                 let fields = Fields::deserialize(from)?;
                 Ok(Self { $($field: document!(@read fields.$field, stringify!($field) $(, $value)?)),+ })
             }

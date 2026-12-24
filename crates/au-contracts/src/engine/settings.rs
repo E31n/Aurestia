@@ -47,6 +47,7 @@ macro_rules! settings {
             pub fn check(&self, value: &Value) -> Result<(), String> {
                 match self {
                     $(Self::$key => check::<$ty>(value, $check),)+
+                    Self::Ui(name) if name.is_empty() => Err("a UI setting needs a name".into()),
                     Self::Ui(_) => check_ui(value),
                 }
             }
@@ -250,12 +251,43 @@ fn short(text: &str, longest: usize) -> Checked {
 }
 
 fn web_address(url: &str, schemes: &[&str]) -> Checked {
-    let host = schemes.iter().find_map(|scheme| url.strip_prefix(scheme));
-    if host.is_some_and(|host| !host.is_empty() && !host.contains(char::is_whitespace)) {
+    let authority = schemes
+        .iter()
+        .find_map(|scheme| url.strip_prefix(scheme))
+        .and_then(|rest| rest.split(['/', '?', '#']).next());
+    if !url.contains(|c: char| c.is_whitespace() || c.is_control() || c == '\\')
+        && authority.is_some_and(valid_authority)
+    {
         Ok(())
     } else {
-        Err(format!("must be an address that starts with {}", schemes.join(" or ")))
+        Err(format!("use {} with a host and no credentials", schemes.join(" or ")))
     }
+}
+
+// The network layer parses the full URL. Reject missing hosts, user information and invalid ports
+// before a value can enter a settings snapshot.
+fn valid_authority(authority: &str) -> bool {
+    let port = |n: &str| n.bytes().all(|b| b.is_ascii_digit()) && n.parse::<u16>().is_ok_and(|p| p != 0);
+    if let Some(rest) = authority.strip_prefix('[') {
+        let Some((host, tail)) = rest.split_once(']') else {
+            return false;
+        };
+        return host.parse::<std::net::Ipv6Addr>().is_ok()
+            && (tail.is_empty() || tail.strip_prefix(':').is_some_and(port));
+    }
+    let host = match authority.split_once(':') {
+        None => authority,
+        Some((host, n)) if port(n) => host,
+        Some(_) => return false,
+    };
+    let host = host.strip_suffix('.').unwrap_or(host);
+    !host.is_empty()
+        && host.split('.').all(|part| {
+            !part.is_empty()
+                && !part.starts_with('-')
+                && !part.ends_with('-')
+                && part.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_')
+        })
 }
 
 /// `en`, `pt-BR`, `zh-Hant`. Whether anybody speaks it is not checked. Empty is left to the caller.
