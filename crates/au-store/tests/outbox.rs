@@ -310,19 +310,18 @@ async fn backoff_schedule() {
         .unwrap();
 
     let mut now = created;
-    let mut failures = 0u32;
     let mut notice = None;
-    for _ in 0..200 {
+    let mut dropped_after = 0u32;
+    for failures in 1..=200u32 {
         let due = repo.due("likes", now, 10).await.unwrap();
         assert_eq!(due.len(), 1, "the entry waits for its retry");
         let entry = &due[0];
         assert_eq!(entry.id, id);
-        assert_eq!(entry.attempts, failures);
+        assert_eq!(entry.attempts, failures - 1);
         assert!(
             repo.due("likes", now - 1, 10).await.unwrap().is_empty(),
             "not before the retry time"
         );
-        failures += 1;
         let next = retry_at(now, failures);
         let expected_delay: UnixMs = match failures {
             1 => 5_000,
@@ -340,6 +339,7 @@ async fn backoff_schedule() {
                 now = next;
             }
             FailOutcome::Dropped(dropped) => {
+                dropped_after = failures;
                 notice = Some(dropped);
                 break;
             }
@@ -352,7 +352,7 @@ async fn backoff_schedule() {
     assert_eq!(notice.id, id);
     assert_eq!(notice.lane, "likes");
     assert_eq!(notice.dedupe_key.as_deref(), Some("slow"));
-    assert_eq!(notice.attempts, failures);
+    assert_eq!(notice.attempts, dropped_after);
     assert_eq!(outbox_count(&db).await, 0);
     assert!(
         repo.due("likes", notice.dropped_at, 10)

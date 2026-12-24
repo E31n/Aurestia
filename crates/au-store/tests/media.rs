@@ -119,7 +119,11 @@ async fn lru_eviction() {
         .into_iter()
         .map(|entry| entry.key)
         .collect();
-    assert_eq!(left, vec!["b", "d"], "the pinned entry and the newest stay");
+    assert_eq!(
+        left,
+        vec!["b".to_owned(), "d".to_owned()],
+        "the pinned entry and the newest stay"
+    );
     assert_eq!(
         repo.cache_entries("covers").await.unwrap().len(),
         1,
@@ -141,7 +145,7 @@ async fn lru_eviction() {
         .into_iter()
         .map(|entry| entry.key)
         .collect();
-    assert_eq!(left, vec!["b"], "a pinned entry is never evicted");
+    assert_eq!(left, vec!["b".to_owned()], "a pinned entry is never evicted");
 
     // The art cache never evicts art a saved preset uses.
     let art = |url: &str, bytes: u64, last_used_at: i64| ArtCacheEntry {
