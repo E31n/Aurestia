@@ -6,10 +6,10 @@ use std::sync::Arc;
 use au_contracts::engine::{EngineApi, SettingKey};
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::widget::Permission;
-use gpui_kit::assets::IconName;
 use gpui_kit::{AnyView, App, AppContext, Context, Global, IntoElement, ParentElement, Render, Styled, Window, div};
 
 use crate::controls::empty_state;
+use crate::icons::IconName;
 use crate::nav::Nav;
 use crate::t;
 
@@ -172,7 +172,7 @@ struct NotHereYet;
 impl Render for NotHereYet {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().size_full().child(empty_state(
-            IconName::Construction,
+            IconName::Sledgehammer,
             t!("kit.not-here-title"),
             t!("kit.not-here-help"),
         ))

@@ -1,15 +1,16 @@
 use std::rc::Rc;
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Icon, Sizable, Size};
 use gpui_kit::{App, ClickEvent, ElementId, IntoElement, RenderOnce, SharedString, Styled, Window, px};
 
+use crate::icons::IconName;
 use crate::theme::Tokens;
 
 type OnPress = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// An icon that is only known by its name, like the ones in a layout: `heart`, `skip-forward`. All of Lucide is there.
+/// An icon that is only known by its name, like the ones in a layout: `heart`, `skip-next`. For all others there is
+/// [`IconName`].
 pub fn icon(name: &str) -> Icon {
     Icon::empty().path(format!("icons/{name}.svg"))
 }
@@ -60,10 +61,11 @@ impl IconToggle {
 
 impl RenderOnce for IconToggle {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let mut button = icon_button(self.id, self.icon, self.label).toggled(self.on);
-        if self.on {
-            button = button.text_color(Tokens::get(cx).accent);
-        }
+        let tokens = Tokens::get(cx);
+        let colour = if self.on { tokens.accent } else { tokens.ink_muted };
+        let mut button = icon_button(self.id, self.icon, self.label)
+            .toggled(self.on)
+            .text_color(colour);
         if let Some(press) = self.press {
             button = button.on_click(move |event, window, cx| press(event, window, cx));
         }

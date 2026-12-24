@@ -11,7 +11,6 @@ use super::StreamInfo;
 use super::consumer::{AtomicStats, DeviceConsumer, SinkSample};
 use super::cpal_format::choose_output_config;
 use super::devices::device_key_for_id;
-use super::producer::Producer;
 use super::ring::Ring;
 
 pub(crate) const FAULT_ROUTE: u8 = 1;
@@ -28,7 +27,6 @@ pub(crate) struct OpenedStream {
 pub(crate) fn open_output_stream(
     selected_key: Option<&str>,
     preferred_rate: Option<u32>,
-    preferred_channels: Option<usize>,
     stats: &Arc<AtomicStats>,
     fault: &Arc<AtomicU8>,
 ) -> Result<OpenedStream, CoreError> {
@@ -41,7 +39,7 @@ pub(crate) fn open_output_stream(
         Ok(configs) => configs.collect(),
         Err(_) => Vec::new(),
     };
-    let config = choose_output_config(default_config, &supported, preferred_rate, preferred_channels);
+    let config = choose_output_config(default_config, &supported, preferred_rate, None);
     let sample_format = config.sample_format();
     let rate = config.sample_rate();
     let channels = config.channels() as usize;
@@ -69,12 +67,6 @@ pub(crate) fn open_output_stream(
         info,
         key,
     })
-}
-
-pub(crate) fn prefill(producer: &mut Producer, ring: &Ring, channels: usize) {
-    let channels = channels.max(1);
-    let frames = ring.capacity_samples() / channels;
-    producer.prefill((frames * 3 / 4) * channels);
 }
 
 fn resolve_output_device(host: &cpal::Host, selected_key: Option<&str>) -> Result<cpal::Device, CoreError> {
@@ -141,10 +133,20 @@ where
     let mut consumer = DeviceConsumer::new(context.rate, context.channels, Arc::clone(&context.stats));
     let ring = Arc::clone(&context.ring);
     let fault = Arc::clone(&context.fault);
+    let stats = Arc::clone(&context.stats);
+    let (rate, channels) = (context.rate, context.channels);
     device
         .build_output_stream::<T, _, _>(
             config,
-            move |data, _info| consumer.fill(&ring, data),
+            move |data: &mut [T], info: &cpal::OutputCallbackInfo| {
+                // The first of these frames is heard after the latency, the last one a buffer later. Half a buffer is
+                // right on average, whenever between two calls somebody asks.
+                let time = info.timestamp();
+                let latency =
+                    time.playback.duration_since(time.callback).as_micros() as u64 * u64::from(rate) / 1_000_000;
+                stats.set_delay_frames(latency as usize + data.len() / channels / 2);
+                consumer.fill(&ring, data);
+            },
             move |error| {
                 let bits = fault_bits(error.kind());
                 if bits != 0 {

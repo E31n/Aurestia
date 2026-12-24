@@ -8,7 +8,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 use au_contracts::engine::ThemeSlice;
 use au_contracts::home::Accent;
 use au_contracts::theme::{Rgba, ThemeMode, ThemeTokens};
-use gpui_kit::assets::AllAssets;
 use gpui_kit::component::Root;
 use gpui_kit::{AnyView, App, AppContext, HeadlessAppContext, Pixels, Result, Size, Window, px};
 use gpui_renderer_wgpu::{CosmicTextSystem, WgpuHeadlessRenderer};
@@ -40,7 +39,7 @@ pub fn draw(
 
     let text = Arc::new(CosmicTextSystem::new_without_system_fonts(crate::FONT));
     let renderer = || Ok(Some(Box::new(WgpuHeadlessRenderer::new()?) as Box<_>));
-    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(AllAssets), renderer);
+    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(crate::Assets), renderer);
     cx.update(|cx| {
         // GPUI panics when it finds neither a family nor one of its own replacements. This is one of those, and it has the
         // letters that Inter lacks. No font of the computer is used, so every computer draws the same picture.

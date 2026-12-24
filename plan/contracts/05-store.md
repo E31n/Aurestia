@@ -124,6 +124,7 @@ The first rule that fits decides. A wrong split is a small annoyance, a wrong jo
 - `Availability` is `Missing` when `missing_since` is set, else `Local` for a source of kind `local`, `Downloaded` when the version's row in `downloads` says `done`, and otherwise `Online`.
 - One function renews that copy as a whole, in the transaction that changed something: a version came, went or changed, or a source was switched. So switching a source off brings back what the next one says, down to artists, genres and search, without a scan. Album cover and year follow the album's first visible track.
 - `hidden` is set when a track has versions and all of them belong to sources that are off. Hidden tracks are in no list, count or search, and come back with everything they had. A track without any version is not hidden, only faint.
+- `ANALYZE` never runs, so SQLite picks the same plans on every machine and the tests see them. Without statistics it takes `hidden = 0` for a rare value and would start with all songs. Wherever a song is reached by its id, write `+t.hidden = 0`: counting the artists of 50 000 songs took 8.7 s without it and takes 1 ms with it. The test `every_list_is_quick_at_once` finds what was forgotten.
 - An album page lists every track that has a version on this album, once, with `album`, `disc_no` and `track_no` of that version, also when a better version from another album plays.
 
 ## How likes and ratings travel
