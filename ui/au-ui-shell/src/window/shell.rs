@@ -113,7 +113,10 @@ impl Shell {
                 && !stroke.modifiers.platform;
             if alt && (stroke.key == "left" || stroke.key == "right") {
                 let back = stroke.key == "left";
-                let moved = weak.update(cx, |shell, cx| if back { shell.go_back(cx) } else { shell.go_forward(cx) });
+                let moved = weak.update(
+                    cx,
+                    |shell, cx| if back { shell.go_back(cx) } else { shell.go_forward(cx) },
+                );
                 if matches!(moved, Ok(true)) {
                     window.prevent_default();
                     cx.stop_propagation();
@@ -173,11 +176,11 @@ impl Shell {
             .text_size(px(14.0))
             .font_weight(FontWeight::SEMIBOLD)
             .child(text!(nav::title(route.kind)));
-        let search = icon_button("shell-search", IconName::Search, t!("shell.nav-search")).on_click(
-            cx.listener(|shell, _: &ClickEvent, _, cx| {
+        let search = icon_button("shell-search", IconName::Search, t!("shell.nav-search")).on_click(cx.listener(
+            |shell, _: &ClickEvent, _, cx| {
                 shell.ui.nav.go(nav::route(RouteKind::Search), cx);
-            }),
-        );
+            },
+        ));
         #[cfg(not(target_os = "macos"))]
         {
             div()

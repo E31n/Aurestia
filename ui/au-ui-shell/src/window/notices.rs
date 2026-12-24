@@ -82,9 +82,7 @@ fn push_toast(notice: Notice, ui: &UiCx, me: WeakEntity<Shell>, window: &mut Win
     let mut toast = Notification::new()
         .with_type(kind)
         .autohide(!stays)
-        .content(move |_, _, _| {
-            div().text_sm().child(text!(message.clone())).into_any_element()
-        })
+        .content(move |_, _, _| div().text_sm().child(text!(message.clone())).into_any_element())
         .on_close(move |window, cx| {
             let _ = me.update(cx, |shell, cx| {
                 shell.toasts.shown = shell.toasts.shown.saturating_sub(1);

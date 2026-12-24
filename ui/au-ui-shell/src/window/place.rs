@@ -46,9 +46,7 @@ impl WindowPlace {
             return None;
         }
         let display: Option<Rc<dyn PlatformDisplay>> = window.display(cx);
-        let display = display
-            .and_then(|display| display.uuid().ok())
-            .map(|id| id.to_string());
+        let display = display.and_then(|display| display.uuid().ok()).map(|id| id.to_string());
         Some(Self {
             x,
             y,

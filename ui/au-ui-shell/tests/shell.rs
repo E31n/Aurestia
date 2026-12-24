@@ -76,7 +76,10 @@ impl Render for TestPage {
 }
 
 fn page(route: Route, _: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| TestPage { name: page_name(route.kind) }).into()
+    cx.new(|_| TestPage {
+        name: page_name(route.kind),
+    })
+    .into()
 }
 
 struct TypingPage {
@@ -223,7 +226,12 @@ fn tree(cx: &mut VisualTestContext) -> Value {
 }
 
 fn nodes(tree: &Value) -> Vec<Value> {
-    tree["nodes"].as_object().expect("it has nodes").values().cloned().collect()
+    tree["nodes"]
+        .as_object()
+        .expect("it has nodes")
+        .values()
+        .cloned()
+        .collect()
 }
 
 fn tree_nodes(cx: &mut VisualTestContext) -> Vec<Value> {
@@ -231,9 +239,9 @@ fn tree_nodes(cx: &mut VisualTestContext) -> Vec<Value> {
 }
 
 fn labelled(found: &[Value], expected: &str) -> bool {
-    found.iter().any(|node| {
-        node["aria"]["role"].as_str() == Some("Label") && node["aria"]["value"].as_str() == Some(expected)
-    })
+    found
+        .iter()
+        .any(|node| node["aria"]["role"].as_str() == Some("Label") && node["aria"]["value"].as_str() == Some(expected))
 }
 
 fn button(found: &[Value], name: &str) -> Option<Value> {
@@ -447,7 +455,10 @@ fn time_moves_between_updates(cx: &mut TestAppContext) {
     session.engine.set_mono_ms(4_000);
     cx.executor().advance_clock(Duration::from_millis(500));
     frame(cx);
-    assert!(labelled(&tree_nodes(cx), "0:13"), "one slice update, the time keeps moving");
+    assert!(
+        labelled(&tree_nodes(cx), "0:13"),
+        "one slice update, the time keeps moving"
+    );
 
     session.engine.set_playback(paused);
     frame(cx);
@@ -485,13 +496,19 @@ fn narrow_window_switches_layout(cx: &mut TestAppContext) {
 
     resize(cx, 1_100.0);
     let rail = bounds_of(cx, "shell-rail");
-    assert!((width_of(rail) - 220.0).abs() < 0.5, "at 1100 px the rail still has words: {rail:?}");
+    assert!(
+        (width_of(rail) - 220.0).abs() < 0.5,
+        "at 1100 px the rail still has words: {rail:?}"
+    );
     assert!(!present(cx, "shell-bottom-nav"));
     assert!(present(cx, "shell-output-slot"));
 
     resize(cx, 1_099.0);
     let rail = bounds_of(cx, "shell-rail");
-    assert!((width_of(rail) - 56.0).abs() < 0.5, "below 1100 px only icons: {rail:?}");
+    assert!(
+        (width_of(rail) - 56.0).abs() < 0.5,
+        "below 1100 px only icons: {rail:?}"
+    );
     assert!(!present(cx, "shell-output-slot"));
 
     resize(cx, 720.0);
@@ -504,10 +521,16 @@ fn narrow_window_switches_layout(cx: &mut TestAppContext) {
     assert!(present(cx, "shell-bottom-nav"));
     let nav = bounds_of(cx, "shell-bottom-nav");
     assert!((height_of(nav) - 56.0).abs() < 0.5, "{nav:?}");
-    assert!((top_of(nav) + height_of(nav) - 800.0).abs() < 1.0, "it sits at the bottom");
+    assert!(
+        (top_of(nav) + height_of(nav) - 800.0).abs() < 1.0,
+        "it sits at the bottom"
+    );
     let bar = bounds_of(cx, "shell-player-bar");
     assert!((height_of(bar) - 72.0).abs() < 0.5, "{bar:?}");
-    assert!(top_of(bar) + height_of(bar) <= top_of(nav) + 0.5, "the player bar is above it");
+    assert!(
+        top_of(bar) + height_of(bar) <= top_of(nav) + 0.5,
+        "the player bar is above it"
+    );
     assert!(!present(cx, "shell-volume-slot"), "the phone bar is compact");
     assert!(present(cx, "shell-like-slot"));
 }
@@ -524,16 +547,28 @@ fn back_and_forward(cx: &mut TestAppContext) {
     assert!(labelled(&tree_nodes(cx), "Playlists page"));
 
     let in_page = point(px(640.0), px(400.0));
-    cx.simulate_mouse_down(in_page, MouseButton::Navigate(NavigationDirection::Back), Modifiers::default());
+    cx.simulate_mouse_down(
+        in_page,
+        MouseButton::Navigate(NavigationDirection::Back),
+        Modifiers::default(),
+    );
     frame(cx);
     assert_eq!(current(&session, cx), route(RouteKind::Albums));
     assert!(labelled(&tree_nodes(cx), "Albums page"));
 
-    cx.simulate_mouse_down(in_page, MouseButton::Navigate(NavigationDirection::Back), Modifiers::default());
+    cx.simulate_mouse_down(
+        in_page,
+        MouseButton::Navigate(NavigationDirection::Back),
+        Modifiers::default(),
+    );
     frame(cx);
     assert_eq!(current(&session, cx), route(RouteKind::Tracks));
 
-    cx.simulate_mouse_down(in_page, MouseButton::Navigate(NavigationDirection::Forward), Modifiers::default());
+    cx.simulate_mouse_down(
+        in_page,
+        MouseButton::Navigate(NavigationDirection::Forward),
+        Modifiers::default(),
+    );
     frame(cx);
     assert_eq!(current(&session, cx), route(RouteKind::Albums));
     assert!(labelled(&tree_nodes(cx), "Albums page"));
@@ -549,9 +584,17 @@ fn back_and_forward(cx: &mut TestAppContext) {
 
     cx.simulate_keystrokes("alt-left");
     frame(cx);
-    assert_eq!(current(&session, cx), route(RouteKind::Home), "on the first page nothing happens");
+    assert_eq!(
+        current(&session, cx),
+        route(RouteKind::Home),
+        "on the first page nothing happens"
+    );
 
-    cx.simulate_mouse_down(in_page, MouseButton::Navigate(NavigationDirection::Forward), Modifiers::default());
+    cx.simulate_mouse_down(
+        in_page,
+        MouseButton::Navigate(NavigationDirection::Forward),
+        Modifiers::default(),
+    );
     frame(cx);
     assert_eq!(current(&session, cx), route(RouteKind::Tracks));
     assert!(labelled(&tree_nodes(cx), "Tracks page"));
@@ -704,9 +747,7 @@ fn widget_commands_need_their_permission(cx: &mut TestAppContext) {
 
     session.engine.request(UiRequest::Command {
         id: "like-song".into(),
-        grants: Some(vec![Permission::Do {
-            area: "library".into(),
-        }]),
+        grants: Some(vec![Permission::Do { area: "library".into() }]),
     });
     cx.run_until_parked();
     frame(cx);
@@ -755,10 +796,7 @@ fn space_toggles_playback_unless_typing(cx: &mut TestAppContext) {
     frame(cx);
     cx.simulate_keystrokes("space");
     cx.run_until_parked();
-    assert_eq!(
-        session.engine.intents(),
-        vec![Intent::Playback(PlaybackIntent::Toggle)]
-    );
+    assert_eq!(session.engine.intents(), vec![Intent::Playback(PlaybackIntent::Toggle)]);
 }
 
 #[gpui_kit::test]

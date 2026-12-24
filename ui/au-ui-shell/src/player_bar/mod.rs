@@ -105,16 +105,17 @@ impl PlayerBar {
         subscriptions.push(cx.subscribe(&seek, |bar: &mut Self, _, event: &SliderEvent, cx| {
             bar.seek_event(event, cx);
         }));
-        subscriptions.push(cx.subscribe(&volume_state, |bar: &mut Self, _, event: &SliderEvent, cx| {
-            if let SliderEvent::Change(value) = event {
-                let value = (value.end() / 100.0).clamp(0.0, 1.0);
-                bar
-                    .ui
-                    .engine
-                    .dispatch(Intent::Playback(PlaybackIntent::SetVolume { value }));
-                cx.notify();
-            }
-        }));
+        subscriptions.push(
+            cx.subscribe(&volume_state, |bar: &mut Self, _, event: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = event {
+                    let value = (value.end() / 100.0).clamp(0.0, 1.0);
+                    bar.ui
+                        .engine
+                        .dispatch(Intent::Playback(PlaybackIntent::SetVolume { value }));
+                    cx.notify();
+                }
+            }),
+        );
         follow(&ui.engine.slices().playback, cx, |_: &mut Self, _, cx| cx.notify());
         Self {
             ui,
@@ -480,18 +481,16 @@ impl Render for PlayerBar {
         let queue_ui = self.ui.clone();
         let queue = slot(
             "shell-queue-slot",
-            icon_button("shell-queue", IconName::ListMusic, t!("shell.queue"))
-                .on_click(move |_, _, cx| {
-                    queue_ui.nav.go(nav::route(RouteKind::Queue), cx);
-                }),
+            icon_button("shell-queue", IconName::ListMusic, t!("shell.queue")).on_click(move |_, _, cx| {
+                queue_ui.nav.go(nav::route(RouteKind::Queue), cx);
+            }),
         );
         let lyrics_ui = self.ui.clone();
         let lyrics = slot(
             "shell-lyrics-slot",
-            icon_button("shell-lyrics", IconName::Mic, t!("shell.lyrics"))
-                .on_click(move |_, _, cx| {
-                    lyrics_ui.nav.go(nav::route(RouteKind::Lyrics), cx);
-                }),
+            icon_button("shell-lyrics", IconName::Mic, t!("shell.lyrics")).on_click(move |_, _, cx| {
+                lyrics_ui.nav.go(nav::route(RouteKind::Lyrics), cx);
+            }),
         );
 
         let mut bar = div()
@@ -512,14 +511,7 @@ impl Render for PlayerBar {
                 .child(meta)
                 .child(like)
                 .child(transport);
-            bar = bar
-                .flex()
-                .flex_col()
-                .gap_1()
-                .px_3()
-                .py_1()
-                .child(top)
-                .child(seek_group);
+            bar = bar.flex().flex_col().gap_1().px_3().py_1().child(top).child(seek_group);
         } else {
             let mut row = div()
                 .flex()

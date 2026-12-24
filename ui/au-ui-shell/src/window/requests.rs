@@ -30,9 +30,7 @@ pub(super) fn run(engine: Arc<dyn EngineApi>, window: &mut Window, cx: &mut Cont
                     })
                     .is_ok(),
                 UiRequest::Browse { url, ask } => browse(&shell, url, ask, cx).await,
-                UiRequest::Raise => shell
-                    .update_in(cx, |_, window, _| window.activate_window())
-                    .is_ok(),
+                UiRequest::Raise => shell.update_in(cx, |_, window, _| window.activate_window()).is_ok(),
                 _ => true,
             };
             if !alive {
