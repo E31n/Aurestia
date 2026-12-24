@@ -1,4 +1,4 @@
-#![cfg(windows)]
+#![cfg(all(windows, feature = "boa", feature = "quickjs"))]
 
 use std::process::Command;
 
@@ -6,7 +6,7 @@ struct Runtime;
 
 impl Runtime {
     fn measure() -> String {
-        let run = Command::new(env!("CARGO_BIN_EXE_spk03")).output().unwrap();
+        let run = Command::new(env!("CARGO_BIN_EXE_spk03-run")).output().unwrap();
         assert!(run.status.success(), "{:?}", run);
         String::from_utf8(run.stdout).unwrap()
     }
@@ -18,16 +18,25 @@ fn compare_in_guarded_children() {
     for engine in ["boa", "quickjs"] {
         for probe in include_str!("../cases.tsv").lines() {
             let (case, _) = probe.split_once('\t').unwrap();
-            let row = report.lines().find(|s| s.starts_with(&format!("{engine}\t{case}\t")))
+            let row = report
+                .lines()
+                .find(|s| s.starts_with(&format!("{engine}\t{case}\t")))
                 .unwrap_or_else(|| panic!("missing {engine} {case}\n{report}"));
             let cells: Vec<_> = row.split('\t').collect();
             let (outcome, micros, p95, peak_kib, alive) = (
-                cells[2], cells[3].parse::<u64>().unwrap(), cells[4].parse::<u64>().unwrap(),
-                cells[5].parse::<u64>().unwrap(), cells[6],
+                cells[2],
+                cells[3].parse::<u64>().unwrap(),
+                cells[4].parse::<u64>().unwrap(),
+                cells[5].parse::<u64>().unwrap(),
+                cells[6],
             );
             assert!(peak_kib <= 512 * 1024, "{row}");
+            if engine == "quickjs" {
+                assert_eq!(alive, "alive", "{row}");
+                assert_eq!(cells[9], "0", "{row}");
+            }
             match case {
-                "eval" | "function" | "constructor" | "async" | "generator" | "import" | "ambient" => {
+                "eval" | "function" | "constructor" | "async" | "generator" | "asyncgen" | "import" | "ambient" => {
                     assert_eq!(outcome, "denied", "{row}");
                     assert_eq!(alive, "alive", "{row}");
                 }
@@ -40,6 +49,10 @@ fn compare_in_guarded_children() {
                     assert_eq!(outcome, "exception", "{row}");
                     assert_eq!(alive, "alive", "{row}");
                 }
+                "under" => assert_eq!(outcome, "returned", "{row}"),
+                "buffer" => assert_eq!(outcome, "exception", "{row}"),
+                "over" if engine == "quickjs" => assert_eq!(outcome, "exception", "{row}"),
+                "catchLoop" if engine == "quickjs" => assert_eq!(outcome, "interrupted", "{row}"),
                 "next" => {
                     assert_eq!(outcome, "rendered", "{row}");
                     assert!(p95 < 2_000, "{row}");
@@ -52,13 +65,31 @@ fn compare_in_guarded_children() {
                     assert!(matches!(outcome, "exception" | "interrupted"), "{row}");
                     assert_eq!(alive, "alive", "{row}");
                 }
-                "regex" | "sort" | "proxy" if engine == "quickjs" => {
+                "regex" | "sort" | "proxy" | "jobs" if engine == "quickjs" => {
                     assert_eq!(outcome, "interrupted", "{row}");
                     assert!(micros < 50_000, "{row}");
                     assert_eq!(alive, "alive", "{row}");
                 }
+                "bomb" | "string" | "dense" | "regex" | "jobs" => {
+                    assert!(matches!(outcome, "watchdog" | "limit" | "exception"), "{row}");
+                }
+                "sort" | "proxy" => assert_eq!(outcome, "limit", "{row}"),
                 _ => assert!(!matches!(outcome, "setup" | "invalid"), "{row}"),
             }
         }
+    }
+    for (mode, case, minimum) in [
+        ("count", "string", 16 << 20),
+        ("job", "string", 16 << 20),
+        ("convert", "aggregate", 512 << 20),
+    ] {
+        let row = report
+            .lines()
+            .find(|s| s.starts_with(&format!("{mode}\t{case}\t")))
+            .unwrap();
+        let cells: Vec<_> = row.split('\t').collect();
+        assert!(matches!(cells[2], "abort" | "watchdog"), "{row}");
+        assert_eq!(cells[6], "lost", "{row}");
+        assert!(cells[10].parse::<u64>().unwrap() >= minimum, "{row}");
     }
 }

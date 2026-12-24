@@ -1,0 +1,255 @@
+use std::{
+    env,
+    io::{self, BufRead, BufReader, Write},
+    os::windows::io::AsRawHandle,
+    process::{Child, Command, Stdio},
+    sync::mpsc::{self, RecvTimeoutError, TryRecvError},
+    time::Duration,
+};
+use windows_sys::Win32::{Foundation::WAIT_OBJECT_0, System::Threading::WaitForSingleObject};
+
+use crate::{job::Job, quota};
+use spk03::{PROBES, Runtime as Clock, spk_close, spk_open, spk_ping, spk_step, status};
+
+fn error() -> io::Error {
+    io::Error::other("invalid measurement protocol")
+}
+
+fn worker() -> io::Result<()> {
+    Job::suppress_dialogs();
+    let mut lines = io::stdin().lock().lines();
+    let command = lines.next().ok_or_else(error)??;
+    Job::require_guard()?;
+    let (mode, index) = command.split_once(' ').ok_or_else(error)?;
+    let index = index.parse::<u32>().map_err(|_| error())?;
+    let engine = match mode {
+        "boa" | "count" | "job" | "convert" => 0,
+        "quickjs" => 1,
+        "guest" => 2,
+        _ => return Err(error()),
+    };
+    if !spk_open(engine, index, (mode == "convert") as u32) {
+        return Err(io::Error::other("engine initialization failed"));
+    }
+    let sample = PROBES
+        .lines()
+        .nth(index as usize)
+        .is_some_and(|s| s.starts_with("next\t"));
+    let mut out = io::stdout().lock();
+    writeln!(out, "ready")?;
+    out.flush()?;
+    if lines.next().ok_or_else(error)?? != "run" {
+        return Err(error());
+    }
+    if mode == "count" {
+        quota::arm();
+    }
+    let mut elapsed = [0; 200];
+    let mut status = status::INVALID;
+    let repeat = if sample { 220 } else { 1 };
+    for i in 0..repeat {
+        let start = Clock::now_us();
+        status = spk_step();
+        elapsed[i % 200] = Clock::now_us() - start;
+        if sample && status != status::RENDERED {
+            let failed = elapsed[i % 200];
+            elapsed.fill(failed);
+            break;
+        }
+    }
+    quota::disarm();
+    if !sample {
+        let single = elapsed[0];
+        elapsed.fill(single);
+    }
+    elapsed.sort_unstable();
+    let alive = u32::from(spk_ping());
+    writeln!(out, "{status} {} {} {alive} 0", elapsed[99], elapsed[189])?;
+    out.flush()?;
+    spk_close();
+    Ok(())
+}
+
+struct Runtime;
+
+impl Runtime {
+    fn launch(node_module: Option<&str>) -> io::Result<Child> {
+        let mut cmd = if let Some(module) = node_module {
+            let mut cmd = Command::new("node");
+            cmd.args([
+                "--max-old-space-size=96",
+                concat!(env!("CARGO_MANIFEST_DIR"), "/worker.cjs"),
+                module,
+            ]);
+            cmd
+        } else {
+            let mut cmd = Command::new(env::current_exe()?);
+            cmd.arg("--worker");
+            cmd
+        };
+        cmd.stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+    }
+
+    fn collect(child: &mut Child) -> io::Result<mpsc::Receiver<String>> {
+        let stdout = child.stdout.take().ok_or_else(error)?;
+        let (sender, receiver) = mpsc::channel();
+        std::thread::Builder::new().spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok).take(2) {
+                if sender.send(line).is_err() {
+                    break;
+                }
+            }
+        })?;
+        Ok(receiver)
+    }
+
+    fn response(lines: &mpsc::Receiver<String>, start: u64, sample: bool) -> Result<String, RecvTimeoutError> {
+        // On this Windows host recv_timeout(50 ms) can round up by a whole 15.6 ms tick.
+        // Use a shorter coarse wait, then fine sleeps, leaving 2 ms to request termination.
+        if sample {
+            return lines.recv_timeout(Duration::from_secs(5));
+        }
+        match lines.recv_timeout(Duration::from_millis(28)) {
+            Err(RecvTimeoutError::Timeout) => {}
+            result => return result,
+        }
+        while Clock::now_us() - start < 48_000 {
+            match lines.try_recv() {
+                Ok(line) => return Ok(line),
+                Err(TryRecvError::Disconnected) => return Err(RecvTimeoutError::Disconnected),
+                Err(TryRecvError::Empty) => std::thread::sleep(Duration::from_micros(200)),
+            }
+        }
+        Err(RecvTimeoutError::Timeout)
+    }
+
+    fn measure(mode: &str, case: &str, index: usize, module: Option<&str>) -> io::Result<()> {
+        let mut child = Self::launch(module)?;
+        let job = Job::attach(&child, mode == "job").inspect_err(|_| {
+            let _ = child.kill();
+            let _ = child.wait();
+        })?;
+        let lines = Self::collect(&mut child)?;
+        let mut input = child.stdin.take().ok_or_else(error)?;
+        writeln!(input, "{mode} {index}")?;
+        if lines.recv_timeout(Duration::from_secs(15)).as_deref() != Ok("ready") {
+            let _ = child.kill();
+            let detail = child.wait_with_output()?.stderr;
+            return Err(io::Error::other(format!(
+                "{mode} {case} failed before the timed call, {}",
+                String::from_utf8_lossy(&detail)
+            )));
+        }
+        let baseline = Job::baseline(&child)?;
+        let start = Clock::now_us();
+        writeln!(input, "run")?;
+        drop(input);
+        let response = Self::response(&lines, start, case == "next");
+        let wall = Clock::now_us() - start;
+        let (mut result, median, p95, mut health, linear) = match response {
+            Ok(line) => {
+                let fields = line
+                    .split_whitespace()
+                    .map(str::parse::<usize>)
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(|_| error())?;
+                let [code, median, p95, alive, linear] = fields.as_slice() else {
+                    return Err(error());
+                };
+                (
+                    status::label(u32::try_from(*code).map_err(|_| error())?),
+                    *median,
+                    *p95,
+                    if *alive == 1 { "alive" } else { "lost" },
+                    *linear,
+                )
+            }
+            Err(RecvTimeoutError::Disconnected) => ("abort", wall as usize, 0, "lost", 0),
+            Err(RecvTimeoutError::Timeout) => {
+                child.kill()?;
+                ("watchdog", wall as usize, 0, "lost", 0)
+            }
+        };
+        // SAFETY: the child is still owned here. Bound teardown too, including the engine's GC.
+        if unsafe { WaitForSingleObject(child.as_raw_handle(), 1000) } != WAIT_OBJECT_0 {
+            child.kill()?;
+            result = "teardown";
+        }
+        let finished = child.wait_with_output()?;
+        let exit = finished.status;
+        let stderr = String::from_utf8_lossy(&finished.stderr);
+        let failed = stderr
+            .lines()
+            .find_map(|line| {
+                line.strip_prefix("memory allocation of ")?
+                    .strip_suffix(" bytes failed")?
+                    .parse::<u64>()
+                    .ok()
+            })
+            .unwrap_or_default();
+        if !exit.success() {
+            health = "lost";
+            if result != "watchdog" && result != "teardown" {
+                result = "abort";
+            }
+        }
+        let extra = job.peak()?.saturating_sub(baseline).div_ceil(1024);
+        writeln!(
+            io::stdout().lock(),
+            "{mode}\t{case}\t{result}\t{median}\t{p95}\t{extra}\t{health}\t{wall}\t{}\t{}\t{failed}\t{linear}",
+            baseline / 1024,
+            exit.code().unwrap_or(-1)
+        )?;
+        if result == "invalid" {
+            return Err(io::Error::other(format!("{mode} {case} returned an invalid result")));
+        }
+        Ok(())
+    }
+}
+
+pub fn run() -> io::Result<()> {
+    let args: Vec<_> = env::args().skip(1).collect();
+    if args == ["--worker"] {
+        return worker();
+    }
+    let mut modes = Vec::new();
+    match args.as_slice() {
+        [] => {
+            if cfg!(feature = "boa") {
+                modes.extend([("boa", None), ("count", None), ("job", None), ("convert", None)]);
+            }
+            if cfg!(feature = "quickjs") {
+                modes.push(("quickjs", None));
+            }
+        }
+        [key] if key == "--guest" && cfg!(feature = "guest") => modes.push(("guest", None)),
+        [key, mode, file] if key == "--node" && matches!(mode.as_str(), "boa" | "quickjs") => {
+            modes.push((mode.as_str(), Some(file.as_str())));
+            if mode == "boa" {
+                modes.push(("convert", Some(file.as_str())));
+            }
+        }
+        _ => return Err(error()),
+    }
+    if modes.is_empty() {
+        return Err(error());
+    }
+    writeln!(
+        io::stdout().lock(),
+        "engine\tcase\tresult\tus\tp95_us\tpeak_KiB\tping\twall_us\tbase_KiB\texit\tfailed_B\tlinear_KiB"
+    )?;
+    for (mode, module) in modes {
+        for (index, line) in PROBES.lines().enumerate() {
+            let (case, _) = line.split_once('\t').ok_or_else(error)?;
+            match mode {
+                "count" | "job" if !matches!(case, "bomb" | "dense" | "string") => continue,
+                "convert" if case != "aggregate" => continue,
+                _ => Runtime::measure(mode, case, index, module)?,
+            }
+        }
+    }
+    Ok(())
+}

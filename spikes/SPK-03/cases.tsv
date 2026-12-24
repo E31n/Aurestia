@@ -3,6 +3,8 @@ recurse	function dive(){return dive()} return dive()
 bomb	let a=[]; for(;;) a.push(new Array(1e6))
 buffer	return new ArrayBuffer(17*1024*1024)
 dense	const a=[]; for(;;) a.push(new Uint8Array(1024*1024))
+under	return [new Uint8Array(6<<20),new Uint8Array(6<<20)]
+over	return [new Uint8Array(9<<20),new Uint8Array(9<<20)]
 string	let s="a"; for(;;) s+=s
 aggregate	const e=new AggregateError([]); e.errors.length=0xffffffff; throw e
 eval	return eval("42")
@@ -10,7 +12,9 @@ function	return Function("return 42")()
 constructor	return globalThis.constructor.constructor("return 42")()
 async	return (async()=>{}).constructor("return 42")()
 generator	return (function*(){}).constructor("yield 42")()
+asyncgen	return (async function*(){}).constructor("yield 42")()
 import	return import("spk03-nonexistent")
+jobs	function repeat(){Promise.resolve().then(repeat)} repeat()
 ambient	return [typeof document,typeof window,typeof fetch,typeof setTimeout,typeof process,typeof require]
 regex	return /(a+)+$/.test("a".repeat(36)+"!")
 sort	return [2,1].sort(()=>{while(true){}})
@@ -23,6 +27,8 @@ text	return {kind:"text",value:"🪐".repeat(501)}
 loops200000	for(let i=0;i<200000;i++){} return true
 loops200001	for(let i=0;i<200001;i++){} return true
 split	function part(){for(let i=0;i<110000;i++){}} part(); part(); return true
+catchLoop	try {while(true){}} catch(e) {return true}
+catchStack	function dive(){return dive()} try {return dive()} catch(e) {return true}
 depth256	function dive(n){return n>1?dive(n-1):true} return dive(256)
 depth257	function dive(n){return n>1?dive(n-1):true} return dive(257)
 next	contract
