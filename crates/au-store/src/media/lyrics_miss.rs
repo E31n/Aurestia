@@ -49,7 +49,7 @@ impl MediaRepo {
                     "INSERT INTO lyrics(track_id, origin, lang, format, body, chosen, offset_ms, fetched_at) \
                      VALUES (?1, ?2, '', ?3, '', 0, 0, ?4) \
                      ON CONFLICT(track_id, origin, lang) DO UPDATE SET format = excluded.format, body = '', \
-                     chosen = 0, offset_ms = 0, fetched_at = excluded.fetched_at",
+                     lines = '', chosen = 0, offset_ms = 0, fetched_at = excluded.fetched_at",
                     params![track.0, origin, MISS_FORMAT, now],
                 )?;
                 refresh_fts(tx, track.0)?;

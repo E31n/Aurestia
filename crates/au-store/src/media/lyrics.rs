@@ -7,7 +7,7 @@ use au_contracts::rt::BoxFut;
 use rusqlite::{OptionalExtension, Transaction, params};
 
 use super::MediaRepo;
-use super::text::searchable_text;
+use super::text::{WordLine, read_lines, write_lines};
 
 pub(super) const MISS_FORMAT: &str = "notFound";
 
@@ -19,6 +19,8 @@ pub struct StoredLyrics {
     pub lang: Option<String>,
     pub format: LyricsFormat,
     pub body: String,
+    /// The lines of `body` as `au-lyrics` read them. The search looks at these.
+    pub lines: Vec<WordLine>,
     pub chosen: bool,
     pub offset_ms: i32,
     pub fetched_at: UnixMs,
@@ -30,7 +32,8 @@ struct RawLyrics {
     lang: String,
     format: String,
     body: String,
-    chosen: i64,
+    lines: String,
+    chosen: bool,
     offset_ms: i64,
     fetched_at: i64,
 }
@@ -42,9 +45,10 @@ fn raw_lyrics(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawLyrics> {
         lang: row.get(2)?,
         format: row.get(3)?,
         body: row.get(4)?,
-        chosen: row.get(5)?,
-        offset_ms: row.get(6)?,
-        fetched_at: row.get(7)?,
+        lines: row.get(5)?,
+        chosen: row.get(6)?,
+        offset_ms: row.get(7)?,
+        fetched_at: row.get(8)?,
     })
 }
 
@@ -57,7 +61,13 @@ fn parse_raw(raw: RawLyrics) -> Result<StoredLyrics, CoreError> {
         lang: if raw.lang.is_empty() { None } else { Some(raw.lang) },
         format,
         body: raw.body,
-        chosen: raw.chosen != 0,
+        lines: read_lines(&raw.lines)
+            .map(|(start_ms, text)| WordLine {
+                start_ms,
+                text: text.to_owned(),
+            })
+            .collect(),
+        chosen: raw.chosen,
         offset_ms: i32::try_from(raw.offset_ms).unwrap_or(0),
         fetched_at: raw.fetched_at,
     })
@@ -127,27 +137,47 @@ fn parse_format(text: &str) -> Result<LyricsFormat, CoreError> {
     }
 }
 
+/// Puts the chosen lyrics of a song into the search, in place of what was there.
 pub(super) fn refresh_fts(tx: &Transaction<'_>, track: i64) -> rusqlite::Result<()> {
     tx.execute("DELETE FROM lyrics_fts WHERE rowid = ?1", [track])?;
-    let chosen: Option<(String, String)> = tx
+    let lines: Option<String> = tx
         .query_row(
-            "SELECT format, body FROM lyrics WHERE track_id = ?1 AND chosen = 1 AND format <> ?2 \
-             ORDER BY fetched_at DESC, origin, lang LIMIT 1",
-            params![track, MISS_FORMAT],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            "SELECT lines FROM lyrics WHERE track_id = ?1 AND chosen AND lines <> ''",
+            [track],
+            |row| row.get(0),
         )
         .optional()?;
-    if let Some((format, body)) = chosen {
-        let text = searchable_text(&format, &body);
-        let text = text.trim();
-        if !text.is_empty() {
-            tx.execute(
-                "INSERT INTO lyrics_fts(rowid, body) VALUES (?1, ?2)",
-                params![track, text],
-            )?;
-        }
+    if let Some(lines) = lines {
+        let text: Vec<&str> = read_lines(&lines).map(|(_, text)| text).collect();
+        tx.execute(
+            "INSERT INTO lyrics_fts(rowid, body) VALUES (?1, ?2)",
+            params![track, text.join("\n")],
+        )?;
     }
     Ok(())
+}
+
+/// Moves what the user wrote for the song `gone` to `keep`, which it is joined with. Own lyrics stay chosen before
+/// others, and those of `keep` before those of `gone`.
+pub(crate) fn move_own_lyrics(tx: &Transaction<'_>, keep: i64, gone: i64) -> rusqlite::Result<()> {
+    let chosen_own: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM lyrics WHERE track_id = ?1 AND origin = 'user' AND chosen)",
+        [keep],
+        |row| row.get(0),
+    )?;
+    if chosen_own {
+        tx.execute("UPDATE lyrics SET chosen = 0 WHERE track_id = ?1", [gone])?;
+    }
+    tx.execute(
+        "UPDATE OR IGNORE lyrics SET track_id = ?1 WHERE track_id = ?2 AND origin = 'user'",
+        params![keep, gone],
+    )?;
+    tx.execute(
+        "UPDATE lyrics SET chosen = 0 WHERE track_id = ?1 AND origin <> 'user' \
+         AND EXISTS(SELECT 1 FROM lyrics own WHERE own.track_id = ?1 AND own.origin = 'user' AND own.chosen)",
+        [keep],
+    )?;
+    refresh_fts(tx, keep)
 }
 
 impl MediaRepo {
@@ -158,7 +188,7 @@ impl MediaRepo {
             let rows = db
                 .read(move |conn| {
                     let mut stmt = conn.prepare(
-                        "SELECT track_id, origin, lang, format, body, chosen, offset_ms, fetched_at \
+                        "SELECT track_id, origin, lang, format, body, lines, chosen, offset_ms, fetched_at \
                          FROM lyrics WHERE track_id = ?1 AND format <> ?2 \
                          ORDER BY chosen DESC, fetched_at DESC, origin, lang",
                     )?;
@@ -181,7 +211,7 @@ impl MediaRepo {
             let raw = db
                 .read(move |conn| {
                     conn.query_row(
-                        "SELECT track_id, origin, lang, format, body, chosen, offset_ms, fetched_at \
+                        "SELECT track_id, origin, lang, format, body, lines, chosen, offset_ms, fetched_at \
                          FROM lyrics WHERE track_id = ?1 AND chosen = 1 AND format <> ?2 \
                          ORDER BY fetched_at DESC, origin, lang LIMIT 1",
                         params![track.0, MISS_FORMAT],
@@ -194,8 +224,8 @@ impl MediaRepo {
         })
     }
 
-    /// Saves lyrics, replacing the row with the same track, origin and language. The chosen row and the search index
-    /// change in the same transaction. Replacing a chosen row keeps it chosen unless `chosen` is set.
+    /// Saves lyrics in place of those with the same track, origin and language, which pass on their offset and that
+    /// they are chosen. The search changes in the same transaction.
     pub fn save_lyrics(&self, lyrics: StoredLyrics) -> BoxFut<'static, Result<(), CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
@@ -203,9 +233,10 @@ impl MediaRepo {
             let origin = origin_text(&lyrics.origin)?;
             let format = format_text(lyrics.format)?;
             let lang = lyrics.lang.unwrap_or_default();
-            let chosen = if lyrics.chosen { 1i64 } else { 0i64 };
+            let chosen = lyrics.chosen;
             let offset_ms = i64::from(lyrics.offset_ms);
             let body = lyrics.body;
+            let lines = write_lines(&lyrics.lines);
             let fetched_at = lyrics.fetched_at;
             db.write::<Result<(), CoreError>>("media.save_lyrics", move |tx| {
                 let exists: bool = tx.query_row(
@@ -216,7 +247,7 @@ impl MediaRepo {
                 if !exists {
                     return Ok(Err(CoreError::new(ErrorCode::NotFound, "no such track")));
                 }
-                if chosen != 0 {
+                if chosen {
                     tx.execute(
                         "UPDATE lyrics SET chosen = 0 WHERE track_id = ?1 AND (origin <> ?2 OR lang <> ?3)",
                         params![track, origin, lang],
@@ -227,12 +258,12 @@ impl MediaRepo {
                     params![track, origin, MISS_FORMAT],
                 )?;
                 tx.execute(
-                    "INSERT INTO lyrics(track_id, origin, lang, format, body, chosen, offset_ms, fetched_at) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) \
+                    "INSERT INTO lyrics(track_id, origin, lang, format, body, lines, chosen, offset_ms, fetched_at) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) \
                      ON CONFLICT(track_id, origin, lang) DO UPDATE SET format = excluded.format, \
-                     body = excluded.body, chosen = CASE WHEN excluded.chosen = 1 THEN 1 ELSE chosen END, \
+                     body = excluded.body, lines = excluded.lines, chosen = max(chosen, excluded.chosen), \
                      fetched_at = excluded.fetched_at",
-                    params![track, origin, lang, format, body, chosen, offset_ms, fetched_at],
+                    params![track, origin, lang, format, body, lines, chosen, offset_ms, fetched_at],
                 )?;
                 refresh_fts(tx, track)?;
                 Ok(Ok(()))
@@ -338,5 +369,4 @@ impl MediaRepo {
             .await?
         })
     }
-
 }

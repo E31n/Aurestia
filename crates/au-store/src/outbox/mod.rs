@@ -5,7 +5,7 @@ use au_contracts::ids::{SourceId, UnixMs};
 use au_contracts::rt::BoxFut;
 use rusqlite::{OptionalExtension, Transaction, params};
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 
 use crate::db::Db;
 
@@ -34,70 +34,29 @@ pub fn retry_at(now: UnixMs, failures: u32) -> UnixMs {
     now.saturating_add(delay)
 }
 
-/// The versioned envelope that [`OutboxRepo::push`] writes around a lane's typed payload enum.
-/// Entries written outside this repository (the likes of LIB-04, one `Outgoing` each) have no envelope and are
-/// read as they are.
-#[derive(Clone, Debug, PartialEq)]
-pub enum OutboxPayload {
-    /// Version 1.
-    V1(serde_json::Value),
-    /// A version written by a newer app; kept so that it is not mistaken for a raw payload.
-    Newer { version: u32, payload: serde_json::Value },
-}
-
-#[derive(Serialize)]
-struct EnvelopeRef<'a> {
+/// What stands in `payload_json`: the lane's own type and a version, so a later app knows what an older one left waiting.
+#[derive(Serialize, Deserialize)]
+struct Versioned<T> {
     version: u32,
-    payload: &'a serde_json::Value,
+    payload: T,
 }
 
-#[derive(Deserialize)]
-struct Envelope {
-    version: u32,
-    payload: serde_json::Value,
-}
-
-impl Serialize for OutboxPayload {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        match self {
-            Self::V1(payload) => EnvelopeRef {
-                version: PAYLOAD_VERSION,
-                payload,
-            }
-            .serialize(serializer),
-            Self::Newer { version, payload } => EnvelopeRef {
-                version: *version,
-                payload,
-            }
-            .serialize(serializer),
-        }
-    }
-}
-
-impl<'de> Deserialize<'de> for OutboxPayload {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let envelope = Envelope::deserialize(deserializer)?;
-        if envelope.version == PAYLOAD_VERSION {
-            Ok(Self::V1(envelope.payload))
-        } else {
-            Ok(Self::Newer {
-                version: envelope.version,
-                payload: envelope.payload,
-            })
-        }
-    }
-}
-
-/// Serialises a lane's typed payload enum with the payload version beside it.
+/// Writes the payload of an entry.
 pub fn encode_payload<T: Serialize>(payload: &T) -> Result<String, CoreError> {
-    let value = serde_json::to_value(payload).map_err(internal)?;
-    serde_json::to_string(&OutboxPayload::V1(value)).map_err(internal)
+    let version = PAYLOAD_VERSION;
+    serde_json::to_string(&Versioned { version, payload }).map_err(internal)
+}
+
+/// Reads the payload of an entry.
+pub fn decode_payload<T: DeserializeOwned>(json: &str) -> Result<T, CoreError> {
+    let Versioned { version, payload }: Versioned<serde_json::Value> = serde_json::from_str(json).map_err(bad_payload)?;
+    if version > PAYLOAD_VERSION {
+        return Err(CoreError::new(
+            ErrorCode::Unsupported,
+            "the outbox entry was written by a newer version of the app",
+        ));
+    }
+    serde_json::from_value(payload).map_err(bad_payload)
 }
 
 fn internal(error: serde_json::Error) -> CoreError {
@@ -115,7 +74,7 @@ pub struct OutboxEntry {
     pub lane: String,
     pub source: Option<SourceId>,
     pub dedupe_key: Option<String>,
-    /// JSON text as stored. Normally a versioned [`OutboxPayload`] around the lane's enum.
+    /// Read it with [`OutboxEntry::payload`].
     pub payload_json: String,
     pub attempts: u32,
     pub next_attempt_at: UnixMs,
@@ -123,24 +82,9 @@ pub struct OutboxEntry {
 }
 
 impl OutboxEntry {
-    /// Reads the lane's typed payload. Entries written by LIB-04 keep their payload without a version envelope;
-    /// they are read as they are. An answer to an entry of a newer version of the app is `Corrupt` here.
+    /// The payload, as the type its lane uses.
     pub fn payload<T: DeserializeOwned>(&self) -> Result<T, CoreError> {
-        let value: serde_json::Value =
-            serde_json::from_str(&self.payload_json).map_err(bad_payload)?;
-        let versioned = value.get("version").is_some() && value.get("payload").is_some();
-        if versioned {
-            let envelope: OutboxPayload = serde_json::from_value(value).map_err(bad_payload)?;
-            let OutboxPayload::V1(payload) = envelope else {
-                return Err(CoreError::new(
-                    ErrorCode::Corrupt,
-                    "the outbox payload was written by a newer version of the app",
-                ));
-            };
-            serde_json::from_value(payload).map_err(bad_payload)
-        } else {
-            serde_json::from_value(value).map_err(bad_payload)
-        }
+        decode_payload(&self.payload_json)
     }
 }
 
@@ -188,7 +132,7 @@ impl OutboxRepo {
     }
 
     /// Adds an entry. An entry of the same lane with the same key is replaced by a **new row with a new id**, so a
-    /// late answer to the old one does nothing. `payload` should be a typed enum; it is stored with a version.
+    /// late answer to the old one does nothing.
     pub fn push<T: Serialize>(
         &self,
         lane: &str,

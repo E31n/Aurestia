@@ -149,18 +149,14 @@ impl MediaRepo {
         Box::pin(async move {
             db.read(move |conn| {
                 let mut stmt = conn.prepare(
-                    "SELECT track_id, version_id, path FROM ( \
-                         SELECT t.id AS track_id, v.id AS version_id, COALESCE(v.path, d.path) AS path, \
-                                ROW_NUMBER() OVER (PARTITION BY t.id ORDER BY v.id) AS pick \
-                         FROM tracks t \
-                         JOIN track_versions v ON v.track_id = t.id \
-                         JOIN sources s ON s.id = v.source_id AND s.enabled = 1 \
-                         LEFT JOIN downloads d ON d.version_id = v.id AND d.state = 'done' \
-                         LEFT JOIN analysis an ON an.track_id = t.id \
-                         WHERE t.hidden = 0 AND v.missing_since IS NULL \
-                           AND (an.track_id IS NULL OR an.algo_version <> ?1) \
-                           AND (v.path IS NOT NULL OR d.path IS NOT NULL) \
-                     ) WHERE pick = 1 ORDER BY track_id LIMIT ?2",
+                    // `path` comes from the row that has the smallest version.
+                    "SELECT t.id, min(v.id), COALESCE(v.path, d.path) FROM tracks t \
+                     JOIN track_versions v ON v.track_id = t.id AND v.missing_since IS NULL \
+                     JOIN sources s ON s.id = v.source_id AND s.enabled \
+                     LEFT JOIN downloads d ON d.version_id = v.id AND d.state = 'done' \
+                     LEFT JOIN analysis an ON an.track_id = t.id \
+                     WHERE +t.hidden = 0 AND an.algo_version IS NOT ?1 AND COALESCE(v.path, d.path) IS NOT NULL \
+                     GROUP BY t.id ORDER BY t.id LIMIT ?2",
                 )?;
                 let rows = stmt.query_map(params![i64::from(algo_version), i64::from(limit)], |row| {
                     Ok(AnalysisTarget {
