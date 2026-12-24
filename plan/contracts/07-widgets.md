@@ -89,14 +89,14 @@ Any app feature can be put on a tap, a double tap, a long press or the scroll wh
 | `playback.toggle`, `.play`, `.pause`, `.next`, `.previous`, `.stop` | | `do:playback` |
 | `playback.seek`, `.volume`, `.speed`, `.pitch` | `to` or `by` | `do:playback` |
 | `queue.play`, `queue.playNext`, `queue.add` | one of `track`, `album`, `artist`, `playlist`, `folder`, `mix`, `liked`, `list` (a name from `data`); `start`, `shuffle` | `do:queue` |
-| `queue.jump`, `queue.switch`, `queue.shuffle`, `queue.repeat` | `to` | `do:queue` |
+| `queue.jump`, `queue.switch`, `queue.shuffle`, `queue.repeat` | `item`: the `id` of a song in `queue.next`; `to` for the others | `do:queue` |
 | `track.like`, `track.rate`, `track.bookmark`, `playlist.add` | `track` (default: the playing one), `on`, `stars`, `playlist` | `do:library` |
 | `downloads.add`, `sources.rescan` | as `queue.play`; `source` | `do:library` |
 | `sound.eq`, `.output`, `.ambient`, `.sleep`, `.crossfade` | `profile`; `device`; `sound`, `volume`; `minutes`; `ms` | `do:sound` |
 | `lyrics.translate`, `lyrics.layer` | `layer`, `on` | `do:playback` |
 | `home.preset`, `home.hideTiles`, `theme.mode` | `to`: a preset, or `next` | `do:app` |
 | `app.open` | `page` (any [route](10-ui.md)), `id`, `text`; without `page` it brings the window to the front | `do:app` |
-| `app.command` | `id` of anything in the command palette, so later features are included by themselves | `do:app` |
+| `app.command` | `id` of anything in the command palette, so later features are included by themselves | what the [command](10-ui.md) itself names |
 | `web.open` | `url`; asks first | `do:app` |
 
 ## Blocks
@@ -136,10 +136,10 @@ export default {
     const next = ctx.queue.next.slice(0, ctx.config.count);
     return column({ gap: 1, pad: 2 }, [
       text("NEXT UP", { role: "label" }),
-      ...next.map((t, i) => row({ gap: 1, press: "jump:" + i }, [cover(t.cover, { size: 4 }), text(t.title, { lines: 1 })])),
+      ...next.map((t) => row({ gap: 1, press: "jump:" + t.id }, [cover(t.cover, { size: 4 }), text(t.title, { lines: 1 })])),
     ]);
   },
-  onPress(id, ctx) { if (id.startsWith("jump:")) ctx.do("queue.jump", { to: Number(id.slice(5)) + 1 }); },
+  onPress(id, ctx) { if (id.startsWith("jump:")) ctx.do("queue.jump", { item: Number(id.slice(5)) }); },
 };
 ```
 
@@ -167,19 +167,19 @@ pub enum Align { Start, Center, End, Stretch }       pub enum Justify { Start, C
 pub enum Enter { None, Fade, Slide, Type }           pub enum ChartStyle { Bars, Line, Heat }             pub enum ButtonLook { Filled, Soft, Plain }
 ```
 
-- A renderer shows blocks it does not know as empty space, so older apps survive newer widgets.
+- The core turns a block it does not know into `Space` and names the problem, so older apps survive newer widgets. Renderers do the same in their fallback arm.
+- Each mounted widget has its own stream, `EngineApi::frame(instance)`. A new frame is sent only when `revision` changed.
 
 ## Host types
 
 ```rust
 pub enum Permission { See { topic: String }, Do { area: String }, Net { host: String }, Storage }
-pub enum WidgetSource { Folder(String), Zip(Vec<u8>), Url(String) }
+pub enum WidgetSource { Folder(String), Zip(FileInput), Url(String) }
 pub enum WidgetKind { Blocks, Script }     pub enum WidgetOrigin { Builtin, Installed, Own }
-pub struct WidgetInfo { pub id: WidgetId, pub name: String, pub version: String, pub author: String, pub kind: WidgetKind, pub origin: WidgetOrigin, pub grants: Vec<Permission>, pub min: [f32; 2], pub default: [f32; 2], pub max: [f32; 2],
+pub struct WidgetInfo { pub id: WidgetId, pub name: String, pub version: String, pub author: String, pub kind: WidgetKind, pub origin: WidgetOrigin, pub grants: Vec<Permission>, pub min: Size, pub default: Size, pub max: Size,
                         pub settings: Vec<SettingField>, pub state: WidgetState }
 pub enum WidgetState { Ready, Suspended { reason: String }, Broken { reason: String } }
 pub struct WidgetReview { pub info: WidgetInfo, pub wants: Vec<Permission>, pub added_since_last: Vec<Permission>, pub art_hosts: Vec<String> }
-pub struct WidgetProblem { pub path: String /* JSON path in the manifest */, pub message: String }
 pub struct SettingField { pub key: String, pub label: String, pub kind: FieldKind, pub default: serde_json::Value }
 pub enum FieldKind { Text { max: u16 }, Number { min: f64, max: f64, step: f64 }, Toggle, Choice { options: Vec<String> }, Color, Icon, Picture, Font, Playlist, Album, Artist, Source, Mix, Page, Action }
 pub struct WidgetCatalog { pub data: Vec<DataEntry>, pub actions: Vec<ActionEntry> }        // fills the pickers of the builder
@@ -191,6 +191,7 @@ pub struct DataEntry { pub path: String, pub label: String, pub list: bool, pub 
 - `net:<host>`: HTTPS to exactly that host, scripts only, never to an address in the home network. 1 request per second, 256 KiB per answer, no cookies. Each such widget has its own row under Settings → Network and privacy.
 - `storage`: 64 KiB of the widget's own key-value data.
 - A widget can never read files, secrets, source addresses, other widgets, or the network beyond its hosts.
+- `app.command` is no way around a permission: every command says which one a widget needs for it, and a command that says nothing cannot be run by a widget. The shell checks it, because the palette lives there.
 - Built-in widgets and widgets the user made in the app need no permission dialog. Everything else shows a review first.
 - An update that asks for more stays on the old version until the user approves `added_since_last`.
 
@@ -206,6 +207,6 @@ pub struct DataEntry { pub path: String, pub label: String, pub list: bool, pub 
 | Loop iterations / recursion per script call | 200 000 / 256 | Kill the call |
 | Heap per script | 16 MiB target | SPK-03 decides how it is enforced |
 
-- Script engine: Boa 0.22 (pure Rust, runs on every target; `RuntimeLimits` covers loops, recursion and stack). It has no heap limit, so SPK-03 compares it with QuickJS before WGT-02 starts.
+- Script engine: Boa 0.22 (pure Rust, runs on every target; `RuntimeLimits` covers loops, recursion and stack). It has no heap limit, and a script can make it end the whole program (boa#5657), so SPK-03 compares it with QuickJS before WGT-02 starts.
 - One engine instance per script widget, on a background task, never on the UI or audio thread.
 - Both kinds are pure: same data in, same frame out. Golden tests rely on it.

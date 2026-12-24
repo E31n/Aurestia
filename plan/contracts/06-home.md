@@ -10,8 +10,9 @@ Reference document: [`golden/signal-lobby.json`](golden/signal-lobby.json). Wire
 
 ```rust
 pub struct HomeDoc { pub schema: u32 /* 1 */, pub id: String, pub name: String, pub scene: Scene, pub hero: Option<Hero>, pub skin: SkinRef, pub motion: Motion, pub layouts: Layouts }
-pub struct Scene { pub art: ArtRef, pub fit: Fit, pub focal: [f32; 2], pub scale: f32, pub dim: f32, pub blur: f32, pub parallax: f32, pub effects: Vec<Effect> }
-pub struct Hero { pub art: ArtRef, pub anchor: [f32; 2], pub height: f32, pub flip: bool, pub parallax: f32, pub idle: Idle }
+pub struct Point { pub x: f32, pub y: f32 }     pub struct Size { pub w: f32, pub h: f32 }     pub struct Rect { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }     // in JSON: [x, y], [w, h], [x, y, w, h]
+pub struct Scene { pub art: ArtRef, pub fit: Fit, pub focal: Point, pub scale: f32, pub dim: f32, pub blur: f32, pub parallax: f32, pub effects: Vec<Effect> }
+pub struct Hero { pub art: ArtRef, pub anchor: Point, pub height: f32, pub flip: bool, pub parallax: f32, pub idle: Idle }
 pub enum Fit { Cover, Contain }      pub enum Idle { Still, Breathe, Sway }
 pub struct Effect { pub effect: EffectKind, pub amount: f32 }    pub enum EffectKind { Embers, Snow, Rain, Petals, Dust, Scanlines, Grain }
 pub struct SkinRef { pub id: String, pub accent: Accent }
@@ -19,7 +20,7 @@ pub enum Accent { Auto, Fixed { hex: String } }                  // Auto follows
 pub struct Motion { pub pointer: f32, pub gyro: f32, pub beat: f32 }                // 0 = off, 1 = normal
 pub struct Layouts { pub landscape: Layout, pub portrait: Layout }
 pub struct Layout { pub tiles: Vec<Tile> }                       // later tiles lie on top
-pub struct Tile { pub id: String, pub widget: String, pub rect: [f32; 4], pub pin: Option<Pin>, pub style: TileStyle, pub config: serde_json::Value, pub actions: TileActions, pub hidden: bool, pub locked: bool }
+pub struct Tile { pub id: String, pub widget: String, pub rect: Rect, pub pin: Option<Pin>, pub style: TileStyle, pub config: serde_json::Value, pub actions: TileActions, pub hidden: bool, pub locked: bool }
 pub struct Pin { pub x: PinX, pub y: PinY }     pub enum PinX { Left, Center, Right, Stretch }     pub enum PinY { Top, Middle, Bottom, Stretch }
 pub struct TileActions { pub tap: Option<Action>, pub double: Option<Action>, pub hold: Option<Action>, pub scroll_up: Option<Action>, pub scroll_down: Option<Action> }
 pub struct Action { pub name: String, pub args: serde_json::Value }                 // any app feature: 07-widgets, "Actions"
@@ -39,6 +40,7 @@ pub enum Variant { Hero, Tile, Accent, Quiet, Bubble, Banner, Chip, Gauge, Bare 
 | tiles per layout | at most 60 | reject the edit |
 | `opacity` / `text_scale` / `corner_size` / `pad` | 0.1 to 1 / 0.5 to 3 / 0 to 20 / 0 to 10 | clamp |
 | unknown `widget` | | keep it, show a "missing widget" tile |
+| unknown variant, effect, fit, corner … | | leave it out with [`read_tolerant`](01-core.md#reading-documents), say so in edit mode |
 | unknown action | | keep it, do nothing, say so in edit mode |
 | `schema` newer than the app | | open read-only, never overwrite |
 
@@ -99,13 +101,13 @@ Browser limits (checked 2026-12-24): `static.zerochan.net` images allow cross-or
 A skin is a folder: `skin.json` plus fonts and textures. No code.
 
 ```rust
-pub struct Skin { pub id: String, pub name: String, pub author: String, pub license: String, pub base: SkinBase, pub looks: BTreeMap<Variant, TileLook>, pub type_: SkinType, pub icon: IconStyle, pub bar: AccentBar,
+pub struct Skin { pub id: String, pub name: String, pub author: String, pub license: String, pub base: SkinBase, pub looks: BTreeMap<Variant, TileLook>, pub fonts: SkinFonts, pub icon: IconStyle, pub bar: AccentBar,
                   pub badge: BadgeStyle, pub gauge: GaugeStyle, pub motion: SkinMotion, pub sfx: BTreeMap<String, String> }
 pub enum SkinBase { Light, Dark }
 pub struct TileLook { pub fill: Paint, pub ink: String, pub ink_muted: String, pub border: Option<Stroke>, pub corner: Corner, pub corner_size: f32, pub texture: Option<Texture>, pub frosted: bool, pub shadow: f32 }
-pub enum Paint { Solid(String), Linear { angle: f32, stops: Vec<(f32, String)> } }    pub enum Corner { Square, Round, Cut }
+pub enum Paint { Solid(String), Linear { angle: f32, stops: Vec<Stop> } }    pub struct Stop { pub at: f32, pub color: String }    pub enum Corner { Square, Round, Cut }
 pub struct Stroke { pub color: String, pub width: f32 }                             pub struct Texture { pub file: String, pub opacity: f32, pub tile: bool }
-pub struct SkinType { pub display: FontRef, pub body: FontRef, pub numeral: FontRef, pub caps: bool /* labels in capitals */, pub tracking: f32 }
+pub struct SkinFonts { pub display: FontRef, pub body: FontRef, pub numeral: FontRef, pub caps: bool /* labels in capitals */, pub tracking: f32 }
 pub struct FontRef { pub file: Option<String> /* None = UI face */, pub family: String, pub weight: u16 }
 pub struct IconStyle { pub folder: Option<String> /* SVGs; None = the app's icons */, pub stroke: f32, pub watermark: f32 /* opacity */ }
 pub struct AccentBar { pub edge: Edge, pub thickness: f32, pub overhang: f32 }      pub enum Edge { None, Top, Right, Bottom, Left }
@@ -123,8 +125,9 @@ pub struct SkinMotion { pub entrance: Entrance, pub press: Press, pub beat: f32 
 
 ```rust
 pub enum LayoutKind { Landscape, Portrait }
-pub enum EditOp { MoveTiles { layout: LayoutKind, tiles: Vec<(String, [f32; 4])> }, AddTile { layout: LayoutKind, tile: Tile }, RemoveTiles { layout: LayoutKind, tiles: Vec<String> }, SetTile { layout: LayoutKind, tile: Tile },
+pub enum EditOp { MoveTiles { layout: LayoutKind, tiles: Vec<TileMove> }, AddTile { layout: LayoutKind, tile: Tile }, RemoveTiles { layout: LayoutKind, tiles: Vec<String> }, SetTile { layout: LayoutKind, tile: Tile },
     Reorder { layout: LayoutKind, tile: String, to: u32 }, SetScene { scene: Scene }, SetHero { hero: Option<Hero> }, SetSkin { skin: SkinRef }, SetMotion { motion: Motion }, ResetLayout { layout: LayoutKind } }
+pub struct TileMove { pub id: String, pub rect: Rect }
 pub enum EditError { NoSuchTile, DuplicateId, TooManyTiles, Invalid(String) }
 pub struct PresetSummary { pub id: PresetId, pub name: String, pub builtin: bool, pub active: bool, pub skin: String }
 pub struct PackReview { pub name: String, pub author: String, pub license: String, pub art_hosts: Vec<String>, pub widgets: Vec<WidgetReview>, pub has_skin: bool, pub warnings: Vec<String> }

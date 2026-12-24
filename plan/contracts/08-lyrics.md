@@ -10,7 +10,7 @@ pub struct Ruby { pub from: u32, pub to: u32, pub reading: String }             
 pub enum Voice { Main, Second, Background }
 pub struct RawLyrics { pub format: LyricsFormat, pub lang: Option<String>, pub body: String, pub layer: LyricsLayer }
 pub enum LyricsFormat { Plain, Lrc, EnhancedLrc, Ttml, LyricsFile, Structured }    pub enum LyricsLayer { Main, Translation, Reading }
-pub struct LyricsChoice { pub origin: LyricsOrigin, pub sync: SyncLevel, pub lang: Option<String> }
+pub struct LyricsChoice { pub key: String /* names it for `LyricsIntent::Select`, whatever the order */, pub origin: LyricsOrigin, pub sync: SyncLevel, pub lang: Option<String>, pub found_as: Option<String> /* artist and title of a search hit */ }
 pub enum LyricsState { None, Loading, Ready, NotFound, Instrumental }
 pub struct LyricLayers { pub reading: bool, pub romanized: bool, pub translation: bool }
 pub struct Cursor { pub line: Option<usize>, pub word: Option<usize>, pub word_progress: f32 }
@@ -29,6 +29,7 @@ pub struct Cursor { pub line: Option<usize>, pub word: Option<usize>, pub word_p
 
 - `GET /api/get?artist_name=&track_name=&album_name=&duration=`. Fields: `plainLyrics`, `syncedLyrics` (LRC), `hasWordSync`, `lyricsfile` (YAML 1.0: `lines[].{text,start_ms,end_ms,words[]}`), `instrumental`.
 - Prefer `lyricsfile` when `hasWordSync` is true.
+- It asks clients to name themselves: `User-Agent: Aurestia/<version>`, in the browser, where that is not possible, the header `Lrclib-Client` with the same text. A homepage is added once the project has a public one.
 - On 404, one `GET /api/search` and accept a hit only when title and artist match after normalisation and duration differs by at most 2 s.
 
 ## Readings
