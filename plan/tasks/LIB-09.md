@@ -31,7 +31,7 @@ pub struct Ingest; impl Ingest { pub fn new(db: Db, rt: Arc<dyn Runtime>, readin
 - `renamed_file_keeps_likes`: the same recording under a new path keeps its state and playlists, with and without a track number, when the new name comes long before the old one is known to be missing, and when the user liked the new one in between.
 - `manual_split_survives_rescan` and `manual_merge_survives_rescan`.
 - `cancel_stops_within_one_batch` with `Cancelled`: what is stored stays, the cursor is the old one, nothing counts as removed.
-- `back_again_is_not_missing`: a drive was unplugged and comes back; `unchanged` items lose their `missing_since` and are not deleted 30 days later.
+- `back_again_is_not_missing`: a drive was unplugged and comes back; `unchanged` items lose their `missing_since` and are not deleted 30 days later. When the track of such an item has become another song meanwhile, it gets one of its own, as in rule 2 of [05-store](../contracts/05-store.md#which-song-an-item-belongs-to).
 - `cursor_waits_for_likes`: when `LikeHook::scanned` says false, the old cursor stays.
 - `a_fast_source_waits`: with a slow database, at most two batches are in memory, and the new cursor is saved only after the last row.
 - `one_bad_item_is_skipped`: an item with an empty title is stored under its file name; one with zero duration is kept.

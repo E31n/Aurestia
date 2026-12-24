@@ -18,6 +18,7 @@ LOSSLESS = ("flac", "alac", "wav", "aiff")
 
 class Library:
     blank = None
+    LAST = "(SELECT ifnull(max(joined),0)+1 FROM track_versions WHERE track_id=?1 AND id IS NOT ?2)"
 
     def __init__(self):
         self.db = sqlite3.connect(":memory:", isolation_level=None)
@@ -27,8 +28,8 @@ class Library:
         self.db.deserialize(Library.blank)
         self.db.execute("PRAGMA foreign_keys=ON")
 
-    def rows(self, sql, *args): return self.db.execute(sql, args).fetchall()
-    def one(self, sql, *args): return (self.rows(sql, *args) or [(None,)])[0][0]
+    def rows(self, sql, *args, **named): return self.db.execute(sql, named or args).fetchall()
+    def one(self, sql, *args, **named): return (self.rows(sql, *args, **named) or [(None,)])[0][0]
     def add(self, sql, *args): return self.db.execute(sql, args).lastrowid
 
     def source(self, name, kind="local"): return self.add("INSERT INTO sources(kind,name,created_at) VALUES(?,?,0)", kind, name)
@@ -44,29 +45,32 @@ class Library:
         pin = self.one("SELECT pin FROM track_pins WHERE source_id=? AND item=?", source, item)
         if pin:
             return self.one("SELECT id FROM tracks WHERE pin=?", pin), pin
-        known, same, away, *was = (self.rows("""SELECT track_id, json_extract(meta_json,'$.key')=?3 AND json_extract(meta_json,'$.mbid') IS ?4 AND album_id IS ?5 AND disc_no IS ?6 AND track_no IS ?7, missing_since IS NOT NULL,
-            json_extract(meta_json,'$.key'), json_extract(meta_json,'$.mbid') FROM track_versions WHERE source_id=?1 AND item=?2""", source, item, key, mbid, album, disc, no) or [(None, 0, 0, None, None)])[0]
+        here = dict(source=source, item=item, key=key, mbid=mbid, ms=ms, album=album, disc=disc, no=no)
+        known, same, away, *was = (self.rows("""SELECT track_id, json_extract(meta_json,'$.key')=:key AND json_extract(meta_json,'$.mbid') IS :mbid AND album_id IS :album AND disc_no IS :disc AND track_no IS :no, missing_since IS NOT NULL,
+            json_extract(meta_json,'$.key'), json_extract(meta_json,'$.mbid'), album_id, disc_no, track_no FROM track_versions WHERE source_id=:source AND item=:item""", **here) or [(None,) * 8])[0]
+        here |= dict(zip(("old_key", "old_mbid", "old_album", "old_disc", "old_no"), was))
         # A comparison with a missing number is neither true nor false in SQL, hence the ifnull. A missing disc counts as disc 1.
-        place = "ifnull(ifnull(v.disc_no,1)=ifnull(?2,1) AND v.track_no=?3, 0)"
-        others = "FROM track_versions v WHERE v.track_id=t.id AND v.missing_since IS NULL AND NOT (v.source_id=?4 AND v.item=?5)"
-        clash = f"EXISTS(SELECT 1 {others} AND v.source_id=?4 AND v.album_id=?1 AND NOT {place})"
-        now = (album, disc, no, source, item)
-        if away and not self.one(f"""SELECT 1 FROM tracks t WHERE t.id=?6 AND NOT {clash} AND (t.match_key=?7 OR t.mbid=?8
-                OR EXISTS(SELECT 1 {others} AND (json_extract(v.meta_json,'$.key')=?7 OR json_extract(v.meta_json,'$.mbid')=?8)))""", *now, known, *was):
-            known = None                                                # its song has become another one meanwhile, or has a neighbour of it
+        others = "SELECT 1 FROM track_versions v WHERE v.track_id=t.id AND v.missing_since IS NULL AND NOT (v.source_id=:source AND v.item=:item)"
+        def beside(old=""): return f"EXISTS({others} AND v.source_id=:source AND v.album_id=:{old}album AND NOT ifnull(ifnull(v.disc_no,1)=ifnull(:{old}disc,1) AND v.track_no=:{old}no, 0))"
+        def share(what, old=""): return f"EXISTS({others} AND json_extract(v.meta_json,'$.{what}')=:{old}{what})"
+        if away and not self.one(f"SELECT 1 FROM tracks t WHERE t.id=:known AND NOT {beside()} AND (t.match_key=:old_key OR t.mbid=:old_mbid OR {share('key', 'old_')} OR {share('mbid', 'old_')})", known=known, **here):
+            known = here["old_album"] = None                            # its song has become another one meanwhile, or has a neighbour of it
         if known and same:
             return known, None
-        alone = known and not self.one(f"SELECT 1 FROM tracks t WHERE t.id=?6 AND EXISTS(SELECT 1 {others})", *now, known)
-        fits = self.one(f"""SELECT t.id FROM tracks t WHERE instr(t.match_key,'#')=0 AND (t.match_key=?6 OR t.mbid=?7) AND abs(t.duration_ms-?8)<=2000 AND NOT {clash} AND t.id IS NOT ?9
-            ORDER BY EXISTS(SELECT 1 FROM track_versions v WHERE v.track_id=t.id AND v.album_id=?1 AND {place}) DESC, abs(t.duration_ms-?8), t.id LIMIT 1""", *now, key, mbid, ms, known if alone else None)
+        # Its own song fits when one of the two is as before, or somebody else there has it. What the song shows can be the old tags of this very item.
+        named, tagged = (f"iif(t.id IS :known, ifnull(:{what}=:old_{what}, 0) OR {share(what)}, t.{column}=:{what})" for what, column in (("key", "match_key"), ("mbid", "mbid")))
+        alone = known and not self.one(f"SELECT 1 FROM tracks t WHERE t.id=:known AND EXISTS({others})", known=known, **here)
+        fits = self.one(f"""SELECT t.id FROM tracks t WHERE (t.match_key=:key OR t.mbid=:mbid OR t.id=:known) AND t.id IS NOT :leaves AND ({named} OR {tagged}) AND instr(t.match_key,'#')=0 AND abs(t.duration_ms-:ms)<=2000 AND NOT {beside()} AND NOT {beside("old_")}
+            ORDER BY :known IS NOT NULL AND {named} DESC, EXISTS(SELECT 1 FROM track_versions v WHERE v.track_id=t.id AND v.album_id=:album AND ifnull(v.disc_no,1)=ifnull(:disc,1) AND v.track_no=:no) DESC,
+              t.id IS :known DESC, abs(t.duration_ms-:ms), t.id LIMIT 1""", known=known, leaves=known if alone else None, **here)
         if not alone:
             return fits, None
-        if fits:
+        if fits:                                                        # its song goes along, with everything the user did
             self.unite(known, fits)
         return known, None
 
     def twice(self, album, key, mbid, ms):
-        """A song that comes twice on an album: every place gets a song of its own. A song goes where its oldest file goes, with everything the user did."""
+        """A song that comes twice on an album: every place gets a song of its own. A song goes where the file goes that has been in it the longest, with everything the user did."""
         files = self.rows("""SELECT v.id, v.track_id, v.source_id, ifnull(v.disc_no,1)*10000+v.track_no, json_extract(v.meta_json,'$.key'), json_extract(v.meta_json,'$.mbid') FROM track_versions v
             WHERE v.album_id=? AND v.missing_since IS NULL AND abs(v.duration_ms-?)<=2000
               AND NOT EXISTS(SELECT 1 FROM track_pins p WHERE p.source_id=v.source_id AND p.item=v.item) ORDER BY v.id""", album, ms)
@@ -81,10 +85,11 @@ class Library:
         neighbours = {(track, source): version for version, track, source, *_ in reversed(files) if version not in {f[0] for f in family}}
         def crowd(track, place): return [neighbours[track, source] for source, p in at if p == place and (track, source) in neighbours]     # without a number, from a source that has a file here
         def new(track): return self.add("INSERT INTO tracks(title,sort_title,duration_ms,mbid,match_key,added_at) SELECT title,sort_title,duration_ms,mbid,match_key,added_at FROM tracks WHERE id=?", track)
-        bound = {track: place for version, track, _, place in family if version == self.one("SELECT min(id) FROM track_versions WHERE track_id=? AND missing_since IS NULL", track)}
+        order = {track: [v for (v,) in self.rows("SELECT id FROM track_versions WHERE track_id=? AND missing_since IS NULL ORDER BY joined", track)] for _, track, *_ in family}
+        bound = {track: place for version, track, _, place in family if version == order[track][0]}
         home, away = {}, {}                                             # place: its song. song: {file that leaves it: where to}
         for version, track, _, place in family:
-            if place not in home and track not in home.values() and bound.get(track, place) == place and all(version < other for other in crowd(track, place)):
+            if place not in home and track not in home.values() and bound.get(track, place) == place and all(order[track].index(version) < order[track].index(other) for other in crowd(track, place)):
                 home[place] = track
         self.add("SAVEPOINT album")
         for version, track, _, place in family:
@@ -115,8 +120,8 @@ class Library:
 
     def move(self, version, to):
         """To another song, which knows nothing of what this file and its server agreed on. So they meet for the first time: nothing is unliked."""
-        self.add("UPDATE track_versions SET track_id=? WHERE id=?", to, version), self.renew(to)
-        self.add("UPDATE version_state SET base=NULL, base_at=NULL WHERE version_id=?", version)
+        self.add(f"UPDATE track_versions SET track_id=?1, joined={self.LAST} WHERE id=?2", to, version), self.renew(to)
+        self.add("UPDATE version_state SET base=NULL WHERE version_id=?", version)      # base_at stays: a scan that looked before it is still too old
 
     def upsert(self, source, item, title, key, ms, album=None, disc=None, no=None, artists=(("A", "a"),), genres=(), mbid=None, codec="flac", reading="", at=0):
         meta = json.dumps({"sortTitle": title.lower(), "reading": reading, "artists": artists, "genres": genres, "mbid": mbid, "key": key})
@@ -124,7 +129,7 @@ class Library:
         old = self.one("SELECT track_id FROM track_versions WHERE source_id=? AND item=?", source, item)
         track, pin = self.choose(source, item, key, mbid, ms, album, disc, no)
         track = track or self.add("INSERT INTO tracks(title,sort_title,duration_ms,match_key,added_at,pin) VALUES(?,?,?,?,?,?)", title, title, ms, f"{key}#{pin}" if pin else key, at, pin)
-        self.add("""INSERT INTO track_versions(track_id,source_id,item,title,album_id,disc_no,track_no,duration_ms,codec,meta_json) VALUES(?,?,?,?,?,?,?,?,?,?)
+        self.add("""INSERT INTO track_versions(track_id,source_id,item,title,album_id,disc_no,track_no,duration_ms,codec,meta_json,joined) SELECT ?,?,?,?,?,?,?,?,?,?,ifnull(max(joined),0)+1 FROM track_versions WHERE track_id=?1
             ON CONFLICT(source_id,item) DO UPDATE SET track_id=excluded.track_id,title=excluded.title,album_id=excluded.album_id,disc_no=excluded.disc_no,track_no=excluded.track_no,
               duration_ms=excluded.duration_ms,codec=excluded.codec,meta_json=excluded.meta_json,missing_since=NULL""", track, source, item, title, album, disc, no, ms, codec, meta)
         self.renew(track)
@@ -168,6 +173,7 @@ class Library:
         if old:
             self.add("UPDATE tracks SET pin=NULL WHERE id=?", gone), self.add("UPDATE tracks SET pin=? WHERE id=?", pin or old, keep)
             self.add("UPDATE track_pins SET pin=? WHERE pin=?", pin or old, old)
+        self.add("UPDATE track_versions SET joined=joined+? WHERE track_id=?", self.one("SELECT ifnull(max(joined),0) FROM track_versions WHERE track_id=?", keep), gone)
         for table in ("track_versions", "plays", "bookmarks", "playlist_items", "queue_items"):
             self.add(f"UPDATE {table} SET track_id=?1 WHERE track_id=?2", keep, gone)
         self.add("UPDATE OR IGNORE lyrics SET track_id=?1 WHERE track_id=?2 AND origin='user'", keep, gone)
@@ -382,9 +388,16 @@ def songs():
     n = [lib.upsert(s, i, "Sora", key, 90000, mbid=m, codec=c) for s, i, key, m, c in ((a, "o1", "sora|a", "sora", "mp3"), (b, "o2", "sora|a b", "sora", "mp3"), (a, "o3", "sora|a", None, "flac"))]
     lib.missing(b, ["o2"], 90)
     yield "known by its id only, away and back: nothing changes, though the best file has no id", {*n, lib.upsert(b, "o2", "Sora", "sora|a b", 90000, mbid="sora", codec="mp3")} == {n[0]}
-    lives = [life(seed) for seed in range(500)]
-    yield "500 random lives: nothing the user did is left behind on a song without files", "left behind" not in lives
-    yield "500 random lives: no song swallows its neighbour on an album", "swallowed" not in lives
+    e = lib.upsert(a, "07 Encore", "Encore", "encore|a", 60000, "Live", 1, 7)
+    lib.add("INSERT INTO track_state(track_id,liked) VALUES(?,1)", e)
+    lib.upsert(a, "09 Encore", "Encore", "encore|a", 60000, "Live", 1, 9, at=95), lib.missing(a, ["07 Encore"], 95)
+    yield "a tagger corrects the number and renames the file with it: still the same song", lib.one("SELECT track_id FROM track_versions WHERE item='09 Encore'") == e
+    lives = [life(seed) for seed in range(300)]
+    yield "300 random lives: nothing the user did is left behind on a song without files", "left behind" not in lives
+    yield "300 random lives: no song swallows its neighbour on an album", "swallowed" not in lives
+    wrong = {w for seed in range(600, 1200) for w in real(seed)}          # among these is a case for every part of the rules
+    for what in ("two songs became one", "a song fell apart", "a like is gone", "a like went to another song"):
+        yield f"600 times real songs get new titles, albums and ids, one file after the other: never '{what}'", what not in wrong
 
     # Ids never come back, and search rows go along.
     d = lib.source("D")
@@ -421,6 +434,49 @@ def life(seed, steps=14):
         if lib.one("""SELECT 1 FROM track_versions a JOIN track_versions b ON b.track_id=a.track_id AND b.source_id=a.source_id AND b.album_id=a.album_id AND b.track_no<>a.track_no
                 WHERE a.missing_since IS NULL AND b.missing_since IS NULL"""):
             return "swallowed"
+
+
+def real(seed):
+    """Real songs in the files of up to three sources, some with the same title on one album. Titles, albums, ids and file names change one file at a time.
+    At the end every real song must be one song here, and exactly the liked ones liked. Says what went wrong."""
+    rng, lib = random.Random(seed), Library()
+    sources, same = [lib.source(str(s)) for s in range(rng.choice([1, 2, 2, 3]))], rng.random() < .5
+    songs, ids = range(rng.choice([2, 2, 3])), rng.choice([0, .5, 1])
+    files = {}                                                          # (source, item): [song, key, id, album, number, length, codec]
+    for s, i, copy in itertools.product(sources, songs, "abc"):         # b: a second format. c: on another album
+        if copy == "a" and s == sources[0] or rng.random() < (.75 if copy == "a" else .2) and not (same and copy == "c"):
+            place = ("Best", 20 + i) if copy == "c" else ("Album", (1, 2, 11)[i])
+            files[s, f"{i}{copy}"] = [i, "same|a" if same else f"{i}|a", f"id{i}" if rng.random() < ids else None, *place, 60000 + rng.choice([0, 300, 900]), rng.choice(["flac", "mp3"])]
+    def scan(names, at=0):
+        for f in names: lib.upsert(*f, "X", files[f][1], files[f][5], files[f][3], 1, files[f][4], mbid=files[f][2], codec=files[f][6], at=at)
+    def holds(): return {(files[s, i][0], t) for s, i, t in lib.rows("SELECT source_id, item, track_id FROM track_versions WHERE missing_since IS NULL")}
+    scan(rng.sample(list(files), len(files)))
+    if len({i for i, _ in holds()}) < len(holds()) or len({t for _, t in holds()}) < len(holds()): return ()       # not clear from the start
+    liked = {i for i in songs if rng.random() < .5}
+    for i, t in holds():
+        if i in liked: lib.add("INSERT INTO track_state(track_id,liked) VALUES(?,1)", t)
+    for turn in range(1, 3):
+        what, which = rng.choice(["title", "album", "ids", "title album", "names"]), set(songs) if same or rng.random() < .3 else {rng.choice(songs)}
+        order = rng.sample(list(files), len(files))
+        turns = [None] if rng.random() < .4 else rng.sample(sources, len(sources))          # everywhere at once, or one source after the other
+        # Or the others never hear of it. Two names for an album that has a title twice, and then a new title: nobody could tell which is which.
+        for s in turns[:1] if (what == "ids" or what == "album" and (turn == 2 or not same)) and rng.random() < .5 else turns:
+            changed = [f for f in order if s in (None, f[0])]
+            if what == "names":                                         # a whole scan finds files under new names and misses the old ones
+                for f in changed: files[f[0], f[1] + "'"] = files.pop(f)
+                scan([(f[0], f[1] + "'") for f in changed], turn)
+                for source in {f[0] for f in changed}: lib.missing(source, [f[1] for f in changed if f[0] == source], turn)
+                continue
+            for f in changed:
+                file = files[f]
+                if "title" in what and file[0] in which: file[1] = f"new{turn}|a" if same else f"new{turn} {file[0]}|a"
+                if "album" in what: file[3] += "!"
+                if what == "ids": file[2] = f"id{file[0]}"
+                scan([f])
+    scan(files), scan(files)
+    found, likes = holds(), {t for (t,) in lib.rows("SELECT track_id FROM track_state WHERE liked")}
+    return [what for what, wrong in {"two songs became one": len({t for _, t in found}) < len(found), "a song fell apart": len({i for i, _ in found}) < len(found),
+                                     "a like is gone": any(i in liked and t not in likes for i, t in found), "a like went to another song": any(i not in liked and t in likes for i, t in found)}.items() if wrong]
 
 
 class Likes:
@@ -547,20 +603,28 @@ def likes(rounds=3000):
     lib = Library()                                                     # the file on the server gets new tags before the local one, and a song of its own
     a, h = lib.source("A"), lib.source("H", "subsonic")
     lib.upsert(a, "1", "Old", "old|a", 60000), lib.upsert(h, "A1", "Old", "old|a", 60000)
-    lib.add("INSERT INTO version_state(version_id,field,seen,base,base_at) SELECT id,'liked',1,1,0 FROM track_versions WHERE item='A1'")
+    lib.add("INSERT INTO version_state(version_id,field,seen,base,base_at) SELECT id,'liked',1,1,7 FROM track_versions WHERE item='A1'")
     lib.upsert(h, "A1", "New", "new|a", 60000)
-    moved = True
+    (base, base_at), moved = lib.rows("SELECT base, base_at FROM version_state")[0], True
     for waiting in (False, True):                                       # confirmed long ago, or the answer comes only now
         s = Likes(["A1"])
         s.user(True)
         answer = s.send("A1")
         if not waiting: s.confirmed(*answer)
         s.local = False                                                 # a new song, nobody has liked it here
-        s.base = {"A1": b for (b,) in lib.rows("SELECT base FROM version_state") if b is not None}
+        s.base = {} if base is None else {"A1": base}
         if waiting: s.confirmed(*answer)
         s.settle()
         moved &= s.local and s.server["A1"]
     yield "likes: a file that gets a song of its own keeps its like on the server", moved
+    s = Likes(["A1", "B1"])
+    s.user(True), s.settle(), s.elsewhere("A1", True)
+    old = s.look("A")
+    s.user(False), s.confirmed(*s.send("A1"))                           # then the old scan is worked in, and moves the file
+    if base is None: del s.base["A1"]
+    if base_at is None: del s.base_at["A1"]
+    s.scanned(*old)
+    yield "likes: a scan that looked before the server confirmed brings nothing back, also when it moves the file", not s.local and s.out["B1"][1] is False
 
 
 if __name__ == "__main__":

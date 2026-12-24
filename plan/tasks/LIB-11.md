@@ -28,7 +28,7 @@ requirements = ["R-SYN-01"]
 - `change_over_there_arrives` and goes on to the other servers. `waiting_change_wins`.
 - `one_at_a_time`: a second change of the same item and field is sent only after the answer or the timeout of the first; other items do not wait.
 - `first_sync_unites`: likes from both sides are kept; nothing is unliked on the first contact.
-- `a_song_of_its_own_keeps_its_like`: the file on the server gets new tags before the local one, so the store gives it a new track. After the next scan that is liked too, and the server was never told to unlike, also when our own like was still under way.
+- `a_song_of_its_own_keeps_its_like`: the file on the server gets new tags before the local one, so the store gives it a new track. After the next scan that is liked too, and the server was never told to unlike, also when our own like was still under way. A scan that looked before the server confirmed an unlike does not bring the like back, also when the file moved to another track in that scan.
 - `partial_scans_lose_nothing`: a server that only sends what changed, with a like of ours under way at that moment.
 - `half_star_servers`: ratings map 1 to 5 both ways without drifting.
 - `source_without_ratings` keeps them local, without errors.
