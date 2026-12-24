@@ -27,6 +27,7 @@ FND-02 adds all of these at once, except where a spike still picks one of two, s
 | `serde_bytes` 0.11.19, `serde_path_to_error` 0.1.20 | | MIT/Apache-2.0 | Bytes in messages; naming what is wrong in a document |
 | `rmp-serde` | 1.3.1 | MIT | Messages between page and worker |
 | `quick-xml` | 0.43.0 | MIT | TTML, DLNA |
+| `serde-saphyr` | 3.1.0 | MIT/Apache-2.0 | `lyricsfile` of lrclib (YAML) |
 | `notify` | 9.0.1 | CC0-1.0 | Folder watching |
 | `image` | 0.25 | MIT/Apache-2.0 | Pictures |
 | `material-colors` | 0.5.0 | MIT/Apache-2.0 | Palettes |

@@ -37,7 +37,7 @@ requirements = ["R-LYR-01", "R-LYR-03"]
 
 ## Build
 
-- `quick-xml` without entity expansion. For YAML use a small, maintained parser `[verify]`; the format subset is simple enough to parse by hand if none fits.
+- `quick-xml` without entity expansion. `serde-saphyr` for YAML, only its `deserialize` feature.
 
 ## Verify
 

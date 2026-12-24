@@ -43,7 +43,7 @@ All with `NullSink`:
 - One decode thread fills a ring buffer of 2 s for the current track and holds 5 s of the next one.
 - The chain runs after joining the tracks, so effects never see a gap.
 - `Position` counts frames that reached the device, minus its latency.
-- The stretcher gives more or fewer frames than it takes (`Moved`); the pipeline works with that from the start, although the stub returns what it got.
+- `SilenceGate` and `Stretcher` give more or fewer frames than they take (`Moved`); the pipeline works with that from the start, although the stubs return what they got. The tests use a stand-in that halves and one that doubles.
 - Call the stubbed nodes (`Stretcher`, `XfadeMixer`, `SilenceGate`, `AmbientMixer`) where they belong, so DSP tasks never edit this folder.
 - Errors in the preloaded track are reported at once with its own token, so the engine can still replace it.
 - Events go to the `AudioEvents` given to `start`, from one thread, in order.

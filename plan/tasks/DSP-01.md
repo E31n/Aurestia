@@ -30,7 +30,7 @@ requirements = ["R-DSP-03"]
 
 ## Interfaces
 
-`Chain::new(dsp: &DspSettings, rate, channels)`, `Chain::update(&DspSettings)`, `Chain::set_track(gain: ReplayGain, same_album: bool)`, `Chain::process(Block)`. `EqNode`, `Stretcher`, `XfadeMixer`, `AmbientMixer`, `SilenceGate` exist as pass-through stubs in their own modules with their final signatures; later cards fill them. `Stretcher` implements `Stretch`, all others work in place.
+`Chain::new(dsp: &DspSettings, rate, channels)`, `Chain::update(&DspSettings)`, `Chain::set_track(gain: ReplayGain, same_album: bool)`, `Chain::process(Block)`. `EqNode`, `Stretcher`, `XfadeMixer`, `AmbientMixer`, `SilenceGate` exist as pass-through stubs in their own modules with their final signatures; later cards fill them. `SilenceGate` and `Stretcher` implement `LengthNode`, all others work in place.
 
 ## Tests first
 

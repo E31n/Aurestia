@@ -19,7 +19,7 @@ requirements = ["R-PLY-06", "R-PLY-05"]
 
 ## Interfaces
 
-`SilenceGate` (replaces the stub) and `find_silence(samples, rate) -> (head_ms, tail_ms)`.
+`SilenceGate` (replaces the stub, implements `LengthNode`: it takes 10 s and gives half a second) and `find_silence(samples, rate) -> (head_ms, tail_ms)`.
 
 ## Tests first
 

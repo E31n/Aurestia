@@ -10,7 +10,7 @@ pub struct PlayItem { pub token: PlayToken, pub track: TrackId, pub source: Stre
                       pub gain: ReplayGain, pub trim: Trim, pub duration_ms: u32, pub album: Option<AlbumId>, pub mix: Option<MixPlan> }
 pub struct MixPlan { pub out_ms: u32 /* in the previous track */, pub in_ms: u32 /* in this one */, pub length_ms: u32, pub tempo_ratio: f32, pub pitch_semitones: f32, pub bass_swap_ms: u32 }
 
-pub trait AudioEvents: MaybeSend + MaybeSync { fn on(&self, event: AudioEvent); }     // the engine's ear. Returns at once, keeps the order, drops nothing
+pub trait AudioEvents: MaybeSend + MaybeSync { fn on(&self, event: AudioEvent); }     // the engine's ear. Returns at once, keeps the order, drops nothing. Only the sending end of a queue, so nothing holds itself alive
 pub trait AudioBackend: MaybeSend + MaybeSync {
     fn start(&self, events: Arc<dyn AudioEvents>);        // once, before anything else
     fn load(&self, item: PlayItem, start_ms: u32, autoplay: bool);
@@ -41,8 +41,9 @@ pub struct TapInfo { pub sample_rate_hz: u32, pub written: usize, pub playing: b
 
 - Backend methods never block and never fail; failures arrive as events.
 - The engine ignores a `Position` whose `seq` is older than its last seek, so the time never jumps back.
-- `Failed` with the token of the preloaded song means: it will not follow. The engine resolves it again or takes another version while the current one still plays.
-- `Advanced` is the only way the engine learns that the preloaded track started. The engine then moves the queue and preloads again.
+- `Failed` with the token of the preloaded song means: it will not follow. The engine resolves it again or takes another version while the current one plays on. It changes nothing about the playing song and is none of the three failures that stop playback.
+- A stream that fails after its `expires_at` is resolved anew and loaded at the same position. That is no failure either. The backend itself never asks for a new address.
+- `Advanced` is the only way the engine learns that the preloaded track started: its first frame has reached the output, after every delay in the chain. The engine then moves the queue and preloads again.
 - `OutputLost` pauses playback. It never jumps to loudspeakers on its own.
 - `OutputDevice.key` stays the same after reconnecting and restarting. Cast devices are outputs too, with keys like `cast:<id>` (CON-05).
 - `PlayItem.mix` says how to blend the previous track into this one. `None`: gapless, or the crossfade from the settings. Only automix (DIS-06) fills it.
@@ -70,14 +71,14 @@ pub enum EqShape { Peak, LowShelf, HighShelf }
 
 - Default band centres: 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 Hz, Q 1.41.
 - Crossfade is skipped between two consecutive tracks of the same album (it would break gapless albums).
-- Processing order: decode → trim → stretch (speed, pitch) → replay gain → EQ → crossfade mix → ambient mix → balance and mono → volume → limiter (-1 dBFS) → output.
+- Processing order: decode → trim → skip silence → stretch (speed, pitch) → replay gain → EQ → crossfade mix → ambient mix → balance and mono → volume → limiter (-1 dBFS) → output.
 
 ## Chain interface (`au-dsp`)
 
 ```rust
 pub struct Block<'a> { pub samples: &'a mut [f32], pub channels: usize, pub sample_rate: u32 }   // interleaved
 pub trait Node: Send { fn configure(&mut self, dsp: &DspSettings, sample_rate: u32, channels: usize); fn process(&mut self, block: Block<'_>); fn reset(&mut self); }
-pub trait Stretch: Send {                       // speed and pitch: the only step that changes the length
+pub trait LengthNode: Send {                    // skipping silence, and speed with pitch: the two steps that change the length
     fn configure(&mut self, dsp: &DspSettings, sample_rate: u32, channels: usize);
     fn process(&mut self, input: &[f32], output: &mut [f32]) -> Moved;
     fn delay_frames(&self) -> usize;            // positions are corrected by this
@@ -85,6 +86,9 @@ pub trait Stretch: Send {                       // speed and pitch: the only ste
 }
 pub struct Moved { pub used: usize, pub made: usize }      // frames read from `input`, frames written to `output`
 ```
+
+- Position is counted in frames of the song: what the first `LengthNode` has used, minus what still waits behind it, in song time. So it stays right at any speed, and jumps over silence that was skipped.
+- A new speed or pitch keeps what a node holds in its delay line, also across the join of two songs.
 
 - `process` runs on the audio thread: no allocation, no lock, no logging, no panic.
 - Parameter changes ramp over 20 ms, so nothing clicks.

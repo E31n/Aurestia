@@ -29,7 +29,7 @@
 | `au-queue` | Queue order, shuffle, contexts. Pure logic | `au-contracts` |
 | `au-dsp` | Signal processing. Pure, no I/O | `au-contracts` |
 | `au-audio` | Decoding, pipeline, output, `AudioBackend` for desktop and web | `au-contracts`, `au-dsp`, `au-net` |
-| `au-analysis` | Vibe features, BPM, key, loudness, automix plans | `au-contracts`, `au-dsp`, `au-audio` (decoder) |
+| `au-analysis` | Vibe features, BPM, key, loudness, automix plans | `au-contracts`, `au-dsp`, `au-audio` (decoder), `au-store` |
 | `au-lyrics` | Parsing, lookup, readings, translation | `au-contracts`, `au-net`, `au-store` |
 | `au-theme` | Palette, tokens, skins | `au-contracts` |
 | `au-home` | Lobby document, layout, presets, packs | `au-contracts` |
