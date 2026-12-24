@@ -12,7 +12,7 @@ const MAX_DEPTH: usize = 128;
 const MAX_ELEMENTS: usize = 100_000;
 
 pub(super) enum Node {
-    Element(Element),
+    Element(Box<Element>),
     Text(String),
 }
 
@@ -58,11 +58,11 @@ pub(super) fn build_tree(body: &str) -> Result<Element, CoreError> {
             }
             Event::Empty(start) => {
                 let element = make_element(&start, &mut element_count)?;
-                attach(&mut stack, &mut root, Node::Element(element))?;
+                attach(&mut stack, &mut root, element)?;
             }
             Event::End(_) => {
                 let element = stack.pop().ok_or_else(|| invalid("invalid TTML"))?;
-                attach(&mut stack, &mut root, Node::Element(element))?;
+                attach(&mut stack, &mut root, element)?;
             }
             Event::Text(text) => {
                 if !stack.is_empty() {
@@ -143,17 +143,15 @@ fn parse_attrs(start: &BytesStart<'_>) -> Result<Attrs, CoreError> {
     Ok(attrs)
 }
 
-fn attach(stack: &mut [Element], root: &mut Option<Element>, node: Node) -> Result<(), CoreError> {
+fn attach(stack: &mut [Element], root: &mut Option<Element>, element: Element) -> Result<(), CoreError> {
     if let Some(parent) = stack.last_mut() {
-        parent.children.push(node);
+        parent.children.push(Node::Element(Box::new(element)));
         return Ok(());
     }
     if root.is_some() {
         return Err(invalid("invalid TTML"));
     }
-    if let Node::Element(element) = node {
-        *root = Some(element);
-    }
+    *root = Some(element);
     Ok(())
 }
 

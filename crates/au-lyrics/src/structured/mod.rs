@@ -80,19 +80,13 @@ pub fn from_structured(raws: &[RawLyrics]) -> Result<LyricsDoc, CoreError> {
             if aux.text.is_empty() {
                 continue;
             }
-            match layer.layer {
-                LyricsLayer::Translation => {
-                    if main_lines[index].translation.is_none() {
-                        main_lines[index].translation = Some(aux.text.clone());
-                    }
-                }
-                LyricsLayer::Reading => {
-                    if main_lines[index].romanized.is_none() {
-                        main_lines[index].romanized = Some(aux.text.clone());
-                    }
-                }
-                _ => {}
-            }
+            let line = &mut main_lines[index];
+            let place = match layer.layer {
+                LyricsLayer::Translation => &mut line.translation,
+                LyricsLayer::Reading => &mut line.romanized,
+                _ => continue,
+            };
+            place.get_or_insert_with(|| aux.text.clone());
         }
     }
     Ok(LyricsDoc {
