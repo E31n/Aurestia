@@ -1,0 +1,50 @@
++++
+id = "UIX-23"
+title = "Visualisers"
+milestone = "M3"
+size = "M"
+role = "primary"
+review = "standard"
+gate = "none"
+depends = ["UIX-01", "DSP-07"]
+resources = [
+  "ui/au-ui-player/src/visualizer/",
+  "ui/au-ui-player/i18n/en/visualizer.ftl",
+  "ui/au-ui-player/tests/visualizer.rs",
+  "ui/au-ui-player/tests/shots/visualizer/",
+]
+requirements = ["R-VIS-01"]
++++
+
+# UIX-23 · Visualisers
+
+**Goal:** Seven ways to watch music, also fullscreen.
+
+**Read:** [app](../design/app.md), [language](../design/language.md), [03-audio](../contracts/03-audio.md)
+
+## Interfaces
+
+Styles Bars, Mirror, Ring, Wave, Dots, ASCII, Spectrogram as `trait Style`; `VisualizerView { style, bars, sensitivity }`; view for `Visualizer`, also fullscreen.
+
+## Tests first
+
+- `each_style_with_a_fixed_frame`: one picture per style.
+- `stops_when_paused`: falls to rest, then requests no frames.
+- `no_samples_available` shows a calm idle shape.
+- `fullscreen_hides_pointer_and_controls` after 2 s.
+- `style_switch_with_arrows`.
+
+## Build
+
+- Colours `viz1` to `viz3`, or the skin's.
+- Ring closes without a seam: blend the first and last bars.
+
+## Verify
+
+```sh
+cargo test -p au-ui-player --locked --test visualizer
+```
+
+## Done when
+
+- Each style under 3 ms CPU per frame at 1080p.

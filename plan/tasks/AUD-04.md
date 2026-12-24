@@ -1,0 +1,49 @@
++++
+id = "AUD-04"
+title = "Streaming with instant seeking"
+milestone = "M2"
+size = "L"
+role = "primary"
+review = "deep"
+gate = "none"
+depends = ["AUD-03", "SRC-01"]
+resources = ["crates/au-audio/src/bytes/", "crates/au-audio/tests/bytes.rs"]
+requirements = ["R-PLY-02"]
++++
+
+# AUD-04 · Streaming with instant seeking
+
+**Goal:** Server music starts fast, seeks anywhere at once, and survives a bad connection.
+
+**Read:** [03-audio](../contracts/03-audio.md), [02-provider](../contracts/02-provider.md), [quality](../quality.md)
+
+## Interfaces
+
+`open_bytes(src: &StreamSource, net: Arc<Net>, spill: PathBuf) -> Result<Box<dyn ByteSource>, CoreError>`, and `BytesInfo { buffered: RangeSet, complete: bool }` for the buffered bar and the cache.
+
+## Tests first
+
+With `FixtureServer` at 2 Mbit/s and 80 ms delay:
+- `starts_before_the_download_ends`: a 40 MB FLAC plays within 700 ms.
+- `seek_to_90_percent`: sound within 500 ms plus one round trip, using a second range request.
+- `seek_back_is_local`: already loaded parts cause no request.
+- `stall_then_resume`: the server is silent for 8 s; playback uses the buffer, reports `Buffering`, and continues at the right sample.
+- `server_without_ranges`: plays; seeking forward waits for the data and says so.
+- `finished_file_is_offered`: once every byte is there, `AudioEvent::Stored` names a file identical to the original.
+- `url_expired_mid_song`: asks for a new URL and continues.
+
+## Build
+
+- Read ahead 30 s. When paused for more than 60 s, stop reading and close the connection; reopen on play.
+- Store loaded ranges in a sparse temporary file, in memory on the web.
+- First request: the start and, for MP4 and Ogg, the end, because their index may be there.
+
+## Verify
+
+```sh
+cargo test -p au-audio --locked --test bytes
+```
+
+## Done when
+
+- AUD-03's pipeline tests also pass with a streamed source.

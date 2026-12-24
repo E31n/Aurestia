@@ -1,0 +1,55 @@
++++
+id = "ENG-05"
+title = "Playback and queue handlers"
+milestone = "M1"
+size = "L"
+role = "primary"
+review = "deep"
+gate = "none"
+depends = ["ENG-04", "ENG-01"]
+resources = [
+  "crates/au-engine/src/handlers/playback/",
+  "crates/au-engine/src/handlers/queue/",
+  "crates/au-engine/tests/playback.rs",
+]
+requirements = ["R-PLY-01", "R-PLY-04", "R-LIB-05"]
++++
+
+# ENG-05 · Playback and queue handlers
+
+**Goal:** Pressing play plays, whatever happens underneath.
+
+**Read:** [04-engine](../contracts/04-engine.md), [03-audio](../contracts/03-audio.md), [architecture](../architecture.md)
+
+## Interfaces
+
+Handlers for `PlaybackIntent` and `QueueIntent` (single queue for now), and the `PlaybackSlice` and `QueueSlice` publishers. Songs come from the `Library` trait of the contract; use a fake here, ENG-07 brings the real one.
+
+## Tests first
+
+With `FakeAudio`, `FakeProvider`, `FakeRuntime`:
+- `plays_and_preloads`: after `Loaded`, the next track is resolved and preloaded; on `Advanced` the queue moves and preloads again.
+- `output_lost_pauses`: `OutputLost` pauses with a notice and does not start on another device.
+- `offline_mid_track_pauses_then_recovers`: buffering for 10 s pauses with a notice; when the source is back, it resumes at the same position.
+- `bad_version_falls_back`: the first version fails, the second plays, no skip.
+- `three_failures_stop`.
+- `previous_rule`: under 3 s goes back, later restarts.
+- `rapid_next_only_loads_last`: 20 quick `Next` calls load the final track once.
+- `expired_url_is_resolved_again`.
+
+## Build
+
+- A state machine with explicit states; every transition logged at debug level.
+- Position in the slice at most 4 times a second. Seeking updates it at once, before the backend confirms.
+- Which intents belong here, and which stubs to ask (`policy::choose`, `handlers::downloads::local`, `handlers::automix::plan`, `handlers::discovery`), is in the table "Inside `au-engine`".
+- Not here: persistence (ENG-06), quality choice (ENG-09), several queues (ENG-02), timers and loops (ENG-14).
+
+## Verify
+
+```sh
+cargo test -p au-engine --locked --test playback
+```
+
+## Done when
+
+- A random test of 5 000 intents and audio events never reaches an impossible state.

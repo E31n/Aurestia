@@ -1,0 +1,50 @@
++++
+id = "LIB-09"
+title = "Ingest pipeline"
+milestone = "M1"
+size = "M"
+role = "primary"
+review = "standard"
+gate = "none"
+depends = ["LIB-02", "LIB-08"]
+resources = ["crates/au-library/src/ingest/", "crates/au-library/tests/ingest.rs"]
+requirements = ["R-LIB-01", "R-LIB-05"]
++++
+
+# LIB-09 · Ingest pipeline
+
+**Goal:** Turn whatever a provider scans into library rows, safely and with progress.
+
+**Read:** [02-provider](../contracts/02-provider.md), [05-store](../contracts/05-store.md)
+
+## Interfaces
+
+```rust
+pub struct Ingest; impl Ingest { pub fn new(db: Db, rt: Arc<dyn Runtime>) -> Self;
+    pub async fn run(&self, provider: &dyn MediaProvider, full: bool, progress: watch::Sender<ScanProgress>, cancel: CancelToken) -> Result<ScanOutcome, CoreError>; }
+```
+
+## Tests first
+
+- `second_scan_changes_nothing`: rescanning an unchanged library reports 0 new and writes no rows.
+- `failed_scan_removes_nothing`: a provider that dies half way leaves all earlier tracks, and the old cursor.
+- `renamed_file_keeps_likes`: the same recording under a new path keeps its state and playlists.
+- `manual_split_survives_rescan` and `manual_merge_survives_rescan`.
+- `cancel_stops_within_one_batch`.
+- `one_bad_item_is_skipped`: an item with an empty title is stored under its file name; one with zero duration is kept.
+
+## Build
+
+- `ScanSink` implementation keys items, writes batches of 500, updates search and progress.
+- Removals are applied only after a complete scan. Missing items get `missing_since`; they are deleted after 30 days.
+- Overrides from `track_overrides` are applied before matching.
+
+## Verify
+
+```sh
+cargo test -p au-library --locked --test ingest
+```
+
+## Done when
+
+- 50 000 fake tracks ingest in under 30 s in release, with progress at least every 250 ms.

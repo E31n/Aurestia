@@ -1,0 +1,57 @@
++++
+id = "AUD-03"
+title = "Playback pipeline and backend"
+milestone = "M1"
+size = "L"
+role = "primary"
+review = "deep"
+gate = "none"
+depends = ["AUD-01", "AUD-02", "DSP-01"]
+resources = [
+  "crates/au-audio/src/pipeline/",
+  "crates/au-audio/src/backend/",
+  "crates/au-audio/src/tap/",
+  "crates/au-audio/tests/pipeline.rs",
+]
+requirements = ["R-PLY-01", "R-PLY-04"]
++++
+
+# AUD-03 · Playback pipeline and backend
+
+**Goal:** Gapless playback, instant seeking and preloading behind the `AudioBackend` trait.
+
+**Read:** [03-audio](../contracts/03-audio.md), [architecture](../architecture.md), [quality](../quality.md)
+
+## Interfaces
+
+`RustAudio::new(rt, sink: Box<dyn Sink>, open: ByteOpener) -> Arc<dyn AudioBackend>`, where `ByteOpener` turns a `StreamSource` into a `ByteSource`. Files work now; `Http` returns `Unsupported` until AUD-04.
+
+## Tests first
+
+All with `NullSink`:
+- `gapless_through_the_pipeline`: the two sine halves play back to back; recorded output equals the original sine within 1e-3 across the join, and `Advanced` arrives.
+- `gapless_across_sample_rates`: 44.1 kHz then 48 kHz has no silence and no click.
+- `seek_is_fast_and_exact`: output after a seek starts within 80 ms and matches the reference samples.
+- `stale_tokens_never_appear`: 200 random load, seek and skip calls; no event carries an old token after the new `Loaded`.
+- `preload_can_be_replaced`: changing the next track 1 s before the end plays the new one.
+- `loop_range_repeats_exactly`.
+- `tap_returns_what_is_heard`: the tap lags the output by less than 50 ms.
+- `pause_fades`: 30 ms, no click.
+
+## Build
+
+- One decode thread fills a ring buffer of 2 s for the current track and holds 5 s of the next one.
+- The chain runs after joining the tracks, so effects never see a gap.
+- `Position` counts frames that reached the device, minus its latency.
+- Call the stubbed nodes (`Stretcher`, `XfadeMixer`, `SilenceGate`, `AmbientMixer`) where they belong, so DSP tasks never edit this folder.
+- Errors in the preloaded track are reported only when it becomes current.
+
+## Verify
+
+```sh
+cargo test -p au-audio --locked --test pipeline
+```
+
+## Done when
+
+- An hour-long run of 200 short files on the owner's PC has no underrun.

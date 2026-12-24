@@ -1,0 +1,53 @@
++++
+id = "ENG-07"
+title = "Library, query and settings handlers"
+milestone = "M1"
+size = "M"
+role = "primary"
+review = "standard"
+gate = "none"
+depends = ["ENG-04", "LIB-02", "LIB-03", "LIB-04", "SRC-11"]
+resources = [
+  "crates/au-engine/src/handlers/library/",
+  "crates/au-engine/src/handlers/settings/",
+  "crates/au-engine/src/query/",
+  "crates/au-engine/tests/library.rs",
+]
+requirements = ["R-LIB-06", "R-LIB-04", "R-LIB-03"]
++++
+
+# ENG-07 · Library, query and settings handlers
+
+**Goal:** Screens can ask for any list and change any track.
+
+**Read:** [04-engine](../contracts/04-engine.md), [05-store](../contracts/05-store.md)
+
+## Interfaces
+
+`LibraryIntent`, `SettingsIntent`, every `Query` without its own row in the table "Inside `au-engine`", `LibrarySlice`, `SettingsSlice`, and the `Library` trait of the contract.
+
+## Tests first
+
+- `every_own_query_answers` on a generated library, with `limit` capped at 500.
+- `like_updates_list_and_player`: liking the playing song changes `PlaybackSlice` and raises `LibrarySlice.revision`.
+- `expand_targets`: album in disc order, artist by album year, folder recursive, liked by newest.
+- `setting_change_reaches_listeners` once.
+- `split_and_merge_version` update search as well.
+- `bookmarks_add_edit_remove`.
+- `today_is_local`: statistics use `Platform::utc_offset_min`.
+
+## Build
+
+- `Query::Cover` goes to `Covers` from SRC-11, `Folder` to `LibraryRepo`, `Stats` and `Recent` to `StateRepo`.
+- Reads go straight to the repositories. No caching here; the store is fast enough.
+- Likes and ratings also go to `Hooks.likes` when it is set. LIB-11 provides it.
+
+## Verify
+
+```sh
+cargo test -p au-engine --locked --test library
+```
+
+## Done when
+
+- No query on a 50 000-track library takes over 20 ms in release.

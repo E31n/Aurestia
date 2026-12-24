@@ -1,0 +1,45 @@
++++
+id = "HOM-04"
+title = "Theme packs"
+milestone = "M3"
+size = "M"
+role = "primary"
+review = "deep"
+gate = "none"
+depends = ["HOM-02", "THM-02", "WGT-01"]
+resources = ["crates/au-home/src/pack/", "crates/au-home/tests/pack.rs"]
+requirements = ["R-HOM-05"]
++++
+
+# HOM-04 · Theme packs
+
+**Goal:** Share a whole look as one file, without sharing a problem.
+
+**Read:** [06-home](../contracts/06-home.md), [07-widgets](../contracts/07-widgets.md)
+
+## Interfaces
+
+`export(doc, skin_dir, widgets) -> Result<Vec<u8>, CoreError>`, `inspect(bytes) -> Result<PackReview, PackError>`, `unpack(bytes, into: &Path) -> Result<ImportedPack, PackError>`.
+
+## Tests first
+
+- `export_import_is_equal`.
+- `hostile_zips`: `../x`, `C:\x`, absolute paths, symlinks, two files with one name, 10 GB bomb, 100 000 entries. Nothing is written outside; each is a named error.
+- `review_lists_hosts_and_permissions`.
+- `cached_art_is_never_packed`: exporting a preset with linked art keeps the link; the user's own local files are packed only after a yes.
+- `inspect_touches_nothing`: no file, no network.
+
+## Build
+
+- Unpack to a temporary folder, check, then move in one step.
+- A pack skin or widget with the id of a built-in one is refused.
+
+## Verify
+
+```sh
+cargo test -p au-home --locked --test pack
+```
+
+## Done when
+
+- 500 fuzzed inputs cause no panic and no stray file.

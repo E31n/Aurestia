@@ -1,0 +1,45 @@
++++
+id = "AUD-05"
+title = "Sound in the browser"
+milestone = "M2"
+size = "M"
+role = "primary"
+review = "deep"
+gate = "none"
+depends = ["AUD-03", "SPK-02"]
+resources = ["crates/au-audio/src/output_web/", "crates/au-audio/tests/web_output.rs"]
+requirements = ["R-PLY-01"]
++++
+
+# AUD-05 · Sound in the browser
+
+**Goal:** The same engine plays in a browser tab without crackling.
+
+**Read:** [03-audio](../contracts/03-audio.md), [architecture](../architecture.md)
+
+## Interfaces
+
+`WebSink` implementing `Sink`, and the worker set-up for decoding.
+
+## Tests first
+
+In headless Chrome:
+- `gapless_in_browser`: AUD-03's sine test through an offline audio context.
+- `busy_page_does_not_stutter`: 100 ms main-thread blocks cause no underrun.
+- `waits_for_a_click`: before the user interacts, loading works and `play` starts on the first gesture.
+- `background_tab_keeps_playing` for 5 minutes.
+
+## Build
+
+- Use the backend, thread model and flags chosen in `plan/spikes/SPK-02.md`.
+- Output devices through `setSinkId` where it exists; otherwise only the default.
+
+## Verify
+
+```sh
+wasm-pack test --headless --chrome crates/au-audio -- --test web_output
+```
+
+## Done when
+
+- 10 minutes of music in Chrome and Firefox without an underrun.

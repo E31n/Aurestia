@@ -1,0 +1,49 @@
++++
+id = "UIX-21"
+title = "Queue panel"
+milestone = "M1"
+size = "S"
+role = "secondary"
+review = "standard"
+gate = "none"
+depends = ["UIX-02"]
+resources = [
+  "ui/au-ui-player/src/queue/",
+  "ui/au-ui-player/i18n/en/queue.ftl",
+  "ui/au-ui-player/tests/queue.rs",
+  "ui/au-ui-player/tests/shots/queue/",
+]
+requirements = ["R-PLY-04", "R-QUE-01"]
++++
+
+# UIX-21 · Queue panel
+
+**Goal:** See and reorder what comes next, and switch between queues.
+
+**Read:** [10-ui](../contracts/10-ui.md), [app](../design/app.md), [04-engine](../contracts/04-engine.md)
+
+## Interfaces
+
+View for `Queue`, usable as a page and as a side panel.
+
+## Tests first
+
+- `drag_reorders`: dispatches one `Move` on drop, and shows the new order at once.
+- `sections`: now playing, next in queue (added by hand), next from the album or playlist.
+- `opens_at_current_song`.
+- `queue_switcher`: with two or more queues, tabs show name, icon, song and position; switching dispatches `Switch`. With one queue there are no tabs, only "New queue".
+- `undo_clear`: clearing offers undo for 8 s.
+
+## Build
+
+- Built against the full `QueueSlice`, so it works unchanged when ENG-02 adds more queues.
+
+## Verify
+
+```sh
+cargo test -p au-ui-player --locked --test queue
+```
+
+## Done when
+
+- Works with `FakeEngine` and 10 000 items.
