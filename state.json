@@ -64,6 +64,25 @@
       "dependsOn": [
         "FND-01"
       ]
+    },
+    "SPK-04": {
+      "id": "SPK-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_eq8yUfUsjo1AIrLLUoa2KhV8",
+      "runId": "run_ba1758ca9955249a",
+      "resources": [
+        "spikes/SPK-04/",
+        "plan/spikes/SPK-04.md"
+      ],
+      "claimedAt": "2026-12-24T09:41:38Z",
+      "updatedAt": "2026-12-24T09:41:38Z",
+      "featureId": "F-SPK",
+      "dependsOn": [
+        "FND-01"
+      ]
     }
   },
   "events": [
@@ -124,6 +143,19 @@
       "resources": [
         "spikes/SPK-03/",
         "plan/spikes/SPK-03.md"
+      ]
+    },
+    {
+      "at": "2026-12-24T09:41:38Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SPK-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_ba1758ca9955249a",
+      "resources": [
+        "spikes/SPK-04/",
+        "plan/spikes/SPK-04.md"
       ]
     }
   ]
