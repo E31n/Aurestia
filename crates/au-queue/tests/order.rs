@@ -155,9 +155,7 @@ impl Model {
         while let Some(candidate) = self.history.pop() {
             if self.slot(candidate).is_some() {
                 self.current = Some(candidate);
-                return self
-                    .slot(candidate)
-                    .map(|slot| (slot.ordinal, slot.entry.clone()));
+                return self.slot(candidate).map(|slot| (slot.ordinal, slot.entry.clone()));
             }
         }
         let current = self.current?;
@@ -487,7 +485,10 @@ fn unshuffle_returns_to_original_order() {
     };
     assert_eq!(queue.peek_next().map(|slot| slot.entry.track.0), expected_next);
     if let Some(expected) = expected_next {
-        assert_eq!(queue.advance(Advance::Ended).map(|slot| slot.entry.track.0), Some(expected));
+        assert_eq!(
+            queue.advance(Advance::Ended).map(|slot| slot.entry.track.0),
+            Some(expected)
+        );
     }
 }
 
@@ -508,7 +509,13 @@ fn play_next_order() {
             .all(|slot| slot.ordinal < 4 || slot.entry.origin == ItemOrigin::UserNext)
     );
 
-    let mut queue = Queue::new(rows(&[0, 1, 2, 3, 4, 5, 6]), 4, ShuffleMode::Tracks, RepeatMode::Off, 77);
+    let mut queue = Queue::new(
+        rows(&[0, 1, 2, 3, 4, 5, 6]),
+        4,
+        ShuffleMode::Tracks,
+        RepeatMode::Off,
+        77,
+    );
     assert_eq!(queue.current().expect("current").entry.track.0, 4);
     queue.play_next(rows(&[20]));
     queue.play_next(rows(&[21]));
@@ -628,15 +635,14 @@ fn active_ordinals(queue: &Queue) -> BTreeSet<u32> {
     queue.in_play_order().map(|slot| slot.ordinal).collect()
 }
 
-fn note_new(
-    queue: &Queue,
-    before: &BTreeSet<u32>,
-    known: &mut BTreeMap<u32, QueueEntry>,
-    ever: &mut BTreeSet<u32>,
-) {
+fn note_new(queue: &Queue, before: &BTreeSet<u32>, known: &mut BTreeMap<u32, QueueEntry>, ever: &mut BTreeSet<u32>) {
     for slot in queue.in_play_order() {
         if !before.contains(&slot.ordinal) {
-            assert!(ever.insert(slot.ordinal), "ordinal {} was handed out twice", slot.ordinal);
+            assert!(
+                ever.insert(slot.ordinal),
+                "ordinal {} was handed out twice",
+                slot.ordinal
+            );
             assert!(
                 known.insert(slot.ordinal, slot.entry.clone()).is_none(),
                 "ordinal {} names two entries",
