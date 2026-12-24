@@ -225,15 +225,14 @@ impl ColumnLayout {
     }
 
     pub fn track_sort(&self) -> TrackSort {
-        match self.sort.and_then(|choice| {
-            choice.column.sort_key().map(|by| TrackSort {
-                by,
-                descending: choice.descending,
+        self.sort
+            .and_then(|choice| {
+                choice.column.sort_key().map(|by| TrackSort {
+                    by,
+                    descending: choice.descending,
+                })
             })
-        }) {
-            Some(sort) => sort,
-            None => TrackSort::default(),
-        }
+            .unwrap_or_default()
     }
 
     pub fn all_columns(&self) -> Vec<Column> {
