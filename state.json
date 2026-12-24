@@ -83,6 +83,24 @@
       "dependsOn": [
         "FND-01"
       ]
+    },
+    "FND-06": {
+      "id": "FND-06",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_ejGloTADcHbxMMp52ljmn-Zv",
+      "runId": "run_872553615229068b",
+      "resources": [
+        "android/"
+      ],
+      "claimedAt": "2026-12-24T10:08:22Z",
+      "updatedAt": "2026-12-24T10:08:22Z",
+      "featureId": "F-FND",
+      "dependsOn": [
+        "FND-01"
+      ]
     }
   },
   "events": [
@@ -156,6 +174,18 @@
       "resources": [
         "spikes/SPK-04/",
         "plan/spikes/SPK-04.md"
+      ]
+    },
+    {
+      "at": "2026-12-24T10:08:22Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "FND-06",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_872553615229068b",
+      "resources": [
+        "android/"
       ]
     }
   ]
