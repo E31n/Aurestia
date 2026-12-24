@@ -84,7 +84,11 @@ fn slot(ordinal: u32, track: TrackId, origin: ItemOrigin) -> QueueSlot {
 }
 
 fn active_ids(queues: &[LoadedQueue]) -> Vec<QueueId> {
-    queues.iter().filter(|queue| queue.active).map(|queue| queue.id).collect()
+    queues
+        .iter()
+        .filter(|queue| queue.active)
+        .map(|queue| queue.id)
+        .collect()
 }
 
 #[tokio::test]
@@ -152,13 +156,20 @@ async fn exactly_one_active_queue() {
     repo.rename(second, "Renamed".into(), 4).await.unwrap();
     let queues = repo.load_all().await.unwrap();
     assert_eq!(
-        queues.iter().find(|queue| queue.id == second).map(|queue| queue.name.as_str()),
+        queues
+            .iter()
+            .find(|queue| queue.id == second)
+            .map(|queue| queue.name.as_str()),
         Some("Renamed")
     );
 
     repo.delete(third).await.unwrap();
     let queues = repo.load_all().await.unwrap();
-    assert_eq!(active_ids(&queues), vec![second], "the newest remaining queue becomes active");
+    assert_eq!(
+        active_ids(&queues),
+        vec![second],
+        "the newest remaining queue becomes active"
+    );
     assert_eq!(queues.len(), 2);
 
     repo.delete(first).await.unwrap();
@@ -237,17 +248,14 @@ async fn gone_current_advances_in_play_order() {
     let repo = QueueRepo::new(db.clone());
     // Current ordinal, which of the three tracks is deleted, the new current, the new position, and the remaining play order.
     let cases: [(u32, usize, Option<u32>, u32, [u32; 2]); 4] = [
-        (10, 0, Some(30), 0, [30, 20]), // first in play order
-        (30, 2, Some(20), 0, [10, 20]), // middle
-        (20, 1, None, 0, [10, 30]),     // last
+        (10, 0, Some(30), 0, [30, 20]),   // first in play order
+        (30, 2, Some(20), 0, [10, 20]),   // middle
+        (20, 1, None, 0, [10, 30]),       // last
         (10, 1, Some(10), 777, [10, 30]), // another entry is gone: current stays
     ];
     let mut queues = Vec::new();
     for (index, &(current, _, _, _, _)) in cases.iter().enumerate() {
-        let queue = repo
-            .create(format!("Queue {index}"), "icon".into(), 10)
-            .await
-            .unwrap();
+        let queue = repo.create(format!("Queue {index}"), "icon".into(), 10).await.unwrap();
         let base = vec![
             slot(10, fixture.tracks[index * 3], ItemOrigin::Context),
             slot(20, fixture.tracks[index * 3 + 1], ItemOrigin::Context),
@@ -272,8 +280,7 @@ async fn gone_current_advances_in_play_order() {
         queues.push(queue);
     }
 
-    for (index, &(deleted_current, track_index, expected, expected_position, expected_play)) in
-        cases.iter().enumerate()
+    for (index, &(deleted_current, track_index, expected, expected_position, expected_play)) in cases.iter().enumerate()
     {
         let queue = queues[index];
         let track_id = fixture.tracks[index * 3 + track_index].0;

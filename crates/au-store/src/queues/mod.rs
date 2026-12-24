@@ -83,17 +83,11 @@ impl QueueRepo {
     }
 
     /// Creates a queue and makes it the active one.
-    pub fn create(
-        &self,
-        name: String,
-        icon: String,
-        now: UnixMs,
-    ) -> BoxFut<'static, Result<QueueId, CoreError>> {
+    pub fn create(&self, name: String, icon: String, now: UnixMs) -> BoxFut<'static, Result<QueueId, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.write::<Result<QueueId, CoreError>>("create queue", move |tx| {
-                let sort: i64 =
-                    tx.query_row("SELECT COALESCE(MAX(sort), -1) + 1 FROM queues", [], |row| row.get(0))?;
+                let sort: i64 = tx.query_row("SELECT COALESCE(MAX(sort), -1) + 1 FROM queues", [], |row| row.get(0))?;
                 tx.execute("UPDATE queues SET active = 0 WHERE active <> 0", [])?;
                 tx.execute(
                     "INSERT INTO queues(name, icon, sort, active, updated_at) VALUES (?1, ?2, ?3, 1, ?4)",
@@ -139,9 +133,11 @@ impl QueueRepo {
                     return Ok(Err(not_found("queue")));
                 };
                 let next: Option<i64> = tx
-                    .query_row("SELECT id FROM queues WHERE id <> ?1 ORDER BY id DESC LIMIT 1", [queue.0], |row| {
-                        row.get(0)
-                    })
+                    .query_row(
+                        "SELECT id FROM queues WHERE id <> ?1 ORDER BY id DESC LIMIT 1",
+                        [queue.0],
+                        |row| row.get(0),
+                    )
                     .optional()?;
                 let Some(next) = next else {
                     return Ok(Err(CoreError::new(
@@ -163,12 +159,7 @@ impl QueueRepo {
     }
 
     /// Replaces the entries and saved state of a queue in one transaction.
-    pub fn save_items(
-        &self,
-        queue: QueueId,
-        items: QueueItems,
-        now: UnixMs,
-    ) -> BoxFut<'static, Result<(), CoreError>> {
+    pub fn save_items(&self, queue: QueueId, items: QueueItems, now: UnixMs) -> BoxFut<'static, Result<(), CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.write::<Result<(), CoreError>>("save queue items", move |tx| {

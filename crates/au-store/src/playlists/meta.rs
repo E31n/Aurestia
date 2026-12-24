@@ -7,9 +7,7 @@ use au_contracts::model::{Playlist, PlaylistKind, SyncState};
 use au_contracts::rt::BoxFut;
 use rusqlite::{OptionalExtension, params};
 
-use super::{
-    NewPlaylist, PlaylistRepo, PlaylistSyncInfo, corrupted, not_found,
-};
+use super::{NewPlaylist, PlaylistRepo, PlaylistSyncInfo, corrupted, not_found};
 
 impl PlaylistRepo {
     /// Every playlist, by name.

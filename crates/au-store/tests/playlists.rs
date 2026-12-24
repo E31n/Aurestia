@@ -150,7 +150,10 @@ async fn playlists_list_and_edit() {
     );
     let playlists = repo.list().await.unwrap();
     assert_eq!(
-        playlists.iter().find(|item| item.id == playlist).map(|item| item.updated_at),
+        playlists
+            .iter()
+            .find(|item| item.id == playlist)
+            .map(|item| item.updated_at),
         Some(190)
     );
 
@@ -178,16 +181,31 @@ async fn playlists_list_and_edit() {
     assert!(playlists.iter().all(|item| item.id != playlist));
     assert_eq!(repo.items(playlist, 0, 10).await.unwrap_err().code, ErrorCode::NotFound);
     assert_eq!(repo.all_items(playlist).await.unwrap_err().code, ErrorCode::NotFound);
-    assert_eq!(repo.rename(playlist, "Gone", 220).await.unwrap_err().code, ErrorCode::NotFound);
-    assert_eq!(repo.set_sync(playlist, SyncState::LocalOnly, 220).await.unwrap_err().code, ErrorCode::NotFound);
-    assert_eq!(repo.sync_info(playlist).await.unwrap_err().code, ErrorCode::NotFound);
-    assert_eq!(repo.delete(playlist).await.unwrap_err().code, ErrorCode::NotFound);
     assert_eq!(
-        repo.insert_at(playlist, 0, fixture.tracks[0], 220).await.unwrap_err().code,
+        repo.rename(playlist, "Gone", 220).await.unwrap_err().code,
         ErrorCode::NotFound
     );
     assert_eq!(
-        repo.save_smart(Some(PlaylistId(9_999)), "Ghost", &rules, 220).await.unwrap_err().code,
+        repo.set_sync(playlist, SyncState::LocalOnly, 220)
+            .await
+            .unwrap_err()
+            .code,
+        ErrorCode::NotFound
+    );
+    assert_eq!(repo.sync_info(playlist).await.unwrap_err().code, ErrorCode::NotFound);
+    assert_eq!(repo.delete(playlist).await.unwrap_err().code, ErrorCode::NotFound);
+    assert_eq!(
+        repo.insert_at(playlist, 0, fixture.tracks[0], 220)
+            .await
+            .unwrap_err()
+            .code,
+        ErrorCode::NotFound
+    );
+    assert_eq!(
+        repo.save_smart(Some(PlaylistId(9_999)), "Ghost", &rules, 220)
+            .await
+            .unwrap_err()
+            .code,
         ErrorCode::NotFound
     );
 }

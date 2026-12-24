@@ -6,18 +6,11 @@ use au_contracts::rt::BoxFut;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::ranks::{between, spread};
-use super::{
-    PlaylistItem, PlaylistPage, PlaylistRepo, corrupted, not_found, playlist_exists, track_exists,
-};
+use super::{PlaylistItem, PlaylistPage, PlaylistRepo, corrupted, not_found, playlist_exists, track_exists};
 
 impl PlaylistRepo {
     /// A page of visible entries, in playlist order.
-    pub fn items(
-        &self,
-        id: PlaylistId,
-        offset: u32,
-        limit: u32,
-    ) -> BoxFut<'static, Result<PlaylistPage, CoreError>> {
+    pub fn items(&self, id: PlaylistId, offset: u32, limit: u32) -> BoxFut<'static, Result<PlaylistPage, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.read::<Result<PlaylistPage, CoreError>>(move |conn| {
@@ -155,12 +148,7 @@ impl PlaylistRepo {
     }
 
     /// Removes the entries with these ranks. Ranks that are already gone are ignored.
-    pub fn remove(
-        &self,
-        id: PlaylistId,
-        ranks: &[String],
-        now: UnixMs,
-    ) -> BoxFut<'static, Result<(), CoreError>> {
+    pub fn remove(&self, id: PlaylistId, ranks: &[String], now: UnixMs) -> BoxFut<'static, Result<(), CoreError>> {
         let db = self.db.clone();
         let ranks = ranks.to_vec();
         Box::pin(async move {
@@ -172,8 +160,7 @@ impl PlaylistRepo {
                     return Ok(Ok(()));
                 }
                 {
-                    let mut delete =
-                        tx.prepare("DELETE FROM playlist_items WHERE playlist_id = ?1 AND rank = ?2")?;
+                    let mut delete = tx.prepare("DELETE FROM playlist_items WHERE playlist_id = ?1 AND rank = ?2")?;
                     for rank in &ranks {
                         delete.execute(params![id.0, rank])?;
                     }
@@ -319,7 +306,8 @@ fn remaining_rank(ranks: &[String], removed: usize, index: usize) -> &str {
 fn rebalance(conn: &Connection, id: PlaylistId) -> rusqlite::Result<()> {
     let mut rows = Vec::new();
     {
-        let mut stmt = conn.prepare("SELECT track_id, added_at FROM playlist_items WHERE playlist_id = ?1 ORDER BY rank")?;
+        let mut stmt =
+            conn.prepare("SELECT track_id, added_at FROM playlist_items WHERE playlist_id = ?1 ORDER BY rank")?;
         let mut query = stmt.query([id.0])?;
         while let Some(row) = query.next()? {
             rows.push((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?));
@@ -327,9 +315,8 @@ fn rebalance(conn: &Connection, id: PlaylistId) -> rusqlite::Result<()> {
     }
     let ranks = spread(rows.len()).ok_or_else(|| corrupted("could not spread playlist ranks"))?;
     conn.execute("DELETE FROM playlist_items WHERE playlist_id = ?1", [id.0])?;
-    let mut insert = conn.prepare(
-        "INSERT INTO playlist_items(playlist_id, rank, track_id, added_at) VALUES (?1, ?2, ?3, ?4)",
-    )?;
+    let mut insert =
+        conn.prepare("INSERT INTO playlist_items(playlist_id, rank, track_id, added_at) VALUES (?1, ?2, ?3, ?4)")?;
     for ((track, added_at), rank) in rows.into_iter().zip(ranks) {
         insert.execute(params![id.0, rank, track, added_at])?;
     }
