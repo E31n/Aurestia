@@ -233,4 +233,3 @@ impl FolderView {
         body.into_any_element()
     }
 }
-
