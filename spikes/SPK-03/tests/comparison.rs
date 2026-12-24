@@ -43,6 +43,7 @@ fn compare_in_guarded_children() {
                 "loop" | "recurse" => {
                     assert!(matches!(outcome, "limit" | "interrupted" | "exception"), "{row}");
                     assert!(micros < 50_000, "{row}");
+                    assert!(cells[7].parse::<u64>().unwrap() < 50_000, "{row}");
                     assert_eq!(alive, "alive", "{row}");
                 }
                 "aggregate" => {

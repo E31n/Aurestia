@@ -61,7 +61,7 @@ impl Backend for Boa {
     fn step(&mut self, case: &str) -> u32 {
         let ctx = &mut self.context;
         let value = self.invoke.call(&JsValue::undefined(), &[], ctx).and_then(|value| {
-            if matches!(case, "import" | "jobs") {
+            if matches!(case, "import" | "jobs" | "resumed") {
                 ctx.run_jobs()?;
             }
             if case == "import" {

@@ -1,10 +1,14 @@
 <# Run in a fresh PowerShell from the repository root. The report lists the two extra tools. #>
 param(
     [Parameter(Mandatory)][string]$WasmBindgen,
-    [Parameter(Mandatory)][string]$LibClang
+    [Parameter(Mandatory)][string]$LibClang,
+    [switch]$HeapControl,
+    [switch]$StockOnly
 )
 $ErrorActionPreference = 'Stop'
 & ./tools/enter.ps1 -LowMemory
+. "$PSScriptRoot/check.ps1"
+. "$PSScriptRoot/counters.ps1"
 $manifest = Join-Path $PSScriptRoot 'Cargo.toml'
 $projects = Split-Path -Parent $env:CARGO_TARGET_DIR
 $scratchRoot = Join-Path $projects 'au-tmp'
@@ -12,9 +16,10 @@ $name = "SPK-03-$([guid]::NewGuid().ToString('N'))"
 $scratch = (New-Item -ItemType Directory -Path (Join-Path $scratchRoot $name)).FullName
 $env:TEMP = $env:TMP = $scratch
 $ndk = "$env:ANDROID_NDK_HOME/toolchains/llvm/prebuilt/windows-x86_64".Replace('\', '/')
+$cargoConfig = @()
 
 function Invoke-SpikeCargo {
-    & cargo @args
+    & cargo @cargoConfig @args
     if ($LASTEXITCODE) { throw "cargo $($args[0]) failed with exit code $LASTEXITCODE" }
 }
 
@@ -74,7 +79,9 @@ try {
         [pscustomobject]@{ Engine = $mode; Windows = $windows; Android = $android; RawWasm = $raw; Web = $web; Glue = $glue }
     }
     $sizes | Format-Table -AutoSize | Out-String
-    Invoke-SpikeCargo run --release --locked --manifest-path $manifest
+    $results = Invoke-SpikeCargo run --release --locked --manifest-path $manifest
+    $results
+    Assert-SpikeResults $results
     $runner = "$env:CARGO_TARGET_DIR/release/spk03-run.exe"
     Write-Output 'Node / Boa'
     & $runner --node boa "$scratch/boa.mjs"
@@ -83,12 +90,44 @@ try {
     $results = & $runner --node quickjs $env:SPK03_GUEST
     if ($LASTEXITCODE) { throw 'Node / QuickJS failed' }
     $results
-    $webCases = @{}
-    $results | ConvertFrom-Csv -Delimiter "`t" | ForEach-Object { $webCases[$_.case] = $_ }
-    if ($webCases['under'].result -ne 'returned' -or $webCases['over'].result -ne 'exception') {
-        throw 'The browser must allow 2 x 6 MiB and refuse 2 x 9 MiB'
-    }
+    Assert-SpikeResults $results
+    Write-Output 'Windows / Wasmi with the same QuickJS module'
     Invoke-SpikeCargo run --release --locked --manifest-path $manifest --no-default-features --features guest '--' --guest
+
+    if ($HeapControl) {
+        # Same engine quota, looser linear memory. This should expose undercounting.
+        $flags = $env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS
+        $env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS = $flags.Replace('16777216', '33554432')
+        Write-Output 'Node / QuickJS with 32 MiB control module'
+        Build-SpikeModule quickjs $wasmTarget 'spk03.wasm'
+        $results = & $runner --node quickjs $wasm
+        if ($LASTEXITCODE) { throw 'Heap control failed' }
+        $results
+        $control = $results | ConvertFrom-Csv -Delimiter "`t" | Where-Object case -eq over
+        if ($control.result -ne 'returned') { throw 'Recheck wasm memory accounting' }
+        $env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS = $flags
+    }
+
+    if (!$StockOnly) {
+        $config = New-SpikeCounters -Sys $sys -Scratch $scratch
+        $cargoConfig = @('--config', $config)
+        $env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS += ' --cfg spk_meter'
+        $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '--cfg spk_meter'
+        $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS = '--cfg spk_meter'
+        Write-Output 'QuickJS with counters, bytes for Windows, Android and web'
+        Build-SpikeModule quickjs '' 'spk03.dll'
+        Build-SpikeModule quickjs 'aarch64-linux-android' 'libspk03.so'
+        Build-SpikeModule quickjs $wasmTarget 'spk03.wasm'
+        Write-Output 'Windows / QuickJS with counters'
+        $results = Invoke-SpikeCargo run --release --locked --manifest-path $manifest --no-default-features --features quickjs
+        $results
+        Assert-SpikeResults $results -Counters
+        Write-Output 'Node / QuickJS with counters'
+        $results = & $runner --node quickjs $wasm
+        if ($LASTEXITCODE) { throw 'Node / QuickJS with counters failed' }
+        $results
+        Assert-SpikeResults $results -Counters
+    }
 } finally {
     $resolved = (Resolve-Path -LiteralPath $scratch).ProviderPath
     $expected = Join-Path (Resolve-Path -LiteralPath $scratchRoot).ProviderPath $name

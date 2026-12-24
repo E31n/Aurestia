@@ -27,8 +27,12 @@ text	return {kind:"text",value:"🪐".repeat(501)}
 loops200000	for(let i=0;i<200000;i++){} return true
 loops200001	for(let i=0;i<200001;i++){} return true
 split	function part(){for(let i=0;i<110000;i++){}} part(); part(); return true
+mixed	for(let i=0;i<199997;i++){} let n=0; do n++;while(n<1); while(n<2)++n; for(let k in {x:1}){} for(let v of [1]){} return true
+resumed	async function go(){for(let i=0;i<199999;i++){} for await(const v of [1,2]){}} go()
 catchLoop	try {while(true){}} catch(e) {return true}
 catchStack	function dive(){return dive()} try {return dive()} catch(e) {return true}
+frames256	function dive(n){return n>1?dive(n-1):true} return dive(254)
+frames257	function dive(n){return n>1?dive(n-1):true} return dive(255)
 depth256	function dive(n){return n>1?dive(n-1):true} return dive(256)
 depth257	function dive(n){return n>1?dive(n-1):true} return dive(257)
 next	contract

@@ -11,6 +11,9 @@ pub const RENDERED: u32 = 8;
 pub const TRAP: u32 = 9;
 pub const FUEL: u32 = 10;
 pub const TERMINATED: u32 = 11;
+pub const LOOP_CAP: u32 = 12;
+pub const DEPTH_CAP: u32 = 13;
+pub const STACK_CAP: u32 = 14;
 
 pub fn label(code: u32) -> &'static str {
     match code {
@@ -25,6 +28,9 @@ pub fn label(code: u32) -> &'static str {
         TRAP => "trap",
         FUEL => "fuel",
         TERMINATED => "terminated",
+        LOOP_CAP => "loop-cap",
+        DEPTH_CAP => "depth-cap",
+        STACK_CAP => "stack-cap",
         _ => "invalid",
     }
 }

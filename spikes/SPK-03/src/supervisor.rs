@@ -73,6 +73,19 @@ fn worker() -> io::Result<()> {
 struct Runtime;
 
 impl Runtime {
+    fn run_worker() -> io::Result<()> {
+        // The Windows executable reserves just 1 MiB for its main stack.
+        // Keep a margin above the native counter experiment's 2 MiB byte guard.
+        if cfg!(spk_meter) {
+            return std::thread::Builder::new()
+                .stack_size(4 << 20)
+                .spawn(worker)?
+                .join()
+                .map_err(|_| io::Error::other("worker panic"))?;
+        }
+        worker()
+    }
+
     fn launch(node_module: Option<&str>) -> io::Result<Child> {
         let mut cmd = if let Some(module) = node_module {
             let mut cmd = Command::new("node");
@@ -106,17 +119,24 @@ impl Runtime {
         Ok(receiver)
     }
 
-    fn response(lines: &mpsc::Receiver<String>, start: u64, sample: bool) -> Result<String, RecvTimeoutError> {
+    fn response(
+        lines: &mpsc::Receiver<String>,
+        start: u64,
+        sample: bool,
+        node: bool,
+    ) -> Result<String, RecvTimeoutError> {
         // On this Windows host recv_timeout(50 ms) can round up by a whole 15.6 ms tick.
-        // Use a shorter coarse wait, then fine sleeps, leaving 2 ms to request termination.
+        // Reserve 10 ms for scheduling. Node already requests termination at 32 ms,
+        // so give that parent a little more time to report the worker's death.
         if sample {
             return lines.recv_timeout(Duration::from_secs(5));
         }
-        match lines.recv_timeout(Duration::from_millis(28)) {
+        let cutoff_us = if node { 48_000 } else { 40_000 };
+        match lines.recv_timeout(Duration::from_millis(24)) {
             Err(RecvTimeoutError::Timeout) => {}
             result => return result,
         }
-        while Clock::now_us() - start < 48_000 {
+        while Clock::now_us() - start < cutoff_us {
             match lines.try_recv() {
                 Ok(line) => return Ok(line),
                 Err(TryRecvError::Disconnected) => return Err(RecvTimeoutError::Disconnected),
@@ -147,9 +167,16 @@ impl Runtime {
         let start = Clock::now_us();
         writeln!(input, "run")?;
         drop(input);
-        let response = Self::response(&lines, start, case == "next");
+        let response = Self::response(&lines, start, case == "next", module.is_some());
         let wall = Clock::now_us() - start;
         let (mut result, median, p95, mut health, linear) = match response {
+            Ok(_) if case != "next" && wall >= 50_000 => {
+                // A delayed supervisor must never accept a stale result.
+                if child.try_wait()?.is_none() {
+                    child.kill()?;
+                }
+                ("late", wall as usize, 0, "lost", 0)
+            }
             Ok(line) => {
                 let fields = line
                     .split_whitespace()
@@ -192,7 +219,7 @@ impl Runtime {
             .unwrap_or_default();
         if !exit.success() {
             health = "lost";
-            if result != "watchdog" && result != "teardown" {
+            if !matches!(result, "watchdog" | "teardown" | "late") {
                 result = "abort";
             }
         }
@@ -206,6 +233,23 @@ impl Runtime {
         if result == "invalid" {
             return Err(io::Error::other(format!("{mode} {case} returned an invalid result")));
         }
+        // The web matrix checks the chosen module separately from its 32 MiB
+        // negative control. The standalone verification command runs native.
+        if mode == "quickjs"
+            && module.is_none()
+            && (health != "alive"
+                || (case == "next" && (result != "rendered" || p95 >= 2_000))
+                || (matches!(case, "bomb" | "dense" | "string") && extra >= 64 * 1024)
+                || (matches!(case, "loop" | "recurse" | "regex" | "sort" | "proxy" | "jobs")
+                    && !matches!(
+                        result,
+                        "exception" | "interrupted" | "depth-cap" | "loop-cap" | "stack-cap"
+                    )))
+        {
+            return Err(io::Error::other(format!(
+                "QuickJS failed {case}, see measurement above"
+            )));
+        }
         Ok(())
     }
 }
@@ -213,7 +257,7 @@ impl Runtime {
 pub fn run() -> io::Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     if args == ["--worker"] {
-        return worker();
+        return Runtime::run_worker();
     }
     let mut modes = Vec::new();
     match args.as_slice() {
