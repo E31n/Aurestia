@@ -10,6 +10,8 @@ use super::{
 use crate::home::{ArtPreview, ArtProblem};
 use crate::ids::{AlbumId, ArtistId, CoverId, PlaylistId, PresetId, QueueId, SourceId, TrackId, WidgetId};
 use crate::model::Playlist;
+use crate::platform::Secret;
+use crate::provider::{Health, SourceConfig};
 use crate::widget::WidgetCatalog;
 
 /// Paged reads. `limit` is at most 500, `offset` counts from 0.
@@ -17,6 +19,11 @@ use crate::widget::WidgetCatalog;
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[non_exhaustive]
 pub enum Query {
+    /// Dropping the previous query cancels a probe when the address changes.
+    TestSource {
+        config: SourceConfig,
+        secret: Option<Secret>,
+    },
     Tracks {
         filter: TrackFilter,
         sort: TrackSort,
@@ -121,6 +128,7 @@ pub enum Query {
 #[serde(tag = "kind", content = "value", rename_all = "camelCase")]
 #[non_exhaustive]
 pub enum QueryResult {
+    SourceHealth(Health),
     /// Also for `PlaylistItems` and `TracksByIds`.
     Tracks(TrackPage),
     Albums(AlbumPage),

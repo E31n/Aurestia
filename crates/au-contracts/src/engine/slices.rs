@@ -15,7 +15,7 @@ use crate::json::Problem;
 use crate::lyrics::{LyricLayers, LyricsChoice, LyricsDoc, LyricsState};
 use crate::model::{AudioFormat, Track};
 use crate::platform::{Battery, Network, Private};
-use crate::provider::{Capabilities, Health, SourceConfig};
+use crate::provider::{Capabilities, SourceConfig};
 use crate::theme::{ThemeMode, ThemeTokens};
 use crate::widget::{WidgetInfo, WidgetReview};
 
@@ -31,8 +31,8 @@ pub struct PlaybackSlice {
     pub format: Option<AudioFormat>,
     pub position_ms: u32,
     pub at_mono_ms: u64,
-    /// `at_mono_ms` of the newest `SeekTo` that this already contains.
-    pub seek_at_mono_ms: u64,
+    /// Largest seek sequence already accounted for in this play. Starts at zero.
+    pub seek_sequence: u64,
     pub duration_ms: u32,
     pub buffered: Vec<Span>,
     pub dsp: DspSettings,
@@ -100,6 +100,9 @@ pub struct QueueSlice {
     pub place: Option<u32>,
     /// At most 50.
     pub next: Vec<QueueItem>,
+    /// Duration of all scheduled entries after the current one, including entries outside the preview.
+    /// Count each once, at normal speed, with trims and without repeats.
+    pub after_current_ms: u64,
     pub shuffle: ShuffleMode,
     pub repeat: RepeatMode,
     /// Goes up when entries come, go or move, not when the next song starts.
@@ -115,6 +118,7 @@ impl Default for QueueSlice {
             current: None,
             place: None,
             next: Vec::new(),
+            after_current_ms: 0,
             shuffle: ShuffleMode::Off,
             repeat: RepeatMode::Off,
             revision: 0,
@@ -176,8 +180,6 @@ pub struct LibrarySlice {
 #[serde(rename_all = "camelCase")]
 pub struct SourcesSlice {
     pub sources: Vec<SourceStatus>,
-    /// The answer to the last `SourceIntent::Test`.
-    pub test: Option<Result<Health, CoreError>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

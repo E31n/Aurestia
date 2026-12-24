@@ -19,8 +19,10 @@ pub enum PlaybackIntent {
     Previous,
     SeekTo {
         ms: u32,
-        /// When the user let go. The core fills it in for keys and actions.
-        at_mono_ms: u64,
+        /// The playback instance visible when the seek began.
+        play: u64,
+        /// Reserved by EngineApi::next_seek_sequence. Ignore older requests for this play.
+        sequence: u64,
     },
     SeekBy {
         delta_ms: i32,
@@ -106,18 +108,24 @@ pub enum QueueIntent {
     Append {
         what: PlayTarget,
     },
+    /// Check the queue is still active before acting on an ordinal or clearing it.
     Remove {
+        queue: QueueId,
         ordinals: Vec<u32>,
     },
     Move {
+        queue: QueueId,
         ordinal: u32,
         /// Also an ordinal. `None`: to the end.
         before: Option<u32>,
     },
     JumpTo {
+        queue: QueueId,
         ordinal: u32,
     },
-    Clear,
+    Clear {
+        queue: QueueId,
+    },
     SetShuffle {
         mode: ShuffleMode,
     },

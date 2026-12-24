@@ -50,8 +50,8 @@
 "PlaylistWrite": [
 {"items":["items"],"kind":"create","name":"name"},
 {"base":"base","items":["items"],"key":"key","kind":"replace"},
-{"key":"key","kind":"rename","name":"name"},
-{"key":"key","kind":"delete"}
+{"base":"base","key":"key","kind":"rename","name":"name"},
+{"base":"base","key":"key","kind":"delete"}
 ],
 "SimilarItem": [
 {"item":"item","score":8.5}

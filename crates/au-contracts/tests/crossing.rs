@@ -17,7 +17,7 @@ use au_contracts::engine::{
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{AlbumId, SourceId, UnixMs, WidgetId};
 use au_contracts::platform::{Battery, Dirs, Network, Platform, Private, Secret, SecretStore, crossing};
-use au_contracts::provider::{Capabilities, SourceConfig, SourceKind};
+use au_contracts::provider::{Capabilities, Health, SourceConfig, SourceKind};
 use au_contracts::rt::BoxFut;
 use au_contracts::widget::{Block, Node, WidgetFrame};
 use serde::{Deserialize, Serialize};
@@ -184,6 +184,11 @@ impl EngineApi for Page {
     fn dispatch(&self, intent: Intent) {
         send(&self.up, &Up::Intent(intent));
     }
+    fn next_seek_sequence(&self) -> u64 {
+        // In this test one engine serves all windows.
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    }
     fn slices(&self) -> &Slices {
         &self.slices
     }
@@ -348,13 +353,7 @@ async fn engine(mut from_page: UnboundedReceiver<Bytes>, down: UnboundedSender<B
                     last_sync_at: None,
                     capabilities: Capabilities::INDEXABLE | Capabilities::LIKES,
                 };
-                send(
-                    &down,
-                    &Down::Sources(SourcesSlice {
-                        sources: vec![status],
-                        test: None,
-                    }),
-                );
+                send(&down, &Down::Sources(SourcesSlice { sources: vec![status] }));
             }
             Up::Intent(Intent::Playback(PlaybackIntent::SetVolume { value })) => {
                 playback.dsp.volume = value;
@@ -385,6 +384,23 @@ async fn engine(mut from_page: UnboundedReceiver<Bytes>, down: UnboundedSender<B
                 );
             }
             Up::Intent(other) => panic!("not in this test: {other:?}"),
+            Up::Ask {
+                id,
+                query: Query::TestSource { config, secret },
+            } => {
+                let result = if secret.is_some_and(|s| s.expose() == "demo-only") {
+                    Ok(QueryResult::SourceHealth(Health {
+                        latency_ms: 1,
+                        server_name: config.name,
+                        server_version: None,
+                        capabilities: Capabilities::INDEXABLE,
+                        warning: None,
+                    }))
+                } else {
+                    Err(CoreError::new(ErrorCode::Unauthorized, "incorrect password"))
+                };
+                send(&down, &Down::Answer { id, result });
+            }
             Up::Ask {
                 id,
                 query: Query::Stats { .. },
@@ -472,7 +488,7 @@ async fn exercise_bridge() {
         .clone();
     assert_eq!(
         (source.config, source.state),
-        (config, SourceState::Idle),
+        (config.clone(), SourceState::Idle),
         "the secret did not arrive"
     );
 
@@ -528,6 +544,23 @@ async fn exercise_bridge() {
     assert!(matches!(page.next_request().await, UiRequest::Browse { ask: true, .. }));
     assert!(silent(page.next_notice()).await && silent(page.next_request()).await);
 
+    // Two tests get separate answers even when the second caller collects its result first.
+    let wrong = page.query(Query::TestSource {
+        config: config.clone(),
+        secret: None,
+    });
+    let right = page.query(Query::TestSource {
+        config,
+        secret: Some(Secret::new("demo-only")),
+    });
+    let QueryResult::SourceHealth(health) = right.await.unwrap() else {
+        panic!("wrong reply")
+    };
+    assert_eq!(health.server_name, "Home");
+    assert_eq!(wrong.await.unwrap_err().code, ErrorCode::Unauthorized);
+    let first = page.next_seek_sequence();
+    assert!(first > 0 && page.next_seek_sequence() > first);
+
     // The page notices something about the device, the engine tells every screen.
     device.warnings.send(vec![SystemWarning::StorageMayBeCleared]).unwrap();
     let mut system = page.slices().system.clone();
@@ -546,13 +579,17 @@ struct SeekBar {
 }
 
 impl SeekBar {
-    fn let_go(&mut self, ms: u32, now: u64, slice: &PlaybackSlice) -> PlaybackIntent {
-        self.chosen = Some((ms, now, slice.play));
-        PlaybackIntent::SeekTo { ms, at_mono_ms: now }
+    fn let_go(&mut self, ms: u32, sequence: u64, slice: &PlaybackSlice) -> PlaybackIntent {
+        self.chosen = Some((ms, sequence, slice.play));
+        PlaybackIntent::SeekTo {
+            ms,
+            play: slice.play,
+            sequence,
+        }
     }
     fn shows(&mut self, slice: &PlaybackSlice, now: u64) -> u32 {
         match self.chosen {
-            Some((ms, at, play)) if slice.play == play && slice.seek_at_mono_ms < at => ms,
+            Some((ms, sequence, play)) if slice.play == play && slice.seek_sequence < sequence => ms,
             _ => {
                 self.chosen = None;
                 slice.position_at(now)
@@ -563,30 +600,31 @@ impl SeekBar {
 
 #[test]
 fn an_old_slice_cannot_pull_the_time_back() {
-    let slice = |position_ms, at_mono_ms, seek_at_mono_ms| PlaybackSlice {
+    let slice = |position_ms, at_mono_ms, seek_sequence| PlaybackSlice {
         status: PlayStatus::Playing,
         play: 1,
         duration_ms: 240_000,
         position_ms,
         at_mono_ms,
-        seek_at_mono_ms,
+        seek_sequence,
         ..Default::default()
     };
     let start = slice(10_000, 0, 0);
     let mut bar = SeekBar::default();
     assert_eq!(bar.shows(&start, 500), 10_500);
 
-    bar.let_go(60_000, 1_000, &start);
-    bar.let_go(90_000, 1_100, &start);
+    // Two releases during a single clock tick still get different sequence numbers.
+    bar.let_go(60_000, 1, &start);
+    bar.let_go(90_000, 2, &start);
     assert_eq!(bar.shows(&slice(11_000, 1_000, 0), 1_150), 90_000, "from before both");
     assert_eq!(
-        bar.shows(&slice(60_000, 1_050, 1_000), 1_200),
+        bar.shows(&slice(60_000, 1_050, 1), 1_200),
         90_000,
         "knows only the first"
     );
-    assert_eq!(bar.shows(&slice(90_000, 1_150, 1_100), 1_250), 90_100, "knows both");
+    assert_eq!(bar.shows(&slice(90_000, 1_150, 2), 1_250), 90_100, "knows both");
 
-    bar.let_go(200_000, 2_000, &start);
+    bar.let_go(200_000, 3, &start);
     let next_song = PlaybackSlice {
         play: 2,
         ..slice(0, 2_100, 0)

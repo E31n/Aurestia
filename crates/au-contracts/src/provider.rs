@@ -283,9 +283,12 @@ pub enum PlaylistWrite {
     Rename {
         key: String,
         name: String,
+        /// The revision seen by the editor, or None for a source without revisions.
+        base: Option<String>,
     },
     Delete {
         key: String,
+        base: Option<String>,
     },
 }
 

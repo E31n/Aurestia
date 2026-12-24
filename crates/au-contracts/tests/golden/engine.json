@@ -19,7 +19,7 @@
 {"kind":"queue","value":{"kind":"play","shuffle":"tracks","start":{"index":300,"kind":"place"},"what":{"kind":"tracks","value":[2]}}},
 {"kind":"library","value":{"kind":"setLiked","on":true,"what":{"kind":"tracks","value":[4]}}},
 {"kind":"playlist","value":{"kind":"create","name":"name","source":5,"what":{"kind":"tracks","value":[]}}},
-{"kind":"source","value":{"config":{"baseUrl":"baseUrl","enabled":true,"id":6,"kind":"local","name":"name","options":{"rows":4},"priority":-70,"username":"username"},"kind":"test","secret":"hunter2"}},
+{"kind":"source","value":{"config":{"baseUrl":"baseUrl","enabled":true,"id":6,"kind":"local","name":"name","options":{"rows":4},"priority":-70,"username":"username"},"kind":"add","secret":"hunter2"}},
 {"kind":"lyrics","value":{"kind":"refetch"}},
 {"kind":"theme","value":{"kind":"setMode","mode":"light"}},
 {"kind":"home","value":{"kind":"apply","preset":8}},
@@ -36,7 +36,7 @@
 {"kind":"stop"},
 {"kind":"next"},
 {"kind":"previous"},
-{"atMonoMs":7000,"kind":"seekTo","ms":600},
+{"kind":"seekTo","ms":600,"play":5,"sequence":2},
 {"deltaMs":-80,"kind":"seekBy"},
 {"kind":"setVolume","value":9.5},
 {"kind":"setMuted","on":true},
@@ -65,10 +65,10 @@
 {"kind":"play","shuffle":"tracks","start":{"index":500,"kind":"place"},"what":{"kind":"tracks","value":[4]}},
 {"kind":"playNext","what":{"kind":"tracks","value":[6]}},
 {"kind":"append","what":{"kind":"tracks","value":[7]}},
-{"kind":"remove","ordinals":[800]},
-{"before":100,"kind":"move","ordinal":900},
-{"kind":"jumpTo","ordinal":200},
-{"kind":"clear"},
+{"kind":"remove","ordinals":[800],"queue":6},
+{"before":100,"kind":"move","ordinal":900,"queue":6},
+{"kind":"jumpTo","ordinal":200,"queue":6},
+{"kind":"clear","queue":6},
 {"kind":"setShuffle","mode":"tracks"},
 {"kind":"setRepeat","mode":"all"},
 {"kind":"switch","queue":3},
@@ -136,7 +136,6 @@
 {"index":300,"track":4}
 ],
 "SourceIntent": [
-{"config":{"baseUrl":"baseUrl","enabled":true,"id":5,"kind":"local","name":"name","options":{"rows":4},"priority":-60,"username":"username"},"kind":"test","secret":"hunter2"},
 {"config":{"baseUrl":"baseUrl","enabled":true,"id":7,"kind":"local","name":"name","options":{"rows":4},"priority":-80,"username":"username"},"kind":"add","secret":"hunter2"},
 {"config":{"baseUrl":"baseUrl","enabled":true,"id":9,"kind":"local","name":"name","options":{"rows":4},"priority":-10,"username":"username"},"kind":"update","secret":"hunter2"},
 {"id":2,"kind":"remove"},
@@ -231,7 +230,7 @@
 {"kind":"bytes","value":[1,2,3]}
 ],
 "PlaybackSlice": [
-{"ambient":[{"sound":"sound","volume":3.5}],"atMonoMs":6000,"buffered":[{"endMs":100,"startMs":900}],"dsp":{"balance":8.5,"crossfadeMs":500,"eq":{"bands":[],"preampDb":4.5},"gainMode":"off","mono":true,"muted":true,"pitchSemitones":7.5,"preampDb":3.5,"skipSilence":true,"speed":6.5,"volume":2.5},"durationMs":800,"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":null},"format":{"bitDepth":null,"bitrateKbps":null,"channels":null,"codec":"flac","sampleRateHz":null},"loopRange":{"endMs":100,"startMs":900},"output":{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":null},"outputs":[{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":null}],"play":6000,"positionMs":500,"seekAtMonoMs":7000,"sleep":{"endsAtMonoMs":null,"mode":{"kind":"after","minutes":200}},"status":"loading","stopAfterCurrent":true,"track":{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":800,"genres":[],"id":7,"key":null,"state":{"addedAt":1766500000002,"lastPlayedAt":null,"liked":true,"playCount":900,"rating":null,"skipCount":100},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":300},"versions":[],"year":null},"transcoded":true,"version":4}
+{"ambient":[{"sound":"sound","volume":3.5}],"atMonoMs":6000,"buffered":[{"endMs":100,"startMs":900}],"dsp":{"balance":8.5,"crossfadeMs":500,"eq":{"bands":[],"preampDb":4.5},"gainMode":"off","mono":true,"muted":true,"pitchSemitones":7.5,"preampDb":3.5,"skipSilence":true,"speed":6.5,"volume":2.5},"durationMs":800,"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":null},"format":{"bitDepth":null,"bitrateKbps":null,"channels":null,"codec":"flac","sampleRateHz":null},"loopRange":{"endMs":100,"startMs":900},"output":{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":null},"outputs":[{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":null}],"play":6000,"positionMs":500,"seekSequence":7000,"sleep":{"endsAtMonoMs":null,"mode":{"kind":"after","minutes":200}},"status":"loading","stopAfterCurrent":true,"track":{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":800,"genres":[],"id":7,"key":null,"state":{"addedAt":1766500000002,"lastPlayedAt":null,"liked":true,"playCount":900,"rating":null,"skipCount":100},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":300},"versions":[],"year":null},"transcoded":true,"version":4}
 ],
 "PlayStatus": [
 "idle",
@@ -245,7 +244,7 @@
 {"endsAtMonoMs":5000,"mode":{"kind":"after","minutes":400}}
 ],
 "QueueSlice": [
-{"active":6,"count":200,"current":{"artist":"artist","cover":null,"durationMs":500,"ordinal":300,"origin":"userNext","title":"title","track":4},"next":[{"artist":"artist","cover":null,"durationMs":900,"ordinal":700,"origin":"userNext","title":"title","track":8}],"place":600,"queues":[{"count":800,"currentTitle":null,"icon":"icon","id":7,"name":"name","positionMs":900,"speed":1.5}],"repeat":"all","revision":1000,"shuffle":"tracks"}
+{"active":6,"afterCurrentMs":12345678900,"count":200,"current":{"artist":"artist","cover":null,"durationMs":500,"ordinal":300,"origin":"userNext","title":"title","track":4},"next":[{"artist":"artist","cover":null,"durationMs":900,"ordinal":700,"origin":"userNext","title":"title","track":8}],"place":600,"queues":[{"count":800,"currentTitle":null,"icon":"icon","id":7,"name":"name","positionMs":900,"speed":1.5}],"repeat":"all","revision":1000,"shuffle":"tracks"}
 ],
 "QueueItem": [
 {"artist":"artist","cover":4,"durationMs":500,"ordinal":200,"origin":"userNext","title":"title","track":3}
@@ -262,7 +261,7 @@
 {"albums":200,"analysed":500,"artists":300,"revision":6000,"totalMs":4000,"tracks":100}
 ],
 "SourcesSlice": [
-{"sources":[{"capabilities":41,"config":{"baseUrl":null,"enabled":true,"id":7,"kind":"local","name":"name","options":{"rows":4},"priority":-80,"username":null},"lastSyncAt":null,"state":{"kind":"idle"},"tracks":900}],"test":{"Ok":{"capabilities":41,"latencyMs":100,"serverName":"serverName","serverVersion":null,"warning":null}}}
+{"sources":[{"capabilities":41,"config":{"baseUrl":null,"enabled":true,"id":7,"kind":"local","name":"name","options":{"rows":4},"priority":-80,"username":null},"lastSyncAt":null,"state":{"kind":"idle"},"tracks":900}]}
 ],
 "SourceStatus": [
 {"capabilities":41,"config":{"baseUrl":"baseUrl","enabled":true,"id":2,"kind":"local","name":"name","options":{"rows":4},"priority":-30,"username":"username"},"lastSyncAt":1766500000005,"state":{"kind":"idle"},"tracks":400}
@@ -351,6 +350,7 @@
 {"host":true,"id":"id","me":true,"name":"name"}
 ],
 "Query": [
+{"config":{"baseUrl":"baseUrl","enabled":true,"id":5,"kind":"local","name":"name","options":{"rows":4},"priority":-60,"username":"username"},"kind":"testSource","secret":"hunter2"},
 {"filter":{"kind":"liked"},"kind":"tracks","limit":800,"offset":700,"sort":{"by":"artist","descending":true}},
 {"filter":{"kind":"artist","value":9},"kind":"albums","limit":200,"offset":100,"sort":{"by":"artist","descending":true}},
 {"kind":"artists","limit":400,"offset":300},
@@ -378,6 +378,7 @@
 {"kind":"blob","path":"path"}
 ],
 "QueryResult": [
+{"kind":"sourceHealth","value":{"capabilities":41,"latencyMs":100,"serverName":"serverName","serverVersion":null,"warning":null}},
 {"kind":"tracks","value":{"items":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":300,"genres":[],"id":2,"key":null,"state":{"addedAt":1766500000006,"lastPlayedAt":null,"liked":true,"playCount":400,"rating":null,"skipCount":500},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":700},"versions":[],"year":null}],"offset":900,"total":800}},
 {"kind":"albums","value":{"items":[{"addedAt":1766500000004,"artist":null,"compilation":true,"cover":null,"durationMs":3000,"id":1,"title":"title","trackCount":200,"year":null}],"offset":600,"total":500}},
 {"kind":"artists","value":{"items":[{"albumCount":800,"cover":null,"id":7,"name":"name","trackCount":900}],"offset":200,"total":100}},

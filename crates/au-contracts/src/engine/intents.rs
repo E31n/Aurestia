@@ -108,11 +108,6 @@ pub struct Spot {
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[non_exhaustive]
 pub enum SourceIntent {
-    /// The answer is `SourcesSlice::test`.
-    Test {
-        config: SourceConfig,
-        secret: Option<Secret>,
-    },
     Add {
         config: SourceConfig,
         secret: Option<Secret>,
