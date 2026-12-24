@@ -30,7 +30,13 @@ function converter() {
   const codePoint = FunctionPrototypeCall(String.prototype.codePointAt);
   const slice = FunctionPrototypeCall(String.prototype.slice);
   function FunctionPrototypeCall(f) { return f.call.bind(f); }
-  const fields = ["kind", "value", "gap", "pad", "press", "role", "of", "size", "lines"];
+  // In particular, a Space never needs descriptor lookups for text, artwork
+  // or children. Count and validate only the fields in this fixture's schema.
+  const fields = create(null);
+  fields.space = ["pad", "press"];
+  fields.column = fields.row = ["gap", "pad", "press"];
+  fields.text = ["value", "role", "lines", "pad", "press"];
+  fields.cover = ["of", "size", "pad", "press"];
   const invalid = {};
   function read(v, k) {
     const d = descriptor(v, k);
@@ -47,8 +53,12 @@ function converter() {
       path[depth] = node;
       ++count;
       const copy = create(null);
-      for (let i = 0; i < fields.length; ++i) {
-        const key = fields[i], value = read(node, key);
+      const kind = read(node, "kind");
+      if (typeof kind !== "string" || !own(fields, kind)) throw invalid;
+      copy.kind = kind;
+      const keys = fields[kind];
+      for (let i = 0; i < keys.length; ++i) {
+        const key = keys[i], value = read(node, key);
         if (value === undefined) continue;
         if (typeof value === "string") {
           let end = 0;
@@ -59,7 +69,7 @@ function converter() {
         } else if (typeof value === "number") copy[key] = value;
         else throw invalid;
       }
-      if (!copy.kind) throw invalid;
+      if (kind !== "column" && kind !== "row") return copy;
       const children = read(node, "children");
       if (children !== undefined) {
         if (!array(children)) throw invalid;
