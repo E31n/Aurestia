@@ -1,9 +1,9 @@
 name: TRI Validate
 
+# Started by hand only: Actions minutes are limited (ADR-24).
+#   gh workflow run tri-validate.yml
 on:
-  pull_request:
-  push:
-    branches: [critical]
+  workflow_dispatch:
 
 permissions:
   contents: read
