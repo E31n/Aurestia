@@ -959,8 +959,8 @@ fn certificate_fingerprints_are_scoped_to_service_and_host() {
     assert!(!rules.accepts(&source, "music.example.test", "abcd01"));
 }
 
-#[tokio::test]
-async fn two_kinds_of_encryption() {
+#[test]
+fn two_kinds_of_encryption() {
     // Like the full desktop build: a provider is already installed before Net::new runs.
     let _ = rustls::crypto::ring::default_provider().install_default();
     install_crypto_provider();

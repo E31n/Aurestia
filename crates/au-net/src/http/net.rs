@@ -116,11 +116,7 @@ impl Net {
     /// It advertises HTTP/1.1, which WebSocket upgrades need.
     #[cfg(not(target_family = "wasm"))]
     pub fn tls_config(&self, service: Service) -> Result<rustls::ClientConfig, CoreError> {
-        super::native::tls_config(
-            service,
-            self.certificates.clone(),
-            vec![b"http/1.1".to_vec()],
-        )
+        super::native::tls_config(service, self.certificates.clone(), vec![b"http/1.1".to_vec()])
     }
 
     /// The certificate verifier used for `service`, for transports that build their own rustls config.
@@ -146,9 +142,7 @@ impl Net {
         } = req;
         let mut redirects: u32 = 0;
         loop {
-            if self.offline_only.load(Ordering::Relaxed)
-                && !matches!(&service, Service::Source(_))
-            {
+            if self.offline_only.load(Ordering::Relaxed) && !matches!(&service, Service::Source(_)) {
                 let error = CoreError::new(
                     ErrorCode::PermissionDenied,
                     "offline only: this service may not use the network",
@@ -269,7 +263,6 @@ impl Net {
         };
         let max_bytes = hop.max_bytes;
         let timeout_ms = hop.timeout_ms;
-        let url = hop.url.clone();
         let transport = self.transport.clone();
         let work = async move {
             let stream = match transport.execute(request).await {
@@ -319,7 +312,7 @@ impl Net {
                 let sleep = self.rt.sleep_ms(u64::from(ms));
                 match select(Box::pin(work), sleep).await {
                     Either::Left((result, _)) => result,
-                    Either::Right(_) => Err(AttemptFailure::timeout(&url, ms)),
+                    Either::Right(_) => Err(AttemptFailure::timeout(hop.url, ms)),
                 }
             }
         }
@@ -372,10 +365,7 @@ impl AttemptFailure {
         Self {
             error: CoreError::new(
                 ErrorCode::Timeout,
-                format!(
-                    "request timed out after {timeout_ms} ms for {}",
-                    redact_url(url)
-                ),
+                format!("request timed out after {timeout_ms} ms for {}", redact_url(url)),
             ),
             retryable: true,
             retry_after_ms: None,

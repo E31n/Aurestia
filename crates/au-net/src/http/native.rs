@@ -284,20 +284,20 @@ impl Resolve for PublicResolver {
         Box::pin(async move {
             let resolved = tokio::net::lookup_host((host.as_str(), 80))
                 .await
-                .map_err(|_| boxed(CoreError::new(ErrorCode::Offline, "the host name could not be resolved")))?
+                .map_err(|_| boxed_error(CoreError::new(ErrorCode::Offline, "the host name could not be resolved")))?
                 .map(|mut address| {
                     // Zero lets the connector substitute the port of the scheme (80 or 443).
                     address.set_port(0);
                     address
                 });
-            let checked = public_addresses(resolved).map_err(boxed)?;
+            let checked = public_addresses(resolved).map_err(boxed_error)?;
             let addrs: Addrs = Box::new(checked.into_iter());
             Ok(addrs)
         })
     }
 }
 
-fn boxed(error: impl std::error::Error + Send + Sync + 'static) -> BoxError {
+fn boxed_error(error: CoreError) -> BoxError {
     Box::new(error)
 }
 
