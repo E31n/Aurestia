@@ -29,10 +29,10 @@ impl SettingsRepo {
 
     /// One setting, always valid: missing, unreadable or invalid stored values read as the default.
     pub fn get(&self, key: SettingKey) -> BoxFut<'static, Result<Value, CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
             let name = key.to_string();
-            let stored = self
-                .db
+            let stored = db
                 .read(move |conn| {
                     let text = conn
                         .query_row("SELECT value_json FROM settings WHERE key = ?1", [name], |row| {
@@ -48,31 +48,31 @@ impl SettingsRepo {
 
     /// Saves one setting after checking it against its key's type and limits.
     pub fn set(&self, key: SettingKey, value: Value) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
             key.check(&value)
                 .map_err(|reason| CoreError::new(ErrorCode::InvalidInput, reason))?;
             let name = key.to_string();
             let text = serde_json::to_string(&value)
                 .map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
-            self.db
-                .write("settings.set", move |tx| {
-                    tx.execute(
-                        "INSERT INTO settings(key, value_json) VALUES (?1, ?2) \
+            db.write("settings.set", move |tx| {
+                tx.execute(
+                    "INSERT INTO settings(key, value_json) VALUES (?1, ?2) \
                          ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json",
-                        params![name, text],
-                    )?;
-                    Ok(())
-                })
-                .await
+                    params![name, text],
+                )?;
+                Ok(())
+            })
+            .await
         })
     }
 
     /// Every stored setting whose key this app knows. Unknown keys stay in the table and are not returned; a stored
     /// value that can no longer be read is returned as its default.
     pub fn all(&self) -> BoxFut<'static, Result<BTreeMap<SettingKey, Value>, CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            let rows = self
-                .db
+            let rows = db
                 .read(|conn| {
                     let mut stmt = conn.prepare("SELECT key, value_json FROM settings ORDER BY key")?;
                     let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;

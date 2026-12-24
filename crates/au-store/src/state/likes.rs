@@ -28,42 +28,41 @@ impl StateRepo {
         out: Vec<Outgoing>,
         at: UnixMs,
     ) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
             let kind = state_kind(field)?;
             let value = encode_state(field)?;
             let prepared = prepare_out(out, field)?;
             let targets: BTreeSet<TrackId> = tracks.into_iter().collect();
-            self.db
-                .write("state.set_state", move |tx| {
-                    let mut exists = tx.prepare("SELECT 1 FROM tracks WHERE id = ?1")?;
-                    for track in &targets {
-                        if !exists.exists([track.0])? {
-                            let id = track.0;
-                            return Ok(Err(CoreError::new(
-                                ErrorCode::NotFound,
-                                format!("track {id} does not exist"),
-                            )));
-                        }
+            db.write("state.set_state", move |tx| {
+                let mut exists = tx.prepare("SELECT 1 FROM tracks WHERE id = ?1")?;
+                for track in &targets {
+                    if !exists.exists([track.0])? {
+                        let id = track.0;
+                        return Ok(Err(CoreError::new(
+                            ErrorCode::NotFound,
+                            format!("track {id} does not exist"),
+                        )));
                     }
-                    drop(exists);
-                    for entry in &prepared {
-                        let Some((track, source, item)) = version_row(tx, entry.out.version)? else {
-                            return Ok(Err(conflict()));
-                        };
-                        if !targets.contains(&TrackId(track)) || source != entry.out.source.0 || item != entry.out.item
-                        {
-                            return Ok(Err(conflict()));
-                        }
+                }
+                drop(exists);
+                for entry in &prepared {
+                    let Some((track, source, item)) = version_row(tx, entry.out.version)? else {
+                        return Ok(Err(conflict()));
+                    };
+                    if !targets.contains(&TrackId(track)) || source != entry.out.source.0 || item != entry.out.item {
+                        return Ok(Err(conflict()));
                     }
-                    for track in &targets {
-                        apply_track_state(tx, *track, kind, value, at)?;
-                    }
-                    for entry in &prepared {
-                        push_outbox(tx, entry, at)?;
-                    }
-                    Ok(Ok(()))
-                })
-                .await?
+                }
+                for track in &targets {
+                    apply_track_state(tx, *track, kind, value, at)?;
+                }
+                for entry in &prepared {
+                    push_outbox(tx, entry, at)?;
+                }
+                Ok(Ok(()))
+            })
+            .await?
         })
     }
 
@@ -74,8 +73,9 @@ impl StateRepo {
         source: SourceId,
         items: Vec<String>,
     ) -> BoxFut<'static, Result<Vec<CompareRow>, CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            self.db
+            db
                 .read(move |conn| {
                     let mut waiting = BTreeSet::new();
                     {
@@ -158,11 +158,12 @@ impl StateRepo {
         out: Vec<Outgoing>,
         at: UnixMs,
     ) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
             let kind = state_kind(field)?;
             let value = encode_state(field)?;
             let prepared = prepare_out(out, field)?;
-            self.db
+            db
                 .write("state.take", move |tx| {
                     let Some((track, _, _)) = version_row(tx, version)? else {
                         let id = version.0;
@@ -207,54 +208,54 @@ impl StateRepo {
         field: StateField,
         at: UnixMs,
     ) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
             let kind = state_kind(field)?;
             let value = encode_state(field)?;
-            self.db
-                .write("state.confirmed", move |tx| {
-                    let payload = tx
-                        .query_row(
-                            "SELECT payload_json FROM outbox WHERE id = ?1 AND lane = ?2",
-                            params![entry, STATE_LANE],
-                            |row| row.get::<_, String>(0),
-                        )
-                        .optional()?;
-                    let Some(payload) = payload else {
-                        return Ok(Ok(()));
-                    };
-                    let Ok(stored) = serde_json::from_str::<Outgoing>(&payload) else {
-                        return Ok(Err(CoreError::new(
-                            ErrorCode::Internal,
-                            "the outbox entry cannot be read",
-                        )));
-                    };
-                    if stored.version != version || stored.field != field {
-                        return Ok(Ok(()));
-                    }
-                    tx.execute(
-                        "DELETE FROM outbox WHERE id = ?1 AND lane = ?2",
+            db.write("state.confirmed", move |tx| {
+                let payload = tx
+                    .query_row(
+                        "SELECT payload_json FROM outbox WHERE id = ?1 AND lane = ?2",
                         params![entry, STATE_LANE],
-                    )?;
-                    let track = tx
-                        .query_row(
-                            "SELECT track_id FROM track_versions WHERE id = ?1",
-                            [version.0],
-                            |row| row.get::<_, i64>(0),
-                        )
-                        .optional()?;
-                    let Some(track) = track else {
-                        return Ok(Ok(()));
-                    };
-                    let app = track_value(tx, TrackId(track), kind)?;
-                    let base = (app == value).then_some(value);
-                    tx.execute(
-                        "INSERT INTO version_state(version_id, field, base, base_at) VALUES (?1, ?2, ?3, ?4) \
+                        |row| row.get::<_, String>(0),
+                    )
+                    .optional()?;
+                let Some(payload) = payload else {
+                    return Ok(Ok(()));
+                };
+                let Ok(stored) = serde_json::from_str::<Outgoing>(&payload) else {
+                    return Ok(Err(CoreError::new(
+                        ErrorCode::Internal,
+                        "the outbox entry cannot be read",
+                    )));
+                };
+                if stored.version != version || stored.field != field {
+                    return Ok(Ok(()));
+                }
+                tx.execute(
+                    "DELETE FROM outbox WHERE id = ?1 AND lane = ?2",
+                    params![entry, STATE_LANE],
+                )?;
+                let track = tx
+                    .query_row(
+                        "SELECT track_id FROM track_versions WHERE id = ?1",
+                        [version.0],
+                        |row| row.get::<_, i64>(0),
+                    )
+                    .optional()?;
+                let Some(track) = track else {
+                    return Ok(Ok(()));
+                };
+                let app = track_value(tx, TrackId(track), kind)?;
+                let base = (app == value).then_some(value);
+                tx.execute(
+                    "INSERT INTO version_state(version_id, field, base, base_at) VALUES (?1, ?2, ?3, ?4) \
                          ON CONFLICT(version_id, field) DO UPDATE SET base = excluded.base, base_at = excluded.base_at",
-                        params![version.0, field_name(kind), base, at],
-                    )?;
-                    Ok(Ok(()))
-                })
-                .await?
+                    params![version.0, field_name(kind), base, at],
+                )?;
+                Ok(Ok(()))
+            })
+            .await?
         })
     }
 }

@@ -70,9 +70,9 @@ impl StateRepo {
     where
         F: Fn(UnixMs) -> i32 + MaybeSend + 'static,
     {
+        let db = self.db.clone();
         Box::pin(async move {
-            let raw: RawStats = self
-                .db
+            let raw: RawStats = db
                 .read(|conn| {
                     let mut plays = Vec::new();
                     {

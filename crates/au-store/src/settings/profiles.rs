@@ -13,9 +13,9 @@ use super::SettingsRepo;
 impl SettingsRepo {
     /// Every EQ profile.
     pub fn eq_profiles(&self) -> BoxFut<'static, Result<Vec<EqProfile>, CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            let rows: Vec<(i64, String, String, String)> = self
-                .db
+            let rows: Vec<(i64, String, String, String)> = db
                 .read(|conn| {
                     let mut stmt = conn.prepare("SELECT id, name, origin, curve_json FROM eq_profiles ORDER BY id")?;
                     let rows = stmt.query_map([], |row| {
@@ -59,73 +59,74 @@ impl SettingsRepo {
         origin: EqOrigin,
         curve: EqCurve,
     ) -> BoxFut<'static, Result<EqProfileId, CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
             let origin_text = encode_eq_origin(origin);
             let curve_json = serde_json::to_string(&curve)
                 .map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
             let id_value = id.map(|profile| profile.0);
-            self.db
-                .write("settings.save_eq_profile", move |tx| {
-                    let clash: Option<i64> = tx
-                        .query_row(
-                            "SELECT 1 FROM eq_profiles WHERE name = ?1 AND id <> ?2",
-                            params![name, id_value.unwrap_or(0)],
-                            |row| row.get(0),
-                        )
-                        .optional()?;
-                    if clash.is_some() {
+            db.write("settings.save_eq_profile", move |tx| {
+                let clash: Option<i64> = tx
+                    .query_row(
+                        "SELECT 1 FROM eq_profiles WHERE name = ?1 AND id <> ?2",
+                        params![name, id_value.unwrap_or(0)],
+                        |row| row.get(0),
+                    )
+                    .optional()?;
+                if clash.is_some() {
+                    return Ok(Err(CoreError::new(
+                        ErrorCode::Conflict,
+                        "another EQ profile has this name",
+                    )));
+                }
+                if let Some(profile_id) = id_value {
+                    let changed = tx.execute(
+                        "UPDATE eq_profiles SET name = ?1, origin = ?2, curve_json = ?3 WHERE id = ?4",
+                        params![name, origin_text, curve_json, profile_id],
+                    )?;
+                    if changed == 0 {
                         return Ok(Err(CoreError::new(
-                            ErrorCode::Conflict,
-                            "another EQ profile has this name",
+                            ErrorCode::NotFound,
+                            format!("eq profile {profile_id} does not exist"),
                         )));
                     }
-                    if let Some(profile_id) = id_value {
-                        let changed = tx.execute(
-                            "UPDATE eq_profiles SET name = ?1, origin = ?2, curve_json = ?3 WHERE id = ?4",
-                            params![name, origin_text, curve_json, profile_id],
-                        )?;
-                        if changed == 0 {
-                            return Ok(Err(CoreError::new(
-                                ErrorCode::NotFound,
-                                format!("eq profile {profile_id} does not exist"),
-                            )));
-                        }
-                        Ok(Ok(EqProfileId(profile_id)))
-                    } else {
-                        tx.execute(
-                            "INSERT INTO eq_profiles(name, origin, curve_json) VALUES (?1, ?2, ?3)",
-                            params![name, origin_text, curve_json],
-                        )?;
-                        Ok(Ok(EqProfileId(tx.last_insert_rowid())))
-                    }
-                })
-                .await?
+                    Ok(Ok(EqProfileId(profile_id)))
+                } else {
+                    tx.execute(
+                        "INSERT INTO eq_profiles(name, origin, curve_json) VALUES (?1, ?2, ?3)",
+                        params![name, origin_text, curve_json],
+                    )?;
+                    Ok(Ok(EqProfileId(tx.last_insert_rowid())))
+                }
+            })
+            .await?
         })
     }
 
     /// Deletes an EQ profile. Device profiles that used it keep their other settings.
     pub fn delete_eq_profile(&self, id: EqProfileId) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            self.db
-                .write("settings.delete_eq_profile", move |tx| {
-                    let changed = tx.execute("DELETE FROM eq_profiles WHERE id = ?1", [id.0])?;
-                    if changed == 0 {
-                        let id = id.0;
-                        return Ok(Err(CoreError::new(
-                            ErrorCode::NotFound,
-                            format!("eq profile {id} does not exist"),
-                        )));
-                    }
-                    Ok(Ok(()))
-                })
-                .await?
+            db.write("settings.delete_eq_profile", move |tx| {
+                let changed = tx.execute("DELETE FROM eq_profiles WHERE id = ?1", [id.0])?;
+                if changed == 0 {
+                    let id = id.0;
+                    return Ok(Err(CoreError::new(
+                        ErrorCode::NotFound,
+                        format!("eq profile {id} does not exist"),
+                    )));
+                }
+                Ok(Ok(()))
+            })
+            .await?
         })
     }
 
     /// Every remembered device profile.
     pub fn device_profiles(&self) -> BoxFut<'static, Result<Vec<DeviceProfile>, CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            self.db
+            db
                 .read(|conn| {
                     let mut stmt = conn.prepare(
                         "SELECT device_key, name, eq_profile_id, gain_mode, quality, volume FROM device_profiles ORDER BY device_key",
@@ -154,6 +155,7 @@ impl SettingsRepo {
 
     /// Remembers what one output should sound like.
     pub fn save_device_profile(&self, profile: DeviceProfile, at: UnixMs) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
             let DeviceProfile {
                 device,
@@ -171,7 +173,7 @@ impl SettingsRepo {
             }
             let gain_mode = gain_mode.map(encode_gain_mode).transpose()?;
             let quality = quality.map(encode_quality).transpose()?;
-            self.db
+            db
                 .write("settings.save_device_profile", move |tx| {
                     if let Some(profile_id) = eq {
                         let exists: Option<i64> = tx
@@ -212,19 +214,19 @@ impl SettingsRepo {
 
     /// Forgets one output's profile.
     pub fn delete_device_profile(&self, device: String) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            self.db
-                .write("settings.delete_device_profile", move |tx| {
-                    let changed = tx.execute("DELETE FROM device_profiles WHERE device_key = ?1", [device])?;
-                    if changed == 0 {
-                        return Ok(Err(CoreError::new(
-                            ErrorCode::NotFound,
-                            "that device profile does not exist",
-                        )));
-                    }
-                    Ok(Ok(()))
-                })
-                .await?
+            db.write("settings.delete_device_profile", move |tx| {
+                let changed = tx.execute("DELETE FROM device_profiles WHERE device_key = ?1", [device])?;
+                if changed == 0 {
+                    return Ok(Err(CoreError::new(
+                        ErrorCode::NotFound,
+                        "that device profile does not exist",
+                    )));
+                }
+                Ok(Ok(()))
+            })
+            .await?
         })
     }
 }

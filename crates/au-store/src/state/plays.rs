@@ -41,8 +41,9 @@ pub struct PlayRecord {
 impl StateRepo {
     /// Stores one finished play, adding to the play or skip count when it reaches their thresholds.
     pub fn record_play(&self, play: PlayRecord) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            self.db
+            db
                 .write("state.record_play", move |tx| {
                     let duration: Option<u32> = tx
                         .query_row(
@@ -89,32 +90,32 @@ impl StateRepo {
 
     /// One page of plays, newest first.
     pub fn history(&self, offset: u32, limit: u32) -> BoxFut<'static, Result<HistoryPage, CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            self.db
-                .read(move |conn| {
-                    let total: u32 = conn.query_row("SELECT count(*) FROM plays", [], |row| row.get(0))?;
-                    let mut stmt = conn.prepare(
-                        "SELECT id, track_id, source_id, started_at, played_ms, completed, device FROM plays \
+            db.read(move |conn| {
+                let total: u32 = conn.query_row("SELECT count(*) FROM plays", [], |row| row.get(0))?;
+                let mut stmt = conn.prepare(
+                    "SELECT id, track_id, source_id, started_at, played_ms, completed, device FROM plays \
                          ORDER BY started_at DESC, id DESC LIMIT ?1 OFFSET ?2",
-                    )?;
-                    let rows = stmt.query_map(params![i64::from(limit), i64::from(offset)], |row| {
-                        Ok(HistoryItem {
-                            id: row.get(0)?,
-                            track: TrackId(row.get(1)?),
-                            source: row.get::<_, Option<i64>>(2)?.map(SourceId),
-                            started_at: row.get(3)?,
-                            played_ms: row.get(4)?,
-                            completed: row.get::<_, i64>(5)? != 0,
-                            device: row.get(6)?,
-                        })
-                    })?;
-                    let mut items = Vec::new();
-                    for row in rows {
-                        items.push(row?);
-                    }
-                    Ok(HistoryPage { items, total, offset })
-                })
-                .await
+                )?;
+                let rows = stmt.query_map(params![i64::from(limit), i64::from(offset)], |row| {
+                    Ok(HistoryItem {
+                        id: row.get(0)?,
+                        track: TrackId(row.get(1)?),
+                        source: row.get::<_, Option<i64>>(2)?.map(SourceId),
+                        started_at: row.get(3)?,
+                        played_ms: row.get(4)?,
+                        completed: row.get::<_, i64>(5)? != 0,
+                        device: row.get(6)?,
+                    })
+                })?;
+                let mut items = Vec::new();
+                for row in rows {
+                    items.push(row?);
+                }
+                Ok(HistoryPage { items, total, offset })
+            })
+            .await
         })
     }
 }

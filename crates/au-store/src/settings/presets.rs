@@ -11,41 +11,40 @@ use super::SettingsRepo;
 impl SettingsRepo {
     /// Every preset, with its skin and which one is active.
     pub fn presets(&self) -> BoxFut<'static, Result<Vec<PresetSummary>, CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            self.db
-                .read(|conn| {
-                    let mut stmt = conn.prepare(
-                        "SELECT id, name, doc_json, builtin IS NOT NULL, active FROM home_presets ORDER BY id",
-                    )?;
-                    let rows = stmt.query_map([], |row| {
-                        let doc_json: String = row.get(2)?;
-                        let skin = match serde_json::from_str::<HomeDoc>(&doc_json) {
-                            Ok(doc) => doc.skin.id,
-                            Err(_) => SkinRef::default().id,
-                        };
-                        Ok(PresetSummary {
-                            id: PresetId(row.get(0)?),
-                            name: row.get(1)?,
-                            builtin: row.get::<_, i64>(3)? != 0,
-                            active: row.get::<_, i64>(4)? != 0,
-                            skin,
-                        })
-                    })?;
-                    let mut presets = Vec::new();
-                    for row in rows {
-                        presets.push(row?);
-                    }
-                    Ok(presets)
-                })
-                .await
+            db.read(|conn| {
+                let mut stmt = conn
+                    .prepare("SELECT id, name, doc_json, builtin IS NOT NULL, active FROM home_presets ORDER BY id")?;
+                let rows = stmt.query_map([], |row| {
+                    let doc_json: String = row.get(2)?;
+                    let skin = match serde_json::from_str::<HomeDoc>(&doc_json) {
+                        Ok(doc) => doc.skin.id,
+                        Err(_) => SkinRef::default().id,
+                    };
+                    Ok(PresetSummary {
+                        id: PresetId(row.get(0)?),
+                        name: row.get(1)?,
+                        builtin: row.get::<_, i64>(3)? != 0,
+                        active: row.get::<_, i64>(4)? != 0,
+                        skin,
+                    })
+                })?;
+                let mut presets = Vec::new();
+                for row in rows {
+                    presets.push(row?);
+                }
+                Ok(presets)
+            })
+            .await
         })
     }
 
     /// One preset's document.
     pub fn preset(&self, id: PresetId) -> BoxFut<'static, Result<HomeDoc, CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            let text = self
-                .db
+            let text = db
                 .read(move |conn| {
                     let text = conn
                         .query_row("SELECT doc_json FROM home_presets WHERE id = ?1", [id.0], |row| {
@@ -76,10 +75,11 @@ impl SettingsRepo {
         builtin: Option<String>,
         at: UnixMs,
     ) -> BoxFut<'static, Result<PresetId, CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
             let doc_json =
                 serde_json::to_string(&doc).map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
-            self.db
+            db
                 .write("settings.save_preset", move |tx| {
                     if let Some(preset_id) = id {
                         let exists: Option<i64> = tx
@@ -146,76 +146,76 @@ impl SettingsRepo {
 
     /// Makes one preset the active one. Every other loses `active`.
     pub fn activate_preset(&self, id: PresetId) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            self.db
-                .write("settings.activate_preset", move |tx| {
-                    let exists: Option<i64> = tx
-                        .query_row("SELECT 1 FROM home_presets WHERE id = ?1", [id.0], |row| row.get(0))
-                        .optional()?;
-                    if exists.is_none() {
-                        let id = id.0;
-                        return Ok(Err(CoreError::new(
-                            ErrorCode::NotFound,
-                            format!("preset {id} does not exist"),
-                        )));
-                    }
-                    tx.execute(
-                        "UPDATE home_presets SET active = CASE WHEN id = ?1 THEN 1 ELSE 0 END",
-                        [id.0],
-                    )?;
-                    Ok(Ok(()))
-                })
-                .await?
+            db.write("settings.activate_preset", move |tx| {
+                let exists: Option<i64> = tx
+                    .query_row("SELECT 1 FROM home_presets WHERE id = ?1", [id.0], |row| row.get(0))
+                    .optional()?;
+                if exists.is_none() {
+                    let id = id.0;
+                    return Ok(Err(CoreError::new(
+                        ErrorCode::NotFound,
+                        format!("preset {id} does not exist"),
+                    )));
+                }
+                tx.execute(
+                    "UPDATE home_presets SET active = CASE WHEN id = ?1 THEN 1 ELSE 0 END",
+                    [id.0],
+                )?;
+                Ok(Ok(()))
+            })
+            .await?
         })
     }
 
     /// Renames a preset.
     pub fn rename_preset(&self, id: PresetId, name: String) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            self.db
-                .write("settings.rename_preset", move |tx| {
-                    let changed = tx.execute("UPDATE home_presets SET name = ?1 WHERE id = ?2", params![name, id.0])?;
-                    if changed == 0 {
-                        let id = id.0;
-                        return Ok(Err(CoreError::new(
-                            ErrorCode::NotFound,
-                            format!("preset {id} does not exist"),
-                        )));
-                    }
-                    Ok(Ok(()))
-                })
-                .await?
+            db.write("settings.rename_preset", move |tx| {
+                let changed = tx.execute("UPDATE home_presets SET name = ?1 WHERE id = ?2", params![name, id.0])?;
+                if changed == 0 {
+                    let id = id.0;
+                    return Ok(Err(CoreError::new(
+                        ErrorCode::NotFound,
+                        format!("preset {id} does not exist"),
+                    )));
+                }
+                Ok(Ok(()))
+            })
+            .await?
         })
     }
 
     /// Deletes a preset. When it was the active one, the newest remaining one becomes active.
     pub fn delete_preset(&self, id: PresetId) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
         Box::pin(async move {
-            self.db
-                .write("settings.delete_preset", move |tx| {
-                    let active: Option<i64> = tx
-                        .query_row("SELECT active FROM home_presets WHERE id = ?1", [id.0], |row| {
-                            row.get(0)
-                        })
-                        .optional()?;
-                    let Some(active) = active else {
-                        let id = id.0;
-                        return Ok(Err(CoreError::new(
-                            ErrorCode::NotFound,
-                            format!("preset {id} does not exist"),
-                        )));
-                    };
-                    tx.execute("DELETE FROM home_presets WHERE id = ?1", [id.0])?;
-                    if active != 0 {
-                        tx.execute(
-                            "UPDATE home_presets SET active = 1 WHERE id = \
+            db.write("settings.delete_preset", move |tx| {
+                let active: Option<i64> = tx
+                    .query_row("SELECT active FROM home_presets WHERE id = ?1", [id.0], |row| {
+                        row.get(0)
+                    })
+                    .optional()?;
+                let Some(active) = active else {
+                    let id = id.0;
+                    return Ok(Err(CoreError::new(
+                        ErrorCode::NotFound,
+                        format!("preset {id} does not exist"),
+                    )));
+                };
+                tx.execute("DELETE FROM home_presets WHERE id = ?1", [id.0])?;
+                if active != 0 {
+                    tx.execute(
+                        "UPDATE home_presets SET active = 1 WHERE id = \
                              (SELECT id FROM home_presets ORDER BY updated_at DESC, id DESC LIMIT 1)",
-                            [],
-                        )?;
-                    }
-                    Ok(Ok(()))
-                })
-                .await?
+                        [],
+                    )?;
+                }
+                Ok(Ok(()))
+            })
+            .await?
         })
     }
 }
