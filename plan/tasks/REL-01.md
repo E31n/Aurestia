@@ -31,7 +31,7 @@ Windows installer (per user, no admin rights) and portable zip; Linux AppImage a
 - The workflow is started by hand with a version number and makes a draft release. No tag starts it. Publishing stays with the owner: GitHub shows followers new releases of public repositories.
 - The Windows installer can also be built on the owner's PC.
 - Unsigned at first; document the warning Windows and macOS show.
-- Source code link and licence in the About page, as the GPL requires.
+- Source code link and licence in the About page, as the GPL requires, and 480 Design with CC BY 4.0 for the icons.
 
 ## Verify
 

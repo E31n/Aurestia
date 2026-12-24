@@ -1,0 +1,204 @@
+//! Where the music comes from: every source with its settings, and how far it was scanned.
+//!
+//! Passwords are in the keychain of the platform, never here. Switching a source on or off and removing it changes what
+//! its songs show, so that is done by [`LibraryRepo`](crate::library::LibraryRepo).
+
+use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::ids::{SourceId, UnixMs};
+use au_contracts::provider::{SourceConfig, SourceKind, SyncCursor};
+use au_contracts::rt::BoxFut;
+use rusqlite::{Connection, OptionalExtension, Row, params};
+
+use crate::db::Db;
+use crate::library::renew_source_tracks;
+
+/// A source as it is stored.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StoredSource {
+    pub config: SourceConfig,
+    /// When its last scan was finished.
+    pub last_sync_at: Option<UnixMs>,
+    /// Songs it has now, without those that are missing.
+    pub tracks: u32,
+}
+
+#[derive(Clone)]
+pub struct SourceRepo {
+    db: Db,
+}
+
+const SELECT: &str = "SELECT s.id, s.kind, s.name, s.enabled, s.priority, s.base_url, s.username, s.options_json, \
+    s.last_sync_at, (SELECT count(DISTINCT v.track_id) FROM track_versions v \
+      WHERE v.source_id = s.id AND v.missing_since IS NULL) FROM sources s";
+
+impl SourceRepo {
+    pub fn new(db: Db) -> Self {
+        Self { db }
+    }
+
+    /// Every source, the oldest first.
+    pub fn list(&self) -> BoxFut<'static, Result<Vec<StoredSource>, CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            db.read(|conn| {
+                conn.prepare_cached(&format!("{SELECT} ORDER BY s.id"))?
+                    .query_map([], read_source)?
+                    .collect()
+            })
+            .await
+        })
+    }
+
+    pub fn get(&self, id: SourceId) -> BoxFut<'static, Result<StoredSource, CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            db.read(move |conn| {
+                conn.prepare_cached(&format!("{SELECT} WHERE s.id = ?1"))?
+                    .query_row([id.0], read_source)
+                    .optional()
+            })
+            .await?
+            .ok_or_else(not_found)
+        })
+    }
+
+    /// Adds a source and answers its id; the one in `config` does not count.
+    pub fn add(&self, config: SourceConfig, now: UnixMs) -> BoxFut<'static, Result<SourceId, CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            let kind = kind_text(config.kind)?;
+            let options = config.options.to_string();
+            db.write("sources.add", move |tx| {
+                tx.execute(
+                    "INSERT INTO sources(kind, name, base_url, username, enabled, priority, options_json, created_at) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        kind,
+                        config.name,
+                        config.base_url,
+                        config.username,
+                        config.enabled,
+                        config.priority,
+                        options,
+                        now
+                    ],
+                )?;
+                Ok(SourceId(tx.last_insert_rowid()))
+            })
+            .await
+        })
+    }
+
+    /// Changes name, address, user, options and priority. `kind` and `enabled` stay as they are. Another address, user
+    /// or option means another library, so the next scan starts from the beginning.
+    pub fn update(&self, config: SourceConfig) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            db.write("sources.update", move |tx| {
+                let Some(old) = one(tx, config.id)? else {
+                    return Ok(Err(not_found()));
+                };
+                let old = old.config;
+                tx.execute(
+                    "UPDATE sources SET name = ?2, base_url = ?3, username = ?4, options_json = ?5, priority = ?6 \
+                     WHERE id = ?1",
+                    params![
+                        config.id.0,
+                        config.name,
+                        config.base_url,
+                        config.username,
+                        config.options.to_string(),
+                        config.priority
+                    ],
+                )?;
+                if (&old.base_url, &old.username, &old.options) != (&config.base_url, &config.username, &config.options)
+                {
+                    tx.execute("UPDATE sources SET sync_cursor = NULL WHERE id = ?1", [config.id.0])?;
+                }
+                if old.priority != config.priority {
+                    renew_source_tracks(tx, config.id.0)?;
+                }
+                Ok(Ok(()))
+            })
+            .await?
+        })
+    }
+
+    /// Where the next scan goes on. `None`: from the beginning.
+    pub fn cursor(&self, id: SourceId) -> BoxFut<'static, Result<Option<SyncCursor>, CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            db.read(move |conn| {
+                conn.query_row("SELECT sync_cursor FROM sources WHERE id = ?1", [id.0], |row| {
+                    Ok(row.get::<_, Option<String>>(0)?.map(SyncCursor))
+                })
+                .optional()
+            })
+            .await?
+            .ok_or_else(not_found)
+        })
+    }
+
+    /// A scan is finished. Without a `cursor` the next one starts where this one did.
+    pub fn scanned(
+        &self,
+        id: SourceId,
+        cursor: Option<SyncCursor>,
+        at: UnixMs,
+    ) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            let changed = db
+                .write("sources.scanned", move |tx| {
+                    tx.execute(
+                        "UPDATE sources SET sync_cursor = ifnull(?2, sync_cursor), last_sync_at = ?3 WHERE id = ?1",
+                        params![id.0, cursor.as_ref().map(|cursor| &cursor.0), at],
+                    )
+                })
+                .await?;
+            if changed == 0 { Err(not_found()) } else { Ok(()) }
+        })
+    }
+}
+
+fn one(conn: &Connection, id: SourceId) -> rusqlite::Result<Option<StoredSource>> {
+    conn.query_row(&format!("{SELECT} WHERE s.id = ?1"), [id.0], read_source)
+        .optional()
+}
+
+fn read_source(row: &Row<'_>) -> rusqlite::Result<StoredSource> {
+    let kind: String = row.get(1)?;
+    let options: String = row.get(7)?;
+    Ok(StoredSource {
+        config: SourceConfig {
+            id: SourceId(row.get(0)?),
+            kind: parse(1, &serde_json::Value::String(kind).to_string())?,
+            name: row.get(2)?,
+            enabled: row.get(3)?,
+            priority: row.get(4)?,
+            base_url: row.get(5)?,
+            username: row.get(6)?,
+            options: parse(7, &options)?,
+        },
+        last_sync_at: row.get(8)?,
+        tracks: row.get(9)?,
+    })
+}
+
+fn parse<T: serde::de::DeserializeOwned>(column: usize, json: &str) -> rusqlite::Result<T> {
+    serde_json::from_str(json).map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, Box::new(error))
+    })
+}
+
+/// As the rest of the store writes it: `local`, `subsonic` and so on.
+fn kind_text(kind: SourceKind) -> Result<String, CoreError> {
+    match serde_json::to_value(kind) {
+        Ok(serde_json::Value::String(text)) => Ok(text),
+        _ => Err(CoreError::new(ErrorCode::InvalidInput, "unknown kind of source")),
+    }
+}
+
+fn not_found() -> CoreError {
+    CoreError::new(ErrorCode::NotFound, "no such source")
+}

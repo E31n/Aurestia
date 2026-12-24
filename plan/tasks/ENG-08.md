@@ -35,6 +35,7 @@ requirements = ["R-SRC-01", "R-LIB-02"]
 
 ## Build
 
+- `SourceRepo` keeps the settings of the sources, `LibraryRepo::{set_enabled, remove_source}` switch and remove them.
 - Secrets never enter a slice, a notice or a log.
 
 ## Verify

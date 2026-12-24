@@ -22,6 +22,8 @@ requirements = ["R-LIB-01", "R-LIB-05"]
 ```rust
 pub struct Ingest; impl Ingest { pub fn new(db: Db, rt: Arc<dyn Runtime>, readings: Option<Arc<dyn Readings>>, likes: Option<Arc<dyn LikeHook>>) -> Self;
     pub async fn run(&self, provider: &dyn MediaProvider, full: bool, progress: watch::Sender<ScanProgress>, cancel: CancelToken) -> Result<ScanOutcome, CoreError>; }
+pub struct ScanProgress { pub done: u32, pub total: Option<u32> }          // as `SourceState::Syncing` shows it
+pub struct ScanOutcome { pub stats: UpsertStats, pub missing: u32, pub cursor_saved: bool }
 ```
 
 ## Tests first
@@ -38,7 +40,8 @@ pub struct Ingest; impl Ingest { pub fn new(db: Db, rt: Arc<dyn Runtime>, readin
 
 ## Build
 
-- `ScanSink` implementation keys items, writes batches of 500, updates search and progress. After the last row it asks `LikeHook::scanned`, then it saves the cursor.
+- `ScanSink` implementation keys items (`matching::key_track`), writes batches of 500 with `LibraryRepo` and updates the progress. After the last row it asks `LikeHook::scanned`, then it saves the cursor with `SourceRepo::scanned`.
+- The store writes the rows of the search with the songs, so they are found at once. The search list in memory belongs to the engine, which warms it after the scan (ENG-07). Nothing to do here.
 - Removals are applied only after a complete scan. Missing items get `missing_since`; they are deleted after 30 days.
 - Which song an item belongs to is decided in the store ([05-store](../contracts/05-store.md#which-song-an-item-belongs-to)), not here.
 

@@ -19,7 +19,7 @@ requirements = ["R-PLY-01"]
 
 ## Interfaces
 
-`WebSink` implementing `Sink`: it runs in the engine's worker and sends finished samples to an audio worklet. `WebOutput` on the page: creates the audio context and the worklet, hands the worker its port, sets volume and device, and is the `PcmTap` of the page.
+`WebSink` implementing `Sink`: it runs in the engine's worker and sends finished samples to an audio worklet, which reports how much it has played (`Ask::ahead`) and drops what waits on `Place::Now`. `WebOutput` on the page: creates the audio context and the worklet, hands the worker its port, sets volume and device, and is the `PcmTap` of the page.
 
 ## Tests first
 

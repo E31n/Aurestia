@@ -43,6 +43,7 @@ requirements = ["R-LIB-06", "R-LIB-04", "R-LIB-03"]
 
 - `Query::Cover` goes to `Covers` from SRC-11, `Folder` to `LibraryRepo`, `Stats` and `Recent` to `StateRepo`.
 - Reads go straight to the repositories. No caching here; the store is fast enough.
+- The one `SearchRepo` of the app lives here: `warm()` in a task of its own at the start, and again after `ScanFinished` together with a new `LibrarySlice` (counts and `revision`). Single changes go through `reindex`.
 - Before a like or rating is saved, `Hooks.likes.outgoing` names the entries for the servers. Change and entries go into the store together. LIB-11 provides the hook.
 
 ## Verify
