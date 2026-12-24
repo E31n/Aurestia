@@ -240,12 +240,13 @@ fn second_start_forwards_arguments() {
     .expect("first copy owns the lock");
     let exe = std::env::current_exe().expect("test binary path");
     let child_args = ["--exact", "second_start_forwards_arguments", "--nocapture"];
-    let mut child = std::process::Command::new(&exe)
+    let status = std::process::Command::new(&exe)
         .args(child_args)
         .env(INSTANCE_NAME, name.as_str())
         .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
-    let status = child.status().expect("second copy runs");
+        .stderr(std::process::Stdio::null())
+        .status()
+        .expect("second copy runs");
     assert!(status.success(), "second copy exits cleanly");
 
     let forwarded = receiver

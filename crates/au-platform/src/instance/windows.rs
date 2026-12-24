@@ -11,7 +11,8 @@ use std::thread::{self, JoinHandle};
 use windows::Win32::Foundation::{ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GetLastError, HANDLE};
 use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX};
 use windows::Win32::System::Pipes::{
-    CallNamedPipeW, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT,
+    CallNamedPipeW, ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE,
+    PIPE_WAIT,
 };
 use windows::core::PCWSTR;
 
@@ -19,13 +20,6 @@ use super::{ACK, AlreadyRunning, current_args, encode_args, read_frame, safe_nam
 
 const PIPE_BUFFER_BYTES: u32 = 64 * 1024;
 const FORWARD_TIMEOUT_MS: u32 = 10_000;
-
-#[link(name = "kernel32")]
-// SAFETY: this declares the documented kernel32 signature; callers pass a live pipe handle.
-unsafe extern "system" {
-    #[link_name = "ConnectNamedPipe"]
-    fn connect_named_pipe(pipe: HANDLE, overlapped: *mut c_void) -> i32;
-}
 
 /// Keeps the lock until it is dropped. Dropping it, or the process ending, releases the lock.
 pub struct InstanceGuard {
@@ -98,29 +92,21 @@ pub(super) fn start(
 fn serve(file: File, stop: Arc<AtomicBool>, on_second: impl Fn(Vec<String>)) {
     let handle = HANDLE(file.as_raw_handle());
     while !stop.load(Ordering::SeqCst) {
-        // SAFETY: `handle` is a live pipe server handle owned by `file`; a null overlapped pointer requests
-        // synchronous behaviour.
-        let connected = unsafe { connect_named_pipe(handle, std::ptr::null_mut()) };
-        if connected == 0 {
-            // SAFETY: `GetLastError` reads the calling thread's last error with no preconditions.
-            let error = unsafe { GetLastError() };
-            if error != ERROR_PIPE_CONNECTED {
-                if stop.load(Ordering::SeqCst) {
-                    break;
-                }
-                continue;
-            }
-        }
+        // SAFETY: `handle` is a live pipe server handle owned by `file`; without an overlapped structure the call waits.
+        let waited = unsafe { ConnectNamedPipe(handle, None) };
+        // Somebody can have connected before this call. Then it says so with an error.
+        let connected = waited.map_or_else(|error| error.code() == ERROR_PIPE_CONNECTED.to_hresult(), |()| true);
         if stop.load(Ordering::SeqCst) {
             break;
         }
         let mut reader = &file;
-        if let Some(args) = read_frame(&mut reader) {
+        if connected && let Some(args) = read_frame(&mut reader) {
             on_second(args);
             let mut writer = &file;
             let _ = writer.write_all(&[ACK]);
             let _ = writer.flush();
         }
+        // Also after an error: whoever came and left at once has to be let go before the next one can connect.
         // SAFETY: disconnects the currently connected client from this live pipe server handle.
         let _ = unsafe { DisconnectNamedPipe(handle) };
     }
