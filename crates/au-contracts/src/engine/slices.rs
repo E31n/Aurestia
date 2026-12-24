@@ -1,0 +1,442 @@
+//! What the screens show without asking.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::{DownloadItem, LoginService, Quality, RepeatMode, SettingKey, ShuffleMode, SleepMode};
+use crate::audio::{AmbientLayer, DspSettings, EqCurve, GainMode, OutputDevice, Span};
+use crate::error::CoreError;
+use crate::home::{Accent, ArtState, HomeDoc, PackReview, PresetSummary, Skin};
+use crate::ids::{CoverId, EqProfileId, QueueId, TrackId, UnixMs, VersionId};
+use crate::json::Problem;
+use crate::lyrics::{LyricLayers, LyricsChoice, LyricsDoc, LyricsState};
+use crate::model::{AudioFormat, Track};
+use crate::platform::{Battery, Network, Private};
+use crate::provider::{Capabilities, Health, SourceConfig};
+use crate::theme::{ThemeMode, ThemeTokens};
+use crate::widget::{WidgetInfo, WidgetReview};
+
+/// Changes at most four times a second. In between, [`position_at`](Self::position_at) says where the song is.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackSlice {
+    pub status: PlayStatus,
+    /// New for every start of a song, also when it repeats.
+    pub play: u64,
+    pub track: Option<Track>,
+    pub version: Option<VersionId>,
+    pub format: Option<AudioFormat>,
+    pub position_ms: u32,
+    pub at_mono_ms: u64,
+    /// `at_mono_ms` of the newest `SeekTo` that this already contains.
+    pub seek_at_mono_ms: u64,
+    pub duration_ms: u32,
+    pub buffered: Vec<Span>,
+    pub dsp: DspSettings,
+    pub loop_range: Option<Span>,
+    pub sleep: Option<SleepState>,
+    pub output: Option<OutputDevice>,
+    pub outputs: Vec<OutputDevice>,
+    pub ambient: Vec<AmbientLayer>,
+    pub stop_after_current: bool,
+    pub transcoded: bool,
+    pub error: Option<CoreError>,
+}
+
+impl PlaybackSlice {
+    /// Where the song is at a moment of the clock [`mono_ms`](super::EngineApi::mono_ms).
+    pub fn position_at(&self, mono_ms: u64) -> u32 {
+        if self.status != PlayStatus::Playing {
+            return self.position_ms;
+        }
+        let since = mono_ms.saturating_sub(self.at_mono_ms) as f64 * f64::from(self.dsp.speed);
+        let end = self.duration_ms.max(self.position_ms);
+        ((f64::from(self.position_ms) + since) as u32).min(end)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum PlayStatus {
+    #[default]
+    Idle,
+    Loading,
+    Playing,
+    Paused,
+    Buffering,
+    Failed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SleepState {
+    pub mode: SleepMode,
+    pub ends_at_mono_ms: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueueSlice {
+    pub active: QueueId,
+    pub queues: Vec<QueueSummary>,
+    pub count: u32,
+    pub current: Option<QueueItem>,
+    /// Of `current`, from 0.
+    pub place: Option<u32>,
+    /// At most 50.
+    pub next: Vec<QueueItem>,
+    pub shuffle: ShuffleMode,
+    pub repeat: RepeatMode,
+    /// Goes up when entries come, go or move, not when the next song starts.
+    pub revision: u64,
+}
+
+impl Default for QueueSlice {
+    fn default() -> Self {
+        Self {
+            active: QueueId(0), // names nothing, the database counts from 1
+            queues: Vec::new(),
+            count: 0,
+            current: None,
+            place: None,
+            next: Vec::new(),
+            shuffle: ShuffleMode::Off,
+            repeat: RepeatMode::Off,
+            revision: 0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueueItem {
+    pub ordinal: u32,
+    pub track: TrackId,
+    pub title: String,
+    pub artist: String,
+    pub cover: Option<CoverId>,
+    pub duration_ms: u32,
+    pub origin: ItemOrigin,
+}
+
+/// Why a song is in the queue.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum ItemOrigin {
+    /// It is part of what was started.
+    #[default]
+    Context,
+    /// The user put it there.
+    UserNext,
+    /// Added when the queue ran out.
+    Autoplay,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueueSummary {
+    pub id: QueueId,
+    pub name: String,
+    pub icon: String,
+    pub count: u32,
+    pub current_title: Option<String>,
+    pub position_ms: u32,
+    pub speed: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibrarySlice {
+    pub tracks: u32,
+    pub albums: u32,
+    pub artists: u32,
+    pub total_ms: u64,
+    pub analysed: u32,
+    /// Goes up when lists must be read again.
+    pub revision: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourcesSlice {
+    pub sources: Vec<SourceStatus>,
+    /// The answer to the last `SourceIntent::Test`.
+    pub test: Option<Result<Health, CoreError>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceStatus {
+    pub config: SourceConfig,
+    pub state: SourceState,
+    pub tracks: u32,
+    pub last_sync_at: Option<UnixMs>,
+    pub capabilities: Capabilities,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[non_exhaustive]
+pub enum SourceState {
+    Idle,
+    Syncing { done: u32, total: Option<u32> },
+    Offline,
+    NeedsLogin,
+    Failed { error: CoreError },
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsSlice {
+    pub track: Option<TrackId>,
+    pub state: LyricsState,
+    pub doc: Option<Arc<LyricsDoc>>,
+    pub choices: Vec<LyricsChoice>,
+    pub offset_ms: i32,
+    pub layers: LyricLayers,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeSlice {
+    pub mode: ThemeMode,
+    pub accent: Accent,
+    pub tokens: Arc<ThemeTokens>,
+    /// In percent.
+    pub contrast: u8,
+    pub reduce_motion: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HomeSlice {
+    pub doc: Arc<HomeDoc>,
+    /// What this app could not read in it.
+    pub problems: Vec<Problem>,
+    /// Built in, newer, or with such parts: the first change makes a copy.
+    pub copy_on_edit: bool,
+    pub skin: Arc<Skin>,
+    /// All to choose from.
+    pub skins: Arc<Vec<Skin>>,
+    pub scene: ArtState,
+    pub hero: ArtState,
+    /// Backgrounds of tiles by the id of the tile; clips of reactions as `hero/<index>` and `scene/<index>`.
+    pub pictures: BTreeMap<String, ArtState>,
+    pub presets: Vec<PresetSummary>,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    pub pending_import: Option<PackReview>,
+}
+
+impl Default for HomeSlice {
+    /// An empty lobby whose pictures are still on their way.
+    fn default() -> Self {
+        let waiting = || ArtState::Loading {
+            fallback: "dawn-relay".into(),
+        };
+        Self {
+            doc: Arc::default(),
+            problems: Vec::new(),
+            copy_on_edit: false,
+            skin: Arc::default(),
+            skins: Arc::default(),
+            scene: waiting(),
+            hero: waiting(),
+            pictures: BTreeMap::new(),
+            presets: Vec::new(),
+            can_undo: false,
+            can_redo: false,
+            pending_import: None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WidgetsSlice {
+    /// Built-in, installed and own ones.
+    pub installed: Vec<WidgetInfo>,
+    /// By instance.
+    pub problems: BTreeMap<String, Vec<Problem>>,
+    pub review: Option<WidgetReview>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadsSlice {
+    pub items: Vec<DownloadItem>,
+    pub used_bytes: u64,
+    pub cache_bytes: u64,
+    pub cache_limit: u64,
+    pub free_bytes: Option<u64>,
+    pub paused: bool,
+}
+
+/// Read it through its methods, like `autoplay()` or `theme_mode()`. They always give a valid value.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsSlice {
+    pub values: Arc<BTreeMap<SettingKey, Value>>,
+    pub logins: Vec<LoginStatus>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginStatus {
+    pub service: LoginService,
+    pub state: LoginState,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[non_exhaustive]
+pub enum LoginState {
+    Off,
+    /// For the user, in the browser.
+    Waiting {
+        url: Private,
+    },
+    On {
+        name: String,
+    },
+    Failed {
+        error: CoreError,
+    },
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundSlice {
+    pub eq_profiles: Vec<EqProfile>,
+    pub devices: Vec<DeviceProfile>,
+    pub active_eq: Option<EqProfileId>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EqProfile {
+    pub id: EqProfileId,
+    pub name: String,
+    pub origin: EqOrigin,
+    pub curve: EqCurve,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum EqOrigin {
+    Builtin,
+    Headphones,
+    Imported,
+    User,
+}
+
+/// What is remembered for one output. `None` leaves it as it is.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceProfile {
+    /// `OutputDevice::key`
+    pub device: String,
+    pub name: String,
+    pub eq: Option<EqProfileId>,
+    pub gain_mode: Option<GainMode>,
+    pub quality: Option<Quality>,
+    pub volume: Option<f32>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemSlice {
+    pub network: Network,
+    /// `None` when it only runs on mains.
+    pub battery: Option<Battery>,
+    pub version: String,
+    pub warnings: Vec<SystemWarning>,
+}
+
+/// Something that lasts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[non_exhaustive]
+pub enum SystemWarning {
+    /// There is no keychain.
+    SecretsInFile,
+    /// The browser gave no lasting storage.
+    StorageMayBeCleared,
+    /// A module broke. Starting the app again helps.
+    PartFailed {
+        name: String,
+    },
+    DatabaseRestored {
+        from: UnixMs,
+    },
+    DatabaseRebuilt,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectSlice {
+    pub relay: LinkState,
+    pub devices: Vec<PeerDevice>,
+    pub controlling: Option<String>,
+    pub pair_link: Option<Private>,
+    pub room: Option<RoomState>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[non_exhaustive]
+pub enum LinkState {
+    #[default]
+    Off,
+    Connecting,
+    Online,
+    Failed {
+        error: CoreError,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PeerDevice {
+    pub id: String,
+    pub name: String,
+    pub kind: DeviceKind,
+    pub online: bool,
+    pub playing: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum DeviceKind {
+    Desktop,
+    Phone,
+    Tablet,
+    Browser,
+}
+
+/// Listening together.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomState {
+    pub name: String,
+    pub link: Private,
+    pub people: Vec<Person>,
+    pub guests_can_add: bool,
+    pub share_audio: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Person {
+    pub id: String,
+    pub name: String,
+    pub host: bool,
+    pub me: bool,
+}
