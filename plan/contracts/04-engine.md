@@ -231,7 +231,7 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle>;                       
 | `handlers::library`, `handlers::settings`, `query` | `Library`, `Settings: Set, Reset`, every query without its own row | | ENG-07 |
 | `handlers::playlists` | `Playlist`, except `SaveSmart` | finished scans | ENG-11 |
 | `handlers::discovery` | `Playlist: SaveSmart`, `TrackFilter::Rules`, `PlayTarget::Mix`, `Query::Mixes`; what plays when the queue ends and autoplay is on | queue end, analysis | DIS-07, then DIS-05 |
-| `handlers::sources` | `Source`, `Query`: `SearchSource`, `RemoteCover` | network | ENG-08 |
+| `handlers::sources` | `Source`, `Query`: `TestSource`, `SearchSource`, `RemoteCover` | network | ENG-08 |
 | `handlers::downloads` | `Download`; function `local(version) -> Option<StreamSource>`, asked before a provider's `resolve`. Stub: `None` | network, `StreamStored` | ENG-10 |
 | `handlers::scrobble` | `Settings: Login, Logout` | `PlayStarted`, `PlayEnded` | SRC-12 |
 | `handlers::lyrics`, `handlers::theme` | `Lyrics`, `Theme` | current track | ENG-12 |
@@ -258,6 +258,12 @@ pub(crate) enum Event {                         // EngineCx::listen() -> mpsc::U
 - A module keeps its state inside its own task. When it panics, it stays off until the app starts again, `SystemSlice.warnings` says so, and everything else goes on. No second start: what a half-finished module had in its hands is unknown.
 - Removing a source or switching it off stops nothing that plays: the song goes on as long as its data lasts, and nothing new is loaded from there.
 
+- Modules reach each other only through methods of `EngineCx`: `library()`, `plan`, `local`, `more`, `mix`, `matching`. When the other one is off or breaks over the question, the one who asked goes on without it.
+- `start` calls `cx.listen()` itself, not inside its task: then no event of the first moment is missing. A listener ends by itself when `cx.stopping()` is ready. It has half a second to write what is not saved.
+- `Engine::ready()` is over when every `cx.hold()` is dropped, after 2 s at the latest. A module that brings something back from last time takes one in its `start`, and the shell waits before it draws the first screen.
+- While another device is controlled (`ConnectSlice.controlling`), all `Playback` and `Queue` intents and `Query::Queue` go to `handlers::connect`.
+- The engine asks `Db::recovered()` when it starts, and `SystemSlice.warnings` keeps the answer until the next start.
+- `EngineCx`, `Event`, `Library` and `Modules` are `pub` in the hidden module `spine`, so that the tests of a module can build an engine with others in the place of its neighbours. Nobody outside `au-engine` uses them.
 - `pub(crate) trait Library { fn expand(&self, what: &PlayTarget) -> BoxFut<'_, Result<Vec<QueueEntry>, CoreError>> /* stores `Remote` songs first */; fn track(&self, id: TrackId) -> BoxFut<'_, Result<Track, CoreError>>; }`: ENG-05 plays through it, ENG-07 implements it.
 - Texts of a module's notices are in `notices.en.ftl` in its own folder.
 - `compose::{desktop, web, android}` build the parts and fill this struct. They are the only code that knows every crate.

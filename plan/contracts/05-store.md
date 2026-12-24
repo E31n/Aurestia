@@ -7,21 +7,24 @@ One SQLite database for every platform: `rusqlite` bundled on native, `sqlite-wa
 ```rust
 pub struct Db;                                        // cheap clone
 impl Db {
-    pub fn open(cfg: DbConfig, rt: Arc<dyn Runtime>) -> BoxFut<'static, Result<Db, CoreError>>;   // runs migrations
-    pub fn read<T: Send>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T> + Send + 'static) -> BoxFut<'static, Result<T, CoreError>>;
-    pub fn write<T: Send>(&self, label: &'static str, f: impl FnOnce(&Transaction) -> rusqlite::Result<T> + Send + 'static) -> BoxFut<'static, Result<T, CoreError>>;
+    pub fn open(cfg: DbConfig, rt: Arc<dyn Runtime>) -> BoxFut<'static, Result<Db, CoreError>>;   // runs migrations. A damaged file is moved aside and replaced by the newest good backup
+    pub fn recovered(&self) -> Option<Recovered>;                                                // told once, by the `Db` that was opened then. The engine makes a lasting warning of it
+    pub fn read<T: Send + 'static>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T> + Send + 'static) -> BoxFut<'static, Result<T, CoreError>>;
+    pub fn write<T: Send + 'static>(&self, label: &'static str, f: impl FnOnce(&Transaction) -> rusqlite::Result<T> + Send + 'static) -> BoxFut<'static, Result<T, CoreError>>;
 }
 pub struct DbConfig { pub location: DbLocation, pub readers: u8 }
 pub enum DbLocation { File(PathBuf), Opfs(String), Memory }
+pub enum Recovered { Backup { from: UnixMs }, Empty }
 ```
 
 - One writer thread, 4 readers on native. In the browser one connection, in the same worker as the engine, so a closure simply runs there.
 - `synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout=5000`, `temp_store=MEMORY`. `journal_mode=WAL` on native, `TRUNCATE` in the browser, because `sahpool` has no WAL. `Db::open` reads the mode back.
+- Closing a `Db` waits for what was asked, then leaves exactly one file. A closure that panics is the trouble of whoever sent it: they get `Internal`, a transaction rolls back, and the rest goes on.
 - Only `au-store` contains SQL. Every other crate goes through a repository.
 
 ## Migrations
 
-- `crates/au-store/migrations/NNNN_name.sql`, embedded at build time and applied in order inside one transaction each. Applied files never change.
+- `crates/au-store/migrations/NNNN_name.sql`, embedded at build time and applied in order inside one transaction each. The build script finds them, so a new file is all a card adds. Applied files never change.
 - `0001_core.sql` is the schema below. Numbers 0002 to 0999 are handed out by the coordinator when a task needs one, so two tasks never pick the same number.
 
 ## Schema
