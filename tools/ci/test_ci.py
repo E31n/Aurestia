@@ -1,0 +1,134 @@
+"""Tests for tools/check.py and tools/ci. Run with python -m unittest discover -s tools/ci."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+CI_DIR = Path(__file__).resolve().parent
+ROOT = CI_DIR.parents[1]
+for _path in (CI_DIR, ROOT / "tools"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
+
+import changed_crates
+import check as check_tool
+import check_layers
+import workflows
+
+
+def package(name: str, directory: str, deps: list[tuple[str, str | None]] | None = None) -> dict:
+    return {
+        "name": name,
+        "id": f"path+file:///repo/{directory}#0.1.0",
+        "source": None,
+        "manifest_path": f"/repo/{directory}/Cargo.toml",
+        "dependencies": [
+            {"name": dep, "source": None, "kind": kind, "path": f"/repo/crates/{dep}"}
+            for dep, kind in (deps or [])
+        ],
+    }
+
+
+def metadata_for(packages: list[dict]) -> dict:
+    return {
+        "packages": packages,
+        "workspace_members": [pkg["id"] for pkg in packages],
+        "workspace_root": "/repo",
+    }
+
+
+class Checks(unittest.TestCase):
+    def layer_violation_fails(self):
+        fixture = metadata_for(
+            [
+                package("au-contracts", "crates/au-contracts"),
+                package("au-engine", "crates/au-engine", [("au-contracts", None)]),
+                package(
+                    "au-ui-home",
+                    "ui/au-ui-home",
+                    [("au-contracts", None), ("au-engine", None)],
+                ),
+            ]
+        )
+        table = (ROOT / "plan" / "architecture.md").read_text(encoding="utf-8")
+        problems = check_layers.check(fixture, table)
+        text = "\n".join(problems)
+        self.assertIn("au-ui-home", text)
+        self.assertIn("au-engine", text)
+        self.assertEqual(len(problems), 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "metadata.json"
+            path.write_text(json.dumps(fixture), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = check_layers.main(["--metadata", str(path), "--root", str(ROOT)])
+            self.assertEqual(code, 1)
+            self.assertIn("au-ui-home", out.getvalue())
+            self.assertIn("au-engine", out.getvalue())
+
+    def changed_dependents(self):
+        fixture = metadata_for(
+            [
+                package("au-contracts", "crates/au-contracts"),
+                package("au-dsp", "crates/au-dsp", [("au-contracts", None)]),
+                package(
+                    "au-audio",
+                    "crates/au-audio",
+                    [("au-contracts", None), ("au-dsp", None)],
+                ),
+                package(
+                    "au-analysis",
+                    "crates/au-analysis",
+                    [("au-contracts", None), ("au-dsp", None), ("au-audio", None)],
+                ),
+                package(
+                    "au-engine",
+                    "crates/au-engine",
+                    [
+                        ("au-contracts", None),
+                        ("au-dsp", None),
+                        ("au-audio", None),
+                        ("au-analysis", None),
+                    ],
+                ),
+                package("au-lyrics", "crates/au-lyrics", [("au-contracts", None)]),
+            ]
+        )
+        selected = changed_crates.selected_crates(fixture, ["crates/au-dsp/src/lib.rs"])
+        self.assertEqual(set(selected), {"au-dsp", "au-audio", "au-analysis", "au-engine"})
+        self.assertNotIn("au-lyrics", selected)
+
+    def docs_only_is_quick(self):
+        checks = check_tool.select_checks(["plan/quality.md"], [])
+        self.assertEqual([check.name for check in checks], ["plan.py check", "lobby.py check"])
+
+    def no_automatic_triggers(self):
+        self.assertEqual(workflows.check_workflows(ROOT), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / ".github" / "workflows"
+            folder.mkdir(parents=True)
+            (folder / "good.yml").write_text("on:\n  workflow_dispatch:\n", encoding="utf-8")
+            (folder / "bad.yml").write_text(
+                "on:\n  workflow_dispatch:\n  push:\n  pull_request:\n  schedule:\n",
+                encoding="utf-8",
+            )
+            problems = workflows.check_workflows(Path(tmp))
+            self.assertEqual(len(problems), 3)
+            self.assertTrue(all("bad.yml" in problem for problem in problems))
+            for trigger in ("push", "pull_request", "schedule"):
+                self.assertTrue(any(trigger in problem for problem in problems), trigger)
+
+    test_layer_violation_fails = layer_violation_fails
+    test_changed_dependents = changed_dependents
+    test_docs_only_is_quick = docs_only_is_quick
+    test_no_automatic_triggers = no_automatic_triggers
+
+
+if __name__ == "__main__":
+    unittest.main()
