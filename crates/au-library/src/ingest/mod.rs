@@ -33,7 +33,7 @@ pub struct ScanOutcome {
 
 const EXPIRE_AFTER_MS: UnixMs = 30 * 24 * 60 * 60 * 1000;
 
-/// Stops a running scan. `au_contracts::rt` does not carry one yet, so it lives here until it does.
+/// Stops a running scan: whoever started it keeps a copy.
 #[derive(Clone, Debug, Default)]
 pub struct CancelToken(Arc<AtomicBool>);
 
@@ -174,6 +174,16 @@ struct IngestSink {
     cancel: CancelToken,
 }
 
+impl IngestSink {
+    /// Whatever was said about it before: it is there.
+    fn seen(&mut self, item: &str) {
+        if let Some(unseen) = self.unseen.as_mut() {
+            unseen.remove(item);
+        }
+        self.removed.remove(item);
+    }
+}
+
 impl ScanSink for IngestSink {
     fn batch(&mut self, batch: ScanBatch) -> BoxFut<'_, Result<(), CoreError>> {
         Box::pin(async move {
@@ -192,9 +202,7 @@ impl ScanSink for IngestSink {
             let mut keyed = Vec::with_capacity(upserts.len());
             let mut skipped = 0u32;
             for mut track in upserts {
-                if let Some(unseen) = self.unseen.as_mut() {
-                    unseen.remove(&track.item);
-                }
+                self.seen(&track.item);
                 if track.title.trim().is_empty() {
                     let title = title_from_file(&track);
                     if title.is_empty() {
@@ -239,10 +247,8 @@ impl ScanSink for IngestSink {
             if self.cancel.cancelled() {
                 return Err(cancelled(self.source));
             }
-            if let Some(unseen) = self.unseen.as_mut() {
-                for item in &items {
-                    unseen.remove(item);
-                }
+            for item in &items {
+                self.seen(item);
             }
             if items.is_empty() {
                 return Ok(());

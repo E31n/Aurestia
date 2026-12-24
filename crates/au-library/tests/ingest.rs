@@ -454,6 +454,52 @@ impl MediaProvider for PausingProvider {
     }
 }
 
+/// A provider that reads folder by folder can say that a song is gone from one before it finds it in the next.
+#[tokio::test]
+async fn gone_and_seen_again_is_there() {
+    let (db, rt, source) = fresh().await;
+    let batch = |upserts: Vec<RemoteTrack>, removed: &[&str]| {
+        Step::Batch(ScanBatch {
+            upserts,
+            removed: removed.iter().map(|&item| item.to_owned()).collect(),
+            done: 0,
+            total: None,
+        })
+    };
+    let songs = || {
+        ["a", "b", "c"]
+            .map(|item| track(item, &format!("Song {item}"), 100_000))
+            .to_vec()
+    };
+    let provider = ScriptProvider::new(
+        source,
+        vec![
+            Plan {
+                since: None,
+                steps: vec![batch(songs(), &[])],
+                result: Ok(SyncCursor("v1".into())),
+            },
+            Plan {
+                since: Some(SyncCursor("v1".into())),
+                steps: vec![
+                    batch(Vec::new(), &["a", "b", "c"]),
+                    batch(vec![track("a", "Song a", 100_000)], &[]),
+                    Step::Unchanged(vec!["b".into()]),
+                ],
+                result: Ok(SyncCursor("v2".into())),
+            },
+        ],
+        None,
+    );
+    let ingest = Ingest::new(db.clone(), rt, None, None);
+    let (tx, _rx) = watch::channel(ScanProgress::default());
+    ingest.run(&provider, true, tx, CancelToken::new()).await.unwrap();
+    let (tx, _rx) = watch::channel(ScanProgress::default());
+    let delta = ingest.run(&provider, false, tx, CancelToken::new()).await.unwrap();
+    assert_eq!(delta.missing, 1, "only c is gone");
+    assert_eq!(missing_versions(&db).await, 1);
+}
+
 #[tokio::test]
 async fn renamed_file_keeps_likes() {
     for (old_no, new_no) in [(None, None), (Some(4), Some(4))] {
