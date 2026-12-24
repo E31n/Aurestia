@@ -6,27 +6,11 @@ use au_contracts::engine::{ItemOrigin, QueueEntry, RepeatMode, ShuffleMode};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{QueueId, UnixMs};
 use au_contracts::rt::BoxFut;
-use rusqlite::{OptionalExtension, Transaction, params};
+use rusqlite::{OptionalExtension, params};
 
 use crate::db::Db;
 
 mod load;
-
-/// Remembers which entry followed a current entry that a cascade is about to delete.
-const ENSURE_TRIGGER: &str = "
-CREATE TRIGGER IF NOT EXISTS queue_items_current AFTER DELETE ON queue_items
-WHEN (SELECT current_ordinal FROM queues WHERE id = old.queue_id) = old.ordinal
-BEGIN
-    UPDATE queues
-    SET current_ordinal = (
-            SELECT ordinal FROM queue_items
-            WHERE queue_id = old.queue_id AND play_order > old.play_order
-            ORDER BY play_order LIMIT 1
-        ),
-        position_ms = 0
-    WHERE id = old.queue_id;
-END;
-";
 
 /// One entry of a queue with the name it keeps while it lives there.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,7 +78,6 @@ impl QueueRepo {
                     params![name, icon, sort, now],
                 )?;
                 let id = QueueId(tx.last_insert_rowid());
-                ensure_trigger(tx)?;
                 Ok(Ok(id))
             })
             .await?
@@ -112,7 +95,6 @@ impl QueueRepo {
                 if changed == 0 {
                     return Ok(Err(not_found("queue")));
                 }
-                ensure_trigger(tx)?;
                 Ok(Ok(()))
             })
             .await?
@@ -151,7 +133,6 @@ impl QueueRepo {
                 if active {
                     tx.execute("UPDATE queues SET active = CASE WHEN id = ?1 THEN 1 ELSE 0 END", [next])?;
                 }
-                ensure_trigger(tx)?;
                 Ok(Ok(()))
             })
             .await?
@@ -237,7 +218,6 @@ impl QueueRepo {
                         queue.0,
                     ],
                 )?;
-                ensure_trigger(tx)?;
                 Ok(Ok(()))
             })
             .await?
@@ -266,10 +246,6 @@ impl QueueRepo {
             .await?
         })
     }
-}
-
-pub(super) fn ensure_trigger(tx: &Transaction<'_>) -> rusqlite::Result<()> {
-    tx.execute_batch(ENSURE_TRIGGER)
 }
 
 fn not_found(what: &str) -> CoreError {

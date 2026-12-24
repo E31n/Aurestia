@@ -280,8 +280,7 @@ async fn gone_current_advances_in_play_order() {
         queues.push(queue);
     }
 
-    for (index, &(deleted_current, track_index, expected, expected_position, expected_play)) in cases.iter().enumerate()
-    {
+    for (index, &(_, track_index, expected, expected_position, expected_play)) in cases.iter().enumerate() {
         let queue = queues[index];
         let track_id = fixture.tracks[index * 3 + track_index].0;
         db.write::<()>("delete track", move |tx| {
@@ -311,7 +310,7 @@ async fn gone_current_advances_in_play_order() {
         assert_eq!(found.play, expected_play.to_vec(), "case {index}");
         assert_eq!(found.base.len(), 2, "case {index}");
         assert!(
-            found.base.iter().all(|slot| slot.ordinal != deleted_current),
+            found.base.iter().all(|slot| slot.ordinal != [10, 20, 30][track_index]),
             "case {index}"
         );
     }

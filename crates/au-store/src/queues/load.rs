@@ -1,27 +1,19 @@
-//! Bringing saved queues back, including one whose current entry was deleted.
+//! Bringing saved queues back.
 
 use au_contracts::engine::{ItemOrigin, QueueEntry, RepeatMode, ShuffleMode};
 use au_contracts::error::CoreError;
 use au_contracts::ids::{AlbumId, ArtistId, QueueId, TrackId};
 use au_contracts::rt::BoxFut;
-use rusqlite::params;
 
-use super::{LoadedQueue, QueueRepo, QueueSlot, ensure_trigger};
-
-type Loaded = (bool, Vec<LoadedQueue>, Vec<(QueueId, Option<u32>)>);
+use super::{LoadedQueue, QueueRepo, QueueSlot};
 
 impl QueueRepo {
     /// Every queue in switcher order, with its entries and where it stopped.
     pub fn load_all(&self) -> BoxFut<'static, Result<Vec<LoadedQueue>, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
-            let (has_trigger, queues, repairs) = db
-                .read::<Loaded>(|conn| {
-                    let has_trigger: bool = conn.query_row(
-                        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'queue_items_current')",
-                        [],
-                        |row| row.get(0),
-                    )?;
+            db
+                .read(|conn| {
                     let mut queues: Vec<LoadedQueue> = Vec::new();
                     let mut play_orders: Vec<Vec<(i64, u32)>> = Vec::new();
                     {
@@ -82,53 +74,15 @@ impl QueueRepo {
                             pairs.push((play_order, ordinal));
                         }
                     }
-                    let mut repairs = Vec::new();
-                    for (queue, pairs) in queues.iter_mut().zip(play_orders) {
-                        finalize(queue, pairs, &mut repairs);
+                    for (queue, mut pairs) in queues.iter_mut().zip(play_orders) {
+                        pairs.sort_unstable();
+                        queue.play = pairs.into_iter().map(|(_, ordinal)| ordinal).collect();
                     }
-                    Ok((has_trigger, queues, repairs))
+                    Ok(queues)
                 })
-                .await?;
-            if !has_trigger || !repairs.is_empty() {
-                db.write::<()>("repair queue state", move |tx| {
-                    ensure_trigger(tx)?;
-                    for (queue, current) in repairs {
-                        tx.execute(
-                            "UPDATE queues SET current_ordinal = ?1, position_ms = 0 WHERE id = ?2",
-                            params![current, queue.0],
-                        )?;
-                    }
-                    Ok(())
-                })
-                .await?;
-            }
-            Ok(queues)
+                .await
         })
     }
-}
-
-fn finalize(queue: &mut LoadedQueue, mut pairs: Vec<(i64, u32)>, repairs: &mut Vec<(QueueId, Option<u32>)>) {
-    pairs.sort_unstable_by_key(|&(order, ordinal)| (order, ordinal));
-    queue.play = pairs.iter().map(|&(_, ordinal)| ordinal).collect();
-    let Some(current) = queue.current else {
-        return;
-    };
-    if queue.base.iter().any(|slot| slot.ordinal == current) {
-        return;
-    }
-    let gap = pairs.iter().enumerate().find_map(|(expected, &(order, _))| {
-        let expected = i64::try_from(expected).unwrap_or(i64::MAX);
-        (order != expected).then_some(expected)
-    });
-    let next = gap.and_then(|gap| {
-        pairs
-            .iter()
-            .find(|&&(order, _)| order > gap)
-            .map(|&(_, ordinal)| ordinal)
-    });
-    queue.current = next;
-    queue.position_ms = 0;
-    repairs.push((queue.id, next));
 }
 
 fn corrupted(message: &str) -> rusqlite::Error {
