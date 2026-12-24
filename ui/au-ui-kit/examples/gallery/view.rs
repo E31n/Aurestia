@@ -75,16 +75,16 @@ impl Gallery {
             .child(button("shuffle", "Shuffle").icon(icon("shuffle")))
             .child(button("delete", "Delete").danger())
             .child(button("off", "Not now").disabled(true))
-            .child(icon_button("previous", IconName::SkipBack, "Previous song"))
-            .child(icon_button("next", IconName::SkipForward, "Next song"))
+            .child(icon_button("previous", IconName::SkipPrevious, "Previous song"))
+            .child(icon_button("next", IconName::SkipNext, "Next song"))
             .child(icon_toggle("like", IconName::Heart, "Like", true))
             .child(icon_toggle("mix", IconName::Shuffle, "Shuffle", false))
-            .child(icon_button("cast", IconName::Cast, "Play on another device").disabled(true))
+            .child(icon_button("cast", IconName::Screencast, "Play on another device").disabled(true))
             .child(
-                icon_button("more", IconName::Ellipsis, "More").dropdown_menu(|menu, _, _| {
-                    menu.item(menu_item("Play next", IconName::ListStart, |_, _| {}))
+                icon_button("more", IconName::MenuDots, "More").dropdown_menu(|menu, _, _| {
+                    menu.item(menu_item("Play next", IconName::ListArrowUp, |_, _| {}))
                         .separator()
-                        .item(menu_item("Go to the album", IconName::Disc3, |_, _| {}))
+                        .item(menu_item("Go to the album", IconName::Vinyl, |_, _| {}))
                 }),
             )
     }
@@ -194,7 +194,9 @@ impl Render for Gallery {
                     .id("card")
                     .child("A card")
                     .child(title("Click it with the right button"))
-                    .context_menu(|menu, _, _| menu.item(menu_item("Take it away", IconName::Trash, |_, _| {}))),
+                    .context_menu(|menu, _, _| {
+                        menu.item(menu_item("Take it away", IconName::TrashBinTrash, |_, _| {}))
+                    }),
             )
             .child(
                 h_flex().gap_2().child(skeleton(px(44.0), px(44.0))).child(
@@ -206,8 +208,12 @@ impl Render for Gallery {
             )
             .child(
                 div().h(px(230.0)).child(
-                    empty_state(IconName::Music, "No songs yet", "Choose the folder with your music.")
-                        .action(button("choose", "Choose a folder").primary()),
+                    empty_state(
+                        IconName::MusicNote,
+                        "No songs yet",
+                        "Choose the folder with your music.",
+                    )
+                    .action(button("choose", "Choose a folder").primary()),
                 ),
             )
             .child(div().text_color(tokens.ink_muted).child(state));

@@ -42,7 +42,7 @@ requirements = ["R-Q-06", "R-Q-02", "R-UI-01"]
 - `nav`: history stack of 50, restores scroll position when going back.
 - `cargo run -p au-ui-kit --example gallery` shows every control in every state.
 - `testing::shot` as described under "Tests" in the [contract](../contracts/10-ui.md#tests), behind a feature. A failed comparison saves the new picture and the difference next to the old one.
-- Icons: Lucide from `gpui-kit`.
+- Icons: Solar, filled (ADR-47).
 - `build.rs` collects the `.ftl` files by folder, as in the contract.
 - Write `lib.rs` and an empty `register` stub per module in **all** `ui/` crates, so later tasks stay in their own folders.
 

@@ -76,7 +76,7 @@ impl Render for Stage {
 
 fn main() {
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::AllAssets)
+        .with_assets(au_ui_kit::Assets)
         .run(|cx: &mut App| {
             au_ui_kit::init(cx);
             let ui = UiCx {
