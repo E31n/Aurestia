@@ -29,7 +29,7 @@ Checked by eye in a browser at 1920 × 1080, 2560 × 1080 and 412 × 915:
 ## Build
 
 - One self-contained `index.html`, no build step, using `golden/signal-lobby.json`.
-- Tiles show believable, changing data: a song that plays, a lyric line, a carousel.
+- Tiles show believable, changing data: a song that plays, a carousel, numbers that count.
 - The customise sheet works for scene, hero, skin and presets.
 - Only original or openly licensed art. Name every source in `mockup/lobby/SOURCES.md`.
 

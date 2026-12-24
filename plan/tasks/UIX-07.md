@@ -13,7 +13,7 @@ requirements = ["R-LYR-03"]
 
 # UIX-07 · UI kit: the sung line
 
-**Goal:** One line of lyrics that fills word by word, for the lyrics page and for the lobby.
+**Goal:** One line of lyrics that fills word by word, for the lyrics page and for widgets people build.
 
 **Read:** [08-lyrics](../contracts/08-lyrics.md), [10-ui](../contracts/10-ui.md), [language](../design/language.md)
 

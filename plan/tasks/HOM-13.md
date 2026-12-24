@@ -8,7 +8,7 @@ review = "standard"
 gate = "none"
 depends = ["HOM-15", "WGT-05", "WGT-06"]
 resources = [
-  "assets/widgets/lyric-bubble/",
+  "assets/widgets/greeting/",
   "assets/widgets/news/",
   "assets/widgets/ring/",
   "assets/widgets/stats/",
@@ -28,7 +28,7 @@ requirements = ["R-HOM-01", "R-HOM-08", "R-HOM-10"]
 
 # HOM-13 · Built-in widgets: live and small ones
 
-**Goal:** The parts that make the lobby feel alive: lyric bubble, news, ring, chips, clock, visualiser, shortcuts, status.
+**Goal:** The parts that make the lobby feel alive: news, ring, chips, clock, visualiser, shortcuts, greeting, status.
 
 **Read:** [lobby](../design/lobby.md), [07-widgets](../contracts/07-widgets.md), [06-home](../contracts/06-home.md)
 
@@ -38,7 +38,7 @@ The widgets of the table in `lobby.md` that name HOM-13.
 
 ## Tests first
 
-- `bubble_speaks_the_current_line` and changes exactly at the line's start; without lyrics it greets by time of day, or with the user's own greetings.
+- `greeting_fits_the_time_of_day`, or shows the user's own lines in turn.
 - `news_rotates_every_8_s`, stops under the pointer, and shows its position.
 - `ring_modes`: song progress, minutes today against a goal, day streak.
 - `shortcut_runs_any_action`, for example "sleep in 30 minutes" or "open statistics".
@@ -48,7 +48,7 @@ The widgets of the table in `lobby.md` that name HOM-13.
 
 ## Build
 
-- Blocks only. The bubble uses `enter: type`, which is instant with reduced motion.
+- Blocks only. The greeting uses `enter: type`, which is instant with reduced motion.
 
 ## Verify
 

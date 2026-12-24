@@ -12,7 +12,6 @@
         {"id": "actions", "widget": "hud-actions", "rect": [2, 2, 42, 6], "style": {"variant": "bare"}},
         {"id": "status", "widget": "hud-status", "rect": [104, 2, 54, 6], "style": {"variant": "bare"}},
         {"id": "ring", "widget": "ring", "rect": [2, 12, 17, 17], "style": {"variant": "gauge"}, "config": {"shows": "minutesToday"}, "actions": {"tap": {"name": "app.open", "args": {"page": "stats"}}}},
-        {"id": "bubble", "widget": "lyric-bubble", "rect": [2, 51, 52, 11], "style": {"variant": "bubble"}, "actions": {"tap": {"name": "app.open", "args": {"page": "lyrics"}}}},
         {"id": "news", "widget": "news", "rect": [2, 64, 34, 18], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "recent"}}}},
         {"id": "stats", "widget": "stats", "rect": [38, 64, 16, 8], "style": {"variant": "chip"}, "actions": {"tap": {"name": "app.open", "args": {"page": "stats"}}}},
         {"id": "marks", "widget": "bookmarks", "rect": [38, 74, 16, 8], "style": {"variant": "chip"}, "actions": {"tap": {"name": "app.open", "args": {"page": "bookmarks"}}}},
@@ -29,7 +28,6 @@
     "portrait": {
       "tiles": [
         {"id": "actions", "widget": "hud-actions", "rect": [2, 3, 86, 11], "style": {"variant": "bare"}},
-        {"id": "bubble", "widget": "lyric-bubble", "rect": [2, 64, 70, 12], "style": {"variant": "bubble"}, "actions": {"tap": {"name": "app.open", "args": {"page": "lyrics"}}}},
         {"id": "np", "widget": "now-playing", "rect": [2, 78, 86, 24], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
         {"id": "queues", "widget": "queues", "rect": [2, 104, 42, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
         {"id": "library", "widget": "library", "rect": [46, 104, 42, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}},

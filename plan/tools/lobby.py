@@ -83,7 +83,7 @@ SAMPLE = {  # what each widget could show: label, main line, second line, extras
     "mixes": ("MIXES", "Quiet Rain", "", {}), "radio": ("RADIO", "Vibe Radio", "from this song", {"half": "Shuffle all"}),
     "playlists": ("PLAYLISTS", "Road trip", "86 songs", {}), "sources": ("SOURCES", "Home server", "2 of 2 online", {}),
     "downloads": ("SAVED", "412", "", {}), "ring": ("", "47", "min today", {}), "stats": ("DAYS", "9", "", {}), "bookmarks": ("MARKS", "14", "", {}),
-    "lyric-bubble": ("", "“and the city hums along”", "", {}), "news": ("JUST ADDED", "Paper Lanterns", "Mira Sol", {"cover": 1, "dots": 4}),
+    "news": ("JUST ADDED", "Paper Lanterns", "Mira Sol", {"cover": 1, "dots": 4}),
     "hud-actions": ("", "", "", {"icons": 5}), "hud-status": ("", "21:40", "3 240 songs · 214 h", {"end": 1}),
 }
 LOOK = {"hero": ("#f6f6f4", "#1b1d21"), "tile": ("#f6f6f4", "#1b1d21"), "accent": ("#2aa7d8", "#ffffff"), "quiet": ("#33363d", "#ffffff"), "bubble": ("#17191d", "#ffffff"),
