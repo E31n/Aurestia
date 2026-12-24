@@ -675,9 +675,9 @@ impl Checker {
 
     fn integer_field(&mut self, fields: &Map<String, Value>, path: &str, key: &str, low: u64, high: u64) {
         if let Some(value) = fields.get(key)
-            && !value
-                .as_f64()
-                .is_some_and(|n| n.is_finite() && n.fract() == 0.0 && n >= low as f64 && n <= high as f64)
+            && !value.as_f64().is_some_and(|n| {
+                n.is_finite() && n.fract() == 0.0 && (low as f64..=high as f64).contains(&n)
+            })
         {
             self.problem(
                 &self.at(path, key),

@@ -272,7 +272,7 @@ fn push_ago(out: &mut String, at_ms: i64, now_ms: i64) {
 /// Howard Hinnant's civil-from-days, for UTC dates without reaching for a clock or a time zone.
 fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let era = (if z >= 0 { z } else { z - 146_096 }) / 146_097;
     let doe = (z - era * 146_097) as u64;
     let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
     let year = yoe as i64 + era * 400;

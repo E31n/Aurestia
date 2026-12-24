@@ -900,6 +900,17 @@ mod random_cases {
         Value::String(name.to_string())
     }
 
+    fn junk_text() -> BoxedStrategy<String> {
+        prop::collection::vec(
+            prop::sample::select(vec![
+                'a', '1', '{', '}', '|', ':', '.', ',', '\'', '!', '<', '>', '=', ' ', '-',
+            ]),
+            0..12,
+        )
+        .prop_map(|chars| chars.into_iter().collect())
+        .boxed()
+    }
+
     pub(super) fn template_string() -> BoxedStrategy<String> {
         prop_oneof![
             Just("{playing.title}".to_string()),
@@ -913,7 +924,7 @@ mod random_cases {
             Just("{size.w}x{size.h}".to_string()),
             Just("{playing.left|time}".to_string()),
             Just("{missing|or:Fallback|upper}".to_string()),
-            "[a-zA-Z0-9 {}|:.,'_!<>=-]{0,16}".prop_map(String::from),
+            junk_text(),
         ]
         .boxed()
     }
@@ -925,7 +936,7 @@ mod random_cases {
             Just("queue.left > 0".to_string()),
             Just("item.track == playing.track".to_string()),
             Just("playing.source == 'local'".to_string()),
-            "[a-z .!=<>'0-9!]{0,16}".prop_map(String::from),
+            junk_text(),
         ]
         .boxed()
     }
@@ -940,7 +951,7 @@ mod random_cases {
             } else {
                 Value::from(0.0)
             }),
-            "[a-zA-Z0-9 {}|:.,'_]{0,12}".prop_map(Value::String),
+            junk_text().prop_map(Value::String),
         ]
         .boxed()
     }
@@ -950,7 +961,7 @@ mod random_cases {
         prop_oneof![
             scalar.clone(),
             prop::collection::vec(scalar.clone(), 0..4).prop_map(Value::Array),
-            prop::collection::vec(("[a-zA-Z_]{1,6}".prop_map(String::from), scalar), 0..3).prop_map(|pairs| {
+            prop::collection::vec((junk_text(), scalar), 0..3).prop_map(|pairs| {
                 let mut map = Map::new();
                 for (key, value) in pairs {
                     map.insert(key, value);
@@ -1018,7 +1029,7 @@ mod random_cases {
             Just(obj(vec![("kind", named("slider")), ("of", Value::String("volume".to_string()))])),
             Just(obj(vec![("kind", named("toggle")), ("of", Value::String("shuffle".to_string()))])),
             Just(obj(vec![("kind", named("emblem")), ("size", Value::from(6.0))])),
-            "[a-z]{0,8}".prop_map(|name| obj(vec![
+            junk_text().prop_map(|name| obj(vec![
                 ("kind", named("mystery")),
                 ("name", Value::String(name))
             ])),
@@ -1070,7 +1081,7 @@ mod random_cases {
                 }
                 obj(fields)
             }),
-            ("[a-z{}|]{0,6}".prop_map(String::from), scalar_value()).prop_map(|(name, extra)| {
+            (junk_text(), scalar_value()).prop_map(|(name, extra)| {
                 obj(vec![
                     ("kind", named("mystery")),
                     ("name", Value::String(name)),
