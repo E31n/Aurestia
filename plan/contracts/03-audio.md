@@ -27,9 +27,9 @@ pub trait AudioBackend: MaybeSend + MaybeSync {
 }
 pub enum AudioEvent {
     Loaded { token: PlayToken, format: AudioFormat, duration_ms: u32 }, Started { token: PlayToken }, Paused { token: PlayToken },
-    Position { token: PlayToken, seq: u32, ms: u32, at_mono_ms: u64 },     // 4 per second. seq = the newest seek this already contains, 0 = none
-    Waiting { token: PlayToken, on: bool } /* no data to play */, Buffered { token: PlayToken, spans: Vec<Span> } /* once a second at most, up to 16 */, Advanced { from: PlayToken, to: PlayToken },   // gapless or crossfade hand-over
-    Ended { token: PlayToken }, Failed { token: PlayToken, error: CoreError }, Stored { token: PlayToken, path: String },      // the whole stream is on disk, untouched
+    Position { token: PlayToken, seq: u32, ms: u32, at_mono_ms: u64, heard_ms: u32 },     // 4 per second. seq = the newest seek this already contains, 0 = none
+    Waiting { token: PlayToken, on: bool } /* no data to play */, Buffered { token: PlayToken, spans: Vec<Span> } /* once a second at most, up to 16 */, Advanced { from: PlayToken, to: PlayToken, heard_ms: u32 /* of `from` */ },   // gapless or crossfade hand-over
+    Ended { token: PlayToken, heard_ms: u32 }, Failed { token: PlayToken, error: CoreError }, Stored { token: PlayToken, path: String },      // the whole stream is on disk, untouched
     OutputsChanged { devices: Vec<OutputDevice> }, OutputLost { device: String },
 }
 pub struct OutputDevice { pub key: String, pub name: String, pub kind: OutputKind, pub is_default: bool, pub sample_rate_hz: Option<u32> }
@@ -44,6 +44,7 @@ pub struct TapInfo { pub sample_rate_hz: u32, pub written: usize, pub playing: b
 - The engine ignores a `Position` whose `seq` is older than its last seek, so the time never jumps back.
 - `Failed` with the token of the preloaded song means: it will not follow. The engine resolves it again or takes another version while the current one plays on. It changes nothing about the playing song and is none of the three failures that stop playback.
 - A stream that fails after its `expires_at` is resolved anew and loaded at the same position. That is no failure either. The backend itself never asks for a new address.
+- `heard_ms` is how much of the song has reached the output since `load`, in song time: at half speed 60 s of listening are 30 s. The backend counts it, because only it sees every turn of a loop. Seeks, pauses and skipped silence add nothing.
 - `Advanced` is the only way the engine learns that the preloaded track started: its first frame has reached the output, after every delay in the chain. The engine then moves the queue and preloads again.
 - `OutputLost` pauses playback. It never jumps to loudspeakers on its own.
 - `OutputDevice.key` stays the same after reconnecting and restarting. Cast devices are outputs too, with keys like `cast:<id>` (CON-05).

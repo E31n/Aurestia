@@ -35,6 +35,7 @@ All with `NullSink`:
 - `stale_tokens_never_appear`: 200 random load, seek and skip calls; no event carries an old token after the new `Loaded`.
 - `preload_can_be_replaced`: changing the next track 1 s before the end plays the new one.
 - `loop_range_repeats_exactly`.
+- `heard_counts_every_frame_once`: 60 s in a loop of one second are 60 s heard; seeks, pauses and skipped silence add nothing; at half speed it is half; exact at `Advanced` and `Ended`.
 - `tap_returns_what_is_heard`: the tap lags the output by less than 50 ms.
 - `pause_fades`: 30 ms, no click.
 
