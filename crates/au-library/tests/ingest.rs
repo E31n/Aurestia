@@ -88,10 +88,7 @@ async fn fresh() -> (Db, Arc<FakeRuntime>, SourceId) {
     )
     .await
     .unwrap();
-    let source = SourceRepo::new(db.clone())
-        .add(source_config(), START)
-        .await
-        .unwrap();
+    let source = SourceRepo::new(db.clone()).add(source_config(), START).await.unwrap();
     (db, rt, source)
 }
 
@@ -303,10 +300,7 @@ async fn second_scan_changes_nothing() {
     );
     assert_eq!(tracks(&db).await, before_tracks);
     assert_eq!(LibraryRepo::new(db.clone()).known(source).await.unwrap(), before_known);
-    assert_eq!(
-        LibraryRepo::new(db.clone()).counts().await.unwrap(),
-        before_counts
-    );
+    assert_eq!(LibraryRepo::new(db.clone()).counts().await.unwrap(), before_counts);
 
     let (tx, _rx) = watch::channel(ScanProgress::default());
     let delta = ingest.run(&provider, false, tx, CancelToken::new()).await.unwrap();
@@ -382,7 +376,11 @@ async fn failed_scan_removes_nothing() {
     let failed_full = ingest.run(&provider, true, tx, CancelToken::new()).await;
     assert_eq!(failed_full.unwrap_err().code, ErrorCode::Internal);
     assert_eq!(known_count(&db, source).await, 4);
-    assert_eq!(missing_versions(&db).await, 0, "a failed full scan marks nothing missing");
+    assert_eq!(
+        missing_versions(&db).await,
+        0,
+        "a failed full scan marks nothing missing"
+    );
     assert_eq!(cursor(&db, source).await, Some(SyncCursor("v1".into())));
 
     let (tx, _rx) = watch::channel(ScanProgress::default());
@@ -477,10 +475,7 @@ async fn renamed_file_keeps_likes() {
             .await
             .unwrap();
         let playlists = PlaylistRepo::new(db.clone());
-        let playlist = playlists
-            .create(NewPlaylist::manual("Favorites"), START)
-            .await
-            .unwrap();
+        let playlist = playlists.create(NewPlaylist::manual("Favorites"), START).await.unwrap();
         playlists.insert_at(playlist, 0, old_id, START).await.unwrap();
 
         let mut new = track("new.flac", "Song", 180_000);
@@ -659,10 +654,18 @@ async fn cancel_stops_within_one_batch() {
     let (tx, rx) = watch::channel(ScanProgress::default());
     let result = ingest.run(&provider, false, tx, token).await;
     assert_eq!(result.unwrap_err().code, ErrorCode::Cancelled);
-    assert_eq!(cursor(&db, source).await, Some(SyncCursor("v1".into())), "the old cursor stays");
+    assert_eq!(
+        cursor(&db, source).await,
+        Some(SyncCursor("v1".into())),
+        "the old cursor stays"
+    );
     assert_eq!(known_count(&db, source).await, 3, "new-one is stored, new-two is not");
     assert_eq!(missing_versions(&db).await, 0, "removals are not applied");
-    assert_eq!(likes.calls().len(), calls_before, "the like hook is not asked after cancel");
+    assert_eq!(
+        likes.calls().len(),
+        calls_before,
+        "the like hook is not asked after cancel"
+    );
     assert_eq!(rx.borrow().done, 1);
     assert_eq!(rx.borrow().total, Some(2));
 }
@@ -792,7 +795,11 @@ async fn back_again_is_not_missing() {
     let (tx, _rx) = watch::channel(ScanProgress::default());
     ingest.run(&provider, true, tx, CancelToken::new()).await.unwrap();
     let old_track = track_of(&db, source, "a1").await;
-    assert_eq!(track_of(&db, source, "b1").await, old_track, "two versions share the song");
+    assert_eq!(
+        track_of(&db, source, "b1").await,
+        old_track,
+        "two versions share the song"
+    );
     let (tx, _rx) = watch::channel(ScanProgress::default());
     let unplugged = ingest.run(&provider, true, tx, CancelToken::new()).await.unwrap();
     assert_eq!(unplugged.missing, 1);
@@ -924,7 +931,10 @@ async fn cursor_waits_for_likes() {
     assert_eq!(cursor(&db, source).await, Some(SyncCursor("v1".into())));
     let calls = hook.calls();
     assert_eq!(calls.len(), 1);
-    assert_eq!(calls[0], (source, vec!["a.flac".to_owned(), "b.flac".to_owned()], START));
+    assert_eq!(
+        calls[0],
+        (source, vec!["a.flac".to_owned(), "b.flac".to_owned()], START)
+    );
 
     hook.set(HookReply::No);
     let (tx, _rx) = watch::channel(ScanProgress::default());
@@ -1037,10 +1047,7 @@ async fn a_fast_source_waits() {
     )
     .await
     .unwrap();
-    let source = SourceRepo::new(db.clone())
-        .add(source_config(), START)
-        .await
-        .unwrap();
+    let source = SourceRepo::new(db.clone()).add(source_config(), START).await.unwrap();
     SourceRepo::new(db.clone())
         .scanned(source, Some(SyncCursor("old".into())), 0)
         .await
@@ -1088,11 +1095,7 @@ async fn a_fast_source_waits() {
         let current = SourceRepo::new(driver_db.clone()).cursor(source).await.unwrap();
         assert_eq!(current, Some(SyncCursor("old".into())));
         let stored: i64 = driver_db
-            .read(|conn| {
-                conn.query_row("SELECT count(*) FROM track_versions", (), |row| {
-                    row.get::<_, i64>(0)
-                })
-            })
+            .read(|conn| conn.query_row("SELECT count(*) FROM track_versions", (), |row| row.get::<_, i64>(0)))
             .await
             .unwrap();
         assert_eq!(stored, 0, "the first batch is still behind the slow write");
@@ -1108,7 +1111,10 @@ async fn a_fast_source_waits() {
     assert_eq!(outcome.stats.new_versions, 6);
     assert_eq!(cursor(&db, source).await, Some(SyncCursor("new".into())));
     assert_eq!(known_count(&db, source).await, 6);
-    assert!(max_in_flight.load(Ordering::SeqCst) <= 2, "more than two batches in memory");
+    assert!(
+        max_in_flight.load(Ordering::SeqCst) <= 2,
+        "more than two batches in memory"
+    );
     assert_eq!(in_flight.load(Ordering::SeqCst), 0);
     slow.await.unwrap();
 }
@@ -1146,20 +1152,14 @@ async fn one_bad_item_is_skipped() {
     assert_eq!(outcome.missing, 0);
     assert_eq!(known_count(&db, source).await, 3);
     let repo = LibraryRepo::new(db.clone());
-    let path_track = repo
-        .track(track_of(&db, source, "path.flac").await)
-        .await
-        .unwrap();
+    let path_track = repo.track(track_of(&db, source, "path.flac").await).await.unwrap();
     assert_eq!(path_track.title, "From Path");
     let item_track = repo
         .track(track_of(&db, source, "root/Album/From Item.mp3").await)
         .await
         .unwrap();
     assert_eq!(item_track.title, "From Item");
-    let zero_track = repo
-        .track(track_of(&db, source, "zero.flac").await)
-        .await
-        .unwrap();
+    let zero_track = repo.track(track_of(&db, source, "zero.flac").await).await.unwrap();
     assert_eq!(zero_track.duration_ms, 0);
     assert!(
         !repo.known(source).await.unwrap().contains_key("root/.mp3"),
