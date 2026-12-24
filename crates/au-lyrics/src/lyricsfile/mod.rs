@@ -4,6 +4,8 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::lyrics::{LyricLine, LyricWord, LyricsDoc, LyricsOrigin, SyncLevel, Voice};
 use serde::Deserialize;
 
+use crate::structured::sanitize_lang;
+
 const MAX_INPUT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_MISSING_END_MS: u32 = 10_000;
 
@@ -318,15 +320,6 @@ fn clamp_ms(value: i64) -> u32 {
 
 fn to_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
-}
-
-fn sanitize_lang(lang: Option<&str>) -> Option<String> {
-    let lang = lang?.trim();
-    if lang.is_empty() || lang.eq_ignore_ascii_case("und") || lang.eq_ignore_ascii_case("xxx") {
-        None
-    } else {
-        Some(lang.to_owned())
-    }
 }
 
 fn invalid(message: &'static str) -> CoreError {

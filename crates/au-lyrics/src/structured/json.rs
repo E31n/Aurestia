@@ -149,7 +149,8 @@ pub(super) fn number_i64(value: &Value) -> Option<i64> {
     }
 }
 
-pub(super) fn sanitize_lang(value: Option<&str>) -> Option<String> {
+/// `None` also for the codes that mean "nobody knows".
+pub(crate) fn sanitize_lang(value: Option<&str>) -> Option<String> {
     let lang = value?.trim();
     if lang.is_empty() || lang.eq_ignore_ascii_case("und") || lang.eq_ignore_ascii_case("xxx") {
         None

@@ -8,6 +8,7 @@ use au_contracts::lyrics::{LyricsDoc, Voice};
 use super::content::{ContentBuilder, DraftLine, LineExtras, collect_children, collect_text, element_timing};
 use super::finish::{finalize, finish_trimmed};
 use super::tree::{Element, Node, build_tree};
+use crate::structured::sanitize_lang;
 
 /// Reads TTML lyrics, with or without namespaces, into a document.
 ///

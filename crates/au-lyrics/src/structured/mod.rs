@@ -4,6 +4,8 @@ mod jellyfin;
 mod json;
 mod open;
 
+pub(crate) use json::sanitize_lang;
+
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::lyrics::{
     LyricLine, LyricWord, LyricsDoc, LyricsFormat, LyricsLayer, LyricsOrigin, RawLyrics, SyncLevel, Voice,
