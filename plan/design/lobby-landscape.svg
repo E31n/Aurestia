@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" font-family="Barlow Condensed, Oswald, Arial Narrow, sans-serif">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3350"/><stop offset=".55" stop-color="#6d6a8f"/><stop offset="1" stop-color="#e0a070"/></linearGradient></defs>
+<rect width="1920" height="1080" fill="url(#sky)"/>
+<g fill="#ffffff" fill-opacity=".20" stroke="#fff" stroke-opacity=".55" stroke-dasharray="12 8"><path d="M553 1080 L588 544 Q691 406 795 544 L829 1080Z"/><circle cx="691" cy="337" r="91"/></g>
+<text x="691" y="769" fill="#fff" font-size="30" text-anchor="middle">HERO ART (your link)</text>
+<polygon points="1069.4,194.4 1933.5,121.4 1933.5,415.1 1069.4,432.0" fill="#f4f4f2" fill-opacity="0.93"/>
+<line x1="1069.4" y1="194.4" x2="1499.0" y2="158.1" stroke="#ff5a1f" stroke-width="7.6"/>
+<text transform="translate(1088.6 335.8) rotate(-2.61)" font-size="67" font-weight="600" fill="#1b1d21">NOW-PLAYING</text>
+<polygon points="1038.0,454.0 1342.6,449.9 1342.6,612.4 1038.0,603.9" fill="#f4f4f2" fill-opacity="0.93"/>
+<line x1="1038.0" y1="454.0" x2="1199.4" y2="451.8" stroke="#ff5a1f" stroke-width="7.6"/>
+<text transform="translate(1056.8 544.4) rotate(0.65)" font-size="44" font-weight="600" fill="#1b1d21">QUEUES</text>
+<polygon points="1361.0,449.6 1861.8,442.8 1861.8,626.8 1361.0,612.9" fill="#f4f4f2" fill-opacity="0.93"/>
+<line x1="1361.0" y1="449.6" x2="1621.6" y2="446.1" stroke="#ff5a1f" stroke-width="7.6"/>
+<text transform="translate(1383.3 553.6) rotate(0.73)" font-size="58" font-weight="600" fill="#1b1d21">LIBRARY</text>
+<polygon points="1123.2,628.2 1367.2,636.4 1367.2,799.9 1123.2,781.6" fill="#2aa7d8" fill-opacity="0.93"/>
+<text transform="translate(1142.9 718.1) rotate(3.30)" font-size="34" font-weight="600" fill="#ffffff">MIXES</text>
+<polygon points="1373.4,636.6 1941.6,655.8 1941.6,843.1 1373.4,800.4" fill="#2aa7d8" fill-opacity="0.93"/>
+<text transform="translate(1395.9 744.0) rotate(3.46)" font-size="64" font-weight="600" fill="#ffffff">RADIO</text>
+<polygon points="1069.4,799.2 1342.6,821.3 1342.6,983.8 1069.4,950.4" fill="#f4f4f2" fill-opacity="0.93"/>
+<line x1="1069.4" y1="799.2" x2="1214.8" y2="811.0" stroke="#ff5a1f" stroke-width="7.6"/>
+<text transform="translate(1088.6 890.4) rotate(6.02)" font-size="39" font-weight="600" fill="#1b1d21">PLAYLISTS</text>
+<polygon points="1361.0,822.8 1710.4,851.1 1710.4,1028.8 1361.0,986.1" fill="#f4f4f2" fill-opacity="0.93"/>
+<line x1="1361.0" y1="822.8" x2="1545.8" y2="837.8" stroke="#ff5a1f" stroke-width="7.6"/>
+<text transform="translate(1383.3 922.7) rotate(6.03)" font-size="42" font-weight="600" fill="#1b1d21">SOURCES</text>
+<polygon points="1732.4,852.9 1933.5,869.2 1933.5,1056.1 1732.4,1031.5" fill="#3a3d44" fill-opacity="0.82"/>
+<text transform="translate(1759.2 953.7) rotate(5.92)" font-size="21" font-weight="600" fill="#ffffff">DOWNLOADS</text>
+<circle cx="186" cy="500" r="82" fill="#17191d" fill-opacity=".35" stroke="#ffd23f" stroke-width="8" stroke-dasharray="346 798"/>
+<text transform="translate(106.3 513.4) rotate(-0.13)" font-size="32" font-weight="600" fill="#ffffff">RING</text>
+<polygon points="32.4,691.2 618.0,666.6 618.0,769.8 32.4,810.0" fill="#17191d" fill-opacity="0.82"/>
+<text transform="translate(55.6 766.7) rotate(-3.39)" font-size="50" font-weight="600" fill="#ffffff">LYRIC-BUBBLE</text>
+<polygon points="32.4,831.6 433.5,802.2 433.5,969.3 32.4,1015.2" fill="#c9ccd2" fill-opacity="0.93"/>
+<text transform="translate(55.6 940.4) rotate(-5.61)" font-size="55" font-weight="600" fill="#1b1d21">NEWS</text>
+<polygon points="449.5,801.0 622.9,788.3 622.9,863.3 449.5,879.3" fill="#26292f" fill-opacity="0.82"/>
+<text transform="translate(468.6 847.3) rotate(-4.87)" font-size="28" font-weight="600" fill="#ffffff">STATS</text>
+<polygon points="449.5,889.1 622.9,872.6 622.9,947.6 449.5,967.5" fill="#26292f" fill-opacity="0.82"/>
+<text transform="translate(468.6 935.0) rotate(-6.10)" font-size="28" font-weight="600" fill="#ffffff">BOOKMARKS</text>
+<polygon points="32.4,32.4 442.8,32.4 442.8,97.2 32.4,97.2" fill="#000" fill-opacity=".12" stroke="#fff" stroke-opacity=".5" stroke-dasharray="6 6"/>
+<text transform="translate(51.8 74.3) rotate(0.00)" font-size="27" font-weight="600" fill="#ffffff">HUD-ACTIONS</text>
+<polygon points="1119.0,32.4 1898.4,-66.7 1898.4,51.0 1119.0,129.6" fill="#000" fill-opacity=".12" stroke="#fff" stroke-opacity=".5" stroke-dasharray="6 6"/>
+<text transform="translate(1138.4 93.1) rotate(-6.28)" font-size="41" font-weight="600" fill="#ffffff">HUD-STATUS</text>
+</svg>
