@@ -16,8 +16,8 @@ use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::{Registry, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, Subscription, Task,
-    UniformListScrollHandle, Window,
+    App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, Subscription, Task, UniformListScrollHandle,
+    Window,
 };
 
 pub(crate) use self::error::error_text;
@@ -33,22 +33,22 @@ pub fn register(reg: &mut Registry) {
     });
 }
 
-pub(super) struct SearchView {
-    pub(super) ui: UiCx,
-    pub(super) input: Entity<InputState>,
-    pub(super) text: String,
-    pub(super) requested: String,
-    pub(super) debounce: Option<Task<()>>,
-    pub(super) debouncing: bool,
-    pub(super) generation: u64,
-    pub(super) library: LibraryState,
-    pub(super) live: Vec<LiveSection>,
-    pub(super) rows: Rc<Vec<Row>>,
-    pub(super) selectable: Vec<ItemKey>,
-    pub(super) selected: Option<ItemKey>,
-    pub(super) focus: FocusHandle,
-    pub(super) scroll: UniformListScrollHandle,
-    pub(super) pending_seek: Option<PendingSeek>,
+struct SearchView {
+    ui: UiCx,
+    input: Entity<InputState>,
+    text: String,
+    requested: String,
+    debounce: Option<Task<()>>,
+    debouncing: bool,
+    generation: u64,
+    library: LibraryState,
+    live: Vec<LiveSection>,
+    rows: Rc<Vec<Row>>,
+    selectable: Vec<ItemKey>,
+    selected: Option<ItemKey>,
+    focus: FocusHandle,
+    scroll: UniformListScrollHandle,
+    pending_seek: Option<PendingSeek>,
     _input: Subscription,
     _keys: Subscription,
 }

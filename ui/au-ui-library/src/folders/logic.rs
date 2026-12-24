@@ -1,8 +1,6 @@
 //! Loading a folder, moving through its history and playing from it.
 
-use au_contracts::engine::{
-    FolderPage, Intent, PlayTarget, Query, QueryResult, QueueIntent, Start, TrackPage,
-};
+use au_contracts::engine::{FolderPage, Intent, PlayTarget, Query, QueryResult, QueueIntent, Start, TrackPage};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::TrackId;
 use au_ui_kit::t;
@@ -69,10 +67,7 @@ impl FolderView {
                                 done
                             }
                             Ok(_) => {
-                                view.error = Some(CoreError::new(
-                                    ErrorCode::Internal,
-                                    "expected a folder page",
-                                ));
+                                view.error = Some(CoreError::new(ErrorCode::Internal, "expected a folder page"));
                                 view.loading = false;
                                 cx.notify();
                                 true

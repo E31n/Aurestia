@@ -19,11 +19,7 @@ use super::FolderView;
 use super::ROW_HEIGHT;
 
 impl FolderView {
-    pub(super) fn render_folder_rows(
-        &mut self,
-        range: Range<usize>,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
+    pub(super) fn render_folder_rows(&mut self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let tokens = *Tokens::get(cx);
         let mut rows = Vec::with_capacity(range.len());
         for index in range {
@@ -78,7 +74,10 @@ impl FolderView {
                     let engine = menu_ui.engine.clone();
                     menu.item(menu_item(t!("find.folder-play"), IconName::Play, move |_, _| {
                         engine.dispatch(Intent::Queue(QueueIntent::Play {
-                            what: PlayTarget::Folder { source, path: path.clone() },
+                            what: PlayTarget::Folder {
+                                source,
+                                path: path.clone(),
+                            },
                             start: Start::First,
                             shuffle: None,
                         }));
@@ -89,11 +88,7 @@ impl FolderView {
         rows
     }
 
-    pub(super) fn render_track_rows(
-        &mut self,
-        range: Range<usize>,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
+    pub(super) fn render_track_rows(&mut self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let tokens = *Tokens::get(cx);
         let focus = self.tracks_focus.clone();
         let mut rows = Vec::with_capacity(range.len());
@@ -158,9 +153,7 @@ impl FolderView {
                         .text_color(if liked { tokens.accent } else { tokens.ink_subtle }),
                 )
                 .on_click(click)
-                .context_menu(move |menu, window, cx| {
-                    track_menu(vec![menu_id], &menu_ui).apply(menu, window, cx)
-                });
+                .context_menu(move |menu, window, cx| track_menu(vec![menu_id], &menu_ui).apply(menu, window, cx));
             rows.push(row.into_any_element());
         }
         rows

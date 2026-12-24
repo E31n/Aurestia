@@ -4,8 +4,8 @@ use std::ops::Range;
 
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{
-    ButtonVariants as _, Disableable as _, IconName, Selectable as _, Sizable as _, button, empty_state,
-    icon_button, skeleton,
+    ButtonVariants as _, Disableable as _, IconName, Selectable as _, Sizable as _, button, empty_state, icon_button,
+    skeleton,
 };
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{Icon, ThemeStyled as _, h_flex, v_flex};

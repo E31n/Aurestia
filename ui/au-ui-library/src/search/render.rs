@@ -10,8 +10,9 @@ use au_ui_kit::{IconName, Tokens, cover as kit_cover, t};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
-    Render, Role, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px, text, uniform_list,
+    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
+    ParentElement as _, Render, Role, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px,
+    text, uniform_list,
 };
 
 use super::SearchView;
@@ -82,7 +83,7 @@ impl SearchView {
                     .text_size(px(13.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(tokens.ink)
-                    .child(text!(title.clone()))
+                    .child(text!(id = ("search-header", index), title.clone()))
                     .into_any_element(),
                 Row::Note { text: message, error } => div()
                     .h(px(ROW_HEIGHT))
@@ -91,7 +92,7 @@ impl SearchView {
                     .items_center()
                     .text_size(px(13.0))
                     .text_color(if *error { tokens.danger } else { tokens.ink_muted })
-                    .child(text!(message.clone()))
+                    .child(text!(id = ("search-status", index), message.clone()))
                     .into_any_element(),
                 Row::Item(item) => {
                     let selected = self.selected.as_ref() == Some(&item.key);
@@ -120,17 +121,13 @@ impl SearchView {
             format!("{title} — {subtitle}")
         };
         let cover = item_cover(item);
-        let mut text_block = v_flex()
-            .flex_1()
-            .min_w_0()
-            .gap_0p5()
-            .child(
-                div()
-                    .truncate()
-                    .text_size(px(14.0))
-                    .text_color(tokens.ink)
-                    .child(highlighted(&title, &item.query, tokens)),
-            );
+        let mut text_block = v_flex().flex_1().min_w_0().gap_0p5().child(
+            div()
+                .truncate()
+                .text_size(px(14.0))
+                .text_color(tokens.ink)
+                .child(highlighted(&title, &item.query, tokens)),
+        );
         if !subtitle.is_empty() {
             text_block = text_block.child(
                 div()
@@ -143,10 +140,7 @@ impl SearchView {
         let click = {
             let key = item.key.clone();
             cx.listener(
-                move |view: &mut SearchView,
-                      event: &ClickEvent,
-                      window: &mut Window,
-                      cx: &mut Context<SearchView>| {
+                move |view: &mut SearchView, event: &ClickEvent, window: &mut Window, cx: &mut Context<SearchView>| {
                     window.focus(&view.focus, cx);
                     view.selected = Some(key.clone());
                     if event.click_count() >= 2 {
@@ -178,10 +172,7 @@ impl SearchView {
             let like_key = item.key.clone();
             let like_label = t!("find.like-song", title = title.clone());
             let like_click = cx.listener(
-                move |view: &mut SearchView,
-                      _: &ClickEvent,
-                      _,
-                      cx: &mut Context<SearchView>| {
+                move |view: &mut SearchView, _: &ClickEvent, _, cx: &mut Context<SearchView>| {
                     cx.stop_propagation();
                     view.toggle_like(&like_key, cx);
                 },
@@ -220,9 +211,7 @@ impl SearchView {
 impl Render for SearchView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let search_field = field(&self.input, t!("find.search-label"))
-            .id("search-input")
-            .w_full();
+        let search_field = field(&self.input, t!("find.search-label")).id("search-input").w_full();
         let header = h_flex()
             .flex_shrink_0()
             .items_center()

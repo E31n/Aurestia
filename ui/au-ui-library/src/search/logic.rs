@@ -11,9 +11,7 @@ use au_contracts::provider::Capabilities;
 use au_ui_kit::UiCx;
 use gpui_kit::{App, Context, ScrollStrategy};
 
-use super::model::{
-    Hits, ItemKey, ItemKind, LibraryState, LiveHits, LiveSection, PendingSeek, find_item,
-};
+use super::model::{Hits, ItemKey, ItemKind, LibraryState, LiveHits, LiveSection, PendingSeek, find_item};
 
 impl super::SearchView {
     pub(super) fn text_changed(&mut self, text: String, cx: &mut Context<Self>) {
@@ -91,16 +89,10 @@ impl super::SearchView {
                 match answer {
                     Ok(QueryResult::Search(hits)) => {
                         view.library.error = None;
-                        view.library.hits = Some(Hits {
-                            text: query_text,
-                            hits,
-                        });
+                        view.library.hits = Some(Hits { text: query_text, hits });
                     }
                     Ok(_) => {
-                        view.library.error = Some(CoreError::new(
-                            ErrorCode::Internal,
-                            "expected search results",
-                        ));
+                        view.library.error = Some(CoreError::new(ErrorCode::Internal, "expected search results"));
                     }
                     Err(error) => {
                         view.library.error = Some(error);
@@ -144,10 +136,7 @@ impl super::SearchView {
                     match answer {
                         Ok(QueryResult::Live(hits)) => {
                             section.error = None;
-                            section.hits = Some(LiveHits {
-                                text: query_text,
-                                hits,
-                            });
+                            section.hits = Some(LiveHits { text: query_text, hits });
                         }
                         Ok(_) => {
                             section.error = Some(CoreError::new(ErrorCode::Internal, "expected live results"));
@@ -326,7 +315,9 @@ impl super::SearchView {
             },
             _ => return,
         };
-        self.ui.engine.dispatch(Intent::Library(LibraryIntent::SetLiked { what, on }));
+        self.ui
+            .engine
+            .dispatch(Intent::Library(LibraryIntent::SetLiked { what, on }));
         cx.notify();
     }
 }

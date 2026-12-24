@@ -35,10 +35,7 @@ impl super::SearchView {
             let query: SharedString = answer.text.clone().into();
             let hits = &answer.hits;
             if !hits.tracks.is_empty() {
-                rows.push(Row::Header(heading(
-                    t!("find.songs-section"),
-                    hits.tracks.len(),
-                )));
+                rows.push(Row::Header(heading(t!("find.songs-section"), hits.tracks.len())));
                 for track in &hits.tracks {
                     let id = track.id;
                     let key = ItemKey::Track(id);
@@ -51,10 +48,7 @@ impl super::SearchView {
                 }
             }
             if !hits.albums.is_empty() {
-                rows.push(Row::Header(heading(
-                    t!("find.albums-section"),
-                    hits.albums.len(),
-                )));
+                rows.push(Row::Header(heading(t!("find.albums-section"), hits.albums.len())));
                 for album in &hits.albums {
                     let id = album.id;
                     let key = ItemKey::Album(id);
@@ -67,10 +61,7 @@ impl super::SearchView {
                 }
             }
             if !hits.artists.is_empty() {
-                rows.push(Row::Header(heading(
-                    t!("find.artists-section"),
-                    hits.artists.len(),
-                )));
+                rows.push(Row::Header(heading(t!("find.artists-section"), hits.artists.len())));
                 for artist in &hits.artists {
                     let id = artist.id;
                     let key = ItemKey::Artist(id);
@@ -83,10 +74,7 @@ impl super::SearchView {
                 }
             }
             if !hits.playlists.is_empty() {
-                rows.push(Row::Header(heading(
-                    t!("find.playlists-section"),
-                    hits.playlists.len(),
-                )));
+                rows.push(Row::Header(heading(t!("find.playlists-section"), hits.playlists.len())));
                 for playlist in &hits.playlists {
                     let id = playlist.id;
                     let key = ItemKey::Playlist(id);
@@ -99,10 +87,7 @@ impl super::SearchView {
                 }
             }
             if !hits.lyrics.is_empty() {
-                rows.push(Row::Header(heading(
-                    t!("find.lyrics-section"),
-                    hits.lyrics.len(),
-                )));
+                rows.push(Row::Header(heading(t!("find.lyrics-section"), hits.lyrics.len())));
                 for (index, hit) in hits.lyrics.iter().enumerate() {
                     let key = ItemKey::Lyric {
                         track: hit.track.id,

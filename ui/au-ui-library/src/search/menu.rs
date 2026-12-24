@@ -60,9 +60,7 @@ pub(super) fn remote_menu(
     let submenu = PopupMenu::build(window, cx, move |submenu, window, cx| {
         let what = submenu_what.clone();
         let ui = submenu_ui.clone();
-        let waiting = submenu.item(
-            menu_item(t!("kit.menu.loading"), IconName::Playlist2, |_, _| {}).disabled(true),
-        );
+        let waiting = submenu.item(menu_item(t!("kit.menu.loading"), IconName::Playlist2, |_, _| {}).disabled(true));
         cx.spawn_in(window, async move |menu, cx| {
             let answer = ui.engine.query(Query::Playlists).await;
             let playlists = match answer {
@@ -71,19 +69,15 @@ pub(super) fn remote_menu(
             };
             let _ = cx.update(|window, cx| {
                 let _ = menu.update(cx, |menu, cx| {
-                    menu.rebuild(window, cx, |menu, _, _| {
-                        playlist_entries(menu, playlists, what, ui)
-                    });
+                    menu.rebuild(window, cx, |menu, _, _| playlist_entries(menu, playlists, what, ui));
                 });
             });
         })
         .detach();
         waiting
     });
-    menu = menu.item(
-        PopupMenuItem::submenu(t!("kit.menu.add-to-playlist"), submenu)
-            .icon(Icon::new(IconName::ListPlus)),
-    );
+    menu =
+        menu.item(PopupMenuItem::submenu(t!("kit.menu.add-to-playlist"), submenu).icon(Icon::new(IconName::ListPlus)));
 
     menu.separator().item(entry(
         t!("kit.menu.download"),
@@ -141,19 +135,15 @@ fn run(action: RemoteAction, what: &PlayTarget, ui: &UiCx) {
 
 fn playlist_entries(mut menu: PopupMenu, playlists: Vec<Playlist>, what: PlayTarget, ui: UiCx) -> PopupMenu {
     if playlists.is_empty() {
-        return menu.item(
-            menu_item(t!("kit.menu.no-playlists"), IconName::Playlist2, |_, _| {}).disabled(true),
-        );
+        return menu.item(menu_item(t!("kit.menu.no-playlists"), IconName::Playlist2, |_, _| {}).disabled(true));
     }
     for playlist in playlists {
         let id = playlist.id;
         let what = what.clone();
         let ui = ui.clone();
         menu = menu.item(menu_item(playlist.name, IconName::Playlist2, move |_, _| {
-            ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Add {
-                id,
-                what: what.clone(),
-            }));
+            ui.engine
+                .dispatch(Intent::Playlist(PlaylistIntent::Add { id, what: what.clone() }));
         }));
     }
     menu

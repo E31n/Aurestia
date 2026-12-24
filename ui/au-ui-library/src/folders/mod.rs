@@ -115,14 +115,7 @@ fn pick_source(sources: &au_contracts::engine::SourcesSlice) -> Option<SourceId>
     sources
         .sources
         .iter()
-        .find(|status| {
-            status.config.enabled && status.capabilities.contains(Capabilities::INDEXABLE)
-        })
-        .or_else(|| {
-            sources
-                .sources
-                .iter()
-                .find(|status| status.config.enabled)
-        })
+        .find(|status| status.config.enabled && status.capabilities.contains(Capabilities::INDEXABLE))
+        .or_else(|| sources.sources.iter().find(|status| status.config.enabled))
         .map(|status| status.config.id)
 }

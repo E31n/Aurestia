@@ -13,8 +13,7 @@ pub(super) fn highlighted(text: &str, query: &str, tokens: &Tokens) -> StyledTex
         ..HighlightStyle::default()
     };
     let ranges = match_ranges(text, query);
-    StyledText::new(SharedString::from(text.to_owned()))
-        .with_highlights(ranges.into_iter().map(|range| (range, style)))
+    StyledText::new(SharedString::from(text.to_owned())).with_highlights(ranges.into_iter().map(|range| (range, style)))
 }
 
 /// Every word of the query where it appears in the text, ignoring ASCII case.
@@ -38,9 +37,7 @@ fn match_ranges(text: &str, query: &str) -> Vec<Range<usize>> {
             });
             if matches {
                 let start = chars[index].0;
-                let end = chars
-                    .get(index + pattern.len())
-                    .map_or(text.len(), |(at, _)| *at);
+                let end = chars.get(index + pattern.len()).map_or(text.len(), |(at, _)| *at);
                 found.push(start..end);
                 index += pattern.len();
             } else {

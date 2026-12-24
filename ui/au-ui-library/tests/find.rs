@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use au_contracts::audio::PcmTap;
 use au_contracts::engine::{
-    DownloadIntent, EngineApi, FolderEntry, FolderPage, Intent, LibraryIntent, LiveHit, LyricHit, Notice, PlayTarget,
-    PlaybackIntent, PlaybackSlice, PlaylistIntent, PlayStatus, Quality, Query, QueryResult, QueueIntent, SearchHits,
+    DownloadIntent, EngineApi, FolderEntry, FolderPage, Intent, LibraryIntent, LiveHit, LyricHit, Notice, PlayStatus,
+    PlayTarget, PlaybackIntent, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent, SearchHits,
     Slices, SourceState, SourceStatus, SourcesSlice, Start, TrackPage, UiRequest,
 };
 use au_contracts::error::{CoreError, ErrorCode};
@@ -55,11 +55,7 @@ fn frame(cx: &mut VisualTestContext) {
     });
 }
 
-fn open(
-    cx: &mut TestAppContext,
-    engine: Arc<dyn EngineApi>,
-    route: Route,
-) -> (Entity<Host>, &mut VisualTestContext) {
+fn open(cx: &mut TestAppContext, engine: Arc<dyn EngineApi>, route: Route) -> (Entity<Host>, &mut VisualTestContext) {
     cx.update(|cx| {
         au_ui_kit::init(cx);
         set_theme(&theme(ThemeMode::Dark), cx);
@@ -658,20 +654,14 @@ fn typing_is_debounced_and_latest_wins(cx: &mut TestAppContext) {
     cx.simulate_input("b");
     frame(cx);
     wait(cx, 39);
-    assert!(
-        engine.search_texts().is_empty(),
-        "the next key restarts the 40 ms wait"
-    );
+    assert!(engine.search_texts().is_empty(), "the next key restarts the 40 ms wait");
     wait(cx, 2);
     assert_eq!(engine.search_texts(), vec!["ab".to_owned()]);
 
     cx.simulate_input("c");
     frame(cx);
     wait(cx, 41);
-    assert_eq!(
-        engine.search_texts(),
-        vec!["ab".to_owned(), "abc".to_owned()]
-    );
+    assert_eq!(engine.search_texts(), vec!["ab".to_owned(), "abc".to_owned()]);
 
     engine.answer_search(
         "abc",
@@ -694,10 +684,7 @@ fn typing_is_debounced_and_latest_wins(cx: &mut TestAppContext) {
     );
     frame(cx);
     frame(cx);
-    assert!(
-        present(cx, ("search-track", 30u64)),
-        "the newer answer is still shown"
-    );
+    assert!(present(cx, ("search-track", 30u64)), "the newer answer is still shown");
     assert!(!present(cx, ("search-track", 10u64)));
     assert!(
         !has_text(&tree(cx), "OLD WRONG"),
@@ -715,10 +702,7 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
             source_status(11, "Subsonic Box", Capabilities::LIVE_SEARCH, true),
         ],
     });
-    engine.prepare(
-        Query::Playlists,
-        QueryResult::Playlists(vec![playlist(7, "Road")]),
-    );
+    engine.prepare(Query::Playlists, QueryResult::Playlists(vec![playlist(7, "Road")]));
     let (_, cx) = open(
         cx,
         engine.clone(),
@@ -750,7 +734,10 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
     assert!(
         !asked.iter().any(|query| matches!(
             query,
-            Query::SearchSource { source: SourceId(1), .. }
+            Query::SearchSource {
+                source: SourceId(1),
+                ..
+            }
         )),
         "an indexed source is not searched a second time as a live one"
     );
@@ -795,13 +782,10 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
     assert!(has_text(&shown, "Jellyfin Box"));
     assert!(has_text(&shown, "Subsonic Box"));
     assert!(
-        has_text(
-            &shown,
-            &t!("find.searching-source", source = "Jellyfin Box").to_string()
-        ),
+        has_text(&shown, t!("find.searching-source", source = "Jellyfin Box").as_ref()),
         "each live source has its own section that says it is searching"
     );
-    assert!(!has_text(&shown, &t!("find.error-offline").to_string()));
+    assert!(!has_text(&shown, t!("find.error-offline").as_ref()));
 
     engine.answer_live(SourceId(10), "night", Ok(vec![known_hit, remote_hit]));
     frame(cx);
@@ -842,8 +826,8 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
 
     right_click(cx, ("search-live", pack(10, 0)));
     let shown = tree(cx);
-    assert!(has_text(&shown, &t!("kit.menu.go-to-album").to_string()));
-    assert!(has_text(&shown, &t!("kit.menu.go-to-artist").to_string()));
+    assert!(has_text(&shown, t!("kit.menu.go-to-album").as_ref()));
+    assert!(has_text(&shown, t!("kit.menu.go-to-artist").as_ref()));
     key(cx, "down");
     key(cx, "enter");
     assert_eq!(
@@ -870,7 +854,7 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
     );
 
     right_click(cx, ("search-live", pack(10, 1)));
-    assert!(has_text(&tree(cx), &t!("kit.menu.add-to-queue").to_string()));
+    assert!(has_text(&tree(cx), t!("kit.menu.add-to-queue").as_ref()));
     key(cx, "down down down");
     key(cx, "enter");
     assert_eq!(
@@ -924,7 +908,7 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
     frame(cx);
     let shown = tree(cx);
     assert!(
-        has_text(&shown, &t!("find.error-offline").to_string()),
+        has_text(&shown, t!("find.error-offline").as_ref()),
         "a source that cannot answer says why not"
     );
     assert!(!present(cx, ("search-live", pack(11, 0))));
@@ -936,12 +920,7 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
 fn sections_and_keyboard(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_sources(SourcesSlice {
-        sources: vec![source_status(
-            10,
-            "Remote Box",
-            Capabilities::LIVE_SEARCH,
-            true,
-        )],
+        sources: vec![source_status(10, "Remote Box", Capabilities::LIVE_SEARCH, true)],
     });
     answer_search(
         &engine,
