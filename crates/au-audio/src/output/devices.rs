@@ -1,13 +1,15 @@
 //! Device names, stable keys, change events and enumeration.
 
+#[cfg(not(any(target_family = "wasm", target_os = "android")))]
 use std::sync::LazyLock;
 
 use au_contracts::audio::{OutputDevice, OutputKind};
 use sha2::{Digest, Sha256};
-use tokio::sync::broadcast;
 
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 use cpal::traits::{DeviceTrait, HostTrait};
+#[cfg(not(any(target_family = "wasm", target_os = "android")))]
+use tokio::sync::broadcast;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DeviceChange {
@@ -92,22 +94,38 @@ pub fn diff_devices(previous: &[OutputDevice], current: &[OutputDevice]) -> Vec<
     changes
 }
 
-static CHANGES: LazyLock<broadcast::Sender<DeviceChange>> = LazyLock::new(|| broadcast::channel(64).0);
+/// Where the sound goes on when the devices changed: on the wished one, or on what the system prefers now. But nowhere
+/// when the device it played on is gone. Nobody wants headphones to continue on loudspeakers.
+pub(crate) fn next_device<'a>(
+    devices: &'a [OutputDevice],
+    played_on: &str,
+    wished: Option<&str>,
+) -> Option<&'a OutputDevice> {
+    devices.iter().find(|device| device.key == played_on)?;
+    find_device(devices, wished)
+}
 
-fn changes() -> &'static broadcast::Sender<DeviceChange> {
-    &CHANGES
+/// The device with this key, or the one the system prefers.
+pub(crate) fn find_device<'a>(devices: &'a [OutputDevice], wished: Option<&str>) -> Option<&'a OutputDevice> {
+    devices
+        .iter()
+        .find(|device| wished.map_or(device.is_default, |key| device.key == key))
 }
 
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+static CHANGES: LazyLock<broadcast::Sender<DeviceChange>> = LazyLock::new(|| broadcast::channel(64).0);
+
+#[cfg(not(any(target_family = "wasm", target_os = "android")))]
 pub(crate) fn publish_change(change: DeviceChange) {
-    let _ = changes().send(change);
+    let _ = CHANGES.send(change);
 }
 
 /// Device changes as the operating system reports them.
+#[cfg(not(any(target_family = "wasm", target_os = "android")))]
 pub fn watch() -> broadcast::Receiver<DeviceChange> {
     #[cfg(windows)]
     super::windows_watch::ensure_started();
-    changes().subscribe()
+    CHANGES.subscribe()
 }
 
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
@@ -185,9 +203,4 @@ pub fn devices() -> Vec<OutputDevice> {
     #[cfg(windows)]
     super::windows_watch::remember_outputs(&list);
     list
-}
-
-#[cfg(any(target_family = "wasm", target_os = "android"))]
-pub fn devices() -> Vec<OutputDevice> {
-    Vec::new()
 }
