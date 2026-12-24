@@ -12,8 +12,8 @@ use au_ui_kit::controls::{
 use au_ui_kit::{Command, Playhead, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::assets::IconName;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FontFeatures, FontWeight, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, Task, TestSupportExt as _, Window, div, px, text,
+    AnyElement, App, Context, Entity, FontFeatures, FontWeight, InteractiveElement as _, IntoElement, ParentElement,
+    Render, SharedString, Styled, Subscription, Task, TestSupportExt as _, Window, div, px, text,
 };
 
 use crate::nav;

@@ -11,9 +11,9 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
-    AnyView, App, AppContext, ClickEvent, Context, Entity, FontWeight, IntoElement, MouseButton, MouseDownEvent,
-    NavigationDirection, ParentElement, Render, Styled, Subscription, Task, TestSupportExt as _, Window, WindowOptions,
-    div, px, text,
+    AnyView, App, AppContext, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
+    MouseButton, MouseDownEvent, NavigationDirection, ParentElement, Render, Styled, Subscription, Task,
+    TestSupportExt as _, Window, WindowOptions, div, px, text,
 };
 
 use super::notices::{self, Toasts};
