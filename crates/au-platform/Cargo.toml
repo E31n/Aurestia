@@ -1,0 +1,80 @@
+[package]
+name = "au-platform"
+description = "Everything that differs between systems and browsers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+au-contracts.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros"] }
+tracing.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+tokio = { workspace = true, features = ["fs", "io-util", "net", "rt-multi-thread", "time"] }
+
+[target.'cfg(not(any(target_family = "wasm", target_os = "android")))'.dependencies]
+discord-rich-presence.workspace = true
+global-hotkey.workspace = true
+keyring.workspace = true
+souvlaki.workspace = true
+starship-battery.workspace = true
+tray-icon.workspace = true
+
+[target.'cfg(windows)'.dependencies.windows]
+workspace = true
+features = [
+    "Foundation", "Networking_Connectivity", "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem", "Win32_System_Pipes", "Win32_System_Threading", "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies.web-sys]
+workspace = true
+features = [
+    "AesGcmParams", "AesKeyGenParams", "Blob", "Crypto", "CryptoKey", "DedicatedWorkerGlobalScope", "Document",
+    "DomException", "Element", "Event", "EventTarget", "File", "FileList", "FileSystemDirectoryHandle",
+    "FileSystemFileHandle", "FileSystemGetDirectoryOptions", "FileSystemGetFileOptions", "FileSystemHandle",
+    "FileSystemHandleKind", "FileSystemReadWriteOptions", "FileSystemRemoveOptions", "FileSystemSyncAccessHandle",
+    "FileSystemWritableFileStream", "HtmlAudioElement", "HtmlElement", "HtmlInputElement", "HtmlMediaElement",
+    "IdbDatabase", "IdbFactory", "IdbObjectStore", "IdbOpenDbRequest", "IdbRequest", "IdbTransaction",
+    "IdbTransactionMode", "Lock", "LockManager", "LockMode", "LockOptions", "MediaImage", "MediaMetadata",
+    "MediaMetadataInit", "MediaPositionState", "MediaSession", "MediaSessionAction", "MediaSessionActionDetails",
+    "MediaSessionPlaybackState", "MessageChannel", "MessageEvent", "MessagePort", "Navigator", "NetworkInformation",
+    "Performance", "Storage", "StorageManager", "SubtleCrypto", "Url", "Window", "Worker", "WorkerGlobalScope",
+    "WorkerNavigator", "WorkerOptions", "WorkerType",
+]
+
+[dev-dependencies]
+au-testkit.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+tempfile.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dev-dependencies]
+wasm-bindgen-test.workspace = true
+
+# As in the workspace, but unsafe code is allowed: for calls into the system.
+[lints.rust]
+unsafe_code = "allow"
+
+[lints.cargo]
+unused_dependencies = "allow"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+expect_used = "warn"
+undocumented_unsafe_blocks = "warn"
+unwrap_used = "warn"

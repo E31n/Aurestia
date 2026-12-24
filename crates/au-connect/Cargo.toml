@@ -1,0 +1,42 @@
+[package]
+name = "au-connect"
+description = "Handoff between devices and listening together"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+au-contracts.workspace = true
+au-net.workspace = true
+base64.workspace = true
+chacha20poly1305.workspace = true
+futures-util.workspace = true
+rmp-serde.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros"] }
+tracing.workspace = true
+url.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+mdns-sd.workspace = true
+tokio-tungstenite.workspace = true
+tokio = { workspace = true, features = ["net", "time"] }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["BinaryType", "CloseEvent", "Event", "EventTarget", "MessageEvent", "WebSocket"] }
+
+[dev-dependencies]
+au-testkit.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true

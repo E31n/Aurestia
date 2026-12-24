@@ -1,0 +1,169 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "ui/*", "apps/*"]
+exclude = ["android", "sdk", "spikes", "tools"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-only"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.cargo]
+# Libraries are listed before the code that uses them exists.
+unused_dependencies = "allow"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+expect_used = "warn"
+undocumented_unsafe_blocks = "warn"
+unwrap_used = "warn"
+
+# What each library is for: plan/dependencies.md. `Cargo.lock` holds the exact versions.
+# A crate names what it needs with `workspace = true` and adds only features.
+[workspace.dependencies]
+axum = "0.8.9"
+base64 = "0.23.1"
+biquad = "0.6.0"
+bitflags = { version = "2.13.2", features = ["serde"] }
+bliss-audio = { version = "0.14.0", default-features = false, features = ["analysis"] }
+chacha20poly1305 = "0.11.0"
+chardetng = "1.0.0"
+cpal = "0.18.2"
+discord-rich-presence = "1.2.0"
+ebur128 = "0.1.11"
+encoding_rs = "0.8.44"
+fastrand = { version = "2.5.0", features = ["js"] }
+fluent-bundle = "0.16.0"
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+global-hotkey = "0.11.0"
+image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+js-sys = "0.3.107"
+keyring = "4.2.0"
+lindera = "7.4.3"
+lofty = "0.26.0"
+material-colors = { version = "0.5.0", features = ["quantize"] }
+md-5 = "0.11.0"
+mdns-sd = "0.23.1"
+notify = "9.0.1"
+nucleo-matcher = "0.3.1"
+pinyin = "0.11.0"
+proptest = "1.12.0"
+quick-xml = "0.43.0"
+raw-window-handle = "0.6.2"
+realfft = "3.5.1"
+reqwest = { version = "0.13.5", default-features = false, features = ["brotli", "charset", "form", "gzip", "http2", "json", "query", "rustls-no-provider", "stream", "system-proxy"] }
+rmp-serde = "1.3.1"
+rubato = "5.1.1"
+rupnp = "3.0.0"
+rusqlite = "0.44.0"
+rust_cast = "0.21.0"
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7.1"
+serde = { version = "1.0.230", features = ["derive", "rc"] }
+serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
+serde_bytes = "0.11.19"
+serde_json = "1.0.157"
+serde_path_to_error = "0.1.20"
+sha2 = "0.11.3"
+souvlaki = { version = "0.9.3", default-features = false, features = ["use_zbus"] }
+sqlite-wasm-rs = "0.7.1"
+sqlite-wasm-vfs = { version = "0.3.1", features = ["sahpool"] }
+starship-battery = "0.12.0"
+symphonia = { version = "0.6.1", features = ["aac", "aiff", "alac", "flac", "isomp4", "mkv", "mp3", "ogg", "pcm", "vorbis", "wav"] }
+tempfile = "3.27.0"
+thiserror = "2.0.24"
+tokio = { version = "1.55.0", features = ["sync"] }
+tokio-tungstenite = "0.30.0"
+tower-http = { version = "0.7.1", features = ["compression-br", "compression-gzip", "fs", "limit", "set-header", "timeout", "trace"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+tray-icon = { version = "0.29.0", default-features = false, features = ["ksni"] }
+unic-langid = "0.9.6"
+unicode-normalization = "0.1.26"
+uniffi = "0.33.0"
+url = { version = "2.5.9", features = ["serde"] }
+wasm-bindgen-futures = "0.4.80"
+wasm-bindgen-test = "0.3.80"
+web-sys = "0.3.107"
+windows = "0.101.0"
+zbus = "5.19.0"
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+
+# These must fit together exactly.
+gpui-kit = { version = "=1.1.0", default-features = false, features = ["assets", "component", "gpui-pre", "x11"] }
+gpui_renderer_wgpu = { version = "=0.3.0", features = ["test-support"] }
+wasm-bindgen = "=0.2.130"
+
+au-analysis = { path = "crates/au-analysis" }
+au-audio = { path = "crates/au-audio" }
+au-bridge = { path = "crates/au-bridge" }
+au-cast = { path = "crates/au-cast" }
+au-connect = { path = "crates/au-connect" }
+au-contracts = { path = "crates/au-contracts" }
+au-dsp = { path = "crates/au-dsp" }
+au-engine = { path = "crates/au-engine" }
+au-home = { path = "crates/au-home" }
+au-library = { path = "crates/au-library" }
+au-lyrics = { path = "crates/au-lyrics", default-features = false }
+au-meta = { path = "crates/au-meta" }
+au-net = { path = "crates/au-net" }
+au-platform = { path = "crates/au-platform" }
+au-provider-http = { path = "crates/au-provider-http" }
+au-provider-jellyfin = { path = "crates/au-provider-jellyfin" }
+au-provider-local = { path = "crates/au-provider-local" }
+au-provider-subsonic = { path = "crates/au-provider-subsonic" }
+au-queue = { path = "crates/au-queue" }
+au-scrobble = { path = "crates/au-scrobble" }
+au-store = { path = "crates/au-store" }
+au-testkit = { path = "crates/au-testkit" }
+au-theme = { path = "crates/au-theme" }
+au-ui-home = { path = "ui/au-ui-home" }
+au-ui-kit = { path = "ui/au-ui-kit" }
+au-ui-library = { path = "ui/au-ui-library" }
+au-ui-player = { path = "ui/au-ui-player" }
+au-ui-shell = { path = "ui/au-ui-shell" }
+au-widgets = { path = "crates/au-widgets" }
+
+# What people install. `release` alone has no LTO, so tests with `--release` stay quick to build.
+[profile.dist]
+inherits = "release"
+codegen-units = 1
+lto = "thin"
+
+[profile.web]
+inherits = "dist"
+opt-level = "s"
+
+# Sound, pictures, text and the database are unusable without optimisation, also while developing.
+[profile.dev.package]
+biquad.opt-level = 3
+cosmic-text.opt-level = 3
+ebur128.opt-level = 3
+fdeflate.opt-level = 3
+gif.opt-level = 3
+image.opt-level = 3
+image-webp.opt-level = 3
+libsqlite3-sys.opt-level = 3
+miniz_oxide.opt-level = 3
+nucleo-matcher.opt-level = 3
+png.opt-level = 3
+realfft.opt-level = 3
+rubato.opt-level = 3
+rustfft.opt-level = 3
+swash.opt-level = 3
+symphonia-bundle-flac.opt-level = 3
+symphonia-bundle-mp3.opt-level = 3
+symphonia-codec-aac.opt-level = 3
+symphonia-codec-alac.opt-level = 3
+symphonia-codec-pcm.opt-level = 3
+symphonia-codec-vorbis.opt-level = 3
+symphonia-core.opt-level = 3
+taffy.opt-level = 3
+weezl.opt-level = 3
+zune-jpeg.opt-level = 3

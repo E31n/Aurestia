@@ -1,0 +1,27 @@
+[package]
+name = "au-dsp"
+description = "Signal processing without I/O"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+au-contracts.workspace = true
+biquad.workspace = true
+fastrand.workspace = true
+realfft.workspace = true
+
+# As in the workspace, but unsafe code is allowed: only for measured inner loops.
+[lints.rust]
+unsafe_code = "allow"
+
+[lints.cargo]
+unused_dependencies = "allow"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+expect_used = "warn"
+undocumented_unsafe_blocks = "warn"
+unwrap_used = "warn"

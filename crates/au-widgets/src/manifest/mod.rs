@@ -1,0 +1,1 @@
+//! Reading widget.json.

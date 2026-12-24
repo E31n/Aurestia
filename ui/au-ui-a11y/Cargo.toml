@@ -1,0 +1,23 @@
+[package]
+name = "au-ui-a11y"
+description = "Checks that every screen can be used with a keyboard and a screen reader. Tests only"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+au-testkit.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+au-contracts.workspace = true
+au-ui-home.workspace = true
+au-ui-kit = { workspace = true, features = ["testing"] }
+au-ui-library.workspace = true
+au-ui-player.workspace = true
+au-ui-shell.workspace = true
+gpui-kit = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

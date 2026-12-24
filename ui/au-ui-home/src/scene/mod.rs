@@ -1,0 +1,1 @@
+//! Background, character and effects.
