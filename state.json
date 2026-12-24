@@ -28,6 +28,22 @@
       "claimedAt": "2026-12-24T08:39:40Z",
       "updatedAt": "2026-12-24T08:39:40Z",
       "featureId": "F-FND"
+    },
+    "DSN-01": {
+      "id": "DSN-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_vDcqvC_e5OaGd1tsr6iUEZTd",
+      "runId": "run_034014a448a65b39",
+      "resources": [
+        "plan/design/mockup/lobby/",
+        "plan/design/lobby.md"
+      ],
+      "claimedAt": "2026-12-24T09:24:15Z",
+      "updatedAt": "2026-12-24T09:24:15Z",
+      "featureId": "F-DSN"
     }
   },
   "events": [
@@ -53,6 +69,19 @@
         "LICENSE",
         "NOTICE.md",
         "README.md"
+      ]
+    },
+    {
+      "at": "2026-12-24T09:24:15Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "DSN-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_034014a448a65b39",
+      "resources": [
+        "plan/design/mockup/lobby/",
+        "plan/design/lobby.md"
       ]
     }
   ]
