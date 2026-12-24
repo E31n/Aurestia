@@ -364,10 +364,8 @@ impl Chaos {
             }
             9 => {
                 self.note("stop after this song, or not".into());
-                let turn = |slice: &mut au_contracts::engine::PlaybackSlice| {
-                    slice.stop_after_current = !slice.stop_after_current;
-                };
-                cx.slices.playback.update(turn);
+                let shown = &cx.slices.playback;
+                shown.update(|slice| slice.stop_after_current = !slice.stop_after_current);
                 playback::look_again(&cx);
             }
             10 => {

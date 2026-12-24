@@ -38,10 +38,10 @@ impl Player {
 
     /// Whether the user takes it for playing, so that "toggle" means "pause".
     pub(super) fn is_going(&self) -> bool {
-        let is_stuck = matches!(self.stage(), Some(Stage::Failed(_) | Stage::CutOff(_)));
+        let stands_still = matches!(self.stage(), None | Some(Stage::Failed(_) | Stage::CutOff(_)));
         match self.wish_of_line() {
             Some(wish) => wish == Wish::Play,
-            None => self.wish == Wish::Play && !is_stuck,
+            None => self.wish == Wish::Play && !stands_still,
         }
     }
 
@@ -52,9 +52,10 @@ impl Player {
             self.take_up(0);
         }
         let Some(play) = &mut self.play else {
-            // Songs that are still on their way will play by themselves.
             if self.line.is_empty() {
                 self.say(NoticeLevel::Info, "queue.empty");
+            } else {
+                self.wish = Wish::Play; // for the songs that are still on their way
             }
             return;
         };
@@ -97,6 +98,10 @@ impl Player {
         }
         let end_ms = self.clock.end_ms;
         let ms = if end_ms > 0 { ms.min(end_ms) } else { ms };
+        if matches!(self.stage(), Some(Stage::RunningOut)) {
+            // It is over, but nothing has come after it yet, and the user wants to hear more of it.
+            return self.take_up(ms);
+        }
         self.clock.set(ms, self.around.mono_ms);
         self.wait_anew();
         if let Some(load) = self.play.as_mut().and_then(|play| play.stage.load_mut()) {
@@ -106,7 +111,7 @@ impl Player {
     }
 
     /// Somebody has just done something. That is no moment to say that the source has been silent for ten seconds.
-    fn wait_anew(&mut self) {
+    pub(super) fn wait_anew(&mut self) {
         let mono_ms = self.around.mono_ms;
         if let Some(load) = self.play.as_mut().and_then(|play| play.stage.load_mut()) {
             load.waiting_since = load.waiting_since.map(|_| mono_ms);
@@ -127,6 +132,8 @@ impl Player {
             return;
         }
         play.tried.retain(|tried| *tried != version);
+        let old = play.switching.take();
+        self.out.extend(old.map(Effect::Forget));
         match &play.stage {
             Stage::Loaded(load) if load.found.version.id != version => {}
             Stage::Finding { .. } | Stage::CutOff(_) => return self.find(),
@@ -144,8 +151,6 @@ impl Player {
             prefer: Some(version),
             after: None,
         };
-        let old = play.switching.take();
-        self.out.extend(old.map(Effect::Forget));
         let job = self.ask(Question::Find(search));
         if let Some(play) = &mut self.play {
             play.switching = Some(job);

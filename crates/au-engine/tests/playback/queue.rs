@@ -248,6 +248,23 @@ fn one_after_the_other_also_when_it_takes_long() {
 }
 
 #[test]
+fn play_also_means_songs_that_are_on_their_way() {
+    let world = World::new();
+    world.shelf.needs(1_000);
+    world.change(QueueIntent::Append { what: tracks([1, 2]) });
+    world.press(PlaybackIntent::Play);
+    assert_eq!(world.notices(), NOTHING);
+    world.wait(1_000);
+    assert_eq!(world.stands(), (PlayStatus::Playing, 1, 0));
+
+    // Without it, they only lie there.
+    let world = World::new();
+    world.change(QueueIntent::Append { what: tracks([1, 2]) });
+    assert_eq!(world.stands(), (PlayStatus::Idle, 1, 0));
+    assert_eq!(world.asked(), NOTHING);
+}
+
+#[test]
 fn what_cannot_be_found_changes_nothing() {
     let world = World::new();
     world.play([1, 2]);

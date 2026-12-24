@@ -97,6 +97,7 @@ impl Player {
         if by_itself {
             // A phone call is over, or somebody has used the buttons of the backend itself.
             self.wish = Wish::Play;
+            self.wait_anew();
             self.go_on_waiting_song();
         }
         self.first_sound();
