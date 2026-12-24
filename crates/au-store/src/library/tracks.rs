@@ -12,7 +12,7 @@ use au_contracts::model::{
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, params_from_iter};
 
-use super::albums::ARTIST_VISIBLE;
+use super::artists::ARTIST_VISIBLE;
 use super::filter::{track_filter, track_order};
 use super::renew::audio_format;
 use super::{LibraryCounts, LibraryRepo, marks, not_found};
@@ -21,6 +21,8 @@ struct LoadedVersion {
     version: TrackVersion,
     disc_no: Option<u16>,
     track_no: Option<u16>,
+    missing: u8,
+    missing_since: Option<i64>,
     class: u8,
     rank: u32,
     priority: i64,
@@ -168,6 +170,7 @@ fn load_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Track>) -
             let bitrate: Option<i64> = row.get(13)?;
             let format = audio_format(&row.get::<_, String>(9)?, sample_rate, bit_depth, channels, bitrate);
             let missing_since: Option<i64> = row.get(15)?;
+            let missing = u8::from(missing_since.is_some());
             let kind: String = row.get(16)?;
             let downloaded: bool = row.get(18)?;
             let loudness: Option<f64> = row.get(19)?;
@@ -221,6 +224,8 @@ fn load_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Track>) -
                     },
                     disc_no,
                     track_no,
+                    missing,
+                    missing_since,
                     class,
                     rank,
                     priority: row.get(17)?,
@@ -242,7 +247,16 @@ fn load_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Track>) -
             track.genres = list;
         }
         if let Some(mut list) = versions.remove(&key) {
-            list.sort_by_key(|item| (item.class, Reverse(item.rank), Reverse(item.priority), item.id));
+            list.sort_by_key(|item| {
+                (
+                    item.missing,
+                    Reverse(item.missing_since),
+                    item.class,
+                    Reverse(item.rank),
+                    Reverse(item.priority),
+                    item.id,
+                )
+            });
             track.disc_no = list.first().and_then(|item| item.disc_no);
             track.track_no = list.first().and_then(|item| item.track_no);
             track.versions = list.into_iter().map(|item| item.version).collect();

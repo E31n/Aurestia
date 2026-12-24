@@ -1,6 +1,7 @@
 //! Songs, albums, artists, folders.
 
 mod albums;
+mod artists;
 mod choose;
 mod filter;
 mod folder;
@@ -92,8 +93,10 @@ impl LibraryRepo {
         let db = self.db.clone();
         Box::pin(async move {
             db.read(move |conn| {
-                let rows = conn
-                    .prepare_cached("SELECT item, size_bytes, modified_at FROM track_versions WHERE source_id = ?1")?
+                let mut stmt = conn.prepare_cached(
+                    "SELECT item, size_bytes, modified_at FROM track_versions WHERE source_id = ?1",
+                )?;
+                let rows: Vec<(String, Stamp)> = stmt
                     .query_map([source.0], |row| {
                         let size: Option<i64> = row.get(1)?;
                         Ok((

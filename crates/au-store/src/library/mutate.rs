@@ -12,10 +12,13 @@ use super::twice::twice;
 use super::unite::{copy_track, move_version, unite};
 
 pub(super) fn renew_source_tracks(tx: &Transaction<'_>, source_id: i64) -> rusqlite::Result<()> {
-    let tracks: Vec<i64> = tx
-        .prepare_cached("SELECT DISTINCT track_id FROM track_versions WHERE source_id = ?1")?
-        .query_map([source_id], |row| row.get(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let tracks: Vec<i64> = {
+        let mut stmt = tx.prepare_cached(
+            "SELECT DISTINCT track_id FROM track_versions WHERE source_id = ?1",
+        )?;
+        stmt.query_map([source_id], |row| row.get(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+    };
     for track in tracks {
         renew(tx, track)?;
     }
@@ -43,8 +46,8 @@ pub(super) fn missing(
             mark.execute(params![began_at, source_id, item])?;
         }
     }
-    let pairs: Vec<(i64, i64)> = tx
-        .prepare_cached(
+    let pairs: Vec<(i64, i64)> = {
+        let mut stmt = tx.prepare_cached(
             "SELECT DISTINCT o.id, n.id FROM tracks o \
              JOIN track_versions ov ON ov.track_id = o.id \
              JOIN track_versions nv ON nv.source_id = ov.source_id AND nv.album_id IS ov.album_id \
@@ -54,11 +57,12 @@ pub(super) fn missing(
                AND abs(o.duration_ms - n.duration_ms) <= 2000 AND n.pin IS NULL \
                AND NOT EXISTS(SELECT 1 FROM track_versions x WHERE x.track_id = o.id AND x.missing_since IS NULL) \
                AND (SELECT count(*) FROM track_versions x WHERE x.track_id = n.id) = 1",
-        )?
-        .query_map(params![source_id, began_at, began_at], |row| {
+        )?;
+        stmt.query_map(params![source_id, began_at, began_at], |row| {
             Ok((row.get(0)?, row.get(1)?))
         })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+        .collect::<rusqlite::Result<Vec<_>>>()?
+    };
     for (old, new) in &pairs {
         let old_count = pairs.iter().filter(|(candidate, _)| candidate == old).count();
         let new_count = pairs.iter().filter(|(_, candidate)| candidate == new).count();
@@ -66,12 +70,13 @@ pub(super) fn missing(
             let _ = unite(tx, *old, *new)?;
         }
     }
-    let tracks: Vec<i64> = tx
-        .prepare_cached(
+    let tracks: Vec<i64> = {
+        let mut stmt = tx.prepare_cached(
             "SELECT DISTINCT track_id FROM track_versions WHERE source_id = ?1 AND missing_since = ?2",
-        )?
-        .query_map(params![source_id, began_at], |row| row.get(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+        )?;
+        stmt.query_map(params![source_id, began_at], |row| row.get(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+    };
     for track in tracks {
         renew(tx, track)?;
     }
@@ -174,12 +179,13 @@ pub(super) fn unchanged(
 }
 
 pub(super) fn expire(tx: &Transaction<'_>, before: i64) -> rusqlite::Result<()> {
-    let tracks: Vec<i64> = tx
-        .prepare_cached(
+    let tracks: Vec<i64> = {
+        let mut stmt = tx.prepare_cached(
             "SELECT DISTINCT track_id FROM track_versions WHERE missing_since IS NOT NULL AND missing_since < ?1",
-        )?
-        .query_map([before], |row| row.get(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+        )?;
+        stmt.query_map([before], |row| row.get(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+    };
     tx.prepare_cached(
         "DELETE FROM track_versions WHERE missing_since IS NOT NULL AND missing_since < ?1",
     )?
@@ -188,10 +194,13 @@ pub(super) fn expire(tx: &Transaction<'_>, before: i64) -> rusqlite::Result<()> 
 }
 
 pub(super) fn remove_source(tx: &Transaction<'_>, source_id: i64) -> rusqlite::Result<()> {
-    let tracks: Vec<i64> = tx
-        .prepare_cached("SELECT DISTINCT track_id FROM track_versions WHERE source_id = ?1")?
-        .query_map([source_id], |row| row.get(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let tracks: Vec<i64> = {
+        let mut stmt = tx.prepare_cached(
+            "SELECT DISTINCT track_id FROM track_versions WHERE source_id = ?1",
+        )?;
+        stmt.query_map([source_id], |row| row.get(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+    };
     tx.prepare_cached("DELETE FROM sources WHERE id = ?1")?
         .execute([source_id])?;
     tidy_tracks(tx, &tracks)
