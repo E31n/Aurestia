@@ -170,7 +170,7 @@ impl Player {
         let Next::Ready(mut ready) = std::mem::take(&mut self.ahead.next) else {
             return;
         };
-        let token = self.new_token(ready.found.version.id);
+        let token = self.new_token(&ready.found);
         ready.token = Some(token);
         self.out
             .push(Effect::Preload(Some(ready.found.item(token, ready.found.mix))));

@@ -60,10 +60,9 @@ impl Player {
                 }
             }
             AudioEvent::Stored { token, path } => {
-                // It may well be complete only after the next song has begun.
-                let version = self.versions.iter().find(|(of, _)| *of == token);
-                if let Some((_, version)) = version {
-                    let version = *version;
+                // Whoever keeps it takes it for the file of this version. A smaller copy must never pass for that.
+                let original = self.originals.iter().find(|(of, _)| *of == token);
+                if let Some(&(_, version)) = original {
                     self.out.push(Effect::Tell(Event::StreamStored { version, path }));
                 }
             }

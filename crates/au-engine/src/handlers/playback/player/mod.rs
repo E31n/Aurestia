@@ -86,8 +86,8 @@ pub struct Player {
     last_play: u64,
     last_token: u64,
     last_job: u64,
-    /// Of the last loads, the newest first.
-    versions: VecDeque<(PlayToken, VersionId)>,
+    /// The last loads of files as they are, the newest first. What a server has made smaller is not among them.
+    originals: VecDeque<(PlayToken, VersionId)>,
     /// Waits until the screens show what was brought back.
     brought_back: Option<Done>,
     /// What the queue slice was made of: the versions of the entries and of the songs.

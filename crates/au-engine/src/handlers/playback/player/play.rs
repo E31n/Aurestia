@@ -2,7 +2,6 @@
 
 use au_contracts::audio::PlayToken;
 use au_contracts::engine::PlayStatus;
-use au_contracts::ids::VersionId;
 
 use super::Player;
 use super::ahead::Next;
@@ -11,7 +10,7 @@ use crate::handlers::playback::find::{Found, Search};
 use crate::handlers::playback::message::{Effect, Question};
 use crate::spine::Event;
 
-/// The versions of so many loads are remembered: a stream can be stored completely after its song is over.
+/// So many loads are remembered: a stream may only be stored completely after its song is over.
 const REMEMBERED: usize = 16;
 
 // ---- where it stands ----------------------------------------------------------------------------------------
@@ -171,7 +170,7 @@ impl Player {
 
     /// Gives the backend something to play, in the place of whatever it has.
     pub(super) fn hand_in(&mut self, found: Box<Found>) {
-        let token = self.new_token(found.version.id);
+        let token = self.new_token(&found);
         let autoplay = self.wish == Wish::Play;
         self.take_back();
         self.out.push(Effect::Load {
@@ -227,11 +226,14 @@ impl Player {
         }
     }
 
-    pub(super) fn new_token(&mut self, version: VersionId) -> PlayToken {
+    /// Under this name the backend gets it.
+    pub(super) fn new_token(&mut self, found: &Found) -> PlayToken {
         self.last_token += 1;
         let token = PlayToken(self.last_token);
-        self.versions.truncate(REMEMBERED - 1);
-        self.versions.push_front((token, version));
+        if !found.transcoded {
+            self.originals.truncate(REMEMBERED - 1);
+            self.originals.push_front((token, found.version.id));
+        }
         token
     }
 }
