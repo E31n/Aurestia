@@ -31,7 +31,7 @@ class FakeCore : CoreClient                    // in :testing, with setters and 
 - Rust: `every_contract_type_crosses`: the samples from FND-03 go to Kotlin and back unchanged.
 - Kotlin: `slice_updates_are_conflated`: 1 000 fast updates never queue up; the last one arrives.
 - `query_cancel_cancels_rust`.
-- `turning_the_phone_loses_nothing`: requests and notices sent before the first screen and during a turn arrive once, also when the screen is ended in the moment between taking one and showing it: without `done` the next screen gets it again. Tiles show their last frame at once, never an empty one.
+- `turning_the_phone_loses_nothing`: requests and notices sent before the first screen and during a turn arrive once, also when the screen is ended in the moment between taking one and showing it: without `done` the next screen gets it again. `done` twice is harmless, and at most 16 of each wait. Tiles show their last frame at once, never an empty one.
 - `process_death_and_return`: a new `Core` on the same folder continues; two at once are refused.
 - `errors_become_exceptions_with_codes`.
 

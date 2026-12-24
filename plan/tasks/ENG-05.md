@@ -40,7 +40,7 @@ With `FakeAudio`, `FakeProvider`, `FakeRuntime`:
 - `speed_change_keeps_the_time`: the slice with a new speed also has a new position and moment, so the shown time does not jump.
 - `seek_is_acknowledged`: the slice names the newest `SeekTo` it contains, also when several waiting ones became one.
 - `gone_entry_changes_nothing`: moving or removing an ordinal that has left the queue gives a notice. `next_song_keeps_the_revision`.
-- `heard_time_comes_from_the_player`: `PlayEnded` has the `heard_ms` of `Advanced` or `Ended`, and the newest one of `Position` when the user skips.
+- `heard_time_comes_from_the_player`: `PlayEnded` has the `heard_ms` of `Advanced` or `Ended`, and the newest one of `Position` when the user skips. When the address expired or another version stepped in, the loads of this play are added up.
 - `song_nobody_has_is_skipped`: a track without versions gives a notice, not a panic.
 - `every_play_ends_once`: `PlayEnded` carries the time really heard. Repeating a song is a new play, seeking back is not.
 - `sorted_list_plays_from_the_clicked_song`: `List` with `Start::Song` plays the whole list in that order, also when a scan added songs meanwhile.

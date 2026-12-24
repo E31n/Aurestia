@@ -28,7 +28,7 @@ requirements = ["R-HOM-11"]
 ## Interfaces
 
 - `au_home::react::{pick(reactions, when: Trigger, at: Option<Point>) -> Option<usize>, Stage}`. `Stage` knows which clip shows now: the loop, one that plays once, or one that lasts. Pure and without a clock of its own; Android uses it too.
-- `au_ui_kit::clip::Clip`: `open(path) -> Clip`, `frame(now) -> Arc<RenderImage>`, `length_ms()`. GIF, animated WebP and APNG. UIX-26 puts video behind the same type.
+- `au_ui_kit::clip::Clip`: `open(path, size) -> Clip`, `resize(size)`, `frame(now) -> Arc<RenderImage>`, `length_ms()`; `size` is the area it is drawn in, in px. GIF, animated WebP and APNG. UIX-26 puts video behind the same type.
 - The scene layer shows clip, gesture and text, and sends `HomeIntent::Sound` and `Act` for the rest.
 
 ## Tests first

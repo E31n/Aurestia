@@ -245,7 +245,7 @@ impl Engine { pub fn shutdown(&self) -> BoxFut<'static, ()>; }                  
 
 pub(crate) enum Event {                         // EngineCx::listen() -> mpsc::UnboundedReceiver<Event>
     PlayStarted { play: u64, track: TrackId, version: VersionId, at: UnixMs },
-    PlayEnded { play: u64, track: TrackId, version: VersionId, started_at: UnixMs, heard_ms: u32 /* from the player, 03-audio */, completed: bool },
+    PlayEnded { play: u64, track: TrackId, version: VersionId, started_at: UnixMs, heard_ms: u32 /* from the player (03-audio), added up when a play needed several loads */, completed: bool },
     QueueEnded, StreamStored { version: VersionId, path: String }, ScanFinished { source: SourceId }, TrackAnalysed { track: TrackId },
 }
 ```
