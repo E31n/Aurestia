@@ -18,12 +18,12 @@ impl PlaylistRepo {
                     return Ok(Err(not_found("playlist")));
                 }
                 let total: u32 = conn.query_row(
-                    "SELECT COUNT(*) FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = ?1 AND t.hidden = 0",
+                    "SELECT COUNT(*) FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = ?1 AND +t.hidden = 0",
                     [id.0],
                     |row| row.get(0),
                 )?;
                 let mut stmt = conn.prepare(
-                    "SELECT pi.rank, pi.track_id, pi.added_at FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = ?1 AND t.hidden = 0 ORDER BY pi.rank LIMIT ?2 OFFSET ?3",
+                    "SELECT pi.rank, pi.track_id, pi.added_at FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = ?1 AND +t.hidden = 0 ORDER BY pi.rank LIMIT ?2 OFFSET ?3",
                 )?;
                 let rows = stmt.query_map(params![id.0, limit, offset], |row| {
                     Ok(PlaylistItem {
@@ -102,7 +102,7 @@ impl PlaylistRepo {
                     0
                 } else {
                     let count: i64 = tx.query_row(
-                        "SELECT COUNT(*) FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = ?1 AND t.hidden = 0",
+                        "SELECT COUNT(*) FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = ?1 AND +t.hidden = 0",
                         [id.0],
                         |row| row.get(0),
                     )?;
@@ -283,7 +283,7 @@ impl PlaylistRepo {
 
 fn visible_rank(conn: &Connection, id: PlaylistId, offset: usize) -> rusqlite::Result<Option<String>> {
     conn.query_row(
-        "SELECT pi.rank FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = ?1 AND t.hidden = 0 ORDER BY pi.rank LIMIT 1 OFFSET ?2",
+        "SELECT pi.rank FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = ?1 AND +t.hidden = 0 ORDER BY pi.rank LIMIT 1 OFFSET ?2",
         params![id.0, i64::try_from(offset).unwrap_or(i64::MAX)],
         |row| row.get(0),
     )
@@ -292,7 +292,7 @@ fn visible_rank(conn: &Connection, id: PlaylistId, offset: usize) -> rusqlite::R
 
 fn visible_ranks(conn: &Connection, id: PlaylistId) -> rusqlite::Result<Vec<String>> {
     let mut stmt = conn.prepare(
-        "SELECT pi.rank FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = ?1 AND t.hidden = 0 ORDER BY pi.rank",
+        "SELECT pi.rank FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = ?1 AND +t.hidden = 0 ORDER BY pi.rank",
     )?;
     let rows = stmt.query_map([id.0], |row| row.get(0))?;
     rows.collect()

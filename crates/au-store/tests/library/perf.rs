@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
-use au_contracts::engine::{TrackFilter, TrackSort, TrackSortKey};
+use au_contracts::engine::{AlbumFilter, AlbumSort, TrackFilter, TrackSort, TrackSortKey};
 use au_contracts::library::{KeyedAlbum, KeyedName, KeyedTrack};
 use au_store::db::Db;
 use rusqlite::params_from_iter;
@@ -256,4 +256,78 @@ pub async fn main_lists_read_from_indexes() {
     )
     .await;
     assert_plan(&plan, "track_versions_folder", "folder");
+}
+
+/// Every list and filter, on a database that has just been filled. SQLite has no statistics there, so one wrong guess
+/// about the order of a join costs seconds.
+pub async fn every_list_is_quick_at_once() {
+    let count = if cfg!(debug_assertions) { 5_000 } else { 50_000 };
+    let limit = Duration::from_millis(if cfg!(debug_assertions) { 300 } else { 40 });
+    let (db, repo) = harness::open().await;
+    let (big, small) = (
+        harness::add_source(&db, "Big", "local").await,
+        harness::add_source(&db, "Small", "local").await,
+    );
+    let mut tracks = generated(count);
+    let of_small = tracks.split_off(count - count / 10);
+    let genre = tracks[0].remote.genres[0].clone();
+    repo.upsert(big, tracks).await.unwrap();
+    repo.upsert(small, of_small).await.unwrap();
+    let artists = repo.artists(0, 200).await.unwrap().items;
+    let artist = artists.iter().max_by_key(|artist| artist.track_count).unwrap().id;
+    let album = repo
+        .albums(AlbumFilter::All, AlbumSort::default(), 0, 1)
+        .await
+        .unwrap()
+        .items[0]
+        .id;
+
+    let mut slow = Vec::new();
+    let mut check = |what: String, start: Instant| {
+        let elapsed = start.elapsed();
+        eprintln!("{what}: {elapsed:?}");
+        if elapsed > limit {
+            slow.push(format!("{what} took {elapsed:?}"));
+        }
+    };
+    let start = Instant::now();
+    let counts = repo.counts().await.unwrap();
+    check("counts".into(), start);
+    assert_eq!(counts.tracks as usize, count);
+    let start = Instant::now();
+    assert_eq!(repo.artists(0, 200).await.unwrap().total, counts.artists);
+    check("artists".into(), start);
+    let start = Instant::now();
+    assert_eq!(repo.artist(artist).await.unwrap().artist.id, artist);
+    check("one artist".into(), start);
+    let start = Instant::now();
+    assert_eq!(repo.album(album).await.unwrap().album.id, album);
+    check("one album".into(), start);
+    for filter in [
+        AlbumFilter::All,
+        AlbumFilter::Artist(artist),
+        AlbumFilter::Genre(genre.clone()),
+        AlbumFilter::Compilations,
+        AlbumFilter::Source(big),
+        AlbumFilter::Source(small),
+    ] {
+        let start = Instant::now();
+        let page = repo.albums(filter.clone(), AlbumSort::default(), 0, 200).await.unwrap();
+        check(format!("albums, {filter:?}"), start);
+        assert!(!page.items.is_empty(), "{filter:?} has albums");
+    }
+    for filter in [
+        TrackFilter::All,
+        TrackFilter::Album(album),
+        TrackFilter::Artist(artist),
+        TrackFilter::Genre(genre),
+        TrackFilter::Source(big),
+        TrackFilter::Source(small),
+    ] {
+        let start = Instant::now();
+        let page = repo.tracks(filter.clone(), TrackSort::default(), 0, 200).await.unwrap();
+        check(format!("songs, {filter:?}"), start);
+        assert!(!page.items.is_empty(), "{filter:?} has songs");
+    }
+    assert!(slow.is_empty(), "{slow:#?}");
 }

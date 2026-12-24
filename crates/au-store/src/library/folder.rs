@@ -19,7 +19,7 @@ const FOLDER_BASE: &str = "SELECT track_versions.track_id, ltrim(replace(path, '
     JOIN tracks t ON t.id = track_versions.track_id \
     JOIN sources s ON s.id = track_versions.source_id \
     WHERE track_versions.source_id = ?1 AND path IS NOT NULL AND track_versions.missing_since IS NULL \
-      AND s.enabled = 1 AND t.hidden = 0";
+      AND s.enabled = 1 AND +t.hidden = 0";
 
 fn read_folder(
     conn: &Connection,

@@ -108,3 +108,8 @@ async fn pages_meet_the_budget() {
 async fn main_lists_read_from_indexes() {
     perf::main_lists_read_from_indexes().await;
 }
+
+#[tokio::test]
+async fn every_list_is_quick_at_once() {
+    perf::every_list_is_quick_at_once().await;
+}
