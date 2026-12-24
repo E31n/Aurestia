@@ -9,8 +9,8 @@
 //! - `player` is the player itself, a state machine that is only data.
 //! - `find` goes from a song to something that can be played.
 //!
-//! Other modules reach it here: [`saved`] and [`bring_back`] for whoever keeps a queue while the app is closed or while
-//! another one plays, [`look_again`] for whoever changes what comes next.
+//! Other modules reach it here: [`saved()`] and [`bring_back()`] for whoever keeps a queue while the app is closed or
+//! while another one plays, [`look_again()`] for whoever changes what comes next.
 
 mod desk;
 mod find;

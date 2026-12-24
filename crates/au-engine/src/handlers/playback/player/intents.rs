@@ -51,13 +51,14 @@ impl Player {
         if self.play.is_none() && self.entries.start_over() {
             self.take_up(0);
         }
-        if self.play.is_none() {
+        let Some(play) = &mut self.play else {
             // Songs that are still on their way will play by themselves.
             if self.line.is_empty() {
                 self.say(NoticeLevel::Info, "queue.empty");
             }
             return;
-        }
+        };
+        play.silent_since = None; // a new try gets all the patience there is
         self.wish = Wish::Play;
         match self.stage() {
             Some(Stage::Failed(_)) => {
@@ -75,9 +76,9 @@ impl Player {
         if self.wish == Wish::Play {
             self.wish = Wish::Pause;
         }
-        // Then it does not go on by itself either.
+        // Then it does not go on by itself either. Its connection is dead, so the next press on play looks for a new one.
         if matches!(self.stage(), Some(Stage::CutOff(_))) {
-            self.enter(|load| load.map_or(Stage::Resting, Stage::Loaded));
+            self.enter(|_| Stage::Resting);
         }
     }
 
