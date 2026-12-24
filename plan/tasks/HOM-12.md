@@ -40,7 +40,8 @@ The eight widgets of the table in `lobby.md` that name HOM-12, each a `widget.js
 - `radio_has_two_halves` with an action each.
 - `sources_badge` appears when a source needs attention.
 - `settings_change_the_content`: every setting has a test.
-- One picture per widget at its smallest, default and largest size.
+- One picture per widget at its smallest, default and largest size, and on a phone (`views` for 8 px units).
+- `every_widget_has_an_emblem` with at least one moving layer.
 
 ## Build
 

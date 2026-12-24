@@ -25,7 +25,8 @@ requirements = ["R-HOM-04", "R-HOM-09"]
 
 - `out_of_range_is_clamped_and_noted`; `too_many_tiles_is_refused`.
 - `unknown_widget_and_action_are_kept`; an unknown variant or effect is left out and named.
-- `newer_schema_opens_read_only`.
+- `newer_or_incomplete_is_never_written_over`: `Opened.read_only` is set for a newer `schema` and for any document with parts left out; the original JSON stays as it was.
+- `reactions_are_checked`: at most 24 per picture, spots inside 0 to 1, a line of text up to 120 characters; the rest is clamped or left out and named.
 - `every_op_then_undo_is_identical` for 2 000 random operations.
 - `drag_is_one_undo_step`, also for several tiles.
 - `snap_to_grid_neighbours_and_equal_gaps`, with guides for the screen to draw.

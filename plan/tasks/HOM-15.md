@@ -41,7 +41,8 @@ requirements = ["R-HOM-06", "R-HOM-08"]
 ## Build
 
 - One small file per block. Use what `au-ui-kit` has: controls, covers, `spectrum`, `sung_line`. Draw nothing twice.
-- Lengths are lobby units; text sizes come from the skin's roles times `scale`.
+- Lengths are lobby units, inside a tile at least 8 px; text sizes as in the [contract](../contracts/07-widgets.md#blocks).
+- `emblem`: each layer is rasterised once and then only turned, shifted and scaled by the graphics card.
 - `picture`, `cover`: decoding never blocks a frame.
 
 ## Verify

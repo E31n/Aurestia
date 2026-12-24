@@ -33,6 +33,7 @@ requirements = ["R-HOM-06"]
 
 - `problems_are_listed_all_at_once`, each with its JSON path.
 - `blocks_or_script`: exactly one of `view`, `views` and `main`.
+- `emblem_is_checked` like that of a skin.
 - `settings_are_checked`: every `FieldKind`, a default that does not fit, two fields with one key.
 - `permissions_are_exact`: `net:*`, `net:127.0.0.1`, `net:localhost`, private addresses and ports are refused; so is `net:` for a block widget.
 - `ids`: built-in ones have no dot, own ones start with `user.`, and an installed widget may use neither.

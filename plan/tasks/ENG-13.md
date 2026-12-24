@@ -6,7 +6,7 @@ size = "L"
 role = "developer"
 review = "deep"
 gate = "none"
-depends = ["ENG-07", "HOM-03", "HOM-04", "WGT-03", "SRC-13"]
+depends = ["ENG-07", "HOM-03", "HOM-04", "WGT-03", "SRC-13", "AUD-06"]
 resources = ["crates/au-engine/src/handlers/home/", "crates/au-engine/src/handlers/widgets/", "crates/au-engine/tests/home.rs"]
 requirements = ["R-HOM-04", "R-HOM-05", "R-HOM-06", "R-HOM-08"]
 +++
@@ -24,12 +24,14 @@ requirements = ["R-HOM-04", "R-HOM-05", "R-HOM-06", "R-HOM-08"]
 ## Tests first
 
 - `edits_are_saved_after_a_pause` of 800 ms, and at once on shutdown.
-- `editing_a_builtin_makes_a_copy`.
+- `editing_a_builtin_makes_a_copy`, and so does the first change of a newer lobby or one with parts left out. The original JSON stays byte for byte.
 - `art_problem_keeps_the_picture`, for scene, hero and the backgrounds of tiles.
 - `import_needs_confirmation`: nothing is loaded or run before `ConfirmImport`.
 - `broken_saved_document_falls_back` to the default preset, and the broken one is kept in a file.
 - `widgets_mount_only_when_visible`.
-- `act_runs_any_action`: an intent goes to its module, a page or a command becomes a `UiRequest`, an unknown name a quiet notice. A command from an installed widget carries that widget's grants; a tile's own tap was chosen by the user and carries none.
+- `act_runs_any_action`: an intent goes to its module, a page or a command becomes a `UiRequest`, an unknown name a quiet notice. A command from a widget carries that widget's grants, one from an imported lobby those of the action; only what the user set here carries none.
+- `imported_action_is_limited`: a tile and a reaction of an imported lobby cannot do more than was confirmed. Set anew in the app, they can.
+- `react_runs_sound_and_action` of the reaction in the active lobby.
 - `preview_stays_apart`: the builder's preview gets a frame of its own and changes nothing that is saved.
 - `saved_widget_updates_every_tile` that shows it, at once.
 - `changed_builtin_skin_is_a_copy`; deleting the skin in use goes back to Signal.

@@ -27,6 +27,7 @@ Edit mode, tile settings and the Customise screen in `:home-editor`. The pickers
 - `pinch_scales_the_hero`, two-finger drag moves it.
 - `tile_settings`: content, look and actions, with the same fields as on the desktop. Task one of DSN-02 works by touch.
 - `paste_link_flow` with every `ArtProblem`; sharing a link from the browser to Aurestia opens the same flow.
+- `reactions_by_touch`: draw the spot with a finger, pick clip, gesture, text, sound and action, try it.
 - `undo_redo`, `leave_with_changes_asks`, `never_locked_out`.
 - `pack_opens_from_files` with its review.
 

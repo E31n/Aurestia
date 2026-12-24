@@ -32,8 +32,8 @@ requirements = ["R-HOM-02", "R-HOM-03", "R-HOM-07", "R-UI-04"]
 - `swap_is_a_crossfade` of 240 ms, without a flash.
 - `cover_fit_and_focal_point` at five aspect ratios: the focal point stays visible.
 - `parallax_order`: scene moves least, hero more, tiles not at all; the edges of the picture never show.
-- `effects_stop_when_hidden_or_paused`.
-- `animated_art_plays_its_frames` and stops with reduced motion.
+- `effects_rest_when_paused` and stop when hidden, each of the ten kinds.
+- `strings_follow_and_can_be_plucked`: five strings, one per band, end at the emblem of `now-playing` in every window size; moving the pointer across one makes it swing; without samples they lie still.
 
 ## Build
 

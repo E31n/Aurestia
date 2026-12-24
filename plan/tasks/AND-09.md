@@ -26,6 +26,7 @@ requirements = ["R-HOM-06", "R-HOM-08"]
 - `every_block_every_field`, with the frames HOM-15 uses.
 - `live_values_move_between_frames`.
 - `sliders_and_toggles`, with touch targets of at least 48 dp.
+- `emblems_and_ornaments_move` without recomposing the tile.
 - `built_in_widgets_in_every_state`: the golden frames of HOM-12 and HOM-13 draw without a warning.
 - `samples_look_right` in all seven skins.
 - `unknown_block_is_empty_space`.

@@ -44,7 +44,8 @@ The widgets of the table in `lobby.md` that name HOM-13.
 - `shortcut_runs_any_action`, for example "sleep in 30 minutes" or "open statistics".
 - `hud_battery_only_on_battery_devices`.
 - `eye_button_hides_the_tiles` through `home.hideTiles` (HOM-10).
-- One picture per widget at its smallest, default and largest size.
+- One picture per widget at its smallest, default and largest size, and on a phone (`views` for 8 px units).
+- `every_widget_has_an_emblem`; the chips have a small one.
 
 ## Build
 

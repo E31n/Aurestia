@@ -30,6 +30,7 @@ With `FixtureServer` standing in for each site:
 - `offline_uses_cache`, `offline_without_cache_uses_fallback`, and it loads by itself once online.
 - `bad_links_fall_back`: dead link, login page, SVG, 40 MB file, 12 000 px image, redirect loop. Each gives its own `ArtProblem`.
 - `last_good_copy_survives_a_404`.
+- `moving_pictures_stay_whole`: GIF, animated WebP and APNG are kept as they came and marked `moving`; 601 frames or 2 100 px are `TooLarge`.
 - `honest_user_agent`: `Aurestia/…`, with ` - name` for Zerochan when set; never a browser's.
 - `polite`: 1 request per second per host, 60 per minute for Zerochan.
 - `pinned_art_is_not_evicted`.

@@ -43,4 +43,6 @@ wasm-pack test --headless --chrome crates/au-audio -- --test web_output
 
 ## Done when
 
+- `sound` works, also before the first song, once the user has touched the page.
+
 - 10 minutes of music in Chrome and Firefox without an underrun.
