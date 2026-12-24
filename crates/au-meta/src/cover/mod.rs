@@ -103,11 +103,7 @@ fn sniff_mime(data: &[u8]) -> Option<&'static str> {
         Some("image/png")
     } else if data.starts_with(b"GIF87a") || data.starts_with(b"GIF89a") {
         Some("image/gif")
-    } else if data.starts_with(b"RIFF")
-        && data
-            .get(8..12)
-            .is_some_and(|chunk| chunk == b"WEBP".as_slice())
-    {
+    } else if data.starts_with(b"RIFF") && data.get(8..12).is_some_and(|chunk| chunk == b"WEBP".as_slice()) {
         Some("image/webp")
     } else if data.starts_with(b"BM") {
         Some("image/bmp")

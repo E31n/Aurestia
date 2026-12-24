@@ -160,12 +160,7 @@ pub(crate) fn map_lofty_error(error: FileParseError) -> CoreError {
 pub fn mark_compilations(folder: &mut [RemoteTrack]) {
     let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (index, track) in folder.iter().enumerate() {
-        if let Some(album) = track
-            .album
-            .as_deref()
-            .map(str::trim)
-            .filter(|album| !album.is_empty())
-        {
+        if let Some(album) = track.album.as_deref().map(str::trim).filter(|album| !album.is_empty()) {
             groups.entry(album.to_lowercase()).or_default().push(index);
         }
     }

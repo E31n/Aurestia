@@ -56,16 +56,15 @@ pub(crate) fn extract(
             }
         }
     }
-    if artists.is_empty() && let Some(artist) = file_artist {
+    if artists.is_empty()
+        && let Some(artist) = file_artist
+    {
         artists.push(artist);
     }
 
     let album = first_text(&decoded, ItemKey::AlbumTitle);
-    let album_artist = first_text(&decoded, ItemKey::AlbumArtist).or_else(|| {
-        values_in_first_tag(&decoded, ItemKey::AlbumArtists)
-            .into_iter()
-            .next()
-    });
+    let album_artist = first_text(&decoded, ItemKey::AlbumArtist)
+        .or_else(|| values_in_first_tag(&decoded, ItemKey::AlbumArtists).into_iter().next());
     let disc_no = find_number(&decoded, ItemKey::DiscNumber);
     let track_no = find_number(&decoded, ItemKey::TrackNumber).or(file_track_no);
     let year = find_year(&decoded);

@@ -96,7 +96,10 @@ fn id3v2_has_picture(src: &mut dyn ReadSeek, offset: u64) -> bool {
     let Some(size) = syncsafe_u32(&header[6..10]) else {
         return false;
     };
-    let Some(tag_end) = offset.checked_add(10).and_then(|start| start.checked_add(u64::from(size))) else {
+    let Some(tag_end) = offset
+        .checked_add(10)
+        .and_then(|start| start.checked_add(u64::from(size)))
+    else {
         return false;
     };
     let mut pos = offset.saturating_add(10);
@@ -211,9 +214,7 @@ fn id3v2_in_junk(src: &mut dyn ReadSeek) -> bool {
     while index + 10 <= filled {
         if &buffer[index..index + 3] == b"ID3"
             && (2..=4).contains(&buffer[index + 3])
-            && buffer[index + 6..index + 10]
-                .iter()
-                .all(|byte| *byte & 0x80 == 0)
+            && buffer[index + 6..index + 10].iter().all(|byte| *byte & 0x80 == 0)
             && id3v2_has_picture(src, index as u64)
         {
             return true;
