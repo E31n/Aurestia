@@ -88,7 +88,7 @@ fn read_source(src: &mut dyn ReadSeek, name: &str, mut info: SourceInfo) -> Resu
             .map_err(|error| map_io_error(&error))?;
         let file_type = probe.file_type();
         if file_type == Some(FileType::Mp4) {
-            let mut inner = probe.into_inner();
+            let inner = probe.into_inner();
             inner.seek(SeekFrom::Start(0)).map_err(|error| map_io_error(&error))?;
             let mp4 = Mp4File::read_from(inner, options).map_err(map_lofty_error)?;
             let codec = mp4.properties().codec();
