@@ -37,7 +37,7 @@ pub(super) fn render_td(
         Column::Number => div()
             .text_size(px(12.0))
             .text_color(tokens.ink_subtle)
-            .child(number_text(track, row_ix))
+            .child(number_text(delegate, track, row_ix))
             .into_any_element(),
         Column::Title => {
             let cover_size = if compact { 24.0 } else { 32.0 };
@@ -111,13 +111,13 @@ pub(super) fn render_td(
             })
             .into_any_element(),
     };
-    div()
-        .w_full()
-        .min_w_0()
-        .flex()
-        .items_center()
-        .child(content)
-        .into_any_element()
+    let mut cell = div().size_full().min_w_0().flex().items_center().child(content);
+    if column.centered() {
+        cell = cell.justify_center();
+    } else if column.right_aligned() {
+        cell = cell.justify_end();
+    }
+    cell.into_any_element()
 }
 
 pub(super) fn render_th(
@@ -212,7 +212,7 @@ pub(super) fn cell_label(delegate: &TrackDelegate, row_ix: usize, col_ix: usize)
     let column = delegate.layout.visible_column(col_ix)?;
     let track = delegate.pager.item(row_ix)?;
     let text = match column {
-        Column::Number => number_text(track, row_ix),
+        Column::Number => number_text(delegate, track, row_ix),
         Column::Title => {
             let artists = artists_line(track);
             if !delegate.layout.is_visible(Column::Artist) && !artists.is_empty() {
@@ -301,10 +301,11 @@ fn artists_line(track: &Track) -> String {
         .join(", ")
 }
 
-fn number_text(track: &Track, row_ix: usize) -> String {
+/// The place in the list. On an album, the number that the album gives the song.
+fn number_text(delegate: &TrackDelegate, track: &Track, row_ix: usize) -> String {
     match track.track_no {
-        Some(number) => number.to_string(),
-        None => (row_ix + 1).to_string(),
+        Some(number) if delegate.source.is_album() => number.to_string(),
+        _ => (row_ix + 1).to_string(),
     }
 }
 

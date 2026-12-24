@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 use crate::registry::UiCx;
 use crate::t;
 
+/// The bar at the right edge lies over the rows. Nothing should hide below it.
+const SCROLLBAR: f32 = 16.0;
+
 /// What a track list can show of a song.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -107,12 +110,17 @@ impl Column {
         }
     }
 
-    fn centered(self) -> bool {
+    pub(super) fn centered(self) -> bool {
         matches!(self, Self::Number | Self::Rating | Self::Like)
     }
 
-    fn right_aligned(self) -> bool {
+    pub(super) fn right_aligned(self) -> bool {
         matches!(self, Self::Duration | Self::Plays)
+    }
+
+    /// Longer texts need more room, numbers and dates never do.
+    fn stretches(self) -> bool {
+        matches!(self, Self::Title | Self::Artist | Self::Album)
     }
 }
 
@@ -140,6 +148,12 @@ pub(super) struct ColumnLayout {
     pub columns: Vec<ColumnSlot>,
     #[serde(default)]
     pub sort: Option<SortChoice>,
+    /// Somebody has set a width by hand. Until then the texts share the room there is.
+    #[serde(default)]
+    pub by_hand: bool,
+    /// How wide the list is. 0 before it was drawn.
+    #[serde(skip)]
+    pub room: f32,
 }
 
 impl ColumnLayout {
@@ -174,6 +188,8 @@ impl ColumnLayout {
                 })
                 .collect(),
             sort,
+            by_hand: false,
+            room: 0.0,
         }
     }
 
@@ -213,7 +229,12 @@ impl ColumnLayout {
             .sort
             .filter(|choice| allowed.contains(&choice.column) && choice.column.sort_key().is_some())
             .or(defaults.sort);
-        Self { columns: merged, sort }
+        Self {
+            columns: merged,
+            sort,
+            by_hand: saved.by_hand,
+            room: 0.0,
+        }
     }
 
     pub fn save_value(&self) -> Option<serde_json::Value> {
@@ -255,14 +276,32 @@ impl ColumnLayout {
             .map(|slot| slot.column)
     }
 
-    pub fn table_columns(&self) -> Vec<TableColumn> {
+    /// By how much the columns with texts are wider than they say, so that all of them fill the list.
+    fn stretch(&self) -> f32 {
+        if self.by_hand || self.room <= 0.0 {
+            return 1.0;
+        }
+        let (mut texts, mut others) = (0.0, SCROLLBAR);
+        for slot in self.columns.iter().filter(|slot| slot.visible) {
+            *(if slot.column.stretches() { &mut texts } else { &mut others }) += slot.width;
+        }
+        if texts > 0.0 { ((self.room - others) / texts).max(0.5) } else { 1.0 }
+    }
+
+    pub fn table_columns(&self, sortable: bool) -> Vec<TableColumn> {
+        let stretch = self.stretch();
         self.columns
             .iter()
             .filter(|slot| slot.visible)
             .map(|slot| {
                 let column = slot.column;
+                let width = if column.stretches() {
+                    (slot.width * stretch).floor().clamp(column.min_width(), column.max_width())
+                } else {
+                    slot.width
+                };
                 let mut table = TableColumn::new(column.key(), column.label())
-                    .width(px(slot.width))
+                    .width(px(width))
                     .min_width(px(column.min_width()))
                     .max_width(px(column.max_width()));
                 if column.centered() {
@@ -270,7 +309,7 @@ impl ColumnLayout {
                 } else if column.right_aligned() {
                     table = table.text_right();
                 }
-                if column.sort_key().is_some() {
+                if sortable && column.sort_key().is_some() {
                     table = table.sort(self.column_sort(column));
                 }
                 table
@@ -317,6 +356,7 @@ impl ColumnLayout {
     }
 
     pub fn set_widths(&mut self, widths: &[Pixels]) {
+        self.by_hand = true;
         for (slot, width) in self.columns.iter_mut().filter(|slot| slot.visible).zip(widths) {
             slot.width = width.as_f32().clamp(slot.column.min_width(), slot.column.max_width());
         }

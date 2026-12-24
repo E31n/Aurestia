@@ -98,6 +98,13 @@ impl TrackDelegate {
         }
     }
 
+    /// Whether the columns are other ones now.
+    pub(super) fn set_room(&mut self, width: f32) -> bool {
+        let changed = (self.layout.room - width).abs() > 0.5;
+        self.layout.room = width;
+        changed && !self.layout.by_hand
+    }
+
     pub(super) fn set_playing(&mut self, id: Option<TrackId>, cx: &mut Context<TableState<Self>>) {
         if self.playing != id {
             self.playing = id;

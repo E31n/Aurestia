@@ -84,7 +84,7 @@ fn track(i: usize) -> Track {
         cover: None,
         versions: Vec::new(),
         state: TrackState {
-            liked: i % 3 == 0,
+            liked: i.is_multiple_of(3),
             rating: Some((i % 5 + 1) as u8),
             play_count: (i % 17) as u32,
             skip_count: 0,

@@ -27,7 +27,7 @@ const TILE_MIN: f32 = 140.0;
 const TILE_MAX: f32 = 260.0;
 pub(super) const DEFAULT_TILE: f32 = 180.0;
 const GAP: f32 = 16.0;
-const CAPTION: f32 = 52.0;
+const CAPTION: f32 = 64.0;
 const SAVE_DELAY: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -327,7 +327,7 @@ impl GridState {
         if delta == 0.0 {
             return;
         }
-        self.change_size(if delta < 0.0 { 20.0 } else { -20.0 }, cx);
+        self.change_size(if delta > 0.0 { 20.0 } else { -20.0 }, cx);
         cx.stop_propagation();
     }
 }

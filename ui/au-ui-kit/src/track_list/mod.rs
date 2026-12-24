@@ -12,7 +12,9 @@ use std::rc::Rc;
 
 use gpui_kit::component::table::{DataTable, TableDelegate as _, TableEvent, TableState};
 use gpui_kit::component::{SelectionChange, Sizable};
-use gpui_kit::{App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Styled, Window, div, px};
+use gpui_kit::{
+    App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Styled, Window, canvas, div, px,
+};
 
 use self::columns::ColumnLayout;
 use self::delegate::{SelectionSnapshot, TrackDelegate};
@@ -126,7 +128,26 @@ impl RenderOnce for TrackList {
         });
         let tokens = *Tokens::get(cx);
         let row_height = if compact { 34.0 } else { 44.0 };
+        let measured = state.downgrade();
+        let measure = canvas(
+            move |bounds, window, cx| {
+                let width = bounds.size.width.as_f32();
+                // Afterwards, because it changes what is being drawn just now.
+                window.defer(cx, move |_, cx| {
+                    let _ = measured.update(cx, |state, cx| {
+                        if state.delegate_mut().set_room(width) {
+                            state.refresh(cx);
+                            cx.notify();
+                        }
+                    });
+                });
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_full();
         div()
+            .relative()
             .size_full()
             .text_color(tokens.ink)
             .on_key_down({
@@ -155,6 +176,7 @@ impl RenderOnce for TrackList {
                     }
                 }
             })
+            .child(measure)
             .child(
                 DataTable::new(&state)
                     .with_size(px(row_height))

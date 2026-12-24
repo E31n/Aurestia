@@ -9,6 +9,14 @@ pub trait PageSource: 'static {
     fn query(&self, sort: TrackSort, offset: u32, limit: u32) -> Query;
     /// The whole list as one target, when the source can name it. Without one, actions use the loaded rows.
     fn target(&self, sort: TrackSort) -> Option<PlayTarget>;
+    /// One album: its songs keep their own numbers.
+    fn is_album(&self) -> bool {
+        false
+    }
+    /// Whether `query` can give them in another order.
+    fn can_sort(&self) -> bool {
+        true
+    }
 }
 
 /// `Query::Tracks` with a filter.
@@ -51,6 +59,10 @@ impl PageSource for TrackSource {
             sort,
         })
     }
+
+    fn is_album(&self) -> bool {
+        matches!(self.filter, TrackFilter::Album(_))
+    }
 }
 
 /// `Query::PlaylistItems`.
@@ -90,5 +102,10 @@ impl PageSource for PlaylistSource {
 
     fn target(&self, _sort: TrackSort) -> Option<PlayTarget> {
         Some(PlayTarget::Playlist(self.id))
+    }
+
+    /// The order of a playlist is the one its owner gave it.
+    fn can_sort(&self) -> bool {
+        false
     }
 }
