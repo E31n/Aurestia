@@ -7,7 +7,7 @@ role = "developer"
 review = "standard"
 gate = "none"
 depends = ["LIB-01"]
-resources = ["crates/au-store/src/library/", "crates/au-store/tests/library.rs", "crates/au-store/migrations/0002_lists.sql"]
+resources = ["crates/au-store/src/library/", "crates/au-store/tests/library/", "crates/au-store/migrations/0002_lists.sql"]
 requirements = ["R-LIB-03", "R-LIB-04", "R-LIB-05"]
 +++
 

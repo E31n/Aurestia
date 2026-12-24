@@ -799,6 +799,7 @@ dependencies = [
  "js-sys",
  "opus-pure",
  "rubato",
+ "sha2",
  "symphonia",
  "tempfile",
  "tokio",
@@ -808,6 +809,7 @@ dependencies = [
  "wasm-bindgen-test",
  "web-sys",
  "windows 0.101.0",
+ "windows-core 0.101.0",
 ]
 
 [[package]]
@@ -1049,6 +1051,7 @@ dependencies = [
  "au-testkit",
  "discord-rich-presence",
  "global-hotkey",
+ "jiff 1.1.1",
  "js-sys",
  "keyring",
  "raw-window-handle",
@@ -1166,6 +1169,7 @@ version = "0.1.0"
 dependencies = [
  "au-contracts",
  "au-testkit",
+ "fastrand",
  "js-sys",
  "nucleo-matcher",
  "proptest",
@@ -9410,7 +9414,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "96a699020b511fe064f00451f05c8730f19da4d06a1c979e601737569e8ab468"
 dependencies = [
  "cc",
+ "js-sys",
  "rsqlite-vfs",
+ "wasm-bindgen",
 ]
 
 [[package]]
