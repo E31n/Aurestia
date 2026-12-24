@@ -50,24 +50,31 @@ $cases.half_prepared_shell_is_completed = {
     $env:LIB = ($env:LIB.Split(';') | Where-Object { $_ -notmatch '\\um\\x64' }) -join ';'
     & ./tools/enter.ps1 | Out-Null
     Assert ($env:LIB -match '\\um\\x64') "the Windows libraries are still missing: $env:LIB"
+    # The linker takes the first library it finds, so the right one further back does not help.
+    $env:LIB = ($env:LIB -replace '\\x64', '\x86') + ";$env:LIB"
+    & ./tools/enter.ps1 | Out-Null
+    $first = $env:LIB.Split(';') | Where-Object { Test-Path "$_\kernel32.lib" } | Select-Object -First 1
+    Assert ($first -match '\\x64$') "the linker would take $first"
 }
 $cases.failed_installs_stop = {
     & ./tools/enter.ps1 | Out-Null
     $fake = Join-Path $env:CARGO_TARGET_DIR "enter-fake-$PID"
-    $others = Join-Path $env:CARGO_TARGET_DIR "helper-build-other$PID"
-    New-Item -ItemType Directory -Force $fake, $others | Out-Null
+    $env:AU_TARGET_DIR = "$fake\build[1]"      # brackets are ordinary letters in a folder name
+    $others = "$fake\build[1]\helper-build-other"
+    [IO.Directory]::CreateDirectory($others) | Out-Null
     try {
         $env:PATH = "$fake;$env:PATH"
-        # A beta is not the version we asked for.
-        Set-Content "$fake/cargo.cmd" "@if `"%2`"==`"--list`" (echo trunk v0.22.3-beta.1:& exit /b 0)`r`n@exit /b 7"
+        # A beta is not the version we asked for. A real installation fills the folder it is given (%4).
+        Set-Content "$fake/cargo.cmd" "@if `"%2`"==`"--list`" (echo trunk v0.22.3-beta.1:& exit /b 0)`r`n@mkdir `"%~4`"`r`n@exit /b 7"
         foreach ($code in 3, 0) {
             Set-Content "$fake/rustup.cmd" "@exit /b $code"
             $message = try { & ./tools/enter.ps1 -Tools | Out-Null; 'no error' } catch { "$_" }
             $expected = if ($code) { 'Rust toolchain failed with code 3' } else { 'trunk failed with code 7' }
             Assert ($message -match $expected) "expected '$expected', got '$message'"
-            Assert (Test-Path $others) 'the cleanup took files of another installation'
+            $left = [IO.Directory]::GetDirectories("$fake\build[1]")
+            Assert ("$left" -eq $others) "the cleanup must remove its own folder and no other. Left: $left"
         }
-    } finally { Remove-Item -Recurse -Force $fake, $others }
+    } finally { Remove-Item -Recurse -Force -LiteralPath $fake }
 }
 $cases.git_helpers_stay = {
     & ./tools/enter.ps1 | Out-Null
@@ -140,6 +147,22 @@ $cases.absent_drives_and_quotes_do_not_stop_it = {
     $env:JAVA_HOME = '"C:\Program Files\Java"'
     & ./tools/enter.ps1 3>&1 | Out-Null
     Assert ($env:LIB -and $env:CARGO_TARGET_DIR -and "$env:ANDROID_HOME$env:ANDROID_NDK_HOME$env:JAVA_HOME" -notmatch "${absent}:|`"") "left: $env:ANDROID_HOME, $env:ANDROID_NDK_HOME, $env:JAVA_HOME"
+    # Quotes around a good path are a common slip on Windows. They do not make it wrong.
+    $env:GRADLE_USER_HOME = "`"$root`""
+    $plain, $env:AU_TARGET_DIR = $env:CARGO_TARGET_DIR, "`"$env:CARGO_TARGET_DIR`""
+    & ./tools/enter.ps1 3>&1 | Out-Null
+    Assert ($env:CARGO_TARGET_DIR -eq $plain) "target is $env:CARGO_TARGET_DIR"
+}
+$cases.finds_the_newest_complete_ndk = {
+    & ./tools/enter.ps1 | Out-Null
+    $sdk = "$env:CARGO_TARGET_DIR\enter-sdk[1]-$PID"
+    foreach ($folder in 'ndk\9.0.1', 'ndk\28.0.1', 'ndk\99.0.0') { [IO.Directory]::CreateDirectory("$sdk\$folder") | Out-Null }
+    try {
+        foreach ($version in '9.0.1', '28.0.1') { [IO.File]::WriteAllText("$sdk\ndk\$version\source.properties", '') }
+        $env:ANDROID_HOME, $env:ANDROID_NDK_HOME = $sdk, $null
+        & ./tools/enter.ps1 | Out-Null
+        Assert ($env:ANDROID_NDK_HOME -eq "$sdk\ndk\28.0.1") "NDK is $env:ANDROID_NDK_HOME"
+    } finally { Remove-Item -Recurse -Force -LiteralPath $sdk }
 }
 $cases.warns_when_a_drive_is_nearly_full = {
     $env:AU_MIN_FREE_GB = '1000000'
@@ -165,14 +188,14 @@ $cases.sh_works_on_linux = {
     Assert ("$said" -match '/au-target,1,0$') "said: $said"
     $said = & $bash -c 'uname() { echo Linux; }; AU_TARGET_DIR=out-$$ JAVA_HOME=/nowhere; . tools/enter.sh 2>&1 >/dev/null; echo $CARGO_TARGET_DIR; rmdir out-$$'
     Assert ("$said" -match "JAVA_HOME is '/nowhere'.* /.+/out-\d+$") "own settings: $said"
-    $said = & $bash -c 'uname() { echo Linux; }; o=out-$$; mkdir -p $o/platform-tools $o/ndk/9.1.2 $o/ndk/28.0.1 $o/ndk/99.0.0 $o/ndk/old; touch $o/ndk/9.1.2/source.properties $o/ndk/28.0.1/source.properties; AU_TARGET_DIR=$o ANDROID_HOME=$PWD/$o ANDROID_NDK_HOME=/nowhere; . tools/enter.sh 2>&1 >/dev/null; echo $ANDROID_NDK_HOME; rm -r $o'
+    $said = & $bash -c 'uname() { echo Linux; }; o=out-$$; mkdir -p $o/ndk/9.1.2 $o/ndk/28.0.1 $o/ndk/99.0.0 $o/ndk/old; touch $o/ndk/9.1.2/source.properties $o/ndk/28.0.1/source.properties; AU_TARGET_DIR=$o ANDROID_HOME=$PWD/$o ANDROID_NDK_HOME=/nowhere; . tools/enter.sh 2>&1 >/dev/null; echo $ANDROID_NDK_HOME; rm -r $o'
     Assert ("$said" -match "ANDROID_NDK_HOME is '/nowhere'.* /.+/ndk/28\.0\.1$") "newest NDK: $said"
     # Every folder pretends to be on a drive of its own with 3 GB free. One does not exist yet, so the folder above it counts.
     $said = & $bash -c 'uname() { echo Linux; }; df() { echo; echo disk 1 1 3145728 1% /mnt/My ${2##*/}; }; GRADLE_USER_HOME=$PWD/plan/not/yet; . tools/enter.sh 2>&1 >/dev/null'
     Assert ("$said" -match '3 GB free on /mnt/My au-target' -and "$said" -match '3 GB free on /mnt/My plan') "full drives: $said"
     # Build scripts are often strict, and CDPATH makes cd talk.
-    $said = & $bash -c 'set -euo pipefail; uname() { echo Linux; }; unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME JAVA_HOME; export CDPATH=/ HOME=$PWD/plan CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}; . tools/enter.sh >/dev/null; echo $CARGO_TARGET_DIR done' 2>&1
-    Assert ("$said" -match '^/[^ ]+/au-target done$') "strict shell: $said"
+    $said = & $bash -c 'set -euo pipefail; uname() { echo Linux; }; unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME JAVA_HOME; export CDPATH=/ HOME=$PWD/plan IFS=$''\n\t''; cargo() { echo trunk v0.22.3:; echo wasm-pack v0.15.2:; echo cargo-deny v0.22.3:; echo cargo-sweep v0.8.0:; echo cargo-ndk v4.1.2:; }; . tools/enter.sh' 2>&1
+    Assert (@($said).Count -eq 1 -and "$said" -match '^Aurestia builds into /.+/au-target \(\d+ GB free\)\.$') "strict shell: $said"
     $said = & $bash -c '. tools/enter.sh 2>&1 || echo code $?'
     Assert ("$said" -match 'enter\.ps1.*code 1') "on Windows it said: $said"
 }

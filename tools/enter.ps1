@@ -23,22 +23,27 @@ function Invoke-Quietly([scriptblock]$Command) { $ErrorActionPreference = 'Conti
 $warnings = @()
 function Add-Warning([string]$Text) { $script:warnings += $Text; if (!$Json) { Write-Warning $Text } }
 
-# Unlike Test-Path and Join-Path, this also answers for absent drives and stray quotes.
+# The user's own setting. Quotes around a path are a common slip and mean nothing.
+function Get-Setting([string]$Name) { "$([Environment]::GetEnvironmentVariable($Name))".Trim(' "') }
+
+# Unlike Test-Path and Join-Path, this also answers for absent drives.
 function Test-Any([string]$Path) { [IO.File]::Exists($Path) -or [IO.Directory]::Exists($Path) }
 
 # The user's own folder, else the first default that exists, else nothing. Only Android builds need these, so a stale
 # setting is worth a warning and no more.
-function Find-Folder([string]$Setting, [string]$Probe, [string[]]$Defaults) {
-    $own = [Environment]::GetEnvironmentVariable($Setting)
-    if ($own -and !(Test-Any "$own\$Probe")) { Add-Warning "$Setting is '$own', but there is no $Probe in it. Looking elsewhere." }
-    @($own) + $Defaults | Where-Object { $_ -and (Test-Any "$_\$Probe") } | Select-Object -First 1
+function Find-Folder([string]$Setting, [string[]]$Probes, [string[]]$Defaults) {
+    $own = Get-Setting $Setting
+    $fits = { param($folder) $folder -and ($Probes | Where-Object { Test-Any "$folder\$_" }) }
+    if ($own -and !(& $fits $own)) { Add-Warning "$Setting is '$own', but there is no $($Probes[0]) in it. Looking elsewhere." }
+    @($own) + $Defaults | Where-Object { & $fits $_ } | Select-Object -First 1
 }
 
 # ---- where build output goes: one folder for every worktree --------------------------------------
 $root = Split-Path -Parent $PSScriptRoot
 $common = Invoke-Quietly { git -C $root rev-parse --path-format=absolute --git-common-dir }
 $main = if ($common) { Split-Path -Parent $common } else { $root }
-$target = if ($env:AU_TARGET_DIR) { $env:AU_TARGET_DIR } else { Join-Path (Split-Path -Parent $main) 'au-target' }
+$target = Get-Setting 'AU_TARGET_DIR'
+if (!$target) { $target = Join-Path (Split-Path -Parent $main) 'au-target' }
 $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(($target -replace '^\\\\[?.]\\(?=[a-z]:)'))
 $onSystemDrive = { param($path) [IO.Path]::GetPathRoot($path).TrimEnd('\', '/') -eq $env:SystemDrive }
 if ((& $onSystemDrive $target) -and !(& $onSystemDrive $main)) {
@@ -49,17 +54,20 @@ if ((& $onSystemDrive $target) -and !(& $onSystemDrive $main)) {
 function Test-VisualStudio {
     if (!$env:VCToolsInstallDir) { return $false }
     foreach ($file in 'kernel32.lib', 'ucrt.lib', 'msvcrt.lib', 'windows.h', 'stdio.h', 'vcruntime.h') {
-        $folders = if ($file -like '*.lib') { "$env:LIB".Split(';') -match '\\x64\\?$' } else { "$env:INCLUDE".Split(';') }
-        if (!($folders | Where-Object { [IO.File]::Exists("$_\$file") })) { return $false }
+        $isLibrary = $file -like '*.lib'
+        $folders = $(if ($isLibrary) { "$env:LIB" } else { "$env:INCLUDE" }).Split(';')
+        $first = $folders | Where-Object { [IO.File]::Exists("$_\$file") } | Select-Object -First 1      # the one the linker takes
+        if (!$first -or ($isLibrary -and $first -notmatch '\\x64\\?$')) { return $false }
     }
     $true
 }
 function Import-VisualStudio {
-    if ($env:AU_VCVARS -and !(Test-Any $env:AU_VCVARS)) { throw "AU_VCVARS is '$env:AU_VCVARS', but there is no such file." }
+    $own = Get-Setting 'AU_VCVARS'
+    if ($own -and !(Test-Any $own)) { throw "AU_VCVARS is '$own', but there is no such file." }
     if ($env:VSCMD_ARG_TGT_ARCH -notin $null, '', 'x64') {
         $env:INCLUDE = $env:LIB = $env:LIBPATH = $null      # "Developer PowerShell for VS" is for 32-bit programs unless told otherwise
     } elseif (Test-VisualStudio) { return }
-    $scripts = @($env:AU_VCVARS)
+    $scripts = @($own)
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
     if (Test-Any $vswhere) {
         $scripts += Invoke-Quietly { & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath } |
@@ -96,9 +104,9 @@ if ($link -notmatch '\\VC\\Tools\\MSVC\\') { throw "The linker on PATH is '$link
 if (!(Get-Command cargo -ErrorAction SilentlyContinue)) { throw 'cargo is not on PATH. Install Rust from https://rustup.rs' }
 
 # ---- Android, when it is there -----------------------------------------------------------------------
-$android = Find-Folder 'ANDROID_HOME' 'platform-tools' @($env:ANDROID_SDK_ROOT, 'E:\Android\Sdk', "$env:LOCALAPPDATA\Android\Sdk")
+$android = Find-Folder 'ANDROID_HOME' 'platform-tools', 'ndk', 'cmdline-tools' @($env:ANDROID_SDK_ROOT, 'E:\Android\Sdk', "$env:LOCALAPPDATA\Android\Sdk")
 $ndks = if ($android) {
-    Get-ChildItem -Directory "$android\ndk" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+(\.\d+){1,3}$' } |
+    Get-ChildItem -Directory -LiteralPath "$android\ndk" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+(\.\d+){1,3}$' } |
         Sort-Object { [version]$_.Name } -Descending | ForEach-Object FullName
 }
 $ndk = Find-Folder 'ANDROID_NDK_HOME' 'source.properties' $ndks
@@ -122,7 +130,7 @@ function Install-Part([string]$What, [scriptblock]$Command) {
     if ($LASTEXITCODE) { throw "Installing $What failed with code $LASTEXITCODE. The reason is above." }
 }
 if ($Tools) {
-    $build = "$target\helper-build-$PID"      # its own folder: the clean-up must not touch another installation
+    $build = "$target\helper-build-$([guid]::NewGuid().ToString('N'))"      # its own folder: the clean-up must not touch another installation
     Push-Location $root
     try {
         Install-Part 'the Rust toolchain' { rustup toolchain install }      # what rust-toolchain.toml asks for
@@ -131,7 +139,7 @@ if ($Tools) {
         }
     } finally {
         Pop-Location
-        if (Test-Any $build) { Remove-Item -Recurse -Force $build }
+        if (Test-Any $build) { Remove-Item -Recurse -Force -LiteralPath $build }
     }
 }
 $missing = @(Get-MissingTools)
@@ -140,8 +148,8 @@ $missing = @(Get-MissingTools)
 $limit = if ($env:AU_MIN_FREE_GB) { [double]$env:AU_MIN_FREE_GB } else { 5 }
 $folders = [ordered]@{
     'the build output' = $target
-    "Cargo's downloads" = $(if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' })
-    "Gradle's downloads" = $(if ($env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME } else { Join-Path $HOME '.gradle' })
+    "Cargo's downloads" = $(if ($own = Get-Setting 'CARGO_HOME') { $own } else { Join-Path $HOME '.cargo' })
+    "Gradle's downloads" = $(if ($own = Get-Setting 'GRADLE_USER_HOME') { $own } else { Join-Path $HOME '.gradle' })
 }
 $free = @{}
 foreach ($drive in $folders.Values | ForEach-Object { [IO.Path]::GetPathRoot($_) } | Where-Object { $_ -match '^[a-z]:' } | Sort-Object -Unique) {

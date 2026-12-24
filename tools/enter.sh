@@ -19,12 +19,14 @@ _au_missing() { # wanted, but not installed in exactly this version
   done
 }
 
-_au_find() { # name and value of a setting, a file its folder must have, then defaults: the first folder that fits
-  local name="$1" own="$2" probe="$3" dir
+_au_find() { # name and value of a setting, what its folder must have (one of these), then defaults: the first folder that fits
+  local name="$1" own="$2" probes="$3" dir probe
   shift 3
-  if [ -n "$own" ] && [ ! -e "$own/$probe" ]; then echo "Warning: $name is '$own', but there is no $probe in it. Looking elsewhere." >&2; fi
   for dir in "$own" "$@"; do
-    if [ -n "$dir" ] && [ -e "$dir/$probe" ]; then echo "$dir"; return 0; fi
+    for probe in $(echo "$probes"); do
+      if [ -n "$dir" ] && [ -e "$dir/$probe" ]; then echo "$dir"; return 0; fi
+    done
+    if [ -n "$dir" ] && [ "$dir" = "$own" ]; then echo "Warning: $name is '$own', but there is no ${probes%% *} in it. Looking elsewhere." >&2; fi
   done
 }
 
@@ -40,6 +42,8 @@ _au_set() { if [ -n "$2" ]; then export "$1=$2"; else unset "$1"; fi; }
 
 _au_enter() {
   local jobs=4 tools='' arg common main dir free tool missing build
+  local IFS=' 
+' # strict scripts often change it, and the lists below need both
   for arg in "$@"; do
     case "$arg" in
       --low-memory) jobs=1 ;;
@@ -59,7 +63,7 @@ _au_enter() {
   export CARGO_TARGET_DIR="$dir"
   export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS="$jobs"
 
-  export ANDROID_HOME="$(_au_find ANDROID_HOME "${ANDROID_HOME:-}" platform-tools "${ANDROID_SDK_ROOT:-}" "$HOME/Android/Sdk" "$HOME/Library/Android/sdk")"
+  export ANDROID_HOME="$(_au_find ANDROID_HOME "${ANDROID_HOME:-}" "platform-tools ndk cmdline-tools" "${ANDROID_SDK_ROOT:-}" "$HOME/Android/Sdk" "$HOME/Library/Android/sdk")"
   _au_set ANDROID_NDK_HOME "$(_au_find ANDROID_NDK_HOME "${ANDROID_NDK_HOME:-}" source.properties "$(_au_ndk)")"
   _au_set ANDROID_HOME "$ANDROID_HOME"
   _au_set JAVA_HOME "$(_au_find JAVA_HOME "${JAVA_HOME:-}" bin/java "/Applications/Android Studio.app/Contents/jbr/Contents/Home" /opt/android-studio/jbr "$HOME/android-studio/jbr")"
