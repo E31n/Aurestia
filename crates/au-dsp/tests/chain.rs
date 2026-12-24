@@ -118,7 +118,7 @@ fn flat_settings_change_nothing() {
         ..DspSettings::default()
     };
     let mut chain = Chain::new(&dsp, RATE, 2);
-    let input: Vec<f32> = (0..4096)
+    let input: Vec<f32> = (0..4096_usize)
         .map(|index| {
             let frame = index / 2;
             let phase = std::f32::consts::TAU * 440.0 * frame as f32 / RATE as f32;
