@@ -15,7 +15,7 @@ generator	return (function*(){}).constructor("yield 42")()
 asyncgen	return (async function*(){}).constructor("yield 42")()
 import	return import("spk03-nonexistent")
 jobs	function repeat(){Promise.resolve().then(repeat)} repeat()
-ambient	return [typeof document,typeof window,typeof fetch,typeof setTimeout,typeof process,typeof require]
+ambient	return [typeof document,typeof window,typeof fetch,typeof setTimeout,typeof process,typeof require,typeof WebAssembly,typeof SharedArrayBuffer,typeof Reflect]
 regex	return /(a+)+$/.test("a".repeat(36)+"!")
 sort	return [2,1].sort(()=>{while(true){}})
 getter	return {kind:"text", get value(){while(true){}}}
@@ -36,3 +36,9 @@ frames257	function dive(n){return n>1?dive(n-1):true} return dive(255)
 depth256	function dive(n){return n>1?dive(n-1):true} return dive(256)
 depth257	function dive(n){return n>1?dive(n-1):true} return dive(257)
 next	contract
+topLoop	while(true){} export default {render(){}}
+topAwait	const n = await Promise.resolve(42); export default {render(){if(n!==42) throw 0}}
+topJobs	function repeat(){Promise.resolve().then(repeat)} repeat(); export default {render(){}}
+topEval	let result; try { result=eval("42")===42?"exposed":"invalid" } catch(e) { if(!(e instanceof TypeError)) throw e; result="denied" } export default {render(){return result}}
+badModule	export default {render( }
+staticImport	import "spk03-nonexistent"; export default {render(){}}

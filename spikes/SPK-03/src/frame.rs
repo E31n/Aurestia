@@ -20,6 +20,7 @@ pub fn check(case: &str, result: &str) -> u32 {
     match result {
         "returned" => return RETURNED,
         "denied" => return DENIED,
+        "exposed" => return EXPOSED,
         "rejected" => return REJECTED,
         _ => {}
     }

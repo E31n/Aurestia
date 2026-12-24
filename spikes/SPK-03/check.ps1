@@ -8,12 +8,14 @@ function Assert-SpikeResults([string[]]$Lines, [switch]$Counters) {
         next='rendered'; getter='rejected'; cycle='rejected'; deep='cut'; wide='cut'; text='cut'
         eval='denied'; function='denied'; constructor='denied'; async='denied'; generator='denied'
         asyncgen='denied'; import='denied'; ambient='denied'; regex='interrupted'; jobs='interrupted'
+        topEval='denied'; topAwait='returned'; topJobs='interrupted'; badModule='module-error'; staticImport='module-error'
     }
     if ($Counters) {
+        $expected['topLoop'] = 'loop-cap'
         $expected['loops200000'] = $expected['frames256'] = 'returned'
         foreach ($case in 'loops200001','split','mixed','resumed') { $expected[$case] = 'loop-cap' }
         foreach ($case in 'frames257','recurse','catchStack') { $expected[$case] = 'depth-cap' }
-    }
+    } else { $expected['topLoop'] = 'interrupted' }
     foreach ($case in $expected.Keys) {
         if ($rows[$case].result -ne $expected[$case]) {
             throw "Expected $case to give $($expected[$case]), got $($rows[$case].result)"

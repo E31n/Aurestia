@@ -24,11 +24,11 @@ fn worker() -> io::Result<()> {
     let index = index.parse::<u32>().map_err(|_| error())?;
     let engine = match mode {
         "boa" | "count" | "job" | "convert" => 0,
-        "quickjs" => 1,
+        "quickjs" | "raw" | "quota" => 1,
         "guest" => 2,
         _ => return Err(error()),
     };
-    if !spk_open(engine, index, (mode == "convert") as u32) {
+    if !spk_open(engine, index, matches!(mode, "convert" | "raw") as u32) {
         return Err(io::Error::other("engine initialization failed"));
     }
     let sample = PROBES
@@ -49,7 +49,15 @@ fn worker() -> io::Result<()> {
     let repeat = if sample { 220 } else { 1 };
     for i in 0..repeat {
         let start = Clock::now_us();
-        status = spk_step();
+        status = if mode == "quota" {
+            if quota::verify_boundary() {
+                status::RETURNED
+            } else {
+                status::INVALID
+            }
+        } else {
+            spk_step()
+        };
         elapsed[i % 200] = Clock::now_us() - start;
         if sample && status != status::RENDERED {
             let failed = elapsed[i % 200];
@@ -260,6 +268,7 @@ pub fn run() -> io::Result<()> {
         return Runtime::run_worker();
     }
     let mut modes = Vec::new();
+    let mut only = None;
     match args.as_slice() {
         [] => {
             if cfg!(feature = "boa") {
@@ -270,6 +279,16 @@ pub fn run() -> io::Result<()> {
             }
         }
         [key] if key == "--guest" && cfg!(feature = "guest") => modes.push(("guest", None)),
+        [key, mode, case] if key == "--case" => {
+            if !PROBES
+                .lines()
+                .any(|s| s.split_once('\t').is_some_and(|(name, _)| name == case))
+            {
+                return Err(error());
+            }
+            only = Some(case.as_str());
+            modes.push((mode.as_str(), None));
+        }
         [key, mode, file] if key == "--node" && matches!(mode.as_str(), "boa" | "quickjs") => {
             modes.push((mode.as_str(), Some(file.as_str())));
             if mode == "boa" {
@@ -288,6 +307,9 @@ pub fn run() -> io::Result<()> {
     for (mode, module) in modes {
         for (index, line) in PROBES.lines().enumerate() {
             let (case, _) = line.split_once('\t').ok_or_else(error)?;
+            if only.is_some_and(|wanted| wanted != case) {
+                continue;
+            }
             match mode {
                 "count" | "job" if !matches!(case, "bomb" | "dense" | "string") => continue,
                 "convert" if case != "aggregate" => continue,

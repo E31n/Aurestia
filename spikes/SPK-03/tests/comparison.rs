@@ -36,7 +36,8 @@ fn compare_in_guarded_children() {
                 assert_eq!(cells[9], "0", "{row}");
             }
             match case {
-                "eval" | "function" | "constructor" | "async" | "generator" | "asyncgen" | "import" | "ambient" => {
+                "eval" | "function" | "constructor" | "async" | "generator" | "asyncgen" | "import" | "ambient"
+                | "topEval" => {
                     assert_eq!(outcome, "denied", "{row}");
                     assert_eq!(alive, "alive", "{row}");
                 }
@@ -50,6 +51,9 @@ fn compare_in_guarded_children() {
                     assert_eq!(outcome, "exception", "{row}");
                     assert_eq!(alive, "alive", "{row}");
                 }
+                "badModule" | "staticImport" => assert_eq!(outcome, "module-error", "{row}"),
+                "topAwait" => assert_eq!(outcome, "returned", "{row}"),
+                "topLoop" | "topJobs" if engine == "quickjs" => assert_eq!(outcome, "interrupted", "{row}"),
                 "under" => assert_eq!(outcome, "returned", "{row}"),
                 "buffer" => assert_eq!(outcome, "exception", "{row}"),
                 "over" if engine == "quickjs" => assert_eq!(outcome, "exception", "{row}"),

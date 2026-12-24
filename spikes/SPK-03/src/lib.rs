@@ -50,25 +50,27 @@ thread_local! {
 
 fn load(engine: u32, index: u32, diagnostic: bool) -> Option<Trial> {
     let (case, body) = PROBES.lines().nth(index as usize)?.split_once('\t')?;
-    let widget = if case == "next" {
-        // The only module in the fixed corpus. WGT-02 must use the real module parser.
-        include_str!("../next.js").strip_prefix("export default ")?.to_owned()
-    } else {
-        format!("{{render(ctx){{{body}}}}}")
+    let widget = match case {
+        "next" => include_str!("../next.js").to_owned(),
+        "badModule" | "staticImport" => body.to_owned(),
+        s if s.starts_with("top") => body.to_owned(),
+        _ => format!("export default {{render(ctx){{{body}}}}}"),
     };
-    let source = include_str!("../probe.js")
-        .replace("__CASE__", case)
-        .replace("__WIDGET__", &widget);
+    let source = include_str!("../probe.js").replace("__CASE__", case);
+    let _ = (&source, &widget, diagnostic);
     let backend: Option<Box<dyn Backend>> = match engine {
         #[cfg(feature = "boa")]
-        0 => Some(Box::new(boa::Boa::new(&source, diagnostic && case == "aggregate")?)),
+        0 => Some(Box::new(boa::Boa::new(
+            &source,
+            widget,
+            diagnostic && case == "aggregate",
+        )?)),
         #[cfg(feature = "quickjs")]
-        1 => Some(Box::new(quick::Quick::new(&source)?)),
+        1 => Some(Box::new(quick::Quick::new(&source, widget, !diagnostic)?)),
         #[cfg(all(feature = "guest", not(target_arch = "wasm32")))]
         2 => Some(Box::new(guest::Guest::new(index)?)),
         _ => None,
     };
-    let _ = (source, diagnostic);
     Some(Trial { case, engine: backend? })
 }
 

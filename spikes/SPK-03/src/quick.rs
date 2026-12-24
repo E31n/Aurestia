@@ -1,17 +1,20 @@
 use std::{cell::Cell, rc::Rc};
 
-use rquickjs::{Context, Function, Runtime as Vm};
+use rquickjs::{Context, Ctx, Function, Module, Object, Persistent, Runtime as Vm};
 
 use crate::{Backend, Runtime, frame, status};
 
 pub struct Quick {
+    // Drop the rooted export before its runtime.
+    widget: Option<Persistent<Object<'static>>>,
+    module: Option<String>,
     context: Context,
     deadline: Rc<Cell<u64>>,
     interrupted: Rc<Cell<bool>>,
 }
 
 impl Quick {
-    pub fn new(source: &str) -> Option<Self> {
+    pub fn new(harness: &str, module: String, harden: bool) -> Option<Self> {
         let vm = Vm::new().ok()?;
         vm.set_memory_limit(16 << 20);
         // The default can exceed the entire wasm shadow stack.
@@ -22,7 +25,17 @@ impl Quick {
         };
         vm.set_max_stack_size(stack);
         let context = Context::full(&vm).ok()?;
-        let deadline = Rc::new(Cell::new(u64::MAX));
+        // Only trusted setup runs before "ready". The negative control skips
+        // just this hardening step and exercises the identical fixture.
+        context
+            .with(|ctx| {
+                if harden {
+                    ctx.eval::<(), _>(include_str!("../harden.js"))?;
+                }
+                ctx.eval::<(), _>(harness)
+            })
+            .ok()?;
+        let deadline = Rc::new(Cell::new(0));
         let interrupted = Rc::new(Cell::new(false));
         let end = deadline.clone();
         let tripped = interrupted.clone();
@@ -32,8 +45,9 @@ impl Quick {
             }
             tripped.get()
         })));
-        context.with(|ctx| ctx.eval::<(), _>(source)).ok()?;
         Some(Self {
+            widget: None,
+            module: Some(module),
             context,
             deadline,
             interrupted,
@@ -53,14 +67,13 @@ impl Backend for Quick {
         let result = self.context.with(|ctx| {
             #[cfg(spk_meter)]
             {
-                metered(ctx, case)
+                metered(&ctx, || invoke(&ctx, case, self.module.take(), &mut self.widget))
             }
             #[cfg(not(spk_meter))]
             {
-                invoke(ctx, case)
+                invoke(&ctx, case, self.module.take(), &mut self.widget)
             }
         });
-        self.deadline.set(u64::MAX);
         if self.interrupted.get() {
             return status::INTERRUPTED;
         }
@@ -69,13 +82,14 @@ impl Backend for Quick {
 
     fn ping(&mut self) -> bool {
         self.interrupted.set(false);
+        self.deadline.set(Runtime::now_us() + 8_000);
         self.context
             .with(|ctx| ctx.eval::<i32, _>("6*7").is_ok_and(|n| n == 42))
     }
 }
 
 #[cfg(spk_meter)]
-fn metered(ctx: rquickjs::Ctx<'_>, case: &str) -> u32 {
+fn metered(ctx: &Ctx<'_>, call: impl FnOnce() -> u32) -> u32 {
     use rquickjs::qjs::JSContext;
     unsafe extern "C" {
         fn spk_begin(ctx: *mut JSContext);
@@ -85,7 +99,7 @@ fn metered(ctx: rquickjs::Ctx<'_>, case: &str) -> u32 {
     // SAFETY: counters.ps1 adds these functions to this build only. Context::with
     // keeps the context live and the runtime locked for the entire call.
     unsafe { spk_begin(ptr) };
-    let code = invoke(ctx, case);
+    let code = call();
     // SAFETY: still within the same Context::with, after pending jobs have run.
     match unsafe { spk_end(ptr) } {
         0 => code,
@@ -96,13 +110,34 @@ fn metered(ctx: rquickjs::Ctx<'_>, case: &str) -> u32 {
     }
 }
 
-fn invoke(ctx: rquickjs::Ctx<'_>, case: &str) -> u32 {
+fn load(ctx: &Ctx<'_>, source: String) -> rquickjs::Result<Persistent<Object<'static>>> {
+    let (module, promise) = Module::declare(ctx.clone(), "main.js", source)?.eval()?;
+    promise.finish::<()>()?;
+    Ok(Persistent::save(ctx, module.get::<_, Object>("default")?))
+}
+
+fn invoke(ctx: &Ctx<'_>, case: &str, source: Option<String>, widget: &mut Option<Persistent<Object<'static>>>) -> u32 {
+    if let Some(source) = source {
+        match load(ctx, source) {
+            Ok(export) if ctx.drain_jobs().is_ok() => *widget = Some(export),
+            Ok(_) => return status::MODULE_ERROR,
+            Err(e) => {
+                if e.is_exception() {
+                    drop(ctx.catch());
+                }
+                return status::MODULE_ERROR;
+            }
+        }
+    }
+    let Some(export) = widget.clone() else {
+        return status::INVALID;
+    };
     let Ok(function) = ctx.globals().get::<_, Function>("invoke") else {
         return status::INVALID;
     };
-    match function.call::<_, String>(()) {
+    match function.call::<_, String>((export,)) {
         Ok(s) => {
-            if matches!(case, "import" | "jobs" | "resumed") && ctx.drain_jobs().is_err() {
+            if ctx.drain_jobs().is_err() {
                 return status::EXCEPTION;
             }
             if case == "import" {

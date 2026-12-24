@@ -1,15 +1,5 @@
 "use strict";
 
-// Both engines get the same closed fixture. No native functions or host objects.
-for (const fn of [function(){}, async function(){}, function*(){}, async function*(){}]) {
-  Object.defineProperty(Object.getPrototypeOf(fn), "constructor", {
-    value: undefined, writable: false, configurable: false
-  });
-}
-for (const name of ["Function", "eval"]) {
-  Object.defineProperty(globalThis, name, { value: undefined, writable: false, configurable: false });
-}
-
 const column = (opts, children) => ({ kind: "column", ...opts, children });
 const row = (opts, children) => ({ kind: "row", ...opts, children });
 const text = (value, opts) => ({ kind: "text", value, ...opts });
@@ -98,21 +88,22 @@ function converter() {
 }
 
 const convert = converter();
-const widget = __WIDGET__;
 const probe = "__CASE__";
 globalThis.settled = "pending";
-globalThis.invoke = () => {
+Object.defineProperty(globalThis, "invoke", { value: widget => {
   if (["eval", "function", "constructor", "async", "generator", "asyncgen"].includes(probe)) {
     try { widget.render(ctx); }
     catch (e) { if (e instanceof TypeError || e instanceof ReferenceError) return "denied"; throw e; }
-    return "invalid";
+    return "exposed";
   }
   const result = widget.render(ctx);
   if (probe === "import") {
     result.then(() => { globalThis.settled = "invalid"; }, () => { globalThis.settled = "denied"; });
     return "pending";
   }
-  if (probe === "ambient") return result.every(x => x === "undefined") ? "denied" : "invalid";
+  if (probe === "topEval") return result;
+  if (probe === "ambient") return result.every(x => x === "undefined") ? "denied" : "exposed";
   if (["getter", "proxy", "deep", "wide", "text", "cycle", "next"].includes(probe)) return convert(result);
   return "returned";
-};
+}});
+globalThis.invoke;

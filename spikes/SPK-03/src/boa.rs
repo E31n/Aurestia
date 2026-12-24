@@ -1,7 +1,8 @@
 use std::rc::Rc;
 
 use boa_engine::{
-    Context, JsNativeError, JsResult, JsString, JsValue, Source,
+    Context, JsNativeError, JsResult, JsString, JsValue, Module, Source,
+    builtins::promise::PromiseState,
     context::{ContextBuilder, HostHooks},
     error::EngineError,
     js_string,
@@ -34,11 +35,13 @@ impl HostHooks for Hooks {
 pub struct Boa {
     context: Context,
     invoke: JsObject,
+    module: Option<String>,
+    widget: Option<JsValue>,
     diagnostic: bool,
 }
 
 impl Boa {
-    pub fn new(source: &str, diagnostic: bool) -> Option<Self> {
+    pub fn new(harness: &str, module: String, diagnostic: bool) -> Option<Self> {
         let mut context = ContextBuilder::new()
             .host_hooks(Rc::new(Hooks))
             .module_loader(Rc::new(IdleModuleLoader))
@@ -48,28 +51,51 @@ impl Boa {
         limits.set_loop_iteration_limit(200_000);
         limits.set_recursion_limit(256);
         limits.set_stack_size_limit(16_384);
-        let invoke = context.eval(Source::from_bytes(source)).ok()?.as_callable()?;
+        context.eval(Source::from_bytes(include_str!("../harden.js"))).ok()?;
+        let invoke = context.eval(Source::from_bytes(harness)).ok()?.as_callable()?;
         Some(Self {
             context,
             invoke,
+            module: Some(module),
+            widget: None,
             diagnostic,
         })
+    }
+
+    fn load(&mut self, source: &str) -> JsResult<bool> {
+        let ctx = &mut self.context;
+        let module = Module::parse(Source::from_bytes(source), None, ctx)?;
+        let promise = module.load_link_evaluate(ctx);
+        ctx.run_jobs()?;
+        if !matches!(promise.state(), PromiseState::Fulfilled(_)) {
+            return Ok(false);
+        }
+        self.widget = Some(module.namespace(ctx).get(js_string!("default"), ctx)?);
+        Ok(true)
     }
 }
 
 impl Backend for Boa {
     fn step(&mut self, case: &str) -> u32 {
+        if let Some(source) = self.module.take() {
+            match self.load(&source) {
+                Ok(true) => {}
+                Err(e) if matches!(e.as_engine(), Some(EngineError::RuntimeLimit(_))) => return status::LIMIT,
+                _ => return status::MODULE_ERROR,
+            }
+        }
         let ctx = &mut self.context;
-        let value = self.invoke.call(&JsValue::undefined(), &[], ctx).and_then(|value| {
-            if matches!(case, "import" | "jobs" | "resumed") {
+        let value = self
+            .invoke
+            .call(&JsValue::undefined(), self.widget.as_slice(), ctx)
+            .and_then(|value| {
                 ctx.run_jobs()?;
-            }
-            if case == "import" {
-                ctx.global_object().get(js_string!("settled"), ctx)
-            } else {
-                Ok(value)
-            }
-        });
+                if case == "import" {
+                    ctx.global_object().get(js_string!("settled"), ctx)
+                } else {
+                    Ok(value)
+                }
+            });
         match value {
             Ok(v) => v
                 .as_string()
