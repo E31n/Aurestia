@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 
-use au_contracts::home::{EditError, EditOp, HomeDoc, Layout, LayoutKind, Point, Rect, Size, Tile, TileMove};
+use au_contracts::home::{EditError, EditOp, HomeDoc, Layout, LayoutKind, Point, Rect, Size, Tile};
 
 use crate::doc::{canvas, validate};
 
@@ -94,7 +94,7 @@ fn layout_mut(doc: &mut HomeDoc, kind: LayoutKind) -> &mut Layout {
 }
 
 /// Undo and redo for one lobby. Keeps the last 100 changes; a drag is one change.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct History {
     current: HomeDoc,
     undo: VecDeque<HomeDoc>,
@@ -200,19 +200,6 @@ impl History {
     fn cancel_drag(&mut self) {
         self.drag = 0;
         self.drag_recorded = false;
-    }
-}
-
-impl Default for History {
-    fn default() -> Self {
-        Self {
-            current: HomeDoc::default(),
-            undo: VecDeque::new(),
-            redo: Vec::new(),
-            drag: 0,
-            drag_recorded: false,
-            started: false,
-        }
     }
 }
 
