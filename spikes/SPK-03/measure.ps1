@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 & ./tools/enter.ps1 -LowMemory
 . "$PSScriptRoot/check.ps1"
 . "$PSScriptRoot/counters.ps1"
+$previous = [Environment]::GetEnvironmentVariables()
 $manifest = Join-Path $PSScriptRoot 'Cargo.toml'
 $projects = Split-Path -Parent $env:CARGO_TARGET_DIR
 $scratchRoot = Join-Path $projects 'au-tmp'
@@ -30,6 +31,13 @@ function Build-SpikeModule([string]$Engine, [string]$Target, [string]$Output) {
     Invoke-SpikeCargo @options
     $file = Join-Path (Join-Path $env:CARGO_TARGET_DIR $Target) "release/$Output"
     (Get-Item -LiteralPath $file).Length
+}
+
+function Build-SpikeRunner([string]$Engine, [string]$Output) {
+    $options = @('build', '--bin', 'spk03-run', '--release', '--locked', '--manifest-path', $manifest)
+    if ($Engine) { $options += @('--no-default-features', '--features', $Engine) }
+    Invoke-SpikeCargo @options
+    Copy-Item -LiteralPath "$env:CARGO_TARGET_DIR/release/spk03-run.exe" -Destination $Output
 }
 
 try {
@@ -79,32 +87,18 @@ try {
         [pscustomobject]@{ Engine = $mode; Windows = $windows; Android = $android; RawWasm = $raw; Web = $web; Glue = $glue }
     }
     $sizes | Format-Table -AutoSize | Out-String
-    $results = Invoke-SpikeCargo run --release --locked --manifest-path $manifest
-    $results
-    Assert-SpikeResults $results
-    $runner = "$env:CARGO_TARGET_DIR/release/spk03-run.exe"
-    Write-Output 'Node / Boa'
-    & $runner --node boa "$scratch/boa.mjs"
-    if ($LASTEXITCODE) { throw 'Node / Boa failed' }
-    Write-Output 'Node / QuickJS'
-    $results = & $runner --node quickjs $env:SPK03_GUEST
-    if ($LASTEXITCODE) { throw 'Node / QuickJS failed' }
-    $results
-    Assert-SpikeResults $results
-    Write-Output 'Windows / Wasmi with the same QuickJS module'
-    Invoke-SpikeCargo run --release --locked --manifest-path $manifest --no-default-features --features guest '--' --guest
+    # Each variant reuses the same Cargo output names. Stage all builds before
+    # timing so no compiler or linker from this script runs between measurements.
+    Build-SpikeRunner '' "$scratch/native.exe"
+    Build-SpikeRunner guest "$scratch/guest.exe"
 
     if ($HeapControl) {
         # Same engine quota, looser linear memory. This should expose undercounting.
         $flags = $env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS
         $env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS = $flags.Replace('16777216', '33554432')
-        Write-Output 'Node / QuickJS with 32 MiB control module'
+        Write-Output 'Control module bytes'
         Build-SpikeModule quickjs $wasmTarget 'spk03.wasm'
-        $results = & $runner --node quickjs $wasm
-        if ($LASTEXITCODE) { throw 'Heap control failed' }
-        $results
-        $control = $results | ConvertFrom-Csv -Delimiter "`t" | Where-Object case -eq over
-        if ($control.result -ne 'returned') { throw 'Recheck wasm memory accounting' }
+        Copy-Item -LiteralPath $wasm -Destination "$scratch/control.wasm"
         $env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS = $flags
     }
 
@@ -118,17 +112,58 @@ try {
         Build-SpikeModule quickjs '' 'spk03.dll'
         Build-SpikeModule quickjs 'aarch64-linux-android' 'libspk03.so'
         Build-SpikeModule quickjs $wasmTarget 'spk03.wasm'
-        Write-Output 'Windows / QuickJS with counters'
-        $results = Invoke-SpikeCargo run --release --locked --manifest-path $manifest --no-default-features --features quickjs
-        $results
-        Assert-SpikeResults $results -Counters
-        Write-Output 'Node / QuickJS with counters'
-        $results = & $runner --node quickjs $wasm
-        if ($LASTEXITCODE) { throw 'Node / QuickJS with counters failed' }
-        $results
-        Assert-SpikeResults $results -Counters
+        Copy-Item -LiteralPath $wasm -Destination "$scratch/meter.wasm"
+        Build-SpikeRunner quickjs "$scratch/meter.exe"
     }
+
+    $runner = "$scratch/native.exe"
+    $native = & $runner
+    $native
+    if ($LASTEXITCODE) { throw 'Native comparison failed' }
+    Write-Output 'Node / Boa'
+    & $runner --node boa "$scratch/boa.mjs"
+    if ($LASTEXITCODE) { throw 'Node / Boa failed' }
+    Write-Output 'Node / QuickJS'
+    $webStock = & $runner --node quickjs $env:SPK03_GUEST
+    $webStock
+    if ($LASTEXITCODE) { throw 'Node / QuickJS failed' }
+    Write-Output 'Windows / Wasmi with the same QuickJS module'
+    & "$scratch/guest.exe" --guest
+    if ($LASTEXITCODE) { throw 'Wasmi failed' }
+    if ($HeapControl) {
+        Write-Output 'Node / QuickJS with 32 MiB control module'
+        $results = & $runner --node quickjs "$scratch/control.wasm"
+        $results
+        if ($LASTEXITCODE) { throw 'Heap control failed' }
+        $control = $results | ConvertFrom-Csv -Delimiter "`t" | Where-Object case -eq over
+        if ($control.result -ne 'returned') { throw 'Recheck wasm memory accounting' }
+    }
+    if (!$StockOnly) {
+        Write-Output 'Windows / QuickJS with counters'
+        $meter = & "$scratch/meter.exe"
+        $meter
+        if ($LASTEXITCODE) { throw 'Native counters failed' }
+        Write-Output 'Node / QuickJS with counters'
+        $webMeter = & $runner --node quickjs "$scratch/meter.wasm"
+        $webMeter
+        if ($LASTEXITCODE) { throw 'Node / QuickJS with counters failed' }
+        Assert-SpikeResults $meter -Counters
+        Assert-SpikeResults $webMeter -Counters
+    }
+    Assert-SpikeResults $native
+    Assert-SpikeResults $webStock
 } finally {
+    # Do not leave a deleted temp directory or the experimental cfg in the caller.
+    foreach ($key in @(
+        'TEMP','TMP','SPK03_GUEST','LIBCLANG_PATH','CC_FORCE_DISABLE',
+        'CC_aarch64_linux_android','AR_aarch64_linux_android','CFLAGS_aarch64_linux_android',
+        'BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android','CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER',
+        'CC_wasm32_unknown_unknown','AR_wasm32_unknown_unknown','CFLAGS_wasm32_unknown_unknown',
+        'CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS','CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS',
+        'CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS'
+    )) {
+        [Environment]::SetEnvironmentVariable($key, $previous[$key], 'Process')
+    }
     $resolved = (Resolve-Path -LiteralPath $scratch).ProviderPath
     $expected = Join-Path (Resolve-Path -LiteralPath $scratchRoot).ProviderPath $name
     $items = @(Get-Item -LiteralPath $resolved) + @(Get-ChildItem -LiteralPath $resolved -Recurse -Force)
