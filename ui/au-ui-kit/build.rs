@@ -1,7 +1,10 @@
 //! Collects the texts of all screens and of the engine's notices, so that a new module only adds a file of its own.
 //!
 //! `ui/<crate>/i18n/en/<module>.ftl` and `crates/au-engine/src/**/<module>/notices.en.ftl` both belong to `<module>`.
+//!
+//! And makes a name in Rust for every icon in `icons/`.
 
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
@@ -41,8 +44,63 @@ fn main() -> Result<(), Box<dyn Error>> {
         code += &format!("    ({module:?}, include_str!({:?})),\n", file.display().to_string());
     }
     code += "];\n";
-    fs::write(Path::new(&env::var("OUT_DIR")?).join("texts.rs"), code)?;
+    let out = PathBuf::from(env::var("OUT_DIR")?);
+    fs::write(out.join("texts.rs"), code)?;
+    icons(&here.join("icons"), &out)
+}
+
+/// One file with all of them, sorted by name, and where in it each one begins.
+fn icons(folder: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
+    let mut found = BTreeMap::new();
+    for file in ["solar.txt", "own.txt"] {
+        let file = folder.join(file);
+        println!("cargo::rerun-if-changed={}", file.display());
+        for line in fs::read_to_string(&file)?.lines().filter(|line| !line.starts_with('#')) {
+            let (name, body) = line.split_once(' ').ok_or("a line without a picture")?;
+            if found.insert(name.to_owned(), body.to_owned()).is_some() {
+                return Err(format!("the icon `{name}` is there twice").into());
+            }
+        }
+    }
+    let (mut variants, mut names, mut ends, mut all) = (String::new(), String::new(), String::new(), String::new());
+    for (name, body) in &found {
+        all += body;
+        variants += &format!("    {},\n", in_rust(name));
+        names += &format!("    {name:?},\n");
+        ends += &format!("    {},\n", all.len());
+    }
+    let count = found.len();
+    let list: String = found
+        .keys()
+        .map(|name| format!("    IconName::{},\n", in_rust(name)))
+        .collect();
+    fs::write(out.join("icons.txt"), all)?;
+    fs::write(
+        out.join("icons.rs"),
+        format!(
+            "/// Every icon there is. [`IconName::name`] is what a layout calls it.\n\
+             #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]\n#[repr(u16)]\n\
+             pub enum IconName {{\n{variants}}}\n\
+             static ALL: [IconName; {count}] = [\n{list}];\n\
+             static NAMES: [&str; {count}] = [\n{names}];\n\
+             static ENDS: [usize; {count}] = [\n{ends}];\n\
+             static PICTURES: &str = include_str!(concat!(env!(\"OUT_DIR\"), \"/icons.txt\"));\n"
+        ),
+    )?;
     Ok(())
+}
+
+/// `music-note-2` is `MusicNote2`.
+fn in_rust(name: &str) -> String {
+    name.split('-')
+        .map(|part| {
+            let mut letters = part.chars();
+            letters
+                .next()
+                .map(|first| first.to_ascii_uppercase().to_string() + letters.as_str())
+                .unwrap_or_default()
+        })
+        .collect()
 }
 
 fn notices(folder: &Path, texts: &mut Vec<(String, PathBuf)>) -> Result<(), Box<dyn Error>> {

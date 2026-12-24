@@ -25,7 +25,7 @@ The core turns either into a **frame**: the finished tree with real values. GPUI
       { "kind": "row", "gap": 1, "press": { "name": "queue.play", "args": { "playlist": "{config.playlist}", "start": "{index}" } }, "children": [
         { "kind": "cover", "of": "{item.cover}", "size": 4 },
         { "kind": "text", "value": "{item.title}", "role": "body", "lines": 1, "grow": 1 },
-        { "kind": "icon", "name": "audio-lines", "if": "item.track == playing.track" } ] },
+        { "kind": "icon", "name": "soundwave", "if": "item.track == playing.track" } ] },
       "empty": { "kind": "text", "value": "Pick a playlist in this tile's settings", "role": "body" } } ] } }
 ```
 
@@ -114,7 +114,7 @@ Any app feature can be put on a tap, a double tap, a long press or the scroll wh
 | `text` | `value`, `role` (`display`, `title`, `body`, `label`, `mono`, `numeral`), `color`, `align`, `lines`, `scale` |
 | `cover` | `of`, `size` |
 | `picture` | `art`: a file of the widget, a link, or a setting of kind `picture`; `fit` |
-| `icon` | `name`, `size`, `color` |
+| `icon` | `name` (one of [the app's icons](10-ui.md#icons)), `size`, `color` |
 | `emblem` | `size`: the moving sign of the widget this frame belongs to, from the skin or the widget itself. In a preview: of the manifest being edited |
 | `bar`, `ring` | `value` 0 to 1, `color`, `track`; `ring` also `size`, `width`, `children` in its middle |
 | `chart` | `values`, `style` (`bars`, `line`, `heat`), `color` |

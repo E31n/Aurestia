@@ -135,7 +135,7 @@ pub enum Paint { Solid(String), Linear { angle: f32, stops: Vec<Stop> } }    pub
 pub struct Stroke { pub color: String, pub width: f32 }                             pub struct Texture { pub file: String, pub opacity: f32, pub tile: bool }
 pub struct SkinFonts { pub display: FontRef, pub body: FontRef, pub numeral: FontRef, pub caps: bool /* labels in capitals */, pub tracking: f32 }
 pub struct FontRef { pub file: Option<String> /* None = UI face */, pub family: String, pub weight: u16 }
-pub struct IconStyle { pub folder: Option<String> /* SVGs; None = the app's icons */, pub stroke: f32, pub watermark: f32 /* opacity */ }
+pub struct IconStyle { pub folder: Option<String> /* SVGs with the names of the app's icons; None = those */, pub stroke: f32 /* only for icons of the skin that are lines */, pub watermark: f32 /* opacity */ }
 pub struct AccentBar { pub edge: Edge, pub thickness: f32, pub overhang: f32 }      pub enum Edge { None, Top, Right, Bottom, Left }
 pub struct BadgeStyle { pub fill: Paint, pub ink: String, pub corner: Corner }      pub struct GaugeStyle { pub fill: String, pub track: String, pub width: f32, pub round: bool }
 pub struct SkinMotion { pub entrance: Entrance, pub press: Press, pub beat: f32 }   pub enum Entrance { Slide, Fade, None }   pub enum Press { Sink, Flash, Invert }
