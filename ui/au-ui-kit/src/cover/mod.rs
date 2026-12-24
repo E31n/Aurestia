@@ -8,7 +8,7 @@ use std::sync::Arc;
 use au_contracts::ids::CoverId;
 use gpui_kit::component::{Icon, Sizable};
 use gpui_kit::{
-    App, ElementId, IntoElement, ObjectFit, ParentElement, Pixels, RenderOnce, RenderImage, Styled, StyledImage, Task,
+    App, ElementId, IntoElement, ObjectFit, ParentElement, Pixels, RenderImage, RenderOnce, Styled, StyledImage, Task,
     Window, div, img, px,
 };
 
@@ -48,11 +48,13 @@ impl RenderOnce for Cover {
             .relative()
             .overflow_hidden();
         let note = (self.size.as_f32() * 0.32).clamp(10.0, 32.0);
-        base = base.child(div().size_full().flex().items_center().justify_center().child(
-            Icon::new(IconName::Music)
-                .with_size(gpui_kit::component::Size::Size(px(note)))
-                .text_color(tokens.ink_subtle),
-        ));
+        base = base.child(
+            div().size_full().flex().items_center().justify_center().child(
+                Icon::new(IconName::Music)
+                    .with_size(gpui_kit::component::Size::Size(px(note)))
+                    .text_color(tokens.ink_subtle),
+            ),
+        );
         let Some(id) = self.id else {
             return base.into_any_element();
         };
@@ -64,7 +66,10 @@ impl RenderOnce for Cover {
         let renderer = cx.svg_renderer();
         let state = window.use_keyed_state::<CoverState>(cover_key(id, pixel_size), cx, move |window, cx| {
             if let Some(image) = cached {
-                CoverState { image: Some(image), _task: None }
+                CoverState {
+                    image: Some(image),
+                    _task: None,
+                }
             } else if let Some(ui) = ui {
                 let task = load::start(key, ui, renderer, window, cx);
                 CoverState {

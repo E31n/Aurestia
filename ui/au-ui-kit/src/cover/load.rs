@@ -5,8 +5,8 @@ use std::sync::Arc;
 use au_contracts::engine::{CoverData, Query, QueryResult};
 use gpui_kit::{Context, Image, ImageFormat, RenderImage, SvgRenderer, Task, Window};
 
-use super::cache::{CacheKey, insert};
 use super::CoverState;
+use super::cache::{CacheKey, insert};
 use crate::registry::UiCx;
 
 pub(super) fn start(
@@ -25,7 +25,9 @@ pub(super) fn start(
         let decoded = match data {
             CoverData::Bytes(bytes) => {
                 let renderer = renderer.clone();
-                cx.background_executor().spawn(async move { decode(bytes, renderer) }).await
+                cx.background_executor()
+                    .spawn(async move { decode(bytes, renderer) })
+                    .await
             }
             CoverData::Path(path) => {
                 #[cfg(not(target_family = "wasm"))]

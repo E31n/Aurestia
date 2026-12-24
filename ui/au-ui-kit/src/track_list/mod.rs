@@ -19,8 +19,8 @@ use self::delegate::{SelectionSnapshot, TrackDelegate};
 use self::pages::Pager;
 use crate::follow::follow;
 use crate::registry::{Registry, UiCx};
-use crate::theme::Tokens;
 use crate::t;
+use crate::theme::Tokens;
 
 pub use self::columns::Column;
 pub use self::drag::DragTracks;

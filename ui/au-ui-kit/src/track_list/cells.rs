@@ -5,8 +5,8 @@ use gpui_kit::component::Icon;
 use gpui_kit::component::table::TableState;
 use gpui_kit::component::{Sizable, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString,
-    Stateful, Styled, TestSupportExt, Window, div, px,
+    AnyElement, AppContext as _, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString, Stateful,
+    Styled, TestSupportExt, Window, div, px,
 };
 
 use super::columns::Column;
@@ -74,7 +74,13 @@ pub(super) fn render_td(
             .truncate()
             .text_size(text)
             .text_color(tokens.ink_muted)
-            .child(track.album.as_ref().map(|album| album.title.clone()).unwrap_or_default())
+            .child(
+                track
+                    .album
+                    .as_ref()
+                    .map(|album| album.title.clone())
+                    .unwrap_or_default(),
+            )
             .into_any_element(),
         Column::Duration => div()
             .text_size(px(12.0))
@@ -199,12 +205,7 @@ pub(super) fn render_empty(delegate: &TrackDelegate, _cx: &mut Context<TableStat
     if delegate.pager.total().is_none() {
         return skeleton_rows(delegate.compact).into_any_element();
     }
-    empty_state(
-        IconName::Music,
-        t!("kit.no-tracks-title"),
-        t!("kit.no-tracks-help"),
-    )
-    .into_any_element()
+    empty_state(IconName::Music, t!("kit.no-tracks-title"), t!("kit.no-tracks-help")).into_any_element()
 }
 
 pub(super) fn cell_label(delegate: &TrackDelegate, row_ix: usize, col_ix: usize) -> Option<SharedString> {
@@ -222,7 +223,11 @@ pub(super) fn cell_label(delegate: &TrackDelegate, row_ix: usize, col_ix: usize)
             }
         }
         Column::Artist => artists_line(track),
-        Column::Album => track.album.as_ref().map(|album| album.title.clone()).unwrap_or_default(),
+        Column::Album => track
+            .album
+            .as_ref()
+            .map(|album| album.title.clone())
+            .unwrap_or_default(),
         Column::Duration => fmt_duration(track.duration_ms),
         Column::Added => fmt_date(track.state.added_at),
         Column::Plays => track.state.play_count.to_string(),
@@ -230,11 +235,13 @@ pub(super) fn cell_label(delegate: &TrackDelegate, row_ix: usize, col_ix: usize)
             Some(rating) => t!("kit.rating-of", value = rating).to_string(),
             None => String::new(),
         },
-        Column::Like => if track.state.liked {
-            t!("kit.liked").to_string()
-        } else {
-            t!("kit.not-liked").to_string()
-        },
+        Column::Like => {
+            if track.state.liked {
+                t!("kit.liked").to_string()
+            } else {
+                t!("kit.not-liked").to_string()
+            }
+        }
     };
     (!text.is_empty()).then(|| text.into())
 }
@@ -248,7 +255,12 @@ fn skeleton_cell(compact: bool, column: Column) -> Div {
                 .gap_2()
                 .items_center()
                 .child(skeleton(px(size), px(size)))
-                .child(v_flex().gap_1().child(skeleton(px(160.0), px(10.0))).child(skeleton(px(96.0), px(8.0))))
+                .child(
+                    v_flex()
+                        .gap_1()
+                        .child(skeleton(px(160.0), px(10.0)))
+                        .child(skeleton(px(96.0), px(8.0))),
+                )
         }
         Column::Number | Column::Like => div().child(skeleton(px(20.0), px(10.0))),
         _ => div().child(skeleton(px(84.0), px(10.0))),
@@ -266,7 +278,12 @@ fn skeleton_rows(compact: bool) -> Div {
             .gap_3()
             .items_center()
             .child(skeleton(px(cover_size), px(cover_size)))
-            .child(v_flex().gap_1().child(skeleton(px(180.0), px(10.0))).child(skeleton(px(100.0), px(8.0))))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(skeleton(px(180.0), px(10.0)))
+                    .child(skeleton(px(100.0), px(8.0))),
+            )
             .child(div().flex_1())
             .child(skeleton(px(56.0), px(10.0)))
     }))
@@ -330,4 +347,3 @@ pub(super) fn fmt_date(ms: i64) -> String {
     let year = year + i64::from(month <= 2);
     format!("{year:04}-{month:02}-{day:02}")
 }
-

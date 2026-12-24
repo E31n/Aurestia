@@ -19,9 +19,9 @@ use super::source::{GridItem, GridSource};
 use crate::controls::skeleton;
 use crate::follow::follow;
 use crate::registry::UiCx;
+use crate::t;
 use crate::theme::Tokens;
 use crate::track_list::pages::{PAGE_SIZE, Pager, Plan, SETTLE};
-use crate::t;
 
 const TILE_MIN: f32 = 140.0;
 const TILE_MAX: f32 = 260.0;
@@ -219,10 +219,7 @@ impl GridState {
             let total = page_data.total;
             let items = page_data.items;
             let _ = grid.update(cx, |grid, cx| {
-                if grid
-                    .pager
-                    .on_page_answer(page, generation, revision, items, total)
-                {
+                if grid.pager.on_page_answer(page, generation, revision, items, total) {
                     grid.clamp_selection();
                     cx.notify();
                 }
@@ -385,15 +382,12 @@ impl Render for GridState {
                         for col_ix in 0..cols {
                             let index = row_ix * cols + col_ix;
                             if !known || index >= total {
-                                row = row.child(
-                                    div()
-                                        .w(px(tile))
-                                        .h(px(tile))
-                                        .rounded(px(8.0))
-                                        .bg(tokens.surface_raised),
-                                );
+                                row =
+                                    row.child(div().w(px(tile)).h(px(tile)).rounded(px(8.0)).bg(tokens.surface_raised));
                             } else if let Some(item) = grid.pager.item(index) {
-                                let GridItem { cover, title, second, .. } = item.clone();
+                                let GridItem {
+                                    cover, title, second, ..
+                                } = item.clone();
                                 let selected = grid.selected == Some(index);
                                 let click = cx.listener(
                                     move |grid: &mut GridState,
@@ -414,13 +408,7 @@ impl Render for GridState {
                                     .aria_selected(selected)
                                     .when(selected, |this| this.aria_active_descendant())
                                     .child(crate::cover::cover(cover, px(tile)))
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .text_size(px(13.0))
-                                            .text_color(tokens.ink)
-                                            .child(title),
-                                    )
+                                    .child(div().truncate().text_size(px(13.0)).text_color(tokens.ink).child(title))
                                     .child(
                                         div()
                                             .truncate()

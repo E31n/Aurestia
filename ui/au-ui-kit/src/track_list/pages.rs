@@ -207,14 +207,7 @@ impl<T> Pager<T> {
     }
 
     /// Takes an answer if it still belongs to the current request of `page`.
-    pub fn on_page_answer(
-        &mut self,
-        page: u32,
-        generation: u64,
-        revision: u64,
-        items: Vec<T>,
-        total: u32,
-    ) -> bool {
+    pub fn on_page_answer(&mut self, page: u32, generation: u64, revision: u64, items: Vec<T>, total: u32) -> bool {
         let Some(flight) = self.in_flight.get(&page) else {
             return false;
         };
@@ -275,7 +268,10 @@ impl<T> Pager<T> {
             .iter()
             .copied()
             .filter(|page| {
-                let loaded = self.pages.get(page).is_some_and(|entry| entry.revision == self.revision);
+                let loaded = self
+                    .pages
+                    .get(page)
+                    .is_some_and(|entry| entry.revision == self.revision);
                 let loading = self
                     .in_flight
                     .get(page)
@@ -304,12 +300,7 @@ impl<T> Pager<T> {
 
     fn trim(&mut self, keep: u32) {
         loop {
-            let unique: BTreeSet<u32> = self
-                .pages
-                .keys()
-                .chain(self.in_flight.keys())
-                .copied()
-                .collect();
+            let unique: BTreeSet<u32> = self.pages.keys().chain(self.in_flight.keys()).copied().collect();
             if unique.len() <= MAX_PAGES {
                 break;
             }

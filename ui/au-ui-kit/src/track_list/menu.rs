@@ -167,32 +167,24 @@ impl Menu {
             waiting
         });
         let submenu_label = t!("kit.menu.add-to-playlist");
-        menu = menu.item(
-            PopupMenuItem::submenu(submenu_label, submenu).icon(Icon::new(IconName::ListMusic)),
-        );
+        menu = menu.item(PopupMenuItem::submenu(submenu_label, submenu).icon(Icon::new(IconName::ListMusic)));
 
         menu = menu.separator();
         menu = match info.and_then(|info| info.album) {
             Some(album) => {
                 let ui = self.ui.clone();
-                menu.item(menu_item(
-                    t!("kit.menu.go-to-album"),
-                    IconName::Disc3,
-                    move |_, cx| {
-                        ui.nav.go(
-                            Route {
-                                kind: RouteKind::Album,
-                                id: Some(album.0),
-                                text: None,
-                            },
-                            cx,
-                        );
-                    },
-                ))
+                menu.item(menu_item(t!("kit.menu.go-to-album"), IconName::Disc3, move |_, cx| {
+                    ui.nav.go(
+                        Route {
+                            kind: RouteKind::Album,
+                            id: Some(album.0),
+                            text: None,
+                        },
+                        cx,
+                    );
+                }))
             }
-            None => menu.item(
-                menu_item(t!("kit.menu.go-to-album"), IconName::Disc3, |_, _| {}).disabled(true),
-            ),
+            None => menu.item(menu_item(t!("kit.menu.go-to-album"), IconName::Disc3, |_, _| {}).disabled(true)),
         };
         menu = match info.and_then(|info| info.artist) {
             Some(artist) => {
@@ -212,9 +204,7 @@ impl Menu {
                     },
                 ))
             }
-            None => menu.item(
-                menu_item(t!("kit.menu.go-to-artist"), IconName::UserRound, |_, _| {}).disabled(true),
-            ),
+            None => menu.item(menu_item(t!("kit.menu.go-to-artist"), IconName::UserRound, |_, _| {}).disabled(true)),
         };
         menu.separator().item(entry(
             t!("kit.menu.download"),
@@ -242,9 +232,7 @@ fn entry(
 
 fn playlist_entries(mut menu: PopupMenu, playlists: Vec<Playlist>, origin: Origin, ui: UiCx) -> PopupMenu {
     if playlists.is_empty() {
-        return menu.item(
-            menu_item(t!("kit.menu.no-playlists"), IconName::ListMusic, |_, _| {}).disabled(true),
-        );
+        return menu.item(menu_item(t!("kit.menu.no-playlists"), IconName::ListMusic, |_, _| {}).disabled(true));
     }
     for playlist in playlists {
         let id = playlist.id;

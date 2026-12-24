@@ -194,9 +194,7 @@ impl ColumnLayout {
             if allowed.contains(&slot.column) && !merged.iter().any(|other| other.column == slot.column) {
                 merged.push(ColumnSlot {
                     column: slot.column,
-                    width: slot
-                        .width
-                        .clamp(slot.column.min_width(), slot.column.max_width()),
+                    width: slot.width.clamp(slot.column.min_width(), slot.column.max_width()),
                     visible: slot.visible,
                 });
             }
@@ -215,10 +213,7 @@ impl ColumnLayout {
             .sort
             .filter(|choice| allowed.contains(&choice.column) && choice.column.sort_key().is_some())
             .or(defaults.sort);
-        Self {
-            columns: merged,
-            sort,
-        }
+        Self { columns: merged, sort }
     }
 
     pub fn save_value(&self) -> Option<serde_json::Value> {
@@ -231,10 +226,10 @@ impl ColumnLayout {
 
     pub fn track_sort(&self) -> TrackSort {
         match self.sort.and_then(|choice| {
-            choice
-                .column
-                .sort_key()
-                .map(|by| TrackSort { by, descending: choice.descending })
+            choice.column.sort_key().map(|by| TrackSort {
+                by,
+                descending: choice.descending,
+            })
         }) {
             Some(sort) => sort,
             None => TrackSort::default(),
@@ -250,9 +245,7 @@ impl ColumnLayout {
     }
 
     pub fn is_visible(&self, column: Column) -> bool {
-        self.columns
-            .iter()
-            .any(|slot| slot.column == column && slot.visible)
+        self.columns.iter().any(|slot| slot.column == column && slot.visible)
     }
 
     pub fn visible_column(&self, col_ix: usize) -> Option<Column> {
@@ -326,9 +319,7 @@ impl ColumnLayout {
 
     pub fn set_widths(&mut self, widths: &[Pixels]) {
         for (slot, width) in self.columns.iter_mut().filter(|slot| slot.visible).zip(widths) {
-            slot.width = width
-                .as_f32()
-                .clamp(slot.column.min_width(), slot.column.max_width());
+            slot.width = width.as_f32().clamp(slot.column.min_width(), slot.column.max_width());
         }
     }
 

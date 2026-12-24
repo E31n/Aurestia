@@ -467,11 +467,7 @@ impl TableDelegate for TrackDelegate {
         cells::cell_label(self, row_ix, col_ix)
     }
 
-    fn render_empty(
-        &mut self,
-        _window: &mut Window,
-        cx: &mut Context<TableState<Self>>,
-    ) -> impl IntoElement {
+    fn render_empty(&mut self, _window: &mut Window, cx: &mut Context<TableState<Self>>) -> impl IntoElement {
         cells::render_empty(self, cx)
     }
 
@@ -509,13 +505,7 @@ impl TableDelegate for TrackDelegate {
         self.apply_plan(plan, cx);
     }
 
-    fn move_column(
-        &mut self,
-        col_ix: usize,
-        to_ix: usize,
-        _window: &mut Window,
-        cx: &mut Context<TableState<Self>>,
-    ) {
+    fn move_column(&mut self, col_ix: usize, to_ix: usize, _window: &mut Window, cx: &mut Context<TableState<Self>>) {
         self.layout.move_column(col_ix, to_ix);
         self.schedule_save(cx);
     }

@@ -67,10 +67,7 @@ impl PlaylistSource {
     }
 
     pub fn named(name: impl Into<String>, id: PlaylistId) -> Self {
-        Self {
-            name: name.into(),
-            id,
-        }
+        Self { name: name.into(), id }
     }
 
     pub fn id(&self) -> PlaylistId {

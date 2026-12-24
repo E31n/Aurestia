@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use au_contracts::audio::PcmTap;
 use au_contracts::engine::{
-    AlbumFilter, AlbumPage, AlbumSort, DownloadIntent, EngineApi, Intent, LibraryIntent, Notice, PlayTarget,
-    PlaybackSlice, PlaylistIntent, PlayStatus, Quality, Query, QueryResult, QueueIntent, Slices, Start, TrackFilter,
+    AlbumFilter, AlbumPage, AlbumSort, DownloadIntent, EngineApi, Intent, LibraryIntent, Notice, PlayStatus,
+    PlayTarget, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent, Slices, Start, TrackFilter,
     TrackPage, TrackSort, UiRequest,
 };
 use au_contracts::error::{CoreError, ErrorCode};
@@ -173,12 +173,7 @@ impl Render for TracksView {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().size_full().child(TrackList::new(
             TrackSource::new("tracks", TrackFilter::All),
-            vec![
-                Column::Number,
-                Column::Title,
-                Column::Artist,
-                Column::Duration,
-            ],
+            vec![Column::Number, Column::Title, Column::Artist, Column::Duration],
             &self.ui,
         ))
     }
@@ -453,9 +448,7 @@ impl Render for MenuHost {
                 .size(px(80.0))
                 .test_support()
                 .child("menu")
-                .context_menu(move |menu, window, cx| {
-                    track_menu(ids.clone(), &ui).apply(menu, window, cx)
-                }),
+                .context_menu(move |menu, window, cx| track_menu(ids.clone(), &ui).apply(menu, window, cx)),
         )
     }
 }
@@ -472,10 +465,7 @@ fn standalone_track_menu_asks_for_the_track(cx: &mut TestAppContext) {
             offset: 0,
         }),
     );
-    engine.answer(
-        Query::Playlists,
-        QueryResult::Playlists(vec![playlist(9, "Road trip")]),
-    );
+    engine.answer(Query::Playlists, QueryResult::Playlists(vec![playlist(9, "Road trip")]));
     let api: Arc<dyn EngineApi> = engine.clone();
     let (view, cx) = open(cx, move |_, cx| {
         let ui = UiCx {
@@ -638,10 +628,7 @@ impl EngineApi for ProbeEngine {
                     let _guard = guard;
                     match wait.await {
                         Ok(answer) => answer,
-                        Err(_) => Err(CoreError::new(
-                            ErrorCode::Unsupported,
-                            "the cover query was dropped",
-                        )),
+                        Err(_) => Err(CoreError::new(ErrorCode::Unsupported, "the cover query was dropped")),
                     }
                 })
             }
@@ -706,7 +693,9 @@ struct GridView {
 
 impl Render for GridView {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().child(CoverGrid::new(AlbumSource::new(AlbumFilter::All), &self.ui))
+        div()
+            .size_full()
+            .child(CoverGrid::new(AlbumSource::new(AlbumFilter::All), &self.ui))
     }
 }
 
