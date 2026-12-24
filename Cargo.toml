@@ -40,9 +40,11 @@ encoding_rs = "0.8.44"
 fastrand = { version = "2.5.0", features = ["js"] }
 fluent-bundle = "0.16.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+getrandom = { version = "0.4.4", features = ["wasm_js"] }
 global-hotkey = "0.11.0"
 image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+jni = "0.22.5"
 js-sys = "0.3.107"
 keyring = "4.2.0"
 lindera = "7.4.3"
@@ -79,7 +81,7 @@ symphonia = { version = "0.6.1", features = ["aac", "aiff", "alac", "flac", "iso
 tempfile = "3.27.0"
 thiserror = "2.0.24"
 tokio = { version = "1.55.0", features = ["sync"] }
-tokio-tungstenite = "0.30.0"
+tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-native-roots"] }
 tower-http = { version = "0.7.1", features = ["compression-br", "compression-gzip", "fs", "limit", "set-header", "timeout", "trace"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }

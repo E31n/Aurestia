@@ -26,6 +26,13 @@ rustls.workspace = true
 rustls-platform-verifier.workspace = true
 tokio = { workspace = true, features = ["net"] }
 
+[target.'cfg(target_family = "wasm")'.dependencies]
+# For requests of widgets: they must not follow redirects, and reqwest cannot say that to a browser.
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["AbortController", "AbortSignal", "Headers", "ReadableStream", "ReadableStreamDefaultReader", "Request", "RequestCredentials", "RequestInit", "RequestMode", "RequestRedirect", "Response", "ResponseType", "Window", "WorkerGlobalScope"] }
+
 [dev-dependencies]
 au-testkit.workspace = true
 
