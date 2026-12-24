@@ -13,9 +13,6 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
             val targetSdkVersion = libs.intVersion("targetSdk")
             testOptions {
                 targetSdk = targetSdkVersion
-                unitTests {
-                    isIncludeAndroidResources = true
-                }
             }
             lint {
                 targetSdk = targetSdkVersion

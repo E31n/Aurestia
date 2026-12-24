@@ -24,12 +24,6 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                     )
                 }
             }
-
-            testOptions {
-                unitTests {
-                    isIncludeAndroidResources = true
-                }
-            }
         }
     }
 }

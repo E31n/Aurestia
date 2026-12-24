@@ -32,8 +32,12 @@ internal fun Project.configureCommonAndroid(extension: CommonExtension) {
                 minorApiLevel = compileSdkMinor
             }
         }
+        ndkVersion = catalog.stringVersion("ndk")
 
-        defaultConfig.minSdk = catalog.intVersion("minSdk")
+        defaultConfig.apply {
+            minSdk = catalog.intVersion("minSdk")
+            testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
 
         compileOptions.apply {
             sourceCompatibility = JavaVersion.toVersion(javaVersion)
@@ -56,14 +60,21 @@ internal fun Project.configureCommonAndroid(extension: CommonExtension) {
 
     val gradleUserHome = gradle.gradleUserHomeDir
     val robolectricM2 = File(gradleUserHome, "m2").absolutePath
-    val tempOverride = providers.environmentVariable("TMP").orNull
-        ?.takeIf { it.isNotBlank() }
+    val tmpOverride = providers.environmentVariable("TMP").orNull?.takeIf { it.isNotBlank() }
+    val tempOverride = providers.environmentVariable("TEMP").orNull?.takeIf { it.isNotBlank() }
+    val javaTmp = tmpOverride ?: tempOverride
 
     tasks.withType<Test>().configureEach {
         // Keep Robolectric's android-all cache under GRADLE_USER_HOME instead of ~/.m2 on C:.
         systemProperty("maven.repo.local", robolectricM2)
+        if (javaTmp != null) {
+            systemProperty("java.io.tmpdir", javaTmp)
+        }
+        if (tmpOverride != null) {
+            environment("TMP", tmpOverride)
+        }
         if (tempOverride != null) {
-            systemProperty("java.io.tmpdir", tempOverride)
+            environment("TEMP", tempOverride)
         }
     }
 }
