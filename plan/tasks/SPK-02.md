@@ -28,9 +28,14 @@ Measured in Chrome and Firefox on the owner's PC, and in Chrome on an Android ph
 
 ## Build
 
-- Compare cpal's Web Audio backend on stable Rust with `audioworklet` on nightly with threads. Note the exact flags.
-- Compare two thread models and measure what one slice update costs: (a) shared memory, engine on the main thread, database closures on a worker; (b) the whole engine in a worker, JSON messages to the page. SQLite uses the `sahpool` VFS in both.
-- Serve with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Check that a cross-origin `fetch` with CORS headers still works.
+- Build and measure the model of ADR-27 first, on stable Rust and served without special headers:
+  - The page draws: GPUI with `single_threaded_web()`.
+  - One worker holds engine, network, decoding and SQLite (`sahpool`, which needs a worker).
+  - A small audio worklet in plain JavaScript plays finished samples. The worker sends them through a `MessagePort` of its own, so a busy page cannot make the sound stutter.
+  - Page and worker exchange MessagePack. Measure one playback slice and a page of 500 tracks.
+- Only if that misses a target: shared memory (nightly, `-Zbuild-std`, atomics, `Cross-Origin-Opener-Policy: same-origin` with `Cross-Origin-Embedder-Policy`). Note the exact flags, what it gains, and what it does to pictures from other hosts.
+- For comparison: cpal's Web Audio backend, which works on the page's own thread.
+- Art links: does the wiki answer its API with `&origin=*`, and may its pictures be read from another page?
 - Check: WebGL2 fallback when WebGPU is missing, screen reader output, CJK text without system fonts, touch scrolling, the software keyboard on a phone, Safari if a Mac is available.
 
 ## Verify

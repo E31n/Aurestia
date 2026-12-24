@@ -38,6 +38,7 @@
 | `au-connect`, `au-cast` | Handoff, rooms; DLNA, Chromecast | `au-contracts`, `au-net` |
 | `au-platform` | OS and browser adapters | `au-contracts` |
 | `au-engine` | Wires everything, handles intents, publishes slices | everything above |
+| `au-bridge` | Carries `EngineApi` across a border as messages | `au-contracts` |
 | `au-ffi` | UniFFI surface | `au-engine` |
 | `ui/au-ui-kit` | Tokens, controls, covers, lists, motion, strings, visualiser styles, the sung line | `au-contracts`, `gpui-kit`, `au-dsp` (spectrum), `au-lyrics` without its default features (timing) |
 | `ui/au-ui-library`, `ui/au-ui-shell` | Screens | `au-ui-kit`, `au-contracts` |
@@ -56,7 +57,7 @@
 | Platform | UI | Engine and store | Audio |
 |---|---|---|---|
 | Desktop | GPUI main thread | tokio runtime (4 workers), 1 SQLite writer, 4 readers | cpal callback + 1 decode thread |
-| Browser | GPUI on the main thread | One dedicated worker with SQLite/OPFS | Audio worklet + decode worker (SPK-02 confirms) |
+| Browser | GPUI on the page | One worker: engine, network, decoding, SQLite on OPFS. It exchanges messages with the page (ADR-27, SPK-02 proves it) | Audio worklet, fed by the worker directly |
 | Android | Compose main thread | tokio runtime inside the core | Media3 threads |
 
 - The audio callback never locks, allocates or logs.
@@ -69,7 +70,7 @@
 3. The policy picks a version (local first, then best quality for the network) and asks its provider to `resolve` a stream.
 4. `AudioBackend::load`, then `preload_next` for the following track.
 5. `AudioEvent`s update `PlaybackSlice`. `Advanced` moves the queue without a gap.
-6. Media keys, scrobbling, lyrics and theme all react to the same slices.
+6. Media keys, lyrics and theme react to the same slices. History and scrobbling react to the events `PlayStarted` and `PlayEnded`, because a slice may skip a value.
 
 ## Failure rules
 

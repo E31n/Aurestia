@@ -6,7 +6,7 @@ size = "M"
 role = "coordinator"
 review = "deep"
 gate = "owner"
-depends = ["APP-01", "LIB-07", "AUD-04", "AUD-05", "PLT-06", "CON-01", "SRC-05", "SRC-07", "ENG-08", "ENG-09", "UIX-06", "SRC-14"]
+depends = ["APP-01", "ENG-16", "LIB-07", "AUD-04", "AUD-05", "PLT-06", "CON-01", "SRC-05", "SRC-07", "ENG-08", "ENG-09", "UIX-06", "SRC-14"]
 resources = ["apps/web/", "deploy/", "crates/au-engine/src/compose/web.rs", ".github/workflows/web.yml"]
 requirements = ["R-LIB-01", "R-OS-02", "R-Q-05"]
 +++
@@ -19,7 +19,7 @@ requirements = ["R-LIB-01", "R-OS-02", "R-Q-05"]
 
 ## Interfaces
 
-- `compose::web(...)` with the thread model SPK-02 chose, a `trunk` build, an installable page (manifest and service worker), and a container with relay and web app in `deploy/`.
+- `compose::web(...)` with the thread model SPK-02 chose (page and worker, connected by ENG-16), a `trunk` build, an installable page (manifest and service worker), and a container with relay and web app in `deploy/`.
 
 ## Tests first
 
@@ -36,7 +36,7 @@ With Playwright against the relay and `FixtureServer`:
 - Same `register` calls as the desktop app. If a screen needs a web-only branch, stop and ask: the point is that there is none.
 - A loading page in plain HTML while the program downloads.
 - The CJK font pack and the Japanese dictionary are separate files next to the app, fetched when first needed.
-- `docker compose up` in `deploy/` starts relay and app; document the reverse-proxy headers.
+- `docker compose up` in `deploy/` starts relay and app; document the reverse proxy.
 - `web.yml` builds the container for people without Docker. Started by hand; it publishes nothing.
 
 ## Verify

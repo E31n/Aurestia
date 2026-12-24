@@ -19,13 +19,14 @@ requirements = ["R-PLY-01"]
 
 ## Interfaces
 
-`WebSink` implementing `Sink`, and the worker set-up for decoding.
+`WebSink` implementing `Sink`: it runs in the engine's worker and sends finished samples to an audio worklet. `WebOutput` on the page: creates the audio context and the worklet, hands the worker its port, sets volume and device, and is the `PcmTap` of the page.
 
 ## Tests first
 
 In headless Chrome:
 - `gapless_in_browser`: AUD-03's sine test through an offline audio context.
 - `busy_page_does_not_stutter`: 100 ms main-thread blocks cause no underrun.
+- `volume_and_pause_are_immediate`, although samples wait in the worklet; after a seek nothing old is heard.
 - `waits_for_a_click`: before the user interacts, loading works and `play` starts on the first gesture.
 - `background_tab_keeps_playing` for 5 minutes.
 
