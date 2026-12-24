@@ -1,0 +1,28 @@
+[package]
+name = "au-cast"
+description = "Casting to DLNA devices and Chromecast"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+au-contracts.workspace = true
+au-net.workspace = true
+axum.workspace = true
+futures-util.workspace = true
+mdns-sd.workspace = true
+quick-xml.workspace = true
+rupnp.workspace = true
+rust_cast.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+au-testkit.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true

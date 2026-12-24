@@ -1,0 +1,31 @@
+[package]
+name = "au-analysis"
+description = "How a song sounds: tempo, key, loudness, closeness"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+au-audio.workspace = true
+au-contracts.workspace = true
+au-dsp.workspace = true
+au-store.workspace = true
+ebur128.workspace = true
+realfft.workspace = true
+serde.workspace = true
+tokio = { workspace = true, features = ["macros"] }
+tracing.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+bliss-audio.workspace = true
+
+[dev-dependencies]
+au-testkit.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true

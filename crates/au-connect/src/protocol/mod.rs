@@ -1,0 +1,1 @@
+//! The messages devices exchange.

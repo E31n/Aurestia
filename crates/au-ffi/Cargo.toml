@@ -1,0 +1,54 @@
+[package]
+name = "au-ffi"
+description = "The core for Kotlin"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+# The program that writes the Kotlin side.
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+au-contracts.workspace = true
+au-dsp.workspace = true
+au-engine.workspace = true
+au-home.workspace = true
+au-lyrics.workspace = true
+au-platform.workspace = true
+au-theme.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tracing.workspace = true
+uniffi = { workspace = true, features = ["tokio"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# Android's certificate check panics unless Kotlin has handed over its context first.
+jni.workspace = true
+rustls-platform-verifier.workspace = true
+
+[dev-dependencies]
+au-testkit.workspace = true
+
+# As in the workspace, but unsafe code is allowed: the generated border needs it.
+[lints.rust]
+unsafe_code = "allow"
+
+[lints.cargo]
+unused_dependencies = "allow"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+expect_used = "warn"
+undocumented_unsafe_blocks = "warn"
+unwrap_used = "warn"

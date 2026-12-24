@@ -1,0 +1,25 @@
+[package]
+name = "au-meta"
+description = "Reading and writing tags, covers and files next to a song"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+au-contracts.workspace = true
+chardetng.workspace = true
+encoding_rs.workspace = true
+image.workspace = true
+lofty.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+au-testkit.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,1 @@
+//! Skins of the lobby.

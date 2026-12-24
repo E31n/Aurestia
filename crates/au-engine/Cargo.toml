@@ -1,0 +1,57 @@
+[package]
+name = "au-engine"
+description = "Wires everything together, carries out intents, publishes slices"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Heavy parts, off by default so that everyday builds stay small.
+analysis = ["dep:au-analysis"]
+cast = ["dep:au-cast"]
+ja = ["au-lyrics/ja"]
+ja-embedded = ["ja", "au-lyrics/ja-embedded"]
+
+[dependencies]
+au-audio.workspace = true
+au-connect.workspace = true
+au-contracts.workspace = true
+au-dsp.workspace = true
+au-home.workspace = true
+au-library.workspace = true
+au-lyrics = { workspace = true, features = ["finder"] }
+au-meta.workspace = true
+au-net.workspace = true
+au-platform.workspace = true
+au-provider-http.workspace = true
+au-provider-jellyfin.workspace = true
+au-provider-local.workspace = true
+au-provider-subsonic.workspace = true
+au-queue.workspace = true
+au-scrobble.workspace = true
+au-store.workspace = true
+au-theme.workspace = true
+au-widgets.workspace = true
+fastrand.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros"] }
+tracing.workspace = true
+url.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+au-analysis = { workspace = true, optional = true }
+au-cast = { workspace = true, optional = true }
+
+[dev-dependencies]
+au-testkit.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

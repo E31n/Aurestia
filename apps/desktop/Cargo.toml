@@ -1,0 +1,39 @@
+[package]
+name = "aurestia-desktop"
+description = "Aurestia for Windows, Linux and macOS"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# `full` is what people get.
+analysis = ["au-engine/analysis"]
+cast = ["au-engine/cast"]
+ja = ["au-engine/ja-embedded"]
+full = ["analysis", "cast", "ja"]
+
+[dependencies]
+au-contracts.workspace = true
+au-engine.workspace = true
+au-platform.workspace = true
+au-ui-home.workspace = true
+au-ui-kit.workspace = true
+au-ui-library.workspace = true
+au-ui-player.workspace = true
+au-ui-shell.workspace = true
+gpui-kit.workspace = true
+raw-window-handle.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+gpui_renderer_wgpu.workspace = true
+image.workspace = true
+
+[lints]
+workspace = true

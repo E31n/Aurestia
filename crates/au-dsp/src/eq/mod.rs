@@ -1,0 +1,1 @@
+//! Equaliser with ten bands.
