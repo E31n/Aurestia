@@ -1,3 +1,4 @@
+//! What reaches the sound device, and how devices are told apart.
 #![cfg(test)]
 
 #[cfg(not(target_family = "wasm"))]
@@ -173,7 +174,8 @@ fn device_disappearance_is_reported() {
     assert!(removed.contains(&DeviceChange::Lost("dev:headphones".to_owned())));
     assert!(removed.contains(&DeviceChange::DefaultChanged("dev:speakers".to_owned())));
     assert!(removed.contains(&DeviceChange::Changed));
-    assert!(diff_devices(&[speakers.clone()], &[speakers]).is_empty());
+    let same = [speakers];
+    assert!(diff_devices(&same, &same).is_empty());
 }
 
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
