@@ -1,5 +1,165 @@
 //! Lists of songs, with menu and drag and drop.
 
-use crate::Registry;
+mod cells;
+mod columns;
+mod delegate;
+mod drag;
+mod menu;
+pub(crate) mod pages;
+mod source;
+
+use std::rc::Rc;
+
+use gpui_kit::component::table::{DataTable, TableDelegate as _, TableEvent, TableState};
+use gpui_kit::component::{SelectionChange, Sizable};
+use gpui_kit::{App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Styled, Window, div, px};
+
+use self::columns::ColumnLayout;
+use self::delegate::{SelectionSnapshot, TrackDelegate};
+use self::pages::Pager;
+use crate::follow::follow;
+use crate::registry::{Registry, UiCx};
+use crate::theme::Tokens;
+use crate::t;
+
+pub use self::columns::Column;
+pub use self::drag::DragTracks;
+pub use self::menu::{Menu, track_menu};
+pub use self::source::{PageSource, PlaylistSource, TrackSource};
 
 pub fn register(_: &mut Registry) {}
+
+/// A virtual list of songs. Create it while drawing a screen; its state belongs to the list.
+#[derive(IntoElement)]
+pub struct TrackList {
+    ui: UiCx,
+    source: Rc<dyn PageSource>,
+    name: String,
+    columns: Vec<Column>,
+    compact: bool,
+}
+
+impl TrackList {
+    pub fn new(source: impl PageSource, columns: Vec<Column>, cx: &UiCx) -> Self {
+        let name = source.name().to_owned();
+        Self {
+            ui: cx.clone(),
+            source: Rc::new(source),
+            name,
+            columns,
+            compact: false,
+        }
+    }
+
+    /// 34 px rows instead of 44 px.
+    pub fn compact(mut self, compact: bool) -> Self {
+        self.compact = compact;
+        self
+    }
+}
+
+impl RenderOnce for TrackList {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let ui = self.ui;
+        let source = self.source;
+        let name = self.name;
+        let columns = self.columns;
+        let compact = self.compact;
+        let key: ElementId = format!("track-list:{name}").into();
+        let state = window.use_keyed_state::<TableState<TrackDelegate>>(key, cx, move |window, cx| {
+            let layout = ColumnLayout::load(&ui, &name, &columns);
+            let pager = Pager::new(ui.engine.slices().library.borrow().revision);
+            let playing = ui
+                .engine
+                .slices()
+                .playback
+                .borrow()
+                .track
+                .as_ref()
+                .map(|track| track.id);
+            let source_name = source.name().to_owned();
+            let mut delegate = TrackDelegate::new(ui.clone(), source, layout, pager, compact, source_name);
+            delegate.playing = playing;
+            let mut state = TableState::new(delegate, window, cx)
+                .multiple(true)
+                .col_selectable(false)
+                .col_movable(true)
+                .col_resizable(true)
+                .sortable(true)
+                .loop_selection(false);
+            let entity = cx.entity();
+            let events = cx.subscribe(
+                &entity,
+                |state: &mut TableState<TrackDelegate>, _, event: &TableEvent, cx| {
+                    state.delegate_mut().on_table_event(event, cx);
+                },
+            );
+            let selection_events = state.selection_events().clone();
+            let selection = cx.subscribe(
+                &selection_events,
+                |state: &mut TableState<TrackDelegate>, _, _: &SelectionChange, cx| {
+                    let total = state.delegate().rows_count(cx);
+                    let count = state.selected_row_count(cx);
+                    let all = total > 0 && count == total;
+                    let rows = if all { Vec::new() } else { state.selected_rows(cx) };
+                    state.delegate_mut().selection = SelectionSnapshot { rows, all };
+                },
+            );
+            state.delegate_mut().listen(events, selection);
+            follow(
+                &ui.engine.slices().playback,
+                cx,
+                |state: &mut TableState<TrackDelegate>, slice, cx| {
+                    let id = slice.track.as_ref().map(|track| track.id);
+                    state.delegate_mut().set_playing(id, cx);
+                },
+            );
+            follow(
+                &ui.engine.slices().library,
+                cx,
+                |state: &mut TableState<TrackDelegate>, slice, cx| {
+                    state.delegate_mut().on_revision(slice.revision, cx);
+                },
+            );
+            state.delegate_mut().begin(cx);
+            state
+        });
+        let tokens = *Tokens::get(cx);
+        let row_height = if compact { 34.0 } else { 44.0 };
+        div()
+            .size_full()
+            .text_color(tokens.ink)
+            .on_key_down({
+                let state = state.clone();
+                move |event, _window, cx| {
+                    if event.keystroke.key == "enter" && !event.is_held && !event.keystroke.modifiers.modified() {
+                        state.update(cx, |state, cx| {
+                            if let Some(row) = state.selected_row() {
+                                let loaded = state.delegate().pager.item(row).is_some();
+                                if loaded {
+                                    state.delegate_mut().play_row(row);
+                                } else {
+                                    let all = state.delegate().selection.all;
+                                    if all {
+                                        state.delegate_mut().play_all();
+                                    }
+                                }
+                            } else {
+                                let total = state.delegate().rows_count(cx);
+                                if total > 0 && state.selected_row_count(cx) == total {
+                                    state.delegate_mut().play_all();
+                                }
+                            }
+                        });
+                        cx.stop_propagation();
+                    }
+                }
+            })
+            .child(
+                DataTable::new(&state)
+                    .with_size(px(row_height))
+                    .bordered(false)
+                    .accessibility_label(t!("kit.track-list")),
+            )
+    }
+}
