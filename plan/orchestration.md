@@ -35,20 +35,23 @@ Step 6 unlocks every task that waited for this one. Run `ready` again and start 
 - **Contracts first.** After FND-03 and FND-04, nobody waits for a real implementation: fakes exist for the engine, the audio backend, providers and the clock.
 - **Disjoint paths.** `plan.py check` proves that any two tasks which could run together own different files.
 - **No hot files.** FND-02 creates every crate, module folder, dependency and `Cargo.lock` entry up front. ENG-04 and UIX-01 write a stub for every later module, so a feature fills its own folder and is already connected.
-- **How far it scales.** Simulated with S = 1, M = 2, L = 4 units of work: 2 workers are busy 100 % of the time, 4 workers 96 %, 6 workers 89 %, 8 workers 78 %. Beyond about 12 the longest chain decides (38 of 330 units), not the number of agents. The narrow spot is FND-02 to FND-04; meanwhile the experiments, CI, the Android skeleton and the mockup can run.
+- **How far it scales.** Simulated with S = 1, M = 2, L = 4 units of work: 2 workers are busy 100 % of the time, 4 workers 96 %, 6 workers 92 %, 8 workers 88 %. Beyond about 12 the longest chain decides (38 of 343 units), not the number of agents. The narrow spot is FND-02 to FND-04; meanwhile the experiments, the check command, the Android skeleton and the mockups can run.
 
 ## tri facts, tested with 0.1.0 on 2026-12-24
+
+Rows marked **0.1.1** are fixed in that version (pull request 2 in `tri-orchestrator`, open on 2026-12-24, not installed yet). What the table says also works with 0.1.1, so keep to it until every machine has it.
 
 | Behaviour | What to do |
 |---|---|
 | Two overlapping claims: exactly one wins (6 agents racing, 1 winner). Different paths all succeed | Nothing, this is the point |
-| A **feature** claim blocks its **own tasks** when their paths overlap (exit 5) | Claim features **without** `--resources` |
+| **0.1.1** · A **feature** claim blocks its **own tasks** when their paths overlap (exit 5) | Claim features **without** `--resources` |
 | `--depends-on` is stored but **not enforced** | Use `plan.py claim`; it refuses while a dependency is open |
 | A task released as merged can be claimed again | `plan.py claim` refuses finished tasks |
-| Only the **last** `--resources` flag counts | Pass all paths after one flag. tri's own `tri-feature` workflow repeats the flag, so it locks only the last path; do not use it with more than one |
-| SHA-256 repository on a machine without `init.defaultObjectFormat=sha256`: claims fail with a misleading "network error" (exit 7) | `plan.py` sets `GIT_DEFAULT_HASH=sha256`. For raw `tri` commands export it yourself |
+| **0.1.1** · Only the **last** `--resources` flag counts | Pass all paths after one flag. tri's own `tri-feature` workflow repeats the flag, so it locks only the last path; do not use it with more than one |
+| **0.1.1** · SHA-256 repository on a machine without `init.defaultObjectFormat=sha256`: claims fail with a misleading "network error" (exit 7) | `plan.py` sets `GIT_DEFAULT_HASH=sha256`. For raw `tri` commands export it yourself |
 | Lock tokens are plain text on `tri/state` | Keep the repository private, or treat locks as advisory |
-| `tri init --update` rewrites `.github/workflows/tri-validate.yml` with the branches `main, master` and `actions/checkout@v4`, which cannot fetch a SHA-256 repository | Restore our version with `git checkout -- .github/workflows/tri-validate.yml` |
+| **0.1.1** · `tri update` and `tri init --update` rewrite `.github/workflows/tri-validate.yml`: automatic runs on `main, master` with `actions/checkout@v4`, which cannot fetch a SHA-256 repository. We want hand-started runs only | Restore our version with `git checkout -- .github/workflows/tri-validate.yml` |
+| **0.1.1** · Called from a Git hook in a linked worktree, tri changes the main repository: `core.bare` becomes true, and Git refuses to work there | Never call tri from a hook. Repair: `git config core.bare false` |
 | Tokens are shown once, at claim | `plan.py` saves them in `.tri/.local/claims/` (git-ignored) |
 
 Exit codes: 0 ok · 3 configuration · 4 wrong files changed · 5 already taken · 6 wrong token · 7 remote unreachable. Never treat 7 as success.
@@ -70,7 +73,7 @@ Run it in the background, always with `< /dev/null`. Check after about a minute 
 ## Finishing a task
 
 1. `plan.py verify <ID>` passes.
-2. Run the card's **Verify** commands yourself. Never trust pasted output.
+2. Run the card's **Verify** commands yourself, then `python tools/check.py` (from FND-05 on). Never trust pasted output.
 3. Search the added lines for the red flags listed in [COMMON](COMMON.md#rules).
 4. Read the public API, migrations and the tests. `review = "deep"`: start a fresh reviewer (Claude, effort xhigh) with the card, the contracts and the diff.
 5. Problems go back to the same worker as a short list. Small ones you fix yourself on the task branch.
@@ -78,8 +81,7 @@ Run it in the background, always with `< /dev/null`. Check after about a minute 
 7. In the main checkout: `git merge --no-ff task/<ID> -m "merge(<ID>): <title>"`. If `critical` moved since the branch started, run the card's tests again after merging.
 8. `plan.py done <ID>`, remove the worktree, delete the branch, check `df -h`. Add the worker's proposed decisions and resolved `[verify]` marks to the plan.
 9. Every fifth merge: full test suite.
-
-Workers never push. The controller pushes `critical` only with the owner's standing permission. Without it, only this PC should take tasks, because other machines would not see the merged code.
+10. Push: `git push origin critical`. The owner allowed this for every merge (ADR-23), so other machines see the new code. Never force, never push task branches. Workers never push.
 
 ## Special tasks
 
@@ -114,7 +116,7 @@ tri claim --kind feature --id F-AUD --owner <you> --env <machine>
 
 ## This PC
 
-- Free on 2026-12-24: C: 0.5 GB, D: 4 GB, E: 8 GB. The first full build does not fit. The M0 gate needs at least **25 GB free on one drive**; SPK-01 records the real size.
+- Free on 2026-12-24 after a clean-up: C: 9 GB, **D: 38 GB**, E: 8 GB. Everything Aurestia builds goes to one target directory on D, next to the checkout (`../au-target`). FND-02 records its real size.
 - Cargo, Gradle and Bun caches live on C: by default. `tools/enter.ps1` warns below 5 GB and prints the variables to move them (`CARGO_HOME`, `GRADLE_USER_HOME`).
 - After every merge: `df -h /c /d /e`, then `cargo sweep --maxsize 6GB` on the shared target directory.
-- Android, Linux, macOS and release builds run in GitHub Actions, not here.
+- Windows, browser and Android builds run here. Linux, macOS and release builds run in GitHub Actions, started by hand ([quality](quality.md#checks-before-a-merge)).

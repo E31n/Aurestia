@@ -2,9 +2,9 @@
 
 | # | Risk | Sign | Answer |
 |---|---|---|---|
-| 1 | GPUI cannot draw the tilted lobby fast enough | SPK-01 above 8 ms per frame | Patch GPUI with one projected-texture primitive (ADR-07) |
+| 1 | The widget builder is powerful but confusing | People who try the mockup (DSN-02) or the builder (HOM-17) get stuck | Start from copies and templates; keep the number of blocks small; everything has a sensible look without touching it |
 | 2 | GPUI on the web is too big, too slow, or awkward on phones | SPK-02 misses its targets | Owner decides: ship desktop first and web later, or a small Svelte web client |
-| 3 | Disk space on the owner's PC | Builds fail with "no space" | Free 25 GB on one drive before FND-02; heavy builds in CI |
+| 3 | Disk space on the owner's PC | Builds fail with "no space" | D has 38 GB since the clean-up of 2026-12-24. One shared target directory there, `cargo sweep` after merges |
 | 4 | GPUI is before 1.0 and changes often | An upgrade breaks the UI | `gpui-kit` is pinned exactly; upgrades are their own `DEP-` task |
 | 5 | Widget scripts can exhaust memory (Boa has no heap limit) | SPK-03 memory bomb test | QuickJS on native targets, or a separate process |
 | 6 | Game art in presets draws a takedown request after the public release | A letter or a store rejection | Presets hold links only. Swapping them for original art is a one-file change (`assets/presets/`) |
@@ -13,6 +13,7 @@
 | 9 | AAC files are not gapless in Symphonia | SPK-04 | Trim with `iTunSMPB`; without that tag a tiny gap remains and is documented |
 | 10 | Google Play rejects something | Review feedback | No downloaded executable code (widgets are interpreted data, plugins are remote services); F-Droid and GitHub are the main channels |
 | 11 | Two controllers finish work but only one can push | Conflicts on `critical` | Small merges, merge often, one pushing controller at a time |
+| 12 | No automatic CI: something breaks on Linux or macOS unnoticed | A hand-started run fails at a milestone | `tools/check.py` before every merge, including the browser target; run the other systems before each milestone |
 
 ## Open, to be settled by a task
 
