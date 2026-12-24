@@ -231,7 +231,7 @@ async fn position_save_is_small() {
     assert_eq!(loaded[0].current, Some(999 % 2));
     assert_eq!(loaded[0].position_ms, 9_990);
     let count: u32 = db
-        .read(|conn| {
+        .read(move |conn| {
             conn.query_row("SELECT COUNT(*) FROM queue_items WHERE queue_id = ?1", [id.0], |row| {
                 row.get(0)
             })
