@@ -50,7 +50,7 @@ impl RenderOnce for Cover {
         let note = (self.size.as_f32() * 0.32).clamp(10.0, 32.0);
         base = base.child(
             div().size_full().flex().items_center().justify_center().child(
-                Icon::new(IconName::Music)
+                Icon::new(IconName::MusicNote)
                     .with_size(gpui_kit::component::Size::Size(px(note)))
                     .text_color(tokens.ink_subtle),
             ),

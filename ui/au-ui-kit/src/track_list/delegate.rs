@@ -412,7 +412,7 @@ impl TableDelegate for TrackDelegate {
 
     fn column(&self, col_ix: usize, _: &App) -> TableColumn {
         self.layout
-            .table_columns()
+            .table_columns(self.source.can_sort())
             .into_iter()
             .nth(col_ix)
             .unwrap_or_else(|| TableColumn::new("", ""))

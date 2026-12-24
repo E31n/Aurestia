@@ -123,14 +123,14 @@ impl Menu {
             ))
             .item(entry(
                 t!("kit.menu.play-next"),
-                IconName::ListStart,
+                IconName::ListArrowUp,
                 &self.origin,
                 &self.ui,
                 MenuAction::PlayNext,
             ))
             .item(entry(
                 t!("kit.menu.add-to-queue"),
-                IconName::ListPlus,
+                IconName::ListArrowDown,
                 &self.origin,
                 &self.ui,
                 MenuAction::Append,
@@ -150,7 +150,7 @@ impl Menu {
             let origin = submenu_origin;
             let ui = submenu_ui;
             let waiting =
-                submenu.item(menu_item(t!("kit.menu.loading"), IconName::ListMusic, |_, _| {}).disabled(true));
+                submenu.item(menu_item(t!("kit.menu.loading"), IconName::Playlist2, |_, _| {}).disabled(true));
             cx.spawn_in(window, async move |menu, cx| {
                 let answer = ui.engine.query(Query::Playlists).await;
                 let playlists = match answer {
@@ -167,13 +167,13 @@ impl Menu {
             waiting
         });
         let submenu_label = t!("kit.menu.add-to-playlist");
-        menu = menu.item(PopupMenuItem::submenu(submenu_label, submenu).icon(Icon::new(IconName::ListMusic)));
+        menu = menu.item(PopupMenuItem::submenu(submenu_label, submenu).icon(Icon::new(IconName::ListPlus)));
 
         menu = menu.separator();
         menu = match info.and_then(|info| info.album) {
             Some(album) => {
                 let ui = self.ui.clone();
-                menu.item(menu_item(t!("kit.menu.go-to-album"), IconName::Disc3, move |_, cx| {
+                menu.item(menu_item(t!("kit.menu.go-to-album"), IconName::Vinyl, move |_, cx| {
                     ui.nav.go(
                         Route {
                             kind: RouteKind::Album,
@@ -184,14 +184,14 @@ impl Menu {
                     );
                 }))
             }
-            None => menu.item(menu_item(t!("kit.menu.go-to-album"), IconName::Disc3, |_, _| {}).disabled(true)),
+            None => menu.item(menu_item(t!("kit.menu.go-to-album"), IconName::Vinyl, |_, _| {}).disabled(true)),
         };
         menu = match info.and_then(|info| info.artist) {
             Some(artist) => {
                 let ui = self.ui.clone();
                 menu.item(menu_item(
                     t!("kit.menu.go-to-artist"),
-                    IconName::UserRound,
+                    IconName::UserSpeakRounded,
                     move |_, cx| {
                         ui.nav.go(
                             Route {
@@ -204,11 +204,13 @@ impl Menu {
                     },
                 ))
             }
-            None => menu.item(menu_item(t!("kit.menu.go-to-artist"), IconName::UserRound, |_, _| {}).disabled(true)),
+            None => {
+                menu.item(menu_item(t!("kit.menu.go-to-artist"), IconName::UserSpeakRounded, |_, _| {}).disabled(true))
+            }
         };
         menu.separator().item(entry(
             t!("kit.menu.download"),
-            IconName::Download,
+            IconName::CloudDownload,
             &self.origin,
             &self.ui,
             MenuAction::Download,
@@ -232,13 +234,13 @@ fn entry(
 
 fn playlist_entries(mut menu: PopupMenu, playlists: Vec<Playlist>, origin: Origin, ui: UiCx) -> PopupMenu {
     if playlists.is_empty() {
-        return menu.item(menu_item(t!("kit.menu.no-playlists"), IconName::ListMusic, |_, _| {}).disabled(true));
+        return menu.item(menu_item(t!("kit.menu.no-playlists"), IconName::Playlist2, |_, _| {}).disabled(true));
     }
     for playlist in playlists {
         let id = playlist.id;
         menu = menu.item(entry(
             playlist.name,
-            IconName::ListMusic,
+            IconName::Playlist2,
             &origin,
             &ui,
             MenuAction::AddToPlaylist(id),

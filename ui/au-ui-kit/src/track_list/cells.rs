@@ -149,7 +149,7 @@ pub(super) fn render_th(
                 let table = table_entity.clone();
                 let item = menu_item(
                     SharedString::clone(label),
-                    if visible { IconName::Check } else { IconName::Circle },
+                    if visible { IconName::Eye } else { IconName::EyeOff },
                     move |_, cx| {
                         table.update(cx, |state, cx| {
                             state.delegate_mut().toggle_column(column, cx);
@@ -205,7 +205,7 @@ pub(super) fn render_empty(delegate: &TrackDelegate, _cx: &mut Context<TableStat
     if delegate.pager.total().is_none() {
         return skeleton_rows(delegate.compact).into_any_element();
     }
-    empty_state(IconName::Music, t!("kit.no-tracks-title"), t!("kit.no-tracks-help")).into_any_element()
+    empty_state(IconName::MusicNote, t!("kit.no-tracks-title"), t!("kit.no-tracks-help")).into_any_element()
 }
 
 pub(super) fn cell_label(delegate: &TrackDelegate, row_ix: usize, col_ix: usize) -> Option<SharedString> {

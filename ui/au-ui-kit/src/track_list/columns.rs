@@ -283,9 +283,17 @@ impl ColumnLayout {
         }
         let (mut texts, mut others) = (0.0, SCROLLBAR);
         for slot in self.columns.iter().filter(|slot| slot.visible) {
-            *(if slot.column.stretches() { &mut texts } else { &mut others }) += slot.width;
+            *(if slot.column.stretches() {
+                &mut texts
+            } else {
+                &mut others
+            }) += slot.width;
         }
-        if texts > 0.0 { ((self.room - others) / texts).max(0.5) } else { 1.0 }
+        if texts > 0.0 {
+            ((self.room - others) / texts).max(0.5)
+        } else {
+            1.0
+        }
     }
 
     pub fn table_columns(&self, sortable: bool) -> Vec<TableColumn> {
@@ -296,7 +304,9 @@ impl ColumnLayout {
             .map(|slot| {
                 let column = slot.column;
                 let width = if column.stretches() {
-                    (slot.width * stretch).floor().clamp(column.min_width(), column.max_width())
+                    (slot.width * stretch)
+                        .floor()
+                        .clamp(column.min_width(), column.max_width())
                 } else {
                     slot.width
                 };
