@@ -4,7 +4,7 @@ mod iff;
 mod mp4;
 mod ogg;
 
-use std::io::{Read, Seek, SeekFrom};
+use std::io::SeekFrom;
 
 use lofty::file::FileType;
 

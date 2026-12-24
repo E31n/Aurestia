@@ -7,7 +7,7 @@ use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
 use lofty::file::{AudioFile, FileType, TaggedFile, TaggedFileExt};
 use lofty::mp4::Mp4Codec;
 use lofty::properties::FileProperties;
-use lofty::tag::{ItemKey, Tag, TagExt, TagType};
+use lofty::tag::{ItemKey, Tag, TagType};
 
 use super::filename::{FileNameInfo, parse_file_name};
 use super::text::{

@@ -1,6 +1,6 @@
 //! Ogg Vorbis, Opus and Speex comment headers.
 
-use std::io::{Seek, SeekFrom};
+use std::io::SeekFrom;
 
 use super::{read_exact_ok, seek_to};
 use crate::read::ReadSeek;
