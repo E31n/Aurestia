@@ -11,9 +11,10 @@ use std::thread::{self, JoinHandle};
 use windows::Win32::Foundation::{ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GetLastError, HANDLE};
 use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX};
 use windows::Win32::System::Pipes::{
-    CallNamedPipeW, ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE,
+    CallNamedPipeW, ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_TYPE_MESSAGE,
     PIPE_WAIT,
 };
+use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
 use windows::core::PCWSTR;
 
 use super::{ACK, AlreadyRunning, current_args, encode_args, read_frame, safe_name};
@@ -55,7 +56,8 @@ pub(super) fn start(
         CreateNamedPipeW(
             PCWSTR::from_raw(wide.as_ptr()),
             PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
-            PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+            // `CallNamedPipe` only talks to pipes of messages.
+            PIPE_TYPE_MESSAGE | PIPE_READMODE_BYTE | PIPE_WAIT,
             1,
             PIPE_BUFFER_BYTES,
             PIPE_BUFFER_BYTES,
@@ -104,7 +106,8 @@ fn serve(file: File, stop: Arc<AtomicBool>, on_second: impl Fn(Vec<String>)) {
             on_second(args);
             let mut writer = &file;
             let _ = writer.write_all(&[ACK]);
-            let _ = writer.flush();
+            // Waits until the other copy has read it. Disconnecting throws away what is still in the pipe.
+            let _ = file.sync_all();
         }
         // Also after an error: whoever came and left at once has to be let go before the next one can connect.
         // SAFETY: disconnects the currently connected client from this live pipe server handle.
@@ -113,6 +116,9 @@ fn serve(file: File, stop: Arc<AtomicBool>, on_second: impl Fn(Vec<String>)) {
 }
 
 fn forward(pipe: &str) -> bool {
+    // The user has just started this copy, so it may let the running one bring its window to the front.
+    // SAFETY: takes a constant and has no preconditions.
+    let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
     let wide: Vec<u16> = pipe.encode_utf16().chain(std::iter::once(0)).collect();
     let frame = encode_args(&current_args());
     let length = u32::try_from(frame.len()).unwrap_or(0);

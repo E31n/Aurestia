@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use au_contracts::engine::SystemWarning;
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::platform::{Files, Network, Platform, Secret, SecretStore};
+use au_contracts::platform::{Files, Network, Platform, Secret};
 use au_contracts::rt::Runtime;
 use au_platform::instance::{AlreadyRunning, single_instance};
 use au_platform::paths::{DesktopPlatform, DiskFiles, LogWriter, MAX_LOG_BYTES, MAX_LOG_FILES, PORTABLE_MARKER, Paths};
@@ -598,8 +598,12 @@ fn assert_private_file(path: &Path) {
 #[cfg(windows)]
 fn assert_private_file(path: &Path) {
     let sddl = acl_sddl(path);
+    let flags = sddl
+        .strip_prefix("D:")
+        .and_then(|rest| rest.split_once("(A;;"))
+        .map(|(flags, _)| flags);
     assert!(
-        sddl.starts_with("D:P(A;;"),
+        flags.is_some_and(|flags| flags.contains('P')),
         "a protected DACL with an explicit ACE: {sddl}"
     );
     assert_eq!(sddl.matches("(A;").count(), 1, "exactly one ACE: {sddl}");
