@@ -44,11 +44,12 @@ class Library:
         pin = self.one("SELECT pin FROM track_pins WHERE source_id=? AND item=?", source, item)
         if pin:
             return self.one("SELECT id FROM tracks WHERE pin=?", pin), pin
-        known, same_key, same = (self.rows("""SELECT track_id, json_extract(meta_json,'$.key')=?3, json_extract(meta_json,'$.key')=?3 AND json_extract(meta_json,'$.mbid') IS ?4 AND album_id IS ?5 AND disc_no IS ?6 AND track_no IS ?7
+        known, same, away = (self.rows("""SELECT track_id, json_extract(meta_json,'$.key')=?3 AND json_extract(meta_json,'$.mbid') IS ?4 AND album_id IS ?5 AND disc_no IS ?6 AND track_no IS ?7, missing_since IS NOT NULL
             FROM track_versions WHERE source_id=?1 AND item=?2""", source, item, key, mbid, album, disc, no) or [(None, 0, 0)])[0]
-        if same:
+        others = self.rows("SELECT json_extract(meta_json,'$.key'), json_extract(meta_json,'$.mbid') FROM track_versions WHERE track_id=? AND missing_since IS NULL AND NOT (source_id=? AND item=?)", known, source, item)
+        if same and (not away or not others or any(k == key or m and m == mbid for k, m in others)):
             return known, None
-        alone = known and not self.one("SELECT 1 FROM track_versions WHERE track_id=? AND missing_since IS NULL AND NOT (source_id=? AND item=?)", known, source, item)
+        alone = known and not others
         # A comparison with a missing number is neither true nor false in SQL, hence the ifnull. A missing disc counts as disc 1.
         place = "ifnull(ifnull(v.disc_no,1)=ifnull(?2,1) AND v.track_no=?3, 0)"
         fits = self.one(f"""SELECT t.id FROM tracks t WHERE instr(t.match_key,'#')=0 AND (t.match_key=?4 OR (?5 IS NOT NULL AND t.mbid=?5)) AND abs(t.duration_ms-?6)<=2000 AND t.id IS NOT ?9
@@ -57,9 +58,7 @@ class Library:
                         album, disc, no, key, mbid, ms, source, item, known if alone else None)
         if not alone:
             return fits, None
-        if not same_key:                                                # what is missing goes by the old name and is new when it comes back
-            self.add("DELETE FROM track_versions WHERE track_id=? AND NOT (source_id=? AND item=?)", known, source, item)
-            self.add("UPDATE tracks SET match_key=? WHERE id=?", key, known)
+        self.add("UPDATE tracks SET match_key=? WHERE id=?", key, known)
         if fits:
             self.unite(known, fits)
         return known, None
@@ -304,14 +303,18 @@ def songs():
     k = lib.upsert(a, "k1", "Old", "old|a", 90000, "K", 1, 1)
     lib.add("INSERT INTO track_state(track_id,liked) VALUES(?,1)", k)
     yield "new tags in a file keep its likes", lib.upsert(a, "k1", "New", "new|a", 90000, "K", 1, 1) == k and lib.shown(k)[0] == "New"
+    lib.add("INSERT INTO downloads(version_id,state,quality,created_at) SELECT id,'done','original',0 FROM track_versions WHERE item='k1'")
     lib.upsert(a, "k2", "New", "new|a", 90000, "K", 1, 1, at=80), lib.missing(a, ["k1"], 80)
     yield "also when the file was renamed shortly before", lib.upsert(a, "k2", "Newer", "newer|a", 90000, "K", 1, 1) == k and lib.shown(k)[0] == "Newer"
-    yield "the old name turns up again with the old tags: a song of its own", lib.upsert(a, "k1", "New", "new|a", 90000, "K", 1, 1) != k
+    yield "the old name turns up again with the old tags: a song of its own, with what was downloaded", lib.upsert(a, "k1", "New", "new|a", 90000, "K", 1, 1) != k and lib.one("SELECT count(*) FROM downloads JOIN track_versions v ON v.id=version_id WHERE v.item='k1'")
     lib.upsert(b, "k3", "Newer", "newer|a", 90000, "K", 1, 1)
     n = [lib.upsert(s, i, "Best", "best|a", 90000, "K", 1, 1) for s, i in ((a, "k2"), (b, "k3"))]
     yield "a file and its copy on a server get new tags one after the other: still one song, still liked", n[1] == k and lib.rows("SELECT track_id FROM track_versions WHERE item IN ('k2','k3')") == [(k,)] * 2
     n = [lib.upsert(s, i, "Yuki", key, 90000, "L", 1, 1, mbid=m) for s, i, key, m in ((a, "l1", "yuki|a", None), (b, "l2", "yuki|a b", "yuki"), (a, "l1", "yuki|a", "yuki"))]
     yield "a MusicBrainz id that is added later brings two songs together", n[0] != n[1] and lib.rows("SELECT DISTINCT track_id FROM track_versions WHERE item IN ('l1','l2')") == [(n[2],)]
+    n = [lib.upsert(s, i, "Sora", key, 90000, mbid=m, codec=c) for s, i, key, m, c in ((a, "o1", "sora|a", "sora", "mp3"), (b, "o2", "sora|a b", "sora", "mp3"), (a, "o3", "sora|a", None, "flac"))]
+    lib.missing(b, ["o2"], 90)
+    yield "known by its id only, away and back: nothing changes, though the best file has no id", {*n, lib.upsert(b, "o2", "Sora", "sora|a b", 90000, mbid="sora", codec="mp3")} == {n[0]}
     lives = [life(seed) for seed in range(500)]
     yield "500 random lives: nothing the user did is left behind on a song without files", "left behind" not in lives
     yield "500 random lives: no song swallows its neighbour on an album", "swallowed" not in lives
