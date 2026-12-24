@@ -1,11 +1,11 @@
 use au_contracts::engine::{Notice, NoticeLevel};
-use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::PopupMenuItem;
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::component::sheet::Sheet;
 use gpui_kit::component::{Icon, Placement, WindowExt};
 use gpui_kit::{App, SharedString, Window, px};
 
+use crate::icons::IconName;
 use crate::registry::UiCx;
 use crate::{strings, t};
 

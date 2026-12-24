@@ -2,12 +2,19 @@
 #![cfg(test)]
 
 #[cfg(not(target_family = "wasm"))]
-use au_audio::output::NullSink;
+use std::sync::atomic::{AtomicU32, Ordering};
+#[cfg(not(target_family = "wasm"))]
+use std::sync::{Arc, Mutex};
+
+#[cfg(not(target_family = "wasm"))]
+use au_audio::output::{Ask, NullSink, Place, Render, Sink};
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
-use au_audio::output::{CpalSink, choose_output_config, devices};
+use au_audio::output::{CpalSink, choose_output_config};
 use au_audio::output::{DeviceChange, OutputDevice, OutputKind, Resampler, device_key, device_kind, diff_devices};
 #[cfg(not(target_family = "wasm"))]
-use au_audio::output::{Sink, StreamInfo};
+use au_contracts::error::ErrorCode;
+#[cfg(not(target_family = "wasm"))]
+use au_contracts::rt::Runtime;
 #[cfg(not(target_family = "wasm"))]
 use au_testkit::FakeRuntime;
 
@@ -148,22 +155,24 @@ fn device_kinds() {
     assert_eq!(device_kind("Mystery Audio"), OutputKind::Unknown);
 }
 
+/// The headphones are the system's default.
+fn headphones_and_speakers() -> [OutputDevice; 2] {
+    let device = |key: &str, kind, is_default| OutputDevice {
+        key: key.to_owned(),
+        name: key.to_owned(),
+        kind,
+        is_default,
+        sample_rate_hz: Some(48_000),
+    };
+    [
+        device("dev:headphones", OutputKind::Headphones, true),
+        device("dev:speakers", OutputKind::Speakers, false),
+    ]
+}
+
 #[test]
 fn device_disappearance_is_reported() {
-    let headphones = OutputDevice {
-        key: "dev:headphones".to_owned(),
-        name: "Headphones".to_owned(),
-        kind: OutputKind::Headphones,
-        is_default: true,
-        sample_rate_hz: Some(48_000),
-    };
-    let speakers = OutputDevice {
-        key: "dev:speakers".to_owned(),
-        name: "Speakers".to_owned(),
-        kind: OutputKind::Speakers,
-        is_default: false,
-        sample_rate_hz: Some(48_000),
-    };
+    let [headphones, speakers] = headphones_and_speakers();
     let removed = diff_devices(
         &[headphones.clone(), speakers.clone()],
         &[OutputDevice {
@@ -201,17 +210,19 @@ fn format_fallback_when_rate_is_unsupported() {
 }
 
 #[cfg(not(target_family = "wasm"))]
+fn level(level: f32) -> Render {
+    Box::new(move |ask: Ask<'_>| {
+        ask.samples.fill(level);
+        Place::Next
+    })
+}
+
+#[cfg(not(target_family = "wasm"))]
 #[test]
 fn null_sink_counts_underruns() {
     let rt = FakeRuntime::new();
     let mut sink = NullSink::new(rt.clone()).with_block_frames(512);
-    let info = Sink::start(
-        &mut sink,
-        Box::new(|block: &mut [f32], _info: StreamInfo| {
-            block.fill(0.25);
-        }),
-    )
-    .expect("null sink starts");
+    let info = sink.start(level(0.25)).expect("null sink starts");
     assert_eq!(info.sample_rate_hz, 48_000);
     assert_eq!(info.channels, 2);
 
@@ -242,23 +253,153 @@ fn null_sink_counts_underruns() {
         "underruns must stop once the producer runs again"
     );
     assert!(sink.recorded().len() > recorded_before_resume.len());
-    Sink::stop(&mut sink);
+
+    sink.stop();
+    let recorded = sink.recorded().len();
+    rt.advance_ms(100);
+    assert_eq!(sink.recorded().len(), recorded, "nothing plays after the stop");
+}
+
+/// What was given minus `ahead` is what is heard, to the frame.
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn the_sink_knows_what_is_heard() {
+    let rt = FakeRuntime::new();
+    let mut sink = NullSink::with_format(rt.clone(), 48_000, 1);
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let (log, clock) = (Arc::clone(&asked), rt.clone());
+    let mut given = 0usize;
+    sink.start(Box::new(move |ask: Ask<'_>| {
+        assert_eq!(ask.info.sample_rate_hz, 48_000);
+        log.lock().unwrap().push((clock.mono_ms(), given - ask.ahead));
+        for sample in ask.samples.iter_mut() {
+            *sample = given as f32;
+            given += 1;
+        }
+        Place::Next
+    }))
+    .unwrap();
+    assert!(asked.lock().unwrap().is_empty(), "nobody is asked within `start`");
+    rt.advance_ms(1_000);
+
+    let asked = asked.lock().unwrap();
+    assert!(asked.len() > 100);
+    for &(at_ms, heard) in asked.iter() {
+        assert_eq!(heard as u64, at_ms * 48);
+    }
+    let recorded = sink.recorded();
+    assert_eq!(recorded.len(), 48 * 1_010);
+    assert!(
+        recorded
+            .iter()
+            .enumerate()
+            .all(|(index, sample)| *sample == index as f32)
+    );
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn what_plays_now_drops_what_waits() {
+    let rt = FakeRuntime::new();
+    let mut sink = NullSink::with_format(rt.clone(), 48_000, 2);
+    let wanted = Arc::new(AtomicU32::new(1));
+    let quarters = Arc::clone(&wanted);
+    let mut last = 1;
+    sink.start(Box::new(move |ask: Ask<'_>| {
+        let level = quarters.load(Ordering::Relaxed);
+        let place = if level == last { Place::Next } else { Place::Now };
+        if place == Place::Now {
+            assert_eq!(ask.ahead, 48 * 190, "190 ms of the old wait");
+        }
+        last = level;
+        ask.samples.fill(level as f32 / 4.0);
+        place
+    }))
+    .unwrap();
+    rt.advance_ms(100);
+    let old = sink.recorded();
+    assert!(old.iter().all(|sample| *sample == 0.25));
+
+    wanted.store(3, Ordering::Relaxed);
+    rt.advance_ms(100);
+    let recorded = sink.recorded();
+    let (blend, new) = recorded[old.len()..].split_at(240 * 2);
+    assert!(
+        blend.windows(4).all(|pair| (0.0..0.01).contains(&(pair[2] - pair[0]))),
+        "the old turns into the new within 5 ms, without a step"
+    );
+    assert!(new.iter().all(|sample| (*sample - 0.75).abs() < 1e-6));
+    assert_eq!(sink.underruns(), 0, "enough of the new lies ready");
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn a_lost_device_ends_the_sound() {
+    let [headphones, speakers] = headphones_and_speakers();
+    let speakers_first = [
+        OutputDevice {
+            is_default: false,
+            ..headphones.clone()
+        },
+        OutputDevice {
+            is_default: true,
+            ..speakers.clone()
+        },
+    ];
+    let rt = FakeRuntime::new();
+    let mut sink = NullSink::new(rt.clone());
+    sink.set_devices(vec![headphones.clone(), speakers.clone()]);
+    let mut changes = sink.watch();
+    assert_eq!(sink.device(), None);
+    sink.start(level(0.25)).unwrap();
+    assert_eq!(sink.device(), Some(headphones.key.clone()));
+
+    sink.set_devices(speakers_first.to_vec());
+    assert_eq!(sink.device(), Some(speakers.key.clone()), "a new default is followed");
+    assert_eq!(
+        changes.try_recv(),
+        Ok(DeviceChange::DefaultChanged(speakers.key.clone()))
+    );
+    let heard = sink.recorded().len();
+    rt.advance_ms(100);
+    assert!(sink.recorded().len() > heard);
+
+    sink.set_devices(vec![headphones.clone(), speakers.clone()]);
+    assert_eq!(sink.device(), Some(headphones.key.clone()));
+    while changes.try_recv().is_ok() {}
+    sink.set_devices(speakers_first[1..].to_vec());
+    assert_eq!(sink.device(), None, "the loudspeakers do not take over");
+    assert_eq!(changes.try_recv(), Ok(DeviceChange::Lost(headphones.key.clone())));
+    let heard = sink.recorded().len();
+    rt.advance_ms(500);
+    assert_eq!(sink.recorded().len(), heard);
+
+    sink.start(level(0.25)).unwrap();
+    assert_eq!(
+        sink.device(),
+        Some(speakers.key.clone()),
+        "until somebody starts it again"
+    );
+    sink.prefer(Some(headphones.key.clone()), None);
+    assert_eq!(sink.start(level(0.25)).unwrap_err().code, ErrorCode::DeviceUnavailable);
 }
 
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 #[test]
 fn real_output_opens_when_present() {
-    if devices().is_empty() {
+    let rt = FakeRuntime::new();
+    let mut sink = CpalSink::new(rt.clone());
+    let devices = sink.devices();
+    if devices.is_empty() {
         eprintln!("no output device found; skipping real-device check");
         return;
     }
-    let rt = FakeRuntime::new();
-    let mut sink = CpalSink::new(rt.clone());
-    let info = sink
-        .start(Box::new(|block: &mut [f32], _info: StreamInfo| block.fill(0.0)))
-        .expect("open an available output device");
+    let info = sink.start(level(0.0)).expect("open an available output device");
     assert!(info.sample_rate_hz > 0);
     assert!(info.channels > 0);
+    let playing = sink.device().expect("a playing sink names its device");
+    assert!(devices.iter().any(|device| device.key == playing && device.is_default));
     rt.advance_ms(20);
     sink.stop();
+    assert_eq!(sink.device(), None);
 }
