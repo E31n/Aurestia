@@ -19,7 +19,7 @@ requirements = ["R-Q-01"]
 
 ## Interfaces
 
-- Gradle modules: `:app`, `:core-bridge`, `:playback`, `:design`, `:home-stage`, `:home-tiles`, `:home-editor`, `:feature-library`, `:feature-player`, `:feature-lyrics`, `:feature-discover`, `:feature-settings`, `:feature-sound`, `:feature-connect`, `:offline`, `:auto`, `:glance`, `:testing`.
+- Gradle modules: `:app`, `:core-bridge`, `:playback`, `:design`, `:live`, `:home-stage`, `:home-blocks`, `:home-editor`, `:home-pickers`, `:widget-builder`, `:feature-library`, `:feature-player`, `:feature-lyrics`, `:feature-discover`, `:feature-settings`, `:feature-sound`, `:feature-connect`, `:offline`, `:auto`, `:glance`, `:testing`.
 - `:testing` provides `FakeCore`, a hand-written Kotlin stand-in for the generated bindings, until AND-01 replaces its types.
 
 ## Tests first
@@ -41,4 +41,4 @@ cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug
 
 ## Done when
 
-- Both commands pass in CI and, disk allowing, on the owner's PC.
+- Both commands pass on the owner's PC, with the Gradle and build folders off C:. The space they take is in the summary.

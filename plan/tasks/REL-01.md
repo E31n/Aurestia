@@ -23,12 +23,13 @@ Windows installer (per user, no admin rights) and portable zip; Linux AppImage a
 
 ## Tests first
 
-- `installs_starts_and_uninstalls` on clean CI machines for Windows and Linux; user data stays after uninstalling.
+- `installs_starts_and_uninstalls` on the workflow's clean machines for Windows and Linux; user data stays after uninstalling.
 - `notices_are_complete`: every crate in the lock file and every `NOTICE.md` in the source tree appears.
 
 ## Build
 
-- Built by a tag, as a draft release. Publishing stays with the owner: GitHub shows followers new releases of public repositories.
+- The workflow is started by hand with a version number and makes a draft release. No tag starts it. Publishing stays with the owner: GitHub shows followers new releases of public repositories.
+- The Windows installer can also be built on the owner's PC.
 - Unsigned at first; document the warning Windows and macOS show.
 - Source code link and licence in the About page, as the GPL requires.
 

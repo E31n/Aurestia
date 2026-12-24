@@ -7,7 +7,7 @@ role = "primary"
 review = "standard"
 gate = "none"
 depends = ["APP-01"]
-resources = ["tools/perf/", ".github/workflows/perf.yml", "plan/quality.md"]
+resources = ["tools/perf/", "plan/quality.md"]
 requirements = ["R-Q-03"]
 +++
 
@@ -26,7 +26,7 @@ requirements = ["R-Q-03"]
 
 - Generated 50 000-track library, the same every time. 5 runs, report the median and the spread.
 - Compare two builds on the same machine by alternating them (A B B A).
-- Machine facts and commit go into the report.
+- Machine facts and commit go into the report. It runs on the owner's PC only: numbers from rented machines say nothing.
 
 ## Verify
 

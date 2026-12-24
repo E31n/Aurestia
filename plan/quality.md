@@ -24,30 +24,42 @@ Measured by REL-04 on the owner's PC (Core Ultra 5 225H, Arc 130T, Windows 11), 
 |---|---|---|
 | Unit and property | Next to the code | Every task |
 | Integration | `crates/*/tests/<module>.rs`, one file per task | Every task |
-| Golden: projection, themes, widgets, lyrics | `plan/contracts/golden/`, `crates/*/tests/golden/` | Every task that touches them |
+| Golden: lobby layout, themes, widgets, lyrics | `plan/contracts/golden/`, `crates/*/tests/golden/` | Every task that touches them |
 | UI | `#[gpui::test]` with `FakeEngine`, headless pictures | UI tasks |
 | Android | JUnit + Compose tests, `FakeCore` | AND tasks |
-| Real servers | Navidrome and Jellyfin containers (REL-03) | Nightly |
-| Performance | `tools/perf` (REL-04) | Weekly and at milestones |
+| Real servers | Navidrome and Jellyfin containers (REL-03) | Before a milestone, started by hand |
+| Performance | `tools/perf` (REL-04) | At milestones, and after changes to hot paths |
 
 - Test audio is synthesised (sines, clicks, silence). A gapless test cuts one continuous sine into files and checks the joined output against the original.
 - No test touches the internet. Server replies are recorded fixtures with invented names.
 
-## CI
+## Checks before a merge
 
-- Every pull request and push to `critical` (Linux): format, clippy, tests of changed crates, layer check, `plan.py check`, `cargo deny`, and a WASM type check of the shared crates.
-- Nightly: Windows and macOS builds, Android build and unit tests, real-server tests, web bundle size.
-- Private repositories have a limited number of free Actions minutes, and macOS and Windows minutes cost more than Linux ones `[verify]`. That is why the heavy jobs are nightly.
+There is no automatic CI (ADR-24): GitHub Actions minutes are limited.
+
+- `python tools/check.py` (FND-05) takes its place on this PC. It looks only at what changed: format, clippy, tests of changed crates and of those that depend on them, layer check, `plan.py check`, `cargo deny`, and a type check for the browser. The controller runs it before every merge.
+- Workflows on GitHub have only `workflow_dispatch`. Start one by hand when something cannot be tested here, and before each milestone.
+- No task may add a `push`, `pull_request` or `schedule` trigger.
+- A Windows minute costs 1.7 times, a macOS minute 10 times as much as a Linux one (GitHub's price list, 2026-12-24). The free plan covers about 2 000 Linux minutes a month for private repositories. Run one job, not all.
+
+| Workflow | Does | From |
+|---|---|---|
+| `ci.yml -f job=linux`, `macos` or `windows` | `tools/check.py --all` on that system | FND-05 |
+| `web.yml` | Container with web app and relay | APP-02 |
+| `servers.yml` | Tests against Navidrome and Jellyfin | REL-03 |
+| `release.yml` | Installers, as a draft release | REL-01 |
+| `android.yml` | Signed Android build | AND-13 |
+| `tri-validate.yml` | tri's own check | there already |
 
 ## Milestone gates
 
 | M | Finished when | Owner checks |
 |---|---|---|
-| M0 | Workspace builds on Windows and for WASM; contracts merged; all spikes reported; lobby mockup approved | The look; web yes or no (SPK-02) |
+| M0 | Workspace builds on Windows and for WASM; contracts merged; all spikes reported; mockups of lobby and widget builder approved | The look; web yes or no (SPK-02) |
 | M1 | On Windows: add a folder, browse, search, play gaplessly, restart and continue where it stopped, use media keys | Use it for a day |
 | M2 | Navidrome and Jellyfin play on desktop and in the browser. On the desktop, likes, playlists, downloads and scrobbles survive going offline | Connect your own server |
-| M3 | Lobby, skins, art links, editor, widgets, lyrics, visualisers, mixes, bookmarks and statistics on desktop and web. **First public release** | Build your own lobby |
-| M4 | Android app with the same library, lyrics and lobby | Use it on your phone |
+| M3 | Lobby, skins, art links, editor, tile settings, widget builder, lyrics, visualisers, mixes, bookmarks and statistics on desktop and web. **First public release** | Build your own lobby and a widget |
+| M4 | Android app with the same library, lyrics, lobby and widgets | Use it on your phone |
 | M5 | Sound, smart playlists, Vibe Radio, practice tools | Listen |
 | M6 | Handoff, rooms, casting, command line | Two devices |
 | M7 | Automix, video canvas, Android Auto | Listen to ten transitions |

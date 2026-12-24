@@ -55,4 +55,4 @@ cargo test -p au-platform --locked --test base
 
 ## Done when
 
-- Works on Windows; Linux and macOS compile in CI.
+- Works on Windows. `cargo check` for Linux and macOS runs in the next hand-started workflow; note that it is still open.

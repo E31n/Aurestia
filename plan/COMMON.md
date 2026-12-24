@@ -25,7 +25,8 @@ Linux and macOS: `. tools/enter.sh && cargo test -p <crate> --locked --test <nam
 
 - `enter` sets one shared `CARGO_TARGET_DIR`, no incremental files and no debug info. Never create another target directory. Never build on C:.
 - Android: `powershell -NoProfile -Command "& ./tools/enter.ps1; cd android; ./gradlew :<module>:testDebugUnitTest"`
-- Test only what you touched. The full suite runs in CI and every fifth merge.
+- Test only what you touched. The controller runs `tools/check.py` before merging and the full suite every fifth merge.
+- Never start a GitHub workflow and never give one an automatic trigger.
 
 ## Code
 

@@ -25,7 +25,7 @@ For the newest and the previous release of each server:
 ## Build
 
 - `docker compose` with a small generated library (from `au-testkit`), created on start.
-- Nightly job; results as a table in the run summary.
+- Runs on any machine with Docker. The workflow does the same, started by hand: before a milestone, and when a server has a new release. Results as a table in the run summary.
 
 ## Verify
 

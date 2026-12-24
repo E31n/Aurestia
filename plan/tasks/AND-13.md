@@ -6,7 +6,7 @@ size = "L"
 role = "coordinator"
 review = "deep"
 gate = "owner"
-depends = ["AND-02", "AND-04", "AND-05", "AND-06", "AND-07", "AND-09", "AND-10", "AND-11", "AND-12", "APP-04", "AND-17"]
+depends = ["AND-02", "AND-04", "AND-05", "AND-06", "AND-07", "AND-09", "AND-10", "AND-11", "AND-12", "APP-04", "AND-17", "AND-18"]
 resources = [
   "android/app/",
   "android/fastlane/",
@@ -33,7 +33,7 @@ requirements = ["R-LIB-01", "R-OS-03", "R-SYN-01", "R-SYN-03", "R-LYR-01", "R-Q-
 ## Build
 
 - The Japanese dictionary is fetched when furigana is switched on, checked, and listed under Network and privacy.
-- Signed APK and AAB from CI; keys only as CI secrets, never in the repository.
+- Signed APK and AAB, built on the owner's PC or by the hand-started workflow. Keys stay with the owner or in the repository's secrets, never in a file of the repository.
 - F-Droid metadata and a reproducible build where possible.
 - Nothing in the Play version downloads executable code (`risks.md`, 10).
 

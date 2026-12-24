@@ -37,6 +37,7 @@ With Playwright against the relay and `FixtureServer`:
 - A loading page in plain HTML while the program downloads.
 - The CJK font pack and the Japanese dictionary are separate files next to the app, fetched when first needed.
 - `docker compose up` in `deploy/` starts relay and app; document the reverse-proxy headers.
+- `web.yml` builds the container for people without Docker. Started by hand; it publishes nothing.
 
 ## Verify
 

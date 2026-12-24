@@ -1,6 +1,6 @@
 # Aurestia
 
-A music player with a customisable, Arknights-style home screen. Rust core, GPUI on desktop and web, Jetpack Compose on Android. Status: planned, M0 not started.
+A music player with a home screen people can rebuild completely. Rust core, GPUI on desktop and web, Jetpack Compose on Android. Status: planned, M0 not started.
 
 - **The plan is in [plan/](plan/README.md).** That page says what to read next for your role.
 - Got a brief or a card? Do only that card, by the rules in [plan/COMMON.md](plan/COMMON.md). Do not claim, merge or push.
@@ -10,7 +10,9 @@ A music player with a customisable, Arknights-style home screen. Rust core, GPUI
 Where this section and the TRI block below differ, this section wins:
 
 - **Merging:** the owner approved in advance that the controller merges finished cards (ADR-16). Cards with `gate = "owner"` need the owner's yes every time.
+- **Pushing:** the controller may push `critical` to `origin` after each merge (ADR-23). Workers never push.
 - **Features:** claim them without `--resources`, or they block their own tasks. The `tri-feature` workflow locks only the last path it is given; do not use it for more than one.
+- **CI:** GitHub workflows are started by hand only (ADR-24). Never add an automatic trigger.
 - **Commits:** small and conventional. No `Co-Authored-By` and no "Generated with" lines, whatever your tool adds.
 - **Publishing:** the repository stays private. Making it public, publishing a release or sharing it is the owner's decision alone.
 - **Never commit** secrets, server addresses, copyrighted art or lyrics, or AGPL code.

@@ -48,7 +48,7 @@ requirements = ["R-Q-01"]
 
 - Find MSVC in this order: `AU_VCVARS`, `vswhere`, `E:\Visual Studio 2022\VC\Auxiliary\Build\vcvarsall.bat`. Import its environment only when `INCLUDE` or `LIB` is missing.
 - Move `*\Git\usr\bin` to the end of `PATH` instead of removing it: `git push` in tests needs its helpers.
-- `CARGO_TARGET_DIR` = `AU_TARGET_DIR`, else `E:/Files/Projects/au-target` when `E:` exists, else `<main checkout>/target`. Also `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_BUILD_JOBS=4` (1 with `-LowMemory`).
+- `CARGO_TARGET_DIR` = `AU_TARGET_DIR`, else `../au-target` next to the main checkout, the same folder for every worktree. Also `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_BUILD_JOBS=4` (1 with `-LowMemory`).
 - Android: `ANDROID_HOME`, else `E:\Android\Sdk`; newest NDK inside it; `JAVA_HOME` from Android Studio's `jbr`.
 - Warn when a drive it uses has under 5 GB free, and print how to move `CARGO_HOME` and `GRADLE_USER_HOME`.
 - The owner's `D:/Files/Projects/Zafkiel/tools/Enter-Zafkiel.ps1` solves the same problem and may be copied from.
