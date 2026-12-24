@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use au_contracts::engine::SmartRules;
 use au_contracts::ids::{AlbumId, ArtistId, CoverId, PlaylistId, SourceId, TrackId};
-use au_contracts::model::{Album, AlbumRef, Artist, ArtistRef, Playlist, PlaylistKind, SyncState};
+use au_contracts::model::{Album, Artist, ArtistRef, Playlist, PlaylistKind, SyncState};
 use rusqlite::{Connection, params_from_iter};
 
 use super::read::{as_u16, as_u32, placeholders};
