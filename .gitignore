@@ -1,4 +1,17 @@
-.tri/.local/
+# Build output
+target/
+spikes/*/target/
+android/**/build/
 __pycache__/
+
+# Tools
+.tri/.local/
 .omp/
 .playwright-mcp/
+
+# Personal
+.env
+.env.*
+*.keystore
+*.jks
+local.properties
