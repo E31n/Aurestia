@@ -71,8 +71,8 @@ impl Found {
     }
 }
 
-/// Takes one version after the other until one has an address. `known` hears of the song as soon as the library has told
-/// about it: a slow source must not keep the title from the screen.
+/// Takes one version after the other until one has an address. `known` hears of the song as soon as the library has
+/// told about it: a slow source must not keep the title from the screen.
 pub async fn find(cx: &EngineCx, search: Search, known: impl Fn(&Track)) -> Result<Found, Lost> {
     let track = cx.library().track(search.track).await.map_err(Lost::Song)?;
     known(&track);

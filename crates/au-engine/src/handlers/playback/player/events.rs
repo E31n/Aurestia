@@ -6,7 +6,7 @@ use au_contracts::model::AudioFormat;
 
 use super::Player;
 use super::ahead::Next;
-use super::play::{Over, Stage, Wish};
+use super::stage::{Over, Stage, Wish};
 use crate::handlers::playback::message::Effect;
 use crate::spine::Event;
 

@@ -5,7 +5,7 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::TrackId;
 
 use super::Player;
-use super::play::{CutOff, Over, Stage, Wish};
+use super::stage::{CutOff, Over, Stage, Wish};
 use crate::handlers::playback::find::Lost;
 use crate::handlers::playback::message::{Effect, Question};
 use crate::spine::notice;

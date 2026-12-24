@@ -7,7 +7,7 @@ use au_contracts::ids::{TrackId, VersionId};
 use au_contracts::model::AudioFormat;
 
 use super::Player;
-use super::play::{Load, Over, Stage, Wish};
+use super::stage::{Load, Over, Stage, Wish};
 use crate::handlers::playback::find::{Found, Lost, Search};
 use crate::handlers::playback::message::{Effect, Question};
 use crate::spine::Event;
@@ -177,8 +177,8 @@ impl Player {
         self.ahead.next = Next::Ready(ready);
     }
 
-    /// The backend gets something new and shall not go on from there to what it was given for the old one. What was found
-    /// stays good, and it gets it again.
+    /// The backend gets something new and shall not go on from there to what it was given for the old one. What was
+    /// found stays good, and it gets it again.
     pub(super) fn take_back(&mut self) {
         if let Next::Ready(ready) = &mut self.ahead.next
             && ready.token.take().is_some()

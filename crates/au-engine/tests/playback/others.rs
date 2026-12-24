@@ -9,7 +9,8 @@ use au_contracts::ids::QueueId;
 use au_engine::handlers::playback;
 use au_testkit::AudioCall;
 
-use crate::world::{NOTHING, World, tracks};
+use crate::shelf::tracks;
+use crate::world::{NOTHING, World};
 
 #[test]
 fn comes_back_as_it_was() {

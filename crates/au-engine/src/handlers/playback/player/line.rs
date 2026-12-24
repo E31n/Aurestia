@@ -5,7 +5,7 @@ use au_contracts::error::{CoreError, ErrorCode};
 use fastrand::Rng;
 
 use super::Player;
-use super::play::{Over, Stage, Wish};
+use super::stage::{Over, Stage, Wish};
 use crate::handlers::playback::Saved;
 use crate::handlers::playback::message::{Done, Effect, Question};
 use crate::handlers::queue::entries::Gone;

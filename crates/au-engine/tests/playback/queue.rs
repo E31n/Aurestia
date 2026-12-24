@@ -7,7 +7,8 @@ use au_contracts::engine::{
 use au_contracts::error::ErrorCode;
 use au_contracts::ids::{AlbumId, QueueId, TrackId};
 
-use crate::world::{LENGTH_MS, NOTHING, World, song, tracks};
+use crate::shelf::{LENGTH_MS, song, tracks};
+use crate::world::{NOTHING, World};
 
 fn page(world: &World, offset: u32, limit: u32) -> QueuePage {
     let query = Query::Queue {

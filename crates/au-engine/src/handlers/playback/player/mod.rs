@@ -8,8 +8,8 @@
 //! Two things tell where it stands:
 //!
 //! - [`Wish`], what the user wants: play, pause or stop.
-//! - [`Stage`], how far the current song is: nobody has begun yet, somebody looks for it, it is loaded, cut off from its
-//!   source, or cannot be played.
+//! - [`Stage`], how far the current song is: nobody has begun yet, somebody looks for it, it is loaded, cut off from
+//!   its source, or cannot be played.
 //!
 //! What the backend does by itself, for example during a phone call, changes the wish. So the two never argue for long:
 //! at the end of every turn, whatever is loaded gets to know what is wanted.
@@ -22,6 +22,7 @@ mod line;
 mod play;
 mod show;
 mod sound;
+mod stage;
 mod trouble;
 
 use std::collections::{BTreeMap, VecDeque};
@@ -33,8 +34,8 @@ use au_contracts::ids::{TrackId, UnixMs, VersionId};
 use self::ahead::{Ahead, Next};
 use self::clock::Clock;
 use self::line::Waiting;
-use self::play::{Over, Play, Stage, Wish};
 use self::sound::Sound;
+use self::stage::{Over, Play, Stage, Wish};
 use super::find::{Found, Lost};
 use super::message::{Answer, Done, Effect, Input, Question};
 use super::saved::Saved;

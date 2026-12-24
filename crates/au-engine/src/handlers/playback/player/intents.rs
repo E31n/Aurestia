@@ -7,7 +7,7 @@ use au_contracts::ids::{TrackId, VersionId};
 use super::Player;
 use super::ahead::Next;
 use super::line::Step;
-use super::play::{Over, Stage, Wish};
+use super::stage::{Over, Stage, Wish};
 use crate::handlers::playback::find::{Found, Lost, Search};
 use crate::handlers::playback::message::{Effect, Question};
 
@@ -77,7 +77,7 @@ impl Player {
         if self.wish == Wish::Play {
             self.wish = Wish::Pause;
         }
-        // Then it does not go on by itself either. Its connection is dead, so the next press on play looks for a new one.
+        // Then it does not go on by itself either. Its connection is dead: the next press on play looks for a new one.
         if matches!(self.stage(), Some(Stage::CutOff(_))) {
             self.enter(|_| Stage::Resting);
         }

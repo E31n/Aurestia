@@ -7,7 +7,8 @@ use au_contracts::ids::{TrackId, VersionId};
 use au_engine::spine::Event;
 use au_testkit::START;
 
-use crate::world::{LENGTH_MS, NOTHING, World, tracks, version};
+use crate::shelf::{LENGTH_MS, tracks, version};
+use crate::world::{NOTHING, World};
 
 #[test]
 fn plays_and_preloads() {

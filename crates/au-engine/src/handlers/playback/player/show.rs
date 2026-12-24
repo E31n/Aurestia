@@ -6,7 +6,7 @@ use au_contracts::engine::{PlaybackSlice, QueueItem, QueueSlice};
 use au_contracts::ids::{TrackId, VersionId};
 
 use super::Player;
-use super::play::{Play, Stage};
+use super::stage::{Play, Stage};
 use crate::handlers::playback::message::{Effect, Question};
 use crate::handlers::queue::item;
 use crate::spine::Publishers;
