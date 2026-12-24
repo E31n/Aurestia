@@ -113,10 +113,14 @@ impl Net {
 
     /// A TLS configuration with the same certificate rules, for web sockets that do not go through `Net`.
     ///
-    /// No ALPN is advertised, so HTTP/1.1 upgrades such as WebSocket work.
+    /// It advertises HTTP/1.1, which WebSocket upgrades need.
     #[cfg(not(target_family = "wasm"))]
     pub fn tls_config(&self, service: Service) -> Result<rustls::ClientConfig, CoreError> {
-        super::native::tls_config(service, self.certificates.clone(), Vec::new())
+        super::native::tls_config(
+            service,
+            self.certificates.clone(),
+            vec![b"http/1.1".to_vec()],
+        )
     }
 
     /// The certificate verifier used for `service`, for transports that build their own rustls config.

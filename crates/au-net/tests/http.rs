@@ -122,9 +122,8 @@ fn retries_only_when_safe() {
     // GET retries 502, 503 and 504 with growing pauses.
     let rt = FakeRuntime::new();
     let calls = Arc::new(AtomicUsize::new(0));
-    let calls_for = calls.clone();
     let fake = Fake::new(rt.clone(), move |seen| {
-        let call = calls_for.fetch_add(1, Ordering::SeqCst) + 1;
+        let call = calls.fetch_add(1, Ordering::SeqCst) + 1;
         match call {
             1 => reply(&seen, 502, &[], Vec::new()),
             2 => reply(&seen, 503, &[], Vec::new()),
@@ -148,10 +147,9 @@ fn retries_only_when_safe() {
     // GET retries a timeout, measured on the virtual clock.
     let rt = FakeRuntime::new();
     let calls = Arc::new(AtomicUsize::new(0));
-    let calls_for = calls.clone();
     let rt_for = rt.clone();
     let fake = Fake::new(rt.clone(), move |seen| {
-        let call = calls_for.fetch_add(1, Ordering::SeqCst) + 1;
+        let call = calls.fetch_add(1, Ordering::SeqCst) + 1;
         if call == 1 {
             let rt = rt_for.clone();
             let url = seen.url.clone();
@@ -179,9 +177,8 @@ fn retries_only_when_safe() {
     // POST does not retry unless marked idempotent.
     let rt = FakeRuntime::new();
     let calls = Arc::new(AtomicUsize::new(0));
-    let calls_for = calls.clone();
     let fake = Fake::new(rt.clone(), move |seen| {
-        let call = calls_for.fetch_add(1, Ordering::SeqCst) + 1;
+        let call = calls.fetch_add(1, Ordering::SeqCst) + 1;
         if call == 1 {
             reply(&seen, 502, &[], Vec::new())
         } else {
@@ -201,9 +198,8 @@ fn retries_only_when_safe() {
 
     let rt = FakeRuntime::new();
     let calls = Arc::new(AtomicUsize::new(0));
-    let calls_for = calls.clone();
     let fake = Fake::new(rt.clone(), move |seen| {
-        let call = calls_for.fetch_add(1, Ordering::SeqCst) + 1;
+        let call = calls.fetch_add(1, Ordering::SeqCst) + 1;
         if call == 1 {
             reply(&seen, 502, &[], Vec::new())
         } else {
@@ -229,9 +225,8 @@ fn retries_only_when_safe() {
 fn honours_retry_after() {
     let rt = FakeRuntime::new();
     let calls = Arc::new(AtomicUsize::new(0));
-    let calls_for = calls.clone();
     let fake = Fake::new(rt.clone(), move |seen| {
-        let call = calls_for.fetch_add(1, Ordering::SeqCst) + 1;
+        let call = calls.fetch_add(1, Ordering::SeqCst) + 1;
         if call == 1 {
             reply(&seen, 429, &[("Retry-After", "7")], Vec::new())
         } else {
@@ -572,7 +567,7 @@ fn too_large_body_stops_early() {
             Ok::<BodyStream, CoreError>(BodyStream::from_stream(200, url, Headers::new(), stream))
         })
     });
-    let net = net_with(fake.clone(), rt.clone());
+    let net = net_with(fake, rt.clone());
     let mut req = request(Method::Get, "http://example.test/big", Service::Lrclib);
     req.max_bytes = Some(500);
     let error = rt.block_on(net.send(req)).unwrap_err();
@@ -649,11 +644,10 @@ fn per_host_limit() {
     let rt = FakeRuntime::new();
     let active = Arc::new(AtomicUsize::new(0));
     let max_active = Arc::new(AtomicUsize::new(0));
-    let active_for = active.clone();
     let max_for = max_active.clone();
     let rt_for = rt.clone();
     let fake = Fake::new(rt.clone(), move |seen| {
-        let active = active_for.clone();
+        let active = active.clone();
         let max = max_for.clone();
         let rt = rt_for.clone();
         Box::pin(async move {
