@@ -16,14 +16,14 @@ struct Rng(u64);
 
 impl Rng {
     fn new(seed: u64) -> Self {
-        Self(seed ^ 0x9E3779B97F4A7C15)
+        Self(seed ^ 0x9E37_79B9_7F4A_7C15)
     }
 
     fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E3779B97F4A7C15);
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58476D1CE4E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D049BB133111EB);
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         z ^ (z >> 31)
     }
 
@@ -223,7 +223,7 @@ fn assert_readable(seed: Rgb, mode: ResolvedMode, contrast: u8) {
 
 #[test]
 fn always_readable() {
-    let mut rng = Rng::new(0x54484D3031);
+    let mut rng = Rng::new(0x5448_4D30);
     for index in 0..5_000 {
         let seed = Rgb::new(rng.byte(), rng.byte(), rng.byte());
         let contrast = [0, 50, 100][(index % 3) as usize];
@@ -243,7 +243,7 @@ fn amoled_is_black() {
     for seed in seeds {
         for contrast in [0, 50, 100] {
             let theme = tokens(seed, ResolvedMode::Amoled, contrast);
-            assert_eq!(theme.background, Rgba(0x000000FF), "seed {seed:?}");
+            assert_eq!(theme.background, Rgba(0xFF), "seed {seed:?}");
             assert_eq!(theme.background.to_string(), "#000000");
         }
     }
@@ -295,7 +295,7 @@ fn grey_cover_gets_neutral_theme() {
 
 #[test]
 fn same_cover_same_theme() {
-    for seed in [0u64, 1, 7, 42, 0xDEADBEEF, 0x0A11CE55] {
+    for seed in [0u64, 1, 7, 42, 0xDEAD_BEEF, 0x0A11_CE55] {
         let base = cover(seed, 128);
         let first = palette(&base, 128, 128);
         assert_eq!(first, palette(&base, 128, 128), "palette changed for {seed}");
@@ -358,7 +358,7 @@ fn themes_contact_sheet() {
     let height = (ROWS * CELL_HEIGHT) as usize;
     let mut sheet = vec![0u8; width * height * 4];
     for index in 0..24u32 {
-        let cover_pixels = cover(0x7A3C0000 + u64::from(index) * 0x9E37, COVER_SIZE);
+        let cover_pixels = cover(0x7A3C_0000 + u64::from(index) * 0x9E37, COVER_SIZE);
         let colours = palette(&cover_pixels, COVER_SIZE, COVER_SIZE);
         let mode = MODES[(index % 3) as usize];
         let contrast = [0u8, 50, 100][((index / 3) % 3) as usize];
