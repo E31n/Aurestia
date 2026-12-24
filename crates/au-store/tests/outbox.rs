@@ -210,7 +210,7 @@ async fn change_and_entry_belong_together() {
         .push("likes", Some("two"), None, &Change::Liked { on: false }, 20)
         .await
         .unwrap();
-    let change = payload.clone();
+    let change = payload;
     let result = db
         .write::<()>("entry then failing change", move |tx| {
             OutboxRepo::push_in(tx, "likes", Some("two"), None, &change, 30)?;

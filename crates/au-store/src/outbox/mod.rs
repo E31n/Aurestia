@@ -200,11 +200,9 @@ impl OutboxRepo {
         let db = self.db.clone();
         let lane = lane.to_owned();
         let dedupe_key = dedupe_key.map(str::to_owned);
-        let payload_json = match encode_payload(payload) {
-            Ok(payload_json) => payload_json,
-            Err(error) => return Box::pin(async move { Err::<i64, CoreError>(error) }),
-        };
+        let payload_json = encode_payload(payload);
         Box::pin(async move {
+            let payload_json = payload_json?;
             db.write::<Result<i64, CoreError>>("outbox.push", move |tx| {
                 let exists: bool = match source {
                     Some(source) => tx.query_row(
