@@ -3,10 +3,9 @@
 use std::collections::BTreeSet;
 
 use au_contracts::ids::{AlbumId, ArtistId, SourceId, TrackId};
-use au_contracts::library::Qualifier;
 use au_contracts::model::{AlbumRef, ArtistRef, AudioFormat, Codec, MatchKey, ReplayGain, Track, TrackState, Trim};
 use au_contracts::provider::RemoteTrack;
-use au_library::matching::{key_track, match_key, normalize_title};
+use au_library::matching::{Qualifier, key_track, match_key, normalize_title};
 use au_testkit::FakeReadings;
 use serde::Deserialize;
 

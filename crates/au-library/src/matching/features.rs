@@ -59,10 +59,7 @@ pub(crate) fn feature_tail_from(raw: &str) -> Option<String> {
 pub(crate) fn split_feature_artists(raw: &str) -> Vec<String> {
     let mut names = Vec::new();
     let mut rest = raw.trim().to_owned();
-    loop {
-        let Some((start, end)) = find_feature_marker(&rest, false) else {
-            break;
-        };
+    while let Some((start, end)) = find_feature_marker(&rest, false) {
         let before = rest[..start].trim().to_owned();
         let after = trim_featured_after(&rest[end..]);
         if before.is_empty() || after.is_empty() {

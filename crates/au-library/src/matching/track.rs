@@ -132,14 +132,14 @@ fn fallback_place(t: &RemoteTrack) -> String {
 }
 
 fn parent_folder(value: &str) -> Option<&str> {
-    let index = value.rfind(|ch| ch == '/' || ch == '\\')?;
-    let folder = value[..index].trim_end_matches(|ch| ch == '/' || ch == '\\');
+    let index = value.rfind(['/', '\\'])?;
+    let folder = value[..index].trim_end_matches(['/', '\\']);
     if folder.is_empty() { None } else { Some(folder) }
 }
 
 fn path_key(value: &str) -> String {
     let mut parts = Vec::new();
-    for segment in value.split(|ch| ch == '/' || ch == '\\') {
+    for segment in value.split(['/', '\\']) {
         if segment.is_empty() {
             continue;
         }

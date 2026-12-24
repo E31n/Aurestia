@@ -137,10 +137,7 @@ pub(crate) fn parse_plain(plain: &str) -> PlainAnalysis {
     let mut text = plain.trim().to_owned();
     let mut qualifiers = BTreeSet::new();
     let mut featured = Vec::new();
-    loop {
-        let Some((left, suffix)) = split_last_dash(&text) else {
-            break;
-        };
+    while let Some((left, suffix)) = split_last_dash(&text) {
         let meaning = classify(suffix);
         let left = left.to_owned();
         match meaning {
