@@ -28,6 +28,7 @@ requirements = ["R-LIB-01", "R-PLY-03", "R-OS-01"]
 
 ## Build
 
+- The first thing `main` does is to install `ring` as the default of `rustls` ([why](../dependencies.md)).
 - Replace the smoke window with `Shell` and every `register` function.
 - First start: one page with "Choose a music folder". The real onboarding is UIX-06.
 - `--portable`, `--data-dir`, `--log debug` flags.

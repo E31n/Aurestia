@@ -31,6 +31,7 @@ With a fake receiver:
 
 ## Build
 
+- `rust_cast` asks `rustls` for the default crypto library of the program, see [dependencies](../dependencies.md). The test installs `ring` like the apps do.
 - `rust_cast` with the default media receiver, found with `mdns-sd`. Songs come from `serve/`, or straight from the server when the device can reach it without our password in the link.
 
 ## Verify

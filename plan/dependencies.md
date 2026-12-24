@@ -8,6 +8,7 @@ FND-02 adds all of these at once, except where a spike still picks one of two, s
 |---|---|---|---|
 | `gpui-kit` | =1.1.0 (brings GPUI 0.3.0, needs Rust 1.100) | Apache-2.0 | UI |
 | `gpui_renderer_wgpu` | =0.3.0, feature `test-support` | Apache-2.0 | Tests only: pictures without a window |
+| `raw-window-handle` | 0.6.2 | MIT/Apache-2.0/Zlib | The window's handle for media keys |
 | `symphonia` | 0.6.1, features `aac aiff alac flac isomp4 mkv mp3 ogg pcm vorbis wav` | MPL-2.0 | Decoding |
 | `opus-pure` 0.2.7 or `opus-decoder` 0.1.1 | SPK-04 picks one | BSD-3-Clause / MIT+Apache-2.0 | Opus |
 | `cpal` | 0.18.2 | Apache-2.0 | Audio output |
@@ -18,12 +19,16 @@ FND-02 adds all of these at once, except where a spike still picks one of two, s
 | `ebur128` | 0.1.11 | MIT | Loudness |
 | `bliss-audio` | 0.14.0, `default-features = false`, feature `analysis` (takes PCM, no FFmpeg) | GPL-3.0-only | Vibe features |
 | `lofty` | 0.26.0 | MIT/Apache-2.0 | Tags |
+| `encoding_rs` 0.8.44, `chardetng` 1.0.0 | | MIT/Apache-2.0, BSD-3-Clause | Old tags that are not UTF-8 |
 | `rusqlite` | 0.44.0, feature `bundled` | MIT | Database |
 | `sqlite-wasm-rs` 0.7.1, `sqlite-wasm-vfs` 0.3.1 (`sahpool`) | | MIT | Database in the browser |
 | `nucleo-matcher` | 0.3.1 | MPL-2.0 | Fuzzy ranking |
-| `reqwest` | 0.13.5, rustls | MIT/Apache-2.0 | HTTP |
+| `reqwest` | 0.13.5, `rustls-no-provider` | MIT/Apache-2.0 | HTTP |
+| `rustls` 0.23.49 with `ring`, `rustls-platform-verifier` 0.7.1 | | MIT/Apache-2.0/ISC | Certificates, also those the user trusts by hand |
 | `tokio` | 1.55.0 | MIT | Runtime (native), `sync` everywhere |
+| `futures-util` | 0.3.34, only `std` | MIT/Apache-2.0 | Streams |
 | `serde` 1, `serde_json` 1, `thiserror` 2, `tracing` 0.1, `bitflags` 2 | latest | MIT/Apache-2.0 | Basics |
+| `tracing-subscriber` | 0.3.24, `env-filter` | MIT | Log files of the programs |
 | `serde_bytes` 0.11.19, `serde_path_to_error` 0.1.20 | | MIT/Apache-2.0 | Bytes in messages; naming what is wrong in a document |
 | `rmp-serde` | 1.3.1 | MIT | Messages between page and worker |
 | `quick-xml` | 0.43.0 | MIT | TTML, DLNA |
@@ -36,13 +41,14 @@ FND-02 adds all of these at once, except where a spike still picks one of two, s
 | `boa_engine` 0.22.0 or `rquickjs` 0.15.0 | SPK-03 picks one | MIT | Widget scripts |
 | `souvlaki` | 0.9.3, `use_zbus` | MIT | Media keys |
 | `keyring` | 4.2.0 | MIT/Apache-2.0 | Secrets |
+| `zbus` | 5.19.0 | MIT | Linux: type of network |
 | `discord-rich-presence` | 1.2.0 | MIT | Discord |
 | `rupnp` 3.0.0, `rust_cast` 0.21.0 | | MIT | Casting |
-| `fluent-bundle` | 0.16.0 | Apache-2.0/MIT | Strings |
+| `fluent-bundle` 0.16.0, `unic-langid` 0.9.6 | | Apache-2.0/MIT | Strings |
 | `uniffi` | 0.33.0 | MPL-2.0 | Android bindings |
-| `wasm-bindgen` 0.2.130, `wasm-bindgen-futures` 0.4.80, `web-sys` 0.3.107 | | MIT/Apache-2.0 | Browser |
+| `wasm-bindgen` =0.2.130, `wasm-bindgen-futures` 0.4.80, `js-sys` and `web-sys` 0.3.107 | | MIT/Apache-2.0 | Browser |
 | `windows` | 0.101.0 | MIT/Apache-2.0 | Network cost, device notices |
-| `tray-icon` 0.29.0, `global-hotkey` 0.11.0 | | MIT/Apache-2.0 | Desktop extras |
+| `tray-icon` 0.29.0 with `ksni` (no GTK on Linux), `global-hotkey` 0.11.0 | | MIT/Apache-2.0 | Desktop extras |
 | `starship-battery` | 0.12.0 | ISC | Battery level |
 | `axum` 0.8.9, `tower-http` 0.7.1 | | MIT | Relay, small servers |
 | `tokio-tungstenite` | 0.30.0 | MIT | Rooms and handoff |
@@ -53,9 +59,11 @@ FND-02 adds all of these at once, except where a spike still picks one of two, s
 | `unicode-normalization` | 0.1.26 | MIT/Apache-2.0, Unicode-3.0 | Match keys |
 | `jiff` | 1.1.1 | MIT/Unlicense | Dates |
 | `fastrand` | 2.5.0 | MIT/Apache-2.0 | Seeded randomness |
-| `proptest` | 1.12.0 | MIT/Apache-2.0 | Tests only |
+| `proptest` 1.12.0, `tempfile` 3.27.0, `wasm-bindgen-test` 0.3.80 | | MIT/Apache-2.0 | Tests only |
 
 Tools, installed by FND-01 when missing: `trunk` 0.22.3, `wasm-pack` 0.15.2, `cargo-deny` 0.22.3, `cargo-sweep` 0.8.0.
+
+`rust_cast` brings a second crypto library along (`aws-lc-rs`), but only with the feature `cast`. With two of them `rustls` cannot choose by itself, so every program installs `ring` as the default when it starts.
 
 Checked and refused: `symphonia-adapter-fdk-aac` (Fraunhofer licence, not GPL-compatible), `@applemusic-like-lyrics/*` (AGPL-3.0), `rubberband` bindings (not needed).
 

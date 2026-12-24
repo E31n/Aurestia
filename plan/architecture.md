@@ -39,7 +39,7 @@
 | `au-platform` | OS and browser adapters | `au-contracts` |
 | `au-engine` | Wires everything, handles intents, publishes slices | everything above |
 | `au-bridge` | Carries `EngineApi` across a border as messages | `au-contracts` |
-| `au-ffi` | UniFFI surface | `au-engine` |
+| `au-ffi` | UniFFI surface | `au-contracts`, `au-engine`, `au-platform`; for what Kotlin draws: `au-dsp`, `au-home`, `au-lyrics`, `au-theme` |
 | `ui/au-ui-kit` | Tokens, controls, covers, lists, motion, strings, visualiser styles, the sung line | `au-contracts`, `gpui-kit`, `au-dsp` (spectrum), `au-lyrics` without its default features (timing) |
 | `ui/au-ui-library`, `ui/au-ui-shell` | Screens | `au-ui-kit`, `au-contracts` |
 | `ui/au-ui-player` | Now Playing, queue, lyrics, visualisers, sound | `au-ui-kit`, `au-contracts`, `au-dsp` (EQ curve), `au-lyrics` without its default features (timing) |
