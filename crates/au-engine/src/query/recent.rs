@@ -15,12 +15,7 @@ use crate::spine::EngineCx;
 const MINUTE_MS: i64 = 60_000;
 const DAY_MS: i64 = 86_400_000;
 
-pub(super) async fn recent(
-    cx: &EngineCx,
-    db: &Db,
-    what: RecentKind,
-    limit: u32,
-) -> Result<Vec<RecentItem>, CoreError> {
+pub(super) async fn recent(cx: &EngineCx, db: &Db, what: RecentKind, limit: u32) -> Result<Vec<RecentItem>, CoreError> {
     if limit == 0 {
         return Ok(Vec::new());
     }

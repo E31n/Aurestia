@@ -379,11 +379,7 @@ impl MediaProvider for CoverProvider {
         not_used()
     }
 
-    fn scan<'a>(
-        &'a self,
-        _: Option<SyncCursor>,
-        _: &'a mut dyn ScanSink,
-    ) -> BoxFut<'a, Result<SyncCursor, CoreError>> {
+    fn scan<'a>(&'a self, _: Option<SyncCursor>, _: &'a mut dyn ScanSink) -> BoxFut<'a, Result<SyncCursor, CoreError>> {
         not_used()
     }
 
@@ -402,9 +398,7 @@ struct ConflictOnce {
 
 impl ConflictOnce {
     fn new() -> Arc<Self> {
-        Arc::new(Self {
-            calls: Mutex::new(0),
-        })
+        Arc::new(Self { calls: Mutex::new(0) })
     }
 
     fn calls(&self) -> usize {
@@ -501,14 +495,7 @@ fn every_own_query_answers() {
         .or_else(|| albums.items.iter().find_map(|album| album.cover))
         .expect("a cover");
 
-    let QueryResult::Artists(artists) = timed_query(
-        &kit,
-        &engine,
-        Query::Artists {
-            offset: 0,
-            limit: 600,
-        },
-    ) else {
+    let QueryResult::Artists(artists) = timed_query(&kit, &engine, Query::Artists { offset: 0, limit: 600 }) else {
         panic!("expected artists");
     };
     assert!(artists.total > 0);
@@ -528,8 +515,13 @@ fn every_own_query_answers() {
     assert_eq!(detail.artist.id, artist_id);
 
     let playlists = PlaylistRepo::new(kit.db.clone());
-    let playlist_id = kit.rt.block_on(playlists.create(NewPlaylist::manual("Test"), 0)).unwrap();
-    kit.rt.block_on(playlists.insert_at(playlist_id, 0, first_id, 0)).unwrap();
+    let playlist_id = kit
+        .rt
+        .block_on(playlists.create(NewPlaylist::manual("Test"), 0))
+        .unwrap();
+    kit.rt
+        .block_on(playlists.insert_at(playlist_id, 0, first_id, 0))
+        .unwrap();
     let QueryResult::Playlists(list) = timed_query(&kit, &engine, Query::Playlists) else {
         panic!("expected playlists");
     };
@@ -579,14 +571,7 @@ fn every_own_query_answers() {
     assert!(hits.tracks.iter().any(|track| track.id == first_id));
 
     for what in [RecentKind::Added, RecentKind::Played, RecentKind::OnThisDay] {
-        let QueryResult::Recent(items) = timed_query(
-            &kit,
-            &engine,
-            Query::Recent {
-                what,
-                limit: 600,
-            },
-        ) else {
+        let QueryResult::Recent(items) = timed_query(&kit, &engine, Query::Recent { what, limit: 600 }) else {
             panic!("expected recent items");
         };
         assert!(items.len() <= 500);
@@ -596,14 +581,7 @@ fn every_own_query_answers() {
     }
 
     kit.rt
-        .block_on(StateRepo::new(kit.db.clone()).add_bookmark(
-            first_id,
-            1_000,
-            None,
-            "Mark".into(),
-            String::new(),
-            1,
-        ))
+        .block_on(StateRepo::new(kit.db.clone()).add_bookmark(first_id, 1_000, None, "Mark".into(), String::new(), 1))
         .unwrap();
     let QueryResult::Bookmarks(marks) = timed_query(&kit, &engine, Query::Bookmarks { track: None }) else {
         panic!("expected bookmarks");
@@ -648,9 +626,7 @@ fn every_own_query_answers() {
     .build();
     for query in [
         Query::Playlists,
-        Query::Stats {
-            range: StatsRange::All,
-        },
+        Query::Stats { range: StatsRange::All },
         Query::Search {
             text: "anything".into(),
             limit: 10,
@@ -671,9 +647,7 @@ fn like_updates_list_and_player() {
     let kit = Kit::new();
     let source = add_source(&kit, "Likes");
     let songs: Vec<Song> = (0u32..200)
-        .map(|index| {
-            Song::new(format!("item-{index}"), format!("Song {index:03}")).added_at(1_000 + i64::from(index))
-        })
+        .map(|index| Song::new(format!("item-{index}"), format!("Song {index:03}")).added_at(1_000 + i64::from(index)))
         .collect();
     let ids = seed(&kit, source, &songs);
     let likes = FakeLikes::new();
@@ -803,13 +777,7 @@ fn like_updates_list_and_player() {
         }),
     );
     assert_eq!(conflict.calls(), 2);
-    let QueryResult::Tracks(page) = ask(
-        &kit,
-        &engine,
-        Query::TracksByIds {
-            ids: vec![ids[0]],
-        },
-    ) else {
+    let QueryResult::Tracks(page) = ask(&kit, &engine, Query::TracksByIds { ids: vec![ids[0]] }) else {
         panic!("expected tracks");
     };
     assert!(page.items[0].state.liked);
@@ -821,9 +789,7 @@ fn live_result_can_be_liked() {
     let source = add_source(&kit, "Live");
     let engine = kit.engine();
     kit.rt.run_until_idle();
-    let first = Song::new("live-a", "Live One")
-        .album("Live Album", 2024, 1, 1)
-        .remote();
+    let first = Song::new("live-a", "Live One").album("Live Album", 2024, 1, 1).remote();
     dispatch(
         &kit,
         &engine,
@@ -881,9 +847,7 @@ fn live_result_can_be_liked() {
     assert_eq!(page.items[0].state.rating, Some(4));
     assert!(page.items[0].state.liked);
 
-    let second = Song::new("live-b", "Live Two")
-        .album("Live Album", 2024, 1, 2)
-        .remote();
+    let second = Song::new("live-b", "Live Two").album("Live Album", 2024, 1, 2).remote();
     let library = engine.cx(Part::Playback).library();
     let entries = kit
         .rt
@@ -920,11 +884,7 @@ fn live_result_can_be_liked() {
             on: true,
         }),
     );
-    let QueryResult::Tracks(page) = ask(
-        &kit,
-        &engine,
-        Query::TracksByIds { ids: vec![added] },
-    ) else {
+    let QueryResult::Tracks(page) = ask(&kit, &engine, Query::TracksByIds { ids: vec![added] }) else {
         panic!("expected tracks");
     };
     assert!(page.items[0].state.liked);
@@ -966,11 +926,7 @@ fn merge_and_split_follow_playback() {
     assert_eq!(engine.slices().library.borrow().tracks, 1);
 
     let before_revision = engine.slices().library.borrow().revision;
-    dispatch(
-        &kit,
-        &engine,
-        Intent::Library(LibraryIntent::SplitVersion { version }),
-    );
+    dispatch(&kit, &engine, Intent::Library(LibraryIntent::SplitVersion { version }));
     let playing = playback_slice(&engine);
     let track = playing.track.as_ref().expect("a playing song");
     assert_ne!(track.id, ids[0]);
@@ -1016,28 +972,15 @@ fn expand_targets() {
         Song::new("folder-out", "Folder Out")
             .artist("Folder Band")
             .path("/music/other/out.flac"),
-        Song::new("like-old", "Like Old")
-            .artist("Like Band")
-            .added_at(100),
-        Song::new("like-mid", "Like Mid")
-            .artist("Like Band")
-            .added_at(200),
-        Song::new("like-new", "Like New")
-            .artist("Like Band")
-            .added_at(300),
+        Song::new("like-old", "Like Old").artist("Like Band").added_at(100),
+        Song::new("like-mid", "Like Mid").artist("Like Band").added_at(200),
+        Song::new("like-new", "Like New").artist("Like Band").added_at(300),
     ];
     let ids = seed(&kit, source, &songs);
     let engine = kit.engine();
     kit.rt.run_until_idle();
 
-    let QueryResult::Artists(artists) = ask(
-        &kit,
-        &engine,
-        Query::Artists {
-            offset: 0,
-            limit: 100,
-        },
-    ) else {
+    let QueryResult::Artists(artists) = ask(&kit, &engine, Query::Artists { offset: 0, limit: 100 }) else {
         panic!("expected artists");
     };
     let artist_id = artists
@@ -1283,11 +1226,7 @@ fn split_and_merge_version() {
 fn bookmarks_add_edit_remove() {
     let kit = Kit::new();
     let source = add_source(&kit, "Marks");
-    let ids = seed(
-        &kit,
-        source,
-        &[Song::new("mark", "Marked Song").duration_ms(200_000)],
-    );
+    let ids = seed(&kit, source, &[Song::new("mark", "Marked Song").duration_ms(200_000)]);
     let engine = kit.engine();
     kit.rt.run_until_idle();
 
@@ -1375,19 +1314,21 @@ fn today_is_local() {
         completed: true,
         device: "test".into(),
     };
-    kit.rt
-        .block_on(state.record_play(record(ids[0], week_play)))
-        .unwrap();
-    kit.rt
-        .block_on(state.record_play(record(ids[1], on_day_play)))
-        .unwrap();
+    kit.rt.block_on(state.record_play(record(ids[0], week_play))).unwrap();
+    kit.rt.block_on(state.record_play(record(ids[1], on_day_play))).unwrap();
     kit.rt
         .block_on(state.record_play(record(ids[2], other_day_play)))
         .unwrap();
     let engine = kit.engine();
     kit.rt.run_until_idle();
 
-    let QueryResult::Stats(report) = ask(&kit, &engine, Query::Stats { range: StatsRange::Week }) else {
+    let QueryResult::Stats(report) = ask(
+        &kit,
+        &engine,
+        Query::Stats {
+            range: StatsRange::Week,
+        },
+    ) else {
         panic!("expected stats");
     };
     assert_eq!(report.plays, 1);
@@ -1476,11 +1417,7 @@ fn plays_are_recorded_from_events() {
         engine.slices().library.borrow().revision >= before_revision + 2,
         "plays raise the revision"
     );
-    let QueryResult::Tracks(page) = ask(
-        &kit,
-        &engine,
-        Query::TracksByIds { ids: ids.clone() },
-    ) else {
+    let QueryResult::Tracks(page) = ask(&kit, &engine, Query::TracksByIds { ids: ids.clone() }) else {
         panic!("expected tracks");
     };
     assert_eq!(page.items[0].state.play_count, 1);

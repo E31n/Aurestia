@@ -222,10 +222,7 @@ async fn remote_entries(cx: &EngineCx, source: SourceId, items: &[RemoteTrack]) 
     let db = cx.db()?.clone();
     let library = LibraryRepo::new(db);
     let readings = cx.hooks.reading.as_deref();
-    let keyed: Vec<KeyedTrack> = items
-        .iter()
-        .map(|item| key_track(source, item, readings))
-        .collect();
+    let keyed: Vec<KeyedTrack> = items.iter().map(|item| key_track(source, item, readings)).collect();
     let keys: Vec<String> = keyed.iter().map(|item| item.key.clone()).collect();
     let stats = library.upsert(source, keyed).await?;
     let mut tracks = Vec::with_capacity(items.len());
@@ -265,11 +262,12 @@ async fn find_remote(
             .await?;
         let total = page.total;
         let count = u32::try_from(page.items.len()).unwrap_or(u32::MAX);
-        if let Some(track) = page
-            .items
-            .into_iter()
-            .find(|track| track.versions.iter().any(|version| version.source == source && version.item == item.item))
-        {
+        if let Some(track) = page.items.into_iter().find(|track| {
+            track
+                .versions
+                .iter()
+                .any(|version| version.source == source && version.item == item.item)
+        }) {
             return Ok(track);
         }
         offset = offset.saturating_add(count);
@@ -277,5 +275,8 @@ async fn find_remote(
             break;
         }
     }
-    Err(CoreError::new(ErrorCode::NotFound, "the stored song could not be found"))
+    Err(CoreError::new(
+        ErrorCode::NotFound,
+        "the stored song could not be found",
+    ))
 }

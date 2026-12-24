@@ -190,9 +190,7 @@ async fn merge_tracks(cx: &EngineCx, keep: TrackId, merge: TrackId) -> Result<()
         .track
         .as_ref()
         .is_some_and(|track| track.id == keep || track.id == merge);
-    if follows
-        && let Ok(fresh) = library.track(keep).await
-    {
+    if follows && let Ok(fresh) = library.track(keep).await {
         cx.slices.playback.update(|playback| {
             if playback
                 .track

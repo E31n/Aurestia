@@ -52,9 +52,7 @@ pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, C
         } => Ok(QueryResult::Albums(
             library.albums(filter, sort, offset, limit.min(500)).await?,
         )),
-        Query::Artists { offset, limit } => Ok(QueryResult::Artists(
-            library.artists(offset, limit.min(500)).await?,
-        )),
+        Query::Artists { offset, limit } => Ok(QueryResult::Artists(library.artists(offset, limit.min(500)).await?)),
         Query::Album { id } => Ok(QueryResult::Album(library.album(id).await?)),
         Query::Artist { id } => Ok(QueryResult::Artist(library.artist(id).await?)),
         Query::Playlists => Ok(QueryResult::Playlists(PlaylistRepo::new(db.clone()).list().await?)),
