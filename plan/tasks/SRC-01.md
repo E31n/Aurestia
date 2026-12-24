@@ -33,10 +33,12 @@ pub struct Request { pub method: Method, pub url: Url, pub headers: Headers, pub
 - `public_only_refuses_the_home_network`: loopback, private, link-local and IPv6-mapped addresses, checked after resolving the name and again at every redirect; the connection goes to the address that was checked. Browsers hide addresses, so there this is skipped with a reason.
 - `too_large_body_stops_early`: the connection closes once `max_bytes` is passed.
 - `per_host_limit`: at most 6 requests at once per host; `Service::Art` at most 1 per second per host.
+- `two_kinds_of_encryption`: with both providers of rustls in the program, as in the full desktop build, a client still starts.
 
 ## Build
 
 - `reqwest` with rustls and the system certificate store natively, `fetch` on the web. An untrusted certificate is `ErrorCode::Certificate` with its fingerprint; a source that has this fingerprint in its options is accepted.
+- One function installs `ring` as the provider of rustls, once per program, before anything makes a client. With two providers built in, rustls picks none and panics. `Net::new` calls it, and `Net` lends its certificate rules to the web sockets of `au-connect`.
 - User agent `Aurestia/<version>`. Browsers do not allow setting it; skip it there.
 - Redirects: at most 5, never from `https` to `http`, never forward `Authorization` to another host.
 - Status codes map to `ErrorCode` in one place.

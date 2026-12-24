@@ -28,7 +28,7 @@ requirements = ["R-HOM-06", "R-HOM-08"]
 - `runs_only_on_relevant_change`: a widget that does not use `playing` does not run when the song changes. Four topics changing within 16 ms are one run.
 - `mount_again_is_a_new_size`: the script keeps its state, frames stay in order, the last one fits the new size. `last_frame_stays` after `Unmount` until the tile is gone.
 - `built_in_and_own_need_no_dialog`; `installed_shows_a_review`.
-- `net_rules`: only scripts, only the exact host, only HTTPS, no redirects to other hosts, `public_only`, size and rate limits, no cookies. Every request is `Service::Widget`, so "offline only" stops it.
+- `net_rules`: only scripts, only the exact host, only HTTPS, no redirects to other hosts (in the browser none at all: `redirect: "error"`, because the answer comes too late to stop one), `public_only`, size and rate limits, no cookies. Every request is `Service::Widget`, so "offline only" stops it.
 - `storage_is_separate_and_small`.
 - `three_strikes_suspend` and `restart_works`.
 - `no_source_addresses`: no value a widget can read contains a server address, a path or a user name.

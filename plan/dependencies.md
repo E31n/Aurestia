@@ -46,13 +46,14 @@ FND-02 adds all of these at once, except where a spike still picks one of two, s
 | `rupnp` 3.0.0, `rust_cast` 0.21.0 | | MIT | Casting |
 | `fluent-bundle` 0.16.0, `unic-langid` 0.9.6 | | Apache-2.0/MIT | Strings |
 | `uniffi` | 0.33.0 | MPL-2.0 | Android bindings |
+| `jni` | 0.22.5, the one of `rustls-platform-verifier` | MIT/Apache-2.0 | Starting Android's certificate check |
 | `wasm-bindgen` =0.2.130, `wasm-bindgen-futures` 0.4.80, `js-sys` and `web-sys` 0.3.107 | | MIT/Apache-2.0 | Browser |
 | `windows` | 0.101.0 | MIT/Apache-2.0 | Network cost, device notices |
 | `tray-icon` 0.29.0 with `ksni` (no GTK on Linux), `global-hotkey` 0.11.0 | | MIT/Apache-2.0 | Desktop extras |
 | `starship-battery` | 0.12.0 | ISC | Battery level |
 | `axum` 0.8.9, `tower-http` 0.7.1 | | MIT | Relay, small servers |
-| `tokio-tungstenite` | 0.30.0 | MIT | Rooms and handoff |
-| `chacha20poly1305` | 0.11.0 | MIT/Apache-2.0 | Encrypting them |
+| `tokio-tungstenite` | 0.30.0, `rustls-tls-native-roots` | MIT | Rooms and handoff |
+| `chacha20poly1305` 0.11.0, in the browser with `getrandom` 0.4.4 (`wasm_js`) | | MIT/Apache-2.0 | Encrypting them |
 | `mdns-sd` | 0.23.1 | MIT/Apache-2.0 | Finding devices at home |
 | `zip` | 9.10.1 | MIT | Theme packs, widgets |
 | `url` 2.5.9, `base64` 0.23.1, `sha2` 0.11.3, `md-5` 0.11.0 (Subsonic and Last.fm need MD5) | | MIT/Apache-2.0 | Protocols |
