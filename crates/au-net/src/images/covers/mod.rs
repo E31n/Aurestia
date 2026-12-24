@@ -188,10 +188,10 @@ async fn load_bucket(inner: Arc<Inner>, id: CoverId, bucket: u32) -> BucketOut {
 fn join_bucket(inner: &Arc<Inner>, id: CoverId, bucket: u32) -> BucketFlight {
     let key = (id.0, bucket);
     let mut state = lock(&inner.state);
-    if let Some(weak) = state.bucket_flights.get(&key) {
-        if let Some(shared) = weak.upgrade() {
-            return shared;
-        }
+    if let Some(weak) = state.bucket_flights.get(&key)
+        && let Some(shared) = weak.upgrade()
+    {
+        return shared;
     }
     let task_inner = inner.clone();
     let future: BoxFut<'static, BucketOut> = Box::pin(async move { make_bucket(task_inner, id, bucket).await });

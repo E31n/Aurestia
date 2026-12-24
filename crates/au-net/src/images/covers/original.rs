@@ -25,10 +25,10 @@ pub(super) async fn load_original(inner: Arc<Inner>, id: CoverId) -> FetchOut {
 
 fn join_fetch(inner: &Arc<Inner>, id: CoverId) -> FetchFlight {
     let mut state = lock(&inner.state);
-    if let Some(weak) = state.fetch_flights.get(&id.0) {
-        if let Some(shared) = weak.upgrade() {
-            return shared;
-        }
+    if let Some(weak) = state.fetch_flights.get(&id.0)
+        && let Some(shared) = weak.upgrade()
+    {
+        return shared;
     }
     let task_inner = inner.clone();
     let future: BoxFut<'static, FetchOut> = Box::pin(async move { fetch_and_store(task_inner, id).await });
@@ -69,9 +69,7 @@ async fn fetch_and_store(inner: Arc<Inner>, id: CoverId) -> FetchOut {
             return Err(error);
         }
     };
-    if let Err(error) = validate_image(&bytes, MAX_COVER_SIDE) {
-        return Err(error);
-    }
+    validate_image(&bytes, MAX_COVER_SIDE)?;
     let hash = sha256_hex(&bytes);
     let path = inner.image_path(&hash, "orig");
     if inner.store_file(&path, &bytes).await {
