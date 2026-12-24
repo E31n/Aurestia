@@ -128,6 +128,25 @@
       "dependsOn": [
         "FND-01"
       ]
+    },
+    "ENV-01": {
+      "id": "ENV-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_0p3RsACQpqA0KJvuvJ5qjXTy",
+      "runId": "run_e107dc1f11e441d9",
+      "resources": [
+        "AGENTS.md",
+        "plan/COMMON.md",
+        "tools/enter.ps1",
+        "tools/enter.sh",
+        "tools/tests/enter.test.ps1"
+      ],
+      "claimedAt": "2026-12-24T12:54:39Z",
+      "updatedAt": "2026-12-24T12:54:39Z",
+      "featureId": "F-FND"
     }
   },
   "events": [
@@ -243,6 +262,22 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "merged, approved by all four agents"
+    },
+    {
+      "at": "2026-12-24T12:54:39Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "ENV-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_e107dc1f11e441d9",
+      "resources": [
+        "AGENTS.md",
+        "plan/COMMON.md",
+        "tools/enter.ps1",
+        "tools/enter.sh",
+        "tools/tests/enter.test.ps1"
+      ]
     }
   ]
 }
