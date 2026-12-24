@@ -27,6 +27,14 @@ The owner's measure is the Arknights home screen: "see how full of life it is. I
 - **T3 Code (MIT):** semantic tokens, compact geometry, palette-first navigation, themes from a small palette with the rest derived, custom themes that can always be undone, indicators that do not repaint every frame.
 - **sympHH (GPL-3.0):** focus layout, furigana above and translation below, a ring visualiser around the cover, bar smoothing with a longer bass window.
 
+## Icons
+
+- Filled, in one colour: the set **Solar**, style Bold (ADR-47). Never outlines next to them.
+- One meaning has one icon in the whole app. The table is in [ui/README.md](../../ui/README.md#icons).
+- On or off is said by the colour: accent or muted. A shape never changes for it.
+- A Solar icon that nobody would understand at 16 px is replaced by one of our own in the same manner: `search` is one.
+- Emblems of the lobby are no icons. They are drawn for each widget and move.
+
 ## Tokens
 
 - Colour tokens: [10-ui](../contracts/10-ui.md#theme-tokens). Seeded from the album cover with `material-colors`, or from a fixed accent.
