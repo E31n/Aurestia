@@ -13,9 +13,11 @@ resources = [
   "ui/au-ui-player/i18n/en/practice.ftl",
   "ui/au-ui-player/tests/practice.rs",
   "ui/au-ui-player/tests/shots/practice/",
-  "ui/au-ui-home/src/tiles/ambient/",
-  "ui/au-ui-home/tests/tile_ambient.rs",
   "assets/presets/",
+  "assets/widgets/ambient/",
+  "crates/au-widgets/tests/builtin_ambient.rs",
+  "ui/au-ui-home/tests/builtin_ambient.rs",
+  "ui/au-ui-home/tests/shots/builtin_ambient/",
 ]
 requirements = ["R-PRA-01", "R-AMB-01", "R-PLY-07", "R-PLY-05"]
 +++
@@ -28,27 +30,28 @@ requirements = ["R-PRA-01", "R-AMB-01", "R-PLY-07", "R-PLY-05"]
 
 ## Interfaces
 
-Practice bar for the lyrics view, view for `Ambient`, lobby tile `ambient`, sleep timer menu, trim editor.
+Practice bar for the lyrics view, view for `Ambient`, built-in widget `ambient` (blocks only, like those of HOM-13), sleep timer menu, trim editor.
 
 ## Tests first
 
 - `two_lines_make_a_loop`: click, `Shift`+click; handles fine-tune by 10 ms.
 - `speed_and_pitch_keys`: `[`, `]`, `-`, `=`.
 - `ambient_mix`: several sounds, each with its own level; works while music is paused.
-- `ambient_tile_in_each_state`.
+- `ambient_widget`: a switch and a level for each chosen sound; frames and pictures at three sizes.
 - `trim_preview` plays 2 s around each marker.
 - `sleep_timer_shows_time_left`.
 
 ## Build
 
 - The trim editor is a time bar with two handles and "set to now". No waveform.
-- Add the `ambient` tile to at least two built-in presets.
+- Add the `ambient` widget to at least two built-in presets.
 
 ## Verify
 
 ```sh
 cargo test -p au-ui-player --locked --test practice
-cargo test -p au-ui-home --locked --test tile_ambient
+cargo test -p au-widgets --locked --test builtin_ambient
+cargo test -p au-ui-home --locked --test builtin_ambient
 ```
 
 ## Done when

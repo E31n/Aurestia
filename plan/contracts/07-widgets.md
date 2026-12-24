@@ -1,92 +1,211 @@
-# 07 · Script widgets
+# 07 · Widgets
 
-A widget is a folder with `widget.json` and `main.js`. The script runs inside the Rust core and returns a **description** of what to show. Each platform draws that description natively, so one widget works on desktop, web and Android.
+Every tile of the lobby shows a widget, and **every built-in tile is an ordinary widget too**. People can open one, see how it is made, change it and keep their own version.
+
+A widget is a folder with `widget.json`, and optionally `main.js` and pictures. There are two ways to make one:
+
+| Kind | What it is | For |
+|---|---|---|
+| **Blocks** (`view`) | A tree of blocks with app data filled in. The builder in the app (HOM-17) edits exactly this. No code | Nearly everything, and all built-in tiles |
+| **Script** (`main`) | JavaScript that returns the same tree | Logic that blocks cannot express |
+
+The core turns either into a **frame**: the finished tree with real values. GPUI and Compose draw frames with their normal elements, so one widget works on every platform.
 
 ## Manifest
 
 ```json
-{ "schema": 1, "id": "dev.example.next-up", "name": "Next up", "version": "1.0.0", "author": "Example", "license": "MIT", "main": "main.js",
-  "size": { "min": [12, 8], "default": [26, 14], "max": [60, 40] }, "refresh": "state",
-  "permissions": ["nowPlaying", "queue.read", "net:api.example.com"], "config": [{ "key": "count", "type": "number", "label": "Rows", "default": 3, "min": 1, "max": 6 }] }
+{ "schema": 1, "id": "dev.example.playlist-peek", "name": "Playlist peek", "version": "1.0.0", "author": "Example", "license": "MIT",
+  "size": { "min": [14, 10], "default": [28, 22], "max": [80, 60] },
+  "uses": ["library", "playing", "do:queue"],
+  "settings": [ { "key": "playlist", "kind": "playlist", "label": "Playlist" }, { "key": "rows", "kind": "number", "label": "Songs", "default": 4, "min": 1, "max": 10 } ],
+  "data": { "songs": { "from": "tracks", "playlist": "{config.playlist}", "sort": "added", "limit": "{config.rows}" } },
+  "view": { "kind": "column", "gap": 1, "pad": 2, "children": [
+    { "kind": "text", "value": "{config.playlist.name|upper}", "role": "label" },
+    { "kind": "each", "in": "{songs}", "show":
+      { "kind": "row", "gap": 1, "press": { "name": "queue.play", "args": { "playlist": "{config.playlist}", "start": "{index}" } }, "children": [
+        { "kind": "cover", "of": "{item.cover}", "size": 4 },
+        { "kind": "text", "value": "{item.title}", "role": "body", "lines": 1, "grow": 1 },
+        { "kind": "icon", "name": "audio-lines", "if": "item.track == playing.track" } ] },
+      "empty": { "kind": "text", "value": "Pick a playlist in this tile's settings", "role": "body" } } ] } }
 ```
 
-- `refresh`: `state` (when something it reads changes), `second`, `minute`.
+- `size` is in lobby units. `views` instead of `view` gives several versions: `[{ "from": [40, 20], "view": … }, { "view": … }]`. The first one that fits the tile is used, so a bigger tile can show more.
+- A script widget has `main` instead of `view`, and `refresh`: `state` (when something it uses changes), `second` or `minute`.
 
-| Permission | Allows |
+## App data
+
+Anything here can be shown in a widget: in blocks as `{playing.title}`, in scripts as `ctx.playing.title`. `uses` lists the topics a widget needs; that list is its permission.
+
+| Topic | Values |
 |---|---|
-| `nowPlaying` | Title, artist, cover, position, status |
-| `queue.read` | Next 50 items |
-| `library.read` | Counts, search, album and artist lists |
-| `stats.read` | Play counts and history totals |
-| `playback.control` | `playback.*` and `queue.jumpTo` actions |
-| `storage` | 64 KiB of its own key-value data |
-| `net:<host>` | HTTPS to exactly that host. 1 request per second, 256 KiB per response, no cookies |
+| `playing` | `active`, `status`, `title`, `artist`, `album`, `cover`, `track`, `liked`, `rating`, `position`, `duration`, `left`, `progress`, `format` (the nerd line), `source`, `speed` |
+| `queue` | `name`, `count`, `left` (songs after this one), `leftTime`, `shuffle`, `repeat`, `next` (up to 50 songs), `all` (every queue: `id`, `name`, `icon`, `count`, `title`) |
+| `lyrics` | `state`, `line`, `next`, `translation`, `romanized`, `lines` (five around the current one) |
+| `library` | `tracks`, `albums`, `artists`, `hours`, and every list below |
+| `stats` | `today`, `week` (minutes), `streak`, `plays`, `topTracks`, `topArtists`, `topAlbums`, `days` (28 numbers), `hours` (24 numbers) |
+| `sources` | `list` (`name`, `kind`, `state`, `songs`), `online`, `problems`. Never an address or a user name |
+| `downloads` | `count`, `active`, `progress`, `used` |
+| `sound` | `volume`, `muted`, `output`, `eq`, `crossfade`, `ambient` (list), `sleepLeft` |
+| `system` | `time`, `date`, `greeting`, `battery`, `charging`, `online`. Needs no permission |
+| `theme` | every colour token. Needs no permission |
+| `config` | the settings of this tile |
+| `size` | `w`, `h` of this tile in units |
 
-A widget can never read files, secrets, source addresses, other widgets, or the network beyond its hosts.
+Lists from the library are asked for in `data`, each under a name of its own:
 
-## Script
+| Field | Values |
+|---|---|
+| `from` | `tracks`, `albums`, `artists`, `playlists`, `recent`, `mixes`, `bookmarks`, `search` |
+| filters | `playlist`, `album`, `artist`, `genre`, `source`, `liked`, `text`, `rules` (as in smart playlists) |
+| `sort` | `title`, `artist`, `album`, `added`, `lastPlayed`, `playCount`, `duration`, `rating`, `year`, `random` |
+| `pick` | `daily`: the same random choice all day |
+| `limit` | at most 50 |
+
+Items have `id`, `title`, `name`, `artist`, `album`, `cover`, `count`, `duration`, `track`, as far as they make sense.
+
+## Filling in values
+
+- `{path}` anywhere in a string. A string that is only `{path}` keeps its type, so `"limit": "{config.rows}"` is a number and `"in": "{songs}"` a list.
+- `{path|filter}` formats: `time`, `hours`, `number`, `percent`, `clock`, `date`, `ago`, `upper`, `round`, `or:<text>`, `plural:<one>,<many>`. Several filters run from left to right.
+- A missing value is empty text. Nothing in a widget can make a tile fail.
+- `"if"` hides a block: `"playing.active"`, `"!lyrics.line"`, `"queue.left > 0"`, `"item.track == playing.track"`. One comparison (`==`, `!=`, `>`, `>=`, `<`, `<=`) of a path with a path, a number, `true`, `false` or a `'text'`.
+- `each` repeats `show` for every entry of a list, with `item` and `index`; `empty` is shown when there is none.
+
+| Written | Gives |
+|---|---|
+| `{playing.artist} · {playing.album\|or:Single}` | `Nova Kei · Single` |
+| `{playing.left\|time} left` | `2:41 left` |
+| `{queue.left} {queue.left\|plural:song,songs}` | `12 songs` |
+| `{library.tracks\|number}` | `3 240` |
+
+Values that change all the time have a `live.` name: `live.position`, `live.left`, `live.progress`, `live.volume`, `live.level`, `live.beat`, `live.clock`, `live.sleep`. The screen fills them in by itself in every frame, so a progress bar is smooth and costs nothing. They stand alone, never inside a longer text.
+
+## Actions
+
+Any app feature can be put on a tap, a double tap, a long press or the scroll wheel, of a whole tile ([`TileActions`](06-home.md#document)) or of a single block (`press`, `hold`). Written as `{ "name": "…", "args": { … } }`, or just `"playback.toggle"` without arguments.
+
+| Name | Arguments | Permission |
+|---|---|---|
+| `playback.toggle`, `.play`, `.pause`, `.next`, `.previous`, `.stop` | | `do:playback` |
+| `playback.seek`, `.volume`, `.speed`, `.pitch` | `to` or `by` | `do:playback` |
+| `queue.play`, `queue.playNext`, `queue.add` | one of `track`, `album`, `artist`, `playlist`, `folder`, `mix`, `liked`, `list` (a name from `data`); `start`, `shuffle` | `do:queue` |
+| `queue.jump`, `queue.switch`, `queue.shuffle`, `queue.repeat` | `to` | `do:queue` |
+| `track.like`, `track.rate`, `track.bookmark`, `playlist.add` | `track` (default: the playing one), `on`, `stars`, `playlist` | `do:library` |
+| `downloads.add`, `sources.rescan` | as `queue.play`; `source` | `do:library` |
+| `sound.eq`, `.output`, `.ambient`, `.sleep`, `.crossfade` | `profile`; `device`; `sound`, `volume`; `minutes`; `ms` | `do:sound` |
+| `lyrics.translate`, `lyrics.layer` | `layer`, `on` | `do:playback` |
+| `home.preset`, `home.hideTiles`, `theme.mode` | `to`: a preset, or `next` | `do:app` |
+| `app.open` | `page` (any [route](10-ui.md)), `id`, `text`; without `page` it brings the window to the front | `do:app` |
+| `app.command` | `id` of anything in the command palette, so later features are included by themselves | `do:app` |
+| `web.open` | `url`; asks first | `do:app` |
+
+## Blocks
+
+| Block | Fields |
+|---|---|
+| `column`, `row` | `gap`, `align` (`start`, `center`, `end`, `stretch`), `justify` (`start`, `center`, `end`, `between`), `children` |
+| `stack` | `children` on top of each other |
+| `grid` | `columns`, `gap`, `children` |
+| `scroll` | `children`; scrolls when they do not fit |
+| `carousel` | `every` (seconds), `children`; shows dots, stops under the pointer |
+| `each` | `in`, `max`, `show`, `empty` (blocks only) |
+| `text` | `value`, `role` (`display`, `title`, `body`, `label`, `mono`, `numeral`), `color`, `align`, `lines`, `scale` |
+| `cover` | `of`, `size` |
+| `picture` | `art`: a file of the widget, a link, or a setting of kind `picture`; `fit` |
+| `icon` | `name`, `size`, `color` |
+| `bar`, `ring` | `value` 0 to 1, `color`, `track`; `ring` also `size`, `width`, `children` in its middle |
+| `chart` | `values`, `style` (`bars`, `line`, `heat`), `color` |
+| `stars` | `value`, `track`; a press rates |
+| `spectrum` | `style` (any visualiser), `bars`, `color` |
+| `lyric` | the line being sung, word by word; `lines` 1 to 5, `translation`, `color` |
+| `button` | `icon`, `text`, `look` (`filled`, `soft`, `plain`) |
+| `slider` | `of`: `volume`, `position`, `speed`, `pitch`, `crossfade`, `ambient:<sound>`; `color` |
+| `toggle` | `of`: `shuffle`, `repeat`, `liked`, `muted`, `eq`, `autoplay`, `ambient:<sound>`; `icon`, `color` |
+| `space` | |
+
+- Every block also takes `if`, `press`, `hold`, `grow`, `w`, `h`, `pad`, `fill`, `round`, `opacity`, `enter` (`none`, `fade`, `slide`, `type`), `pulse` (0 to 1, follows the beat) and `label` (for screen readers).
+- Lengths are lobby units. Fonts come from the skin by `role`, or from the tile's own style.
+- A colour is one string: `"accent"` is a token, `"#E9B44C"` a fixed colour.
+- `slider` and `toggle` talk to the app directly and need the matching `do:` permission.
+
+## Scripts
 
 ```js
 export default {
   render(ctx) {
-    const next = ctx.queue.next(ctx.config.count);
+    const next = ctx.queue.next.slice(0, ctx.config.count);
     return column({ gap: 1, pad: 2 }, [
       text("NEXT UP", { role: "label" }),
-      ...next.map(t => row({ gap: 1, onPress: "jump:" + t.ordinal }, [cover(t.cover, { size: 4 }), text(t.title, { role: "body", lines: 1 })])),
+      ...next.map((t, i) => row({ gap: 1, press: "jump:" + i }, [cover(t.cover, { size: 4 }), text(t.title, { lines: 1 })])),
     ]);
   },
-  onPress(id, ctx) { if (id.startsWith("jump:")) ctx.actions.queue.jumpTo(Number(id.slice(5))); },
+  onPress(id, ctx) { if (id.startsWith("jump:")) ctx.do("queue.jump", { to: Number(id.slice(5)) + 1 }); },
 };
 ```
 
-- `ctx`: `config`, `size {w, h}` in units, `theme` (token names to hex), `now` (ms), and one object per granted permission. A missing permission leaves the object `undefined`.
-- `await ctx.net.get(url, { headers })` and `await ctx.storage.get/set(key)` are the only asynchronous calls.
+- `ctx` has one object per topic in `uses`, plus `system`, `theme`, `config`, `size`, `data` (the lists from the manifest) and `now` in ms. A topic that was not granted is `undefined`.
+- `ctx.do(name, args)` runs an action from the table above. `await ctx.net.get(url, { headers })` and `await ctx.storage.get/set(key)` are the only asynchronous calls.
 - Not available: DOM, timers, `eval`, `Function`, dynamic `import`, `fetch`.
 
-## Tree
+## Frame
 
 ```rust
 pub struct WidgetFrame { pub root: Node, pub revision: u64 }
-pub enum Node { Column { gap: f32, pad: f32, align: Align, children: Vec<Node>, press: Option<String> }, Row { gap: f32, pad: f32, align: Align, children: Vec<Node>, press: Option<String> },
-    Stack { children: Vec<Node>, press: Option<String> }, Text { value: String, role: TextRole, color: Color, align: TextAlign, lines: u8 }, Cover { id: CoverId, size: f32, round: f32 }, Asset { path: String, w: f32, h: f32 },
-    Icon { name: String, size: f32, color: Color }, Rect { w: f32, h: f32, fill: Color, round: f32 }, Bar { value: f32, h: f32, fill: Color, track: Color }, Ring { value: f32, size: f32, width: f32, fill: Color, track: Color },
-    Spectrum { bars: u8, h: f32, fill: Color }, Spacer { grow: f32 } }
-pub enum TextRole { Display, Title, Body, Label, Mono, Numeral }
-pub enum Color { Token(String), Hex(String) }
-pub enum Align { Start, Center, End, Stretch }     pub enum TextAlign { Start, Center, End }
+pub struct Node { pub block: Block, pub common: Common }         // one JSON object; `kind` names the block
+pub struct Common { pub press: Option<String>, pub hold: Option<String> /* ids for WidgetIntent::Press */, pub grow: f32, pub w: Option<f32>, pub h: Option<f32>, pub pad: f32, pub fill: Option<Color>, pub round: f32, pub opacity: f32,
+                    pub enter: Enter, pub pulse: f32, pub label: Option<String> }
+pub enum Block { Column { gap: f32, align: Align, justify: Justify, children: Vec<Node> }, Row { gap: f32, align: Align, justify: Justify, children: Vec<Node> }, Stack { children: Vec<Node> }, Grid { columns: u8, gap: f32, children: Vec<Node> },
+    Scroll { children: Vec<Node> }, Carousel { every_s: f32, children: Vec<Node> }, Text { value: TextValue, role: TextRole, color: Color, align: TextAlign, lines: u8, scale: f32 }, Cover { of: Option<CoverId>, size: f32 },
+    Picture { art: ArtState, fit: Fit }, Icon { name: String, size: f32, color: Color }, Bar { value: NumberValue, color: Color, track: Color }, Ring { value: NumberValue, size: f32, width: f32, color: Color, track: Color, children: Vec<Node> },
+    Chart { values: Vec<f32>, style: ChartStyle, color: Color }, Stars { value: u8, track: Option<TrackId> }, Spectrum { style: String, bars: u8, color: Color }, Lyric { lines: u8, translation: bool, color: Color },
+    Button { icon: Option<String>, text: Option<String>, look: ButtonLook }, Slider { of: Bind, color: Color }, Toggle { of: Bind, icon: Option<String>, color: Color }, Space }
+pub enum TextValue { Fixed(String), Live(Live) }     pub enum NumberValue { Fixed(f32), Live(Live) }
+pub enum Live { Position, Left, Progress, Volume, Level, Beat, Clock, Sleep }
+pub enum Bind { Volume, Position, Speed, Pitch, Crossfade, Shuffle, Repeat, Liked, Muted, Eq, Autoplay, Ambient { sound: String } }
+pub enum Color { Token(String), Hex(String) }        pub enum TextRole { Display, Title, Body, Label, Mono, Numeral }
+pub enum Align { Start, Center, End, Stretch }       pub enum Justify { Start, Center, End, Between }     pub enum TextAlign { Start, Center, End }
+pub enum Enter { None, Fade, Slide, Type }           pub enum ChartStyle { Bars, Line, Heat }             pub enum ButtonLook { Filled, Soft, Plain }
 ```
 
-- Lengths are lobby units. Text uses the skin's fonts by role; a script cannot choose a font.
-- In JSON and in scripts a `Color` is one string: `"accent"` is a token, `"#E9B44C"` a fixed colour.
-- `Spectrum` is drawn natively from the audio tap. The script never sees audio samples.
+- A renderer shows blocks it does not know as empty space, so older apps survive newer widgets.
 
 ## Host types
 
 ```rust
-pub enum Permission { NowPlaying, QueueRead, LibraryRead, StatsRead, PlaybackControl, Storage, Net { host: String } }
+pub enum Permission { See { topic: String }, Do { area: String }, Net { host: String }, Storage }
 pub enum WidgetSource { Folder(String), Zip(Vec<u8>), Url(String) }
-pub struct WidgetInfo { pub id: WidgetId, pub name: String, pub version: String, pub author: String, pub grants: Vec<Permission>, pub min: [f32; 2], pub default: [f32; 2], pub max: [f32; 2], pub config: Vec<ConfigField>, pub state: WidgetState }
+pub enum WidgetKind { Blocks, Script }     pub enum WidgetOrigin { Builtin, Installed, Own }
+pub struct WidgetInfo { pub id: WidgetId, pub name: String, pub version: String, pub author: String, pub kind: WidgetKind, pub origin: WidgetOrigin, pub grants: Vec<Permission>, pub min: [f32; 2], pub default: [f32; 2], pub max: [f32; 2],
+                        pub settings: Vec<SettingField>, pub state: WidgetState }
 pub enum WidgetState { Ready, Suspended { reason: String }, Broken { reason: String } }
-pub struct WidgetReview { pub info: WidgetInfo, pub wants: Vec<Permission>, pub added_since_last: Vec<Permission> }
-pub struct ConfigField { pub key: String, pub label: String, pub kind: ConfigKind, pub default: serde_json::Value }
-pub enum ConfigKind { Text { max: u16 }, Number { min: f64, max: f64 }, Toggle, Choice { options: Vec<String> }, Color }
+pub struct WidgetReview { pub info: WidgetInfo, pub wants: Vec<Permission>, pub added_since_last: Vec<Permission>, pub art_hosts: Vec<String> }
+pub struct WidgetProblem { pub path: String /* JSON path in the manifest */, pub message: String }
+pub struct SettingField { pub key: String, pub label: String, pub kind: FieldKind, pub default: serde_json::Value }
+pub enum FieldKind { Text { max: u16 }, Number { min: f64, max: f64, step: f64 }, Toggle, Choice { options: Vec<String> }, Color, Icon, Picture, Font, Playlist, Album, Artist, Source, Mix, Page, Action }
+pub struct WidgetCatalog { pub data: Vec<DataEntry>, pub actions: Vec<ActionEntry> }        // fills the pickers of the builder
+pub struct DataEntry { pub path: String, pub label: String, pub list: bool, pub sample: serde_json::Value }     pub struct ActionEntry { pub name: String, pub label: String, pub args: Vec<SettingField>, pub needs: Permission }
 ```
 
-- An update that asks for more permissions stays on the old version until the user approves `added_since_last`.
+- Ids: built-in widgets have no dot (`now-playing`), own ones start with `user.`, all others are reverse domain names (`dev.example.playlist-peek`).
+- In JSON a permission is one string: `"library"`, `"do:queue"`, `"net:api.example.com"`, `"storage"`.
+- `net:<host>`: HTTPS to exactly that host, scripts only, never to an address in the home network. 1 request per second, 256 KiB per answer, no cookies. Each such widget has its own row under Settings → Network and privacy.
+- `storage`: 64 KiB of the widget's own key-value data.
+- A widget can never read files, secrets, source addresses, other widgets, or the network beyond its hosts.
+- Built-in widgets and widgets the user made in the app need no permission dialog. Everything else shows a review first.
+- An update that asks for more stays on the old version until the user approves `added_since_last`.
 
 ## Limits
 
 | Limit | Value | On breach |
 |---|---|---|
-| Time per `render` or `onPress` | 8 ms budget, killed at 50 ms | Keep the last good frame; 3 kills in a minute suspends the widget with a visible reason |
-| Loop iterations per call | 200 000 | Kill the call |
-| Recursion depth | 256 | Kill the call |
-| Nodes per tree | 200, depth 12 | Reject the frame |
-| Text per node | 500 characters | Cut |
-| Renders per second | 10 | Coalesce |
-| Mounted script widgets | 12 | Refuse to mount |
-| Heap | 16 MiB target | SPK-03 decides how it is enforced |
+| Blocks per frame | 300, depth 12 | Cut, and name the problem |
+| Text per block | 500 characters | Cut |
+| Runs per second and tile | 10 | Coalesce |
+| Mounted widgets / of them scripts | 60 / 12 | Refuse to mount |
+| Time per script call | 8 ms budget, killed at 50 ms | Keep the last good frame; 3 kills in a minute suspends the widget with a visible reason |
+| Loop iterations / recursion per script call | 200 000 / 256 | Kill the call |
+| Heap per script | 16 MiB target | SPK-03 decides how it is enforced |
 
-- Engine: Boa 0.22 (pure Rust, runs on every target; `RuntimeLimits` covers loops, recursion and stack). It has no heap limit, so SPK-03 compares it with QuickJS before WGT-02 starts.
-- One engine instance per widget, on a background task, never on the UI or audio thread.
-- `render` is pure: same `ctx` in, same tree out. Golden tests rely on it.
+- Script engine: Boa 0.22 (pure Rust, runs on every target; `RuntimeLimits` covers loops, recursion and stack). It has no heap limit, so SPK-03 compares it with QuickJS before WGT-02 starts.
+- One engine instance per script widget, on a background task, never on the UI or audio thread.
+- Both kinds are pure: same data in, same frame out. Golden tests rely on it.

@@ -6,7 +6,7 @@ size = "M"
 role = "coordinator"
 review = "deep"
 gate = "owner"
-depends = ["APP-02", "APP-03", "HOM-12", "HOM-13", "HOM-15", "HOM-16", "THM-03", "WGT-04", "ENG-02", "ENG-12", "ENG-13", "UIX-04", "UIX-22", "UIX-23", "REL-04", "UIX-15", "DIS-07"]
+depends = ["APP-02", "APP-03", "HOM-12", "HOM-13", "HOM-15", "HOM-16", "THM-03", "WGT-04", "ENG-02", "ENG-12", "ENG-13", "UIX-04", "UIX-22", "UIX-23", "REL-04", "UIX-15", "DIS-07", "HOM-17", "HOM-18"]
 resources = [
   "apps/desktop/",
   "apps/web/",
@@ -25,7 +25,7 @@ requirements = ["R-HOM-01", "R-HOM-07", "R-Q-03"]
 
 ## Tests first
 
-- `compose_home`: start with a preset, play, edit, add a script widget, export, import on a fresh profile, compare.
+- `compose_home`: start with a preset, play, edit, give a tile another action, build a widget, add a script widget, export, import on a fresh profile, compare.
 - Playwright: the same tour in Chrome.
 - The perf harness passes for the lobby, memory and start rows.
 
@@ -44,4 +44,4 @@ cargo run --release --manifest-path tools/perf/Cargo.toml
 
 ## Done when
 
-- The M3 gate in `quality.md` passes. The owner built their own lobby.
+- The M3 gate in `quality.md` passes. The owner built their own lobby and a widget of their own.

@@ -7,7 +7,7 @@ role = "primary"
 review = "standard"
 gate = "none"
 depends = ["AND-03", "LYR-01", "DSP-07"]
-resources = ["android/feature-lyrics/", "crates/au-ffi/src/live/"]
+resources = ["android/feature-lyrics/", "crates/au-ffi/src/live/", "android/live/"]
 requirements = ["R-LYR-02", "R-LYR-03", "R-LYR-04", "R-LYR-05", "R-VIS-01"]
 +++
 
@@ -19,7 +19,7 @@ requirements = ["R-LYR-02", "R-LYR-03", "R-LYR-04", "R-LYR-05", "R-VIS-01"]
 
 ## Interfaces
 
-Screens for Lyrics and the visualiser. `au-ffi::live` gives Kotlin the lyric cursor (`au-lyrics` timing) and the spectrum analyser (`au-dsp`), fed from AND-02's sample tap.
+Screens for Lyrics and the visualiser in `:feature-lyrics`. `SungLine` and `Spectrum` in `:live`, because the lobby draws them too. `au-ffi::live` gives Kotlin the lyric cursor (`au-lyrics` timing) and the spectrum analyser (`au-dsp`), fed from AND-02's sample tap.
 
 ## Tests first
 
@@ -37,7 +37,7 @@ Screens for Lyrics and the visualiser. `au-ffi::live` gives Kotlin the lyric cur
 ## Verify
 
 ```sh
-cd android && ./gradlew :feature-lyrics:testDebugUnitTest
+cd android && ./gradlew :live:testDebugUnitTest :feature-lyrics:testDebugUnitTest
 ```
 
 ## Done when

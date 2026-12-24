@@ -1,43 +1,45 @@
 +++
 id = "AND-09"
-title = "Android lobby tiles and script widgets"
+title = "Block renderer on Android"
 milestone = "M4"
 size = "M"
 role = "primary"
 review = "standard"
 gate = "none"
-depends = ["AND-08", "HOM-15", "WGT-04", "THM-03"]
-resources = ["android/home-tiles/"]
-requirements = ["R-HOM-01", "R-HOM-06"]
+depends = ["AND-08", "HOM-12", "HOM-13", "WGT-04", "AND-07"]
+resources = ["android/home-blocks/"]
+requirements = ["R-HOM-06", "R-HOM-08"]
 +++
 
-# AND-09 · Android lobby tiles and script widgets
+# AND-09 · Block renderer on Android
 
-**Goal:** Every built-in tile and every user widget, on the phone.
+**Goal:** Every widget works on the phone without being written again.
 
-**Read:** [lobby](../design/lobby.md), [07-widgets](../contracts/07-widgets.md), [06-home](../contracts/06-home.md)
+**Read:** [07-widgets](../contracts/07-widgets.md), [06-home](../contracts/06-home.md), [language](../design/language.md)
 
 ## Interfaces
 
-All tiles from the widget table except `ambient` (AND-14), and `ScriptTile`.
+`Blocks(frame: WidgetFrame)` in Compose.
 
 ## Tests first
 
-- `each_tile_in_each_state`, as on desktop.
-- `widget_layout_golden`: the 25 trees of HOM-15 place every node within 0.1 units.
-- `press_reaches_the_script`.
-- `spectrum_node_is_native`.
+- `every_block_every_field`, with the frames HOM-15 uses.
+- `live_values_move_between_frames`.
+- `sliders_and_toggles`, with touch targets of at least 48 dp.
+- `built_in_widgets_in_every_state`: the golden frames of HOM-12 and HOM-13 draw without a warning.
+- `samples_look_right` in all seven skins.
+- `unknown_block_is_empty_space`.
 
 ## Build
 
-- Only `TileScope`. No colours or fonts of their own.
+- Only drawing. Everything else about widgets happens in the core. `spectrum` and `lyric` come from `:live`.
 
 ## Verify
 
 ```sh
-cd android && ./gradlew :home-tiles:testDebugUnitTest
+cd android && ./gradlew :home-blocks:testDebugUnitTest
 ```
 
 ## Done when
 
-- The sample widgets look right in all skins.
+- 60 fps with the default lobby on a mid-range phone, or measured on the emulator and marked as such.

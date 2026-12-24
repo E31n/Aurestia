@@ -35,10 +35,12 @@ requirements = ["R-OS-04"]
 - `shortcut_conflict_is_reported`.
 - `discord_off_by_default`; shows title and artist only, clears on pause and exit, waits quietly when Discord is not running.
 - `mini_player_remembers_its_place`.
+- `closed_to_tray_still_listens`: a `UiRequest` from a shortcut or the command line opens the window again.
 
 ## Build
 
 - Discord: at most one update every 15 s; no cover upload anywhere.
+- Tray entries and global shortcuts are actions ([07-widgets](../contracts/07-widgets.md#actions)), sent with `HomeIntent::Act`. A shortcut can therefore do anything a tile can.
 
 ## Verify
 

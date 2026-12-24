@@ -32,17 +32,17 @@
 | `au-analysis` | Vibe features, BPM, key, loudness, automix plans | `au-contracts`, `au-dsp`, `au-audio` (decoder) |
 | `au-lyrics` | Parsing, lookup, readings, translation | `au-contracts`, `au-net`, `au-store` |
 | `au-theme` | Palette, tokens, skins | `au-contracts` |
-| `au-home` | Lobby document, solver, projection, packs | `au-contracts` |
-| `au-widgets` | Script sandbox | `au-contracts`, `au-net` |
+| `au-home` | Lobby document, layout, presets, packs | `au-contracts` |
+| `au-widgets` | Widgets: app data and actions, blocks, script sandbox, installing | `au-contracts`, `au-net` |
 | `au-scrobble` | ListenBrainz, Last.fm, server reports | `au-contracts`, `au-net`, `au-store` |
 | `au-connect`, `au-cast` | Handoff, rooms; DLNA, Chromecast | `au-contracts`, `au-net` |
 | `au-platform` | OS and browser adapters | `au-contracts` |
 | `au-engine` | Wires everything, handles intents, publishes slices | everything above |
 | `au-ffi` | UniFFI surface | `au-engine` |
-| `ui/au-ui-kit` | Tokens, controls, covers, lists, motion, strings | `au-contracts`, `gpui-kit` |
+| `ui/au-ui-kit` | Tokens, controls, covers, lists, motion, strings, visualiser styles, the sung line | `au-contracts`, `gpui-kit`, `au-dsp` (spectrum), `au-lyrics` without its default features (timing) |
 | `ui/au-ui-library`, `ui/au-ui-shell` | Screens | `au-ui-kit`, `au-contracts` |
-| `ui/au-ui-player` | Now Playing, queue, lyrics, visualisers, sound | `au-ui-kit`, `au-contracts`, `au-dsp` (spectrum, EQ curve), `au-lyrics` without its default features (timing) |
-| `ui/au-ui-home` | Lobby | the same, plus `au-home` and `au-theme` (skins) |
+| `ui/au-ui-player` | Now Playing, queue, lyrics, visualisers, sound | `au-ui-kit`, `au-contracts`, `au-dsp` (EQ curve), `au-lyrics` without its default features (timing) |
+| `ui/au-ui-home` | Lobby, widget builder | `au-ui-kit`, `au-contracts`, `au-home`, `au-theme` (skins) |
 | `ui/au-ui-a11y` | Accessibility audit, tests only | every `ui/` crate, `au-testkit` |
 | `apps/{desktop,web,relay,ctl}` | Thin binaries `aurestia-desktop`, `aurestia-web`, `aurestia-relay`, `aurestia-ctl` | anything |
 

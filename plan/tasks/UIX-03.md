@@ -37,6 +37,7 @@ requirements = ["R-PLY-04", "R-Q-02"]
 - `narrow_window_switches_layout` at 1100 px and 720 px.
 - `back_and_forward` with mouse buttons and `Alt+Left`.
 - `notices_become_toasts`, at most 3 at once, errors stay until dismissed.
+- `requests_are_carried_out`: `Open` goes to the page, `Command` runs it, `Browse` opens the browser (after asking when `ask` is set), `Raise` brings the window to the front.
 
 ## Build
 

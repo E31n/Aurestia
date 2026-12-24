@@ -8,6 +8,7 @@ pub trait EngineApi: MaybeSend + MaybeSync {
     fn slices(&self) -> &Slices;
     fn query(&self, q: Query) -> BoxFut<'static, Result<QueryResult, CoreError>>;   // paged reads
     fn notices(&self) -> broadcast::Receiver<Notice>;                     // toasts
+    fn requests(&self) -> broadcast::Receiver<UiRequest>;                 // things only a screen can do
     fn tap(&self) -> Option<Arc<dyn PcmTap>>;                             // visualisers read this, not a slice
 }
 pub struct Slices {                                                       // latest value wins; cheap to clone
@@ -21,6 +22,7 @@ pub struct Slices {                                                       // lat
 }
 pub struct Notice { pub level: NoticeLevel, pub key: String, pub args: BTreeMap<String, String>, pub action: Option<Intent> }
 pub enum NoticeLevel { Info, Success, Warning, Error }
+pub enum UiRequest { Open { route: Route }, Command { id: String }, Browse { url: String, ask: bool }, Raise }     // from tiles, tray, command line, browser logins. The shell carries them out
 ```
 
 ## Intents
@@ -56,9 +58,10 @@ pub enum SourceIntent { Test { config: SourceConfig, secret: Option<Secret> }, A
 pub enum LyricsIntent { Refetch, Search { artist: String, title: String }, Select { index: u32 }, SetText { body: String /* the user's own, empty removes it */ }, SetOffset { ms: i32 }, SetLayers { layers: LyricLayers }, Translate }
 pub enum ThemeIntent { SetMode { mode: ThemeMode }, SetAccent { accent: Accent }, SetContrast { percent: u8 }, SetReduceMotion { on: Option<bool> } }
 pub enum HomeIntent { Apply { preset: PresetId }, SaveAs { name: String }, Rename { preset: PresetId, name: String }, Delete { preset: PresetId }, Edit { op: EditOp }, Undo, Redo,
-    ImportPack { bytes: Vec<u8> }, ConfirmImport { allow_hosts: Vec<String> }, RetryArt }
+    Act { action: Action } /* a tile's own tap, hold or scroll */, SaveSkin { skin: Skin }, DeleteSkin { id: String }, ImportPack { bytes: Vec<u8> }, ConfirmImport { allow_hosts: Vec<String> }, RetryArt }
 pub enum WidgetIntent { Inspect { source: WidgetSource }, Install { source: WidgetSource, grants: Vec<Permission> }, Remove { id: WidgetId }, SetGrants { id: WidgetId, grants: Vec<Permission> },
-    Mount { instance: String, id: WidgetId, width: f32, height: f32, config: serde_json::Value }, Unmount { instance: String }, Press { instance: String, node: String } }
+    Mount { instance: String, id: WidgetId, width: f32, height: f32, config: serde_json::Value }, Unmount { instance: String }, Press { instance: String, node: String },
+    SaveOwn { id: Option<WidgetId>, manifest: serde_json::Value }, Preview { instance: String, manifest: serde_json::Value, width: f32, height: f32, config: serde_json::Value } }     // both for the builder
 pub enum DownloadIntent { Add { what: PlayTarget, quality: Quality }, Cancel { track: TrackId }, Remove { what: PlayTarget }, SetCacheLimit { bytes: u64 }, PauseAll, ResumeAll }
 pub enum SettingsIntent { Set { key: SettingKey, value: serde_json::Value }, Reset { key: SettingKey }, Login { service: LoginService, secret: Option<Secret> }, Logout { service: LoginService } }
 pub enum LoginService { ListenBrainz, LastFm, Translate }      // Last.fm: Login without a secret starts its browser login
@@ -88,8 +91,8 @@ pub struct SourceStatus { pub config: SourceConfig, pub state: SourceState, pub 
 pub enum SourceState { Idle, Syncing { done: u32, total: Option<u32> }, Offline, NeedsLogin, Failed { error: CoreError } }
 pub struct LyricsSlice { pub track: Option<TrackId>, pub state: LyricsState, pub doc: Option<Arc<LyricsDoc>>, pub choices: Vec<LyricsChoice>, pub offset_ms: i32, pub layers: LyricLayers }
 pub struct ThemeSlice { pub mode: ThemeMode, pub accent: Accent, pub tokens: Arc<ThemeTokens>, pub contrast: u8, pub reduce_motion: bool }
-pub struct HomeSlice { pub doc: Arc<HomeDoc>, pub skin: Arc<Skin>, pub scene: ArtState, pub hero: ArtState, pub presets: Vec<PresetSummary>, pub can_undo: bool, pub can_redo: bool, pub pending_import: Option<PackReview> }
-pub struct WidgetsSlice { pub installed: Vec<WidgetInfo>, pub trees: BTreeMap<String, Arc<WidgetFrame>>, pub review: Option<WidgetReview> }
+pub struct HomeSlice { pub doc: Arc<HomeDoc>, pub skin: Arc<Skin>, pub skins: Arc<Vec<Skin>> /* all to choose from */, pub scene: ArtState, pub hero: ArtState, pub pictures: BTreeMap<String, ArtState> /* tile backgrounds, by tile id */, pub presets: Vec<PresetSummary>, pub can_undo: bool, pub can_redo: bool, pub pending_import: Option<PackReview> }
+pub struct WidgetsSlice { pub installed: Vec<WidgetInfo> /* built-in, installed, own */, pub frames: BTreeMap<String, Arc<WidgetFrame>> /* by instance */, pub problems: BTreeMap<String, Vec<WidgetProblem>>, pub review: Option<WidgetReview> }
 pub struct DownloadsSlice { pub items: Vec<DownloadItem>, pub used_bytes: u64, pub cache_bytes: u64, pub cache_limit: u64, pub free_bytes: Option<u64>, pub paused: bool }
 pub struct SettingsSlice { pub values: Arc<BTreeMap<SettingKey, serde_json::Value>>, pub logins: Vec<LoginStatus> }
 pub struct LoginStatus { pub service: LoginService, pub state: LoginState }     pub enum LoginState { Off, Waiting { url: String }, On { name: String }, Failed { error: CoreError } }
@@ -111,7 +114,7 @@ pub struct RoomState { pub name: String, pub link: String, pub people: Vec<Perso
 pub enum Query { Tracks { filter: TrackFilter, sort: TrackSort, offset: u32, limit: u32 }, Albums { filter: AlbumFilter, sort: AlbumSort, offset: u32, limit: u32 }, Artists { offset: u32, limit: u32 },
     Album { id: AlbumId }, Artist { id: ArtistId }, Playlists, PlaylistItems { id: PlaylistId, offset: u32, limit: u32 }, Folder { source: SourceId, path: String },
     Search { text: String, limit: u32, live: bool }, Recent { kind: RecentKind, limit: u32 }, Bookmarks { track: Option<TrackId> }, Stats { range: StatsRange }, Cover { id: CoverId, px: u32 }, TracksByIds { ids: Vec<TrackId> },
-    Mixes, Headphones { text: String, limit: u32 }, ArtPreview { link: String }, ExportPack { preset: PresetId }, Canvas { track: TrackId }, Blob { path: String } }
+    Mixes, Headphones { text: String, limit: u32 }, ArtPreview { link: String }, ExportPack { preset: PresetId }, WidgetCatalog, WidgetManifest { id: WidgetId }, Canvas { track: TrackId }, Blob { path: String } }
 ```
 
 - `limit` is capped at 500. `Cover` returns a cached file path on native and bytes on web. `Blob` reads a `path` from any slice in the browser, where paths are only keys.
@@ -166,7 +169,7 @@ pub struct QueueEntry { pub track: TrackId, pub album: Option<AlbumId>, pub arti
 pub struct ShuffleRules { pub artist_gap: u8, pub album_gap: u8, pub recency_weight: f32 /* 0 to 1 */, pub skip_under_s: u16, pub skip_rating_at_most: u8 }
 
 pub enum QueryResult { Tracks(TrackPage), Albums(AlbumPage), Artists(ArtistPage), Album(AlbumDetail), Artist(ArtistDetail), Playlists(Vec<Playlist>), Folder(FolderPage), Search(SearchHits),
-    Recent(Vec<RecentItem>), Bookmarks(Vec<Bookmark>), Stats(StatsReport), Cover(CoverData), Mixes(Vec<MixCard>), Headphones(Vec<HeadphoneHit>), ArtPreview(Result<ArtPreview, ArtProblem>), Canvas(Option<String>), Bytes(Vec<u8>) /* ExportPack, Blob */ }
+    Recent(Vec<RecentItem>), Bookmarks(Vec<Bookmark>), Stats(StatsReport), Cover(CoverData), Mixes(Vec<MixCard>), Headphones(Vec<HeadphoneHit>), ArtPreview(Result<ArtPreview, ArtProblem>), WidgetCatalog(WidgetCatalog), WidgetManifest(serde_json::Value), Canvas(Option<String>), Bytes(Vec<u8>) /* ExportPack, Blob */ }
 pub struct MixCard { pub kind: MixKind, pub because: Option<String> /* a song or artist name */, pub covers: Vec<CoverId>, pub count: u32 }     pub struct HeadphoneHit { pub key: String, pub name: String, pub measured_by: String }
 pub struct TrackPage { pub items: Vec<Track>, pub total: u32, pub offset: u32 }       // AlbumPage, ArtistPage alike
 pub struct AlbumDetail { pub album: Album, pub discs: Vec<Vec<Track>> }               pub struct ArtistDetail { pub artist: Artist, pub albums: Vec<Album>, pub appears_on: Vec<Album>, pub top: Vec<Track> }
@@ -183,7 +186,7 @@ pub enum DownloadState { Queued, Running, Done, Failed, Paused }
 ```
 
 - `SettingKey` variants are the keys in the table above in PascalCase (`PlaybackQualityWifi`); JSON uses the dotted name.
-- `ThemeMode`, `Accent`, `ThemeTokens`, `HomeDoc`, `Skin`, `ArtState`, `EditOp`: [06-home](06-home.md), [10-ui](10-ui.md). `ArtPreview`, `ArtProblem`: [06-home](06-home.md). `Permission`, `WidgetSource`, `WidgetInfo`, `WidgetReview`, `WidgetFrame`: [07-widgets](07-widgets.md). `Network`, `Battery`: [01-core](01-core.md#platform).
+- `ThemeMode`, `Accent`, `ThemeTokens`, `HomeDoc`, `ArtState`: [06-home](06-home.md), [10-ui](10-ui.md). `ArtPreview`, `ArtProblem`: [06-home](06-home.md). `Action`, `EditOp`, `Skin`: [06-home](06-home.md). `Permission`, `WidgetSource`, `WidgetInfo`, `WidgetReview`, `WidgetFrame`, `WidgetProblem`, `WidgetCatalog`: [07-widgets](07-widgets.md). `Network`, `Battery`: [01-core](01-core.md#platform).
 
 ## Inside `au-engine`
 
@@ -210,7 +213,7 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle>;                       
 | `handlers::downloads` | `Download`; function `local(version) -> Option<StreamSource>`, asked before a provider's `resolve`. Stub: `None` | network, `AudioEvent::Stored` | ENG-10 |
 | `handlers::scrobble` | `Settings: Login, Logout` | playback | SRC-12 |
 | `handlers::lyrics`, `handlers::theme` | `Lyrics`, `Theme` | current track | ENG-12 |
-| `handlers::home`, `handlers::widgets` | `Home`, `Widget`, `Query`: `ArtPreview`, `ExportPack`, `Blob` | playback, queue | ENG-13 |
+| `handlers::home`, `handlers::widgets` | `Home`, `Widget`, `Query`: `ArtPreview`, `ExportPack`, `WidgetCatalog`, `WidgetManifest`, `Blob` | every slice a mounted widget uses | ENG-13 |
 | `handlers::sound` | `Sound`, `Query::Headphones` | output device | ENG-15 |
 | `handlers::connect`, `handlers::together` | `Connect`; the room intents go to `together` | playback, queue | CON-03, CON-04 |
 | `query::canvas` | `Query::Canvas`. Stub: `None` | | UIX-26 |

@@ -69,13 +69,16 @@ Milestone = when it must work on desktop and web. Android catches up with M1 to 
 
 | ID | Requirement | M | On |
 |---|---|---|---|
-| R-HOM-01 | Arknights-style lobby: tilted panel groups around a character | M3 | D W A |
+| R-HOM-01 | Lobby: tiles with live app data around a character on a scene | M3 | D W A |
 | R-HOM-02 | Background, character and skin can be swapped independently | M3 | D W A |
 | R-HOM-03 | Art from a pasted link (image, wiki page or Zerochan post), cached, with an offline fallback | M3 | D W A |
-| R-HOM-04 | Layout editor: move, resize, tilt, add and remove panels | M3 | D W A |
+| R-HOM-04 | Layout editor: move, resize, add and remove tiles, for landscape and portrait | M3 | D W A |
 | R-HOM-05 | Presets and shareable theme packs | M3 | D W A |
-| R-HOM-06 | User-made widgets, sandboxed, same widget on every platform | M3 | D W A |
+| R-HOM-06 | User-made widgets from blocks or sandboxed scripts, same widget on every platform | M3 | D W A |
 | R-HOM-07 | Motion: pointer or gyro parallax, beat pulse, reduced-motion support | M3 | D W A |
+| R-HOM-08 | Widgets can show any app data and trigger any app feature | M3 | D W A |
+| R-HOM-09 | Every single tile has its own content, look and actions | M3 | D W A |
+| R-HOM-10 | Widget builder in the app, without code. Built-in widgets can be copied and changed | M3 | D W A |
 | R-UI-01 | Colours follow the album cover; light, dark and true-black | M3 | D W A |
 | R-UI-02 | Customisable Now Playing views | M3 | D W A |
 | R-UI-03 | Ctrl+K command palette and keyboard shortcuts | M3 | D W |

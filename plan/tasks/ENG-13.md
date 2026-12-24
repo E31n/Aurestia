@@ -2,13 +2,13 @@
 id = "ENG-13"
 title = "Lobby and widget handlers"
 milestone = "M3"
-size = "M"
+size = "L"
 role = "primary"
 review = "deep"
 gate = "none"
 depends = ["ENG-07", "HOM-03", "HOM-04", "WGT-03", "SRC-13"]
 resources = ["crates/au-engine/src/handlers/home/", "crates/au-engine/src/handlers/widgets/", "crates/au-engine/tests/home.rs"]
-requirements = ["R-HOM-04", "R-HOM-05", "R-HOM-06"]
+requirements = ["R-HOM-04", "R-HOM-05", "R-HOM-06", "R-HOM-08"]
 +++
 
 # ENG-13 · Lobby and widget handlers
@@ -19,21 +19,25 @@ requirements = ["R-HOM-04", "R-HOM-05", "R-HOM-06"]
 
 ## Interfaces
 
-`HomeIntent`, `HomeSlice`, `WidgetIntent`, `WidgetsSlice`, and the queries `ArtPreview`, `ExportPack`, `Blob`.
+`HomeIntent`, `HomeSlice`, `WidgetIntent`, `WidgetsSlice`, the queries `ArtPreview`, `ExportPack`, `WidgetCatalog`, `WidgetManifest`, `Blob`, and `AppData` (WGT-05) on top of `EngineCx`.
 
 ## Tests first
 
 - `edits_are_saved_after_a_pause` of 800 ms, and at once on shutdown.
 - `editing_a_builtin_makes_a_copy`.
-- `art_problem_keeps_the_picture`.
+- `art_problem_keeps_the_picture`, for scene, hero and the backgrounds of tiles.
 - `import_needs_confirmation`: nothing is loaded or run before `ConfirmImport`.
 - `broken_saved_document_falls_back` to the default preset, and the broken one is kept in a file.
 - `widgets_mount_only_when_visible`.
+- `act_runs_any_action`: an intent goes to its module, a page or a command becomes a `UiRequest`, an unknown name a quiet notice.
+- `preview_stays_apart`: the builder's preview gets a frame of its own and changes nothing that is saved.
+- `saved_widget_updates_every_tile` that shows it, at once.
+- `changed_builtin_skin_is_a_copy`; deleting the skin in use goes back to Signal.
 - `blob_reads_only_our_files`: a path outside the app's own folders is `NotFound`.
 
 ## Build
 
-- The active document is loaded before the first slice, so the lobby is right from the first frame.
+- The active document and the frames of built-in widgets are ready before the first slice, so the lobby is right from the first frame.
 
 ## Verify
 

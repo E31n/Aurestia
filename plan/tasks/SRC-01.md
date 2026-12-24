@@ -21,7 +21,7 @@ requirements = ["R-Q-04"]
 
 ```rust
 pub struct Net; impl Net { pub fn new(cfg: NetConfig, rt: Arc<dyn Runtime>) -> Arc<Self>; pub async fn send(&self, req: Request) -> Result<Response, CoreError>; pub async fn open(&self, req: Request) -> Result<BodyStream, CoreError>; pub fn set_offline_only(&self, on: bool); }
-pub struct Request { pub method: Method, pub url: Url, pub headers: Headers, pub body: Body, pub timeout_ms: u32, pub retry: Retry, pub service: Service /* 01-core */, pub max_bytes: Option<u64> }
+pub struct Request { pub method: Method, pub url: Url, pub headers: Headers, pub body: Body, pub timeout_ms: u32, pub retry: Retry, pub service: Service /* 01-core */, pub max_bytes: Option<u64>, pub public_only: bool }
 ```
 
 ## Tests first
@@ -30,6 +30,7 @@ pub struct Request { pub method: Method, pub url: Url, pub headers: Headers, pub
 - `honours_retry_after`: 429 with `Retry-After: 7` waits 7 virtual seconds.
 - `offline_only_blocks_outside_services`: with the switch on, everything except `Service::Source` fails with `PermissionDenied` before any connection.
 - `secrets_never_logged`: a request with a token in the header and in the query produces logs and errors without it.
+- `public_only_refuses_the_home_network`: loopback, private, link-local and IPv6-mapped addresses, checked after resolving the name and again at every redirect; the connection goes to the address that was checked. Browsers hide addresses, so there this is skipped with a reason.
 - `too_large_body_stops_early`: the connection closes once `max_bytes` is passed.
 - `per_host_limit`: at most 6 requests at once per host; `Service::Art` at most 1 per second per host.
 

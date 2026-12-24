@@ -33,6 +33,7 @@ Everything in the section "Inside `au-engine`" of the contract: the router, one 
 - `panicking_handler_is_contained`: the domain restarts and an error notice appears.
 - `shutdown_flushes`: dropping the engine stops the listeners in reverse order and waits up to 2 s for them.
 - `system_slice_follows_platform`.
+- `requests_reach_the_screen`: what a handler sends as `UiRequest` arrives at every listener.
 
 ## Build
 

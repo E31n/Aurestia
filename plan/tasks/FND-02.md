@@ -31,7 +31,7 @@ requirements = ["R-Q-01"]
 
 ## Build
 
-- `python plan/tools/plan.py paths crates ui apps assets` prints every path the cards own. A folder under `src/` becomes a module with a `mod.rs` holding only a doc comment. A `.rs` file under `tests/` becomes an empty test file. `lib.rs` declares all modules.
+- `python plan/tools/plan.py paths crates ui apps assets` prints every path the cards own. A `build.rs` there is written by its card, without new dependencies. A folder under `src/` becomes a module with a `mod.rs` holding only a doc comment. A `.rs` file under `tests/` becomes an empty test file. `lib.rs` declares all modules.
 - All versions live in `[workspace.dependencies]`, exactly as in `dependencies.md`. Each crate lists what its tasks will need, even before use.
 - For undecided pairs (Opus, stretch, script engine) add both. The spike that decides removes the loser through a `DEP-` task.
 - `[workspace.package]`: edition 2024, `rust-version = "1.99"`, `license = "GPL-3.0-only"`, `publish = false`, version 0.1.0.

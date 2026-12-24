@@ -7,7 +7,13 @@ role = "primary"
 review = "deep"
 gate = "none"
 depends = ["FND-04"]
-resources = ["crates/au-widgets/src/manifest/", "crates/au-widgets/src/install/", "crates/au-widgets/tests/install.rs"]
+resources = [
+  "crates/au-widgets/src/manifest/",
+  "crates/au-widgets/src/install/",
+  "crates/au-widgets/src/builtin/",
+  "crates/au-widgets/build.rs",
+  "crates/au-widgets/tests/install.rs",
+]
 requirements = ["R-HOM-06"]
 +++
 
@@ -19,21 +25,28 @@ requirements = ["R-HOM-06"]
 
 ## Interfaces
 
-`Manifest::parse(&str) -> Result<Manifest, Vec<ManifestProblem>>`, `Installer::{review(source) -> WidgetReview, install(review, grants), update, remove, list}`.
+- `Manifest::parse(&str) -> Result<Manifest, Vec<WidgetProblem>>`. `view`, `views` and `data` stay raw JSON; WGT-06 checks what is in them.
+- `Installer::{review(source) -> WidgetReview, install(review, grants), update, remove, list, save_own(id, manifest)}`.
+- `builtin() -> &'static [Builtin]`: every folder of `assets/widgets/`, packed into the program by `build.rs`. Adding a folder is enough.
 
 ## Tests first
 
-- `problems_are_listed_all_at_once`.
-- `permissions_are_exact`: `net:*`, `net:127.0.0.1`, `net:localhost`, private addresses and ports are refused.
+- `problems_are_listed_all_at_once`, each with its JSON path.
+- `blocks_or_script`: exactly one of `view`, `views` and `main`.
+- `settings_are_checked`: every `FieldKind`, a default that does not fit, two fields with one key.
+- `permissions_are_exact`: `net:*`, `net:127.0.0.1`, `net:localhost`, private addresses and ports are refused; so is `net:` for a block widget.
+- `ids`: built-in ones have no dot, own ones start with `user.`, and an installed widget may use neither.
 - `hostile_archives` as in HOM-04.
 - `update_with_more_permissions_waits`.
 - `remove_deletes_its_data`.
 - `id_belongs_to_first_author`: another widget with the same id and a different author is refused.
+- `saving_is_all_or_nothing`: a crash while saving an own widget leaves the old version.
+- `new_folder_is_a_new_builtin`.
 
 ## Build
 
 - Installed to `<data>/widgets/<id>/<version>/`, read-only. "Load unpacked" uses the folder in place, for authors.
-- At most 2 MB unpacked, 64 files; assets PNG, JPEG, WebP only.
+- At most 2 MB unpacked, 64 files; pictures PNG, JPEG, WebP only.
 
 ## Verify
 

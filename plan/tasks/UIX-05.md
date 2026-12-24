@@ -30,7 +30,7 @@ View for `Settings`, showing every registered `SettingsPage`. This task brings P
 
 - `search_finds_by_label_and_help_text`.
 - `reset_single_setting`.
-- `privacy_lists_every_service`: compares the page with the `Service` enum; a service without a row fails the test.
+- `privacy_lists_every_service`: compares the page with the `Service` enum; a service without a row fails the test. Every widget that may use the network has a row of its own.
 - `offline_only_disables_the_rest`.
 - `logins`: ListenBrainz with a token, Last.fm through the browser, each with its state and a way out.
 - `about_shows_licences` from a generated file.

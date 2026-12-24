@@ -29,7 +29,7 @@ requirements = ["R-Q-01"]
 - `camelot_codes`: C major `8B`, A minor `8A`, F# major `2B`, D# minor `2A`.
 - `every_setting_has_default_and_validator`, and `Ui(name)` accepts any JSON up to 16 KiB.
 - `secret_never_prints`: `format!("{:?}", Secret::new("hunter2"))` contains `***` and not the secret. A `compile_fail` doc test proves it is not `Serialize`.
-- `unknown_variant_is_tolerated`: a `HomeDoc` with an unknown panel variant or effect loads with a fallback instead of failing.
+- `unknown_variant_is_tolerated`: a `HomeDoc` with an unknown tile variant, action or effect, and a `WidgetFrame` with an unknown block, load with a fallback instead of failing.
 
 ## Build
 

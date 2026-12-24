@@ -7,7 +7,7 @@ role = "primary"
 review = "deep"
 gate = "none"
 depends = ["AND-13", "DSP-02", "DSP-03", "DSP-04", "DSP-05", "DSP-06", "ENG-14", "ENG-15"]
-resources = ["android/feature-sound/", "android/playback/", "android/home-tiles/", "crates/au-ffi/src/dsp/"]
+resources = ["android/feature-sound/", "android/playback/", "crates/au-ffi/src/dsp/"]
 requirements = ["R-DSP-01", "R-DSP-04", "R-DSP-05", "R-DSP-06", "R-PLY-06", "R-AMB-01", "R-PRA-01"]
 +++
 
@@ -23,16 +23,17 @@ requirements = ["R-DSP-01", "R-DSP-04", "R-DSP-05", "R-DSP-06", "R-PLY-06", "R-A
 - `bluetooth_profile_switches_by_itself`.
 - `no_offload_when_effects_are_on`, and offload returns when they are off.
 - `crossfade_between_two_streams` without a gap in the session.
-- Screens: EQ, crossfade, speed, ambient, loop from lyrics, sleep timer; lobby tile `ambient`.
+- Screens: EQ, crossfade, speed, ambient, loop from lyrics, sleep timer.
 
 ## Build
 
-- With ExoPlayer: an `AudioProcessor` calling `au-dsp` through `au-ffi::dsp` with direct buffers; crossfade and ambient need a second player. With the Rust engine: only the screens and the tile.
+- With ExoPlayer: an `AudioProcessor` calling `au-dsp` through `au-ffi::dsp` with direct buffers; crossfade and ambient need a second player. With the Rust engine: only the screens.
+- The lobby's `ambient` widget needs nothing here: it sends the same intents.
 
 ## Verify
 
 ```sh
-cd android && ./gradlew :playback:testDebugUnitTest :feature-sound:testDebugUnitTest :home-tiles:testDebugUnitTest
+cd android && ./gradlew :playback:testDebugUnitTest :feature-sound:testDebugUnitTest
 ```
 
 ## Done when

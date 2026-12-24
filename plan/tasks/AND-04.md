@@ -24,6 +24,7 @@ requirements = ["R-PLY-04"]
 ## Tests first
 
 - `registry_and_fallback`.
+- `requests_are_carried_out`: a `UiRequest` opens a page, a link (after asking) or the app. A command the phone does not have says so.
 - `mini_player_expands_with_the_finger` and can be let go half way.
 - `rotation_and_process_death_keep_the_place`.
 - `opens_audio_files_and_links` from other apps.

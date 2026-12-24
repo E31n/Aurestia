@@ -29,6 +29,7 @@ requirements = ["R-Q-06", "R-Q-02", "R-UI-01"]
 - `every_control_has_role_and_label`: walks the accessibility tree of the gallery.
 - `missing_string_shows_key_and_logs_once`.
 - `every_module_registers`: each `ui/` crate's `register` calls one stub per module.
+- `registry_can_be_asked`: `Registry::get(cx)` lists commands and settings pages in a fixed order; a second command with the same id is refused and logged.
 - `spring_settles`: each preset settles within its documented time and never overshoots by more than 8 %.
 - Pictures of the gallery in light, dark and black.
 

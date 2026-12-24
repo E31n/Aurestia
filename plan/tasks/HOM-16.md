@@ -6,14 +6,14 @@ size = "M"
 role = "primary"
 review = "standard"
 gate = "none"
-depends = ["HOM-11", "HOM-14"]
+depends = ["HOM-03", "HOM-11", "HOM-18"]
 resources = [
   "ui/au-ui-home/src/customise/",
   "ui/au-ui-home/i18n/en/customise.ftl",
   "ui/au-ui-home/tests/customise.rs",
   "ui/au-ui-home/tests/shots/customise/",
 ]
-requirements = ["R-HOM-02", "R-HOM-03", "R-HOM-05", "R-HOM-06"]
+requirements = ["R-HOM-02", "R-HOM-03", "R-HOM-05"]
 +++
 
 # HOM-16 · Customise sheet
@@ -24,22 +24,23 @@ requirements = ["R-HOM-02", "R-HOM-03", "R-HOM-05", "R-HOM-06"]
 
 ## Interfaces
 
-View for `Customise` with Scene, Hero, Skin, Layout, Widgets, Presets, and a settings page "Lobby and widgets" that opens it. `Query::ArtPreview` answers the link check, `Query::ExportPack` gives the file to save.
+View for `Customise` with Scene, Hero, Skin, Tiles, Widgets, Presets, and a settings page "Lobby and widgets" that opens it. `Query::ArtPreview` answers the link check, `Query::ExportPack` gives the file to save.
 
 ## Tests first
 
 - `paste_link_flow`: paste, checking, preview, position, done. Each `ArtProblem` has its own text.
 - `paste_works_anywhere_on_the_sheet` with `Ctrl+V`, and by dropping a file or link.
-- `presets`: save, rename, duplicate, delete, export, import.
 - `position_by_dragging` changes focal point and zoom live.
+- `skin_cards_are_live`, and `adjust_makes_an_own_skin`: fonts, corners, borders, shadow, colours; the built-in one stays as it was.
 - `credit_link_opens_the_page`.
+- `presets`: save, rename, duplicate, delete, export, import, reset.
 - `pack_import_review`: shows hosts and permissions; nothing is applied before "Add".
 - `widget_permissions` can be changed later.
 - `zerochan_name_hint` appears the first time a Zerochan link is used, and explains why.
 
 ## Build
 
-- Skin cards draw the real skin with the user's own current song.
+- Skin cards draw the real skin with the user's own current song. Pickers for fonts, colours and pictures are those of HOM-18.
 - Everything goes through undo.
 
 ## Verify

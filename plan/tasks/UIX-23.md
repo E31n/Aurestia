@@ -12,6 +12,9 @@ resources = [
   "ui/au-ui-player/i18n/en/visualizer.ftl",
   "ui/au-ui-player/tests/visualizer.rs",
   "ui/au-ui-player/tests/shots/visualizer/",
+  "ui/au-ui-kit/src/visualizer/",
+  "ui/au-ui-kit/tests/visualizer.rs",
+  "ui/au-ui-kit/tests/shots/visualizer/",
 ]
 requirements = ["R-VIS-01"]
 +++
@@ -24,11 +27,13 @@ requirements = ["R-VIS-01"]
 
 ## Interfaces
 
-Styles Bars, Mirror, Ring, Wave, Dots, ASCII, Spectrogram as `trait Style`; `VisualizerView { style, bars, sensitivity }`; view for `Visualizer`, also fullscreen.
+- In the kit, because the lobby draws them too: styles Bars, Mirror, Ring, Wave, Dots, ASCII, Spectrogram as `trait Style`, and `spectrum(style, bars, sensitivity, colors) -> AnyElement`.
+- In the player: view for `Visualizer`, also fullscreen.
 
 ## Tests first
 
-- `each_style_with_a_fixed_frame`: one picture per style.
+- `each_style_with_a_fixed_frame`: one picture per style, at full size and at 12 × 8 lobby units.
+- `many_share_one_analysis`: three visualisers on screen analyse the sound once per frame.
 - `stops_when_paused`: falls to rest, then requests no frames.
 - `no_samples_available` shows a calm idle shape.
 - `fullscreen_hides_pointer_and_controls` after 2 s.
@@ -42,6 +47,7 @@ Styles Bars, Mirror, Ring, Wave, Dots, ASCII, Spectrogram as `trait Style`; `Vis
 ## Verify
 
 ```sh
+cargo test -p au-ui-kit --locked --test visualizer
 cargo test -p au-ui-player --locked --test visualizer
 ```
 

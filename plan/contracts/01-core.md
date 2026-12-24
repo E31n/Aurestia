@@ -107,4 +107,4 @@ pub struct Battery { pub percent: u8, pub charging: bool }
 ```
 
 - Secret keys: `source:<id>`, `login:<service>`, `connect:<group>`.
-- `pub enum Service { Source(SourceId), Lrclib, ListenBrainz, LastFm, Art, Translate, Relay, Assets /* dictionary and font files of this project */ }`: every request names its service, and Settings lists them all. A new outside service means a new variant.
+- `pub enum Service { Source(SourceId), Lrclib, ListenBrainz, LastFm, Art, Translate, Relay, Widget(WidgetId) /* one with a `net:` permission */, Assets /* dictionary and font files of this project */ }`: every request names its service, and Settings lists them all. A new outside service means a new variant.

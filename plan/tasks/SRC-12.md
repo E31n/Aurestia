@@ -28,7 +28,7 @@ requirements = ["R-SYN-03"]
 - `offline_plays_are_sent_later` with their original time, in batches of 50 (Last.fm) and 100 (ListenBrainz).
 - `server_track_is_not_scrobbled_twice`: when the server forwards to Last.fm itself, the user can switch ours off per service.
 - `lastfm_signature`: matches the documented example.
-- `lastfm_browser_login`: `Login` gives a `Waiting` state with the address to open, and becomes `On` by itself once the user agreed.
+- `lastfm_browser_login`: `Login` opens the browser (`UiRequest::Browse`), shows `Waiting` with the same address, and becomes `On` by itself once the user agreed.
 - `invalid_token_pauses_service_and_asks`.
 
 ## Build

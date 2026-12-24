@@ -1,51 +1,62 @@
 +++
 id = "HOM-13"
-title = "Tiles: live and small ones"
+title = "Built-in widgets: live and small ones"
 milestone = "M3"
 size = "M"
 role = "primary"
 review = "standard"
 gate = "none"
-depends = ["HOM-10", "LYR-01", "DSP-07"]
+depends = ["HOM-15", "WGT-05", "WGT-06"]
 resources = [
-  "ui/au-ui-home/src/tiles/live/",
-  "ui/au-ui-home/i18n/en/tiles_live.ftl",
-  "ui/au-ui-home/tests/tiles_live.rs",
-  "ui/au-ui-home/tests/shots/tiles_live/",
+  "assets/widgets/lyric-bubble/",
+  "assets/widgets/news/",
+  "assets/widgets/ring/",
+  "assets/widgets/stats/",
+  "assets/widgets/bookmarks/",
+  "assets/widgets/clock/",
+  "assets/widgets/visualizer/",
+  "assets/widgets/picture/",
+  "assets/widgets/shortcut/",
+  "assets/widgets/hud-actions/",
+  "assets/widgets/hud-status/",
+  "crates/au-widgets/tests/builtin_live.rs",
+  "ui/au-ui-home/tests/builtin_live.rs",
+  "ui/au-ui-home/tests/shots/builtin_live/",
 ]
-requirements = ["R-HOM-01", "R-HOM-07"]
+requirements = ["R-HOM-01", "R-HOM-08", "R-HOM-10"]
 +++
 
-# HOM-13 · Tiles: live and small ones
+# HOM-13 · Built-in widgets: live and small ones
 
-**Goal:** The parts that make the lobby feel alive: lyric bubble, news, ring, chips, clock, visualiser, HUD.
+**Goal:** The parts that make the lobby feel alive: lyric bubble, news, ring, chips, clock, visualiser, shortcuts, status.
 
-**Read:** [lobby](../design/lobby.md), [06-home](../contracts/06-home.md), [04-engine](../contracts/04-engine.md), [08-lyrics](../contracts/08-lyrics.md)
+**Read:** [lobby](../design/lobby.md), [07-widgets](../contracts/07-widgets.md), [06-home](../contracts/06-home.md)
 
 ## Interfaces
 
-The tiles from the widget table that name HOM-13.
+The widgets of the table in `lobby.md` that name HOM-13.
 
 ## Tests first
 
-- `bubble_speaks_the_current_line` and changes exactly at the line's start; without lyrics it greets by time of day.
+- `bubble_speaks_the_current_line` and changes exactly at the line's start; without lyrics it greets by time of day, or with the user's own greetings.
 - `news_rotates_every_8_s`, stops under the pointer, and shows its position.
-- `ring_modes`: song progress, minutes today, day streak.
-- `hide_panels_and_back`: the eye hides everything but itself; any tap brings it back.
-- `next_preset_button`.
-- `hud_battery_only_on_battery_devices`, from `SystemSlice.battery`.
+- `ring_modes`: song progress, minutes today against a goal, day streak.
+- `shortcut_runs_any_action`, for example "sleep in 30 minutes" or "open statistics".
+- `hud_battery_only_on_battery_devices`.
+- `eye_button_hides_the_tiles` through `home.hideTiles` (HOM-10).
+- One picture per widget at its smallest, default and largest size.
 
 ## Build
 
-- The bubble types its line in over 180 ms; instantly with reduced motion.
-- "Hide panels" and "next preset" live here; the first is only a UI state, the second sends `Apply`.
+- Blocks only. The bubble uses `enter: type`, which is instant with reduced motion.
 
 ## Verify
 
 ```sh
-cargo test -p au-ui-home --locked --test tiles_live
+cargo test -p au-widgets --locked --test builtin_live
+cargo test -p au-ui-home --locked --test builtin_live
 ```
 
 ## Done when
 
-- Every tile reads well at its smallest allowed size.
+- `check` (WGT-06) finds no problem in any of them, so the builder can open them all.

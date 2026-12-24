@@ -6,7 +6,7 @@ size = "L"
 role = "primary"
 review = "standard"
 gate = "none"
-depends = ["UIX-02", "LYR-01"]
+depends = ["UIX-02", "LYR-01", "UIX-07"]
 resources = [
   "ui/au-ui-player/src/lyrics/",
   "ui/au-ui-player/i18n/en/lyrics.ftl",
@@ -40,7 +40,7 @@ View for `Lyrics`, usable as a page and inside Now Playing.
 
 ## Build
 
-- Position from the slice plus the clock, drawn every frame while visible and playing.
+- Position from the slice plus the clock, drawn every frame while visible and playing. Each line is a `sung_line` from the kit.
 - GPUI cannot blur text. Draw inactive lines once into small bitmaps at two blur strengths and reuse them; measure, and fall back to fading when over budget.
 - Do not use `@applemusic-like-lyrics` code or shaders (AGPL).
 

@@ -19,11 +19,11 @@ requirements = ["R-CLI-01"]
 
 ## Interfaces
 
-`aurestia-ctl play|pause|next|prev|seek|volume|like|queue|search|status|watch|preset`, with `--json`.
+`aurestia-ctl play|pause|next|prev|seek|volume|like|queue|search|status|watch|preset`, with `--json`. `aurestia-ctl do <action> [--<argument> <value>]` runs any action a tile can ([07-widgets](../contracts/07-widgets.md#actions)).
 
 ## Tests first
 
-- `every_command_reaches_the_engine`.
+- `every_command_reaches_the_engine`, and `do` with every action of the catalogue.
 - `watch_streams_changes` as one JSON object per line.
 - `only_this_user_can_connect`.
 - `not_running_is_a_clear_message` and exit code 3.

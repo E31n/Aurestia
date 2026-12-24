@@ -13,25 +13,25 @@ requirements = ["R-HOM-06"]
 
 # WGT-04 · Widget author kit and samples
 
-**Goal:** Make a first widget in ten minutes.
+**Goal:** Make a first widget in ten minutes, with or without code.
 
 **Read:** [07-widgets](../contracts/07-widgets.md), [lobby](../design/lobby.md)
 
 ## Interfaces
 
-- `sdk/widgets/aurestia-widget.d.ts` with every type and doc comments.
-- Samples: `next-up`, `focus-timer`, `lyric-poster`.
-- `sdk/widgets/README.md`: tutorial, permission list, limits, publishing as a zip.
+- `sdk/widgets/widget.schema.json` for block widgets, and `aurestia-widget.d.ts` with every type for scripts, both with comments.
+- Samples: `playlist-peek` (blocks), `next-up` and `focus-timer` (scripts).
+- `sdk/widgets/README.md`: tutorial, app data, actions, permission list, limits, sharing as a zip.
 
 ## Tests first
 
-- `samples_run_in_the_sandbox` and match their golden trees.
-- `types_match_the_host`: every function the host offers is in the `.d.ts`, and the other way round.
+- `samples_match_their_golden_frames`.
+- `schema_and_types_match_the_host`: every topic, value, action, block and field is there, and nothing else.
 
 ## Build
 
-- Tutorial uses "Load unpacked" with automatic reload on save.
-- Samples show permissions, configuration, press and storage.
+- The tables in the README are generated from the catalogue, so they cannot get old.
+- The tutorial uses "Load unpacked" with automatic reload on save.
 
 ## Verify
 

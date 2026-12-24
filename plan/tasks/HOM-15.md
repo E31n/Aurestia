@@ -1,50 +1,55 @@
 +++
 id = "HOM-15"
-title = "Drawing script widgets"
+title = "Block renderer"
 milestone = "M3"
-size = "M"
+size = "L"
 role = "primary"
-review = "standard"
+review = "deep"
 gate = "none"
-depends = ["HOM-10", "WGT-02"]
+depends = ["HOM-10", "UIX-02", "UIX-23", "UIX-07"]
 resources = [
-  "ui/au-ui-home/src/widget_tree/",
-  "ui/au-ui-home/i18n/en/widget_tree.ftl",
-  "ui/au-ui-home/tests/widget_tree.rs",
-  "ui/au-ui-home/tests/shots/widget_tree/",
-  "plan/contracts/golden/widget-layout.json",
+  "ui/au-ui-home/src/blocks/",
+  "ui/au-ui-home/i18n/en/blocks.ftl",
+  "ui/au-ui-home/tests/blocks.rs",
+  "ui/au-ui-home/tests/shots/blocks/",
 ]
-requirements = ["R-HOM-06"]
+requirements = ["R-HOM-06", "R-HOM-08"]
 +++
 
-# HOM-15 · Drawing script widgets
+# HOM-15 · Block renderer
 
-**Goal:** A user's widget sits in the lobby as if it had always been there.
+**Goal:** Any frame, from any widget, looks and behaves like a part of the app.
 
-**Read:** [07-widgets](../contracts/07-widgets.md), [06-home](../contracts/06-home.md)
+**Read:** [07-widgets](../contracts/07-widgets.md), [06-home](../contracts/06-home.md), [10-ui](../contracts/10-ui.md), [language](../design/language.md)
 
 ## Interfaces
 
-`ScriptTile` implementing `Tile` for `script:<id>`, and `layout_tree(&Node, size) -> Vec<Placed>`, shared by tests with the Kotlin renderer through golden files.
+`blocks::draw(frame: &WidgetFrame, area: Size, cx: &mut BlockCx) -> AnyElement`.
 
 ## Tests first
 
-- `layout_golden`: 25 trees in `plan/contracts/golden/widget-layout.json` place every node within 0.1 units. This task creates the file.
-- `press_reaches_the_script` with the right node id.
-- `suspended_widget_says_why` and offers restart.
-- `last_good_frame_stays` when a render fails.
-- `spectrum_node_is_native` and moves without script calls.
+- `every_block_every_field`: a picture for each block, and for each field that changes it.
+- `live_values_move_between_frames`: a progress bar runs smoothly with one frame per song.
+- `sliders_and_toggles_send_the_right_intents` and follow the slices.
+- `press_and_hold_send_their_ids`; the inner block wins.
+- `scroll_and_carousel` with wheel, touch and keyboard; both stop under the pointer.
+- `long_text_is_cut_with_an_ellipsis`; `right_to_left_text`.
+- `unknown_block_is_empty_space`.
+- `accessibility_tree` has a label for everything that can be pressed.
+- `only_changed_blocks_are_built_again`.
 
 ## Build
 
-- Simple flow layout only: columns, rows, stack, spacer with grow. No wrapping, no percentages.
+- One small file per block. Use what `au-ui-kit` has: controls, covers, `spectrum`, `sung_line`. Draw nothing twice.
+- Lengths are lobby units; text sizes come from the skin's roles times `scale`.
+- `picture`, `cover`: decoding never blocks a frame.
 
 ## Verify
 
 ```sh
-cargo test -p au-ui-home --locked --test widget_tree
+cargo test -p au-ui-home --locked --test blocks
 ```
 
 ## Done when
 
-- Three made-up widgets look right in the Signal skin. APP-04 checks the samples in all skins.
+- A frame with 100 blocks builds in under 1 ms in release.

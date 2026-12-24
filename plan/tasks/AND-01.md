@@ -20,7 +20,7 @@ requirements = ["R-Q-01"]
 ## Interfaces
 
 ```kotlin
-interface CoreClient { val playback: StateFlow<PlaybackSlice>; val queue: StateFlow<QueueSlice> /* one per slice */; val notices: SharedFlow<Notice>; fun dispatch(intent: Intent); suspend fun query(q: Query): QueryResult }
+interface CoreClient { val playback: StateFlow<PlaybackSlice>; val queue: StateFlow<QueueSlice> /* one per slice */; val notices: SharedFlow<Notice>; val requests: SharedFlow<UiRequest>; fun dispatch(intent: Intent); suspend fun query(q: Query): QueryResult }
 class Core(context: Context, audio: AudioBackend, platform: Platform) : CoreClient
 class FakeCore : CoreClient                    // in :testing, with setters and a list of received intents
 ```
