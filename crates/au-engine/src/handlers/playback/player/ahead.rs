@@ -215,13 +215,8 @@ impl Player {
 // ---- when the song is over ----------------------------------------------------------------------------------
 
 impl Player {
-    /// The backend has gone on by itself, without a gap.
-    pub(super) fn advanced(&mut self, from: PlayToken, to: PlayToken, heard_ms: u32) {
-        let Some(load) = self.load_of(from) else {
-            return; // somebody was faster and wants something else, and the backend knows it already or will soon
-        };
-        load.heard_ms = heard_ms;
-        self.end_play(Over::Finished);
+    /// The song came to its end, and the backend has gone on by itself, without a gap.
+    pub(super) fn advanced(&mut self, to: PlayToken) {
         self.deck = Some(to);
         let wanted = self.wanted().map(|(entry, _)| entry);
         match std::mem::take(&mut self.ahead.next) {

@@ -1,11 +1,11 @@
 //! When something underneath does not work.
 
 use au_contracts::audio::{AudioEvent, OutputDevice, OutputKind};
-use au_contracts::engine::{PlayStatus, PlaybackIntent, QueueIntent};
+use au_contracts::engine::{PlayStatus, PlaybackIntent, QueueIntent, RepeatMode};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::TrackId;
 
-use crate::shelf::{tracks, version};
+use crate::shelf::{LENGTH_MS, tracks, version};
 use crate::world::{NOTHING, World};
 
 const MINUTE_MS: u64 = 60_000;
@@ -212,6 +212,37 @@ fn three_failures_stop() {
     assert_eq!(world.asked(), ["load 4a at 0", "next 5a"]);
     assert_eq!(world.stands(), (PlayStatus::Playing, 4, 0));
     assert_eq!(world.now().error, None);
+}
+
+/// These files can be opened, but nothing is in them.
+#[test]
+fn empty_files_are_failures() {
+    let world = World::new();
+    world.change(QueueIntent::SetRepeat { mode: RepeatMode::All });
+    world.shelf.edit(1, |song| song.versions.push(version(1, 2)));
+    world.play([1, 2, 3]);
+    let empty = |world: &World| {
+        world.asked();
+        let token = world.token();
+        world.hear(AudioEvent::Ended { token, heard_ms: 0 });
+    };
+    empty(&world);
+    assert_eq!(world.asked(), ["next nothing", "stop", "load 1b at 0", "next 2a"]);
+    empty(&world);
+    assert_eq!(world.stands(), (PlayStatus::Playing, 2, 0));
+    empty(&world);
+    empty(&world);
+    let read = ["playback.skipped Song 1", "playback.skipped Song 2", "playback.gave-up"];
+    assert_eq!(world.notices(), read);
+    assert_eq!(world.stands(), (PlayStatus::Failed, 3, 0));
+
+    // Who seeks to the end and hears nothing any more has not found an empty file.
+    world.play([1, 2]);
+    world.seek(LENGTH_MS);
+    let token = world.token();
+    world.hear(AudioEvent::Ended { token, heard_ms: 0 });
+    assert_eq!(world.stands(), (PlayStatus::Playing, 2, 0));
+    assert_eq!(world.notices(), NOTHING);
 }
 
 #[test]

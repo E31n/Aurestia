@@ -143,8 +143,10 @@ impl Player {
                 play.tried = tried;
                 self.enter(|_| Stage::Finding { job });
             }
+            // Whatever it is, it was meant to follow another song.
             other => {
                 self.ahead.next = other;
+                self.drop_ahead();
                 self.find();
             }
         }

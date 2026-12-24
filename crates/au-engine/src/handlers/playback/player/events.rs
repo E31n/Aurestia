@@ -2,6 +2,7 @@
 
 use au_contracts::audio::{AudioEvent, PlayToken};
 use au_contracts::engine::NoticeLevel;
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::model::AudioFormat;
 
 use super::Player;
@@ -12,6 +13,8 @@ use crate::spine::Event;
 
 /// Who has heard so much of a song could hear it. Those before it were no row of failures.
 const REALLY_HEARD_MS: u32 = 3_000;
+/// A song that ends closer to its end than this was not cut short.
+const NEARLY_OVER_MS: u32 = 1_000;
 
 impl Player {
     /// Every event names a load. When that is not the current one any more, the event is old and says nothing.
@@ -43,12 +46,14 @@ impl Player {
                     load.buffered = spans;
                 }
             }
-            AudioEvent::Advanced { from, to, heard_ms } => self.advanced(from, to, heard_ms),
+            AudioEvent::Advanced { from, to, heard_ms } => {
+                if self.finished(from, heard_ms) {
+                    self.advanced(to);
+                }
+            }
             AudioEvent::Ended { token, heard_ms } => {
-                if let Some(load) = self.load_of(token) {
-                    load.heard_ms = heard_ms;
+                if self.finished(token, heard_ms) {
                     self.deck = None;
-                    self.end_play(Over::Finished);
                     self.go_on();
                 }
             }
@@ -127,6 +132,23 @@ impl Player {
             }
         }
         is_new
+    }
+
+    /// Whether the current song came to its end. `false` also when somebody was faster and wants something else: the
+    /// backend knows it already, or will soon.
+    fn finished(&mut self, token: PlayToken, heard_ms: u32) -> bool {
+        let Some(load) = self.load_of(token) else { return false };
+        load.heard_ms = heard_ms;
+        let heard_before = self.play.as_ref().map_or(0, |play| play.heard_ms);
+        let is_far_from_its_end = self.clock.at(self.around.mono_ms) + NEARLY_OVER_MS < self.clock.end_ms;
+        if heard_ms == 0 && heard_before == 0 && is_far_from_its_end {
+            // The file opens, but nothing is in it. When all of them are like that, nobody wants to run through the whole
+            // queue, or in circles.
+            self.load_failed(CoreError::new(ErrorCode::MediaUnplayable, "it ends without a sound"));
+            return false;
+        }
+        self.end_play(Over::Finished);
+        true
     }
 
     fn waiting(&mut self, token: PlayToken, on: bool) {
