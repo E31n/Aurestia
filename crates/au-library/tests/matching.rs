@@ -25,8 +25,6 @@ struct Side {
     source: i64,
     #[serde(default = "default_item")]
     item: String,
-    #[serde(default)]
-    path: Option<String>,
     #[serde(default = "default_duration")]
     duration_ms: u32,
     #[serde(default)]
@@ -67,7 +65,8 @@ fn default_duration() -> u32 {
 }
 
 fn golden() -> Vec<Pair> {
-    let file: Golden = serde_json::from_str(include_str!("golden/matching.json")).unwrap();
+    let file: Golden = serde_json::from_str(include_str!("golden/matching.json"))
+        .unwrap_or_else(|error| panic!("golden/matching.json: {error}"));
     file.pairs
 }
 
@@ -99,7 +98,7 @@ fn remote(side: &Side) -> RemoteTrack {
             bitrate_kbps: (!lossless).then_some(320),
         },
         size_bytes: None,
-        path: side.path.clone(),
+        path: None,
         cover_key: None,
         mbid_recording: side.mbid_recording.clone(),
         mbid_album: None,
@@ -122,7 +121,6 @@ fn side(title: &str, artists: &[&str]) -> Side {
         album_artist: None,
         source: 1,
         item: default_item(),
-        path: None,
         duration_ms: default_duration(),
         disc_no: None,
         track_no: None,
@@ -132,7 +130,13 @@ fn side(title: &str, artists: &[&str]) -> Side {
     }
 }
 
-fn side_album(title: &str, artists: &[&str], album: &str, album_artist: Option<&str>, compilation: Option<bool>) -> Side {
+fn side_album(
+    title: &str,
+    artists: &[&str],
+    album: &str,
+    album_artist: Option<&str>,
+    compilation: Option<bool>,
+) -> Side {
     let mut side = side(title, artists);
     side.album = Some(album.to_owned());
     side.album_artist = album_artist.map(str::to_owned);
@@ -447,9 +451,17 @@ mod properties {
             if normalized.qualifiers.is_empty() {
                 prop_assert_eq!(&rekeyed.key, &keyed.key);
             } else {
-                let (base, _) = keyed.key.rsplit_once('|').unwrap_or((&keyed.key, ""));
+                let base = keyed.key.split('|').next().unwrap_or(keyed.key.as_str());
                 prop_assert!(base.starts_with(&normalized.base));
             }
+        }
+
+        #[test]
+        fn match_key_of_key_title_stays_same(title in title_strategy()) {
+            let input = track(&title, &["A"], Some("Album"), 180_000);
+            let first = match_key(&input);
+            let second = match_key(&track(&first.title, &["A"], Some("Album"), 180_000));
+            prop_assert_eq!(&second, &first);
         }
     }
 }

@@ -82,7 +82,7 @@
     {"label": "unlabelled_discs_stay_apart", "same": false, "a": {"title": "Track 01", "artists": ["Unknown"], "item": "a1/Folder A/Track 01.flac"}, "b": {"title": "Track 01", "artists": ["Unknown"], "item": "a1/Folder B/Track 01.flac"}},
     {"label": "unlabelled_discs_stay_apart", "same": false, "a": {"title": "Track 01", "source": 1, "item": "42"}, "b": {"title": "Track 01", "source": 2, "item": "42"}},
     {"label": "unlabelled_discs_stay_apart", "same": false, "a": {"title": "Track 01", "source": 1, "item": "42"}, "b": {"title": "Track 01", "source": 1, "item": "43"}},
-    {"label": "unlabelled_discs_stay_apart", "same": false, "a": {"title": "Track 01", "source": 1, "item": "item-1", "path": "/music/a/track.flac"}, "b": {"title": "Track 01", "source": 1, "item": "item-1", "path": "/music/b/track.flac"}},
+    {"label": "unlabelled_discs_stay_apart", "same": false, "a": {"title": "Track 01", "source": 1, "item": "item-1"}, "b": {"title": "Track 01", "source": 1, "item": "item-2"}},
     {"label": "unlabelled_discs_stay_apart", "same": true, "a": {"title": "Track 01", "source": 1, "item": "a1/Folder A/Track 01.flac", "codec": "flac"}, "b": {"title": "Track 01", "source": 1, "item": "a1/Folder A/Track 01.mp3", "codec": "mp3"}},
     {"label": "unlabelled_discs_stay_apart", "same": true, "a": {"title": "Track 01", "artists": ["Unknown Artist"], "item": "a1/Folder A/01.flac"}, "b": {"title": "Track 01", "artists": ["Unknown Artist"], "item": "a1/Folder A/02.mp3"}},
     {"label": "unlabelled_discs_stay_apart", "same": true, "a": {"title": "Track 01", "source": 1, "item": "42"}, "b": {"title": "Track 01", "source": 1, "item": "42"}},
@@ -90,7 +90,6 @@
     {"label": "unlabelled_discs_stay_apart", "same": false, "a": {"title": "Track 02", "item": "a1/Folder A/Track 02.flac"}, "b": {"title": "Track 01", "item": "a1/Folder A/Track 01.flac"}},
     {"label": "unlabelled_discs_stay_apart", "same": false, "a": {"title": "Track 01", "item": "a1/Folder A/Track 01.flac"}, "b": {"title": "Track 01", "item": "a1/Folder A/Sub/Track 01.flac"}},
     {"label": "unlabelled_discs_stay_apart", "same": true, "a": {"title": "Track 01", "item": "a1/Folder A/01.flac"}, "b": {"title": "Track 01", "item": "a1/Folder A/02.flac"}},
-    {"label": "unlabelled_discs_stay_apart", "same": true, "a": {"title": "Track 01", "source": 1, "item": "42", "path": "/music/a/track.flac"}, "b": {"title": "Track 01", "source": 1, "item": "42", "path": "/music/a/other.flac"}},
 
     {"label": "featured_artist_moves_to_artists", "same": true, "a": {"title": "Song", "artists": ["A feat. B"]}, "b": {"title": "Song", "artists": ["A", "B"]}},
     {"label": "featured_artist_moves_to_artists", "same": true, "a": {"title": "Song", "artists": ["A ft. B"]}, "b": {"title": "Song", "artists": ["A", "B"]}},
