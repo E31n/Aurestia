@@ -108,11 +108,11 @@ fn failed_migration_changes_nothing() {
 
 async fn read_many(db: Db, count: usize) -> usize {
     for _ in 0..count {
-        let one: i64 = db
-            .read(|conn| conn.query_row("SELECT 1", [], |row| row.get(0)))
+        let rows: i64 = db
+            .read(|conn| conn.query_row("SELECT count(*) FROM settings", [], |row| row.get(0)))
             .await
             .unwrap();
-        assert_eq!(one, 1);
+        assert_eq!(rows, 0);
     }
     count
 }
