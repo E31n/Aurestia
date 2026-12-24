@@ -72,6 +72,57 @@ impl Queue {
         queue
     }
 
+    /// The queue that was there before: `base` is [`in_base_order`](Self::in_base_order) and `play` the ordinals of
+    /// [`in_play_order`](Self::in_play_order), as they were saved. Every entry keeps its ordinal.
+    ///
+    /// Whatever does not fit together is put right: an entry that `play` does not name comes last, a name without an
+    /// entry goes, and the first entry stands in for a `current` that is gone. What was heard is forgotten.
+    pub fn restore(
+        base: Vec<Slot>,
+        play: &[u32],
+        current: Option<u32>,
+        shuffle: ShuffleMode,
+        repeat: RepeatMode,
+        seed: u64,
+    ) -> Self {
+        let next_ordinal = base
+            .iter()
+            .map(|slot| slot.ordinal.saturating_add(1))
+            .max()
+            .unwrap_or(0);
+        let mut slots: Vec<Option<Slot>> = Vec::new();
+        slots.resize_with(next_ordinal as usize, || None);
+        let mut base_order = Vec::with_capacity(base.len());
+        for slot in base {
+            if let Some(cell @ None) = slots.get_mut(slot.ordinal as usize) {
+                base_order.push(slot.ordinal);
+                *cell = Some(slot);
+            }
+        }
+        let mut waits: Vec<bool> = slots.iter().map(Option::is_some).collect();
+        let mut play_order = Vec::with_capacity(base_order.len());
+        for &ordinal in play.iter().chain(&base_order) {
+            if let Some(waits) = waits.get_mut(ordinal as usize)
+                && std::mem::take(waits)
+            {
+                play_order.push(ordinal);
+            }
+        }
+        let gone = current.is_some_and(|current| !play_order.contains(&current));
+        let current = if gone { play_order.first().copied() } else { current };
+        Self {
+            slots,
+            next_ordinal,
+            base: base_order,
+            play: play_order,
+            current,
+            shuffle,
+            repeat,
+            rng: Rng::with_seed(seed),
+            history: History::new(),
+        }
+    }
+
     /// The entry that is playing, if any.
     pub fn current(&self) -> Option<&Slot> {
         self.current.and_then(|ordinal| self.slot(ordinal))
@@ -245,10 +296,26 @@ impl Queue {
 
     /// Every entry in the order it is played.
     pub fn in_play_order(&self) -> impl ExactSizeIterator<Item = &Slot> {
-        PlayOrder {
+        InOrder {
             ordinals: self.play.iter(),
             slots: &self.slots,
         }
+    }
+
+    /// Every entry in the order without shuffle.
+    pub fn in_base_order(&self) -> impl ExactSizeIterator<Item = &Slot> {
+        InOrder {
+            ordinals: self.base.iter(),
+            slots: &self.slots,
+        }
+    }
+
+    pub fn shuffle(&self) -> ShuffleMode {
+        self.shuffle
+    }
+
+    pub fn repeat(&self) -> RepeatMode {
+        self.repeat
     }
 
     fn slot(&self, ordinal: u32) -> Option<&Slot> {
@@ -311,12 +378,12 @@ impl Queue {
     }
 }
 
-struct PlayOrder<'a> {
+struct InOrder<'a> {
     ordinals: std::slice::Iter<'a, u32>,
     slots: &'a [Option<Slot>],
 }
 
-impl<'a> Iterator for PlayOrder<'a> {
+impl<'a> Iterator for InOrder<'a> {
     type Item = &'a Slot;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -332,7 +399,7 @@ impl<'a> Iterator for PlayOrder<'a> {
     }
 }
 
-impl ExactSizeIterator for PlayOrder<'_> {}
+impl ExactSizeIterator for InOrder<'_> {}
 
 fn insert_after_user_next(order: &[u32], slots: &[Option<Slot>], current: u32) -> usize {
     let after = order
