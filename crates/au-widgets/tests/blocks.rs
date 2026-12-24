@@ -1,11 +1,12 @@
 //! Block widgets: the contract examples, filters, conditions, repetition, versions, problems and limits.
 #![cfg(test)]
+#![recursion_limit = "256"]
 
 use std::collections::BTreeSet;
 
 use au_contracts::home::Size;
 use au_contracts::widget::Block;
-use au_widgets::blocks::{Values, check, evaluate, press_action, uses};
+use au_widgets::blocks::{Clock, Values, check, evaluate, press_action, uses};
 use au_widgets::frame::{Limits, finish};
 use serde_json::{Value, json};
 
@@ -305,7 +306,10 @@ fn every_filter() {
         "empty": "",
         "arr": [1, 2]
     }))
-    .with_now_ms(now);
+    .with_clock(Clock {
+        now_ms: now,
+        utc_offset_min: 0,
+    });
 
     let cases: Vec<(&str, &str)> = vec![
         ("{secs|time}", "2:41"),
@@ -387,6 +391,20 @@ fn shown(condition: &str, values: &Values) -> bool {
 }
 
 #[test]
+fn clock_and_date_are_those_on_the_wall() {
+    let manifest = json!({"view": { "kind": "text", "value": "{at|date} {at|clock}, {at|ago}" }});
+    let at = 1_767_212_100_000_i64;
+    let shown = |utc_offset_min| {
+        let now_ms = at + 120_000;
+        let values = Values::new(json!({ "at": at })).with_clock(Clock { now_ms, utc_offset_min });
+        text_of(&eval_tree(&manifest, &values)).to_owned()
+    };
+    assert_eq!(shown(0), "2025-12-31 20:15, 2 minutes ago");
+    assert_eq!(shown(330), "2026-01-01 01:45, 2 minutes ago");
+    assert_eq!(shown(-480), "2025-12-31 12:15, 2 minutes ago");
+}
+
+#[test]
 fn conditions() {
     let values = Values::new(json!({
         "playing": { "active": true, "track": 7, "liked": false, "rating": 4, "source": "local" },
@@ -422,6 +440,8 @@ fn conditions() {
         "queue.left == 12",
         "!missing.flag",
         "nullable == missing",
+        "playing.source > missing.text",
+        "missing.text < playing.source",
     ];
     for condition in true_cases {
         assert!(shown(condition, &values), "{condition} should be true");
@@ -444,6 +464,8 @@ fn conditions() {
         "queue.left < 12",
         "queue.left != 12",
         "queue.left == '12'",
+        "playing.source < missing.text",
+        "missing.text > playing.source",
     ];
     for condition in false_cases {
         assert!(!shown(condition, &values), "{condition} should be false");
@@ -1106,7 +1128,10 @@ fn random_manifests_never_panic() {
     );
     runner
         .run(&strategy, |(manifest, raw_values, size)| {
-            let values = Values::new(raw_values).with_now_ms(1_700_000_000_000);
+            let values = Values::new(raw_values).with_clock(Clock {
+                now_ms: 1_700_000_000_000,
+                utc_offset_min: 330,
+            });
             let _ = check(&manifest);
             let _ = uses(&manifest);
             let (tree, _) = evaluate(&manifest, &values, size);

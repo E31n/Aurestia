@@ -150,8 +150,8 @@ fn compare(left: &Resolved<'_>, right: &Resolved<'_>, op: Op) -> bool {
     match (left, right) {
         (None, None) => ordered(Some(std::cmp::Ordering::Equal), op),
         (Some(a), Some(b)) => compare_values(a, b, op),
-        (Some(value), None) => compare_missing(value, false, op),
-        (None, Some(value)) => compare_missing(value, true, op),
+        (Some(value), None) => compare_missing(value, true, op),
+        (None, Some(value)) => compare_missing(value, false, op),
     }
 }
 

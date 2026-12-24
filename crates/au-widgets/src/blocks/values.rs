@@ -11,15 +11,23 @@ use serde_json::{Map, Value};
 #[derive(Clone, Debug)]
 pub struct Values {
     root: Value,
-    now_ms: i64,
+    clock: Clock,
     art: BTreeMap<String, ArtState>,
+}
+
+/// What time it is, and how far the clock on the wall is ahead of UTC.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Clock {
+    /// Milliseconds since the Unix epoch.
+    pub now_ms: i64,
+    pub utc_offset_min: i32,
 }
 
 impl Default for Values {
     fn default() -> Self {
         Self {
             root: Value::Object(Map::new()),
-            now_ms: 0,
+            clock: Clock::default(),
             art: BTreeMap::new(),
         }
     }
@@ -59,18 +67,18 @@ impl Values {
         }
     }
 
-    /// Milliseconds since the Unix epoch for `ago`, `clock` and `date`. Pure functions never read a clock themselves.
-    pub fn now_ms(&self) -> i64 {
-        self.now_ms
+    /// The time for `ago`, `clock` and `date`. Pure functions never read a clock themselves.
+    pub fn clock(&self) -> Clock {
+        self.clock
     }
 
-    pub fn with_now_ms(mut self, now_ms: i64) -> Self {
-        self.now_ms = now_ms;
+    pub fn with_clock(mut self, clock: Clock) -> Self {
+        self.clock = clock;
         self
     }
 
-    pub fn set_now_ms(&mut self, now_ms: i64) {
-        self.now_ms = now_ms;
+    pub fn set_clock(&mut self, clock: Clock) {
+        self.clock = clock;
     }
 
     /// A picture state the host resolved for a picture block's `art` reference.

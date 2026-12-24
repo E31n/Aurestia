@@ -14,7 +14,7 @@ use au_contracts::json::Problem;
 use serde_json::Value;
 
 pub use self::prepared::{Prepared, press_action};
-pub use self::values::Values;
+pub use self::values::{Clock, Values};
 
 /// Everything wrong in `view`, `views` and `data` of a manifest at once, each with its JSON path.
 pub fn check(manifest: &Value) -> Vec<Problem> {

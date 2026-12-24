@@ -5,8 +5,10 @@ use std::fmt::Write as _;
 use serde_json::Value;
 
 use super::{Filter, Resolved};
+use crate::blocks::values::Clock;
 
-pub(super) fn apply_filter<'v>(value: Resolved<'v>, filter: &Filter, now_ms: i64) -> Resolved<'v> {
+pub(super) fn apply_filter<'v>(value: Resolved<'v>, filter: &Filter, clock: Clock) -> Resolved<'v> {
+    let on_the_wall = |ms: i64| ms.saturating_add(i64::from(clock.utc_offset_min) * 60_000);
     match filter {
         Filter::Or(text) => {
             if value.is_empty() {
@@ -22,9 +24,9 @@ pub(super) fn apply_filter<'v>(value: Resolved<'v>, filter: &Filter, now_ms: i64
         Filter::Number => grouped_filter(&value),
         Filter::Percent => numeric_text(&value, |out, n| push_percent(out, n)),
         Filter::Round => rounded_filter(&value),
-        Filter::Clock => time_text(&value, |out, ms| push_clock(out, ms)),
-        Filter::Date => time_text(&value, |out, ms| push_date(out, ms)),
-        Filter::Ago => time_text(&value, |out, ms| push_ago(out, ms, now_ms)),
+        Filter::Clock => time_text(&value, |out, ms| push_clock(out, on_the_wall(ms))),
+        Filter::Date => time_text(&value, |out, ms| push_date(out, on_the_wall(ms))),
+        Filter::Ago => time_text(&value, |out, ms| push_ago(out, ms, clock.now_ms)),
         Filter::Plural(one, many) => match value.as_f64() {
             Some(n) if (n.abs() - 1.0).abs() < f64::EPSILON => Resolved::Owned(Value::String(one.to_string())),
             Some(_) => Resolved::Owned(Value::String(many.to_string())),
@@ -267,7 +269,7 @@ fn push_ago(out: &mut String, at_ms: i64, now_ms: i64) {
     }
 }
 
-/// Howard Hinnant's civil-from-days, for UTC dates without reaching for a clock or a time zone.
+/// Howard Hinnant's civil-from-days.
 fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = (if z >= 0 { z } else { z - 146_096 }) / 146_097;

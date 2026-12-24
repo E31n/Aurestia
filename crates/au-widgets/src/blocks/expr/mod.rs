@@ -387,7 +387,7 @@ fn res_opt(value: Option<&Value>) -> Resolved<'_> {
 fn eval_slot<'v>(slot: &Slot, cx: &Scope<'v, '_>) -> Resolved<'v> {
     let mut value = cx.resolve(&slot.path);
     for filter in &slot.filters {
-        value = format::apply_filter(value, filter, cx.values.now_ms());
+        value = format::apply_filter(value, filter, cx.values.clock());
     }
     value
 }

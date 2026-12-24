@@ -92,7 +92,7 @@ impl Builder<'_> {
                 children: self.children(obj, path, depth),
             },
             "grid" => Block::Grid {
-                columns: unsigned(obj, "columns", 2).clamp(1, 16),
+                columns: unsigned(obj, "columns", 2).clamp(1, 16) as u8,
                 gap: number(obj, "gap", 0.0),
                 children: self.children(obj, path, depth),
             },
