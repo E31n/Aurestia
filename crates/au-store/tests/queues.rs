@@ -247,7 +247,8 @@ async fn gone_current_advances_in_play_order() {
     let fixture = fill(&db, 12).await;
     let repo = QueueRepo::new(db.clone());
     // Current ordinal, which of the three tracks is deleted, the new current, the new position, and the remaining play order.
-    let cases: [(u32, usize, Option<u32>, u32, [u32; 2]); 4] = [
+    type Case = (u32, usize, Option<u32>, u32, [u32; 2]);
+    let cases: [Case; 4] = [
         (10, 0, Some(30), 0, [30, 20]),   // first in play order
         (30, 2, Some(20), 0, [10, 20]),   // middle
         (20, 1, None, 0, [10, 30]),       // last
