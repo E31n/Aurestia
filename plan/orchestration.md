@@ -41,9 +41,9 @@ python plan/tools/plan.py done AUD-01                                    # relea
 3. Search the added lines for the red flags listed in [COMMON](COMMON.md#rules).
 4. Every commit has the owner's name and address as author and committer, no trailers, and follows [COMMON](COMMON.md#commits).
 5. Four approvals of exactly this commit are noted in `.tri/.local/reviews/<ID>.md`.
-6. `gate = "owner"`: show the owner the result and wait for a yes. Then `done <ID> --approved-by <name>`.
+6. `gate = "owner"`: show the owner the result and wait for a yes before merging.
 7. Merge into `develop`. If it moved since the branch started, run the card's tests again.
-8. `plan.py done <ID>`, remove the worktrees, delete the branch, `git worktree prune`, check `df -h`. Add proposed decisions and settled `[verify]` marks to the plan.
+8. `plan.py done <ID>`, with `--approved-by <name>` when the owner said yes in step 6. Remove the worktrees, delete the branch, `git worktree prune`, check `df -h`. Add proposed decisions and settled `[verify]` marks to the plan.
 9. Every fifth merge: the full test suite.
 10. Push `develop`, so other machines see it. Never force, never push task branches. Only the coordinator pushes.
 

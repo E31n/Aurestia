@@ -90,6 +90,15 @@ class Graph(unittest.TestCase):
         self.assertIn("`crates/a/`", text)
         self.assertEqual(text.count("# Common"), 1)
 
+    def test_review_brief_adds_the_guide_and_forbids_changes(self):
+        card(self.root, "AUD-01", resources=["crates/a/"])
+        (self.root / "REVIEW.md").write_text("# Reviewing\n", encoding="utf-8")
+        text = P.Plan(self.root).brief("AUD-01", review=True)
+        self.assertIn("Change nothing on it", text)
+        self.assertNotIn("Work only in this worktree", text)
+        self.assertLess(text.index("# Reviewing"), text.index("# Common"))
+        self.assertNotIn("# Reviewing", P.Plan(self.root).brief("AUD-01"))
+
 
 @unittest.skipUnless(shutil.which("tri"), "tri is not installed")
 class WithRealTri(unittest.TestCase):
