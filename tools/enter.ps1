@@ -41,7 +41,10 @@ if ((& $onSystemDrive $target) -and !(& $onSystemDrive $main)) {
 # ---- Visual Studio ---------------------------------------------------------------------------------
 function Import-VisualStudio {
     if ($env:AU_VCVARS -and !(Test-Path -LiteralPath $env:AU_VCVARS)) { throw "AU_VCVARS is '$env:AU_VCVARS', but there is no such file." }
-    if ($env:INCLUDE -and $env:LIB) { return }
+    if ($env:INCLUDE -and $env:LIB) {
+        if ($env:VSCMD_ARG_TGT_ARCH -in $null, '', 'x64') { return }
+        $env:INCLUDE = $env:LIB = $env:LIBPATH = $null      # "Developer PowerShell for VS" is for 32-bit programs unless told otherwise
+    }
     $scripts = @($env:AU_VCVARS)
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
     if (Test-Path -LiteralPath $vswhere) {

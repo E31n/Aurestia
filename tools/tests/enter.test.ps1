@@ -35,6 +35,14 @@ $cases.git_link_does_not_win = {
     Assert ($before -match '\\usr\\bin\\') "the case needs Git's link.exe first, found $before"
     Assert ($after -match '\\VC\\Tools\\MSVC\\') "link.exe is $after"
 }
+$cases.a_32_bit_developer_shell_becomes_64_bit = {
+    & ./tools/enter.ps1 | Out-Null
+    # "Developer PowerShell for VS" starts like this: ready for C++, but for 32-bit programs.
+    $env:LIB = $env:LIB -replace '\\x64', '\x86'
+    $env:VSCMD_ARG_TGT_ARCH = 'x86'
+    & ./tools/enter.ps1 | Out-Null
+    Assert ($env:LIB -match '\\x64' -and $env:LIB -notmatch '\\x86' -and $env:VSCMD_ARG_TGT_ARCH -eq 'x64') "LIB is $env:LIB"
+}
 $cases.git_helpers_stay = {
     & ./tools/enter.ps1 | Out-Null
     Assert ([bool](Get-Command sh.exe -ErrorAction SilentlyContinue)) 'sh.exe is gone from PATH, git push needs it'
