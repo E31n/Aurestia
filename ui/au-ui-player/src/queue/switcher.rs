@@ -1,0 +1,223 @@
+//! The head of the queue panel: its name, the queues to look at, and the undo offer.
+
+use au_contracts::engine::{Intent, QueueId, QueueIntent};
+use au_ui_kit::controls::{ButtonVariants, Selectable, Sizable, button};
+use au_ui_kit::{IconName, Tokens, t};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{Icon, h_flex, v_flex};
+use gpui_kit::{
+    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
+    StatefulInteractiveElement, Styled, TestSupportExt, div, px, text,
+};
+
+use super::row::DragEntry;
+use super::{QueueView, format_time};
+
+impl QueueView {
+    pub(super) fn render_header(&self, _tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let show_clear = self.viewed == self.slice.active && self.slice.count > 0 && self.clear.is_none();
+        let mut actions = h_flex().items_center().gap_2();
+        if show_clear {
+            let clear = button("queue-clear-button", t!("queue.clear"))
+                .ghost()
+                .small()
+                .icon(IconName::TrashBinTrash)
+                .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.begin_clear(cx)));
+            actions = actions.child(div().id("queue-clear").test_support().flex().child(clear));
+        }
+        h_flex()
+            .w_full()
+            .items_center()
+            .justify_between()
+            .gap_3()
+            .px(px(16.0))
+            .pt(px(16.0))
+            .pb(px(8.0))
+            .child(
+                div()
+                    .text_size(px(20.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(text!(id = "queue-heading", t!("queue.title"))),
+            )
+            .child(actions)
+            .into_any_element()
+    }
+
+    pub(super) fn render_switcher(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let slice = &self.slice;
+        let mut row = h_flex().w_full().items_center().gap_2().px(px(16.0)).pb(px(8.0));
+        if slice.queues.len() >= 2 {
+            let mut tabs = h_flex().flex_1().min_w_0().flex_wrap().items_center().gap_2();
+            for summary in &slice.queues {
+                let key = summary.id.0.max(0) as usize;
+                let icon = IconName::from_name(&summary.icon).unwrap_or(IconName::Playlist);
+                let song = summary
+                    .current_title
+                    .clone()
+                    .unwrap_or_else(|| t!("queue.nothing-playing").to_string());
+                let position = format_time(summary.position_ms);
+                let is_viewed = summary.id == self.viewed;
+                let is_active = summary.id == slice.active;
+                let mut label = format!("{} — {} — {}", summary.name, song, position);
+                if is_active {
+                    label.push_str(" — ");
+                    label.push_str(&t!("queue.playing"));
+                }
+                let content = h_flex()
+                    .w_full()
+                    .min_w_0()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .id(("queue-tab-icon", key))
+                            .role(Role::Image)
+                            .aria_label(icon.name())
+                            .flex_shrink_0()
+                            .child(Icon::new(icon).with_size(px(16.0)))
+                            .test_support(),
+                    )
+                    .child(
+                        v_flex()
+                            .min_w_0()
+                            .items_start()
+                            .gap(px(2.0))
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(13.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(tokens.ink)
+                                    .child(summary.name.clone()),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(12.0))
+                                    .text_color(tokens.ink_muted)
+                                    .child(format!("{song} · {position}")),
+                            ),
+                    );
+                let id = summary.id;
+                let tab = Button::new(("queue-tab-button", key))
+                    .ghost()
+                    .w(px(220.0))
+                    .h(px(52.0))
+                    .accessibility_label(label)
+                    .selected(is_viewed)
+                    .aria_selected(is_viewed)
+                    .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| view.look_at(id, cx)))
+                    .child(content);
+                tabs = tabs.child(div().id(("queue-tab", key)).test_support().flex().child(tab));
+            }
+            row = row.child(tabs);
+        } else {
+            row = row.child(div().flex_1());
+        }
+        if self.viewed != slice.active {
+            let switch = button("queue-switch-button", t!("queue.switch"))
+                .primary()
+                .small()
+                .icon(IconName::Play)
+                .on_click(cx.listener(|view, _: &ClickEvent, _, _| view.switch_to_viewed()));
+            row = row.child(div().id("queue-switch").test_support().flex().child(switch));
+        }
+        let new_queue = button("queue-new-button", t!("queue.new-queue"))
+            .small()
+            .icon(IconName::Add)
+            .on_click(cx.listener(|view, _: &ClickEvent, _, _| view.create_queue()));
+        row = row.child(div().id("queue-new").test_support().flex().child(new_queue));
+        row.into_any_element()
+    }
+
+    pub(super) fn render_undo_bar(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let undo = button("queue-undo-button", t!("queue.undo"))
+            .small()
+            .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.undo_clear(cx)));
+        h_flex()
+            .id("queue-undo-bar")
+            .mx(px(16.0))
+            .mb(px(8.0))
+            .px(px(12.0))
+            .py(px(6.0))
+            .rounded(px(8.0))
+            .bg(tokens.surface_raised)
+            .border_1()
+            .border_color(tokens.border)
+            .items_center()
+            .justify_between()
+            .gap_3()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(13.0))
+                    .child(text!(id = "queue-cleared-text", t!("queue.cleared"))),
+            )
+            .child(div().id("queue-undo").test_support().flex().child(undo))
+            .test_support()
+            .into_any_element()
+    }
+
+    pub(super) fn render_footer(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let active = self.viewed == self.slice.active;
+        let count = self.total();
+        let mut footer = div()
+            .id("queue-drop-end")
+            .w_full()
+            .h(px(32.0))
+            .flex_shrink_0()
+            .px(px(16.0))
+            .flex()
+            .items_center()
+            .border_t_1()
+            .border_color(tokens.border)
+            .text_size(px(12.0))
+            .text_color(tokens.ink_muted)
+            .child(text!(id = "queue-footer-count", t!("queue.songs", count = count)));
+        if active {
+            footer = footer.on_drop(cx.listener(|view, drag: &DragEntry, _, cx| {
+                view.drop_entry(drag, None, cx);
+            }));
+        }
+        footer.test_support().into_any_element()
+    }
+
+    fn look_at(&mut self, id: QueueId, cx: &mut Context<Self>) {
+        let active = self.slice.active;
+        if id == active {
+            self.pinned = None;
+        } else if self.slice.queues.iter().any(|queue| queue.id == id) {
+            self.pinned = Some(id);
+        } else {
+            return;
+        }
+        if id == self.viewed {
+            return;
+        }
+        let revision = if id == active { Some(self.slice.revision) } else { None };
+        self.viewed = id;
+        self.selected = None;
+        self.optimistic = None;
+        self.pager.reset(revision, id != active);
+        self.reset_rows();
+        self.pending_scroll = self.open_scroll_target();
+        cx.notify();
+    }
+
+    fn switch_to_viewed(&self) {
+        if self.viewed != self.slice.active {
+            self.ui
+                .engine
+                .dispatch(Intent::Queue(QueueIntent::Switch { queue: self.viewed }));
+        }
+    }
+
+    fn create_queue(&self) {
+        self.ui.engine.dispatch(Intent::Queue(QueueIntent::Create {
+            name: t!("queue.new-name").to_string(),
+            icon: IconName::Playlist.name().to_owned(),
+        }));
+    }
+}

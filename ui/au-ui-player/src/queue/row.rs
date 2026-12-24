@@ -1,0 +1,318 @@
+//! A header, a skeleton or a song in the queue, and what dragging one does.
+
+use std::sync::Arc;
+
+use au_contracts::engine::{Intent, QueueId, QueueIntent, QueueItem};
+use au_ui_kit::controls::skeleton;
+use au_ui_kit::cover;
+use au_ui_kit::{Tokens, t};
+use gpui_kit::component::v_flex;
+use gpui_kit::{
+    AnyElement, AppContext as _, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, KeyDownEvent,
+    ParentElement, Render, Role, ScrollStrategy, StatefulInteractiveElement, Styled, TestSupportExt, Window, div, px,
+    text,
+};
+
+use super::rows::Row;
+use super::{QueueView, ROW_HEIGHT, format_time, tabular};
+
+#[derive(Clone, Debug)]
+pub(super) struct DragEntry {
+    queue: QueueId,
+    ordinal: u32,
+    title: String,
+}
+
+struct DragPreview {
+    title: String,
+}
+
+impl Render for DragPreview {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tokens = *Tokens::get(cx);
+        div()
+            .max_w(px(260.0))
+            .px(px(10.0))
+            .py(px(6.0))
+            .rounded(px(8.0))
+            .bg(tokens.surface_raised)
+            .border_1()
+            .border_color(tokens.accent)
+            .text_color(tokens.ink)
+            .text_size(px(13.0))
+            .child(text!(self.title.clone()))
+    }
+}
+
+impl QueueView {
+    pub(super) fn render_row(&self, row_ix: usize, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let Some(row) = self.rows.get(row_ix).cloned() else {
+            return div().into_any_element();
+        };
+        match row {
+            Row::Header(section) => {
+                let label = section.label();
+                div()
+                    .id(("queue-header", row_ix))
+                    .w_full()
+                    .h(px(ROW_HEIGHT))
+                    .px(px(16.0))
+                    .flex()
+                    .items_center()
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(tokens.ink_muted)
+                            .child(text!(id = ("queue-header-text", row_ix), label)),
+                    )
+                    .into_any_element()
+            }
+            Row::Skeleton { index } => div()
+                .id(("queue-skeleton", index))
+                .w_full()
+                .h(px(ROW_HEIGHT))
+                .px(px(16.0))
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(skeleton(px(32.0), px(32.0)))
+                .child(
+                    v_flex()
+                        .gap_1()
+                        .child(skeleton(px(160.0), px(10.0)))
+                        .child(skeleton(px(96.0), px(8.0))),
+                )
+                .into_any_element(),
+            Row::Item { item, current, .. } => self.item_row(&item, current, tokens, cx),
+        }
+    }
+
+    fn item_row(
+        &self,
+        item: &Arc<QueueItem>,
+        current: bool,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let viewed = self.viewed;
+        let active = viewed == self.slice.active;
+        let ordinal = item.ordinal;
+        let selected = self.selected == Some(ordinal);
+        let mut label = item.title.clone();
+        if !item.artist.is_empty() {
+            label.push_str(" — ");
+            label.push_str(&item.artist);
+        }
+        if current {
+            label.push_str(" — ");
+            label.push_str(&t!("queue.section-now-playing"));
+        }
+        let role = if active { Role::Button } else { Role::ListItem };
+        let mut row = div()
+            .id(("queue-item", ordinal))
+            .relative()
+            .w_full()
+            .h(px(ROW_HEIGHT))
+            .px(px(16.0))
+            .flex()
+            .items_center()
+            .gap_3()
+            .role(role)
+            .aria_label(label)
+            .aria_selected(selected);
+        if current {
+            row = row.bg(tokens.accent_soft);
+        }
+        if selected {
+            row = row.bg(tokens.selection);
+        }
+        if current {
+            row = row.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top(px(8.0))
+                    .bottom(px(8.0))
+                    .w(px(3.0))
+                    .rounded(px(2.0))
+                    .bg(tokens.accent),
+            );
+        }
+        row = row
+            .child(cover::cover(item.cover, px(32.0)))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap_1()
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(14.0))
+                            .text_color(tokens.ink)
+                            .child(text!(id = ("queue-title", ordinal), item.title.clone())),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(12.0))
+                            .text_color(tokens.ink_muted)
+                            .child(text!(id = ("queue-artist", ordinal), item.artist.clone())),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .font_features(tabular())
+                    .text_size(px(12.0))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(
+                        id = ("queue-duration", ordinal),
+                        format_time(item.duration_ms)
+                    )),
+            );
+        if active {
+            let title = item.title.clone();
+            row = row
+                .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
+                    view.selected = Some(ordinal);
+                    window.focus(&view.focus, cx);
+                    view.jump_to(ordinal);
+                    cx.notify();
+                }))
+                .on_drag(
+                    DragEntry {
+                        queue: viewed,
+                        ordinal,
+                        title,
+                    },
+                    move |drag: &DragEntry, _, _, cx| {
+                        let title = drag.title.clone();
+                        cx.new(move |_| DragPreview { title })
+                    },
+                )
+                .on_drop(cx.listener(move |view, drag: &DragEntry, _, cx| {
+                    view.drop_entry(drag, Some(ordinal), cx);
+                }));
+        }
+        row.test_support().into_any_element()
+    }
+
+    pub(super) fn drop_entry(&mut self, drag: &DragEntry, before: Option<u32>, cx: &mut Context<Self>) {
+        if drag.queue != self.viewed || self.viewed != self.slice.active || before == Some(drag.ordinal) {
+            return;
+        }
+        let mut slots: Vec<Option<Arc<QueueItem>>> = self
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Header(_) => None,
+                Row::Item { item, .. } => Some(Some(item.clone())),
+                Row::Skeleton { .. } => Some(None),
+            })
+            .collect();
+        let Some(source) = slots
+            .iter()
+            .position(|slot| slot.as_ref().is_some_and(|item| item.ordinal == drag.ordinal))
+        else {
+            return;
+        };
+        let Some(moved) = slots.remove(source) else {
+            return;
+        };
+        let insert_at = match before {
+            Some(target) => {
+                let Some(position) = slots
+                    .iter()
+                    .position(|slot| slot.as_ref().is_some_and(|item| item.ordinal == target))
+                else {
+                    return;
+                };
+                position
+            }
+            None => slots.len(),
+        };
+        if insert_at != source {
+            slots.insert(insert_at, moved);
+            let current_ordinal = self.slice.current.as_ref().map(|item| item.ordinal);
+            let current_index = current_ordinal.and_then(|ordinal| {
+                slots
+                    .iter()
+                    .position(|slot| slot.as_ref().is_some_and(|item| item.ordinal == ordinal))
+                    .map(|index| index as u32)
+            });
+            self.optimistic = Some(super::Optimistic {
+                queue: self.viewed,
+                slots,
+                current_ordinal,
+                current_index,
+            });
+            self.rebuild_rows();
+        }
+        self.ui.engine.dispatch(Intent::Queue(QueueIntent::Move {
+            queue: drag.queue,
+            ordinal: drag.ordinal,
+            before,
+        }));
+        cx.notify();
+    }
+
+    pub(super) fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if event.keystroke.modifiers.modified() {
+            return;
+        }
+        let key = event.keystroke.key.as_str();
+        match key {
+            "up" | "down" => {
+                let items: Vec<(usize, u32)> = self
+                    .rows
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(row_ix, row)| match row {
+                        Row::Item { item, .. } => Some((row_ix, item.ordinal)),
+                        _ => None,
+                    })
+                    .collect();
+                if items.is_empty() {
+                    return;
+                }
+                let position =
+                    self.selected
+                        .and_then(|selected| items.iter().position(|(_, ordinal)| *ordinal == selected));
+                let next = match (key, position) {
+                    ("up", Some(pos)) if pos > 0 => items[pos - 1],
+                    ("up", Some(pos)) => items[pos],
+                    ("up", None) => items[items.len() - 1],
+                    ("down", Some(pos)) if pos + 1 < items.len() => items[pos + 1],
+                    ("down", Some(pos)) => items[pos],
+                    _ => items[0],
+                };
+                self.selected = Some(next.1);
+                self.scroll.scroll_to_item(next.0, ScrollStrategy::Nearest);
+                window.prevent_default();
+                cx.stop_propagation();
+                cx.notify();
+            }
+            "enter" if !event.is_held => {
+                if let Some(ordinal) = self.selected {
+                    self.jump_to(ordinal);
+                }
+                window.prevent_default();
+                cx.stop_propagation();
+            }
+            _ => {}
+        }
+    }
+
+    fn jump_to(&self, ordinal: u32) {
+        if self.viewed == self.slice.active {
+            self.ui
+                .engine
+                .dispatch(Intent::Queue(QueueIntent::JumpTo { queue: self.viewed, ordinal }));
+        }
+    }
+}
+
