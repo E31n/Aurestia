@@ -17,8 +17,9 @@ use super::{Db, DbConfig, DbLocation};
 
 pub(super) fn open(cfg: DbConfig, rt: Arc<dyn Runtime>) -> Result<Db, CoreError> {
     let now = rt.unix_ms();
-    match cfg.location {
-        DbLocation::File(path) => open_file(&path, cfg.readers, now),
+    let DbConfig { location, readers } = cfg;
+    match location {
+        DbLocation::File(path) => open_file(&path, readers, now),
         DbLocation::Memory => {
             let conn = Connection::open_in_memory().map_err(map_sqlite)?;
             setup::configure(&conn, None)?;

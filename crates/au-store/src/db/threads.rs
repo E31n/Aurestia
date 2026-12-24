@@ -27,7 +27,7 @@ impl ThreadExecutor {
         };
         let (writer_tx, writer_rx) = channel::<WriteJob>();
         let writer_handle = Builder::new()
-            .name("au-store-writer".into())
+            .name("au-store-writer".to_owned())
             .spawn(move || writer_loop(writer, writer_rx))
             .map_err(spawn_error)?;
         *executor.writer.lock().unwrap_or_else(PoisonError::into_inner) = Some(writer_tx);
@@ -35,7 +35,7 @@ impl ThreadExecutor {
         for reader in readers {
             let (reader_tx, reader_rx) = channel::<ReadJob>();
             let reader_handle = Builder::new()
-                .name("au-store-reader".into())
+                .name("au-store-reader".to_owned())
                 .spawn(move || reader_loop(reader, reader_rx))
                 .map_err(spawn_error)?;
             executor

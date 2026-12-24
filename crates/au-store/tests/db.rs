@@ -156,9 +156,9 @@ async fn kill_during_write_keeps_last_commit() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("kill.db");
     let exe = std::env::current_exe().unwrap();
-    let mut child = Command::new(exe)
+    let mut child = Command::new(exe.as_os_str())
         .args(["--exact", "kill_during_write_keeps_last_commit", "--nocapture", "--test-threads=1"])
-        .env("AU_DB_KILL_CHILD", &path)
+        .env("AU_DB_KILL_CHILD", path.as_os_str())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .spawn()
@@ -286,8 +286,8 @@ async fn corrupt_file_is_replaced() {
     assert_eq!(files.len(), 3);
     let newest = files.pop().unwrap();
     std::fs::write(&newest, b"damaged backup").unwrap();
-    let damaged = vec![0xA5u8; 4096];
-    std::fs::write(&path, &damaged).unwrap();
+    let damaged = [0xA5u8; 4096];
+    std::fs::write(&path, &damaged[..]).unwrap();
 
     let err = open_file(&path, clock.clone()).await.unwrap_err();
     assert_eq!(err.code, ErrorCode::Corrupt);
@@ -305,7 +305,7 @@ async fn corrupt_file_is_replaced() {
         })
         .collect();
     assert_eq!(moved.len(), 1);
-    assert_eq!(std::fs::read(&moved[0]).unwrap(), damaged);
+    assert_eq!(std::fs::read(&moved[0]).unwrap(), damaged.to_vec());
 
     let db = open_file(&path, clock.clone()).await.unwrap();
     db.integrity().await.unwrap();
@@ -459,58 +459,63 @@ fn ids_never_come_back() {
     let inserts = [
         (
             "sources",
-            "INSERT INTO sources(kind, name, created_at) VALUES ('local', 's', 0) RETURNING id",
+            "INSERT INTO sources(kind, name, created_at) VALUES ('local', 's', 0)",
         ),
         (
             "covers",
-            "INSERT INTO covers(source_id, cover_key) VALUES (1, 'c') RETURNING id",
+            "INSERT INTO covers(source_id, cover_key) VALUES (1, 'c')",
         ),
         (
             "artists",
-            "INSERT INTO artists(name, sort_name, match_key) VALUES ('a', 'a', 'a') RETURNING id",
+            "INSERT INTO artists(name, sort_name, match_key) VALUES ('a', 'a', 'a')",
         ),
         (
             "albums",
-            "INSERT INTO albums(title, sort_title, match_key, added_at) VALUES ('t', 't', 'a', 0) RETURNING id",
+            "INSERT INTO albums(title, sort_title, match_key, added_at) VALUES ('t', 't', 'a', 0)",
         ),
         (
             "tracks",
-            "INSERT INTO tracks(title, sort_title, duration_ms, match_key, added_at) VALUES ('t', 't', 1000, 'k', 0) RETURNING id",
+            "INSERT INTO tracks(title, sort_title, duration_ms, match_key, added_at) VALUES ('t', 't', 1000, 'k', 0)",
         ),
         (
             "track_versions",
-            "INSERT INTO track_versions(track_id, source_id, item, title, duration_ms, meta_json, codec, joined) VALUES (1, 1, 'i', 't', 1000, '{}', 'flac', 1) RETURNING id",
+            "INSERT INTO track_versions(track_id, source_id, item, title, duration_ms, meta_json, codec, joined) VALUES (1, 1, 'i', 't', 1000, '{}', 'flac', 1)",
         ),
         (
             "bookmarks",
-            "INSERT INTO bookmarks(track_id, start_ms, label, created_at) VALUES (1, 0, 'l', 0) RETURNING id",
+            "INSERT INTO bookmarks(track_id, start_ms, label, created_at) VALUES (1, 0, 'l', 0)",
         ),
         (
             "playlists",
-            "INSERT INTO playlists(name, kind, updated_at) VALUES ('p', 'manual', 0) RETURNING id",
+            "INSERT INTO playlists(name, kind, updated_at) VALUES ('p', 'manual', 0)",
         ),
         (
             "queues",
-            "INSERT INTO queues(name, icon, sort, updated_at) VALUES ('q', 'i', 0, 0) RETURNING id",
+            "INSERT INTO queues(name, icon, sort, updated_at) VALUES ('q', 'i', 0, 0)",
         ),
         (
             "outbox",
-            "INSERT INTO outbox(lane, payload_json, next_attempt_at, created_at) VALUES ('l', '{}', 0, 0) RETURNING id",
+            "INSERT INTO outbox(lane, payload_json, next_attempt_at, created_at) VALUES ('l', '{}', 0, 0)",
         ),
         (
             "home_presets",
-            "INSERT INTO home_presets(name, doc_json, updated_at) VALUES ('p', '{}', 0) RETURNING id",
+            "INSERT INTO home_presets(name, doc_json, updated_at) VALUES ('p', '{}', 0)",
         ),
         (
             "eq_profiles",
-            "INSERT INTO eq_profiles(name, origin, curve_json) VALUES ('e', 'user', '{}') RETURNING id",
+            "INSERT INTO eq_profiles(name, origin, curve_json) VALUES ('e', 'user', '{}')",
         ),
     ];
     for (table, insert) in inserts {
-        let first: i64 = conn.query_row(insert, [], |row| row.get(0)).unwrap();
+        let first = insert_id(&conn, insert);
         conn.execute(&format!("DELETE FROM {table} WHERE id = ?1"), [first])
             .unwrap();
-        let second: i64 = conn.query_row(insert, [], |row| row.get(0)).unwrap();
+        let second = insert_id(&conn, insert);
         assert!(second > first, "{table}: id {second} did not pass {first}");
     }
+}
+
+fn insert_id(conn: &Connection, sql: &str) -> i64 {
+    conn.execute(sql, []).unwrap();
+    conn.last_insert_rowid()
 }

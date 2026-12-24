@@ -153,8 +153,9 @@ fn parent_dir(path: &Path) -> &Path {
 fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.file_name().map(OsStr::to_os_string).unwrap_or_default();
     name.push(suffix);
+    let file = PathBuf::from(name);
     match path.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent.join(name),
-        _ => PathBuf::from(name),
+        Some(parent) if !parent.as_os_str().is_empty() => parent.join(file),
+        _ => file,
     }
 }
