@@ -11,6 +11,7 @@ publish.workspace = true
 au-contracts.workspace = true
 au-dsp.workspace = true
 au-net.workspace = true
+opus-pure.workspace = true
 rubato.workspace = true
 symphonia.workspace = true
 tokio = { workspace = true, features = ["macros"] }

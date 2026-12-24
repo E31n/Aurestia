@@ -211,10 +211,11 @@ pub struct DataEntry { pub path: String, pub label: String, pub list: bool, pub 
 | Runs per second and tile | 10 | Coalesce. A change waits 16 ms for others, so a new song costs one run and not four |
 | Actions per press of a script | 4, of them one `web.open` | Ignore the rest, name the problem |
 | Mounted widgets / of them scripts | 60 / 12 | Refuse to mount |
-| Time per script call | 8 ms budget, killed at 50 ms | Keep the last good frame; 3 kills in a minute suspends the widget with a visible reason |
-| Loop iterations / recursion per script call | 200 000 / 256 | Kill the call |
-| Heap per script | 16 MiB target | SPK-03 decides how it is enforced |
+| Time per script call | 8 ms budget, killed at 50 ms. Promise jobs count, waiting for the host does not | Keep the last good frame; 3 kills in a minute suspends the widget with a visible reason |
+| Work per script call | 40 million units of Wasmtime fuel. In the browser only the time counts | Kill the call and throw the instance away |
+| Recursion | 256 KiB stack in QuickJS, 512 KiB in WebAssembly | Kill the call |
+| Memory per script | 16 MiB of linear memory, with everything in it | Kill the call and throw the instance away |
 
-- Script engine: Boa 0.22 (pure Rust, runs on every target; `RuntimeLimits` covers loops, recursion and stack). It has no heap limit, and a script can make it end the whole program (boa#5657), so SPK-03 compares it with QuickJS before WGT-02 starts.
-- One engine instance per script widget, on a background task, never on the UI or audio thread.
+- Script engine: QuickJS-ng as one WebAssembly module, with a private instance per script (ADR-37, [SPK-03](../spikes/SPK-03.md)). A script cannot load other modules: `import()` is a promise that fails.
+- It runs on a background task, never on the UI or audio thread, and in the browser in a worker of its own, apart from the one with the database.
 - Both kinds are pure: same data in, same frame out. Golden tests rely on it.

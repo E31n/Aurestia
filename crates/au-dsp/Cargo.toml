@@ -12,6 +12,7 @@ au-contracts.workspace = true
 biquad.workspace = true
 fastrand.workspace = true
 realfft.workspace = true
+timestretch.workspace = true
 
 # As in the workspace, but unsafe code is allowed: only for measured inner loops.
 [lints.rust]
