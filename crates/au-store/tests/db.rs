@@ -360,7 +360,7 @@ async fn closing_leaves_one_file() {
     for _ in 0..20 {
         let db = open_file(&path, FakeRuntime::new()).await.unwrap();
         assert_eq!(read_many(db.clone(), 8).await, 8, "every reader has the file open");
-        db.write::<()>("touch", |tx| tx.execute_batch("PRAGMA user_version = 1;"))
+        db.write::<()>("touch", |tx| tx.execute_batch("UPDATE queues SET sort = sort + 1;"))
             .await
             .unwrap();
         drop(db);

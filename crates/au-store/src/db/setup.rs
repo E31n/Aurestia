@@ -36,6 +36,7 @@ pub(crate) fn configure(conn: &Connection, journal: Option<&str>) -> Result<(), 
 }
 
 /// Prepares a read-only connection from the pool.
+#[cfg(not(target_family = "wasm"))]
 pub(crate) fn configure_reader(conn: &Connection) -> Result<(), CoreError> {
     conn.execute_batch(
         "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY; PRAGMA synchronous = NORMAL; PRAGMA query_only = ON;",

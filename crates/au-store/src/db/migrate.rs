@@ -10,12 +10,8 @@ pub struct Migration {
     pub sql: &'static str,
 }
 
-/// Every migration embedded in the crate, by number.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "core",
-    sql: include_str!("../../migrations/0001_core.sql"),
-}];
+/// Every file in `migrations/`, by number. The build script lists them.
+pub const MIGRATIONS: &[Migration] = include!(concat!(env!("OUT_DIR"), "/migrations.rs"));
 
 /// Applies each migration newer than `user_version`, one transaction per file.
 pub fn apply_migrations(conn: &Connection, migrations: &[Migration]) -> rusqlite::Result<()> {
