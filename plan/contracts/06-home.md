@@ -19,7 +19,7 @@ pub struct Reaction { pub when: Trigger, pub spot: Option<Rect> /* part of the p
 pub enum SoundRef { Skin { name: String }, Link { url: String }, File { path: String } }
 pub enum Trigger { Tap, Double, Hold, Hover, Open /* the lobby appears */, Song /* a new one starts */, Like, Playing, Paused }     pub enum Gesture { Hop, Nod, Shake, Notes /* fly off where it was touched */ }
 pub struct SkinRef { pub id: String, pub accent: Accent }
-pub enum Accent { Auto, Fixed { hex: String } }                  // Auto follows the playing cover
+pub enum Accent { Auto, Fixed { color: Rgba } }                  // Auto follows the playing cover. In documents "auto" or a colour
 pub struct Motion { pub pointer: f32, pub gyro: f32, pub beat: f32, pub idle: f32 /* particles, emblems, light */ }                // 0 = off, 1 = normal
 pub struct Layouts { pub landscape: Layout, pub portrait: Layout }
 pub struct Layout { pub tiles: Vec<Tile> }                       // later tiles lie on top

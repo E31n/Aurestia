@@ -70,7 +70,7 @@ pub fn read_tolerant<T: DeserializeOwned>(value: serde_json::Value) -> (Option<T
 pub struct Problem { pub path: String /* layouts.landscape.tiles[3].style.variant */, pub message: String }
 ```
 
-- For lobbies, skins, widget manifests and packs. When a part cannot be read, that part is taken out, named, and reading starts again. A field with a default falls back to it (`fit`, `corner`). A required one takes along the smallest thing that needs it: an effect without a readable `effect` leaves its list, a tile without `rect` leaves the lobby. The rest of the list and everything else stays. `None` only when nothing usable is left.
+- For lobbies, skins, widget manifests and packs. When a part cannot be read, that part is taken out, named, and reading starts again. A field with a default falls back to it (`fit`, `corner`). A required one takes along the smallest thing that needs it: an effect without a readable `effect` leaves its list, a tile without `rect` leaves the lobby. The rest of the list and everything else stays. `None` only when nothing usable is left, or after 100 problems: such a document is not one of ours, and every problem means reading again.
 - One mistake counts as one problem, also when it takes something along.
 - **Nothing gets lost by saving.** A document with parts left out is never written over: the first change makes a copy, and the original waits for an app that understands it.
 - Built with `serde_path_to_error`; tried on 2026-12-24 with 60 tiles of two mistakes each: 19 ms in a debug build.
@@ -105,6 +105,7 @@ What the core needs from the device. Desktop: PLT-02. Browser: PLT-06. Android: 
 
 ```rust
 pub struct Secret(String);          // Debug prints ***. Read it only through expose(). Serialising it is an error, except inside `crossing`
+pub struct Private(String);         // text that is kept and sent like any other, but does not show up in logs: Debug prints ***. Read it through expose()
 pub fn crossing<R>(f: impl FnOnce() -> R) -> R;     // used by the two bridges only (browser worker, Android), never for a file, a log or the network. Counts for this thread alone, also after a panic
 pub trait SecretStore: MaybeSend + MaybeSync {
     fn get<'a>(&'a self, key: &'a str) -> BoxFut<'a, Result<Option<Secret>, CoreError>>;

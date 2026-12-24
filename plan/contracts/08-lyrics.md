@@ -13,7 +13,7 @@ pub enum LyricsFormat { Plain, Lrc, EnhancedLrc, Ttml, LyricsFile, Structured } 
 pub struct LyricsChoice { pub key: String /* names it for `LyricsIntent::Select`, whatever the order */, pub origin: LyricsOrigin, pub sync: SyncLevel, pub lang: Option<String>, pub found_as: Option<String> /* artist and title of a search hit */ }
 pub enum LyricsState { None, Loading, Ready, NotFound, Instrumental }
 pub struct LyricLayers { pub reading: bool, pub romanized: bool, pub translation: bool }
-pub struct Cursor { pub line: Option<usize>, pub word: Option<usize>, pub word_progress: f32 }
+pub struct Cursor { pub line: Option<u32>, pub word: Option<u32>, pub word_progress: f32 }
 ```
 
 - Byte offsets always sit on character boundaries. OpenSubsonic's `byteEnd` is inclusive; convert it.

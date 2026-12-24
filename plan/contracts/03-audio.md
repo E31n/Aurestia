@@ -37,7 +37,7 @@ pub enum OutputKind { Speakers, Headphones, Bluetooth, Usb, Hdmi, Cast, Unknown 
 pub struct Span { pub start_ms: u32, pub end_ms: u32 }
 pub struct AmbientLayer { pub sound: String, pub volume: f32 }
 pub trait PcmTap: MaybeSend + MaybeSync { fn latest(&self, out: &mut [f32]) -> TapInfo; }   // newest mono samples, lock-free
-pub struct TapInfo { pub sample_rate_hz: u32, pub written: usize, pub playing: bool }
+pub struct TapInfo { pub sample_rate_hz: u32, pub written: u32, pub playing: bool }
 ```
 
 - Backend methods never block and never fail; failures arrive as events. The path of a `sound` is one of [`Files`](01-core.md#platform). One that cannot be played is silence. It never touches the music, its position or the visualisers.

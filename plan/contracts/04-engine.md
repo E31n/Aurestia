@@ -24,7 +24,7 @@ pub struct Slices {                                                       // lat
 }
 pub struct Notice { pub level: NoticeLevel, pub key: String, pub args: BTreeMap<String, String>, pub action: Option<Intent> }
 pub enum NoticeLevel { Info, Success, Warning, Error }
-pub enum UiRequest { Open { route: Route }, Command { id: String, grants: Option<Vec<Permission>> /* None: the user of this device chose it. Some: a widget or an imported lobby asks, and this is all it may do */ }, Browse { url: String, ask: bool }, Raise }     // from tiles, tray, command line, browser logins. The shell carries them out
+pub enum UiRequest { Open { route: Route }, Command { id: String, grants: Option<Vec<Permission>> /* None: the user of this device chose it. Some: a widget or an imported lobby asks, and this is all it may do */ }, Browse { url: Private, ask: bool }, Raise }     // from tiles, tray, command line, browser logins. The shell carries them out
 ```
 
 - In the browser and on Android a stand-in implements `EngineApi` and exchanges messages with the real engine. Everything here except `tap` therefore crosses as data: MessagePack in the browser (ADR-27), JSON text on Android (ADR-31).
@@ -76,8 +76,8 @@ pub enum SettingsIntent { Set { key: SettingKey, value: serde_json::Value }, Res
 pub enum LoginService { ListenBrainz, LastFm, Translate }      // Last.fm: Login without a secret starts its browser login
 pub enum SoundIntent { SaveEq { id: Option<EqProfileId>, name: String, curve: EqCurve }, DeleteEq { id: EqProfileId }, ImportEq { name: String, text: String /* AutoEq or Equalizer APO */ }, UseHeadphones { key: String },
     SaveDevice { device: String }, ForgetDevice { device: String } }      // SaveDevice stores the current sound for that output
-pub enum ConnectIntent { MakePairLink, Pair { link: String }, Unpair { device: String }, Control { device: Option<String> }, MoveTo { device: String }, MoveHere { device: String },
-    CreateRoom { name: String }, JoinRoom { link: String }, LeaveRoom, SetRoom { guests_can_add: bool, share_audio: bool } }
+pub enum ConnectIntent { MakePairLink, Pair { link: Private }, Unpair { device: String }, Control { device: Option<String> }, MoveTo { device: String }, MoveHere { device: String },
+    CreateRoom { name: String }, JoinRoom { link: Private }, LeaveRoom, SetRoom { guests_can_add: bool, share_audio: bool } }
 pub enum FileInput { Path(String), Bytes(Vec<u8>) /* the browser has no paths */ }
 ```
 
@@ -109,18 +109,18 @@ pub struct HomeSlice { pub doc: Arc<HomeDoc>, pub problems: Vec<Problem> /* what
 pub struct WidgetsSlice { pub installed: Vec<WidgetInfo> /* built-in, installed, own */, pub problems: BTreeMap<String, Vec<Problem>> /* by instance */, pub review: Option<WidgetReview> }
 pub struct DownloadsSlice { pub items: Vec<DownloadItem>, pub used_bytes: u64, pub cache_bytes: u64, pub cache_limit: u64, pub free_bytes: Option<u64>, pub paused: bool }
 pub struct SettingsSlice { pub values: Arc<BTreeMap<SettingKey, serde_json::Value>>, pub logins: Vec<LoginStatus> }
-pub struct LoginStatus { pub service: LoginService, pub state: LoginState }     pub enum LoginState { Off, Waiting { url: String }, On { name: String }, Failed { error: CoreError } }
+pub struct LoginStatus { pub service: LoginService, pub state: LoginState }     pub enum LoginState { Off, Waiting { url: Private }, On { name: String }, Failed { error: CoreError } }
 pub struct SoundSlice { pub eq_profiles: Vec<EqProfile>, pub devices: Vec<DeviceProfile>, pub active_eq: Option<EqProfileId> }
 pub struct EqProfile { pub id: EqProfileId, pub name: String, pub origin: EqOrigin, pub curve: EqCurve }     pub enum EqOrigin { Builtin, Headphones, Imported, User }
 pub struct DeviceProfile { pub device: String, pub name: String, pub eq: Option<EqProfileId>, pub gain_mode: Option<GainMode>, pub quality: Option<Quality>, pub volume: Option<f32> }
 pub struct SystemSlice { pub network: Network, pub battery: Option<Battery>, pub version: String, pub warnings: Vec<SystemWarning> }
 pub enum SystemWarning { SecretsInFile /* no keychain */, StorageMayBeCleared /* the browser gave no lasting storage */, PartFailed { name: String } /* a module broke; restarting the app helps */, DatabaseRestored { from: UnixMs }, DatabaseRebuilt }
-pub struct ConnectSlice { pub relay: LinkState, pub devices: Vec<PeerDevice>, pub controlling: Option<String>, pub pair_link: Option<String>, pub room: Option<RoomState> }     pub enum LinkState { Off, Connecting, Online, Failed { error: CoreError } }
+pub struct ConnectSlice { pub relay: LinkState, pub devices: Vec<PeerDevice>, pub controlling: Option<String>, pub pair_link: Option<Private>, pub room: Option<RoomState> }     pub enum LinkState { Off, Connecting, Online, Failed { error: CoreError } }
 pub struct PeerDevice { pub id: String, pub name: String, pub kind: DeviceKind, pub online: bool, pub playing: Option<String> }     pub enum DeviceKind { Desktop, Phone, Tablet, Browser }
-pub struct RoomState { pub name: String, pub link: String, pub people: Vec<Person>, pub guests_can_add: bool, pub share_audio: bool }     pub struct Person { pub id: String, pub name: String, pub host: bool, pub me: bool }
+pub struct RoomState { pub name: String, pub link: Private, pub people: Vec<Person>, pub guests_can_add: bool, pub share_audio: bool }     pub struct Person { pub id: String, pub name: String, pub host: bool, pub me: bool }
 ```
 
-- Position: `now = position_ms + (mono_now - at_mono_ms) × speed` while `Playing`. The slice changes 4 times a second at most. A new speed comes with a new `position_ms` and `at_mono_ms`, so the shown time never jumps.
+- Position: `PlaybackSlice::position_at(mono_now)`, that is `position_ms + (mono_now - at_mono_ms) × speed` while `Playing`, and never past the end. The slice changes 4 times a second at most. A new speed comes with a new `position_ms` and `at_mono_ms`, so the shown time never jumps.
 - After letting go of the seek bar, a screen keeps showing the chosen time until `seek_at_mono_ms` has reached its own number, or `play` changes. A slice that was still on its way cannot pull the bar back. Everybody's numbers come from the same clock, so this also holds for two windows.
 - A slice is published only when its value changed (`PartialEq`).
 
@@ -129,7 +129,7 @@ pub struct RoomState { pub name: String, pub link: String, pub people: Vec<Perso
 ```rust
 pub enum Query { Tracks { filter: TrackFilter, sort: TrackSort, offset: u32, limit: u32 }, Albums { filter: AlbumFilter, sort: AlbumSort, offset: u32, limit: u32 }, Artists { offset: u32, limit: u32 },
     Album { id: AlbumId }, Artist { id: ArtistId }, Playlists, PlaylistItems { id: PlaylistId, offset: u32, limit: u32 }, Folder { source: SourceId, path: String, offset: u32, limit: u32 },
-    Search { text: String, limit: u32 }, SearchSource { source: SourceId, text: String, limit: u32 }, Queue { queue: Option<QueueId> /* None: the active one */, offset: u32, limit: u32 }, Recent { kind: RecentKind, limit: u32 }, Bookmarks { track: Option<TrackId> }, Stats { range: StatsRange }, Cover { id: CoverId, px: u32 }, RemoteCover { source: SourceId, key: String, px: u32 }, TracksByIds { ids: Vec<TrackId> },
+    Search { text: String, limit: u32 }, SearchSource { source: SourceId, text: String, limit: u32 }, Queue { queue: Option<QueueId> /* None: the active one */, offset: u32, limit: u32 }, Recent { what: RecentKind, limit: u32 }, Bookmarks { track: Option<TrackId> }, Stats { range: StatsRange }, Cover { id: CoverId, px: u32 }, RemoteCover { source: SourceId, key: String, px: u32 }, TracksByIds { ids: Vec<TrackId> },
     Mixes, Headphones { text: String, limit: u32 }, ArtPreview { link: String }, ExportPack { preset: PresetId }, WidgetCatalog, WidgetManifest { id: WidgetId }, Canvas { track: TrackId }, Blob { path: String } }
 ```
 
@@ -158,7 +158,7 @@ pub enum Query { Tracks { filter: TrackFilter, sort: TrackSort, offset: u32, lim
 | `scrobble.listenbrainz` / `scrobble.lastfm` | bool | false |
 | `art.zerochan_user` | string | empty |
 | `home.show_on_start` | bool | true |
-| `connect.relay` / `connect.device_name` | string | empty / the computer's name |
+| `connect.relay` / `connect.device_name` | string | empty: no relay / empty: the name the system has |
 | `discord.presence` | bool | false |
 | `desktop.close_action` | `Ask`, `Tray`, `Quit` | `Ask` |
 | `app.language` | language tag, empty = system | empty |

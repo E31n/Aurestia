@@ -166,7 +166,7 @@ pub enum Block { Column { gap: f32, align: Align, justify: Justify, children: Ve
 pub enum TextValue { Fixed(String), Live(Live) }     pub enum NumberValue { Fixed(f32), Live(Live) }
 pub enum Live { Position, Left, Progress, Volume, Level, Beat, Clock, Sleep }
 pub enum Bind { Volume, Position, Speed, Pitch, Crossfade, Shuffle, Repeat, Liked, Muted, Eq, Autoplay, Ambient { sound: String } }
-pub enum Color { Token(String), Hex(String) }        pub enum TextRole { Display, Title, Body, Label, Mono, Numeral }
+pub enum Color { Token(String), Fixed(Rgba) }        pub enum TextRole { Display, Title, Body, Label, Mono, Numeral }
 pub enum Align { Start, Center, End, Stretch }       pub enum Justify { Start, Center, End, Between }     pub enum TextAlign { Start, Center, End }
 pub enum Enter { None, Fade, Slide, Type }           pub enum ChartStyle { Bars, Line, Heat }             pub enum ButtonLook { Filled, Soft, Plain }
 ```
@@ -185,7 +185,7 @@ pub enum WidgetKind { Blocks, Script }     pub enum WidgetOrigin { Builtin, Inst
 pub struct WidgetInfo { pub id: WidgetId, pub name: String, pub version: String, pub author: String, pub kind: WidgetKind, pub origin: WidgetOrigin, pub grants: Vec<Permission>, pub min: Size, pub default: Size, pub max: Size,
                         pub settings: Vec<SettingField>, pub emblem: Option<Emblem>, pub state: WidgetState }
 pub enum WidgetState { Ready, Suspended { reason: String }, Broken { reason: String } }
-pub struct WidgetReview { pub id: String, pub info: WidgetInfo, pub wants: Vec<Permission>, pub added_since_last: Vec<Permission>, pub art_hosts: Vec<String> }
+pub struct WidgetReview { pub id: String, pub info: WidgetInfo, pub wants: Vec<Permission>, pub added_since_last: Vec<Permission>, pub art_hosts: Vec<String>, pub problems: Vec<Problem> /* what this app could not read in it */ }
 pub struct SettingField { pub key: String, pub label: String, pub kind: FieldKind, pub default: serde_json::Value }
 pub enum FieldKind { Text { max: u16 }, Number { min: f64, max: f64, step: f64 }, Toggle, Choice { options: Vec<String> }, Color, Icon, Picture, Font, Playlist, Album, Artist, Source, Mix, Page, Action }
 pub struct WidgetCatalog { pub data: Vec<DataEntry>, pub actions: Vec<ActionEntry> }        // fills the pickers of the builder
