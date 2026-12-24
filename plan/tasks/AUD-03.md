@@ -41,9 +41,14 @@ All with `NullSink`:
 
 ## Build
 
-- One decode thread fills a ring buffer of 2 s for the current track and holds 5 s of the next one.
+- Two halves with one short lock between them. A **control task** of the runtime takes the commands from a queue, opens, seeks and decodes ahead (2 s of the current song, 5 s of the next one), and sends every event. The sink's **`render`** only takes what is decoded, runs it through the nodes and writes down which frames of which song it gave. So nothing in here needs a thread of its own, it runs the same on `FakeRuntime`, on a computer and in the browser's worker, and a slow disk never holds up the sound.
+- `render` never decodes, opens or waits. Without decoded frames it leaves silence and the control task sends `Waiting`.
 - The chain runs after joining the tracks, so effects never see a gap.
-- `Position` counts frames that reached the device, minus its latency.
+- What is heard now is what was given minus `ahead` at the last call, moved on by the clock. `Position`, `Advanced`, `Ended` and `heard_ms` go by that, never by what was given.
+- After a seek, a skip, a new `load` or an output that changed its format, the next block says `Place::Now`. A pause goes back to the place that is heard now, gives the 30 ms after it with a fade as `Now`, then silence; `play` goes on from exactly there.
+- Mono and stereo files, any device: a mono device gets the mean, more than two channels get the first two, the rest is silent. The stream runs at the rate of the file when nothing else plays (`Sink::prefer`), otherwise the pipeline resamples into it.
+- `Lost` with the device that plays: pause and `OutputLost`. Every change: `OutputsChanged`. `play` starts the sink again on the wished device, or on the default one when that is not there.
+- After 10 s of pause the sink is stopped, so that the PC can sleep and other programs get the device.
 - `SilenceGate` and `Stretcher` give more or fewer frames than they take (`Moved`); the pipeline works with that from the start, although the stubs return what they got. The tests use a stand-in that halves and one that doubles.
 - Call the stubbed nodes (`Stretcher`, `XfadeMixer`, `SilenceGate`, `AmbientMixer`) and `ShortSounds` where they belong, so later tasks never edit this folder. The stub of `ShortSounds` is silence.
 - When nothing follows, `finish` of both length nodes gets the last frames out.
