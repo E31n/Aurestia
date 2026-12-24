@@ -4,9 +4,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-FORBIDDEN = ("push", "pull_request", "schedule")
 ON_LINE = re.compile(r"""^["']?on["']?\s*:\s*(.*)$""")
-KEY_LINE = re.compile(r"^([A-Za-z0-9_-]+)\s*:")
+KEY_LINE = re.compile(r"""^["']?([A-Za-z0-9_-]+)["']?\s*:""")
 
 
 def _strip_comment(line: str) -> str:
@@ -61,9 +60,12 @@ def workflow_triggers(text: str) -> set[str]:
             for indent, content in entries:
                 if indent != base:
                     continue
-                key = KEY_LINE.match(content)
-                if key:
-                    triggers.add(key.group(1))
+                if content.startswith("- "):
+                    triggers.add(content[2:].strip().strip("'\""))
+                else:
+                    key = KEY_LINE.match(content)
+                    if key:
+                        triggers.add(key.group(1))
         return triggers
     return triggers
 
@@ -86,7 +88,6 @@ def check_workflows(root: Path) -> list[str]:
             continue
         if "workflow_dispatch" not in triggers:
             problems.append(f"{rel}: missing workflow_dispatch trigger")
-        for name in FORBIDDEN:
-            if name in triggers:
-                problems.append(f"{rel}: automatic trigger '{name}' is not allowed")
+        for name in sorted(triggers - {"workflow_dispatch"}):
+            problems.append(f"{rel}: automatic trigger '{name}' is not allowed")
     return problems

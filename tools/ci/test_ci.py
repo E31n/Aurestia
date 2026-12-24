@@ -124,6 +124,22 @@ class Checks(unittest.TestCase):
             for trigger in ("push", "pull_request", "schedule"):
                 self.assertTrue(any(trigger in problem for problem in problems), trigger)
 
+    def test_only_manual_dispatch_is_allowed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / ".github" / "workflows"
+            folder.mkdir(parents=True)
+            path = folder / "events.yml"
+            for event, text in (
+                ("issues", "on: [workflow_dispatch, issues]"),
+                ("release", "on:\n  - workflow_dispatch\n  - release\n"),
+                ("workflow_run", "on:\n  workflow_dispatch:\n  'workflow_run':\n"),
+            ):
+                with self.subTest(event=event):
+                    path.write_text(text, encoding="utf-8")
+                    errors = workflows.check_workflows(Path(tmp))
+                    self.assertEqual(len(errors), 1)
+                    self.assertIn(event, errors[0])
+
     test_layer_violation_fails = layer_violation_fails
     test_changed_dependents = changed_dependents
     test_docs_only_is_quick = docs_only_is_quick
