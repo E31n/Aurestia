@@ -11,7 +11,8 @@ use super::stored::load;
 use super::twice::twice;
 use super::unite::{copy_track, move_version, unite};
 
-pub(super) fn renew_source_tracks(tx: &Transaction<'_>, source_id: i64) -> rusqlite::Result<()> {
+/// Shows the songs of a source anew, after it was switched or its priority changed.
+pub(crate) fn renew_source_tracks(tx: &Transaction<'_>, source_id: i64) -> rusqlite::Result<()> {
     let tracks: Vec<i64> = {
         let mut stmt = tx.prepare_cached("SELECT DISTINCT track_id FROM track_versions WHERE source_id = ?1")?;
         stmt.query_map([source_id], |row| row.get(0))?
