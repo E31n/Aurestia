@@ -145,7 +145,7 @@ async fn readers_do_not_block_on_writer() {
         assert!(!writer_done.load(Ordering::SeqCst), "readers waited for the writer");
         let _ = release_tx.send(());
     };
-    let (written, ()) = tokio::join!(writer, readers);
+    let (written, _) = tokio::join!(writer, readers);
     written.unwrap();
 }
 
