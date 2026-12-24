@@ -2,7 +2,6 @@
 
 mod consumer;
 mod devices;
-mod hash;
 mod null;
 mod producer;
 mod resample;

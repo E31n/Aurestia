@@ -9,7 +9,7 @@ use cpal::traits::StreamTrait;
 
 use super::consumer::AtomicStats;
 use super::cpal_stream::{
-    FAULT_CHANGED, FAULT_LOST, FAULT_ROUTE, OpenedStream, map_cpal_error, open_output_stream, prefill,
+    FAULT_LOST, FAULT_ROUTE, OpenedStream, map_cpal_error, open_output_stream, prefill,
 };
 use super::producer::Producer;
 use super::ring::Ring;
@@ -165,7 +165,7 @@ impl Supervisor {
             }
             #[cfg(not(windows))]
             {
-                if !route_fault && bits & FAULT_CHANGED != 0 {
+                if !route_fault && bits & super::cpal_stream::FAULT_CHANGED != 0 {
                     super::devices::publish_change(super::devices::DeviceChange::Changed);
                 }
             }

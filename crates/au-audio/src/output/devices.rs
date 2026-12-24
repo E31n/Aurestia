@@ -3,12 +3,12 @@
 use std::sync::LazyLock;
 
 use au_contracts::audio::{OutputDevice, OutputKind};
+use sha2::{Digest, Sha256};
 use tokio::sync::broadcast;
 
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 use cpal::traits::{DeviceTrait, HostTrait};
 
-use super::hash::sha256;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DeviceChange {
@@ -26,15 +26,9 @@ pub fn device_key(host: &str, device_id: &str) -> String {
     }
     material.push(0);
     material.extend_from_slice(device_id.as_bytes());
-    let digest = sha256(&material);
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut key = String::with_capacity(4 + digest.len() * 2);
-    key.push_str("dev:");
-    for byte in digest {
-        key.push(HEX[(byte >> 4) as usize] as char);
-        key.push(HEX[(byte & 0x0f) as usize] as char);
-    }
-    key
+    let digest = Sha256::digest(&material);
+    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("dev:{hex}")
 }
 
 pub fn device_kind(name: &str) -> OutputKind {
