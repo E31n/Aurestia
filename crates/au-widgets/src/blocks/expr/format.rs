@@ -19,10 +19,10 @@ pub(super) fn apply_filter<'v>(value: Resolved<'v>, filter: &Filter, clock: Cloc
         }
         _ if matches!(&value, Resolved::Missing) => Resolved::Missing,
         Filter::Upper => Resolved::Owned(Value::String(value.display_limited(500).to_uppercase())),
-        Filter::Time => numeric_text(&value, |out, n| push_time(out, n)),
-        Filter::Hours => numeric_text(&value, |out, n| push_hours(out, n)),
+        Filter::Time => numeric_text(&value, push_time),
+        Filter::Hours => numeric_text(&value, push_hours),
         Filter::Number => grouped_filter(&value),
-        Filter::Percent => numeric_text(&value, |out, n| push_percent(out, n)),
+        Filter::Percent => numeric_text(&value, push_percent),
         Filter::Round => rounded_filter(&value),
         Filter::Clock => time_text(&value, |out, ms| push_clock(out, on_the_wall(ms))),
         Filter::Date => time_text(&value, |out, ms| push_date(out, on_the_wall(ms))),
@@ -64,9 +64,9 @@ fn grouped_filter<'v>(value: &Resolved<'v>) -> Resolved<'v> {
                 push_grouped_digits(&mut out, &integer.to_string());
                 Resolved::Owned(Value::String(out))
             }
-            Err(_) => numeric_text(value, |out, n| push_grouped(out, n)),
+            Err(_) => numeric_text(value, push_grouped),
         },
-        _ => numeric_text(value, |out, n| push_grouped(out, n)),
+        _ => numeric_text(value, push_grouped),
     }
 }
 
@@ -79,7 +79,7 @@ fn rounded_filter<'v>(value: &Resolved<'v>) -> Resolved<'v> {
         push_json_number(&mut out, number);
         return Resolved::Owned(Value::String(out));
     }
-    numeric_text(value, |out, n| push_rounded(out, n))
+    numeric_text(value, push_rounded)
 }
 
 fn time_text<'v>(value: &Resolved<'v>, write: impl FnOnce(&mut String, i64)) -> Resolved<'v> {
