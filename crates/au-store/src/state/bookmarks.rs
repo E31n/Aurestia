@@ -80,12 +80,7 @@ impl StateRepo {
     }
 
     /// Changes a bookmark's label and note.
-    pub fn edit_bookmark(
-        &self,
-        id: BookmarkId,
-        label: String,
-        note: String,
-    ) -> BoxFut<'static, Result<(), CoreError>> {
+    pub fn edit_bookmark(&self, id: BookmarkId, label: String, note: String) -> BoxFut<'static, Result<(), CoreError>> {
         Box::pin(async move {
             self.db
                 .write("state.edit_bookmark", move |tx| {

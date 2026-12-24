@@ -35,11 +35,9 @@ impl SettingsRepo {
                 .db
                 .read(move |conn| {
                     let text = conn
-                        .query_row(
-                            "SELECT value_json FROM settings WHERE key = ?1",
-                            [name],
-                            |row| row.get::<_, String>(0),
-                        )
+                        .query_row("SELECT value_json FROM settings WHERE key = ?1", [name], |row| {
+                            row.get::<_, String>(0)
+                        })
                         .optional()?;
                     Ok(text)
                 })
@@ -77,9 +75,7 @@ impl SettingsRepo {
                 .db
                 .read(|conn| {
                     let mut stmt = conn.prepare("SELECT key, value_json FROM settings ORDER BY key")?;
-                    let rows = stmt.query_map([], |row| {
-                        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-                    })?;
+                    let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
                     let mut all = Vec::new();
                     for row in rows {
                         all.push(row?);

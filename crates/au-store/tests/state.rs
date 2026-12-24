@@ -79,10 +79,7 @@ struct Seeded {
 }
 
 async fn seed(db: &Db, source_names: &[&str], tracks: Vec<SeedTrack>) -> Seeded {
-    let source_names: Vec<String> = source_names
-        .iter()
-        .map(|name| (*name).to_owned())
-        .collect();
+    let source_names: Vec<String> = source_names.iter().map(|name| (*name).to_owned()).collect();
     db.write("test.seed", move |tx| {
         let mut sources = Vec::new();
         for name in &source_names {
@@ -261,9 +258,7 @@ async fn outbox_entry(db: &Db, source: SourceId, item: &str, field: StateField) 
     let rows: Vec<(i64, String)> = db
         .read(move |conn| {
             let mut stmt = conn.prepare("SELECT id, payload_json FROM outbox WHERE source_id = ?1 ORDER BY id")?;
-            let rows = stmt.query_map([source.0], |row| {
-                Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
-            })?;
+            let rows = stmt.query_map([source.0], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?;
             let mut all = Vec::new();
             for row in rows {
                 all.push(row?);
@@ -342,12 +337,7 @@ async fn play_counts_after_threshold() {
 #[tokio::test]
 async fn history_is_newest_first_and_paged() {
     let db = memory_db().await;
-    let seeded = seed(
-        &db,
-        &["Server"],
-        vec![SeedTrack::new("Song", 200_000, 0, "song")],
-    )
-    .await;
+    let seeded = seed(&db, &["Server"], vec![SeedTrack::new("Song", 200_000, 0, "song")]).await;
     let track = seeded.tracks[0];
     let repo = StateRepo::new(db.clone());
     for (started_at, played_ms, completed, device) in [
@@ -396,19 +386,10 @@ async fn history_is_newest_first_and_paged() {
 async fn change_and_entries_are_one() {
     let db = memory_db().await;
     let mut specs: Vec<SeedTrack> = (0..200)
-        .map(|index| {
-            SeedTrack::new(
-                format!("Song {index}"),
-                180_000,
-                0,
-                format!("item-{index}"),
-            )
-        })
+        .map(|index| SeedTrack::new(format!("Song {index}"), 180_000, 0, format!("item-{index}")))
         .collect();
     specs.push(SeedTrack::new("Extra", 180_000, 0, "extra"));
-    specs.push(
-        SeedTrack::new("Duo", 180_000, 0, "duo-a").with_versions(&[(0, "duo-a"), (1, "duo-b")]),
-    );
+    specs.push(SeedTrack::new("Duo", 180_000, 0, "duo-a").with_versions(&[(0, "duo-a"), (1, "duo-b")]));
     let seeded = seed(&db, &["A", "B"], specs).await;
     let repo = StateRepo::new(db.clone());
     let source_a = seeded.sources[0];
@@ -440,10 +421,7 @@ async fn change_and_entries_are_one() {
         item: "extra".to_owned(),
         field: liked,
     };
-    let err = repo
-        .set_state(targets.clone(), liked, bad, 10)
-        .await
-        .unwrap_err();
+    let err = repo.set_state(targets.clone(), liked, bad, 10).await.unwrap_err();
     assert_eq!(err.code, ErrorCode::Conflict);
     for &track in &targets {
         let state = track_state(&db, track).await;
@@ -461,9 +439,7 @@ async fn change_and_entries_are_one() {
     assert_eq!(outbox_count(&db).await, 0);
 
     let out = make_out(&targets);
-    repo.set_state(targets.clone(), liked, out.clone(), 100)
-        .await
-        .unwrap();
+    repo.set_state(targets.clone(), liked, out.clone(), 100).await.unwrap();
     for &track in &targets {
         let state = track_state(&db, track).await;
         assert!(state.0);
@@ -647,12 +623,7 @@ async fn change_and_entries_are_one() {
 #[tokio::test]
 async fn late_plays_are_harmless() {
     let db = memory_db().await;
-    let seeded = seed(
-        &db,
-        &["Server"],
-        vec![SeedTrack::new("Gone", 100_000, 0, "gone")],
-    )
-    .await;
+    let seeded = seed(&db, &["Server"], vec![SeedTrack::new("Gone", 100_000, 0, "gone")]).await;
     let track = seeded.tracks[0];
     db.write("test.delete", move |tx| {
         tx.execute("DELETE FROM tracks WHERE id = ?1", [track.0])?;
@@ -688,12 +659,7 @@ async fn late_plays_are_harmless() {
 #[tokio::test]
 async fn streak_uses_local_days() {
     let db = memory_db().await;
-    let seeded = seed(
-        &db,
-        &["Server"],
-        vec![SeedTrack::new("Night", 200_000, 0, "night")],
-    )
-    .await;
+    let seeded = seed(&db, &["Server"], vec![SeedTrack::new("Night", 200_000, 0, "night")]).await;
     let repo = StateRepo::new(db.clone());
     let day = 20_000i64;
     let offset_min = 120i32;
@@ -713,10 +679,7 @@ async fn streak_uses_local_days() {
         .await
         .unwrap();
     }
-    let report = repo
-        .stats(StatsRange::All, now, move |_| offset_min)
-        .await
-        .unwrap();
+    let report = repo.stats(StatsRange::All, now, move |_| offset_min).await.unwrap();
     assert_eq!(report.plays, 2);
     assert_eq!(report.streak_days, 2, "23:50 and 00:10 are two local days");
     assert_eq!(report.by_hour[23], 200_000);
@@ -769,10 +732,7 @@ async fn to_compare_shows_values_base_and_waiting() {
     assert_eq!(row.base_at, None);
     assert!(!row.waiting);
 
-    let rows = repo
-        .to_compare(seeded.sources[1], vec!["b1".to_owned()])
-        .await
-        .unwrap();
+    let rows = repo.to_compare(seeded.sources[1], vec!["b1".to_owned()]).await.unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].kind, StateKind::Rating);
     assert_eq!(rows[0].app, StateField::Rating { stars: None });
@@ -795,21 +755,19 @@ async fn to_compare_shows_values_base_and_waiting() {
     )
     .await
     .unwrap();
-    let rows = repo
-        .to_compare(seeded.sources[1], vec!["b1".to_owned()])
-        .await
-        .unwrap();
+    let rows = repo.to_compare(seeded.sources[1], vec!["b1".to_owned()]).await.unwrap();
     assert_eq!(rows[0].app, stars);
     assert!(rows[0].waiting);
     let rows = outbox_rows(&db).await;
     assert_eq!(rows.len(), 1);
     let payload: Outgoing = serde_json::from_str(&rows[0].4).unwrap();
     assert_eq!(payload.field, stars);
-    assert!(repo
-        .to_compare(seeded.sources[0], vec!["missing".to_owned()])
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        repo.to_compare(seeded.sources[0], vec!["missing".to_owned()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -837,48 +795,20 @@ async fn bookmarks_are_listed_edited_and_removed() {
         .await
         .unwrap();
     let second = repo
-        .add_bookmark(
-            seeded.tracks[0],
-            4_000,
-            None,
-            "Place".to_owned(),
-            String::new(),
-            60,
-        )
+        .add_bookmark(seeded.tracks[0], 4_000, None, "Place".to_owned(), String::new(), 60)
         .await
         .unwrap();
     let other = repo
-        .add_bookmark(
-            seeded.tracks[1],
-            500,
-            Some(800),
-            "Intro".to_owned(),
-            String::new(),
-            70,
-        )
+        .add_bookmark(seeded.tracks[1], 500, Some(800), "Intro".to_owned(), String::new(), 70)
         .await
         .unwrap();
     let err = repo
-        .add_bookmark(
-            seeded.tracks[0],
-            1_000,
-            Some(1_000),
-            "Bad".to_owned(),
-            String::new(),
-            0,
-        )
+        .add_bookmark(seeded.tracks[0], 1_000, Some(1_000), "Bad".to_owned(), String::new(), 0)
         .await
         .unwrap_err();
     assert_eq!(err.code, ErrorCode::InvalidInput);
     let err = repo
-        .add_bookmark(
-            TrackId(999_999),
-            0,
-            None,
-            "Gone".to_owned(),
-            String::new(),
-            0,
-        )
+        .add_bookmark(TrackId(999_999), 0, None, "Gone".to_owned(), String::new(), 0)
         .await
         .unwrap_err();
     assert_eq!(err.code, ErrorCode::NotFound);
@@ -1003,7 +933,11 @@ async fn settings_reject_bad_values() {
 
     let err = repo.set(autoplay.clone(), json!("yes")).await.unwrap_err();
     assert_eq!(err.code, ErrorCode::InvalidInput);
-    assert_eq!(repo.get(autoplay.clone()).await.unwrap(), json!(true), "the old value stays");
+    assert_eq!(
+        repo.get(autoplay.clone()).await.unwrap(),
+        json!(true),
+        "the old value stays"
+    );
     let raw: String = db
         .read(|conn| {
             conn.query_row(
@@ -1087,10 +1021,7 @@ async fn settings_reject_bad_values() {
         ErrorCode::InvalidInput
     );
     assert_eq!(
-        repo.set(SettingKey::ThemeContrast, json!(101))
-            .await
-            .unwrap_err()
-            .code,
+        repo.set(SettingKey::ThemeContrast, json!(101)).await.unwrap_err().code,
         ErrorCode::InvalidInput
     );
 }
@@ -1176,10 +1107,7 @@ async fn presets_keep_one_active() {
         .await
         .unwrap();
     let presets = repo.presets().await.unwrap();
-    let builtin_summary = presets
-        .iter()
-        .find(|preset| preset.id == builtin)
-        .unwrap();
+    let builtin_summary = presets.iter().find(|preset| preset.id == builtin).unwrap();
     assert!(builtin_summary.builtin);
     assert!(!builtin_summary.active, "an existing active preset stays");
     let again = repo
@@ -1204,12 +1132,13 @@ async fn presets_keep_one_active() {
     );
 
     repo.rename_preset(builtin, "Signal 2".to_owned()).await.unwrap();
-    assert!(repo
-        .presets()
-        .await
-        .unwrap()
-        .iter()
-        .any(|preset| preset.id == builtin && preset.name == "Signal 2"));
+    assert!(
+        repo.presets()
+            .await
+            .unwrap()
+            .iter()
+            .any(|preset| preset.id == builtin && preset.name == "Signal 2")
+    );
     assert_eq!(
         repo.activate_preset(PresetId(999_999)).await.unwrap_err().code,
         ErrorCode::NotFound
@@ -1230,16 +1159,10 @@ async fn presets_keep_one_active() {
         ErrorCode::NotFound
     );
     assert_eq!(
-        repo.save_preset(
-            Some(PresetId(999_999)),
-            "x".to_owned(),
-            HomeDoc::default(),
-            None,
-            0
-        )
-        .await
-        .unwrap_err()
-        .code,
+        repo.save_preset(Some(PresetId(999_999)), "x".to_owned(), HomeDoc::default(), None, 0)
+            .await
+            .unwrap_err()
+            .code,
         ErrorCode::NotFound
     );
 }
@@ -1286,14 +1209,9 @@ async fn eq_and_device_profiles_are_remembered() {
             },
         ]
     );
-    repo.save_eq_profile(
-        Some(imported),
-        "Bass 2".to_owned(),
-        EqOrigin::Imported,
-        flat.clone(),
-    )
-    .await
-    .unwrap();
+    repo.save_eq_profile(Some(imported), "Bass 2".to_owned(), EqOrigin::Imported, flat.clone())
+        .await
+        .unwrap();
     let profiles = repo.eq_profiles().await.unwrap();
     assert_eq!(profiles[1].name, "Bass 2");
     assert_eq!(profiles[1].curve, flat);
@@ -1348,10 +1266,7 @@ async fn eq_and_device_profiles_are_remembered() {
     repo.delete_device_profile("headset".to_owned()).await.unwrap();
     assert!(repo.device_profiles().await.unwrap().is_empty());
     assert_eq!(
-        repo.delete_device_profile("headset".to_owned())
-            .await
-            .unwrap_err()
-            .code,
+        repo.delete_device_profile("headset".to_owned()).await.unwrap_err().code,
         ErrorCode::NotFound
     );
 }
@@ -1402,10 +1317,7 @@ async fn widgets_and_their_data_are_remembered() {
         Some("4")
     );
     repo.widget_kv_remove(id.clone(), "count".to_owned()).await.unwrap();
-    assert_eq!(
-        repo.widget_kv_get(id.clone(), "count".to_owned()).await.unwrap(),
-        None
-    );
+    assert_eq!(repo.widget_kv_get(id.clone(), "count".to_owned()).await.unwrap(), None);
     repo.widget_kv_set(id.clone(), "keep".to_owned(), "yes".to_owned())
         .await
         .unwrap();

@@ -66,12 +66,7 @@ impl StateRepo {
     /// Week, Month and Year cover 7, 30 and 365 local days ending with today. `by_day` lists the days that had plays,
     /// `by_hour` always has 24 numbers, and each top list has at most 10 entries. The streak counts back from today or
     /// yesterday over days with a counted play.
-    pub fn stats<F>(
-        &self,
-        range: StatsRange,
-        now: UnixMs,
-        offset: F,
-    ) -> BoxFut<'static, Result<StatsReport, CoreError>>
+    pub fn stats<F>(&self, range: StatsRange, now: UnixMs, offset: F) -> BoxFut<'static, Result<StatsReport, CoreError>>
     where
         F: Fn(UnixMs) -> i32 + MaybeSend + 'static,
     {
@@ -130,12 +125,7 @@ impl StateRepo {
     }
 }
 
-fn build_report<F: Fn(UnixMs) -> i32>(
-    raw: RawStats,
-    range: StatsRange,
-    now: UnixMs,
-    offset: &F,
-) -> StatsReport {
+fn build_report<F: Fn(UnixMs) -> i32>(raw: RawStats, range: StatsRange, now: UnixMs, offset: &F) -> StatsReport {
     let today = local_day(now, offset);
     let bounds = range_days(range, today);
 

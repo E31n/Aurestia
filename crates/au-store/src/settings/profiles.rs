@@ -17,8 +17,7 @@ impl SettingsRepo {
             let rows: Vec<(i64, String, String, String)> = self
                 .db
                 .read(|conn| {
-                    let mut stmt =
-                        conn.prepare("SELECT id, name, origin, curve_json FROM eq_profiles ORDER BY id")?;
+                    let mut stmt = conn.prepare("SELECT id, name, origin, curve_json FROM eq_profiles ORDER BY id")?;
                     let rows = stmt.query_map([], |row| {
                         Ok((
                             row.get::<_, i64>(0)?,
@@ -154,11 +153,7 @@ impl SettingsRepo {
     }
 
     /// Remembers what one output should sound like.
-    pub fn save_device_profile(
-        &self,
-        profile: DeviceProfile,
-        at: UnixMs,
-    ) -> BoxFut<'static, Result<(), CoreError>> {
+    pub fn save_device_profile(&self, profile: DeviceProfile, at: UnixMs) -> BoxFut<'static, Result<(), CoreError>> {
         Box::pin(async move {
             let DeviceProfile {
                 device,

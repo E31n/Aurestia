@@ -116,11 +116,7 @@ impl SettingsRepo {
     }
 
     /// Replaces the grants of one installed widget.
-    pub fn set_widget_grants(
-        &self,
-        id: WidgetId,
-        grants: Vec<Permission>,
-    ) -> BoxFut<'static, Result<(), CoreError>> {
+    pub fn set_widget_grants(&self, id: WidgetId, grants: Vec<Permission>) -> BoxFut<'static, Result<(), CoreError>> {
         Box::pin(async move {
             let grants_json = serde_json::to_string(&grants)
                 .map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
@@ -144,11 +140,7 @@ impl SettingsRepo {
     }
 
     /// One value a widget script kept.
-    pub fn widget_kv_get(
-        &self,
-        id: WidgetId,
-        key: String,
-    ) -> BoxFut<'static, Result<Option<String>, CoreError>> {
+    pub fn widget_kv_get(&self, id: WidgetId, key: String) -> BoxFut<'static, Result<Option<String>, CoreError>> {
         Box::pin(async move {
             self.db
                 .read(move |conn| {
@@ -166,21 +158,12 @@ impl SettingsRepo {
     }
 
     /// Keeps one value for a widget script.
-    pub fn widget_kv_set(
-        &self,
-        id: WidgetId,
-        key: String,
-        value: String,
-    ) -> BoxFut<'static, Result<(), CoreError>> {
+    pub fn widget_kv_set(&self, id: WidgetId, key: String, value: String) -> BoxFut<'static, Result<(), CoreError>> {
         Box::pin(async move {
             self.db
                 .write("settings.widget_kv_set", move |tx| {
                     let exists: Option<i64> = tx
-                        .query_row(
-                            "SELECT 1 FROM widgets WHERE id = ?1",
-                            params![id.0],
-                            |row| row.get(0),
-                        )
+                        .query_row("SELECT 1 FROM widgets WHERE id = ?1", params![id.0], |row| row.get(0))
                         .optional()?;
                     if exists.is_none() {
                         let id = id.0;

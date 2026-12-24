@@ -50,9 +50,7 @@ impl StateRepo {
                         let Some((track, source, item)) = version_row(tx, entry.out.version)? else {
                             return Ok(Err(conflict()));
                         };
-                        if !targets.contains(&TrackId(track))
-                            || source != entry.out.source.0
-                            || item != entry.out.item
+                        if !targets.contains(&TrackId(track)) || source != entry.out.source.0 || item != entry.out.item
                         {
                             return Ok(Err(conflict()));
                         }
@@ -268,8 +266,8 @@ fn prepare_out(out: Vec<Outgoing>, expected: StateField) -> Result<Vec<PreparedO
         if state_kind(entry.field)? != expected_kind || entry.field != expected {
             return Err(invalid("an outbox entry carries another value"));
         }
-        let payload_json = serde_json::to_string(&entry)
-            .map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
+        let payload_json =
+            serde_json::to_string(&entry).map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
         let dedupe_key = dedupe_key(entry.source, &entry.item, expected_kind);
         prepared.push(PreparedOutgoing {
             out: entry,

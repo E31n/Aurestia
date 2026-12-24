@@ -97,9 +97,7 @@ fn decode_state(kind: StateKind, value: i64) -> StateField {
     match kind {
         StateKind::Liked => StateField::Liked { on: value != 0 },
         StateKind::Rating => StateField::Rating {
-            stars: u8::try_from(value)
-                .ok()
-                .filter(|stars| (1..=5).contains(stars)),
+            stars: u8::try_from(value).ok().filter(|stars| (1..=5).contains(stars)),
         },
     }
 }

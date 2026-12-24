@@ -48,11 +48,9 @@ impl SettingsRepo {
                 .db
                 .read(move |conn| {
                     let text = conn
-                        .query_row(
-                            "SELECT doc_json FROM home_presets WHERE id = ?1",
-                            [id.0],
-                            |row| row.get::<_, String>(0),
-                        )
+                        .query_row("SELECT doc_json FROM home_presets WHERE id = ?1", [id.0], |row| {
+                            row.get::<_, String>(0)
+                        })
                         .optional()?;
                     Ok(text)
                 })
@@ -79,8 +77,8 @@ impl SettingsRepo {
         at: UnixMs,
     ) -> BoxFut<'static, Result<PresetId, CoreError>> {
         Box::pin(async move {
-            let doc_json = serde_json::to_string(&doc)
-                .map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
+            let doc_json =
+                serde_json::to_string(&doc).map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
             self.db
                 .write("settings.save_preset", move |tx| {
                     if let Some(preset_id) = id {
@@ -152,11 +150,7 @@ impl SettingsRepo {
             self.db
                 .write("settings.activate_preset", move |tx| {
                     let exists: Option<i64> = tx
-                        .query_row(
-                            "SELECT 1 FROM home_presets WHERE id = ?1",
-                            [id.0],
-                            |row| row.get(0),
-                        )
+                        .query_row("SELECT 1 FROM home_presets WHERE id = ?1", [id.0], |row| row.get(0))
                         .optional()?;
                     if exists.is_none() {
                         let id = id.0;
@@ -180,10 +174,7 @@ impl SettingsRepo {
         Box::pin(async move {
             self.db
                 .write("settings.rename_preset", move |tx| {
-                    let changed = tx.execute(
-                        "UPDATE home_presets SET name = ?1 WHERE id = ?2",
-                        params![name, id.0],
-                    )?;
+                    let changed = tx.execute("UPDATE home_presets SET name = ?1 WHERE id = ?2", params![name, id.0])?;
                     if changed == 0 {
                         let id = id.0;
                         return Ok(Err(CoreError::new(
@@ -203,11 +194,9 @@ impl SettingsRepo {
             self.db
                 .write("settings.delete_preset", move |tx| {
                     let active: Option<i64> = tx
-                        .query_row(
-                            "SELECT active FROM home_presets WHERE id = ?1",
-                            [id.0],
-                            |row| row.get(0),
-                        )
+                        .query_row("SELECT active FROM home_presets WHERE id = ?1", [id.0], |row| {
+                            row.get(0)
+                        })
                         .optional()?;
                     let Some(active) = active else {
                         let id = id.0;
