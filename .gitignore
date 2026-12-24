@@ -1,4 +1,15 @@
-.tri/.local/
+# Build output
+target/
+spikes/*/target/
+android/**/build/
 __pycache__/
-.omp/
-.playwright-mcp/
+
+# Locks and records of this machine
+.tri/.local/
+
+# Personal
+.env
+.env.*
+*.keystore
+*.jks
+local.properties

@@ -8,6 +8,7 @@ Applies to every task. Read this, then your task card, then the docs it lists.
 - Touch only the card's `resources`. `tri validate` rejects anything else, including `Cargo.lock`.
 - Write the listed tests first and watch them fail. Then implement.
 - Never push, rebase, force, reset, or edit another worktree. Never run `tri` yourself unless you coordinate.
+- Delete only what you made yourself, by its full name, after looking inside. Others work on this PC at the same time. Temporary files go into a folder nobody else can have, `../au-tmp/<card>-<random>/`, never on C:. Remove that folder at the end, never `au-tmp`.
 - No `todo!`, `unimplemented!`, `unwrap()`/`expect()` outside tests, `#[ignore]`, `allow(dead_code)`, faked success, or weakened asserts.
 - Never commit secrets, real server addresses, copyrighted art, or copyrighted lyrics. Test lyrics and audio are made up.
 

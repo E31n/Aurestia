@@ -19,11 +19,19 @@ For all four agents, the builder too. Review **alone** first: do not look for ot
 
 - `git switch --detach task/<ID>` in your own worktree, then `git diff develop...HEAD`. Run the card's Verify commands.
 - Try to break it. A finding with a failing test or a source line is worth ten guesses. Throwaway tests stay out of the branch.
-- Change nothing on the branch. The builder fixes.
+- Change nothing on the branch. The builder fixes. Your temporary files: as in [COMMON](COMMON.md#rules), in a folder of your own.
 
 ## Report
 
-For each finding: how bad it is (**blocker**, **should fix**, **minor**), `file:line`, which input makes what go wrong, how you know, and what you propose. No findings: say what you tried.
+For each finding: how bad it is, `file:line`, which input makes what go wrong, how you know, and what you propose. No findings: say what you tried.
+
+| | It means | Then |
+|---|---|---|
+| **blocker** | Wrong in normal use, loses or leaks data, or later cards cannot build on it | Fixed before the merge |
+| **should fix** | Wrong in a situation that users of this project, or we ourselves, will really meet | Fixed before the merge |
+| **minor** | Everything else, also an exotic case that can be reproduced | Fixed along the way when it is cheap, else with the next change of that file. It does not hold up the merge |
+
+Weigh a case by how likely somebody meets it and what it costs them, not by how well you can reproduce it. Money, private data and lost music are never minor.
 
 End with what you did not check, and one line: `APPROVED <commit>` or `NOT APPROVED <commit>`.
 
