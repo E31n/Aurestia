@@ -7,7 +7,6 @@ FND-02 adds all of these at once, so later tasks never touch `Cargo.toml` or `Ca
 | Crate | Version | Licence | For |
 |---|---|---|---|
 | `gpui-kit` | =1.1.0 (brings GPUI 0.3.0) | Apache-2.0 | UI |
-| `skrifa` | 0.50.0 | MIT/Apache-2.0 | Glyph outlines for tilted text |
 | `symphonia` | 0.6.1, features `aac aiff alac flac isomp4 mkv mp3 ogg pcm vorbis wav` | MPL-2.0 | Decoding |
 | `opus-pure` 0.2.7 or `opus-decoder` 0.1.1 | SPK-04 picks one | BSD-3-Clause / MIT+Apache-2.0 | Opus |
 | `cpal` | 0.18.2 | Apache-2.0 | Audio output |

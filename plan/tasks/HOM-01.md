@@ -1,6 +1,6 @@
 +++
 id = "HOM-01"
-title = "Lobby geometry"
+title = "Lobby layout"
 milestone = "M3"
 size = "S"
 role = "primary"
@@ -8,48 +8,47 @@ review = "standard"
 gate = "none"
 depends = ["FND-04"]
 resources = [
-  "crates/au-home/src/project/",
-  "crates/au-home/src/solver/",
-  "crates/au-home/tests/geometry.rs",
+  "crates/au-home/src/layout/",
+  "crates/au-home/tests/layout.rs",
   "plan/tools/lobby.py",
-  "plan/contracts/golden/projection.json",
+  "plan/contracts/golden/layout.json",
   "plan/design/lobby-landscape.svg",
   "plan/design/lobby-portrait.svg",
 ]
-requirements = ["R-HOM-01", "R-HOM-07"]
+requirements = ["R-HOM-01"]
 +++
 
-# HOM-01 · Lobby geometry
+# HOM-01 · Lobby layout
 
-**Goal:** The one place that knows where every panel corner is.
+**Goal:** Tiles are in the right place in every window.
 
 **Read:** [06-home](../contracts/06-home.md)
 
 ## Interfaces
 
 ```rust
-pub struct Camera;  impl Camera { pub fn new(w: f32, h: f32, stage: &Stage, pose: Pose) -> Self; pub fn project(&self, g: &SolvedGroup, u: f32, v: f32) -> Point; pub fn unproject(&self, g: &SolvedGroup, p: Point) -> (f32, f32); }
-pub struct Pose { pub x: f32, pub y: f32 }                         // -1..=1 from pointer or gyro
-pub fn solve(layout: &Layout, stage: &Stage, w: f32, h: f32) -> Vec<SolvedGroup>;   // pivot, scale, top
-pub fn hit(groups: &[SolvedGroup], cam: &Camera, p: Point) -> Option<(&str, [f32; 2])>;
+pub fn orientation(w: f32, h: f32) -> LayoutKind;
+pub fn solve(layout: &Layout, kind: LayoutKind, w: f32, h: f32) -> Solved;       // Solved { unit: f32, tiles: Vec<Placed { id, x, y, w, h, block: u16 }> }
+pub fn to_canvas(solved: &Solved, block: u16, x: f32, y: f32) -> [f32; 2];       // window px back to units, for dragging
 ```
 
 ## Tests first
 
-- `matches_golden`: every corner in `plan/contracts/golden/projection.json` within 0.05 px.
-- `unproject_inverts_project` for random groups and points.
-- `pose_never_moves_the_layout`: `solve` does not take a pose.
-- `every_viewport_is_usable`: from 320 × 568 to 5120 × 1440, each panel is at least 44 px high and at least 90 % visible, except where the document asks for bleed.
-- `hit_prefers_the_top_panel`.
+- `matches_golden`: every rectangle in `plan/contracts/golden/layout.json` within 0.01 px.
+- `always_inside`: for random layouts inside the canvas and windows from 320 × 568 to 5120 × 1440, every tile is completely visible.
+- `blocks_keep_their_distances` in every window.
+- `own_pin_leaves_the_block`; `stretch_grows`.
+- `to_canvas_inverts_solve`.
+- `resizing_is_steady`: changing the window by 1 px moves no tile by more than 2 px, except where the orientation changes.
 
 ## Build
 
-- Port `plan/tools/lobby.py` line by line. `f64` inside, `f32` outside.
+- Port the solver from `plan/tools/lobby.py`. `f64` inside, `f32` outside.
 
 ## Verify
 
 ```sh
-cargo test -p au-home --locked --test geometry
+cargo test -p au-home --locked --test layout
 python plan/tools/lobby.py check
 ```
 

@@ -1,154 +1,158 @@
-"""Executable spec for the lobby: solver + projection (contracts/06-home.md).
+"""Reference for the lobby layout: the rules of plan/contracts/06-home.md in runnable form.
 
-  python plan/tools/lobby.py golden   rewrite contracts/golden/projection.json
-  python plan/tools/lobby.py svg      rewrite design/lobby-*.svg wireframes
-  python plan/tools/lobby.py check    fail if either is out of date
+  python plan/tools/lobby.py golden   rewrite plan/contracts/golden/layout.json
+  python plan/tools/lobby.py svg      rewrite the wireframes in plan/design/
+  python plan/tools/lobby.py check    fail when one of them is out of date
 
-The Rust (HOM-01) and Kotlin (AND-08) implementations must reproduce projection.json to 0.05 px.
+The Rust solver (HOM-01) must give the same numbers as layout.json.
 """
 from __future__ import annotations
 
 import json
-import math
 import sys
+from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "contracts" / "golden" / "signal-lobby.json"
-GOLDEN = ROOT / "contracts" / "golden" / "projection.json"
-VIEWPORTS = [("landscape", 1920, 1080), ("landscape", 2560, 1080), ("landscape", 1366, 768),
-             ("landscape", 1280, 960), ("portrait", 412, 915), ("portrait", 800, 1280)]
+GOLDEN = ROOT / "contracts" / "golden" / "layout.json"
+CANVAS = {"landscape": (160, 90), "portrait": (90, 160)}
+GAP = 3.0            # tiles closer than this belong to one block
+VIEWPORTS = [(1920, 1080), (2560, 1080), (1366, 768), (1280, 960), (1000, 700), (412, 915), (360, 640), (820, 1180)]
 
 
-class Camera:
-    def __init__(self, w: float, h: float, stage: dict, pose: tuple[float, float] = (0.0, 0.0)):
-        self.w, self.h = w, h
-        self.unit = min(w, h) / 100
-        self.p = stage["perspective"] * w
-        gain = stage["motion"]["pointer"]
-        self.cx = w / 2 + pose[0] * gain * 1.2 * self.unit
-        self.cy = stage["horizon"] * h + pose[1] * gain * 0.8 * self.unit
-        self.yaw_offset = pose[0] * gain * 3.0
-
-    def project(self, theta: float, px: float, along: float, y: float) -> tuple[float, float]:
-        """`along` = pixels along the tilted plane from the pivot, `y` = unprojected pixels."""
-        s = self.p / (self.p + along * math.sin(theta))
-        return self.cx + (px + along * math.cos(theta) - self.cx) * s, self.cy + (y - self.cy) * s
-
-    def unproject(self, theta: float, px: float, x: float, y: float) -> tuple[float, float]:
-        along = self.p * (x - px) / (self.p * math.cos(theta) - (x - self.cx) * math.sin(theta))
-        s = self.p / (self.p + along * math.sin(theta))
-        return along, self.cy + (y - self.cy) / s
+# ---- solver ------------------------------------------------------------------
+def orientation(w: float, h: float) -> str:
+    return "portrait" if h > w else "landscape"
 
 
-def solve_group(cam: Camera, group: dict) -> dict:
-    """Return pivot x, scale k and top y0 for one group. Solved at rest pose, so parallax never re-lays out."""
-    rest = Camera(cam.w, cam.h, {"perspective": cam.p / cam.w, "horizon": 0, "motion": {"pointer": 0}})
-    theta = math.radians(group["yaw"])
-    width = max(r["rect"][0] + r["rect"][2] for r in group["panels"])
-    height = max(r["rect"][1] + r["rect"][3] for r in group["panels"])
-    if group["anchor"] == "right":
-        target = rest.w - group["margin"] * rest.unit
-
-        def pivot(k: float) -> float:
-            along = width * rest.unit * k
-            s = rest.p / (rest.p + along * math.sin(theta))
-            return (target - rest.cx) / s + rest.cx - along * math.cos(theta)
-
-        k, floor = 1.0, group["minPivot"] * rest.w
-        if pivot(1.0) < floor:
-            lo, hi = 0.0, 1.0
-            for _ in range(24):
-                mid = (lo + hi) / 2
-                lo, hi = (mid, hi) if pivot(mid) >= floor else (lo, mid)
-            k = lo
-        px = pivot(k)
-    else:
-        px = group["margin"] * rest.unit
-        limit, _ = rest.unproject(theta, px, group["maxRight"] * rest.w, 0)
-        k = min(1.0, limit / (width * rest.unit))
-    span, vm = height * rest.unit * k, group["vmargin"] * rest.unit
-    y0 = {"top": vm, "middle": (rest.h - span) / 2 + vm, "bottom": rest.h - vm - span}[group["valign"]]
-    return {"px": px, "k": k, "y0": y0}
+def blocks(tiles: list[dict]) -> list[list[dict]]:
+    """Tiles that touch or nearly touch move together. A tile with its own pin stands alone."""
+    out: list[list[dict]] = []
+    for tile in tiles:
+        near = [b for b in out if "pin" not in tile and any("pin" not in t and _near(tile["rect"], t["rect"]) for t in b)]
+        out = [b for b in out if b not in near] + [[*(t for b in near for t in b), tile]]
+    return out
 
 
-def corners(cam: Camera, group: dict, solved: dict, rect: list[float]) -> list[tuple[float, float]]:
-    theta = math.radians(group["yaw"] + (cam.yaw_offset if group["yaw"] else 0))
-    u, v, w, h = rect
-    scale = cam.unit * solved["k"]
-    return [cam.project(theta, solved["px"], a * scale, solved["y0"] + b * scale)
-            for a, b in ((u, v), (u + w, v), (u + w, v + h), (u, v + h))]
+def _near(a: list[float], b: list[float]) -> bool:
+    dx = max(b[0] - (a[0] + a[2]), a[0] - (b[0] + b[2]), 0)
+    dy = max(b[1] - (a[1] + a[3]), a[1] - (b[1] + b[3]), 0)
+    return dx <= GAP and dy <= GAP
 
 
-def stage_for(doc: dict, layout: str) -> dict:
-    """A layout may override single stage fields (portrait lowers the horizon)."""
-    return {**doc["stage"], **doc["layouts"][layout].get("stage", {})}
+def edge(before: float, after: float, size: float, slack: float, names: tuple[str, str, str]) -> str:
+    """The nearer edge. Roughly equal distances mean the middle."""
+    return names[1] if abs(before - after) <= size * slack else names[0] if before < after else names[2]
+
+
+def solve(layout: dict, name: str, w: float, h: float) -> dict[str, list[float]]:
+    """Tile id -> [x, y, width, height] in pixels."""
+    cw, ch = CANVAS[name]
+    u = min(w / cw, h / ch)
+    extra = {"x": w - cw * u, "y": h - ch * u}
+    placed = {}
+    for block in blocks([t for t in layout["tiles"] if not t.get("hidden")]):
+        x0, y0 = min(t["rect"][0] for t in block), min(t["rect"][1] for t in block)
+        x1, y1 = max(t["rect"][0] + t["rect"][2] for t in block), max(t["rect"][1] + t["rect"][3] for t in block)
+        pin = block[0].get("pin") or {"x": edge(x0, cw - x1, cw, .10, ("left", "center", "right")),
+                                      "y": edge(y0, ch - y1, ch, .15, ("top", "middle", "bottom"))}
+        shift = {"left": 0, "top": 0, "stretch": 0, "center": .5, "middle": .5, "right": 1, "bottom": 1}
+        for t in block:
+            x, y, tw, th = (v * u for v in t["rect"])
+            placed[t["id"]] = [x + extra["x"] * shift[pin["x"]], y + extra["y"] * shift[pin["y"]],
+                               tw + (extra["x"] if pin["x"] == "stretch" else 0), th + (extra["y"] if pin["y"] == "stretch" else 0)]
+    return placed
 
 
 def golden() -> str:
     doc = json.loads(DOC.read_text(encoding="utf-8"))
     cases = []
-    for name, w, h in VIEWPORTS:
-        for pose in ((0.0, 0.0), (1.0, -0.5)):
-            cam = Camera(w, h, stage_for(doc, name), pose)
-            groups = []
-            for g in doc["layouts"][name]["groups"]:
-                s = solve_group(cam, g)
-                groups.append({"id": g["id"], **{k: round(v, 4) for k, v in s.items()},
-                               "panels": {p["id"]: [[round(x, 3), round(y, 3)] for x, y in corners(cam, g, s, p["rect"])]
-                                          for p in g["panels"]}})
-            cases.append({"layout": name, "width": w, "height": h, "pose": list(pose), "groups": groups})
-    head = "Corners are top-left, top-right, bottom-right, bottom-left in px. Generated by plan/tools/lobby.py."
-    return json.dumps({"note": head, "doc": "signal-lobby.json", "tolerancePx": 0.05, "cases": cases}, indent=1) + "\n"
+    for w, h in VIEWPORTS:
+        name = orientation(w, h)
+        layout = doc["layouts"][name]
+        cases.append({"size": [w, h], "layout": name, "blocks": [[t["id"] for t in b] for b in blocks(layout["tiles"])],
+                      "tiles": {k: [round(v, 3) for v in r] for k, r in solve(layout, name, w, h).items()}})
+    return json.dumps({"note": "Tile rectangles in px. Generated by plan/tools/lobby.py.", "doc": "signal-lobby.json", "tolerancePx": 0.01, "cases": cases}, indent=1) + "\n"
+
+
+# ---- wireframes ----------------------------------------------------------------
+SAMPLE = {  # what each widget could show: label, main line, second line, extras
+    "now-playing": ("NOW PLAYING", "Afterglow", "Nova Kei · Long Way Home", {"cover": 1, "bar": .62, "side": "12", "note": "LEFT"}),
+    "queues": ("QUEUES", "Evening", "Gym · Focus · Sunday", {}), "library": ("LIBRARY", "3 240", "songs in 214 albums", {}),
+    "mixes": ("MIXES", "Quiet Rain", "", {}), "radio": ("RADIO", "Vibe Radio", "from this song", {"half": "Shuffle all"}),
+    "playlists": ("PLAYLISTS", "Road trip", "86 songs", {}), "sources": ("SOURCES", "Home server", "2 of 2 online", {}),
+    "downloads": ("SAVED", "412", "", {}), "ring": ("", "47", "min today", {}), "stats": ("DAYS", "9", "", {}), "bookmarks": ("MARKS", "14", "", {}),
+    "lyric-bubble": ("", "“and the city hums along”", "", {}), "news": ("JUST ADDED", "Paper Lanterns", "Mira Sol", {"cover": 1, "dots": 4}),
+    "hud-actions": ("", "", "", {"icons": 5}), "hud-status": ("", "21:40", "3 240 songs · 214 h", {"end": 1}),
+}
+LOOK = {"hero": ("#f6f6f4", "#1b1d21"), "tile": ("#f6f6f4", "#1b1d21"), "accent": ("#2aa7d8", "#ffffff"), "quiet": ("#33363d", "#ffffff"), "bubble": ("#17191d", "#ffffff"),
+        "banner": ("#dfe2e8", "#1b1d21"), "chip": ("#26292f", "#ffffff"), "gauge": ("none", "#ffffff"), "bare": ("none", "#ffffff")}
 
 
 def svg(name: str, w: int, h: int) -> str:
     doc = json.loads(DOC.read_text(encoding="utf-8"))
-    cam = Camera(w, h, stage_for(doc, name))
-    fill = {"hero": "#f4f4f2", "tile": "#f4f4f2", "accent": "#2aa7d8", "quiet": "#3a3d44", "bubble": "#17191d",
-            "banner": "#c9ccd2", "chip": "#26292f", "gauge": "none", "bare": "none"}
-    dark = {"accent", "quiet", "bubble", "chip", "bare", "gauge"}
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" font-family="Barlow Condensed, Oswald, Arial Narrow, sans-serif">',
-           '<defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3350"/><stop offset=".55" stop-color="#6d6a8f"/><stop offset="1" stop-color="#e0a070"/></linearGradient></defs>',
+    layout, u = doc["layouts"][name], min(w / CANVAS[name][0], h / CANVAS[name][1])
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" font-family="Bahnschrift, Barlow Condensed, Arial Narrow, sans-serif">',
+           '<defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3350"/><stop offset=".55" stop-color="#6d6a8f"/><stop offset="1" stop-color="#e0a070"/></linearGradient>'
+           '<linearGradient id="art" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a4b8f"/><stop offset="1" stop-color="#f0885a"/></linearGradient></defs>',
            f'<rect width="{w}" height="{h}" fill="url(#sky)"/>']
-    hx, hh = doc["hero"]["anchor"][0] * w, 0.80 * h
-    if name == "portrait":
-        hx, hh = 0.5 * w, 0.52 * h
-    base = h if name == "landscape" else 0.60 * h
-    out.append(f'<g fill="#ffffff" fill-opacity=".20" stroke="#fff" stroke-opacity=".55" stroke-dasharray="{w/160:.0f} {w/240:.0f}">'
-               f'<path d="M{hx-0.16*hh:.0f} {base:.0f} L{hx-0.12*hh:.0f} {base-0.62*hh:.0f} Q{hx:.0f} {base-0.78*hh:.0f} {hx+0.12*hh:.0f} {base-0.62*hh:.0f} L{hx+0.16*hh:.0f} {base:.0f}Z"/>'
-               f'<circle cx="{hx:.0f}" cy="{base-0.86*hh:.0f}" r="{0.105*hh:.0f}"/></g>')
-    out.append(f'<text x="{hx:.0f}" y="{base-0.36*hh:.0f}" fill="#fff" font-size="{min(w,h)*0.028:.0f}" text-anchor="middle">HERO ART (your link)</text>')
-    for g in doc["layouts"][name]["groups"]:
-        s = solve_group(cam, g)
-        theta = math.radians(g["yaw"])
-        scale = cam.unit * s["k"]
-        for p in g["panels"]:
-            pts = corners(cam, g, s, p["rect"])
-            d = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
-            var = p["variant"]
-            ink = "#ffffff" if var in dark else "#1b1d21"
-            if var == "gauge":
-                (x0, y0), (x1, _), (_, y2), _ = pts
-                r = min(x1 - x0, y2 - y0) / 2
-                out.append(f'<circle cx="{(x0+x1)/2:.0f}" cy="{(y0+y2)/2:.0f}" r="{r*0.92:.0f}" fill="#17191d" fill-opacity=".35" stroke="#ffd23f" stroke-width="{r*0.09:.0f}" stroke-dasharray="{r*3.9:.0f} {r*9:.0f}"/>')
-            elif var == "bare":
-                out.append(f'<polygon points="{d}" fill="#000" fill-opacity=".12" stroke="#fff" stroke-opacity=".5" stroke-dasharray="6 6"/>')
-            else:
-                out.append(f'<polygon points="{d}" fill="{fill[var]}" fill-opacity="{.93 if var not in ("bubble","chip","quiet") else .82}"/>')
-            if var in ("hero", "tile"):
-                a, b = cam.project(theta, s["px"], p["rect"][0] * scale, s["y0"] + p["rect"][1] * scale), cam.project(theta, s["px"], (p["rect"][0] + p["rect"][2] * .55) * scale, s["y0"] + p["rect"][1] * scale)
-                out.append(f'<line x1="{a[0]:.1f}" y1="{a[1]:.1f}" x2="{b[0]:.1f}" y2="{b[1]:.1f}" stroke="#ff5a1f" stroke-width="{cam.unit*.7:.1f}"/>')
-            u, v, pw, ph = p["rect"]
-            size = min(ph * .42, pw * .15, 6.2) if var != "gauge" else 3
-            tx, ty = cam.project(theta, s["px"], (u + 1.8) * scale, s["y0"] + (v + ph * .5 + size * .35) * scale)
-            x2, y2 = cam.project(theta, s["px"], (u + 6) * scale, s["y0"] + (v + ph * .5 + size * .35) * scale)
-            ang = math.degrees(math.atan2(y2 - ty, x2 - tx))
-            out.append(f'<text transform="translate({tx:.1f} {ty:.1f}) rotate({ang:.2f})" font-size="{size*scale:.0f}" font-weight="600" fill="{ink}">{p["widget"].upper()}</text>')
-    out.append("</svg>")
-    return "\n".join(out) + "\n"
+    say = lambda x, y, size, text, ink, extra="": out.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size:.1f}" fill="{ink}" {extra}>{escape(text)}</text>') if text else None
+    hx, base, hh = (doc["hero"]["anchor"][0] * w, h, .82 * h) if name == "landscape" else (.5 * w, .62 * h, .50 * h)
+    out.append(f'<g fill="#fff" fill-opacity=".20"><path d="M{hx-.17*hh:.0f} {base:.0f} L{hx-.12*hh:.0f} {base-.62*hh:.0f} Q{hx:.0f} {base-.78*hh:.0f} {hx+.12*hh:.0f} {base-.62*hh:.0f} L{hx+.17*hh:.0f} {base:.0f}Z"/><circle cx="{hx:.0f}" cy="{base-.86*hh:.0f}" r="{.105*hh:.0f}"/></g>')
+    say(hx, base - .36 * hh, u * 2.4, "YOUR ART (paste a link)", "#ffffff", 'text-anchor="middle" fill-opacity=".85"')
+    for tile in layout["tiles"]:
+        x, y, tw, th = solve(layout, name, w, h)[tile["id"]]
+        fill, ink = LOOK[tile["style"]["variant"]]
+        label, main, second, more = SAMPLE[tile["widget"]]
+        pad = 1.8 * u
+        if tile["style"]["variant"] == "gauge":
+            r = min(tw, th) / 2 * .88
+            out += [f'<circle cx="{x+tw/2:.1f}" cy="{y+th/2:.1f}" r="{r:.1f}" fill="#17191d" fill-opacity=".45" stroke="#fff" stroke-opacity=".25" stroke-width="{u*.9:.1f}"/>',
+                    f'<circle cx="{x+tw/2:.1f}" cy="{y+th/2:.1f}" r="{r:.1f}" fill="none" stroke="#ffd23f" stroke-width="{u*.9:.1f}" stroke-dasharray="{r*4.1:.0f} {r*9:.0f}" transform="rotate(-90 {x+tw/2:.1f} {y+th/2:.1f})"/>']
+            say(x + tw / 2, y + th / 2 + u * .8, u * 5, main, ink, 'text-anchor="middle" font-weight="600"')
+            say(x + tw / 2, y + th / 2 + u * 3.6, u * 1.9, second, ink, 'text-anchor="middle"')
+            continue
+        if fill != "none":
+            out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{tw:.1f}" height="{th:.1f}" rx="{u*.5:.1f}" fill="{fill}" fill-opacity=".94"/>')
+        if tile["style"]["variant"] in ("hero", "tile"):
+            out.append(f'<rect x="{x:.1f}" y="{y-u*.3:.1f}" width="{min(tw*.4, 18*u):.1f}" height="{u*.7:.1f}" fill="#ff5a1f"/>')
+        left = x + pad
+        for i in range(more.get("icons", 0)):
+            out.append(f'<rect x="{left+i*th*.95:.1f}" y="{y+th*.15:.1f}" width="{th*.7:.1f}" height="{th*.7:.1f}" rx="{u:.1f}" fill="#fff" fill-opacity=".22"/>')
+        if more.get("cover"):
+            side = th - 2 * pad
+            out.append(f'<rect x="{left:.1f}" y="{y+pad:.1f}" width="{side:.1f}" height="{side:.1f}" rx="{u*.4:.1f}" fill="url(#art)"/>')
+            left += side + pad
+        room = x + tw - left - pad - (12 * u if more.get("side") else 0) - (tw / 2 if more.get("half") else 0)
+        big = min(th * (.30 if label or second else .42), 6.4 * u, room / max(len(main), 1) * 1.85)
+        mid = y + th * (.56 if label or second else .64)
+        if more.get("end"):
+            say(x + tw - pad, y + th * .68, th * .42, f"{main}  ·  {second}", ink, 'text-anchor="end"')
+            continue
+        if tile["style"]["variant"] == "chip":
+            say(left, y + th * .64, th * .42, main, ink, 'font-weight="600"')
+            say(x + tw - pad, y + th * .62, u * 1.7, label, ink, 'text-anchor="end" fill-opacity=".6" letter-spacing=".06em"')
+            continue
+        say(left, y + pad + u * 1.5, u * 1.9, label, ink, 'fill-opacity=".6" letter-spacing=".08em"')
+        say(left, mid, big, main, ink, 'font-weight="600"')
+        say(left, mid + big * .30 + u * 2.1, min(u * 2.1, room / max(len(second), 1) * 2.0), second, ink, 'fill-opacity=".7"')
+        if more.get("bar"):
+            wide = x + tw - pad - left
+            out += [f'<rect x="{left:.1f}" y="{y+th-pad-u*.8:.1f}" width="{wide:.1f}" height="{u*.8:.1f}" rx="{u*.4:.1f}" fill="{ink}" fill-opacity=".18"/>',
+                    f'<rect x="{left:.1f}" y="{y+th-pad-u*.8:.1f}" width="{wide*more["bar"]:.1f}" height="{u*.8:.1f}" rx="{u*.4:.1f}" fill="#ff5a1f"/>']
+        if more.get("side"):
+            say(x + tw - pad, y + th * .50, u * 8, more["side"], ink, 'text-anchor="end" font-weight="600"')
+            say(x + tw - pad, y + th * .50 + u * 2.6, u * 1.9, more["note"], ink, 'text-anchor="end" fill-opacity=".6"')
+        if more.get("half"):
+            out.append(f'<rect x="{x+tw/2:.1f}" y="{y+th*.18:.1f}" width="{u*.2:.1f}" height="{th*.64:.1f}" fill="#fff" fill-opacity=".5"/>')
+            say(x + tw / 2 + pad, mid, big, more["half"], ink, 'font-weight="600"')
+        for i in range(more.get("dots", 0)):
+            out.append(f'<circle cx="{left+u*(1+i*2):.1f}" cy="{y+th-pad-u*.4:.1f}" r="{u*.5:.1f}" fill="{ink}" fill-opacity="{.9 if i == 0 else .3}"/>')
+    return "\n".join([*out, "</svg>"]) + "\n"
 
 
+# ---- command line --------------------------------------------------------------
 TARGETS = {GOLDEN: golden, ROOT / "design" / "lobby-landscape.svg": lambda: svg("landscape", 1920, 1080),
            ROOT / "design" / "lobby-portrait.svg": lambda: svg("portrait", 412, 915)}
 
@@ -156,7 +160,7 @@ TARGETS = {GOLDEN: golden, ROOT / "design" / "lobby-landscape.svg": lambda: svg(
 def main(argv: list[str]) -> int:
     mode = argv[0] if argv else ""
     if mode == "check":
-        stale = [str(p.relative_to(ROOT)) for p, make in TARGETS.items() if not p.is_file() or p.read_text(encoding="utf-8") != make()]
+        stale = [p.relative_to(ROOT).as_posix() for p, make in TARGETS.items() if not p.is_file() or p.read_text(encoding="utf-8") != make()]
         print("lobby: up to date" if not stale else f"lobby: out of date: {', '.join(stale)}")
         return 1 if stale else 0
     wanted = {"golden": [GOLDEN], "svg": [p for p in TARGETS if p.suffix == ".svg"]}.get(mode)
@@ -165,7 +169,7 @@ def main(argv: list[str]) -> int:
         return 2
     for p in wanted:
         p.write_text(TARGETS[p](), encoding="utf-8", newline="\n")
-        print("wrote", p.relative_to(ROOT))
+        print("wrote", p.relative_to(ROOT).as_posix())
     return 0
 
 

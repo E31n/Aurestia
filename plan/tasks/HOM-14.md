@@ -24,23 +24,24 @@ requirements = ["R-HOM-04"]
 
 ## Interfaces
 
-`EditorView` over the stage, sending `HomeIntent::Edit`, `Undo`, `Redo`.
+`editor::overlay` over the tiles, sending `HomeIntent::Edit`, `Undo`, `Redo`.
 
 ## Tests first
 
-- `drag_stays_on_the_plane`: the grabbed point stays under the pointer within 1 px while dragging on a tilted group.
-- `resize_from_all_edges` respects the minimum size.
-- `move_between_groups`.
-- `group_controls`: tilt, side, distance.
-- `add_from_shelf_and_delete`, both undoable.
-- `keyboard_only`: select, nudge, resize, delete, leave.
-- `never_locked_out`: with every panel removed, settings still open by key, by palette and by holding the screen.
+- `grabbed_point_stays_under_the_pointer` within 1 px, at any window size.
+- `resize_from_edges_and_corners` respects the widget's smallest and largest size.
+- `several_at_once`: rubber band, `Shift`+click, moving, deleting, aligning.
+- `shelf`: search, live previews, drag onto the canvas; a double click puts it on a free spot.
+- `block_outline_and_keep_at`.
+- `size_preview`: phone, laptop, ultra-wide, and the other orientation.
+- `keyboard_only`: select, nudge, resize, duplicate, delete, leave.
+- `never_locked_out`: with every tile removed, settings still open by key, by palette and by holding the screen.
 - `leave_with_changes_asks`.
 
 ## Build
 
 - Show guides from `snap`. `Alt` turns snapping off.
-- Edit landscape and portrait separately, with a small preview of the other.
+- `copy from the other` turns a landscape layout into a usable portrait one: same order, sizes fitted to the narrower canvas.
 
 ## Verify
 

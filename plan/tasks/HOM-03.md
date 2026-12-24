@@ -31,6 +31,7 @@ requirements = ["R-HOM-03", "R-HOM-05", "R-HOM-01"]
 ## Build
 
 - Seven presets, one per skin. `signal-lobby` equals the golden file except for its art links.
+- They differ in layout and in what their tiles show and do, not only in colour. Together they use every built-in widget of HOM-12 and HOM-13, so people see what is possible.
 - Links to official or fan art as the owner wants (`lobby.md`, Default art). A person checks each link: right character, safe for work, right page.
 - Links live only in `assets/presets/*.json`, so they can be swapped without touching code.
 - Fallback art: original, generated scenes (gradients, silhouettes, light) are fine. Nothing traced from games.

@@ -1,40 +1,41 @@
 +++
 id = "AND-08"
-title = "Android lobby stage"
+title = "Android lobby"
 milestone = "M4"
-size = "L"
+size = "M"
 role = "primary"
 review = "deep"
 gate = "none"
 depends = ["AND-03", "HOM-01", "DSN-01"]
-resources = ["android/home-stage/"]
-requirements = ["R-HOM-01", "R-HOM-02", "R-HOM-03", "R-HOM-07", "R-UI-04"]
+resources = ["android/home-stage/", "crates/au-ffi/src/home/"]
+requirements = ["R-HOM-01", "R-HOM-02", "R-HOM-07"]
 +++
 
-# AND-08 · Android lobby stage
+# AND-08 · Android lobby
 
-**Goal:** The same lobby, corner for corner, tilting with the phone.
+**Goal:** The same lobby on the phone, with depth when it is moved.
 
 **Read:** [06-home](../contracts/06-home.md), [lobby](../design/lobby.md), [language](../design/language.md)
 
 ## Interfaces
 
-`LobbyStage(home: HomeSlice, tiles: TileRegistry)`, `TileScope` with the drawing calls of `TileCx`, scene, hero and effects.
+`Lobby(home: HomeSlice, blocks: BlockDrawer)`: scene, effects, hero, tiles in their skin. `au-ffi::home` gives Kotlin `solve`, `to_canvas`, `snap` and `ResolvedSkin::tile` from the core. Actions go out as `HomeIntent::Act`; the command `home.hideTiles` works as on the desktop.
 
 ## Tests first
 
-- `corners_match_golden`: every panel within 1 px of `projection.json`.
-- `hit_test_matches` at 50 random points.
-- `gyro_moves_only_the_camera`, is smoothed, and rests at the angle the phone is held.
-- `portrait_and_landscape_switch_layouts`.
+- `rects_match_golden`: every tile of `layout.json` within 1 px.
+- `every_style_field_changes_the_picture`.
+- `actions_reach_the_app`: tap, double tap, long press.
+- `gyro_moves_only_scene_and_hero`, is smoothed, and rests at the angle the phone is held.
+- `portrait_and_landscape_switch_layouts`, also on foldables and tablets.
 - `never_blank` for every `ArtState`.
-- `talkback_reads_panels_in_order`.
+- `talkback_reads_tiles_in_order`.
 
 ## Build
 
-- Groups are layers with `rotationY`, a camera distance and a transform origin; derive the values from the contract's formula and prove them with the golden test. If Compose's camera cannot match, use a 4 × 4 matrix.
+- Ordinary composables, placed by the numbers from the core.
 - Gyro stops when the lobby is hidden, when power saving is on, or with reduced motion.
-- Art through the core's `ArtState` paths; Coil only decodes.
+- Art through the core's `ArtState` paths; Coil only decodes. Frosted tiles with Haze; plain ones below Android 12.
 
 ## Verify
 

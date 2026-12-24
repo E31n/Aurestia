@@ -1,28 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 412 915" font-family="Barlow Condensed, Oswald, Arial Narrow, sans-serif">
-<defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3350"/><stop offset=".55" stop-color="#6d6a8f"/><stop offset="1" stop-color="#e0a070"/></linearGradient></defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 412 915" font-family="Bahnschrift, Barlow Condensed, Arial Narrow, sans-serif">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3350"/><stop offset=".55" stop-color="#6d6a8f"/><stop offset="1" stop-color="#e0a070"/></linearGradient><linearGradient id="art" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a4b8f"/><stop offset="1" stop-color="#f0885a"/></linearGradient></defs>
 <rect width="412" height="915" fill="url(#sky)"/>
-<g fill="#ffffff" fill-opacity=".20" stroke="#fff" stroke-opacity=".55" stroke-dasharray="3 2"><path d="M130 549 L149 254 Q206 178 263 254 L282 549Z"/><circle cx="206" cy="140" r="50"/></g>
-<text x="206" y="378" fill="#fff" font-size="12" text-anchor="middle">HERO ART (your link)</text>
-<polygon points="12.4,500.7 420.2,459.0 420.2,597.4 12.4,607.3" fill="#f4f4f2" fill-opacity="0.93"/>
-<line x1="12.4" y1="500.7" x2="210.1" y2="480.5" stroke="#ff5a1f" stroke-width="2.9"/>
-<text transform="translate(18.5 562.2) rotate(-3.26)" font-size="24" font-weight="600" fill="#1b1d21">NOW-PLAYING</text>
-<polygon points="12.4,615.2 185.5,612.0 185.5,687.6 12.4,682.3" fill="#f4f4f2" fill-opacity="0.93"/>
-<line x1="12.4" y1="615.2" x2="102.4" y2="613.5" stroke="#ff5a1f" stroke-width="2.9"/>
-<text transform="translate(18.5 657.4) rotate(0.70)" font-size="24" font-weight="600" fill="#1b1d21">QUEUES</text>
-<polygon points="194.2,611.8 420.2,607.6 420.2,694.7 194.2,687.8" fill="#f4f4f2" fill-opacity="0.93"/>
-<line x1="194.2" y1="611.8" x2="310.9" y2="609.6" stroke="#ff5a1f" stroke-width="2.9"/>
-<text transform="translate(202.1 659.6) rotate(0.70)" font-size="24" font-weight="600" fill="#1b1d21">LIBRARY</text>
-<polygon points="12.4,690.2 131.1,694.5 131.1,763.1 12.4,753.3" fill="#2aa7d8" fill-opacity="0.93"/>
-<text transform="translate(18.5 728.8) rotate(3.68)" font-size="19" font-weight="600" fill="#ffffff">MIXES</text>
-<polygon points="135.2,694.6 420.2,705.0 420.2,787.0 135.2,763.4" fill="#2aa7d8" fill-opacity="0.93"/>
-<text transform="translate(142.5 738.9) rotate(3.76)" font-size="24" font-weight="600" fill="#ffffff">RADIO</text>
-<polygon points="12.4,761.2 185.5,776.5 185.5,847.6 12.4,824.4" fill="#f4f4f2" fill-opacity="0.93"/>
-<line x1="12.4" y1="761.2" x2="102.4" y2="769.2" stroke="#ff5a1f" stroke-width="2.9"/>
-<text transform="translate(18.5 802.1) rotate(6.71)" font-size="24" font-weight="600" fill="#1b1d21">PLAYLISTS</text>
-<polygon points="194.2,777.3 420.2,797.2 420.2,879.2 194.2,848.8" fill="#3a3d44" fill-opacity="0.82"/>
-<text transform="translate(202.1 823.7) rotate(6.71)" font-size="24" font-weight="600" fill="#ffffff">DOWNLOADS</text>
-<polygon points="16.5,304.9 312.3,361.6 312.3,419.8 16.5,374.9" fill="#17191d" fill-opacity="0.82"/>
-<text transform="translate(24.7 350.2) rotate(9.46)" font-size="26" font-weight="600" fill="#ffffff">LYRIC-BUBBLE</text>
-<polygon points="16.5,49.4 395.5,49.4 395.5,90.6 16.5,90.6" fill="#000" fill-opacity=".12" stroke="#fff" stroke-opacity=".5" stroke-dasharray="6 6"/>
-<text transform="translate(23.9 76.1) rotate(0.00)" font-size="17" font-weight="600" fill="#ffffff">HUD-ACTIONS</text>
+<g fill="#fff" fill-opacity=".20"><path d="M128 567 L151 284 Q206 210 261 284 L284 567Z"/><circle cx="206" cy="174" r="48"/></g>
+<text x="206.0" y="402.6" font-size="11.0" fill="#ffffff" text-anchor="middle" fill-opacity=".85">YOUR ART (paste a link)</text>
+<rect x="17.4" y="21.3" width="35.2" height="35.2" rx="4.6" fill="#fff" fill-opacity=".22"/>
+<rect x="65.2" y="21.3" width="35.2" height="35.2" rx="4.6" fill="#fff" fill-opacity=".22"/>
+<rect x="113.1" y="21.3" width="35.2" height="35.2" rx="4.6" fill="#fff" fill-opacity=".22"/>
+<rect x="160.9" y="21.3" width="35.2" height="35.2" rx="4.6" fill="#fff" fill-opacity=".22"/>
+<rect x="208.7" y="21.3" width="35.2" height="35.2" rx="4.6" fill="#fff" fill-opacity=".22"/>
+<rect x="9.2" y="475.5" width="320.4" height="54.9" rx="2.3" fill="#17191d" fill-opacity=".94"/>
+<text x="17.4" y="510.7" font-size="22.5" fill="#ffffff" font-weight="600">“and the city hums along”</text>
+<rect x="9.2" y="539.6" width="393.7" height="109.9" rx="2.3" fill="#f6f6f4" fill-opacity=".94"/>
+<rect x="9.2" y="538.2" width="82.4" height="3.2" fill="#ff5a1f"/>
+<rect x="17.4" y="547.9" width="93.4" height="93.4" rx="1.8" fill="url(#art)"/>
+<text x="119.0" y="554.7" font-size="8.7" fill="#1b1d21" fill-opacity=".6" letter-spacing=".08em">NOW PLAYING</text>
+<text x="119.0" y="601.1" font-size="29.3" fill="#1b1d21" font-weight="600">Afterglow</text>
+<text x="119.0" y="619.6" font-size="9.6" fill="#1b1d21" fill-opacity=".7">Nova Kei · Long Way Home</text>
+<rect x="119.0" y="637.6" width="275.6" height="3.7" rx="1.8" fill="#1b1d21" fill-opacity=".18"/>
+<rect x="119.0" y="637.6" width="170.9" height="3.7" rx="1.8" fill="#ff5a1f"/>
+<text x="394.6" y="594.6" font-size="36.6" fill="#1b1d21" text-anchor="end" font-weight="600">12</text>
+<text x="394.6" y="606.5" font-size="8.7" fill="#1b1d21" text-anchor="end" fill-opacity=".6">LEFT</text>
+<rect x="9.2" y="658.6" width="192.3" height="68.7" rx="2.3" fill="#f6f6f4" fill-opacity=".94"/>
+<rect x="9.2" y="657.3" width="76.9" height="3.2" fill="#ff5a1f"/>
+<text x="17.4" y="673.8" font-size="8.7" fill="#1b1d21" fill-opacity=".6" letter-spacing=".08em">QUEUES</text>
+<text x="17.4" y="697.1" font-size="20.6" fill="#1b1d21" font-weight="600">Evening</text>
+<text x="17.4" y="712.9" font-size="9.6" fill="#1b1d21" fill-opacity=".7">Gym · Focus · Sunday</text>
+<rect x="210.6" y="658.6" width="192.3" height="68.7" rx="2.3" fill="#f6f6f4" fill-opacity=".94"/>
+<rect x="210.6" y="657.3" width="76.9" height="3.2" fill="#ff5a1f"/>
+<text x="218.8" y="673.8" font-size="8.7" fill="#1b1d21" fill-opacity=".6" letter-spacing=".08em">LIBRARY</text>
+<text x="218.8" y="697.1" font-size="20.6" fill="#1b1d21" font-weight="600">3 240</text>
+<text x="218.8" y="712.9" font-size="9.6" fill="#1b1d21" fill-opacity=".7">songs in 214 albums</text>
+<rect x="9.2" y="736.5" width="137.3" height="68.7" rx="2.3" fill="#2aa7d8" fill-opacity=".94"/>
+<text x="17.4" y="751.6" font-size="8.7" fill="#ffffff" fill-opacity=".6" letter-spacing=".08em">MIXES</text>
+<text x="17.4" y="774.9" font-size="20.6" fill="#ffffff" font-weight="600">Quiet Rain</text>
+<rect x="155.6" y="736.5" width="247.2" height="68.7" rx="2.3" fill="#2aa7d8" fill-opacity=".94"/>
+<text x="163.9" y="751.6" font-size="8.7" fill="#ffffff" fill-opacity=".6" letter-spacing=".08em">RADIO</text>
+<text x="163.9" y="774.9" font-size="19.8" fill="#ffffff" font-weight="600">Vibe Radio</text>
+<text x="163.9" y="790.5" font-size="9.6" fill="#ffffff" fill-opacity=".7">from this song</text>
+<rect x="279.2" y="748.8" width="0.9" height="43.9" fill="#fff" fill-opacity=".5"/>
+<text x="287.5" y="774.9" font-size="19.8" fill="#ffffff" font-weight="600">Shuffle all</text>
+<rect x="9.2" y="814.3" width="192.3" height="68.7" rx="2.3" fill="#f6f6f4" fill-opacity=".94"/>
+<rect x="9.2" y="812.9" width="76.9" height="3.2" fill="#ff5a1f"/>
+<text x="17.4" y="829.4" font-size="8.7" fill="#1b1d21" fill-opacity=".6" letter-spacing=".08em">PLAYLISTS</text>
+<text x="17.4" y="852.7" font-size="20.6" fill="#1b1d21" font-weight="600">Road trip</text>
+<text x="17.4" y="868.5" font-size="9.6" fill="#1b1d21" fill-opacity=".7">86 songs</text>
+<rect x="210.6" y="814.3" width="192.3" height="68.7" rx="2.3" fill="#33363d" fill-opacity=".94"/>
+<text x="218.8" y="829.4" font-size="8.7" fill="#ffffff" fill-opacity=".6" letter-spacing=".08em">SAVED</text>
+<text x="218.8" y="852.7" font-size="20.6" fill="#ffffff" font-weight="600">412</text>
 </svg>

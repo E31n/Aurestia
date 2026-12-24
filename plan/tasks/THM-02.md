@@ -7,7 +7,7 @@ role = "primary"
 review = "standard"
 gate = "none"
 depends = ["THM-01"]
-resources = ["crates/au-theme/src/skin/", "crates/au-theme/tests/skin.rs", "assets/skins/signal/"]
+resources = ["crates/au-theme/src/skin/", "crates/au-theme/tests/skin.rs", "assets/skins/signal/", "crates/au-theme/build.rs"]
 requirements = ["R-HOM-02"]
 +++
 
@@ -19,11 +19,17 @@ requirements = ["R-HOM-02"]
 
 ## Interfaces
 
-`Skin::load(dir) -> Result<Skin, Vec<SkinProblem>>`, `ResolvedSkin::new(&Skin, &ThemeTokens)` with every colour ready to draw, `builtin_skins()`, and `assets/skins/signal/skin.schema.json` for authors.
+- `Skin::load(dir) -> Result<Skin, Vec<SkinProblem>>` and `Skin::save(dir)`.
+- `ResolvedSkin::new(&Skin, &ThemeTokens)` with every colour ready to draw. `ResolvedSkin::tile(&TileStyle) -> DrawnTile`: the skin's look plus the tile's own changes. GPUI and Compose both draw exactly that.
+- `builtin_skins()`: every folder of `assets/skins/`, packed into the program by `build.rs`.
+- `assets/skins/signal/skin.schema.json` for authors.
 
 ## Tests first
 
 - `signal_loads_and_passes_contrast`.
+- `tile_style_overrides_the_skin`: each field alone, and nothing else changes; an empty style changes nothing.
+- `missing_variant_looks_like_tile`.
+- `own_tile_colours_only_warn` when they are hard to read.
 - `problems_are_listed_all_at_once` with the JSON path of each.
 - `unreadable_skin_is_refused`: ink on fill under 4.5:1.
 - `accent_follows_cover_and_stays_readable` for 500 random accents.

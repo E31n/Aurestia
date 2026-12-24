@@ -24,14 +24,14 @@ requirements = ["R-HOM-02", "R-HOM-03", "R-HOM-07", "R-UI-04"]
 
 ## Interfaces
 
-`SceneView` drawing scene, effects and hero behind the stage; `blurred_scene()` for frosted panels.
+`scene::layer` drawing scene, effects and hero behind the tiles; `blurred_scene()` for frosted tiles.
 
 ## Tests first
 
 - `never_blank`: with loading, failed and offline `ArtState`, something is always drawn.
 - `swap_is_a_crossfade` of 240 ms, without a flash.
 - `cover_fit_and_focal_point` at five aspect ratios: the focal point stays visible.
-- `parallax_order`: scene moves least, hero more, panels most; edges never show.
+- `parallax_order`: scene moves least, hero more, tiles not at all; the edges of the picture never show.
 - `effects_stop_when_hidden_or_paused`.
 - `animated_art_plays_its_frames` and stops with reduced motion.
 

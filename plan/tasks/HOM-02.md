@@ -8,7 +8,7 @@ review = "standard"
 gate = "none"
 depends = ["FND-04"]
 resources = ["crates/au-home/src/doc/", "crates/au-home/src/edit/", "crates/au-home/tests/doc.rs", "crates/au-home/tests/edit.rs"]
-requirements = ["R-HOM-04"]
+requirements = ["R-HOM-04", "R-HOM-09"]
 +++
 
 # HOM-02 · Lobby document and editing
@@ -19,16 +19,18 @@ requirements = ["R-HOM-04"]
 
 ## Interfaces
 
-`validate(&HomeDoc) -> Fixed { doc, notes }`, `migrate(Value) -> Result<HomeDoc, CoreError>`, `apply(&HomeDoc, &EditOp) -> Result<HomeDoc, EditError>`, `History { push, undo, redo, begin_drag, end_drag }`, `snap(layout, group, rect, free: bool) -> ([f32; 4], Vec<Guide>)`.
+`validate(&HomeDoc) -> Fixed { doc, notes }`, `migrate(Value) -> Result<HomeDoc, CoreError>`, `apply(&HomeDoc, &EditOp) -> Result<HomeDoc, EditError>`, `History { push, undo, redo, begin_drag, end_drag }`, `snap(layout, moving: &[&str], rect, free: bool) -> ([f32; 4], Vec<Guide>)`, `place_free(layout, size) -> [f32; 2]` (a free spot for a new tile).
 
 ## Tests first
 
-- `out_of_range_is_clamped_and_noted`; `too_many_panels_is_refused`.
-- `unknown_widget_is_kept`.
+- `out_of_range_is_clamped_and_noted`; `too_many_tiles_is_refused`.
+- `unknown_widget_and_action_are_kept`.
 - `newer_schema_opens_read_only`.
 - `every_op_then_undo_is_identical` for 2 000 random operations.
-- `drag_is_one_undo_step`.
-- `snap_to_grid_and_neighbours`, with guides for the UI to draw.
+- `drag_is_one_undo_step`, also for several tiles.
+- `snap_to_grid_neighbours_and_equal_gaps`, with guides for the screen to draw.
+- `locked_tiles_do_not_move`.
+- `style_overrides_survive_a_skin_change`.
 
 ## Build
 

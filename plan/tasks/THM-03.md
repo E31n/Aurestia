@@ -29,7 +29,7 @@ requirements = ["R-HOM-02"]
 
 ## Tests first
 
-- `all_load_and_pass_contrast`.
+- `all_load_and_pass_contrast`, with own looks for at least `tile`, `hero`, `accent`, `bubble` and `chip`.
 - `all_have_licences`: every font and texture has a licence file and a line in `SOURCES.md`.
 - Pictures of the default lobby in every skin, landscape and portrait.
 
