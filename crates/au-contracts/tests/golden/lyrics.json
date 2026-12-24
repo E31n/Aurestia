@@ -1,0 +1,63 @@
+{
+"LyricsDoc": [
+{"credits":["credits"],"lang":"lang","lines":[{"endMs":600,"romanized":null,"ruby":[],"startMs":500,"text":"text","translation":null,"voice":"second","words":[]}],"origin":{"kind":"embedded"},"sync":"none"}
+],
+"SyncLevel": [
+"none",
+"line",
+"word"
+],
+"LyricsOrigin": [
+{"kind":"embedded"},
+{"kind":"sidecar"},
+{"kind":"server","source":7},
+{"kind":"lrclib"},
+{"kind":"user"}
+],
+"LyricLine": [
+{"endMs":900,"romanized":"romanized","ruby":[{"from":500,"reading":"reading","to":600}],"startMs":800,"text":"text","translation":"translation","voice":"second","words":[{"endMs":200,"from":300,"startMs":100,"to":400}]}
+],
+"LyricWord": [
+{"endMs":800,"from":900,"startMs":700,"to":100}
+],
+"Ruby": [
+{"from":200,"reading":"reading","to":300}
+],
+"Voice": [
+"main",
+"second",
+"background"
+],
+"RawLyrics": [
+{"body":"body","format":"plain","lang":"lang","layer":"translation"}
+],
+"LyricsFormat": [
+"plain",
+"lrc",
+"enhancedLrc",
+"ttml",
+"lyricsFile",
+"structured"
+],
+"LyricsLayer": [
+"main",
+"translation",
+"reading"
+],
+"LyricsChoice": [
+{"foundAs":"foundAs","key":"key","lang":"lang","origin":{"kind":"embedded"},"sync":"none"}
+],
+"LyricsState": [
+"none",
+"loading",
+"ready",
+"notFound",
+"instrumental"
+],
+"LyricLayers": [
+{"reading":true,"romanized":true,"translation":true}
+],
+"Cursor": [
+{"line":400,"word":500,"wordProgress":6.5}
+]
+}

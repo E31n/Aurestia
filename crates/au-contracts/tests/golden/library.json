@@ -1,0 +1,21 @@
+{
+"KeyedName": [
+{"key":"key","name":"name"}
+],
+"KeyedAlbum": [
+{"artist":{"key":"key","name":"name"},"compilation":true,"key":"key","title":"title"}
+],
+"KeyedTrack": [
+{"album":{"artist":null,"compilation":true,"key":"key","title":"title"},"artists":[{"key":"key","name":"name"}],"key":"key","reading":"reading","remote":{"addedAt":1766500000005,"album":"album","albumArtist":"albumArtist","artists":["artists"],"compilation":true,"coverKey":"coverKey","discNo":70,"durationMs":100,"format":{"bitDepth":3,"bitrateKbps":500,"channels":4,"codec":"flac","sampleRateHz":200},"gain":{"albumDb":9.5,"albumPeak":1.5,"trackDb":7.5,"trackPeak":8.5},"genres":["genres"],"item":"item","lastPlayedAt":1766500000004,"liked":true,"mbidAlbum":"mbidAlbum","mbidRecording":"mbidRecording","modifiedAt":1766500000006,"path":"path","playCount":300,"rating":2,"sizeBytes":6000,"title":"title","trackNo":80,"year":90},"sortTitle":"sortTitle"}
+],
+"UpsertStats": [
+{"newTracks":700,"newVersions":800,"unchanged":100,"updated":900}
+],
+"StateField": [
+{"kind":"liked","on":true},
+{"kind":"rating","stars":2}
+],
+"Outgoing": [
+{"field":{"kind":"liked","on":true},"item":"item","source":4,"version":3}
+]
+}

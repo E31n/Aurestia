@@ -1,0 +1,30 @@
+{
+"Private": [
+"https://example.com/?key=1"
+],
+"Dirs": [
+{"cache":"cache","data":"data","logs":"logs"}
+],
+"Network": [
+"unmetered",
+"metered",
+"offline"
+],
+"Battery": [
+{"charging":true,"percent":3}
+],
+"FileInfo": [
+{"bytes":4000,"folder":true,"modifiedAt":1766500000005,"name":"name"}
+],
+"Service": [
+{"kind":"source","value":6},
+{"kind":"lrclib"},
+{"kind":"listenBrainz"},
+{"kind":"lastFm"},
+{"kind":"art"},
+{"kind":"translate"},
+{"kind":"relay"},
+{"kind":"widget","value":"now-playing"},
+{"kind":"assets"}
+]
+}

@@ -1,0 +1,24 @@
+{
+"CoreError": [
+{"code":{"kind":"offline"},"message":"message","retryable":true,"source":8}
+],
+"ErrorCode": [
+{"kind":"offline"},
+{"kind":"timeout"},
+{"kind":"unauthorized"},
+{"kind":"permissionDenied"},
+{"kind":"notFound"},
+{"kind":"unsupported"},
+{"kind":"rateLimited","retryAfterMs":9000},
+{"kind":"conflict"},
+{"kind":"invalidInput"},
+{"kind":"mediaUnplayable"},
+{"kind":"deviceUnavailable"},
+{"kind":"storageFull"},
+{"kind":"corrupt"},
+{"kind":"internal"},
+{"kind":"cancelled"},
+{"kind":"certificate","sha256":"sha256"},
+{"kind":"blockedByBrowser"}
+]
+}
