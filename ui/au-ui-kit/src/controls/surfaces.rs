@@ -1,4 +1,3 @@
-use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::empty::{Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle};
 use gpui_kit::component::skeleton::Skeleton;
@@ -7,6 +6,7 @@ use gpui_kit::{
     Window, div, px, text,
 };
 
+use crate::icons::IconName;
 use crate::theme::Tokens;
 
 /// Something that belongs together, a little above the page.
