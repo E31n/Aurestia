@@ -19,12 +19,12 @@ requirements = ["R-LYR-01"]
 
 ## Interfaces
 
-`Finder::find(track: &Track, ctx) -> FindResult { chosen: Option<LyricsDoc>, choices: Vec<LyricsChoice> }`, `Finder::choose(track, index)`, `Finder::search(track, artist, title) -> Vec<LyricsChoice>`, `Finder::set_text(track, Option<&str>)`.
+`Finder::find(track: &Track, ctx) -> FindResult { chosen: Option<LyricsDoc>, choices: Vec<LyricsChoice> }`, `Finder::choose(track, key)`, `Finder::search(track, artist, title) -> Vec<LyricsChoice>`, `Finder::set_text(track, Option<&str>)`.
 
 ## Tests first
 
 - `better_sync_wins`: an embedded plain text loses to line sync from the server, which loses to word sync from lrclib.
-- `user_choice_is_kept`, and `own_text_wins`: pasted lyrics (LRC or plain) come before everything else until removed.
+- `choice_is_by_key`: the right one is taken, also when more results arrived meanwhile. `user_choice_is_kept`, and `own_text_wins`: pasted lyrics (LRC or plain) come before everything else until removed.
 - `lrclib_match_rules`: 2 s tolerance; another artist's song with the same title is refused.
 - `online_off_means_no_request`.
 - `not_found_is_cached`; `instrumental_is_known`.

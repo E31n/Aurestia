@@ -31,7 +31,7 @@ With `FixtureServer` at 2 Mbit/s and 80 ms delay:
 - `stall_then_resume`: the server is silent for 8 s; playback uses the buffer, reports `Waiting`, and continues at the right sample.
 - `server_without_ranges`: plays; seeking forward waits for the data and says so.
 - `finished_file_is_offered`: once every byte is there, `AudioEvent::Stored` names a file identical to the original.
-- `url_expired_mid_song`: asks for a new URL and continues.
+- `expired_address_fails_clearly`: after `expires_at`, a refused request is a `Failed` at once that keeps the position. ENG-05 resolves the song anew and loads it there.
 
 ## Build
 

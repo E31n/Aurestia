@@ -30,6 +30,7 @@ View for `Queue`, usable as a page and as a side panel.
 
 - `drag_reorders`: dispatches one `Move` on drop, naming the entry and the one it goes before, and shows the new order at once.
 - `pages_follow_the_revision`: only visible pages are asked for again when `revision` changes; a song change alone asks for nothing.
+- `queue_moves_on_while_dragging`: the next song starts, or the entry under the pointer disappears; the list settles without a jump.
 - `sections`: now playing, next in queue (added by hand), next from the album or playlist.
 - `opens_at_current_song`.
 - `queue_switcher`: with two or more queues, tabs show name, icon, song and position; switching dispatches `Switch`. With one queue there are no tabs, only "New queue".

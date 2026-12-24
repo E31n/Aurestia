@@ -51,5 +51,7 @@ cargo deny check
 
 ## Done when
 
+- `au-contracts` checks for Windows, the browser and Android: that is what FND-03 waits for. If a check of another crate fails for a reason outside this card, write it down, leave the crate as it is, and go on. It becomes a card of its own and holds up nobody.
+
 - All three commands pass from a clean clone after `tools/enter`. Whatever must run in the browser is checked for it from the first day. If a `ui/` crate needs settings that only SPK-02 finds, leave it out here and name it in the summary.
 - `git status` is clean after a build, so nobody's `Cargo.lock` changes by accident.

@@ -70,8 +70,10 @@ pub fn read_tolerant<T: DeserializeOwned>(value: serde_json::Value) -> (Option<T
 pub struct Problem { pub path: String /* layouts.landscape.tiles[3].style.variant */, pub message: String }
 ```
 
-- For lobbies, skins, widget manifests and packs. When a part cannot be read, that part is taken out, named, and reading starts again: an unknown variant leaves its default, a broken tile leaves the list, everything else stays. `None` only when nothing usable is left.
-- A missing required field takes its parent along; that counts as one problem. Built with `serde_path_to_error`; tried on 2026-12-24 with 60 tiles of two mistakes each: 19 ms in a debug build.
+- For lobbies, skins, widget manifests and packs. When a part cannot be read, that part is taken out, named, and reading starts again. A field with a default falls back to it (`fit`, `corner`). A required one takes along the smallest thing that needs it: an effect without a readable `effect` leaves its list, a tile without `rect` leaves the lobby. The rest of the list and everything else stays. `None` only when nothing usable is left.
+- One mistake counts as one problem, also when it takes something along.
+- **Nothing gets lost by saving.** A document with parts left out is never written over: the first change makes a copy, and the original waits for an app that understands it.
+- Built with `serde_path_to_error`; tried on 2026-12-24 with 60 tiles of two mistakes each: 19 ms in a debug build.
 
 ## Runtime
 
@@ -103,7 +105,7 @@ What the core needs from the device. Desktop: PLT-02. Browser: PLT-06. Android: 
 
 ```rust
 pub struct Secret(String);          // Debug prints ***. Read it only through expose(). Serialising it is an error, except inside `crossing`
-pub fn crossing<R>(f: impl FnOnce() -> R) -> R;     // used by the two bridges only (browser worker, Android), never for a file, a log or the network
+pub fn crossing<R>(f: impl FnOnce() -> R) -> R;     // used by the two bridges only (browser worker, Android), never for a file, a log or the network. Counts for this thread alone, also after a panic
 pub trait SecretStore: MaybeSend + MaybeSync {
     fn get<'a>(&'a self, key: &'a str) -> BoxFut<'a, Result<Option<Secret>, CoreError>>;
     fn set<'a>(&'a self, key: &'a str, value: &'a Secret) -> BoxFut<'a, Result<(), CoreError>>;
@@ -116,6 +118,8 @@ pub trait Platform: MaybeSend + MaybeSync {
     fn network(&self) -> watch::Receiver<Network>;
     fn battery(&self) -> watch::Receiver<Option<Battery>>;           // None = runs on mains only
     fn utc_offset_min(&self, at: UnixMs) -> i32;                     // for "today" and streaks
+    fn warnings(&self) -> watch::Receiver<Vec<SystemWarning>>;       // what only the platform knows: no keychain, storage that may be cleared
+    fn read_chosen<'a>(&'a self, path: &'a str, max_bytes: u64) -> BoxFut<'a, Result<Vec<u8>, CoreError>>;     // a file the user just picked, anywhere. The browser has bytes instead: Unsupported
 }
 pub struct Dirs { pub data: String, pub cache: String, pub logs: String }
 pub enum Network { Unmetered, Metered, Offline }                     // Offline = no route at all; providers report whether a server answers
@@ -133,6 +137,7 @@ pub trait Files: MaybeSend + MaybeSync {      // covers, art, downloads, widgets
 pub struct FileInfo { pub name: String, pub folder: bool, pub bytes: u64, pub modified_at: UnixMs }
 ```
 
-- `Files` for a disk is `DiskFiles` (PLT-02, also used on Android), for the browser `WebFiles` (PLT-06). The user's own music folders do not go through it.
+- `Files` for a disk is `DiskFiles` (PLT-02, also used on Android), for the browser `WebFiles` (PLT-06). The user's own music folders do not go through it, and neither does `FileInput::Path`: that is `Platform::read_chosen`.
+- Some things only the page can do in a browser: `storage.persist()`, battery, sound output, file pickers. The page part of PLT-06 does them and reports to the worker.
 - Secret keys: `source:<id>`, `login:<service>`, `connect:<group>`.
 - `pub enum Service { Source(SourceId), Lrclib, ListenBrainz, LastFm, Art, Translate, Relay, Widget(WidgetId) /* one with a `net:` permission */, Assets /* dictionary and font files of this project */ }`: every request names its service, and Settings lists them all. A new outside service means a new variant.

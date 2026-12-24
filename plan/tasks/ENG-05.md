@@ -36,12 +36,16 @@ With `FakeAudio`, `FakeProvider`, `FakeRuntime`:
 - `previous_rule`: under 3 s goes back, later restarts.
 - `rapid_next_only_loads_last`: 20 quick `Next` calls load the final track once.
 - `old_positions_after_a_seek_are_ignored`: the time never jumps back, also with ten seeks in a row.
-- `failed_preload_is_replaced_in_time`: the next version, or the next song, is ready before the current one ends.
+- `failed_preload_is_replaced_in_time`: the next version, or the next song, is ready before the current one ends. The playing song notices nothing, and it does not count towards the three failures.
+- `speed_change_keeps_the_time`: the slice with a new speed also has a new position and moment, so the shown time does not jump.
+- `seek_is_acknowledged`: the slice names the newest `SeekTo` it contains, also when several waiting ones became one.
+- `gone_entry_changes_nothing`: moving or removing an ordinal that has left the queue gives a notice. `next_song_keeps_the_revision`.
+- `heard_time_is_song_time`: at half speed, 60 s of listening are 30 s heard.
 - `song_nobody_has_is_skipped`: a track without versions gives a notice, not a panic.
 - `every_play_ends_once`: `PlayEnded` carries the time really heard. Repeating a song is a new play, seeking back is not.
 - `sorted_list_plays_from_the_clicked_song`: `List` with `Start::Song` plays the whole list in that order, also when a scan added songs meanwhile.
 - `queue_pages`: `Query::Queue` answers in play order, with the revision the slice shows.
-- `expired_url_is_resolved_again`.
+- `expired_address_is_resolved_again`: a stream that fails after its `expires_at`, for example when it was paused over night, is resolved anew and loaded at the same position. That is no failure.
 
 ## Build
 

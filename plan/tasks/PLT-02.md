@@ -37,7 +37,8 @@ pub fn single_instance(name: &str, on_second: impl Fn(Vec<String>) + Send + 'sta
 ## Tests first
 
 - `portable_mode`: a file `aurestia-portable` next to the program keeps everything beside it.
-- `no_keychain_falls_back`: without a system keychain, secrets go to a file only the user can read, and `SystemWarning::SecretsInFile` is returned for the UI. Never into the database or a log.
+- `no_keychain_falls_back`: without a system keychain, secrets go to a file only the user can read, and `warnings()` says `SecretsInFile`. Never into the database or a log.
+- `chosen_file_is_read`: `read_chosen` reads a file outside `Dirs`, up to the limit it is given; a folder, a missing file and a bigger one are errors.
 - `second_start_forwards_arguments` and exits.
 - `files_are_whole_or_absent`: ending the program in the middle of `write` leaves the old file. A path with `..` or outside `Dirs` is refused.
 - `log_files_rotate`: 5 files of 5 MB; redaction test on tokens, passwords and home folder paths.
