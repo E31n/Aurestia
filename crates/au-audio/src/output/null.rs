@@ -6,12 +6,12 @@ use std::sync::{Arc, Mutex};
 use au_contracts::error::CoreError;
 use au_contracts::rt::{Runtime, TaskHandle};
 
-use super::consumer::{AtomicStats, DeviceConsumer};
-use super::producer::Producer;
-use super::ring::Ring;
 #[cfg(not(target_family = "wasm"))]
 use super::Sink;
 use super::StreamInfo;
+use super::consumer::{AtomicStats, DeviceConsumer};
+use super::producer::Producer;
+use super::ring::Ring;
 
 pub struct NullSink {
     rt: Arc<dyn Runtime>,
@@ -70,10 +70,7 @@ impl NullSink {
         self.stalled.store(stalled, Ordering::Release);
     }
 
-    pub fn start(
-        &mut self,
-        render: Box<dyn FnMut(&mut [f32], StreamInfo) + Send>,
-    ) -> Result<StreamInfo, CoreError> {
+    pub fn start(&mut self, render: Box<dyn FnMut(&mut [f32], StreamInfo) + Send>) -> Result<StreamInfo, CoreError> {
         self.begin(render)
     }
 

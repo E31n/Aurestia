@@ -74,8 +74,14 @@ pub fn diff_devices(previous: &[OutputDevice], current: &[OutputDevice]) -> Vec<
             changes.push(DeviceChange::Lost(old.key.clone()));
         }
     }
-    let old_default = previous.iter().find(|device| device.is_default).map(|device| device.key.as_str());
-    let new_default = current.iter().find(|device| device.is_default).map(|device| device.key.as_str());
+    let old_default = previous
+        .iter()
+        .find(|device| device.is_default)
+        .map(|device| device.key.as_str());
+    let new_default = current
+        .iter()
+        .find(|device| device.is_default)
+        .map(|device| device.key.as_str());
     if let Some(key) = new_default
         && old_default != new_default
     {
@@ -117,10 +123,7 @@ pub fn device_key_for_id(id: &cpal::DeviceId) -> String {
 }
 
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
-pub(crate) fn classify_cpal_device(
-    name: &str,
-    description: Option<&cpal::DeviceDescription>,
-) -> OutputKind {
+pub(crate) fn classify_cpal_device(name: &str, description: Option<&cpal::DeviceDescription>) -> OutputKind {
     let by_name = device_kind(name);
     if by_name != OutputKind::Unknown {
         return by_name;

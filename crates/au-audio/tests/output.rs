@@ -1,10 +1,8 @@
-use au_audio::output::{
-    DeviceChange, OutputDevice, OutputKind, Resampler, device_key, device_kind, diff_devices,
-};
 #[cfg(not(target_family = "wasm"))]
 use au_audio::output::NullSink;
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 use au_audio::output::{CpalSink, choose_output_config, devices};
+use au_audio::output::{DeviceChange, OutputDevice, OutputKind, Resampler, device_key, device_kind, diff_devices};
 #[cfg(not(target_family = "wasm"))]
 use au_audio::output::{Sink, StreamInfo};
 #[cfg(not(target_family = "wasm"))]
@@ -139,17 +137,11 @@ fn same_device_same_key() {
 
 #[test]
 fn device_kinds() {
-    assert_eq!(
-        device_kind("Headphones (Realtek(R) Audio)"),
-        OutputKind::Headphones
-    );
+    assert_eq!(device_kind("Headphones (Realtek(R) Audio)"), OutputKind::Headphones);
     assert_eq!(device_kind("AirPods Pro"), OutputKind::Bluetooth);
     assert_eq!(device_kind("DELL U2720Q HDMI"), OutputKind::Hdmi);
     assert_eq!(device_kind("USB Audio Device"), OutputKind::Usb);
-    assert_eq!(
-        device_kind("Speakers (Realtek(R) Audio)"),
-        OutputKind::Speakers
-    );
+    assert_eq!(device_kind("Speakers (Realtek(R) Audio)"), OutputKind::Speakers);
     assert_eq!(device_kind("Mystery Audio"), OutputKind::Unknown);
 }
 

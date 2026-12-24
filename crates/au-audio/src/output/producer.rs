@@ -51,10 +51,7 @@ impl Producer {
         let samples = frames * channels;
         let info = self.info;
         let Self {
-            render,
-            scratch,
-            ring,
-            ..
+            render, scratch, ring, ..
         } = self;
         let Some(slice) = scratch.get_mut(..samples) else {
             return 0;

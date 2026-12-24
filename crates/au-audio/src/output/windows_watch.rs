@@ -109,9 +109,7 @@ impl Audio::IMMNotificationClient_Impl for DeviceNotifier_Impl {
         };
         let key = device_key("wasapi", &id);
         let unavailable = (dwnewstate.0
-            & (Audio::DEVICE_STATE_DISABLED.0
-                | Audio::DEVICE_STATE_NOTPRESENT.0
-                | Audio::DEVICE_STATE_UNPLUGGED.0))
+            & (Audio::DEVICE_STATE_DISABLED.0 | Audio::DEVICE_STATE_NOTPRESENT.0 | Audio::DEVICE_STATE_UNPLUGGED.0))
             != 0;
         if unavailable && forget(&key) {
             publish_change(DeviceChange::Lost(key));

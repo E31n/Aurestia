@@ -7,12 +7,12 @@ use au_contracts::error::{CoreError, ErrorCode};
 use cpal::traits::{DeviceTrait, HostTrait};
 use cpal::{SampleFormat, SizedSample, StreamConfig, SupportedStreamConfigRange};
 
+use super::StreamInfo;
 use super::consumer::{AtomicStats, DeviceConsumer, SinkSample};
 use super::cpal_format::choose_output_config;
 use super::devices::device_key_for_id;
 use super::producer::Producer;
 use super::ring::Ring;
-use super::StreamInfo;
 
 pub(crate) const FAULT_ROUTE: u8 = 1;
 pub(crate) const FAULT_LOST: u8 = 2;
@@ -167,13 +167,11 @@ fn fault_bits(kind: cpal::ErrorKind) -> u8 {
 
 pub(crate) fn map_cpal_error(error: cpal::Error) -> CoreError {
     let code = match error.kind() {
-        cpal::ErrorKind::DeviceNotAvailable
-        | cpal::ErrorKind::DeviceBusy
-        | cpal::ErrorKind::HostUnavailable => ErrorCode::DeviceUnavailable,
-        cpal::ErrorKind::PermissionDenied => ErrorCode::PermissionDenied,
-        cpal::ErrorKind::UnsupportedConfig | cpal::ErrorKind::UnsupportedOperation => {
-            ErrorCode::Unsupported
+        cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::DeviceBusy | cpal::ErrorKind::HostUnavailable => {
+            ErrorCode::DeviceUnavailable
         }
+        cpal::ErrorKind::PermissionDenied => ErrorCode::PermissionDenied,
+        cpal::ErrorKind::UnsupportedConfig | cpal::ErrorKind::UnsupportedOperation => ErrorCode::Unsupported,
         cpal::ErrorKind::InvalidInput => ErrorCode::InvalidInput,
         _ => ErrorCode::Internal,
     };

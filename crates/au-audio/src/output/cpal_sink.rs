@@ -70,10 +70,7 @@ impl CpalSink {
 }
 
 impl Sink for CpalSink {
-    fn start(
-        &mut self,
-        render: Box<dyn FnMut(&mut [f32], StreamInfo) + Send>,
-    ) -> Result<StreamInfo, CoreError> {
+    fn start(&mut self, render: Box<dyn FnMut(&mut [f32], StreamInfo) + Send>) -> Result<StreamInfo, CoreError> {
         self.stop();
         let stats = Arc::new(AtomicStats::default());
         let supervisor = Supervisor::open(
@@ -238,9 +235,7 @@ impl Supervisor {
         #[cfg(not(windows))]
         {
             if old_key != self.current_key && self.selected_key.is_none() {
-                super::devices::publish_change(super::devices::DeviceChange::DefaultChanged(
-                    self.current_key.clone(),
-                ));
+                super::devices::publish_change(super::devices::DeviceChange::DefaultChanged(self.current_key.clone()));
             }
             super::devices::publish_change(super::devices::DeviceChange::Changed);
         }
