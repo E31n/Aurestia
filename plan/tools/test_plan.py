@@ -4,7 +4,9 @@ The last test drives the real `tri` against a throwaway repository and a local b
 """
 import contextlib
 import io
+import os
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -15,18 +17,26 @@ import plan as P
 BODY = "\n# {id}\n\n**Goal:** x\n\n**Read:** [c](../COMMON.md)\n\n## Tests first\n\n- x\n\n## Build\n\n- x\n\n## Verify\n\n- x\n\n## Done when\n\n- x\n"
 
 
+def remove(folder: Path) -> None:
+    """Git writes its objects read-only, and Windows does not delete those."""
+    def retry(func, path, _):
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    shutil.rmtree(folder, onerror=retry)
+
+
 def card(root: Path, tid: str, depends=(), resources=("a/",), milestone="M1", gate="none", reqs=()) -> None:
     listing = lambda xs: "[" + ", ".join(f'"{x}"' for x in xs) + "]"
     (root / "tasks").mkdir(parents=True, exist_ok=True)
     (root / "tasks" / f"{tid}.md").write_text(
-        f'+++\nid = "{tid}"\ntitle = "T {tid}"\nmilestone = "{milestone}"\nsize = "S"\nrole = "primary"\nreview = "standard"\ngate = "{gate}"\n'
+        f'+++\nid = "{tid}"\ntitle = "T {tid}"\nmilestone = "{milestone}"\nsize = "S"\nrole = "developer"\nreview = "standard"\ngate = "{gate}"\n'
         f"depends = {listing(depends)}\nresources = {listing(resources)}\nrequirements = {listing(reqs)}\n+++\n" + BODY.format(id=tid), encoding="utf-8")
 
 
 class Graph(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.addCleanup(remove, self.tmp)
         self.root = self.tmp / "plan"
         self.root.mkdir()
         (self.root / "COMMON.md").write_text("# Common\n", encoding="utf-8")
@@ -90,12 +100,59 @@ class Graph(unittest.TestCase):
         self.assertIn("`crates/a/`", text)
         self.assertEqual(text.count("# Common"), 1)
 
+    def test_review_brief_adds_the_guide_and_forbids_changes(self):
+        card(self.root, "AUD-01", resources=["crates/a/"])
+        (self.root / "REVIEW.md").write_text("# Reviewing\n", encoding="utf-8")
+        text = P.Plan(self.root).brief("AUD-01", review=True)
+        self.assertIn("Change nothing on it", text)
+        self.assertNotIn("Work only in this worktree", text)
+        self.assertLess(text.index("# Reviewing"), text.index("# Common"))
+        self.assertNotIn("# Reviewing", P.Plan(self.root).brief("AUD-01"))
+
+
+class Merged(unittest.TestCase):
+    def test_only_the_approved_commit_on_develop_itself_counts(self):
+        repo = Path(tempfile.mkdtemp())
+        self.addCleanup(remove, repo)
+        subprocess.run(["git", "init", "-q", "-b", P.BRANCH, "."], cwd=repo, check=True)
+        sh = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+        def commit(text: str) -> str:
+            sh("commit", "-q", "--allow-empty", "-m", text)
+            return sh("rev-parse", "HEAD")
+
+        commit("base")
+        sh("checkout", "-qb", "task/AUD-01")
+        approved = commit("reviewed work")
+        self.assertFalse(P.merged(repo, "AUD-01", approved))
+        late = commit("added after the approvals")
+        sh("checkout", "-q", P.BRANCH)
+        sh("merge", "-q", "--no-ff", approved, "-m", "merge(AUD-01): T")
+        self.assertTrue(P.merged(repo, "AUD-01", approved))
+        self.assertTrue(P.merged(repo, "AUD-01", approved[:10]))
+        self.assertEqual([late[:7]], [line.split()[0][:7] for line in P.left_behind(repo, "AUD-01", approved)])
+        sh("branch", "-D", "task/AUD-01")
+        self.assertTrue(P.merged(repo, "AUD-01", approved))
+        self.assertEqual(P.left_behind(repo, "AUD-01", approved), [])
+        for other in (late, "no-such-commit", ""):
+            self.assertFalse(P.merged(repo, "AUD-01", other), other)
+
+        # The right label with another commit, and the right merge inside another task's branch.
+        sh("checkout", "-qb", "task/AUD-02")
+        wanted = commit("work for 02")
+        sh("checkout", "-qb", "task/AUD-04", P.BRANCH)
+        sh("merge", "-q", "--no-ff", wanted, "-m", "merge(AUD-02): nested")
+        nested = sh("rev-parse", "HEAD")
+        sh("checkout", "-q", P.BRANCH)
+        sh("merge", "-q", "--no-ff", nested, "-m", "merge(AUD-02): wrong commit")
+        self.assertFalse(P.merged(repo, "AUD-02", wanted))
+
 
 @unittest.skipUnless(shutil.which("tri"), "tri is not installed")
 class WithRealTri(unittest.TestCase):
     def test_lock_cycle(self):
         tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        self.addCleanup(remove, tmp)
         repo, root = tmp / "repo", tmp / "repo" / "plan"
         sh = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a], cwd=repo, check=True, capture_output=True)
         root.mkdir(parents=True)
@@ -127,11 +184,18 @@ class WithRealTri(unittest.TestCase):
         sh("add", "-A")
         sh("commit", "-qm", "work")
         sh("checkout", "-q", P.BRANCH)
-        self.assertIn("not merged", cli("done", "AUD-01")[1])
+        sh("tag", "approved", "task/AUD-01")
+        self.assertIn("not merged", cli("done", "AUD-01", "approved")[1])
         self.assertEqual(cli("verify", "AUD-01")[0], 0)
         sh("merge", "-q", "--no-ff", "task/AUD-01", "-m", "merge(AUD-01): T")
-        self.assertIn("needs the owner's approval", cli("done", "AUD-01")[1])
-        self.assertEqual(cli("done", "AUD-01", "--approved-by", "me")[0], 0)
+        sh("checkout", "-q", "task/AUD-01")
+        sh("commit", "-q", "--allow-empty", "-m", "one more thing")
+        sh("checkout", "-q", P.BRANCH)
+        self.assertIn("not merged", cli("done", "AUD-01", "task/AUD-01")[1])
+        self.assertIn("needs the owner's approval", cli("done", "AUD-01", "approved")[1])
+        code, text = cli("done", "AUD-01", "approved", "--approved-by", "me")
+        self.assertEqual(code, 0)
+        self.assertIn("one more thing", text)
         self.assertIn("already merged", cli("claim", "AUD-01", *who)[1])
 
         self.assertEqual(cli("claim", "AUD-02", *who)[0], 0)

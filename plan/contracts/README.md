@@ -24,4 +24,4 @@ The names every task builds against. Freezing them is what lets tasks run at the
 - Everything that crosses a boundary derives `Clone, Debug, PartialEq, Serialize, Deserialize`, except `Secret` and the intents that hold one. JSON is `camelCase`.
 - Enums in JSON: no variant has data → a plain string (`"cover"`). Variants with named fields → `{ "kind": "link", "url": "…" }`. An enum that also has `Variant(value)` → `{ "kind": "tracks", "value": [1, 2] }`. Shorter forms exist only where a doc shows them ([06-home](06-home.md#document), [07-widgets](07-widgets.md#blocks)).
 - No I/O, no async runtime and no platform code in `au-contracts`. `tokio` with only its `sync` feature is allowed. It must build for Windows, Linux, macOS, Android and `wasm32-unknown-unknown`.
-- `[verify]` marks a third-party detail that must be confirmed against the pinned version before coding against it. Write what you found in your summary; the controller updates the doc when merging.
+- `[verify]` marks a third-party detail that must be confirmed against the pinned version before coding against it. Write what you found in your summary; the coordinator updates the doc when merging.

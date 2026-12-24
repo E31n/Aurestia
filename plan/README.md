@@ -4,16 +4,16 @@
 
 **How:** one Rust core does everything. GPUI draws the desktop app and, compiled to WebAssembly, the web app. Jetpack Compose draws the Android app on the same core. YouTube Music and similar sources connect only as external plugins from their own repositories.
 
-**Status (2026-12-24):** planned, nothing built. Next: M0.
+**Status (2026-12-24):** M0 has started.
 
 ## Start here
 
 | You are | Read, in this order | Then |
 |---|---|---|
 | **Owner** | This page, [decisions](decisions.md), [lobby](design/lobby.md), [risks](risks.md) | Answer the open questions in `risks.md`; approve cards marked "owner approves" |
-| **Controller** (runs the agents) | [orchestration](orchestration.md), [COMMON](COMMON.md), [architecture](architecture.md) | `python plan/tools/plan.py ready` |
-| **Worker** (builds one card) | The brief you were given. It contains the card, the rules and every doc it needs | Build exactly that card |
-| **Reviewer** | The card, the contracts it names, [quality](quality.md) | Judge the diff against them |
+| **Coordinator** | [orchestration](orchestration.md), [COMMON](COMMON.md), [architecture](architecture.md) | `python plan/tools/plan.py ready` |
+| **Builder** of one card | The brief you were given. It contains the card, the rules and every doc it needs | Build exactly that card |
+| **Reviewer** | The review brief you were given: the card, [REVIEW](REVIEW.md) and the docs it needs | Judge the diff against them |
 
 ## What is where
 
@@ -27,7 +27,7 @@
 | [architecture](architecture.md), [dependencies](dependencies.md) | Crates and their allowed links; exact library versions |
 | [quality](quality.md) | Budgets, test kinds, milestone gates, what usually breaks |
 | [decisions](decisions.md), [risks](risks.md) | Why things are as they are; what could go wrong |
-| [orchestration](orchestration.md) | Running many agents with tri |
+| [orchestration](orchestration.md), [COMMON](COMMON.md), [REVIEW](REVIEW.md) | How the team works; rules for building; how to review |
 | [spikes/](spikes/README.md) | Reports of the four experiments in M0 |
 | [tools/](tools/) | `plan.py` (tasks and locks), `lobby.py` (reference geometry) |
 
@@ -46,19 +46,13 @@
 
 What "finished" means for each one: [quality](quality.md#milestone-gates).
 
-## Ready to start
-
-- Disk space, agent roles and push permission were settled on 2026-12-24. Work starts when the owner says go.
-- Then: `python plan/tools/plan.py ready`. FND-01 and DSN-01 can start at once.
-
 ## Rules that hold everywhere
 
 - One card, one worktree, one lock. Touch only the paths the card owns.
-- Tests first. Nobody believes pasted output; the controller runs the checks again.
+- Tests first. Nobody believes pasted output; the coordinator runs the checks again.
+- Four agents review every change. It enters `develop` when all four approve, and `critical` when the owner does.
 - Contracts change only through a `CCR-` task.
 - Licence GPL-3.0-only. No AGPL code, no Fraunhofer AAC, no copyrighted art or lyrics in the repository.
 - No telemetry. Every outside service is listed in the settings and can be switched off.
 - Commits are small and conventional, without trailers.
 - No automatic CI: checks run on this PC, GitHub workflows are started by hand.
-
-Claude sessions: `superpowers:subagent-driven-development` fits this plan. `plan.py claim` and the cards take the place of its task list.

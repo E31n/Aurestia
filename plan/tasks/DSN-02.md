@@ -3,7 +3,7 @@ id = "DSN-02"
 title = "Clickable mockup of tile settings and widget builder"
 milestone = "M0"
 size = "M"
-role = "primary"
+role = "developer"
 review = "standard"
 gate = "owner"
 depends = ["DSN-01"]
@@ -19,14 +19,15 @@ requirements = ["R-HOM-08", "R-HOM-09", "R-HOM-10"]
 
 ## Tests first
 
-Three tasks, tried by the owner and, if possible, two other people without any explanation:
+Four tasks, tried by the owner and, if possible, two other people without any explanation:
 - "Make this tile show your favourite playlist, in green, and start it on a tap." Under 1 minute.
 - "Take the now-playing tile, remove the progress bar and add the next song." Under 2 minutes.
 - "Build a tile that shows how many minutes you listened today, with a ring." Under 3 minutes.
+- "Make a tile with the line being sung." Under 1 minute, from the template.
 
 ## Build
 
-- The same page style as DSN-01, with made-up data. Tile settings with the tabs Content, Look and Actions; the builder with block tree, live preview, data picker and action picker, working for the blocks these three tasks need.
+- The same page style as DSN-01, with made-up data. Tile settings with the tabs Content, Look and Actions; the builder with block tree, live preview, data picker and action picker, working for the blocks these four tasks need.
 - Write down where people hesitated, and change it before showing it to the next person.
 
 ## Verify

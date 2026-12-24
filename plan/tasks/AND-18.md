@@ -3,7 +3,7 @@ id = "AND-18"
 title = "Widget builder on Android"
 milestone = "M4"
 size = "M"
-role = "secondary"
+role = "developer"
 review = "standard"
 gate = "none"
 depends = ["AND-09", "AND-10", "HOM-17"]
@@ -19,7 +19,7 @@ requirements = ["R-HOM-10"]
 
 ## Tests first
 
-- `tasks_two_and_three_of_DSN_02` by touch.
+- `tasks_two_to_four_of_DSN_02` by touch.
 - `every_built_in_widget_round_trips`.
 - `preview_stays_visible` while a block's fields are open.
 - `code_tab_is_read_only` on phones.

@@ -20,6 +20,8 @@ Every level is undoable, works live, and can be shared as one file.
 
 They are ordinary widgets in `assets/widgets/<id>/`, made from the same blocks everyone has. "Make a copy" opens any of them in the builder.
 
+Lyrics are not on the lobby by default, and no built-in widget shows them (ADR-26). Whoever wants them builds a widget with the `lyric` block; the builder has a template for it.
+
 | Id | Shows | Tap | Settings | Task |
 |---|---|---|---|---|
 | `now-playing` | Cover, title, artist, progress, songs left; bigger: next songs and controls | Player | cover side, controls, next songs | HOM-12 |
@@ -30,7 +32,7 @@ They are ordinary widgets in `assets/widgets/<id>/`, made from the same blocks e
 | `playlists` | A playlist, or the most recent one; bigger: its songs | Playlist | which playlist, how many songs | HOM-12 |
 | `sources` | Online or offline per source, badge when one needs attention | Sources | which sources | HOM-12 |
 | `downloads` | Saved songs, progress while downloading | Downloads | | HOM-12 |
-| `lyric-bubble` | The line being sung, as if the character says it. No lyrics: a greeting that fits the time of day | Lyrics | words, translation, own greetings | HOM-13 |
+| `greeting` | A line that fits the time of day, or one the user wrote, as if the character says it. In no preset | | own line | HOM-13 |
 | `news` | Carousel: just added, on this day, pick up where you left off | Opens the item | which parts, speed | HOM-13 |
 | `ring` | Ring: song progress, minutes today, or day streak | Stats | what it shows, goal | HOM-13 |
 | `stats`, `bookmarks` | Small chips with a number | Their page | which number | HOM-13 |
@@ -79,7 +81,7 @@ Opens next to the selected tile. Three tabs:
 
 ## Widget builder
 
-- Start from a copy of any widget, from one of eight templates (number, text, picture with text, list, buttons, progress, chart, empty), or from nothing.
+- Start from a copy of any widget, from one of nine templates (number, text, picture with text, list, buttons, progress, chart, lyrics, empty), or from nothing.
 - Three areas: blocks on the left as a tree, the live widget in the middle with the user's own data and skin, the selected block's fields on the right.
 - **Data picker:** every value the app offers, by topic, each with its current value next to it. Click to insert. Formats are chosen from examples ("3:41", "3 minutes ago"), nobody has to learn the `{…|…}` notation.
 - **Action picker:** the same as in tile settings.

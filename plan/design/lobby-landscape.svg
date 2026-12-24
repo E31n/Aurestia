@@ -13,8 +13,6 @@
 <circle cx="126.0" cy="246.0" r="89.8" fill="none" stroke="#ffd23f" stroke-width="10.8" stroke-dasharray="368 808" transform="rotate(-90 126.0 246.0)"/>
 <text x="126.0" y="255.6" font-size="60.0" fill="#ffffff" text-anchor="middle" font-weight="600">47</text>
 <text x="126.0" y="289.2" font-size="22.8" fill="#ffffff" text-anchor="middle">min today</text>
-<rect x="24.0" y="612.0" width="624.0" height="132.0" rx="6.0" fill="#17191d" fill-opacity=".94"/>
-<text x="45.6" y="696.5" font-size="43.0" fill="#ffffff" font-weight="600">“and the city hums along”</text>
 <rect x="24.0" y="768.0" width="408.0" height="216.0" rx="6.0" fill="#dfe2e8" fill-opacity=".94"/>
 <rect x="45.6" y="789.6" width="172.8" height="172.8" rx="4.8" fill="url(#art)"/>
 <text x="240.0" y="807.6" font-size="22.8" fill="#1b1d21" fill-opacity=".6" letter-spacing=".08em">JUST ADDED</text>

@@ -3,7 +3,7 @@ id = "HOM-17"
 title = "Widget builder"
 milestone = "M3"
 size = "L"
-role = "primary"
+role = "developer"
 review = "deep"
 gate = "none"
 depends = ["HOM-15", "HOM-18"]
@@ -29,7 +29,7 @@ View for `WidgetBuilder`: block tree, live preview, fields of the selected block
 
 ## Tests first
 
-- `tasks_two_and_three_of_DSN_02`, played through by simulated input, end in the expected `widget.json`.
+- `tasks_two_to_four_of_DSN_02`, played through by simulated input, end in the expected `widget.json`.
 - `every_built_in_widget_round_trips`: open, change nothing, save: the same `widget.json`.
 - `preview_follows_every_change` within 100 ms, with the user's own data (`WidgetIntent::Preview`).
 - `data_picker`: search, current value next to each entry, lists offer "repeat for each"; the result is right without knowing the notation.
@@ -43,7 +43,7 @@ View for `WidgetBuilder`: block tree, live preview, fields of the selected block
 ## Build
 
 - The builder edits the manifest and nothing else. What it cannot show in the tree it keeps untouched.
-- Eight templates in `assets/widget-templates/`.
+- Nine templates in `assets/widget-templates/`, one of them for lyrics: no built-in widget shows them (ADR-26).
 - Take over what DSN-02 taught (`mockup/builder/NOTES.md`).
 
 ## Verify
@@ -54,4 +54,4 @@ cargo test -p au-ui-home --locked --test builder
 
 ## Done when
 
-- Someone who has never seen it did the three tasks of DSN-02 without help.
+- Someone who has never seen it did the four tasks of DSN-02 without help.

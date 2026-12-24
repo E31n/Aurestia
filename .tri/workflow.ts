@@ -99,7 +99,8 @@ export default workflow(
       "--run-id",
       payload.featureId,
       "--json",
-      ...payload.resources.flatMap((res) => ["--resources", res]),
+      // One flag for all paths: tri 0.1.0 keeps only the last flag when it is repeated.
+      ...(payload.resources.length > 0 ? ["--resources", ...payload.resources] : []),
     ];
 
     const claimJson = yield* step(

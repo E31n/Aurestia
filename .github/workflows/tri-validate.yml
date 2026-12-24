@@ -1,9 +1,13 @@
 name: TRI Validate
 
-# Started by hand only: Actions minutes are limited (ADR-24).
+# Runs only when someone starts it, so it uses no GitHub Actions minutes by itself:
 #   gh workflow run tri-validate.yml
+# For automatic runs, uncomment the lines below. `tri update` turns them off again.
 on:
   workflow_dispatch:
+  # pull_request:
+  # push:
+  #   branches: [main]  # your default branch
 
 permissions:
   contents: read
@@ -12,7 +16,6 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      # v4 cannot fetch SHA-256 repositories ("mismatched algorithms"); fixed since v6.0.3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

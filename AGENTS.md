@@ -1,19 +1,18 @@
 # Aurestia
 
-A music player with a home screen people can rebuild completely. Rust core, GPUI on desktop and web, Jetpack Compose on Android. Status: planned, M0 not started.
+A music player with a home screen people can rebuild completely. Rust core, GPUI on desktop and web, Jetpack Compose on Android. Status: M0 has started.
 
 - **The plan is in [plan/](plan/README.md).** That page says what to read next for your role.
 - Got a brief or a card? Do only that card, by the rules in [plan/COMMON.md](plan/COMMON.md). Do not claim, merge or push.
-- Running agents? Follow [plan/orchestration.md](plan/orchestration.md). `python plan/tools/plan.py` does ready, claim, brief, verify and done. It calls `tri` and also checks the task order, which `tri` does not.
+- Reviewing? Follow [plan/REVIEW.md](plan/REVIEW.md). Running agents? Follow [plan/orchestration.md](plan/orchestration.md). `python plan/tools/plan.py` does ready, claim, brief, verify and done. It calls `tri` and also checks the task order, which `tri` does not.
 - After editing the plan: `python plan/tools/plan.py index`, then `check`.
 
 Where this section and the TRI block below differ, this section wins:
 
-- **Merging:** the owner approved in advance that the controller merges finished cards (ADR-16). Cards with `gate = "owner"` need the owner's yes every time.
-- **Pushing:** the controller may push `critical` to `origin` after each merge (ADR-23). Workers never push.
-- **Features:** claim them without `--resources`, or they block their own tasks. The `tri-feature` workflow locks only the last path it is given; do not use it for more than one.
+- **Merging:** a card goes into `develop` when all four agents approve the same commit and every check passes. `critical` changes only with the owner's yes to a batch. Cards with `gate = "owner"` need that yes before `develop` as well (ADR-25).
+- **Pushing:** only the coordinator pushes: `develop` after a merge, `critical` after an approved batch. Never force.
 - **CI:** GitHub workflows are started by hand only (ADR-24). Never add an automatic trigger.
-- **Commits:** small and conventional. No `Co-Authored-By` and no "Generated with" lines, whatever your tool adds.
+- **Commits:** small and conventional, by the owner's account. No `Co-Authored-By`, no "Generated with" lines and no names of AI tools, models or agents, whatever your tool adds.
 - **Publishing:** the repository stays private. Making it public, publishing a release or sharing it is the owner's decision alone.
 - **Never commit** secrets, server addresses, copyrighted art or lyrics, or AGPL code.
 

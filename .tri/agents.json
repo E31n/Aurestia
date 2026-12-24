@@ -1,27 +1,82 @@
 {
   "schemaVersion": 1,
-  "revision": 3,
+  "revision": 4,
   "approved": true,
-  "updatedAt": "2026-12-24T07:44:01Z",
+  "updatedAt": "2026-12-24T08:33:36Z",
   "environments": {
     "ThunderBlaze": {
       "enabled": true,
       "approvedBy": "Thunder-Blaze",
-      "approvedAt": "2026-12-24T07:44:01Z",
+      "approvedAt": "2026-12-24T08:33:36Z",
       "remoteExecutionAllowed": false,
       "roles": {
         "coordinator": {
           "provider": "claudeAgent",
-          "model": "claude-opus-5-6"
+          "model": "claude-opus-5-6",
+          "options": {
+            "effort": "max"
+          }
         },
-        "primary": {
-          "provider": "ohmypi",
-          "model": "opencode-go/deepseek-v4.1-flash"
-        },
-        "secondary": {
-          "provider": "ohmypi",
-          "model": "opencode-go/deepseek-v4.1-flash"
-        }
+        "developer": [
+          {
+            "provider": "claudeAgent",
+            "model": "claude-opus-5-6",
+            "options": {
+              "effort": "max"
+            }
+          },
+          {
+            "provider": "codex",
+            "model": "gpt-6.3-astra",
+            "options": {
+              "reasoningEffort": "persistent"
+            }
+          },
+          {
+            "provider": "antigravity",
+            "model": "gemini-helium",
+            "options": {
+              "thought_level": "xhigh"
+            }
+          },
+          {
+            "provider": "ohmypi",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "options": {
+              "thinking": "max"
+            }
+          }
+        ],
+        "reviewer": [
+          {
+            "provider": "claudeAgent",
+            "model": "claude-opus-5-6",
+            "options": {
+              "effort": "max"
+            }
+          },
+          {
+            "provider": "codex",
+            "model": "gpt-6.3-astra",
+            "options": {
+              "reasoningEffort": "persistent"
+            }
+          },
+          {
+            "provider": "antigravity",
+            "model": "gemini-helium",
+            "options": {
+              "thought_level": "xhigh"
+            }
+          },
+          {
+            "provider": "ohmypi",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "options": {
+              "thinking": "max"
+            }
+          }
+        ]
       }
     }
   }
