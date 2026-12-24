@@ -19,11 +19,11 @@ requirements = ["R-SYN-03"]
 
 ## Interfaces
 
-`ScrobbleRule` (when a play counts), `ListenBrainz`, `LastFm`, a listener that turns playback slices into outbox entries, and the handler for `Settings: Login, Logout` with `SettingsSlice.logins`.
+`ScrobbleRule` (when a play counts), `ListenBrainz`, `LastFm`, a listener that turns the events `PlayStarted` and `PlayEnded` into outbox entries, and the handler for `Settings: Login, Logout` with `SettingsSlice.logins`.
 
 ## Tests first
 
-- `counts_at_half_or_four_minutes`, of time really played, not of position.
+- `counts_at_half_or_four_minutes`, of the time really heard (`heard_ms`), not of position.
 - `seeking_back_does_not_count_twice`; repeating the song does.
 - `offline_plays_are_sent_later` with their original time, in batches of 50 (Last.fm) and 100 (ListenBrainz).
 - `server_track_is_not_scrobbled_twice`: when the server forwards to Last.fm itself, the user can switch ours off per service.

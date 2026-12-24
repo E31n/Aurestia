@@ -20,7 +20,7 @@ requirements = ["R-LIB-01", "R-LIB-05"]
 ## Interfaces
 
 ```rust
-pub struct Ingest; impl Ingest { pub fn new(db: Db, rt: Arc<dyn Runtime>) -> Self;
+pub struct Ingest; impl Ingest { pub fn new(db: Db, rt: Arc<dyn Runtime>, readings: Option<Arc<dyn Readings>>) -> Self;
     pub async fn run(&self, provider: &dyn MediaProvider, full: bool, progress: watch::Sender<ScanProgress>, cancel: CancelToken) -> Result<ScanOutcome, CoreError>; }
 ```
 
@@ -31,6 +31,7 @@ pub struct Ingest; impl Ingest { pub fn new(db: Db, rt: Arc<dyn Runtime>) -> Sel
 - `renamed_file_keeps_likes`: the same recording under a new path keeps its state and playlists.
 - `manual_split_survives_rescan` and `manual_merge_survives_rescan`.
 - `cancel_stops_within_one_batch`.
+- `a_fast_source_waits`: with a slow database, at most two batches are in memory, and the new cursor is saved only after the last row.
 - `one_bad_item_is_skipped`: an item with an empty title is stored under its file name; one with zero duration is kept.
 
 ## Build

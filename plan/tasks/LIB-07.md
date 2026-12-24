@@ -23,9 +23,10 @@ requirements = ["R-LIB-01"]
 
 ## Tests first
 
-With `wasm-pack test --headless --chrome` inside a worker:
+With `wasm-pack test --headless --chrome` inside a worker, the one the engine runs in:
 - `all_repository_tests_run_here_too`: the shared test functions of LIB-02 and LIB-03 pass.
-- `data_survives_reload`.
+- `data_survives_reload`, also when the worker is ended in the middle of a write.
+- `journal_mode_is_read_back`: `TRUNCATE`; `sahpool` has no WAL.
 - `second_tab_is_told`: opening the app twice gives a clear `Conflict`, not a broken database.
 - `quota_exceeded_is_storage_full`.
 

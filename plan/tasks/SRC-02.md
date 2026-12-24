@@ -30,6 +30,7 @@ pub fn read_file(path: &Path) -> Result<FileMeta, CoreError>;     // FileMeta { 
 pub fn read(src: &mut dyn ReadSeek, name: &str) -> Result<FileMeta, CoreError>;   // the same without a file system, for the browser
 pub fn read_cover(path: &Path) -> Result<Option<CoverImage>, CoreError>;   // embedded, else cover/folder/front.* in the folder
 pub fn find_sidecars(path: &Path) -> Vec<RawLyrics>;               // same name: .ttml, .lrc, .txt
+pub fn mark_compilations(folder: &mut [RemoteTrack]);              // all songs of one folder
 ```
 
 ## Tests first
@@ -39,6 +40,7 @@ pub fn find_sidecars(path: &Path) -> Vec<RawLyrics>;               // same name:
 - `old_encodings`: ID3v1 tags in Shift-JIS and Windows-1251 come out readable.
 - `several_artists`: `ARTISTS`, `A; B`, `A / B` and repeated fields split; "AC/DC" and "Earth, Wind & Fire" do not.
 - `replaygain_and_r128`: `REPLAYGAIN_*` text and Opus `R128_*` numbers give the same decibel values.
+- `compilation_detection`: no album artist and 3 or more track artists on one album in one folder means compilation. A tag that says so wins either way.
 - `corrupt_file_is_an_error_not_a_panic`: truncated and random files, 200 fuzz inputs.
 
 ## Build

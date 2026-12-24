@@ -20,8 +20,8 @@ requirements = ["R-OFF-01", "R-OFF-02"]
 ## Interfaces
 
 ```rust
-pub struct Offline; impl Offline { pub fn enqueue(&self, versions: Vec<VersionId>, q: Quality); pub fn cancel(&self, v: VersionId); pub fn remove(&self, v: Vec<VersionId>); pub fn local_path(&self, v: VersionId) -> Option<PathBuf>;
-    pub fn offer_cache(&self, v: VersionId, file: PathBuf); pub fn items(&self) -> watch::Receiver<Vec<DownloadItem>>; }
+pub struct Offline; impl Offline { pub fn enqueue(&self, versions: Vec<VersionId>, q: Quality); pub fn cancel(&self, v: VersionId); pub fn remove(&self, v: Vec<VersionId>); pub fn local_path(&self, v: VersionId) -> Option<String>;
+    pub fn offer_cache(&self, v: VersionId, file: String); pub fn items(&self) -> watch::Receiver<Vec<DownloadItem>>; }
 ```
 
 ## Tests first
@@ -35,7 +35,7 @@ pub struct Offline; impl Offline { pub fn enqueue(&self, versions: Vec<VersionId
 
 ## Build
 
-- Three downloads at once. Write to `.part`, check the length, then rename.
+- Three downloads at once. Write to `.part`, check the length, then rename. All through `Files` ([01-core](../contracts/01-core.md#platform)), so it works in the browser too.
 - File names: `Artist/Album/01 Title.ext`, safe on Windows, at most 180 characters.
 - Tagging the finished file is SRC-04, called through a hook.
 

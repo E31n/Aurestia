@@ -34,9 +34,11 @@ On a library of 50 000 generated tracks plus these additions:
 
 ## Build
 
-- Two stages: FTS5 for candidates (each word quoted and used as a prefix), `nucleo-matcher` over an in-memory list of title + artist + album for typos. Merge by score, exact matches first, then play count.
+- Two stages: FTS5 for candidates (each word quoted and used as a prefix), `nucleo-matcher` over an in-memory list of title + artist + album + `reading` for typos. Merge by score, exact matches first, then play count.
 - The in-memory list is built by `warm()` in the background and patched by `reindex`. Before it is ready, only stage one answers.
 - User text never reaches FTS5 syntax unescaped.
+- The tests fill `reading` by hand. Users get it with LYR-04; until then Japanese songs are found by their own script and their album.
+- The search tables hold no text. Hits are read from `tracks` and `lyrics` by track id.
 - Popular and liked tracks win ties.
 
 ## Verify

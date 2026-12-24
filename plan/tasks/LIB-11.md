@@ -32,7 +32,8 @@ requirements = ["R-SYN-01"]
 ## Build
 
 - `LikeSync` sends its own outbox lane: after a change, when a source comes back, and every 5 minutes while something waits.
-- Servers rarely send change times. Compare with the last state both sides agreed on.
+- Servers rarely send change times. Compare with the last state both sides agreed on (`state_base`), and renew it only when the server has confirmed.
+- A change and its outbox entry are one transaction (`StateRepo::set_liked(track, on, push)`).
 
 ## Verify
 
