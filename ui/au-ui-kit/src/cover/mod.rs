@@ -121,7 +121,7 @@ fn corner_radius(size: Pixels) -> Pixels {
 fn target_px(size: Pixels, scale_factor: f32) -> u32 {
     let wanted = (size.as_f32() * scale_factor).ceil();
     for bucket in [64_u32, 128, 256, 512, 1024] {
-        if f32::from(bucket) >= wanted {
+        if bucket as f32 >= wanted {
             return bucket;
         }
     }

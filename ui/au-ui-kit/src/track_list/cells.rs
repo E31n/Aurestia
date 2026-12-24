@@ -6,7 +6,7 @@ use gpui_kit::component::table::TableState;
 use gpui_kit::component::{Sizable, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString, Stateful,
-    Styled, TestSupportExt, Window, div, px,
+    StatefulInteractiveElement as _, Styled, TestSupportExt, Window, div, px,
 };
 
 use super::columns::Column;

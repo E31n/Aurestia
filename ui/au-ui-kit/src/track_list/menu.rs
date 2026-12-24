@@ -254,7 +254,7 @@ fn run_origin(origin: Origin, action: MenuAction, ui: &UiCx, cx: &mut App) {
                 return;
             }
             let what = PlayTarget::Tracks(ids);
-            let start = start.map(Start::Song).unwrap_or(Start::First);
+            let start = start.map(|id| Start::Song { id }).unwrap_or(Start::First);
             dispatch_action(ui, action, what, start);
         }
         Origin::Rows { table, chosen } => {

@@ -182,7 +182,7 @@ impl TrackDelegate {
             .item(0)
             .map(|track| track.id)
             .or_else(|| self.pager.loaded_rows().first().map(|(_, track)| track.id))
-            .map(Start::Song)
+            .map(|id| Start::Song { id })
             .unwrap_or(Start::First);
         self.ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
             what,
@@ -229,7 +229,7 @@ impl TrackDelegate {
                 .start_row
                 .and_then(|row| self.pager.item(row).map(|track| track.id))
                 .or_else(|| self.pager.item(0).map(|track| track.id))
-                .map(Start::Song)
+                .map(|id| Start::Song { id })
                 .unwrap_or(Start::First);
             dispatch_action(&self.ui, action, what, start);
             return;
@@ -270,7 +270,7 @@ impl TrackDelegate {
             }
             let start = start_known
                 .or_else(|| ids.first().copied())
-                .map(Start::Song)
+                .map(|id| Start::Song { id })
                 .unwrap_or(Start::First);
             dispatch_action(&self.ui, action, PlayTarget::Tracks(ids), start);
             return;
@@ -302,7 +302,7 @@ impl TrackDelegate {
             let start_id = start_known
                 .or_else(|| start_row.and_then(|row| extra.get(&row).copied()))
                 .or_else(|| ids.first().copied());
-            let start = start_id.map(Start::Song).unwrap_or(Start::First);
+            let start = start_id.map(|id| Start::Song { id }).unwrap_or(Start::First);
             dispatch_action(&ui, action, PlayTarget::Tracks(ids), start);
         });
         task.detach();
