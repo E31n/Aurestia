@@ -34,7 +34,13 @@ pub trait MediaProvider: MaybeSend + MaybeSync {
 pub trait Providers: MaybeSend + MaybeSync {          // the engine implements it; sync, lyrics, covers and downloads ask it
     fn get(&self, id: SourceId) -> Option<Arc<dyn MediaProvider>>; fn enabled(&self) -> Vec<Arc<dyn MediaProvider>>; }
 
-pub trait ScanSink: MaybeSend { fn batch(&mut self, batch: ScanBatch) -> Result<(), CoreError>; fn cancelled(&self) -> bool; }
+pub trait ScanSink: MaybeSend {
+    fn batch(&mut self, batch: ScanBatch) -> BoxFut<'_, Result<(), CoreError>>;                 // ready once it is stored, so a fast source waits for the database
+    fn known(&mut self) -> BoxFut<'_, Result<BTreeMap<String, Stamp>, CoreError>>;              // what the library already has of this source, by item
+    fn unchanged(&mut self, items: Vec<String>) -> BoxFut<'_, Result<(), CoreError>>;           // seen again, nothing new: a missing one is back
+    fn cancelled(&self) -> bool;
+}
+pub struct Stamp { pub size_bytes: Option<u64>, pub modified_at: Option<UnixMs> }
 pub struct ScanBatch { pub upserts: Vec<RemoteTrack>, pub removed: Vec<String>, pub done: u32, pub total: Option<u32> }
 pub struct SyncCursor(pub String);     // opaque to everyone except the provider that made it
 
@@ -43,15 +49,16 @@ pub struct RemoteTrack {
     pub disc_no: Option<u16>, pub track_no: Option<u16>, pub year: Option<u16>, pub genres: Vec<String>, pub duration_ms: u32,
     pub format: AudioFormat, pub size_bytes: Option<u64>, pub path: Option<String>, pub cover_key: Option<String>,
     pub mbid_recording: Option<String>, pub mbid_album: Option<String>, pub gain: ReplayGain,
-    pub liked: Option<bool>, pub rating: Option<u8>, pub play_count: Option<u32>, pub last_played_at: Option<UnixMs>,
+    pub liked: Option<bool>, pub rating: Option<u8> /* 0 = not rated, None = the server does not say */, pub play_count: Option<u32>, pub last_played_at: Option<UnixMs>,
     pub added_at: Option<UnixMs>, pub modified_at: Option<UnixMs>, pub compilation: Option<bool>,
 }
 pub struct StreamRequest { pub max_kbps: Option<u32>, pub accept: Vec<Codec>, pub start_ms: u32 }
 pub enum StreamSource {
     File { path: String },
-    Http { url: String, headers: Vec<(String, String)>, supports_range: bool, content_length: Option<u64>, expires_at: Option<UnixMs>, format: AudioFormat },
+    Http { url: String, headers: Vec<Header>, supports_range: bool, content_length: Option<u64>, expires_at: Option<UnixMs>, format: AudioFormat },
     Blob { key: String },              // browser storage
 }
+pub struct Header { pub name: String, pub value: String }
 pub struct PlaybackReport { pub item: String, pub state: ReportState, pub position_ms: u32, pub started_at: UnixMs, pub rate: f32 }
 pub enum ReportState { Started, Progress, Paused, Stopped, Scrobble }
 pub struct RemotePlaylist { pub key: String, pub name: String, pub items: Vec<String>, pub revision: Option<String>, pub writable: bool }
@@ -62,11 +69,13 @@ pub struct SimilarItem { pub item: String, pub score: f32 }
 
 ## Rules
 
-- `scan` pushes batches of at most 500 and checks `cancelled()` between batches. A failed scan never reports items as removed.
+- `scan` pushes batches of at most 500 and checks `cancelled()` between batches. Then it returns `Cancelled`: what is stored stays, no cursor is saved, nothing counts as removed. A failed scan never reports items as removed either.
+- A local scan asks `known()` once. A folder in which nothing changed is reported with `unchanged` and no file in it is opened. A folder with any change is read again as a whole, because only all of its songs together tell whether it is a compilation. What is gone is reported as removed.
 - A provider without `INDEXABLE` (a streaming plugin) is never scanned. It answers `search` live, and a track is stored only when the user plays, likes or adds it.
 - `resolve` is called right before playback and again after `expires_at`. It never downloads the whole file.
 - Secrets are not in `SourceConfig`. The engine reads them from `Platform::secrets` and hands them over when it builds the provider.
-- `SourceConfig.options` per kind: `Local` `{ "roots": ["D:/Music"] }`; `Jellyfin` adds `{ "userId": "…" }`; every server kind may have `{ "certificateSha256": "…" }` after the user trusted a certificate.
+- An `item` names one file or song for good. For local files it is `<root id>/<path below the root>`, so two folders can both hold `Album/01.flac`.
+- `SourceConfig.options` per kind: `Local` `{ "roots": [{ "id": "a1", "path": "D:/Music" }] }`, where the id is made once and stays when the user points it to another folder; `Jellyfin` adds `{ "userId": "…" }`; every server kind may have `{ "certificateSha256": "…" }` after the user trusted a certificate.
 
 ## Verified server facts (2026-12-24)
 

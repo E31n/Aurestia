@@ -20,7 +20,7 @@ requirements = ["R-LIB-01", "R-UI-01"]
 ## Interfaces
 
 ```rust
-pub struct Covers; impl Covers { pub fn new(dir: PathBuf, fetch: Arc<dyn CoverFetch>, rt: Arc<dyn Runtime>) -> Self; pub async fn get(&self, id: CoverId, px: u32) -> Result<CoverData, CoreError>; pub async fn original(&self, id: CoverId) -> Result<Vec<u8>, CoreError>; pub fn trim(&self, max_bytes: u64); }
+pub struct Covers; impl Covers { pub fn new(files: Arc<dyn Files>, dir: String, fetch: Arc<dyn CoverFetch>, rt: Arc<dyn Runtime>) -> Self; pub async fn get(&self, id: CoverId, px: u32) -> Result<CoverData, CoreError>; pub async fn original(&self, id: CoverId) -> Result<Vec<u8>, CoreError>; pub fn trim(&self, max_bytes: u64); }
 pub trait CoverFetch { fn fetch(&self, id: CoverId) -> BoxFut<'_, Result<Vec<u8>, CoreError>>; }     // asks the right provider
 pub fn decode(bytes: &[u8], max_side: u32) -> Result<Rgba, CoreError>;                                  // safe decoder, shared with SRC-13
 ```

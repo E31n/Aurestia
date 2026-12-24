@@ -31,14 +31,16 @@ View for `Home`. From back to front it stacks `scene::layer`, the tiles, `editor
 - `keyboard_walks_tiles` in reading order; Enter taps, `Shift`+Enter holds. Every tile has a role and a label.
 - `missing_widget_is_a_quiet_tile`.
 - `hidden_tiles_come_back` with a tap, a key press, or after leaving the page.
-- `idle_costs_nothing`: paused music and a still pointer request no frames.
+- `ornaments_and_emblems_move` on the graphics card alone: a turning layer builds no element again. Ornament catches no press and is hidden from screen readers.
+- `quiet_when_nobody_looks`: a hidden or minimised window requests no frames, `Motion.idle` 0 and paused music neither. Paused with idle motion: 30 frames per second at most.
+- `units_inside_a_tile`: in small windows the widget is mounted with the size that fits 8 px units, and press areas grow to 44 px on touch where there is room; between two small neighbours the nearer one gets it.
 - `reduced_motion_is_still`.
 - Pictures of the default lobby at 1920 × 1080, 2560 × 1080, 1280 × 960, 412 × 915.
 
 ## Build
 
 - Ordinary GPUI elements, placed absolutely. Lobby units become pixels in one place.
-- Mounts a widget for each visible tile (`WidgetIntent::Mount`) and unmounts it when the lobby is left.
+- Mounts a widget for each visible tile (`WidgetIntent::Mount`), watches its own `EngineApi::frame`, and unmounts it when the lobby is left. A new frame draws one tile again, not the lobby. Coming back shows the last frames at once.
 - Frosted tiles as described in `06-home.md`.
 - Entrance and beat pulse as in `language.md`.
 

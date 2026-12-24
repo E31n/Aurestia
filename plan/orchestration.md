@@ -8,7 +8,7 @@ tri hands out locks on file paths, stored on the `tri/state` branch of `origin`.
 - All four develop, fix, review and approve. Work is shared out by what an agent is good at and what it already has on its plate, so nobody only writes or only reviews.
 - One of them also **coordinates**: it claims, starts agents, merges, keeps the records and talks to the owner. It builds as well, and its opinion counts no more than the others'.
 - Never swap a model, lower an effort or speak for another agent. Changes to the file need the owner's yes.
-- An agent is missing or out of quota: tell the owner at once. The others go on with cards that are ready. Nothing is approved or merged until the missing one has reviewed it.
+- An agent is missing or out of quota: tell the owner at once. The others go on with cards that are ready. Nothing is approved or merged until the missing one has reviewed it, unless the owner names another one for its seat. That one works in a thread of its own and signs with its own name, and the missing one looks over what was merged as soon as it is back.
 - Reports, discussions and approvals of single agents stay in `.tri/.local/` on the coordinator's machine (git-ignored). They never go into commits, pull requests or documents.
 
 ## From card to `develop`
@@ -56,6 +56,7 @@ python plan/tools/plan.py done AUD-01 <approved commit>                  # relea
 ## Starting an agent
 
 - **T3 Code:** `delegate_task` with `isolation: "worktree"`, the brief as the task, and provider, model and options from `.tri/agents.json`. The new worktree starts from the coordinator's commit, so check out `develop` first. The agent's first command is `git switch -c task/<ID>`, a reviewer's is `git switch --detach task/<ID>`.
+- **Android cards on Windows** need a checkout on the drive of the build folder (`AU_ANDROID_BUILD`), or the Android plugin stops. Make the worktree yourself as in the next line and name it in the task.
 - **A person or another tool:** `git worktree add ../au-wt/<ID> -b task/<ID> develop`, and the same brief.
 - Builds share one target directory and queue there by themselves. Before starting another agent, look at free memory: a build of the UI needs several GB.
 
@@ -118,5 +119,5 @@ tri claim --kind feature --id F-AUD --owner <you> --env <machine>
 
 - Free on 2026-12-24 after a clean-up: C: 9 GB, **D: 38 GB**, E: 8 GB. Everything Aurestia builds goes to one target directory on D, next to the checkout (`../au-target`). FND-02 records its real size.
 - Cargo, Gradle and Bun caches live on C: by default. `tools/enter.ps1` warns below 5 GB and prints the variables to move them (`CARGO_HOME`, `GRADLE_USER_HOME`).
-- After every merge: `df -h /c /d /e`, then `cargo sweep --maxsize 6GB` on the shared target directory.
+- After every merge: `df -h /c /d /e`, then `cargo sweep --maxsize 15GB` on the shared target directory (one debug build of the UI alone is 3 GB; a smaller limit would build everything again and again).
 - Windows, browser and Android builds run here. Linux, macOS and release builds run in GitHub Actions, started by hand ([quality](quality.md#checks-before-a-merge)).

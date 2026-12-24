@@ -24,6 +24,7 @@ requirements = ["R-SYN-02"]
 ## Tests first
 
 - `edit_shows_at_once_and_syncs_later`.
+- `add_takes_any_target`: an album, a folder, a sorted list, results of a live search.
 - `add_duplicate_asks`: a notice offers "Add anyway".
 - `conflict_choice`: `KeepMine` and `TakeTheirs` both end in `Synced`.
 - `scan_brings_new_server_playlists`.

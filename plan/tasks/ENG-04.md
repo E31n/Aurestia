@@ -23,17 +23,19 @@ Everything in the section "Inside `au-engine`" of the contract: the router, one 
 
 ## Tests first
 
-- `intents_run_in_order_per_domain`: 1 000 volume changes end at the last value.
+- `intents_run_in_order_per_domain`, and of 1 000 waiting volume changes only the last one is carried out.
 - `slow_domain_does_not_block_others`: a 5 s library intent does not delay `Playback::Toggle`.
 - `every_intent_and_query_has_an_owner`: each variant reaches the module named in the contract's table.
 - `unfilled_stub_is_a_friendly_notice`: `Unsupported` becomes "not here yet", not an error.
 - `every_listener_starts_once`.
 - `unchanged_slice_is_not_published`.
 - `failing_handler_becomes_a_notice`: the error code maps to a notice key; the engine keeps running.
-- `panicking_handler_is_contained`: the domain restarts and an error notice appears.
-- `shutdown_flushes`: dropping the engine stops the listeners in reverse order and waits up to 2 s for them.
+- `panicking_handler_is_contained`: the module stays off, `PartFailed` is in the warnings, its intents get a notice, everything else goes on.
+- `shutdown_flushes`: `shutdown().await` stops the listeners in reverse order and waits up to 2 s for them. Dropping the engine cancels without waiting, also on the only thread there is.
+- `no_event_is_lost`: a listener that sleeps for a minute gets every `Event` afterwards, in order.
+- `messages_are_handed_out_once`: sent before the first screen, between two screens and with two asking at the same time, each notice and request arrives exactly once and in order. A dropped `next_request` loses nothing. The 17th waiting one pushes out the oldest.
 - `system_slice_follows_platform`.
-- `requests_reach_the_screen`: what a handler sends as `UiRequest` arrives at every listener.
+- `frames_are_separate`: a new frame of one widget wakes only those who watch that one. Watching one that is not mounted gives an empty frame and mounts nothing.
 
 ## Build
 

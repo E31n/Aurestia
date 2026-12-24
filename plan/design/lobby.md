@@ -1,6 +1,6 @@
 # The lobby
 
-The home screen. A character on a scene, and tiles around it that show live data from the app. **Everything on it can be changed**: that is the point of Aurestia. The Arknights home screen is the model for how far people can go, not for its tilted look (owner, 2026-12-24).
+The home screen. A character on a scene, and tiles around it that show live data from the app. **Everything on it can be changed, and it is full of life** ([how](language.md#what-makes-the-lobby-alive)): that is the point of Aurestia. The Arknights home screen is the model for both, not for its tilted look (owner, 2026-12-24).
 
 Wireframes from the real layout numbers: [landscape](lobby-landscape.svg) · [portrait](lobby-portrait.svg). Data model: [06-home](../contracts/06-home.md), [07-widgets](../contracts/07-widgets.md).
 
@@ -50,6 +50,7 @@ Opens from the gear, by holding an empty spot, or with `E`. Changes show live be
 
 - **Scene:** paste a link, pick a file, follow the album cover, or choose a built-in one. Then drag to position, scroll to zoom, sliders for dim and blur, effects.
 - **Hero:** the same, plus height, flip, idle motion, or none.
+- **When you touch it**, under the picture of hero and scene: the list of its [reactions](../contracts/06-home.md#living-art). Add one, choose the trigger, draw the spot on the picture, pick a clip by link or file, a gesture, a line of text, a sound, an app action. "Try it" shows it at once.
 - **Skin:** cards drawn with the real skin. "Adjust" changes its fonts, corners, borders, shadow and colours, and saves the result as an own skin. Accent: follow the cover, or fixed.
 - **Tiles:** starts edit mode.
 - **Widgets:** built-in, installed and own ones; add from file or link; permissions; "Build a new one".
@@ -63,6 +64,7 @@ Pasting a link: check → preview → position → done. A wiki page or Zerochan
 - Snaps to the grid, to neighbours and to equal gaps, with guides. Hold `Alt` to turn that off.
 - Tiles next to each other move as one block when the window changes. The editor outlines the block and shows which edge it sticks to; "Keep at" changes that for one tile.
 - A shelf with every widget, searchable, each drawn with the user's own data. Drag one onto the canvas.
+- Nothing being edited is ever covered: tile settings open on the side with room, the shelf lies below, and the lobby shrinks to what is left. On a phone the bar holds only Undo, More and Done.
 - `Ctrl+Z` / `Ctrl+Shift+Z`, `Ctrl+D` duplicates, `Delete`, arrow keys nudge by 1 unit, lock, bring to front.
 - Landscape and portrait are edited separately, with a preview of the other and "copy from the other".
 - Preview at phone, laptop and ultra-wide size.
@@ -71,7 +73,7 @@ Pasting a link: check → preview → position → done. A wiki page or Zerochan
 
 ## Tile settings
 
-Opens next to the selected tile. Three tabs:
+Opens beside the selected tile, never over it. Three tabs:
 
 - **Content:** the widget's own settings, with real pickers for playlists, albums, artists, pages, icons, colours and pictures.
 - **Look:** variant, fill (colour, gradient, picture, album cover, glass), text and accent colour, border, corners, shadow, opacity, font, text size, padding. Each has "as the skin says".
@@ -97,7 +99,7 @@ Opens next to the selected tile. Three tabs:
 | Empty library | `now-playing` becomes "Add music" and opens onboarding. Other tiles stay, dimmed |
 | Nothing playing | `now-playing` offers the last queue |
 | Offline | Local tiles work, `sources` shows the badge, linked art comes from the cache |
-| Art still loading | Fallback art first, then a 240 ms crossfade |
+| Art still loading | Fallback art first, then a 240 ms crossfade. Touching it already works |
 | Art failed | Fallback art stays. The customise sheet names the reason |
 | Widget missing or broken | A quiet tile with its name and "Why?". Never an empty hole, never a crash |
 | Tiles hidden (eye icon) | Only scene, hero and a faint eye icon. Any tap brings the tiles back |
@@ -118,6 +120,7 @@ Each skin restyles tiles, icons, badges, gauges and press feedback, not only col
 
 ## Default art
 
-- Built-in presets may link official character art from the Arknights wiki or art from Zerochan (owner's choice). They hold the link, a page link for credit, and a built-in fallback.
+- Aurestia brings **one** picture of its own as a backup: the scene `dawn-relay` with the character `muse-01`, for all presets. No more art is drawn; the owner replaces it (2026-12-24).
+- Built-in presets may link official character art from the Arknights wiki or art from Zerochan (owner's choice). They hold the link, a page link for credit, and that backup.
 - Transparent character art suits the hero slot. Full illustrations suit the scene slot.
 - Only links that a person checked: the right character, safe for work, correct page.

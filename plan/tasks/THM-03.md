@@ -37,6 +37,7 @@ requirements = ["R-HOM-02"]
 
 - Follow the skin table in `lobby.md`. Change material, type, icons, badges, gauges and press feedback, not only colour.
 - Icons: original SVGs in one style per skin, 24 icons each. Never trace game icons.
+- Emblems of its own for at least the eight widgets of HOM-12, and ornament that fits the material.
 - Check fonts are OFL or similar before using them; replace any that are not.
 
 ## Verify

@@ -23,7 +23,7 @@ requirements = ["R-PLY-01", "R-PLY-04", "R-LIB-05"]
 
 ## Interfaces
 
-Handlers for `PlaybackIntent` and `QueueIntent` (single queue for now), and the `PlaybackSlice` and `QueueSlice` publishers. Songs come from the `Library` trait of the contract; use a fake here, ENG-07 brings the real one.
+Handlers for `PlaybackIntent` and `QueueIntent` (single queue for now), the `PlaybackSlice` and `QueueSlice` publishers, `Query::Queue`, and the events `PlayStarted`, `PlayEnded`, `QueueEnded`, `StreamStored`. Songs come from the `Library` trait of the contract; use a fake here, ENG-07 brings the real one.
 
 ## Tests first
 
@@ -35,7 +35,17 @@ With `FakeAudio`, `FakeProvider`, `FakeRuntime`:
 - `three_failures_stop`.
 - `previous_rule`: under 3 s goes back, later restarts.
 - `rapid_next_only_loads_last`: 20 quick `Next` calls load the final track once.
-- `expired_url_is_resolved_again`.
+- `old_positions_after_a_seek_are_ignored`: the time never jumps back, also with ten seeks in a row.
+- `failed_preload_is_replaced_in_time`: the next version, or the next song, is ready before the current one ends. The playing song notices nothing, and it does not count towards the three failures.
+- `speed_change_keeps_the_time`: the slice with a new speed also has a new position and moment, so the shown time does not jump.
+- `seek_is_acknowledged`: the slice names the newest `SeekTo` it contains, also when several waiting ones became one.
+- `gone_entry_changes_nothing`: moving or removing an ordinal that has left the queue gives a notice. `next_song_keeps_the_revision`.
+- `heard_time_comes_from_the_player`: `PlayEnded` has the `heard_ms` of `Advanced` or `Ended`, and the newest one of `Position` when the user skips. When the address expired or another version stepped in, the loads of this play are added up.
+- `song_nobody_has_is_skipped`: a track without versions gives a notice, not a panic.
+- `every_play_ends_once`: `PlayEnded` carries the time really heard. Repeating a song is a new play, seeking back is not.
+- `sorted_list_plays_from_the_clicked_song`: `List` with `Start::Song` plays the whole list in that order, also when a scan added songs meanwhile.
+- `queue_pages`: `Query::Queue` answers in play order, with the revision the slice shows.
+- `expired_address_is_resolved_again`: a stream that fails after its `expires_at`, for example when it was paused over night, is resolved anew and loaded at the same position. That is no failure.
 
 ## Build
 

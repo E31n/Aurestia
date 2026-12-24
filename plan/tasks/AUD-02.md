@@ -38,7 +38,7 @@ pub fn devices() -> Vec<OutputDevice>;  pub fn watch() -> broadcast::Receiver<De
 
 - Open the device at the file's rate when it supports it, otherwise resample with `rubato`.
 - The callback takes samples from a lock-free ring buffer of 200 ms. On underrun: fade out, count, fade in.
-- Windows device changes: use what SPK-04 found; if cpal does not report them, `IMMNotificationClient` in this module.
+- Windows device changes: use what SPK-04 found; if cpal does not report them, `IMMNotificationClient` in this module. `unsafe` is allowed for that alone, with a `SAFETY` comment.
 - `key` comes from cpal's `Device::id()`, hashed because it can contain a Bluetooth address. `sample_rate_hz` is what the device really runs at.
 
 ## Verify

@@ -36,12 +36,13 @@ requirements = ["R-HOM-06", "R-HOM-08"]
 - `long_text_is_cut_with_an_ellipsis`; `right_to_left_text`.
 - `unknown_block_is_empty_space`.
 - `accessibility_tree` has a label for everything that can be pressed.
-- `only_changed_blocks_are_built_again`.
+- `only_changed_blocks_are_built_again`, and a new frame of one tile leaves the others alone.
 
 ## Build
 
 - One small file per block. Use what `au-ui-kit` has: controls, covers, `spectrum`, `sung_line`. Draw nothing twice.
-- Lengths are lobby units; text sizes come from the skin's roles times `scale`.
+- Lengths are lobby units, inside a tile at least 8 px; text sizes as in the [contract](../contracts/07-widgets.md#blocks).
+- `emblem`: each layer is rasterised once per skin, widget and size, and then only turned, shifted and scaled by the graphics card.
 - `picture`, `cover`: decoding never blocks a frame.
 
 ## Verify

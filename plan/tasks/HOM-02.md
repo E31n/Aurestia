@@ -19,13 +19,14 @@ requirements = ["R-HOM-04", "R-HOM-09"]
 
 ## Interfaces
 
-`validate(&HomeDoc) -> Fixed { doc, notes }`, `migrate(Value) -> Result<HomeDoc, CoreError>`, `apply(&HomeDoc, &EditOp) -> Result<HomeDoc, EditError>`, `History { push, undo, redo, begin_drag, end_drag }`, `snap(layout, moving: &[&str], rect, free: bool) -> ([f32; 4], Vec<Guide>)`, `place_free(layout, size) -> [f32; 2]` (a free spot for a new tile).
+`open(Value) -> Result<Opened { doc, notes, copy_on_edit }, CoreError>` (`read_tolerant`, then migration, then `validate`), `validate(&HomeDoc) -> Fixed { doc, notes }`, `apply(&HomeDoc, &EditOp) -> Result<HomeDoc, EditError>`, `History { push, undo, redo, begin_drag, end_drag }`, `snap(layout, moving: &[&str], rect, free: bool) -> (Rect, Vec<Guide>)`, `place_free(layout, size) -> Point` (a free spot for a new tile).
 
 ## Tests first
 
 - `out_of_range_is_clamped_and_noted`; `too_many_tiles_is_refused`.
-- `unknown_widget_and_action_are_kept`.
-- `newer_schema_opens_read_only`.
+- `unknown_widget_and_action_are_kept`; an unknown variant or effect is left out and named.
+- `newer_or_incomplete_is_never_written_over`: `Opened.copy_on_edit` is set for a newer `schema` and for any document with parts left out; the original JSON stays as it was.
+- `reactions_are_checked`: at most 24 per picture, spots inside 0 to 1, a line of text up to 120 characters, an action only on `Tap`, `Double` and `Hold`; the rest is clamped or left out and named.
 - `every_op_then_undo_is_identical` for 2 000 random operations.
 - `drag_is_one_undo_step`, also for several tiles.
 - `snap_to_grid_neighbours_and_equal_gaps`, with guides for the screen to draw.

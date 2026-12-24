@@ -12,6 +12,11 @@ resources = [
   "crates/au-dsp/src/gain/",
   "crates/au-dsp/src/limiter/",
   "crates/au-dsp/src/balance/",
+  "crates/au-dsp/src/eq/",
+  "crates/au-dsp/src/stretch/",
+  "crates/au-dsp/src/xfade/",
+  "crates/au-dsp/src/ambient/",
+  "crates/au-dsp/src/silence/",
   "crates/au-dsp/tests/chain.rs",
 ]
 requirements = ["R-DSP-03"]
@@ -25,7 +30,7 @@ requirements = ["R-DSP-03"]
 
 ## Interfaces
 
-`Chain::new(dsp: &DspSettings, rate, channels)`, `Chain::update(&DspSettings)`, `Chain::set_track(gain: ReplayGain, same_album: bool)`, `Chain::process(Block)`. `EqNode`, `Stretcher`, `XfadeMixer`, `AmbientMixer`, `SilenceGate` exist as pass-through stubs in their own modules with their final signatures.
+`Chain::new(dsp: &DspSettings, rate, channels)`, `Chain::update(&DspSettings)`, `Chain::set_track(gain: ReplayGain, same_album: bool)`, `Chain::process(Block)`. `EqNode`, `Stretcher`, `XfadeMixer`, `AmbientMixer`, `SilenceGate` exist as pass-through stubs in their own modules with their final signatures; later cards fill them. `SilenceGate` and `Stretcher` implement `LengthNode`, all others work in place.
 
 ## Tests first
 

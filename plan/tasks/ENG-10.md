@@ -24,11 +24,12 @@ requirements = ["R-OFF-01", "R-OFF-03"]
 ## Tests first
 
 - `album_expands_and_skips_present`.
+- `cancel_names_the_version`: of two versions of one song only that one stops; for a finished one the file goes too.
 - `playlist_keeps_itself_downloaded`: new songs in a downloaded playlist download too.
 - `finished_file_gets_tags_cover_lyrics`.
 - `slice_updates_at_most_twice_a_second`.
 - `downloaded_or_cached_plays_without_a_request`.
-- `played_streams_are_kept`: `AudioEvent::Stored` hands the file to the cache, unless it was transcoded for a metered network.
+- `played_streams_are_kept`: `StreamStored` hands the file to the cache, unless it was transcoded for a metered network.
 
 ## Build
 

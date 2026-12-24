@@ -38,7 +38,7 @@ requirements = ["R-DIS-01", "R-DSP-03"]
 
 - `bliss-audio` with feature `analysis`; decode with our own decoder to 22 050 Hz mono.
 - One thread at low priority, 2 on mains power and an idle machine.
-- Results are saved through `MediaRepo`, which also fills an empty track gain.
+- Results are saved through `MediaRepo`. A version without a gain tag gets its gain from the loudness when it is read.
 
 ## Verify
 

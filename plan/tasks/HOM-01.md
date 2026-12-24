@@ -29,7 +29,7 @@ requirements = ["R-HOM-01"]
 ```rust
 pub fn orientation(w: f32, h: f32) -> LayoutKind;
 pub fn solve(layout: &Layout, kind: LayoutKind, w: f32, h: f32) -> Solved;       // Solved { unit: f32, tiles: Vec<Placed { id, x, y, w, h, block: u16 }> }
-pub fn to_canvas(solved: &Solved, block: u16, x: f32, y: f32) -> [f32; 2];       // window px back to units, for dragging
+pub fn to_canvas(solved: &Solved, block: u16, x: f32, y: f32) -> Point;       // window px back to units, for dragging
 ```
 
 ## Tests first
