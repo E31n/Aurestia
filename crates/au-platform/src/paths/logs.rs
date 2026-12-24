@@ -211,7 +211,7 @@ fn redact_home(text: &str, home: &Path) -> String {
 
 fn home_variants(home: &Path) -> Vec<String> {
     let raw = home.to_string_lossy();
-    let trimmed = raw.trim_end_matches(|ch| ch == '/' || ch == '\\');
+    let trimmed = raw.trim_end_matches(['/', '\\']);
     if trimmed.is_empty() || trimmed == "/" || trimmed == "\\" {
         return Vec::new();
     }

@@ -394,7 +394,7 @@ fn validate_name(name: &OsStr) -> Result<(), CoreError> {
 }
 
 fn is_reserved_device(text: &str) -> bool {
-    let trimmed = text.trim_end_matches(|ch| ch == ' ' || ch == '.');
+    let trimmed = text.trim_end_matches([' ', '.']);
     let stem = trimmed.split('.').next().unwrap_or(trimmed);
     let stem = stem.trim_end_matches(' ').to_ascii_uppercase();
     matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
