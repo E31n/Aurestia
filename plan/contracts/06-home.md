@@ -9,7 +9,7 @@ Reference document: [`golden/signal-lobby.json`](golden/signal-lobby.json). Wire
 ## Document
 
 ```rust
-pub struct HomeDoc { pub schema: u32 /* 1 */, pub id: String, pub name: String, pub scene: Scene, pub hero: Option<Hero>, pub skin: SkinRef, pub motion: Motion, pub layouts: Layouts }
+pub struct HomeDoc { pub schema: u32 /* missing means 1, whatever the app writes by now */, pub id: String, pub name: String, pub scene: Scene, pub hero: Option<Hero>, pub skin: SkinRef, pub motion: Motion, pub layouts: Layouts }
 pub struct Point { pub x: f32, pub y: f32 }     pub struct Size { pub w: f32, pub h: f32 }     pub struct Rect { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }     // in JSON: [x, y], [w, h], [x, y, w, h]
 pub struct Scene { pub art: ArtRef, pub fit: Fit, pub focal: Point, pub scale: f32, pub dim: f32, pub blur: f32, pub parallax: f32, pub effects: Vec<Effect>, pub reactions: Vec<Reaction> }
 pub struct Hero { pub art: ArtRef, pub anchor: Point, pub height: f32, pub flip: bool, pub parallax: f32, pub idle: Idle, pub reactions: Vec<Reaction> }

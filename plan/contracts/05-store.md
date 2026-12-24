@@ -148,7 +148,7 @@ pub struct UpsertStats { pub new_tracks: u32, pub new_versions: u32, pub updated
 pub enum StateField { Liked { on: bool }, Rating { stars: Option<u8> } }
 pub struct Outgoing { pub version: VersionId, pub source: SourceId, pub item: String, pub field: StateField }     // one outbox entry. Its key: source, item, which field
 pub trait LikeHook: MaybeSend + MaybeSync {
-    fn outgoing(&self, track: TrackId, field: StateField) -> BoxFut<'_, Vec<Outgoing>>;      // asked before a change is saved, so change and entries are one transaction
+    fn outgoing(&self, track: TrackId, field: StateField) -> BoxFut<'_, Result<Vec<Outgoing>, CoreError>>;      // asked before a change is saved, so change and entries are one transaction. An error stops the change
     fn scanned(&self, source: SourceId, items: Vec<String>, began_at: UnixMs) -> BoxFut<'_, Result<bool, CoreError>>;     // after every finished scan, before its cursor is saved. false: do not save it
 }
 pub trait Readings: MaybeSend + MaybeSync { fn for_search(&self, text: &str) -> String; }              // 夜に駆ける → yoru ni kakeru
@@ -158,7 +158,7 @@ pub trait Readings: MaybeSend + MaybeSync { fn for_search(&self, text: &str) -> 
 |---|---|
 | `LibraryRepo` | `upsert(source, Vec<KeyedTrack>) -> UpsertStats`, `unchanged(source, items)`, `known(source) -> BTreeMap<String, Stamp>`, `missing(source, items, began_at)`, `expire(before)`, `switched(source)`, `join(keep, merge)`, `split(version)`, `track(id)`, `tracks_by_ids(ids)`, `tracks(filter, sort, page)`, `albums(..)`, `album(id)`, `artists(..)`, `artist(id)`, `folder(source, path, page) -> FolderPage`, `find_by_match_key(key)`, `counts()` |
 | `SearchRepo` | `search(text, limit) -> SearchHits`, `reindex(ids)`, `warm()` |
-| `StateRepo` | `set_state(tracks, field, out: Vec<Outgoing>)`, `to_compare(source, items)` (the rows with the app's value and whether an entry waits), `take(version, field, out)` (the server's value into the app, base, and entries for the others), `confirmed(entry, version, field)`: each one transaction. `record_play`, `history(page)`, `bookmarks..`, `stats(range)` |
+| `StateRepo` | `set_state(tracks, field, out: Vec<Outgoing>)`, `to_compare(source, items)` (the rows with the app's value and whether an entry waits), `take(version, field, out)` (the server's value into the app, base, and entries for the others), `confirmed(entry, version, field)`: each one transaction. `set_state` and `take` change nothing and answer `Conflict` when a version in `out` belongs to another song by now; then the engine asks the hook again. One that joined the song meanwhile needs nothing: the scan that brought it compares it as a first contact. `record_play`, `history(page)`, `bookmarks..`, `stats(range)` |
 | `SettingsRepo` | `get(key)`, `set(key, value)`, `all()`, `presets..`, `eq_profiles..`, `device_profiles..`, `widgets..` |
 | `QueueRepo` | `load_all()`, `save_items(queue, items)`, `save_position(queue, ordinal, ms)`, `create`, `rename`, `delete` |
 | `PlaylistRepo` | `list`, `items(id, page)`, `create`, `rename`, `delete`, `insert_at`, `remove`, `move_item`, `set_sync` |

@@ -12,6 +12,7 @@ pub trait EngineApi: MaybeSend + MaybeSync {
     fn next_request(&self) -> BoxFut<'static, UiRequest>;                 // things only a screen can do, each one handed out once
     fn tap(&self) -> Option<Arc<dyn PcmTap>>;                             // visualisers read this, not a slice
     fn mono_ms(&self) -> u64;                                             // the clock of every `…_mono_ms` field
+    fn next_seek_sequence(&self) -> u64;                                  // from 1, always higher, one count for all windows of this engine
 }
 pub struct Slices {                                                       // latest value wins; cheap to clone
     pub playback: watch::Receiver<Arc<PlaybackSlice>>, pub queue: watch::Receiver<Arc<QueueSlice>>,
@@ -39,14 +40,14 @@ pub enum Intent { Playback(PlaybackIntent), Queue(QueueIntent), Library(LibraryI
                   Lyrics(LyricsIntent), Theme(ThemeIntent), Home(HomeIntent), Widget(WidgetIntent), Download(DownloadIntent),
                   Settings(SettingsIntent), Sound(SoundIntent), Connect(ConnectIntent) }
 
-pub enum PlaybackIntent { Toggle, Play, Pause, Stop, Next, Previous, SeekTo { ms: u32, at_mono_ms: u64 /* when the user let go; the core fills it in for keys and actions */ }, SeekBy { delta_ms: i32 }, SetVolume { value: f32 }, SetMuted { on: bool },
+pub enum PlaybackIntent { Toggle, Play, Pause, Stop, Next, Previous, SeekTo { ms: u32, play: u64 /* the play the user saw; another one ignores it */, sequence: u64 /* from `next_seek_sequence` when the user lets go. 0: no seek bar waits for it (media keys, actions) */ }, SeekBy { delta_ms: i32 }, SetVolume { value: f32 }, SetMuted { on: bool },
     SetSpeed { value: f32 }, SetPitch { semitones: f32 }, SetLoop { range: Option<Span> }, SetEq { curve: Option<EqCurve> }, SetGainMode { mode: GainMode },
     SetCrossfade { ms: u32 }, SetBalance { value: f32 }, SetMono { on: bool }, SetSkipSilence { on: bool }, SetAmbient { layers: Vec<AmbientLayer> },
     Sleep { mode: SleepMode }, StopAfterCurrent { on: bool }, SelectVersion { track: TrackId, version: VersionId }, SelectOutput { device: Option<String> } }
 pub enum SleepMode { Off, After { minutes: u32 }, EndOfTrack, EndOfQueue }
 
-pub enum QueueIntent { Play { what: PlayTarget, start: Start, shuffle: Option<ShuffleMode> }, PlayNext { what: PlayTarget }, Append { what: PlayTarget }, Remove { ordinals: Vec<u32> },
-    Move { ordinal: u32, before: Option<u32> /* None: to the end */ }, JumpTo { ordinal: u32 }, Clear, SetShuffle { mode: ShuffleMode }, SetRepeat { mode: RepeatMode },
+pub enum QueueIntent { Play { what: PlayTarget, start: Start, shuffle: Option<ShuffleMode> }, PlayNext { what: PlayTarget }, Append { what: PlayTarget }, Remove { queue: QueueId, ordinals: Vec<u32> },
+    Move { queue: QueueId, ordinal: u32, before: Option<u32> /* None: to the end */ }, JumpTo { queue: QueueId, ordinal: u32 }, Clear { queue: QueueId }, SetShuffle { mode: ShuffleMode }, SetRepeat { mode: RepeatMode },
     Switch { queue: QueueId }, Create { name: String, icon: String }, Rename { queue: QueueId, name: String }, Delete { queue: QueueId } }
 pub enum PlayTarget { Tracks(Vec<TrackId>), Album(AlbumId), Artist(ArtistId), Playlist(PlaylistId), Folder { source: SourceId, path: String }, Liked, Mix(MixKind),
     List { filter: TrackFilter, sort: TrackSort } /* a whole sorted list, without sending its ids */, Remote { source: SourceId, items: Vec<RemoteTrack> } }
@@ -62,7 +63,7 @@ pub enum PlaylistIntent { Create { name: String, what: Option<PlayTarget>, sourc
     Add { id: PlaylistId, what: PlayTarget }, Remove { id: PlaylistId, spots: Vec<Spot> }, Move { id: PlaylistId, from: Spot, to: u32 },
     SaveSmart { id: Option<PlaylistId>, name: String, rules: SmartRules }, KeepMine { id: PlaylistId }, TakeTheirs { id: PlaylistId } }
 pub struct Spot { pub index: u32, pub track: TrackId }      // a sync may have moved things: when the song is no longer at this place, the nearest same song is meant
-pub enum SourceIntent { Test { config: SourceConfig, secret: Option<Secret> }, Add { config: SourceConfig, secret: Option<Secret> }, Update { config: SourceConfig, secret: Option<Secret> },
+pub enum SourceIntent { Add { config: SourceConfig, secret: Option<Secret> }, Update { config: SourceConfig, secret: Option<Secret> },
     Remove { id: SourceId }, SetEnabled { id: SourceId, on: bool }, SetPriority { id: SourceId, priority: i32 }, Rescan { id: SourceId, full: bool }, CancelScan { id: SourceId } }
 pub enum LyricsIntent { Refetch, Search { artist: String, title: String }, Select { key: String }, SetText { body: String /* the user's own, empty removes it */ }, SetOffset { ms: i32 }, SetLayers { layers: LyricLayers }, Translate }
 pub enum ThemeIntent { SetMode { mode: ThemeMode }, SetAccent { accent: Accent }, SetContrast { percent: u8 }, SetReduceMotion { on: Option<bool> } }
@@ -89,18 +90,18 @@ pub enum FileInput { Path(String), Bytes(Vec<u8>) /* the browser has no paths */
 ## Slices
 
 ```rust
-pub struct PlaybackSlice { pub status: PlayStatus, pub play: u64 /* new for every start of a song, also when it repeats */, pub track: Option<Track>, pub version: Option<VersionId>, pub format: Option<AudioFormat>, pub position_ms: u32, pub at_mono_ms: u64, pub seek_at_mono_ms: u64 /* `at_mono_ms` of the newest SeekTo this already contains */,
+pub struct PlaybackSlice { pub status: PlayStatus, pub play: u64 /* new for every start of a song, also when it repeats */, pub track: Option<Track>, pub version: Option<VersionId>, pub format: Option<AudioFormat>, pub position_ms: u32, pub at_mono_ms: u64, pub seek_sequence: u64 /* the highest one of a SeekTo that this already contains, 0 = none */,
     pub duration_ms: u32, pub buffered: Vec<Span>, pub dsp: DspSettings, pub loop_range: Option<Span>, pub sleep: Option<SleepState>, pub output: Option<OutputDevice>,
     pub outputs: Vec<OutputDevice>, pub ambient: Vec<AmbientLayer>, pub stop_after_current: bool, pub transcoded: bool, pub error: Option<CoreError> }
 pub enum PlayStatus { Idle, Loading, Playing, Paused, Buffering, Failed }
 pub struct SleepState { pub mode: SleepMode, pub ends_at_mono_ms: Option<u64> }
-pub struct QueueSlice { pub active: QueueId, pub queues: Vec<QueueSummary>, pub count: u32, pub current: Option<QueueItem>, pub place: Option<u32> /* of `current`, from 0 */, pub next: Vec<QueueItem> /* up to 50 */,
+pub struct QueueSlice { pub active: QueueId, pub queues: Vec<QueueSummary>, pub count: u32, pub current: Option<QueueItem>, pub place: Option<u32> /* of `current`, from 0 */, pub next: Vec<QueueItem> /* up to 50 */, pub after_current_ms: u64 /* all entries after `current`, also beyond `next`: each once, trimmed, at normal speed */,
     pub shuffle: ShuffleMode, pub repeat: RepeatMode, pub revision: u64 /* bumps when entries come, go or move, not when the next song starts */ }
 pub struct QueueItem { pub ordinal: u32, pub track: TrackId, pub title: String, pub artist: String, pub cover: Option<CoverId>, pub duration_ms: u32, pub origin: ItemOrigin }
 pub enum ItemOrigin { Context, UserNext, Autoplay }
 pub struct QueueSummary { pub id: QueueId, pub name: String, pub icon: String, pub count: u32, pub current_title: Option<String>, pub position_ms: u32, pub speed: f32 }
 pub struct LibrarySlice { pub tracks: u32, pub albums: u32, pub artists: u32, pub total_ms: u64, pub analysed: u32, pub revision: u64 }      // revision bumps when lists must refetch
-pub struct SourcesSlice { pub sources: Vec<SourceStatus>, pub test: Option<Result<Health, CoreError>> }
+pub struct SourcesSlice { pub sources: Vec<SourceStatus> }
 pub struct SourceStatus { pub config: SourceConfig, pub state: SourceState, pub tracks: u32, pub last_sync_at: Option<UnixMs>, pub capabilities: Capabilities }
 pub enum SourceState { Idle, Syncing { done: u32, total: Option<u32> }, Offline, NeedsLogin, Failed { error: CoreError } }
 pub struct LyricsSlice { pub track: Option<TrackId>, pub state: LyricsState, pub doc: Option<Arc<LyricsDoc>>, pub choices: Vec<LyricsChoice>, pub offset_ms: i32, pub layers: LyricLayers }
@@ -121,13 +122,16 @@ pub struct RoomState { pub name: String, pub link: Private, pub people: Vec<Pers
 ```
 
 - Position: `PlaybackSlice::position_at(mono_now)`, that is `position_ms + (mono_now - at_mono_ms) × speed` while `Playing`, and never past the end. The slice changes 4 times a second at most. A new speed comes with a new `position_ms` and `at_mono_ms`, so the shown time never jumps.
-- After letting go of the seek bar, a screen keeps showing the chosen time until `seek_at_mono_ms` has reached its own number, or `play` changes. A slice that was still on its way cannot pull the bar back. Everybody's numbers come from the same clock, so this also holds for two windows.
+- After letting go of the seek bar, a screen keeps showing the chosen time until `seek_sequence` has reached its own number, or `play` changes. A slice that was still on its way cannot pull the bar back. Everybody's numbers come from the same count, so this also holds for two windows and for two seeks in one tick of the clock. Seeks are carried out in the order in which they arrive.
+- With an A-B loop, `position_at` goes back to the start of the loop at its end.
+- `Remove`, `Move`, `JumpTo` and `Clear` name the queue the user was looking at when the drag or the press began. When another queue is playing by then, nothing happens: an ordinal means something only within its own queue, and is never used again there.
 - A slice is published only when its value changed (`PartialEq`).
 
 ## Queries
 
 ```rust
-pub enum Query { Tracks { filter: TrackFilter, sort: TrackSort, offset: u32, limit: u32 }, Albums { filter: AlbumFilter, sort: AlbumSort, offset: u32, limit: u32 }, Artists { offset: u32, limit: u32 },
+pub enum Query { TestSource { config: SourceConfig, secret: Option<Secret> } /* changes nothing. Dropping the future stops it, so an old address cannot answer for a new one */,
+    Tracks { filter: TrackFilter, sort: TrackSort, offset: u32, limit: u32 }, Albums { filter: AlbumFilter, sort: AlbumSort, offset: u32, limit: u32 }, Artists { offset: u32, limit: u32 },
     Album { id: AlbumId }, Artist { id: ArtistId }, Playlists, PlaylistItems { id: PlaylistId, offset: u32, limit: u32 }, Folder { source: SourceId, path: String, offset: u32, limit: u32 },
     Search { text: String, limit: u32 }, SearchSource { source: SourceId, text: String, limit: u32 }, Queue { queue: Option<QueueId> /* None: the active one */, offset: u32, limit: u32 }, Recent { what: RecentKind, limit: u32 }, Bookmarks { track: Option<TrackId> }, Stats { range: StatsRange }, Cover { id: CoverId, px: u32 }, RemoteCover { source: SourceId, key: String, px: u32 }, TracksByIds { ids: Vec<TrackId> },
     Mixes, Headphones { text: String, limit: u32 }, ArtPreview { link: String }, ExportPack { preset: PresetId }, WidgetCatalog, WidgetManifest { id: WidgetId }, Canvas { track: TrackId }, Blob { path: String } }
@@ -185,7 +189,7 @@ pub enum RuleValue { Text(String), Number(f64), Range { from: f64, to: f64 }, Fl
 pub struct QueueEntry { pub track: TrackId, pub album: Option<AlbumId>, pub artist: Option<ArtistId>, pub duration_ms: u32, pub origin: ItemOrigin, pub rating: Option<u8>, pub last_played_at: Option<UnixMs> }
 pub struct ShuffleRules { pub artist_gap: u8, pub album_gap: u8, pub recency_weight: f32 /* 0 to 1 */, pub skip_under_s: u16, pub skip_rating_at_most: u8 }
 
-pub enum QueryResult { Tracks(TrackPage), Albums(AlbumPage), Artists(ArtistPage), Album(AlbumDetail), Artist(ArtistDetail), Playlists(Vec<Playlist>), Folder(FolderPage), Search(SearchHits), Live(Vec<LiveHit>), Queue(QueuePage),
+pub enum QueryResult { SourceHealth(Health), Tracks(TrackPage), Albums(AlbumPage), Artists(ArtistPage), Album(AlbumDetail), Artist(ArtistDetail), Playlists(Vec<Playlist>), Folder(FolderPage), Search(SearchHits), Live(Vec<LiveHit>), Queue(QueuePage),
     Recent(Vec<RecentItem>), Bookmarks(Vec<Bookmark>), Stats(StatsReport), Cover(CoverData), Mixes(Vec<MixCard>), Headphones(Vec<HeadphoneHit>), ArtPreview(Result<ArtPreview, ArtProblem>), WidgetCatalog(WidgetCatalog), WidgetManifest(serde_json::Value), Canvas(Option<String>), Bytes(Vec<u8>) /* ExportPack, Blob */ }
 pub struct MixCard { pub kind: MixKind, pub because: Option<String> /* a song or artist name */, pub covers: Vec<CoverId>, pub count: u32 }     pub struct HeadphoneHit { pub key: String, pub name: String, pub measured_by: String }
 pub struct TrackPage { pub items: Vec<Track>, pub total: u32, pub offset: u32 }       // AlbumPage, ArtistPage alike

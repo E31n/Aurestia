@@ -63,7 +63,7 @@ pub struct PlaybackReport { pub item: String, pub state: ReportState, pub positi
 pub enum ReportState { Started, Progress, Paused, Stopped, Scrobble }
 pub struct RemotePlaylist { pub key: String, pub name: String, pub items: Vec<String>, pub revision: Option<String>, pub writable: bool }
 pub enum PlaylistWrite { Create { name: String, items: Vec<String> }, Replace { key: String, items: Vec<String>, base: Option<String> },
-                         Rename { key: String, name: String }, Delete { key: String } }
+                         Rename { key: String, name: String, base: Option<String> }, Delete { key: String, base: Option<String> } }     // base: the revision the user was looking at. None: this source has none
 pub struct SimilarItem { pub item: String, pub score: f32 }
 ```
 
