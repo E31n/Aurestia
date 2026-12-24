@@ -8,7 +8,7 @@ Prepares this PowerShell to build Aurestia. Run it in the process that does the 
 -Json       print what was found as JSON
 
 Your own settings win: AU_TARGET_DIR, AU_VCVARS, AU_MIN_FREE_GB, ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME,
-AU_LLVM_BIN, CC_wasm32_unknown_unknown, AR_wasm32_unknown_unknown.
+AU_LLVM_BIN, LIBCLANG_PATH, CC_wasm32_unknown_unknown, AR_wasm32_unknown_unknown.
 Works in Windows PowerShell 5.1 and PowerShell 7. On Linux and macOS: . tools/enter.sh
 #>
 [CmdletBinding()]
@@ -121,6 +121,14 @@ if ($llvm) {
     if (!(Get-Setting 'AR_wasm32_unknown_unknown')) { $env:AR_wasm32_unknown_unknown = "$llvm\llvm-ar.exe" }
 }
 
+# Bindgen loads a host DLL. The Android compiler and the 32-bit SDK tools cannot supply it.
+# Look in the main checkout so all linked worktrees share one optional installation.
+if (!(Get-Setting 'LIBCLANG_PATH')) {
+    $localClang = "$main\.tri\.local\tools\libclang\clang\native"
+    $env:LIBCLANG_PATH = @($llvm, $localClang) |
+        Where-Object { $_ -and [IO.File]::Exists("$_\libclang.dll") } | Select-Object -First 1
+}
+
 # Visual Studio first, anything called usr\bin last: Git's link.exe must not win, but git push needs its helpers.
 $first = @(
     if ($env:VCToolsInstallDir) { Join-Path $env:VCToolsInstallDir 'bin\HostX64\x64' }
@@ -188,9 +196,10 @@ foreach ($drive in $folders.Values | ForEach-Object { [IO.Path]::GetPathRoot($_)
 }
 
 if ($Json) {
-    [ordered]@{ root = $root; main = $main; target = $target; link = $link; android = $android; ndk = $ndk; java = $java; llvmBin = $llvm; missingTools = $missing; warnings = $warnings } | ConvertTo-Json -Compress
+    [ordered]@{ root = $root; main = $main; target = $target; link = $link; android = $android; ndk = $ndk; java = $java; llvmBin = $llvm; libclangPath = $env:LIBCLANG_PATH; missingTools = $missing; warnings = $warnings } | ConvertTo-Json -Compress
 } else {
     if ($llvm) { "LLVM tools in $llvm" }
+    if ($env:LIBCLANG_PATH) { "LIBCLANG_PATH=$env:LIBCLANG_PATH" }
     $room = $free[[IO.Path]::GetPathRoot($target)]
     "Aurestia builds into $target$(if ($null -ne $room) { " ($room GB free)" })." + $(if ($missing) { " Missing: $(($missing | ForEach-Object { "$_ $($wanted[$_])" }) -join ', '). To install: ./tools/enter.ps1 -Tools" })
 }

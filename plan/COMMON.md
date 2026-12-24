@@ -22,7 +22,9 @@ powershell -NoProfile -Command "& ./tools/enter.ps1; cargo clippy -p <crate> --a
 powershell -NoProfile -Command "& ./tools/enter.ps1; cargo fmt --all --check"
 ```
 
-LLVM 19.0.1 is installed on this PC in `E:\Android\Sdk\ndk\28.2.13676358\toolchains\llvm\prebuilt\windows-x86_64\bin`. A fresh shell may not see it. The startup script finds it from the selected NDK, puts it on the process PATH after Visual Studio, and prints the directory. Run `& ./tools/enter.ps1 -Json` to see `llvmBin`, or `& ./tools/enter.ps1` followed by `clang --version` and `llvm-ar --version` in the same shell. Set `AU_LLVM_BIN` to point at another LLVM bin directory. Explicit `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` settings win independently. Tools that load `libclang.dll` need that DLL separately.
+LLVM 19.0.1 is installed on this PC in `E:\Android\Sdk\ndk\28.2.13676358\toolchains\llvm\prebuilt\windows-x86_64\bin`. A fresh shell may not see it. The startup script finds it from the selected NDK, puts it on the process PATH after Visual Studio, and prints the directory. Run `& ./tools/enter.ps1 -Json` to see `llvmBin`, or `& ./tools/enter.ps1` followed by `clang --version` and `llvm-ar --version` in the same shell. Set `AU_LLVM_BIN` to point at another LLVM bin directory. Explicit `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` settings win independently.
+
+Rust `bindgen` also loads a 64-bit `libclang.dll`. On this PC the startup script finds it in the main checkout's ignored `.tri/.local/tools/libclang/clang/native` directory, including from linked worktrees. The JSON field is `libclangPath`. An explicit `LIBCLANG_PATH` wins, followed by the DLL beside Clang, then the local copy. To restore just that optional package, run `python -m pip install --only-binary=:all: --no-deps --target .tri/.local/tools/libclang libclang==18.1.1` from the main checkout. The Android SDK's 32-bit `libclang_android.dll` cannot serve a 64-bit build.
 
 Linux and macOS: `. tools/enter.sh && cargo test -p <crate> --locked --test <name>`
 
