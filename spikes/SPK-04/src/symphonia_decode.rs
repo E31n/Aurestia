@@ -1,4 +1,5 @@
-use crate::util::{Result, fail};
+use crate::fixtures::{ItunSmpb, parse_itunsmpb};
+use crate::util::{Result, fail, max_abs_diff, snr_db};
 use opus_decoder::OpusDecoder as ExternalOpusDecoder;
 use opus_pure::OpusDecoder as PureOpusDecoder;
 use std::fs::File;
@@ -10,11 +11,10 @@ use symphonia::core::codecs::audio::{
 };
 use symphonia::core::errors::Error as SymError;
 use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, SeekedTo, Track, TrackType};
+use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, Track, TrackType};
 use symphonia::core::io::MediaSourceStream;
-use symphonia::core::meta::MetadataOptions;
+use symphonia::core::meta::{MetadataOptions, RawValue};
 use symphonia::core::packet::PacketRef;
-use symphonia::core::units::Time;
 
 const OPUS_MAX_FRAMES: usize = 5760; // 120 ms at 48 kHz
 
@@ -47,6 +47,7 @@ pub struct DecodeOutput {
     pub decode_errors: usize,
     pub track: TrackSnapshot,
     pub tags: Vec<(String, String)>,
+    pub itunsmpb: Option<ItunSmpb>,
 }
 
 pub fn probe_reader(path: &Path, ext: &str) -> Result<Box<dyn FormatReader>> {
@@ -91,6 +92,33 @@ pub fn find_itunsmpb(tags: &[(String, String)]) -> Option<String> {
         .map(|(_, value)| value.clone())
 }
 
+/// Read and parse the raw `iTunSMPB` free-form tag from a format reader.
+/// `let mut metadata = format.metadata()` keeps the temporary borrow alive
+/// while revisions are traversed.
+pub fn read_itunsmpb(format: &mut dyn FormatReader) -> Result<Option<ItunSmpb>> {
+    let mut found: Option<String> = None;
+    let mut metadata = format.metadata();
+    loop {
+        if let Some(revision) = metadata.current() {
+            for tag in &revision.media.tags {
+                if tag.raw.key == "iTunSMPB" || tag.raw.key.ends_with(":iTunSMPB") || tag.raw.key.ends_with(":itunsmpb")
+                {
+                    match &tag.raw.value {
+                        RawValue::String(text) => found = Some(text.to_string()),
+                        other => {
+                            return fail(format!("iTunSMPB is not a string: {other:?}"));
+                        }
+                    }
+                }
+            }
+        }
+        if metadata.pop().is_none() {
+            break;
+        }
+    }
+    found.as_deref().map(parse_itunsmpb).transpose()
+}
+
 fn make_track(format: &dyn FormatReader, track: &Track) -> Result<TrackSnapshot> {
     let params = track.codec_params.as_ref().and_then(|p| p.audio()).ok_or_else(|| {
         Box::new(std::io::Error::other("audio codec parameters missing")) as Box<dyn std::error::Error + Send + Sync>
@@ -107,18 +135,55 @@ fn make_track(format: &dyn FormatReader, track: &Track) -> Result<TrackSnapshot>
     })
 }
 
-fn decode_loop(
-    format: &mut dyn FormatReader,
-    decoder: &mut dyn AudioDecoder,
-    track_id: u32,
-) -> Result<(Vec<f32>, usize, usize)> {
+fn audio_params(track: &Track) -> Result<AudioCodecParameters> {
+    track
+        .codec_params
+        .as_ref()
+        .and_then(|p| p.audio())
+        .cloned()
+        .ok_or_else(|| {
+            Box::new(std::io::Error::other("audio codec parameters missing"))
+                as Box<dyn std::error::Error + Send + Sync>
+        })
+}
+
+fn build_decoder(
+    params: &AudioCodecParameters,
+    opus_kind: Option<OpusKind>,
+    opts: &AudioDecoderOptions,
+) -> Result<Box<dyn AudioDecoder>> {
+    if params.codec == CODEC_ID_OPUS {
+        let kind = opus_kind.ok_or_else(|| {
+            Box::new(std::io::Error::other("Opus file needs an Opus decoder selection"))
+                as Box<dyn std::error::Error + Send + Sync>
+        })?;
+        make_opus_decoder(params, kind, opts)
+    } else {
+        Ok(symphonia::default::get_codecs().make_audio_decoder(params, opts)?)
+    }
+}
+
+fn decode_stream(path: &Path, ext: &str, opus_kind: Option<OpusKind>) -> Result<DecodeOutput> {
+    let mut format = probe_reader(path, ext)?;
+    let itunsmpb = read_itunsmpb(format.as_mut())?;
+    let tags = collect_tags(format.as_mut());
+    let mut track = audio_track(format.as_ref())?;
+    let params = audio_params(&track)?;
+    let channels = params.channels.as_ref().map(|c| c.count()).unwrap_or(0);
+    if channels == 0 {
+        return fail("audio track has zero channels");
+    }
+    let snapshot = make_track(format.as_ref(), &track)?;
+    let opts = AudioDecoderOptions::default();
+    let mut decoder = build_decoder(&params, opus_kind, &opts)?;
     let mut samples: Vec<f32> = Vec::new();
     let mut packets = 0usize;
     let mut decode_errors = 0usize;
+
     loop {
         match format.next_packet() {
             Ok(Some(packet)) => {
-                if packet.track_id != track_id {
+                if packet.track_id != track.id {
                     continue;
                 }
                 packets += 1;
@@ -140,105 +205,40 @@ fn decode_loop(
             }
             Ok(None) => break,
             Err(SymError::ResetRequired) => {
-                decoder.reset();
+                // A chained physical Ogg stream (or similar) starts with new
+                // tracks and codec parameters. Rebuild the decoder; never carry
+                // the previous stream's Opus pre-skip or predictor state over.
+                let new_track = audio_track(format.as_ref())?;
+                let new_params = audio_params(&new_track)?;
+                let new_channels = new_params.channels.as_ref().map(|c| c.count()).unwrap_or(0);
+                if new_channels != channels {
+                    return fail(format!(
+                        "chained stream changes channel count ({channels} -> {new_channels})"
+                    ));
+                }
+                decoder = build_decoder(&new_params, opus_kind, &opts)?;
+                track = new_track;
             }
             Err(other) => return Err(other.into()),
         }
     }
-    Ok((samples, packets, decode_errors))
+    Ok(DecodeOutput {
+        samples,
+        channels,
+        packets,
+        decode_errors,
+        track: snapshot,
+        tags,
+        itunsmpb,
+    })
 }
 
 pub fn decode_file(path: &Path, ext: &str) -> Result<DecodeOutput> {
-    let mut format = probe_reader(path, ext)?;
-    let tags = collect_tags(format.as_mut());
-    let track = audio_track(format.as_ref())?;
-    let snapshot = make_track(format.as_ref(), &track)?;
-    let params = track
-        .codec_params
-        .as_ref()
-        .and_then(|p| p.audio())
-        .cloned()
-        .ok_or_else(|| {
-            Box::new(std::io::Error::other("audio codec parameters missing"))
-                as Box<dyn std::error::Error + Send + Sync>
-        })?;
-    let channels = params.channels.as_ref().map(|c| c.count()).unwrap_or(0);
-    if channels == 0 {
-        return fail("audio track has zero channels");
-    }
-    let opts = AudioDecoderOptions::default();
-    let mut decoder = symphonia::default::get_codecs().make_audio_decoder(&params, &opts)?;
-    let (samples, packets, decode_errors) = decode_loop(format.as_mut(), decoder.as_mut(), track.id)?;
-    Ok(DecodeOutput {
-        samples,
-        channels,
-        packets,
-        decode_errors,
-        track: snapshot,
-        tags,
-    })
+    decode_stream(path, ext, None)
 }
 
 pub fn decode_file_opus(path: &Path, kind: OpusKind) -> Result<DecodeOutput> {
-    let mut format = probe_reader(path, "opus")?;
-    let tags = collect_tags(format.as_mut());
-    let track = audio_track(format.as_ref())?;
-    let params = track
-        .codec_params
-        .as_ref()
-        .and_then(|p| p.audio())
-        .cloned()
-        .ok_or_else(|| {
-            Box::new(std::io::Error::other("audio codec parameters missing"))
-                as Box<dyn std::error::Error + Send + Sync>
-        })?;
-    let mut snapshot = make_track(format.as_ref(), &track)?;
-    // Read and report the first packet's trim fields once before the decode loop.
-    let (first_pts, first_dur, first_trim_start, first_trim_end) = {
-        match format.next_packet() {
-            Ok(Some(packet)) => (
-                Some(packet.pts.get()),
-                Some(packet.dur.get()),
-                Some(packet.trim_start.get()),
-                Some(packet.trim_end.get()),
-            ),
-            Ok(None) => (None, None, None, None),
-            Err(e) => return Err(e.into()),
-        }
-    };
-    snapshot.first_pts = first_pts;
-    snapshot.first_dur = first_dur;
-    snapshot.first_trim_start = first_trim_start;
-    snapshot.first_trim_end = first_trim_end;
-    let channels = params.channels.as_ref().map(|c| c.count()).unwrap_or(0);
-    if channels == 0 {
-        return fail("audio track has zero channels");
-    }
-    // Re-open so the first packet is decoded again; this keeps the snippet that
-    // the report tells AUD-01 to copy free of any peek bookkeeping.
-    let mut format = probe_reader(path, "opus")?;
-    let _ = collect_tags(format.as_mut());
-    let track = audio_track(format.as_ref())?;
-    let params = track
-        .codec_params
-        .as_ref()
-        .and_then(|p| p.audio())
-        .cloned()
-        .ok_or_else(|| {
-            Box::new(std::io::Error::other("audio codec parameters missing"))
-                as Box<dyn std::error::Error + Send + Sync>
-        })?;
-    let opts = AudioDecoderOptions::default();
-    let mut decoder = make_opus_decoder(&params, kind, &opts)?;
-    let (samples, packets, decode_errors) = decode_loop(format.as_mut(), decoder.as_mut(), track.id)?;
-    Ok(DecodeOutput {
-        samples,
-        channels,
-        packets,
-        decode_errors,
-        track: snapshot,
-        tags,
-    })
+    decode_stream(path, "opus", Some(kind))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -311,7 +311,9 @@ pub fn make_opus_decoder(
         scratch: vec![0.0f32; OPUS_MAX_FRAMES * channels],
         pure,
         decoder,
-        pre_skip_remaining: if opts.gapless { pre_skip } else { 0 },
+        pre_skip,
+        pre_skip_remaining: 0,
+        first_packet_after_reset: opts.gapless,
         gapless: opts.gapless,
     }))
 }
@@ -324,7 +326,9 @@ struct OpusAudioDecoder {
     scratch: Vec<f32>,
     pure: Option<PureOpusDecoder>,
     decoder: Option<ExternalOpusDecoder>,
+    pre_skip: usize,
     pre_skip_remaining: usize,
+    first_packet_after_reset: bool,
     gapless: bool,
 }
 
@@ -387,9 +391,11 @@ impl AudioDecoder for OpusAudioDecoder {
                 }
             }
         }
-        // After a reset the stream is positioned by a seek or loop; pre-skip is
-        // only for the first packets of the stream.
+        // The next decoded packet decides whether this seek/loop started at
+        // the stream head: only a packet at or before PTS 0 carries the
+        // stream's pre-skip. Midstream seeks must not discard pre-skip again.
         self.pre_skip_remaining = 0;
+        self.first_packet_after_reset = self.gapless;
         self.out.clear();
     }
 
@@ -413,6 +419,14 @@ impl AudioDecoder for OpusAudioDecoder {
                 return Err(err);
             }
         };
+        if self.first_packet_after_reset {
+            self.first_packet_after_reset = false;
+            self.pre_skip_remaining = if self.gapless && packet.pts.get() <= 0 {
+                self.pre_skip
+            } else {
+                0
+            };
+        }
         let (start, end) = if self.gapless {
             let trim_start = usize::try_from(packet.trim_start.get()).unwrap_or(usize::MAX);
             let trim_end = usize::try_from(packet.trim_end.get()).unwrap_or(usize::MAX);
@@ -440,40 +454,146 @@ impl AudioDecoder for OpusAudioDecoder {
     }
 }
 
+pub const OPUS_RFC_PREROLL_FRAMES: usize = 3_840;
+pub const OPUS_SEEK_PREROLL_FRAMES: usize = 19_200;
+
 pub struct SeekCheck {
-    pub seeked: SeekedTo,
+    pub seek_target_frames: u64,
+    pub required_ts: i64,
+    pub actual_ts: i64,
+    pub actual_frames: i64,
     pub first_pts: i64,
     pub first_dur: u64,
     pub first_trim_start: u64,
     pub first_trim_end: u64,
-    pub decoded_frames: usize,
-    pub reference_offset_frames: usize,
+    pub skip_frames: usize,
+    pub compared_frames: usize,
+    pub max_abs_diff: f64,
+    pub snr_db: f64,
 }
 
-/// Seek to `target_secs` with `SeekMode::Accurate`, reset the decoder, and
-/// report the returned timestamp and the first packet's timing fields.
-pub fn seek_check(path: &Path, ext: &str, target_secs: f64) -> Result<SeekCheck> {
-    let mut format = probe_reader(path, ext)?;
-    let _ = collect_tags(format.as_mut());
-    let track = audio_track(format.as_ref())?;
-    let params = track
-        .codec_params
-        .as_ref()
-        .and_then(|p| p.audio())
-        .cloned()
+fn opus_pre_skip_from_params(params: &AudioCodecParameters) -> Result<usize> {
+    let extra = params.extra_data.as_deref().ok_or_else(|| {
+        Box::new(std::io::Error::other("OpusHead extra_data missing")) as Box<dyn std::error::Error + Send + Sync>
+    })?;
+    if extra.len() < 19 || &extra[..8] != b"OpusHead" || extra[18] != 0 {
+        return fail("invalid OpusHead extra_data");
+    }
+    Ok(u16::from_le_bytes([extra[10], extra[11]]) as usize)
+}
+
+fn timestamp_to_frames(timestamp: i64, time_base: Option<symphonia::core::units::TimeBase>, rate: u32) -> Result<i64> {
+    let tb = time_base.ok_or_else(|| {
+        Box::new(std::io::Error::other("track has no time base")) as Box<dyn std::error::Error + Send + Sync>
+    })?;
+    let time = tb
+        .calc_time(symphonia::core::units::Timestamp::new(timestamp))
         .ok_or_else(|| {
-            Box::new(std::io::Error::other("audio codec parameters missing"))
+            Box::new(std::io::Error::other("seek timestamp cannot be converted to time"))
                 as Box<dyn std::error::Error + Send + Sync>
         })?;
-    let channels = params.channels.as_ref().map(|c| c.count()).unwrap_or(0);
-    if channels == 0 {
-        return fail("audio track has zero channels");
+    let frames = (time.as_secs_f64() * f64::from(rate)).round();
+    if !frames.is_finite() {
+        return fail("seek timestamp converted to non-finite frame count");
     }
-    let opts = AudioDecoderOptions::default();
-    let mut decoder = symphonia::default::get_codecs().make_audio_decoder(&params, &opts)?;
-    let time = Time::try_from_secs_f64(target_secs).ok_or_else(|| {
-        Box::new(std::io::Error::other("invalid seek time")) as Box<dyn std::error::Error + Send + Sync>
+    Ok(frames as i64)
+}
+
+fn seek_time_for_frames(frame: u64, rate: u32) -> Result<symphonia::core::units::Time> {
+    let total_nanos = (u128::from(frame) * 1_000_000_000 + u128::from(rate) / 2) / u128::from(rate);
+    symphonia::core::units::Time::try_from_nanos_u128(total_nanos).ok_or_else(|| {
+        Box::new(std::io::Error::other("seek frame count overflows Time")) as Box<dyn std::error::Error + Send + Sync>
+    })
+}
+
+/// Compare a seek with decoding the same file uninterrupted, including codec
+/// priming/trimming and decoder history. Opus uses `opus_preroll_frames` of
+/// pre-roll before the seek target (at least the RFC 7845 minimum of 3840).
+pub fn seek_check_with_preroll(
+    path: &Path,
+    ext: &str,
+    opus_kind: Option<OpusKind>,
+    target_frame: usize,
+    max_frames: usize,
+    opus_preroll_frames: usize,
+) -> Result<SeekCheck> {
+    let reference = match opus_kind {
+        Some(kind) => decode_file_opus(path, kind)?,
+        None => decode_file(path, ext)?,
+    };
+    let channels = reference.channels;
+    if channels == 0 {
+        return fail("reference decode has zero channels");
+    }
+    let reference_frames = reference.samples.len() / channels;
+    let tag = reference.itunsmpb;
+    let (source_frames, reference_offset_base) = if ext == "m4a" {
+        match &tag {
+            Some(tag) => {
+                let priming = usize::try_from(tag.priming).map_err(|_| {
+                    Box::new(std::io::Error::other("AAC priming overflows usize"))
+                        as Box<dyn std::error::Error + Send + Sync>
+                })?;
+                let original = usize::try_from(tag.original).map_err(|_| {
+                    Box::new(std::io::Error::other("AAC original length overflows usize"))
+                        as Box<dyn std::error::Error + Send + Sync>
+                })?;
+                (original, priming)
+            }
+            None => (reference_frames, 0),
+        }
+    } else {
+        (reference_frames, 0)
+    };
+    if target_frame >= source_frames {
+        return fail(format!(
+            "seek target frame {target_frame} is outside source length {source_frames}"
+        ));
+    }
+    let want_frames = max_frames.min(source_frames - target_frame);
+    let raw_target = target_frame.checked_add(reference_offset_base).ok_or_else(|| {
+        Box::new(std::io::Error::other("raw seek target overflows")) as Box<dyn std::error::Error + Send + Sync>
     })?;
+
+    let mut format = probe_reader(path, ext)?;
+    let track = audio_track(format.as_ref())?;
+    let params = audio_params(&track)?;
+    let track_channels = params.channels.as_ref().map(|c| c.count()).unwrap_or(0);
+    if track_channels != channels {
+        return fail("seek track channel count differs from decoded reference");
+    }
+    let rate = params.sample_rate.ok_or_else(|| {
+        Box::new(std::io::Error::other("seek track has no sample rate")) as Box<dyn std::error::Error + Send + Sync>
+    })?;
+    let pre_skip = if ext == "opus" {
+        opus_pre_skip_from_params(&params)?
+    } else {
+        0
+    };
+    let opts = AudioDecoderOptions::default();
+    let mut decoder = build_decoder(&params, opus_kind, &opts)?;
+
+    let (seek_target_frames, desired_raw_target) = match ext {
+        "m4a" => {
+            let seek_target = raw_target.saturating_sub(1_024) as u64;
+            (seek_target, raw_target)
+        }
+        "mp3" => {
+            let seek_target = target_frame.saturating_sub(1_152) as u64;
+            (seek_target, target_frame)
+        }
+        "opus" => {
+            let opus_raw_target = target_frame.checked_add(pre_skip).ok_or_else(|| {
+                Box::new(std::io::Error::other("Opus raw target overflows")) as Box<dyn std::error::Error + Send + Sync>
+            })?;
+            let seek_target = opus_raw_target.saturating_sub(opus_preroll_frames) as u64;
+            (seek_target, opus_raw_target)
+        }
+        "flac" | "wav" => (target_frame as u64, target_frame),
+        other => return fail(format!("seek comparison does not support extension {other:?}")),
+    };
+
+    let time = seek_time_for_frames(seek_target_frames, rate)?;
     let seeked = format.seek(
         SeekMode::Accurate,
         SeekTo::Time {
@@ -482,54 +602,140 @@ pub fn seek_check(path: &Path, ext: &str, target_secs: f64) -> Result<SeekCheck>
         },
     )?;
     decoder.reset();
-    let mut first = None;
-    let mut decoded_frames = 0usize;
-    while decoded_frames < 4096 {
+
+    let actual_frames = timestamp_to_frames(seeked.actual_ts.get(), track.time_base, rate)?;
+    let mut got: Vec<f32> = Vec::with_capacity(want_frames * channels);
+    let mut scratch: Vec<f32> = Vec::new();
+    let mut first_info: Option<(i64, u64, u64, u64)> = None;
+    let mut skip_frames: Option<usize> = None;
+    let mut initial_skip_frames: Option<usize> = None;
+
+    while got.len() / channels < want_frames {
         match format.next_packet() {
             Ok(Some(packet)) => {
                 if packet.track_id != track.id {
                     continue;
                 }
-                if first.is_none() {
-                    first = Some((
+                if first_info.is_none() {
+                    let info = (
                         packet.pts.get(),
                         packet.dur.get(),
                         packet.trim_start.get(),
                         packet.trim_end.get(),
-                    ));
+                    );
+                    first_info = Some(info);
+                    let mut effective_start = actual_frames
+                        .checked_add(i64::try_from(info.2).unwrap_or(i64::MAX))
+                        .ok_or_else(|| {
+                            Box::new(std::io::Error::other("seek start timestamp overflows"))
+                                as Box<dyn std::error::Error + Send + Sync>
+                        })?;
+                    if ext == "opus" && actual_frames <= 0 {
+                        effective_start = effective_start
+                            .checked_add(i64::try_from(pre_skip).unwrap_or(i64::MAX))
+                            .ok_or_else(|| {
+                                Box::new(std::io::Error::other("Opus pre-skip offset overflows"))
+                                    as Box<dyn std::error::Error + Send + Sync>
+                            })?;
+                    }
+                    let skip = i64::try_from(desired_raw_target)
+                        .ok()
+                        .and_then(|raw| raw.checked_sub(effective_start))
+                        .ok_or_else(|| {
+                            Box::new(std::io::Error::other("seek skip underflows"))
+                                as Box<dyn std::error::Error + Send + Sync>
+                        })?;
+                    if skip < 0 {
+                        return fail(format!(
+                            "seek landed after target: desired_raw={desired_raw_target} effective_start={effective_start}"
+                        ));
+                    }
+                    let skip = usize::try_from(skip).map_err(|_| {
+                        Box::new(std::io::Error::other("seek skip overflows usize"))
+                            as Box<dyn std::error::Error + Send + Sync>
+                    })?;
+                    initial_skip_frames = Some(skip);
+                    skip_frames = Some(skip);
                 }
                 match decoder.decode(&packet) {
                     Ok(buffer) => {
-                        let frames = buffer.frames();
-                        decoded_frames += frames;
+                        let interleaved = buffer.samples_interleaved();
+                        scratch.resize(interleaved, 0.0);
+                        buffer.copy_to_slice_interleaved(&mut scratch);
+                        let mut skip = skip_frames.unwrap_or(0);
+                        let skip_frames_here = skip.min(buffer.frames());
+                        let start_scalar = skip_frames_here * channels;
+                        skip -= skip_frames_here;
+                        skip_frames = Some(skip);
+                        if start_scalar < interleaved {
+                            let need = (want_frames * channels).saturating_sub(got.len());
+                            let take = need.min(interleaved - start_scalar);
+                            got.extend_from_slice(&scratch[start_scalar..start_scalar + take]);
+                        }
                     }
                     Err(SymError::DecodeError(_)) | Err(SymError::IoError(_)) => continue,
-                    Err(SymError::ResetRequired) => {
-                        decoder.reset();
-                    }
-                    Err(e) => return Err(e.into()),
+                    Err(SymError::ResetRequired) => decoder.reset(),
+                    Err(other) => return Err(other.into()),
                 }
             }
             Ok(None) => break,
-            Err(SymError::ResetRequired) => {
-                decoder.reset();
-            }
-            Err(e) => return Err(e.into()),
+            Err(SymError::ResetRequired) => decoder.reset(),
+            Err(other) => return Err(other.into()),
         }
     }
-    let (first_pts, first_dur, first_trim_start, first_trim_end) = first.unwrap_or((0, 0, 0, 0));
-    // The first decoded frame after an Accurate seek should be the packet at
-    // `actual_ts`; report that offset and how many frames were decoded.
-    let reference_offset_frames = usize::try_from(seeked.actual_ts.get().max(0)).unwrap_or(0);
+    let (first_pts, first_dur, first_trim_start, first_trim_end) = first_info.ok_or_else(|| {
+        Box::new(std::io::Error::other("seek returned no packets")) as Box<dyn std::error::Error + Send + Sync>
+    })?;
+    if got.len() < want_frames * channels {
+        return fail(format!(
+            "seek decoded {} frames, expected {want_frames}",
+            got.len() / channels
+        ));
+    }
+    if got.iter().any(|sample| !sample.is_finite()) {
+        return fail("seek decoded non-finite samples");
+    }
+    let ref_start = target_frame
+        .checked_add(reference_offset_base)
+        .and_then(|start| start.checked_mul(channels))
+        .ok_or_else(|| {
+            Box::new(std::io::Error::other("reference slice start overflows"))
+                as Box<dyn std::error::Error + Send + Sync>
+        })?;
+    let ref_end = ref_start.checked_add(want_frames * channels).ok_or_else(|| {
+        Box::new(std::io::Error::other("reference slice end overflows")) as Box<dyn std::error::Error + Send + Sync>
+    })?;
+    let reference_slice = reference.samples.get(ref_start..ref_end).ok_or_else(|| {
+        Box::new(std::io::Error::other(
+            "reference decode is shorter than requested seek comparison",
+        )) as Box<dyn std::error::Error + Send + Sync>
+    })?;
+    let max_abs = max_abs_diff(reference_slice, &got[..want_frames * channels]);
+    let snr = snr_db(reference_slice, &got[..want_frames * channels]);
     Ok(SeekCheck {
-        seeked,
+        seek_target_frames,
+        required_ts: seeked.required_ts.get(),
+        actual_ts: seeked.actual_ts.get(),
+        actual_frames,
         first_pts,
         first_dur,
         first_trim_start,
         first_trim_end,
-        decoded_frames,
-        reference_offset_frames,
+        skip_frames: initial_skip_frames.unwrap_or(0),
+        compared_frames: want_frames,
+        max_abs_diff: max_abs,
+        snr_db: snr,
     })
+}
+
+pub fn seek_check(
+    path: &Path,
+    ext: &str,
+    opus_kind: Option<OpusKind>,
+    target_frame: usize,
+    max_frames: usize,
+) -> Result<SeekCheck> {
+    seek_check_with_preroll(path, ext, opus_kind, target_frame, max_frames, OPUS_SEEK_PREROLL_FRAMES)
 }
 
 /// Probe one file and return its first packet timing + track fields without

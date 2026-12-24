@@ -1,11 +1,10 @@
+use crate::opus_cmp::decode_opus_ogg_kind;
 use crate::stretch::TsStream;
+use crate::symphonia_decode::OpusKind;
 use crate::util::{Result, fail};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{SampleFormat, StreamConfig, SupportedStreamConfig};
-use opus_pure::{OggOpusReader, OpusDecoder, Trim};
-use std::fs::File;
-use std::io::BufReader;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -99,27 +98,30 @@ fn choose_f32_config(device: &cpal::Device) -> Result<SupportedStreamConfig> {
 struct SpscRing {
     data: Vec<AtomicU32>,
     mask: usize,
+    capacity: usize,
     write: AtomicUsize,
     read: AtomicUsize,
 }
 
 impl SpscRing {
     fn new(capacity_samples: usize) -> Self {
-        let cap = capacity_samples.next_power_of_two().max(1024);
-        let mut data = Vec::with_capacity(cap);
-        for _ in 0..cap {
+        let capacity = capacity_samples.max(1);
+        let storage = capacity.next_power_of_two().max(1024);
+        let mut data = Vec::with_capacity(storage);
+        for _ in 0..storage {
             data.push(AtomicU32::new(0));
         }
         Self {
             data,
-            mask: cap - 1,
+            mask: storage - 1,
+            capacity,
             write: AtomicUsize::new(0),
             read: AtomicUsize::new(0),
         }
     }
 
     fn capacity(&self) -> usize {
-        self.data.len()
+        self.capacity
     }
 
     fn available(&self) -> usize {
@@ -128,22 +130,29 @@ impl SpscRing {
         w.saturating_sub(r)
     }
 
+    fn free_samples(&self) -> usize {
+        self.capacity.saturating_sub(self.available())
+    }
+
+    fn consumed_samples(&self) -> usize {
+        self.read.load(Ordering::Acquire)
+    }
+
     fn push(&self, samples: &[f32], stop: &AtomicBool) -> bool {
-        let cap = self.capacity();
         loop {
             if stop.load(Ordering::Relaxed) {
                 return false;
             }
             let w = self.write.load(Ordering::Relaxed);
             let r = self.read.load(Ordering::Acquire);
-            if cap - w.saturating_sub(r) >= samples.len() {
+            if self.capacity.saturating_sub(w.saturating_sub(r)) >= samples.len() {
                 for (i, &sample) in samples.iter().enumerate() {
                     self.data[(w + i) & self.mask].store(sample.to_bits(), Ordering::Relaxed);
                 }
                 self.write.store(w + samples.len(), Ordering::Release);
                 return true;
             }
-            thread::sleep(Duration::from_millis(2));
+            thread::sleep(Duration::from_millis(1));
         }
     }
 
@@ -185,7 +194,9 @@ pub struct SoakStats {
     pub device: String,
     pub config: String,
     pub buffer_size_frames: u32,
+    pub sample_rate: u32,
     pub ring_capacity_samples: usize,
+    pub ring_capacity_frames: usize,
     pub elapsed_seconds: f64,
     pub callbacks: u64,
     pub frames_requested: u64,
@@ -200,55 +211,8 @@ pub struct SoakStats {
     pub load_below_normal_status: String,
 }
 
-struct LoopSource {
-    path: PathBuf,
-    reader: OggOpusReader<BufReader<File>>,
-    decoder: OpusDecoder,
-    trim: Trim,
-    channels: usize,
-    scratch: Vec<f32>,
-}
-
-impl LoopSource {
-    fn open(path: &Path) -> Result<Self> {
-        let file = BufReader::new(File::open(path)?);
-        let reader = OggOpusReader::new_strict(file)?;
-        let channels = reader.head().channel_count as usize;
-        if channels == 0 || channels > 2 {
-            return fail("soak source must be mono or stereo");
-        }
-        let decoder = reader.head().decoder(48_000)?;
-        let trim = Trim::new(reader.head(), 48_000, channels)?;
-        Ok(Self {
-            path: path.to_path_buf(),
-            reader,
-            decoder,
-            trim,
-            channels,
-            scratch: vec![0.0f32; opus_pure::MAX_PACKET_SAMPLES * channels],
-        })
-    }
-
-    fn reopen(&mut self) -> Result<()> {
-        *self = Self::open(&self.path)?;
-        Ok(())
-    }
-
-    fn append_next_packet(&mut self, pending: &mut Vec<f32>) -> Result<bool> {
-        let mut packet = opus_pure::OggPacket::default();
-        if !self.reader.read_packet_into(&mut packet)? {
-            return Ok(false);
-        }
-        let n = self
-            .decoder
-            .decode(&packet.data, opus_pure::MAX_PACKET_SAMPLES, &mut self.scratch)?;
-        pending.extend_from_slice(self.trim.keep(&packet, &self.scratch[..n * self.channels]));
-        Ok(true)
-    }
-}
-
 fn producer_thread(
-    source_path: PathBuf,
+    source: Vec<f32>,
     ring: Arc<SpscRing>,
     stop: Arc<AtomicBool>,
     counters: Arc<SoakCounters>,
@@ -257,43 +221,40 @@ fn producer_thread(
     output_rate: u32,
 ) {
     let outcome = (|| -> Result<()> {
-        let mut source = LoopSource::open(&source_path)?;
-        let mut stretch = TsStream::new_rates(48_000, output_rate, channels, 0.75, 0.0)?;
-        let mut pending: Vec<f32> = Vec::new();
-        let mut in_frame = 0usize;
+        if channels == 0 || !source.len().is_multiple_of(channels) {
+            return fail("soak source is not frame aligned");
+        }
+        let source_frames = source.len() / channels;
+        if source_frames == 0 {
+            return fail("soak source is empty");
+        }
+        let mut stream =
+            TsStream::new_with_source_frames(output_rate, channels, 0.75, 0.0, Some(source_frames as u64))?;
+        stream.set_loop(Some((0, source_frames as u64)))?;
+        stream.set_max_supply_frames(2048);
         let mut out_block = vec![0.0f32; 1024 * channels];
+        let mut acked_frames = 0u64;
         while !stop.load(Ordering::Relaxed) {
-            // Keep a little decoded input buffered ahead of the stretcher.
-            let mut guard = 0;
-            while (pending.len() / channels).saturating_sub(in_frame) < 2048 && guard < 64 {
-                if !source.append_next_packet(&mut pending)? {
-                    source.reopen()?;
-                }
-                guard += 1;
+            let consumed_frames = (ring.consumed_samples() / channels) as u64;
+            if consumed_frames > acked_frames {
+                stream.acknowledge_frames(consumed_frames)?;
+                acked_frames = consumed_frames;
             }
-            let avail_frames = (pending.len() / channels).saturating_sub(in_frame);
-            if avail_frames == 0 {
+            let free_frames = ring.free_samples() / channels;
+            if free_frames == 0 {
+                thread::sleep(Duration::from_millis(1));
                 continue;
             }
-            let take_frames = avail_frames.min(2048);
-            let start = in_frame * channels;
-            let end = (in_frame + take_frames) * channels;
-            let moved = stretch.process(&pending[start..end], &mut out_block)?;
-            in_frame += moved.used;
+            let cap = free_frames.min(1024);
+            let moved = stream.process(&source, &mut out_block[..cap * channels])?;
             if moved.made > 0 {
-                let produced = &out_block[..moved.made * channels];
-                if !ring.push(produced, &stop) {
+                if !ring.push(&out_block[..moved.made * channels], &stop) {
                     break;
                 }
                 counters.producer_blocks.fetch_add(1, Ordering::Relaxed);
                 counters
                     .producer_samples
-                    .fetch_add(produced.len() as u64, Ordering::Relaxed);
-            }
-            if in_frame > 4096 {
-                let drop_samples = in_frame * channels;
-                pending.drain(0..drop_samples);
-                in_frame = 0;
+                    .fetch_add((moved.made * channels) as u64, Ordering::Relaxed);
             }
             if moved.used == 0 && moved.made == 0 {
                 thread::sleep(Duration::from_millis(1));
@@ -309,10 +270,83 @@ fn producer_thread(
     }
 }
 
+pub fn validate_soak_stats(stats: &SoakStats) -> Result<()> {
+    if stats.elapsed_seconds <= 0.0 {
+        return fail("soak elapsed time is not positive");
+    }
+    if stats.callbacks == 0 {
+        return fail("soak had zero device callbacks");
+    }
+    if stats.frames_requested == 0 || stats.frames_filled == 0 {
+        return fail("soak had zero audio frames");
+    }
+    if stats.frames_filled != stats.frames_requested {
+        return fail(format!(
+            "soak filled {} of {} requested frames",
+            stats.frames_filled, stats.frames_requested
+        ));
+    }
+    if stats.underrun_events != 0 || stats.underrun_frames != 0 {
+        return fail(format!(
+            "soak had {} underrun events and {} underrun frames",
+            stats.underrun_events, stats.underrun_frames
+        ));
+    }
+    if !stats.cpal_errors.is_empty() {
+        return fail(format!("soak cpal errors: {:?}", stats.cpal_errors));
+    }
+    if let Some(err) = &stats.producer_error {
+        return fail(format!("soak producer failed: {err}"));
+    }
+    if stats.producer_blocks == 0 || stats.producer_samples == 0 {
+        return fail("soak producer made no progress");
+    }
+    let expected_frames = (stats.elapsed_seconds * f64::from(stats.sample_rate)).round().max(0.0) as u64;
+    if expected_frames == 0 {
+        return fail("soak expected frame count is zero");
+    }
+    let tolerance = ((expected_frames as f64) * 0.01).max(f64::from(stats.sample_rate));
+    let diff = stats.frames_requested.abs_diff(expected_frames) as f64;
+    if diff > tolerance {
+        return fail(format!(
+            "soak requested frames {} do not fit {:.3} s at {} Hz (expected about {}, difference {:.3} s)",
+            stats.frames_requested,
+            stats.elapsed_seconds,
+            stats.sample_rate,
+            expected_frames,
+            diff / f64::from(stats.sample_rate)
+        ));
+    }
+    if stats.buffer_size_frames > 0 {
+        let expected_callbacks = stats.frames_requested.div_ceil(u64::from(stats.buffer_size_frames));
+        let callback_slack = (expected_callbacks / 50).max(3);
+        if stats.callbacks.abs_diff(expected_callbacks) > callback_slack {
+            return fail(format!(
+                "soak callbacks {} do not fit frames {} / buffer {} (expected about {})",
+                stats.callbacks, stats.frames_requested, stats.buffer_size_frames, expected_callbacks
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn run_playback(device: &cpal::Device, config: StreamConfig, source_path: &Path, seconds: u64) -> Result<SoakStats> {
+    if seconds == 0 {
+        return fail("soak duration must be positive");
+    }
     let channels = config.channels as usize;
     let sample_rate = config.sample_rate;
-    let ring = Arc::new(SpscRing::new(sample_rate as usize * channels * 2));
+    if channels == 0 {
+        return fail("soak output has zero channels");
+    }
+    let source = decode_opus_ogg_kind(source_path, OpusKind::Pure)?;
+    if source.len() < channels * 48_000 {
+        return fail("soak source decoded to less than one second");
+    }
+    if !source.len().is_multiple_of(channels) {
+        return fail("soak source does not match output channel layout");
+    }
+    let ring = Arc::new(SpscRing::new(sample_rate as usize * channels / 5));
     let stop = Arc::new(AtomicBool::new(false));
     let counters = Arc::new(SoakCounters::default());
     let producer_error = Arc::new(Mutex::new(None));
@@ -346,7 +380,6 @@ fn run_playback(device: &cpal::Device, config: StreamConfig, source_path: &Path,
         None,
     )?;
 
-    let source_path = source_path.to_path_buf();
     let producer_ring = Arc::clone(&ring);
     let producer_stop = Arc::clone(&stop);
     let producer_counters = Arc::clone(&counters);
@@ -355,7 +388,7 @@ fn run_playback(device: &cpal::Device, config: StreamConfig, source_path: &Path,
         .name("spk04-producer".to_string())
         .spawn(move || {
             producer_thread(
-                source_path,
+                source,
                 producer_ring,
                 producer_stop,
                 producer_counters,
@@ -365,8 +398,8 @@ fn run_playback(device: &cpal::Device, config: StreamConfig, source_path: &Path,
             )
         })?;
 
-    // Fill the ring before starting the device so startup is not an underrun.
-    let prefill = (sample_rate as usize * channels).min(ring.capacity() / 2);
+    // Wait for the producer to fill most of the 200 ms ring before starting the device.
+    let prefill = ring.capacity() * 3 / 4;
     let prefill_deadline = Instant::now() + Duration::from_secs(20);
     while ring.available() < prefill {
         if let Ok(guard) = producer_error.lock()
@@ -377,13 +410,16 @@ fn run_playback(device: &cpal::Device, config: StreamConfig, source_path: &Path,
         if Instant::now() >= prefill_deadline {
             break;
         }
-        thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(5));
     }
 
     stream.play()?;
     let negotiated_buffer = stream.buffer_size().unwrap_or(0);
     let started = Instant::now();
     let mut last_report = Duration::from_secs(0);
+    let mut last_progress_frames = counters.frames_requested.load(Ordering::Relaxed);
+    let mut last_progress_at = Instant::now();
+    let mut stall_error: Option<String> = None;
     loop {
         let elapsed = started.elapsed();
         if elapsed >= Duration::from_secs(seconds) {
@@ -392,15 +428,29 @@ fn run_playback(device: &cpal::Device, config: StreamConfig, source_path: &Path,
         if elapsed.saturating_sub(last_report) >= Duration::from_secs(60) {
             last_report = elapsed;
             eprintln!(
-                "soak progress: {:.0}s / {seconds}s, underrun events {}, callbacks {}",
+                "soak progress: {:.0}s / {seconds}s, underrun events {}, callbacks {}, frames requested {}",
                 elapsed.as_secs_f64(),
                 counters.underrun_events.load(Ordering::Relaxed),
-                counters.callbacks.load(Ordering::Relaxed)
+                counters.callbacks.load(Ordering::Relaxed),
+                counters.frames_requested.load(Ordering::Relaxed)
             );
         }
         if let Ok(guard) = producer_error.lock()
             && guard.is_some()
         {
+            break;
+        }
+        let frames = counters.frames_requested.load(Ordering::Relaxed);
+        if frames > last_progress_frames {
+            last_progress_frames = frames;
+            last_progress_at = Instant::now();
+        } else if last_progress_at.elapsed() >= Duration::from_secs(2) {
+            stall_error = Some(format!(
+                "soak playback stalled: no callback frames for {:.1} s (callbacks {}, frames {})",
+                last_progress_at.elapsed().as_secs_f64(),
+                counters.callbacks.load(Ordering::Relaxed),
+                frames
+            ));
             break;
         }
         thread::sleep(Duration::from_millis(50));
@@ -413,12 +463,13 @@ fn run_playback(device: &cpal::Device, config: StreamConfig, source_path: &Path,
 
     let producer_error_value = producer_error.lock().ok().and_then(|g| g.clone());
     let cpal_error_list = cpal_errors.lock().map(|g| g.clone()).unwrap_or_default();
-
-    Ok(SoakStats {
+    let stats = SoakStats {
         device: format!("{device}"),
         config: format!("F32 {} ch, {} Hz", channels, sample_rate),
         buffer_size_frames: negotiated_buffer,
+        sample_rate,
         ring_capacity_samples: ring.capacity(),
+        ring_capacity_frames: ring.capacity() / channels,
         elapsed_seconds: elapsed.as_secs_f64(),
         callbacks: counters.callbacks.load(Ordering::Relaxed),
         frames_requested: counters.frames_requested.load(Ordering::Relaxed),
@@ -431,7 +482,12 @@ fn run_playback(device: &cpal::Device, config: StreamConfig, source_path: &Path,
         producer_error: producer_error_value,
         load_normal_status: String::new(),
         load_below_normal_status: String::new(),
-    })
+    };
+    if let Some(err) = stall_error {
+        return fail(err);
+    }
+    validate_soak_stats(&stats)?;
+    Ok(stats)
 }
 
 fn spawn_burn_child(seconds: u64, below_normal: bool) -> Result<Child> {
@@ -467,6 +523,20 @@ fn spawn_burn_child(seconds: u64, below_normal: bool) -> Result<Child> {
     Ok(child)
 }
 
+fn terminate_child(child: &mut Child) {
+    #[cfg(windows)]
+    {
+        let _ = Command::new("taskkill")
+            .args(["/PID", &child.id().to_string(), "/T", "/F"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 pub fn run_soak_under_load(fixtures_dir: &Path, normal_load_seconds: u64, soak_seconds: u64) -> Result<SoakStats> {
     if soak_seconds == 0 {
         return fail("soak duration must be positive");
@@ -482,7 +552,7 @@ pub fn run_soak_under_load(fixtures_dir: &Path, normal_load_seconds: u64, soak_s
     if normal_load_seconds > 0 {
         let mut child = spawn_burn_child(normal_load_seconds, false)?;
         let status = child.wait()?;
-        normal_status = format!("{status}");
+        normal_status = format!("preplay-{normal_load_seconds}s: {status}");
         if !status.success() {
             return fail(format!("normal-priority CPU load failed: {status}"));
         }
@@ -490,7 +560,14 @@ pub fn run_soak_under_load(fixtures_dir: &Path, normal_load_seconds: u64, soak_s
 
     let mut load_child = spawn_burn_child(soak_seconds, true)?;
     let source = fixtures_dir.join("opus_60s.opus");
-    let mut stats = run_playback(&device, config, &source, soak_seconds)?;
+    let playback = run_playback(&device, config, &source, soak_seconds);
+    let mut stats = match playback {
+        Ok(stats) => stats,
+        Err(err) => {
+            terminate_child(&mut load_child);
+            return Err(err);
+        }
+    };
     let load_status = load_child.wait()?;
     let below_status = format!("{load_status}");
     if !load_status.success() {
@@ -498,6 +575,7 @@ pub fn run_soak_under_load(fixtures_dir: &Path, normal_load_seconds: u64, soak_s
     }
     stats.load_normal_status = normal_status;
     stats.load_below_normal_status = below_status;
+    validate_soak_stats(&stats)?;
     Ok(stats)
 }
 
@@ -522,4 +600,104 @@ pub fn burn_seconds(seconds: u64) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn valid_stats() -> SoakStats {
+        let sample_rate = 48_000u32;
+        let elapsed_seconds = 600.0;
+        let buffer_size_frames = 480u32;
+        let frames = (elapsed_seconds * f64::from(sample_rate)) as u64;
+        SoakStats {
+            device: "test".to_string(),
+            config: "F32 2 ch, 48000 Hz".to_string(),
+            buffer_size_frames,
+            sample_rate,
+            ring_capacity_samples: 19_200,
+            ring_capacity_frames: 9_600,
+            elapsed_seconds,
+            callbacks: frames / u64::from(buffer_size_frames),
+            frames_requested: frames,
+            frames_filled: frames,
+            underrun_events: 0,
+            underrun_frames: 0,
+            cpal_errors: Vec::new(),
+            producer_blocks: 30_000,
+            producer_samples: frames * 2,
+            producer_error: None,
+            load_normal_status: "preplay-120s: exit status: 0".to_string(),
+            load_below_normal_status: "exit status: 0".to_string(),
+        }
+    }
+
+    #[test]
+    fn soak_ring_is_200ms_and_producer_streams_the_loop() {
+        let sample_rate = 48_000u32;
+        let channels = 2usize;
+        let ring = Arc::new(SpscRing::new(sample_rate as usize * channels / 5));
+        assert_eq!(ring.capacity(), 19_200);
+        assert_eq!(ring.capacity() / channels, sample_rate as usize / 5);
+
+        let frames = sample_rate as usize;
+        let mut source = Vec::with_capacity(frames * channels);
+        for i in 0..frames {
+            let s = (std::f32::consts::TAU * 440.0 * i as f32 / sample_rate as f32).sin() * 0.5;
+            source.push(s);
+            source.push(s);
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let counters = Arc::new(SoakCounters::default());
+        let error = Arc::new(Mutex::new(None));
+        let handle = thread::spawn({
+            let ring = Arc::clone(&ring);
+            let stop = Arc::clone(&stop);
+            let counters = Arc::clone(&counters);
+            let error = Arc::clone(&error);
+            move || producer_thread(source, ring, stop, counters, error, channels, sample_rate)
+        });
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while ring.available() < ring.capacity() * 3 / 4 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(2));
+        }
+        assert!(
+            ring.available() >= ring.capacity() * 3 / 4,
+            "producer did not fill the ring"
+        );
+        let mut sink = vec![0.0f32; 480 * channels];
+        let took = ring.drain_to_silence(&mut sink);
+        assert_eq!(took, 960);
+        assert!(sink.iter().all(|&s| s == 0.0));
+        thread::sleep(Duration::from_millis(5));
+        stop.store(true, Ordering::Relaxed);
+        handle.join().expect("producer thread must not panic");
+        assert!(error.lock().unwrap().is_none());
+        assert!(counters.producer_blocks.load(Ordering::Relaxed) > 0);
+        assert!(counters.producer_samples.load(Ordering::Relaxed) > 0);
+        assert!(ring.consumed_samples() >= 960);
+    }
+
+    #[test]
+    fn soak_validation_rejects_zero_callbacks_and_frame_mismatch() {
+        let valid = valid_stats();
+        validate_soak_stats(&valid).expect("valid soak stats");
+
+        let mut zero = valid_stats();
+        zero.callbacks = 0;
+        zero.frames_requested = 0;
+        zero.frames_filled = 0;
+        assert!(validate_soak_stats(&zero).is_err());
+
+        let mut short = valid_stats();
+        short.frames_requested /= 2;
+        short.frames_filled = short.frames_requested;
+        assert!(validate_soak_stats(&short).is_err());
+
+        let mut underrun = valid_stats();
+        underrun.underrun_events = 1;
+        assert!(validate_soak_stats(&underrun).is_err());
+    }
 }

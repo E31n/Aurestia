@@ -36,6 +36,62 @@ pub fn decode_opus_ogg_kind(path: &Path, kind: OpusKind) -> Result<Vec<f32>> {
     Ok(pcm)
 }
 
+#[derive(Debug)]
+pub struct OpusStreamStats {
+    pub packets: usize,
+    pub silk_packets: usize,
+    pub hybrid_packets: usize,
+    pub celt_packets: usize,
+    pub audio_payload_bytes: usize,
+    pub file_bytes: u64,
+    pub duration_seconds: f64,
+    pub payload_kbps: f64,
+    pub file_kbps: f64,
+}
+
+pub fn opus_stream_stats(path: &Path) -> Result<OpusStreamStats> {
+    let (head, packets, _read_time) = load_packets(path)?;
+    let mut silk_packets = 0usize;
+    let mut hybrid_packets = 0usize;
+    let mut celt_packets = 0usize;
+    let mut audio_payload_bytes = 0usize;
+    let mut final_granule = 0i64;
+    for packet in &packets {
+        if packet.data.is_empty() {
+            continue;
+        }
+        let config = packet.data[0] >> 3;
+        if config <= 11 {
+            silk_packets += 1;
+        } else if config <= 15 {
+            hybrid_packets += 1;
+        } else {
+            celt_packets += 1;
+        }
+        audio_payload_bytes += packet.data.len();
+        if packet.page_granule >= 0 {
+            final_granule = final_granule.max(packet.page_granule);
+        }
+    }
+    let content_frames = final_granule.saturating_sub(i64::from(head.pre_skip)).max(0);
+    let duration_seconds = content_frames as f64 / 48_000.0;
+    if duration_seconds <= 0.0 {
+        return fail("Opus stream has no positive duration");
+    }
+    let file_bytes = std::fs::metadata(path)?.len();
+    Ok(OpusStreamStats {
+        packets: packets.len(),
+        silk_packets,
+        hybrid_packets,
+        celt_packets,
+        audio_payload_bytes,
+        file_bytes,
+        duration_seconds,
+        payload_kbps: audio_payload_bytes as f64 * 8.0 / duration_seconds / 1000.0,
+        file_kbps: file_bytes as f64 * 8.0 / duration_seconds / 1000.0,
+    })
+}
+
 pub struct OpusSpeedResult {
     pub name: &'static str,
     pub median_ms: f64,

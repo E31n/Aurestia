@@ -73,22 +73,36 @@ pub fn run_fixtures(bash: &Path, dir: &Path) -> Result<()> {
 }
 
 pub fn ffmpeg_decode_to_f32(path: &Path, channels: u16, rate: u32, out_file: &Path) -> Result<Vec<f32>> {
+    ffmpeg_decode_to_f32_decoder(path, channels, rate, out_file, None)
+}
+
+/// Decode with ffmpeg; `decoder` selects an input decoder such as `libopus`
+/// (`-c:a libopus` before `-i`) when testing Opus against the libopus
+/// reference rather than ffmpeg's native Opus decoder.
+pub fn ffmpeg_decode_to_f32_decoder(
+    path: &Path,
+    channels: u16,
+    rate: u32,
+    out_file: &Path,
+    decoder: Option<&str>,
+) -> Result<Vec<f32>> {
     let file = std::fs::File::create(out_file)?;
-    let status = Command::new("ffmpeg")
-        .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i"])
-        .arg(path)
-        .args([
-            "-f",
-            "f32le",
-            "-ac",
-            &channels.to_string(),
-            "-ar",
-            &rate.to_string(),
-            "-",
-        ])
-        .stdout(Stdio::from(file))
-        .stderr(Stdio::inherit())
-        .status()?;
+    let mut command = Command::new("ffmpeg");
+    command.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y"]);
+    if let Some(decoder) = decoder {
+        command.args(["-c:a", decoder]);
+    }
+    command.arg("-i").arg(path);
+    command.args([
+        "-f",
+        "f32le",
+        "-ac",
+        &channels.to_string(),
+        "-ar",
+        &rate.to_string(),
+        "-",
+    ]);
+    let status = command.stdout(Stdio::from(file)).stderr(Stdio::inherit()).status()?;
     if !status.success() {
         return fail(format!("ffmpeg failed to decode {}", path.display()));
     }
@@ -99,36 +113,145 @@ pub fn ffmpeg_decode_to_f32(path: &Path, channels: u16, rate: u32, out_file: &Pa
     Ok(le_bytes_to_f32s(&bytes))
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ItunSmpb {
+    pub reserved: u32,
     pub priming: u32,
     pub padding: u32,
     pub original: u64,
 }
 
+fn invalid_tag(message: impl Into<String>) -> Box<dyn std::error::Error + Send + Sync> {
+    Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, message.into()))
+}
+
+fn parse_hex_u64(field: &str, name: &str) -> Result<u64> {
+    if field.is_empty() || !field.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(invalid_tag(format!("{name} is not a hex field: {field:?}")));
+    }
+    u64::from_str_radix(field, 16).map_err(|e| invalid_tag(format!("bad hex {name} {field:?}: {e}")))
+}
+
 /// Parse the value of an iTunes iTunSMPB tag:
 /// ` 00000000 <priming> <padding> <original length> ...`, hex fields.
+///
+/// Extra fields are ignored; fewer than four fields, non-hex fields, and
+/// values outside the checked integer ranges are errors, never panics.
 pub fn parse_itunsmpb(text: &str) -> Result<ItunSmpb> {
-    let fields: Vec<&str> = text.split_whitespace().collect();
-    if fields.len() < 4 {
-        return fail(format!("iTunSMPB has fewer than 4 fields: {:?}", text));
-    }
-    let hex = |s: &str| -> Result<u64> {
-        u64::from_str_radix(s, 16).map_err(|e| {
-            Box::new(std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                format!("bad hex field {s:?}: {e}"),
-            )) as Box<dyn std::error::Error + Send + Sync>
-        })
-    };
-    let priming = u32::try_from(hex(fields[1])?)
-        .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "priming out of range"))?;
-    let padding = u32::try_from(hex(fields[2])?)
-        .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "padding out of range"))?;
-    let original = hex(fields[3])?;
+    let mut fields = text.split_whitespace();
+    let reserved_field = fields
+        .next()
+        .ok_or_else(|| invalid_tag(format!("iTunSMPB has fewer than 4 fields: {text:?}")))?;
+    let priming_field = fields
+        .next()
+        .ok_or_else(|| invalid_tag(format!("iTunSMPB has fewer than 4 fields: {text:?}")))?;
+    let padding_field = fields
+        .next()
+        .ok_or_else(|| invalid_tag(format!("iTunSMPB has fewer than 4 fields: {text:?}")))?;
+    let original_field = fields
+        .next()
+        .ok_or_else(|| invalid_tag(format!("iTunSMPB has fewer than 4 fields: {text:?}")))?;
+
+    let reserved = u32::try_from(parse_hex_u64(reserved_field, "reserved")?)
+        .map_err(|_| invalid_tag("iTunSMPB reserved field is out of range"))?;
+    let priming = u32::try_from(parse_hex_u64(priming_field, "priming")?)
+        .map_err(|_| invalid_tag("iTunSMPB priming out of range"))?;
+    let padding = u32::try_from(parse_hex_u64(padding_field, "padding")?)
+        .map_err(|_| invalid_tag("iTunSMPB padding out of range"))?;
+    let original = parse_hex_u64(original_field, "original")?;
     Ok(ItunSmpb {
+        reserved,
         priming,
         padding,
         original,
     })
+}
+
+/// Trim decoded AAC samples using the checked iTunSMPB priming and original
+/// length. Returns an error for zero/unaligned channel counts, overflow, or
+/// bounds beyond the decoded buffer.
+pub fn trim_itunsmpb<'a>(samples: &'a [f32], channels: usize, tag: &ItunSmpb) -> Result<&'a [f32]> {
+    if channels == 0 {
+        return fail("iTunSMPB trim requires at least one channel");
+    }
+    if !samples.len().is_multiple_of(channels) {
+        return fail("iTunSMPB trim input is not frame aligned");
+    }
+    let start = usize::try_from(tag.priming)
+        .ok()
+        .and_then(|frames| frames.checked_mul(channels))
+        .ok_or_else(|| invalid_tag("iTunSMPB priming overflows sample offset"))?;
+    let original = usize::try_from(tag.original)
+        .ok()
+        .and_then(|frames| frames.checked_mul(channels))
+        .ok_or_else(|| invalid_tag("iTunSMPB original length overflows sample count"))?;
+    let end = start
+        .checked_add(original)
+        .ok_or_else(|| invalid_tag("iTunSMPB trim range overflows"))?;
+    samples.get(start..end).ok_or_else(|| {
+        invalid_tag(format!(
+            "iTunSMPB trim range {start}..{end} is outside {} decoded samples",
+            samples.len()
+        ))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_checked_itunsmpb_fields() {
+        let raw = " 00000000 00000400 00000100 0000000000017700 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000";
+        let tag = parse_itunsmpb(raw).expect("valid iTunSMPB");
+        assert_eq!(
+            tag,
+            ItunSmpb {
+                reserved: 0,
+                priming: 1024,
+                padding: 256,
+                original: 96000,
+            }
+        );
+        for bad in ["", " ", "00000000", "00000000 00000400", "00000000 00000400 00000100"] {
+            assert!(parse_itunsmpb(bad).is_err(), "short tag {bad:?} must fail");
+        }
+        for bad in [
+            "zzzzzzzz 00000000 00000000 00000001",
+            "100000000 00000000 00000000 00000001",
+            "00000000 100000000 00000000 00000001",
+            "00000000 00000000 100000000 00000001",
+            "00000000 00000000 00000000 10000000000000000",
+        ] {
+            assert!(parse_itunsmpb(bad).is_err(), "overflow field {bad:?} must fail");
+        }
+    }
+
+    #[test]
+    fn trims_checked_itunsmpb_bounds() {
+        let samples: Vec<f32> = (0..20).map(|i| i as f32).collect();
+        let tag = ItunSmpb {
+            reserved: 0,
+            priming: 2,
+            padding: 1,
+            original: 5,
+        };
+        let trimmed = trim_itunsmpb(&samples, 2, &tag).expect("valid trim");
+        assert_eq!(trimmed, &samples[4..14]);
+
+        assert!(trim_itunsmpb(&samples, 0, &tag).is_err());
+        assert!(trim_itunsmpb(&samples[..19], 2, &tag).is_err());
+        assert!(
+            trim_itunsmpb(
+                &samples,
+                2,
+                &ItunSmpb {
+                    original: u64::MAX,
+                    ..tag
+                }
+            )
+            .is_err()
+        );
+        assert!(trim_itunsmpb(&samples, 2, &ItunSmpb { priming: 100, ..tag }).is_err());
+    }
 }

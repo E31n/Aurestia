@@ -5,12 +5,18 @@ mod stretch;
 mod symphonia_decode;
 mod util;
 
-use crate::fixtures::{find_bash, parse_itunsmpb, run_fixtures};
-use crate::opus_cmp::{compare_opus_60s, decode_opus_ogg_kind, fuzz_opus_decoders, load_packets_for_fuzz};
+use crate::fixtures::{find_bash, parse_itunsmpb, run_fixtures, trim_itunsmpb};
+use crate::opus_cmp::{
+    compare_opus_60s, decode_opus_ogg_kind, fuzz_opus_decoders, load_packets_for_fuzz, opus_stream_stats,
+};
 use crate::soak::{probe_output, run_soak_under_load};
-use crate::stretch::{bench_stretcher, render_timestretch, timestretch_change, timestretch_delay};
+use crate::stretch::{
+    TsStream, bench_stretcher, render_timestretch, stretch_constraint_metrics, timestretch_change, timestretch_delay,
+    timestretch_ring_change,
+};
 use crate::symphonia_decode::{
-    OpusKind, SeekCheck, decode_file, decode_file_opus, find_itunsmpb, probe_summary, seek_check,
+    OPUS_RFC_PREROLL_FRAMES, OpusKind, decode_file, decode_file_opus, find_itunsmpb, probe_summary, seek_check,
+    seek_check_with_preroll,
 };
 use crate::util::{
     Result, cents_from, detect_events, estimate_frequency, fail, max_abs_diff, rms, seam_metrics, snr_db,
@@ -43,7 +49,7 @@ fn handle_burn_arg() -> Result<bool> {
         return Ok(false);
     };
     if first != "--burn" {
-        return fail(format!("unknown argument {first:?}"));
+        return Ok(false);
     }
     let value = args.next().ok_or_else(|| {
         Box::new(std::io::Error::other("--burn needs seconds")) as Box<dyn std::error::Error + Send + Sync>
@@ -126,45 +132,55 @@ fn print_probes(dir: &Path) -> Result<()> {
 }
 
 fn print_seeks(dir: &Path) -> Result<()> {
-    println!("== Symphonia 0.6 accurate seek == ");
+    println!("== Symphonia 0.6 accurate seek compared with uninterrupted decode ==");
     let cases = [
-        ("sine_full.wav", "wav"),
-        ("half1.flac", "flac"),
-        ("half1.mp3", "mp3"),
-        ("aac_tagged.m4a", "m4a"),
+        ("full.flac", "flac", None),
+        ("full.mp3", "mp3", None),
+        ("aac_tagged.m4a", "m4a", None),
+        ("full.opus", "opus", Some(OpusKind::Pure)),
     ];
-    for (name, ext) in cases {
+    let targets: [(f64, usize); 4] = [(0.0, 0), (0.5, 24_000), (1.234, 59_232), (1.9, 91_200)];
+    for (name, ext, kind) in cases {
         let path = fp(dir, name);
-        match seek_check(&path, ext, 0.5) {
-            Ok(SeekCheck {
-                seeked,
-                first_pts,
-                first_dur,
-                first_trim_start,
-                first_trim_end,
-                decoded_frames,
-                reference_offset_frames,
-            }) => {
+        for (secs, target) in targets {
+            let check = seek_check(&path, ext, kind, target, 4096)?;
+            println!(
+                "seek {name} @{secs:.3}s: target={target} seek_target={} required_ts={} actual_ts={} actual_frames={} first_pts={} first_dur={} first_trim={}/{} skip={} compared={} max_abs_diff={:.9} snr={:.2} dB",
+                check.seek_target_frames,
+                check.required_ts,
+                check.actual_ts,
+                check.actual_frames,
+                check.first_pts,
+                check.first_dur,
+                check.first_trim_start,
+                check.first_trim_end,
+                check.skip_frames,
+                check.compared_frames,
+                check.max_abs_diff,
+                check.snr_db
+            );
+            let limit = match ext {
+                "flac" => 1e-5,
+                "mp3" | "m4a" => 1e-4,
+                "opus" => 2e-5,
+                _ => 1e-4,
+            };
+            if check.max_abs_diff > limit {
+                return fail(format!(
+                    "seek {name} @{secs:.3}s mismatch max_abs_diff={:.9} > {limit:.1e}",
+                    check.max_abs_diff
+                ));
+            }
+            if ext == "opus" && (secs - 0.5).abs() < 1e-9 {
+                let rfc = seek_check_with_preroll(&path, ext, kind, target, 4096, OPUS_RFC_PREROLL_FRAMES)?;
                 println!(
-                    "seek {name} @0.500s: required_ts={} actual_ts={} first_pts={} first_dur={} trim_start={} trim_end={} decoded_frames={} ref_offset={}",
-                    target_frames(0.5),
-                    seeked.actual_ts.get(),
-                    first_pts,
-                    first_dur,
-                    first_trim_start,
-                    first_trim_end,
-                    decoded_frames,
-                    reference_offset_frames
+                    "seek-opus-rfc80 {name} @0.500s: seek_target={} actual_ts={} skip={} max_abs_diff={:.9} snr={:.2} dB",
+                    rfc.seek_target_frames, rfc.actual_ts, rfc.skip_frames, rfc.max_abs_diff, rfc.snr_db
                 );
             }
-            Err(err) => println!("seek {name} @0.500s: error={err}"),
         }
     }
     Ok(())
-}
-
-fn target_frames(secs: f64) -> u64 {
-    (secs * RATE as f64).round() as u64
 }
 
 fn join_and_report(
@@ -172,16 +188,34 @@ fn join_and_report(
     first: &[f32],
     second: &[f32],
     channels: usize,
-    expected_frames: usize,
+    expected_first_frames: usize,
+    expected_second_frames: usize,
 ) -> Result<(usize, f64, f64, f64)> {
     if channels != 1 || !first.len().is_multiple_of(channels) || !second.len().is_multiple_of(channels) {
         return fail(format!("{label}: join fixture must be mono and frame aligned"));
     }
+    let first_frames = first.len() / channels;
+    let second_frames = second.len() / channels;
+    if first_frames != expected_first_frames || second_frames != expected_second_frames {
+        return fail(format!(
+            "{label}: decoded halves {first_frames}+{second_frames} != expected {expected_first_frames}+{expected_second_frames}"
+        ));
+    }
     let mut joined = Vec::with_capacity(first.len() + second.len());
     joined.extend_from_slice(first);
     joined.extend_from_slice(second);
+    let expected_total = expected_first_frames + expected_second_frames;
+    if joined.len() / channels != expected_total {
+        return fail(format!(
+            "{label}: joined length {} != {expected_total}",
+            joined.len() / channels
+        ));
+    }
+    if joined.iter().any(|s| !s.is_finite()) {
+        return fail(format!("{label}: joined output contains non-finite samples"));
+    }
     let join = first.len();
-    let offset = join as i64 - expected_frames as i64;
+    let offset = join as i64 - expected_first_frames as i64;
     let seam = seam_metrics(&joined, join, RATE);
     println!(
         "join {label}: frames={} join_frame={} offset_samples={} offset_ms={:.3} seam_jump={:.6} local_max_step={:.6} seam_ratio={:.3}",
@@ -202,15 +236,51 @@ fn join_and_report(
     Ok((join, offset as f64, seam.jump, seam.ratio))
 }
 
+fn check_decoded_half(label: &str, got: &[f32], expected: &[f32], channels: usize) -> Result<f64> {
+    if channels != 1 || got.len() != expected.len() {
+        return fail(format!(
+            "{label}: length {} != expected {} frames",
+            got.len() / channels.max(1),
+            expected.len()
+        ));
+    }
+    if got.iter().any(|s| !s.is_finite()) {
+        return fail(format!("{label}: decoded output contains non-finite samples"));
+    }
+    let snr = snr_db(expected, got);
+    println!(
+        "half-align {label}: frames={} max_abs_diff={:.6} snr={:.2} dB",
+        got.len(),
+        max_abs_diff(expected, got),
+        snr
+    );
+    if snr < 30.0 {
+        return fail(format!("{label}: decoded half SNR {snr:.2} dB is below 30 dB"));
+    }
+    Ok(snr)
+}
+
 fn run_join_tests(dir: &Path) -> Result<()> {
-    println!("== gapless joins: FLAC exact count, MP3 LAME tag, Opus pre-skip ==");
+    println!("== gapless joins: FLAC exact count, MP3 LAME tag, Opus pre-skip, chained Ogg ==");
     let reference = decode_file(&fp(dir, "sine_full.wav"), "wav")?;
-    if reference.channels != 1 {
-        return fail("sine_full.wav is not mono");
+    if reference.channels != 1 || reference.samples.len() != 96_000 {
+        return fail("sine_full.wav must be mono 96,000 frames");
     }
     let expected_frames = reference.samples.len();
+    let half_frames = expected_frames / 2;
+    let first_ref = &reference.samples[..half_frames];
+    let second_ref = &reference.samples[half_frames..];
+    let half_distance = max_abs_diff(first_ref, second_ref);
+    println!("fixture halves: distinct max_abs_diff={half_distance:.6}");
+    if half_distance < 0.1 {
+        return fail("the two source halves are not distinct enough");
+    }
+
     let f1 = decode_file(&fp(dir, "half1.flac"), "flac")?;
     let f2 = decode_file(&fp(dir, "half2.flac"), "flac")?;
+    if max_abs_diff(first_ref, &f1.samples) >= 1e-4 || max_abs_diff(second_ref, &f2.samples) >= 1e-4 {
+        return fail("FLAC halves do not match the source halves");
+    }
     let mut flac_joined = Vec::with_capacity(f1.samples.len() + f2.samples.len());
     flac_joined.extend_from_slice(&f1.samples);
     flac_joined.extend_from_slice(&f2.samples);
@@ -230,42 +300,75 @@ fn run_join_tests(dir: &Path) -> Result<()> {
 
     let m1 = decode_file(&fp(dir, "half1.mp3"), "mp3")?;
     let m2 = decode_file(&fp(dir, "half2.mp3"), "mp3")?;
-    let (_, _, _, _) = join_and_report(
+    check_decoded_half("MP3 half1", &m1.samples, first_ref, m1.channels)?;
+    check_decoded_half("MP3 half2", &m2.samples, second_ref, m2.channels)?;
+    let _ = join_and_report(
         "MP3 (LAME tag)",
         &m1.samples,
         &m2.samples,
         m1.channels,
-        expected_frames / 2,
+        half_frames,
+        half_frames,
     )?;
 
     for kind in [OpusKind::Pure, OpusKind::Decoder] {
         let o1 = decode_opus_ogg_kind(&fp(dir, "half1.opus"), kind)?;
         let o2 = decode_opus_ogg_kind(&fp(dir, "half2.opus"), kind)?;
-        let (_, _, _, _) = join_and_report(
+        if kind == OpusKind::Pure {
+            check_decoded_half("Opus half1", &o1, first_ref, 1)?;
+            check_decoded_half("Opus half2", &o2, second_ref, 1)?;
+        }
+        let _ = join_and_report(
             &format!("Opus ({}, pre-skip)", kind.name()),
             &o1,
             &o2,
             1,
-            expected_frames / 2,
+            half_frames,
+            half_frames,
         )?;
         let sym = decode_file_opus(&fp(dir, "half1.opus"), kind)?;
-        let raw_frames = o1.len();
         let sym_frames = sym.samples.len() / sym.channels.max(1);
         let diff = max_abs_diff(&o1, &sym.samples);
         println!(
             "opus wrapper {} via Symphonia Ogg: frames={} raw_frames={} max_diff={:.9} packets={} decode_errors={} track_delay={:?}",
             kind.name(),
             sym_frames,
-            raw_frames,
+            o1.len(),
             diff,
             sym.packets,
             sym.decode_errors,
             sym.track.delay
         );
-        if sym_frames != 48_000 || raw_frames != 48_000 {
+        if sym_frames != 48_000 || o1.len() != 48_000 {
             return fail(format!("Opus half {} did not trim to 48000 frames", kind.name()));
         }
+        if diff > 1e-4 {
+            return fail(format!("Opus wrapper {} differs from raw Trim", kind.name()));
+        }
     }
+
+    let chained = decode_file_opus(&fp(dir, "chained.opus"), OpusKind::Pure)?;
+    let chained_frames = chained.samples.len() / chained.channels.max(1);
+    let raw_strict = decode_opus_ogg_kind(&fp(dir, "chained.opus"), OpusKind::Pure);
+    println!(
+        "chained opus: wrapper frames={} packets={} decode_errors={} raw_strict_frames={:?}",
+        chained_frames,
+        chained.packets,
+        chained.decode_errors,
+        raw_strict.as_ref().map(|s| s.len()).map_err(|e| e.to_string())
+    );
+    if chained_frames != expected_frames {
+        return fail("chained Opus did not return both streams (expected 96,000 frames)");
+    }
+    let mut expected_opus_halves = Vec::new();
+    expected_opus_halves.extend_from_slice(&decode_opus_ogg_kind(&fp(dir, "half1.opus"), OpusKind::Pure)?);
+    expected_opus_halves.extend_from_slice(&decode_opus_ogg_kind(&fp(dir, "half2.opus"), OpusKind::Pure)?);
+    let chained_diff = max_abs_diff(&expected_opus_halves, &chained.samples);
+    println!("chained opus vs independent halves: max_abs_diff={chained_diff:.9}");
+    if chained_diff > 1e-4 {
+        return fail("chained Opus output differs from independent gapless halves");
+    }
+    let _ = raw_strict;
     Ok(())
 }
 
@@ -280,11 +383,17 @@ fn run_aac_trim_tests(dir: &Path) -> Result<()> {
     }
     let untagged_frames = untagged.samples.len() / channels;
     let tagged_frames = tagged.samples.len() / channels;
+    if tagged.itunsmpb.is_none() || untagged.itunsmpb.is_some() {
+        return fail("iTunSMPB presence does not match tagged/untagged fixtures");
+    }
     let tag_text = find_itunsmpb(&tagged.tags).ok_or_else(|| {
         Box::new(std::io::Error::other("iTunSMPB missing from tagged AAC metadata"))
             as Box<dyn std::error::Error + Send + Sync>
     })?;
     let tag = parse_itunsmpb(&tag_text)?;
+    if Some(tag) != tagged.itunsmpb {
+        return fail("checked iTunSMPB parser and metadata reader disagree");
+    }
     println!(
         "aac untagged: frames={} expected_original={} extra_frames={} extra_ms={:.3} priming_rms={:.6} trailing_rms={:.6}",
         untagged_frames,
@@ -302,15 +411,10 @@ fn run_aac_trim_tests(dir: &Path) -> Result<()> {
         }
     );
     println!(
-        "aac iTunSMPB: priming={} padding={} original={} tagged_frames={}",
-        tag.priming, tag.padding, tag.original, tagged_frames
+        "aac iTunSMPB: reserved={} priming={} padding={} original={} tagged_frames={}",
+        tag.reserved, tag.priming, tag.padding, tag.original, tagged_frames
     );
-    let start = tag.priming as usize * channels;
-    let end = start + tag.original as usize * channels;
-    if end > tagged.samples.len() {
-        return fail("iTunSMPB asks for more samples than Symphonia decoded");
-    }
-    let trimmed = &tagged.samples[start..end];
+    let trimmed = trim_itunsmpb(&tagged.samples, channels, &tag)?;
     let trimmed_frames = trimmed.len() / channels;
     let snr = snr_db(&reference.samples, trimmed);
     println!(
@@ -321,6 +425,19 @@ fn run_aac_trim_tests(dir: &Path) -> Result<()> {
     );
     if trimmed_frames != reference.samples.len() / reference.channels {
         return fail("iTunSMPB trim did not recover the original sample count");
+    }
+    if trimmed.iter().any(|s| !s.is_finite()) {
+        return fail("AAC trimmed output contains non-finite samples");
+    }
+    if snr < 60.0 {
+        return fail(format!("AAC trimmed SNR {snr:.2} dB is below 60 dB"));
+    }
+    let extra = untagged_frames as i64 - tag.original as i64;
+    let expected_extra = i64::from(tag.priming) + i64::from(tag.padding);
+    if extra != expected_extra {
+        return fail(format!(
+            "untagged AAC has {extra} extra frames, expected priming+padding {expected_extra}"
+        ));
     }
     Ok(())
 }
@@ -442,8 +559,30 @@ fn run_broken_input_tests(dir: &Path) -> Result<()> {
 }
 
 fn run_opus_60s(dir: &Path) -> Result<()> {
-    println!("== Opus 60 s, 160 kbps: opus-pure vs opus-decoder vs ffmpeg ==");
+    println!("== Opus 60 s VBR (target 160 kbps): opus-pure vs opus-decoder vs ffmpeg ==");
     let opus = fp(dir, "opus_60s.opus");
+    let stats = opus_stream_stats(&opus)?;
+    println!(
+        "opus container: packets={} silk={} hybrid={} celt={} audio_payload_bytes={} file_bytes={} duration_s={:.6} payload_kbps={:.2} file_kbps={:.2}",
+        stats.packets,
+        stats.silk_packets,
+        stats.hybrid_packets,
+        stats.celt_packets,
+        stats.audio_payload_bytes,
+        stats.file_bytes,
+        stats.duration_seconds,
+        stats.payload_kbps,
+        stats.file_kbps
+    );
+    if stats.celt_packets == 0 || stats.silk_packets != 0 || stats.hybrid_packets != 0 {
+        return fail("opus_60s fixture is expected to be CELT-only (see SPK-04 corrections)");
+    }
+    if stats.payload_kbps < 200.0 {
+        return fail(format!(
+            "opus_60s fixture payload rate {:.2} kbps is unexpectedly low for the VBR fixture",
+            stats.payload_kbps
+        ));
+    }
     let reference_path = fp(dir, "opus_60s_ffmpeg.f32");
     let reference = fixtures::ffmpeg_decode_to_f32(&opus, 2, RATE, &reference_path)?;
     let comparison = compare_opus_60s(&opus, &reference, 2)?;
@@ -480,25 +619,260 @@ fn run_opus_60s(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+fn run_opus_speech_tests(dir: &Path) -> Result<()> {
+    println!("== Opus speech: SILK and hybrid modes vs ffmpeg ==");
+    let cases = [("speech_silk.opus", "silk"), ("speech_hybrid.opus", "hybrid")];
+    for (name, mode) in cases {
+        let opus = fp(dir, name);
+        let stats = opus_stream_stats(&opus)?;
+        println!(
+            "opus speech {name}: packets={} silk={} hybrid={} celt={} duration_s={:.6} payload_kbps={:.2} file_kbps={:.2}",
+            stats.packets,
+            stats.silk_packets,
+            stats.hybrid_packets,
+            stats.celt_packets,
+            stats.duration_seconds,
+            stats.payload_kbps,
+            stats.file_kbps
+        );
+        if mode == "silk" && (stats.silk_packets == 0 || stats.hybrid_packets != 0 || stats.celt_packets != 0) {
+            return fail("speech_silk.opus is not SILK-only");
+        }
+        if mode == "hybrid" && (stats.hybrid_packets == 0 || stats.celt_packets != 0 || stats.silk_packets != 0) {
+            return fail("speech_hybrid.opus is not hybrid-only");
+        }
+        let reference_path = fp(dir, &format!("{name}_libopus.f32"));
+        let reference = fixtures::ffmpeg_decode_to_f32_decoder(&opus, 1, RATE, &reference_path, Some("libopus"))?;
+        let decoded = decode_file_opus(&opus, OpusKind::Pure)?;
+        let decoded_frames = decoded.samples.len() / decoded.channels.max(1);
+        let reference_frames = reference.len();
+        if decoded_frames != reference_frames {
+            return fail(format!(
+                "speech {name}: decoded {decoded_frames} frames != ffmpeg/libopus {reference_frames}"
+            ));
+        }
+        if decoded.samples.iter().any(|s| !s.is_finite()) {
+            return fail(format!("speech {name}: non-finite decoded samples"));
+        }
+        let snr = snr_db(&reference, &decoded.samples);
+        let max_diff = max_abs_diff(&reference, &decoded.samples);
+        println!(
+            "opus speech {name} vs ffmpeg -c:a libopus: frames={} snr={:.2} dB max_abs_diff={:.6}",
+            decoded_frames, snr, max_diff
+        );
+        if snr < 60.0 {
+            return fail(format!("speech {name}: SNR vs libopus {snr:.2} dB is below 60 dB"));
+        }
+        // Also record ffmpeg's native opus decoder for comparison; it has a
+        // small SILK/hybrid timing offset that libopus and opus-pure share.
+        let native_path = fp(dir, &format!("{name}_native.f32"));
+        let native = fixtures::ffmpeg_decode_to_f32(&opus, 1, RATE, &native_path)?;
+        let direct = snr_db(
+            &native[..native.len().min(decoded.samples.len())],
+            &decoded.samples[..native.len().min(decoded.samples.len())],
+        );
+        let mut best_offset = 0i64;
+        let mut best_snr = f64::NEG_INFINITY;
+        for off in -4i64..=4 {
+            let (a, b) = if off >= 0 {
+                (&native[off as usize..], &decoded.samples[..])
+            } else {
+                (&native[..], &decoded.samples[(-off) as usize..])
+            };
+            let len = a.len().min(b.len()).min(48_000);
+            if len < 1000 {
+                continue;
+            }
+            let value = snr_db(&a[..len], &b[..len]);
+            if value > best_snr {
+                best_snr = value;
+                best_offset = off;
+            }
+        }
+        println!(
+            "opus speech {name} vs ffmpeg native: direct_snr={direct:.2} dB best_offset={best_offset} aligned_snr={best_snr:.2} dB"
+        );
+    }
+    Ok(())
+}
+
+fn mono_mean(samples: &[f32], channels: usize) -> Vec<f32> {
+    samples
+        .chunks_exact(channels)
+        .map(|frame| frame.iter().sum::<f32>() / channels as f32)
+        .collect()
+}
+
+fn check_event_place(label: &str, events: &[usize], expected: &[usize], tolerance_frames: i64) -> Result<()> {
+    for &want in expected {
+        let nearest = events
+            .iter()
+            .map(|&got| (got as i64 - want as i64).abs())
+            .min()
+            .unwrap_or(i64::MAX);
+        if nearest > tolerance_frames {
+            return fail(format!(
+                "{label}: no detected event near frame {want} (nearest {nearest} > {tolerance_frames}); events={events:?}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn run_music_tests(dir: &Path) -> Result<()> {
+    println!("== made-up music, stereo phase, and 0.5x/2x/±12 semitones ==");
+    let music = decode_file(&fp(dir, "music.wav"), "wav")?;
+    if music.channels != 2 || music.samples.len() / 2 != 384_000 {
+        return fail("music.wav must be stereo 384,000 frames");
+    }
+    let mono = mono_mean(&music.samples, 2);
+    let intro_input = &mono[2_400..72_000];
+    let input_freq = estimate_frequency(intro_input, RATE);
+    let input_cents = cents_from(input_freq, 220.0);
+    let input_stereo_diff = crate::util::stereo_difference_rms(&music.samples, 2);
+    println!(
+        "music input: frames={} ch={} intro_freq={input_freq:.3} Hz ({input_cents:.2} cents) stereo_diff_rms={input_stereo_diff:.4}",
+        music.samples.len() / 2,
+        music.channels
+    );
+    if input_cents.abs() > 3.0 || input_stereo_diff < 0.01 {
+        return fail("music fixture does not have the expected voice pitch/stereo content");
+    }
+    let beat_frames: Vec<usize> = (0..12)
+        .map(|k| ((2.0 + 0.5 * k as f64) * f64::from(RATE)).round() as usize)
+        .collect();
+    let input_diff = crate::util::channel_difference(&music.samples, 2, 1);
+    let input_transients = detect_events(&input_diff, 0.10, 96);
+    println!(
+        "music input transients: count={} events={:?}",
+        input_transients.len(),
+        input_transients
+    );
+    check_event_place("music input", &input_transients, &beat_frames, 512)?;
+
+    let stereo_phase = decode_file(&fp(dir, "stereo_phase.wav"), "wav")?;
+    if stereo_phase.channels != 2 || stereo_phase.samples.len() / 2 != 96_000 {
+        return fail("stereo_phase.wav must be stereo 96,000 frames");
+    }
+    let phase_input = crate::util::tone_phase_difference(&stereo_phase.samples, 2, RATE, 440.0);
+    println!("stereo phase input at 440 Hz: {phase_input:.2} degrees");
+    if (phase_input - 90.0).abs() > 2.0 {
+        return fail(format!("stereo phase fixture is {phase_input:.2} degrees, expected 90"));
+    }
+
+    for speed in [0.5f32, 2.0f32] {
+        let (out, summary) = render_timestretch(&music.samples, speed, 0.0, RATE, 2)?;
+        let expected_len = (384_000.0 * summary.achieved_stretch).round() as usize;
+        let out_frames = out.len() / 2;
+        if out_frames != expected_len || !out.iter().all(|v| v.is_finite()) {
+            return fail(format!(
+                "music {speed}x: frames={out_frames}, expected={expected_len}, finite={}",
+                out.iter().all(|v| v.is_finite())
+            ));
+        }
+        if (summary.achieved_stretch - 1.0 / f64::from(speed)).abs() > 0.004 {
+            return fail(format!("music {speed}x achieved stretch {}", summary.achieved_stretch));
+        }
+        let intro_frames = ((1.4f64 * f64::from(RATE) * summary.achieved_stretch).round() as usize).min(out_frames);
+        let out_mono = mono_mean(&out[..intro_frames * 2], 2);
+        let intro_freq = estimate_frequency(&out_mono[2048.min(out_mono.len() / 4)..], RATE);
+        let intro_cents = cents_from(intro_freq, 220.0);
+        let out_diff = crate::util::channel_difference(&out, 2, 1);
+        let transients = detect_events(&out_diff, 0.10, 96);
+        let expected_beats: Vec<usize> = beat_frames
+            .iter()
+            .map(|&f| (f as f64 * summary.achieved_stretch).round() as usize)
+            .collect();
+        check_event_place(&format!("music {speed}x"), &transients, &expected_beats, 768)?;
+        let stereo_diff = crate::util::stereo_difference_rms(&out, 2);
+        println!(
+            "music speed={speed}x: frames={out_frames} stretch={:.6} intro_freq={intro_freq:.3} Hz ({intro_cents:.2} cents) transients={} stereo_diff_rms={stereo_diff:.4}",
+            summary.achieved_stretch,
+            transients.len()
+        );
+        if intro_cents.abs() > 3.0 || stereo_diff < 0.005 {
+            return fail(format!("music {speed}x voice pitch or stereo content changed"));
+        }
+        let (phase_out, _) = render_timestretch(&stereo_phase.samples, speed, 0.0, RATE, 2)?;
+        if !phase_out.iter().all(|v| v.is_finite()) {
+            return fail(format!("stereo phase at {speed}x contains non-finite samples"));
+        }
+        let phase = crate::util::tone_phase_difference(&phase_out, 2, RATE, 440.0);
+        println!("stereo phase speed={speed}x: {phase:.2} degrees");
+        if (phase - 90.0).abs() > 3.0 {
+            return fail(format!("stereo phase at {speed}x is {phase:.2} degrees"));
+        }
+    }
+
+    for semi in [-12.0f32, 12.0f32] {
+        let (out, summary) = render_timestretch(&music.samples, 1.0, semi, RATE, 2)?;
+        if out.len() / 2 != 384_000 || !out.iter().all(|v| v.is_finite()) {
+            return fail(format!("music {semi} semitones output length/finite check failed"));
+        }
+        let out_mono = mono_mean(&out[..96_000 * 2], 2);
+        let intro_freq = estimate_frequency(&out_mono[2048..], RATE);
+        let expected_hz = 220.0 * 2f64.powf(f64::from(semi) / 12.0);
+        let cents = cents_from(intro_freq, expected_hz);
+        let out_diff = crate::util::channel_difference(&out, 2, 1);
+        let transients = detect_events(&out_diff, 0.05, 96);
+        check_event_place(&format!("music {semi} st"), &transients, &beat_frames, 768)?;
+        let stereo_diff = crate::util::stereo_difference_rms(&out, 2);
+        println!(
+            "music semitones={semi}: frames={} stretch={:.6} pitch={:.6} intro_freq={intro_freq:.3} Hz expected={expected_hz:.3} Hz cents={cents:.2} stereo_diff_rms={stereo_diff:.4}",
+            out.len() / 2,
+            summary.achieved_stretch,
+            summary.achieved_pitch
+        );
+        if cents.abs() > 3.0 || stereo_diff < 0.005 {
+            return fail(format!("music {semi} semitones pitch or stereo check failed"));
+        }
+        let (phase_out, _) = render_timestretch(&stereo_phase.samples, 1.0, semi, RATE, 2)?;
+        let shifted_hz = 440.0 * 2f64.powf(f64::from(semi) / 12.0);
+        let phase = crate::util::tone_phase_difference(&phase_out, 2, RATE, shifted_hz);
+        println!("stereo phase semitones={semi}: {phase:.2} degrees");
+        if !phase_out.iter().all(|v| v.is_finite()) || (phase - 90.0).abs() > 3.0 {
+            return fail(format!("stereo phase at {semi} semitones is {phase:.2} degrees"));
+        }
+    }
+    Ok(())
+}
+
 fn run_stretch_tests(dir: &Path) -> Result<()> {
-    println!("== stretchers: tone cents, click track, change, delay, speed ==");
+    println!("== stretchers: tone cents, click track, change, delay, ring latency, speed ==");
     let tone = decode_file(&fp(dir, "tone440.wav"), "wav")?;
     let clicks = decode_file(&fp(dir, "clicks.wav"), "wav")?;
     if tone.channels != 1 || clicks.channels != 1 {
         return fail("stretch fixtures must be mono");
     }
-    let input_events = detect_events(&clicks.samples, 0.05, RATE as usize * 2 / 1000);
+    const CLICK_THRESHOLD: f32 = 0.2;
+    const CLICK_SILENCE: usize = RATE as usize / 100; // 10 ms
+    let input_events = detect_events(&clicks.samples, CLICK_THRESHOLD, CLICK_SILENCE);
     println!(
-        "click track input: frames={} events={}",
+        "click track input: frames={} events={} positions={:?}",
         clicks.samples.len(),
-        input_events.len()
+        input_events.len(),
+        input_events
     );
-    if input_events.len() < 10 {
-        return fail("click fixture did not detect the expected events");
+    if input_events.len() != 12 {
+        return fail(format!(
+            "click fixture detected {} events, expected 12",
+            input_events.len()
+        ));
     }
 
-    for speed in [0.75f32, 1.5f32] {
+    for speed in [0.5f32, 0.75f32, 1.5f32, 2.0f32] {
         let (out, summary) = render_timestretch(&tone.samples, speed, 0.0, RATE, tone.channels)?;
+        let expected_stretch = 1.0 / f64::from(speed);
+        let expected_frames = (summary.input_frames as f64 * summary.achieved_stretch).round() as usize;
+        if out.len() / tone.channels != expected_frames || !out.iter().all(|v| v.is_finite()) {
+            return fail(format!("timestretch {speed}x tone length/finite check failed"));
+        }
+        if (summary.achieved_stretch - expected_stretch).abs() > 0.004 {
+            return fail(format!(
+                "timestretch {speed}x achieved stretch {:.6} is not near {expected_stretch:.6}",
+                summary.achieved_stretch
+            ));
+        }
         let freq = estimate_frequency(&out, RATE);
         let cents = cents_from(freq, 440.0);
         println!(
@@ -508,13 +882,25 @@ fn run_stretch_tests(dir: &Path) -> Result<()> {
         if cents.abs() > 3.0 {
             return fail(format!("timestretch {speed}x tone is {cents:.3} cents off"));
         }
-        let (click_out, _) = render_timestretch(&clicks.samples, speed, 0.0, RATE, clicks.channels)?;
-        let events = detect_events(&click_out, 0.05, RATE as usize * 2 / 1000);
+        let (click_out, click_summary) = render_timestretch(&clicks.samples, speed, 0.0, RATE, clicks.channels)?;
+        let expected_click_frames = (clicks.samples.len() as f64 * click_summary.achieved_stretch).round() as usize;
+        if click_out.len() != expected_click_frames || !click_out.iter().all(|v| v.is_finite()) {
+            return fail(format!(
+                "timestretch {speed}x click output length/finite check failed: {} vs {expected_click_frames}",
+                click_out.len()
+            ));
+        }
+        let events = detect_events(&click_out, CLICK_THRESHOLD, CLICK_SILENCE);
+        let expected_positions: Vec<usize> = input_events
+            .iter()
+            .map(|&f| (f as f64 * click_summary.achieved_stretch).round() as usize)
+            .collect();
         println!(
-            "timestretch clicks speed={speed}: events={} expected={} frames={}",
+            "timestretch clicks speed={speed}: events={} expected={} frames={} positions={:?}",
             events.len(),
             input_events.len(),
-            click_out.len()
+            click_out.len(),
+            events
         );
         if events.len() != input_events.len() {
             return fail(format!(
@@ -522,6 +908,43 @@ fn run_stretch_tests(dir: &Path) -> Result<()> {
                 events.len(),
                 input_events.len()
             ));
+        }
+        check_event_place(
+            &format!("timestretch {speed}x clicks"),
+            &events,
+            &expected_positions,
+            384,
+        )?;
+        if speed == 0.5 {
+            let low = detect_events(&click_out, 0.05, 96);
+            println!(
+                "timestretch 0.5x low-threshold click bursts: {}/{} (secondary residues; see report)",
+                low.len(),
+                input_events.len()
+            );
+        }
+    }
+
+    for semi in [-12.0f32, -2.0, 0.0, 2.0, 12.0] {
+        let (out, summary) = render_timestretch(&tone.samples, 1.0, semi, RATE, 1)?;
+        let expected = 440.0 * 2f64.powf(f64::from(semi) / 12.0);
+        let freq = estimate_frequency(&out, RATE);
+        let cents = cents_from(freq, expected);
+        let expected_frames = (240_000.0 * summary.achieved_stretch).round() as usize;
+        let expected_pitch = 2f64.powf(f64::from(semi) / 12.0);
+        println!(
+            "timestretch semitones={semi}: frames={} expected_frames={} achieved_stretch={:.6} achieved_pitch={:.6} freq={freq:.3} Hz expected={expected:.3} cents={cents:.3}",
+            out.len(),
+            expected_frames,
+            summary.achieved_stretch,
+            summary.achieved_pitch
+        );
+        if !out.iter().all(|v| v.is_finite())
+            || out.len() != expected_frames
+            || (summary.achieved_pitch - expected_pitch).abs() > 0.001
+            || cents.abs() > 3.0
+        {
+            return fail(format!("timestretch semitone {semi} failed length/finite/pitch check"));
         }
     }
 
@@ -536,11 +959,11 @@ fn run_stretch_tests(dir: &Path) -> Result<()> {
             freq,
             cents
         );
-        if cents.abs() > 3.0 {
+        if cents.abs() > 3.0 || !out.iter().all(|v| v.is_finite()) {
             return fail(format!("signalsmith {speed}x tone is {cents:.3} cents off"));
         }
         let click_out = stretch::render_signalsmith(&clicks.samples, speed, 0.0, RATE, clicks.channels)?;
-        let events = detect_events(&click_out, 0.05, RATE as usize * 2 / 1000);
+        let events = detect_events(&click_out, CLICK_THRESHOLD, CLICK_SILENCE);
         println!(
             "signalsmith clicks speed={speed}: events={} expected={} frames={}",
             events.len(),
@@ -568,24 +991,187 @@ fn run_stretch_tests(dir: &Path) -> Result<()> {
         delay.burst_start_frame,
         delay.measured_delay_frames
     );
+    if delay.measured_delay_frames != 0 {
+        return fail(format!(
+            "timestretch burst delay is {} frames, expected 0",
+            delay.measured_delay_frames
+        ));
+    }
+
     let change = timestretch_change(RATE)?;
     println!(
-        "timestretch change (440Hz +0 -> speed0.75 pitch+2): requested_at={} applied_at={:?} applied_delay={:?} audible_delay={:?} window_max_step={:.6} natural_max_step={:.6} click_ratio={:.3} before_freq={:.2} after_freq={:.2}",
+        "timestretch change (440Hz +0 -> speed0.75 pitch+2): call_commit_horizon={} applied_at={:?} applied_delay={:?} audible_delay={:?} single_period_delay={:?} window_max_step={:.6} natural_max_step={:.6} click_ratio={:.3} before_freq={:.2} after_freq={:.2} applied={:?}",
         change.requested_at_frame,
         change.applied_at_frame,
         change.applied_delay_frames,
         change.audible_delay_frames,
+        change.single_period_delay_frames,
         change.window_max_step,
         change.natural_max_step,
         change.click_ratio,
         change.max_frequency_before_hz,
-        change.max_frequency_after_hz
+        change.max_frequency_after_hz,
+        change.applied
     );
-    if change.click_ratio > 2.0 {
-        return fail(format!(
-            "timestretch parameter change clicked (ratio {:.3})",
-            change.click_ratio
-        ));
+    let applied = change.applied.ok_or_else(|| {
+        Box::new(std::io::Error::other("parameter-change command was never applied"))
+            as Box<dyn std::error::Error + Send + Sync>
+    })?;
+    if change.click_ratio > 2.0
+        || change.audible_delay_frames.is_none()
+        || change.single_period_delay_frames.is_none()
+        || (change.max_frequency_after_hz - 493.88).abs() > 2.0
+        || (applied.achieved_pitch - 1.122462).abs() > 0.01
+    {
+        return fail("timestretch parameter change did not settle without clicks");
+    }
+
+    for (speed, semi, label) in [(0.75f32, 0.0f32, "0.75x keylock"), (1.9f32, -12.0f32, "1.9x -12st")] {
+        for constraint in [
+            timestretch::RatioConstraint::PreserveDuration,
+            timestretch::RatioConstraint::PreservePitch,
+        ] {
+            let metrics = stretch_constraint_metrics(RATE, speed, semi, constraint, 60)?;
+            println!(
+                "constraint {label} {constraint:?}: position_s={:.6} position_error_ms={:.3} pitch_cents={:.3} achieved_stretch={:.6} achieved_pitch={:.6} output_frames={}",
+                metrics.position_seconds,
+                metrics.position_error_ms,
+                metrics.pitch_cents,
+                metrics.achieved_stretch,
+                metrics.achieved_pitch,
+                metrics.output_frames
+            );
+            if !metrics.position_error_ms.is_finite() || !metrics.pitch_cents.is_finite() {
+                return fail("constraint metrics are non-finite");
+            }
+            if label == "0.75x keylock"
+                && constraint == timestretch::RatioConstraint::PreserveDuration
+                && (metrics.position_error_ms.abs() > 20.0 || metrics.pitch_cents.abs() > 3.0)
+            {
+                return fail("PreserveDuration does not meet the 0.75x position/pitch pair");
+            }
+        }
+    }
+
+    for (in_block, out_block) in [(2048usize, 1024usize), (240, 480)] {
+        let ring = timestretch_ring_change(RATE, in_block, out_block)?;
+        let ring_ms = ring.ring_capacity_frames as f64 / f64::from(RATE) * 1000.0;
+        println!(
+            "stretch ring change in={} out={}: ring={} frames ({ring_ms:.1} ms) filled={} pending_at_call={} unack_at_call={} call_consumed={} commit_horizon={} applied_at={:?} applied_delay={:?} audible_at={:?} audible_from_call={:?} frames ({:?} ms) single_period_from_applied={:?} single_period_from_call={:?} frames ({:?} ms) command={} applied={:?}",
+            ring.in_block,
+            ring.out_block,
+            ring.ring_capacity_frames,
+            ring.ring_frames_at_call,
+            ring.pending_frames_at_call,
+            ring.unacknowledged_frames_at_call,
+            ring.call_consumed_frame,
+            ring.commit_horizon_at_call,
+            ring.applied_at_frame,
+            ring.applied_delay_frames,
+            ring.audible_at_frame,
+            ring.audible_from_call_frames,
+            ring.audible_from_call_ms,
+            ring.single_period_from_applied_frames,
+            ring.single_period_from_call_frames,
+            ring.single_period_from_call_ms,
+            ring.command_id,
+            ring.applied
+        );
+        if ring.ring_capacity_frames != RATE as usize / 5
+            || ring.ring_frames_at_call + out_block < ring.ring_capacity_frames
+            || ring.ring_frames_at_call > ring.ring_capacity_frames
+            || ring.audible_from_call_ms.is_none()
+            || ring.single_period_from_call_ms.is_none()
+            || ring.applied.is_none()
+            || ring.audible_from_call_ms.unwrap_or(f64::INFINITY) > 400.0
+            || ring.single_period_from_call_ms.unwrap_or(f64::INFINITY) > 400.0
+        {
+            return fail("ring latency check failed or lookahead exceeded the 200 ms ring budget");
+        }
+    }
+
+    // The first parameter command must not allocate on the host adapter.
+    let alloc_source: Vec<f32> = (0..48_000)
+        .map(|i| (std::f32::consts::TAU * 440.0 * i as f32 / RATE as f32).sin() * 0.5)
+        .collect();
+    let mut alloc_stream = TsStream::new_with_source_frames(RATE, 1, 0.75, 0.0, Some(48_000))?;
+    let mut alloc_out = [0.0f32; 1024];
+    // Warm up the adapter and drain/ack startup output before timing the first command.
+    for _ in 0..4 {
+        let moved = alloc_stream.process(&alloc_source, &mut alloc_out)?;
+        if let Some(stamp) = moved.stamp {
+            alloc_stream.acknowledge(stamp)?;
+        }
+    }
+    crate::util::start_alloc_count();
+    let command = alloc_stream.schedule(alloc_stream.session.commit_horizon(), 0.5, 2.0)?;
+    let mut saw_command = false;
+    for _ in 0..100 {
+        let moved = alloc_stream.process(&alloc_source, &mut alloc_out)?;
+        if let Some(stamp) = moved.stamp {
+            alloc_stream.acknowledge(stamp)?;
+        }
+        if alloc_stream.applied.iter().any(|a| a.command_id == command) {
+            saw_command = true;
+            break;
+        }
+    }
+    let (allocations, allocated_bytes) = crate::util::stop_alloc_count();
+    println!(
+        "first stretch command allocation check: allocations={allocations} bytes={allocated_bytes} applied={saw_command}"
+    );
+    if !saw_command || allocations != 0 || allocated_bytes != 0 {
+        return fail("first parameter command allocated or was not applied");
+    }
+
+    // SourceAccess::Seekable and request offsets: seek and loop must use the
+    // requested absolute source frames, not a private sequential cursor.
+    let frames = RATE as usize * 2;
+    let mut source = vec![0.0f32; frames];
+    for (i, sample) in source.iter_mut().enumerate() {
+        *sample = if i < frames / 2 { 0.5 } else { -0.5 };
+    }
+    let mut seek_stream = TsStream::new_with_source_frames(RATE, 1, 1.0, 0.0, Some(frames as u64))?;
+    seek_stream.seek((frames / 2) as u64)?;
+    let mut seek_out = [0.0f32; 1024];
+    let mut seek_samples = Vec::new();
+    for _ in 0..16 {
+        let moved = seek_stream.process(&source, &mut seek_out)?;
+        if let Some(stamp) = moved.stamp {
+            seek_stream.acknowledge(stamp)?;
+        }
+        seek_samples.extend_from_slice(&seek_out[..moved.made]);
+        if seek_samples.len() >= 4096 {
+            break;
+        }
+    }
+    let seek_mean = seek_samples.iter().map(|&x| f64::from(x)).sum::<f64>() / seek_samples.len().max(1) as f64;
+    println!("adapter seek(24000) mean={seek_mean:.4} samples={}", seek_samples.len());
+    if !seek_mean.is_finite() || seek_mean > -0.2 {
+        return fail("adapter seek did not read the requested source offset");
+    }
+    let mut loop_stream = TsStream::new_with_source_frames(RATE, 1, 1.0, 0.0, Some(frames as u64))?;
+    loop_stream.set_loop(Some((0, (frames / 2) as u64)))?;
+    let mut loop_out = [0.0f32; 1024];
+    let mut loop_samples = Vec::new();
+    let loop_target = frames / 2 + 20_000;
+    while loop_samples.len() < loop_target {
+        let moved = loop_stream.process(&source, &mut loop_out)?;
+        if let Some(stamp) = moved.stamp {
+            loop_stream.acknowledge(stamp)?;
+        }
+        loop_samples.extend_from_slice(&loop_out[..moved.made]);
+        if moved.used == 0 && moved.made == 0 {
+            break;
+        }
+    }
+    let loop_mean = loop_samples.iter().map(|&x| f64::from(x)).sum::<f64>() / loop_samples.len().max(1) as f64;
+    println!(
+        "adapter loop(0..24000) mean={loop_mean:.4} samples={}",
+        loop_samples.len()
+    );
+    if loop_samples.len() < loop_target || loop_mean < 0.2 {
+        return fail("adapter loop did not loop within the requested source region");
     }
 
     #[cfg(feature = "signalsmith")]
@@ -652,12 +1238,15 @@ fn run_soak_section(dir: &Path) -> Result<()> {
         Err(err) => println!("cpal probe error: {err}"),
     }
     let stats = run_soak_under_load(dir, NORMAL_LOAD_SECONDS, SOAK_SECONDS)?;
+    let expected_frames = (stats.elapsed_seconds * f64::from(stats.sample_rate)).round() as u64;
     println!(
-        "soak: device={:?} config={} buffer_frames={} ring_samples={} load_normal={} load_below_normal={} elapsed_s={:.2} callbacks={} frames_requested={} frames_filled={} underrun_events={} underrun_frames={} cpal_errors={:?} producer_blocks={} producer_samples={} producer_error={:?}",
+        "soak: device={:?} config={} buffer_frames={} ring_samples={} ring_frames={} ring_ms={:.1} load_normal_before_playback={} load_below_normal_during={} elapsed_s={:.2} callbacks={} expected_frames~{expected_frames} frames_requested={} frames_filled={} underrun_events={} underrun_frames={} cpal_errors={:?} producer_blocks={} producer_samples={} producer_error={:?}",
         stats.device,
         stats.config,
         stats.buffer_size_frames,
         stats.ring_capacity_samples,
+        stats.ring_capacity_frames,
+        stats.ring_capacity_frames as f64 / f64::from(stats.sample_rate) * 1000.0,
         stats.load_normal_status,
         stats.load_below_normal_status,
         stats.elapsed_seconds,
@@ -671,6 +1260,9 @@ fn run_soak_section(dir: &Path) -> Result<()> {
         stats.producer_samples,
         stats.producer_error
     );
+    if stats.callbacks == 0 || stats.frames_requested == 0 || stats.frames_filled == 0 {
+        return fail("soak had no device callbacks/frames");
+    }
     if stats.underrun_events != 0 || stats.underrun_frames != 0 {
         return fail("cpal playback had underruns");
     }
@@ -686,6 +1278,19 @@ fn run_soak_section(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+fn parse_args() -> Result<(bool, bool)> {
+    let mut skip_soak = false;
+    let mut skip_opus60 = false;
+    for arg in std::env::args().skip(1) {
+        match arg.as_str() {
+            "--skip-soak" => skip_soak = true,
+            "--skip-opus60" => skip_opus60 = true,
+            other => return fail(format!("unknown argument {other:?}")),
+        }
+    }
+    Ok((skip_soak, skip_opus60))
+}
+
 fn main() {
     if let Err(err) = run() {
         eprintln!("SPK-04 failed: {err}");
@@ -697,6 +1302,7 @@ fn run() -> Result<()> {
     if handle_burn_arg()? {
         return Ok(());
     }
+    let (skip_soak, skip_opus60) = parse_args()?;
     let workdir = make_workdir()?;
     let dir = workdir.path.clone();
     println!("spike SPK-04: temporary fixtures are removed when the run ends");
@@ -706,10 +1312,20 @@ fn run() -> Result<()> {
     print_seeks(&dir)?;
     run_join_tests(&dir)?;
     run_aac_trim_tests(&dir)?;
-    run_opus_60s(&dir)?;
+    if skip_opus60 {
+        println!("opus 60s comparison: skipped (--skip-opus60; development only)");
+    } else {
+        run_opus_60s(&dir)?;
+    }
+    run_opus_speech_tests(&dir)?;
     run_broken_input_tests(&dir)?;
+    run_music_tests(&dir)?;
     run_stretch_tests(&dir)?;
-    run_soak_section(&dir)?;
+    if skip_soak {
+        println!("soak: skipped (--skip-soak; development only)");
+    } else {
+        run_soak_section(&dir)?;
+    }
     println!("SPK-04: all checks passed");
     drop(workdir);
     Ok(())

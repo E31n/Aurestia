@@ -148,6 +148,73 @@ pub fn max_adjacent_step(samples: &[f32]) -> f64 {
         .fold(0.0, f64::max)
 }
 
+/// Phase difference in degrees of the right channel relative to the left for
+/// a tone at `freq_hz`, using a DFT over the middle 80% of the signal.
+pub fn tone_phase_difference(samples: &[f32], channels: usize, rate: u32, freq_hz: f64) -> f64 {
+    if channels < 2 || samples.len() < channels * 32 {
+        return f64::NAN;
+    }
+    let frames = samples.len() / channels;
+    let start = frames / 10;
+    let end = frames - frames / 10;
+    let mut re = [0.0f64; 2];
+    let mut im = [0.0f64; 2];
+    for frame in start..end {
+        let phase = std::f64::consts::TAU * freq_hz * frame as f64 / f64::from(rate);
+        let c = phase.cos();
+        let s = phase.sin();
+        let l = samples[frame * channels] as f64;
+        let r = samples[frame * channels + 1] as f64;
+        re[0] += l * c;
+        im[0] -= l * s;
+        re[1] += r * c;
+        im[1] -= r * s;
+    }
+    let phase_l = im[0].atan2(re[0]);
+    let phase_r = im[1].atan2(re[1]);
+    let mut diff = (phase_r - phase_l).to_degrees();
+    while diff > 180.0 {
+        diff -= 360.0;
+    }
+    while diff <= -180.0 {
+        diff += 360.0;
+    }
+    diff
+}
+
+pub fn stereo_difference_rms(samples: &[f32], channels: usize) -> f64 {
+    if channels < 2 || samples.len() < channels {
+        return 0.0;
+    }
+    let frames = samples.len() / channels;
+    let mut sum = 0.0f64;
+    for frame in 0..frames {
+        let l = samples[frame * channels] as f64;
+        let r = samples[frame * channels + 1] as f64;
+        sum += (l - r) * (l - r);
+    }
+    (sum / frames as f64).sqrt()
+}
+
+pub fn channel_difference(samples: &[f32], channels: usize, channel: usize) -> Vec<f32> {
+    let mut out = Vec::new();
+    if channel >= channels {
+        return out;
+    }
+    let frames = samples.len() / channels;
+    out.reserve(frames);
+    for frame in 0..frames {
+        out.push(samples[frame * channels + channel]);
+    }
+    for i in (1..out.len()).rev() {
+        out[i] -= out[i - 1];
+    }
+    if !out.is_empty() {
+        out[0] = 0.0;
+    }
+    out
+}
+
 pub struct CountingAlloc;
 
 static COUNTING: AtomicBool = AtomicBool::new(false);
