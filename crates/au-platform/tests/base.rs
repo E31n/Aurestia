@@ -14,9 +14,7 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::platform::{Files, Network, Platform, Secret, SecretStore};
 use au_contracts::rt::Runtime;
 use au_platform::instance::{AlreadyRunning, single_instance};
-use au_platform::paths::{
-    DesktopPlatform, DiskFiles, LogWriter, MAX_LOG_BYTES, MAX_LOG_FILES, PORTABLE_MARKER, Paths,
-};
+use au_platform::paths::{DesktopPlatform, DiskFiles, LogWriter, MAX_LOG_BYTES, MAX_LOG_FILES, PORTABLE_MARKER, Paths};
 use au_platform::runtime::TokioRuntime;
 use au_platform::secrets::Keychain;
 use tempfile::tempdir;
@@ -98,8 +96,7 @@ fn portable_mode() {
 async fn no_keychain_falls_back() {
     let dir = tempdir().expect("temp dir");
     let paths = Paths::portable(dir.path());
-    let platform =
-        DesktopPlatform::with_keychain(paths.clone(), Arc::new(NoKeychain)).expect("platform");
+    let platform = DesktopPlatform::with_keychain(paths.clone(), Arc::new(NoKeychain)).expect("platform");
     let warnings = platform.warnings();
     assert!(
         warnings.borrow().contains(&SystemWarning::SecretsInFile),
@@ -126,7 +123,10 @@ async fn no_keychain_falls_back() {
     let content = std::fs::read_to_string(&file).expect("fallback file is readable");
     assert!(content.contains("top-secret-token-123"));
     for folder in [&paths.data, &paths.cache, &paths.logs] {
-        assert!(!folder_contains(folder, "top-secret-token-123"), "{folder:?} holds no secret");
+        assert!(
+            !folder_contains(folder, "top-secret-token-123"),
+            "{folder:?} holds no secret"
+        );
     }
 
     secrets.delete(key).await.expect("delete");
@@ -299,16 +299,16 @@ async fn files_are_whole_or_absent() {
 
     files.write(&at("covers/a.jpg"), vec![1, 2, 3]).await.expect("write");
     assert_eq!(files.read(&at("covers/a.jpg")).await.expect("read"), vec![1, 2, 3]);
-    assert_eq!(
-        files.append(&at("covers/a.jpg"), vec![4, 5]).await.expect("append"),
-        5
-    );
+    assert_eq!(files.append(&at("covers/a.jpg"), vec![4, 5]).await.expect("append"), 5);
     assert_eq!(
         files.read_at(&at("covers/a.jpg"), 3, 100).await.expect("read_at"),
         vec![4, 5]
     );
     assert_eq!(
-        files.read_at(&at("covers/a.jpg"), 9, 100).await.expect("read_at past end"),
+        files
+            .read_at(&at("covers/a.jpg"), 9, 100)
+            .await
+            .expect("read_at past end"),
         Vec::<u8>::new()
     );
     let listed: Vec<(String, bool, u64)> = files
@@ -356,7 +356,10 @@ async fn files_are_whole_or_absent() {
     let link = paths.data.join("link");
     if make_dir_link(&outside, &link) {
         let through = at("link/escape.txt");
-        let err = files.write(&through, b"escape".to_vec()).await.expect_err("link is refused");
+        let err = files
+            .write(&through, b"escape".to_vec())
+            .await
+            .expect_err("link is refused");
         assert_eq!(err.code, ErrorCode::NotFound);
         assert!(!outside.join("escape.txt").exists());
         std::fs::write(outside.join("secret.txt"), b"outside").expect("outside file");
@@ -416,10 +419,7 @@ async fn files_are_whole_or_absent() {
         "temporary files stay hidden"
     );
     files.write(&atomic, b"new contents".to_vec()).await.expect("new write");
-    assert_eq!(
-        files.read(&atomic).await.expect("read new"),
-        b"new contents".to_vec()
-    );
+    assert_eq!(files.read(&atomic).await.expect("read new"), b"new contents".to_vec());
 }
 
 #[test]
@@ -518,10 +518,7 @@ fn tokio_runtime_runs_and_cancels() {
     );
     drop(handle);
     std::thread::sleep(Duration::from_millis(100));
-    assert!(
-        !cancelled.load(Ordering::SeqCst),
-        "dropping the handle stops the task"
-    );
+    assert!(!cancelled.load(Ordering::SeqCst), "dropping the handle stops the task");
 }
 
 fn folder_contains(folder: &Path, needle: &str) -> bool {
@@ -625,12 +622,12 @@ fn assert_private_file(path: &Path) {
 fn acl_sddl(path: &Path) -> String {
     use std::os::windows::ffi::OsStrExt;
 
-    use windows::core::{PCWSTR, PWSTR};
     use windows::Win32::Foundation::{HLOCAL, LocalFree};
     use windows::Win32::Security::Authorization::{
         ConvertSecurityDescriptorToStringSecurityDescriptorW, GetNamedSecurityInfoW, SDDL_REVISION_1, SE_FILE_OBJECT,
     };
     use windows::Win32::Security::{DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR};
+    use windows::core::{PCWSTR, PWSTR};
 
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
     let mut descriptor = PSECURITY_DESCRIPTOR(std::ptr::null_mut());

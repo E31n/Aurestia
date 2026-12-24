@@ -114,13 +114,9 @@ impl DiskFiles {
         if meta.is_dir() {
             return Err(invalid_folder());
         }
-        let mut file = tokio::fs::File::open(&target.path)
-            .await
-            .map_err(|err| map_io(&err))?;
+        let mut file = tokio::fs::File::open(&target.path).await.map_err(|err| map_io(&err))?;
         if start > 0 {
-            file.seek(SeekFrom::Start(start))
-                .await
-                .map_err(|err| map_io(&err))?;
+            file.seek(SeekFrom::Start(start)).await.map_err(|err| map_io(&err))?;
         }
         let mut out = Vec::new();
         file.take(u64::from(len))
@@ -143,9 +139,7 @@ impl DiskFiles {
             return Err(invalid_folder());
         }
         let parent = target.path.parent().ok_or_else(not_found)?;
-        tokio::fs::create_dir_all(parent)
-            .await
-            .map_err(|err| map_io(&err))?;
+        tokio::fs::create_dir_all(parent).await.map_err(|err| map_io(&err))?;
         ensure_inside(&canon_root, parent).await?;
         write_atomic(&target.path, bytes).await
     }
@@ -163,9 +157,7 @@ impl DiskFiles {
             return Err(invalid_folder());
         }
         let parent = target.path.parent().ok_or_else(not_found)?;
-        tokio::fs::create_dir_all(parent)
-            .await
-            .map_err(|err| map_io(&err))?;
+        tokio::fs::create_dir_all(parent).await.map_err(|err| map_io(&err))?;
         ensure_inside(&canon_root, parent).await?;
         let mut file = tokio::fs::OpenOptions::new()
             .create(true)
@@ -194,9 +186,7 @@ impl DiskFiles {
         let canon_to_root = canonical_root(&to.root, true).await?;
         ensure_inside(&canon_to_root, &to.path).await?;
         let parent = to.path.parent().ok_or_else(not_found)?;
-        tokio::fs::create_dir_all(parent)
-            .await
-            .map_err(|err| map_io(&err))?;
+        tokio::fs::create_dir_all(parent).await.map_err(|err| map_io(&err))?;
         ensure_inside(&canon_to_root, parent).await?;
         tokio::fs::rename(&from.path, &to.path)
             .await
@@ -218,9 +208,7 @@ impl DiskFiles {
                 .await
                 .map_err(|err| map_io(&err))
         } else {
-            tokio::fs::remove_file(&target.path)
-                .await
-                .map_err(|err| map_io(&err))
+            tokio::fs::remove_file(&target.path).await.map_err(|err| map_io(&err))
         }
     }
 
@@ -240,9 +228,7 @@ impl DiskFiles {
         if !meta.is_dir() {
             return Err(invalid_input("this is not a folder"));
         }
-        let mut entries = tokio::fs::read_dir(&target.path)
-            .await
-            .map_err(|err| map_io(&err))?;
+        let mut entries = tokio::fs::read_dir(&target.path).await.map_err(|err| map_io(&err))?;
         let mut found = Vec::new();
         while let Some(entry) = entries.next_entry().await.map_err(|err| map_io(&err))? {
             let name = entry.file_name();
@@ -302,9 +288,7 @@ impl Files for DiskFiles {
 
 async fn canonical_root(root: &Path, create: bool) -> Result<PathBuf, CoreError> {
     if create {
-        tokio::fs::create_dir_all(root)
-            .await
-            .map_err(|err| map_io(&err))?;
+        tokio::fs::create_dir_all(root).await.map_err(|err| map_io(&err))?;
     }
     tokio::fs::canonicalize(root).await.map_err(|err| map_io(&err))
 }
@@ -413,12 +397,10 @@ fn is_reserved_device(text: &str) -> bool {
     let trimmed = text.trim_end_matches(|ch| ch == ' ' || ch == '.');
     let stem = trimmed.split('.').next().unwrap_or(trimmed);
     let stem = stem.trim_end_matches(' ').to_ascii_uppercase();
-    matches!(
-        stem.as_str(),
-        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
-    ) || (stem.len() == 4
-        && (stem.starts_with("COM") || stem.starts_with("LPT"))
-        && matches!(stem.as_bytes()[3], b'1'..=b'9'))
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
+        || (stem.len() == 4
+            && (stem.starts_with("COM") || stem.starts_with("LPT"))
+            && matches!(stem.as_bytes()[3], b'1'..=b'9'))
 }
 
 fn modified_ms(time: Option<SystemTime>) -> UnixMs {
@@ -431,10 +413,9 @@ fn modified_ms(time: Option<SystemTime>) -> UnixMs {
 fn map_io(err: &std::io::Error) -> CoreError {
     match err.kind() {
         ErrorKind::NotFound => not_found(),
-        ErrorKind::PermissionDenied => CoreError::new(
-            ErrorCode::PermissionDenied,
-            "the app is not allowed to touch this file",
-        ),
+        ErrorKind::PermissionDenied => {
+            CoreError::new(ErrorCode::PermissionDenied, "the app is not allowed to touch this file")
+        }
         ErrorKind::AlreadyExists => CoreError::new(ErrorCode::Conflict, "a file with this name already exists"),
         ErrorKind::InvalidInput | ErrorKind::InvalidData => invalid_input("the file path cannot be used"),
         ErrorKind::StorageFull => CoreError::new(ErrorCode::StorageFull, "the disk is full"),

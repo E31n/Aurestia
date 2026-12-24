@@ -365,18 +365,7 @@ fn find_secret_value(bytes: &[u8], word: &str, word_end: usize) -> Option<Secret
         } else {
             matches!(
                 byte,
-                b'&' | b';'
-                    | b','
-                    | b' '
-                    | b'\t'
-                    | b'\r'
-                    | b'\n'
-                    | b'"'
-                    | b'\''
-                    | b')'
-                    | b']'
-                    | b'}'
-                    | b'`'
+                b'&' | b';' | b',' | b' ' | b'\t' | b'\r' | b'\n' | b'"' | b'\'' | b')' | b']' | b'}' | b'`'
             )
         };
         if stop {

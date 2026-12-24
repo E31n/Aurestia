@@ -39,11 +39,9 @@ impl Runtime for TokioRuntime {
     }
 
     fn unix_ms(&self) -> UnixMs {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |elapsed| {
-                UnixMs::try_from(elapsed.as_millis()).unwrap_or(UnixMs::MAX)
-            })
+        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| {
+            UnixMs::try_from(elapsed.as_millis()).unwrap_or(UnixMs::MAX)
+        })
     }
 
     fn mono_ms(&self) -> u64 {

@@ -54,8 +54,8 @@ impl SecretFile {
     }
 
     fn write(&self, map: &BTreeMap<String, String>) -> Result<(), CoreError> {
-        let bytes = serde_json::to_vec(map)
-            .map_err(|_| CoreError::new(ErrorCode::Internal, "a secret could not be saved"))?;
+        let bytes =
+            serde_json::to_vec(map).map_err(|_| CoreError::new(ErrorCode::Internal, "a secret could not be saved"))?;
         let parent = self
             .path
             .parent()

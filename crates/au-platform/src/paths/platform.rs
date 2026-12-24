@@ -96,10 +96,7 @@ fn read_chosen(path: &str, max_bytes: u64) -> Result<Vec<u8>, CoreError> {
     let path = Path::new(path);
     let meta = std::fs::metadata(path).map_err(|err| read_error(&err))?;
     if meta.is_dir() {
-        return Err(CoreError::new(
-            ErrorCode::InvalidInput,
-            "this is a folder, not a file",
-        ));
+        return Err(CoreError::new(ErrorCode::InvalidInput, "this is a folder, not a file"));
     }
     if meta.len() > max_bytes {
         return Err(CoreError::new(ErrorCode::InvalidInput, "this file is too large"));
@@ -118,10 +115,9 @@ fn read_chosen(path: &str, max_bytes: u64) -> Result<Vec<u8>, CoreError> {
 fn read_error(err: &std::io::Error) -> CoreError {
     match err.kind() {
         std::io::ErrorKind::NotFound => CoreError::new(ErrorCode::NotFound, "there is no such file"),
-        std::io::ErrorKind::PermissionDenied => CoreError::new(
-            ErrorCode::PermissionDenied,
-            "the app is not allowed to read this file",
-        ),
+        std::io::ErrorKind::PermissionDenied => {
+            CoreError::new(ErrorCode::PermissionDenied, "the app is not allowed to read this file")
+        }
         _ => CoreError::new(ErrorCode::Internal, "the file could not be read"),
     }
 }
@@ -207,7 +203,15 @@ fn utc_offset_min(at: UnixMs) -> i32 {
         return 0;
     }
     let _ = (
-        tm.tm_sec, tm.tm_min, tm.tm_hour, tm.tm_mday, tm.tm_mon, tm.tm_year, tm.tm_wday, tm.tm_yday, tm.tm_isdst,
+        tm.tm_sec,
+        tm.tm_min,
+        tm.tm_hour,
+        tm.tm_mday,
+        tm.tm_mon,
+        tm.tm_year,
+        tm.tm_wday,
+        tm.tm_yday,
+        tm.tm_isdst,
         tm.tm_zone,
     );
     i32::try_from(tm.tm_gmtoff / 60).unwrap_or(0)
@@ -263,12 +267,7 @@ mod offset {
         if ok == 0 {
             return 0;
         }
-        let _ = (
-            utc.day_of_week,
-            utc.milliseconds,
-            local.day_of_week,
-            local.milliseconds,
-        );
+        let _ = (utc.day_of_week, utc.milliseconds, local.day_of_week, local.milliseconds);
         minutes_between(&utc, &local)
     }
 

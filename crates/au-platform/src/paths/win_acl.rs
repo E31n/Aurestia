@@ -5,7 +5,6 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 
 use au_contracts::error::{CoreError, ErrorCode};
-use windows::core::{BOOL, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1, SE_FILE_OBJECT,
@@ -16,6 +15,7 @@ use windows::Win32::Security::{
     PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+use windows::core::{BOOL, PCWSTR, PWSTR};
 
 /// A security descriptor with one protected ACE for the current user.
 pub(crate) struct SecurityDescriptor(PSECURITY_DESCRIPTOR);
@@ -73,11 +73,7 @@ impl SecurityDescriptor {
                 None,
             )
         };
-        if status.is_ok() {
-            Ok(())
-        } else {
-            Err(acl_error())
-        }
+        if status.is_ok() { Ok(()) } else { Err(acl_error()) }
     }
 }
 

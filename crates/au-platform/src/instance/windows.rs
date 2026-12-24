@@ -8,12 +8,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 
-use windows::core::PCWSTR;
 use windows::Win32::Foundation::{ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GetLastError, HANDLE};
 use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX};
 use windows::Win32::System::Pipes::{
     CallNamedPipeW, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT,
 };
+use windows::core::PCWSTR;
 
 use super::{ACK, AlreadyRunning, current_args, encode_args, read_frame, safe_name};
 
@@ -53,8 +53,7 @@ pub(super) fn start(
 ) -> Result<InstanceGuard, AlreadyRunning> {
     let pipe = pipe_path(name);
     let wide: Vec<u16> = pipe.encode_utf16().chain(std::iter::once(0)).collect();
-    let descriptor =
-        crate::paths::win_acl::SecurityDescriptor::user_only("GA").map_err(|_| AlreadyRunning)?;
+    let descriptor = crate::paths::win_acl::SecurityDescriptor::user_only("GA").map_err(|_| AlreadyRunning)?;
     let attributes = descriptor.attributes();
     // SAFETY: `wide` is a null-terminated UTF-16 string, `attributes` holds a live security descriptor and is
     // copied by the system before this call returns, and the returned handle is checked below.

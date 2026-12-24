@@ -113,10 +113,7 @@ impl fmt::Debug for KeyringSecrets {
 
 fn check_key(key: &str) -> Result<(), CoreError> {
     if key.is_empty() || key.len() > 512 || key.chars().any(char::is_control) {
-        return Err(CoreError::new(
-            ErrorCode::InvalidInput,
-            "the secret key is not valid",
-        ));
+        return Err(CoreError::new(ErrorCode::InvalidInput, "the secret key is not valid"));
     }
     Ok(())
 }
