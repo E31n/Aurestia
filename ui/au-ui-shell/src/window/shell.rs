@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use au_contracts::engine::{EngineApi, Intent, PlaybackIntent, SettingKey, SettingsIntent};
+use au_contracts::engine::{Intent, PlaybackIntent, SettingKey, SettingsIntent};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants, Disableable, Selectable, button, icon_button};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, set_theme, t};

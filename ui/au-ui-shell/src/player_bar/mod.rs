@@ -3,7 +3,7 @@
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-use au_contracts::engine::{EngineApi, Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice};
+use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice};
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{
     Disableable, DropdownMenu, SliderEvent, SliderState, icon, icon_button, icon_toggle, menu_item, slider,
@@ -18,10 +18,10 @@ use gpui_kit::{
 
 use crate::nav;
 
-const TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
-
+/// Digits of one width, so that the time does not jiggle.
 fn tabular() -> FontFeatures {
-    FontFeatures(Arc::clone(&TABULAR.0))
+    static TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
+    TABULAR.clone()
 }
 
 /// Commands of the player that the palette and widgets can ask for.
@@ -455,7 +455,7 @@ impl Render for PlayerBar {
             "shell-output-slot",
             output_button.dropdown_menu(move |menu, _window, _cx| {
                 let engine = output_engine.clone();
-                let item = menu_item(t!("shell.output-system"), IconName::Check, move |_, _| {
+                let item = menu_item(t!("shell.output-system"), IconName::Monitor, move |_, _| {
                     engine.dispatch(Intent::Playback(PlaybackIntent::SelectOutput { device: None }));
                 });
                 let mut menu = menu.item(item);

@@ -342,6 +342,8 @@ fn player_bar_reflects_slice(cx: &mut TestAppContext) {
         .filter(|quad| quad.background == loaded)
         .collect();
     parts.sort_by(|a, b| a.bounds.origin.x.as_f32().total_cmp(&b.bounds.origin.x.as_f32()));
+    // What is round and half transparent is painted in several pieces.
+    parts.dedup_by_key(|quad| quad.bounds);
     assert_eq!(parts.len(), 2, "two parts of the song are loaded");
     let first = parts[0].bounds;
     let second = parts[1].bounds;
@@ -642,6 +644,10 @@ fn notices_become_toasts(cx: &mut TestAppContext) {
     assert!(!labelled(&shown, "five"));
 
     cx.update(|window, cx| window.clear_notifications(cx));
+    frame(cx);
+    // It takes a moment until it has slid out.
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
     frame(cx);
     assert_eq!(cx.update(|window, cx| window.notifications(cx).len()), 0);
 }
