@@ -57,10 +57,7 @@ pub(crate) fn start(
 
     if !candidates.is_empty() {
         let (event_tx, event_rx) = std::sync::mpsc::channel::<notify::Result<Event>>();
-        match RecommendedWatcher::new(
-            event_tx,
-            Config::default().with_event_kinds(EventKindMask::CORE),
-        ) {
+        match RecommendedWatcher::new(event_tx, Config::default().with_event_kinds(EventKindMask::CORE)) {
             Ok(mut watcher) => {
                 let mut watched = false;
                 let mut failed: Vec<PathBuf> = Vec::new();
@@ -254,9 +251,7 @@ fn drive_is_remote(root: &str) -> bool {
     wide.push(0);
     let kind = {
         // SAFETY: `wide` is a live NUL-terminated UTF-16 buffer and `GetDriveTypeW` only reads it.
-        unsafe {
-            windows::Win32::Storage::FileSystem::GetDriveTypeW(windows::core::PCWSTR::from_raw(wide.as_ptr()))
-        }
+        unsafe { windows::Win32::Storage::FileSystem::GetDriveTypeW(windows::core::PCWSTR::from_raw(wide.as_ptr())) }
     };
     kind == 4
 }

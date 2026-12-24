@@ -223,10 +223,7 @@ async fn unchanged_folders_are_not_reread() {
     let seen: BTreeSet<String> = sink.seen().iter().cloned().collect();
     assert_eq!(
         seen,
-        BTreeSet::from([
-            "music/album/one.flac".to_string(),
-            "music/album/two.flac".to_string()
-        ])
+        BTreeSet::from(["music/album/one.flac".to_string(), "music/album/two.flac".to_string()])
     );
 }
 
@@ -293,10 +290,7 @@ async fn same_name_in_two_folders() {
     let expected: BTreeSet<String> = upserts(&sink, 0).into_iter().map(|track| track.item).collect();
     assert_eq!(
         expected,
-        BTreeSet::from([
-            "a/Album/01.flac".to_string(),
-            "b/Album/01.flac".to_string()
-        ])
+        BTreeSet::from(["a/Album/01.flac".to_string(), "b/Album/01.flac".to_string()])
     );
 
     let split = sink.batches().len();

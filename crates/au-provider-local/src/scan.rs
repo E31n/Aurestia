@@ -189,10 +189,7 @@ pub(crate) async fn run(
         .filter(|item| !seen_items.contains(item.as_str()))
         .cloned()
         .collect();
-    let changed_files: usize = changed_indices
-        .iter()
-        .map(|&index| folders[index].files.len())
-        .sum();
+    let changed_files: usize = changed_indices.iter().map(|&index| folders[index].files.len()).sum();
     let total = count(changed_files.saturating_add(removed.len()));
     let mut out = Outgoing {
         id,
@@ -364,4 +361,3 @@ fn read_job(job: &ReadJob) -> Result<FileRead, CoreError> {
         embedded_cover: meta.embedded_cover,
     })
 }
-

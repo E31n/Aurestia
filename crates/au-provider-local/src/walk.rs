@@ -27,14 +27,8 @@ pub(crate) fn walk_roots(source: SourceId, roots: &[PreparedRoot]) -> Result<Vec
     for root in roots {
         let mut visited: HashSet<PathBuf> = HashSet::new();
         let mut rel_dir = Vec::new();
-        walk_dir(
-            root,
-            root.native.clone(),
-            &mut rel_dir,
-            &mut visited,
-            &mut folders,
-        )
-        .map_err(|error| map_walk_error(&error).from_source(source))?;
+        walk_dir(root, root.native.clone(), &mut rel_dir, &mut visited, &mut folders)
+            .map_err(|error| map_walk_error(&error).from_source(source))?;
     }
     Ok(folders)
 }
