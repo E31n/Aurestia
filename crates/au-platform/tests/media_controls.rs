@@ -164,9 +164,9 @@ fn start(
     system: &Arc<FakeSystem>,
     covers: FakeCovers,
 ) -> MediaControls {
-    let engine: Arc<dyn EngineApi> = Arc::clone(engine);
-    let rt: Arc<dyn Runtime> = Arc::clone(rt);
-    let system: Arc<dyn System> = Arc::clone(system);
+    let engine: Arc<dyn EngineApi> = engine.clone();
+    let rt: Arc<dyn Runtime> = rt.clone();
+    let system: Arc<dyn System> = system.clone();
     MediaControls::start_with_system(engine, rt, system, covers).expect("the media controls start")
 }
 
@@ -423,9 +423,7 @@ fn windows_without_window_is_an_error() {
 
     let engine = FakeEngine::new();
     let rt = FakeRuntime::new();
-    let engine_api: Arc<dyn EngineApi> = Arc::clone(&engine);
-    let runtime: Arc<dyn Runtime> = Arc::clone(&rt);
-    let error = MediaControls::start(engine_api, runtime, None, FakeCovers::default())
+    let error = MediaControls::start(engine, rt.clone(), None, FakeCovers::default())
         .err()
         .expect("starting without a window fails");
     assert_eq!(error.code, ErrorCode::InvalidInput);
