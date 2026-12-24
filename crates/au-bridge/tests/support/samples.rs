@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use au_contracts::engine::{
     ConnectSlice, DownloadsSlice, HomeSlice, Intent, LibrarySlice, LoginService, LoginState, LoginStatus, LyricsSlice,
-    Notice, NoticeLevel, PlaybackIntent, PlaybackSlice, PlayStatus, QueueSlice, RepeatMode, SettingsSlice, ShuffleMode,
+    Notice, NoticeLevel, PlayStatus, PlaybackIntent, PlaybackSlice, QueueSlice, RepeatMode, SettingsSlice, ShuffleMode,
     Slices, SoundSlice, SourceState, SourceStatus, SourcesSlice, SystemSlice, SystemWarning, ThemeSlice, UiRequest,
     WidgetsSlice,
 };
@@ -109,9 +109,7 @@ pub(crate) fn sample_slices() -> SampleSlices {
             values: Default::default(),
             logins: vec![LoginStatus {
                 service: LoginService::LastFm,
-                state: LoginState::On {
-                    name: "me".to_owned(),
-                },
+                state: LoginState::On { name: "me".to_owned() },
             }],
         },
         connect: ConnectSlice {

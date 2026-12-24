@@ -116,29 +116,7 @@ impl ScreenSide {
             Down::System { seq, value } => {
                 self.publish_slice(&self.senders.system, value, SliceKind::System, seq);
             }
-            Down::Frame { instance, seq, frame } => {
-                let watched = {
-                    let frames = lock(&self.frames);
-                    if let Some(sender) = frames.get(&instance) {
-                        sender.send_if_modified(move |current| {
-                            if current.as_ref() == frame.as_ref() {
-                                false
-                            } else {
-                                *current = frame;
-                                true
-                            }
-                        });
-                        true
-                    } else {
-                        false
-                    }
-                };
-                if watched {
-                    protocol::send(&self.outbox, &Up::FrameAck { instance, seq }, "frameAck");
-                } else {
-                    tracing::debug!("frame for a tile that nobody watches");
-                }
-            }
+            Down::Frame { instance, seq, frame } => self.take_frame(instance, seq, frame),
             Down::Answer { id, result } => {
                 let waiting = {
                     let mut queries = lock(&self.queries);
@@ -152,6 +130,33 @@ impl ScreenSide {
             }
             Down::Notice(notice) => self.notices.push(notice),
             Down::Request(request) => self.requests.push(request),
+        }
+    }
+
+    /// Shows a frame and asks for the next one, unless nobody looks at this tile any more.
+    fn take_frame(&self, instance: String, seq: u64, frame: Arc<WidgetFrame>) {
+        let watched = {
+            let mut frames = lock(&self.frames);
+            match frames.entry(instance.clone()) {
+                Entry::Occupied(entry) if entry.get().receiver_count() == 0 => {
+                    entry.remove();
+                    false
+                }
+                Entry::Occupied(entry) => {
+                    entry.get().send_if_modified(|current| {
+                        let new = *current != frame;
+                        *current = frame;
+                        new
+                    });
+                    true
+                }
+                Entry::Vacant(_) => false,
+            }
+        };
+        if watched {
+            protocol::send(&self.outbox, &Up::FrameAck { instance, seq }, "frameAck");
+        } else {
+            protocol::send(&self.outbox, &Up::LeaveFrame { instance }, "leaveFrame");
         }
     }
 
@@ -291,7 +296,9 @@ impl EngineApi for ScreenSide {
     }
 
     fn mono_ms(&self) -> u64 {
-        self.rt.mono_ms().wrapping_add(self.clock_offset.load(Ordering::Relaxed))
+        self.rt
+            .mono_ms()
+            .wrapping_add(self.clock_offset.load(Ordering::Relaxed))
     }
 }
 

@@ -1,9 +1,11 @@
+//! The messages, and how they become bytes.
+
+use std::io::Cursor;
 use std::sync::Arc;
 
 use au_contracts::engine::{
     ConnectSlice, DownloadsSlice, HomeSlice, Intent, LibrarySlice, LyricsSlice, Notice, PlaybackSlice, Query,
-    QueryResult, QueueSlice, SettingsSlice, SoundSlice, SourcesSlice, SystemSlice, ThemeSlice, UiRequest,
-    WidgetsSlice,
+    QueryResult, QueueSlice, SettingsSlice, SoundSlice, SourcesSlice, SystemSlice, ThemeSlice, UiRequest, WidgetsSlice,
 };
 use au_contracts::error::CoreError;
 use au_contracts::platform::crossing;
@@ -88,11 +90,28 @@ impl SliceKind {
 #[allow(clippy::large_enum_variant)]
 pub(crate) enum Up {
     Intent(Intent),
-    Query { id: u64, query: Query },
-    Cancel { id: u64 },
-    SliceAck { slice: SliceKind, seq: u64 },
-    FrameAck { instance: String, seq: u64 },
-    WatchFrame { instance: String },
+    Query {
+        id: u64,
+        query: Query,
+    },
+    Cancel {
+        id: u64,
+    },
+    SliceAck {
+        slice: SliceKind,
+        seq: u64,
+    },
+    FrameAck {
+        instance: String,
+        seq: u64,
+    },
+    WatchFrame {
+        instance: String,
+    },
+    /// Nobody looks at this tile any more.
+    LeaveFrame {
+        instance: String,
+    },
     MoreSeek,
 }
 
@@ -102,23 +121,74 @@ pub(crate) enum Up {
 #[allow(clippy::large_enum_variant)]
 pub(crate) enum Down {
     /// The first message: the engine's clock and a block of seek numbers reserved for this screen.
-    Welcome { mono_ms: u64, seek: Vec<u64> },
-    Seek { numbers: Vec<u64> },
-    Playback { seq: u64, value: Arc<PlaybackSlice> },
-    Queue { seq: u64, value: Arc<QueueSlice> },
-    Library { seq: u64, value: Arc<LibrarySlice> },
-    Sources { seq: u64, value: Arc<SourcesSlice> },
-    Lyrics { seq: u64, value: Arc<LyricsSlice> },
-    Theme { seq: u64, value: Arc<ThemeSlice> },
-    Home { seq: u64, value: Arc<HomeSlice> },
-    Widgets { seq: u64, value: Arc<WidgetsSlice> },
-    Downloads { seq: u64, value: Arc<DownloadsSlice> },
-    Settings { seq: u64, value: Arc<SettingsSlice> },
-    Connect { seq: u64, value: Arc<ConnectSlice> },
-    Sound { seq: u64, value: Arc<SoundSlice> },
-    System { seq: u64, value: Arc<SystemSlice> },
-    Frame { instance: String, seq: u64, frame: Arc<WidgetFrame> },
-    Answer { id: u64, result: Result<QueryResult, CoreError> },
+    Welcome {
+        mono_ms: u64,
+        seek: Vec<u64>,
+    },
+    Seek {
+        numbers: Vec<u64>,
+    },
+    Playback {
+        seq: u64,
+        value: Arc<PlaybackSlice>,
+    },
+    Queue {
+        seq: u64,
+        value: Arc<QueueSlice>,
+    },
+    Library {
+        seq: u64,
+        value: Arc<LibrarySlice>,
+    },
+    Sources {
+        seq: u64,
+        value: Arc<SourcesSlice>,
+    },
+    Lyrics {
+        seq: u64,
+        value: Arc<LyricsSlice>,
+    },
+    Theme {
+        seq: u64,
+        value: Arc<ThemeSlice>,
+    },
+    Home {
+        seq: u64,
+        value: Arc<HomeSlice>,
+    },
+    Widgets {
+        seq: u64,
+        value: Arc<WidgetsSlice>,
+    },
+    Downloads {
+        seq: u64,
+        value: Arc<DownloadsSlice>,
+    },
+    Settings {
+        seq: u64,
+        value: Arc<SettingsSlice>,
+    },
+    Connect {
+        seq: u64,
+        value: Arc<ConnectSlice>,
+    },
+    Sound {
+        seq: u64,
+        value: Arc<SoundSlice>,
+    },
+    System {
+        seq: u64,
+        value: Arc<SystemSlice>,
+    },
+    Frame {
+        instance: String,
+        seq: u64,
+        frame: Arc<WidgetFrame>,
+    },
+    Answer {
+        id: u64,
+        result: Result<QueryResult, CoreError>,
+    },
     Notice(Notice),
     Request(UiRequest),
 }
@@ -157,9 +227,14 @@ pub(crate) fn encode<T: Serialize>(message: &T) -> Result<Vec<u8>, String> {
 
 pub(crate) fn decode<T: DeserializeOwned>(message: &[u8]) -> Result<T, String> {
     check_len(message.len())?;
-    let mut deserializer = rmp_serde::Deserializer::from_read_ref(message);
+    let mut deserializer = rmp_serde::Deserializer::new(Cursor::new(message));
     deserializer.set_max_depth(MAX_DEPTH);
-    T::deserialize(&mut deserializer).map_err(|error| error.to_string())
+    let decoded = T::deserialize(&mut deserializer).map_err(|error| error.to_string())?;
+    // One byte can be a whole message. With more behind it, it was none.
+    if deserializer.position() != message.len() as u64 {
+        return Err("there is more behind the message".to_owned());
+    }
+    Ok(decoded)
 }
 
 /// Writes a message and logs only what kind it was and how long it was. Never a message or an intent as `Debug`,

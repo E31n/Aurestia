@@ -22,12 +22,7 @@ use crate::support::{
     sample_notice, sample_request, sample_slices,
 };
 
-fn check_like_the_engine(
-    screen: Arc<dyn EngineApi>,
-    fake: &FakeEngine,
-    rt: &FakeRuntime,
-    mut pump: impl FnMut(),
-) {
+fn check_like_the_engine(screen: Arc<dyn EngineApi>, fake: &FakeEngine, rt: &FakeRuntime, mut pump: impl FnMut()) {
     let intents = vec![
         Intent::Playback(PlaybackIntent::Play),
         Intent::Playback(PlaybackIntent::Pause),
@@ -141,7 +136,10 @@ fn only_the_newest_value_matters() {
         });
     }
     harness.run();
-    assert!(harness.take_down().is_empty(), "a second message crosses before the first is taken");
+    assert!(
+        harness.take_down().is_empty(),
+        "a second message crosses before the first is taken"
+    );
 
     harness.deliver_to_screen(&first);
     let acks = harness.take_up();
@@ -187,6 +185,17 @@ fn only_watched_frames_cross() {
     fake.set_frame("other", sample_frame(3, 30.0));
     harness.pump();
     assert!(harness.take_down().is_empty(), "an unwatched frame crossed later");
+
+    // The tile goes. One more frame finds nobody, then none crosses until somebody looks again.
+    drop(watched);
+    fake.set_frame("watched", sample_frame(4, 40.0));
+    harness.pump();
+    fake.set_frame("watched", sample_frame(5, 50.0));
+    harness.run();
+    assert!(harness.take_down().is_empty(), "nobody looks at this tile any more");
+    let again = harness.screen.frame("watched");
+    harness.pump();
+    assert_eq!(&**again.borrow(), &sample_frame(5, 50.0));
 }
 
 #[test]
@@ -207,7 +216,10 @@ fn dropped_query_is_cancelled() {
     assert_eq!(up.len(), 1);
     harness.deliver_to_engine(&up);
     harness.run();
-    assert!(watching.dropped.load(Ordering::SeqCst), "the engine's query future was not dropped");
+    assert!(
+        watching.dropped.load(Ordering::SeqCst),
+        "the engine's query future was not dropped"
+    );
 }
 
 #[test]
@@ -283,7 +295,9 @@ fn nonsense_is_refused() {
 
     tracing::subscriber::with_default(counter, || {
         let harness = Harness::new(fake.clone(), rt.clone());
-        harness.screen.dispatch(Intent::Playback(PlaybackIntent::SetVolume { value: 0.5 }));
+        harness
+            .screen
+            .dispatch(Intent::Playback(PlaybackIntent::SetVolume { value: 0.5 }));
         harness.screen.dispatch(Intent::Home(HomeIntent::ImportPack {
             file: FileInput::Bytes(vec![0, 1, 2, 3]),
         }));
@@ -333,7 +347,11 @@ fn nonsense_is_refused() {
             }
         }
 
-        assert_eq!(errors.load(Ordering::Relaxed), TOTAL, "every nonsense message must be logged as an error");
+        assert_eq!(
+            errors.load(Ordering::Relaxed),
+            TOTAL,
+            "every nonsense message must be logged as an error"
+        );
         assert_eq!(events.load(Ordering::Relaxed), TOTAL);
     });
 }

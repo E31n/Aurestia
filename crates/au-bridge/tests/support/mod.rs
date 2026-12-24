@@ -18,7 +18,9 @@ use au_contracts::widget::WidgetFrame;
 use au_testkit::{FakeEngine, FakeRuntime};
 use tokio::sync::watch;
 
-pub(crate) use self::samples::{SampleSlices, sample_config, sample_frame, sample_notice, sample_request, sample_slices};
+pub(crate) use self::samples::{
+    SampleSlices, sample_config, sample_frame, sample_notice, sample_request, sample_slices,
+};
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -221,12 +223,7 @@ pub(crate) struct Capture {
 
 pub(crate) fn capture() -> (Capture, Arc<Mutex<Vec<String>>>) {
     let logs = Arc::new(Mutex::new(Vec::new()));
-    (
-        Capture {
-            logs: logs.clone(),
-        },
-        logs,
-    )
+    (Capture { logs: logs.clone() }, logs)
 }
 
 struct Fields(String);

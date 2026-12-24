@@ -1,4 +1,3 @@
-use std::collections::btree_map::Entry;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -23,8 +22,14 @@ pub struct EngineSide {
     outbox: Arc<Outbox>,
     tasks: Mutex<Vec<TaskHandle>>,
     slice_acks: [Arc<AckFlow>; SliceKind::COUNT],
-    frames: Mutex<BTreeMap<String, Arc<AckFlow>>>,
+    frames: Mutex<BTreeMap<String, WatchedFrame>>,
     queries: Arc<Mutex<BTreeMap<u64, QueryEntry>>>,
+}
+
+/// Dropping it ends its task, and with it the interest in the tile.
+struct WatchedFrame {
+    ack: Arc<AckFlow>,
+    _task: TaskHandle,
 }
 
 struct QueryEntry {
@@ -154,6 +159,10 @@ impl EngineSide {
             Up::SliceAck { slice, seq } => self.slice_acks[slice.index()].ack(seq),
             Up::FrameAck { instance, seq } => self.ack_frame(&instance, seq),
             Up::WatchFrame { instance } => self.watch_frame(instance),
+            Up::LeaveFrame { instance } => {
+                let left = lock(&self.frames).remove(&instance);
+                drop(left);
+            }
             Up::MoreSeek => {
                 let numbers = take_seek_block(self.engine.as_ref());
                 protocol::send(&self.outbox, &Down::Seek { numbers }, "seek");
@@ -212,7 +221,7 @@ impl EngineSide {
     fn ack_frame(&self, instance: &str, seq: u64) {
         let ack = {
             let frames = lock(&self.frames);
-            frames.get(instance).cloned()
+            frames.get(instance).map(|frame| frame.ack.clone())
         };
         if let Some(ack) = ack {
             ack.ack(seq);
@@ -220,32 +229,21 @@ impl EngineSide {
     }
 
     fn watch_frame(&self, instance: String) {
-        let ack = {
-            let mut frames = lock(&self.frames);
-            match frames.entry(instance.clone()) {
-                Entry::Occupied(_) => return,
-                Entry::Vacant(entry) => {
-                    let ack = AckFlow::new();
-                    entry.insert(ack.clone());
-                    ack
-                }
-            }
-        };
+        if lock(&self.frames).contains_key(&instance) {
+            return;
+        }
+        let ack = AckFlow::new();
         let receiver = self.engine.frame(&instance);
-        let outbox = self.outbox.clone();
-        let task: BoxFut<'static, ()> = Box::pin(forward(
-            receiver,
-            ack,
-            outbox,
-            "frame",
-            move |seq, frame| Down::Frame {
-                instance: instance.clone(),
-                seq,
-                frame,
-            },
-        ));
-        let handle = self.rt.spawn("au-bridge-frame", task);
-        lock(&self.tasks).push(handle);
+        let name = instance.clone();
+        let build = move |seq, frame| Down::Frame {
+            instance: name.clone(),
+            seq,
+            frame,
+        };
+        let task: BoxFut<'static, ()> = Box::pin(forward(receiver, ack.clone(), self.outbox.clone(), "frame", build));
+        let _task = self.rt.spawn("au-bridge-frame", task);
+        let twice = lock(&self.frames).insert(instance, WatchedFrame { ack, _task });
+        drop(twice);
     }
 }
 
@@ -282,10 +280,7 @@ async fn forward<T, F>(
     }
 }
 
-async fn next_value<T: PartialEq>(
-    receiver: &mut watch::Receiver<Arc<T>>,
-    sent: &Arc<T>,
-) -> Option<Arc<T>> {
+async fn next_value<T: PartialEq>(receiver: &mut watch::Receiver<Arc<T>>, sent: &Arc<T>) -> Option<Arc<T>> {
     loop {
         match receiver.has_changed() {
             Ok(false) => {
