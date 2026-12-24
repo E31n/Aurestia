@@ -146,9 +146,5 @@ fn required_gain(samples: &[f32], start: usize, channels: usize) -> f32 {
             peak = magnitude;
         }
     }
-    if peak <= CEILING {
-        1.0
-    } else {
-        CEILING / peak
-    }
+    if peak <= CEILING { 1.0 } else { CEILING / peak }
 }

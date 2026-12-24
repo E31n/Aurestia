@@ -87,7 +87,9 @@ pub(crate) struct VolumeStage {
 
 impl VolumeStage {
     pub(crate) fn new(dsp: &DspSettings) -> Self {
-        Self { ramp: Ramp::new(volume_target(dsp)) }
+        Self {
+            ramp: Ramp::new(volume_target(dsp)),
+        }
     }
 
     pub(crate) fn update(&mut self, dsp: &DspSettings, snap: bool, ramp_frames: u32) {
@@ -145,7 +147,11 @@ fn target_gain(mode: GainMode, preamp_db: f32, tags: ReplayGain, same_album: boo
     };
     let preamp = if preamp_db.is_finite() { preamp_db } else { 0.0 };
     let total_db = (db + preamp).clamp(-120.0, 120.0);
-    let mut linear = if total_db == 0.0 { 1.0 } else { 10.0_f32.powf(total_db / 20.0) };
+    let mut linear = if total_db == 0.0 {
+        1.0
+    } else {
+        10.0_f32.powf(total_db / 20.0)
+    };
     if let Some(peak) = peak.filter(|peak| peak.is_finite() && *peak > 0.0) {
         let allowed = CEILING / peak;
         if allowed < linear {

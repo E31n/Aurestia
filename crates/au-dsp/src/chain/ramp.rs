@@ -10,7 +10,12 @@ pub(crate) struct Ramp {
 
 impl Ramp {
     pub(crate) fn new(value: f32) -> Self {
-        Self { current: value, target: value, step: 0.0, remaining: 0 }
+        Self {
+            current: value,
+            target: value,
+            step: 0.0,
+            remaining: 0,
+        }
     }
 
     pub(crate) fn set_target(&mut self, target: f32, frames: u32, snap: bool) {

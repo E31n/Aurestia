@@ -19,7 +19,8 @@ impl BalanceStage {
 
     pub(crate) fn update(&mut self, dsp: &DspSettings, snap: bool, ramp_frames: u32) {
         self.balance.set_target(balance_target(dsp.balance), ramp_frames, snap);
-        self.mono.set_target(if dsp.mono { 1.0 } else { 0.0 }, ramp_frames, snap);
+        self.mono
+            .set_target(if dsp.mono { 1.0 } else { 0.0 }, ramp_frames, snap);
     }
 
     pub(crate) fn reset(&mut self) {

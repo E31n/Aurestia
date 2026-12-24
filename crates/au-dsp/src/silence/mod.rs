@@ -30,7 +30,10 @@ impl LengthNode for SilenceGate {
         let frames = (input.len() / self.channels).min(output.len() / self.channels);
         let samples = frames * self.channels;
         output[..samples].copy_from_slice(&input[..samples]);
-        Moved { used: frames, made: frames }
+        Moved {
+            used: frames,
+            made: frames,
+        }
     }
 
     fn finish(&mut self, _output: &mut [f32]) -> usize {

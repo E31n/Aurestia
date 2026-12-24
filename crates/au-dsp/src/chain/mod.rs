@@ -99,14 +99,30 @@ impl Chain {
     }
 
     pub fn process(&mut self, block: Block<'_>) {
-        let Block { samples, channels, sample_rate } = block;
+        let Block {
+            samples,
+            channels,
+            sample_rate,
+        } = block;
         if channels == 0 || samples.is_empty() {
             return;
         }
         self.gain.process(&mut *samples, channels);
-        self.eq.process(Block { samples: &mut *samples, channels, sample_rate });
-        self.xfade.process(Block { samples: &mut *samples, channels, sample_rate });
-        self.ambient.process(Block { samples: &mut *samples, channels, sample_rate });
+        self.eq.process(Block {
+            samples: &mut *samples,
+            channels,
+            sample_rate,
+        });
+        self.xfade.process(Block {
+            samples: &mut *samples,
+            channels,
+            sample_rate,
+        });
+        self.ambient.process(Block {
+            samples: &mut *samples,
+            channels,
+            sample_rate,
+        });
         self.balance.process(&mut *samples, channels);
         self.volume.process(&mut *samples, channels);
         self.limiter.process(&mut *samples, channels);
