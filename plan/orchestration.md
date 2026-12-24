@@ -8,7 +8,7 @@ tri hands out locks on file paths, stored on the `tri/state` branch of `origin`.
 - All four develop, fix, review and approve. Work is shared out by what an agent is good at and what it already has on its plate, so nobody only writes or only reviews.
 - One of them also **coordinates**: it claims, starts agents, merges, keeps the records and talks to the owner. It builds as well, and its opinion counts no more than the others'.
 - Never swap a model, lower an effort or speak for another agent. Changes to the file need the owner's yes.
-- An agent is missing or out of quota: tell the owner at once. The others go on with cards that are ready. Nothing is approved or merged until the missing one has reviewed it.
+- An agent is missing or out of quota: tell the owner at once. The others go on with cards that are ready. Nothing is approved or merged until the missing one has reviewed it, unless the owner names another one for its seat. That one works in a thread of its own and signs with its own name, and the missing one looks over what was merged as soon as it is back.
 - Reports, discussions and approvals of single agents stay in `.tri/.local/` on the coordinator's machine (git-ignored). They never go into commits, pull requests or documents.
 
 ## From card to `develop`
