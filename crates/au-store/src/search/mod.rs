@@ -114,15 +114,10 @@ impl SearchRepo {
                     .await?;
                 candidates.extend(fallback);
             }
-            let scored = merge_candidates(candidates);
-            let track_ids: Vec<TrackId> = scored.iter().take(limit).map(|candidate| candidate.id).collect();
-            let derive: Vec<Candidate> = scored.iter().take(cap).copied().collect();
-            drop(scored);
-            let query_for_db = query;
-            let hits = db
-                .read(move |conn| build_hits(conn, &query_for_db, &track_ids, &derive, &fts_lyrics, limit))
-                .await?;
-            Ok(hits)
+            let mut best = merge_candidates(candidates);
+            best.truncate(cap);
+            db.read(move |conn| build_hits(conn, &query, &best, &fts_lyrics, limit))
+                .await
         })
     }
 

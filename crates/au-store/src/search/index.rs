@@ -83,7 +83,7 @@ fn read_raw(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawEntry> {
 
 pub(super) fn load_entries_after(conn: &Connection, after: i64, limit: usize) -> rusqlite::Result<Vec<Entry>> {
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
-    let sql = format!("{ENTRY_SELECT} WHERE t.hidden = 0 AND t.id > ?1 ORDER BY t.id LIMIT ?2");
+    let sql = format!("{ENTRY_SELECT} WHERE +t.hidden = 0 AND t.id > ?1 ORDER BY t.id LIMIT ?2");
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(params![after, limit], read_raw)?;
     let mut entries = Vec::new();
@@ -98,7 +98,7 @@ pub(super) fn load_entries_by_ids(conn: &Connection, ids: &[i64]) -> rusqlite::R
         return Ok(Vec::new());
     }
     let sql = format!(
-        "{ENTRY_SELECT} WHERE t.hidden = 0 AND t.id IN ({})",
+        "{ENTRY_SELECT} WHERE +t.hidden = 0 AND t.id IN ({})",
         placeholders(ids.len())
     );
     let mut stmt = conn.prepare(&sql)?;

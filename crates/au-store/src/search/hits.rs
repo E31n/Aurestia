@@ -4,144 +4,144 @@ use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
 use au_contracts::engine::{LyricHit, SearchHits};
-use au_contracts::ids::{AlbumId, ArtistId, PlaylistId, TrackId};
+use au_contracts::ids::TrackId;
 use au_contracts::model::Track;
 use nucleo_matcher::{Config, Matcher};
 use rusqlite::{Connection, params_from_iter};
 
-use super::entities::{
-    read_album_labels, read_albums, read_artist_labels, read_artists, read_playlist_labels, read_playlists,
-    read_relations,
-};
+use super::entities::{read_album_names, read_artist_names, read_links, read_playlist_names};
 use super::index::Candidate;
 use super::lyrics::{best_lyric_line, parse_lyric_lines};
 use super::query::{Query, score_text};
-use super::read::{as_u32, placeholders, read_tracks};
+use super::read::{as_u32, placeholders};
+use crate::library::{load_albums, load_artists, load_tracks};
+use crate::playlists::load_playlists;
 
+/// The answer from the `best` songs, best first, and from the songs whose lyrics have the words. Albums and artists are
+/// those of the best songs, so they are found by the same words.
 pub(super) fn build_hits(
     conn: &Connection,
     query: &Query,
-    track_ids: &[TrackId],
-    derive: &[Candidate],
+    best: &[Candidate],
     lyric_ids: &[TrackId],
     limit: usize,
 ) -> rusqlite::Result<SearchHits> {
     let mut matcher = Matcher::new(Config::DEFAULT);
-    let plans = lyric_plans(conn, query, lyric_ids, limit, &mut matcher)?;
-
-    let mut all_ids: Vec<TrackId> = track_ids.to_vec();
-    for plan in &plans {
-        if !all_ids.contains(&plan.track_id) {
-            all_ids.push(plan.track_id);
-        }
-    }
-    let tracks = read_tracks(conn, &all_ids)?;
-    let track_map: HashMap<i64, Track> = tracks.into_iter().map(|track| (track.id.0, track)).collect();
     let mut hits = SearchHits::default();
-    for id in track_ids {
-        if let Some(track) = track_map.get(&id.0) {
-            hits.tracks.push(track.clone());
-        }
-    }
-    for plan in plans {
-        if let Some(track) = track_map.get(&plan.track_id.0) {
-            hits.lyrics.push(LyricHit {
-                track: track.clone(),
+
+    let ids: Vec<i64> = best.iter().map(|candidate| candidate.id.0).collect();
+    let links = read_links(conn, &ids)?;
+    // A song may have been hidden since the list in memory was filled.
+    let shown: Vec<i64> = ids
+        .into_iter()
+        .filter(|id| links.albums.contains_key(id))
+        .take(limit)
+        .collect();
+    let lines = lyric_plans(conn, query, lyric_ids, limit, &mut matcher)?;
+    let wanted: Vec<i64> = shown
+        .iter()
+        .copied()
+        .chain(lines.iter().map(|line| line.track_id.0))
+        .collect();
+    let tracks: HashMap<i64, Track> = load_tracks(conn, &wanted)?
+        .into_iter()
+        .map(|track| (track.id.0, track))
+        .collect();
+    hits.tracks = shown.iter().filter_map(|id| tracks.get(id).cloned()).collect();
+    hits.lyrics = lines
+        .into_iter()
+        .filter_map(|plan| {
+            Some(LyricHit {
+                track: tracks.get(&plan.track_id.0)?.clone(),
                 line: plan.line,
                 start_ms: plan.start_ms,
-            });
-        }
-    }
-
-    if !derive.is_empty() {
-        let derive_ids: Vec<TrackId> = derive.iter().map(|candidate| candidate.id).collect();
-        let (album_links, artist_links) = read_relations(conn, &derive_ids)?;
-        let popularity: HashMap<i64, (u32, bool)> = derive
-            .iter()
-            .map(|candidate| (candidate.id.0, (candidate.play_count, candidate.liked)))
-            .collect();
-
-        let mut album_pop: HashMap<i64, (u32, bool)> = HashMap::new();
-        for &(track_id, album_id) in &album_links {
-            let (play, liked) = popularity.get(&track_id).copied().unwrap_or((0, false));
-            let entry = album_pop.entry(album_id).or_insert((0, false));
-            entry.0 = entry.0.saturating_add(play);
-            entry.1 |= liked;
-        }
-        let mut album_candidates: Vec<ScoredLabel> = Vec::new();
-        if !album_pop.is_empty() {
-            let album_ids: Vec<i64> = album_pop.keys().copied().collect();
-            for (id, title, artist_name) in read_album_labels(conn, &album_ids)? {
-                if let Some(score) = score_text(query, &title, &artist_name, &mut matcher) {
-                    let (play_count, liked) = album_pop.get(&id).copied().unwrap_or((0, false));
-                    album_candidates.push(ScoredLabel {
-                        id,
-                        score,
-                        play_count,
-                        liked,
-                        tie: 0,
-                    });
-                }
-            }
-        }
-        sort_labels(&mut album_candidates);
-        album_candidates.truncate(limit);
-        let selected: Vec<AlbumId> = album_candidates.iter().map(|candidate| AlbumId(candidate.id)).collect();
-        hits.albums = read_albums(conn, &selected)?;
-
-        let mut artist_pop: HashMap<i64, (u32, bool)> = HashMap::new();
-        for &(track_id, artist_id) in &artist_links {
-            let (play, liked) = popularity.get(&track_id).copied().unwrap_or((0, false));
-            let entry = artist_pop.entry(artist_id).or_insert((0, false));
-            entry.0 = entry.0.saturating_add(play);
-            entry.1 |= liked;
-        }
-        let mut artist_candidates: Vec<ScoredLabel> = Vec::new();
-        if !artist_pop.is_empty() {
-            let artist_ids: Vec<i64> = artist_pop.keys().copied().collect();
-            for (id, name) in read_artist_labels(conn, &artist_ids)? {
-                if let Some(score) = score_text(query, &name, "", &mut matcher) {
-                    let (play_count, liked) = artist_pop.get(&id).copied().unwrap_or((0, false));
-                    artist_candidates.push(ScoredLabel {
-                        id,
-                        score,
-                        play_count,
-                        liked,
-                        tie: 0,
-                    });
-                }
-            }
-        }
-        sort_labels(&mut artist_candidates);
-        artist_candidates.truncate(limit);
-        let selected: Vec<ArtistId> = artist_candidates
-            .iter()
-            .map(|candidate| ArtistId(candidate.id))
-            .collect();
-        hits.artists = read_artists(conn, &selected)?;
-    }
-
-    let mut playlist_candidates: Vec<ScoredLabel> = Vec::new();
-    for (id, name, updated_at) in read_playlist_labels(conn)? {
-        if let Some(score) = score_text(query, &name, "", &mut matcher) {
-            playlist_candidates.push(ScoredLabel {
-                id,
-                score,
-                play_count: 0,
-                liked: false,
-                tie: updated_at,
-            });
-        }
-    }
-    sort_labels(&mut playlist_candidates);
-    playlist_candidates.truncate(limit);
-    let selected: Vec<PlaylistId> = playlist_candidates
-        .iter()
-        .map(|candidate| PlaylistId(candidate.id))
+            })
+        })
         .collect();
-    hits.playlists = read_playlists(conn, &selected)?;
+
+    let mut albums: HashMap<i64, Popularity> = HashMap::new();
+    let mut artists: HashMap<i64, Popularity> = HashMap::new();
+    let by_id: HashMap<i64, &Candidate> = best.iter().map(|candidate| (candidate.id.0, candidate)).collect();
+    for (track, album) in &links.albums {
+        if let (Some(album), Some(song)) = (album, by_id.get(track)) {
+            albums.entry(*album).or_default().add(song);
+        }
+    }
+    for (track, artist) in &links.artists {
+        if let Some(song) = by_id.get(track).filter(|_| links.albums.contains_key(track)) {
+            artists.entry(*artist).or_default().add(song);
+        }
+    }
+
+    let mut found = Vec::new();
+    for (id, title, artist) in read_album_names(conn, &albums.keys().copied().collect::<Vec<_>>())? {
+        if let Some(score) = score_text(query, &title, &artist, &mut matcher) {
+            let popularity = albums.get(&id).copied().unwrap_or_default();
+            found.push(Named {
+                score,
+                popularity,
+                changed_at: 0,
+                id,
+            });
+        }
+    }
+    hits.albums = load_albums(conn, &best_of(found, limit))?;
+
+    let mut found = Vec::new();
+    for (id, name) in read_artist_names(conn, &artists.keys().copied().collect::<Vec<_>>())? {
+        if let Some(score) = score_text(query, &name, "", &mut matcher) {
+            let popularity = artists.get(&id).copied().unwrap_or_default();
+            found.push(Named {
+                score,
+                popularity,
+                changed_at: 0,
+                id,
+            });
+        }
+    }
+    hits.artists = load_artists(conn, &best_of(found, limit))?;
+
+    let mut found = Vec::new();
+    for (id, name, changed_at) in read_playlist_names(conn)? {
+        if let Some(score) = score_text(query, &name, "", &mut matcher) {
+            found.push(Named {
+                score,
+                popularity: Popularity::default(),
+                changed_at,
+                id,
+            });
+        }
+    }
+    hits.playlists = load_playlists(conn, &best_of(found, limit))?;
 
     Ok(hits)
+}
+
+/// How much the found songs of an album or artist are heard.
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Popularity {
+    plays: u32,
+    liked: bool,
+}
+
+impl Popularity {
+    fn add(&mut self, song: &Candidate) {
+        self.plays = self.plays.saturating_add(song.play_count);
+        self.liked |= song.liked;
+    }
+}
+
+/// An album, artist or playlist whose name fits.
+struct Named {
+    score: u32,
+    popularity: Popularity,
+    changed_at: i64,
+    id: i64,
+}
+
+fn best_of(mut found: Vec<Named>, limit: usize) -> Vec<i64> {
+    found.sort_by_key(|named| (Reverse((named.score, named.popularity, named.changed_at)), named.id));
+    found.iter().take(limit).map(|named| named.id).collect()
 }
 
 struct LyricPlan {
@@ -165,7 +165,7 @@ fn lyric_plans(
     let sql = format!(
         "SELECT l.track_id, l.body, COALESCE(ts.play_count, 0), COALESCE(ts.liked, 0) \
          FROM lyrics l JOIN tracks t ON t.id = l.track_id LEFT JOIN track_state ts ON ts.track_id = l.track_id \
-         WHERE t.hidden = 0 AND l.track_id IN ({marks}) \
+         WHERE +t.hidden = 0 AND l.track_id IN ({marks}) \
          ORDER BY l.track_id, l.chosen DESC, l.fetched_at DESC"
     );
     let mut stmt = conn.prepare(&sql)?;
@@ -198,24 +198,4 @@ fn lyric_plans(
     plans.sort_by_key(|plan| Reverse(plan.rank));
     plans.truncate(limit);
     Ok(plans)
-}
-
-#[derive(Clone, Copy)]
-struct ScoredLabel {
-    id: i64,
-    score: u32,
-    play_count: u32,
-    liked: bool,
-    tie: i64,
-}
-
-fn sort_labels(labels: &mut [ScoredLabel]) {
-    labels.sort_by(|a, b| {
-        b.score
-            .cmp(&a.score)
-            .then_with(|| b.play_count.cmp(&a.play_count))
-            .then_with(|| b.liked.cmp(&a.liked))
-            .then_with(|| b.tie.cmp(&a.tie))
-            .then_with(|| a.id.cmp(&b.id))
-    });
 }
