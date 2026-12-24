@@ -39,12 +39,14 @@ pub fn match_key(t: &Track) -> MatchKey;              // for other devices
 - `wide_and_narrow_text`: "ＡＢＣ" equals "ABC", half-width kana equals full-width.
 - `title_that_is_only_a_qualifier`: a song called "Live" or "(Remix)" keeps its title.
 - `a_key_has_no_hash`: "Song #1" and "C#" differ from "Song 2" and "C", but no key contains `#`; the store marks split songs with it.
+- `unlabelled_discs_stay_apart`: "Track 01" without an artist, or with a stand-in like "Unknown Artist", "[Unknown Artist]" or "<unknown>", in two folders gives two keys. FLAC and MP3 of it in one folder give the same.
 - `featured_artist_moves_to_artists`: "A feat. B" and artists ["A", "B"] give the same key.
 
 ## Build
 
 - Unicode NFKC, case folding, remove diacritics and punctuation, collapse spaces.
 - Track key = base title + sorted qualifiers + first artist. Duration is compared by the store, not hashed.
+- Without an artist the item's folder takes its place, and the item itself where a source has no folders. Else the first tracks of two unlabelled discs would be one song.
 - Never drop a bracket you do not recognise: it becomes `Version(text)`, which keeps tracks apart. A wrong split is a small annoyance, a wrong merge loses a song.
 - `reading` is empty without `readings`. The engine passes in what LYR-04 provides.
 

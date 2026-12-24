@@ -26,7 +26,7 @@ requirements = ["R-LIB-03", "R-LIB-04", "R-LIB-05"]
 - `same_song_from_two_sources_is_one_track`: a local FLAC and a server MP3 with equal keys and 1 s difference give one track with two versions, FLAC first.
 - `different_length_stays_apart`: equal keys, 9 s difference, two tracks.
 - `deluxe_and_original_both_complete`: 10 shared recordings on two albums give 10 tracks, and both album pages list all of theirs, each with the numbers of that album.
-- `every_case_of_songs_py`: the cases of `plan/tools/songs.py` give the same result here: a song twice on one album in every order of three sources, no numbers, two formats, renamed, new tags, split, joined, expired and back, downloaded before online, found by its album.
+- `every_case_of_songs_py`: the cases of `plan/tools/songs.py` give the same result here: a song twice on one album in every order of three sources, no numbers, two formats, renamed, new tags in one source after the other, split, joined, expired and back, downloaded before online, found by its album. Random lives as in `life` there leave nothing the user did on a track without files.
 - `join_and_split`: joining keeps likes, ratings, plays, bookmarks and playlists of both; finished downloads stay, and of several waiting ones only the best version's goes on.
 - `disabled_source_hides_and_returns`: disabling hides its tracks from every list and count; enabling brings likes back.
 - `next_source_speaks_for_itself`: a song is on the deluxe edition at source A and on the original at source B. Switching A off shows B's title, album, artists, genres, cover, year and gain, and only those are found by the search; switching it on brings A's back. No rescan. A downloaded version of A does not count while A is off.
