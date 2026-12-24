@@ -27,7 +27,8 @@ On a real phone with the screen off:
 
 ## Build
 
-- UniFFI 0.33 with a foreign trait for `AudioBackend`; `cargo-ndk` with NDK 28 (16 KB pages).
+- Compare two ways to bring the contract to Kotlin, each with a page of 500 tracks and with one playback slice: typed UniFFI bindings from mirrored types, or JSON text through a handful of functions with Kotlin classes generated from the contract. From the UniFFI 0.33 manual: no tuples, fixed arrays, `BTreeMap` or `Arc` around a record, and a record cannot contain itself.
+- UniFFI 0.33 with a foreign trait for the audio adapter, events pushed from Kotlin; `cargo-ndk` with NDK 28 (16 KB pages).
 - Audio focus, becoming-noisy, and a phone call for both variants.
 - If no phone is connected, use the emulator for function and leave the battery rows empty for the owner. Say so in the report.
 

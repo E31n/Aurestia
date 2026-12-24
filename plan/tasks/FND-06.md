@@ -29,7 +29,7 @@ requirements = ["R-Q-01"]
 ## Build
 
 - Version catalog `gradle/libs.versions.toml` holds every version from `dependencies.md`. No version anywhere else.
-- `applicationId = "dev.aurestia.aurestia"` (proposal, see risks), `minSdk 26`, `compileSdk 36`, Kotlin DSL, configuration cache on.
+- `applicationId = "dev.aurestia.aurestia"` (proposal, see risks), `minSdk 26`, `compileSdk` 37.1 (Compose 1.13.1 demands it; install it with `sdkmanager "platforms;android-37.1"`), Kotlin DSL, configuration cache on.
 - Build output goes to `AU_ANDROID_BUILD` when set, so worktrees do not fill the disk.
 - Portrait and landscape, edge to edge, Material 3 as the base.
 

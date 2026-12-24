@@ -118,5 +118,5 @@ tri claim --kind feature --id F-AUD --owner <you> --env <machine>
 
 - Free on 2026-12-24 after a clean-up: C: 9 GB, **D: 38 GB**, E: 8 GB. Everything Aurestia builds goes to one target directory on D, next to the checkout (`../au-target`). FND-02 records its real size.
 - Cargo, Gradle and Bun caches live on C: by default. `tools/enter.ps1` warns below 5 GB and prints the variables to move them (`CARGO_HOME`, `GRADLE_USER_HOME`).
-- After every merge: `df -h /c /d /e`, then `cargo sweep --maxsize 6GB` on the shared target directory.
+- After every merge: `df -h /c /d /e`, then `cargo sweep --maxsize 15GB` on the shared target directory (one debug build of the UI alone is 3 GB; a smaller limit would build everything again and again).
 - Windows, browser and Android builds run here. Linux, macOS and release builds run in GitHub Actions, started by hand ([quality](quality.md#checks-before-a-merge)).

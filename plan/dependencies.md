@@ -1,12 +1,13 @@
 # Dependencies
 
-FND-02 adds all of these at once, so later tasks never touch `Cargo.toml` or `Cargo.lock`. Versions and licences were read from crates.io and Google Maven on 2026-12-24. Pin exactly what is listed; upgrades are `DEP-` tasks.
+FND-02 adds all of these at once, except where a spike still picks one of two, so later tasks never touch `Cargo.toml` or `Cargo.lock`. Versions and licences were read from crates.io and Google Maven on 2026-12-24. Pin exactly what is listed; upgrades are `DEP-` tasks.
 
 ## Rust
 
 | Crate | Version | Licence | For |
 |---|---|---|---|
-| `gpui-kit` | =1.1.0 (brings GPUI 0.3.0) | Apache-2.0 | UI |
+| `gpui-kit` | =1.1.0 (brings GPUI 0.3.0, needs Rust 1.100) | Apache-2.0 | UI |
+| `gpui_renderer_wgpu` | =0.3.0, feature `test-support` | Apache-2.0 | Tests only: pictures without a window |
 | `symphonia` | 0.6.1, features `aac aiff alac flac isomp4 mkv mp3 ogg pcm vorbis wav` | MPL-2.0 | Decoding |
 | `opus-pure` 0.2.7 or `opus-decoder` 0.1.1 | SPK-04 picks one | BSD-3-Clause / MIT+Apache-2.0 | Opus |
 | `cpal` | 0.18.2 | Apache-2.0 | Audio output |
@@ -23,6 +24,8 @@ FND-02 adds all of these at once, so later tasks never touch `Cargo.toml` or `Ca
 | `reqwest` | 0.13.5, rustls | MIT/Apache-2.0 | HTTP |
 | `tokio` | 1.55.0 | MIT | Runtime (native), `sync` everywhere |
 | `serde` 1, `serde_json` 1, `thiserror` 2, `tracing` 0.1, `bitflags` 2 | latest | MIT/Apache-2.0 | Basics |
+| `serde_bytes` 0.11.19, `serde_path_to_error` 0.1.20 | | MIT/Apache-2.0 | Bytes in messages; naming what is wrong in a document |
+| `rmp-serde` | 1.3.1 | MIT | Messages between page and worker |
 | `quick-xml` | 0.43.0 | MIT | TTML, DLNA |
 | `notify` | 9.0.1 | CC0-1.0 | Folder watching |
 | `image` | 0.25 | MIT/Apache-2.0 | Pictures |
@@ -67,4 +70,4 @@ Checked and refused: `symphonia-adapter-fdk-aac` (Fraunhofer licence, not GPL-co
 | Coil / Haze / JNA | 3.7.0 / 2.3.0 / 5.19.1 |
 | `cargo-ndk` | 4.1.2 |
 
-`compileSdk` 36, `minSdk` 26, NDK 28.2.13676358, Java 21 (Android Studio's own). All present on the owner's PC under `E:\Android` except `cargo-ndk`.
+`compileSdk` 37.1, `minSdk` 26, NDK 28.2.13676358, Java 21 (Android Studio's own). All present on the owner's PC under `E:\Android` except `cargo-ndk` and the 37.1 platform, which FND-06 installs.

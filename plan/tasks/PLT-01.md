@@ -32,7 +32,7 @@ Against a fake system layer:
 
 - `souvlaki` 0.9.3. Windows needs the window handle; Linux uses `use_zbus`.
 - SMTC wants a file or `http` cover; pass the cached file path.
-- MPRIS name `org.mpris.MediaPlayer2.aurestia`; support `TrackList` ids, loop and shuffle.
+- MPRIS name `org.mpris.MediaPlayer2.aurestia`. `souvlaki` 0.9.3 has no `TrackList` and always the same track id (read in its source); that is enough for all common panels. Loop and shuffle only if it passes them on.
 
 ## Verify
 
