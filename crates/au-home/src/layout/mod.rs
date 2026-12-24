@@ -72,7 +72,10 @@ fn blocks<'a>(tiles: impl Iterator<Item = &'a Tile>) -> Vec<Vec<&'a Tile>> {
         let mut merged: Vec<&'a Tile> = Vec::new();
         let mut kept: Vec<Vec<&'a Tile>> = Vec::new();
         for block in out {
-            let touching = loose && block.iter().any(|other| other.pin.is_none() && near(rect64(other), rect64(tile)));
+            let touching = loose
+                && block
+                    .iter()
+                    .any(|other| other.pin.is_none() && near(rect64(other), rect64(tile)));
             if touching {
                 merged.extend(block);
             } else {

@@ -31,8 +31,7 @@ fn signal_lobby() -> HomeDoc {
 }
 
 fn golden() -> Golden {
-    serde_json::from_str(include_str!("../../../plan/contracts/golden/layout.json"))
-        .expect("the golden layout reads")
+    serde_json::from_str(include_str!("../../../plan/contracts/golden/layout.json")).expect("the golden layout reads")
 }
 
 fn layout_for(doc: &HomeDoc, kind: LayoutKind) -> &Layout {
@@ -464,9 +463,19 @@ fn stretch_grows() {
     assert_close(loose_wide.h, 10.0 * unit, PIXEL_EPS, "loose keeps its height");
 
     let wider = solve(&layout, LayoutKind::Landscape, 3201.0, 1080.0);
-    assert_close(find(&wider, "both").w, both_wide.w + 1.0, PIXEL_EPS, "one more pixel wide");
+    assert_close(
+        find(&wider, "both").w,
+        both_wide.w + 1.0,
+        PIXEL_EPS,
+        "one more pixel wide",
+    );
     assert_close(find(&wider, "both").x, both_wide.x, PIXEL_EPS, "stretch x stays put");
-    assert_close(find(&wider, "loose").w, loose_wide.w, PIXEL_EPS, "loose width stays put");
+    assert_close(
+        find(&wider, "loose").w,
+        loose_wide.w,
+        PIXEL_EPS,
+        "loose width stays put",
+    );
 
     // Tall window: u = 8, extra_x = 0, extra_y = 630.
     let tall = solve(&layout, LayoutKind::Landscape, 1280.0, 1350.0);
@@ -488,9 +497,19 @@ fn stretch_grows() {
     assert_close(loose_tall.h, 10.0 * unit, PIXEL_EPS, "loose keeps its height");
 
     let taller = solve(&layout, LayoutKind::Landscape, 1280.0, 1351.0);
-    assert_close(find(&taller, "both").h, both_tall.h + 1.0, PIXEL_EPS, "one more pixel tall");
+    assert_close(
+        find(&taller, "both").h,
+        both_tall.h + 1.0,
+        PIXEL_EPS,
+        "one more pixel tall",
+    );
     assert_close(find(&taller, "both").y, both_tall.y, PIXEL_EPS, "stretch y stays put");
-    assert_close(find(&taller, "loose").h, loose_tall.h, PIXEL_EPS, "loose height stays put");
+    assert_close(
+        find(&taller, "loose").h,
+        loose_tall.h,
+        PIXEL_EPS,
+        "loose height stays put",
+    );
 }
 
 #[test]
