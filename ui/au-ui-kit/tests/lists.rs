@@ -736,7 +736,7 @@ fn grid_moves_and_opens_on_enter(cx: &mut TestAppContext) {
     frame(cx);
     assert_eq!(tile_selected(cx, 0), Some(false));
 
-    cx.update(|window, cx| window.click(("grid-tile", 0), cx));
+    cx.update(|window, cx| window.click(("grid-tile", 0usize), cx));
     frame(cx);
     assert_eq!(tile_selected(cx, 0), Some(true));
 
