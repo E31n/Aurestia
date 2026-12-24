@@ -20,7 +20,8 @@ pub struct EngineSide {
     engine: Arc<dyn EngineApi>,
     rt: Arc<dyn Runtime>,
     outbox: Arc<Outbox>,
-    tasks: Mutex<Vec<TaskHandle>>,
+    /// They end with this side.
+    _tasks: Vec<TaskHandle>,
     slice_acks: [Arc<AckFlow>; SliceKind::COUNT],
     frames: Mutex<BTreeMap<String, WatchedFrame>>,
     queries: Arc<Mutex<BTreeMap<u64, QueryEntry>>>,
@@ -135,7 +136,7 @@ impl EngineSide {
             engine,
             rt,
             outbox,
-            tasks: Mutex::new(tasks),
+            _tasks: tasks,
             slice_acks,
             frames: Mutex::new(BTreeMap::new()),
             queries: Arc::new(Mutex::new(BTreeMap::new())),

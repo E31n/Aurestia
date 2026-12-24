@@ -325,7 +325,8 @@ fn nonsense_is_refused() {
         let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
         for index in 0..TOTAL {
             let message = if index.is_multiple_of(2) {
-                let len = (rng.next() % 65) as usize;
+                // One byte alone can be a whole message.
+                let len = 2 + (rng.next() % 64) as usize;
                 let mut bytes = Vec::with_capacity(len);
                 for _ in 0..len {
                     bytes.push(rng.next() as u8);
