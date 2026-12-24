@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "features": {},
+  "tasks": {
+    "FND-01": {
+      "id": "FND-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_5N3clsufCn_MJvVz6QdEgT5d",
+      "runId": "run_f26471ce3e6d548b",
+      "resources": [
+        "tools/enter.ps1",
+        "tools/enter.sh",
+        "tools/README.md",
+        "tools/tests/",
+        "rust-toolchain.toml",
+        ".cargo/config.toml",
+        ".gitattributes",
+        ".editorconfig",
+        ".gitignore",
+        "rustfmt.toml",
+        "LICENSE",
+        "NOTICE.md",
+        "README.md"
+      ],
+      "claimedAt": "2026-12-24T08:39:40Z",
+      "updatedAt": "2026-12-24T08:39:40Z",
+      "featureId": "F-FND"
+    }
+  },
+  "events": [
+    {
+      "at": "2026-12-24T08:39:40Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "FND-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_f26471ce3e6d548b",
+      "resources": [
+        "tools/enter.ps1",
+        "tools/enter.sh",
+        "tools/README.md",
+        "tools/tests/",
+        "rust-toolchain.toml",
+        ".cargo/config.toml",
+        ".gitattributes",
+        ".editorconfig",
+        ".gitignore",
+        "rustfmt.toml",
+        "LICENSE",
+        "NOTICE.md",
+        "README.md"
+      ]
+    }
+  ]
+}
