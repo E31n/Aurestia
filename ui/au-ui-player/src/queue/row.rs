@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use au_contracts::engine::{Intent, QueueId, QueueIntent, QueueItem};
+use au_contracts::engine::{Intent, QueueIntent, QueueItem};
+use au_contracts::ids::QueueId;
 use au_ui_kit::controls::skeleton;
 use au_ui_kit::cover;
 use au_ui_kit::{Tokens, t};
@@ -88,13 +89,7 @@ impl QueueView {
         }
     }
 
-    fn item_row(
-        &self,
-        item: &Arc<QueueItem>,
-        current: bool,
-        tokens: &Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn item_row(&self, item: &Arc<QueueItem>, current: bool, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let viewed = self.viewed;
         let active = viewed == self.slice.active;
         let ordinal = item.ordinal;
@@ -169,10 +164,7 @@ impl QueueView {
                     .font_features(tabular())
                     .text_size(px(12.0))
                     .text_color(tokens.ink_muted)
-                    .child(text!(
-                        id = ("queue-duration", ordinal),
-                        format_time(item.duration_ms)
-                    )),
+                    .child(text!(id = ("queue-duration", ordinal), format_time(item.duration_ms))),
             );
         if active {
             let title = item.title.clone();
@@ -236,7 +228,7 @@ impl QueueView {
             None => slots.len(),
         };
         if insert_at != source {
-            slots.insert(insert_at, moved);
+            slots.insert(insert_at, Some(moved));
             let current_ordinal = self.slice.current.as_ref().map(|item| item.ordinal);
             let current_index = current_ordinal.and_then(|ordinal| {
                 slots
@@ -279,9 +271,9 @@ impl QueueView {
                 if items.is_empty() {
                     return;
                 }
-                let position =
-                    self.selected
-                        .and_then(|selected| items.iter().position(|(_, ordinal)| *ordinal == selected));
+                let position = self
+                    .selected
+                    .and_then(|selected| items.iter().position(|(_, ordinal)| *ordinal == selected));
                 let next = match (key, position) {
                     ("up", Some(pos)) if pos > 0 => items[pos - 1],
                     ("up", Some(pos)) => items[pos],
@@ -309,10 +301,10 @@ impl QueueView {
 
     fn jump_to(&self, ordinal: u32) {
         if self.viewed == self.slice.active {
-            self.ui
-                .engine
-                .dispatch(Intent::Queue(QueueIntent::JumpTo { queue: self.viewed, ordinal }));
+            self.ui.engine.dispatch(Intent::Queue(QueueIntent::JumpTo {
+                queue: self.viewed,
+                ordinal,
+            }));
         }
     }
 }
-

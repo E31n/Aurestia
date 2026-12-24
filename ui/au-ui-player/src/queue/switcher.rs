@@ -1,6 +1,7 @@
 //! The head of the queue panel: its name, the queues to look at, and the undo offer.
 
-use au_contracts::engine::{Intent, QueueId, QueueIntent};
+use au_contracts::engine::{Intent, QueueIntent};
+use au_contracts::ids::QueueId;
 use au_ui_kit::controls::{ButtonVariants, Selectable, Sizable, button};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::component::button::Button;
@@ -45,9 +46,18 @@ impl QueueView {
 
     pub(super) fn render_switcher(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let slice = &self.slice;
-        let mut row = h_flex().w_full().items_center().gap_2().px(px(16.0)).pb(px(8.0));
+        let mut panel = v_flex().w_full().gap_2().px(px(16.0)).pb(px(8.0));
+        let mut row = h_flex().w_full().flex_wrap().items_center().justify_end().gap_2();
         if slice.queues.len() >= 2 {
-            let mut tabs = h_flex().flex_1().min_w_0().flex_wrap().items_center().gap_2();
+            // Tabs can wrap independently of the actions in a narrow Now Playing panel.
+            let mut tabs = h_flex()
+                .id("queue-tabs")
+                .w_full()
+                .max_h(px(112.0))
+                .overflow_y_scroll()
+                .flex_wrap()
+                .items_center()
+                .gap_2();
             for summary in &slice.queues {
                 let key = summary.id.0.max(0) as usize;
                 let icon = IconName::from_name(&summary.icon).unwrap_or(IconName::Playlist);
@@ -110,9 +120,7 @@ impl QueueView {
                     .child(content);
                 tabs = tabs.child(div().id(("queue-tab", key)).test_support().flex().child(tab));
             }
-            row = row.child(tabs);
-        } else {
-            row = row.child(div().flex_1());
+            panel = panel.child(tabs);
         }
         if self.viewed != slice.active {
             let switch = button("queue-switch-button", t!("queue.switch"))
@@ -127,7 +135,7 @@ impl QueueView {
             .icon(IconName::Add)
             .on_click(cx.listener(|view, _: &ClickEvent, _, _| view.create_queue()));
         row = row.child(div().id("queue-new").test_support().flex().child(new_queue));
-        row.into_any_element()
+        panel.child(row).into_any_element()
     }
 
     pub(super) fn render_undo_bar(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {

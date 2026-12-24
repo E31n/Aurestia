@@ -3,7 +3,8 @@
 
 use std::time::Duration;
 
-use au_contracts::engine::{Intent, QueueId, QueueIntent, QueueSlice};
+use au_contracts::engine::{Intent, QueueIntent, QueueSlice};
+use au_contracts::ids::QueueId;
 use gpui_kit::Context;
 
 use super::{PendingClear, QueueView};
@@ -46,15 +47,28 @@ impl QueueView {
         cx.notify();
     }
 
+    // The engine may have published a change that the panel has not rendered yet.
+    pub(super) fn can_clear(&self, queue: QueueId, revision: u64) -> bool {
+        let slices = self.ui.engine.slices();
+        let latest = slices.queue.borrow();
+        latest.active == queue && latest.revision == revision && latest.count > 0
+    }
+
     fn clear_timeout(&mut self, queue: QueueId, cx: &mut Context<Self>) {
-        let Some(clear) = self.clear.as_mut() else {
+        let Some(clear) = self.clear.as_ref() else {
             return;
         };
         if clear.queue != queue || clear.fired {
             return;
         }
-        clear.fired = true;
-        self.ui.engine.dispatch(Intent::Queue(QueueIntent::Clear { queue }));
+        if self.can_clear(queue, clear.base_revision) {
+            if let Some(clear) = &mut self.clear {
+                clear.fired = true;
+            }
+            self.ui.engine.dispatch(Intent::Queue(QueueIntent::Clear { queue }));
+        } else {
+            self.clear = None;
+        }
         cx.notify();
     }
 

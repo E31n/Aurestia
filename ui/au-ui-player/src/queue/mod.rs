@@ -9,20 +9,23 @@ mod switcher;
 use std::ops::Range;
 use std::sync::{Arc, LazyLock};
 
-use au_contracts::engine::{Intent, Query, QueueId, QueueIntent, QueueItem, QueueSlice};
+use au_contracts::engine::{Intent, Query, QueueIntent, QueueItem, QueueSlice};
+use au_contracts::ids::QueueId;
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::empty_state;
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, FocusHandle, FontFeatures, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, Render, ScrollStrategy, Styled, Task, UniformListScrollHandle, Window, div, px,
+    KeyDownEvent, ParentElement, Render, ScrollStrategy, Styled, Task, UniformListScrollHandle, Window, div,
     uniform_list,
 };
 
 const ROW_HEIGHT: f32 = 44.0;
 
 pub fn register(reg: &mut Registry) {
-    reg.view(RouteKind::Queue, |_route, ui, _window, cx| QueueView::new(ui, cx).into());
+    reg.view(RouteKind::Queue, |_route, ui, _window, cx| {
+        QueueView::new(ui, cx).into()
+    });
 }
 
 /// The queue panel. It works as a page of its own and fills a side panel.
@@ -255,12 +258,16 @@ impl QueueView {
 
 impl Drop for QueueView {
     fn drop(&mut self) {
-        if let Some(PendingClear { queue, fired, task, .. }) = self.clear.take() {
+        if let Some(PendingClear {
+            queue,
+            fired,
+            task,
+            base_revision,
+        }) = self.clear.take()
+        {
             drop(task);
-            if !fired {
-                self.ui
-                    .engine
-                    .dispatch(Intent::Queue(QueueIntent::Clear { queue }));
+            if !fired && self.can_clear(queue, base_revision) {
+                self.ui.engine.dispatch(Intent::Queue(QueueIntent::Clear { queue }));
             }
         }
     }

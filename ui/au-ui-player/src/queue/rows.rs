@@ -278,11 +278,16 @@ impl QueueView {
             0
         };
         let start = top_row.min(self.rows.len().saturating_sub(1));
-        let (row_ix, ordinal, index) = self.rows.iter().enumerate().skip(start).find_map(|(ix, row)| match row {
-            Row::Item { index, item, .. } => Some((ix, Some(item.ordinal), *index)),
-            Row::Skeleton { index } => Some((ix, None, *index)),
-            Row::Header(_) => None,
-        })?;
+        let (row_ix, ordinal, index) = self
+            .rows
+            .iter()
+            .enumerate()
+            .skip(start)
+            .find_map(|(ix, row)| match row {
+                Row::Item { index, item, .. } => Some((ix, Some(item.ordinal), *index)),
+                Row::Skeleton { index } => Some((ix, None, *index)),
+                Row::Header(_) => None,
+            })?;
         Some(Anchor {
             ordinal,
             index,

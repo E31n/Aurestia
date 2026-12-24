@@ -171,7 +171,7 @@ impl QueuePager {
         if start > end {
             return Vec::new();
         }
-        start..=end
+        (start..=end).collect()
     }
 
     fn missing(&self, needed: &[u32]) -> Vec<u32> {
@@ -197,12 +197,7 @@ impl QueuePager {
 
     fn evict(&mut self) {
         while self.pages.len() > MAX_PAGES {
-            let Some(victim) = self
-                .pages
-                .keys()
-                .copied()
-                .max_by_key(|page| self.distance(*page))
-            else {
+            let Some(victim) = self.pages.keys().copied().max_by_key(|page| self.distance(*page)) else {
                 break;
             };
             self.pages.remove(&victim);

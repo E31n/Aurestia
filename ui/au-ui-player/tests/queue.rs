@@ -6,9 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use au_contracts::engine::{
-    Intent, ItemOrigin, Query, QueryResult, QueueId, QueueIntent, QueueItem, QueuePage, QueueSlice, QueueSummary,
+    Intent, ItemOrigin, Query, QueryResult, QueueIntent, QueueItem, QueuePage, QueueSlice, QueueSummary,
 };
-use au_contracts::ids::TrackId;
+use au_contracts::ids::{QueueId, TrackId};
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::theme::ThemeMode;
 use au_testkit::FakeEngine;
@@ -17,7 +17,9 @@ use au_ui_kit::{Nav, UiCx, set_theme};
 use au_ui_player::queue::QueueView;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{ElementId, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
+use gpui_kit::{
+    ElementId, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px,
+};
 use serde_json::Value;
 
 const PAGE: u32 = 200;
@@ -192,9 +194,9 @@ fn nodes(cx: &mut VisualTestContext) -> Vec<Value> {
 }
 
 fn labelled(nodes: &[Value], expected: &str) -> bool {
-    nodes.iter().any(|node| {
-        node["aria"]["role"].as_str() == Some("Label") && node["aria"]["value"].as_str() == Some(expected)
-    })
+    nodes
+        .iter()
+        .any(|node| node["aria"]["role"].as_str() == Some("Label") && node["aria"]["value"].as_str() == Some(expected))
 }
 
 fn buttons_with(nodes: &[Value], part: &str) -> Vec<String> {
@@ -208,15 +210,15 @@ fn buttons_with(nodes: &[Value], part: &str) -> Vec<String> {
 }
 
 fn has_button(nodes: &[Value], name: &str) -> bool {
-    nodes.iter().any(|node| {
-        node["aria"]["role"].as_str() == Some("Button") && node["aria"]["label"].as_str() == Some(name)
-    })
+    nodes
+        .iter()
+        .any(|node| node["aria"]["role"].as_str() == Some("Button") && node["aria"]["label"].as_str() == Some(name))
 }
 
 fn image_label(nodes: &[Value], name: &str) -> bool {
-    nodes.iter().any(|node| {
-        node["aria"]["role"].as_str() == Some("Image") && node["aria"]["label"].as_str() == Some(name)
-    })
+    nodes
+        .iter()
+        .any(|node| node["aria"]["role"].as_str() == Some("Image") && node["aria"]["label"].as_str() == Some(name))
 }
 
 fn center_of(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Point<Pixels> {
@@ -363,7 +365,11 @@ fn pages_follow_the_revision(cx: &mut TestAppContext) {
     ));
     answer_pages(&engine, None, &all, 1);
     let (_view, cx) = open(cx, engine.clone());
-    assert_eq!(queue_queries(&engine, 0), vec![(None, 0)], "only the page in view is read");
+    assert_eq!(
+        queue_queries(&engine, 0),
+        vec![(None, 0)],
+        "only the page in view is read"
+    );
 
     let before = engine.asked().len();
     answer_page(&engine, None, 0, all[..200].to_vec(), 1000, 2);
@@ -451,11 +457,7 @@ fn queue_moves_on_while_dragging(cx: &mut TestAppContext) {
     begin_drag(cx, from, to);
     assert!(cx.read(|cx| cx.has_active_drag()));
 
-    let shorter: Vec<QueueItem> = all
-        .iter()
-        .filter(|entry| entry.ordinal != 43)
-        .cloned()
-        .collect();
+    let shorter: Vec<QueueItem> = all.iter().filter(|entry| entry.ordinal != 43).cloned().collect();
     answer_page(&engine, None, 0, shorter.clone(), 99, 2);
     engine.set_queue(queue_slice(
         1,
@@ -594,9 +596,21 @@ fn queue_switcher(cx: &mut TestAppContext) {
     );
     assert!(labelled(&nodes(cx), "Gym one"));
     assert!(labelled(&nodes(cx), "Gym two"));
-    assert!(!labelled(&nodes(cx), "Song 0"), "the panel shows the queue that was picked");
+    assert!(
+        !labelled(&nodes(cx), "Song 0"),
+        "the panel shows the queue that was picked"
+    );
 
     assert!(has_button(&nodes(cx), "Switch to this queue"));
+    cx.simulate_resize(gpui_kit::size(px(340.0), px(640.0)));
+    frame(cx);
+    cx.update(|window, _| {
+        let tab = window.find(("queue-tab", 2usize)).bounds();
+        let switch = window.find("queue-switch").bounds();
+        let create = window.find("queue-new").bounds();
+        assert!(tab.bottom() <= switch.top(), "tabs and actions must not overlap");
+        assert!(switch.left() >= px(0.0) && create.right() <= px(340.0));
+    });
     click_id(cx, "queue-switch");
     assert_eq!(
         engine.intents(),
@@ -617,7 +631,10 @@ fn queue_switcher(cx: &mut TestAppContext) {
     let shown = nodes(cx);
     assert!(!present(cx, ("queue-tab", 1usize)), "one queue has no tabs");
     assert!(!present(cx, ("queue-tab", 2usize)));
-    assert!(buttons_with(&shown, "Main queue").is_empty(), "the queue name is not a tab");
+    assert!(
+        buttons_with(&shown, "Main queue").is_empty(),
+        "the queue name is not a tab"
+    );
     assert!(has_button(&shown, "New queue"), "only New queue stays");
 
     click_id(cx, "queue-new");
@@ -667,7 +684,8 @@ fn undo_clear(cx: &mut TestAppContext) {
     assert!(row_present(cx, 0));
 
     click_id(cx, "queue-clear");
-    cx.executor().advance_clock(Duration::from_secs(8) + Duration::from_millis(1));
+    cx.executor()
+        .advance_clock(Duration::from_secs(8) + Duration::from_millis(1));
     frame(cx);
     assert_eq!(
         engine.intents(),
@@ -693,6 +711,33 @@ fn undo_clear(cx: &mut TestAppContext) {
         engine.intents(),
         vec![Intent::Queue(QueueIntent::Clear { queue: QueueId(1) })]
     );
+}
+
+#[gpui_kit::test]
+fn new_entries_cancel_a_pending_clear(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let publish = |count: u32, revision: u64| {
+        let all = items(count, ItemOrigin::Context);
+        answer_page(&engine, None, 0, all.clone(), count, revision);
+        engine.set_queue(queue_slice(
+            1,
+            revision,
+            count,
+            Some(0),
+            Some(all[0].clone()),
+            all[1..].to_vec(),
+            vec![summary(1, "Main", "playlist", count, Some("Song 0"), 0)],
+        ));
+    };
+    publish(2, 1);
+    let (_view, cx) = open(cx, engine.clone());
+    click_id(cx, "queue-clear");
+    publish(3, 2);
+    cx.executor().advance_clock(Duration::from_secs(9));
+    frame(cx);
+    assert!(engine.intents().is_empty());
+    assert!(row_present(cx, 2));
+    assert!(!present(cx, "queue-undo-bar"));
 }
 
 #[gpui_kit::test]
