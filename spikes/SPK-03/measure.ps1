@@ -86,10 +86,10 @@ try {
         }
         [pscustomobject]@{ Engine = $mode; Windows = $windows; Android = $android; RawWasm = $raw; Web = $web; Glue = $glue }
     }
-    $sizes | Format-Table -AutoSize | Out-String
+    $sizes | ConvertTo-Csv -Delimiter "`t" -NoTypeInformation
     # Each variant reuses the same Cargo output names. Stage all builds before
     # timing so no compiler or linker from this script runs between measurements.
-    Build-SpikeRunner '' "$scratch/native.exe"
+    Build-SpikeRunner 'boa,quickjs' "$scratch/native.exe"
     Build-SpikeRunner guest "$scratch/guest.exe"
 
     if ($HeapControl) {

@@ -55,6 +55,16 @@ fn main() -> wasmtime::Result<()> {
             ] {
                 cmd.env_remove(key);
             }
+            // A lint invocation still needs the ordinary guest artifact. Let
+            // Cargo lint the outer crate without replacing the inner compiler.
+            if env::var_os("RUSTC_WORKSPACE_WRAPPER")
+                .map(PathBuf::from)
+                .as_deref()
+                .and_then(std::path::Path::file_stem)
+                .is_some_and(|name| name == "clippy-driver")
+            {
+                cmd.env_remove("RUSTC_WORKSPACE_WRAPPER").env_remove("CLIPPY_ARGS");
+            }
             Ok(cmd.status()?.success())
         }
 
