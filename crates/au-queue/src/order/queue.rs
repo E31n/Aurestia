@@ -184,7 +184,7 @@ impl Queue {
         };
         self.base.retain(|&ordinal| active(ordinal));
         self.play.retain(|&ordinal| active(ordinal));
-        self.history.retain(|ordinal| active(ordinal));
+        self.history.retain(active);
         if current_removed {
             self.current = match next_after {
                 Some(next) => Some(next),
