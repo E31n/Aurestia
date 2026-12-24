@@ -60,9 +60,16 @@ class Library:
         # Its own song fits when one of the two is as before, or somebody else there has it. What the song shows can be the old tags of this very item.
         named, tagged = (f"iif(t.id IS :known, ifnull(:{what}=:old_{what}, 0) OR {share(what)}, t.{column}=:{what})" for what, column in (("key", "match_key"), ("mbid", "mbid")))
         alone = known and not self.one(f"SELECT 1 FROM tracks t WHERE t.id=:known AND EXISTS({others})", known=known, **here)
+        # A different file can arrive while its neighbour is away. Do not give it the absent one's likes.
+        def place(extra=""): return f"EXISTS(SELECT 1 FROM track_versions v WHERE v.track_id=t.id AND v.album_id=:album AND ifnull(v.disc_no,1)=ifnull(:disc,1) AND v.track_no=:no{extra})"
+        reserved = """EXISTS(SELECT 1 FROM track_versions v WHERE v.track_id=t.id AND v.source_id=:source AND v.album_id=:album
+            AND v.missing_since IS NOT NULL AND v.item<>:item)"""
         fits = self.one(f"""SELECT t.id FROM tracks t WHERE (t.match_key=:key OR t.mbid=:mbid OR t.id=:known) AND t.id IS NOT :leaves AND ({named} OR {tagged}) AND instr(t.match_key,'#')=0 AND abs(t.duration_ms-:ms)<=2000 AND NOT {beside()} AND NOT {beside("old_")}
-            ORDER BY :known IS NOT NULL AND {named} DESC, EXISTS(SELECT 1 FROM track_versions v WHERE v.track_id=t.id AND v.album_id=:album AND ifnull(v.disc_no,1)=ifnull(:disc,1) AND v.track_no=:no) DESC,
-              t.id IS :known DESC, abs(t.duration_ms-:ms), t.id LIMIT 1""", known=known, leaves=known if alone else None, **here)
+            AND (:known IS NOT NULL OR NOT {reserved} OR {place(" AND v.source_id=:source")})
+            ORDER BY :known IS NOT NULL AND {named} DESC, {place()} DESC,
+              t.id IS :known DESC, :known IS NULL AND ifnull(t.mbid=:mbid,0) DESC,
+              :known IS NULL AND EXISTS(SELECT 1 FROM track_versions v WHERE v.track_id=t.id AND v.source_id=:source AND ifnull(v.disc_no,1)=ifnull(:disc,1) AND v.track_no=:no) DESC,
+              abs(t.duration_ms-:ms), t.id LIMIT 1""", known=known, leaves=known if alone else None, **here)
         if not alone:
             return fits, None
         if fits:                                                        # its song goes along, with everything the user did
@@ -311,6 +318,31 @@ def songs():
     lib.missing(a, ["o1"], 30)
     o2 = lib.upsert(a, "o2", "Coda", "coda|a", 50000, "Suite")
     yield "one of two without numbers was away while the other came: two songs, as in one scan", lib.upsert(a, "o1", "Coda", "coda|a", 50000, "Suite") != lib.one("SELECT track_id FROM track_versions WHERE item='o2'")
+    for numbers in ((1, 11), (None, None)):
+        two = Library()
+        src = two.source("A")
+        def add(item, no, at):
+            return two.upsert(src, item, "Intro", "intro|a", 60000, "Album", 1, no, at=at)
+        old = add("first", numbers[0], 1)
+        two.add("INSERT INTO track_state(track_id,liked) VALUES(?,1)", old)
+        two.missing(src, ["first"], 2)
+        add("later", numbers[1], 3)
+        back = add("first", numbers[0], 4)
+        liked = two.rows("SELECT item FROM track_versions v JOIN track_state s ON s.track_id=v.track_id WHERE s.liked")
+        yield f"returning after a neighbour appeared at {numbers}: the oldest keeps the like", back == old and liked == [("first",)]
+    for ids in (False, True):
+        two = Library()
+        src = two.source("A")
+        def renamed(album, no, at):
+            return two.upsert(src, f"{album}/{no}", "Theme", "theme|a", 60000, album, 1, no, mbid=str(no) if ids else None, at=at)
+        first, last = (renamed("Old", n, 0) for n in (1, 11))
+        two.add("INSERT INTO track_state(track_id,liked) VALUES(?,1)", last)
+        renamed("New", 11, 1), renamed("New", 1, 1)
+        two.missing(src, ["Old/1", "Old/11"], 1)
+        seen = two.rows("SELECT track_no,track_id FROM track_versions WHERE missing_since IS NULL ORDER BY track_no")
+        yield f"renamed album and files in reverse order, recording ids {ids}: no swapped likes", seen == [(1, first), (11, last)]
+    lookup = lib.rows("EXPLAIN QUERY PLAN SELECT id FROM tracks WHERE match_key=? OR mbid=? OR id=?", "theme|a", "recording", None)
+    yield "looking up a song by key or recording id does not scan the library", not any("SCAN tracks" in row[-1] for row in lookup)
     stay = True
     for editions in (("Suite", "Suite Deluxe"), ("Suite Deluxe", "Suite")):
         two = Library()
@@ -392,6 +424,7 @@ def songs():
     lib.add("INSERT INTO track_state(track_id,liked) VALUES(?,1)", e)
     lib.upsert(a, "09 Encore", "Encore", "encore|a", 60000, "Live", 1, 9, at=95), lib.missing(a, ["07 Encore"], 95)
     yield "a tagger corrects the number and renames the file with it: still the same song", lib.one("SELECT track_id FROM track_versions WHERE item='09 Encore'") == e
+    yield "a second format at the new number still joins", lib.upsert(a, "09 Encore.mp3", "Encore", "encore|a", 60000, "Live", 1, 9, codec="mp3", at=96) == e
     lives = [life(seed) for seed in range(300)]
     yield "300 random lives: nothing the user did is left behind on a song without files", "left behind" not in lives
     yield "300 random lives: no song swallows its neighbour on an album", "swallowed" not in lives
