@@ -1051,6 +1051,7 @@ dependencies = [
  "au-testkit",
  "discord-rich-presence",
  "global-hotkey",
+ "jiff 1.1.1",
  "js-sys",
  "keyring",
  "raw-window-handle",
