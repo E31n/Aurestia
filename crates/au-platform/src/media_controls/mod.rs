@@ -126,11 +126,7 @@ fn handle_event(engine: &dyn EngineApi, system: Option<&dyn System>, shell: &She
         }
         SystemEvent::SetPosition { ms } => {
             let play = engine.slices().playback.borrow().play;
-            engine.dispatch(Intent::Playback(PlaybackIntent::SeekTo {
-                ms,
-                play,
-                sequence: 0,
-            }));
+            engine.dispatch(Intent::Playback(PlaybackIntent::SeekTo { ms, play, sequence: 0 }));
         }
         SystemEvent::SetVolume { value } => {
             if !value.is_finite() {
@@ -138,7 +134,9 @@ fn handle_event(engine: &dyn EngineApi, system: Option<&dyn System>, shell: &She
             }
             let value = value.clamp(0.0, 1.0);
             engine.dispatch(Intent::Playback(PlaybackIntent::SetVolume { value: value as f32 }));
-            if let Some(system) = system && let Err(error) = system.set_volume(value) {
+            if let Some(system) = system
+                && let Err(error) = system.set_volume(value)
+            {
                 tracing::warn!(%error, "the system player did not take the volume");
             }
         }

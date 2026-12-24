@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use au_contracts::engine::{
-    EngineApi, Intent, PlaybackIntent, PlaybackSlice, PlayStatus, QueueIntent, QueueSlice, ShuffleMode,
+    EngineApi, Intent, PlayStatus, PlaybackIntent, PlaybackSlice, QueueIntent, QueueSlice, ShuffleMode,
 };
 use au_contracts::error::CoreError;
 use au_contracts::ids::{AlbumId, ArtistId, CoverId, TrackId};
@@ -203,10 +203,7 @@ fn slice_to_metadata() {
     engine.set_mono_ms(1_500);
     engine.set_playback(slice(PlayStatus::Paused, 3, Some(first), 12_500, 1_500));
     rt.run_until_idle();
-    assert_eq!(
-        system.playback(),
-        Some(PlaybackState::Paused { position_ms: 12_500 })
-    );
+    assert_eq!(system.playback(), Some(PlaybackState::Paused { position_ms: 12_500 }));
     assert_eq!(system.song_calls(), 1);
     assert_eq!(covers.lookups(), 1);
 
@@ -305,9 +302,7 @@ fn buttons_to_intents() {
         ),
         (
             SystemEvent::SetShuffle { on: false },
-            Intent::Queue(QueueIntent::SetShuffle {
-                mode: ShuffleMode::Off,
-            }),
+            Intent::Queue(QueueIntent::SetShuffle { mode: ShuffleMode::Off }),
         ),
     ];
 
@@ -394,18 +389,12 @@ fn no_spam() {
     engine.set_playback(slice(PlayStatus::Paused, 1, Some(song()), 91_000, 2_500));
     rt.run_until_idle();
     assert_eq!(system.playback_calls(), 3);
-    assert_eq!(
-        system.playback(),
-        Some(PlaybackState::Paused { position_ms: 91_000 })
-    );
+    assert_eq!(system.playback(), Some(PlaybackState::Paused { position_ms: 91_000 }));
 
     engine.set_playback(slice(PlayStatus::Playing, 1, Some(song()), 91_000, 2_500));
     rt.run_until_idle();
     assert_eq!(system.playback_calls(), 4);
-    assert_eq!(
-        system.playback(),
-        Some(PlaybackState::Playing { position_ms: 91_000 })
-    );
+    assert_eq!(system.playback(), Some(PlaybackState::Playing { position_ms: 91_000 }));
 
     engine.set_mono_ms(3_000);
     engine.set_playback(slice(

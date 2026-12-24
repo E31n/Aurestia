@@ -31,14 +31,24 @@ pub enum SystemEvent {
     Next,
     Previous,
     /// Fast-forward (`forward = true`) or rewind by a distance the system does not name.
-    Seek { forward: bool },
+    Seek {
+        forward: bool,
+    },
     /// Seek forward or backward by this many milliseconds.
-    SeekBy { delta_ms: i32 },
-    SetPosition { ms: u32 },
+    SeekBy {
+        delta_ms: i32,
+    },
+    SetPosition {
+        ms: u32,
+    },
     /// 0 to 1, as MPRIS sends it. Values outside are clamped.
-    SetVolume { value: f64 },
+    SetVolume {
+        value: f64,
+    },
     /// The macOS shuffle command.
-    SetShuffle { on: bool },
+    SetShuffle {
+        on: bool,
+    },
     Raise,
     Quit,
 }

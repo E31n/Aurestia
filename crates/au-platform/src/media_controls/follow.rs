@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use au_contracts::engine::{EngineApi, PlaybackSlice, PlayStatus, ShuffleMode};
+use au_contracts::engine::{EngineApi, PlayStatus, PlaybackSlice, ShuffleMode};
 use au_contracts::model::Track;
 
 use super::{CoverPath, Gate, GateState, PlaybackState, Song, System, clear};
@@ -160,8 +160,7 @@ pub(super) async fn follow(
                     false
                 } else {
                     let new_song = prev.play != slice.play
-                        || prev.track.as_ref().map(|track| track.id)
-                            != slice.track.as_ref().map(|track| track.id);
+                        || prev.track.as_ref().map(|track| track.id) != slice.track.as_ref().map(|track| track.id);
                     let status_changed = prev.status != slice.status;
                     let seeked = prev.position_at(slice.at_mono_ms).abs_diff(slice.position_ms) > SEEK_TOLERANCE_MS;
                     new_song || status_changed || seeked
