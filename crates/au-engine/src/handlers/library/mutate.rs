@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use au_contracts::engine::{LibraryIntent, PlayTarget, QueueEntry, TrackFilter, TrackSort};
+use au_contracts::engine::{LibraryIntent, PlayTarget, QueueEntry};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{TrackId, VersionId};
 use au_contracts::library::StateField;
@@ -76,20 +76,8 @@ async fn set_field(cx: &EngineCx, what: &PlayTarget, field: StateField) -> Resul
             Err(error) => return Err(error),
         }
     }
-    let slice = cx.slices.playback.get();
-    let playing = slice.track.as_ref().map(|track| track.id);
-    let fresh = match playing.filter(|id| tracks.contains(id)) {
-        Some(id) => LibraryRepo::new(db).track(id).await.ok(),
-        None => None,
-    };
+    // The player already watches this revision and refreshes both slices together.
     cx.slices.library.update(|slice| slice.revision += 1);
-    if let Some(fresh) = fresh {
-        cx.slices.playback.update(|playback| {
-            if playback.track.as_ref().is_some_and(|track| track.id == fresh.id) {
-                playback.track = Some(fresh);
-            }
-        });
-    }
     if matches!(field, StateField::Liked { .. })
         && let Ok(search) = query::search_repo(cx)
         && let Err(error) = search.reindex(tracks).await
@@ -111,100 +99,31 @@ fn unique_tracks(entries: &[QueueEntry]) -> Vec<TrackId> {
 }
 
 async fn split_version(cx: &EngineCx, version: VersionId) -> Result<(), CoreError> {
-    let db = cx.db()?.clone();
-    let library = LibraryRepo::new(db);
-    let before = cx.slices.playback.get();
-    let mut old_id = before
-        .track
-        .as_ref()
-        .filter(|track| track.versions.iter().any(|stored| stored.id == version))
-        .map(|track| track.id);
-    if old_id.is_none() {
-        old_id = track_of_version(&library, version).await?;
-    }
-    let new_id = library.split(version).await?;
-    refresh_counts(cx, true).await;
-    let after = cx.slices.playback.get();
-    if after.version == Some(version)
-        && let Ok(fresh) = library.track(new_id).await
-    {
-        cx.slices.playback.update(|playback| {
-            if playback.version == Some(version) {
-                playback.track = Some(fresh);
-            }
-        });
-    } else if let Some(old_id) = old_id
-        && after.track.as_ref().is_some_and(|track| track.id == old_id)
-        && let Ok(fresh) = library.track(old_id).await
-    {
-        cx.slices.playback.update(|playback| {
-            if playback.track.as_ref().is_some_and(|track| track.id == old_id) {
-                playback.track = Some(fresh);
-            }
-        });
-    }
-    if let Ok(search) = query::search_repo(cx) {
-        let mut ids = vec![new_id];
-        if let Some(old_id) = old_id
-            && old_id != new_id
-        {
-            ids.push(old_id);
-        }
-        if let Err(error) = search.reindex(ids).await {
-            tracing::warn!(%error, "the search list could not keep up with a split");
-        }
-    }
-    Ok(())
-}
-
-/// The store has no direct lookup from a version to its song, so find it among the visible songs.
-async fn track_of_version(library: &LibraryRepo, version: VersionId) -> Result<Option<TrackId>, CoreError> {
-    let mut offset = 0u32;
-    loop {
-        let page = library
-            .tracks(TrackFilter::All, TrackSort::default(), offset, 500)
-            .await?;
-        let total = page.total;
-        let count = u32::try_from(page.items.len()).unwrap_or(u32::MAX);
-        if let Some(track) = page
-            .items
-            .into_iter()
-            .find(|track| track.versions.iter().any(|stored| stored.id == version))
-        {
-            return Ok(Some(track.id));
-        }
-        offset = offset.saturating_add(count);
-        if count == 0 || offset >= total {
-            return Ok(None);
-        }
-    }
+    let library = LibraryRepo::new(cx.db()?.clone());
+    let (old, new) = library.split_with_origin(version).await?;
+    changed_identity(cx, &library, old, new, Some(version)).await
 }
 
 async fn merge_tracks(cx: &EngineCx, keep: TrackId, merge: TrackId) -> Result<(), CoreError> {
-    let db = cx.db()?.clone();
-    let library = LibraryRepo::new(db);
+    let library = LibraryRepo::new(cx.db()?.clone());
     library.join(keep, merge).await?;
-    refresh_counts(cx, true).await;
-    let slice = cx.slices.playback.get();
-    let follows = slice
-        .track
-        .as_ref()
-        .is_some_and(|track| track.id == keep || track.id == merge);
-    if follows && let Ok(fresh) = library.track(keep).await {
-        cx.slices.playback.update(|playback| {
-            if playback
-                .track
-                .as_ref()
-                .is_some_and(|track| track.id == keep || track.id == merge)
-            {
-                playback.track = Some(fresh);
-            }
-        });
-    }
+    changed_identity(cx, &library, merge, keep, None).await
+}
+
+async fn changed_identity(
+    cx: &EngineCx,
+    library: &LibraryRepo,
+    from: TrackId,
+    to: TrackId,
+    split: Option<VersionId>,
+) -> Result<(), CoreError> {
+    let track = library.track(to).await?;
+    crate::handlers::playback::reidentify(cx, from, expand::entry(&track), split)?;
     if let Ok(search) = query::search_repo(cx)
-        && let Err(error) = search.reindex(vec![keep, merge]).await
+        && let Err(error) = search.reindex(vec![from, to]).await
     {
-        tracing::warn!(%error, "the search list could not keep up with a merge");
+        tracing::warn!(%error, "the search list could not keep up with a changed song");
     }
+    refresh_counts(cx, true).await;
     Ok(())
 }

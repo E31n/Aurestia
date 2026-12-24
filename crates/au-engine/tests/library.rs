@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use au_contracts::engine::{
     AlbumFilter, AlbumSort, AlbumSortKey, CoverData, EngineApi, Intent, ItemOrigin, LibraryIntent, PlayStatus,
-    PlayTarget, PlaybackSlice, Query, QueryResult, RecentKind, SettingKey, SettingsIntent, StatsRange, TrackFilter,
-    TrackSort, TrackSortKey,
+    PlayTarget, PlaybackSlice, Query, QueryResult, QueueIntent, RecentKind, SettingKey, SettingsIntent, Start,
+    StatsRange, TrackFilter, TrackSort, TrackSortKey,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId, UnixMs, VersionId};
@@ -298,6 +298,7 @@ fn ask(kit: &Kit, engine: &Engine, query: Query) -> QueryResult {
     kit.rt.block_on(engine.query(query)).unwrap()
 }
 
+#[track_caller]
 fn timed_query(kit: &Kit, engine: &Engine, query: Query) -> QueryResult {
     let started = Instant::now();
     let answer = kit.rt.block_on(engine.query(query));
@@ -317,16 +318,26 @@ fn playback_slice(engine: &Engine) -> PlaybackSlice {
     (**engine.slices().playback.borrow()).clone()
 }
 
-fn set_playing(engine: &Engine, track: &Track, version: Option<VersionId>, play: u64) {
-    let slice = PlaybackSlice {
-        status: PlayStatus::Playing,
-        play,
-        track: Some(track.clone()),
-        version,
-        duration_ms: track.duration_ms,
-        ..PlaybackSlice::default()
-    };
-    engine.cx(Part::Playback).slices.playback.set(slice);
+fn start_playing(kit: &Kit, engine: &Engine, track: &Track) -> u64 {
+    let version = &track.versions[0];
+    engine
+        .cx(Part::Playback)
+        .providers
+        .put(Arc::new(CoverProvider { source: version.source }));
+    dispatch(
+        kit,
+        engine,
+        Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Tracks(vec![track.id, track.id]),
+            start: Start::First,
+            shuffle: None,
+        }),
+    );
+    let now = playback_slice(engine);
+    assert_eq!(now.status, PlayStatus::Playing);
+    assert_eq!(now.version, Some(version.id));
+    assert_eq!(now.track.unwrap().id, track.id);
+    now.play
 }
 
 fn expand_tracks(kit: &Kit, engine: &Engine, target: &PlayTarget) -> Vec<TrackId> {
@@ -383,8 +394,8 @@ impl MediaProvider for CoverProvider {
         not_used()
     }
 
-    fn resolve<'a>(&'a self, _: &'a str, _: &'a StreamRequest) -> BoxFut<'a, Result<StreamSource, CoreError>> {
-        not_used()
+    fn resolve<'a>(&'a self, item: &'a str, _: &'a StreamRequest) -> BoxFut<'a, Result<StreamSource, CoreError>> {
+        Box::pin(async move { Ok(StreamSource::File { path: item.into() }) })
     }
 
     fn cover<'a>(&'a self, _: &'a str, _: u32) -> BoxFut<'a, Result<Vec<u8>, CoreError>> {
@@ -673,8 +684,7 @@ fn like_updates_list_and_player() {
     assert_eq!(page.total, 200);
     let playing = page.items[0].clone();
     let playing_id = playing.id;
-    let version = playing.versions[0].id;
-    set_playing(&engine, &playing, Some(version), 7);
+    start_playing(&kit, &engine, &playing);
     let mut library = engine.slices().library.clone();
     let mut playback = engine.slices().playback.clone();
     let _ = library.borrow_and_update();
@@ -904,7 +914,14 @@ fn merge_and_split_follow_playback() {
     let repo = LibraryRepo::new(kit.db.clone());
     let merge_track = kit.rt.block_on(repo.track(ids[1])).unwrap();
     let version = merge_track.versions[0].id;
-    set_playing(&engine, &merge_track, Some(version), 7);
+    let play = start_playing(&kit, &engine, &merge_track);
+    let initial = engine.slices().queue.borrow().clone();
+    kit.rt.advance_ms(1_250);
+    kit.audio.report_position();
+    kit.rt.run_until_idle();
+    let heard = playback_slice(&engine).position_ms;
+    assert!(heard > 0);
+    let current = initial.current.as_ref().unwrap().ordinal;
     let before_revision = engine.slices().library.borrow().revision;
     dispatch(
         &kit,
@@ -919,8 +936,13 @@ fn merge_and_split_follow_playback() {
     assert_eq!(track.id, ids[0]);
     assert_eq!(
         (playing.play, playing.status, playing.version),
-        (7, PlayStatus::Playing, Some(version))
+        (play, PlayStatus::Playing, Some(version))
     );
+    let joined = engine.slices().queue.borrow().clone();
+    assert_eq!(joined.current.as_ref().unwrap().ordinal, current);
+    assert_eq!(joined.current.as_ref().unwrap().track, ids[0]);
+    assert_eq!(joined.next[0].track, ids[0]);
+    assert!(joined.revision > initial.revision);
     assert_eq!(track.versions.len(), 2);
     assert!(engine.slices().library.borrow().revision > before_revision);
     assert_eq!(engine.slices().library.borrow().tracks, 1);
@@ -930,11 +952,32 @@ fn merge_and_split_follow_playback() {
     let playing = playback_slice(&engine);
     let track = playing.track.as_ref().expect("a playing song");
     assert_ne!(track.id, ids[0]);
+    let split = engine.slices().queue.borrow().clone();
+    assert_eq!(split.current.as_ref().unwrap().ordinal, current);
+    assert_eq!(split.current.as_ref().unwrap().track, track.id);
+    assert_eq!(split.next[0].track, ids[0]);
+    assert!(split.revision > joined.revision);
+    kit.audio.report_position();
+    kit.rt.run_until_idle();
+    assert_eq!(playback_slice(&engine).track.unwrap().id, track.id);
+    assert_eq!(playback_slice(&engine).position_ms, heard);
+    assert_eq!(
+        kit.audio
+            .calls()
+            .iter()
+            .filter(|call| matches!(call, au_testkit::AudioCall::Load { .. }))
+            .count(),
+        1
+    );
+    kit.audio.finish_current();
+    kit.rt.run_until_idle();
+    assert_eq!(playback_slice(&engine).track.unwrap().id, ids[0]);
+    assert_ne!(playback_slice(&engine).version, Some(version));
     assert_eq!(track.versions.len(), 1);
     assert_eq!(track.versions[0].id, version);
     assert_eq!(
         (playing.play, playing.status, playing.version),
-        (7, PlayStatus::Playing, Some(version))
+        (play, PlayStatus::Playing, Some(version))
     );
     assert!(engine.slices().library.borrow().revision > before_revision);
     assert_eq!(engine.slices().library.borrow().tracks, 2);
@@ -1015,6 +1058,10 @@ fn expand_targets() {
         .id;
 
     assert_eq!(
+        expand_tracks(&kit, &engine, &PlayTarget::Album(earlier)),
+        vec![ids[0], ids[4]]
+    );
+    assert_eq!(
         expand_tracks(&kit, &engine, &PlayTarget::Album(later)),
         vec![ids[1], ids[2], ids[3]]
     );
@@ -1056,11 +1103,82 @@ fn expand_targets() {
         vec![ids[11], ids[10], ids[9]]
     );
 
+    kit.rt.advance_ms(200);
+    dispatch(
+        &kit,
+        &engine,
+        Intent::Library(LibraryIntent::SetLiked {
+            what: PlayTarget::Tracks(vec![ids[9]]),
+            on: false,
+        }),
+    );
+    dispatch(
+        &kit,
+        &engine,
+        Intent::Library(LibraryIntent::SetLiked {
+            what: PlayTarget::Tracks(vec![ids[9]]),
+            on: true,
+        }),
+    );
+    assert_eq!(
+        expand_tracks(&kit, &engine, &PlayTarget::Liked),
+        vec![ids[9], ids[11], ids[10]]
+    );
+    assert_eq!(
+        expand_tracks(
+            &kit,
+            &engine,
+            &PlayTarget::Tracks(vec![ids[2], TrackId(999_999), ids[2], ids[0]])
+        ),
+        vec![ids[2], ids[2], ids[0]]
+    );
+
     let library = engine.cx(Part::Playback).library();
     let stored = kit.rt.block_on(library.track(ids[0])).unwrap();
     assert_eq!(stored.title, "Earlier One");
     let missing = kit.rt.block_on(library.track(TrackId(999_999))).unwrap_err();
     assert_eq!(missing.code, ErrorCode::NotFound);
+}
+
+#[test]
+fn artist_target_uses_song_credits_and_includes_singles() {
+    let kit = Kit::new();
+    let source = add_source(&kit, "Credits");
+    let mut first = Song::new("duet", "Duet")
+        .artist("Guest")
+        .album("Collection", 2010, 1, 1);
+    let mut second = Song::new("another", "Another")
+        .artist("Other")
+        .album("Collection", 2010, 1, 2);
+    first.album_artist = Some("Various Artists".into());
+    second.album_artist = first.album_artist.clone();
+    let ids = seed(
+        &kit,
+        source,
+        &[first, second, Song::new("single", "Single").artist("Guest")],
+    );
+    let engine = kit.engine();
+    kit.rt.run_until_idle();
+    let track = kit.rt.block_on(LibraryRepo::new(kit.db.clone()).track(ids[0])).unwrap();
+    let artist = track.artists[0].id;
+    assert_eq!(
+        expand_tracks(&kit, &engine, &PlayTarget::Artist(artist)),
+        vec![ids[0], ids[2]]
+    );
+    assert_eq!(
+        expand_tracks(
+            &kit,
+            &engine,
+            &PlayTarget::List {
+                filter: TrackFilter::All,
+                sort: TrackSort {
+                    by: TrackSortKey::Title,
+                    descending: true
+                }
+            }
+        ),
+        vec![ids[2], ids[0], ids[1]]
+    );
 }
 
 #[test]
@@ -1153,6 +1271,44 @@ fn setting_change_reaches_listeners() {
         kit.rt.block_on(repo.get(SettingKey::PlaybackAutoplay)).unwrap(),
         serde_json::json!(false)
     );
+}
+
+#[test]
+fn artist_counts_follow_visible_versions() {
+    let kit = Kit::new();
+    let a = add_source(&kit, "First");
+    let b = add_source(&kit, "Second");
+    let first = seed(&kit, a, &[Song::new("one", "Same").album("First", 2010, 1, 1)])[0];
+    let other = seed(&kit, b, &[Song::new("two", "Different").album("Second", 2011, 1, 1)])[0];
+    let repo = LibraryRepo::new(kit.db.clone());
+    let version = kit.rt.block_on(repo.track(other)).unwrap().versions[0].id;
+    let counts = || {
+        let page = kit.rt.block_on(repo.artists(0, 10)).unwrap();
+        page.items
+            .into_iter()
+            .map(|artist| (artist.track_count, artist.album_count))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(counts(), [(2, 2)]);
+    kit.rt.block_on(repo.join(first, other)).unwrap();
+    assert_eq!(counts(), [(1, 2)]);
+    kit.rt.block_on(repo.set_enabled(b, false)).unwrap();
+    assert_eq!(counts(), [(1, 1)]);
+    kit.rt.block_on(repo.set_enabled(a, false)).unwrap();
+    assert!(counts().is_empty());
+    kit.rt.block_on(repo.set_enabled(a, true)).unwrap();
+    kit.rt.block_on(repo.set_enabled(b, true)).unwrap();
+    assert_eq!(counts(), [(1, 2)]);
+    kit.rt.block_on(repo.split(version)).unwrap();
+    assert_eq!(counts(), [(2, 2)]);
+    // The split pins the second recording. Only its album goes away with the source.
+    kit.rt.block_on(repo.remove_source(b)).unwrap();
+    assert_eq!(counts(), [(2, 1)]);
+    let c = add_source(&kit, "Unpinned");
+    seed(&kit, c, &[Song::new("three", "Temporary")]);
+    assert_eq!(counts(), [(3, 1)]);
+    kit.rt.block_on(repo.remove_source(c)).unwrap();
+    assert_eq!(counts(), [(2, 1)]);
 }
 
 #[test]

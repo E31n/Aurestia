@@ -224,6 +224,13 @@ impl Entries {
 // ---- changing it --------------------------------------------------------------------------------------------
 
 impl Entries {
+    pub fn replace_track(&mut self, from: TrackId, to: &QueueEntry, current_only: bool) {
+        if self.queue.replace_track(from, to, current_only) {
+            self.version += 1;
+            self.revision += 1;
+        }
+    }
+
     /// A new list, from the entry at `start` on.
     pub fn replace(&mut self, list: Vec<QueueEntry>, start: usize, shuffle: ShuffleMode, seed: u64) {
         self.first = self.first.wrapping_add(self.names);

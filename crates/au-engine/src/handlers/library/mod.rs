@@ -13,7 +13,7 @@ use au_contracts::model::Track;
 use au_contracts::rt::{BoxFut, TaskHandle};
 use au_store::library::LibraryRepo;
 
-use crate::spine::{EngineCx, Hold, Library};
+use crate::spine::{EngineCx, Library};
 
 pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
     if cx.db().is_err() {
