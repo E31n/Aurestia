@@ -9,7 +9,6 @@ use tokio::sync::broadcast;
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 use cpal::traits::{DeviceTrait, HostTrait};
 
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DeviceChange {
     Changed,

@@ -8,9 +8,7 @@ use au_contracts::rt::{Runtime, TaskHandle};
 use cpal::traits::StreamTrait;
 
 use super::consumer::AtomicStats;
-use super::cpal_stream::{
-    FAULT_LOST, FAULT_ROUTE, OpenedStream, map_cpal_error, open_output_stream, prefill,
-};
+use super::cpal_stream::{FAULT_LOST, FAULT_ROUTE, OpenedStream, map_cpal_error, open_output_stream, prefill};
 use super::producer::Producer;
 use super::ring::Ring;
 use super::{OutputStats, Sink, StreamInfo};

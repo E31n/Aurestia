@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 #[cfg(not(target_family = "wasm"))]
 use au_audio::output::NullSink;
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
