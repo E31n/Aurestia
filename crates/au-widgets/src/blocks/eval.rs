@@ -383,10 +383,7 @@ impl<'a> Evaluate<'a> {
         let scope = Scope::new(values, locals, size);
         let items: &'a [Value] = match list.lone() {
             Some(slot) if slot.filters.is_empty() => match scope.resolve(&slot.path) {
-                Resolved::Ref(value) => match value {
-                    Value::Array(items) => items.as_slice(),
-                    _ => &[],
-                },
+                Resolved::Ref(Value::Array(items)) => items.as_slice(),
                 _ => &[],
             },
             _ => &[],
