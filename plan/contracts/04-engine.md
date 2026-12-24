@@ -28,7 +28,7 @@ pub enum UiRequest { Open { route: Route }, Command { id: String, grants: Option
 ```
 
 - In the browser and on Android a stand-in implements `EngineApi` and exchanges messages with the real engine. Everything here except `tap` therefore crosses as data: MessagePack in the browser (ADR-27), JSON text on Android (ADR-31).
-- Notices and requests wait in line until a screen asks for the next one (16 of each, then the oldest goes). So nothing is lost before the first screen is there or while a phone is being turned, and nothing is done twice. Dropping the future loses nothing.
+- Notices and requests wait in line until a screen asks for the next one (16 of each, then the oldest goes). So nothing is lost before the first screen is there or while a phone is being turned, and nothing is done twice, as long as the engine lives. Dropping the future loses nothing either: a stand-in keeps what arrives for a future that is gone, for the next one.
 - Something that lasts, like a missing keychain, is no notice: it is in `SystemSlice.warnings`.
 - A new value for something continuous (volume, seek, speed, pitch, balance, EQ, crossfade, ambient) replaces a waiting one. All other intents are carried out one by one, in order.
 
@@ -67,8 +67,8 @@ pub enum SourceIntent { Test { config: SourceConfig, secret: Option<Secret> }, A
 pub enum LyricsIntent { Refetch, Search { artist: String, title: String }, Select { key: String }, SetText { body: String /* the user's own, empty removes it */ }, SetOffset { ms: i32 }, SetLayers { layers: LyricLayers }, Translate }
 pub enum ThemeIntent { SetMode { mode: ThemeMode }, SetAccent { accent: Accent }, SetContrast { percent: u8 }, SetReduceMotion { on: Option<bool> } }
 pub enum HomeIntent { Apply { preset: PresetId }, SaveAs { name: String }, Rename { preset: PresetId, name: String }, Delete { preset: PresetId }, Edit { op: EditOp }, Undo, Redo,
-    Act { action: Action } /* a tile's own tap, hold or scroll */, React { hero: bool /* else the scene */, index: u32 } /* sound and action of a reaction; the screen does the rest */, Sfx { name: String } /* a sound of the skin */, SaveSkin { skin: Skin }, DeleteSkin { id: String }, ImportPack { file: FileInput }, ConfirmImport { allow_hosts: Vec<String> }, RetryArt }
-pub enum WidgetIntent { Inspect { source: WidgetSource }, Install { source: WidgetSource, grants: Vec<Permission> }, Remove { id: WidgetId }, SetGrants { id: WidgetId, grants: Vec<Permission> },
+    Act { action: Action } /* somebody touched a tile or a picture */, Sound { sound: SoundRef } /* a short one, of the skin or of a reaction */, SaveSkin { skin: Skin }, DeleteSkin { id: String }, ImportPack { file: FileInput }, ConfirmImport { review: String /* PackReview.id */, grants: Vec<Permission>, allow_hosts: Vec<String> }, RetryArt }
+pub enum WidgetIntent { Inspect { source: WidgetSource }, Install { review: String /* WidgetReview.id */, grants: Vec<Permission> }, Remove { id: WidgetId }, SetGrants { id: WidgetId, grants: Vec<Permission> },
     Mount { instance: String, id: WidgetId, width: f32, height: f32, config: serde_json::Value }, Unmount { instance: String }, Press { instance: String, node: String },
     SaveOwn { id: Option<WidgetId>, manifest: serde_json::Value }, Preview { instance: String, manifest: serde_json::Value, width: f32, height: f32, config: serde_json::Value } }     // both for the builder
 pub enum DownloadIntent { Add { what: PlayTarget, quality: Quality }, Cancel { version: VersionId } /* also deletes a finished one */, Remove { what: PlayTarget }, SetCacheLimit { bytes: u64 }, PauseAll, ResumeAll }
@@ -83,6 +83,7 @@ pub enum FileInput { Path(String), Bytes(Vec<u8>) /* the browser has no paths */
 
 - An `ordinal` names one entry of a queue: given when it is added, never changed, never used twice in that queue. Where it stands is another matter: that is its place in play order. `before` in `Move` is an ordinal too. An intent with an ordinal that has left the queue changes nothing and says "The queue has changed".
 - **`PlayTarget` names songs everywhere**, not only for playing. `Remote` songs, which the library does not have yet, are stored first. So a result of a live search can be liked, rated, downloaded or put in a playlist like any other song.
+- **What is confirmed is what was reviewed.** A pack or widget is read once, kept as it is, and named by its SHA-256 (`id` of the review). `ConfirmImport` and `Install` carry that name. When it is not the review on the screen any more, nothing happens and a notice says so.
 - Some intents hold a [`Secret`](01-core.md#platform). Only the bridges write an intent as bytes, and only its variant names are logged.
 
 ## Slices

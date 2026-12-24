@@ -30,6 +30,7 @@ The core turns either into a **frame**: the finished tree with real values. GPUI
 ```
 
 - `size` is in lobby units. `views` instead of `view` gives several versions: `[{ "from": [40, 20], "view": … }, { "view": … }]`. The first one that fits the tile is used, so a bigger tile can show more.
+- `size` limits the tile in the editor. On a phone a widget gets [fewer units](06-home.md#where-tiles-go), about half of them, so the last version must still look right far below `min`.
 - `emblem` (optional) is the widget's own [emblem](06-home.md#skins). A skin may replace it. Without one, an icon in the skin's colours takes its place.
 - A script widget has `main` instead of `view`, and `refresh`: `state` (when something it uses changes), `second` or `minute`.
 
@@ -114,7 +115,7 @@ Any app feature can be put on a tap, a double tap, a long press or the scroll wh
 | `cover` | `of`, `size` |
 | `picture` | `art`: a file of the widget, a link, or a setting of kind `picture`; `fit` |
 | `icon` | `name`, `size`, `color` |
-| `emblem` | `size`: the moving sign of this widget, from the skin or the widget itself |
+| `emblem` | `size`: the moving sign of the widget this frame belongs to, from the skin or the widget itself. In a preview: of the manifest being edited |
 | `bar`, `ring` | `value` 0 to 1, `color`, `track`; `ring` also `size`, `width`, `children` in its middle |
 | `chart` | `values`, `style` (`bars`, `line`, `heat`), `color` |
 | `stars` | `value`, `track`; a press rates |
@@ -184,7 +185,7 @@ pub enum WidgetKind { Blocks, Script }     pub enum WidgetOrigin { Builtin, Inst
 pub struct WidgetInfo { pub id: WidgetId, pub name: String, pub version: String, pub author: String, pub kind: WidgetKind, pub origin: WidgetOrigin, pub grants: Vec<Permission>, pub min: Size, pub default: Size, pub max: Size,
                         pub settings: Vec<SettingField>, pub emblem: Option<Emblem>, pub state: WidgetState }
 pub enum WidgetState { Ready, Suspended { reason: String }, Broken { reason: String } }
-pub struct WidgetReview { pub info: WidgetInfo, pub wants: Vec<Permission>, pub added_since_last: Vec<Permission>, pub art_hosts: Vec<String> }
+pub struct WidgetReview { pub id: String, pub info: WidgetInfo, pub wants: Vec<Permission>, pub added_since_last: Vec<Permission>, pub art_hosts: Vec<String> }
 pub struct SettingField { pub key: String, pub label: String, pub kind: FieldKind, pub default: serde_json::Value }
 pub enum FieldKind { Text { max: u16 }, Number { min: f64, max: f64, step: f64 }, Toggle, Choice { options: Vec<String> }, Color, Icon, Picture, Font, Playlist, Album, Artist, Source, Mix, Page, Action }
 pub struct WidgetCatalog { pub data: Vec<DataEntry>, pub actions: Vec<ActionEntry> }        // fills the pickers of the builder

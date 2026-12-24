@@ -30,14 +30,14 @@ class FakeCore : CoreClient                    // in :testing, with setters and 
 - Rust: `every_contract_type_crosses`: the samples from FND-03 go to Kotlin and back unchanged.
 - Kotlin: `slice_updates_are_conflated`: 1 000 fast updates never queue up; the last one arrives.
 - `query_cancel_cancels_rust`.
-- `turning_the_phone_loses_nothing`: requests and notices sent before the first screen and during a turn arrive once. Tiles show their last frame at once, never an empty one.
+- `turning_the_phone_loses_nothing`: requests and notices sent before the first screen and during a turn arrive once, also when the screen is ended in the moment between taking one and showing it. Tiles show their last frame at once, never an empty one.
 - `process_death_and_return`: a new `Core` on the same folder continues; two at once are refused.
 - `errors_become_exceptions_with_codes`.
 
 ## Build
 
 - Types cross as JSON text (ADR-31, numbers in SPK-05). Contracts stay free of UniFFI, Kotlin's types are generated and not written by hand, and a test fails when a field is missing.
-- One `Core` lives in the `Application`, not in an activity.
+- One `Core` lives in the `Application`, not in an activity. It takes notices and requests from Rust and keeps each one until a screen has said it is done with it; a Kotlin channel alone can lose one when it is cancelled.
 - `Playhead` in Kotlin works like the one of the kit (UIX-01): time between slices, and the chosen time after a seek.
 - Kotlin's player is wrapped in `au-ffi`: calls go down, events are pushed up and get their `at_mono_ms` there.
 - `cargo-ndk` for `arm64-v8a` and `x86_64`, called from Gradle; release strips symbols and keeps them as an artefact.

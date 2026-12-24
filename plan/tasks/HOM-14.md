@@ -37,6 +37,7 @@ requirements = ["R-HOM-04"]
 - `keyboard_only`: select, nudge, resize, duplicate, delete, leave.
 - `never_locked_out`: with every tile removed, settings still open by key, by palette and by holding the screen.
 - `leave_with_changes_asks`.
+- `too_small_for_a_finger`: a tile under 44 px on a phone of 360 × 640 is marked, with the reason. It is still allowed.
 - `nothing_is_covered`: with any tile selected, no panel lies over it or its handles, at 1280 × 720 too.
 - `first_change_makes_a_copy` when the slice says `copy_on_edit`, and says so. What could not be read is listed.
 

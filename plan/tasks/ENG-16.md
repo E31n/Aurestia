@@ -31,7 +31,7 @@ pub struct EngineSide; impl EngineSide { pub fn new(engine: Arc<dyn EngineApi>, 
 - `only_the_newest_value_matters`: 1 000 slice updates while the page is busy become a few messages, and the last one arrives.
 - `only_watched_frames_cross`.
 - `dropped_query_is_cancelled` on the engine's side.
-- `requests_cross_once`: also when the page is reloaded while one is on its way.
+- `requests_cross_once`: one that arrives when the future was just dropped waits for the next one.
 - `secrets_cross_but_stay_out_of_logs`, with logging at its most detailed.
 - `nonsense_is_refused`: 10 000 random and cut-off messages end in a logged error, never in a panic.
 

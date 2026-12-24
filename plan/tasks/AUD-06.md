@@ -19,7 +19,7 @@ requirements = ["R-HOM-11"]
 
 ## Interfaces
 
-`ShortSounds` behind `AudioBackend::sound(path, volume)`; replaces the stub that AUD-03 calls at the end of the chain, before the limiter.
+`ShortSounds` behind `AudioBackend::sound(path, volume)`, with a path of `Files`; replaces the stub that AUD-03 calls at the end of the chain, before the limiter.
 
 ## Tests first
 

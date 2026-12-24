@@ -8,6 +8,7 @@ review = "deep"
 gate = "none"
 depends = ["HOM-19", "UIX-20", "ENG-07"]
 resources = [
+  "ui/au-ui-kit/src/clip/",
   "ui/au-ui-kit/src/video/",
   "ui/au-ui-kit/tests/video.rs",
   "ui/au-ui-home/src/scene/",

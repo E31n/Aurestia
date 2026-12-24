@@ -29,7 +29,7 @@ requirements = ["R-HOM-11"]
 
 - `au_home::react::{pick(reactions, when: Trigger, at: Option<Point>) -> Option<usize>, Stage}`. `Stage` knows which clip shows now: the loop, one that plays once, or one that lasts. Pure and without a clock of its own; Android uses it too.
 - `au_ui_kit::clip::Clip`: `open(path) -> Clip`, `frame(now) -> Arc<RenderImage>`, `length_ms()`. GIF, animated WebP and APNG. UIX-26 puts video behind the same type.
-- The scene layer shows clip, gesture and text, and sends `HomeIntent::React` for sound and action.
+- The scene layer shows clip, gesture and text, and sends `HomeIntent::Sound` and `Act` for the rest.
 
 ## Tests first
 
@@ -38,14 +38,15 @@ requirements = ["R-HOM-11"]
 - `new_touch_replaces_the_clip`; `lasting_clip_comes_and_goes` with `Playing` and `Paused`; then the loop goes on.
 - `action_does_not_wait_for_the_clip`, and works with reduced motion while the first frame stands still.
 - `frames_are_exact`: every frame and its time for a small GIF, WebP and APNG with transparency, partial frames and each way of clearing the last one. A time of 0 counts as 100 ms.
-- `memory_is_bounded`: a GIF of 1 200 × 1 200 with 300 frames plays with less than 60 MB.
+- `memory_is_bounded`: a GIF of 1 200 × 1 200 with 300 frames plays with less than 60 MB. Scene, hero and a clip of 2 048 px at the same time stay under 64 MiB of decoded frames, and nothing stutters.
+- `clips_wait_until_needed`: a lobby with 24 reactions decodes none of them before a touch.
 - `broken_clip_keeps_the_loop` and is named in the customise sheet.
 - `keyboard_and_screen_reader`: the character can be focused, Enter is a tap, and `say` is read out.
 - `stops_when_nobody_looks`.
 
 ## Build
 
-- Decode at most 8 frames ahead, in the background. Give each texture back as soon as its frame is over.
+- Decode at most 8 frames ahead, in the background, at least one, and only one while the clip stands still. All clips share one budget of 64 MiB. Give each texture back as soon as its frame is over.
 - Sound and actions run in the core, so permissions of imported lobbies are checked in one place.
 
 ## Verify

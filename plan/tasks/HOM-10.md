@@ -33,7 +33,7 @@ View for `Home`. From back to front it stacks `scene::layer`, the tiles, `editor
 - `hidden_tiles_come_back` with a tap, a key press, or after leaving the page.
 - `ornaments_and_emblems_move` on the graphics card alone: a turning layer builds no element again. Ornament catches no press and is hidden from screen readers.
 - `quiet_when_nobody_looks`: a hidden or minimised window requests no frames, `Motion.idle` 0 and paused music neither. Paused with idle motion: 30 frames per second at most.
-- `units_inside_a_tile`: in small windows the widget is mounted with the size that fits 8 px units, and press areas grow to 44 px on touch.
+- `units_inside_a_tile`: in small windows the widget is mounted with the size that fits 8 px units, and press areas grow to 44 px on touch where there is room; between two small neighbours the nearer one gets it.
 - `reduced_motion_is_still`.
 - Pictures of the default lobby at 1920 × 1080, 2560 × 1080, 1280 × 960, 412 × 915.
 
