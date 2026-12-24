@@ -8,96 +8,16 @@ use std::{
 };
 use windows_sys::Win32::{Foundation::WAIT_OBJECT_0, System::Threading::WaitForSingleObject};
 
-use crate::{job::Job, quota};
-use spk03::{PROBES, Runtime as Clock, spk_close, spk_open, spk_ping, spk_step, status};
+use crate::job::Job;
+use spk03::{PROBES, Runtime as Clock, status};
+
+#[path = "outcome.rs"]
+mod outcome;
+#[path = "worker.rs"]
+mod worker;
 
 fn error() -> io::Error {
     io::Error::other("invalid measurement protocol")
-}
-
-fn worker() -> io::Result<()> {
-    Job::suppress_dialogs();
-    let mut lines = io::stdin().lock().lines();
-    let command = lines.next().ok_or_else(error)??;
-    Job::require_guard()?;
-    let (mode, index) = command.split_once(' ').ok_or_else(error)?;
-    let index = index.parse::<u32>().map_err(|_| error())?;
-    #[cfg(any(feature = "epoch", feature = "fuel", feature = "both"))]
-    if let Some(policy) = mode.strip_prefix("mount-") {
-        return spk03::aot::measure_mount(policy, index, Job::current).map_err(|e| io::Error::other(format!("{e:?}")));
-    }
-    let engine = match mode {
-        "boa" | "count" | "job" | "convert" => 0,
-        "quickjs" | "raw" | "quota" => 1,
-        "guest" => 2,
-        "epoch" => 3,
-        "fuel" => 4,
-        "both" => 5,
-        _ => return Err(error()),
-    };
-    if !spk_open(engine, index, matches!(mode, "convert" | "raw") as u32) {
-        return Err(io::Error::other("engine initialization failed"));
-    }
-    let sample = PROBES
-        .lines()
-        .nth(index as usize)
-        .is_some_and(|s| s.starts_with("next\t"));
-    let mut out = io::stdout().lock();
-    writeln!(out, "ready")?;
-    out.flush()?;
-    if lines.next().ok_or_else(error)?? != "run" {
-        return Err(error());
-    }
-    if mode == "count" {
-        quota::arm();
-    }
-    let mut elapsed = [0; 200];
-    let mut status = status::INVALID;
-    let repeat = if sample { 220 } else { 1 };
-    for i in 0..repeat {
-        let start = Clock::now_us();
-        status = if mode == "quota" {
-            if quota::verify_boundary() {
-                status::RETURNED
-            } else {
-                status::INVALID
-            }
-        } else {
-            spk_step()
-        };
-        elapsed[i % 200] = Clock::now_us() - start;
-        if sample && status != status::RENDERED {
-            let failed = elapsed[i % 200];
-            elapsed.fill(failed);
-            break;
-        }
-    }
-    quota::disarm();
-    if !sample {
-        let single = elapsed[0];
-        elapsed.fill(single);
-    }
-    elapsed.sort_unstable();
-    let metrics = spk03::metrics();
-    let alive = if !spk_ping() {
-        0
-    } else if metrics.trapped {
-        2
-    } else {
-        1
-    };
-    writeln!(
-        out,
-        "{status} {} {} {alive} {} {} {}",
-        elapsed[99],
-        elapsed[189],
-        metrics.growth / 1024,
-        metrics.linear / 1024,
-        metrics.fuel
-    )?;
-    out.flush()?;
-    spk_close();
-    Ok(())
 }
 
 struct Runtime;
@@ -105,15 +25,16 @@ struct Runtime;
 impl Runtime {
     fn run_worker() -> io::Result<()> {
         // The Windows executable reserves just 1 MiB for its main stack.
-        // Keep a margin above the native counter experiment's 2 MiB byte guard.
+        // Leave headroom above Wasmtime's stack guard and the optional native
+        // counter experiment's larger 2 MiB byte guard.
         if cfg!(any(spk_meter, feature = "epoch", feature = "fuel", feature = "both")) {
             return std::thread::Builder::new()
                 .stack_size(4 << 20)
-                .spawn(worker)?
+                .spawn(worker::execute)?
                 .join()
                 .map_err(|_| io::Error::other("worker panic"))?;
         }
-        worker()
+        worker::execute()
     }
 
     fn launch(node_module: Option<&str>) -> io::Result<Child> {
@@ -121,6 +42,7 @@ impl Runtime {
             let mut cmd = Command::new("node");
             cmd.args([
                 "--max-old-space-size=96",
+                "--wasm-num-compilation-tasks=2",
                 concat!(env!("CARGO_MANIFEST_DIR"), "/worker.cjs"),
                 module,
             ]);
@@ -216,13 +138,13 @@ impl Runtime {
         drop(input);
         let response = Self::response(&lines, start, case == "next", module.is_some());
         let wall = Clock::now_us() - start;
-        let (mut result, median, p95, mut health, linear, total, fuel) = match response {
+        let (mut result, median, p95, mut health, linear, total, fuel, poll) = match response {
             Ok(_) if case != "next" && wall >= 50_000 => {
                 // A delayed supervisor must never accept a stale result.
                 if child.try_wait()?.is_none() {
                     child.kill()?;
                 }
-                ("late", wall as usize, 0, "lost", 0, 0, 0)
+                ("late", wall as usize, 0, "lost", 0, 0, 0, 0)
             }
             Ok(line) => {
                 let fields = line
@@ -230,7 +152,7 @@ impl Runtime {
                     .map(str::parse::<usize>)
                     .collect::<Result<Vec<_>, _>>()
                     .map_err(|_| error())?;
-                let [code, median, p95, alive, linear, total, fuel] = fields.as_slice() else {
+                let [code, median, p95, alive, linear, total, fuel, poll] = fields.as_slice() else {
                     return Err(error());
                 };
                 (
@@ -245,12 +167,13 @@ impl Runtime {
                     *linear,
                     *total,
                     *fuel,
+                    *poll,
                 )
             }
-            Err(RecvTimeoutError::Disconnected) => ("abort", wall as usize, 0, "lost", 0, 0, 0),
+            Err(RecvTimeoutError::Disconnected) => ("abort", wall as usize, 0, "lost", 0, 0, 0, 0),
             Err(RecvTimeoutError::Timeout) => {
                 child.kill()?;
-                ("watchdog", wall as usize, 0, "lost", 0, 0, 0)
+                ("watchdog", wall as usize, 0, "lost", 0, 0, 0, 0)
             }
         };
         // SAFETY: the child is still owned here. Bound teardown too, including the engine's GC.
@@ -279,15 +202,28 @@ impl Runtime {
         let extra = job.peak()?.saturating_sub(baseline).div_ceil(1024);
         writeln!(
             io::stdout().lock(),
-            "{mode}\t{case}\t{result}\t{median}\t{p95}\t{extra}\t{health}\t{wall}\t{}\t{}\t{failed}\t{linear}\t{total}\t{fuel}",
+            "{mode}\t{case}\t{result}\t{median}\t{p95}\t{extra}\t{health}\t{wall}\t{}\t{}\t{failed}\t{linear}\t{total}\t{fuel}\t{poll}",
             baseline / 1024,
             exit.code().unwrap_or(-1)
         )?;
         if result == "invalid" {
             return Err(io::Error::other(format!("{mode} {case} returned an invalid result")));
         }
-        // The web matrix checks the chosen module separately from its 32 MiB
-        // negative control. The standalone verification command runs native.
+        if matches!(mode, "both" | "web") {
+            return outcome::Observation {
+                mode,
+                case,
+                result,
+                health,
+                extra,
+                total,
+                p95,
+                fuel,
+                poll,
+            }
+            .check();
+        }
+        // The historical matrix uses a separate looser-memory negative control.
         if mode == "quickjs"
             && module.is_none()
             && (health != "alive"
@@ -328,8 +264,10 @@ pub fn run() -> io::Result<()> {
             if cfg!(feature = "fuel") {
                 modes.push(("fuel", None));
             }
-            if cfg!(feature = "both") {
+            #[cfg(feature = "both")]
+            {
                 modes.push(("both", None));
+                modes.push(("web", Some(concat!(env!("OUT_DIR"), "/guest.wasm"))));
             }
         }
         [key] if key == "--guest" && cfg!(feature = "guest") => modes.push(("guest", None)),
@@ -345,7 +283,8 @@ pub fn run() -> io::Result<()> {
                 return Err(error());
             }
             only = Some(case.as_str());
-            modes.push((mode.as_str(), None));
+            let module = (mode == "web" && cfg!(feature = "both")).then_some(concat!(env!("OUT_DIR"), "/guest.wasm"));
+            modes.push((mode.as_str(), module));
         }
         [key, mode, file] if key == "--node" && matches!(mode.as_str(), "boa" | "quickjs") => {
             modes.push((mode.as_str(), Some(file.as_str())));
@@ -360,7 +299,7 @@ pub fn run() -> io::Result<()> {
     }
     writeln!(
         io::stdout().lock(),
-        "engine\tcase\tresult\tus\tp95_us\tpeak_KiB\tping\twall_us\tbase_KiB\texit\tfailed_B\tlinear_KiB\ttotal_KiB\tfuel"
+        "engine\tcase\tresult\tus\tp95_us\tpeak_KiB\tping\twall_us\tbase_KiB\texit\tfailed_B\tlinear_KiB\ttotal_KiB\tfuel\tlast_poll_us"
     )?;
     for (mode, module) in modes {
         for (index, line) in PROBES.lines().enumerate() {

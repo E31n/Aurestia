@@ -7,14 +7,43 @@ struct Runtime;
 impl Runtime {
     fn measure() -> String {
         let run = Command::new(env!("CARGO_BIN_EXE_spk03-run")).output().unwrap();
-        assert!(run.status.success(), "{:?}", run);
-        String::from_utf8(run.stdout).unwrap()
+        let rows = String::from_utf8(run.stdout).unwrap();
+        assert!(
+            run.status.success(),
+            "{:?} {}",
+            rows.lines().last(),
+            String::from_utf8_lossy(&run.stderr)
+        );
+        rows
     }
 }
 
 #[test]
 fn compare_in_guarded_children() {
     let report = Runtime::measure();
+    #[cfg(feature = "both")]
+    for engine in ["both", "web"] {
+        for probe in include_str!("../cases.tsv").lines() {
+            let (case, _) = probe.split_once('\t').unwrap();
+            let row = report
+                .lines()
+                .find(|s| s.starts_with(&format!("{engine}\t{case}\t")))
+                .unwrap_or_else(|| panic!("missing {engine} {case}"));
+            let cells: Vec<_> = row.split('\t').collect();
+            let total = cells[12].parse::<u64>().unwrap();
+            assert!((1024..=16 * 1024).contains(&total), "{row}");
+            assert_eq!(cells[9], "0", "{row}");
+            if engine == "both" {
+                let fuel = cells[13].parse::<u64>().unwrap();
+                assert!((1..=40_000_000).contains(&fuel), "{row}");
+                if matches!(case, "loops200000" | "loops200001" | "split" | "mixed" | "resumed") {
+                    assert_eq!(cells[2], "fuel", "{row}");
+                    assert_eq!(fuel, 40_000_000, "{row}");
+                    assert_eq!(cells[6], "replaced", "{row}");
+                }
+            }
+        }
+    }
     for engine in ["boa", "quickjs"] {
         for probe in include_str!("../cases.tsv").lines() {
             let (case, _) = probe.split_once('\t').unwrap();

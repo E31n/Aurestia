@@ -24,22 +24,31 @@ if (isMainThread) {
     timer = setTimeout(async () => {
       expired = true;
       await worker.terminate();
-      process.stdout.write("11 " + Math.ceil((performance.now() - start) * 1000) + " 0 0 0 0 0\n");
+      process.stdout.write("11 " + Math.ceil((performance.now() - start) * 1000) + " 0 0 0 0 0 0\n");
     }, sample ? 4900 : 32);
     worker.postMessage("run");
   });
 } else {
   const { mode, id, sample, file } = workerData;
-  let api;
-  if (mode === "quickjs") {
+  const quick = mode === "quickjs" || mode === "web";
+  let api, firstPoll, lastPoll = 0, measuring = false;
+  function clock() {
+    const us = Math.trunc((performance.timeOrigin + performance.now()) * 1000);
+    if (measuring) {
+      firstPoll ??= us;
+      lastPoll = us - firstPoll;
+    }
+    return us;
+  }
+  if (quick) {
     const module = new WebAssembly.Module(fs.readFileSync(file));
     api = new WebAssembly.Instance(module, {
-      env: { __rquickjs_host_now_us: () => (performance.timeOrigin + performance.now()) * 1000 }
+      env: { __rquickjs_host_now_us: clock }
     }).exports;
   } else {
     api = require(file).initSync({module: fs.readFileSync(file.replace(/\.mjs$/, "_bg.wasm"))});
   }
-  if (!api.spk_open(Number(mode === "quickjs"), id, Number(mode === "convert")))
+  if (!api.spk_open(Number(quick), id, Number(mode === "convert")))
     throw Error("engine initialization failed");
   const baseline = api.memory.buffer.byteLength;
   parentPort.postMessage("ready");
@@ -49,7 +58,10 @@ if (isMainThread) {
     try {
       for (let i = 0; i < (sample ? 220 : 1); ++i) {
         start = performance.now();
+        firstPoll = undefined;
+        measuring = true;
         code = api.spk_step();
+        measuring = false;
         if (!sample || i >= 20) times.push(Math.round((performance.now() - start) * 1000));
         if (sample && code !== 8) break;
       }
@@ -63,6 +75,6 @@ if (isMainThread) {
     times.sort((a, b) => a - b);
     const growth = (api.memory.buffer.byteLength - baseline) / 1024;
     parentPort.postMessage([code, times[99] ?? times[0] ?? 0, times[189] ?? times[0] ?? 0,
-      alive, growth, api.memory.buffer.byteLength / 1024, 0].join(" "));
+      alive, growth, api.memory.buffer.byteLength / 1024, 0, lastPoll].join(" "));
   });
 }
