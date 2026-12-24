@@ -10,10 +10,10 @@ FND-02 adds all of these at once, except where a spike still picks one of two, s
 | `gpui_renderer_wgpu` | =0.3.0, feature `test-support` | Apache-2.0 | Tests only: pictures without a window |
 | `raw-window-handle` | 0.6.2 | MIT/Apache-2.0/Zlib | The window's handle for media keys |
 | `symphonia` | 0.6.1, features `aac aiff alac flac isomp4 mkv mp3 ogg pcm vorbis wav` | MPL-2.0 | Decoding |
-| `opus-pure` 0.2.7 or `opus-decoder` 0.1.1 | SPK-04 picks one | BSD-3-Clause / MIT+Apache-2.0 | Opus |
+| `opus-pure` | =0.2.7 | BSD-3-Clause | Opus |
 | `cpal` | 0.18.2 | Apache-2.0 | Audio output |
 | `rubato` | 5.1.1 | MIT/Apache-2.0 | Resampling |
-| `timestretch` 0.17.0 or `signalsmith-stretch` 0.1.3 | SPK-04 picks one | MIT | Speed and pitch |
+| `timestretch` | =0.17.0 | MIT | Speed and pitch |
 | `realfft` | 3.5.1 | MIT | Spectrum |
 | `biquad` | 0.6.0 | MIT/Apache-2.0 | EQ filters |
 | `ebur128` | 0.1.11 | MIT | Loudness |
@@ -38,7 +38,8 @@ FND-02 adds all of these at once, except where a spike still picks one of two, s
 | `material-colors` | 0.5.0 | MIT/Apache-2.0 | Palettes |
 | `lindera` | 7.4.3 | MIT | Japanese |
 | `pinyin` | 0.11.0 | MIT | Chinese |
-| `boa_engine` 0.22.0 or `rquickjs` 0.15.0 | SPK-03 picks one | MIT | Widget scripts |
+| `rquickjs` | =0.15.0, only inside the guest module (WGT-02 adds it) | MIT | Widget scripts: QuickJS-ng |
+| `wasmtime` | =52.0.1, only `runtime` and `std` in the app; `cranelift` on the building PC (WGT-02 adds it) | Apache-2.0 WITH LLVM-exception | Runs the guest module on computers and phones |
 | `souvlaki` | 0.9.3, `use_zbus` | MIT | Media keys |
 | `keyring` | 4.2.0 | MIT/Apache-2.0 | Secrets |
 | `zbus` | 5.19.0 | MIT | Linux: type of network |
