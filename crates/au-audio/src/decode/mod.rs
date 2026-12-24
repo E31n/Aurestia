@@ -29,7 +29,10 @@ use reader::{ReaderConfig, ReaderStream};
 use source::SourceHandle;
 
 /// The bytes of one song, from a file or a stream.
-#[expect(clippy::len_without_is_empty, reason = "a live stream has no length, so nobody could say whether it is empty")]
+#[expect(
+    clippy::len_without_is_empty,
+    reason = "a live stream has no length, so nobody could say whether it is empty"
+)]
 pub trait ByteSource: Read + Seek + Send {
     fn len(&self) -> Option<u64>;
     fn is_live(&self) -> bool;
