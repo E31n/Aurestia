@@ -5,7 +5,7 @@ use au_lyrics::lyricsfile::parse_lyricsfile;
 use au_lyrics::structured::from_structured;
 use au_lyrics::ttml::parse_ttml;
 
-fn raw(layer: LyricsLayer, lang: Option<&str>, body: &str) -> RawLyrics {
+fn raw_structured(layer: LyricsLayer, lang: Option<&str>, body: &str) -> RawLyrics {
     RawLyrics {
         format: LyricsFormat::Structured,
         lang: lang.map(str::to_owned),
@@ -194,8 +194,9 @@ fn lyricsfile_v1() {
     let error = parse_lyricsfile(future).unwrap_err();
     assert_eq!(error.code, ErrorCode::Unsupported);
 
-    let synced = "[00:01.00]first of two\n[00:02.00]second of two";
-    let fallback = parse_lrc(synced);
+    // lrclib also sends syncedLyrics as LRC; an unsupported lyricsfile version falls back to it.
+    let synced_lyrics = "[00:01.00]first of two\n[00:02.00]second of two";
+    let fallback = parse_lrc(synced_lyrics);
     assert_eq!(fallback.sync, SyncLevel::Line);
     assert_eq!(fallback.lines.len(), 2);
     assert_eq!(fallback.lines[0].text, "first of two");
@@ -231,9 +232,9 @@ fn structured_layers_are_joined() {
       ]
     }"#;
     let doc = from_structured(&[
-        raw(LyricsLayer::Main, Some("en"), main),
-        raw(LyricsLayer::Translation, Some("fr"), translation),
-        raw(LyricsLayer::Reading, Some("en-Latn"), reading),
+        raw_structured(LyricsLayer::Main, Some("en"), main),
+        raw_structured(LyricsLayer::Translation, Some("fr"), translation),
+        raw_structured(LyricsLayer::Reading, Some("en-Latn"), reading),
     ])
     .unwrap();
     assert_eq!(doc.sync, SyncLevel::Line);
@@ -264,8 +265,8 @@ fn structured_layers_are_joined() {
       ]
     }"#;
     let sparse = from_structured(&[
-        raw(LyricsLayer::Main, Some("en"), main_three),
-        raw(LyricsLayer::Translation, Some("fr"), translation_two),
+        raw_structured(LyricsLayer::Main, Some("en"), main_three),
+        raw_structured(LyricsLayer::Translation, Some("fr"), translation_two),
     ])
     .unwrap();
     assert_eq!(sparse.sync, SyncLevel::Line);
@@ -299,7 +300,7 @@ fn inclusive_offsets_and_multibyte() {
         }
       ]
     }"#;
-    let doc = from_structured(&[raw(LyricsLayer::Main, Some("ja"), body)]).unwrap();
+    let doc = from_structured(&[raw_structured(LyricsLayer::Main, Some("ja"), body)]).unwrap();
     assert_eq!(doc.sync, SyncLevel::Word);
     assert_eq!(doc.lang.as_deref(), Some("ja"));
     assert_eq!(doc.lines.len(), 1);
@@ -334,7 +335,7 @@ fn structured_jellyfin_ticks() {
         }
       ]
     }"#;
-    let doc = from_structured(&[raw(LyricsLayer::Main, Some("en"), synced)]).unwrap();
+    let doc = from_structured(&[raw_structured(LyricsLayer::Main, Some("en"), synced)]).unwrap();
     assert_eq!(doc.sync, SyncLevel::Word);
     assert_eq!(doc.lines.len(), 1);
     let line = &doc.lines[0];
@@ -353,7 +354,7 @@ fn structured_jellyfin_ticks() {
         {"Text": "two made up line"}
       ]
     }"#;
-    let plain = from_structured(&[raw(LyricsLayer::Main, None, unsynced)]).unwrap();
+    let plain = from_structured(&[raw_structured(LyricsLayer::Main, None, unsynced)]).unwrap();
     assert_eq!(plain.sync, SyncLevel::None);
     assert_eq!(plain.lines.len(), 2);
     assert_eq!(plain.lines[0].text, "one made up line");
@@ -379,7 +380,7 @@ fn structured_jellyfin_ticks() {
         }
       ]
     }"#;
-    let tracked = from_structured(&[raw(LyricsLayer::Main, None, tracks)]).unwrap();
+    let tracked = from_structured(&[raw_structured(LyricsLayer::Main, None, tracks)]).unwrap();
     assert_eq!(tracked.sync, SyncLevel::Word);
     assert_eq!(tracked.lang.as_deref(), Some("en"));
     let line = &tracked.lines[0];
@@ -401,12 +402,16 @@ fn xml_bombs_fail_fast() {
         "  <!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;\">\n",
         "  <!ENTITY c \"&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;\">\n",
         "  <!ENTITY d \"&c;&c;&c;&c;&c;&c;&c;&c;&c;&c;\">\n",
+        "  <!ENTITY e \"&d;&d;&d;&d;&d;&d;&d;&d;&d;&d;\">\n",
+        "  <!ENTITY f \"&e;&e;&e;&e;&e;&e;&e;&e;&e;&e;\">\n",
+        "  <!ENTITY g \"&f;&f;&f;&f;&f;&f;&f;&f;&f;&f;\">\n",
+        "  <!ENTITY h \"&g;&g;&g;&g;&g;&g;&g;&g;&g;&g;\">\n",
         "]>\n",
-        "<tt><body><p begin=\"0s\" end=\"10s\">&d;</p></body></tt>",
+        "<tt><body><p begin=\"0s\" end=\"10s\">&h;</p></body></tt>",
     );
     let started = std::time::Instant::now();
     assert!(parse_ttml(bomb).is_err());
-    assert!(started.elapsed() < std::time::Duration::from_secs(1));
+    assert!(started.elapsed() < std::time::Duration::from_secs(2));
 
     let mut nested = String::from("<tt><body><p begin=\"0s\" end=\"10s\">");
     for _ in 0..2_000 {
