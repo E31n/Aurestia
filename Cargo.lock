@@ -799,6 +799,7 @@ dependencies = [
  "js-sys",
  "opus-pure",
  "rubato",
+ "sha2",
  "symphonia",
  "tempfile",
  "tokio",
@@ -808,6 +809,7 @@ dependencies = [
  "wasm-bindgen-test",
  "web-sys",
  "windows 0.101.0",
+ "windows-core 0.101.0",
 ]
 
 [[package]]
