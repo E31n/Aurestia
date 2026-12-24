@@ -1,5 +1,137 @@
-//! Covers.
+//! Covers: a quiet placeholder until the picture is there, then it fades in.
 
-use crate::Registry;
+mod cache;
+mod load;
+
+use std::sync::Arc;
+
+use au_contracts::ids::CoverId;
+use gpui_kit::component::{Icon, Sizable};
+use gpui_kit::{
+    App, ElementId, IntoElement, ObjectFit, ParentElement, Pixels, RenderImage, RenderOnce, Styled, StyledImage, Task,
+    Window, div, img, px,
+};
+
+use self::cache::CacheKey;
+use crate::controls::IconName;
+use crate::motion::{Preset, spring};
+use crate::registry::{Registry, UiCx};
+use crate::theme::Tokens;
 
 pub fn register(_: &mut Registry) {}
+
+/// A cover of `size` px. A cache hit is drawn at once; a new one fades in from the placeholder.
+pub fn cover(id: Option<CoverId>, size: Pixels) -> Cover {
+    Cover { id, size }
+}
+
+#[derive(IntoElement)]
+pub struct Cover {
+    id: Option<CoverId>,
+    size: Pixels,
+}
+
+struct CoverState {
+    image: Option<Arc<RenderImage>>,
+    /// Kept so that dropping the element cancels the query and the decode.
+    _task: Option<Task<()>>,
+}
+
+impl RenderOnce for Cover {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let tokens = *Tokens::get(cx);
+        let radius = corner_radius(self.size);
+        let mut base = div()
+            .size(self.size)
+            .rounded(radius)
+            .bg(tokens.surface_raised)
+            .relative()
+            .overflow_hidden();
+        let note = (self.size.as_f32() * 0.32).clamp(10.0, 32.0);
+        base = base.child(
+            div().size_full().flex().items_center().justify_center().child(
+                Icon::new(IconName::MusicNote)
+                    .with_size(gpui_kit::component::Size::Size(px(note)))
+                    .text_color(tokens.ink_subtle),
+            ),
+        );
+        let Some(id) = self.id else {
+            return base.into_any_element();
+        };
+
+        let pixel_size = target_px(self.size, window.scale_factor());
+        let key = CacheKey { id, px: pixel_size };
+        let cached = cache::get(cx, key);
+        let ui = UiCx::shared(cx).cloned();
+        let renderer = cx.svg_renderer();
+        let state = window.use_keyed_state::<CoverState>(cover_key(id, pixel_size), cx, move |window, cx| {
+            if let Some(image) = cached {
+                CoverState {
+                    image: Some(image),
+                    _task: None,
+                }
+            } else if let Some(ui) = ui {
+                let task = load::start(key, ui, renderer, window, cx);
+                CoverState {
+                    image: None,
+                    _task: Some(task),
+                }
+            } else {
+                CoverState {
+                    image: None,
+                    _task: None,
+                }
+            }
+        });
+        let held = state.read(cx).image.clone();
+        let image = match held {
+            Some(image) => Some(image),
+            None => cache::get(cx, key),
+        };
+        let target: f32 = if image.is_some() { 1.0 } else { 0.0 };
+        let fade: ElementId = ("cover-fade", packed(id, pixel_size)).into();
+        let shown = spring(fade, target, Preset::Smooth, window, cx);
+        if let Some(image) = image {
+            let picture = img(image)
+                .w(self.size)
+                .h(self.size)
+                .object_fit(ObjectFit::Cover)
+                .rounded(radius)
+                .absolute()
+                .top_0()
+                .left_0()
+                .opacity(shown);
+            base = base.child(picture);
+        }
+        base.into_any_element()
+    }
+}
+
+fn corner_radius(size: Pixels) -> Pixels {
+    if size <= px(64.0) {
+        px(6.0)
+    } else if size <= px(200.0) {
+        px(8.0)
+    } else {
+        px(12.0)
+    }
+}
+
+/// The query size: the display size times the scale factor, rounded up to a cover size the engine keeps.
+fn target_px(size: Pixels, scale_factor: f32) -> u32 {
+    let wanted = (size.as_f32() * scale_factor).ceil();
+    for bucket in [64_u32, 128, 256, 512, 1024] {
+        if bucket as f32 >= wanted {
+            return bucket;
+        }
+    }
+    1024
+}
+
+fn packed(id: CoverId, px: u32) -> u64 {
+    ((id.0 as u64) << 16) | u64::from(px)
+}
+
+fn cover_key(id: CoverId, px: u32) -> ElementId {
+    ("cover", packed(id, px)).into()
+}

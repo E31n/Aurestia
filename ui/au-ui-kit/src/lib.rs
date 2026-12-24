@@ -10,6 +10,7 @@ pub mod controls;
 pub mod cover;
 mod follow;
 pub mod grid;
+mod icons;
 pub mod motion;
 mod nav;
 mod picture;
@@ -29,6 +30,7 @@ use std::borrow::Cow;
 use gpui_kit::App;
 
 pub use self::follow::follow;
+pub use self::icons::{Assets, IconName};
 pub use self::nav::{History, LONGEST, Nav, home};
 pub use self::picture::picture;
 pub use self::playhead::Playhead;
