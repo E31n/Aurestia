@@ -30,7 +30,7 @@ python plan/tools/plan.py brief AUD-01 -o <folder>/AUD-01.md             # every
 python plan/tools/plan.py verify AUD-01                                  # tri validate: only its own files changed?
 python plan/tools/plan.py brief AUD-01 --review -o <folder>/AUD-01-review.md    # everything the four reviewers need
 #    … review, settle, four approvals …
-git merge --no-ff task/AUD-01 -m "merge(AUD-01): <title>"                # on develop
+git merge --no-ff <approved commit> -m "merge(AUD-01): <title>"         # on develop
 python plan/tools/plan.py done AUD-01                                    # release as merged; dependents open up
 ```
 
@@ -42,7 +42,7 @@ python plan/tools/plan.py done AUD-01                                    # relea
 4. Every commit has the owner's name and address as author and committer, no trailers, and follows [COMMON](COMMON.md#commits).
 5. Four approvals of exactly this commit are noted in `.tri/.local/reviews/<ID>.md`.
 6. `gate = "owner"`: show the owner the result and wait for a yes before merging.
-7. Merge into `develop`. If it moved since the branch started, run the card's tests again.
+7. Merge that commit into `develop` by its hash, never the branch: whatever was added to the branch later has no reviews. If `develop` moved since the branch started, run the card's tests again.
 8. `plan.py done <ID>`, with `--approved-by <name>` when the owner said yes in step 6. Remove the worktrees, delete the branch, `git worktree prune`, check `df -h`. Add proposed decisions and settled `[verify]` marks to the plan.
 9. Every fifth merge: the full test suite.
 10. Push `develop`, so other machines see it. Never force, never push task branches. Only the coordinator pushes.
@@ -51,7 +51,7 @@ python plan/tools/plan.py done AUD-01                                    # relea
 
 - `critical` is what the owner has accepted. Nothing goes in without their yes (ADR-25).
 - Offer a batch at each milestone, when a card with `gate = "owner"` is ready, and otherwise about every ten cards. Say what is in it, what a person can now do, what was checked and what is still open.
-- After the yes: `git switch critical`, `git merge --no-ff develop -m "merge: <what this batch brings>"`, push, back to `develop`.
+- After the yes: `git switch critical`, `git merge --no-ff <the commit of develop the owner saw> -m "merge: <what this batch brings>"`, push, back to `develop`.
 
 ## Starting an agent
 

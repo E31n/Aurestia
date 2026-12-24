@@ -392,7 +392,7 @@ def run(args: argparse.Namespace, plan: Plan) -> int:
         return 0
     if args.cmd == "done":
         if not merged(repo, t.id):
-            raise PlanError(f"task/{t.id} is not merged into {BRANCH}. Merge with: git merge --no-ff task/{t.id} -m \"merge({t.id}): {t.title}\"")
+            raise PlanError(f"task/{t.id} is not merged into {BRANCH}. Merge with: git merge --no-ff <approved commit> -m \"merge({t.id}): {t.title}\"")
         if t.gate == "owner" and not args.approved_by:
             raise PlanError(f"{t.id} needs the owner's approval: add --approved-by <name> once they said yes")
         reason = f"merged, approved by {args.approved_by}" if args.approved_by else "merged"
