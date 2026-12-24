@@ -1,5 +1,6 @@
 plugins {
     id("aurestia.android.library")
+    id("aurestia.android.compose")
 }
 
 android {

@@ -8,6 +8,5 @@ android {
 
 dependencies {
     implementation(project(":home-blocks"))
-    implementation(project(":home-editor"))
     implementation(project(":home-pickers"))
 }
