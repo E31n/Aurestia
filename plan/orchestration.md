@@ -48,7 +48,7 @@ Step 6 unlocks every task that waited for this one. Run `ready` again and start 
 | Only the **last** `--resources` flag counts | Pass all paths after one flag. tri's own `tri-feature` workflow repeats the flag, so it locks only the last path; do not use it with more than one |
 | SHA-256 repository on a machine without `init.defaultObjectFormat=sha256`: claims fail with a misleading "network error" (exit 7) | `plan.py` sets `GIT_DEFAULT_HASH=sha256`. For raw `tri` commands export it yourself |
 | Lock tokens are plain text on `tri/state` | Keep the repository private, or treat locks as advisory |
-| `tri init --update` rewrites `.github/workflows/tri-validate.yml` with the branch `main` | Set it back to `critical` afterwards |
+| `tri init --update` rewrites `.github/workflows/tri-validate.yml` for the branches `main, master` | Set it back to `critical` afterwards |
 | Tokens are shown once, at claim | `plan.py` saves them in `.tri/.local/claims/` (git-ignored) |
 
 Exit codes: 0 ok · 3 configuration · 4 wrong files changed · 5 already taken · 6 wrong token · 7 remote unreachable. Never treat 7 as success.
