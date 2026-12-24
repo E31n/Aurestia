@@ -1,0 +1,350 @@
+//! Drawing the cells, rows and header of a track list.
+
+use au_contracts::model::Track;
+use gpui_kit::component::Icon;
+use gpui_kit::component::table::TableState;
+use gpui_kit::component::{Sizable, h_flex, v_flex};
+use gpui_kit::{
+    AnyElement, AppContext as _, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled, TestSupportExt, Window, div, px,
+};
+
+use super::columns::Column;
+use super::delegate::TrackDelegate;
+use super::drag::{DragPreview, DragTracks};
+use crate::controls::{ContextMenuExt, IconName, empty_state, menu_item, skeleton};
+use crate::theme::Tokens;
+use crate::{cover, t};
+
+pub(super) fn render_td(
+    delegate: &TrackDelegate,
+    row_ix: usize,
+    col_ix: usize,
+    _window: &mut Window,
+    cx: &mut Context<TableState<TrackDelegate>>,
+) -> AnyElement {
+    let tokens = *Tokens::get(cx);
+    let Some(column) = delegate.layout.visible_column(col_ix) else {
+        return div().into_any_element();
+    };
+    let Some(track) = delegate.pager.item(row_ix) else {
+        return skeleton_cell(delegate.compact, column).into_any_element();
+    };
+    let artist_hidden = !delegate.layout.is_visible(Column::Artist);
+    let compact = delegate.compact;
+    let text = if compact { px(12.0) } else { px(14.0) };
+    let content = match column {
+        Column::Number => div()
+            .text_size(px(12.0))
+            .text_color(tokens.ink_subtle)
+            .child(number_text(delegate, track, row_ix))
+            .into_any_element(),
+        Column::Title => {
+            let cover_size = if compact { 24.0 } else { 32.0 };
+            let artists = artists_line(track);
+            let mut lines = v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(div().truncate().text_size(text).child(track.title.clone()));
+            if artist_hidden && !artists.is_empty() {
+                lines = lines.child(
+                    div()
+                        .truncate()
+                        .text_size(px(12.0))
+                        .text_color(tokens.ink_muted)
+                        .child(artists),
+                );
+            }
+            h_flex()
+                .w_full()
+                .min_w_0()
+                .gap_2()
+                .items_center()
+                .child(cover::cover(track.cover, px(cover_size)))
+                .child(lines)
+                .into_any_element()
+        }
+        Column::Artist => div()
+            .truncate()
+            .text_size(text)
+            .text_color(tokens.ink_muted)
+            .child(artists_line(track))
+            .into_any_element(),
+        Column::Album => div()
+            .truncate()
+            .text_size(text)
+            .text_color(tokens.ink_muted)
+            .child(
+                track
+                    .album
+                    .as_ref()
+                    .map(|album| album.title.clone())
+                    .unwrap_or_default(),
+            )
+            .into_any_element(),
+        Column::Duration => div()
+            .text_size(px(12.0))
+            .text_color(tokens.ink_muted)
+            .child(fmt_duration(track.duration_ms))
+            .into_any_element(),
+        Column::Added => div()
+            .text_size(px(12.0))
+            .text_color(tokens.ink_muted)
+            .child(fmt_date(track.state.added_at))
+            .into_any_element(),
+        Column::Plays => div()
+            .text_size(px(12.0))
+            .text_color(tokens.ink_muted)
+            .child(track.state.play_count.to_string())
+            .into_any_element(),
+        Column::Rating => div()
+            .text_size(px(12.0))
+            .text_color(tokens.ink_muted)
+            .child(rating_text(track.state.rating))
+            .into_any_element(),
+        Column::Like => Icon::new(IconName::Heart)
+            .with_size(gpui_kit::component::Size::Size(px(16.0)))
+            .text_color(if track.state.liked {
+                tokens.accent
+            } else {
+                tokens.ink_subtle
+            })
+            .into_any_element(),
+    };
+    let mut cell = div().size_full().min_w_0().flex().items_center().child(content);
+    if column.centered() {
+        cell = cell.justify_center();
+    } else if column.right_aligned() {
+        cell = cell.justify_end();
+    }
+    cell.into_any_element()
+}
+
+pub(super) fn render_th(
+    delegate: &TrackDelegate,
+    col_ix: usize,
+    _window: &mut Window,
+    cx: &mut Context<TableState<TrackDelegate>>,
+) -> AnyElement {
+    let Some(column) = delegate.layout.visible_column(col_ix) else {
+        return div().into_any_element();
+    };
+    let entries: Vec<(Column, SharedString, bool)> = delegate
+        .layout
+        .all_columns()
+        .into_iter()
+        .map(|column| (column, column.label(), delegate.layout.is_visible(column)))
+        .collect();
+    let visible_count = delegate.layout.visible_count();
+    let table_entity = cx.entity();
+    div()
+        .id(("column-header", col_ix))
+        .w_full()
+        .child(column.label())
+        .context_menu(move |menu, _window, _cx| {
+            let mut menu = menu;
+            for (column, label, visible) in &entries {
+                let column = *column;
+                let visible = *visible;
+                let table = table_entity.clone();
+                let item = menu_item(
+                    SharedString::clone(label),
+                    if visible { IconName::Eye } else { IconName::EyeOff },
+                    move |_, cx| {
+                        table.update(cx, |state, cx| {
+                            state.delegate_mut().toggle_column(column, cx);
+                            state.refresh(cx);
+                            cx.notify();
+                        });
+                    },
+                )
+                .checked(visible)
+                .disabled(visible && visible_count <= 1);
+                menu = menu.item(item);
+            }
+            menu
+        })
+        .into_any_element()
+}
+
+pub(super) fn render_tr(
+    delegate: &TrackDelegate,
+    row_ix: usize,
+    _window: &mut Window,
+    cx: &mut Context<TableState<TrackDelegate>>,
+) -> Stateful<Div> {
+    let tokens = *Tokens::get(cx);
+    let track_id = delegate.pager.item(row_ix).map(|track| track.id);
+    let playing = track_id.is_some_and(|id| delegate.playing == Some(id));
+    let mut row = div().id(("track-row", row_ix)).relative().w_full();
+    if playing {
+        row = row.child(
+            div()
+                .id(("playing-row", row_ix))
+                .test_support()
+                .absolute()
+                .left_0()
+                .top_0()
+                .bottom_0()
+                .w(px(3.0))
+                .bg(tokens.accent),
+        );
+    }
+    if let Some(id) = track_id {
+        let ids = delegate.drag_ids(row_ix, id);
+        if !ids.is_empty() {
+            row = row.on_drag(DragTracks(ids), |drag: &DragTracks, _, _, cx| {
+                cx.new(|_| DragPreview { count: drag.0.len() })
+            });
+        }
+    }
+    row
+}
+
+pub(super) fn render_empty(delegate: &TrackDelegate, _cx: &mut Context<TableState<TrackDelegate>>) -> AnyElement {
+    if delegate.pager.total().is_none() {
+        return skeleton_rows(delegate.compact).into_any_element();
+    }
+    empty_state(IconName::MusicNote, t!("kit.no-tracks-title"), t!("kit.no-tracks-help")).into_any_element()
+}
+
+pub(super) fn cell_label(delegate: &TrackDelegate, row_ix: usize, col_ix: usize) -> Option<SharedString> {
+    let column = delegate.layout.visible_column(col_ix)?;
+    let track = delegate.pager.item(row_ix)?;
+    let text = match column {
+        Column::Number => number_text(delegate, track, row_ix),
+        Column::Title => {
+            let artists = artists_line(track);
+            if !delegate.layout.is_visible(Column::Artist) && !artists.is_empty() {
+                let title = &track.title;
+                format!("{title} — {artists}")
+            } else {
+                track.title.clone()
+            }
+        }
+        Column::Artist => artists_line(track),
+        Column::Album => track
+            .album
+            .as_ref()
+            .map(|album| album.title.clone())
+            .unwrap_or_default(),
+        Column::Duration => fmt_duration(track.duration_ms),
+        Column::Added => fmt_date(track.state.added_at),
+        Column::Plays => track.state.play_count.to_string(),
+        Column::Rating => match track.state.rating {
+            Some(rating) => t!("kit.rating-of", value = rating).to_string(),
+            None => String::new(),
+        },
+        Column::Like => {
+            if track.state.liked {
+                t!("kit.liked").to_string()
+            } else {
+                t!("kit.not-liked").to_string()
+            }
+        }
+    };
+    (!text.is_empty()).then(|| text.into())
+}
+
+fn skeleton_cell(compact: bool, column: Column) -> Div {
+    match column {
+        Column::Title => {
+            let size = if compact { 24.0 } else { 32.0 };
+            h_flex()
+                .w_full()
+                .gap_2()
+                .items_center()
+                .child(skeleton(px(size), px(size)))
+                .child(
+                    v_flex()
+                        .gap_1()
+                        .child(skeleton(px(160.0), px(10.0)))
+                        .child(skeleton(px(96.0), px(8.0))),
+                )
+        }
+        Column::Number | Column::Like => div().child(skeleton(px(20.0), px(10.0))),
+        _ => div().child(skeleton(px(84.0), px(10.0))),
+    }
+}
+
+fn skeleton_rows(compact: bool) -> Div {
+    let row_height = if compact { 34.0 } else { 44.0 };
+    let cover_size = if compact { 24.0 } else { 32.0 };
+    v_flex().size_full().overflow_hidden().children((0..8).map(|_| {
+        h_flex()
+            .w_full()
+            .h(px(row_height))
+            .px(px(12.0))
+            .gap_3()
+            .items_center()
+            .child(skeleton(px(cover_size), px(cover_size)))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(skeleton(px(180.0), px(10.0)))
+                    .child(skeleton(px(100.0), px(8.0))),
+            )
+            .child(div().flex_1())
+            .child(skeleton(px(56.0), px(10.0)))
+    }))
+}
+
+fn artists_line(track: &Track) -> String {
+    if track.artists.is_empty() {
+        return String::new();
+    }
+    track
+        .artists
+        .iter()
+        .map(|artist| artist.name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The place in the list. On an album, the number that the album gives the song.
+fn number_text(delegate: &TrackDelegate, track: &Track, row_ix: usize) -> String {
+    match track.track_no {
+        Some(number) if delegate.source.is_album() => number.to_string(),
+        _ => (row_ix + 1).to_string(),
+    }
+}
+
+fn rating_text(rating: Option<u8>) -> String {
+    match rating {
+        Some(rating) => {
+            let filled = usize::from(rating.min(5));
+            let full = "★".repeat(filled);
+            let empty = "☆".repeat(5 - filled);
+            format!("{full}{empty}")
+        }
+        None => "—".to_owned(),
+    }
+}
+
+pub(super) fn fmt_duration(ms: u32) -> String {
+    let total = u64::from(ms) / 1000;
+    let hours = total / 3600;
+    let minutes = (total % 3600) / 60;
+    let seconds = total % 60;
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes}:{seconds:02}")
+    }
+}
+
+/// `YYYY-MM-DD`, UTC.
+pub(super) fn fmt_date(ms: i64) -> String {
+    let days = ms.div_euclid(86_400_000);
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = year + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
+}
