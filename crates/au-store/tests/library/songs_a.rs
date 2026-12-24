@@ -384,6 +384,6 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
     .await;
     assert_eq!(mp3_same_place, first, "FLAC and MP3 of one place are one song");
 
-    super::songs_a_orders::run(db, repo, a, b).await;
+    super::songs_a_orders::run().await;
     super::songs_a_more::run(db, repo, a, b).await;
 }

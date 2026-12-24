@@ -1,16 +1,15 @@
 //! Order independence of songs on an album and connected through a third source.
 
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 use au_contracts::ids::{SourceId, TrackId};
-use au_store::db::Db;
-use au_store::library::LibraryRepo;
 use rusqlite::types::Value;
 
 use super::harness;
 use super::songs_a::DEFAULT_ARTISTS;
 
-pub(super) async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
+pub(super) async fn run() {
     let places_two = [1u16, 11u16];
     let places_three = [1u16, 11u16, 12u16];
     for (source_count, places) in [
@@ -56,8 +55,8 @@ pub(super) async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
                     ),
                 )
                 .await;
-                if !started.contains_key(&track) {
-                    started.insert(track, (ids[*source], item));
+                if let Entry::Vacant(place) = started.entry(track) {
+                    place.insert((ids[*source], item));
                     harness::like(&db2, track).await;
                 }
             }

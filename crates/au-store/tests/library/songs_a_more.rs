@@ -1,5 +1,6 @@
 //! The remaining cases of `plan/tools/songs.py`: numbering, renamed files, lookups and lyric conflicts.
 
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 
 use au_contracts::ids::{SourceId, TrackId};
@@ -171,7 +172,7 @@ pub(super) async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
             harness::add_source(&db2, "0", "local").await,
             harness::add_source(&db2, "1", "local").await,
         ];
-        let mut first = BTreeSet::new();
+        let mut first = BTreeMap::new();
         for (source, item, number) in &order {
             let track = harness::upsert(
                 &db2,
@@ -194,16 +195,22 @@ pub(super) async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
                 ),
             )
             .await;
-            if first.insert(track) {
+            if let Entry::Vacant(place) = first.entry(track) {
+                place.insert((ids[*source], *item));
                 harness::like(&db2, track).await;
             }
+        }
+        // The song can have become another one meanwhile. What counts is where the file is now.
+        let mut now = BTreeSet::new();
+        for (source, item) in first.into_values() {
+            now.insert(harness::track_of(&db2, source, item).await);
         }
         let liked: BTreeSet<TrackId> = harness::column_i64(&db2, "SELECT track_id FROM track_state", vec![])
             .await
             .into_iter()
             .map(TrackId)
             .collect();
-        if liked != first {
+        if liked != now {
             apart = false;
         }
     }
