@@ -257,7 +257,7 @@ fn featured_artist_moves_to_artists() {
             .iter()
             .map(|artist| artist.key.as_str())
             .collect::<Vec<_>>(),
-        ["a", "b"]
+        vec!["a", "b"]
     );
     let in_title = key_track(SourceId(1), &remote(&side("Song (feat. B)", &["A"])), None);
     assert_eq!(in_title.key, split.key);
@@ -383,7 +383,7 @@ fn match_key_carries_normalized_parts() {
     assert_eq!(key.mbid, None);
     assert_eq!(key.title, "song|live");
     assert_eq!(key.artist, "beatles");
-    assert_eq!(key.album, Some("album|version:deluxe edition".to_owned()));
+    assert_eq!(key.album, Some("album deluxe edition".to_owned()));
     assert_eq!(key.duration_s, 201);
 
     let studio = track("Song", &["Beatles"], Some("Album (Deluxe Edition)"), 201_900);
@@ -452,7 +452,7 @@ mod properties {
                 prop_assert_eq!(&rekeyed.key, &keyed.key);
             } else {
                 let base = keyed.key.split('|').next().unwrap_or(keyed.key.as_str());
-                prop_assert!(base.starts_with(&normalized.base));
+                prop_assert_eq!(base, normalized.base.as_str());
             }
         }
 
