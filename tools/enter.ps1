@@ -125,8 +125,10 @@ if ($llvm) {
 # Look in the main checkout so all linked worktrees share one optional installation.
 if (!(Get-Setting 'LIBCLANG_PATH')) {
     $localClang = "$main\.tri\.local\tools\libclang\clang\native"
-    $env:LIBCLANG_PATH = @($llvm, $localClang) |
+    $dll = @($llvm, $localClang) |
         Where-Object { $_ -and [IO.File]::Exists("$_\libclang.dll") } | Select-Object -First 1
+    # PowerShell 7.5+ turns an empty pipeline assigned to an environment variable into an empty string.
+    if ($dll) { $env:LIBCLANG_PATH = $dll } else { $env:LIBCLANG_PATH = $null }
 }
 
 # Visual Studio first, anything called usr\bin last: Git's link.exe must not win, but git push needs its helpers.

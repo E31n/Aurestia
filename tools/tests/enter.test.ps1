@@ -97,6 +97,7 @@ $cases.libclang_is_a_separate_library = {
     $expected = @($facts.llvmBin, $cache) | Where-Object { $_ -and [IO.File]::Exists("$_\libclang.dll") } | Select-Object -First 1
     Assert ($env:LIBCLANG_PATH -eq $expected) "bindgen expected '$expected', got '$env:LIBCLANG_PATH'"
     Assert ($facts.libclangPath -eq $expected) "wrong libclang path in JSON: $($facts.libclangPath)"
+    if (!$expected) { Assert (!(Test-Path Env:LIBCLANG_PATH)) 'a missing optional DLL must leave LIBCLANG_PATH unset' }
     # The user can select a directory or the full path of the library. Never replace it.
     $env:LIBCLANG_PATH = 'D:\my own\libclang.dll'
     & ./tools/enter.ps1 | Out-Null
