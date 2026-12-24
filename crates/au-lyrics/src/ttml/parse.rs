@@ -101,9 +101,16 @@ fn register_agent(element: &Element, head: &mut Head) {
         return;
     };
     let type_name = element.attrs.type_name.as_deref().unwrap_or_default().trim();
+    let lower_id = id.to_ascii_lowercase();
     let voice = if type_name.eq_ignore_ascii_case("group") || type_name.eq_ignore_ascii_case("choir") {
         Voice::Background
     } else if type_name.eq_ignore_ascii_case("other") {
+        Voice::Second
+    } else if lower_id == "v1" {
+        head.persons_declared += 1;
+        Voice::Main
+    } else if lower_id == "v2" {
+        head.persons_declared += 1;
         Voice::Second
     } else if head.persons_declared == 0 {
         head.persons_declared = 1;
