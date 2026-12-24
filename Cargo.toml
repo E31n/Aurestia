@@ -145,6 +145,7 @@ opt-level = "s"
 # Sound, pictures, text and the database are unusable without optimisation, also while developing.
 [profile.dev.package]
 biquad.opt-level = 3
+bliss-audio.opt-level = 3
 cosmic-text.opt-level = 3
 ebur128.opt-level = 3
 fdeflate.opt-level = 3
@@ -152,12 +153,15 @@ gif.opt-level = 3
 image.opt-level = 3
 image-webp.opt-level = 3
 libsqlite3-sys.opt-level = 3
+matrixmultiply.opt-level = 3
 miniz_oxide.opt-level = 3
+ndarray.opt-level = 3
 nucleo-matcher.opt-level = 3
 png.opt-level = 3
 realfft.opt-level = 3
 rubato.opt-level = 3
 rustfft.opt-level = 3
+sqlite-wasm-rs.opt-level = 3
 swash.opt-level = 3
 symphonia-bundle-flac.opt-level = 3
 symphonia-bundle-mp3.opt-level = 3
