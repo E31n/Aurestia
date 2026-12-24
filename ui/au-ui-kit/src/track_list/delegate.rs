@@ -377,7 +377,7 @@ impl TrackDelegate {
         self.dirty = false;
         if let Some(value) = self.layout.save_value() {
             ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
-                key: self.layout.setting_key(name),
+                key: ColumnLayout::setting_key(name),
                 value,
             }));
         }

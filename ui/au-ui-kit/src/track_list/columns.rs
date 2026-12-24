@@ -225,7 +225,7 @@ impl ColumnLayout {
         serde_json::to_value(self).ok()
     }
 
-    pub fn setting_key(&self, name: &str) -> SettingKey {
+    pub fn setting_key(name: &str) -> SettingKey {
         SettingKey::Ui(name.to_owned())
     }
 

@@ -592,11 +592,17 @@ impl ProbeEngine {
     }
 
     fn waiting(&self) -> usize {
-        self.pending.lock().map_or(0, |list| list.len())
+        match self.pending.lock() {
+            Ok(list) => list.len(),
+            Err(_) => 0,
+        }
     }
 
     fn cancelled_ids(&self) -> Vec<CoverId> {
-        self.cancelled.lock().map_or_else(|_| Vec::new(), |list| list.clone())
+        match self.cancelled.lock() {
+            Ok(list) => list.clone(),
+            Err(_) => Vec::new(),
+        }
     }
 }
 

@@ -85,7 +85,7 @@ impl Menu {
         {
             let ids = ids.clone();
             let ui = self.ui.clone();
-            cx.spawn_in(&*window, async move |menu, cx| {
+            cx.spawn_in(window, async move |menu, cx| {
                 let answer = ui.engine.query(Query::TracksByIds { ids }).await;
                 let info = match answer {
                     Ok(QueryResult::Tracks(page)) => page.items.first().map(TrackInfo::from_track),
@@ -151,7 +151,7 @@ impl Menu {
             let ui = submenu_ui;
             let waiting =
                 submenu.item(menu_item(t!("kit.menu.loading"), IconName::ListMusic, |_, _| {}).disabled(true));
-            cx.spawn_in(&*window, async move |menu, cx| {
+            cx.spawn_in(window, async move |menu, cx| {
                 let answer = ui.engine.query(Query::Playlists).await;
                 let playlists = match answer {
                     Ok(QueryResult::Playlists(playlists)) => playlists,
