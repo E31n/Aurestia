@@ -8,7 +8,7 @@ Prepares this PowerShell to build Aurestia. Run it in the process that does the 
 -Json       print what was found as JSON
 
 Your own settings win: AU_TARGET_DIR, AU_VCVARS, AU_MIN_FREE_GB, ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME,
-CC_wasm32_unknown_unknown.
+AU_LLVM_BIN, LIBCLANG_PATH, CC_wasm32_unknown_unknown, AR_wasm32_unknown_unknown.
 Works in Windows PowerShell 5.1 and PowerShell 7. On Linux and macOS: . tools/enter.sh
 #>
 [CmdletBinding()]
@@ -87,10 +87,53 @@ function Import-VisualStudio {
 }
 Import-VisualStudio
 
+# ---- Android, when it is there -----------------------------------------------------------------------
+$android = Find-Folder 'ANDROID_HOME' 'platform-tools', 'ndk', 'cmdline-tools' @((Get-Setting 'ANDROID_SDK_ROOT'), 'E:\Android\Sdk', "$env:LOCALAPPDATA\Android\Sdk")
+$ndks = if ($android) {
+    Get-ChildItem -Directory -LiteralPath "$android\ndk" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+(\.\d+){1,3}$' } |
+        Sort-Object { [version]$_.Name } -Descending | ForEach-Object FullName
+}
+$ndk = Find-Folder 'ANDROID_NDK_HOME' 'source.properties' $ndks
+$java = Find-Folder 'JAVA_HOME' 'bin\java.exe' @('E:\Android\Android Studio\jbr', "$env:ProgramFiles\Android\Android Studio\jbr")
+
+# ---- LLVM for WebAssembly (SQLite) and command-line tools ----------------------------------------------
+# The NDK ships a host clang. Its compiler is for the browser here. Windows builds still use MSVC.
+function Find-LlvmBin {
+    $own = Get-Setting 'AU_LLVM_BIN'
+    $candidates = @(
+        if ($own) { $own }
+        "$env:ProgramFiles\LLVM\bin"
+        if ($ndk) { "$ndk\toolchains\llvm\prebuilt\windows-x86_64\bin" }
+        Get-Command clang.exe -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object { Split-Path -Parent $_.Source }
+    )
+    foreach ($bin in $candidates) {
+        if ([IO.File]::Exists("$bin\clang.exe") -and [IO.File]::Exists("$bin\llvm-ar.exe")) {
+            $targets = Invoke-Quietly { & "$bin\clang.exe" --print-targets }
+            if ($targets -match '^\s*wasm32\s') { return [IO.Path]::GetFullPath($bin).TrimEnd('\') }
+        }
+        if ($bin -eq $own) { Add-Warning "AU_LLVM_BIN is '$own'. Looking elsewhere for clang with wasm32 and llvm-ar." }
+    }
+}
+$llvm = Find-LlvmBin
+$env:AU_LLVM_BIN = $llvm
+if ($llvm) {
+    if (!(Get-Setting 'CC_wasm32_unknown_unknown')) { $env:CC_wasm32_unknown_unknown = "$llvm\clang.exe" }
+    if (!(Get-Setting 'AR_wasm32_unknown_unknown')) { $env:AR_wasm32_unknown_unknown = "$llvm\llvm-ar.exe" }
+}
+
+# Bindgen loads a host DLL. The Android compiler and the 32-bit SDK tools cannot supply it.
+# Look in the main checkout so all linked worktrees share one optional installation.
+if (!(Get-Setting 'LIBCLANG_PATH')) {
+    $localClang = "$main\.tri\.local\tools\libclang\clang\native"
+    $env:LIBCLANG_PATH = @($llvm, $localClang) |
+        Where-Object { $_ -and [IO.File]::Exists("$_\libclang.dll") } | Select-Object -First 1
+}
+
 # Visual Studio first, anything called usr\bin last: Git's link.exe must not win, but git push needs its helpers.
 $first = @(
     if ($env:VCToolsInstallDir) { Join-Path $env:VCToolsInstallDir 'bin\HostX64\x64' }
     if ($env:WindowsSdkVerBinPath) { Join-Path $env:WindowsSdkVerBinPath 'x64' }
+    if ($llvm) { $llvm }
 )
 $seen = @{}; $front = @(); $back = @()
 foreach ($dir in $first + $env:PATH.Split(';')) {
@@ -103,22 +146,6 @@ $env:PATH = ($front + $back) -join ';'
 $link = (Get-Command link.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if ($link -notmatch '\\VC\\Tools\\MSVC\\') { throw "The linker on PATH is '$link', not Visual Studio's." }
 if (!(Get-Command cargo -ErrorAction SilentlyContinue)) { throw 'cargo is not on PATH. Install Rust from https://rustup.rs' }
-
-# ---- Android, when it is there -----------------------------------------------------------------------
-$android = Find-Folder 'ANDROID_HOME' 'platform-tools', 'ndk', 'cmdline-tools' @((Get-Setting 'ANDROID_SDK_ROOT'), 'E:\Android\Sdk', "$env:LOCALAPPDATA\Android\Sdk")
-$ndks = if ($android) {
-    Get-ChildItem -Directory -LiteralPath "$android\ndk" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+(\.\d+){1,3}$' } |
-        Sort-Object { [version]$_.Name } -Descending | ForEach-Object FullName
-}
-$ndk = Find-Folder 'ANDROID_NDK_HOME' 'source.properties' $ndks
-$java = Find-Folder 'JAVA_HOME' 'bin\java.exe' @('E:\Android\Android Studio\jbr', "$env:ProgramFiles\Android\Android Studio\jbr")
-
-# ---- C for the browser: SQLite is written in it, and Visual Studio does not know WebAssembly -------------
-if (!(Get-Setting 'CC_wasm32_unknown_unknown')) {
-    $llvm = @("$env:ProgramFiles\LLVM\bin", "$ndk\toolchains\llvm\prebuilt\windows-x86_64\bin") |
-        Where-Object { (Test-Any "$_\clang.exe") -and (Test-Any "$_\llvm-ar.exe") } | Select-Object -First 1
-    if ($llvm) { $env:CC_wasm32_unknown_unknown, $env:AR_wasm32_unknown_unknown = "$llvm\clang.exe", "$llvm\llvm-ar.exe" }
-}
 
 $env:CARGO_TARGET_DIR = $target
 $env:CARGO_INCREMENTAL = '0'
@@ -169,8 +196,10 @@ foreach ($drive in $folders.Values | ForEach-Object { [IO.Path]::GetPathRoot($_)
 }
 
 if ($Json) {
-    [ordered]@{ root = $root; main = $main; target = $target; link = $link; android = $android; ndk = $ndk; java = $java; missingTools = $missing; warnings = $warnings } | ConvertTo-Json -Compress
+    [ordered]@{ root = $root; main = $main; target = $target; link = $link; android = $android; ndk = $ndk; java = $java; llvmBin = $llvm; libclangPath = $env:LIBCLANG_PATH; missingTools = $missing; warnings = $warnings } | ConvertTo-Json -Compress
 } else {
+    if ($llvm) { "LLVM tools in $llvm" }
+    if ($env:LIBCLANG_PATH) { "LIBCLANG_PATH=$env:LIBCLANG_PATH" }
     $room = $free[[IO.Path]::GetPathRoot($target)]
     "Aurestia builds into $target$(if ($null -ne $room) { " ($room GB free)" })." + $(if ($missing) { " Missing: $(($missing | ForEach-Object { "$_ $($wanted[$_])" }) -join ', '). To install: ./tools/enter.ps1 -Tools" })
 }

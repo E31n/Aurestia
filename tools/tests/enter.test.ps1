@@ -76,6 +76,44 @@ $cases.failed_installs_stop = {
         }
     } finally { Remove-Item -Recurse -Force -LiteralPath $fake }
 }
+$cases.llvm_is_visible_in_a_fresh_shell = {
+    $env:CC_wasm32_unknown_unknown = $env:AR_wasm32_unknown_unknown = $null
+    $facts = & ./tools/enter.ps1 -Json | ConvertFrom-Json
+    Assert ([bool]$facts.llvmBin -and $facts.llvmBin -eq $env:AU_LLVM_BIN) "LLVM directory missing in JSON or environment"
+    foreach ($tool in 'clang.exe', 'llvm-ar.exe') {
+        $where = (Get-Command $tool -CommandType Application | Select-Object -First 1).Source
+        Assert ($where -eq "$($facts.llvmBin)\$tool") "wrong $tool on PATH: $where"
+    }
+    Assert ($env:CC_wasm32_unknown_unknown -eq "$env:AU_LLVM_BIN\clang.exe") "compiler is $env:CC_wasm32_unknown_unknown"
+    Assert ($env:AR_wasm32_unknown_unknown -eq "$env:AU_LLVM_BIN\llvm-ar.exe") "archiver is $env:AR_wasm32_unknown_unknown"
+    Assert ((Get-Command link.exe).Source -match '\\VC\\Tools\\MSVC\\') 'the Windows linker changed'
+    $said = & ./tools/enter.ps1
+    Assert ("$said".Contains($facts.llvmBin)) "startup omitted the LLVM location: $said"
+}
+$cases.libclang_is_a_separate_library = {
+    $env:LIBCLANG_PATH = $null
+    $facts = & ./tools/enter.ps1 -Json | ConvertFrom-Json
+    $cache = Join-Path $facts.main '.tri\.local\tools\libclang\clang\native'
+    $expected = @($facts.llvmBin, $cache) | Where-Object { $_ -and [IO.File]::Exists("$_\libclang.dll") } | Select-Object -First 1
+    Assert ($env:LIBCLANG_PATH -eq $expected) "bindgen expected '$expected', got '$env:LIBCLANG_PATH'"
+    Assert ($facts.libclangPath -eq $expected) "wrong libclang path in JSON: $($facts.libclangPath)"
+    # The user can select a directory or the full path of the library. Never replace it.
+    $env:LIBCLANG_PATH = 'D:\my own\libclang.dll'
+    & ./tools/enter.ps1 | Out-Null
+    Assert ($env:LIBCLANG_PATH -eq 'D:\my own\libclang.dll') 'LIBCLANG_PATH was overwritten'
+}
+$cases.wasm_tools_respect_independent_overrides = {
+    $env:CC_wasm32_unknown_unknown = $null
+    $env:AR_wasm32_unknown_unknown = 'D:\my own\ar.exe'
+    & ./tools/enter.ps1 | Out-Null
+    Assert ($env:AR_wasm32_unknown_unknown -eq 'D:\my own\ar.exe') "archiver overwritten: $env:AR_wasm32_unknown_unknown"
+    Assert ([bool]$env:CC_wasm32_unknown_unknown) 'compiler missing'
+    $env:AR_wasm32_unknown_unknown = $null
+    $env:CC_wasm32_unknown_unknown = 'D:\my own\clang.exe'
+    & ./tools/enter.ps1 | Out-Null
+    Assert ($env:CC_wasm32_unknown_unknown -eq 'D:\my own\clang.exe') "compiler overwritten: $env:CC_wasm32_unknown_unknown"
+    Assert ([bool]$env:AR_wasm32_unknown_unknown) 'archiver missing'
+}
 $cases.c_builds_for_the_browser = {
     $env:CC_wasm32_unknown_unknown = $env:AR_wasm32_unknown_unknown = $null
     & ./tools/enter.ps1 | Out-Null
