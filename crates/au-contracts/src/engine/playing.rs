@@ -19,9 +19,9 @@ pub enum PlaybackIntent {
     Previous,
     SeekTo {
         ms: u32,
-        /// The playback instance visible when the seek began.
+        /// [`PlaybackSlice::play`](super::PlaybackSlice::play) as the user saw it. When another one plays by now, nothing happens.
         play: u64,
-        /// Reserved by EngineApi::next_seek_sequence. Ignore older requests for this play.
+        /// From [`EngineApi::next_seek_sequence`](super::EngineApi::next_seek_sequence). 0: no seek bar waits for it, as with media keys and actions.
         sequence: u64,
     },
     SeekBy {
@@ -108,7 +108,7 @@ pub enum QueueIntent {
     Append {
         what: PlayTarget,
     },
-    /// Check the queue is still active before acting on an ordinal or clearing it.
+    /// These four name the queue the user was looking at. When another one is active by now, nothing happens.
     Remove {
         queue: QueueId,
         ordinals: Vec<u32>,

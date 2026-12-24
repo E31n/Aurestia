@@ -30,8 +30,7 @@ pub use self::slices::*;
 pub trait EngineApi: MaybeSend + MaybeSync {
     /// Never blocks and never fails. What goes wrong comes back as a [`Notice`].
     fn dispatch(&self, intent: Intent);
-    /// A strictly increasing, nonzero ID shared by every seek producer attached to this engine.
-    /// Reserve at release time. All windows, media keys and actions must use the same allocator.
+    /// From 1, always higher: one count for all windows of this engine. Take it when the user lets go of the seek bar.
     fn next_seek_sequence(&self) -> u64;
     fn slices(&self) -> &Slices;
     /// One tile, so only that one is drawn again. Never mounts anything: before the first frame it holds an empty one.

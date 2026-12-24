@@ -139,3 +139,19 @@ fn no_marker_always_means_version_one() {
     assert!(problems.is_empty());
     assert_eq!(read, Some(later));
 }
+
+#[test]
+fn an_action_names_what_it_does_not_know_and_keeps_its_arguments() {
+    let (doc, problems) = read_tolerant::<HomeDoc>(json!({"layouts": {"landscape": {"tiles": [
+        {"id":"t", "widget":"clock", "rect":[0,0,10,10], "actions":{"tap":"queue.clear",
+         "hold":{"name":"queue.play", "args":{"futureArgument":7}, "afterwards":"close"}}}
+    ]}}}));
+    let tile = &doc.unwrap().layouts.landscape.tiles[0];
+    let input = serde_json::to_value(tile).unwrap().to_string();
+    assert!(
+        input.contains("queue.clear") && input.contains("futureArgument"),
+        "{input}"
+    );
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].path.ends_with("hold.afterwards"), "{problems:?}");
+}

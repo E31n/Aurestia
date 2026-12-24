@@ -31,7 +31,7 @@ pub struct PlaybackSlice {
     pub format: Option<AudioFormat>,
     pub position_ms: u32,
     pub at_mono_ms: u64,
-    /// Largest seek sequence already accounted for in this play. Starts at zero.
+    /// The highest `sequence` of a `SeekTo` that this already contains. 0: none.
     pub seek_sequence: u64,
     pub duration_ms: u32,
     pub buffered: Vec<Span>,
@@ -100,8 +100,7 @@ pub struct QueueSlice {
     pub place: Option<u32>,
     /// At most 50.
     pub next: Vec<QueueItem>,
-    /// Duration of all scheduled entries after the current one, including entries outside the preview.
-    /// Count each once, at normal speed, with trims and without repeats.
+    /// All entries after `current`, also beyond `next`: each once, trimmed, at normal speed.
     pub after_current_ms: u64,
     pub shuffle: ShuffleMode,
     pub repeat: RepeatMode,

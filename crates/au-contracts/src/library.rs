@@ -67,9 +67,8 @@ pub struct Outgoing {
 
 /// Keeps likes and ratings the same everywhere: `plan/contracts/05-store.md`.
 pub trait LikeHook: MaybeSend + MaybeSync {
-    /// Propose recipients. A lookup failure must abort the change, never look like an empty list.
-    /// The store revalidates the whole recipient set in the transaction writing state and outbox.
-    /// If it changed, retry from a new snapshot before committing either.
+    /// Asked before a change is saved, so that the change and what it sends are one transaction. An error stops the change.
+    /// The store answers `Conflict` when one of these versions belongs to another song by then: ask again.
     fn outgoing(&self, track: TrackId, field: StateField) -> BoxFut<'_, Result<Vec<Outgoing>, CoreError>>;
     /// After every finished scan, before its cursor is saved. `false`: do not save it, ask for the same time again.
     fn scanned(&self, source: SourceId, items: Vec<String>, began_at: UnixMs) -> BoxFut<'_, Result<bool, CoreError>>;

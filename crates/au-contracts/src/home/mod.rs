@@ -4,7 +4,8 @@ mod art;
 mod editing;
 mod skin;
 
-use serde::de::IntoDeserializer;
+use serde::de::value::MapAccessDeserializer;
+use serde::de::{IntoDeserializer, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Value, json};
 
@@ -390,24 +391,34 @@ impl Action {
 
 impl<'de> Deserialize<'de> for Action {
     fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        // An untagged enum would lose where a mistake is, and with it the whole action.
         #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum Written {
-            Name(String),
-            Full {
-                name: String,
-                args: Option<Value>,
-                grants: Option<Vec<Permission>>,
-            },
+        #[serde(deny_unknown_fields)]
+        struct Full {
+            name: String,
+            args: Option<Value>,
+            grants: Option<Vec<Permission>>,
         }
-        Ok(match Written::deserialize(from)? {
-            Written::Name(name) => Self::new(name),
-            Written::Full { name, args, grants } => Self {
-                name,
-                args: args.unwrap_or_else(|| json!({})),
-                grants,
-            },
-        })
+        struct NameOrFull;
+        impl<'de> Visitor<'de> for NameOrFull {
+            type Value = Action;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("the name of an action, or an object with its name")
+            }
+            fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<Action, E> {
+                Ok(Action::new(name))
+            }
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Action, A::Error> {
+                let Full { name, args, grants } = Full::deserialize(MapAccessDeserializer::new(map))?;
+                Ok(Action {
+                    name,
+                    args: args.unwrap_or_else(|| json!({})),
+                    grants,
+                })
+            }
+        }
+        from.deserialize_any(NameOrFull)
     }
 }
 
