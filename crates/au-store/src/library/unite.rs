@@ -5,6 +5,7 @@ use std::cmp::Reverse;
 use rusqlite::{OptionalExtension, Transaction, params};
 
 use super::renew::{audio_format, renew};
+use crate::media::move_own_lyrics;
 
 pub(super) fn move_version(tx: &Transaction<'_>, version_id: i64, to_track: i64) -> rusqlite::Result<()> {
     tx.prepare_cached(
@@ -152,8 +153,7 @@ pub(super) fn unite(tx: &Transaction<'_>, keep: i64, gone: i64) -> rusqlite::Res
     for sql in MOVES {
         tx.prepare_cached(sql)?.execute(params![keep, gone])?;
     }
-    tx.prepare_cached("UPDATE OR IGNORE lyrics SET track_id = ?1 WHERE track_id = ?2 AND origin = 'user'")?
-        .execute(params![keep, gone])?;
+    move_own_lyrics(tx, keep, gone)?;
     tx.prepare_cached(
         "INSERT INTO track_state(track_id, liked, liked_at, rating, play_count, skip_count, last_played_at) \
          SELECT ?1, liked, liked_at, rating, play_count, skip_count, last_played_at FROM track_state WHERE track_id = ?2 \

@@ -11,7 +11,7 @@ use rusqlite::{Connection, params_from_iter};
 
 use super::entities::{read_album_names, read_artist_names, read_links, read_playlist_names};
 use super::index::Candidate;
-use super::lyrics::{best_lyric_line, parse_lyric_lines};
+use super::lyrics::best_lyric_line;
 use super::query::{Query, score_text};
 use super::read::{as_u32, placeholders};
 use crate::library::{load_albums, load_artists, load_tracks};
@@ -163,7 +163,7 @@ fn lyric_plans(
     }
     let marks = placeholders(lyric_ids.len());
     let sql = format!(
-        "SELECT l.track_id, l.body, COALESCE(ts.play_count, 0), COALESCE(ts.liked, 0) \
+        "SELECT l.track_id, l.lines, COALESCE(ts.play_count, 0), COALESCE(ts.liked, 0) \
          FROM lyrics l JOIN tracks t ON t.id = l.track_id LEFT JOIN track_state ts ON ts.track_id = l.track_id \
          WHERE +t.hidden = 0 AND l.track_id IN ({marks}) \
          ORDER BY l.track_id, l.chosen DESC, l.fetched_at DESC"
@@ -177,10 +177,9 @@ fn lyric_plans(
         if !seen.insert(track_id) {
             continue;
         }
-        let body: String = row.get(1)?;
+        let lines: String = row.get(1)?;
         let play_count = as_u32(row.get::<_, i64>(2)?);
         let liked = row.get::<_, i64>(3)? != 0;
-        let lines = parse_lyric_lines(&body);
         if let Some((line, start_ms, score)) = best_lyric_line(query, &lines, matcher) {
             plans.push(LyricPlan {
                 track_id: TrackId(track_id),

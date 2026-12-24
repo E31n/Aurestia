@@ -10,6 +10,7 @@ use au_contracts::ids::{BookmarkId, EqProfileId, PresetId, SourceId, TrackId, Ve
 use au_contracts::library::{Outgoing, StateField};
 use au_contracts::widget::Permission;
 use au_store::db::{Db, DbConfig, DbLocation};
+use au_store::outbox::decode_payload;
 use au_store::settings::{SettingsRepo, WidgetRecord};
 use au_store::state::{PlayRecord, StateKind, StateRepo};
 use au_testkit::FakeRuntime;
@@ -268,7 +269,7 @@ async fn outbox_entry(db: &Db, source: SourceId, item: &str, field: StateField) 
         .await
         .unwrap();
     for (id, payload) in rows {
-        if let Ok(entry) = serde_json::from_str::<Outgoing>(&payload)
+        if let Ok(entry) = decode_payload::<Outgoing>(&payload)
             && entry.source == source
             && entry.item == item
             && entry.field == field
@@ -461,7 +462,7 @@ async fn change_and_entries_are_one() {
     assert_eq!(rows[0].2, source_a.0);
     assert_eq!(rows[0].5, 100);
     assert_eq!(rows[0].6, 100);
-    let payload: Outgoing = serde_json::from_str(&rows[0].4).unwrap();
+    let payload: Outgoing = decode_payload(&rows[0].4).unwrap();
     assert_eq!(payload, out[0]);
 
     // `take` changes the app's value and the base, and queues entries only for the other versions.
@@ -770,7 +771,7 @@ async fn to_compare_shows_values_base_and_waiting() {
     assert!(rows[0].waiting);
     let rows = outbox_rows(&db).await;
     assert_eq!(rows.len(), 1);
-    let payload: Outgoing = serde_json::from_str(&rows[0].4).unwrap();
+    let payload: Outgoing = decode_payload(&rows[0].4).unwrap();
     assert_eq!(payload.field, stars);
     assert!(
         repo.to_compare(seeded.sources[0], vec!["missing".to_owned()])

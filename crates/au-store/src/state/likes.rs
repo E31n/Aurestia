@@ -9,8 +9,9 @@ use au_contracts::rt::BoxFut;
 use rusqlite::{OptionalExtension, ToSql, Transaction, params, params_from_iter};
 
 use super::{CompareRow, StateKind, StateRepo, decode_state, encode_state, field_name, invalid, state_kind};
+use crate::outbox::{OutboxRepo, decode_payload, encode_payload};
 
-/// The outbox lane of likes and ratings. Each entry's payload is one [`Outgoing`] in JSON.
+/// The outbox lane of likes and ratings. Each entry's payload is one [`Outgoing`].
 pub const STATE_LANE: &str = "likes";
 
 struct PreparedOutgoing {
@@ -58,7 +59,7 @@ impl StateRepo {
                     apply_track_state(tx, *track, kind, value, at)?;
                 }
                 for entry in &prepared {
-                    push_outbox(tx, entry, at)?;
+                    push(tx, entry, at)?;
                 }
                 Ok(Ok(()))
             })
@@ -191,7 +192,7 @@ impl StateRepo {
                     apply_track_state(tx, TrackId(track), kind, value, at)?;
                     for entry in &prepared {
                         if entry.out.version != version {
-                            push_outbox(tx, entry, at)?;
+                            push(tx, entry, at)?;
                         }
                     }
                     Ok(Ok(()))
@@ -223,11 +224,9 @@ impl StateRepo {
                 let Some(payload) = payload else {
                     return Ok(Ok(()));
                 };
-                let Ok(stored) = serde_json::from_str::<Outgoing>(&payload) else {
-                    return Ok(Err(CoreError::new(
-                        ErrorCode::Internal,
-                        "the outbox entry cannot be read",
-                    )));
+                let stored: Outgoing = match decode_payload(&payload) {
+                    Ok(stored) => stored,
+                    Err(error) => return Ok(Err(error)),
                 };
                 if stored.version != version || stored.field != field {
                     return Ok(Ok(()));
@@ -267,8 +266,7 @@ fn prepare_out(out: Vec<Outgoing>, expected: StateField) -> Result<Vec<PreparedO
         if state_kind(entry.field)? != expected_kind || entry.field != expected {
             return Err(invalid("an outbox entry carries another value"));
         }
-        let payload_json =
-            serde_json::to_string(&entry).map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
+        let payload_json = encode_payload(&entry)?;
         let dedupe_key = dedupe_key(entry.source, &entry.item, expected_kind);
         prepared.push(PreparedOutgoing {
             out: entry,
@@ -347,20 +345,8 @@ fn apply_track_state(
     Ok(())
 }
 
-fn push_outbox(tx: &Transaction<'_>, entry: &PreparedOutgoing, at: UnixMs) -> rusqlite::Result<()> {
-    tx.execute(
-        "DELETE FROM outbox WHERE lane = ?1 AND dedupe_key = ?2",
-        params![STATE_LANE, entry.dedupe_key],
-    )?;
-    tx.execute(
-        "INSERT INTO outbox(lane, source_id, dedupe_key, payload_json, next_attempt_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
-        params![
-            STATE_LANE,
-            entry.out.source.0,
-            entry.dedupe_key,
-            entry.payload_json,
-            at
-        ],
-    )?;
+fn push(tx: &Transaction<'_>, entry: &PreparedOutgoing, at: UnixMs) -> rusqlite::Result<()> {
+    let source = Some(entry.out.source);
+    OutboxRepo::push_in(tx, STATE_LANE, Some(&entry.dedupe_key), source, &entry.payload_json, at)?;
     Ok(())
 }
