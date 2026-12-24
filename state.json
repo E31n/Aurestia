@@ -147,6 +147,22 @@
       "claimedAt": "2026-12-24T12:54:39Z",
       "updatedAt": "2026-12-24T12:54:39Z",
       "featureId": "F-FND"
+    },
+    "DOC-SONGS": {
+      "id": "DOC-SONGS",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_2-vSrRPS5sFyC2osbO9VNKiu",
+      "runId": "run_5cd412a5cfd57ac5",
+      "resources": [
+        "plan/tools/songs.py",
+        "plan/contracts/05-store.md"
+      ],
+      "claimedAt": "2026-12-24T12:59:10Z",
+      "updatedAt": "2026-12-24T12:59:10Z",
+      "featureId": "F-FND"
     }
   },
   "events": [
@@ -277,6 +293,19 @@
         "tools/enter.ps1",
         "tools/enter.sh",
         "tools/tests/enter.test.ps1"
+      ]
+    },
+    {
+      "at": "2026-12-24T12:59:10Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "DOC-SONGS",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_5cd412a5cfd57ac5",
+      "resources": [
+        "plan/tools/songs.py",
+        "plan/contracts/05-store.md"
       ]
     }
   ]
