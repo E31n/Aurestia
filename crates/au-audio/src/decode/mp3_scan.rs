@@ -150,8 +150,6 @@ pub(super) fn id3v2_end(reader: &mut BufReader<SourceHandle>, len: Option<u64>) 
 struct Scanner<'a> {
     reader: &'a mut BufReader<SourceHandle>,
     len: Option<u64>,
-    rate: u32,
-    channels: usize,
 }
 
 impl Scanner<'_> {
@@ -199,12 +197,7 @@ pub(super) fn scan_frames(
     delay: i64,
     end_pts: Option<i64>,
 ) -> Result<Vec<Mp3Frame>, CoreError> {
-    let mut scanner = Scanner {
-        reader,
-        len,
-        rate,
-        channels,
-    };
+    let mut scanner = Scanner { reader, len };
     let mut frames = Vec::new();
     let mut pos = start;
     scanner.reader.seek(SeekFrom::Start(pos)).map_err(io_corrupt)?;
