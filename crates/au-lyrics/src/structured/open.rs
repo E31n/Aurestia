@@ -204,10 +204,7 @@ fn nearest_base(base_lines: &[BaseLine], start_ms: Option<u32>) -> usize {
     base_lines
         .iter()
         .enumerate()
-        .min_by_key(|(_, base)| {
-            base.start_ms
-                .map_or(u32::MAX, |base_start| base_start.abs_diff(start))
-        })
+        .min_by_key(|(_, base)| base.start_ms.map_or(u32::MAX, |base_start| base_start.abs_diff(start)))
         .map_or(0, |(index, _)| index)
 }
 
@@ -219,13 +216,7 @@ fn emit_group(
 ) {
     let primary_index = group
         .iter()
-        .position(|cue_line| {
-            cue_line
-                .agent_id
-                .as_deref()
-                .and_then(|id| agents.get(id).copied())
-                == Some(Voice::Main)
-        })
+        .position(|cue_line| cue_line.agent_id.as_deref().and_then(|id| agents.get(id).copied()) == Some(Voice::Main))
         .unwrap_or(0);
     let primary = group.remove(primary_index);
     let primary_voice = primary
@@ -235,11 +226,7 @@ fn emit_group(
         .unwrap_or(Voice::Main);
     push_cue_line(result, base, primary, primary_voice);
     for cue_line in group {
-        let voice = match cue_line
-            .agent_id
-            .as_deref()
-            .and_then(|id| agents.get(id).copied())
-        {
+        let voice = match cue_line.agent_id.as_deref().and_then(|id| agents.get(id).copied()) {
             Some(Voice::Main) => Voice::Second,
             Some(voice) => voice,
             None => Voice::Background,

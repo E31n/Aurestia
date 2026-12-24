@@ -106,11 +106,7 @@ fn ttml_split_syllables_have_no_space() {
     assert_eq!(split.words.len(), 3);
     let ranges: Vec<(u32, u32)> = split.words.iter().map(|word| (word.from, word.to)).collect();
     assert_eq!(ranges, [(0, 3), (3, 6), (6, 9)]);
-    let times: Vec<(u32, u32)> = split
-        .words
-        .iter()
-        .map(|word| (word.start_ms, word.end_ms))
-        .collect();
+    let times: Vec<(u32, u32)> = split.words.iter().map(|word| (word.start_ms, word.end_ms)).collect();
     assert_eq!(times, [(5_000, 5_400), (5_400, 5_900), (5_900, 6_500)]);
     assert_eq!(&split.text[0..3], "won");
     assert_eq!(&split.text[3..6], "der");
@@ -359,7 +355,12 @@ fn structured_jellyfin_ticks() {
     assert_eq!(plain.lines.len(), 2);
     assert_eq!(plain.lines[0].text, "one made up line");
     assert_eq!(plain.lines[1].text, "two made up line");
-    assert!(plain.lines.iter().all(|line| line.start_ms == 0 && line.end_ms == 0 && line.words.is_empty()));
+    assert!(
+        plain
+            .lines
+            .iter()
+            .all(|line| line.start_ms == 0 && line.end_ms == 0 && line.words.is_empty())
+    );
 
     let tracks = r#"{
       "Tracks": [

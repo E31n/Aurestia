@@ -91,13 +91,7 @@ fn walk_head(element: &Element, head: &mut Head, sidecar: Option<SidecarKind>) {
 }
 
 fn register_agent(element: &Element, head: &mut Head) {
-    let Some(id) = element
-        .attrs
-        .id
-        .as_deref()
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-    else {
+    let Some(id) = element.attrs.id.as_deref().map(str::trim).filter(|id| !id.is_empty()) else {
         return;
     };
     let type_name = element.attrs.type_name.as_deref().unwrap_or_default().trim();
@@ -180,16 +174,8 @@ fn build_paragraph(paragraph: &Element, head: &Head, out: &mut Vec<DraftLine>) {
         romanized,
         mut backgrounds,
     } = extras;
-    let translation = translation.or_else(|| {
-        key.as_deref()
-            .and_then(|key| head.translations.get(key))
-            .cloned()
-    });
-    let romanized = romanized.or_else(|| {
-        key.as_deref()
-            .and_then(|key| head.transliterations.get(key))
-            .cloned()
-    });
+    let translation = translation.or_else(|| key.as_deref().and_then(|key| head.translations.get(key)).cloned());
+    let romanized = romanized.or_else(|| key.as_deref().and_then(|key| head.transliterations.get(key)).cloned());
     let first_word_start = builder.first_word_start();
     let last_word_end = builder.last_word_end();
     let start_ms = begin.or(first_word_start);

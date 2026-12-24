@@ -29,11 +29,7 @@ fn parse_clock(text: &str) -> Option<u32> {
     let parts: Vec<&str> = text.split(':').collect();
     let (hours, minutes, seconds) = match parts.as_slice() {
         [minutes, seconds] => (0u64, parse_integer(minutes.trim())?, *seconds),
-        [hours, minutes, seconds] => (
-            parse_integer(hours.trim())?,
-            parse_integer(minutes.trim())?,
-            *seconds,
-        ),
+        [hours, minutes, seconds] => (parse_integer(hours.trim())?, parse_integer(minutes.trim())?, *seconds),
         _ => return None,
     };
     let (whole_seconds, fraction) = split_seconds(seconds.trim())?;
