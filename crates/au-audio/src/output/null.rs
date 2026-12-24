@@ -96,7 +96,6 @@ impl NullSink {
         producer.prefill((frames * 3 / 4) * info.channels);
 
         let rt_producer = Arc::clone(&self.rt);
-        let ring_producer = Arc::clone(&ring);
         let stalled = Arc::clone(&self.stalled);
         let producer_task = self.rt.spawn(
             "au-audio-null-producer",
