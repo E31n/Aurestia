@@ -16,9 +16,7 @@ pub(super) fn apply_filter<'v>(value: Resolved<'v>, filter: &Filter, now_ms: i64
             }
         }
         _ if matches!(&value, Resolved::Missing) => Resolved::Missing,
-        Filter::Upper => Resolved::Owned(Value::String(
-            value.display_limited(500).to_uppercase(),
-        )),
+        Filter::Upper => Resolved::Owned(Value::String(value.display_limited(500).to_uppercase())),
         Filter::Time => numeric_text(&value, |out, n| push_time(out, n)),
         Filter::Hours => numeric_text(&value, |out, n| push_hours(out, n)),
         Filter::Number => grouped_filter(&value),
@@ -283,4 +281,3 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let year = if month <= 2 { year + 1 } else { year };
     (year, month, day)
 }
-

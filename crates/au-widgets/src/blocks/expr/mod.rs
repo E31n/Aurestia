@@ -32,7 +32,9 @@ impl Path {
                 .chars()
                 .any(|c| c.is_whitespace() || matches!(c, '{' | '}' | '|' | '='))
             {
-                return Err(format!("the path \"{trimmed}\" contains a character that does not belong in it"));
+                return Err(format!(
+                    "the path \"{trimmed}\" contains a character that does not belong in it"
+                ));
             }
         }
         Ok(Self {
@@ -332,11 +334,7 @@ pub(crate) struct Scope<'a, 'b> {
 
 impl<'a, 'b> Scope<'a, 'b> {
     pub(crate) fn new(values: &'a Values, locals: &'b [Local<'a>], size: Size) -> Self {
-        Self {
-            values,
-            locals,
-            size,
-        }
+        Self { values, locals, size }
     }
 
     pub(crate) fn resolve(&self, path: &Path) -> Resolved<'a> {

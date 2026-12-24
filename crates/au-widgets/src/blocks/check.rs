@@ -68,7 +68,9 @@ const DATA_SORT: &[&str] = &[
     "year",
     "random",
 ];
-const DATA_FILTERS: &[&str] = &["playlist", "album", "artist", "genre", "source", "liked", "text", "rules"];
+const DATA_FILTERS: &[&str] = &[
+    "playlist", "album", "artist", "genre", "source", "liked", "text", "rules",
+];
 
 const BLOCK_KINDS: &[&str] = &[
     "column", "row", "stack", "grid", "scroll", "carousel", "each", "text", "cover", "picture", "icon", "emblem",
@@ -106,14 +108,10 @@ pub(crate) fn check(manifest: &Value) -> Vec<Problem> {
                         continue;
                     };
                     let valid_from = version_fields.get("from").is_none_or(|from| {
-                        from.as_array()
-                            .filter(|pair| pair.len() == 2)
-                            .is_some_and(|pair| {
-                                pair.iter().all(|v| {
-                                    v.as_f64()
-                                        .is_some_and(|n| n.is_finite() && (0.0..1.0e6).contains(&n))
-                                })
-                            })
+                        from.as_array().filter(|pair| pair.len() == 2).is_some_and(|pair| {
+                            pair.iter()
+                                .all(|v| v.as_f64().is_some_and(|n| n.is_finite() && (0.0..1.0e6).contains(&n)))
+                        })
                     });
                     if !valid_from {
                         checker.problem(
@@ -130,7 +128,10 @@ pub(crate) fn check(manifest: &Value) -> Vec<Problem> {
                     }
                     for key in version_fields.keys() {
                         if key != "from" && key != "view" {
-                            checker.problem(&format!("{base}.{key}"), format!("unknown field \"{key}\" in a version"));
+                            checker.problem(
+                                &format!("{base}.{key}"),
+                                format!("unknown field \"{key}\" in a version"),
+                            );
                         }
                     }
                 }
@@ -174,10 +175,7 @@ impl Checker {
             return;
         }
         if self.count >= self.limits.max_blocks {
-            self.problem(
-                path,
-                format!("a frame holds at most {} blocks", self.limits.max_blocks),
-            );
+            self.problem(path, format!("a frame holds at most {} blocks", self.limits.max_blocks));
             return;
         }
         self.count += 1;
@@ -207,13 +205,7 @@ impl Checker {
                 self.enum_field(fields, path, "align", &["start", "center", "end", "stretch"]);
                 self.enum_field(fields, path, "justify", &["start", "center", "end", "between"]);
                 self.children(fields, path, depth);
-                self.known_fields(
-                    fields,
-                    path,
-                    &[
-                        "gap", "align", "justify", "children",
-                    ],
-                );
+                self.known_fields(fields, path, &["gap", "align", "justify", "children"]);
             }
             "stack" | "scroll" => {
                 self.children(fields, path, depth);
@@ -236,10 +228,7 @@ impl Checker {
                         Err(message) => self.problem(&self.at(path, "in"), message),
                         Ok(template) => {
                             if template.lone().is_none_or(|slot| !slot.filters.is_empty()) {
-                                self.problem(
-                                    &self.at(path, "in"),
-                                    "in must be one value path such as {songs}",
-                                );
+                                self.problem(&self.at(path, "in"), "in must be one value path such as {songs}");
                             }
                         }
                     },
@@ -247,9 +236,7 @@ impl Checker {
                     None => self.problem(&self.at(path, "in"), "each needs 'in': the list to repeat"),
                 }
                 if let Some(max) = fields.get("max")
-                    && !max
-                        .as_f64()
-                        .is_some_and(|n| n.is_finite() && (1.0..=50.0).contains(&n))
+                    && !max.as_f64().is_some_and(|n| n.is_finite() && (1.0..=50.0).contains(&n))
                 {
                     self.problem(&self.at(path, "max"), "max must be a whole number from 1 to 50");
                 }
@@ -280,11 +267,7 @@ impl Checker {
                     self.problem(&self.at(path, "lines"), "lines must be a whole number from 0 to 255");
                 }
                 self.positive_number(fields, path, "scale", 0.0);
-                self.known_fields(
-                    fields,
-                    path,
-                    &["value", "role", "color", "align", "lines", "scale"],
-                );
+                self.known_fields(fields, path, &["value", "role", "color", "align", "lines", "scale"]);
             }
             "cover" => {
                 self.template(fields, path, "of");
@@ -351,7 +334,9 @@ impl Checker {
             "stars" => {
                 match fields.get("value") {
                     Some(Value::Number(number)) => {
-                        let ok = number.as_f64().is_some_and(|n| n.is_finite() && (0.0..=5.0).contains(&n));
+                        let ok = number
+                            .as_f64()
+                            .is_some_and(|n| n.is_finite() && (0.0..=5.0).contains(&n));
                         if !ok {
                             self.problem(&self.at(path, "value"), "a rating is a number from 0 to 5");
                         }
@@ -386,20 +371,12 @@ impl Checker {
                 self.known_fields(fields, path, &["icon", "text", "look"]);
             }
             "slider" => {
-                self.bind_field(
-                    fields,
-                    path,
-                    &["volume", "position", "speed", "pitch", "crossfade"],
-                );
+                self.bind_field(fields, path, &["volume", "position", "speed", "pitch", "crossfade"]);
                 self.color_field(fields, path, "color");
                 self.known_fields(fields, path, &["of", "color"]);
             }
             "toggle" => {
-                self.bind_field(
-                    fields,
-                    path,
-                    &["shuffle", "repeat", "liked", "muted", "eq", "autoplay"],
-                );
+                self.bind_field(fields, path, &["shuffle", "repeat", "liked", "muted", "eq", "autoplay"]);
                 self.template(fields, path, "icon");
                 self.color_field(fields, path, "color");
                 self.known_fields(fields, path, &["of", "icon", "color"]);
@@ -453,7 +430,9 @@ impl Checker {
             }
         }
         if let Some(opacity) = fields.get("opacity")
-            && !opacity.as_f64().is_some_and(|n| n.is_finite() && (0.0..=1.0).contains(&n))
+            && !opacity
+                .as_f64()
+                .is_some_and(|n| n.is_finite() && (0.0..=1.0).contains(&n))
         {
             self.problem(&self.at(path, "opacity"), "opacity must be a number from 0 to 1");
         }
@@ -493,7 +472,10 @@ impl Checker {
             Value::Object(fields) => {
                 for key in fields.keys() {
                     if key != "name" && key != "args" && key != "grants" {
-                        self.problem(&format!("{path}.{key}"), format!("unknown field \"{key}\" in an action"));
+                        self.problem(
+                            &format!("{path}.{key}"),
+                            format!("unknown field \"{key}\" in an action"),
+                        );
                     }
                 }
                 match fields.get("name") {
@@ -532,9 +514,9 @@ impl Checker {
             Value::String(text) => match Template::parse(text) {
                 Err(message) => self.problem(path, message),
                 Ok(template) => {
-                    let lone_live = template.lone().is_some_and(|slot| {
-                        slot.filters.is_empty() && slot.path.live().is_some()
-                    });
+                    let lone_live = template
+                        .lone()
+                        .is_some_and(|slot| slot.filters.is_empty() && slot.path.live().is_some());
                     for slot in template.slots() {
                         if !slot.path.as_str().starts_with("live.") {
                             continue;
@@ -681,9 +663,9 @@ impl Checker {
 
     fn integer_field(&mut self, fields: &Map<String, Value>, path: &str, key: &str, low: u64, high: u64) {
         if let Some(value) = fields.get(key)
-            && !value.as_f64().is_some_and(|n| {
-                n.is_finite() && n.fract() == 0.0 && (low as f64..=high as f64).contains(&n)
-            })
+            && !value
+                .as_f64()
+                .is_some_and(|n| n.is_finite() && n.fract() == 0.0 && (low as f64..=high as f64).contains(&n))
         {
             self.problem(
                 &self.at(path, key),
@@ -698,12 +680,18 @@ impl Checker {
         };
         match value {
             Value::Number(number) => {
-                if !number.as_f64().is_some_and(|n| n.is_finite() && (0.0..=1.0).contains(&n)) {
+                if !number
+                    .as_f64()
+                    .is_some_and(|n| n.is_finite() && (0.0..=1.0).contains(&n))
+                {
                     self.problem(&self.at(path, key), "value must be a number from 0 to 1");
                 }
             }
             Value::String(_) => self.template(fields, path, key),
-            _ => self.problem(&self.at(path, key), "value must be a number from 0 to 1 or a value path"),
+            _ => self.problem(
+                &self.at(path, key),
+                "value must be a number from 0 to 1 or a value path",
+            ),
         }
     }
 

@@ -3,9 +3,7 @@
 use au_contracts::home::{Fit, Size};
 use au_contracts::json::Problem;
 use au_contracts::theme::Rgba;
-use au_contracts::widget::{
-    Align, Bind, ButtonLook, ChartStyle, Enter, Justify, Live, TextAlign, TextRole,
-};
+use au_contracts::widget::{Align, Bind, ButtonLook, ChartStyle, Enter, Justify, Live, TextAlign, TextRole};
 use serde_json::{Map, Value};
 
 use super::check::KNOWN_ACTIONS;
@@ -31,11 +29,7 @@ impl Prepared {
                 let null = Value::Null;
                 let view = version.get("view").unwrap_or(&null);
                 let (root, problems) = compile_root(view, &format!("{base}.view"));
-                views.push(ViewDef {
-                    from,
-                    root,
-                    problems,
-                });
+                views.push(ViewDef { from, root, problems });
             }
         } else if let Some(view) = manifest.get("view") {
             let (root, problems) = compile_root(view, "view");
@@ -351,12 +345,7 @@ impl Compile {
                     .get("empty")
                     .and_then(|empty| self.block(empty, &format!("{path}.empty"), depth + 1, true))
                     .map(Box::new);
-                BlockKind::Each {
-                    list,
-                    max,
-                    show,
-                    empty,
-                }
+                BlockKind::Each { list, max, show, empty }
             }
             "text" => BlockKind::Text {
                 value: template_field(fields, "value"),
@@ -548,12 +537,7 @@ fn compile_arg(value: &Value, depth: usize) -> ArgDef {
     }
     match value {
         Value::String(text) => ArgDef::Template(Template::parse(text).unwrap_or_else(|_| Template::empty())),
-        Value::Array(list) => ArgDef::Array(
-            list.iter()
-                .take(300)
-                .map(|item| compile_arg(item, depth + 1))
-                .collect(),
-        ),
+        Value::Array(list) => ArgDef::Array(list.iter().take(300).map(|item| compile_arg(item, depth + 1)).collect()),
         Value::Object(fields) => ArgDef::Object(
             fields
                 .iter()

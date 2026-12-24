@@ -20,13 +20,7 @@ pub(super) fn finish(tree: Value, limits: &Limits) -> (WidgetFrame, Vec<Problem>
         problems: Vec::new(),
     };
     let root = builder.node(&tree, "root", 1).unwrap_or_default();
-    (
-        WidgetFrame {
-            root,
-            revision: 0,
-        },
-        builder.problems,
-    )
+    (WidgetFrame { root, revision: 0 }, builder.problems)
 }
 
 struct Builder<'a> {
@@ -182,10 +176,7 @@ impl Builder<'_> {
             "space" => Block::Space,
             other => {
                 let name = if other.is_empty() { "(missing)" } else { other };
-                self.problem(
-                    path,
-                    format!("unknown block \"{name}\"; drawn as empty space"),
-                );
+                self.problem(path, format!("unknown block \"{name}\"; drawn as empty space"));
                 Block::Space
             }
         };
@@ -244,10 +235,7 @@ impl Builder<'_> {
                     Some(live) => TextValue::Live(live),
                     None => TextValue::Fixed(String::new()),
                 },
-                _ => TextValue::Fixed(cut(
-                    fields.get("value").and_then(Value::as_str).unwrap_or(""),
-                    max,
-                )),
+                _ => TextValue::Fixed(cut(fields.get("value").and_then(Value::as_str).unwrap_or(""), max)),
             },
             _ => TextValue::Fixed(String::new()),
         }
@@ -341,7 +329,9 @@ fn live(name: &str) -> Option<Live> {
 
 fn number_value(value: Option<&Value>, fallback: f32, low: f32, high: f32) -> NumberValue {
     match value {
-        Some(Value::Number(n)) => NumberValue::Fixed(finite(n.as_f64().unwrap_or(0.0) as f32, fallback).clamp(low, high)),
+        Some(Value::Number(n)) => {
+            NumberValue::Fixed(finite(n.as_f64().unwrap_or(0.0) as f32, fallback).clamp(low, high))
+        }
         Some(Value::Object(fields)) => match fields.get("kind").and_then(Value::as_str) {
             Some("live") => match fields.get("value").and_then(Value::as_str).and_then(live) {
                 Some(live) => NumberValue::Live(live),
@@ -371,11 +361,7 @@ fn bind(value: Option<&Value>, fallback: Bind) -> Bind {
             Some("eq") => Bind::Eq,
             Some("autoplay") => Bind::Autoplay,
             Some("ambient") => Bind::Ambient {
-                sound: fields
-                    .get("sound")
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
-                    .to_string(),
+                sound: fields.get("sound").and_then(Value::as_str).unwrap_or("").to_string(),
             },
             _ => fallback,
         },
@@ -434,11 +420,7 @@ fn art_state(value: Option<&Value>) -> ArtState {
             },
         },
         _ => ArtState::Loading {
-            fallback: fields
-                .get("fallback")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_string(),
+            fallback: fields.get("fallback").and_then(Value::as_str).unwrap_or("").to_string(),
         },
     }
 }

@@ -2,15 +2,11 @@
 
 use au_contracts::home::{Fit, Size};
 use au_contracts::json::Problem;
-use au_contracts::widget::{
-    Align, Bind, ButtonLook, ChartStyle, Enter, Justify, Live, TextAlign, TextRole,
-};
+use au_contracts::widget::{Align, Bind, ButtonLook, ChartStyle, Enter, Justify, Live, TextAlign, TextRole};
 use serde_json::{Map, Value};
 
 use super::expr::{Local, Resolved, Scope, Template};
-use super::prepared::{
-    ActionDef, ArgDef, BlockDef, BlockKind, ChartDef, Prepared, ValueDef, ViewDef,
-};
+use super::prepared::{ActionDef, ArgDef, BlockDef, BlockKind, ChartDef, Prepared, ValueDef, ViewDef};
 use super::values::Values;
 use crate::frame::Limits;
 
@@ -44,9 +40,7 @@ pub(crate) fn evaluate(prepared: &Prepared, values: &Values, size: Size) -> (Val
 
 fn view_for(prepared: &Prepared, size: Size) -> Option<&ViewDef> {
     for view in &prepared.views {
-        let fits = view
-            .from
-            .is_none_or(|(w, h)| size.w >= w && size.h >= h);
+        let fits = view.from.is_none_or(|(w, h)| size.w >= w && size.h >= h);
         if fits {
             return Some(view);
         }
@@ -128,10 +122,7 @@ impl<'a> Evaluate<'a> {
                 map.insert("kind".to_string(), Value::String("column".to_string()));
                 map.insert("gap".to_string(), f32_value(*gap));
                 map.insert("align".to_string(), Value::String(align_name(*align).to_string()));
-                map.insert(
-                    "justify".to_string(),
-                    Value::String(justify_name(*justify).to_string()),
-                );
+                map.insert("justify".to_string(), Value::String(justify_name(*justify).to_string()));
                 let children = self.children(children, locals, depth);
                 map.insert("children".to_string(), Value::Array(children));
             }
@@ -144,10 +135,7 @@ impl<'a> Evaluate<'a> {
                 map.insert("kind".to_string(), Value::String("row".to_string()));
                 map.insert("gap".to_string(), f32_value(*gap));
                 map.insert("align".to_string(), Value::String(align_name(*align).to_string()));
-                map.insert(
-                    "justify".to_string(),
-                    Value::String(justify_name(*justify).to_string()),
-                );
+                map.insert("justify".to_string(), Value::String(justify_name(*justify).to_string()));
                 let children = self.children(children, locals, depth);
                 map.insert("children".to_string(), Value::Array(children));
             }
@@ -156,11 +144,7 @@ impl<'a> Evaluate<'a> {
                 let children = self.children(children, locals, depth);
                 map.insert("children".to_string(), Value::Array(children));
             }
-            BlockKind::Grid {
-                columns,
-                gap,
-                children,
-            } => {
+            BlockKind::Grid { columns, gap, children } => {
                 map.insert("kind".to_string(), Value::String("grid".to_string()));
                 map.insert("columns".to_string(), Value::from(*columns));
                 map.insert("gap".to_string(), f32_value(*gap));
@@ -195,19 +179,12 @@ impl<'a> Evaluate<'a> {
                 map.insert("kind".to_string(), Value::String("text".to_string()));
                 let text_value = match value.live() {
                     Some(live) => live_value(live),
-                    None => fixed_text(
-                        value
-                            .eval(&scope)
-                            .display_limited(self.limits.max_text),
-                    ),
+                    None => fixed_text(value.eval(&scope).display_limited(self.limits.max_text)),
                 };
                 map.insert("value".to_string(), text_value);
                 map.insert("role".to_string(), Value::String(role_name(*role).to_string()));
                 map.insert("color".to_string(), Value::String(color.to_string()));
-                map.insert(
-                    "align".to_string(),
-                    Value::String(text_align_name(*align).to_string()),
-                );
+                map.insert("align".to_string(), Value::String(text_align_name(*align).to_string()));
                 map.insert("lines".to_string(), Value::from(*lines));
                 map.insert("scale".to_string(), f32_value(*scale));
             }
@@ -216,10 +193,7 @@ impl<'a> Evaluate<'a> {
                 let id = of
                     .as_ref()
                     .and_then(|template| template.eval(&scope).as_value().and_then(id_i64));
-                map.insert(
-                    "of".to_string(),
-                    id.map_or(Value::Null, |id| Value::Number(id.into())),
-                );
+                map.insert("of".to_string(), id.map_or(Value::Null, |id| Value::Number(id.into())));
                 map.insert("size".to_string(), f32_value(*size));
             }
             BlockKind::Picture { art, fit } => {
@@ -236,10 +210,7 @@ impl<'a> Evaluate<'a> {
                 map.insert("kind".to_string(), Value::String("icon".to_string()));
                 map.insert(
                     "name".to_string(),
-                    Value::String(
-                        name.eval(&scope)
-                            .display_limited(self.limits.max_text),
-                    ),
+                    Value::String(name.eval(&scope).display_limited(self.limits.max_text)),
                 );
                 map.insert("size".to_string(), f32_value(*size));
                 map.insert("color".to_string(), Value::String(color.to_string()));
@@ -250,10 +221,7 @@ impl<'a> Evaluate<'a> {
             }
             BlockKind::Bar { value, color, track } => {
                 map.insert("kind".to_string(), Value::String("bar".to_string()));
-                map.insert(
-                    "value".to_string(),
-                    number_value(value, &scope, &def.path),
-                );
+                map.insert("value".to_string(), number_value(value, &scope, &def.path));
                 map.insert("color".to_string(), Value::String(color.to_string()));
                 map.insert("track".to_string(), Value::String(track.to_string()));
             }
@@ -266,10 +234,7 @@ impl<'a> Evaluate<'a> {
                 children,
             } => {
                 map.insert("kind".to_string(), Value::String("ring".to_string()));
-                map.insert(
-                    "value".to_string(),
-                    number_value(value, &scope, &def.path),
-                );
+                map.insert("value".to_string(), number_value(value, &scope, &def.path));
                 map.insert("size".to_string(), f32_value(*size));
                 map.insert("width".to_string(), f32_value(*width));
                 map.insert("color".to_string(), Value::String(color.to_string()));
@@ -277,16 +242,9 @@ impl<'a> Evaluate<'a> {
                 let children = self.children(children, locals, depth);
                 map.insert("children".to_string(), Value::Array(children));
             }
-            BlockKind::Chart {
-                values,
-                style,
-                color,
-            } => {
+            BlockKind::Chart { values, style, color } => {
                 map.insert("kind".to_string(), Value::String("chart".to_string()));
-                map.insert(
-                    "values".to_string(),
-                    self.chart_values(values, &scope),
-                );
+                map.insert("values".to_string(), self.chart_values(values, &scope));
                 map.insert("style".to_string(), Value::String(chart_name(*style).to_string()));
                 map.insert("color".to_string(), Value::String(color.to_string()));
             }
@@ -314,11 +272,7 @@ impl<'a> Evaluate<'a> {
                 map.insert("kind".to_string(), Value::String("spectrum".to_string()));
                 map.insert(
                     "style".to_string(),
-                    Value::String(
-                        style
-                            .eval(&scope)
-                            .display_limited(self.limits.max_text),
-                    ),
+                    Value::String(style.eval(&scope).display_limited(self.limits.max_text)),
                 );
                 map.insert("bars".to_string(), Value::from(*bars));
                 map.insert("color".to_string(), Value::String(color.to_string()));
@@ -343,10 +297,7 @@ impl<'a> Evaluate<'a> {
                     "text".to_string(),
                     optional_text(text.as_ref(), &scope, self.limits.max_text),
                 );
-                map.insert(
-                    "look".to_string(),
-                    Value::String(button_look_name(*look).to_string()),
-                );
+                map.insert("look".to_string(), Value::String(button_look_name(*look).to_string()));
             }
             BlockKind::Slider { of, color } => {
                 map.insert("kind".to_string(), Value::String("slider".to_string()));
@@ -384,13 +335,7 @@ impl<'a> Evaluate<'a> {
         }
     }
 
-    fn nodes(
-        &mut self,
-        defs: &[BlockDef],
-        locals: &[Local<'a>],
-        depth: usize,
-        out: &mut Vec<Value>,
-    ) {
+    fn nodes(&mut self, defs: &[BlockDef], locals: &[Local<'a>], depth: usize, out: &mut Vec<Value>) {
         for child in defs {
             if self.count >= self.limits.max_blocks {
                 if !self.cut_blocks {
@@ -413,13 +358,7 @@ impl<'a> Evaluate<'a> {
         }
     }
 
-    fn expand_each(
-        &mut self,
-        def: &BlockDef,
-        locals: &[Local<'a>],
-        depth: usize,
-        out: &mut Vec<Value>,
-    ) {
+    fn expand_each(&mut self, def: &BlockDef, locals: &[Local<'a>], depth: usize, out: &mut Vec<Value>) {
         let values = self.values;
         let size = self.size;
         if !self.visible(def, locals) {
@@ -438,13 +377,7 @@ impl<'a> Evaluate<'a> {
             }
             return;
         }
-        let BlockKind::Each {
-            list,
-            max,
-            show,
-            empty,
-        } = &def.kind
-        else {
+        let BlockKind::Each { list, max, show, empty } = &def.kind else {
             return;
         };
         let scope = Scope::new(values, locals, size);
@@ -566,10 +499,7 @@ impl<'a> Evaluate<'a> {
             map.insert("opacity".to_string(), f32_value(common.opacity));
         }
         if !matches!(common.enter, Enter::None) {
-            map.insert(
-                "enter".to_string(),
-                Value::String(enter_name(common.enter).to_string()),
-            );
+            map.insert("enter".to_string(), Value::String(enter_name(common.enter).to_string()));
         }
         if common.pulse != 0.0 {
             map.insert("pulse".to_string(), f32_value(common.pulse));
@@ -577,11 +507,7 @@ impl<'a> Evaluate<'a> {
         if let Some(label) = &common.label {
             map.insert(
                 "label".to_string(),
-                Value::String(
-                    label
-                        .eval(scope)
-                        .display_limited(self.limits.max_text),
-                ),
+                Value::String(label.eval(scope).display_limited(self.limits.max_text)),
             );
         }
     }
@@ -674,11 +600,7 @@ fn optional_text(template: Option<&Template>, scope: &Scope<'_, '_>, max: usize)
 }
 
 fn f32_value(value: f32) -> Value {
-    let finite = if value.is_finite() {
-        f64::from(value)
-    } else {
-        0.0
-    };
+    let finite = if value.is_finite() { f64::from(value) } else { 0.0 };
     serde_json::Number::from_f64(finite)
         .map(Value::Number)
         .unwrap_or(Value::from(0.0))
@@ -688,10 +610,7 @@ fn id_i64(value: &Value) -> Option<i64> {
     match value {
         Value::Number(number) => number.as_i64().or_else(|| {
             let f = number.as_f64()?;
-            (f.is_finite()
-                && f.fract() == 0.0
-                && (i64::MIN as f64..=i64::MAX as f64).contains(&f))
-            .then_some(f as i64)
+            (f.is_finite() && f.fract() == 0.0 && (i64::MIN as f64..=i64::MAX as f64).contains(&f)).then_some(f as i64)
         }),
         Value::String(text) => text.trim().parse().ok(),
         _ => None,
@@ -701,10 +620,7 @@ fn id_i64(value: &Value) -> Option<i64> {
 fn loading_art(reference: &str) -> Value {
     let mut map = Map::new();
     map.insert("kind".to_string(), Value::String("loading".to_string()));
-    map.insert(
-        "fallback".to_string(),
-        Value::String(reference.to_string()),
-    );
+    map.insert("fallback".to_string(), Value::String(reference.to_string()));
     Value::Object(map)
 }
 

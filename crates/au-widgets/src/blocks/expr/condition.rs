@@ -209,4 +209,3 @@ fn ordered(order: Option<std::cmp::Ordering>, op: Op) -> bool {
         Op::Truthy => false,
     }
 }
-

@@ -159,10 +159,7 @@ fn examples_of_the_contract() {
             "{library.tracks|number}",
         ],
     );
-    assert_eq!(
-        rows,
-        vec!["Nova Kei · Single", "2:41 left", "12 songs", "3 240"]
-    );
+    assert_eq!(rows, vec!["Nova Kei · Single", "2:41 left", "12 songs", "3 240"]);
 }
 
 #[test]
@@ -451,7 +448,10 @@ fn conditions() {
     for condition in false_cases {
         assert!(!shown(condition, &values), "{condition} should be false");
     }
-    assert!(shown("!lyrics.line", &quiet), "a missing line is false, so ! it is true");
+    assert!(
+        shown("!lyrics.line", &quiet),
+        "a missing line is false, so ! it is true"
+    );
     assert!(!shown("queue.left > 0", &quiet));
     assert!(shown("nullable == missing", &quiet));
 }
@@ -480,7 +480,11 @@ fn each_with_item_index_and_empty() {
     }));
     let tree = eval_tree(&manifest, &values);
     let top = children_of(&tree);
-    assert_eq!(top.len(), 5, "two group columns, the empty list, and two of three limited");
+    assert_eq!(
+        top.len(),
+        5,
+        "two group columns, the empty list, and two of three limited"
+    );
 
     assert_eq!(top[0].get("kind").and_then(Value::as_str), Some("column"));
     let first = children_of(&top[0]);
@@ -564,11 +568,7 @@ fn problems_name_the_place() {
             "view.if",
             "not complete",
         ),
-        (
-            json!({"view": {"kind": "text", "if": 12}}),
-            "view.if",
-            "condition",
-        ),
+        (json!({"view": {"kind": "text", "if": 12}}), "view.if", "condition"),
         (
             json!({"view": {"kind": "text", "press": "playback.teleport"}}),
             "view.press",
@@ -609,26 +609,14 @@ fn problems_name_the_place() {
             "view.in",
             "each needs",
         ),
-        (
-            json!({"view": {"kind": "each", "in": "{songs}"}}),
-            "view.show",
-            "show",
-        ),
+        (json!({"view": {"kind": "each", "in": "{songs}"}}), "view.show", "show"),
         (
             json!({"view": {"kind": "each", "in": "{songs}", "max": 100, "show": {"kind": "space"}}}),
             "view.max",
             "1 to 50",
         ),
-        (
-            json!({"view": {"kind": "lyric", "lines": 9}}),
-            "view.lines",
-            "1 to 5",
-        ),
-        (
-            json!({"view": {"kind": "bar", "value": 2}}),
-            "view.value",
-            "0 to 1",
-        ),
+        (json!({"view": {"kind": "lyric", "lines": 9}}), "view.lines", "1 to 5"),
+        (json!({"view": {"kind": "bar", "value": 2}}), "view.value", "0 to 1"),
         (
             json!({"view": {"kind": "slider", "of": "teleport"}}),
             "view.of",
@@ -645,11 +633,7 @@ fn problems_name_the_place() {
             "one of",
         ),
         (json!({"views": 3}), "views", "list"),
-        (
-            json!({"views": [{"from": [40, 20]}]}),
-            "views[0].view",
-            "needs",
-        ),
+        (json!({"views": [{"from": [40, 20]}]}), "views[0].view", "needs"),
         (
             json!({"views": [{"from": [40], "view": {"kind": "space"}}]}),
             "views[0].from",
@@ -668,9 +652,9 @@ fn problems_name_the_place() {
         let problems = check(manifest);
         let lower = word.to_lowercase();
         assert!(
-            problems
-                .iter()
-                .any(|problem| problem.path.as_str() == *path && problem.message.to_lowercase().contains(lower.as_str())),
+            problems.iter().any(
+                |problem| problem.path.as_str() == *path && problem.message.to_lowercase().contains(lower.as_str())
+            ),
             "case {index} expected {path} with {word:?}, got {problems:#?}"
         );
     }
@@ -690,9 +674,7 @@ fn depth_of(node: &Value) -> usize {
 
 fn frame_node_count(node: &au_contracts::widget::Node) -> usize {
     1 + match &node.block {
-        Block::Column { children, .. } | Block::Row { children, .. } => {
-            children.iter().map(frame_node_count).sum()
-        }
+        Block::Column { children, .. } | Block::Row { children, .. } => children.iter().map(frame_node_count).sum(),
         Block::Stack { children }
         | Block::Scroll { children }
         | Block::Carousel { children, .. }
@@ -746,7 +728,9 @@ fn limits_cut_instead_of_failing() {
     assert_eq!(stored.chars().count(), 500);
     assert!(stored.chars().all(|c| c == 'é'));
     assert_eq!(
-        tree.get("label").and_then(Value::as_str).map(|label| label.chars().count()),
+        tree.get("label")
+            .and_then(Value::as_str)
+            .map(|label| label.chars().count()),
         Some(500)
     );
 
@@ -986,10 +970,7 @@ mod random_cases {
     fn leaf_block() -> BoxedStrategy<Value> {
         prop_oneof![
             Just(obj(vec![("kind", named("space"))])),
-            template_string().prop_map(|value| obj(vec![
-                ("kind", named("text")),
-                ("value", Value::String(value))
-            ])),
+            template_string().prop_map(|value| obj(vec![("kind", named("text")), ("value", Value::String(value))])),
             template_value().prop_map(|value| obj(vec![("kind", named("bar")), ("value", value)])),
             template_value().prop_map(|value| obj(vec![
                 ("kind", named("cover")),
@@ -1001,38 +982,23 @@ mod random_cases {
                 ("value", Value::String("shown".to_string())),
                 ("if", Value::String(condition))
             ])),
-            template_string().prop_map(|name| obj(vec![
-                ("kind", named("icon")),
-                ("name", Value::String(name))
-            ])),
-            template_string().prop_map(|art| obj(vec![
-                ("kind", named("picture")),
-                ("art", Value::String(art))
-            ])),
-            template_value().prop_map(|value| obj(vec![
-                ("kind", named("chart")),
-                ("values", value)
-            ])),
-            template_value().prop_map(|value| obj(vec![
-                ("kind", named("stars")),
-                ("value", value)
-            ])),
-            template_string().prop_map(|style| obj(vec![
-                ("kind", named("spectrum")),
-                ("style", Value::String(style))
-            ])),
+            template_string().prop_map(|name| obj(vec![("kind", named("icon")), ("name", Value::String(name))])),
+            template_string().prop_map(|art| obj(vec![("kind", named("picture")), ("art", Value::String(art))])),
+            template_value().prop_map(|value| obj(vec![("kind", named("chart")), ("values", value)])),
+            template_value().prop_map(|value| obj(vec![("kind", named("stars")), ("value", value)])),
+            template_string().prop_map(|style| obj(vec![("kind", named("spectrum")), ("style", Value::String(style))])),
             Just(obj(vec![("kind", named("lyric")), ("lines", Value::from(2))])),
-            template_string().prop_map(|text| obj(vec![
-                ("kind", named("button")),
-                ("text", Value::String(text))
+            template_string().prop_map(|text| obj(vec![("kind", named("button")), ("text", Value::String(text))])),
+            Just(obj(vec![
+                ("kind", named("slider")),
+                ("of", Value::String("volume".to_string()))
             ])),
-            Just(obj(vec![("kind", named("slider")), ("of", Value::String("volume".to_string()))])),
-            Just(obj(vec![("kind", named("toggle")), ("of", Value::String("shuffle".to_string()))])),
+            Just(obj(vec![
+                ("kind", named("toggle")),
+                ("of", Value::String("shuffle".to_string()))
+            ])),
             Just(obj(vec![("kind", named("emblem")), ("size", Value::from(6.0))])),
-            junk_text().prop_map(|name| obj(vec![
-                ("kind", named("mystery")),
-                ("name", Value::String(name))
-            ])),
+            junk_text().prop_map(|name| obj(vec![("kind", named("mystery")), ("name", Value::String(name))])),
         ]
         .boxed()
     }
@@ -1044,38 +1010,26 @@ mod random_cases {
         let child = block_strategy(depth - 1);
         prop_oneof![
             leaf_block(),
-            prop::collection::vec(child.clone(), 0..3).prop_map(|children| obj(vec![
-                ("kind", named("column")),
-                ("children", Value::Array(children))
-            ])),
-            prop::collection::vec(child.clone(), 0..3).prop_map(|children| obj(vec![
-                ("kind", named("row")),
-                ("children", Value::Array(children))
-            ])),
-            prop::collection::vec(child.clone(), 0..3).prop_map(|children| obj(vec![
-                ("kind", named("stack")),
-                ("children", Value::Array(children))
-            ])),
+            prop::collection::vec(child.clone(), 0..3)
+                .prop_map(|children| obj(vec![("kind", named("column")), ("children", Value::Array(children))])),
+            prop::collection::vec(child.clone(), 0..3)
+                .prop_map(|children| obj(vec![("kind", named("row")), ("children", Value::Array(children))])),
+            prop::collection::vec(child.clone(), 0..3)
+                .prop_map(|children| obj(vec![("kind", named("stack")), ("children", Value::Array(children))])),
             prop::collection::vec(child.clone(), 0..3).prop_map(|children| obj(vec![
                 ("kind", named("grid")),
                 ("columns", Value::from(2)),
                 ("children", Value::Array(children))
             ])),
-            prop::collection::vec(child.clone(), 0..3).prop_map(|children| obj(vec![
-                ("kind", named("scroll")),
-                ("children", Value::Array(children))
-            ])),
+            prop::collection::vec(child.clone(), 0..3)
+                .prop_map(|children| obj(vec![("kind", named("scroll")), ("children", Value::Array(children))])),
             prop::collection::vec(child.clone(), 0..2).prop_map(|children| obj(vec![
                 ("kind", named("carousel")),
                 ("every", Value::from(8.0)),
                 ("children", Value::Array(children))
             ])),
             (template_string(), child.clone(), any::<bool>()).prop_map(|(input, show, with_empty)| {
-                let mut fields = vec![
-                    ("kind", named("each")),
-                    ("in", Value::String(input)),
-                    ("show", show),
-                ];
+                let mut fields = vec![("kind", named("each")), ("in", Value::String(input)), ("show", show)];
                 if with_empty {
                     fields.push(("empty", obj(vec![("kind", named("text"))])));
                 }
@@ -1085,7 +1039,7 @@ mod random_cases {
                 obj(vec![
                     ("kind", named("mystery")),
                     ("name", Value::String(name)),
-                    ("extra", extra)
+                    ("extra", extra),
                 ])
             }),
         ]
@@ -1095,16 +1049,15 @@ mod random_cases {
     pub(super) fn manifest_strategy() -> BoxedStrategy<Value> {
         prop_oneof![
             block_strategy(2).prop_map(|view| obj(vec![("view", view)])),
-            block_strategy(2).prop_map(|view| obj(vec![("views", Value::Array(vec![
-                obj(vec![
+            block_strategy(2).prop_map(|view| obj(vec![(
+                "views",
+                Value::Array(vec![obj(vec![
                     ("from", Value::Array(vec![Value::from(40.0), Value::from(20.0)])),
                     ("view", view)
-                ])
-            ]))])),
-            (block_strategy(1), block_strategy(1)).prop_map(|(a, b)| obj(vec![
-                ("view", a),
-                ("views", Value::Array(vec![Value::Array(vec![b])]))
-            ])),
+                ])])
+            )])),
+            (block_strategy(1), block_strategy(1))
+                .prop_map(|(a, b)| obj(vec![("view", a), ("views", Value::Array(vec![Value::Array(vec![b])]))])),
             template_string().prop_map(|kind| obj(vec![("view", obj(vec![("kind", Value::String(kind))]))])),
             Just(json!({"data": {"songs": {"from": "tracks", "sort": "added", "limit": 4}}})),
         ]
@@ -1116,13 +1069,15 @@ mod random_cases {
             "playing", "queue", "library", "stats", "songs", "groups", "items", "config", "size", "live", "item",
             "index", "missing",
         ]);
-        prop::collection::vec((key, small_json()), 0..6).prop_map(|pairs| {
-            let mut map = Map::new();
-            for (key, value) in pairs {
-                map.insert(key.to_string(), value);
-            }
-            Value::Object(map)
-        }).boxed()
+        prop::collection::vec((key, small_json()), 0..6)
+            .prop_map(|pairs| {
+                let mut map = Map::new();
+                for (key, value) in pairs {
+                    map.insert(key.to_string(), value);
+                }
+                Value::Object(map)
+            })
+            .boxed()
     }
 
     pub(super) fn size_strategy() -> BoxedStrategy<Size> {
