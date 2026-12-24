@@ -286,11 +286,11 @@ fn upsert_one(
     }
     apply_seen(tx, version_id, remote)?;
     renew(tx, track)?;
-    if let Some(old) = old_track {
-        if old != track {
-            move_version(tx, version_id, track)?;
-            tidy(tx, old)?;
-        }
+    if let Some(old) = old_track
+        && old != track
+    {
+        move_version(tx, version_id, track)?;
+        tidy(tx, old)?;
     }
     if let Some(album_id) = album_id {
         twice(

@@ -286,7 +286,7 @@ impl LibraryRepo {
                     title: album.title.clone(),
                 };
                 let mut groups: Vec<(i64, Vec<Track>)> = Vec::new();
-                for (entry, mut track) in entries.into_iter().zip(tracks.into_iter()) {
+                for (entry, mut track) in entries.into_iter().zip(tracks) {
                     track.album = Some(album_ref.clone());
                     track.disc_no = entry.disc_no.and_then(|value| u16::try_from(value).ok());
                     track.track_no = entry.track_no.and_then(|value| u16::try_from(value).ok());

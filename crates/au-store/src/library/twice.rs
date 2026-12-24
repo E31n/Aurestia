@@ -118,10 +118,10 @@ pub(super) fn twice(
     let crowd = |track: i64, place: i64| -> Vec<i64> {
         let mut found = Vec::new();
         for (source, other_place) in &at {
-            if *other_place == place {
-                if let Some(version) = neighbours.get(&(track, *source)) {
-                    found.push(*version);
-                }
+            if *other_place == place
+                && let Some(version) = neighbours.get(&(track, *source))
+            {
+                found.push(*version);
             }
         }
         found
@@ -142,10 +142,10 @@ pub(super) fn twice(
     let mut bound: BTreeMap<i64, i64> = BTreeMap::new();
     for file in &family {
         let Some(place) = file.place else { continue };
-        if let Some(first) = order.get(&file.track).and_then(|versions| versions.first()) {
-            if *first == file.version {
-                bound.insert(file.track, place);
-            }
+        if let Some(first) = order.get(&file.track).and_then(|versions| versions.first())
+            && *first == file.version
+        {
+            bound.insert(file.track, place);
         }
     }
     let mut home: BTreeMap<i64, i64> = BTreeMap::new();
@@ -193,10 +193,10 @@ pub(super) fn twice(
     }
     let mut heir: BTreeMap<i64, i64> = BTreeMap::new();
     for (track, place) in &bound {
-        if let Some(target) = home.get(place) {
-            if target != track {
-                heir.insert(*track, *target);
-            }
+        if let Some(target) = home.get(place)
+            && target != track
+        {
+            heir.insert(*track, *target);
         }
     }
     for (place, track) in &home {
