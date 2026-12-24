@@ -39,9 +39,7 @@ pub(super) fn plan_bands(sample_rate: u32, bars: usize) -> (Vec<BarBand>, (usize
     }
 
     let bass_bin_hz = rate / BASS_LEN as f32;
-    let low_start = ((LOW_BAND_LOW_HZ / bass_bin_hz).ceil() as usize)
-        .max(1)
-        .min(BASS_LEN / 2);
+    let low_start = ((LOW_BAND_LOW_HZ / bass_bin_hz).ceil() as usize).clamp(1, BASS_LEN / 2);
     let low_last = ((LOW_BAND_HIGH_HZ / bass_bin_hz).floor() as usize).min(BASS_LEN / 2);
     let low_end = low_last.saturating_add(1).min(BASS_LEN / 2 + 1);
     (bands, (low_start.min(low_end), low_end))
