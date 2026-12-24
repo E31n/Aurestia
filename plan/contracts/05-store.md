@@ -1,0 +1,114 @@
+# 05 · Store
+
+One SQLite database for every platform: `rusqlite` bundled on native, `sqlite-wasm-rs` with the OPFS `sahpool` VFS in a worker on the web. FTS5 is compiled in on both (verified in both build scripts).
+
+## Access
+
+```rust
+pub struct Db;                                        // cheap clone
+impl Db {
+    pub fn open(cfg: DbConfig, rt: Arc<dyn Runtime>) -> BoxFut<'static, Result<Db, CoreError>>;   // runs migrations
+    pub fn read<T: Send>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T> + Send + 'static) -> BoxFut<'static, Result<T, CoreError>>;
+    pub fn write<T: Send>(&self, label: &'static str, f: impl FnOnce(&Transaction) -> rusqlite::Result<T> + Send + 'static) -> BoxFut<'static, Result<T, CoreError>>;
+}
+pub struct DbConfig { pub location: DbLocation, pub readers: u8 }
+pub enum DbLocation { File(PathBuf), Opfs(String), Memory }
+```
+
+- One writer thread, 4 readers on native. One connection inside the database worker on web. The closures are `Send` on every target, because they run on another thread or worker.
+- `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout=5000`, `temp_store=MEMORY`.
+- Only `au-store` contains SQL. Every other crate goes through a repository.
+
+## Migrations
+
+- `crates/au-store/migrations/NNNN_name.sql`, embedded at build time and applied in order inside one transaction each. Applied files never change.
+- `0001_core.sql` is the schema below. Numbers 0002 to 0999 are handed out by the coordinator when a task needs one, so two tasks never pick the same number.
+
+## Schema
+
+```sql
+CREATE TABLE sources (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, base_url TEXT, username TEXT, enabled INTEGER NOT NULL DEFAULT 1,
+  priority INTEGER NOT NULL DEFAULT 0, options_json TEXT NOT NULL DEFAULT '{}', sync_cursor TEXT, last_sync_at INTEGER, created_at INTEGER NOT NULL) STRICT;
+CREATE TABLE covers (id INTEGER PRIMARY KEY, source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE, cover_key TEXT NOT NULL, content_hash TEXT, palette_json TEXT,
+  UNIQUE (source_id, cover_key)) STRICT;
+CREATE TABLE artists (id INTEGER PRIMARY KEY, name TEXT NOT NULL, sort_name TEXT NOT NULL, mbid TEXT, match_key TEXT NOT NULL UNIQUE, cover_id INTEGER REFERENCES covers(id) ON DELETE SET NULL) STRICT;
+CREATE TABLE albums (id INTEGER PRIMARY KEY, title TEXT NOT NULL, sort_title TEXT NOT NULL, artist_id INTEGER REFERENCES artists(id), year INTEGER, mbid TEXT, match_key TEXT NOT NULL UNIQUE,
+  cover_id INTEGER REFERENCES covers(id) ON DELETE SET NULL, compilation INTEGER NOT NULL DEFAULT 0, added_at INTEGER NOT NULL) STRICT;
+CREATE TABLE tracks (id INTEGER PRIMARY KEY, title TEXT NOT NULL, sort_title TEXT NOT NULL, album_id INTEGER REFERENCES albums(id) ON DELETE SET NULL, duration_ms INTEGER NOT NULL, year INTEGER,
+  mbid TEXT, match_key TEXT NOT NULL, cover_id INTEGER REFERENCES covers(id) ON DELETE SET NULL, rg_track_db REAL, rg_track_peak REAL, rg_album_db REAL, rg_album_peak REAL,
+  trim_start_ms INTEGER NOT NULL DEFAULT 0, trim_end_ms INTEGER, added_at INTEGER NOT NULL) STRICT;
+CREATE INDEX tracks_match ON tracks(match_key);
+CREATE INDEX tracks_sort ON tracks(sort_title, id);
+CREATE TABLE track_artists (track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, position INTEGER NOT NULL, artist_id INTEGER NOT NULL REFERENCES artists(id), PRIMARY KEY (track_id, position)) STRICT, WITHOUT ROWID;
+CREATE INDEX track_artists_artist ON track_artists(artist_id);
+CREATE TABLE track_versions (id INTEGER PRIMARY KEY, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE, item TEXT NOT NULL,
+  path TEXT, codec TEXT NOT NULL, sample_rate_hz INTEGER, bit_depth INTEGER, channels INTEGER, bitrate_kbps INTEGER, size_bytes INTEGER, modified_at INTEGER, missing_since INTEGER, pinned INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (source_id, item)) STRICT;
+CREATE INDEX track_versions_track ON track_versions(track_id);
+CREATE INDEX track_versions_path ON track_versions(source_id, path);
+CREATE TABLE album_tracks (album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE, disc_no INTEGER NOT NULL DEFAULT 1, track_no INTEGER NOT NULL DEFAULT 0, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+  PRIMARY KEY (album_id, disc_no, track_no, track_id)) STRICT, WITHOUT ROWID;
+CREATE INDEX album_tracks_track ON album_tracks(track_id);
+CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE) STRICT;
+CREATE TABLE track_genres (track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, genre_id INTEGER NOT NULL REFERENCES genres(id), PRIMARY KEY (track_id, genre_id)) STRICT, WITHOUT ROWID;
+CREATE TABLE track_overrides (match_key TEXT NOT NULL, source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE, item TEXT NOT NULL, action TEXT NOT NULL CHECK (action IN ('split','merge')), target_key TEXT, PRIMARY KEY (source_id, item)) STRICT, WITHOUT ROWID;
+CREATE TABLE track_state (track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, liked INTEGER NOT NULL DEFAULT 0, liked_at INTEGER, rating INTEGER CHECK (rating BETWEEN 1 AND 5), play_count INTEGER NOT NULL DEFAULT 0,
+  skip_count INTEGER NOT NULL DEFAULT 0, last_played_at INTEGER) STRICT;
+CREATE TABLE plays (id INTEGER PRIMARY KEY, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, source_id INTEGER, started_at INTEGER NOT NULL, played_ms INTEGER NOT NULL, completed INTEGER NOT NULL, device TEXT NOT NULL) STRICT;
+CREATE INDEX plays_time ON plays(started_at);
+CREATE TABLE bookmarks (id INTEGER PRIMARY KEY, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, start_ms INTEGER NOT NULL, end_ms INTEGER, label TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL) STRICT;
+CREATE TABLE playlists (id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, source_id INTEGER REFERENCES sources(id) ON DELETE SET NULL, remote_key TEXT, remote_rev TEXT, base_json TEXT, rules_json TEXT, cover_id INTEGER REFERENCES covers(id) ON DELETE SET NULL,
+  sync TEXT NOT NULL DEFAULT 'localOnly', updated_at INTEGER NOT NULL, UNIQUE (source_id, remote_key)) STRICT;
+CREATE TABLE playlist_items (playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE, rank TEXT NOT NULL, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, added_at INTEGER NOT NULL, PRIMARY KEY (playlist_id, rank)) STRICT, WITHOUT ROWID;
+CREATE TABLE queues (id INTEGER PRIMARY KEY, name TEXT NOT NULL, icon TEXT NOT NULL, sort INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 0, current_ordinal INTEGER, position_ms INTEGER NOT NULL DEFAULT 0, shuffle TEXT NOT NULL DEFAULT 'off',
+  shuffle_seed INTEGER NOT NULL DEFAULT 0, repeat_mode TEXT NOT NULL DEFAULT 'off', speed REAL NOT NULL DEFAULT 1.0, updated_at INTEGER NOT NULL) STRICT;
+CREATE TABLE queue_items (queue_id INTEGER NOT NULL REFERENCES queues(id) ON DELETE CASCADE, ordinal INTEGER NOT NULL, play_order INTEGER NOT NULL, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, origin TEXT NOT NULL, PRIMARY KEY (queue_id, ordinal)) STRICT, WITHOUT ROWID;
+CREATE TABLE outbox (id INTEGER PRIMARY KEY, lane TEXT NOT NULL, source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE, dedupe_key TEXT, payload_json TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at INTEGER NOT NULL, created_at INTEGER NOT NULL, UNIQUE (lane, dedupe_key)) STRICT;
+CREATE TABLE downloads (version_id INTEGER PRIMARY KEY REFERENCES track_versions(id) ON DELETE CASCADE, state TEXT NOT NULL, quality TEXT NOT NULL, path TEXT, bytes_done INTEGER NOT NULL DEFAULT 0, bytes_total INTEGER, error TEXT, created_at INTEGER NOT NULL) STRICT;
+CREATE TABLE cache_entries (key TEXT PRIMARY KEY, kind TEXT NOT NULL, path TEXT NOT NULL, bytes INTEGER NOT NULL, last_used_at INTEGER NOT NULL) STRICT, WITHOUT ROWID;
+CREATE INDEX cache_lru ON cache_entries(kind, last_used_at);
+CREATE TABLE lyrics (track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, origin TEXT NOT NULL, lang TEXT NOT NULL DEFAULT '', format TEXT NOT NULL, body TEXT NOT NULL, chosen INTEGER NOT NULL DEFAULT 0, offset_ms INTEGER NOT NULL DEFAULT 0, fetched_at INTEGER NOT NULL, PRIMARY KEY (track_id, origin, lang)) STRICT, WITHOUT ROWID;
+CREATE TABLE analysis (track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, algo_version INTEGER NOT NULL, features BLOB, bpm REAL, beat_grid BLOB, key_pitch INTEGER, key_minor INTEGER, loudness_lufs REAL, silence_head_ms INTEGER, silence_tail_ms INTEGER, analysed_at INTEGER NOT NULL) STRICT;
+CREATE TABLE art_cache (url TEXT PRIMARY KEY, image_url TEXT, page_url TEXT, path TEXT NOT NULL, etag TEXT, width INTEGER NOT NULL, height INTEGER NOT NULL, bytes INTEGER NOT NULL, fetched_at INTEGER NOT NULL, last_used_at INTEGER NOT NULL) STRICT, WITHOUT ROWID;
+CREATE TABLE home_presets (id INTEGER PRIMARY KEY, name TEXT NOT NULL, doc_json TEXT NOT NULL, builtin TEXT UNIQUE, active INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL) STRICT;
+CREATE TABLE widgets (id TEXT PRIMARY KEY, version TEXT NOT NULL, manifest_json TEXT NOT NULL, path TEXT NOT NULL, grants_json TEXT NOT NULL, installed_at INTEGER NOT NULL) STRICT, WITHOUT ROWID;
+CREATE TABLE widget_kv (widget_id TEXT NOT NULL REFERENCES widgets(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (widget_id, key)) STRICT, WITHOUT ROWID;
+CREATE TABLE eq_profiles (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, origin TEXT NOT NULL, curve_json TEXT NOT NULL) STRICT;
+CREATE TABLE device_profiles (device_key TEXT PRIMARY KEY, name TEXT NOT NULL, eq_profile_id INTEGER REFERENCES eq_profiles(id) ON DELETE SET NULL, gain_mode TEXT, quality TEXT, volume REAL, updated_at INTEGER NOT NULL) STRICT, WITHOUT ROWID;
+CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL) STRICT, WITHOUT ROWID;
+CREATE VIRTUAL TABLE tracks_fts USING fts5(title, artists, album, genres, reading, content='', contentless_delete=1, tokenize="unicode61 remove_diacritics 2", prefix='2 3');
+CREATE VIRTUAL TABLE lyrics_fts USING fts5(body, content='', contentless_delete=1, tokenize="unicode61 remove_diacritics 2");
+```
+
+- `tracks` is one **recording**. The same recording on an album and its deluxe edition is one track with two `album_tracks` rows, so both album pages stay complete.
+- `reading` holds the romanised title and artist, so typing `yoru` finds 夜.
+- `playlist_items.rank` is a fractional index string: moving one item rewrites one row.
+- `track_overrides` keeps the user's manual merge/split decisions across rescans.
+- Removing a source deletes its versions. A track without versions is deleted only when it has no likes, plays or playlist entries.
+- `Track.bpm` and `Track.key` come from `analysis`. Saving an analysis also fills an empty track gain (`-18 - loudness_lufs`), so untagged files are levelled too.
+- `Playlist.rules` is `rules_json`.
+- Passwords and tokens are never in this database.
+
+## Repositories
+
+`au-library` computes the match keys (LIB-08); the store only compares them.
+
+```rust
+pub struct KeyedName { pub name: String, pub key: String }
+pub struct KeyedAlbum { pub title: String, pub key: String, pub artist: Option<KeyedName>, pub compilation: bool }
+pub struct KeyedTrack { pub remote: RemoteTrack, pub key: String, pub sort_title: String, pub artists: Vec<KeyedName>, pub album: Option<KeyedAlbum>, pub reading: String }
+pub struct UpsertStats { pub new_tracks: u32, pub new_versions: u32, pub updated: u32, pub unchanged: u32 }
+```
+
+- A version joins an existing track when `key` is equal and durations differ by at most 2 000 ms (closest wins), or both have the same MusicBrainz recording id. Otherwise it starts a new track.
+
+| Type | Main methods |
+|---|---|
+| `LibraryRepo` | `upsert(source, Vec<KeyedTrack>) -> UpsertStats`, `remove(source, items)`, `track(id)`, `tracks_by_ids(ids)`, `tracks(filter, sort, page)`, `albums(..)`, `album(id)`, `artists(..)`, `artist(id)`, `folder(source, path) -> FolderPage`, `find_by_match_key(key)`, `counts()` |
+| `SearchRepo` | `search(text, limit) -> SearchHits`, `reindex(ids)`, `warm()` |
+| `StateRepo` | `set_liked`, `set_rating`, `record_play`, `history(page)`, `bookmarks..`, `stats(range)` |
+| `SettingsRepo` | `get(key)`, `set(key, value)`, `all()`, `presets..`, `eq_profiles..`, `device_profiles..`, `widgets..` |
+| `QueueRepo` | `load_all()`, `save_order(queue, items)`, `save_position(queue, ordinal, ms)`, `create`, `rename`, `delete` |
+| `PlaylistRepo` | `list`, `items(id, page)`, `create`, `rename`, `delete`, `insert_at`, `remove`, `move_item`, `set_sync` |
+| `OutboxRepo` | `push(lane, dedupe_key, payload)`, `due(lane, now, limit)`, `succeed(id)`, `fail(id, retry_at)` |
+| `MediaRepo` | `downloads..`, `cache_touch`, `cache_evict(kind, limit)`, `lyrics..`, `art..`, `covers..`, `analysis..` |

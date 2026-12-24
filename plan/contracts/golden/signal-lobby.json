@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "id": "signal-lobby",
+  "name": "Signal Lobby",
+  "scene": { "art": { "kind": "builtin", "id": "dawn-relay" }, "fit": "cover", "focal": [0.42, 0.40], "scale": 1.0, "dim": 0.12, "blur": 0, "parallax": 0.02, "effects": [] },
+  "hero": { "art": { "kind": "builtin", "id": "muse-01" }, "anchor": [0.36, 1.0], "height": 1.04, "flip": false, "parallax": 0.05, "idle": "breathe" },
+  "skin": { "id": "aurestia.signal", "accent": "auto" },
+  "stage": { "perspective": 0.60, "horizon": 0.466, "motion": { "pointer": 1.0, "gyro": 1.0, "beat": 0.3 } },
+  "layouts": {
+    "landscape": {
+      "groups": [
+        { "id": "main", "anchor": "right", "margin": -2, "minPivot": 0.44, "valign": "middle", "vmargin": 3, "yaw": -18, "panels": [
+          { "id": "np",        "widget": "now-playing", "rect": [0, 0, 66, 22],      "variant": "hero",   "action": { "open": "player" } },
+          { "id": "queues",    "widget": "queues",      "rect": [-3, 24, 27, 14],    "variant": "tile",   "action": { "open": "queue" } },
+          { "id": "library",   "widget": "library",     "rect": [25.5, 24, 36, 14],  "variant": "tile",   "action": { "open": "albums" } },
+          { "id": "mixes",     "widget": "mixes",       "rect": [5, 40, 21, 14],     "variant": "accent", "action": { "open": "mixes" } },
+          { "id": "radio",     "widget": "radio",       "rect": [26.5, 40, 40, 14],  "variant": "accent", "action": { "play": "vibe-radio" } },
+          { "id": "playlists", "widget": "playlists",   "rect": [0, 56, 24, 14],     "variant": "tile",   "action": { "open": "playlists" } },
+          { "id": "sources",   "widget": "sources",     "rect": [25.5, 56, 26, 14],  "variant": "tile",   "action": { "open": "sources" } },
+          { "id": "downloads", "widget": "downloads",   "rect": [53, 56, 13, 14],    "variant": "quiet",  "action": { "open": "downloads" } }
+        ] },
+        { "id": "side", "anchor": "left", "margin": 3, "maxRight": 0.40, "valign": "bottom", "vmargin": 6, "yaw": 18, "panels": [
+          { "id": "ring",      "widget": "ring",        "rect": [4, 0, 17, 17],      "variant": "gauge",  "action": { "open": "stats" } },
+          { "id": "bubble",    "widget": "lyric-bubble","rect": [0, 26, 52, 11],     "variant": "bubble", "action": { "open": "lyrics" } },
+          { "id": "news",      "widget": "news",        "rect": [0, 39, 34, 17],     "variant": "banner", "action": { "open": "recent" } },
+          { "id": "stats",     "widget": "stats",       "rect": [35.5, 39, 17, 8],   "variant": "chip",   "action": { "open": "stats" } },
+          { "id": "marks",     "widget": "bookmarks",   "rect": [35.5, 48, 17, 8],   "variant": "chip",   "action": { "open": "bookmarks" } }
+        ] },
+        { "id": "hud-left", "anchor": "left", "margin": 3, "maxRight": 0.40, "valign": "top", "vmargin": 3, "yaw": 0, "panels": [
+          { "id": "actions",   "widget": "hud-actions", "rect": [0, 0, 38, 6],       "variant": "bare",   "action": null }
+        ] },
+        { "id": "hud-right", "anchor": "right", "margin": 2, "minPivot": 0.44, "valign": "top", "vmargin": 3, "yaw": -18, "panels": [
+          { "id": "status",    "widget": "hud-status",  "rect": [0, 0, 60, 9],       "variant": "bare",   "action": null }
+        ] }
+      ]
+    },
+    "portrait": {
+      "stage": { "horizon": 0.70 },
+      "groups": [
+        { "id": "main", "anchor": "right", "margin": -2, "minPivot": 0.03, "valign": "bottom", "vmargin": 22, "yaw": -9, "panels": [
+          { "id": "np",        "widget": "now-playing", "rect": [0, 0, 92, 27],      "variant": "hero",   "action": { "open": "player" } },
+          { "id": "queues",    "widget": "queues",      "rect": [0, 29, 45, 17],     "variant": "tile",   "action": { "open": "queue" } },
+          { "id": "library",   "widget": "library",     "rect": [47, 29, 45, 17],    "variant": "tile",   "action": { "open": "albums" } },
+          { "id": "mixes",     "widget": "mixes",       "rect": [0, 48, 32, 16],     "variant": "accent", "action": { "open": "mixes" } },
+          { "id": "radio",     "widget": "radio",       "rect": [33, 48, 59, 16],    "variant": "accent", "action": { "play": "vibe-radio" } },
+          { "id": "playlists", "widget": "playlists",   "rect": [0, 66, 45, 16],     "variant": "tile",   "action": { "open": "playlists" } },
+          { "id": "downloads", "widget": "downloads",   "rect": [47, 66, 45, 16],    "variant": "quiet",  "action": { "open": "downloads" } }
+        ] },
+        { "id": "side", "anchor": "left", "margin": 4, "maxRight": 0.92, "valign": "top", "vmargin": 74, "yaw": 9, "panels": [
+          { "id": "bubble",    "widget": "lyric-bubble","rect": [0, 0, 78, 17],      "variant": "bubble", "action": { "open": "lyrics" } }
+        ] },
+        { "id": "hud", "anchor": "left", "margin": 4, "maxRight": 0.98, "valign": "top", "vmargin": 12, "yaw": 0, "panels": [
+          { "id": "actions",   "widget": "hud-actions", "rect": [0, 0, 92, 10],      "variant": "bare",   "action": null }
+        ] }
+      ]
+    }
+  }
+}

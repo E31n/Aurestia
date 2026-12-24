@@ -1,0 +1,86 @@
+# 03 · Audio
+
+## Backend
+
+Desktop and web implement this in `au-audio`. Android implements it in Kotlin on Media3 and hands it in through UniFFI, so every type here except `PcmTap` must be expressible in UniFFI (no generics, no lifetimes, no borrowed data). Android's `tap()` is `None`; its visualisers feed the analyser from Kotlin (AND-07).
+
+```rust
+pub struct PlayToken(pub u64);         // unique per load; every event carries it, stale tokens are ignored
+pub struct PlayItem { pub token: PlayToken, pub track: TrackId, pub source: StreamSource, pub format: AudioFormat,
+                      pub gain: ReplayGain, pub trim: Trim, pub duration_ms: u32, pub album: Option<AlbumId>, pub mix: Option<MixPlan> }
+pub struct MixPlan { pub out_ms: u32 /* in the previous track */, pub in_ms: u32 /* in this one */, pub length_ms: u32, pub tempo_ratio: f32, pub pitch_semitones: f32, pub bass_swap_ms: u32 }
+
+pub trait AudioBackend: MaybeSend + MaybeSync {
+    fn load(&self, item: PlayItem, start_ms: u32, autoplay: bool);
+    fn preload_next(&self, item: Option<PlayItem>);      // None clears it
+    fn play(&self); fn pause(&self); fn stop(&self);
+    fn seek(&self, ms: u32);
+    fn set_dsp(&self, dsp: DspSettings);                  // whole value, applied atomically at a buffer boundary
+    fn set_loop(&self, range: Option<LoopRange>);
+    fn set_ambient(&self, layers: Vec<AmbientLayer>);
+    fn set_output(&self, device: Option<String>);         // None = follow the system default
+    fn outputs(&self) -> Vec<OutputDevice>;
+    fn tap(&self) -> Option<Arc<dyn PcmTap>>;             // None when the platform cannot provide samples
+    fn events(&self) -> broadcast::Receiver<AudioEvent>;
+}
+pub enum AudioEvent {
+    Loaded { token: PlayToken, format: AudioFormat, duration_ms: u32 }, Started { token: PlayToken }, Paused { token: PlayToken },
+    Position { token: PlayToken, ms: u32, at_mono_ms: u64 },         // 4 per second; the UI extrapolates between them
+    Buffering { token: PlayToken, percent: u8 }, Advanced { from: PlayToken, to: PlayToken },   // gapless or crossfade hand-over
+    Ended { token: PlayToken }, Failed { token: PlayToken, error: CoreError }, Stored { token: PlayToken, path: String },      // the whole stream is on disk, untouched
+    OutputsChanged { devices: Vec<OutputDevice> }, OutputLost { device: String },
+}
+pub struct OutputDevice { pub key: String, pub name: String, pub kind: OutputKind, pub is_default: bool, pub sample_rate_hz: Option<u32> }
+pub enum OutputKind { Speakers, Headphones, Bluetooth, Usb, Hdmi, Cast, Unknown }
+pub struct LoopRange { pub start_ms: u32, pub end_ms: u32 }
+pub struct AmbientLayer { pub sound: String, pub volume: f32 }
+pub trait PcmTap: MaybeSend + MaybeSync { fn latest(&self, out: &mut [f32]) -> TapInfo; }   // newest mono samples, lock-free
+pub struct TapInfo { pub sample_rate_hz: u32, pub written: usize, pub playing: bool }
+```
+
+- Backend methods never block and never fail; failures arrive as events.
+- `Advanced` is the only way the engine learns that the preloaded track started. The engine then moves the queue and preloads again.
+- `OutputLost` pauses playback. It never jumps to loudspeakers on its own.
+- `OutputDevice.key` stays the same after reconnecting and restarting. Cast devices are outputs too, with keys like `cast:<id>` (CON-05).
+- `PlayItem.mix` says how to blend the previous track into this one. `None`: gapless, or the crossfade from the settings. Only automix (DIS-06) fills it.
+- `AmbientLayer.sound`: `rain`, `brown-noise`, `vinyl`, `cafe`, `fire`, `wind`, `train`, `waves`.
+
+## DSP settings
+
+```rust
+pub struct DspSettings { pub volume: f32, pub muted: bool, pub gain_mode: GainMode, pub preamp_db: f32, pub eq: Option<EqCurve>,
+    pub crossfade_ms: u32, pub speed: f32, pub pitch_semitones: f32, pub balance: f32, pub mono: bool, pub skip_silence: bool }
+pub enum GainMode { Off, Track, Album, Auto }     // Auto = Album when the neighbour is from the same album, else Track
+pub struct EqCurve { pub preamp_db: f32, pub bands: Vec<EqBand> }   // exactly 10
+pub struct EqBand { pub shape: EqShape, pub freq_hz: f32, pub gain_db: f32, pub q: f32, pub on: bool }
+pub enum EqShape { Peak, LowShelf, HighShelf }
+```
+
+| Field | Range | Default |
+|---|---|---|
+| `volume` | 0 to 1 (slider position; amplitude = `v^3`) | 0.8 |
+| `preamp_db`, band `gain_db` | -15 to +15 | 0 |
+| `crossfade_ms` | 0 to 12000 (0 = gapless) | 0 |
+| `speed` | 0.5 to 2.0, pitch preserved | 1.0 |
+| `pitch_semitones` | -12 to +12 | 0 |
+| `balance` | -1 to +1 | 0 |
+
+- Default band centres: 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 Hz, Q 1.41.
+- Crossfade is skipped between two consecutive tracks of the same album (it would break gapless albums).
+- Processing order: decode → trim → stretch (speed, pitch) → replay gain → EQ → crossfade mix → ambient mix → balance and mono → volume → limiter (-1 dBFS) → output.
+
+## Chain interface (`au-dsp`)
+
+```rust
+pub struct Block<'a> { pub samples: &'a mut [f32], pub channels: usize, pub sample_rate: u32 }   // interleaved
+pub trait Node: Send { fn configure(&mut self, dsp: &DspSettings, sample_rate: u32, channels: usize); fn process(&mut self, block: Block<'_>); fn reset(&mut self); }
+```
+
+- `process` runs on the audio thread: no allocation, no lock, no logging, no panic.
+- Parameter changes ramp over 20 ms, so nothing clicks.
+
+## Verified library facts (2026-12-24)
+
+- Symphonia 0.6.1 has **no Opus decoder** and **no gapless support for AAC/MP4**. Opus comes from a pure-Rust decoder wrapped as a Symphonia decoder; AAC trims come from the `iTunSMPB` tag. SPK-04 picks the crate.
+- `symphonia-adapter-fdk-aac` links Fraunhofer FDK AAC, whose licence is not GPL-compatible. Never add it. HE-AAC is `Unsupported` locally and is requested transcoded from servers.
+- cpal 0.18 on the web has two backends: Web Audio (stable Rust, main thread) and `audioworklet` (nightly, needs atomics and cross-origin isolation). SPK-02 picks one.

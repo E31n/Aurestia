@@ -1,0 +1,230 @@
+# 04 · Engine: intents, slices, queries
+
+UIs render slices and dispatch intents. They hold no business logic.
+
+```rust
+pub trait EngineApi: MaybeSend + MaybeSync {
+    fn dispatch(&self, intent: Intent);                                   // never blocks, never fails
+    fn slices(&self) -> &Slices;
+    fn query(&self, q: Query) -> BoxFut<'static, Result<QueryResult, CoreError>>;   // paged reads
+    fn notices(&self) -> broadcast::Receiver<Notice>;                     // toasts
+    fn tap(&self) -> Option<Arc<dyn PcmTap>>;                             // visualisers read this, not a slice
+}
+pub struct Slices {                                                       // latest value wins; cheap to clone
+    pub playback: watch::Receiver<Arc<PlaybackSlice>>, pub queue: watch::Receiver<Arc<QueueSlice>>,
+    pub library: watch::Receiver<Arc<LibrarySlice>>,   pub sources: watch::Receiver<Arc<SourcesSlice>>,
+    pub lyrics: watch::Receiver<Arc<LyricsSlice>>,     pub theme: watch::Receiver<Arc<ThemeSlice>>,
+    pub home: watch::Receiver<Arc<HomeSlice>>,         pub widgets: watch::Receiver<Arc<WidgetsSlice>>,
+    pub downloads: watch::Receiver<Arc<DownloadsSlice>>, pub settings: watch::Receiver<Arc<SettingsSlice>>,
+    pub connect: watch::Receiver<Arc<ConnectSlice>>,   pub sound: watch::Receiver<Arc<SoundSlice>>,
+    pub system: watch::Receiver<Arc<SystemSlice>>,
+}
+pub struct Notice { pub level: NoticeLevel, pub key: String, pub args: BTreeMap<String, String>, pub action: Option<Intent> }
+pub enum NoticeLevel { Info, Success, Warning, Error }
+```
+
+## Intents
+
+```rust
+pub enum Intent { Playback(PlaybackIntent), Queue(QueueIntent), Library(LibraryIntent), Playlist(PlaylistIntent), Source(SourceIntent),
+                  Lyrics(LyricsIntent), Theme(ThemeIntent), Home(HomeIntent), Widget(WidgetIntent), Download(DownloadIntent),
+                  Settings(SettingsIntent), Sound(SoundIntent), Connect(ConnectIntent) }
+
+pub enum PlaybackIntent { Toggle, Play, Pause, Stop, Next, Previous, SeekTo { ms: u32 }, SeekBy { delta_ms: i32 }, SetVolume { value: f32 }, SetMuted { on: bool },
+    SetSpeed { value: f32 }, SetPitch { semitones: f32 }, SetLoop { range: Option<LoopRange> }, SetEq { curve: Option<EqCurve> }, SetGainMode { mode: GainMode },
+    SetCrossfade { ms: u32 }, SetBalance { value: f32 }, SetMono { on: bool }, SetSkipSilence { on: bool }, SetAmbient { layers: Vec<AmbientLayer> },
+    Sleep { mode: SleepMode }, StopAfterCurrent { on: bool }, SelectVersion { track: TrackId, version: VersionId }, SelectOutput { device: Option<String> } }
+pub enum SleepMode { Off, After { minutes: u32 }, EndOfTrack, EndOfQueue }
+
+pub enum QueueIntent { Play { what: PlayTarget, start: u32, shuffle: Option<ShuffleMode> }, PlayNext { what: PlayTarget }, Append { what: PlayTarget }, Remove { ordinals: Vec<u32> },
+    Move { from: u32, to: u32 }, JumpTo { ordinal: u32 }, Clear, SetShuffle { mode: ShuffleMode }, SetRepeat { mode: RepeatMode },
+    Switch { queue: QueueId }, Create { name: String, icon: String }, Rename { queue: QueueId, name: String }, Delete { queue: QueueId } }
+pub enum PlayTarget { Tracks(Vec<TrackId>), Album(AlbumId), Artist(ArtistId), Playlist(PlaylistId), Folder { source: SourceId, path: String }, Liked, Mix(MixKind),
+    Remote { source: SourceId, items: Vec<RemoteTrack> } }
+pub enum ShuffleMode { Off, Tracks, Albums, Smart }
+pub enum RepeatMode { Off, All, One }
+pub enum MixKind { SongRadio { seed: TrackId }, VibeRadio { seed: TrackId }, ForgottenFavorites, RecentlyAdded, OnThisDay, MostPlayed }
+
+pub enum LibraryIntent { SetLiked { track: TrackId, on: bool }, SetRating { track: TrackId, rating: Option<u8> }, SetTrim { track: TrackId, trim: Trim },
+    AddBookmark { track: TrackId, start_ms: u32, end_ms: Option<u32>, label: String, note: String }, EditBookmark { id: BookmarkId, label: String, note: String },
+    RemoveBookmark { id: BookmarkId }, SplitVersion { version: VersionId }, MergeTracks { keep: TrackId, merge: TrackId } }
+pub enum PlaylistIntent { Create { name: String, tracks: Vec<TrackId>, source: Option<SourceId> }, Rename { id: PlaylistId, name: String }, Delete { id: PlaylistId },
+    Add { id: PlaylistId, tracks: Vec<TrackId> }, Remove { id: PlaylistId, ordinals: Vec<u32> }, Move { id: PlaylistId, from: u32, to: u32 },
+    SaveSmart { id: Option<PlaylistId>, name: String, rules: SmartRules }, KeepMine { id: PlaylistId }, TakeTheirs { id: PlaylistId } }
+pub enum SourceIntent { Test { config: SourceConfig, secret: Option<Secret> }, Add { config: SourceConfig, secret: Option<Secret> }, Update { config: SourceConfig, secret: Option<Secret> },
+    Remove { id: SourceId }, SetEnabled { id: SourceId, on: bool }, SetPriority { id: SourceId, priority: i32 }, Rescan { id: SourceId, full: bool } }
+pub enum LyricsIntent { Refetch, Search { artist: String, title: String }, Select { index: u32 }, SetText { body: String /* the user's own, empty removes it */ }, SetOffset { ms: i32 }, SetLayers { layers: LyricLayers }, Translate }
+pub enum ThemeIntent { SetMode { mode: ThemeMode }, SetAccent { accent: Accent }, SetContrast { percent: u8 }, SetReduceMotion { on: Option<bool> } }
+pub enum HomeIntent { Apply { preset: PresetId }, SaveAs { name: String }, Rename { preset: PresetId, name: String }, Delete { preset: PresetId }, Edit { op: EditOp }, Undo, Redo,
+    ImportPack { bytes: Vec<u8> }, ConfirmImport { allow_hosts: Vec<String> }, RetryArt }
+pub enum WidgetIntent { Inspect { source: WidgetSource }, Install { source: WidgetSource, grants: Vec<Permission> }, Remove { id: WidgetId }, SetGrants { id: WidgetId, grants: Vec<Permission> },
+    Mount { instance: String, id: WidgetId, width: f32, height: f32, config: serde_json::Value }, Unmount { instance: String }, Press { instance: String, node: String } }
+pub enum DownloadIntent { Add { what: PlayTarget, quality: Quality }, Cancel { track: TrackId }, Remove { what: PlayTarget }, SetCacheLimit { bytes: u64 }, PauseAll, ResumeAll }
+pub enum SettingsIntent { Set { key: SettingKey, value: serde_json::Value }, Reset { key: SettingKey }, Login { service: LoginService, secret: Option<Secret> }, Logout { service: LoginService } }
+pub enum LoginService { ListenBrainz, LastFm, Translate }      // Last.fm: Login without a secret starts its browser login
+pub enum SoundIntent { SaveEq { id: Option<EqProfileId>, name: String, curve: EqCurve }, DeleteEq { id: EqProfileId }, ImportEq { name: String, text: String /* AutoEq or Equalizer APO */ }, UseHeadphones { key: String },
+    SaveDevice { device: String }, ForgetDevice { device: String } }      // SaveDevice stores the current sound for that output
+pub enum ConnectIntent { MakePairLink, Pair { link: String }, Unpair { device: String }, Control { device: Option<String> }, MoveTo { device: String }, MoveHere { device: String },
+    CreateRoom { name: String }, JoinRoom { link: String }, LeaveRoom, SetRoom { guests_can_add: bool, share_audio: bool } }
+```
+
+- Some intents hold a [`Secret`](01-core.md#platform), so `Intent` is not `Serialize`, and only its variant names are logged.
+
+## Slices
+
+```rust
+pub struct PlaybackSlice { pub status: PlayStatus, pub track: Option<Track>, pub version: Option<VersionId>, pub format: Option<AudioFormat>, pub position_ms: u32, pub at_mono_ms: u64,
+    pub duration_ms: u32, pub buffered_percent: u8, pub dsp: DspSettings, pub loop_range: Option<LoopRange>, pub sleep: Option<SleepState>, pub output: Option<OutputDevice>,
+    pub outputs: Vec<OutputDevice>, pub ambient: Vec<AmbientLayer>, pub stop_after_current: bool, pub transcoded: bool, pub error: Option<CoreError> }
+pub enum PlayStatus { Idle, Loading, Playing, Paused, Buffering, Failed }
+pub struct SleepState { pub mode: SleepMode, pub ends_at_mono_ms: Option<u64> }
+pub struct QueueSlice { pub active: QueueId, pub queues: Vec<QueueSummary>, pub items: Vec<QueueItem>, pub current: Option<u32>, pub shuffle: ShuffleMode, pub repeat: RepeatMode, pub revision: u64 }
+pub struct QueueItem { pub ordinal: u32, pub track: TrackId, pub title: String, pub artist: String, pub cover: Option<CoverId>, pub duration_ms: u32, pub origin: ItemOrigin }
+pub enum ItemOrigin { Context, UserNext, Autoplay }
+pub struct QueueSummary { pub id: QueueId, pub name: String, pub icon: String, pub count: u32, pub current_title: Option<String>, pub position_ms: u32 }
+pub struct LibrarySlice { pub tracks: u32, pub albums: u32, pub artists: u32, pub total_ms: u64, pub analysed: u32, pub revision: u64 }      // revision bumps when lists must refetch
+pub struct SourcesSlice { pub sources: Vec<SourceStatus>, pub test: Option<Result<Health, CoreError>> }
+pub struct SourceStatus { pub config: SourceConfig, pub state: SourceState, pub tracks: u32, pub last_sync_at: Option<UnixMs>, pub capabilities: Capabilities }
+pub enum SourceState { Idle, Syncing { done: u32, total: Option<u32> }, Offline, NeedsLogin, Failed { error: CoreError } }
+pub struct LyricsSlice { pub track: Option<TrackId>, pub state: LyricsState, pub doc: Option<Arc<LyricsDoc>>, pub choices: Vec<LyricsChoice>, pub offset_ms: i32, pub layers: LyricLayers }
+pub struct ThemeSlice { pub mode: ThemeMode, pub accent: Accent, pub tokens: Arc<ThemeTokens>, pub contrast: u8, pub reduce_motion: bool }
+pub struct HomeSlice { pub doc: Arc<HomeDoc>, pub skin: Arc<Skin>, pub scene: ArtState, pub hero: ArtState, pub presets: Vec<PresetSummary>, pub can_undo: bool, pub can_redo: bool, pub pending_import: Option<PackReview> }
+pub struct WidgetsSlice { pub installed: Vec<WidgetInfo>, pub trees: BTreeMap<String, Arc<WidgetFrame>>, pub review: Option<WidgetReview> }
+pub struct DownloadsSlice { pub items: Vec<DownloadItem>, pub used_bytes: u64, pub cache_bytes: u64, pub cache_limit: u64, pub free_bytes: Option<u64>, pub paused: bool }
+pub struct SettingsSlice { pub values: Arc<BTreeMap<SettingKey, serde_json::Value>>, pub logins: Vec<LoginStatus> }
+pub struct LoginStatus { pub service: LoginService, pub state: LoginState }     pub enum LoginState { Off, Waiting { url: String }, On { name: String }, Failed { error: CoreError } }
+pub struct SoundSlice { pub eq_profiles: Vec<EqProfile>, pub devices: Vec<DeviceProfile>, pub active_eq: Option<EqProfileId> }
+pub struct EqProfile { pub id: EqProfileId, pub name: String, pub origin: EqOrigin, pub curve: EqCurve }     pub enum EqOrigin { Builtin, Headphones, Imported, User }
+pub struct DeviceProfile { pub device: String, pub name: String, pub eq: Option<EqProfileId>, pub gain_mode: Option<GainMode>, pub quality: Option<Quality>, pub volume: Option<f32> }
+pub struct SystemSlice { pub network: Network, pub battery: Option<Battery>, pub version: String }
+pub struct ConnectSlice { pub relay: LinkState, pub devices: Vec<PeerDevice>, pub controlling: Option<String>, pub pair_link: Option<String>, pub room: Option<RoomState> }     pub enum LinkState { Off, Connecting, Online, Failed { error: CoreError } }
+pub struct PeerDevice { pub id: String, pub name: String, pub kind: DeviceKind, pub online: bool, pub playing: Option<String> }     pub enum DeviceKind { Desktop, Phone, Tablet, Browser }
+pub struct RoomState { pub name: String, pub link: String, pub people: Vec<Person>, pub guests_can_add: bool, pub share_audio: bool }     pub struct Person { pub id: String, pub name: String, pub host: bool, pub me: bool }
+```
+
+- Position: `now = position_ms + (mono_now - at_mono_ms) × speed` while `Playing`. The slice changes 4 times a second at most.
+- A slice is published only when its value changed (`PartialEq`).
+
+## Queries
+
+```rust
+pub enum Query { Tracks { filter: TrackFilter, sort: TrackSort, offset: u32, limit: u32 }, Albums { filter: AlbumFilter, sort: AlbumSort, offset: u32, limit: u32 }, Artists { offset: u32, limit: u32 },
+    Album { id: AlbumId }, Artist { id: ArtistId }, Playlists, PlaylistItems { id: PlaylistId, offset: u32, limit: u32 }, Folder { source: SourceId, path: String },
+    Search { text: String, limit: u32, live: bool }, Recent { kind: RecentKind, limit: u32 }, Bookmarks { track: Option<TrackId> }, Stats { range: StatsRange }, Cover { id: CoverId, px: u32 }, TracksByIds { ids: Vec<TrackId> },
+    Mixes, Headphones { text: String, limit: u32 }, ArtPreview { link: String }, ExportPack { preset: PresetId }, Canvas { track: TrackId }, Blob { path: String } }
+```
+
+- `limit` is capped at 500. `Cover` returns a cached file path on native and bytes on web. `Blob` reads a `path` from any slice in the browser, where paths are only keys.
+- `Search { live: true }` also asks non-indexable sources and streams their hits as later `Search` revisions through `LibrarySlice.revision`.
+
+## Settings keys
+
+`SettingKey` is an enum with a default and a validator per key. Handlers read typed values only. `Ui(name)` is the one open key: the screens keep their own memory there.
+
+| Key | Type | Default |
+|---|---|---|
+| `playback.quality.wifi` / `.metered` | `Quality` | `Original` / `Kbps192` |
+| `playback.dsp` | `DspSettings`, saved as a whole | its own defaults |
+| `playback.autoplay` / `playback.automix` | bool | false |
+| `shuffle.rules` | `ShuffleRules` | 3, 1, 0.5, 0, 0 |
+| `cache.limit_bytes` | u64 | 2 GiB desktop, 1 GiB Android, 500 MiB web |
+| `downloads.quality` / `downloads.folder` / `downloads.metered` | `Quality` / string, empty = app folder / bool | `Original` / empty / false |
+| `library.analysis` | bool | true on desktop, false elsewhere |
+| `lyrics.online` / `lyrics.translate_always` | bool | true / false |
+| `lyrics.layers` | `LyricLayers` | readings on, the others off |
+| `lyrics.translate_to` | language tag | `en` |
+| `lyrics.translate_service` | `MyMemory` or `LibreTranslate { url }` | `MyMemory` |
+| `theme.mode` / `.accent` / `.contrast` / `.reduce_motion` | as in `ThemeIntent` | `System` / `Auto` / 0 / follow the system |
+| `scrobble.listenbrainz` / `scrobble.lastfm` | bool | false |
+| `art.zerochan_user` | string | empty |
+| `home.show_on_start` | bool | true |
+| `connect.relay` / `connect.device_name` | string | empty / the computer's name |
+| `discord.presence` | bool | false |
+| `desktop.close_action` | `Ask`, `Tray`, `Quit` | `Ask` |
+| `app.language` | language tag, empty = system | empty |
+| `privacy.offline_only` | bool | false (true blocks every host except the user's own sources) |
+| `ui.<name>` | any JSON up to 16 KiB | none. Column widths, window place, chosen layouts, shortcuts |
+
+`Quality`: `Original`, `Kbps320`, `Kbps256`, `Kbps192`, `Kbps128`, `Kbps96`. Lossy targets request Opus, or MP3 when the server cannot make Opus.
+
+## Supporting types
+
+```rust
+pub enum TrackFilter { All, Liked, Album(AlbumId), Artist(ArtistId), Genre(String), Source(SourceId), Rules(SmartRules) }
+pub enum AlbumFilter { All, Artist(ArtistId), Genre(String), Compilations, Source(SourceId) }
+pub struct TrackSort { pub by: TrackSortKey, pub descending: bool }     pub enum TrackSortKey { Title, Artist, Album, Added, LastPlayed, PlayCount, Duration, Rating }
+pub struct AlbumSort { pub by: AlbumSortKey, pub descending: bool }     pub enum AlbumSortKey { Title, Artist, Year, Added }
+pub enum RecentKind { Added, Played, OnThisDay }                        pub enum StatsRange { Week, Month, Year, All }
+
+pub struct SmartRules { pub match_all: bool, pub rules: Vec<Rule>, pub sort: TrackSort, pub limit: Option<u32> }     // at most 32 rules
+pub struct Rule { pub field: RuleField, pub op: RuleOp, pub value: RuleValue, pub negate: bool }
+pub enum RuleField { Title, Artist, Album, AlbumArtist, Genre, Year, DurationMs, Rating, Liked, PlayCount, SkipCount, LastPlayed, Added, Bpm, Key, Codec, Lossless, Source, InPlaylist }
+pub enum RuleOp { Is, Contains, StartsWith, GreaterThan, LessThan, Between, WithinDays }
+pub enum RuleValue { Text(String), Number(f64), Range(f64, f64), Flag(bool), Days(u32), Id(i64) }
+
+pub struct QueueEntry { pub track: TrackId, pub album: Option<AlbumId>, pub artist: Option<ArtistId>, pub duration_ms: u32, pub origin: ItemOrigin, pub rating: Option<u8>, pub last_played_at: Option<UnixMs> }
+pub struct ShuffleRules { pub artist_gap: u8, pub album_gap: u8, pub recency_weight: f32 /* 0 to 1 */, pub skip_under_s: u16, pub skip_rating_at_most: u8 }
+
+pub enum QueryResult { Tracks(TrackPage), Albums(AlbumPage), Artists(ArtistPage), Album(AlbumDetail), Artist(ArtistDetail), Playlists(Vec<Playlist>), Folder(FolderPage), Search(SearchHits),
+    Recent(Vec<RecentItem>), Bookmarks(Vec<Bookmark>), Stats(StatsReport), Cover(CoverData), Mixes(Vec<MixCard>), Headphones(Vec<HeadphoneHit>), ArtPreview(Result<ArtPreview, ArtProblem>), Canvas(Option<String>), Bytes(Vec<u8>) /* ExportPack, Blob */ }
+pub struct MixCard { pub kind: MixKind, pub because: Option<String> /* a song or artist name */, pub covers: Vec<CoverId>, pub count: u32 }     pub struct HeadphoneHit { pub key: String, pub name: String, pub measured_by: String }
+pub struct TrackPage { pub items: Vec<Track>, pub total: u32, pub offset: u32 }       // AlbumPage, ArtistPage alike
+pub struct AlbumDetail { pub album: Album, pub discs: Vec<Vec<Track>> }               pub struct ArtistDetail { pub artist: Artist, pub albums: Vec<Album>, pub appears_on: Vec<Album>, pub top: Vec<Track> }
+pub struct FolderPage { pub path: String, pub parent: Option<String>, pub folders: Vec<FolderEntry>, pub tracks: Vec<Track> }      pub struct FolderEntry { pub name: String, pub path: String, pub tracks: u32 }
+pub struct SearchHits { pub tracks: Vec<Track>, pub albums: Vec<Album>, pub artists: Vec<Artist>, pub playlists: Vec<Playlist>, pub lyrics: Vec<LyricHit>, pub remote: Vec<RemoteHit> }
+pub struct LyricHit { pub track: Track, pub line: String, pub start_ms: Option<u32> }  pub struct RemoteHit { pub source: SourceId, pub item: RemoteTrack }
+pub struct RecentItem { pub at: UnixMs, pub album: Option<Album>, pub track: Option<Track> }
+pub struct Bookmark { pub id: BookmarkId, pub track: TrackId, pub start_ms: u32, pub end_ms: Option<u32>, pub label: String, pub note: String, pub created_at: UnixMs }
+pub struct StatsReport { pub plays: u32, pub listened_ms: u64, pub streak_days: u32, pub discovered: u32 /* songs first heard in this range */, pub top_tracks: Vec<Ranked>, pub top_artists: Vec<Ranked>, pub top_albums: Vec<Ranked>, pub by_day: Vec<DayTotal>, pub by_hour: Vec<u64> /* 24 */ }
+pub struct Ranked { pub id: i64, pub name: String, pub plays: u32, pub listened_ms: u64, pub cover: Option<CoverId> }     pub struct DayTotal { pub day: i32 /* yyyymmdd, local */, pub listened_ms: u64 }
+pub enum CoverData { Path(String), Bytes(Vec<u8>) }
+pub struct DownloadItem { pub track: TrackId, pub title: String, pub state: DownloadState, pub bytes_done: u64, pub bytes_total: Option<u64>, pub error: Option<CoreError> }
+pub enum DownloadState { Queued, Running, Done, Failed, Paused }
+```
+
+- `SettingKey` variants are the keys in the table above in PascalCase (`PlaybackQualityWifi`); JSON uses the dotted name.
+- `ThemeMode`, `Accent`, `ThemeTokens`, `HomeDoc`, `Skin`, `ArtState`, `EditOp`: [06-home](06-home.md), [10-ui](10-ui.md). `ArtPreview`, `ArtProblem`: [06-home](06-home.md). `Permission`, `WidgetSource`, `WidgetInfo`, `WidgetReview`, `WidgetFrame`: [07-widgets](07-widgets.md). `Network`, `Battery`: [01-core](01-core.md#platform).
+
+## Inside `au-engine`
+
+ENG-04 writes the router and an empty stub for **every** module below. A feature task then fills only its own folder. Nobody edits the router, and nothing waits for a feature that does not exist yet.
+
+```rust
+pub(crate) async fn handle(cx: &EngineCx, intent: …) -> Result<(), CoreError>;            // stub: Err(Unsupported), shown as a notice
+pub(crate) async fn answer(cx: &EngineCx, q: Query) -> Result<QueryResult, CoreError>;    // stub: Err(Unsupported)
+pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle>;                                 // listeners. The builder calls every start() once. Stub: None
+```
+
+| Module | Intents and queries | Listens to | Filled by |
+|---|---|---|---|
+| `handlers::playback`, `handlers::queue` | `Playback`, `Queue`, except the rows below | audio events | ENG-05 |
+| `handlers::queues` | `Queue`: `Switch`, `Create`, `Rename`, `Delete` | | ENG-02 |
+| `handlers::practice` | `Playback`: `SetLoop`, `Sleep`, `StopAfterCurrent`. `Library`: `SetTrim` | position | ENG-14 |
+| `handlers::automix` | function `plan(current, next) -> Option<MixPlan>`, asked before every preload. Stub: `None` | | DIS-06 |
+| `policy` | function `choose(track, env) -> Option<Choice>`. Stub: `versions[0]`, original quality | network | ENG-09 |
+| `session` | | playback, queue, `playback.dsp` | ENG-06 |
+| `handlers::library`, `handlers::settings`, `query` | `Library`, `Settings: Set, Reset`, every query without its own row | | ENG-07 |
+| `handlers::playlists` | `Playlist`, except `SaveSmart` | finished scans | ENG-11 |
+| `handlers::discovery` | `Playlist: SaveSmart`, `TrackFilter::Rules`, `PlayTarget::Mix`, `Query::Mixes`; what plays when the queue ends and autoplay is on | queue end, analysis | DIS-07, then DIS-05 |
+| `handlers::sources` | `Source` | network | ENG-08 |
+| `handlers::downloads` | `Download`; function `local(version) -> Option<StreamSource>`, asked before a provider's `resolve`. Stub: `None` | network, `AudioEvent::Stored` | ENG-10 |
+| `handlers::scrobble` | `Settings: Login, Logout` | playback | SRC-12 |
+| `handlers::lyrics`, `handlers::theme` | `Lyrics`, `Theme` | current track | ENG-12 |
+| `handlers::home`, `handlers::widgets` | `Home`, `Widget`, `Query`: `ArtPreview`, `ExportPack`, `Blob` | playback, queue | ENG-13 |
+| `handlers::sound` | `Sound`, `Query::Headphones` | output device | ENG-15 |
+| `handlers::connect`, `handlers::together` | `Connect`; the room intents go to `together` | playback, queue | CON-03, CON-04 |
+| `query::canvas` | `Query::Canvas`. Stub: `None` | | UIX-26 |
+
+```rust
+pub struct EngineBuilder { pub rt: Arc<dyn Runtime>, pub platform: Arc<dyn Platform>, pub db: Option<Db>, pub net: Option<Arc<Net>>, pub audio: Arc<dyn AudioBackend>, pub factories: ProviderFactories, pub hooks: Hooks }
+pub type ProviderFactories = BTreeMap<SourceKind, Arc<dyn ProviderFactory>>;
+pub trait ProviderFactory: MaybeSend + MaybeSync { fn build(&self, cfg: SourceConfig, secret: Option<Secret>) -> Result<Arc<dyn MediaProvider>, CoreError>; }
+pub struct Hooks { pub likes: Option<Arc<dyn LikeHook>>, pub reading: Option<Arc<dyn Readings>> }      // LIB-11 and LYR-04, plugged in by `compose`
+pub trait LikeHook: MaybeSend + MaybeSync { fn changed(&self, track: TrackId, state: &TrackState); fn synced(&self, source: SourceId); }      // synced: after every finished scan
+pub trait Readings: MaybeSend + MaybeSync { fn for_search(&self, text: &str) -> String; }              // 夜に駆ける → yoru ni kakeru
+```
+
+- `pub(crate) trait Library { fn expand(&self, what: &PlayTarget) -> BoxFut<'_, Result<Vec<QueueEntry>, CoreError>>; fn track(&self, id: TrackId) -> BoxFut<'_, Result<Track, CoreError>>; }`: ENG-05 plays through it, ENG-07 implements it.
+- Texts of a module's notices are in `notices.en.ftl` in its own folder.
+- `compose::{desktop, web, android}` build the parts and fill this struct. They are the only code that knows every crate.
+- `EngineCx` gives handlers the slice publishers, `Db`, `Net`, audio, runtime, platform, notices and a `Providers`. A handler makes its own workers from these.
