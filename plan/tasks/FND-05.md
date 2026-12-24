@@ -34,7 +34,7 @@ requirements = ["R-Q-01"]
 - `nightly.yml`: Windows and macOS `cargo check`, full Linux tests, Android build. Later tasks add jobs in their own workflow files.
 - Cache cargo by lock file. Cancel older runs of the same branch.
 - Pin actions by commit SHA. `permissions: contents: read`.
-- `actions/checkout` must handle a SHA-256 repository `[verify]`. If it does not, clone with `git` directly and note it here.
+- `actions/checkout` from v6.0.3 on; this repository uses SHA-256, and v4 fails with "mismatched algorithms" (seen on 2026-12-24). `tri-validate.yml` shows the pinned commit.
 
 ## Verify
 
