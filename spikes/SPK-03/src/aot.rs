@@ -1,4 +1,4 @@
-//! Only the two build-time artifacts reach deserialize. The guest receives
+//! Only trusted build-time artifacts reach deserialize. The guest receives
 //! fixed source fixtures and a clock, with no WASI, filesystem or host objects.
 use std::{
     rc::Rc,
