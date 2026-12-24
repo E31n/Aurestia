@@ -37,7 +37,10 @@ pub struct StreamInfo {
     pub channels: usize,
 }
 
+/// Fills a block with interleaved samples. It is called ahead of time, not on the thread of the device.
+pub type Render = Box<dyn FnMut(&mut [f32], StreamInfo) + Send>;
+
 pub trait Sink: Send {
-    fn start(&mut self, render: Box<dyn FnMut(&mut [f32], StreamInfo) + Send>) -> Result<StreamInfo, CoreError>;
+    fn start(&mut self, render: Render) -> Result<StreamInfo, CoreError>;
     fn stop(&mut self);
 }

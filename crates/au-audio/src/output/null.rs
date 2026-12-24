@@ -8,7 +8,7 @@ use au_contracts::rt::{Runtime, TaskHandle};
 
 #[cfg(not(target_family = "wasm"))]
 use super::Sink;
-use super::StreamInfo;
+use super::{Render, StreamInfo};
 use super::consumer::{AtomicStats, DeviceConsumer};
 use super::producer::Producer;
 use super::ring::Ring;
@@ -70,7 +70,7 @@ impl NullSink {
         self.stalled.store(stalled, Ordering::Release);
     }
 
-    pub fn start(&mut self, render: Box<dyn FnMut(&mut [f32], StreamInfo) + Send>) -> Result<StreamInfo, CoreError> {
+    pub fn start(&mut self, render: Render) -> Result<StreamInfo, CoreError> {
         self.begin(render)
     }
 
@@ -78,7 +78,7 @@ impl NullSink {
         self.end();
     }
 
-    fn begin(&mut self, render: Box<dyn FnMut(&mut [f32], StreamInfo) + Send>) -> Result<StreamInfo, CoreError> {
+    fn begin(&mut self, render: Render) -> Result<StreamInfo, CoreError> {
         self.end();
         let info = StreamInfo {
             sample_rate_hz: self.sample_rate_hz.max(1),
@@ -153,7 +153,7 @@ impl NullSink {
 
 #[cfg(not(target_family = "wasm"))]
 impl Sink for NullSink {
-    fn start(&mut self, render: Box<dyn FnMut(&mut [f32], StreamInfo) + Send>) -> Result<StreamInfo, CoreError> {
+    fn start(&mut self, render: Render) -> Result<StreamInfo, CoreError> {
         self.begin(render)
     }
 

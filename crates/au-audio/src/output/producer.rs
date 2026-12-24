@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use super::StreamInfo;
+use super::{Render, StreamInfo};
 use super::ring::Ring;
 
 pub(crate) struct Producer {
-    render: Box<dyn FnMut(&mut [f32], StreamInfo) + Send>,
+    render: Render,
     info: StreamInfo,
     ring: Arc<Ring>,
     scratch: Vec<f32>,
@@ -15,7 +15,7 @@ pub(crate) struct Producer {
 
 impl Producer {
     pub(crate) fn new(
-        render: Box<dyn FnMut(&mut [f32], StreamInfo) + Send>,
+        render: Render,
         info: StreamInfo,
         ring: Arc<Ring>,
     ) -> Self {

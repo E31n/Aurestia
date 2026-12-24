@@ -11,7 +11,7 @@ use super::consumer::AtomicStats;
 use super::cpal_stream::{FAULT_LOST, FAULT_ROUTE, OpenedStream, map_cpal_error, open_output_stream, prefill};
 use super::producer::Producer;
 use super::ring::Ring;
-use super::{OutputStats, Sink, StreamInfo};
+use super::{OutputStats, Render, Sink, StreamInfo};
 
 pub struct CpalSink {
     rt: Arc<dyn Runtime>,
@@ -68,7 +68,7 @@ impl CpalSink {
 }
 
 impl Sink for CpalSink {
-    fn start(&mut self, render: Box<dyn FnMut(&mut [f32], StreamInfo) + Send>) -> Result<StreamInfo, CoreError> {
+    fn start(&mut self, render: Render) -> Result<StreamInfo, CoreError> {
         self.stop();
         let stats = Arc::new(AtomicStats::default());
         let supervisor = Supervisor::open(
@@ -119,7 +119,7 @@ impl Supervisor {
         selected_key: Option<String>,
         preferred_rate: Option<u32>,
         preferred_channels: Option<usize>,
-        render: Box<dyn FnMut(&mut [f32], StreamInfo) + Send>,
+        render: Render,
         stats: Arc<AtomicStats>,
     ) -> Result<Self, CoreError> {
         let fault = Arc::new(AtomicU8::new(0));
