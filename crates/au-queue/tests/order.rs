@@ -186,16 +186,16 @@ impl Model {
         }
         if let Some(current) = self.current {
             let at_play = after_user_next(&self.play, current);
-            self.play.splice(at_play..at_play, added.iter().cloned());
+            drop(self.play.splice(at_play..at_play, added.iter().cloned()));
             let at_base = after_user_next(&self.base, current);
-            self.base.splice(at_base..at_base, added.iter().cloned());
+            drop(self.base.splice(at_base..at_base, added.iter().cloned()));
         } else {
             if self.base.is_empty() {
                 self.base.extend(added.iter().cloned());
                 self.play.extend(added);
             } else {
-                self.base.splice(0..0, added.iter().cloned());
-                self.play.splice(0..0, added);
+                drop(self.base.splice(0..0, added.iter().cloned()));
+                drop(self.play.splice(0..0, added));
             }
             self.current = self.play.first().map(|slot| slot.ordinal);
         }
