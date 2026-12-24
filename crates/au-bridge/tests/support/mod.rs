@@ -7,7 +7,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::task::{Context, Poll, Wake, Waker};
+use std::task::{Context, Poll, Waker};
 
 use au_bridge::{EngineSide, Link, ScreenSide};
 use au_contracts::audio::PcmTap;
@@ -208,13 +208,7 @@ impl EngineApi for WatchingEngine {
 }
 
 pub(crate) fn poll_once<T>(future: &mut BoxFut<'static, T>) -> Poll<T> {
-    struct Noop;
-    impl Wake for Noop {
-        fn wake(self: Arc<Self>) {}
-    }
-    let waker = Waker::from(Arc::new(Noop));
-    let mut context = Context::from_waker(&waker);
-    Future::poll(future.as_mut(), &mut context)
+    Future::poll(future.as_mut(), &mut Context::from_waker(Waker::noop()))
 }
 
 pub(crate) struct Capture {
