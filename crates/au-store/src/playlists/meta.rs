@@ -5,9 +5,24 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{CoverId, PlaylistId, SourceId, UnixMs};
 use au_contracts::model::{Playlist, PlaylistKind, SyncState};
 use au_contracts::rt::BoxFut;
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{NewPlaylist, PlaylistRepo, PlaylistSyncInfo, corrupted, not_found};
+
+const PLAYLIST_SELECT: &str = "SELECT p.id, p.name, p.kind, p.source_id, p.cover_id, p.sync, p.updated_at, p.rules_json, \
+    (SELECT COUNT(*) FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = p.id AND +t.hidden = 0), \
+    (SELECT COALESCE(SUM(t.duration_ms), 0) FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = p.id AND +t.hidden = 0) \
+    FROM playlists p";
+
+/// Loads playlists in the order of `ids`; ids that are gone are left out.
+pub(crate) fn load_playlists(conn: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<Playlist>> {
+    let mut stmt = conn.prepare_cached(&format!("{PLAYLIST_SELECT} WHERE p.id = ?1"))?;
+    let mut out = Vec::with_capacity(ids.len());
+    for id in ids {
+        out.extend(stmt.query_row([id], read_playlist).optional()?);
+    }
+    Ok(out)
+}
 
 impl PlaylistRepo {
     /// Every playlist, by name.
@@ -15,9 +30,7 @@ impl PlaylistRepo {
         let db = self.db.clone();
         Box::pin(async move {
             db.read::<Vec<Playlist>>(|conn| {
-                let mut stmt = conn.prepare(
-                    "SELECT p.id, p.name, p.kind, p.source_id, p.cover_id, p.sync, p.updated_at, p.rules_json, (SELECT COUNT(*) FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = p.id AND t.hidden = 0), (SELECT COALESCE(SUM(t.duration_ms), 0) FROM playlist_items pi JOIN tracks t ON t.id = pi.track_id WHERE pi.playlist_id = p.id AND t.hidden = 0) FROM playlists p ORDER BY p.name COLLATE NOCASE, p.id",
-                )?;
+                let mut stmt = conn.prepare(&format!("{PLAYLIST_SELECT} ORDER BY p.name COLLATE NOCASE, p.id"))?;
                 let rows = stmt.query_map([], read_playlist)?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()
             })

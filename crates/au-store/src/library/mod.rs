@@ -21,6 +21,9 @@ use au_contracts::library::{KeyedTrack, UpsertStats};
 use au_contracts::provider::Stamp;
 use au_contracts::rt::BoxFut;
 
+pub(crate) use self::albums::load_albums;
+pub(crate) use self::artists::load_artists;
+pub(crate) use self::tracks::load_tracks;
 use crate::db::Db;
 
 /// Counts for the library summary, without hidden songs.

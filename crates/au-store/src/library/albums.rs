@@ -60,7 +60,7 @@ fn load_album_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Alb
         let sql = format!(
             "SELECT v.album_id, t.id, t.year, t.cover_id, t.duration_ms \
              FROM track_versions v JOIN sources s ON s.id = v.source_id AND s.enabled = 1 \
-             JOIN tracks t ON t.id = v.track_id AND t.hidden = 0 \
+             JOIN tracks t ON t.id = v.track_id AND +t.hidden = 0 \
              WHERE v.album_id IN ({marks}) \
              ORDER BY v.album_id, (v.missing_since IS NOT NULL), ifnull(v.disc_no, 1), \
                (v.track_no IS NULL), v.track_no, t.id, v.id"
@@ -99,7 +99,8 @@ fn load_album_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Alb
     Ok(())
 }
 
-pub(super) fn load_albums(conn: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<Album>> {
+/// Loads albums in the order of `ids`; ids that are gone are left out.
+pub(crate) fn load_albums(conn: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<Album>> {
     let mut loaded = HashMap::new();
     for chunk in ids.chunks(500) {
         load_album_chunk(conn, chunk, &mut loaded)?;
@@ -187,7 +188,7 @@ impl LibraryRepo {
                              s.priority, v.codec, v.sample_rate_hz, v.bit_depth, v.channels, v.bitrate_kbps, v.id, \
                              EXISTS(SELECT 1 FROM downloads d WHERE d.version_id = v.id AND d.state = 'done') \
                              FROM track_versions v JOIN sources s ON s.id = v.source_id AND s.enabled = 1 \
-                             JOIN tracks t ON t.id = v.track_id AND t.hidden = 0 WHERE v.album_id = ?1",
+                             JOIN tracks t ON t.id = v.track_id AND +t.hidden = 0 WHERE v.album_id = ?1",
                     )?;
                     let rows = stmt.query_map([id.0], |row| {
                         Ok((
