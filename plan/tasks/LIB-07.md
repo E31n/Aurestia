@@ -6,7 +6,7 @@ size = "M"
 role = "developer"
 review = "deep"
 gate = "none"
-depends = ["LIB-01", "SPK-02"]
+depends = ["LIB-01", "LIB-02", "LIB-03", "SPK-02"]
 resources = ["crates/au-store/src/db_web/", "crates/au-store/tests/web_db.rs"]
 requirements = ["R-LIB-01"]
 +++
@@ -34,7 +34,8 @@ With `wasm-pack test --headless --chrome` inside a worker, the one the engine ru
 
 - Follow the thread model and flags in `plan/spikes/SPK-02.md`.
 - `sahpool` allows one open connection per database; hold a Web Lock named `aurestia-db`.
-- Ask for `navigator.storage.persist()` on the first import.
+- Only the page may ask for `navigator.storage.persist()`: PLT-06 does it and reports the answer.
+- A long write gives way between its batches, so an intent waits 100 ms at most during a scan.
 
 ## Verify
 

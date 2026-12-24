@@ -24,7 +24,8 @@ requirements = ["R-LIB-01", "R-LIB-04"]
 ## Tests first
 
 - `long_and_unicode_paths`: a 300-character Windows path, emoji, trailing dots, and a name in NFD form all scan and play.
-- `unchanged_files_are_not_reread`: a second scan opens no file whose size and modification time are the same as in `ScanSink::known`.
+- `unchanged_folders_are_not_reread`: a second scan opens no file in a folder where names, sizes and times are the same as in `ScanSink::known`, and reports its items with `unchanged`.
+- `third_artist_makes_a_compilation`: a new file in a folder of two makes all three one compilation; removing it again undoes that.
 - `same_name_in_two_folders`: two roots that both hold `Album/01.flac` give two songs. Pointing a root to a new place keeps every item.
 - `change_feed`: add, edit, rename and delete are reported once each.
 - `unplugged_drive_is_offline_not_empty`: a missing root returns `Offline` and removes nothing.
@@ -34,7 +35,7 @@ requirements = ["R-LIB-01", "R-LIB-04"]
 ## Build
 
 - Items are `<root id>/<path below the root>` with `/`. On Windows open through the `\\?\` form.
-- Go folder by folder and run `mark_compilations` on each before sending it.
+- Go folder by folder. When anything in a folder changed, read all of it again and run `mark_compilations` before sending it.
 - Read files with 4 worker threads; keep order out of it.
 - `notify` for watching; fall back to a rescan every 30 minutes on network drives.
 - `resolve` returns `StreamSource::File`.

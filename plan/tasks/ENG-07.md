@@ -29,7 +29,9 @@ requirements = ["R-LIB-06", "R-LIB-04", "R-LIB-03"]
 ## Tests first
 
 - `every_own_query_answers` on a generated library, with `limit` capped at 500.
-- `like_updates_list_and_player`: liking the playing song changes `PlaybackSlice` and raises `LibrarySlice.revision`.
+- `like_updates_list_and_player`: liking the playing song changes `PlaybackSlice` and raises `LibrarySlice.revision`. Liking 200 songs at once is one change.
+- `live_result_can_be_liked`: a result of a live search is stored first, then liked, rated or added.
+- `merge_and_split_follow_playback`: the playing song is merged into another one and plays on under the new id.
 - `expand_targets`: album in disc order, artist by album year, folder recursive, liked by newest.
 - `setting_change_reaches_listeners` once.
 - `split_and_merge_version` update search as well.
@@ -41,7 +43,7 @@ requirements = ["R-LIB-06", "R-LIB-04", "R-LIB-03"]
 
 - `Query::Cover` goes to `Covers` from SRC-11, `Folder` to `LibraryRepo`, `Stats` and `Recent` to `StateRepo`.
 - Reads go straight to the repositories. No caching here; the store is fast enough.
-- Likes and ratings also go to `Hooks.likes` when it is set. LIB-11 provides it.
+- Before a like or rating is saved, `Hooks.likes.outgoing` names the entries for the servers. Change and entries go into the store together. LIB-11 provides the hook.
 
 ## Verify
 

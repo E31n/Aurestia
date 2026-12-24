@@ -7,7 +7,7 @@ role = "developer"
 review = "standard"
 gate = "none"
 depends = ["LIB-01"]
-resources = ["crates/au-store/src/library/", "crates/au-store/tests/library.rs"]
+resources = ["crates/au-store/src/library/", "crates/au-store/tests/library.rs", "crates/au-store/migrations/0002_lists.sql"]
 requirements = ["R-LIB-03", "R-LIB-04", "R-LIB-05"]
 +++
 
@@ -25,19 +25,25 @@ requirements = ["R-LIB-03", "R-LIB-04", "R-LIB-05"]
 
 - `same_song_from_two_sources_is_one_track`: a local FLAC and a server MP3 with equal keys and 1 s difference give one track with two versions, FLAC first.
 - `different_length_stays_apart`: equal keys, 9 s difference, two tracks.
-- `deluxe_and_original_both_complete`: 10 shared recordings on two albums give 10 tracks, and both album pages list all of theirs.
+- `deluxe_and_original_both_complete`: 10 shared recordings on two albums give 10 tracks, and both album pages list all of theirs, each with the numbers of that album.
+- `every_case_of_songs_py`: the cases of `plan/tools/songs.py` give the same result here: a song twice on one album, no numbers, two formats, renamed, new tags, split, joined, expired and back.
+- `join_and_split`: joining keeps likes, ratings, plays, bookmarks and playlists of both; finished downloads stay, and of several waiting ones only the best version's goes on.
 - `disabled_source_hides_and_returns`: disabling hides its tracks from every list and count; enabling brings likes back.
-- `next_source_speaks_for_itself`: a song is on the deluxe edition at source A and on the original at source B. Switching A off shows B's title, album, cover, year and gain; switching it on brings A's back. No rescan.
-- `removing_source_keeps_what_the_user_touched`: a track that is liked, rated, bookmarked, played, in a playlist or in a queue stays with no versions; the others go. Reading it back does not fail.
+- `next_source_speaks_for_itself`: a song is on the deluxe edition at source A and on the original at source B. Switching A off shows B's title, album, artists, genres, cover, year and gain, and only those are found by the search; switching it on brings A's back. No rescan. A downloaded version of A does not count while A is off.
+- `removing_source_keeps_what_the_user_touched`: a track that is liked, rated, bookmarked, trimmed, pinned, played, has own lyrics, or is in a playlist or in a queue stays with no versions; the others go, with their search rows. Reading it back does not fail.
 - `known_lists_every_item` of a source with size and time.
 - `compilation_is_one_album`: 12 artists, album artist "Various Artists", one album.
 - `folder_listing_matches_disk`: `Music/A/B` returns its subfolders and direct tracks only.
 - `paging_is_stable`: walking 50 000 tracks in pages of 200 yields every id exactly once for each sort key.
+- `pages_meet_the_budget`: with 50 000 tracks in release, the first page answers in under 10 ms and the page at row 25 000 in under 20 ms, for each sort key.
 
 ## Build
 
-- `versions` are ordered as in `01-core.md`. The best version of an enabled source decides what `tracks` shows; one function renews it, called after every upsert, removal and switch.
-- List queries read from covering indexes; no query touches more rows than it returns plus the count. Check with `EXPLAIN QUERY PLAN` in a test for the four main lists.
+- Follow the sections "Which song an item belongs to" and "What a song shows" to the letter. One function renews what a song shows, the row in `tracks_fts` included, in the same transaction. The fuzzy list of LIB-03 is told by whoever called.
+- In SQL a comparison with a missing number is neither true nor false. Write `ifnull(…, 0)`.
+- The four main lists read from indexes, without sorting in memory; look at `EXPLAIN QUERY PLAN` in a test. An `OFFSET` still walks over the rows it skips. That is fine as long as the budget holds.
+- Indexes that turn out to be missing go into `0002_lists.sql`.
+- `upsert` writes `version_state.seen` where the server says something. Play count and last play time of a server only ever raise ours.
 - `upsert` is one transaction per batch of 500.
 - `bpm` and `key` are read from `analysis`, empty until M5.
 - Sorting ignores leading "The", "A", "An" through `sort_title`; the store does not compute it.

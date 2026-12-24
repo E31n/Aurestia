@@ -36,6 +36,7 @@ requirements = ["R-SYN-03", "R-OFF-02"]
 - `survives_restart_between_send_and_ack`: an entry is never lost; it may be sent twice.
 - `lru_eviction`: evicts the least recently used unpinned entries until under the limit, never pinned ones.
 - `not_found_lyrics_expire` after 14 days.
+- `chosen_lyrics_are_searchable`: choosing, replacing and removing lyrics changes `lyrics_fts` in the same transaction.
 
 ## Build
 

@@ -29,7 +29,8 @@ requirements = ["R-LIB-01"]
 - `kill_during_write_keeps_last_commit`: a child process is killed in the middle of a batch; reopening passes `integrity()` and has every committed row.
 - `corrupt_file_is_replaced`: a damaged database is moved aside, the newest good backup opens, and the caller is told.
 - `journal_mode_is_read_back`: WAL for a file. `sqlite_is_new_enough`: 3.43 or later.
-- `schema_matches_contract`: the created tables and columns equal the SQL block in `plan/contracts/05-store.md`.
+- `schema_matches_contract`: after migration 0001 alone, tables, columns and triggers equal the SQL block in `plan/contracts/05-store.md`.
+- `ids_never_come_back`: delete the newest row of every table with `AUTOINCREMENT`, insert again, get a higher id.
 
 ## Build
 
@@ -39,7 +40,7 @@ requirements = ["R-LIB-01"]
 - `rusqlite::Error` maps to `CoreError`: full disk → `StorageFull`, corrupt → `Corrupt`, the rest `Internal`.
 - Keep thread use behind a small `Executor` trait, so LIB-07 can swap in a single worker.
 - Back up daily with `VACUUM INTO`, keep 3 files.
-- Later cards may add columns and indexes in a migration of their own, with a number from the coordinator.
+- Later cards may add columns and indexes in a migration of their own. Its file with its number is then among the card's `resources`.
 
 ## Verify
 

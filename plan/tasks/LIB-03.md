@@ -39,6 +39,7 @@ On a library of 50 000 generated tracks plus these additions:
 - User text never reaches FTS5 syntax unescaped.
 - The tests fill `reading` by hand. Users get it with LYR-04; until then Japanese songs are found by their own script and their album.
 - The search tables hold no text. Hits are read from `tracks` and `lyrics` by track id.
+- The rows of `tracks_fts` are written by LIB-02 together with the song, those of `lyrics_fts` by LIB-06 together with the lyrics. The tests here fill them by hand. `reindex(ids)` brings the in-memory list up to date; hidden songs are not in it.
 - Popular and liked tracks win ties.
 
 ## Verify

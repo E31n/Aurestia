@@ -24,7 +24,7 @@ pub struct ArtistRef { pub id: ArtistId, pub name: String }
 pub struct AlbumRef { pub id: AlbumId, pub title: String }
 pub struct TrackState { pub liked: bool, pub rating: Option<u8>, pub play_count: u32, pub skip_count: u32,
                         pub last_played_at: Option<UnixMs>, pub added_at: UnixMs }
-pub struct TrackVersion { pub id: VersionId, pub source: SourceId, pub item: String, pub format: AudioFormat,
+pub struct TrackVersion { pub id: VersionId, pub source: SourceId, pub item: String, pub title: String, pub album: Option<AlbumRef>, pub format: AudioFormat,
                           pub size_bytes: Option<u64>, pub availability: Availability, pub gain: ReplayGain }     // masters differ in loudness
 pub enum Availability { Online, Local, Downloaded, Missing }
 pub struct AudioFormat { pub codec: Codec, pub sample_rate_hz: Option<u32>, pub bit_depth: Option<u8>,
@@ -46,7 +46,8 @@ pub struct MatchKey { pub mbid: Option<String>, pub artist: String, pub title: S
 
 - `AudioFormat::is_lossless()`: Flac, Alac, Wav, Aiff.
 - `AudioFormat::rank() -> u32`: lossless beats lossy; then `bit_depth × sample_rate`; then bitrate scaled by codec efficiency (Opus 1.6, Aac/HeAac 1.3, Vorbis 1.3, Mp3 1.0).
-- `versions` order: enabled source → `Local`/`Downloaded` before `Online` → `rank()` → source priority. `Missing` is always last.
+- `versions` order: `Local`/`Downloaded` before `Online` → `rank()` → source priority. `Missing` is always last. Versions of a source that is switched off are not in the list, not even downloaded ones.
+- `disc_no` and `track_no` are those of the best version. In an [`AlbumDetail`](04-engine.md#supporting-types), and when an album is played, they are those of that album.
 - A track without versions, or with only `Missing` ones, stays in lists and playlists, is drawn faint and cannot be played. Never index `versions[0]`; use `first()`.
 - `MusicalKey::camelot() -> String`: `C` major = `8B`, `A` minor = `8A`.
 
@@ -55,7 +56,7 @@ pub struct MatchKey { pub mbid: Option<String>, pub artist: String, pub title: S
 ```rust
 pub struct CoreError { pub code: ErrorCode, pub message: String, pub retryable: bool, pub source: Option<SourceId> }
 pub enum ErrorCode { Offline, Timeout, Unauthorized, PermissionDenied, NotFound, Unsupported, RateLimited { retry_after_ms: Option<u64> },
-                     Conflict, InvalidInput, MediaUnplayable, DeviceUnavailable, StorageFull, Corrupt, Internal,
+                     Conflict, InvalidInput, MediaUnplayable, DeviceUnavailable, StorageFull, Corrupt, Internal, Cancelled /* on purpose: never shown */,
                      Certificate { sha256: String } /* unknown or self-signed */, BlockedByBrowser /* CORS or mixed content */ }
 ```
 

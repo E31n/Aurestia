@@ -27,23 +27,23 @@ pub enum DbLocation { File(PathBuf), Opfs(String), Memory }
 ## Schema
 
 ```sql
-CREATE TABLE sources (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, base_url TEXT, username TEXT, enabled INTEGER NOT NULL DEFAULT 1,
+CREATE TABLE sources (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL, base_url TEXT, username TEXT, enabled INTEGER NOT NULL DEFAULT 1,
   priority INTEGER NOT NULL DEFAULT 0, options_json TEXT NOT NULL DEFAULT '{}', sync_cursor TEXT, last_sync_at INTEGER, created_at INTEGER NOT NULL) STRICT;
-CREATE TABLE covers (id INTEGER PRIMARY KEY, source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE, cover_key TEXT NOT NULL, content_hash TEXT, palette_json TEXT,
+CREATE TABLE covers (id INTEGER PRIMARY KEY AUTOINCREMENT, source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE, cover_key TEXT NOT NULL, content_hash TEXT, palette_json TEXT,
   UNIQUE (source_id, cover_key)) STRICT;
-CREATE TABLE artists (id INTEGER PRIMARY KEY, name TEXT NOT NULL, sort_name TEXT NOT NULL, mbid TEXT, match_key TEXT NOT NULL UNIQUE, cover_id INTEGER REFERENCES covers(id) ON DELETE SET NULL) STRICT;
-CREATE TABLE albums (id INTEGER PRIMARY KEY, title TEXT NOT NULL, sort_title TEXT NOT NULL, artist_id INTEGER REFERENCES artists(id), year INTEGER, mbid TEXT, match_key TEXT NOT NULL UNIQUE,
+CREATE TABLE artists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, sort_name TEXT NOT NULL, mbid TEXT, match_key TEXT NOT NULL UNIQUE, cover_id INTEGER REFERENCES covers(id) ON DELETE SET NULL) STRICT;
+CREATE TABLE albums (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, sort_title TEXT NOT NULL, artist_id INTEGER REFERENCES artists(id), year INTEGER, mbid TEXT, match_key TEXT NOT NULL UNIQUE,
   cover_id INTEGER REFERENCES covers(id) ON DELETE SET NULL, compilation INTEGER NOT NULL DEFAULT 0, added_at INTEGER NOT NULL) STRICT;
-CREATE TABLE tracks (id INTEGER PRIMARY KEY, title TEXT NOT NULL, sort_title TEXT NOT NULL, reading TEXT NOT NULL DEFAULT '', album_id INTEGER REFERENCES albums(id) ON DELETE SET NULL, duration_ms INTEGER NOT NULL, year INTEGER,
+CREATE TABLE tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, sort_title TEXT NOT NULL, reading TEXT NOT NULL DEFAULT '', album_id INTEGER REFERENCES albums(id) ON DELETE SET NULL, duration_ms INTEGER NOT NULL, year INTEGER,
   mbid TEXT, match_key TEXT NOT NULL, cover_id INTEGER REFERENCES covers(id) ON DELETE SET NULL,
-  trim_start_ms INTEGER NOT NULL DEFAULT 0, trim_end_ms INTEGER, added_at INTEGER NOT NULL) STRICT;
+  trim_start_ms INTEGER NOT NULL DEFAULT 0, trim_end_ms INTEGER, added_at INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, pin TEXT UNIQUE) STRICT;
 CREATE INDEX tracks_match ON tracks(match_key);
-CREATE INDEX tracks_sort ON tracks(sort_title, id);
+CREATE INDEX tracks_sort ON tracks(hidden, sort_title, id);
 CREATE TABLE track_artists (track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, position INTEGER NOT NULL, artist_id INTEGER NOT NULL REFERENCES artists(id), PRIMARY KEY (track_id, position)) STRICT, WITHOUT ROWID;
 CREATE INDEX track_artists_artist ON track_artists(artist_id);
-CREATE TABLE track_versions (id INTEGER PRIMARY KEY, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE, item TEXT NOT NULL,
+CREATE TABLE track_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE, item TEXT NOT NULL,
   title TEXT NOT NULL, album_id INTEGER REFERENCES albums(id) ON DELETE SET NULL, disc_no INTEGER, track_no INTEGER, year INTEGER, duration_ms INTEGER NOT NULL, cover_id INTEGER REFERENCES covers(id) ON DELETE SET NULL,
-  rg_track_db REAL, rg_track_peak REAL, rg_album_db REAL, rg_album_peak REAL,
+  rg_track_db REAL, rg_track_peak REAL, rg_album_db REAL, rg_album_peak REAL, meta_json TEXT NOT NULL,
   path TEXT, codec TEXT NOT NULL, sample_rate_hz INTEGER, bit_depth INTEGER, channels INTEGER, bitrate_kbps INTEGER, size_bytes INTEGER, modified_at INTEGER, missing_since INTEGER, pinned INTEGER NOT NULL DEFAULT 0,
   UNIQUE (source_id, item)) STRICT;
 CREATE INDEX track_versions_track ON track_versions(track_id);
@@ -51,17 +51,17 @@ CREATE INDEX track_versions_path ON track_versions(source_id, path);
 CREATE INDEX track_versions_album ON track_versions(album_id, disc_no, track_no);
 CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE) STRICT;
 CREATE TABLE track_genres (track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, genre_id INTEGER NOT NULL REFERENCES genres(id), PRIMARY KEY (track_id, genre_id)) STRICT, WITHOUT ROWID;
-CREATE TABLE track_overrides (match_key TEXT NOT NULL, source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE, item TEXT NOT NULL, action TEXT NOT NULL CHECK (action IN ('split','merge')), target_key TEXT, PRIMARY KEY (source_id, item)) STRICT, WITHOUT ROWID;
+CREATE TABLE track_pins (source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE, item TEXT NOT NULL, pin TEXT NOT NULL, PRIMARY KEY (source_id, item)) STRICT, WITHOUT ROWID;
 CREATE TABLE track_state (track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, liked INTEGER NOT NULL DEFAULT 0, liked_at INTEGER, rating INTEGER CHECK (rating BETWEEN 1 AND 5), play_count INTEGER NOT NULL DEFAULT 0,
   skip_count INTEGER NOT NULL DEFAULT 0, last_played_at INTEGER) STRICT;
-CREATE TABLE state_base (version_id INTEGER PRIMARY KEY REFERENCES track_versions(id) ON DELETE CASCADE, liked INTEGER NOT NULL, rating INTEGER, agreed_at INTEGER NOT NULL) STRICT;
+CREATE TABLE version_state (version_id INTEGER NOT NULL REFERENCES track_versions(id) ON DELETE CASCADE, field TEXT NOT NULL CHECK (field IN ('liked','rating')), seen INTEGER, base INTEGER, base_at INTEGER, PRIMARY KEY (version_id, field)) STRICT, WITHOUT ROWID;
 CREATE TABLE plays (id INTEGER PRIMARY KEY, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, source_id INTEGER, started_at INTEGER NOT NULL, played_ms INTEGER NOT NULL, completed INTEGER NOT NULL, device TEXT NOT NULL) STRICT;
 CREATE INDEX plays_time ON plays(started_at);
-CREATE TABLE bookmarks (id INTEGER PRIMARY KEY, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, start_ms INTEGER NOT NULL, end_ms INTEGER, label TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL) STRICT;
-CREATE TABLE playlists (id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, source_id INTEGER REFERENCES sources(id) ON DELETE SET NULL, remote_key TEXT, remote_rev TEXT, base_json TEXT, rules_json TEXT, cover_id INTEGER REFERENCES covers(id) ON DELETE SET NULL,
+CREATE TABLE bookmarks (id INTEGER PRIMARY KEY AUTOINCREMENT, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, start_ms INTEGER NOT NULL, end_ms INTEGER, label TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL) STRICT;
+CREATE TABLE playlists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL, source_id INTEGER REFERENCES sources(id) ON DELETE SET NULL, remote_key TEXT, remote_rev TEXT, base_json TEXT, rules_json TEXT, cover_id INTEGER REFERENCES covers(id) ON DELETE SET NULL,
   sync TEXT NOT NULL DEFAULT 'localOnly', updated_at INTEGER NOT NULL, UNIQUE (source_id, remote_key)) STRICT;
 CREATE TABLE playlist_items (playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE, rank TEXT NOT NULL, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, added_at INTEGER NOT NULL, PRIMARY KEY (playlist_id, rank)) STRICT, WITHOUT ROWID;
-CREATE TABLE queues (id INTEGER PRIMARY KEY, name TEXT NOT NULL, icon TEXT NOT NULL, sort INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 0, current_ordinal INTEGER, position_ms INTEGER NOT NULL DEFAULT 0, shuffle TEXT NOT NULL DEFAULT 'off',
+CREATE TABLE queues (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, icon TEXT NOT NULL, sort INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 0, current_ordinal INTEGER, position_ms INTEGER NOT NULL DEFAULT 0, shuffle TEXT NOT NULL DEFAULT 'off',
   shuffle_seed INTEGER NOT NULL DEFAULT 0, repeat_mode TEXT NOT NULL DEFAULT 'off', speed REAL NOT NULL DEFAULT 1.0, updated_at INTEGER NOT NULL) STRICT;
 CREATE TABLE queue_items (queue_id INTEGER NOT NULL REFERENCES queues(id) ON DELETE CASCADE, ordinal INTEGER NOT NULL, base_order INTEGER NOT NULL, play_order INTEGER NOT NULL, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, origin TEXT NOT NULL, PRIMARY KEY (queue_id, ordinal)) STRICT, WITHOUT ROWID;
 CREATE TABLE outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, lane TEXT NOT NULL, source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE, dedupe_key TEXT, payload_json TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at INTEGER NOT NULL, created_at INTEGER NOT NULL, UNIQUE (lane, dedupe_key)) STRICT;
@@ -71,29 +71,59 @@ CREATE INDEX cache_lru ON cache_entries(kind, last_used_at);
 CREATE TABLE lyrics (track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, origin TEXT NOT NULL, lang TEXT NOT NULL DEFAULT '', format TEXT NOT NULL, body TEXT NOT NULL, chosen INTEGER NOT NULL DEFAULT 0, offset_ms INTEGER NOT NULL DEFAULT 0, fetched_at INTEGER NOT NULL, PRIMARY KEY (track_id, origin, lang)) STRICT, WITHOUT ROWID;
 CREATE TABLE analysis (track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, algo_version INTEGER NOT NULL, features BLOB, bpm REAL, beat_grid BLOB, key_pitch INTEGER, key_minor INTEGER, loudness_lufs REAL, silence_head_ms INTEGER, silence_tail_ms INTEGER, analysed_at INTEGER NOT NULL) STRICT;
 CREATE TABLE art_cache (url TEXT PRIMARY KEY, image_url TEXT, page_url TEXT, path TEXT NOT NULL, etag TEXT, width INTEGER NOT NULL, height INTEGER NOT NULL, bytes INTEGER NOT NULL, fetched_at INTEGER NOT NULL, last_used_at INTEGER NOT NULL) STRICT, WITHOUT ROWID;
-CREATE TABLE home_presets (id INTEGER PRIMARY KEY, name TEXT NOT NULL, doc_json TEXT NOT NULL, builtin TEXT UNIQUE, active INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL) STRICT;
+CREATE TABLE home_presets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, doc_json TEXT NOT NULL, builtin TEXT UNIQUE, active INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL) STRICT;
 CREATE TABLE widgets (id TEXT PRIMARY KEY, version TEXT NOT NULL, manifest_json TEXT NOT NULL, path TEXT NOT NULL, grants_json TEXT NOT NULL, installed_at INTEGER NOT NULL) STRICT, WITHOUT ROWID;
 CREATE TABLE widget_kv (widget_id TEXT NOT NULL REFERENCES widgets(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (widget_id, key)) STRICT, WITHOUT ROWID;
-CREATE TABLE eq_profiles (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, origin TEXT NOT NULL, curve_json TEXT NOT NULL) STRICT;
+CREATE TABLE eq_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, origin TEXT NOT NULL, curve_json TEXT NOT NULL) STRICT;
 CREATE TABLE device_profiles (device_key TEXT PRIMARY KEY, name TEXT NOT NULL, eq_profile_id INTEGER REFERENCES eq_profiles(id) ON DELETE SET NULL, gain_mode TEXT, quality TEXT, volume REAL, updated_at INTEGER NOT NULL) STRICT, WITHOUT ROWID;
 CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL) STRICT, WITHOUT ROWID;
 CREATE VIRTUAL TABLE tracks_fts USING fts5(title, artists, album, genres, reading, content='', contentless_delete=1, tokenize="unicode61 remove_diacritics 2", prefix='2 3');
 CREATE VIRTUAL TABLE lyrics_fts USING fts5(body, content='', contentless_delete=1, tokenize="unicode61 remove_diacritics 2");
+CREATE TRIGGER tracks_gone AFTER DELETE ON tracks BEGIN DELETE FROM tracks_fts WHERE rowid = old.id; DELETE FROM lyrics_fts WHERE rowid = old.id; END;
 ```
 
 - `tracks` is one **recording**, `track_versions` is one file or server item. The same recording on an album and its deluxe edition is one track with two versions, each on its own album, so both album pages stay complete.
-- A version keeps everything its source said about it. What `tracks` shows (title, album, cover, year, duration) is a copy from the best version of an enabled source, and the store renews it whenever versions or sources change. So switching a source off brings back what the next one says.
+- **An id is never used twice** (`AUTOINCREMENT`), because ids live on in queues, screens and late events. Whoever comes with the id of something that is gone gets `NotFound`, never another song.
 - `reading` holds the romanised title and artist, so typing `yoru` finds 夜.
 - Both search tables only hold the index, not the text. `tracks_fts.rowid` and `lyrics_fts.rowid` are the track id; `lyrics_fts` has the plain text of the chosen lyrics, and the line and its time are then looked up in `lyrics`.
 - `playlist_items.rank` is a fractional index string: moving one item rewrites one row.
-- `track_overrides` keeps the user's manual merge/split decisions across rescans.
-- Removing a source deletes its versions. A track without versions stays when it is liked, rated, bookmarked, was played, or is in a playlist or queue; otherwise it goes. Its album stays with it.
+- Removing a source deletes its versions. A track without versions stays when the user has touched it: liked, rated, bookmarked, trimmed, pinned, given own lyrics, played, or put in a playlist or queue. Otherwise it goes, and the trigger takes its search rows along. Its album stays with it.
 - `queue_items`: `base_order` is the order without shuffle, `play_order` the one that is played.
 - `Track.bpm` and `Track.key` come from `analysis`. A version without a gain tag gets `track_db = -18 - loudness_lufs` from there when it is read, so untagged files are levelled too.
-- Outbox: `push` with a key that is already waiting puts a **new row with a new id** in its place. So a late answer to the old one (`succeed`, `fail`) touches nothing, and an unlike is never lost behind a like. The change itself and its outbox entry are one transaction.
-- `state_base` is what the app and that server last agreed on (LIB-11). Without it nobody can tell who changed a like.
+- Outbox: `push` with a key that is already waiting puts a **new row with a new id** in its place. So a late answer to the old one (`succeed`, `fail`) touches nothing, and an unlike is never lost behind a like. The change itself and its outbox entries are one transaction.
 - `Playlist.rules` is `rules_json`.
 - Passwords and tokens are never in this database.
+
+## Which song an item belongs to
+
+The first rule that fits decides. A wrong split is a small annoyance, a wrong join loses a song. [`plan/tools/songs.py`](../tools/songs.py) is the reference for this section and the next two: it runs the schema above and plays the difficult cases.
+
+1. **Pinned by the user.** An item in `track_pins` belongs to the track with that `pin`, which is made when it is missing. Joining two tracks pins every item of both to the one that stays. Splitting pins the item to a new track, and `#<pin>` is added to that track's `match_key`, so nothing else joins it by itself.
+2. **Known, same key:** it stays where it is.
+3. **Known, but its tags changed:** when no other item shares its track, the track changes with it and keeps likes and playlists. Otherwise the item leaves and is treated as new.
+4. **New:** it joins a track with the same `key` or the same MusicBrainz recording, when the durations differ by at most 2 000 ms. But never a track of which the same source still has another item on the same album, unless both carry the same track number and disc (none counts as disc 1): a song that comes twice on an album is two songs. When several fit: the same album and number first, then the closest duration.
+5. Otherwise it starts a new track.
+
+## What a song shows
+
+- A version keeps everything its source said: the columns, and in `meta_json` the rest of its `KeyedTrack` (sort title, reading, artists and album artist with keys, genres, MusicBrainz id, key).
+- `tracks`, `track_artists`, `track_genres` and the row in `tracks_fts` are a copy of the **best version of a source that is switched on**, best as in [01-core](01-core.md#model). A version of a source that is off does not count, not even a downloaded one.
+- One function renews that copy as a whole, in the transaction that changed something: a version came, went or changed, or a source was switched. So switching a source off brings back what the next one says, down to artists, genres and search, without a scan. Album cover and year follow the album's first visible track.
+- `hidden` is set when a track has versions and all of them belong to sources that are off. Hidden tracks are in no list, count or search, and come back with everything they had.
+- An album page lists every track that has a version on this album, once, with `album`, `disc_no` and `track_no` of that version, also when a better version from another album plays.
+
+## How likes and ratings travel
+
+`version_state` has a row per version and field. `seen` is what the server said in the last scan, `base` what both sides last agreed on, `base_at` when that was. Without a base nobody can tell who changed something. Rating 0 means not rated. Servers rarely say when something changed, so their times are not used.
+
+- **The user changes something:** the change and one outbox entry for **every** version whose server knows the field are one transaction. Also when the server should have that value already, because somebody may have changed it there since.
+- **A server confirms:** the entry goes and `base` is set, in one transaction. When a newer entry waits by then, that one stays.
+- **After a scan**, for every row this scan has written, and no other: an old `seen` proves nothing. A row cannot be compared while an entry for it waits, or when it was confirmed after the scan began. If there was such a row, the cursor of this scan is not saved, so the next one asks for the same time again. For all others:
+  - no `base` yet: unite. A like or rating on either side is kept on both; with two different ratings, the app's one stays;
+  - `seen` differs from `base`: it was changed over there. Take it, and send it to the other servers;
+  - otherwise, when the app has something else: send that.
+
+So the last thing the user did stays on the screen at every moment, and in the end all sides agree. `songs.py` checks both in 3 000 random orders with late answers and slow scans.
 
 ## Repositories
 
@@ -104,17 +134,20 @@ pub struct KeyedName { pub name: String, pub key: String }
 pub struct KeyedAlbum { pub title: String, pub key: String, pub artist: Option<KeyedName>, pub compilation: bool }
 pub struct KeyedTrack { pub remote: RemoteTrack, pub key: String, pub sort_title: String, pub artists: Vec<KeyedName>, pub album: Option<KeyedAlbum>, pub reading: String }
 pub struct UpsertStats { pub new_tracks: u32, pub new_versions: u32, pub updated: u32, pub unchanged: u32 }
-pub trait LikeHook: MaybeSend + MaybeSync { fn changed(&self, track: TrackId, state: &TrackState); fn synced(&self, source: SourceId); }      // synced: after every finished scan
+pub enum StateField { Liked { on: bool }, Rating { stars: Option<u8> } }
+pub struct Outgoing { pub version: VersionId, pub source: SourceId, pub item: String, pub field: StateField }     // one outbox entry. Its key: source, item, which field
+pub trait LikeHook: MaybeSend + MaybeSync {
+    fn outgoing(&self, track: TrackId, field: StateField) -> BoxFut<'_, Vec<Outgoing>>;      // asked before a change is saved, so change and entries are one transaction
+    fn scanned(&self, source: SourceId, items: Vec<String>, began_at: UnixMs) -> BoxFut<'_, Result<bool, CoreError>>;     // after every finished scan, before its cursor is saved. false: do not save it
+}
 pub trait Readings: MaybeSend + MaybeSync { fn for_search(&self, text: &str) -> String; }              // 夜に駆ける → yoru ni kakeru
 ```
 
-- A version joins an existing track when `key` is equal and durations differ by at most 2 000 ms (closest wins), or both have the same MusicBrainz recording id. Otherwise it starts a new track.
-
 | Type | Main methods |
 |---|---|
-| `LibraryRepo` | `upsert(source, Vec<KeyedTrack>) -> UpsertStats`, `known(source) -> BTreeMap<String, Stamp>`, `remove(source, items)`, `track(id)`, `tracks_by_ids(ids)`, `tracks(filter, sort, page)`, `albums(..)`, `album(id)`, `artists(..)`, `artist(id)`, `folder(source, path) -> FolderPage`, `find_by_match_key(key)`, `counts()` |
+| `LibraryRepo` | `upsert(source, Vec<KeyedTrack>) -> UpsertStats`, `unchanged(source, items)`, `known(source) -> BTreeMap<String, Stamp>`, `missing(source, items)`, `expire(before)`, `switched(source)`, `join(keep, merge)`, `split(version)`, `track(id)`, `tracks_by_ids(ids)`, `tracks(filter, sort, page)`, `albums(..)`, `album(id)`, `artists(..)`, `artist(id)`, `folder(source, path, page) -> FolderPage`, `find_by_match_key(key)`, `counts()` |
 | `SearchRepo` | `search(text, limit) -> SearchHits`, `reindex(ids)`, `warm()` |
-| `StateRepo` | `set_liked(track, on, push)`, `set_rating(track, rating, push)` (`push` = outbox entries of the same transaction), `base`, `set_base`, `record_play`, `history(page)`, `bookmarks..`, `stats(range)` |
+| `StateRepo` | `set_state(tracks, field, out: Vec<Outgoing>)`, `to_compare(source, items)` (the rows with the app's value and whether an entry waits), `take(version, field, out)` (the server's value into the app, base, and entries for the others), `confirmed(entry, version, field)`: each one transaction. `record_play`, `history(page)`, `bookmarks..`, `stats(range)` |
 | `SettingsRepo` | `get(key)`, `set(key, value)`, `all()`, `presets..`, `eq_profiles..`, `device_profiles..`, `widgets..` |
 | `QueueRepo` | `load_all()`, `save_items(queue, items)`, `save_position(queue, ordinal, ms)`, `create`, `rename`, `delete` |
 | `PlaylistRepo` | `list`, `items(id, page)`, `create`, `rename`, `delete`, `insert_at`, `remove`, `move_item`, `set_sync` |
