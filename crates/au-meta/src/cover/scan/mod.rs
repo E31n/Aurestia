@@ -224,11 +224,15 @@ fn id3v2_in_junk(src: &mut dyn ReadSeek) -> bool {
 }
 
 fn flac_has_picture(src: &mut dyn ReadSeek) -> bool {
-    let prefix = id3v2_total_len(src, 0);
-    if prefix.is_some() && id3v2_has_picture(src, 0) {
-        return true;
-    }
-    let start = prefix.unwrap_or(0);
+    let start = match id3v2_total_len(src, 0) {
+        Some(total) => {
+            if id3v2_has_picture(src, 0) {
+                return true;
+            }
+            total
+        }
+        None => 0,
+    };
     if !seek_to(src, start) {
         return false;
     }

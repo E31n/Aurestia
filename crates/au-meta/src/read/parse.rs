@@ -9,7 +9,7 @@ use lofty::mp4::Mp4Codec;
 use lofty::properties::FileProperties;
 use lofty::tag::{ItemKey, Tag, TagExt, TagType};
 
-use super::filename::parse_file_name;
+use super::filename::{FileNameInfo, parse_file_name};
 use super::text::{
     clean_text, detect_lyrics_format, lang_code, latin1_bytes, layer_for_description, lrc_language, parse_db,
     parse_flag, parse_number_prefix, parse_peak, parse_r128, parse_year, repair_utf8_mojibake, split_artists,
@@ -37,9 +37,13 @@ pub(crate) fn extract(
     info: SourceInfo,
 ) -> (RemoteTrack, Vec<RawLyrics>) {
     let decoded = decoded_tags(tagged);
-    let filename = parse_file_name(name);
+    let FileNameInfo {
+        title: file_title,
+        artist: file_artist,
+        track_no: file_track_no,
+    } = parse_file_name(name);
 
-    let title = first_text(&decoded, ItemKey::TrackTitle).unwrap_or(filename.title);
+    let title = first_text(&decoded, ItemKey::TrackTitle).unwrap_or(file_title);
 
     let mut artists = Vec::new();
     for raw in artist_values(&decoded) {
@@ -52,7 +56,7 @@ pub(crate) fn extract(
             }
         }
     }
-    if artists.is_empty() && let Some(artist) = filename.artist {
+    if artists.is_empty() && let Some(artist) = file_artist {
         artists.push(artist);
     }
 
@@ -63,7 +67,7 @@ pub(crate) fn extract(
             .next()
     });
     let disc_no = find_number(&decoded, ItemKey::DiscNumber);
-    let track_no = find_number(&decoded, ItemKey::TrackNumber).or(filename.track_no);
+    let track_no = find_number(&decoded, ItemKey::TrackNumber).or(file_track_no);
     let year = find_year(&decoded);
     let genres = split_genres(&values_in_first_tag(&decoded, ItemKey::Genre));
     let properties = tagged.properties();

@@ -7,7 +7,7 @@ pub(crate) struct FileNameInfo {
 }
 
 pub(crate) fn parse_file_name(name: &str) -> FileNameInfo {
-    let base = name.rsplit(|c: char| c == '/' || c == '\\').next().unwrap_or(name);
+    let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
     let stem = match base.rfind('.') {
         Some(dot) if dot > 0 => &base[..dot],
         _ => base,
