@@ -31,7 +31,7 @@ python plan/tools/plan.py verify AUD-01                                  # tri v
 python plan/tools/plan.py brief AUD-01 --review -o <folder>/AUD-01-review.md    # everything the four reviewers need
 #    … review, settle, four approvals …
 git merge --no-ff <approved commit> -m "merge(AUD-01): <title>"         # on develop
-python plan/tools/plan.py done AUD-01                                    # release as merged; dependents open up
+python plan/tools/plan.py done AUD-01 <approved commit>                  # release as merged; dependents open up
 ```
 
 ## Merging a card
@@ -43,7 +43,7 @@ python plan/tools/plan.py done AUD-01                                    # relea
 5. Four approvals of exactly this commit are noted in `.tri/.local/reviews/<ID>.md`.
 6. `gate = "owner"`: show the owner the result and wait for a yes before merging.
 7. Merge that commit into `develop` by its hash, never the branch: whatever was added to the branch later has no reviews. If `develop` moved since the branch started, run the card's tests again.
-8. `plan.py done <ID>`, with `--approved-by <name>` when the owner said yes in step 6. Remove the worktrees, delete the branch, `git worktree prune`, check `df -h`. Add proposed decisions and settled `[verify]` marks to the plan.
+8. `plan.py done <ID> <commit>`, with `--approved-by <name>` when the owner said yes in step 6. It refuses when any other commit was merged. Remove the worktrees, delete the branch, `git worktree prune`, check `df -h`. Add proposed decisions and settled `[verify]` marks to the plan.
 9. Every fifth merge: the full test suite.
 10. Push `develop`, so other machines see it. Never force, never push task branches. Only the coordinator pushes.
 
