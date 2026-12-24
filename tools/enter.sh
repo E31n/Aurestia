@@ -5,7 +5,7 @@
 # --low-memory  one build job at a time
 # --tools       install what is missing, in the versions of plan/dependencies.md
 #
-# Your own settings win: AU_TARGET_DIR, AU_MIN_FREE_GB, ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME.
+# Your own settings win: AU_TARGET_DIR, AU_MIN_FREE_GB, ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME, CC_wasm32_unknown_unknown.
 # On Windows: & ./tools/enter.ps1
 
 _au_wanted="trunk@0.22.3 wasm-pack@0.15.2 cargo-deny@0.22.3 cargo-sweep@0.8.0 cargo-ndk@4.1.2"
@@ -38,12 +38,18 @@ _au_ndk() { # the newest complete NDK of the SDK
   done || true
 }
 
+_au_clang() { # one candidate per line, including when the SDK path contains spaces
+  printf '%s\n' "$(command -v clang || true)" /opt/homebrew/opt/llvm/bin/clang /usr/local/opt/llvm/bin/clang
+  if [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" ]; then
+    find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -maxdepth 3 -name clang 2>/dev/null || true
+  fi
+}
+
 _au_set() { if [ -n "$2" ]; then export "$1=$2"; else unset "$1"; fi; }
 
 _au_enter() {
   local jobs=4 tools='' arg common main dir free tool missing build
-  local IFS=' 
-' # strict scripts often change it, and the lists below need both
+  local IFS=$' \n' # strict scripts often change it, and the lists below need both
   for arg in "$@"; do
     case "$arg" in
       --low-memory) jobs=1 ;;
@@ -68,9 +74,19 @@ _au_enter() {
   _au_set ANDROID_HOME "$ANDROID_HOME"
   _au_set JAVA_HOME "$(_au_find JAVA_HOME "${JAVA_HOME:-}" bin/java "/Applications/Android Studio.app/Contents/jbr/Contents/Home" /opt/android-studio/jbr "$HOME/android-studio/jbr")"
 
+  # SQLite for the browser is written in C. Apple's clang does not know WebAssembly, the one in the Android kit does.
+  if [ -z "${CC_wasm32_unknown_unknown:-}" ]; then
+    while IFS= read -r tool; do
+      if [ -x "$tool" ] && [ "$("$tool" --print-targets 2>/dev/null | grep -c wasm32 || true)" != 0 ]; then
+        export CC_wasm32_unknown_unknown="$tool"
+        break
+      fi
+    done < <(_au_clang)
+  fi
+
   if [ -n "$tools" ]; then
     rustup toolchain install || return 1 # what rust-toolchain.toml asks for
-    build="$CARGO_TARGET_DIR/helper-build-$$" # its own folder: the clean-up must not touch another installation
+    mkdir -p "$CARGO_TARGET_DIR" && build="$(mktemp -d "$CARGO_TARGET_DIR/helper-build-XXXXXX")" || return 1 # its own folder: the clean-up must not touch another installation
     for tool in $(_au_missing); do cargo install --locked --target-dir "$build" "$tool" || { rm -rf "$build"; return 1; }; done
     rm -rf "$build"
   fi

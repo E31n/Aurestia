@@ -3,6 +3,7 @@
 A music player with a home screen people can rebuild completely. Rust core, GPUI on desktop and web, Jetpack Compose on Android. Status: M0 has started.
 
 - **The plan is in [plan/](plan/README.md).** That page says what to read next for your role.
+- **Windows builds** Run `& ./tools/enter.ps1` in the PowerShell process that runs Cargo, including in worktrees. LLVM is installed on this PC with the Android NDK. Before reporting a missing compiler or `bindgen` library, check `llvmBin` and `libclangPath` in `& ./tools/enter.ps1 -Json`. See [the build instructions](plan/COMMON.md#commands).
 - Got a brief or a card? Do only that card, by the rules in [plan/COMMON.md](plan/COMMON.md). Do not claim, merge or push.
 - Reviewing? Follow [plan/REVIEW.md](plan/REVIEW.md). Running agents? Follow [plan/orchestration.md](plan/orchestration.md). `python plan/tools/plan.py` does ready, claim, brief, verify and done. It calls `tri` and also checks the task order, which `tri` does not.
 - After editing the plan: `python plan/tools/plan.py index`, then `check`.
