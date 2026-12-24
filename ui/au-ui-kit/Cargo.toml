@@ -29,6 +29,8 @@ gpui_renderer_wgpu = { workspace = true, optional = true }
 
 [dev-dependencies]
 au-testkit.workspace = true
+# Itself, so that a plain `cargo test` turns on `testing`.
+au-ui-kit = { workspace = true, features = ["testing"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }

@@ -1235,6 +1235,7 @@ dependencies = [
  "au-dsp",
  "au-lyrics",
  "au-testkit",
+ "au-ui-kit",
  "fluent-bundle",
  "gpui-kit",
  "gpui_renderer_wgpu",
