@@ -100,6 +100,41 @@ class Graph(unittest.TestCase):
         self.assertNotIn("# Reviewing", P.Plan(self.root).brief("AUD-01"))
 
 
+class Merged(unittest.TestCase):
+    def test_counts_the_approved_commit_wherever_the_branch_is_now(self):
+        repo = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, repo, ignore_errors=True)
+        subprocess.run(["git", "init", "-q", "-b", P.BRANCH, "."], cwd=repo, check=True)
+        sh = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+        def commit(text: str) -> str:
+            sh("commit", "-q", "--allow-empty", "-m", text)
+            return sh("rev-parse", "HEAD")
+
+        commit("base")
+        sh("checkout", "-qb", "task/AUD-01")
+        approved = commit("reviewed work")
+        self.assertIsNone(P.merged(repo, "AUD-01"))
+        late = commit("added after the approvals")
+        sh("checkout", "-q", P.BRANCH)
+        sh("merge", "-q", "--no-ff", approved, "-m", "merge(AUD-01): T")
+        self.assertEqual(P.merged(repo, "AUD-01"), approved)
+        self.assertEqual([late[:7]], [line.split()[0][:7] for line in P.left_behind(repo, "AUD-01", approved)])
+        sh("branch", "-D", "task/AUD-01")
+        self.assertEqual(P.merged(repo, "AUD-01"), approved)
+        self.assertEqual(P.left_behind(repo, "AUD-01", approved), [])
+
+        sh("checkout", "-qb", "task/AUD-02", f"{P.BRANCH}~1")
+        commit("other work")
+        sh("checkout", "-qb", "stray")
+        wrong = commit("not on the task branch")
+        sh("checkout", "-q", P.BRANCH)
+        sh("merge", "-q", "--no-ff", wrong, "-m", "merge(AUD-02): wrong commit")
+        self.assertIsNone(P.merged(repo, "AUD-02"))
+        commit("docs: how merge(AUD-03): works")
+        self.assertIsNone(P.merged(repo, "AUD-03"))
+
+
 @unittest.skipUnless(shutil.which("tri"), "tri is not installed")
 class WithRealTri(unittest.TestCase):
     def test_lock_cycle(self):
@@ -139,8 +174,13 @@ class WithRealTri(unittest.TestCase):
         self.assertIn("not merged", cli("done", "AUD-01")[1])
         self.assertEqual(cli("verify", "AUD-01")[0], 0)
         sh("merge", "-q", "--no-ff", "task/AUD-01", "-m", "merge(AUD-01): T")
+        sh("checkout", "-q", "task/AUD-01")
+        sh("commit", "-q", "--allow-empty", "-m", "one more thing")
+        sh("checkout", "-q", P.BRANCH)
         self.assertIn("needs the owner's approval", cli("done", "AUD-01")[1])
-        self.assertEqual(cli("done", "AUD-01", "--approved-by", "me")[0], 0)
+        code, text = cli("done", "AUD-01", "--approved-by", "me")
+        self.assertEqual(code, 0)
+        self.assertIn("one more thing", text)
         self.assertIn("already merged", cli("claim", "AUD-01", *who)[1])
 
         self.assertEqual(cli("claim", "AUD-02", *who)[0], 0)

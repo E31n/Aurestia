@@ -303,12 +303,25 @@ def token(repo: Path, tid: str) -> str:
     return json.loads(path.read_text(encoding="utf-8"))["reservation"]["token"]
 
 
-def merged(repo: Path, tid: str) -> bool:
-    if git("rev-parse", "--verify", "--quiet", f"refs/heads/task/{tid}", cwd=repo, ok=False):
-        res = subprocess.run(["git", "merge-base", "--is-ancestor", f"task/{tid}", BRANCH], cwd=repo)
-        ahead_once = git("log", BRANCH, "--format=%s", "--fixed-strings", f"--grep=merge({tid})", cwd=repo, ok=False)
-        return res.returncode == 0 and bool(ahead_once)
-    return bool(git("log", BRANCH, "--format=%s", "--fixed-strings", f"--grep=merge({tid})", cwd=repo, ok=False))
+def has_branch(repo: Path, tid: str) -> bool:
+    return bool(git("rev-parse", "--verify", "--quiet", f"refs/heads/task/{tid}", cwd=repo, ok=False))
+
+
+def merged(repo: Path, tid: str) -> str | None:
+    """The commit of task/<ID> that `merge(<ID>): …` brought into develop. The branch may have moved on since."""
+    log = git("log", BRANCH, "--merges", "--format=%P%x09%s", cwd=repo, ok=False)
+    for parents, _, subject in (line.partition("\t") for line in log.splitlines()):
+        if not subject.startswith(f"merge({tid})"):
+            continue
+        commit = parents.split()[1]
+        if not has_branch(repo, tid) or subprocess.run(["git", "merge-base", "--is-ancestor", commit, f"task/{tid}"], cwd=repo).returncode == 0:
+            return commit
+    return None
+
+
+def left_behind(repo: Path, tid: str, commit: str) -> list[str]:
+    """What was added to task/<ID> after the merged commit, so nobody approved it."""
+    return git("log", "--oneline", f"{commit}..task/{tid}", cwd=repo).splitlines() if has_branch(repo, tid) else []
 
 
 # ---- commands --------------------------------------------------------------
@@ -391,11 +404,14 @@ def run(args: argparse.Namespace, plan: Plan) -> int:
         print(f"ok: task/{t.id} changes only its own files")
         return 0
     if args.cmd == "done":
-        if not merged(repo, t.id):
+        commit = merged(repo, t.id)
+        if not commit:
             raise PlanError(f"task/{t.id} is not merged into {BRANCH}. Merge with: git merge --no-ff <approved commit> -m \"merge({t.id}): {t.title}\"")
         if t.gate == "owner" and not args.approved_by:
             raise PlanError(f"{t.id} needs the owner's approval: add --approved-by <name> once they said yes")
         reason = f"merged, approved by {args.approved_by}" if args.approved_by else "merged"
+        if late := left_behind(repo, t.id, commit):
+            print(f"note: task/{t.id} has commits after the merged one. Nobody approved them and they are not in {BRANCH}:", *late, sep="\n  ")
     else:
         reason = f"dropped: {args.reason}"
     tri("release", "--kind", "task", "--id", t.id, "--token", token(repo, t.id), "--reason", reason, cwd=repo)
