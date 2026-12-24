@@ -110,7 +110,10 @@ impl MediaRepo {
         let url = url.to_owned();
         Box::pin(async move {
             db.write::<()>("media.art_touch", move |tx| {
-                tx.execute("UPDATE art_cache SET last_used_at = ?1 WHERE url = ?2", params![now, url])?;
+                tx.execute(
+                    "UPDATE art_cache SET last_used_at = ?1 WHERE url = ?2",
+                    params![now, url],
+                )?;
                 Ok(())
             })
             .await
@@ -124,11 +127,9 @@ impl MediaRepo {
         Box::pin(async move {
             db.write::<Option<String>>("media.remove_art", move |tx| {
                 let path: Option<String> = tx
-                    .query_row(
-                        "SELECT path FROM art_cache WHERE url = ?1",
-                        [url.as_str()],
-                        |row| row.get::<_, String>(0),
-                    )
+                    .query_row("SELECT path FROM art_cache WHERE url = ?1", [url.as_str()], |row| {
+                        row.get::<_, String>(0)
+                    })
                     .optional()?;
                 tx.execute("DELETE FROM art_cache WHERE url = ?1", [url.as_str()])?;
                 Ok(path)
@@ -164,9 +165,7 @@ impl MediaRepo {
                     }
                     entries
                 };
-                let mut total = entries
-                    .iter()
-                    .fold(0u64, |sum, entry| sum.saturating_add(entry.bytes));
+                let mut total = entries.iter().fold(0u64, |sum, entry| sum.saturating_add(entry.bytes));
                 let mut evicted = Vec::new();
                 let mut delete = tx.prepare("DELETE FROM art_cache WHERE url = ?1")?;
                 for entry in entries {

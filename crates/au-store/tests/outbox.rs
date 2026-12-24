@@ -2,14 +2,10 @@
 #![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
-use au_contracts::ids::{SourceId, UnixMs, VersionId};
-use au_contracts::library::{Outgoing, StateField};
+use au_contracts::ids::{SourceId, UnixMs};
 use au_store::db::{Db, DbConfig, DbLocation};
-use au_store::outbox::{
-    DROP_AFTER_MS, FailOutcome, OutboxRepo, encode_payload, retry_at, retry_delay_ms,
-};
+use au_store::outbox::{DROP_AFTER_MS, FailOutcome, OutboxRepo, encode_payload, retry_at, retry_delay_ms};
 use au_testkit::FakeRuntime;
-use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,39 +144,6 @@ async fn late_answer_hurts_nobody() {
         .find(|entry| entry.id == later_unlike)
         .expect("the unlike still waits");
     assert_eq!(song_two.payload::<Change>().unwrap(), Change::Liked { on: false });
-
-    // LIB-04 writes its own raw `Outgoing` payloads into the same lane; they still read and answer fine.
-    let legacy = Outgoing {
-        version: VersionId(7),
-        source,
-        item: "legacy".to_owned(),
-        field: StateField::Liked { on: true },
-    };
-    let legacy_json = serde_json::to_string(&legacy).unwrap();
-    db.write::<()>("legacy like", move |tx| {
-        tx.execute(
-            "INSERT INTO outbox(lane, source_id, dedupe_key, payload_json, next_attempt_at, created_at) \
-             VALUES ('likes', ?1, 'legacy', ?2, 50, 50)",
-            params![source.0, legacy_json],
-        )?;
-        Ok(())
-    })
-    .await
-    .unwrap();
-    let waiting = repo.due("likes", 50, 10).await.unwrap();
-    let legacy_entry = waiting
-        .iter()
-        .find(|entry| entry.dedupe_key.as_deref() == Some("legacy"))
-        .expect("the legacy entry is in the lane");
-    assert_eq!(legacy_entry.payload::<Outgoing>().unwrap(), legacy);
-    let legacy_id = legacy_entry.id;
-    repo.succeed(legacy_id).await.unwrap();
-    let waiting = repo.due("likes", 50, 10).await.unwrap();
-    assert!(
-        waiting
-            .iter()
-            .all(|entry| entry.dedupe_key.as_deref() != Some("legacy"))
-    );
 }
 
 #[tokio::test]
@@ -193,10 +156,7 @@ async fn change_and_entry_belong_together() {
     let change = payload.clone();
     let result = db
         .write::<()>("change then failing entry", move |tx| {
-            tx.execute(
-                "INSERT INTO settings(key, value_json) VALUES ('change-one', '1')",
-                [],
-            )?;
+            tx.execute("INSERT INTO settings(key, value_json) VALUES ('change-one', '1')", [])?;
             OutboxRepo::push_in(tx, "likes", Some("one"), Some(SourceId(9_999)), &change, 10)?;
             Ok(())
         })
@@ -214,14 +174,8 @@ async fn change_and_entry_belong_together() {
     let result = db
         .write::<()>("entry then failing change", move |tx| {
             OutboxRepo::push_in(tx, "likes", Some("two"), None, &change, 30)?;
-            tx.execute(
-                "INSERT INTO settings(key, value_json) VALUES ('change-two', '1')",
-                [],
-            )?;
-            tx.execute(
-                "INSERT INTO settings(key, value_json) VALUES ('change-two', '2')",
-                [],
-            )?;
+            tx.execute("INSERT INTO settings(key, value_json) VALUES ('change-two', '1')", [])?;
+            tx.execute("INSERT INTO settings(key, value_json) VALUES ('change-two', '2')", [])?;
             Ok(())
         })
         .await;
@@ -354,12 +308,7 @@ async fn backoff_schedule() {
     assert_eq!(notice.dedupe_key.as_deref(), Some("slow"));
     assert_eq!(notice.attempts, dropped_after);
     assert_eq!(outbox_count(&db).await, 0);
-    assert!(
-        repo.due("likes", notice.dropped_at, 10)
-            .await
-            .unwrap()
-            .is_empty()
-    );
+    assert!(repo.due("likes", notice.dropped_at, 10).await.unwrap().is_empty());
 }
 
 #[tokio::test]

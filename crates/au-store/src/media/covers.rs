@@ -50,11 +50,7 @@ impl MediaRepo {
     }
 
     /// The cover of a source's key, if there is one.
-    pub fn cover_by_key(
-        &self,
-        source: SourceId,
-        key: &str,
-    ) -> BoxFut<'static, Result<Option<CoverId>, CoreError>> {
+    pub fn cover_by_key(&self, source: SourceId, key: &str) -> BoxFut<'static, Result<Option<CoverId>, CoreError>> {
         let db = self.db.clone();
         let key = key.to_owned();
         Box::pin(async move {
@@ -110,10 +106,7 @@ impl MediaRepo {
         let hash = hash.map(str::to_owned);
         Box::pin(async move {
             db.write::<Result<(), CoreError>>("media.set_cover_hash", move |tx| {
-                let changed = tx.execute(
-                    "UPDATE covers SET content_hash = ?1 WHERE id = ?2",
-                    params![hash, id.0],
-                )?;
+                let changed = tx.execute("UPDATE covers SET content_hash = ?1 WHERE id = ?2", params![hash, id.0])?;
                 if changed == 0 {
                     return Ok(Err(not_found("cover")));
                 }
@@ -124,11 +117,7 @@ impl MediaRepo {
     }
 
     /// Saves the colour palette of a cover.
-    pub fn set_cover_palette(
-        &self,
-        id: CoverId,
-        palette_json: Option<&str>,
-    ) -> BoxFut<'static, Result<(), CoreError>> {
+    pub fn set_cover_palette(&self, id: CoverId, palette_json: Option<&str>) -> BoxFut<'static, Result<(), CoreError>> {
         let db = self.db.clone();
         let palette_json = palette_json.map(str::to_owned);
         Box::pin(async move {

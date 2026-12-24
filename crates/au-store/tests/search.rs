@@ -233,10 +233,11 @@ fn seed_tx(tx: &Transaction<'_>, generated: i64) -> rusqlite::Result<()> {
         false,
     )?;
     let body = "[00:00.00]made up opening line\n[00:12.34]zephyr lantern in the harbor\n[00:24.50]made up closing line";
+    let lines = "0\tmade up opening line\n12340\tzephyr lantern in the harbor\n24500\tmade up closing line\n";
     tx.execute(
-        "INSERT INTO lyrics(track_id, origin, lang, format, body, chosen, offset_ms, fetched_at) \
-         VALUES (?1, 'lrclib', 'en', 'lrc', ?2, 1, 0, 1)",
-        rusqlite::params![harbor, body],
+        "INSERT INTO lyrics(track_id, origin, lang, format, body, lines, chosen, offset_ms, fetched_at) \
+         VALUES (?1, 'lrclib', 'en', 'lrc', ?2, ?3, 1, 0, 1)",
+        rusqlite::params![harbor, body, lines],
     )?;
     tx.execute(
         "INSERT INTO lyrics_fts(rowid, body) VALUES (?1, ?2)",

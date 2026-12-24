@@ -239,11 +239,10 @@ impl MediaRepo {
             let lines = write_lines(&lyrics.lines);
             let fetched_at = lyrics.fetched_at;
             db.write::<Result<(), CoreError>>("media.save_lyrics", move |tx| {
-                let exists: bool = tx.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM tracks WHERE id = ?1)",
-                    [track],
-                    |row| row.get(0),
-                )?;
+                let exists: bool =
+                    tx.query_row("SELECT EXISTS(SELECT 1 FROM tracks WHERE id = ?1)", [track], |row| {
+                        row.get(0)
+                    })?;
                 if !exists {
                     return Ok(Err(CoreError::new(ErrorCode::NotFound, "no such track")));
                 }

@@ -25,11 +25,10 @@ impl MediaRepo {
         Box::pin(async move {
             let origin = origin_text(&origin)?;
             db.write::<Result<(), CoreError>>("media.mark_lyrics_not_found", move |tx| {
-                let exists: bool = tx.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM tracks WHERE id = ?1)",
-                    [track.0],
-                    |row| row.get(0),
-                )?;
+                let exists: bool =
+                    tx.query_row("SELECT EXISTS(SELECT 1 FROM tracks WHERE id = ?1)", [track.0], |row| {
+                        row.get(0)
+                    })?;
                 if !exists {
                     return Ok(Err(CoreError::new(ErrorCode::NotFound, "no such track")));
                 }

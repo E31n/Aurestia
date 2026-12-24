@@ -35,12 +35,10 @@ fn raw_analysis(row: &rusqlite::Row<'_>) -> rusqlite::Result<TrackAnalysis> {
     let key_pitch: Option<i64> = row.get(4)?;
     let key_minor: Option<i64> = row.get(5)?;
     let key = match (key_pitch, key_minor) {
-        (Some(pitch), Some(minor)) => u8::try_from(pitch)
-            .ok()
-            .map(|pitch_class| MusicalKey {
-                pitch_class,
-                minor: minor != 0,
-            }),
+        (Some(pitch), Some(minor)) => u8::try_from(pitch).ok().map(|pitch_class| MusicalKey {
+            pitch_class,
+            minor: minor != 0,
+        }),
         _ => None,
     };
     Ok(TrackAnalysis {
@@ -101,11 +99,10 @@ impl MediaRepo {
             let silence_tail_ms = analysis.silence_tail_ms.map(i64::from);
             let analysed_at = analysis.analysed_at;
             db.write::<Result<(), CoreError>>("media.save_analysis", move |tx| {
-                let exists: bool = tx.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM tracks WHERE id = ?1)",
-                    [track],
-                    |row| row.get(0),
-                )?;
+                let exists: bool =
+                    tx.query_row("SELECT EXISTS(SELECT 1 FROM tracks WHERE id = ?1)", [track], |row| {
+                        row.get(0)
+                    })?;
                 if !exists {
                     return Ok(Err(CoreError::new(ErrorCode::NotFound, "no such track")));
                 }

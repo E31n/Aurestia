@@ -1,6 +1,10 @@
 //! Joining and splitting songs, with what the user did on both.
 
 use au_contracts::error::ErrorCode;
+use au_contracts::ids::TrackId;
+use au_contracts::lyrics::{LyricsFormat, LyricsOrigin};
+use au_store::media::{MediaRepo, StoredLyrics, WordLine};
+use au_store::search::SearchRepo;
 use rusqlite::types::Value;
 
 use super::harness;
@@ -369,4 +373,73 @@ pub async fn join_and_split() {
     assert_eq!(error.code, ErrorCode::Conflict);
     assert_eq!(repo.track(x).await.unwrap().versions.len(), 1);
     assert_eq!(repo.track(y).await.unwrap().versions.len(), 1);
+}
+
+pub async fn own_lyrics_follow_a_joined_song() {
+    let (db, repo) = harness::open().await;
+    let source = harness::add_source(&db, "Local", "local").await;
+    let mut songs = Vec::new();
+    for (item, title, key) in [("a", "Song", "song|a"), ("b", "Song (live)", "song|b")] {
+        let args = crate::song_args!(
+            item,
+            title,
+            key,
+            100_000,
+            None,
+            None,
+            None,
+            &[("Artist", "artist")],
+            &[],
+            None,
+            "flac",
+            "",
+            10
+        );
+        songs.push(harness::upsert(&db, &repo, source, args).await);
+    }
+    let media = MediaRepo::new(db.clone());
+    let save = |track: TrackId, origin: LyricsOrigin, lang: &str, text: &str| {
+        media.save_lyrics(StoredLyrics {
+            track,
+            origin,
+            lang: Some(lang.to_owned()),
+            format: LyricsFormat::Plain,
+            body: text.to_owned(),
+            lines: vec![WordLine {
+                start_ms: None,
+                text: text.to_owned(),
+            }],
+            chosen: true,
+            offset_ms: 0,
+            fetched_at: 1,
+        })
+    };
+    let searched = async |word: &str| {
+        let hits = SearchRepo::new(db.clone()).search(word, 10).await.unwrap();
+        hits.lyrics.iter().map(|hit| hit.track.id).collect::<Vec<_>>()
+    };
+    save(songs[0], LyricsOrigin::Lrclib, "en", "found somewhere")
+        .await
+        .unwrap();
+    save(songs[1], LyricsOrigin::User, "ja", "written myself")
+        .await
+        .unwrap();
+    assert_eq!(searched("somewhere").await, [songs[0]]);
+
+    assert!(harness::join(&repo, songs[0], songs[1]).await);
+
+    assert_eq!(
+        media.chosen_lyrics(songs[0]).await.unwrap().unwrap().origin,
+        LyricsOrigin::User
+    );
+    assert_eq!(searched("myself").await, [songs[0]]);
+    assert!(
+        searched("somewhere").await.is_empty(),
+        "only the chosen lyrics are searched"
+    );
+    assert_eq!(
+        media.lyrics(songs[0]).await.unwrap().len(),
+        2,
+        "the others can be chosen again"
+    );
 }

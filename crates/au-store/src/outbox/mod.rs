@@ -49,7 +49,8 @@ pub fn encode_payload<T: Serialize>(payload: &T) -> Result<String, CoreError> {
 
 /// Reads the payload of an entry.
 pub fn decode_payload<T: DeserializeOwned>(json: &str) -> Result<T, CoreError> {
-    let Versioned { version, payload }: Versioned<serde_json::Value> = serde_json::from_str(json).map_err(bad_payload)?;
+    let Versioned { version, payload }: Versioned<serde_json::Value> =
+        serde_json::from_str(json).map_err(bad_payload)?;
     if version > PAYLOAD_VERSION {
         return Err(CoreError::new(
             ErrorCode::Unsupported,
@@ -159,7 +160,7 @@ impl OutboxRepo {
                 if !exists {
                     return Ok(Err(CoreError::new(ErrorCode::NotFound, "no such source")));
                 }
-                let id = push_in(tx, lane.as_str(), dedupe_key.as_deref(), source, &payload_json, now)?;
+                let id = Self::push_in(tx, lane.as_str(), dedupe_key.as_deref(), source, &payload_json, now)?;
                 Ok(Ok(id))
             })
             .await?
@@ -192,12 +193,7 @@ impl OutboxRepo {
 
     /// Entries of one lane whose next attempt is due at `now`, oldest first. Reading does not remove them, so an
     /// entry is sent again after a restart between sending and the answer.
-    pub fn due(
-        &self,
-        lane: &str,
-        now: UnixMs,
-        limit: u32,
-    ) -> BoxFut<'static, Result<Vec<OutboxEntry>, CoreError>> {
+    pub fn due(&self, lane: &str, now: UnixMs, limit: u32) -> BoxFut<'static, Result<Vec<OutboxEntry>, CoreError>> {
         let db = self.db.clone();
         let lane = lane.to_owned();
         Box::pin(async move {

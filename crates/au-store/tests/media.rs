@@ -7,7 +7,7 @@ use au_contracts::ids::{SourceId, TrackId, VersionId};
 use au_contracts::lyrics::{LyricsFormat, LyricsOrigin};
 use au_store::db::{Db, DbConfig, DbLocation};
 use au_store::media::{
-    ArtCacheEntry, DownloadRecord, LYRICS_MISS_TTL_MS, MediaRepo, StoredLyrics,
+    ArtCacheEntry, DownloadRecord, LYRICS_MISS_TTL_MS, MediaRepo, StoredLyrics, TrackAnalysis, WordLine,
 };
 use au_testkit::FakeRuntime;
 use rusqlite::params;
@@ -49,14 +49,18 @@ async fn seed(db: &Db) -> Seeded {
             params![track.0, source.0],
         )?;
         let version = VersionId(tx.last_insert_rowid());
-        Ok(Seeded {
-            source,
-            track,
-            version,
-        })
+        Ok(Seeded { source, track, version })
     })
     .await
     .unwrap()
+}
+
+fn lines(lines: &[(Option<u32>, &str)]) -> Vec<WordLine> {
+    let line = |&(start_ms, text): &(Option<u32>, &str)| WordLine {
+        start_ms,
+        text: text.to_owned(),
+    };
+    lines.iter().map(line).collect()
 }
 
 async fn fts_tracks(db: &Db, term: &str) -> Vec<TrackId> {
@@ -93,21 +97,13 @@ async fn lru_eviction() {
     })
     .await
     .unwrap();
-    repo.cache_touch("streams", "a", "cache/a", 400, 10)
-        .await
-        .unwrap();
+    repo.cache_touch("streams", "a", "cache/a", 400, 10).await.unwrap();
     repo.cache_touch("streams", "b", "cache/pinned.flac", 300, 20)
         .await
         .unwrap();
-    repo.cache_touch("streams", "c", "cache/c", 400, 30)
-        .await
-        .unwrap();
-    repo.cache_touch("streams", "d", "cache/d", 200, 40)
-        .await
-        .unwrap();
-    repo.cache_touch("covers", "x", "cache/x", 999, 1)
-        .await
-        .unwrap();
+    repo.cache_touch("streams", "c", "cache/c", 400, 30).await.unwrap();
+    repo.cache_touch("streams", "d", "cache/d", 200, 40).await.unwrap();
+    repo.cache_touch("covers", "x", "cache/x", 999, 1).await.unwrap();
 
     let evicted = repo.cache_evict("streams", 800).await.unwrap();
     let keys: Vec<&str> = evicted.iter().map(|entry| entry.key.as_str()).collect();
@@ -132,10 +128,7 @@ async fn lru_eviction() {
 
     let evicted = repo.cache_evict("streams", 0).await.unwrap();
     assert_eq!(
-        evicted
-            .iter()
-            .map(|entry| entry.key.as_str())
-            .collect::<Vec<_>>(),
+        evicted.iter().map(|entry| entry.key.as_str()).collect::<Vec<_>>(),
         vec!["d"]
     );
     let left: Vec<String> = repo
@@ -160,15 +153,9 @@ async fn lru_eviction() {
         fetched_at: 1,
         last_used_at,
     };
-    repo.save_art(art("https://art.test/kept", 500, 10))
-        .await
-        .unwrap();
-    repo.save_art(art("https://art.test/old", 400, 20))
-        .await
-        .unwrap();
-    repo.save_art(art("https://art.test/new", 400, 30))
-        .await
-        .unwrap();
+    repo.save_art(art("https://art.test/kept", 500, 10)).await.unwrap();
+    repo.save_art(art("https://art.test/old", 400, 20)).await.unwrap();
+    repo.save_art(art("https://art.test/new", 400, 30)).await.unwrap();
     let doc = r#"{"scene":{"art":{"kind":"link","url":"https://art.test/kept","fallback":"builtin"}}}"#;
     db.write::<()>("pin art", move |tx| {
         tx.execute(
@@ -182,20 +169,14 @@ async fn lru_eviction() {
 
     let evicted = repo.art_evict(900).await.unwrap();
     assert_eq!(
-        evicted
-            .iter()
-            .map(|entry| entry.url.as_str())
-            .collect::<Vec<_>>(),
+        evicted.iter().map(|entry| entry.url.as_str()).collect::<Vec<_>>(),
         vec!["https://art.test/old"]
     );
     assert!(repo.art("https://art.test/kept").await.unwrap().is_some());
     assert!(repo.art("https://art.test/old").await.unwrap().is_none());
     let evicted = repo.art_evict(0).await.unwrap();
     assert_eq!(
-        evicted
-            .iter()
-            .map(|entry| entry.url.as_str())
-            .collect::<Vec<_>>(),
+        evicted.iter().map(|entry| entry.url.as_str()).collect::<Vec<_>>(),
         vec!["https://art.test/new"]
     );
     assert!(
@@ -214,9 +195,7 @@ async fn not_found_lyrics_expire() {
 
     assert!(!repo.lyrics_not_found(seeded.track, &origin, start).await.unwrap());
 
-    repo.mark_lyrics_not_found(seeded.track, &origin, start)
-        .await
-        .unwrap();
+    repo.mark_lyrics_not_found(seeded.track, &origin, start).await.unwrap();
     assert!(repo.lyrics_not_found(seeded.track, &origin, start).await.unwrap());
     assert!(
         repo.lyrics_not_found(seeded.track, &origin, start + LYRICS_MISS_TTL_MS - 1)
@@ -232,9 +211,7 @@ async fn not_found_lyrics_expire() {
     );
 
     // A miss that sat for 14 days expires; one that did not stays.
-    repo.mark_lyrics_not_found(seeded.track, &origin, start)
-        .await
-        .unwrap();
+    repo.mark_lyrics_not_found(seeded.track, &origin, start).await.unwrap();
     repo.mark_lyrics_not_found(seeded.track, &LyricsOrigin::User, start)
         .await
         .unwrap();
@@ -245,9 +222,7 @@ async fn not_found_lyrics_expire() {
         0
     );
     assert_eq!(
-        repo.expire_lyrics_not_found(start + LYRICS_MISS_TTL_MS)
-            .await
-            .unwrap(),
+        repo.expire_lyrics_not_found(start + LYRICS_MISS_TTL_MS).await.unwrap(),
         2
     );
     assert!(
@@ -264,9 +239,7 @@ async fn not_found_lyrics_expire() {
     );
 
     // Finding lyrics clears the miss for that origin.
-    repo.mark_lyrics_not_found(seeded.track, &origin, start)
-        .await
-        .unwrap();
+    repo.mark_lyrics_not_found(seeded.track, &origin, start).await.unwrap();
     assert!(repo.lyrics_not_found(seeded.track, &origin, start + 1).await.unwrap());
     repo.save_lyrics(StoredLyrics {
         track: seeded.track,
@@ -274,18 +247,14 @@ async fn not_found_lyrics_expire() {
         lang: Some("en".to_owned()),
         format: LyricsFormat::Plain,
         body: "made up words".to_owned(),
+        lines: lines(&[(None, "made up words")]),
         chosen: true,
         offset_ms: 0,
         fetched_at: start + 2,
     })
     .await
     .unwrap();
-    assert!(
-        !repo
-            .lyrics_not_found(seeded.track, &origin, start + 2)
-            .await
-            .unwrap()
-    );
+    assert!(!repo.lyrics_not_found(seeded.track, &origin, start + 2).await.unwrap());
     assert_eq!(repo.lyrics(seeded.track).await.unwrap().len(), 1);
 }
 
@@ -303,6 +272,10 @@ async fn chosen_lyrics_are_searchable() {
         lang: Some("en".to_owned()),
         format: LyricsFormat::Lrc,
         body: lrc_body.to_owned(),
+        lines: lines(&[
+            (Some(1_000), "lanterns in the harbor"),
+            (Some(12_500), "made up closing line"),
+        ]),
         chosen: true,
         offset_ms: 0,
         fetched_at: 10,
@@ -317,15 +290,14 @@ async fn chosen_lyrics_are_searchable() {
     assert_eq!(stored[0].origin, LyricsOrigin::Lrclib);
     assert_eq!(stored[0].format, LyricsFormat::Lrc);
     assert_eq!(stored[0].lang.as_deref(), Some("en"));
+    assert_eq!(stored[0].lines[1].start_ms, Some(12_500));
     assert!(stored[0].chosen);
     assert_eq!(
         repo.chosen_lyrics(track).await.unwrap().map(|row| row.body),
         Some(lrc_body.to_owned())
     );
 
-    let server_origin = LyricsOrigin::Server {
-        source: seeded.source,
-    };
+    let server_origin = LyricsOrigin::Server { source: seeded.source };
     repo.save_lyrics(StoredLyrics {
         track,
         origin: server_origin.clone(),
@@ -333,6 +305,7 @@ async fn chosen_lyrics_are_searchable() {
         format: LyricsFormat::Ttml,
         body: r#"<tt><body><p begin="00:05.000"><span>replacement</span> <span>wonderful</span> words</p></body></tt>"#
             .to_owned(),
+        lines: lines(&[(Some(5_000), "replacement wonderful words")]),
         chosen: false,
         offset_ms: 0,
         fetched_at: 20,
@@ -346,9 +319,7 @@ async fn chosen_lyrics_are_searchable() {
     );
     assert!(fts_tracks(&db, "replacement").await.is_empty());
 
-    repo.choose_lyrics(track, &server_origin, Some("en"))
-        .await
-        .unwrap();
+    repo.choose_lyrics(track, &server_origin, Some("en")).await.unwrap();
     assert!(fts_tracks(&db, "lanterns").await.is_empty());
     assert_eq!(fts_tracks(&db, "replacement").await, vec![track]);
     assert_eq!(fts_tracks(&db, "wonderful").await, vec![track]);
@@ -364,6 +335,7 @@ async fn chosen_lyrics_are_searchable() {
         lang: Some("en".to_owned()),
         format: LyricsFormat::Plain,
         body: "final verse here".to_owned(),
+        lines: lines(&[(None, "final verse\nhere")]),
         chosen: false,
         offset_ms: 0,
         fetched_at: 30,
@@ -372,17 +344,16 @@ async fn chosen_lyrics_are_searchable() {
     .unwrap();
     assert!(fts_tracks(&db, "replacement").await.is_empty());
     assert_eq!(fts_tracks(&db, "final").await, vec![track]);
-    assert!(
-        repo.chosen_lyrics(track)
-            .await
-            .unwrap()
-            .is_some_and(|row| row.chosen)
+    let chosen = repo.chosen_lyrics(track).await.unwrap().unwrap();
+    assert_eq!(
+        chosen.lines,
+        lines(&[(None, "final verse here")]),
+        "a line stays one line"
     );
+    assert!(repo.chosen_lyrics(track).await.unwrap().is_some_and(|row| row.chosen));
 
     // Removing the chosen row removes its text from the index.
-    repo.remove_lyrics(track, &server_origin, Some("en"))
-        .await
-        .unwrap();
+    repo.remove_lyrics(track, &server_origin, Some("en")).await.unwrap();
     assert!(fts_tracks(&db, "final").await.is_empty());
     assert!(repo.chosen_lyrics(track).await.unwrap().is_none());
 
@@ -392,4 +363,65 @@ async fn chosen_lyrics_are_searchable() {
         .unwrap();
     assert_eq!(fts_tracks(&db, "lanterns").await, vec![track]);
     assert!(fts_tracks(&db, "final").await.is_empty());
+}
+
+#[tokio::test]
+async fn songs_to_analyse_are_on_this_device() {
+    let db = open().await;
+    let seeded = seed(&db).await;
+    let repo = MediaRepo::new(db.clone());
+    assert!(repo.pending_analysis(1, 10).await.unwrap().is_empty(), "online only");
+
+    repo.save_download(DownloadRecord {
+        version: seeded.version,
+        state: DownloadState::Done,
+        quality: Quality::Original,
+        path: Some("songs/1.flac".to_owned()),
+        bytes_done: 3,
+        bytes_total: Some(3),
+        error: None,
+        created_at: 1,
+    })
+    .await
+    .unwrap();
+    let pending = repo.pending_analysis(1, 10).await.unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!((pending[0].track, pending[0].version), (seeded.track, seeded.version));
+    assert_eq!(pending[0].path, "songs/1.flac");
+
+    // A file of the user counts too, and a song with two files comes once, with the first of them.
+    let (source, track) = (seeded.source.0, seeded.track.0);
+    db.write("a second file", move |tx| {
+        tx.execute(
+            "INSERT INTO track_versions(track_id, source_id, item, title, duration_ms, meta_json, codec, joined, path) \
+             VALUES (?1, ?2, 'item-2', 'Song', 180_000, '{}', 'mp3', 2, '/music/song.mp3')",
+            params![track, source],
+        )
+    })
+    .await
+    .unwrap();
+    let pending = repo.pending_analysis(1, 10).await.unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].path, "songs/1.flac");
+
+    repo.save_analysis(TrackAnalysis {
+        track: seeded.track,
+        algo_version: 1,
+        features: None,
+        bpm: Some(120.0),
+        beat_grid: None,
+        key: None,
+        loudness_lufs: Some(-9.0),
+        silence_head_ms: None,
+        silence_tail_ms: None,
+        analysed_at: 5,
+    })
+    .await
+    .unwrap();
+    assert!(repo.pending_analysis(1, 10).await.unwrap().is_empty(), "done");
+    assert_eq!(
+        repo.pending_analysis(2, 10).await.unwrap().len(),
+        1,
+        "a newer way to analyse asks again"
+    );
 }

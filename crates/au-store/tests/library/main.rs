@@ -65,6 +65,11 @@ async fn join_and_split() {
 }
 
 #[tokio::test]
+async fn own_lyrics_follow_a_joined_song() {
+    cases_join::own_lyrics_follow_a_joined_song().await;
+}
+
+#[tokio::test]
 async fn disabled_source_hides_and_returns() {
     cases_sources::disabled_source_hides_and_returns().await;
 }
