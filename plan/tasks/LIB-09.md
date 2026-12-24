@@ -28,7 +28,7 @@ pub struct Ingest; impl Ingest { pub fn new(db: Db, rt: Arc<dyn Runtime>, readin
 
 - `second_scan_changes_nothing`: rescanning an unchanged library reports 0 new and writes no rows.
 - `failed_scan_removes_nothing`: a provider that dies half way leaves all earlier tracks, and the old cursor.
-- `renamed_file_keeps_likes`: the same recording under a new path keeps its state and playlists.
+- `renamed_file_keeps_likes`: the same recording under a new path keeps its state and playlists, with and without a track number, when the new name comes long before the old one is known to be missing, and when the user liked the new one in between.
 - `manual_split_survives_rescan` and `manual_merge_survives_rescan`.
 - `cancel_stops_within_one_batch` with `Cancelled`: what is stored stays, the cursor is the old one, nothing counts as removed.
 - `back_again_is_not_missing`: a drive was unplugged and comes back; `unchanged` items lose their `missing_since` and are not deleted 30 days later.

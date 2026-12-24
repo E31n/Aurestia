@@ -26,6 +26,7 @@ requirements = ["R-SYN-01"]
 - `like_goes_to_every_version`: a merged track is liked on both servers, and both items of it on one server.
 - `every_case_of_songs_py`: the random test of `plan/tools/songs.py`, here with `FakeProvider`s and the real store.
 - `change_over_there_arrives` and goes on to the other servers. `waiting_change_wins`.
+- `one_at_a_time`: a second change of the same item and field is sent only after the answer or the timeout of the first; other items do not wait.
 - `first_sync_unites`: likes from both sides are kept; nothing is unliked on the first contact.
 - `partial_scans_lose_nothing`: a server that only sends what changed, with a like of ours under way at that moment.
 - `half_star_servers`: ratings map 1 to 5 both ways without drifting.

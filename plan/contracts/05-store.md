@@ -98,18 +98,21 @@ CREATE TRIGGER tracks_gone AFTER DELETE ON tracks BEGIN DELETE FROM tracks_fts W
 
 The first rule that fits decides. A wrong split is a small annoyance, a wrong join loses a song. [`plan/tools/songs.py`](../tools/songs.py) is the reference for this section and the next two: it runs the schema above and plays the difficult cases.
 
-1. **Pinned by the user.** An item in `track_pins` belongs to the track with that `pin`, which is made when it is missing. Joining two tracks pins every item of both to the one that stays. Splitting pins the item to a new track, and `#<pin>` is added to that track's `match_key`, so nothing else joins it by itself.
+1. **Pinned by the user.** An item in `track_pins` belongs to the track with that `pin`, which is made when it is missing. Joining two tracks pins every item of both to the one that stays. Splitting pins the item to a new track, and `#<pin>` is added to that track's `match_key`. A track with a `#` is closed: nothing joins it by itself, not through the MusicBrainz id either.
 2. **Known, same key:** it stays where it is.
 3. **Known, but its tags changed:** when no other item shares its track, the track changes with it and keeps likes and playlists. Otherwise the item leaves and is treated as new.
-4. **New:** it joins a track with the same `key` or the same MusicBrainz recording, when the durations differ by at most 2 000 ms. But never a track of which the same source still has another item on the same album, unless both carry the same track number and disc (none counts as disc 1): a song that comes twice on an album is two songs. When several fit: the same album and number first, then the closest duration.
+4. **New:** it joins a track with the same `key` or the same MusicBrainz recording, when the durations differ by at most 2 000 ms. When several fit: the same album and number first, then the closest duration.
 5. Otherwise it starts a new track.
+6. **A song that comes twice on an album is two songs.** An item never joins a track of which its own source still has another item on the same album, unless both carry the same track number and disc (none counts as disc 1). It starts a track of its own, and what other sources have at this place of the album comes along, so the order of the scans does not matter. Different numbers in different sources alone mean nothing: editions and taggers differ.
+7. **Renamed and moved files.** At the end of a complete scan some items are missing. When nothing is left of a track, and this scan started exactly one track for a single item with the same key, album and duration, that is the same song: the old track takes the item, and what the user did with the new one meanwhile. When there is more than one candidate, nobody guesses.
 
 ## What a song shows
 
 - A version keeps everything its source said: the columns, and in `meta_json` the rest of its `KeyedTrack` (sort title, reading, artists and album artist with keys, genres, MusicBrainz id, key).
 - `tracks`, `track_artists`, `track_genres` and the row in `tracks_fts` are a copy of the **best version of a source that is switched on**, best as in [01-core](01-core.md#model). A version of a source that is off does not count, not even a downloaded one.
+- `Availability` is `Missing` when `missing_since` is set, else `Local` for a source of kind `local`, `Downloaded` when the version's row in `downloads` says `done`, and otherwise `Online`.
 - One function renews that copy as a whole, in the transaction that changed something: a version came, went or changed, or a source was switched. So switching a source off brings back what the next one says, down to artists, genres and search, without a scan. Album cover and year follow the album's first visible track.
-- `hidden` is set when a track has versions and all of them belong to sources that are off. Hidden tracks are in no list, count or search, and come back with everything they had.
+- `hidden` is set when a track has versions and all of them belong to sources that are off. Hidden tracks are in no list, count or search, and come back with everything they had. A track without any version is not hidden, only faint.
 - An album page lists every track that has a version on this album, once, with `album`, `disc_no` and `track_no` of that version, also when a better version from another album plays.
 
 ## How likes and ratings travel
@@ -117,7 +120,7 @@ The first rule that fits decides. A wrong split is a small annoyance, a wrong jo
 `version_state` has a row per version and field. `seen` is what the server said in the last scan, `base` what both sides last agreed on, `base_at` when that was. Without a base nobody can tell who changed something. Rating 0 means not rated. Servers rarely say when something changed, so their times are not used.
 
 - **The user changes something:** the change and one outbox entry for **every** version whose server knows the field are one transaction. Also when the server should have that value already, because somebody may have changed it there since.
-- **A server confirms:** the entry goes and `base` is set, in one transaction. When a newer entry waits by then, that one stays.
+- **A server confirms:** when the entry it answers still waits, it goes and `base` is set, in one transaction. An answer to an older entry changes nothing. Per item and field one request is under way at a time; the next one waits for the answer or the timeout.
 - **After a scan**, for every row this scan has written, and no other: an old `seen` proves nothing. A row cannot be compared while an entry for it waits, or when it was confirmed after the scan began. If there was such a row, the cursor of this scan is not saved, so the next one asks for the same time again. For all others:
   - no `base` yet: unite. A like or rating on either side is kept on both; with two different ratings, the app's one stays;
   - `seen` differs from `base`: it was changed over there. Take it, and send it to the other servers;
@@ -145,7 +148,7 @@ pub trait Readings: MaybeSend + MaybeSync { fn for_search(&self, text: &str) -> 
 
 | Type | Main methods |
 |---|---|
-| `LibraryRepo` | `upsert(source, Vec<KeyedTrack>) -> UpsertStats`, `unchanged(source, items)`, `known(source) -> BTreeMap<String, Stamp>`, `missing(source, items)`, `expire(before)`, `switched(source)`, `join(keep, merge)`, `split(version)`, `track(id)`, `tracks_by_ids(ids)`, `tracks(filter, sort, page)`, `albums(..)`, `album(id)`, `artists(..)`, `artist(id)`, `folder(source, path, page) -> FolderPage`, `find_by_match_key(key)`, `counts()` |
+| `LibraryRepo` | `upsert(source, Vec<KeyedTrack>) -> UpsertStats`, `unchanged(source, items)`, `known(source) -> BTreeMap<String, Stamp>`, `missing(source, items, began_at)`, `expire(before)`, `switched(source)`, `join(keep, merge)`, `split(version)`, `track(id)`, `tracks_by_ids(ids)`, `tracks(filter, sort, page)`, `albums(..)`, `album(id)`, `artists(..)`, `artist(id)`, `folder(source, path, page) -> FolderPage`, `find_by_match_key(key)`, `counts()` |
 | `SearchRepo` | `search(text, limit) -> SearchHits`, `reindex(ids)`, `warm()` |
 | `StateRepo` | `set_state(tracks, field, out: Vec<Outgoing>)`, `to_compare(source, items)` (the rows with the app's value and whether an entry waits), `take(version, field, out)` (the server's value into the app, base, and entries for the others), `confirmed(entry, version, field)`: each one transaction. `record_play`, `history(page)`, `bookmarks..`, `stats(range)` |
 | `SettingsRepo` | `get(key)`, `set(key, value)`, `all()`, `presets..`, `eq_profiles..`, `device_profiles..`, `widgets..` |

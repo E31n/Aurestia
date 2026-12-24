@@ -25,7 +25,7 @@ requirements = ["R-SYN-01", "R-BKM-01"]
 
 - `play_counts_after_threshold`: half the track or 4 minutes, whichever is first, counts as a play; less than 30 s and then skipping counts as a skip.
 - `history_is_newest_first_and_paged`.
-- `change_and_entries_are_one`: `set_state` for 200 tracks writes everything or nothing. `take` changes the app's value and the base, and queues entries only for the others. `confirmed` sets the base also when a newer entry waits, and leaves that one alone.
+- `change_and_entries_are_one`: `set_state` for 200 tracks writes everything or nothing. `take` changes the app's value and the base, and queues entries only for the others. `confirmed` counts only for the entry that still waits; an answer to an older one changes nothing.
 - `late_plays_are_harmless`: a play of a track that is gone returns `NotFound`.
 - `streak_uses_local_days`: plays at 23:50 and 00:10 local time make a streak of 2.
 - `settings_reject_bad_values`: a wrong type returns `InvalidInput` and keeps the old value. A stored value that is no longer valid reads as the default.
