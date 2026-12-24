@@ -13,5 +13,9 @@ material-colors.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+image.workspace = true
+tempfile.workspace = true
+
 [lints]
 workspace = true

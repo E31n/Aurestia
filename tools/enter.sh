@@ -38,8 +38,11 @@ _au_ndk() { # the newest complete NDK of the SDK
   done || true
 }
 
-_au_clang() { # the one of the NDK
-  if [ -d "${ANDROID_NDK_HOME:-}/toolchains/llvm/prebuilt" ]; then find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -maxdepth 3 -name clang 2>/dev/null || true; fi
+_au_clang() { # one candidate per line, including when the SDK path contains spaces
+  printf '%s\n' "$(command -v clang || true)" /opt/homebrew/opt/llvm/bin/clang /usr/local/opt/llvm/bin/clang
+  if [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" ]; then
+    find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -maxdepth 3 -name clang 2>/dev/null || true
+  fi
 }
 
 _au_set() { if [ -n "$2" ]; then export "$1=$2"; else unset "$1"; fi; }
@@ -73,9 +76,12 @@ _au_enter() {
 
   # SQLite for the browser is written in C. Apple's clang does not know WebAssembly, the one in the Android kit does.
   if [ -z "${CC_wasm32_unknown_unknown:-}" ]; then
-    for tool in "$(command -v clang || true)" /opt/homebrew/opt/llvm/bin/clang /usr/local/opt/llvm/bin/clang $(_au_clang); do
-      if [ -x "$tool" ] && [ "$("$tool" --print-targets 2>/dev/null | grep -c wasm32 || true)" != 0 ]; then export CC_wasm32_unknown_unknown="$tool"; break; fi
-    done
+    while IFS= read -r tool; do
+      if [ -x "$tool" ] && [ "$("$tool" --print-targets 2>/dev/null | grep -c wasm32 || true)" != 0 ]; then
+        export CC_wasm32_unknown_unknown="$tool"
+        break
+      fi
+    done < <(_au_clang)
   fi
 
   if [ -n "$tools" ]; then

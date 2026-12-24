@@ -76,6 +76,45 @@ $cases.failed_installs_stop = {
         }
     } finally { Remove-Item -Recurse -Force -LiteralPath $fake }
 }
+$cases.llvm_is_visible_in_a_fresh_shell = {
+    $env:CC_wasm32_unknown_unknown = $env:AR_wasm32_unknown_unknown = $null
+    $facts = & ./tools/enter.ps1 -Json | ConvertFrom-Json
+    Assert ([bool]$facts.llvmBin -and $facts.llvmBin -eq $env:AU_LLVM_BIN) "LLVM directory missing in JSON or environment"
+    foreach ($tool in 'clang.exe', 'llvm-ar.exe') {
+        $where = (Get-Command $tool -CommandType Application | Select-Object -First 1).Source
+        Assert ($where -eq "$($facts.llvmBin)\$tool") "wrong $tool on PATH: $where"
+    }
+    Assert ($env:CC_wasm32_unknown_unknown -eq "$env:AU_LLVM_BIN\clang.exe") "compiler is $env:CC_wasm32_unknown_unknown"
+    Assert ($env:AR_wasm32_unknown_unknown -eq "$env:AU_LLVM_BIN\llvm-ar.exe") "archiver is $env:AR_wasm32_unknown_unknown"
+    Assert ((Get-Command link.exe).Source -match '\\VC\\Tools\\MSVC\\') 'the Windows linker changed'
+    $said = & ./tools/enter.ps1
+    Assert ("$said".Contains($facts.llvmBin)) "startup omitted the LLVM location: $said"
+}
+$cases.libclang_is_a_separate_library = {
+    $env:LIBCLANG_PATH = $null
+    $facts = & ./tools/enter.ps1 -Json | ConvertFrom-Json
+    $cache = Join-Path $facts.main '.tri\.local\tools\libclang\clang\native'
+    $expected = @($facts.llvmBin, $cache) | Where-Object { $_ -and [IO.File]::Exists("$_\libclang.dll") } | Select-Object -First 1
+    Assert ($env:LIBCLANG_PATH -eq $expected) "bindgen expected '$expected', got '$env:LIBCLANG_PATH'"
+    Assert ($facts.libclangPath -eq $expected) "wrong libclang path in JSON: $($facts.libclangPath)"
+    if (!$expected) { Assert (!(Test-Path Env:LIBCLANG_PATH)) 'a missing optional DLL must leave LIBCLANG_PATH unset' }
+    # The user can select a directory or the full path of the library. Never replace it.
+    $env:LIBCLANG_PATH = 'D:\my own\libclang.dll'
+    & ./tools/enter.ps1 | Out-Null
+    Assert ($env:LIBCLANG_PATH -eq 'D:\my own\libclang.dll') 'LIBCLANG_PATH was overwritten'
+}
+$cases.wasm_tools_respect_independent_overrides = {
+    $env:CC_wasm32_unknown_unknown = $null
+    $env:AR_wasm32_unknown_unknown = 'D:\my own\ar.exe'
+    & ./tools/enter.ps1 | Out-Null
+    Assert ($env:AR_wasm32_unknown_unknown -eq 'D:\my own\ar.exe') "archiver overwritten: $env:AR_wasm32_unknown_unknown"
+    Assert ([bool]$env:CC_wasm32_unknown_unknown) 'compiler missing'
+    $env:AR_wasm32_unknown_unknown = $null
+    $env:CC_wasm32_unknown_unknown = 'D:\my own\clang.exe'
+    & ./tools/enter.ps1 | Out-Null
+    Assert ($env:CC_wasm32_unknown_unknown -eq 'D:\my own\clang.exe') "compiler overwritten: $env:CC_wasm32_unknown_unknown"
+    Assert ([bool]$env:AR_wasm32_unknown_unknown) 'archiver missing'
+}
 $cases.c_builds_for_the_browser = {
     $env:CC_wasm32_unknown_unknown = $env:AR_wasm32_unknown_unknown = $null
     & ./tools/enter.ps1 | Out-Null
@@ -195,6 +234,42 @@ $cases.tool_versions_match_the_plan = {
         $has = [regex]::Matches((Get-Content -Raw $script), "(trunk|wasm-pack|cargo-[a-z]+)['`"]? ?[=@] ?['`"]?(\d+\.\d+\.\d+)") |
             ForEach-Object { "$($_.Groups[1].Value) $($_.Groups[2].Value)" } | Sort-Object -Unique
         Assert ("$has" -eq "$plan") "$script has: $has. The plan has: $plan"
+    }
+}
+$cases.sh_keeps_spaces_in_the_ndk_path = {
+    $bash = (Get-Command bash.exe).Source
+    $facts = & ./tools/enter.ps1 -Json | ConvertFrom-Json
+    $scratch = Join-Path (Split-Path -Parent $facts.main) 'au-tmp'
+    $name = 'ENV-01-' + [guid]::NewGuid().ToString('N')
+    $dir = Join-Path $scratch $name
+    $null = New-Item -ItemType Directory -Path $dir
+    try {
+        # A system clang without wasm support must give way to the NDK, including in a strict shell.
+        $script = @'
+set -euo pipefail
+export PATH="/usr/bin:$PATH"
+uname() { echo Linux; }
+clang() { :; }
+unset CC_wasm32_unknown_unknown
+here="$(dirname "$0")"
+export AU_TARGET_DIR="$here/target" ANDROID_NDK_HOME="$here/Android SDK/ndk/28.1"
+bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+mkdir -p "$bin"
+touch "$ANDROID_NDK_HOME/source.properties"
+printf '%s\n' '#!/bin/sh' 'echo "    wasm32 - WebAssembly 32-bit"' > "$bin/clang"
+chmod +x "$bin/clang"
+. tools/enter.sh >/dev/null
+test "${CC_wasm32_unknown_unknown:-}" = "$bin/clang"
+'@
+        $file = Join-Path $dir 'check.sh'
+        [IO.File]::WriteAllText($file, $script.Replace("`r", ""))
+        & $bash $file.Replace('\', '/')
+        Assert ($LASTEXITCODE -eq 0) 'LLVM was lost when the NDK path contained a space'
+    } finally {
+        $full = (Resolve-Path -LiteralPath $dir).Path
+        if ($full -eq [IO.Path]::GetFullPath((Join-Path $scratch $name))) {
+            Remove-Item -LiteralPath $full -Recurse -Force
+        }
     }
 }
 $cases.sh_works_on_linux = {
