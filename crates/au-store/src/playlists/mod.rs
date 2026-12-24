@@ -10,6 +10,7 @@ use au_contracts::ids::{PlaylistId, SourceId, TrackId, UnixMs};
 use au_contracts::model::{PlaylistKind, SyncState};
 use rusqlite::Connection;
 
+pub(crate) use self::meta::load_playlists;
 use crate::db::Db;
 
 /// A new playlist to store.

@@ -13,7 +13,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, params_from_iter};
 
 use super::artists::ARTIST_VISIBLE;
-use super::filter::{track_filter, track_order};
+use super::filter::{ALBUM_VISIBLE, track_filter, track_order};
 use super::renew::audio_format;
 use super::{LibraryCounts, LibraryRepo, marks, not_found};
 
@@ -260,7 +260,7 @@ fn load_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Track>) -
 }
 
 /// Loads tracks in the order of `ids`; ids that are gone are left out.
-pub(super) fn load_tracks(conn: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<Track>> {
+pub(crate) fn load_tracks(conn: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<Track>> {
     let mut loaded = HashMap::new();
     for chunk in ids.chunks(500) {
         load_chunk(conn, chunk, &mut loaded)?;
@@ -374,12 +374,10 @@ impl LibraryRepo {
                 let sql = format!(
                     "SELECT \
                        (SELECT count(*) FROM tracks WHERE hidden = 0), \
-                       (SELECT count(*) FROM albums a WHERE EXISTS(SELECT 1 FROM track_versions v \
-                         JOIN sources s ON s.id = v.source_id AND s.enabled \
-                         JOIN tracks t ON t.id = v.track_id AND t.hidden = 0 WHERE v.album_id = a.id)), \
+                       (SELECT count(*) FROM albums a WHERE {ALBUM_VISIBLE}), \
                        (SELECT count(*) FROM artists a WHERE {ARTIST_VISIBLE}), \
                        (SELECT ifnull(sum(duration_ms), 0) FROM tracks WHERE hidden = 0), \
-                       (SELECT count(*) FROM tracks t JOIN analysis an ON an.track_id = t.id WHERE t.hidden = 0)"
+                       (SELECT count(*) FROM tracks t JOIN analysis an ON an.track_id = t.id WHERE +t.hidden = 0)"
                 );
                 let row = conn.prepare_cached(&sql)?.query_row([], |row| {
                     Ok((
