@@ -175,9 +175,9 @@ impl Analyzer {
         let mut max_mag = 0.0_f32;
         for (raw, band) in self.raw_bars.iter_mut().zip(&self.bands) {
             let spectrum = if band.bass { &self.mag_bass } else { &self.mag_main };
-            let peak = spectrum.get(band.start..band.end).map_or(0.0, |bins| {
-                bins.iter().fold(0.0_f32, |peak, &value| peak.max(value))
-            });
+            let peak = spectrum
+                .get(band.start..band.end)
+                .map_or(0.0, |bins| bins.iter().fold(0.0_f32, |peak, &value| peak.max(value)));
             *raw = peak;
             if peak > max_mag {
                 max_mag = peak;
@@ -189,11 +189,7 @@ impl Analyzer {
         if max_mag > self.bar_ref {
             self.bar_ref = max_mag;
         }
-        let attack = if dt > 0.0 {
-            1.0 - (-dt / ATTACK_TAU).exp()
-        } else {
-            0.0
-        };
+        let attack = if dt > 0.0 { 1.0 - (-dt / ATTACK_TAU).exp() } else { 0.0 };
         let fall_step = dt / FALL_TIME;
         for (value, &raw) in self.frame.bars.iter_mut().zip(&self.raw_bars) {
             let target = if self.bar_ref > 0.0 {
@@ -223,15 +219,8 @@ impl Analyzer {
         let low_sum = self
             .mag_bass
             .get(self.low_band.0..self.low_band.1)
-            .map_or(0.0, |bins| {
-                bins.iter().map(|&value| value * value).sum::<f32>()
-            });
-        let total_sum: f32 = self
-            .mag_bass
-            .iter()
-            .skip(1)
-            .map(|&value| value * value)
-            .sum();
+            .map_or(0.0, |bins| bins.iter().map(|&value| value * value).sum::<f32>());
+        let total_sum: f32 = self.mag_bass.iter().skip(1).map(|&value| value * value).sum();
         let low_target = if total_sum > 0.0 {
             (low_sum / total_sum).clamp(0.0, 1.0).sqrt()
         } else {

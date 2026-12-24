@@ -17,9 +17,7 @@ pub(super) struct WindowStats {
 
 pub(super) fn hann(len: usize) -> Vec<f32> {
     let step = std::f32::consts::TAU / len as f32;
-    (0..len)
-        .map(|index| 0.5 - 0.5 * (step * index as f32).cos())
-        .collect()
+    (0..len).map(|index| 0.5 - 0.5 * (step * index as f32).cos()).collect()
 }
 
 pub(super) fn plan_bands(sample_rate: u32, bars: usize) -> (Vec<BarBand>, (usize, usize)) {
@@ -72,13 +70,7 @@ fn make_band(sample_rate: f32, center_hz: f32, low_hz: f32, high_hz: f32) -> Bar
     }
 }
 
-pub(super) fn fill_window(
-    ring: &[f32],
-    write: usize,
-    filled: usize,
-    window: &[f32],
-    out: &mut [f32],
-) -> WindowStats {
+pub(super) fn fill_window(ring: &[f32], write: usize, filled: usize, window: &[f32], out: &mut [f32]) -> WindowStats {
     let len = out.len();
     let have = filled.min(len);
     let missing = len - have;

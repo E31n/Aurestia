@@ -200,10 +200,7 @@ fn tone_lights_the_right_bar() {
         );
         for (index, &value) in last.bars.iter().enumerate() {
             if index != actual {
-                assert!(
-                    value < 0.8,
-                    "tone at {frequency} Hz leaked into bar {index} at {value}"
-                );
+                assert!(value < 0.8, "tone at {frequency} Hz leaked into bar {index} at {value}");
             }
         }
         assert!(last.level > 0.9, "tone at {frequency} Hz had level {}", last.level);
@@ -247,10 +244,7 @@ fn rises_fast_falls_slow() {
             Some(time) => time,
             None => panic!("at {fps} fps the bar never fell after the tone stopped"),
         };
-        assert!(
-            (0.4..=0.7).contains(&fall),
-            "at {fps} fps the bar fell in {fall} s"
-        );
+        assert!((0.4..=0.7).contains(&fall), "at {fps} fps the bar fell in {fall} s");
         fall_times.push(fall);
     }
     assert!(
@@ -326,10 +320,7 @@ fn click_track_gives_beats() {
         let mut analyzer = Analyzer::new(RATE, BARS);
         let frames = render(&mut analyzer, &track, fps);
         let hits = count_hits(&frames);
-        assert_eq!(
-            hits, 8,
-            "120 BPM click track gave {hits} hits in 4 s at {fps} fps"
-        );
+        assert_eq!(hits, 8, "120 BPM click track gave {hits} hits in 4 s at {fps} fps");
     }
 
     let mut silent = Analyzer::new(RATE, BARS);
