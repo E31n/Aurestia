@@ -75,7 +75,7 @@ serde_json = "1.0.157"
 serde_path_to_error = "0.1.20"
 sha2 = "0.11.3"
 souvlaki = { version = "0.9.3", default-features = false, features = ["use_zbus"] }
-sqlite-wasm-rs = "0.7.1"
+sqlite-wasm-rs = { version = "0.7.1", features = ["wasm-bindgen"] }
 sqlite-wasm-vfs = { version = "0.3.1", features = ["sahpool"] }
 starship-battery = "0.12.0"
 symphonia = { version = "0.6.1", features = ["aac", "aiff", "alac", "flac", "isomp4", "mkv", "mp3", "ogg", "pcm", "vorbis", "wav"] }
