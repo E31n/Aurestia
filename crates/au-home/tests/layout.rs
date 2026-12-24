@@ -196,7 +196,8 @@ fn matches_golden() {
                 let delta = (actual[index] - expected[index]).abs();
                 assert!(
                     delta <= golden.tolerance_px,
-                    "{} at {w}x{h}: {actual:?} differs from {expected:?} in slot {index}"
+                    "{} at {w}x{h}: {actual:?} differs from {expected:?} in slot {index}",
+                    placed.id
                 );
             }
         }
@@ -231,7 +232,8 @@ fn always_inside() {
         let kind = orientation(win_w, win_h);
         let mut layouts = vec![layout_for(&doc, kind).clone()];
         for _ in 0..6 {
-            layouts.push(random_layout(&mut rng, kind, 1 + rng.below(20)));
+            let count = 1 + rng.below(20);
+            layouts.push(random_layout(&mut rng, kind, count));
         }
         for layout in &layouts {
             let solved = solve(layout, kind, win_w, win_h);
@@ -286,7 +288,8 @@ fn blocks_keep_their_distances() {
         let kind = orientation(win_w, win_h);
         let mut layouts = vec![layout_for(&doc, kind).clone()];
         for _ in 0..4 {
-            layouts.push(random_layout(&mut rng, kind, 2 + rng.below(16)));
+            let count = 2 + rng.below(16);
+            layouts.push(random_layout(&mut rng, kind, count));
         }
         for layout in &layouts {
             let solved = solve(layout, kind, win_w, win_h);
@@ -524,7 +527,8 @@ fn to_canvas_inverts_solve() {
         let kind = orientation(win_w, win_h);
         let mut layouts = vec![layout_for(&doc, kind).clone()];
         for _ in 0..4 {
-            layouts.push(random_layout(&mut rng, kind, 2 + rng.below(16)));
+            let count = 2 + rng.below(16);
+            layouts.push(random_layout(&mut rng, kind, count));
         }
         for layout in &layouts {
             let solved = solve(layout, kind, win_w, win_h);
@@ -602,7 +606,8 @@ fn resizing_is_steady() {
         let kind = orientation(win_w, win_h);
         let mut layouts = vec![layout_for(&doc, kind).clone()];
         for _ in 0..3 {
-            layouts.push(random_layout(&mut rng, kind, 2 + rng.below(14)));
+            let count = 2 + rng.below(14);
+            layouts.push(random_layout(&mut rng, kind, count));
         }
         for layout in &layouts {
             let base = solve(layout, kind, win_w, win_h);
