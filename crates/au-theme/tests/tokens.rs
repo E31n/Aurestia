@@ -85,8 +85,8 @@ fn cover(seed: u64, size: u32) -> Vec<u8> {
     } else {
         (rng.range(0.10, 0.26), rng.range(0.26, 0.48))
     };
-    let background0 = hsv(base_hue, rng.range(0.18, 0.34), top);
-    let background1 = hsv(alt_hue, rng.range(0.20, 0.36), bottom);
+    let background0 = hsv(base_hue, rng.range(0.14, 0.28), top);
+    let background1 = hsv(alt_hue, rng.range(0.16, 0.30), bottom);
     let accent = hsv(accent_hue, rng.range(0.82, 0.98), rng.range(0.72, 0.98));
     let shade = hsv(accent_hue + 30.0, rng.range(0.40, 0.62), rng.range(0.18, 0.38));
     let center_x = rng.range(0.30, 0.70);
