@@ -71,9 +71,7 @@ pub fn parse_lrc(body: &str) -> LyricsDoc {
         let pairs = iter
             .peek()
             .is_some_and(|next| next.start_ms == line.start_ms && scripts_differ(&line.text, &next.text));
-        if pairs
-            && let Some(next) = iter.next()
-        {
+        if pairs && let Some(next) = iter.next() {
             if line.words.is_empty() && !next.words.is_empty() {
                 let translation = line.text;
                 let translation_end = line.explicit_end_ms;

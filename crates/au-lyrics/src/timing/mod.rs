@@ -42,9 +42,7 @@ impl Timing {
                 word_progress: 0.0,
             };
         }
-        let word_pos = line
-            .words
-            .partition_point(|word| i64::from(word.start_ms) <= threshold);
+        let word_pos = line.words.partition_point(|word| i64::from(word.start_ms) <= threshold);
         if word_pos == 0 {
             return Cursor {
                 line: Some(line_field),
@@ -80,9 +78,7 @@ impl Timing {
         if self.doc.sync == SyncLevel::Word
             && let Some(line) = line_pos.checked_sub(1).and_then(|index| lines.get(index))
         {
-            let word_pos = line
-                .words
-                .partition_point(|word| i64::from(word.start_ms) <= threshold);
+            let word_pos = line.words.partition_point(|word| i64::from(word.start_ms) <= threshold);
             if let Some(word) = line.words.get(word_pos) {
                 let word_at = i64::from(word.start_ms);
                 next = Some(match next {

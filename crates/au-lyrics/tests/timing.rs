@@ -13,35 +13,31 @@ fn cursor_order(left: &Cursor, right: &Cursor) -> Ordering {
 }
 
 fn line_strategy() -> impl Strategy<Value = LyricLine> {
-    (
-        0u32..60_000,
-        prop::collection::vec((0u32..4_000, 0u32..1_000), 0..5),
-    )
-        .prop_map(|(start_ms, mut raw_words)| {
-            raw_words.sort_by_key(|&(offset, _)| offset);
-            let words = raw_words
-                .into_iter()
-                .map(|(offset, duration)| {
-                    let start = start_ms.saturating_add(offset);
-                    LyricWord {
-                        start_ms: start,
-                        end_ms: start.saturating_add(duration),
-                        from: 0,
-                        to: 0,
-                    }
-                })
-                .collect();
-            LyricLine {
-                start_ms,
-                end_ms: start_ms,
-                text: String::new(),
-                words,
-                voice: Voice::Main,
-                ruby: Vec::new(),
-                romanized: None,
-                translation: None,
-            }
-        })
+    (0u32..60_000, prop::collection::vec((0u32..4_000, 0u32..1_000), 0..5)).prop_map(|(start_ms, mut raw_words)| {
+        raw_words.sort_by_key(|&(offset, _)| offset);
+        let words = raw_words
+            .into_iter()
+            .map(|(offset, duration)| {
+                let start = start_ms.saturating_add(offset);
+                LyricWord {
+                    start_ms: start,
+                    end_ms: start.saturating_add(duration),
+                    from: 0,
+                    to: 0,
+                }
+            })
+            .collect();
+        LyricLine {
+            start_ms,
+            end_ms: start_ms,
+            text: String::new(),
+            words,
+            voice: Voice::Main,
+            ruby: Vec::new(),
+            romanized: None,
+            translation: None,
+        }
+    })
 }
 
 fn doc_strategy() -> impl Strategy<Value = LyricsDoc> {
