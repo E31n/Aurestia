@@ -30,7 +30,7 @@ View for `Downloads`, and `version_sheet(track)` for menus.
 ## Tests first
 
 - `space_adds_up`: downloads, cache and free space.
-- `failed_items_say_why` and can be retried.
+- `failed_items_say_why` and can be retried. Stopping or deleting one names its version.
 - `pick_version` and `split_version` send the right intents; the current one is marked.
 
 ## Build

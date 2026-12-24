@@ -6,7 +6,7 @@ size = "M"
 role = "developer"
 review = "deep"
 gate = "none"
-depends = ["AND-03", "HOM-01", "DSN-01"]
+depends = ["AND-03", "HOM-01", "HOM-19", "DSN-01"]
 resources = ["android/home-stage/", "crates/au-ffi/src/home/"]
 requirements = ["R-HOM-01", "R-HOM-02", "R-HOM-07"]
 +++
@@ -29,6 +29,8 @@ requirements = ["R-HOM-01", "R-HOM-02", "R-HOM-07"]
 - `gyro_moves_only_scene_and_hero`, is smoothed, and rests at the angle the phone is held.
 - `portrait_and_landscape_switch_layouts`, also on foldables and tablets.
 - `never_blank` for every `ArtState`.
+- `living_art_answers`: a GIF loops and reacts by the rules of `au_home::react`; spots hit after scaling and flipping.
+- `units_inside_a_tile` are at least 8 dp, press areas 48 dp where there is room, never over a neighbour.
 - `talkback_reads_tiles_in_order`.
 
 ## Build

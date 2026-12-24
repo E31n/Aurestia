@@ -24,11 +24,12 @@ requirements = ["R-OS-03", "R-PLY-01", "R-PLY-02", "R-VIS-01"]
 ## Tests first
 
 With Media3's test utilities:
-- `contract_suite`: the behaviour tests of AUD-03 that apply (tokens, preload, `Advanced`, loop, seek), run against ExoPlayer.
+- `contract_suite`: the behaviour tests of AUD-03 that apply (tokens, preload, `Advanced`, loop, seek, `heard_ms` within 100 ms), run against ExoPlayer.
 - `gapless_two_files`.
 - `focus_and_noisy`: a call pauses and resumes; unplugging pauses; a notification lowers the volume.
 - `session_buttons_become_intents`, including like as a custom button.
 - `service_stops_itself` 10 minutes after pausing, and comes back from the notification.
+- `short_sounds` over the music, without taking the audio focus.
 - `tap_delivers_samples` through an audio processor while the visualiser is visible, and costs nothing otherwise.
 
 ## Build

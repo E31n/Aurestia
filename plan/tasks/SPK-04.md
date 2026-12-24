@@ -26,6 +26,7 @@ requirements = ["R-PLY-01"]
 
 ## Build
 
+- `spikes/SPK-04/fixtures.sh` makes the test files with `ffmpeg`; FND-04 takes it over. `ffmpeg` writes no `iTunSMPB`: the script adds the tag itself.
 - Symphonia 0.6 has a new API; note the calls for probing, seeking and trimming.
 - AAC: read `iTunSMPB` and trim by hand. Record what happens without the tag.
 - Try both stretchers on WASM as well: `signalsmith-stretch` is C++, `timestretch` is Rust.

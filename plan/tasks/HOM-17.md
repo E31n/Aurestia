@@ -36,6 +36,7 @@ View for `WidgetBuilder`: block tree, live preview, fields of the selected block
 - `drag_blocks` in the tree and in the preview; `undo_redo`; `copy_paste_blocks`.
 - `make_it_a_setting` turns a fixed value into a setting of the widget.
 - `versions_by_size` with the size slider.
+- `emblem_editor`: take one of the built-in emblems or build one from ready shapes, with colour token and motion per layer.
 - `problem_is_shown_at_its_block`; a broken widget can still be saved as a draft.
 - `code_tab_and_tree_stay_in_step`, also with invalid JSON.
 - `keyboard_only`.

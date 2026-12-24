@@ -25,7 +25,7 @@ requirements = ["R-HOM-01", "R-HOM-07", "R-Q-03"]
 
 ## Tests first
 
-- `compose_home`: start with a preset, play, edit, give a tile another action, build a widget, add a script widget, export, import on a fresh profile, compare.
+- `compose_home`: start with a preset, play, edit, give a tile another action and the character a reaction with a GIF, build a widget, add a script widget, export, import on a fresh profile, compare. The imported lobby does only what was confirmed.
 - Playwright: the same tour in Chrome.
 - The perf harness passes for the lobby, memory and start rows.
 

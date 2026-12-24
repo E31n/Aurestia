@@ -31,7 +31,7 @@ requirements = ["R-LYR-01", "R-LYR-02", "R-LYR-05", "R-UI-01"]
 - `late_answer_is_dropped`: results for a song that is no longer playing never appear.
 - `readings_only_when_shown`.
 - `offset_is_remembered_per_song`.
-- `search_and_own_text`: results appear in `choices`; pasted text shows at once and survives a restart.
+- `search_and_own_text`: results appear in `choices`; `Select` takes the one with that key, also when more arrived meanwhile; pasted text shows at once and survives a restart.
 - `theme_changes_once_per_album`: songs of one album do not flicker the theme.
 - `system_mode_follows_the_system`.
 

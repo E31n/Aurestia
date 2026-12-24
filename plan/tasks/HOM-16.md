@@ -6,7 +6,7 @@ size = "M"
 role = "developer"
 review = "standard"
 gate = "none"
-depends = ["HOM-03", "HOM-11", "HOM-18"]
+depends = ["HOM-03", "HOM-11", "HOM-18", "HOM-19"]
 resources = [
   "ui/au-ui-home/src/customise/",
   "ui/au-ui-home/i18n/en/customise.ftl",
@@ -32,9 +32,10 @@ View for `Customise` with Scene, Hero, Skin, Tiles, Widgets, Presets, and a sett
 - `paste_works_anywhere_on_the_sheet` with `Ctrl+V`, and by dropping a file or link.
 - `position_by_dragging` changes focal point and zoom live.
 - `skin_cards_are_live`, and `adjust_makes_an_own_skin`: fonts, corners, borders, shadow, colours; the built-in one stays as it was.
+- `reactions`: add one, choose the trigger, draw the spot on the picture, pick a clip by link or file, gesture, text, sound and action, try it, undo, delete.
 - `credit_link_opens_the_page`.
 - `presets`: save, rename, duplicate, delete, export, import, reset.
-- `pack_import_review`: shows hosts and permissions; nothing is applied before "Add".
+- `pack_import_review`: shows hosts, permissions and what a touch does; nothing is applied before "Add".
 - `widget_permissions` can be changed later.
 - `zerochan_name_hint` appears the first time a Zerochan link is used, and explains why.
 

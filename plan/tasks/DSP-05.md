@@ -19,13 +19,14 @@ requirements = ["R-PLY-06", "R-PLY-05"]
 
 ## Interfaces
 
-`SilenceGate` (replaces the stub) and `find_silence(samples, rate) -> (head_ms, tail_ms)`.
+`SilenceGate` (replaces the stub, implements `LengthNode`: it takes 10 s and gives half a second) and `find_silence(samples, rate) -> (head_ms, tail_ms)`.
 
 ## Tests first
 
 - `long_silence_shrinks`: 10 s becomes 0.5 s; a 400 ms pause stays.
 - `quiet_music_is_not_silence`: a fade at -50 dBFS stays.
 - `position_and_lyrics_stay_right` after a jump.
+- `one_call_passes_or_skips`, never both. `short_pause_at_the_end_is_kept`: `finish` gives it back.
 - `trim_markers_win`: playback starts and ends exactly there, and still joins gaplessly.
 - `gapless_albums_are_left_alone`.
 

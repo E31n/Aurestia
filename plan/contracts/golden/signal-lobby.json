@@ -2,8 +2,13 @@
   "schema": 1,
   "id": "signal-lobby",
   "name": "Signal Lobby",
-  "scene": {"art": {"kind": "builtin", "id": "dawn-relay"}, "fit": "cover", "focal": [0.42, 0.4], "scale": 1.0, "dim": 0.12, "blur": 0, "parallax": 0.02, "effects": []},
-  "hero": {"art": {"kind": "builtin", "id": "muse-01"}, "anchor": [0.46, 1.0], "height": 1.04, "flip": false, "parallax": 0.05, "idle": "breathe"},
+  "scene": {"art": {"kind": "builtin", "id": "dawn-relay"}, "fit": "cover", "focal": [0.42, 0.4], "scale": 1.0, "dim": 0.12, "blur": 0, "parallax": 0.02, "effects": [{"effect": "strings", "amount": 1.0}, {"effect": "dust", "amount": 0.6}]},
+  "hero": {"art": {"kind": "builtin", "id": "muse-01"}, "anchor": [0.46, 1.0], "height": 1.04, "flip": false, "parallax": 0.05, "idle": "breathe",
+    "reactions": [
+      {"when": "tap", "gesture": "hop", "say": "One more song?"},
+      {"when": "like", "gesture": "notes"},
+      {"when": "double", "spot": [0.35, 0.05, 0.3, 0.2], "action": { "name": "track.like" }}
+    ]},
   "skin": {"id": "aurestia.signal", "accent": "auto"},
   "motion": {"pointer": 1.0, "gyro": 1.0, "beat": 0.3},
   "layouts": {
@@ -28,7 +33,7 @@
     "portrait": {
       "tiles": [
         {"id": "actions", "widget": "hud-actions", "rect": [2, 3, 86, 11], "style": {"variant": "bare"}},
-        {"id": "np", "widget": "now-playing", "rect": [2, 78, 86, 24], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+        {"id": "np", "widget": "now-playing", "rect": [2, 72, 86, 30], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
         {"id": "queues", "widget": "queues", "rect": [2, 104, 42, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
         {"id": "library", "widget": "library", "rect": [46, 104, 42, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}},
         {"id": "mixes", "widget": "mixes", "rect": [2, 121, 30, 15], "style": {"variant": "accent"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},

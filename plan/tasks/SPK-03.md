@@ -22,6 +22,7 @@ requirements = ["R-HOM-06"]
 Each engine runs the same scripts on Windows, and in the browser if it builds for `wasm32-unknown-unknown`:
 - `while(true){}` and unbounded recursion stop within 50 ms and leave the host working.
 - A memory bomb (`a=[]; for(;;) a.push(new Array(1e6))`) stops below 64 MiB of extra process memory.
+- A script that makes the engine end the whole program (for Boa: an `AggregateError` whose `errors.length` is huge, boa#5657) must not take the app along. In the browser there is no second process to hide behind.
 - `eval`, `Function`, `import()`, `globalThis.constructor.constructor("…")()` cannot reach anything.
 - The "Next up" sample from the contract renders in under 2 ms after warm-up.
 

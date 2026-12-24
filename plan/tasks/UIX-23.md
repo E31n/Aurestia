@@ -27,7 +27,7 @@ requirements = ["R-VIS-01"]
 
 ## Interfaces
 
-- In the kit, because the lobby draws them too: styles Bars, Mirror, Ring, Wave, Dots, ASCII, Spectrogram as `trait Style`, and `spectrum(style, bars, sensitivity, colors) -> AnyElement`.
+- In the kit, because the lobby draws them too: styles Bars, Mirror, Ring, Burst (segments around a cover), Wave, Strings (five, one per band), Dots, ASCII, Spectrogram as `trait Style`, and `spectrum(style, bars, sensitivity, colors) -> AnyElement`.
 - In the player: view for `Visualizer`, also fullscreen.
 
 ## Tests first

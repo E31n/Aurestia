@@ -19,14 +19,14 @@ requirements = ["R-HOM-03", "R-HOM-05", "R-HOM-01"]
 
 ## Interfaces
 
-`builtin_presets() -> Vec<HomeDoc>` and `builtin_art(id) -> ArtAsset`: 6 scenes and 4 transparent heroes, original.
+`builtin_presets() -> Vec<HomeDoc>` and `builtin_art(id) -> ArtAsset`: the scene `dawn-relay` and the character `muse-01` from the mockup of DSN-01, nothing else (ADR-34).
 
 ## Tests first
 
 - `presets_are_valid_without_fixes`, in both orientations.
 - `every_link_has_fallback_and_page`.
 - `art_is_licensed`: each file has an entry in `assets/art/SOURCES.md` with author and licence.
-- `art_is_small`: all built-in art together under 6 MB.
+- `art_is_small`: both pictures together under 1 MB.
 
 ## Build
 
@@ -34,7 +34,8 @@ requirements = ["R-HOM-03", "R-HOM-05", "R-HOM-01"]
 - They differ in layout and in what their tiles show and do, not only in colour. Together they use every built-in widget of HOM-12 and HOM-13 except `greeting`, so people see what is possible. None shows lyrics (ADR-26).
 - Links to official or fan art as the owner wants (`lobby.md`, Default art). A person checks each link: right character, safe for work, right page.
 - Links live only in `assets/presets/*.json`, so they can be swapped without touching code.
-- Fallback art: original, generated scenes (gradients, silhouettes, light) are fine. Nothing traced from games.
+- Draw no new art. The owner replaces the backup later: two files in `assets/art/`, no code.
+- At least two presets show living art with reactions that work with the backup character: a hop and a line of text when touched, notes when a song is liked.
 
 ## Verify
 

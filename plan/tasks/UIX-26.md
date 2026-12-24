@@ -6,8 +6,9 @@ size = "M"
 role = "developer"
 review = "deep"
 gate = "none"
-depends = ["HOM-11", "UIX-20", "ENG-07"]
+depends = ["HOM-19", "UIX-20", "ENG-07"]
 resources = [
+  "ui/au-ui-kit/src/clip/",
   "ui/au-ui-kit/src/video/",
   "ui/au-ui-kit/tests/video.rs",
   "ui/au-ui-home/src/scene/",
@@ -26,7 +27,7 @@ requirements = ["R-CNV-01"]
 
 ## Interfaces
 
-`Loop::open(path) -> Loop` with `frame(now) -> Arc<RenderImage>`, used by the lobby scene and the Poster layout; `Query::Canvas` answered.
+`Clip::open` (HOM-19) also takes MP4 and WebM, for living art, the lobby scene and the Poster layout; `Query::Canvas` answered.
 
 ## Tests first
 
