@@ -1,9 +1,56 @@
 //! What all screens share: colours, controls, covers, lists, motion, strings.
+//!
+//! How to write a screen with it: `ui/README.md`.
+
+// The long list of colours in `theme.rs` needs more than the usual 128.
+#![recursion_limit = "256"]
 
 pub mod clip;
+pub mod controls;
 pub mod cover;
+mod follow;
 pub mod grid;
+pub mod motion;
+mod nav;
+mod picture;
+mod playhead;
+mod registry;
+pub mod strings;
 pub mod sung_line;
+#[cfg(all(feature = "testing", not(target_family = "wasm")))]
+pub mod testing;
+mod theme;
 pub mod track_list;
 pub mod video;
 pub mod visualizer;
+
+use std::borrow::Cow;
+
+use gpui_kit::App;
+
+pub use self::follow::follow;
+pub use self::nav::{History, LONGEST, Nav, home};
+pub use self::picture::picture;
+pub use self::playhead::Playhead;
+pub use self::registry::{Command, Control, Refused, Registry, SettingRow, SettingsPage, UiCx, ViewFactory};
+pub use self::theme::{BLEND, FONT, Tokens, colour, set_theme};
+
+/// Once, before the first window: controls, fonts and the first colours.
+pub fn init(cx: &mut App) {
+    gpui_kit::init(cx);
+    let font = Cow::Borrowed(include_bytes!("../fonts/InterVariable.ttf").as_slice());
+    if let Err(error) = cx.text_system().add_fonts(vec![font]) {
+        tracing::error!(%error, "the font of the app cannot be used");
+    }
+    theme::init(cx);
+}
+
+pub fn register(reg: &mut Registry) {
+    clip::register(reg);
+    cover::register(reg);
+    grid::register(reg);
+    sung_line::register(reg);
+    track_list::register(reg);
+    video::register(reg);
+    visualizer::register(reg);
+}

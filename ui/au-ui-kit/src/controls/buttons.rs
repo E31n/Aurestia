@@ -1,0 +1,116 @@
+use std::rc::Rc;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::{Icon, Sizable, Size};
+use gpui_kit::{App, ClickEvent, ElementId, IntoElement, RenderOnce, SharedString, Styled, Window, px};
+
+use crate::theme::Tokens;
+
+type OnPress = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+/// An icon that is only known by its name, like the ones in a layout: `heart`, `skip-forward`. All of Lucide is there.
+pub fn icon(name: &str) -> Icon {
+    Icon::empty().path(format!("icons/{name}.svg"))
+}
+
+/// Only an icon. `label` is what it does: a screen reader says it, and it appears when the mouse rests there.
+pub fn icon_button(id: impl Into<ElementId>, icon: IconName, label: impl Into<SharedString>) -> Button {
+    let label = label.into();
+    Button::new(id)
+        .ghost()
+        .with_size(Size::Size(px(32.0)))
+        .icon(Icon::new(icon).with_size(Size::Size(px(18.0))))
+        .accessibility_label(label.clone())
+        .tooltip(label)
+}
+
+/// With words. `.primary()` is for the one thing this place is about.
+pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Button {
+    Button::new(id).label(label)
+}
+
+/// An [`icon_button`] that is on or off, like "like" or "shuffle". On, it has the accent colour.
+#[derive(IntoElement)]
+pub struct IconToggle {
+    id: ElementId,
+    icon: IconName,
+    label: SharedString,
+    on: bool,
+    press: Option<OnPress>,
+}
+
+/// `label` names what is on or off. It stays the same: that it is on is read out separately.
+pub fn icon_toggle(id: impl Into<ElementId>, icon: IconName, label: impl Into<SharedString>, on: bool) -> IconToggle {
+    IconToggle {
+        id: id.into(),
+        icon,
+        label: label.into(),
+        on,
+        press: None,
+    }
+}
+
+impl IconToggle {
+    pub fn on_click(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.press = Some(Rc::new(press));
+        self
+    }
+}
+
+impl RenderOnce for IconToggle {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let mut button = icon_button(self.id, self.icon, self.label).toggled(self.on);
+        if self.on {
+            button = button.text_color(Tokens::get(cx).accent);
+        }
+        if let Some(press) = self.press {
+            button = button.on_click(move |event, window, cx| press(event, window, cx));
+        }
+        button
+    }
+}
+
+/// A small round button with words that is on or off, like a filter or a genre.
+#[derive(IntoElement)]
+pub struct Chip {
+    id: ElementId,
+    label: SharedString,
+    on: bool,
+    press: Option<OnPress>,
+}
+
+pub fn chip(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Chip {
+    Chip {
+        id: id.into(),
+        label: label.into(),
+        on,
+        press: None,
+    }
+}
+
+impl Chip {
+    pub fn on_click(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.press = Some(Rc::new(press));
+        self
+    }
+}
+
+impl RenderOnce for Chip {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let tokens = Tokens::get(cx);
+        let mut button = Button::new(self.id)
+            .label(self.label)
+            .small()
+            .outline()
+            .rounded(px(999.0))
+            .toggled(self.on);
+        if self.on {
+            button = button.bg(tokens.accent_soft).border_color(tokens.accent);
+        }
+        if let Some(press) = self.press {
+            button = button.on_click(move |event, window, cx| press(event, window, cx));
+        }
+        button
+    }
+}
