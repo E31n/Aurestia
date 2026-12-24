@@ -1284,6 +1284,7 @@ dependencies = [
  "au-testkit",
  "au-ui-kit",
  "gpui-kit",
+ "image",
  "serde",
  "serde_json",
  "tokio",
