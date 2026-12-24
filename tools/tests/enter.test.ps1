@@ -47,31 +47,39 @@ $cases.half_prepared_shell_is_completed = {
     $env:INCLUDE = $env:LIB = 'D:\left\over'      # some programs leave these behind without the rest of Visual Studio
     & ./tools/enter.ps1 | Out-Null
     Assert ((Get-Command link.exe).Source -match '\\VC\\Tools\\MSVC\\' -and $env:LIB -match '\\um\\x64') "LIB is $env:LIB"
+    $env:LIB = ($env:LIB.Split(';') | Where-Object { $_ -notmatch '\\um\\x64' }) -join ';'
+    & ./tools/enter.ps1 | Out-Null
+    Assert ($env:LIB -match '\\um\\x64') "the Windows libraries are still missing: $env:LIB"
 }
 $cases.failed_installs_stop = {
     & ./tools/enter.ps1 | Out-Null
     $fake = Join-Path $env:CARGO_TARGET_DIR "enter-fake-$PID"
-    New-Item -ItemType Directory -Force $fake | Out-Null
+    $others = Join-Path $env:CARGO_TARGET_DIR "helper-build-other$PID"
+    New-Item -ItemType Directory -Force $fake, $others | Out-Null
     try {
         $env:PATH = "$fake;$env:PATH"
-        Set-Content "$fake/cargo.cmd" "@if `"%2`"==`"--list`" exit /b 0`r`n@exit /b 7"
+        # A beta is not the version we asked for.
+        Set-Content "$fake/cargo.cmd" "@if `"%2`"==`"--list`" (echo trunk v0.22.3-beta.1:& exit /b 0)`r`n@exit /b 7"
         foreach ($code in 3, 0) {
             Set-Content "$fake/rustup.cmd" "@exit /b $code"
             $message = try { & ./tools/enter.ps1 -Tools | Out-Null; 'no error' } catch { "$_" }
             $expected = if ($code) { 'Rust toolchain failed with code 3' } else { 'trunk failed with code 7' }
             Assert ($message -match $expected) "expected '$expected', got '$message'"
+            Assert (Test-Path $others) 'the cleanup took files of another installation'
         }
-    } finally { Remove-Item -Recurse -Force $fake }
+    } finally { Remove-Item -Recurse -Force $fake, $others }
 }
 $cases.git_helpers_stay = {
     & ./tools/enter.ps1 | Out-Null
     Assert ([bool](Get-Command sh.exe -ErrorAction SilentlyContinue)) 'sh.exe is gone from PATH, git push needs it'
 }
 $cases.never_targets_c_drive = {
-    $env:AU_TARGET_DIR = "$env:SystemDrive/x"
-    $message = try { & ./tools/enter.ps1 | Out-Null; 'no error' } catch { "$_" }
-    Assert ($message -match [regex]::Escape("$env:SystemDrive\x")) "unclear message: $message"
-    Assert (!$env:CARGO_TARGET_DIR) "CARGO_TARGET_DIR is $env:CARGO_TARGET_DIR"
+    foreach ($way in "$env:SystemDrive/x", "\\?\$env:SystemDrive\x", "\\.\$($env:SystemDrive.ToLower())\x") {
+        $env:AU_TARGET_DIR = $way
+        $message = try { & ./tools/enter.ps1 | Out-Null; 'no error' } catch { "$_" }
+        Assert ($message -match [regex]::Escape("$env:SystemDrive\x")) "unclear message for ${way}: $message"
+        Assert (!$env:CARGO_TARGET_DIR) "CARGO_TARGET_DIR is $env:CARGO_TARGET_DIR"
+    }
     $ErrorActionPreference = 'Continue'
     $said = & (Get-Process -Id $PID).Path -NoProfile -Command '& ./tools/enter.ps1; "built anyway"' 2>&1
     Assert ("$said" -notmatch 'built anyway"?$') 'the next command still ran'
@@ -109,6 +117,10 @@ $cases.json_says_what_was_found = {
         if ($facts.$name) { Assert (Test-Path -LiteralPath $facts.$name) "$name points nowhere: $($facts.$name)" }
     }
     Assert ($facts.android -eq $env:ANDROID_HOME -and $facts.ndk -eq $env:ANDROID_NDK_HOME -and $facts.java -eq $env:JAVA_HOME) "facts and variables differ: $said"
+    # For another program it is JSON and nothing else, also when there is something to warn about.
+    $env:AU_MIN_FREE_GB = '1000000'
+    $said = & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File ./tools/enter.ps1 -Json
+    Assert (("$said" | ConvertFrom-Json).warnings[0] -match 'GB free') "said: $said"
 }
 $cases.wrong_settings_are_named = {
     $env:AU_VCVARS = 'D:\does\not\exist.bat'
@@ -120,6 +132,14 @@ $cases.wrong_settings_are_named = {
     $said = & ./tools/enter.ps1 3>&1 | Out-String
     Assert ($said -match 'ANDROID_HOME is' -and $said -match 'JAVA_HOME is') "said: $said"
     Assert ($env:LIB -and $env:ANDROID_HOME -notmatch 'not' -and $env:JAVA_HOME -notmatch 'not') "left: $env:ANDROID_HOME, $env:JAVA_HOME"
+}
+$cases.absent_drives_and_quotes_do_not_stop_it = {
+    $absent = [char[]](90..71) | Where-Object { !(Test-Path "${_}:\") } | Select-Object -First 1
+    $env:ANDROID_HOME = $env:ANDROID_SDK_ROOT = $env:GRADLE_USER_HOME = "${absent}:\sdk"
+    $env:ANDROID_NDK_HOME = "${absent}:\ndk"
+    $env:JAVA_HOME = '"C:\Program Files\Java"'
+    & ./tools/enter.ps1 3>&1 | Out-Null
+    Assert ($env:LIB -and $env:CARGO_TARGET_DIR -and "$env:ANDROID_HOME$env:ANDROID_NDK_HOME$env:JAVA_HOME" -notmatch "${absent}:|`"") "left: $env:ANDROID_HOME, $env:ANDROID_NDK_HOME, $env:JAVA_HOME"
 }
 $cases.warns_when_a_drive_is_nearly_full = {
     $env:AU_MIN_FREE_GB = '1000000'
@@ -145,11 +165,14 @@ $cases.sh_works_on_linux = {
     Assert ("$said" -match '/au-target,1,0$') "said: $said"
     $said = & $bash -c 'uname() { echo Linux; }; AU_TARGET_DIR=out-$$ JAVA_HOME=/nowhere; . tools/enter.sh 2>&1 >/dev/null; echo $CARGO_TARGET_DIR; rmdir out-$$'
     Assert ("$said" -match "JAVA_HOME is '/nowhere'.* /.+/out-\d+$") "own settings: $said"
-    $said = & $bash -c 'uname() { echo Linux; }; o=out-$$; mkdir -p $o/ndk/9.1.2 $o/ndk/28.0.1 $o/ndk/old; AU_TARGET_DIR=$o ANDROID_HOME=$PWD/$o ANDROID_NDK_HOME=/nowhere; . tools/enter.sh 2>&1 >/dev/null; echo $ANDROID_NDK_HOME; rm -r $o'
+    $said = & $bash -c 'uname() { echo Linux; }; o=out-$$; mkdir -p $o/platform-tools $o/ndk/9.1.2 $o/ndk/28.0.1 $o/ndk/99.0.0 $o/ndk/old; touch $o/ndk/9.1.2/source.properties $o/ndk/28.0.1/source.properties; AU_TARGET_DIR=$o ANDROID_HOME=$PWD/$o ANDROID_NDK_HOME=/nowhere; . tools/enter.sh 2>&1 >/dev/null; echo $ANDROID_NDK_HOME; rm -r $o'
     Assert ("$said" -match "ANDROID_NDK_HOME is '/nowhere'.* /.+/ndk/28\.0\.1$") "newest NDK: $said"
-    # Every folder pretends to be on a drive of its own with 3 GB free.
-    $said = & $bash -c 'uname() { echo Linux; }; df() { echo; echo disk 1 1 3145728 1% /mnt/${2##*/}; }; GRADLE_USER_HOME=$PWD/plan; . tools/enter.sh 2>&1 >/dev/null'
-    Assert ("$said" -match '3 GB free on /mnt/au-target' -and "$said" -match '3 GB free on /mnt/plan') "full drives: $said"
+    # Every folder pretends to be on a drive of its own with 3 GB free. One does not exist yet, so the folder above it counts.
+    $said = & $bash -c 'uname() { echo Linux; }; df() { echo; echo disk 1 1 3145728 1% /mnt/My ${2##*/}; }; GRADLE_USER_HOME=$PWD/plan/not/yet; . tools/enter.sh 2>&1 >/dev/null'
+    Assert ("$said" -match '3 GB free on /mnt/My au-target' -and "$said" -match '3 GB free on /mnt/My plan') "full drives: $said"
+    # Build scripts are often strict, and CDPATH makes cd talk.
+    $said = & $bash -c 'set -euo pipefail; uname() { echo Linux; }; unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME JAVA_HOME; export CDPATH=/ HOME=$PWD/plan CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}; . tools/enter.sh >/dev/null; echo $CARGO_TARGET_DIR done' 2>&1
+    Assert ("$said" -match '^/[^ ]+/au-target done$') "strict shell: $said"
     $said = & $bash -c '. tools/enter.sh 2>&1 || echo code $?'
     Assert ("$said" -match 'enter\.ps1.*code 1') "on Windows it said: $said"
 }

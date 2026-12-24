@@ -16,7 +16,7 @@ Run it in the process that builds. It changes only that process.
 |---|---|
 | `-Tools`, `--tools` | Installs the Rust toolchain of `rust-toolchain.toml` and the helper programs in the versions of [dependencies](../plan/dependencies.md). Do this once per machine, alone: two `rustup` at the same time break each other |
 | `-LowMemory`, `--low-memory` | One build job at a time |
-| `-Json` | Prints what it found, for scripts (Windows) |
+| `-Json` | For scripts (Windows): prints what it found, warnings included, as JSON and nothing else |
 
 What it sets:
 

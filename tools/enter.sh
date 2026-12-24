@@ -10,23 +10,36 @@
 
 _au_wanted="trunk@0.22.3 wasm-pack@0.15.2 cargo-deny@0.22.3 cargo-sweep@0.8.0 cargo-ndk@4.1.2"
 
-_au_missing() {
+# These functions also run in strict shells (set -euo pipefail), so no line may end in a failed test.
+_au_missing() { # wanted, but not installed in exactly this version
   local have tool
-  have="$(cargo install --list 2>/dev/null | sed -n 's/^\([a-z-]*\) v\([0-9.]*\).*/\1@\2/p')"
-  echo "$_au_wanted" | tr ' ' '\n' | while read -r tool; do echo "$have" | grep -qxF "$tool" || echo "$tool"; done
+  have="$(cargo install --list 2>/dev/null | sed -n 's/^\([a-z-]*\) v\([^ :]*\).*/ \1@\2 /p')" || have=''
+  for tool in $(echo "$_au_wanted"); do
+    case "$have" in *" $tool "*) ;; *) echo "$tool" ;; esac
+  done
 }
 
-_au_first() { # name and value of the user's setting, then defaults: the first folder that exists
-  local name="$1" dir
-  shift
-  [ -n "$1" ] && [ ! -d "$1" ] && echo "Warning: $name is '$1', which does not exist. Looking elsewhere." >&2
-  for dir in "$@"; do [ -d "$dir" ] && { echo "$dir"; return; }; done
+_au_find() { # name and value of a setting, a file its folder must have, then defaults: the first folder that fits
+  local name="$1" own="$2" probe="$3" dir
+  shift 3
+  if [ -n "$own" ] && [ ! -e "$own/$probe" ]; then echo "Warning: $name is '$own', but there is no $probe in it. Looking elsewhere." >&2; fi
+  for dir in "$own" "$@"; do
+    if [ -n "$dir" ] && [ -e "$dir/$probe" ]; then echo "$dir"; return 0; fi
+  done
+}
+
+_au_ndk() { # the newest complete NDK of the SDK
+  local dir
+  if [ -z "$ANDROID_HOME" ] || [ ! -d "$ANDROID_HOME/ndk" ]; then return 0; fi
+  ls "$ANDROID_HOME/ndk" | grep -E '^[0-9]+(\.[0-9]+)+$' | sort -t. -k1,1nr -k2,2nr -k3,3nr | while read -r dir; do
+    if [ -e "$ANDROID_HOME/ndk/$dir/source.properties" ]; then echo "$ANDROID_HOME/ndk/$dir"; break; fi
+  done || true
 }
 
 _au_set() { if [ -n "$2" ]; then export "$1=$2"; else unset "$1"; fi; }
 
 _au_enter() {
-  local jobs=4 tools='' arg common main dir free tool missing
+  local jobs=4 tools='' arg common main dir free tool missing build
   for arg in "$@"; do
     case "$arg" in
       --low-memory) jobs=1 ;;
@@ -39,30 +52,33 @@ _au_enter() {
   esac
   common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || { echo "enter.sh: run this inside the Aurestia checkout" >&2; return 1; }
   command -v cargo >/dev/null || { echo "enter.sh: cargo is not on PATH. Install Rust from https://rustup.rs" >&2; return 1; }
-  main="$(cd "$(dirname "$common")" && pwd)" || return 1
+  main="$(CDPATH='' cd "$(dirname "$common")" && pwd)" || return 1
 
   dir="${AU_TARGET_DIR:-$(dirname "$main")/au-target}"
   case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac
   export CARGO_TARGET_DIR="$dir"
   export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS="$jobs"
 
-  _au_set ANDROID_HOME "$(_au_first ANDROID_HOME "$ANDROID_HOME" "$ANDROID_SDK_ROOT" "$HOME/Android/Sdk" "$HOME/Library/Android/sdk")"
-  dir="$(ls "$ANDROID_HOME/ndk" 2>/dev/null | grep -E '^[0-9]+(\.[0-9]+)+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
-  _au_set ANDROID_NDK_HOME "$(_au_first ANDROID_NDK_HOME "$ANDROID_NDK_HOME" "${dir:+$ANDROID_HOME/ndk/$dir}")"
-  _au_set JAVA_HOME "$(_au_first JAVA_HOME "$JAVA_HOME" "/Applications/Android Studio.app/Contents/jbr/Contents/Home" /opt/android-studio/jbr "$HOME/android-studio/jbr")"
+  export ANDROID_HOME="$(_au_find ANDROID_HOME "${ANDROID_HOME:-}" platform-tools "${ANDROID_SDK_ROOT:-}" "$HOME/Android/Sdk" "$HOME/Library/Android/sdk")"
+  _au_set ANDROID_NDK_HOME "$(_au_find ANDROID_NDK_HOME "${ANDROID_NDK_HOME:-}" source.properties "$(_au_ndk)")"
+  _au_set ANDROID_HOME "$ANDROID_HOME"
+  _au_set JAVA_HOME "$(_au_find JAVA_HOME "${JAVA_HOME:-}" bin/java "/Applications/Android Studio.app/Contents/jbr/Contents/Home" /opt/android-studio/jbr "$HOME/android-studio/jbr")"
 
   if [ -n "$tools" ]; then
     rustup toolchain install || return 1 # what rust-toolchain.toml asks for
-    for tool in $(_au_missing); do cargo install --locked --target-dir "$CARGO_TARGET_DIR/helper-build" "$tool" || return 1; done
-    rm -rf "$CARGO_TARGET_DIR/helper-build"
+    build="$CARGO_TARGET_DIR/helper-build-$$" # its own folder: the clean-up must not touch another installation
+    for tool in $(_au_missing); do cargo install --locked --target-dir "$build" "$tool" || { rm -rf "$build"; return 1; }; done
+    rm -rf "$build"
   fi
 
   mkdir -p "$CARGO_TARGET_DIR" || return 1
   free="$(df -Pk "$CARGO_TARGET_DIR" | awk 'NR == 2 { print int($4 / 1048576) }')"
   for dir in "$CARGO_TARGET_DIR" "${CARGO_HOME:-$HOME/.cargo}" "${GRADLE_USER_HOME:-$HOME/.gradle}"; do
-    [ -d "$dir" ] && df -Pk "$dir"
-  done | awk -v limit="${AU_MIN_FREE_GB:-5}" '$4 ~ /^[0-9]+$/ && $4 < limit * 1048576 && !seen[$6]++ {
-    printf "Warning: only %d GB free on %s. CARGO_HOME and GRADLE_USER_HOME can move downloads to another drive.\n", $4 / 1048576, $6 }' >&2
+    while [ ! -d "$dir" ] && [ "$dir" != / ] && [ "$dir" != . ]; do dir="$(dirname "$dir")"; done # not there yet: the folder above it
+    df -Pk "$dir"
+  done | awk -v limit="${AU_MIN_FREE_GB:-5}" '$4 ~ /^[0-9]+$/ && $4 < limit * 1048576 {
+    drive = $6; for (i = 7; i <= NF; i++) drive = drive " " $i
+    if (!seen[drive]++) printf "Warning: only %d GB free on %s. CARGO_HOME and GRADLE_USER_HOME can move downloads to another drive.\n", $4 / 1048576, drive }' >&2
   missing="$(_au_missing | tr '\n' ' ')"
   echo "Aurestia builds into $CARGO_TARGET_DIR ($free GB free).${missing:+ Missing: ${missing}To install: . tools/enter.sh --tools}"
 }
