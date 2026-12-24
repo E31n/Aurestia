@@ -421,7 +421,48 @@ proptest! {
             }
             assert_same(&queue, &model);
         }
+
+        let mut again = back_again(&queue, seed);
+        model.history.clear();
+        assert_same(&again, &model);
+        assert_eq!((again.shuffle(), again.repeat()), (queue.shuffle(), queue.repeat()));
+        let known = again.in_base_order().map(|slot| slot.ordinal).max();
+        again.append(rows(&[99]));
+        let new = again.in_base_order().last().expect("the new one").ordinal;
+        assert!(known.is_none_or(|known| known < new), "no name is used twice");
+        again.set_shuffle(ShuffleMode::Off);
+        assert!(again.in_play_order().eq(again.in_base_order()));
+        assert!(again.in_base_order().take(model.base.len()).eq(&model.base));
     }
+}
+
+/// The queue after it was saved and brought back.
+fn back_again(queue: &Queue, seed: u64) -> Queue {
+    let play: Vec<u32> = queue.in_play_order().map(|slot| slot.ordinal).collect();
+    let current = queue.current().map(|slot| slot.ordinal);
+    let base = queue.in_base_order().cloned().collect();
+    Queue::restore(base, &play, current, queue.shuffle(), queue.repeat(), seed)
+}
+
+#[test]
+fn damaged_queue_is_put_right() {
+    let slot = |(ordinal, id)| Slot {
+        ordinal,
+        entry: row(id),
+    };
+    // One song was deleted meanwhile, one ordinal is there twice, and nothing says when 7 plays.
+    let base: Vec<Slot> = [(4, 14), (2, 12), (7, 17), (2, 13)].map(slot).to_vec();
+    let mut queue = Queue::restore(base, &[2, 9, 4, 2], Some(9), ShuffleMode::Tracks, RepeatMode::All, 1);
+    assert_eq!(tracks(&queue), [12, 14, 17]);
+    assert_eq!(queue.current().map(|slot| slot.ordinal), Some(2), "9 is gone");
+    queue.append(rows(&[18]));
+    assert_eq!(
+        queue.in_base_order().map(|slot| slot.ordinal).collect::<Vec<_>>(),
+        [4, 2, 7, 8]
+    );
+
+    let empty = Queue::restore(Vec::new(), &[3], Some(3), ShuffleMode::Off, RepeatMode::Off, 1);
+    assert_eq!((empty.current(), empty.in_play_order().len()), (None, 0));
 }
 
 #[test]

@@ -1,1 +1,15 @@
 //! Colours that follow the cover.
+
+use au_contracts::engine::ThemeIntent;
+use au_contracts::error::CoreError;
+use au_contracts::rt::TaskHandle;
+
+use crate::spine::{EngineCx, unfilled};
+
+pub(crate) fn start(_cx: &EngineCx) -> Option<TaskHandle> {
+    None
+}
+
+pub(crate) async fn handle(_cx: &EngineCx, _intent: ThemeIntent) -> Result<(), CoreError> {
+    unfilled()
+}
