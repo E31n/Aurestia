@@ -55,7 +55,7 @@ requirements = ["R-Q-01"]
 - `rust-toolchain.toml`: 1.99.0, `rustfmt`, `clippy`, targets `x86_64-pc-windows-msvc`, `wasm32-unknown-unknown`, `aarch64-linux-android`, `x86_64-linux-android`.
 - `.cargo/config.toml`: `--cfg getrandom_backend="wasm_js"` for `wasm32-unknown-unknown`.
 - Installs missing tools with fixed versions (`dependencies.md`, Tools) when called with `-Tools`; says what is missing otherwise.
-- `LICENSE` is the unmodified GPL-3.0 text. `.gitignore` keeps `.tri/.local/` and adds `target/`, `.omp/`, `spikes/*/target/`, `android/**/build/`, `.playwright-mcp/`.
+- `LICENSE` is the unmodified GPL-3.0 text. `.gitignore` keeps `.tri/.local/` and adds `target/`, `spikes/*/target/`, `android/**/build/` and what must never be committed: `.env`, signing keys.
 
 ## Verify
 
