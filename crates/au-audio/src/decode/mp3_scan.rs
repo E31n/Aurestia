@@ -41,7 +41,11 @@ fn parse_header(word: u32) -> Option<Mp3Header> {
     const MPEG1_L3: [u32; 16] = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
     const MPEG2_L3: [u32; 16] = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
     let is_mpeg1 = version_bits == 0b11;
-    let bitrate_kbps = if is_mpeg1 { MPEG1_L3[bitrate_index] } else { MPEG2_L3[bitrate_index] };
+    let bitrate_kbps = if is_mpeg1 {
+        MPEG1_L3[bitrate_index]
+    } else {
+        MPEG2_L3[bitrate_index]
+    };
     let bitrate = bitrate_kbps.checked_mul(1000)?;
     let sample_rate = match (version_bits, sample_rate_index) {
         (0b11, 0) => 44_100,
@@ -70,7 +74,15 @@ fn parse_header(word: u32) -> Option<Mp3Header> {
         (false, _) => 17,
     };
     let samples = if is_mpeg1 { 1152 } else { 576 };
-    Some(Mp3Header { total_len, samples, version: version_bits, sample_rate, channels, has_crc, side_info_len })
+    Some(Mp3Header {
+        total_len,
+        samples,
+        version: version_bits,
+        sample_rate,
+        channels,
+        has_crc,
+        side_info_len,
+    })
 }
 
 fn similar(a: &Mp3Header, b: &Mp3Header) -> bool {
@@ -187,7 +199,12 @@ pub(super) fn scan_frames(
     delay: i64,
     end_pts: Option<i64>,
 ) -> Result<Vec<Mp3Frame>, CoreError> {
-    let mut scanner = Scanner { reader, len, rate, channels };
+    let mut scanner = Scanner {
+        reader,
+        len,
+        rate,
+        channels,
+    };
     let mut frames = Vec::new();
     let mut pos = start;
     scanner.reader.seek(SeekFrom::Start(pos)).map_err(io_corrupt)?;
@@ -225,7 +242,10 @@ pub(super) fn scan_frames(
             },
         };
         if !accepted {
-            scanner.reader.seek_relative(-((total as i64) + 3)).map_err(io_corrupt)?;
+            scanner
+                .reader
+                .seek_relative(-((total as i64) + 3))
+                .map_err(io_corrupt)?;
             pos += 1;
             word = scanner.read_word().map_err(io_corrupt)?;
             continue;

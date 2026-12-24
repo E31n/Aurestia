@@ -11,7 +11,11 @@ pub(super) struct Deliver {
 
 impl Deliver {
     pub(super) fn new(channels: usize, skip_frames: u64, remaining_frames: Option<u64>) -> Self {
-        Self { channels, skip_frames, remaining_frames }
+        Self {
+            channels,
+            skip_frames,
+            remaining_frames,
+        }
     }
 
     pub(super) fn take(&mut self, chunk: &[f32], out: &mut Vec<f32>) -> usize {
@@ -63,7 +67,10 @@ pub(super) fn copy_interleaved(
         return Ok(0);
     }
     if buffer.num_planes() != channels {
-        return Err(CoreError::new(ErrorCode::Unsupported, "decoded audio changes channel count"));
+        return Err(CoreError::new(
+            ErrorCode::Unsupported,
+            "decoded audio changes channel count",
+        ));
     }
     let samples = buffer.samples_interleaved();
     scratch.resize(samples, 0.0);

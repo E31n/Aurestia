@@ -147,14 +147,26 @@ impl ReaderStream {
         let time = seek_time_for_frames(seek_raw, self.rate)?;
         let seeked = self
             .format
-            .seek(SeekMode::Accurate, SeekTo::Time { time, track_id: Some(self.track_id) })
+            .seek(
+                SeekMode::Accurate,
+                SeekTo::Time {
+                    time,
+                    track_id: Some(self.track_id),
+                },
+            )
             .map_err(sym_error)?;
         let landed = timestamp_to_frames(seeked.actual_ts.get(), self.time_base, self.rate)?;
         self.decoder.reset();
-        self.pending_seek = Some(PendingSeek { desired_raw, landed_frames: landed });
+        self.pending_seek = Some(PendingSeek {
+            desired_raw,
+            landed_frames: landed,
+        });
         self.deliver.skip_frames = 0;
-        self.deliver.remaining_frames =
-            if self.cap_to_total { self.total_frames.map(|total| total.saturating_sub(target)) } else { None };
+        self.deliver.remaining_frames = if self.cap_to_total {
+            self.total_frames.map(|total| total.saturating_sub(target))
+        } else {
+            None
+        };
         self.finished = false;
         Ok(())
     }
@@ -177,7 +189,10 @@ impl ReaderStream {
                 Err(SymError::DecodeError(_)) => {
                     self.consecutive_demux_errors = self.consecutive_demux_errors.saturating_add(1);
                     if self.consecutive_demux_errors > 1024 {
-                        return Err(CoreError::new(ErrorCode::Corrupt, "audio stream has too many damaged packets"));
+                        return Err(CoreError::new(
+                            ErrorCode::Corrupt,
+                            "audio stream has too many damaged packets",
+                        ));
                     }
                     continue;
                 }
@@ -234,15 +249,24 @@ impl ReaderStream {
             .cloned()
             .ok_or_else(|| CoreError::new(ErrorCode::Corrupt, "the next audio stream has no parameters"))?;
         if params.codec != self.codec_id {
-            return Err(CoreError::new(ErrorCode::Unsupported, "a chained audio stream changes codec"));
+            return Err(CoreError::new(
+                ErrorCode::Unsupported,
+                "a chained audio stream changes codec",
+            ));
         }
         let channels = params.channels.as_ref().map(|layout| layout.count()).unwrap_or(0);
         if channels != self.channels {
-            return Err(CoreError::new(ErrorCode::Unsupported, "a chained audio stream changes channel count"));
+            return Err(CoreError::new(
+                ErrorCode::Unsupported,
+                "a chained audio stream changes channel count",
+            ));
         }
         let rate = params.sample_rate.unwrap_or(0);
         if rate != 0 && rate != self.rate {
-            return Err(CoreError::new(ErrorCode::Unsupported, "a chained audio stream changes sample rate"));
+            return Err(CoreError::new(
+                ErrorCode::Unsupported,
+                "a chained audio stream changes sample rate",
+            ));
         }
         let decoder = make_decoder(&params)?;
         let head_offset = if self.opus_head {
@@ -259,8 +283,7 @@ impl ReaderStream {
 }
 
 fn timestamp_to_frames(ts: i64, time_base: Option<TimeBase>, rate: u32) -> Result<i64, CoreError> {
-    let time_base = time_base
-        .ok_or_else(|| CoreError::new(ErrorCode::Unsupported, "audio track has no timebase"))?;
+    let time_base = time_base.ok_or_else(|| CoreError::new(ErrorCode::Unsupported, "audio track has no timebase"))?;
     let time = time_base
         .calc_time(Timestamp::new(ts))
         .ok_or_else(|| CoreError::new(ErrorCode::Internal, "audio timestamp cannot be converted to time"))?;
@@ -272,8 +295,7 @@ fn timestamp_to_frames(ts: i64, time_base: Option<TimeBase>, rate: u32) -> Resul
 }
 
 fn duration_to_frames(duration: Duration, time_base: Option<TimeBase>, rate: u32) -> Result<i64, CoreError> {
-    let time_base = time_base
-        .ok_or_else(|| CoreError::new(ErrorCode::Unsupported, "audio track has no timebase"))?;
+    let time_base = time_base.ok_or_else(|| CoreError::new(ErrorCode::Unsupported, "audio track has no timebase"))?;
     let time = time_base
         .calc_duration(duration)
         .ok_or_else(|| CoreError::new(ErrorCode::Internal, "audio duration cannot be converted to time"))?;

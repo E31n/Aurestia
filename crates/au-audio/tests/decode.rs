@@ -72,7 +72,10 @@ fn decode_all(decoder: &mut Decoder) -> Vec<f32> {
 
 fn max_abs_diff(a: &[f32], b: &[f32]) -> f32 {
     assert_eq!(a.len(), b.len(), "lengths differ: {} against {}", a.len(), b.len());
-    a.iter().zip(b).map(|(left, right)| (*left - *right).abs()).fold(0.0f32, f32::max)
+    a.iter()
+        .zip(b)
+        .map(|(left, right)| (*left - *right).abs())
+        .fold(0.0f32, f32::max)
 }
 
 #[test]
@@ -186,7 +189,10 @@ fn damaged_packets_are_skipped() {
     let mut decoder = open_bytes(damaged, hint(Codec::Mp3)).expect("damaged file opens");
     let samples = decode_all(&mut decoder);
     assert!(!samples.is_empty(), "damaged file still gives samples");
-    assert!(samples.iter().all(|sample| sample.is_finite()), "all samples are finite");
+    assert!(
+        samples.iter().all(|sample| sample.is_finite()),
+        "all samples are finite"
+    );
     assert!(samples.len() > 12_000, "most of the file still plays");
 }
 
@@ -207,5 +213,9 @@ fn unsupported_is_named() {
         Err(error) => error,
     };
     assert_eq!(error.code, ErrorCode::Unsupported);
-    assert!(error.message.to_lowercase().contains("he-aac"), "error names HE-AAC: {}", error.message);
+    assert!(
+        error.message.to_lowercase().contains("he-aac"),
+        "error names HE-AAC: {}",
+        error.message
+    );
 }

@@ -25,11 +25,21 @@ impl SourceHandle {
     pub(super) fn new(source: Box<dyn ByteSource>) -> Self {
         let len = source.len();
         let live = source.is_live();
-        Self { shared: Arc::new(Mutex::new(Shared { source, cursor: 0 })), pos: 0, len, live }
+        Self {
+            shared: Arc::new(Mutex::new(Shared { source, cursor: 0 })),
+            pos: 0,
+            len,
+            live,
+        }
     }
 
     pub(super) fn at_start(&self) -> Self {
-        Self { shared: Arc::clone(&self.shared), pos: 0, len: self.len, live: self.live }
+        Self {
+            shared: Arc::clone(&self.shared),
+            pos: 0,
+            len: self.len,
+            live: self.live,
+        }
     }
 
     pub(super) fn is_live(&self) -> bool {

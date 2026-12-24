@@ -38,13 +38,18 @@ impl Mp3Stream {
         num_frames: Option<u64>,
         delay: Option<u32>,
     ) -> Result<(Self, u64), CoreError> {
-        let rate = params.sample_rate.ok_or_else(|| corrupt("MPEG audio has no sample rate"))?;
+        let rate = params
+            .sample_rate
+            .ok_or_else(|| corrupt("MPEG audio has no sample rate"))?;
         let channels = params.channels.as_ref().map(|layout| layout.count()).unwrap_or(0);
         if rate == 0 || channels == 0 {
             return Err(corrupt("MPEG audio has no channel layout"));
         }
         if params.codec != CODEC_ID_MP3 {
-            return Err(CoreError::new(ErrorCode::Internal, "MP3 reader was given another codec"));
+            return Err(CoreError::new(
+                ErrorCode::Internal,
+                "MP3 reader was given another codec",
+            ));
         }
         let decoder = symphonia::default::get_codecs()
             .make_audio_decoder(&params, &AudioDecoderOptions::default())
@@ -83,7 +88,9 @@ impl Mp3Stream {
             self.finish();
             return Ok(());
         }
-        let index = self.frames.partition_point(|frame| frame.clean_start + u64::from(frame.clean_dur) <= target);
+        let index = self
+            .frames
+            .partition_point(|frame| frame.clean_start + u64::from(frame.clean_dur) <= target);
         if self.frames.get(index).is_none() {
             self.finish();
             return Ok(());

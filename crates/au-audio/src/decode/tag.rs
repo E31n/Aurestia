@@ -47,7 +47,9 @@ fn parse_hex(field: &str, name: &str) -> Result<u64, CoreError> {
 pub(super) fn parse_itunsmpb(text: &str) -> Result<ItunSmpb, CoreError> {
     let mut fields = text.split_whitespace();
     let mut next = |name: &str| -> Result<u64, CoreError> {
-        let field = fields.next().ok_or_else(|| corrupt(format!("iTunSMPB has no {name} field")))?;
+        let field = fields
+            .next()
+            .ok_or_else(|| corrupt(format!("iTunSMPB has no {name} field")))?;
         parse_hex(field, name)
     };
     let _reserved = u32::try_from(next("reserved")?).map_err(|_| corrupt("iTunSMPB reserved is out of range"))?;

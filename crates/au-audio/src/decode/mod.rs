@@ -107,7 +107,12 @@ impl Decoder {
                 channels: u8::try_from(channels).ok(),
                 bitrate_kbps: bitrate_kbps(len, Some(total), rate),
             };
-            return Ok(Decoder { format: actual, frames: Some(total), rate, backend: Backend::Mp3(stream) });
+            return Ok(Decoder {
+                format: actual,
+                frames: Some(total),
+                rate,
+                backend: Backend::Mp3(stream),
+            });
         }
 
         let decoder: Box<dyn AudioDecoder> = reader::make_decoder(&params)?;
@@ -165,7 +170,12 @@ impl Decoder {
             channels: u8::try_from(channels).ok(),
             bitrate_kbps: bitrate_kbps(len, total_frames, rate),
         };
-        Ok(Decoder { format: actual, frames: total_frames, rate, backend: Backend::Reader(stream) })
+        Ok(Decoder {
+            format: actual,
+            frames: total_frames,
+            rate,
+            backend: Backend::Reader(stream),
+        })
     }
 
     pub fn format(&self) -> AudioFormat {
