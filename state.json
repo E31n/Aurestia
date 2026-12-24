@@ -101,6 +101,32 @@
       "dependsOn": [
         "FND-01"
       ]
+    },
+    "FND-02": {
+      "id": "FND-02",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_5S5d41KVat3gWrvXDsIrppgq",
+      "runId": "run_340b79f95a5e7b4e",
+      "resources": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "deny.toml",
+        "clippy.toml",
+        "crates/",
+        "ui/",
+        "apps/",
+        "assets/",
+        "tools/README.md"
+      ],
+      "claimedAt": "2026-12-24T10:24:05Z",
+      "updatedAt": "2026-12-24T10:24:05Z",
+      "featureId": "F-FND",
+      "dependsOn": [
+        "FND-01"
+      ]
     }
   },
   "events": [
@@ -186,6 +212,26 @@
       "runId": "run_872553615229068b",
       "resources": [
         "android/"
+      ]
+    },
+    {
+      "at": "2026-12-24T10:24:05Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "FND-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_340b79f95a5e7b4e",
+      "resources": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "deny.toml",
+        "clippy.toml",
+        "crates/",
+        "ui/",
+        "apps/",
+        "assets/",
+        "tools/README.md"
       ]
     }
   ]
