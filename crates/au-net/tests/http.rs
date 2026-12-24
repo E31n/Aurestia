@@ -540,9 +540,7 @@ fn too_large_body_stops_early() {
             let stream = futures_util::stream::unfold((guard, chunks.into_iter()), move |(guard, mut chunks)| {
                 let yielded = yielded.clone();
                 async move {
-                    let Some(chunk) = chunks.next() else {
-                        return None;
-                    };
+                    let chunk = chunks.next()?;
                     yielded.fetch_add(1, Ordering::SeqCst);
                     Some((Ok::<Vec<u8>, CoreError>(chunk), (guard, chunks)))
                 }
@@ -595,9 +593,7 @@ fn too_large_body_stops_early() {
             let guard = DropFlag(dropped);
             let chunks = vec![vec![1u8; 300], vec![2u8; 300], vec![3u8; 300]];
             let stream = futures_util::stream::unfold((guard, chunks.into_iter()), |(guard, mut chunks)| async move {
-                let Some(chunk) = chunks.next() else {
-                    return None;
-                };
+                let chunk = chunks.next()?;
                 Some((Ok::<Vec<u8>, CoreError>(chunk), (guard, chunks)))
             });
             Ok::<BodyStream, CoreError>(BodyStream::from_stream(200, url, Headers::new(), stream))
@@ -689,9 +685,7 @@ fn dropping_a_body_stream_releases_its_place() {
             let guard = DropFlag(dropped);
             let chunks = vec![vec![1u8, 2, 3]].into_iter();
             let stream = futures_util::stream::unfold((guard, chunks), |(guard, mut chunks)| async move {
-                let Some(chunk) = chunks.next() else {
-                    return None;
-                };
+                let chunk = chunks.next()?;
                 Some((Ok::<Vec<u8>, CoreError>(chunk), (guard, chunks)))
             });
             Ok::<BodyStream, CoreError>(BodyStream::from_stream(200, url, Headers::new(), stream))
