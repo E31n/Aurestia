@@ -6,7 +6,7 @@ size = "M"
 role = "developer"
 review = "standard"
 gate = "none"
-depends = ["LIB-01"]
+depends = ["LIB-01", "LIB-02", "LIB-04", "LIB-05"]
 resources = ["crates/au-store/src/search/", "crates/au-store/tests/search.rs", "crates/au-store/src/library/", "crates/au-store/src/playlists/", "crates/au-store/tests/library/"]
 requirements = ["R-LIB-06"]
 +++
