@@ -167,6 +167,7 @@ fn dropping_ends_everything_at_once() {
     let cx = engine.cx(Part::Downloads);
     let own = cx.clone();
     cx.spawn(async move {
+        let own = own; // all of it: without this only the clock moves in here, and the rest stays with the test
         loop {
             own.rt.sleep_ms(1000).await;
         }
