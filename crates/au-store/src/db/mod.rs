@@ -12,12 +12,12 @@ use self::error::map_sqlite;
 
 #[cfg(not(target_family = "wasm"))]
 mod backup;
-mod error;
+pub(crate) mod error;
 pub(crate) mod executor;
 mod migrate;
 #[cfg(not(target_family = "wasm"))]
 mod native;
-mod setup;
+pub(crate) mod setup;
 #[cfg(not(target_family = "wasm"))]
 mod threads;
 #[cfg(target_family = "wasm")]

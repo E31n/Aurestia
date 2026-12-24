@@ -88,20 +88,22 @@ fn failed_migration_changes_nothing() {
     conn.execute("INSERT INTO settings(key, value_json) VALUES ('keep', '1')", [])
         .unwrap();
     let before = user_version(&conn);
-    let columns_before = table_columns(&conn, "settings");
+    let settings_columns = table_columns(&conn, "settings");
+    let queue_columns = table_columns(&conn, "queues");
     let next = MIGRATIONS.iter().map(|migration| migration.version).max().unwrap_or(0) + 1;
     let mut list = MIGRATIONS.to_vec();
     list.push(Migration {
         version: next,
         name: "broken",
-        sql: "ALTER TABLE settings ADD COLUMN broken_column TEXT; INSERT INTO settings(key, value_json) VALUES ('broken', '1'); THIS IS NOT SQL;",
+        sql: "ALTER TABLE queues ADD COLUMN broken_column TEXT; INSERT INTO settings(key, value_json) VALUES ('broken', '1'); THIS IS NOT SQL;",
     });
     let err = apply_migrations(&conn, &list).unwrap_err();
     assert!(matches!(&err, rusqlite::Error::SqliteFailure(..)), "{err:?}");
     assert_eq!(user_version(&conn), before);
     assert_eq!(settings_get_sync(&conn, "keep").as_deref(), Some("1"));
     assert_eq!(settings_get_sync(&conn, "broken"), None);
-    assert_eq!(table_columns(&conn, "settings"), columns_before);
+    assert_eq!(table_columns(&conn, "settings"), settings_columns);
+    assert_eq!(table_columns(&conn, "queues"), queue_columns);
 }
 
 async fn read_many(db: Db, count: usize) -> usize {

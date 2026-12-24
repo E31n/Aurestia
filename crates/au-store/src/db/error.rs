@@ -3,7 +3,7 @@
 use au_contracts::error::{CoreError, ErrorCode};
 use rusqlite::ffi::ErrorCode as SqliteCode;
 
-pub(super) fn map_sqlite(err: rusqlite::Error) -> CoreError {
+pub(crate) fn map_sqlite(err: rusqlite::Error) -> CoreError {
     let code = match &err {
         rusqlite::Error::SqliteFailure(inner, _) => match inner.code {
             SqliteCode::DiskFull => ErrorCode::StorageFull,
@@ -20,7 +20,7 @@ pub(super) fn map_sqlite(err: rusqlite::Error) -> CoreError {
 }
 
 #[cfg(not(target_family = "wasm"))]
-pub(super) fn map_io(err: std::io::Error) -> CoreError {
+pub(crate) fn map_io(err: std::io::Error) -> CoreError {
     let code = match err.kind() {
         std::io::ErrorKind::StorageFull => ErrorCode::StorageFull,
         _ => ErrorCode::Internal,

@@ -8,7 +8,7 @@ use super::migrate::{MIGRATIONS, apply_migrations};
 
 /// Prepares a writable connection: checks the library version, sets the pragmas, runs
 /// migrations, then turns foreign keys on for the rest of its life.
-pub(super) fn configure(conn: &Connection, journal: Option<&str>) -> Result<(), CoreError> {
+pub(crate) fn configure(conn: &Connection, journal: Option<&str>) -> Result<(), CoreError> {
     check_version(conn)?;
     conn.execute_batch("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = OFF; PRAGMA temp_store = MEMORY;")
         .map_err(map_sqlite)?;
@@ -33,7 +33,7 @@ pub(super) fn configure(conn: &Connection, journal: Option<&str>) -> Result<(), 
 }
 
 /// Prepares a read-only connection from the pool.
-pub(super) fn configure_reader(conn: &Connection) -> Result<(), CoreError> {
+pub(crate) fn configure_reader(conn: &Connection) -> Result<(), CoreError> {
     conn.execute_batch(
         "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY; PRAGMA synchronous = NORMAL; PRAGMA query_only = ON;",
     )
