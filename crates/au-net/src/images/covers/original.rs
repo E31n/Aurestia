@@ -8,9 +8,7 @@ use au_contracts::rt::BoxFut;
 use futures_util::FutureExt;
 
 use super::super::decode::{MAX_COVER_SIDE, validate_image};
-use super::{
-    FetchFlight, FetchOut, Inner, MISSING_TTL_MS, Missing, lock, missing_error, parse_hash, sha256_hex,
-};
+use super::{FetchFlight, FetchOut, Inner, MISSING_TTL_MS, Missing, lock, missing_error, parse_hash, sha256_hex};
 
 pub(super) async fn load_original(inner: Arc<Inner>, id: CoverId) -> FetchOut {
     if let Some(error) = missing_error(&inner, id) {
@@ -43,7 +41,10 @@ fn join_fetch(inner: &Arc<Inner>, id: CoverId) -> FetchFlight {
 
 fn cleanup_fetch(inner: &Arc<Inner>, id: CoverId) {
     let mut state = lock(&inner.state);
-    let done = state.fetch_flights.get(&id.0).is_some_and(|weak| weak.upgrade().is_none());
+    let done = state
+        .fetch_flights
+        .get(&id.0)
+        .is_some_and(|weak| weak.upgrade().is_none());
     if done {
         state.fetch_flights.remove(&id.0);
     }
@@ -74,7 +75,9 @@ async fn fetch_and_store(inner: Arc<Inner>, id: CoverId) -> FetchOut {
     let hash = sha256_hex(&bytes);
     let path = inner.image_path(&hash, "orig");
     if inner.store_file(&path, &bytes).await {
-        inner.store_index(&inner.index_path(&format!("{}.orig", id.0)), &hash).await;
+        inner
+            .store_index(&inner.index_path(&format!("{}.orig", id.0)), &hash)
+            .await;
         let mut state = lock(&inner.state);
         state.origins.insert(id.0, hash);
         state.origin_absent.remove(&id.0);

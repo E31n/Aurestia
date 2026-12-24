@@ -170,9 +170,7 @@ pub(super) async fn trim_covers(inner: Arc<Inner>, max_bytes: u64) {
                 }
                 let better = match &best {
                     None => true,
-                    Some((used, name)) => {
-                        entry.last_used < *used || (entry.last_used == *used && path < *name)
-                    }
+                    Some((used, name)) => entry.last_used < *used || (entry.last_used == *used && path < *name),
                 };
                 if better {
                     best = Some((entry.last_used, path));

@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::task::{Context, Poll, Wake, Waker};
 use std::time::{Duration, Instant};
 
@@ -323,7 +323,10 @@ fn one_caller_giving_up_keeps_the_fetch_for_the_other() {
     assert!(matches!(poll_once(second.as_mut()), Poll::Pending));
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     drop(first);
-    assert!(!dropped.load(Ordering::SeqCst), "the remaining caller keeps the fetch alive");
+    assert!(
+        !dropped.load(Ordering::SeqCst),
+        "the remaining caller keeps the fetch alive"
+    );
     gate.notify_one();
     let result = match poll_once(second.as_mut()) {
         Poll::Ready(result) => result,
@@ -355,7 +358,10 @@ fn all_callers_giving_up_cancels_the_fetch() {
     drop(first);
     assert!(!dropped.load(Ordering::SeqCst));
     drop(second);
-    assert!(dropped.load(Ordering::SeqCst), "the provider future is dropped when nobody waits");
+    assert!(
+        dropped.load(Ordering::SeqCst),
+        "the provider future is dropped when nobody waits"
+    );
 }
 
 #[test]
@@ -380,7 +386,11 @@ fn same_picture_stored_once() {
         .filter(|path| !path.contains("/index/"))
         .collect();
     assert_eq!(pictures.len(), 2, "one original and one resized picture: {pictures:?}");
-    assert!(pictures.iter().all(|path| path.ends_with(".orig") || path.ends_with(".jpg")));
+    assert!(
+        pictures
+            .iter()
+            .all(|path| path.ends_with(".orig") || path.ends_with(".jpg"))
+    );
 }
 
 #[test]
@@ -452,27 +462,47 @@ fn damaged_cache_is_fetched_again() {
         .into_iter()
         .find(|path| !path.contains("/index/") && path.ends_with(".orig"))
         .expect("the original is stored");
-    assert_eq!(rt.block_on(covers.original(CoverId(5))).expect("cached original"), source);
+    assert_eq!(
+        rt.block_on(covers.original(CoverId(5))).expect("cached original"),
+        source
+    );
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 
     rt.block_on(files.write(&bucket_path, b"not a picture".to_vec()))
         .expect("damaged bucket is written");
-    let second = rt.block_on(covers.get(CoverId(5), 256)).expect("damaged bucket is replaced");
+    let second = rt
+        .block_on(covers.get(CoverId(5), 256))
+        .expect("damaged bucket is replaced");
     assert_eq!(second, CoverData::Path(bucket_path.clone()));
-    let bytes = rt.block_on(files.read(&bucket_path)).expect("repaired bucket is readable");
+    let bytes = rt
+        .block_on(files.read(&bucket_path))
+        .expect("repaired bucket is readable");
     assert_eq!(decode(&bytes, 4096).expect("repaired bucket decodes").width, 32);
-    assert_eq!(calls.load(Ordering::SeqCst), 1, "the intact original regenerates the bucket");
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        1,
+        "the intact original regenerates the bucket"
+    );
 
-    rt.block_on(files.write(&bucket_path, vec![0; 8])).expect("damaged bucket is written");
-    rt.block_on(files.write(&original_path, vec![1; 8])).expect("damaged original is written");
-    let third = rt.block_on(covers.get(CoverId(5), 256)).expect("damaged cache is fetched again");
+    rt.block_on(files.write(&bucket_path, vec![0; 8]))
+        .expect("damaged bucket is written");
+    rt.block_on(files.write(&original_path, vec![1; 8]))
+        .expect("damaged original is written");
+    let third = rt
+        .block_on(covers.get(CoverId(5), 256))
+        .expect("damaged cache is fetched again");
     assert_eq!(third, CoverData::Path(bucket_path.clone()));
     assert_eq!(calls.load(Ordering::SeqCst), 2);
-    let bytes = rt.block_on(files.read(&bucket_path)).expect("refetched bucket is readable");
+    let bytes = rt
+        .block_on(files.read(&bucket_path))
+        .expect("refetched bucket is readable");
     assert_eq!(decode(&bytes, 4096).expect("refetched bucket decodes").width, 32);
 
-    rt.block_on(files.write(&original_path, vec![2; 8])).expect("damaged original is written");
-    let original = rt.block_on(covers.original(CoverId(5))).expect("damaged original is fetched again");
+    rt.block_on(files.write(&original_path, vec![2; 8]))
+        .expect("damaged original is written");
+    let original = rt
+        .block_on(covers.original(CoverId(5)))
+        .expect("damaged original is fetched again");
     assert_eq!(original, source);
     assert_eq!(calls.load(Ordering::SeqCst), 3);
 }
@@ -504,7 +534,11 @@ fn exif_orientation_is_applied() {
         .write_with_encoder(encoder)
         .expect("jpeg encodes");
     let decoded = decode(&out, 64).expect("jpeg decodes");
-    assert_eq!((decoded.width, decoded.height), (8, 16), "orientation 6 turns the picture");
+    assert_eq!(
+        (decoded.width, decoded.height),
+        (8, 16),
+        "orientation 6 turns the picture"
+    );
     let top = pixel(&decoded, 4, 2);
     let bottom = pixel(&decoded, 4, 13);
     assert!(top[0] > top[2] + 60, "the top stays red: {top:?}");
@@ -572,8 +606,14 @@ fn trim_keeps_what_was_used_last() {
     let first_bytes = rt.block_on(files.read(&first_path)).expect("first bucket is readable");
     covers.trim(first_bytes.len() as u64);
     rt.run_until_idle();
-    assert!(rt.block_on(files.read(&first_path)).is_ok(), "the bucket used last stays");
-    assert!(rt.block_on(files.read(&second_path)).is_err(), "the bucket used before it is trimmed");
+    assert!(
+        rt.block_on(files.read(&first_path)).is_ok(),
+        "the bucket used last stays"
+    );
+    assert!(
+        rt.block_on(files.read(&second_path)).is_err(),
+        "the bucket used before it is trimmed"
+    );
     let bytes = rt.block_on(files.read(&first_path)).expect("kept bucket is readable");
     assert_eq!(decode(&bytes, 4096).expect("kept bucket decodes").width, 40);
 }

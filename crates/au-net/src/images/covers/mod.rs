@@ -109,7 +109,10 @@ impl Covers {
         let inner = self.inner.clone();
         self.inner
             .rt
-            .spawn("covers-trim", Box::pin(async move { trim::trim_covers(inner, max_bytes).await }))
+            .spawn(
+                "covers-trim",
+                Box::pin(async move { trim::trim_covers(inner, max_bytes).await }),
+            )
             .detach();
     }
 }
@@ -202,7 +205,10 @@ fn join_bucket(inner: &Arc<Inner>, id: CoverId, bucket: u32) -> BucketFlight {
 fn cleanup_bucket(inner: &Arc<Inner>, id: CoverId, bucket: u32) {
     let key = (id.0, bucket);
     let mut state = lock(&inner.state);
-    let done = state.bucket_flights.get(&key).is_some_and(|weak| weak.upgrade().is_none());
+    let done = state
+        .bucket_flights
+        .get(&key)
+        .is_some_and(|weak| weak.upgrade().is_none());
     if done {
         state.bucket_flights.remove(&key);
     }
@@ -216,7 +222,9 @@ async fn make_bucket(inner: Arc<Inner>, id: CoverId, bucket: u32) -> BucketOut {
     let path = inner.image_path(&hash, "jpg");
     let stored = inner.store_file(&path, &encoded).await;
     if stored {
-        inner.store_index(&inner.index_path(&format!("{}.{}", id.0, bucket)), &hash).await;
+        inner
+            .store_index(&inner.index_path(&format!("{}.{}", id.0, bucket)), &hash)
+            .await;
         let mut state = lock(&inner.state);
         state.buckets.insert((id.0, bucket), hash.clone());
         state.bucket_absent.remove(&(id.0, bucket));
@@ -266,7 +274,11 @@ async fn bucket_hash(inner: &Arc<Inner>, id: CoverId, bucket: u32) -> Option<Str
             return None;
         }
     }
-    let found = match inner.files.read(&inner.index_path(&format!("{}.{}", id.0, bucket))).await {
+    let found = match inner
+        .files
+        .read(&inner.index_path(&format!("{}.{}", id.0, bucket)))
+        .await
+    {
         Ok(bytes) => parse_hash(&bytes),
         Err(_) => None,
     };
