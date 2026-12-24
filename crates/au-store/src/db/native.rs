@@ -76,10 +76,15 @@ fn prepare(path: &Path, now: i64) -> Result<Connection, CoreError> {
 }
 
 fn quick_check(conn: &Connection) -> Result<(), CoreError> {
-    let text: String = conn.query_row("PRAGMA quick_check", [], |row| row.get(0)).map_err(map_sqlite)?;
+    let text: String = conn
+        .query_row("PRAGMA quick_check", [], |row| row.get(0))
+        .map_err(map_sqlite)?;
     if text.eq_ignore_ascii_case("ok") {
         Ok(())
     } else {
-        Err(CoreError::new(ErrorCode::Corrupt, format!("database check failed: {text}")))
+        Err(CoreError::new(
+            ErrorCode::Corrupt,
+            format!("database check failed: {text}"),
+        ))
     }
 }

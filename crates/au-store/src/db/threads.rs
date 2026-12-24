@@ -31,7 +31,11 @@ impl ThreadExecutor {
             .spawn(move || writer_loop(writer, writer_rx))
             .map_err(spawn_error)?;
         *executor.writer.lock().unwrap_or_else(PoisonError::into_inner) = Some(writer_tx);
-        executor.handles.lock().unwrap_or_else(PoisonError::into_inner).push(writer_handle);
+        executor
+            .handles
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(writer_handle);
         for reader in readers {
             let (reader_tx, reader_rx) = channel::<ReadJob>();
             let reader_handle = Builder::new()
@@ -43,7 +47,11 @@ impl ThreadExecutor {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .push(reader_tx);
-            executor.handles.lock().unwrap_or_else(PoisonError::into_inner).push(reader_handle);
+            executor
+                .handles
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(reader_handle);
         }
         Ok(executor)
     }

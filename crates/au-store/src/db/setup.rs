@@ -25,7 +25,10 @@ pub(crate) fn configure(conn: &Connection, journal: Option<&str>) -> Result<(), 
         .max()
         .unwrap_or(0);
     if current > newest {
-        return Err(CoreError::new(ErrorCode::Unsupported, "database is newer than this app"));
+        return Err(CoreError::new(
+            ErrorCode::Unsupported,
+            "database is newer than this app",
+        ));
     }
     apply_migrations(conn, MIGRATIONS).map_err(map_sqlite)?;
     conn.execute_batch("PRAGMA foreign_keys = ON;").map_err(map_sqlite)?;

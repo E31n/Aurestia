@@ -30,17 +30,21 @@ async fn open_file(path: &Path, rt: Arc<dyn Runtime>) -> Result<Db, CoreError> {
 
 async fn settings_get(db: &Db, key: &'static str) -> Option<String> {
     db.read(move |conn| {
-        conn.query_row("SELECT value_json FROM settings WHERE key = ?1", [key], |row| row.get(0))
-            .optional()
+        conn.query_row("SELECT value_json FROM settings WHERE key = ?1", [key], |row| {
+            row.get(0)
+        })
+        .optional()
     })
     .await
     .unwrap()
 }
 
 fn settings_get_sync(conn: &Connection, key: &str) -> Option<String> {
-    conn.query_row("SELECT value_json FROM settings WHERE key = ?1", [key], |row| row.get(0))
-        .optional()
-        .unwrap()
+    conn.query_row("SELECT value_json FROM settings WHERE key = ?1", [key], |row| {
+        row.get(0)
+    })
+    .optional()
+    .unwrap()
 }
 
 fn table_columns(conn: &Connection, table: &str) -> Vec<(String, String, i64, Option<String>, i64)> {
@@ -69,7 +73,11 @@ async fn migrates_from_empty_and_is_idempotent() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("music.db");
     let clock = FakeRuntime::new();
-    let newest = MIGRATIONS.iter().map(|migration| i64::from(migration.version)).max().unwrap_or(0);
+    let newest = MIGRATIONS
+        .iter()
+        .map(|migration| i64::from(migration.version))
+        .max()
+        .unwrap_or(0);
     for _ in 0..2 {
         let db = open_file(&path, clock.clone()).await.unwrap();
         let version: i64 = db
@@ -120,7 +128,9 @@ async fn read_many(db: Db, count: usize) -> usize {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn readers_do_not_block_on_writer() {
     let dir = tempfile::tempdir().unwrap();
-    let db = open_file(&dir.path().join("readers.db"), FakeRuntime::new()).await.unwrap();
+    let db = open_file(&dir.path().join("readers.db"), FakeRuntime::new())
+        .await
+        .unwrap();
     let (begun_tx, begun_rx) = tokio::sync::oneshot::channel::<()>();
     let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
     let writer_done = Arc::new(AtomicBool::new(false));
@@ -159,7 +169,12 @@ async fn kill_during_write_keeps_last_commit() {
     let path = dir.path().join("kill.db");
     let exe = std::env::current_exe().unwrap();
     let mut child = Command::new(exe.as_os_str())
-        .args(["--exact", "kill_during_write_keeps_last_commit", "--nocapture", "--test-threads=1"])
+        .args([
+            "--exact",
+            "kill_during_write_keeps_last_commit",
+            "--nocapture",
+            "--test-threads=1",
+        ])
         .env("AU_DB_KILL_CHILD", path.as_os_str())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -195,11 +210,9 @@ async fn kill_during_write_keeps_last_commit() {
     assert_eq!(committed, 50);
     let partial: i64 = db
         .read(|conn| {
-            conn.query_row(
-                "SELECT count(*) FROM settings WHERE key LIKE 'partial-%'",
-                [],
-                |row| row.get(0),
-            )
+            conn.query_row("SELECT count(*) FROM settings WHERE key LIKE 'partial-%'", [], |row| {
+                row.get(0)
+            })
         })
         .await
         .unwrap();
@@ -297,13 +310,9 @@ async fn corrupt_file_is_replaced() {
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .filter(|path| {
-            path.file_name()
-                .and_then(OsStr::to_str)
-                .is_some_and(|name| {
-                    name.starts_with("library.db.corrupt.")
-                        && !name.ends_with("-wal")
-                        && !name.ends_with("-shm")
-                })
+            path.file_name().and_then(OsStr::to_str).is_some_and(|name| {
+                name.starts_with("library.db.corrupt.") && !name.ends_with("-wal") && !name.ends_with("-shm")
+            })
         })
         .collect();
     assert_eq!(moved.len(), 1);
@@ -318,7 +327,9 @@ async fn corrupt_file_is_replaced() {
     db.backup_to(copy.as_path()).await.unwrap();
     let copied = Connection::open(copy.as_path()).unwrap();
     let copied_mark: String = copied
-        .query_row("SELECT value_json FROM settings WHERE key = 'mark'", [], |row| row.get(0))
+        .query_row("SELECT value_json FROM settings WHERE key = 'mark'", [], |row| {
+            row.get(0)
+        })
         .unwrap();
     assert_eq!(copied_mark, "2");
 }
@@ -349,7 +360,9 @@ async fn journal_mode_is_read_back() {
 #[tokio::test]
 async fn sqlite_is_new_enough() {
     let dir = tempfile::tempdir().unwrap();
-    let db = open_file(&dir.path().join("version.db"), FakeRuntime::new()).await.unwrap();
+    let db = open_file(&dir.path().join("version.db"), FakeRuntime::new())
+        .await
+        .unwrap();
     let version: String = db
         .read(|conn| conn.query_row("SELECT sqlite_version()", [], |row| row.get(0)))
         .await
@@ -445,7 +458,11 @@ async fn schema_matches_contract() {
         .iter()
         .find(|migration| migration.version == 1)
         .expect("migration 0001");
-    assert_eq!(core.sql.trim_end(), contract.trim_end(), "0001_core.sql is the contract block");
+    assert_eq!(
+        core.sql.trim_end(),
+        contract.trim_end(),
+        "0001_core.sql is the contract block"
+    );
 
     let actual = Connection::open_in_memory().unwrap();
     apply_migrations(&actual, &[*core]).unwrap();
@@ -463,10 +480,7 @@ fn ids_never_come_back() {
             "sources",
             "INSERT INTO sources(kind, name, created_at) VALUES ('local', 's', 0)",
         ),
-        (
-            "covers",
-            "INSERT INTO covers(source_id, cover_key) VALUES (1, 'c')",
-        ),
+        ("covers", "INSERT INTO covers(source_id, cover_key) VALUES (1, 'c')"),
         (
             "artists",
             "INSERT INTO artists(name, sort_name, match_key) VALUES ('a', 'a', 'a')",
