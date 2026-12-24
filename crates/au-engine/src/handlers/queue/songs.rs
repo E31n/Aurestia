@@ -61,7 +61,7 @@ impl Songs {
 
     /// Which of these have to be read now, and in which round. `None`: none, or somebody is reading already and comes
     /// back soon.
-    pub fn to_read(&mut self, wanted: &BTreeSet<TrackId>) -> Option<(u64, BTreeSet<TrackId>)> {
+    pub fn begin_reading(&mut self, wanted: &BTreeSet<TrackId>) -> Option<(u64, BTreeSet<TrackId>)> {
         if self.reading {
             return None;
         }
@@ -74,7 +74,7 @@ impl Songs {
         self.reading.then_some((self.round, missing))
     }
 
-    /// The answer to `to_read`.
+    /// The answer to `begin_reading`.
     pub fn have_read(&mut self, round: u64, songs: Vec<(TrackId, Option<Track>)>) {
         self.reading = false;
         for (id, song) in songs {

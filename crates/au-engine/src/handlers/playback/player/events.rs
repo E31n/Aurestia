@@ -152,6 +152,7 @@ impl Player {
         // The backend may have told about its pause first.
         let is_news = self.wish == Wish::Play || self.load().is_some_and(|load| load.paused_itself);
         self.pause();
+        self.turn(false); // right now: who presses play in the same moment has to wake it up again
         if is_news {
             self.say(NoticeLevel::Warning, "playback.output-lost");
         }

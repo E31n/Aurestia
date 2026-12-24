@@ -90,7 +90,7 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
     let mut stopping = pin!(cx.stopping());
     let mut library = cx.slices.library.watch();
     let mut revision = library.borrow_and_update().revision;
-    let mut alarm = None;
+    let mut alarm: Option<Alarm> = None;
     loop {
         let first = tokio::select! {
             biased;

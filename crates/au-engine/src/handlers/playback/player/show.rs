@@ -95,7 +95,7 @@ impl Player {
     /// Asks the library for what is missing on the screen.
     pub(super) fn read_songs(&mut self) {
         let on_screen = self.on_screen();
-        if let Some((round, ids)) = self.songs.to_read(&on_screen) {
+        if let Some((round, ids)) = self.songs.begin_reading(&on_screen) {
             self.ask(Question::Songs { round, ids });
         }
         if on_screen.iter().all(|song| self.songs.is_known(*song))

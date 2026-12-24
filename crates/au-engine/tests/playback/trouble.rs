@@ -72,6 +72,14 @@ fn output_lost_pauses() {
     world.press(PlaybackIntent::Pause);
     world.hear(lost());
     assert_eq!(world.notices(), NOTHING, "it was silent anyway");
+
+    // Somebody presses play in the same moment, and wants to hear it wherever it comes out.
+    world.press(PlaybackIntent::Play);
+    world.asked();
+    world.audio.emit(lost());
+    world.press(PlaybackIntent::Play);
+    assert_eq!(world.asked(), ["pause", "play"]);
+    assert_eq!(world.stands().0, PlayStatus::Playing);
 }
 
 #[test]
