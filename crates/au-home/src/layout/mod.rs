@@ -24,7 +24,7 @@ pub struct Solved {
     pub unit: f32,
     pub tiles: Vec<Placed>,
     /// Pixel offset from the scaled canvas of each block, in block order.
-    offsets: Vec<Point>,
+    offsets: Vec<[f64; 2]>,
 }
 
 /// One tile placed in the window, in pixels.
@@ -177,10 +177,7 @@ pub fn solve(layout: &Layout, kind: LayoutKind, w: f32, h: f32) -> Solved {
                 block: block_id,
             });
         }
-        offsets.push(Point {
-            x: offset_x as f32,
-            y: offset_y as f32,
-        });
+        offsets.push([offset_x, offset_y]);
     }
     Solved {
         unit: u as f32,
@@ -191,9 +188,10 @@ pub fn solve(layout: &Layout, kind: LayoutKind, w: f32, h: f32) -> Solved {
 
 /// Converts a point in the window back to canvas units for the block it belongs to.
 pub fn to_canvas(solved: &Solved, block: u16, x: f32, y: f32) -> Point {
-    let offset = solved.offsets.get(usize::from(block)).copied().unwrap_or_default();
+    let [offset_x, offset_y] = solved.offsets.get(usize::from(block)).copied().unwrap_or([0.0, 0.0]);
+    let unit = f64::from(solved.unit);
     Point {
-        x: (x - offset.x) / solved.unit,
-        y: (y - offset.y) / solved.unit,
+        x: ((f64::from(x) - offset_x) / unit) as f32,
+        y: ((f64::from(y) - offset_y) / unit) as f32,
     }
 }
