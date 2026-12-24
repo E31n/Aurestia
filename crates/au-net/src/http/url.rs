@@ -27,6 +27,7 @@ pub(super) fn host_key(url: &Url) -> Option<String> {
 }
 
 /// The IP address the URL names directly, if it is a literal rather than a name.
+#[cfg(not(target_family = "wasm"))]
 pub(super) fn literal_ip(url: &Url) -> Option<IpAddr> {
     match url.host()? {
         url::Host::Ipv4(ip) => Some(IpAddr::V4(ip)),

@@ -922,6 +922,7 @@ fn certificate_fingerprints_are_scoped_to_service_and_host() {
 #[test]
 fn two_kinds_of_encryption() {
     // Like the full desktop build: a provider is already installed before Net::new runs.
+    #[expect(deprecated, reason = "the provider that `Net` brings")]
     let _ = rustls::crypto::ring::default_provider().install_default();
     install_crypto_provider();
     let rt: Arc<dyn Runtime> = FakeRuntime::new();

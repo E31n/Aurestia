@@ -34,8 +34,16 @@ static PROVIDER: Once = Once::new();
 pub fn install_crypto_provider() {
     PROVIDER.call_once(|| {
         // Another crate may already have installed a provider; that one is then kept.
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = ring_provider().install_default();
     });
+}
+
+#[expect(
+    deprecated,
+    reason = "rustls prefers providers with post-quantum algorithms; ring needs no C toolchain on any system we build for"
+)]
+fn ring_provider() -> CryptoProvider {
+    rustls::crypto::ring::default_provider()
 }
 
 pub(super) struct NativeTransport {
@@ -168,7 +176,7 @@ fn certificate_verifier_with(
 fn provider() -> Arc<CryptoProvider> {
     CryptoProvider::get_default()
         .cloned()
-        .unwrap_or_else(|| Arc::new(rustls::crypto::ring::default_provider()))
+        .unwrap_or_else(|| Arc::new(ring_provider()))
 }
 
 fn tls_setup_error() -> CoreError {
