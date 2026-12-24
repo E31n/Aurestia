@@ -464,3 +464,121 @@ fn pause_fades() {
     rig.clock.advance_ms(100);
     matches_pcm(&rig.device.recorded()[..4_800], &want[230 * 48..330 * 48]);
 }
+
+// Delay one frame, including over a song boundary. Only finish() can give back the very last one.
+#[derive(Default)]
+struct Delayed(Option<[f32; 2]>);
+
+impl LengthNode for Delayed {
+    fn configure(&mut self, _: &DspSettings, _: u32, _: usize) {}
+
+    fn process(&mut self, input: &[f32], output: &mut [f32]) -> Moved {
+        let mut moved = Moved::default();
+        for (&frame, out) in input.as_chunks::<2>().0.iter().zip(output.as_chunks_mut::<2>().0) {
+            if let Some(previous) = self.0.replace(frame) {
+                *out = previous;
+                moved.made += 1;
+            }
+            moved.used += 1;
+        }
+        moved
+    }
+
+    fn finish(&mut self, output: &mut [f32]) -> usize {
+        let Some(frame) = self.0.take() else { return 0 };
+        output[..2].copy_from_slice(&frame);
+        1
+    }
+
+    fn delay_frames(&self) -> usize {
+        usize::from(self.0.is_some())
+    }
+
+    fn reset(&mut self) {
+        self.0 = None;
+    }
+}
+
+#[test]
+fn both_delay_lines_survive_the_join_and_drain_at_the_end() {
+    let rig = Rig::with(|rt, sink| RustAudio::with_length_nodes(
+        rt, sink, Arc::new(Files), Box::<Delayed>::default(), Box::<Delayed>::default(),
+    ));
+    let mut first = song(1);
+    first.trim = Trim { start_ms: 107, end_ms: Some(841) };
+    rig.audio.load(first, 0, true);
+    rig.audio.preload_next(Some(song(2)));
+    let events = rig.after(2_240);
+    assert!(events.contains(&AudioEvent::Advanced { from: PlayToken(1), to: PlayToken(2), heard_ms: 734 }));
+    assert!(events.contains(&AudioEvent::Ended { token: PlayToken(2), heard_ms: 1_500 }));
+    let mut want = reference(1)[107 * 48..841 * 48].to_vec();
+    want.extend(reference(2));
+    matches_pcm(&rig.device.recorded()[..want.len()], &want);
+}
+
+#[test]
+fn a_bad_preload_fails_early_and_can_be_replaced() {
+    let rig = Rig::new();
+    rig.audio.load(song(1), 0, true);
+    let mut bad = song(3);
+    bad.source = StreamSource::Blob { key: "missing".into() };
+    rig.audio.preload_next(Some(bad));
+    let events = rig.after(20);
+    assert!(events.iter().any(|e| matches!(e, AudioEvent::Failed { token: PlayToken(3), .. })));
+    assert!(!events.iter().any(|e| matches!(e, AudioEvent::Paused { .. } | AudioEvent::Ended { .. })));
+    rig.audio.preload_next(Some(song(2)));
+    assert!(rig.after(2_980).contains(&AudioEvent::Advanced {
+        from: PlayToken(1), to: PlayToken(2), heard_ms: 1_500,
+    }));
+    matches_pcm(&rig.device.recorded()[..144_000], &[reference(1), reference(2)].concat());
+}
+
+#[test]
+fn stereo_is_folded_down_or_padded_at_the_device() {
+    let source = reference(1);
+    let stereo: Vec<_> = source.iter().flat_map(|&left| [left, -left * 0.5]).collect();
+    for channels in [1, 2, 6] {
+        let clock = FakeRuntime::new();
+        let device = NullSink::with_format(clock.clone(), 48_000, channels);
+        let bytes = Memory { file: wav(&stereo, 48_000, 2).into(), arrived: None };
+        let audio = RustAudio::new(clock.clone(), Box::new(device.clone()), Arc::new(bytes));
+        audio.start(FakeEars::new());
+        audio.set_dsp(DspSettings { volume: 1.0, ..Default::default() });
+        let mut item = song(1);
+        item.source = StreamSource::Blob { key: "stereo".into() };
+        item.format.codec = Codec::Wav;
+        audio.load(item, 0, true);
+        clock.advance_ms(100);
+        let out = device.recorded();
+        assert!(out.len() >= 4_800 * channels);
+        for (frame, &left) in out.chunks_exact(channels).zip(&source) {
+            if channels == 1 {
+                matches_pcm(frame, &[left * 0.25]);
+            } else {
+                matches_pcm(&frame[..2], &[left, -left * 0.5]);
+                assert!(frame[2..].iter().all(|&s| s == 0.0));
+            }
+        }
+    }
+}
+
+#[test]
+fn the_first_song_can_choose_the_output_rate() {
+    let clock = FakeRuntime::new();
+    let device = NullSink::new(clock.clone());
+    let audio = RustAudio::new(clock.clone(), Box::new(device.clone()), Arc::new(Files));
+    let ears = FakeEars::new();
+    audio.start(ears.clone());
+    let mut item = song(1);
+    item.source = StreamSource::File { path: fixture("hires.flac").to_string_lossy().into_owned() };
+    audio.load(item, 0, false);
+    clock.advance_ms(100);
+    assert_eq!(device.device(), None);
+    audio.play();
+    clock.advance_ms(100);
+    let tap = audio.tap().expect("native tap");
+    assert_eq!(tap.latest(&mut [0.0; 32]).sample_rate_hz, 96_000);
+    assert!(device.recorded().len() >= 2 * 9_600);
+    clock.advance_ms(400);
+    assert!(ears.take().contains(&AudioEvent::Ended { token: PlayToken(1), heard_ms: 500 }));
+}
