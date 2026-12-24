@@ -52,7 +52,7 @@ requirements = ["R-Q-01"]
 - Android: `ANDROID_HOME`, else `E:\Android\Sdk`; newest NDK inside it; `JAVA_HOME` from Android Studio's `jbr`.
 - Warn when a drive it uses has under 5 GB free, and print how to move `CARGO_HOME` and `GRADLE_USER_HOME`.
 - The owner's `D:/Files/Projects/Zafkiel/tools/Enter-Zafkiel.ps1` solves the same problem and may be copied from.
-- `rust-toolchain.toml`: 1.99.0, `rustfmt`, `clippy`, targets `x86_64-pc-windows-msvc`, `wasm32-unknown-unknown`, `aarch64-linux-android`, `x86_64-linux-android`.
+- `rust-toolchain.toml`: 1.100.1 (GPUI 0.3 does not build with 1.99), `rustfmt`, `clippy`, targets `x86_64-pc-windows-msvc`, `wasm32-unknown-unknown`, `aarch64-linux-android`, `x86_64-linux-android`.
 - `.cargo/config.toml`: `--cfg getrandom_backend="wasm_js"` for `wasm32-unknown-unknown`.
 - Installs missing tools with fixed versions (`dependencies.md`, Tools) when called with `-Tools`; says what is missing otherwise.
 - `LICENSE` is the unmodified GPL-3.0 text. `.gitignore` keeps `.tri/.local/` and adds `target/`, `spikes/*/target/`, `android/**/build/` and what must never be committed: `.env`, signing keys.

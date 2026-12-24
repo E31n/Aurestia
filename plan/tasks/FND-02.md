@@ -34,7 +34,7 @@ requirements = ["R-Q-01"]
 - `python plan/tools/plan.py paths crates ui apps assets` prints every path the cards own. A `build.rs` there is written by its card, without new dependencies. A folder under `src/` becomes a module with a `mod.rs` holding only a doc comment. A `.rs` file under `tests/` becomes an empty test file. `lib.rs` declares all modules.
 - All versions live in `[workspace.dependencies]`, exactly as in `dependencies.md`. Each crate lists what its tasks will need, even before use.
 - For undecided pairs (Opus, stretch, script engine) add both. The spike that decides removes the loser through a `DEP-` task.
-- `[workspace.package]`: edition 2024, `rust-version = "1.99"`, `license = "GPL-3.0-only"`, `publish = false`, version 0.1.0.
+- `[workspace.package]`: edition 2024, `rust-version = "1.100"`, `license = "GPL-3.0-only"`, `publish = false`, version 0.1.0.
 - Lints: `unsafe_code = "deny"` except `au-ffi`, `au-platform`, `au-dsp`; clippy `all = warn`, `unwrap_used` and `expect_used = warn` outside tests.
 - Heavy parts behind cargo features, off in `au-engine` by default: `ja` (lindera with IPADIC), `analysis` (bliss), `cast`.
 - `au-lyrics` has a default feature `finder` that pulls in `au-net` and `au-store`. The `ui/` crates switch it off.

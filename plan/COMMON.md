@@ -30,7 +30,7 @@ Linux and macOS: `. tools/enter.sh && cargo test -p <crate> --locked --test <nam
 
 ## Code
 
-- Rust 1.99, edition 2024. `cargo fmt`, clippy clean. Kotlin: ktlint defaults.
+- Rust 1.100, edition 2024. `cargo fmt`, clippy clean. Kotlin: ktlint defaults.
 - Small files, one purpose each. Over about 400 lines, split.
 - Errors are `CoreError` with the right `ErrorCode`. No `anyhow` in library crates.
 - Time, sleeping and spawning only through `Runtime`. Randomness takes a seed.
