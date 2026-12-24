@@ -1,16 +1,14 @@
 //! Numbers and promises that the contract gives.
 
 use std::sync::Arc;
-use std::sync::mpsc::channel;
-use std::thread;
 
-use au_contracts::audio::{AudioBackend, DspSettings, EqCurve, GainMode};
-use au_contracts::engine::{ConnectIntent, EngineApi, Intent, LoginService, LoginState, Quality, SettingKey};
+use au_contracts::audio::{DspSettings, EqCurve, GainMode};
+use au_contracts::engine::{ConnectIntent, Intent, LoginService, LoginState, Quality, SettingKey};
 use au_contracts::engine::{SettingsIntent, SettingsSlice, ShuffleRules, TranslateService};
 use au_contracts::home::Accent;
 use au_contracts::model::{AudioFormat, Codec, MusicalKey};
 use au_contracts::platform::{Private, Secret, crossing};
-use au_contracts::provider::{Header, MediaProvider, ScanSink, StreamSource};
+use au_contracts::provider::{Header, StreamSource};
 use au_contracts::theme::Rgba;
 use serde_json::json;
 
@@ -217,8 +215,11 @@ fn secret_never_leaks() {
     assert!(serde_json::to_string(&login()).is_err());
 
     let text = crossing(|| {
-        let elsewhere = thread::spawn(move || serde_json::to_string(&login()).is_err());
-        assert!(elsewhere.join().unwrap(), "only this thread is crossing");
+        #[cfg(not(target_family = "wasm"))]
+        {
+            let elsewhere = std::thread::spawn(move || serde_json::to_string(&login()).is_err());
+            assert!(elsewhere.join().unwrap(), "only this thread is crossing");
+        }
         serde_json::to_string(&login())
     });
     let there: Intent = serde_json::from_str(&text.unwrap()).unwrap();
@@ -264,8 +265,22 @@ fn keys_in_addresses_stay_out_of_logs() {
     assert_eq!(sent.matches("k3y").count(), 2, "but it does travel");
 }
 
+#[cfg(target_family = "wasm")]
+#[test]
+fn a_browser_future_can_keep_a_local_handle() {
+    let handle = std::rc::Rc::new(42_u32);
+    let _: au_contracts::rt::BoxFut<'static, u32> = Box::pin(async move { *handle });
+}
+
+#[cfg(not(target_family = "wasm"))]
 #[test]
 fn traits_move_between_threads() {
+    use au_contracts::audio::AudioBackend;
+    use au_contracts::engine::EngineApi;
+    use au_contracts::provider::{MediaProvider, ScanSink};
+    use std::sync::mpsc::channel;
+    use std::thread;
+
     fn may_move<T: Send + 'static>() {}
     may_move::<Arc<dyn AudioBackend>>();
     may_move::<Arc<dyn EngineApi>>();

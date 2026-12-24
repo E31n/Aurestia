@@ -429,9 +429,20 @@ async fn silent<T>(future: BoxFut<'static, T>) -> bool {
 
 #[tokio::test]
 async fn the_whole_engine_can_cross() {
+    // The browser platform can hold single-threaded handles across an await.
+    #[cfg(target_family = "wasm")]
+    tokio::task::LocalSet::new().run_until(exercise_bridge()).await;
+    #[cfg(not(target_family = "wasm"))]
+    exercise_bridge().await;
+}
+
+async fn exercise_bridge() {
     let (up, from_page) = unbounded_channel();
     let (down, from_engine) = unbounded_channel();
+    #[cfg(not(target_family = "wasm"))]
     tokio::spawn(engine(from_page, down));
+    #[cfg(target_family = "wasm")]
+    tokio::task::spawn_local(engine(from_page, down));
     settle().await; // the engine is there long before the first screen
     let device = Device::new();
     let page = Page::open(up, from_engine, &device);
