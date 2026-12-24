@@ -955,6 +955,8 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
  "url",
  "zip",
 ]
@@ -988,6 +990,7 @@ dependencies = [
  "au-testkit",
  "lindera",
  "pinyin",
+ "proptest",
  "quick-xml 0.43.0",
  "serde",
  "serde-saphyr 3.1.0",
@@ -1004,6 +1007,7 @@ dependencies = [
  "au-testkit",
  "chardetng",
  "encoding_rs",
+ "image",
  "lofty",
  "tempfile",
  "tracing",
@@ -1045,6 +1049,7 @@ dependencies = [
  "global-hotkey",
  "js-sys",
  "keyring",
+ "raw-window-handle",
  "serde",
  "serde_json",
  "souvlaki",
@@ -1192,9 +1197,11 @@ name = "au-theme"
 version = "0.1.0"
 dependencies = [
  "au-contracts",
+ "image",
  "material-colors",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
