@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use au_contracts::engine::{TrackFilter, TrackSort, TrackSortKey};
 use au_contracts::library::{KeyedAlbum, KeyedName, KeyedTrack};
 use au_store::db::Db;
-use rusqlite::types::Value;
 use rusqlite::params_from_iter;
+use rusqlite::types::Value;
 
 use super::harness;
 
@@ -80,12 +80,7 @@ pub async fn paging_is_stable() {
             let mut seen = BTreeSet::new();
             loop {
                 let page = repo
-                    .tracks(
-                        TrackFilter::All,
-                        TrackSort { by, descending },
-                        offset,
-                        200,
-                    )
+                    .tracks(TrackFilter::All, TrackSort { by, descending }, offset, 200)
                     .await
                     .unwrap();
                 assert_eq!(page.total as usize, count, "total for {by:?} desc={descending}");
@@ -104,11 +99,7 @@ pub async fn paging_is_stable() {
                     break;
                 }
             }
-            assert_eq!(
-                seen.len(),
-                count,
-                "every id once for {by:?} desc={descending}"
-            );
+            assert_eq!(seen.len(), count, "every id once for {by:?} desc={descending}");
         }
     }
 }
@@ -127,15 +118,7 @@ pub async fn pages_meet_the_budget() {
     if cfg!(debug_assertions) {
         for by in SORTS {
             let page = repo
-                .tracks(
-                    TrackFilter::All,
-                    TrackSort {
-                        by,
-                        descending: false,
-                    },
-                    0,
-                    200,
-                )
+                .tracks(TrackFilter::All, TrackSort { by, descending: false }, 0, 200)
                 .await
                 .unwrap();
             assert_eq!(page.total as usize, count);
@@ -164,12 +147,7 @@ pub async fn pages_meet_the_budget() {
             );
             let start = Instant::now();
             let middle = repo
-                .tracks(
-                    TrackFilter::All,
-                    TrackSort { by, descending },
-                    25_000,
-                    200,
-                )
+                .tracks(TrackFilter::All, TrackSort { by, descending }, 25_000, 200)
                 .await
                 .unwrap();
             let elapsed = start.elapsed();

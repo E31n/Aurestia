@@ -206,11 +206,9 @@ pub async fn insert_id(db: &Db, sql: &'static str, params: Vec<Value>) -> i64 {
 }
 
 pub async fn scalar(db: &Db, sql: &'static str, params: Vec<Value>) -> i64 {
-    db.read(move |conn| {
-        conn.query_row(sql, params_from_iter(params.iter()), |row| row.get::<_, i64>(0))
-    })
-    .await
-    .unwrap()
+    db.read(move |conn| conn.query_row(sql, params_from_iter(params.iter()), |row| row.get::<_, i64>(0)))
+        .await
+        .unwrap()
 }
 
 pub async fn column_i64(db: &Db, sql: &'static str, params: Vec<Value>) -> Vec<i64> {

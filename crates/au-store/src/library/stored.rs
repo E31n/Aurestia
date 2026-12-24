@@ -30,11 +30,7 @@ pub(super) struct StoredVersion {
     pub(super) missing_since: Option<i64>,
 }
 
-pub(super) fn load(
-    conn: &Connection,
-    source_id: i64,
-    item: &str,
-) -> rusqlite::Result<Option<StoredVersion>> {
+pub(super) fn load(conn: &Connection, source_id: i64, item: &str) -> rusqlite::Result<Option<StoredVersion>> {
     conn.prepare_cached(
         "SELECT id, track_id, title, album_id, disc_no, track_no, year, duration_ms, cover_id, \
          rg_track_db, rg_track_peak, rg_album_db, rg_album_peak, meta_json, path, codec, \

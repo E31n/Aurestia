@@ -121,17 +121,18 @@ pub async fn disabled_source_hides_and_returns() {
     assert_eq!(repo.track(t2).await.unwrap().id, t2);
 
     repo.set_enabled(source, true).await.unwrap();
-    let after = repo.tracks(
-        TrackFilter::All,
-        TrackSort {
-            by: TrackSortKey::Title,
-            descending: false,
-        },
-        0,
-        50,
-    )
-    .await
-    .unwrap();
+    let after = repo
+        .tracks(
+            TrackFilter::All,
+            TrackSort {
+                by: TrackSortKey::Title,
+                descending: false,
+            },
+            0,
+            50,
+        )
+        .await
+        .unwrap();
     assert_eq!(after.total, 2);
     let counts = repo.counts().await.unwrap();
     assert_eq!(counts.tracks, 2);
@@ -277,7 +278,11 @@ pub async fn next_source_speaks_for_itself() {
     assert_eq!(initial.cover, Some(au_contracts::ids::CoverId(cover_a)));
     assert_eq!(initial.year, Some(2020));
     assert_eq!(
-        initial.artists.iter().map(|artist| artist.name.as_str()).collect::<Vec<_>>(),
+        initial
+            .artists
+            .iter()
+            .map(|artist| artist.name.as_str())
+            .collect::<Vec<_>>(),
         vec!["Yoasobi", "Guest"]
     );
     assert_eq!(initial.genres, vec!["J-Pop".to_owned()]);
@@ -298,11 +303,19 @@ pub async fn next_source_speaks_for_itself() {
     assert_eq!(second.year, Some(2019));
     assert_eq!(second.cover, Some(au_contracts::ids::CoverId(cover_b)));
     assert_eq!(
-        second.artists.iter().map(|artist| artist.name.as_str()).collect::<Vec<_>>(),
+        second
+            .artists
+            .iter()
+            .map(|artist| artist.name.as_str())
+            .collect::<Vec<_>>(),
         vec!["YOASOBI"]
     );
     assert_eq!(second.genres, vec!["Anime".to_owned()]);
-    assert_eq!(second.versions.len(), 1, "a disabled source's version does not count, even downloaded");
+    assert_eq!(
+        second.versions.len(),
+        1,
+        "a disabled source's version does not count, even downloaded"
+    );
     assert_eq!(second.versions[0].source, server);
     assert_eq!(second.versions[0].gain, gain_b);
     assert_eq!(second.versions[0].format, format_b);
@@ -331,7 +344,10 @@ pub async fn next_source_speaks_for_itself() {
     assert_eq!(back.title, "Yoru (Deluxe)");
     assert_eq!(back.album.as_ref().map(|album| album.title.as_str()), Some("Deluxe"));
     assert_eq!(
-        back.artists.iter().map(|artist| artist.name.as_str()).collect::<Vec<_>>(),
+        back.artists
+            .iter()
+            .map(|artist| artist.name.as_str())
+            .collect::<Vec<_>>(),
         vec!["Yoasobi", "Guest"]
     );
     assert_eq!(back.genres, vec!["J-Pop".to_owned()]);
@@ -343,4 +359,3 @@ pub async fn next_source_speaks_for_itself() {
     assert_eq!(harness::find(&db, "deluxe").await, vec![track_id]);
     assert!(harness::find(&db, "anime").await.is_empty());
 }
-

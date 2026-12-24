@@ -93,9 +93,8 @@ impl LibraryRepo {
         let db = self.db.clone();
         Box::pin(async move {
             db.read(move |conn| {
-                let mut stmt = conn.prepare_cached(
-                    "SELECT item, size_bytes, modified_at FROM track_versions WHERE source_id = ?1",
-                )?;
+                let mut stmt = conn
+                    .prepare_cached("SELECT item, size_bytes, modified_at FROM track_versions WHERE source_id = ?1")?;
                 let rows: Vec<(String, Stamp)> = stmt
                     .query_map([source.0], |row| {
                         let size: Option<i64> = row.get(1)?;
@@ -141,10 +140,8 @@ impl LibraryRepo {
     pub fn switched(&self, source: SourceId) -> BoxFut<'static, Result<(), CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
-            db.write("library-switched", move |tx| {
-                mutate::renew_source_tracks(tx, source.0)
-            })
-            .await
+            db.write("library-switched", move |tx| mutate::renew_source_tracks(tx, source.0))
+                .await
         })
     }
 
@@ -161,16 +158,17 @@ impl LibraryRepo {
     pub fn remove_source(&self, source: SourceId) -> BoxFut<'static, Result<(), CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
-            db.write("library-remove-source", move |tx| {
-                mutate::remove_source(tx, source.0)
-            })
-            .await
+            db.write("library-remove-source", move |tx| mutate::remove_source(tx, source.0))
+                .await
         })
     }
 
     pub fn join(&self, keep: TrackId, merge: TrackId) -> BoxFut<'static, Result<(), CoreError>> {
         let db = self.db.clone();
-        Box::pin(async move { db.write("library-join", move |tx| mutate::join(tx, keep, merge)).await? })
+        Box::pin(async move {
+            db.write("library-join", move |tx| mutate::join(tx, keep, merge))
+                .await?
+        })
     }
 
     pub fn split(&self, version: VersionId) -> BoxFut<'static, Result<TrackId, CoreError>> {

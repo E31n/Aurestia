@@ -10,7 +10,10 @@ pub(super) struct FilterSql {
 }
 
 fn unsupported(what: &str) -> CoreError {
-    CoreError::new(ErrorCode::Unsupported, format!("{what} is not supported by this repository"))
+    CoreError::new(
+        ErrorCode::Unsupported,
+        format!("{what} is not supported by this repository"),
+    )
 }
 
 pub(super) fn track_filter(filter: &TrackFilter) -> Result<FilterSql, CoreError> {

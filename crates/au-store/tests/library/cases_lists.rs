@@ -82,7 +82,11 @@ pub async fn known_lists_every_item() {
             modified_at: Some(1_700_000_000_500),
         },
     );
-    assert_eq!(repo.known(source).await.unwrap(), expected, "known lists every item with size and time");
+    assert_eq!(
+        repo.known(source).await.unwrap(),
+        expected,
+        "known lists every item with size and time"
+    );
     let mut changed = harness::keyed(&crate::song_args!(
         "i2",
         "Two",
@@ -186,7 +190,10 @@ pub async fn compilation_is_one_album() {
     let album = &albums.items[0];
     assert_eq!(album.title, "Compilation");
     assert!(album.compilation);
-    assert_eq!(album.artist.as_ref().map(|artist| artist.name.as_str()), Some("Various Artists"));
+    assert_eq!(
+        album.artist.as_ref().map(|artist| artist.name.as_str()),
+        Some("Various Artists")
+    );
     assert_eq!(album.track_count, 12);
     let detail = repo.album(album.id).await.unwrap();
     assert_eq!(detail.discs.len(), 1);
@@ -228,7 +235,11 @@ pub async fn compilation_is_one_album() {
     let names: BTreeSet<&str> = artists.items.iter().map(|artist| artist.name.as_str()).collect();
     assert!(names.iter().any(|name| *name == "Various Artists"));
     assert_eq!(
-        artists.items.iter().filter(|artist| artist.name.starts_with("Artist ")).count(),
+        artists
+            .items
+            .iter()
+            .filter(|artist| artist.name.starts_with("Artist "))
+            .count(),
         12
     );
     for index in 0..12 {
@@ -294,7 +305,10 @@ pub async fn folder_listing_matches_disk() {
     assert_eq!(page.folders.len(), 1, "only direct subfolders");
     assert_eq!(page.folders[0].name, "Sub");
     assert_eq!(page.folders[0].path, "Music/A/B/Sub");
-    assert_eq!(page.folders[0].tracks, 2, "Sub and its Deep child are two tracks below it");
+    assert_eq!(
+        page.folders[0].tracks, 2,
+        "Sub and its Deep child are two tracks below it"
+    );
     assert_eq!(page.tracks.total, 3, "only direct tracks");
     let ids: Vec<TrackId> = page.tracks.items.iter().map(|track| track.id).collect();
     assert_eq!(ids, vec![t1, t5, t6]);

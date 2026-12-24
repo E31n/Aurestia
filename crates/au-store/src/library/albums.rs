@@ -15,11 +15,7 @@ use super::renew::audio_format;
 use super::tracks::load_tracks;
 use super::{LibraryRepo, marks, not_found};
 
-fn load_album_chunk(
-    conn: &Connection,
-    chunk: &[i64],
-    out: &mut HashMap<i64, Album>,
-) -> rusqlite::Result<()> {
+fn load_album_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Album>) -> rusqlite::Result<()> {
     let marks = marks(chunk.len());
     let values: Vec<Value> = chunk.iter().map(|id| Value::Integer(*id)).collect();
     {
@@ -32,10 +28,7 @@ fn load_album_chunk(
             let artist_id: Option<i64> = row.get(2)?;
             let artist_name: Option<String> = row.get(3)?;
             let artist = match (artist_id, artist_name) {
-                (Some(id), Some(name)) => Some(ArtistRef {
-                    id: ArtistId(id),
-                    name,
-                }),
+                (Some(id), Some(name)) => Some(ArtistRef { id: ArtistId(id), name }),
                 _ => None,
             };
             let year: Option<i64> = row.get(6)?;
@@ -152,10 +145,9 @@ impl LibraryRepo {
             let order = album_order(sort);
             db.read(move |conn| {
                 let count_sql = format!("SELECT count(*) FROM albums a WHERE {}", filter.clause);
-                let total: i64 = conn.prepare_cached(&count_sql)?.query_row(
-                    params_from_iter(filter.params.iter()),
-                    |row| row.get(0),
-                )?;
+                let total: i64 = conn
+                    .prepare_cached(&count_sql)?
+                    .query_row(params_from_iter(filter.params.iter()), |row| row.get(0))?;
                 let limit = limit.min(500);
                 let page_sql = format!(
                     "SELECT a.id FROM albums a WHERE {} ORDER BY {order} LIMIT ? OFFSET ?",
@@ -180,140 +172,137 @@ impl LibraryRepo {
         })
     }
 
-    pub fn album(
-        &self,
-        id: AlbumId,
-    ) -> au_contracts::rt::BoxFut<'static, Result<AlbumDetail, CoreError>> {
+    pub fn album(&self, id: AlbumId) -> au_contracts::rt::BoxFut<'static, Result<AlbumDetail, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.read(move |conn| -> rusqlite::Result<Result<AlbumDetail, CoreError>> {
-                    let album = load_albums(conn, &[id.0])?.into_iter().next();
-                    let Some(album) = album else {
-                        return Ok(Err(not_found("album")));
-                    };
-                    let mut best: HashMap<i64, ChosenVersion> = HashMap::new();
-                    {
-                        let mut stmt = conn.prepare_cached(
-                            "SELECT v.track_id, t.sort_title, v.disc_no, v.track_no, v.missing_since, s.kind, \
+                let album = load_albums(conn, &[id.0])?.into_iter().next();
+                let Some(album) = album else {
+                    return Ok(Err(not_found("album")));
+                };
+                let mut best: HashMap<i64, ChosenVersion> = HashMap::new();
+                {
+                    let mut stmt = conn.prepare_cached(
+                        "SELECT v.track_id, t.sort_title, v.disc_no, v.track_no, v.missing_since, s.kind, \
                              s.priority, v.codec, v.sample_rate_hz, v.bit_depth, v.channels, v.bitrate_kbps, v.id, \
                              EXISTS(SELECT 1 FROM downloads d WHERE d.version_id = v.id AND d.state = 'done') \
                              FROM track_versions v JOIN sources s ON s.id = v.source_id AND s.enabled = 1 \
                              JOIN tracks t ON t.id = v.track_id AND t.hidden = 0 WHERE v.album_id = ?1",
-                        )?;
-                        let rows = stmt.query_map([id.0], |row| {
-                            Ok((
-                                row.get::<_, i64>(0)?,
-                                row.get::<_, String>(1)?,
-                                row.get::<_, Option<i64>>(2)?,
-                                row.get::<_, Option<i64>>(3)?,
-                                row.get::<_, Option<i64>>(4)?,
-                                row.get::<_, String>(5)?,
-                                row.get::<_, i64>(6)?,
-                                row.get::<_, String>(7)?,
-                                row.get::<_, Option<i64>>(8)?,
-                                row.get::<_, Option<i64>>(9)?,
-                                row.get::<_, Option<i64>>(10)?,
-                                row.get::<_, Option<i64>>(11)?,
-                                row.get::<_, i64>(12)?,
-                                row.get::<_, bool>(13)?,
-                            ))
-                        })?;
-                        for row in rows {
-                            let (
-                                track_id,
-                                sort_title,
-                                disc_no,
-                                track_no,
-                                missing_since,
-                                kind,
-                                priority,
-                                codec,
-                                sample,
-                                depth,
-                                channels,
-                                bitrate,
-                                version_id,
-                                downloaded,
-                            ) = row?;
-                            let format = audio_format(&codec, sample, depth, channels, bitrate);
-                            let class = if missing_since.is_some() {
-                                2
-                            } else if kind == "local" || downloaded {
-                                0
-                            } else {
-                                1
-                            };
-                            let rank = VersionRank {
-                                missing: u8::from(missing_since.is_some()),
-                                missing_since: Reverse(missing_since),
-                                class,
-                                rank: Reverse(format.rank()),
-                                priority: Reverse(priority),
-                                id: version_id,
-                            };
-                            let replace = best.get(&track_id).is_none_or(|old| rank < old.rank);
-                            if replace {
-                                best.insert(
-                                    track_id,
-                                    ChosenVersion {
-                                        rank,
-                                        disc_no,
-                                        track_no,
-                                        sort_title,
-                                    },
-                                );
-                            }
-                        }
-                    }
-                    let mut entries: Vec<AlbumEntry> = best
-                        .into_iter()
-                        .map(|(track_id, chosen)| AlbumEntry {
+                    )?;
+                    let rows = stmt.query_map([id.0], |row| {
+                        Ok((
+                            row.get::<_, i64>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, Option<i64>>(2)?,
+                            row.get::<_, Option<i64>>(3)?,
+                            row.get::<_, Option<i64>>(4)?,
+                            row.get::<_, String>(5)?,
+                            row.get::<_, i64>(6)?,
+                            row.get::<_, String>(7)?,
+                            row.get::<_, Option<i64>>(8)?,
+                            row.get::<_, Option<i64>>(9)?,
+                            row.get::<_, Option<i64>>(10)?,
+                            row.get::<_, Option<i64>>(11)?,
+                            row.get::<_, i64>(12)?,
+                            row.get::<_, bool>(13)?,
+                        ))
+                    })?;
+                    for row in rows {
+                        let (
                             track_id,
-                            disc_no: chosen.disc_no,
-                            track_no: chosen.track_no,
-                            sort_title: chosen.sort_title,
-                        })
-                        .collect();
-                    entries.sort_by(|a, b| {
-                        (
-                            a.disc_no.unwrap_or(1),
-                            a.track_no.is_none(),
-                            a.track_no.unwrap_or(0),
-                            &a.sort_title,
-                            a.track_id,
-                        )
-                            .cmp(&(
-                                b.disc_no.unwrap_or(1),
-                                b.track_no.is_none(),
-                                b.track_no.unwrap_or(0),
-                                &b.sort_title,
-                                b.track_id,
-                            ))
-                    });
-                    let track_ids: Vec<i64> = entries.iter().map(|entry| entry.track_id).collect();
-                    let tracks = load_tracks(conn, &track_ids)?;
-                    let album_ref = AlbumRef {
-                        id: album.id,
-                        title: album.title.clone(),
-                    };
-                    let mut groups: Vec<(i64, Vec<Track>)> = Vec::new();
-                    for (entry, mut track) in entries.into_iter().zip(tracks.into_iter()) {
-                        track.album = Some(album_ref.clone());
-                        track.disc_no = entry.disc_no.and_then(|value| u16::try_from(value).ok());
-                        track.track_no = entry.track_no.and_then(|value| u16::try_from(value).ok());
-                        let disc = entry.disc_no.unwrap_or(1);
-                        if let Some((last_disc, list)) = groups.last_mut()
-                            && *last_disc == disc
-                        {
-                            list.push(track);
-                            continue;
+                            sort_title,
+                            disc_no,
+                            track_no,
+                            missing_since,
+                            kind,
+                            priority,
+                            codec,
+                            sample,
+                            depth,
+                            channels,
+                            bitrate,
+                            version_id,
+                            downloaded,
+                        ) = row?;
+                        let format = audio_format(&codec, sample, depth, channels, bitrate);
+                        let class = if missing_since.is_some() {
+                            2
+                        } else if kind == "local" || downloaded {
+                            0
+                        } else {
+                            1
+                        };
+                        let rank = VersionRank {
+                            missing: u8::from(missing_since.is_some()),
+                            missing_since: Reverse(missing_since),
+                            class,
+                            rank: Reverse(format.rank()),
+                            priority: Reverse(priority),
+                            id: version_id,
+                        };
+                        let replace = best.get(&track_id).is_none_or(|old| rank < old.rank);
+                        if replace {
+                            best.insert(
+                                track_id,
+                                ChosenVersion {
+                                    rank,
+                                    disc_no,
+                                    track_no,
+                                    sort_title,
+                                },
+                            );
                         }
-                        groups.push((disc, vec![track]));
                     }
-                    let discs = groups.into_iter().map(|(_, tracks)| tracks).collect();
-                    Ok(Ok(AlbumDetail { album, discs }))
-                })
-                .await?
+                }
+                let mut entries: Vec<AlbumEntry> = best
+                    .into_iter()
+                    .map(|(track_id, chosen)| AlbumEntry {
+                        track_id,
+                        disc_no: chosen.disc_no,
+                        track_no: chosen.track_no,
+                        sort_title: chosen.sort_title,
+                    })
+                    .collect();
+                entries.sort_by(|a, b| {
+                    (
+                        a.disc_no.unwrap_or(1),
+                        a.track_no.is_none(),
+                        a.track_no.unwrap_or(0),
+                        &a.sort_title,
+                        a.track_id,
+                    )
+                        .cmp(&(
+                            b.disc_no.unwrap_or(1),
+                            b.track_no.is_none(),
+                            b.track_no.unwrap_or(0),
+                            &b.sort_title,
+                            b.track_id,
+                        ))
+                });
+                let track_ids: Vec<i64> = entries.iter().map(|entry| entry.track_id).collect();
+                let tracks = load_tracks(conn, &track_ids)?;
+                let album_ref = AlbumRef {
+                    id: album.id,
+                    title: album.title.clone(),
+                };
+                let mut groups: Vec<(i64, Vec<Track>)> = Vec::new();
+                for (entry, mut track) in entries.into_iter().zip(tracks.into_iter()) {
+                    track.album = Some(album_ref.clone());
+                    track.disc_no = entry.disc_no.and_then(|value| u16::try_from(value).ok());
+                    track.track_no = entry.track_no.and_then(|value| u16::try_from(value).ok());
+                    let disc = entry.disc_no.unwrap_or(1);
+                    if let Some((last_disc, list)) = groups.last_mut()
+                        && *last_disc == disc
+                    {
+                        list.push(track);
+                        continue;
+                    }
+                    groups.push((disc, vec![track]));
+                }
+                let discs = groups.into_iter().map(|(_, tracks)| tracks).collect();
+                Ok(Ok(AlbumDetail { album, discs }))
+            })
+            .await?
         })
     }
 }

@@ -146,11 +146,7 @@ pub async fn join_and_split() {
             &db,
             "INSERT INTO queue_items(queue_id, ordinal, base_order, play_order, track_id, origin) \
              VALUES (?1, ?2, ?2, ?2, ?3, 'context')",
-            vec![
-                Value::Integer(queue),
-                Value::Integer(ordinal),
-                Value::Integer(track.0),
-            ],
+            vec![Value::Integer(queue), Value::Integer(ordinal), Value::Integer(track.0)],
         )
         .await;
     }
@@ -169,10 +165,18 @@ pub async fn join_and_split() {
     assert_eq!(joined.state.skip_count, 3, "skips added up");
     assert_eq!(joined.state.last_played_at, Some(2000));
     assert_eq!(joined.state.added_at, 10);
-    assert_eq!(joined.trim.start_ms, 100, "trim of the other when the kept one has none");
+    assert_eq!(
+        joined.trim.start_ms, 100,
+        "trim of the other when the kept one has none"
+    );
     assert_eq!(joined.trim.end_ms, Some(5000));
     assert_eq!(
-        harness::scalar(&db, "SELECT count(*) FROM plays WHERE track_id = ?1", vec![Value::Integer(keep.0)]).await,
+        harness::scalar(
+            &db,
+            "SELECT count(*) FROM plays WHERE track_id = ?1",
+            vec![Value::Integer(keep.0)]
+        )
+        .await,
         2
     );
     assert_eq!(
@@ -313,14 +317,42 @@ pub async fn join_and_split() {
         &db,
         &repo,
         local,
-        crate::song_args!("x", "x", "x|a", 100_000, None, None, None, &[("A", "a")], &[], None, "flac", "", 0),
+        crate::song_args!(
+            "x",
+            "x",
+            "x|a",
+            100_000,
+            None,
+            None,
+            None,
+            &[("A", "a")],
+            &[],
+            None,
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     let y = harness::upsert(
         &db,
         &repo,
         local,
-        crate::song_args!("y", "y", "y|a", 100_000, None, None, None, &[("A", "a")], &[], None, "flac", "", 0),
+        crate::song_args!(
+            "y",
+            "y",
+            "y|a",
+            100_000,
+            None,
+            None,
+            None,
+            &[("A", "a")],
+            &[],
+            None,
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     harness::user_lyrics(&db, x, "", "mine").await;
@@ -330,4 +362,3 @@ pub async fn join_and_split() {
     assert_eq!(repo.track(x).await.unwrap().versions.len(), 1);
     assert_eq!(repo.track(y).await.unwrap().versions.len(), 1);
 }
-

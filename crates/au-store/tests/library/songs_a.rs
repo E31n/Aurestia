@@ -100,11 +100,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         ),
         "one source off: the other one speaks for itself"
     );
-    assert_eq!(harness::find(db, "anime").await, vec![t], "one source off: found by search");
-    assert!(harness::find(db, "deluxe").await.is_empty(), "one source off: old tags gone");
+    assert_eq!(
+        harness::find(db, "anime").await,
+        vec![t],
+        "one source off: found by search"
+    );
+    assert!(
+        harness::find(db, "deluxe").await.is_empty(),
+        "one source off: old tags gone"
+    );
     harness::switch(db, repo, b, false).await;
     assert_eq!(harness::shown(db, t).await.2, 1, "both off: hidden");
-    assert!(harness::find(db, "anime").await.is_empty(), "both off: also from search");
+    assert!(
+        harness::find(db, "anime").await.is_empty(),
+        "both off: also from search"
+    );
     harness::switch(db, repo, a, true).await;
     harness::switch(db, repo, b, true).await;
     assert_eq!(
@@ -118,7 +128,11 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         ),
         "both back: as before"
     );
-    assert_eq!(harness::find(db, "deluxe").await, vec![t], "both back: search as before");
+    assert_eq!(
+        harness::find(db, "deluxe").await,
+        vec![t],
+        "both back: search as before"
+    );
 
     let h = harness::add_source(db, "Server", "subsonic").await;
     let s = harness::upsert(
@@ -165,7 +179,11 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
     )
     .await;
     assert_eq!(harness::find(db, "quagga").await, vec![s], "found by its album");
-    assert_eq!(harness::shown(db, s).await.0, "Online", "found by its album shows the server");
+    assert_eq!(
+        harness::shown(db, s).await.0,
+        "Online",
+        "found by its album shows the server"
+    );
     let saved = harness::version_of(db, small, "h2").await;
     harness::download(db, saved, "done").await;
     repo.switched(small).await.unwrap();

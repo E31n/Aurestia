@@ -55,9 +55,8 @@ pub async fn removing_source_keeps_what_the_user_touched() {
     let u1 = harness::track_of(&db, source, "u1").await;
     let u2 = harness::track_of(&db, source, "u2").await;
     let albums_before = harness::scalar(&db, "SELECT count(*) FROM albums", vec![]).await;
-    let (liked, rated, bookmarked, trimmed, pinned, played, lyrics, playlist, queue) = (
-        ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[6], ids[7], ids[8],
-    );
+    let (liked, rated, bookmarked, trimmed, pinned, played, lyrics, playlist, queue) =
+        (ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[6], ids[7], ids[8]);
     harness::like(&db, liked).await;
     harness::set_rating(&db, rated, Some(4)).await;
     harness::exec(
@@ -114,7 +113,10 @@ pub async fn removing_source_keeps_what_the_user_touched() {
     repo.remove_source(source).await.unwrap();
     for (position, id) in ids.iter().enumerate() {
         let track = repo.track(*id).await.unwrap();
-        assert!(track.versions.is_empty(), "touched track {position} stays with no versions");
+        assert!(
+            track.versions.is_empty(),
+            "touched track {position} stays with no versions"
+        );
         assert_eq!(track.id, *id);
     }
     assert!(repo.track(liked).await.unwrap().state.liked);
@@ -196,4 +198,3 @@ pub async fn removing_source_keeps_what_the_user_touched() {
         "Gone Album"
     );
 }
-

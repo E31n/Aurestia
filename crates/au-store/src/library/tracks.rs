@@ -45,10 +45,7 @@ fn load_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Track>) -
             let album_id: Option<i64> = row.get(2)?;
             let album_title: Option<String> = row.get(3)?;
             let album = match (album_id, album_title) {
-                (Some(id), Some(title)) => Some(AlbumRef {
-                    id: AlbumId(id),
-                    title,
-                }),
+                (Some(id), Some(title)) => Some(AlbumRef { id: AlbumId(id), title }),
                 _ => None,
             };
             let year: Option<i64> = row.get(4)?;
@@ -158,10 +155,7 @@ fn load_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Track>) -
             let album_id: Option<i64> = row.get(5)?;
             let album_title: Option<String> = row.get(6)?;
             let album = match (album_id, album_title) {
-                (Some(id), Some(title)) => Some(AlbumRef {
-                    id: AlbumId(id),
-                    title,
-                }),
+                (Some(id), Some(title)) => Some(AlbumRef { id: AlbumId(id), title }),
                 _ => None,
             };
             let sample_rate: Option<i64> = row.get(10)?;
@@ -271,10 +265,7 @@ pub(super) fn load_tracks(conn: &Connection, ids: &[i64]) -> rusqlite::Result<Ve
     for chunk in ids.chunks(500) {
         load_chunk(conn, chunk, &mut loaded)?;
     }
-    Ok(ids
-        .iter()
-        .filter_map(|id| loaded.get(id).cloned())
-        .collect())
+    Ok(ids.iter().filter_map(|id| loaded.get(id).cloned()).collect())
 }
 
 impl LibraryRepo {
@@ -294,10 +285,7 @@ impl LibraryRepo {
         })
     }
 
-    pub fn tracks_by_ids(
-        &self,
-        ids: Vec<TrackId>,
-    ) -> au_contracts::rt::BoxFut<'static, Result<Vec<Track>, CoreError>> {
+    pub fn tracks_by_ids(&self, ids: Vec<TrackId>) -> au_contracts::rt::BoxFut<'static, Result<Vec<Track>, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             let raw: Vec<i64> = ids.into_iter().map(|id| id.0).collect();
@@ -324,10 +312,9 @@ impl LibraryRepo {
             let order = track_order(sort);
             db.read(move |conn| {
                 let count_sql = format!("SELECT count(*) FROM tracks t WHERE {}", filter.clause);
-                let total: i64 = conn.prepare_cached(&count_sql)?.query_row(
-                    params_from_iter(filter.params.iter()),
-                    |row| row.get(0),
-                )?;
+                let total: i64 = conn
+                    .prepare_cached(&count_sql)?
+                    .query_row(params_from_iter(filter.params.iter()), |row| row.get(0))?;
                 let limit = limit.min(500);
                 let page_sql = format!(
                     "SELECT t.id FROM tracks t WHERE {} ORDER BY {order} LIMIT ? OFFSET ?",
@@ -352,18 +339,13 @@ impl LibraryRepo {
         })
     }
 
-    pub fn find_by_match_key(
-        &self,
-        key: &str,
-    ) -> au_contracts::rt::BoxFut<'static, Result<Option<Track>, CoreError>> {
+    pub fn find_by_match_key(&self, key: &str) -> au_contracts::rt::BoxFut<'static, Result<Option<Track>, CoreError>> {
         let db = self.db.clone();
         let key = key.to_owned();
         Box::pin(async move {
             db.read(move |conn| {
                 let exact: Option<i64> = conn
-                    .prepare_cached(
-                        "SELECT id FROM tracks WHERE match_key = ?1 AND hidden = 0 ORDER BY id LIMIT 1",
-                    )?
+                    .prepare_cached("SELECT id FROM tracks WHERE match_key = ?1 AND hidden = 0 ORDER BY id LIMIT 1")?
                     .query_row([key.as_str()], |row| row.get(0))
                     .optional()?;
                 let id = match exact {

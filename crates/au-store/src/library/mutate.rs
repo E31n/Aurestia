@@ -13,9 +13,7 @@ use super::unite::{copy_track, move_version, unite};
 
 pub(super) fn renew_source_tracks(tx: &Transaction<'_>, source_id: i64) -> rusqlite::Result<()> {
     let tracks: Vec<i64> = {
-        let mut stmt = tx.prepare_cached(
-            "SELECT DISTINCT track_id FROM track_versions WHERE source_id = ?1",
-        )?;
+        let mut stmt = tx.prepare_cached("SELECT DISTINCT track_id FROM track_versions WHERE source_id = ?1")?;
         stmt.query_map([source_id], |row| row.get(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?
     };
@@ -32,12 +30,7 @@ fn tidy_tracks(tx: &Transaction<'_>, tracks: &[i64]) -> rusqlite::Result<()> {
     Ok(())
 }
 
-pub(super) fn missing(
-    tx: &Transaction<'_>,
-    source_id: i64,
-    items: &[String],
-    began_at: i64,
-) -> rusqlite::Result<()> {
+pub(super) fn missing(tx: &Transaction<'_>, source_id: i64, items: &[String], began_at: i64) -> rusqlite::Result<()> {
     {
         let mut mark = tx.prepare_cached(
             "UPDATE track_versions SET missing_since = ?1 WHERE source_id = ?2 AND item = ?3 AND missing_since IS NULL",
@@ -84,11 +77,7 @@ pub(super) fn missing(
 }
 
 /// An item the scan found unchanged. A missing item is only known again when rule 2 still allows its song.
-pub(super) fn unchanged(
-    tx: &Transaction<'_>,
-    source_id: i64,
-    items: &[String],
-) -> rusqlite::Result<()> {
+pub(super) fn unchanged(tx: &Transaction<'_>, source_id: i64, items: &[String]) -> rusqlite::Result<()> {
     let mut scratch = UpsertStats::default();
     let choose_sql = ChooseSql::new();
     for item in items {
@@ -122,14 +111,7 @@ pub(super) fn unchanged(
                     .execute([stored.version_id])?;
                 renew(tx, track)?;
                 if let Some(album_id) = stored.album_id {
-                    twice(
-                        tx,
-                        album_id,
-                        &meta.key,
-                        meta.mbid.as_deref(),
-                        duration_ms,
-                        &mut scratch,
-                    )?;
+                    twice(tx, album_id, &meta.key, meta.mbid.as_deref(), duration_ms, &mut scratch)?;
                 }
             }
             chosen => {
@@ -163,14 +145,7 @@ pub(super) fn unchanged(
                 move_version(tx, stored.version_id, target)?;
                 tidy(tx, stored.track_id)?;
                 if let Some(album_id) = stored.album_id {
-                    twice(
-                        tx,
-                        album_id,
-                        &meta.key,
-                        meta.mbid.as_deref(),
-                        duration_ms,
-                        &mut scratch,
-                    )?;
+                    twice(tx, album_id, &meta.key, meta.mbid.as_deref(), duration_ms, &mut scratch)?;
                 }
             }
         }
@@ -186,18 +161,14 @@ pub(super) fn expire(tx: &Transaction<'_>, before: i64) -> rusqlite::Result<()> 
         stmt.query_map([before], |row| row.get(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?
     };
-    tx.prepare_cached(
-        "DELETE FROM track_versions WHERE missing_since IS NOT NULL AND missing_since < ?1",
-    )?
-    .execute([before])?;
+    tx.prepare_cached("DELETE FROM track_versions WHERE missing_since IS NOT NULL AND missing_since < ?1")?
+        .execute([before])?;
     tidy_tracks(tx, &tracks)
 }
 
 pub(super) fn remove_source(tx: &Transaction<'_>, source_id: i64) -> rusqlite::Result<()> {
     let tracks: Vec<i64> = {
-        let mut stmt = tx.prepare_cached(
-            "SELECT DISTINCT track_id FROM track_versions WHERE source_id = ?1",
-        )?;
+        let mut stmt = tx.prepare_cached("SELECT DISTINCT track_id FROM track_versions WHERE source_id = ?1")?;
         stmt.query_map([source_id], |row| row.get(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?
     };
@@ -270,9 +241,7 @@ pub(super) fn split(
     version: VersionId,
 ) -> rusqlite::Result<Result<TrackId, au_contracts::error::CoreError>> {
     let row = tx
-        .prepare_cached(
-            "SELECT v.track_id, v.source_id, v.item, v.meta_json FROM track_versions v WHERE v.id = ?1",
-        )?
+        .prepare_cached("SELECT v.track_id, v.source_id, v.item, v.meta_json FROM track_versions v WHERE v.id = ?1")?
         .query_row([version.0], |row| {
             Ok((
                 row.get::<_, i64>(0)?,

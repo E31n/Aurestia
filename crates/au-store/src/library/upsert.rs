@@ -167,19 +167,19 @@ fn upsert_one(
         && stored.missing_since.is_none()
         && stored.matches(remote, album_id, cover_id, &meta)?
     {
-            let pin: Option<String> = tx
-                .prepare_cached("SELECT pin FROM track_pins WHERE source_id = ?1 AND item = ?2")?
-                .query_row(params![source.0, remote.item.as_str()], |row| row.get(0))
+        let pin: Option<String> = tx
+            .prepare_cached("SELECT pin FROM track_pins WHERE source_id = ?1 AND item = ?2")?
+            .query_row(params![source.0, remote.item.as_str()], |row| row.get(0))
+            .optional()?;
+        let redirected = if let Some(pin) = pin.filter(|pin| !pin.is_empty()) {
+            let track: Option<i64> = tx
+                .prepare_cached("SELECT id FROM tracks WHERE pin = ?1")?
+                .query_row([pin.as_str()], |row| row.get(0))
                 .optional()?;
-            let redirected = if let Some(pin) = pin.filter(|pin| !pin.is_empty()) {
-                let track: Option<i64> = tx
-                    .prepare_cached("SELECT id FROM tracks WHERE pin = ?1")?
-                    .query_row([pin.as_str()], |row| row.get(0))
-                    .optional()?;
-                track != Some(stored.track_id)
-            } else {
-                false
-            };
+            track != Some(stored.track_id)
+        } else {
+            false
+        };
         if !redirected {
             let seen = seen_changes(tx, stored.version_id, remote)?;
             let played = play_state_changes(tx, stored.track_id, remote)?;

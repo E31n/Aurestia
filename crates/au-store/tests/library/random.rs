@@ -155,9 +155,8 @@ async fn scan(names: &[(SourceId, String)], at: i64, files: &Files, repo: &Libra
 async fn holds(db: &Db, files: &Files) -> BTreeSet<(usize, TrackId)> {
     let rows: Vec<(i64, String, i64)> = db
         .read(|conn| {
-            let mut stmt = conn.prepare(
-                "SELECT source_id, item, track_id FROM track_versions WHERE missing_since IS NULL",
-            )?;
+            let mut stmt =
+                conn.prepare("SELECT source_id, item, track_id FROM track_versions WHERE missing_since IS NULL")?;
             let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
             rows.collect::<rusqlite::Result<Vec<_>>>()
         })
@@ -224,11 +223,7 @@ pub async fn real(seed: u64) -> Vec<&'static str> {
                     (*source, format!("{song}{copy}")),
                     FileEntry {
                         song: *song,
-                        key: if same {
-                            "same|a".to_owned()
-                        } else {
-                            format!("{song}|a")
-                        },
+                        key: if same { "same|a".to_owned() } else { format!("{song}|a") },
                         mbid,
                         album,
                         track_no,
@@ -309,8 +304,7 @@ pub async fn real(seed: u64) -> Vec<&'static str> {
                     new_names.push((*file_source, new_item));
                 }
                 scan(&new_names, turn, &files, &repo).await;
-                let changed_sources: BTreeSet<SourceId> =
-                    changed.iter().map(|(file_source, _)| *file_source).collect();
+                let changed_sources: BTreeSet<SourceId> = changed.iter().map(|(file_source, _)| *file_source).collect();
                 for changed_source in changed_sources {
                     let old_items: Vec<String> = changed
                         .iter()

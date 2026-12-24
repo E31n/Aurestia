@@ -163,8 +163,5 @@ pub(super) async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         same_songs,
         "connected only through a third source: one song in every order"
     );
-    assert!(
-        kept,
-        "connected only through a third source: the like comes along"
-    );
+    assert!(kept, "connected only through a third source: the like comes along");
 }

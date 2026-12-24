@@ -59,11 +59,17 @@ pub async fn same_song_from_two_sources_is_one_track() {
     assert_eq!(track.versions[0].source, local, "FLAC from the local source first");
     assert_eq!(track.versions[0].format.codec, Codec::Flac);
     assert_eq!(track.versions[0].availability, Availability::Local);
-    assert_eq!(track.versions[0].album.as_ref().map(|album| album.title.as_str()), Some("Deluxe"));
+    assert_eq!(
+        track.versions[0].album.as_ref().map(|album| album.title.as_str()),
+        Some("Deluxe")
+    );
     assert_eq!(track.versions[1].source, server);
     assert_eq!(track.versions[1].format.codec, Codec::Mp3);
     assert_eq!(track.versions[1].availability, Availability::Online);
-    assert_eq!(track.versions[1].album.as_ref().map(|album| album.title.as_str()), Some("Original"));
+    assert_eq!(
+        track.versions[1].album.as_ref().map(|album| album.title.as_str()),
+        Some("Original")
+    );
     assert_eq!(track.title, "Yoru");
     assert_eq!(track.album.as_ref().map(|album| album.title.as_str()), Some("Deluxe"));
     assert_eq!(track.disc_no, Some(1));
@@ -240,16 +246,25 @@ pub async fn deluxe_and_original_both_complete() {
         let mut ids = BTreeSet::new();
         let mut numbers = Vec::new();
         for track in &detail.discs[0] {
-            assert_eq!(track.album, Some(AlbumRef { id: album.id, title: album.title.clone() }));
+            assert_eq!(
+                track.album,
+                Some(AlbumRef {
+                    id: album.id,
+                    title: album.title.clone()
+                })
+            );
             assert_eq!(track.disc_no, Some(1));
             numbers.push(track.track_no.unwrap());
             ids.insert(track.id);
         }
         numbers.sort_unstable();
-        assert_eq!(numbers, (start..start + 10).collect::<Vec<_>>(), "numbers of that album");
+        assert_eq!(
+            numbers,
+            (start..start + 10).collect::<Vec<_>>(),
+            "numbers of that album"
+        );
         assert_eq!(ids.len(), 10, "each once");
         sets.push(ids);
     }
     assert_eq!(sets[0], sets[1], "both albums list the same 10 tracks");
 }
-

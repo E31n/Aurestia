@@ -19,9 +19,8 @@ pub(super) struct VersionMeta {
 }
 
 pub(super) fn parse_meta(text: &str) -> rusqlite::Result<VersionMeta> {
-    serde_json::from_str(text).map_err(|err| {
-        rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(err))
-    })
+    serde_json::from_str(text)
+        .map_err(|err| rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(err)))
 }
 
 pub(super) fn encode_meta(meta: &VersionMeta) -> rusqlite::Result<String> {
@@ -58,16 +57,19 @@ LIMIT 1
 /// Renews the copy of the best version of a switched-on source. With none left, the song is only hidden while it
 /// still has versions; its columns and search row stay for when a source comes back.
 pub(super) fn renew(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()> {
-    let best = tx.prepare_cached(BEST_SQL)?.query_row([track_id], |row| {
-        Ok((
-            row.get::<_, String>(0)?,
-            row.get::<_, Option<i64>>(1)?,
-            row.get::<_, Option<i64>>(2)?,
-            row.get::<_, i64>(3)?,
-            row.get::<_, Option<i64>>(4)?,
-            row.get::<_, String>(5)?,
-        ))
-    }).optional()?;
+    let best = tx
+        .prepare_cached(BEST_SQL)?
+        .query_row([track_id], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, Option<i64>>(1)?,
+                row.get::<_, Option<i64>>(2)?,
+                row.get::<_, i64>(3)?,
+                row.get::<_, Option<i64>>(4)?,
+                row.get::<_, String>(5)?,
+            ))
+        })
+        .optional()?;
     let Some((title, album_id, year, duration_ms, cover_id, meta_json)) = best else {
         tx.prepare_cached(
             "UPDATE tracks SET hidden = EXISTS(SELECT 1 FROM track_versions WHERE track_id = ?1) WHERE id = ?1",
@@ -111,9 +113,8 @@ pub(super) fn renew(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()>
     tx.prepare_cached("DELETE FROM track_artists WHERE track_id = ?1")?
         .execute([track_id])?;
     {
-        let mut insert = tx.prepare_cached(
-            "INSERT INTO track_artists(track_id, position, artist_id) VALUES (?1, ?2, ?3)",
-        )?;
+        let mut insert =
+            tx.prepare_cached("INSERT INTO track_artists(track_id, position, artist_id) VALUES (?1, ?2, ?3)")?;
         for (position, artist_id) in artist_ids.iter().enumerate() {
             insert.execute(params![track_id, position as i64, artist_id])?;
         }
@@ -191,11 +192,7 @@ pub(super) fn ensure_artist(tx: &Transaction<'_>, name: &str, key: &str) -> rusq
 }
 
 /// Finds or makes the cover named by `key` for a source.
-pub(super) fn ensure_cover(
-    tx: &Transaction<'_>,
-    source_id: i64,
-    key: Option<&str>,
-) -> rusqlite::Result<Option<i64>> {
+pub(super) fn ensure_cover(tx: &Transaction<'_>, source_id: i64, key: Option<&str>) -> rusqlite::Result<Option<i64>> {
     let Some(key) = key else {
         return Ok(None);
     };

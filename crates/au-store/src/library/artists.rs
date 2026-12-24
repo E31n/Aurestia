@@ -138,11 +138,7 @@ fn sort_by_year(albums: &mut [Album]) {
 }
 
 impl LibraryRepo {
-    pub fn artists(
-        &self,
-        offset: u32,
-        limit: u32,
-    ) -> au_contracts::rt::BoxFut<'static, Result<ArtistPage, CoreError>> {
+    pub fn artists(&self, offset: u32, limit: u32) -> au_contracts::rt::BoxFut<'static, Result<ArtistPage, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.read(move |conn| {
@@ -169,10 +165,7 @@ impl LibraryRepo {
         })
     }
 
-    pub fn artist(
-        &self,
-        id: ArtistId,
-    ) -> au_contracts::rt::BoxFut<'static, Result<ArtistDetail, CoreError>> {
+    pub fn artist(&self, id: ArtistId) -> au_contracts::rt::BoxFut<'static, Result<ArtistDetail, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.read(move |conn| -> rusqlite::Result<Result<ArtistDetail, CoreError>> {

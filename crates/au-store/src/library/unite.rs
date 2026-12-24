@@ -87,7 +87,13 @@ fn prune_waiting_downloads(tx: &Transaction<'_>, keep: i64) -> rusqlite::Result<
         for row in rows {
             let (version_id, missing, kind, enabled, codec, sample, depth, channels, bitrate, priority, id) = row?;
             let format = audio_format(&codec, sample, depth, channels, bitrate);
-            let class = if !missing && kind == "local" { 0 } else if !missing { 1 } else { 2 };
+            let class = if !missing && kind == "local" {
+                0
+            } else if !missing {
+                1
+            } else {
+                2
+            };
             let key = WaitingRank {
                 disabled: u8::from(!enabled),
                 missing: u8::from(missing),
@@ -103,16 +109,7 @@ fn prune_waiting_downloads(tx: &Transaction<'_>, keep: i64) -> rusqlite::Result<
     if waiting.len() <= 1 {
         return Ok(());
     }
-    waiting.sort_by_key(|(key, _)| {
-        (
-            key.disabled,
-            key.missing,
-            key.class,
-            key.rank,
-            key.priority,
-            key.id,
-        )
-    });
+    waiting.sort_by_key(|(key, _)| (key.disabled, key.missing, key.class, key.rank, key.priority, key.id));
     let keep_version = waiting[0].1;
     let mut delete = tx.prepare_cached("DELETE FROM downloads WHERE version_id = ?1")?;
     for (_, version_id) in waiting.into_iter().skip(1) {
@@ -155,10 +152,8 @@ pub(super) fn unite(tx: &Transaction<'_>, keep: i64, gone: i64) -> rusqlite::Res
     for sql in MOVES {
         tx.prepare_cached(sql)?.execute(params![keep, gone])?;
     }
-    tx.prepare_cached(
-        "UPDATE OR IGNORE lyrics SET track_id = ?1 WHERE track_id = ?2 AND origin = 'user'",
-    )?
-    .execute(params![keep, gone])?;
+    tx.prepare_cached("UPDATE OR IGNORE lyrics SET track_id = ?1 WHERE track_id = ?2 AND origin = 'user'")?
+        .execute(params![keep, gone])?;
     tx.prepare_cached(
         "INSERT INTO track_state(track_id, liked, liked_at, rating, play_count, skip_count, last_played_at) \
          SELECT ?1, liked, liked_at, rating, play_count, skip_count, last_played_at FROM track_state WHERE track_id = ?2 \
@@ -173,8 +168,7 @@ pub(super) fn unite(tx: &Transaction<'_>, keep: i64, gone: i64) -> rusqlite::Res
          WHERE id = ?1 AND trim_start_ms = 0 AND trim_end_ms IS NULL",
     )?
     .execute(params![keep, gone])?;
-    tx.prepare_cached("DELETE FROM tracks WHERE id = ?1")?
-        .execute([gone])?;
+    tx.prepare_cached("DELETE FROM tracks WHERE id = ?1")?.execute([gone])?;
     prune_waiting_downloads(tx, keep)?;
     renew(tx, keep)?;
     Ok(true)

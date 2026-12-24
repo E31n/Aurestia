@@ -112,11 +112,7 @@ fn read_folder(
         path: prefix.to_owned(),
         parent,
         folders: folder_entries,
-        tracks: TrackPage {
-            items,
-            total,
-            offset,
-        },
+        tracks: TrackPage { items, total, offset },
     }))
 }
 
@@ -131,13 +127,13 @@ impl LibraryRepo {
         let db = self.db.clone();
         Box::pin(async move {
             let prefix = normalize_path(&path);
-    db.read(move |conn| -> rusqlite::Result<Result<FolderPage, CoreError>> {
-        match read_folder(conn, source, &prefix, offset, limit)? {
-            Some(page) => Ok(Ok(page)),
-            None => Ok(Err(not_found("source"))),
-        }
-    })
-    .await?
+            db.read(move |conn| -> rusqlite::Result<Result<FolderPage, CoreError>> {
+                match read_folder(conn, source, &prefix, offset, limit)? {
+                    Some(page) => Ok(Ok(page)),
+                    None => Ok(Err(not_found("source"))),
+                }
+            })
+            .await?
         })
     }
 }

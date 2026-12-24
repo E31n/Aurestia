@@ -16,14 +16,42 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         a,
-        crate::song_args!("x/l", "Single", "single|a", 90_000, None, None, None, DEFAULT_ARTISTS, &[], None, "flac", "", 0),
+        crate::song_args!(
+            "x/l",
+            "Single",
+            "single|a",
+            90_000,
+            None,
+            None,
+            None,
+            DEFAULT_ARTISTS,
+            &[],
+            None,
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     let y = harness::upsert(
         db,
         repo,
         a,
-        crate::song_args!("y/l", "Single", "single|a", 90_000, None, None, None, DEFAULT_ARTISTS, &[], None, "flac", "", 0),
+        crate::song_args!(
+            "y/l",
+            "Single",
+            "single|a",
+            90_000,
+            None,
+            None,
+            None,
+            DEFAULT_ARTISTS,
+            &[],
+            None,
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     assert_eq!(x, y, "without an album two copies are one song");
@@ -32,7 +60,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         a,
-        crate::song_args!("w", "Waltz", "waltz|a", 80_000, Some("Tape"), None, None, DEFAULT_ARTISTS, &[], None, "flac", "", 0),
+        crate::song_args!(
+            "w",
+            "Waltz",
+            "waltz|a",
+            80_000,
+            Some("Tape"),
+            None,
+            None,
+            DEFAULT_ARTISTS,
+            &[],
+            None,
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     harness::like(db, w).await;
@@ -40,7 +82,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         a,
-        crate::song_args!("new/w", "Waltz", "waltz|a", 80_000, Some("Tape"), None, None, DEFAULT_ARTISTS, &[], None, "flac", "", 50),
+        crate::song_args!(
+            "new/w",
+            "Waltz",
+            "waltz|a",
+            80_000,
+            Some("Tape"),
+            None,
+            None,
+            DEFAULT_ARTISTS,
+            &[],
+            None,
+            "flac",
+            "",
+            50
+        ),
     )
     .await;
     harness::set_rating(db, new_w, Some(4)).await;
@@ -78,12 +134,7 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         "and the bookmark came along"
     );
     assert_eq!(
-        harness::scalar(
-            db,
-            "SELECT missing_since FROM track_versions WHERE item = 'w'",
-            vec![],
-        )
-        .await,
+        harness::scalar(db, "SELECT missing_since FROM track_versions WHERE item = 'w'", vec![],).await,
         50,
         "missing since the first time, not the last"
     );
@@ -92,7 +143,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         a,
-        crate::song_args!("v", "Vals", "vals|a", 80_000, Some("Tape"), None, None, DEFAULT_ARTISTS, &[], None, "flac", "", 0),
+        crate::song_args!(
+            "v",
+            "Vals",
+            "vals|a",
+            80_000,
+            Some("Tape"),
+            None,
+            None,
+            DEFAULT_ARTISTS,
+            &[],
+            None,
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     for item in ["v1", "v2"] {
@@ -100,7 +165,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
             db,
             repo,
             a,
-            crate::song_args!(item, "Vals", "vals|a", 80_000, Some("Tape"), None, None, DEFAULT_ARTISTS, &[], None, "flac", "", 60),
+            crate::song_args!(
+                item,
+                "Vals",
+                "vals|a",
+                80_000,
+                Some("Tape"),
+                None,
+                None,
+                DEFAULT_ARTISTS,
+                &[],
+                None,
+                "flac",
+                "",
+                60
+            ),
         )
         .await;
     }
@@ -120,14 +199,42 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         a,
-        crate::song_args!("s1", "Same", "same|a", 100_000, Some("X"), Some(1), Some(1), DEFAULT_ARTISTS, &[], Some("m"), "flac", "", 0),
+        crate::song_args!(
+            "s1",
+            "Same",
+            "same|a",
+            100_000,
+            Some("X"),
+            Some(1),
+            Some(1),
+            DEFAULT_ARTISTS,
+            &[],
+            Some("m"),
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     harness::upsert(
         db,
         repo,
         b,
-        crate::song_args!("s2", "Same", "same|a", 100_000, Some("Y"), Some(1), Some(1), DEFAULT_ARTISTS, &[], Some("m"), "flac", "", 0),
+        crate::song_args!(
+            "s2",
+            "Same",
+            "same|a",
+            100_000,
+            Some("Y"),
+            Some(1),
+            Some(1),
+            DEFAULT_ARTISTS,
+            &[],
+            Some("m"),
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     let s2_version = harness::version_of(db, b, "s2").await;
@@ -138,7 +245,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         c,
-        crate::song_args!("c1", "Same", "same|a", 100_000, Some("Y"), Some(1), Some(1), DEFAULT_ARTISTS, &[], Some("m"), "flac", "", 0),
+        crate::song_args!(
+            "c1",
+            "Same",
+            "same|a",
+            100_000,
+            Some("Y"),
+            Some(1),
+            Some(1),
+            DEFAULT_ARTISTS,
+            &[],
+            Some("m"),
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     assert_eq!(c1, main, "a third source joins the main one");
@@ -147,7 +268,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         b,
-        crate::song_args!("s2", "Same", "same|a", 100_000, Some("Y"), Some(1), Some(1), DEFAULT_ARTISTS, &[], Some("m"), "flac", "", 0),
+        crate::song_args!(
+            "s2",
+            "Same",
+            "same|a",
+            100_000,
+            Some("Y"),
+            Some(1),
+            Some(1),
+            DEFAULT_ARTISTS,
+            &[],
+            Some("m"),
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     assert_eq!(s2_back, own, "gone, expired and back: still the split one");
@@ -157,14 +292,42 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         b,
-        crate::song_args!("s2", "Same", "same|a", 100_000, Some("Y"), Some(1), Some(1), DEFAULT_ARTISTS, &[], Some("m"), "flac", "", 0),
+        crate::song_args!(
+            "s2",
+            "Same",
+            "same|a",
+            100_000,
+            Some("Y"),
+            Some(1),
+            Some(1),
+            DEFAULT_ARTISTS,
+            &[],
+            Some("m"),
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     let joined_a = harness::upsert(
         db,
         repo,
         a,
-        crate::song_args!("s1", "Now Different", "different|a", 170_000, Some("X"), Some(1), Some(1), DEFAULT_ARTISTS, &[], None, "flac", "", 0),
+        crate::song_args!(
+            "s1",
+            "Now Different",
+            "different|a",
+            170_000,
+            Some("X"),
+            Some(1),
+            Some(1),
+            DEFAULT_ARTISTS,
+            &[],
+            None,
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     assert_eq!(
@@ -181,7 +344,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
                 db,
                 repo,
                 a,
-                crate::song_args!(item, item, key.as_str(), 100_000, None, None, None, DEFAULT_ARTISTS, &[], None, "flac", "", 0),
+                crate::song_args!(
+                    item,
+                    item,
+                    key.as_str(),
+                    100_000,
+                    None,
+                    None,
+                    None,
+                    DEFAULT_ARTISTS,
+                    &[],
+                    None,
+                    "flac",
+                    "",
+                    0
+                ),
             )
             .await,
         );
@@ -198,7 +375,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
                 db,
                 repo,
                 a,
-                crate::song_args!(item, item, key.as_str(), 100_000, None, None, None, DEFAULT_ARTISTS, &[], None, "flac", "", 0),
+                crate::song_args!(
+                    item,
+                    item,
+                    key.as_str(),
+                    100_000,
+                    None,
+                    None,
+                    None,
+                    DEFAULT_ARTISTS,
+                    &[],
+                    None,
+                    "flac",
+                    "",
+                    0
+                ),
             )
             .await,
         );
@@ -213,14 +404,42 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         a,
-        crate::song_args!("x", "x", "x|a", 100_000, Some("X"), Some(1), Some(7), DEFAULT_ARTISTS, &[], None, "flac", "", 0),
+        crate::song_args!(
+            "x",
+            "x",
+            "x|a",
+            100_000,
+            Some("X"),
+            Some(1),
+            Some(7),
+            DEFAULT_ARTISTS,
+            &[],
+            None,
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     let ly = harness::upsert(
         db,
         repo,
         a,
-        crate::song_args!("y", "y", "y|a", 100_000, Some("X"), Some(1), Some(8), DEFAULT_ARTISTS, &[], None, "flac", "", 0),
+        crate::song_args!(
+            "y",
+            "y",
+            "y|a",
+            100_000,
+            Some("X"),
+            Some(1),
+            Some(8),
+            DEFAULT_ARTISTS,
+            &[],
+            None,
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     harness::user_lyrics(db, lx, "", "mine").await;
@@ -236,7 +455,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         a,
-        crate::song_args!("k1", "Old", "old|a", 90_000, Some("K"), Some(1), Some(1), DEFAULT_ARTISTS, &[], None, "flac", "", 0),
+        crate::song_args!(
+            "k1",
+            "Old",
+            "old|a",
+            90_000,
+            Some("K"),
+            Some(1),
+            Some(1),
+            DEFAULT_ARTISTS,
+            &[],
+            None,
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     harness::like(db, k).await;
@@ -244,7 +477,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         a,
-        crate::song_args!("k1", "New", "new|a", 90_000, Some("K"), Some(1), Some(1), DEFAULT_ARTISTS, &[], None, "flac", "", 0),
+        crate::song_args!(
+            "k1",
+            "New",
+            "new|a",
+            90_000,
+            Some("K"),
+            Some(1),
+            Some(1),
+            DEFAULT_ARTISTS,
+            &[],
+            None,
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     assert_eq!(k_new, k, "new tags in a file keep its likes");
@@ -255,7 +502,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         a,
-        crate::song_args!("k2", "New", "new|a", 90_000, Some("K"), Some(1), Some(1), DEFAULT_ARTISTS, &[], None, "flac", "", 80),
+        crate::song_args!(
+            "k2",
+            "New",
+            "new|a",
+            90_000,
+            Some("K"),
+            Some(1),
+            Some(1),
+            DEFAULT_ARTISTS,
+            &[],
+            None,
+            "flac",
+            "",
+            80
+        ),
     )
     .await;
     harness::missing(repo, a, &["k1"], 80).await;
@@ -263,7 +524,21 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
         db,
         repo,
         a,
-        crate::song_args!("k2", "Newer", "newer|a", 90_000, Some("K"), Some(1), Some(1), DEFAULT_ARTISTS, &[], None, "flac", "", 0),
+        crate::song_args!(
+            "k2",
+            "Newer",
+            "newer|a",
+            90_000,
+            Some("K"),
+            Some(1),
+            Some(1),
+            DEFAULT_ARTISTS,
+            &[],
+            None,
+            "flac",
+            "",
+            0
+        ),
     )
     .await;
     assert_eq!(k2_newer, k, "also when the file was renamed shortly before");
