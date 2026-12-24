@@ -1,0 +1,69 @@
+# Prepares this shell to build Aurestia on Linux and macOS. Source it inside the checkout, in bash or zsh:
+#
+#     . tools/enter.sh [--low-memory] [--tools]
+#
+# --low-memory  one build job at a time
+# --tools       install what is missing, in the versions of plan/dependencies.md
+#
+# Your own settings win: AU_TARGET_DIR, AU_MIN_FREE_GB, ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME.
+# On Windows: & ./tools/enter.ps1
+
+_au_wanted="trunk@0.22.3 wasm-pack@0.15.2 cargo-deny@0.22.3 cargo-sweep@0.8.0 cargo-ndk@4.1.2"
+
+_au_missing() {
+  local have tool
+  have="$(cargo install --list 2>/dev/null | sed -n 's/^\([a-z-]*\) v\([0-9.]*\).*/\1@\2/p')"
+  echo "$_au_wanted" | tr ' ' '\n' | while read -r tool; do echo "$have" | grep -qxF "$tool" || echo "$tool"; done
+}
+
+_au_first() { # name and value of the user's setting, then defaults: the first folder that exists
+  local name="$1" dir
+  shift
+  [ -n "$1" ] && [ ! -d "$1" ] && echo "Warning: $name is '$1', which does not exist. Looking elsewhere." >&2
+  for dir in "$@"; do [ -d "$dir" ] && { echo "$dir"; return; }; done
+}
+
+_au_enter() {
+  local jobs=4 tools='' arg common main dir free tool missing
+  for arg in "$@"; do
+    case "$arg" in
+      --low-memory) jobs=1 ;;
+      --tools) tools=1 ;;
+      *) echo "enter.sh: unknown option $arg" >&2; return 1 ;;
+    esac
+  done
+  case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*) echo "On Windows, build from PowerShell: & ./tools/enter.ps1" >&2; return 1 ;;
+  esac
+  common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || { echo "enter.sh: run this inside the Aurestia checkout" >&2; return 1; }
+  command -v cargo >/dev/null || { echo "enter.sh: cargo is not on PATH. Install Rust from https://rustup.rs" >&2; return 1; }
+  main="$(dirname "$common")"
+
+  dir="${AU_TARGET_DIR:-$(dirname "$main")/au-target}"
+  case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac
+  export CARGO_TARGET_DIR="$dir"
+  export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS="$jobs"
+
+  dir="$(_au_first ANDROID_HOME "$ANDROID_HOME" "$ANDROID_SDK_ROOT" "$HOME/Android/Sdk" "$HOME/Library/Android/sdk")"
+  [ -n "$dir" ] && export ANDROID_HOME="$dir"
+  if [ -z "$ANDROID_NDK_HOME" ] && [ -d "$ANDROID_HOME/ndk" ]; then
+    dir="$(ls "$ANDROID_HOME/ndk" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
+    [ -n "$dir" ] && export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$dir"
+  fi
+  dir="$(_au_first JAVA_HOME "$JAVA_HOME" "/Applications/Android Studio.app/Contents/jbr/Contents/Home" /opt/android-studio/jbr "$HOME/android-studio/jbr")"
+  [ -n "$dir" ] && export JAVA_HOME="$dir"
+
+  if [ -n "$tools" ]; then
+    rustup toolchain install || return 1 # what rust-toolchain.toml asks for
+    for tool in $(_au_missing); do cargo install --locked --target-dir "$CARGO_TARGET_DIR/helper-build" "$tool" || return 1; done
+    rm -rf "$CARGO_TARGET_DIR/helper-build"
+  fi
+
+  mkdir -p "$CARGO_TARGET_DIR" || return 1
+  free="$(df -Pk "$CARGO_TARGET_DIR" | awk 'NR == 2 { print int($4 / 1048576) }')"
+  [ "$free" -lt "${AU_MIN_FREE_GB:-5}" ] && echo "Warning: only $free GB free for the build output. CARGO_HOME and GRADLE_USER_HOME can move the downloads elsewhere." >&2
+  missing="$(_au_missing | tr '\n' ' ')"
+  echo "Aurestia builds into $CARGO_TARGET_DIR ($free GB free).${missing:+ Missing: ${missing}To install: . tools/enter.sh --tools}"
+}
+
+_au_enter "$@"
