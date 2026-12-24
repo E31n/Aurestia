@@ -1,1 +1,4 @@
 .tri/.local/
+__pycache__/
+.omp/
+.playwright-mcp/
