@@ -443,7 +443,17 @@ async fn change_and_entries_are_one() {
     for &track in &targets {
         let state = track_state(&db, track).await;
         assert!(state.0);
-        assert_eq!(state.4, Some(100), "liked_at is the caller's time");
+        let liked_at: Option<i64> = db
+            .read(move |conn| {
+                conn.query_row(
+                    "SELECT liked_at FROM track_state WHERE track_id = ?1",
+                    [track.0],
+                    |row| row.get(0),
+                )
+            })
+            .await
+            .unwrap();
+        assert_eq!(liked_at, Some(100), "liked_at is the caller's time");
     }
     let rows = outbox_rows(&db).await;
     assert_eq!(rows.len(), 200);
