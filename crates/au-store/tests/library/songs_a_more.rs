@@ -401,7 +401,7 @@ pub(super) async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
     );
 
     let mut stay = true;
-    for editions in [("Suite", "Suite Deluxe"), ("Suite Deluxe", "Suite")] {
+    for editions in [["Suite", "Suite Deluxe"], ["Suite Deluxe", "Suite"]] {
         let (db2, repo2) = harness::open().await;
         let ids = [
             harness::add_source(&db2, "0", "local").await,

@@ -159,7 +159,15 @@ pub async fn join_and_split() {
     let joined = repo.track(keep).await.unwrap();
     assert_eq!(joined.versions.len(), 3, "all versions are on the kept song");
     assert!(joined.state.liked);
-    assert_eq!(joined.state.liked_at, Some(500));
+    assert_eq!(
+        harness::scalar(
+            &db,
+            "SELECT liked_at FROM track_state WHERE track_id = ?1",
+            vec![Value::Integer(keep.0)]
+        )
+        .await,
+        500
+    );
     assert_eq!(joined.state.rating, Some(3), "the rating of the song that stays");
     assert_eq!(joined.state.play_count, 12, "plays added up");
     assert_eq!(joined.state.skip_count, 3, "skips added up");
