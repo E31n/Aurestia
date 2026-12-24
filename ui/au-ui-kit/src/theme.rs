@@ -1,0 +1,260 @@
+//! The colours of the app, and how one set of them becomes the next.
+
+use std::rc::Rc;
+use std::time::Duration;
+
+use au_contracts::engine::ThemeSlice;
+use au_contracts::theme::{Rgba, ThemeTokens};
+use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
+use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
+use gpui_kit::{App, Global, Hsla, Task};
+use serde_json::json;
+
+/// How long the colours of one album take to become those of the next.
+pub const BLEND: Duration = Duration::from_millis(240);
+const STEP: Duration = Duration::from_millis(16);
+
+/// The family of all text. It is part of the app, so it looks the same on every computer.
+pub const FONT: &str = "Inter Variable";
+
+macro_rules! tokens {
+    ($($name:ident),+ $(,)?) => {
+        /// The colours of the moment, ready to draw with. What each one is for: `plan/contracts/10-ui.md`.
+        #[derive(Clone, Copy, Debug, PartialEq)]
+        pub struct Tokens {
+            $(pub $name: Hsla,)+
+        }
+
+        impl From<&ThemeTokens> for Tokens {
+            fn from(from: &ThemeTokens) -> Self {
+                Self { $($name: colour(from.$name),)+ }
+            }
+        }
+
+        impl Tokens {
+            /// `share` 0 is `self`, 1 is `to`.
+            fn blend(&self, to: &Self, share: f32) -> Self {
+                Self { $($name: mix(self.$name, to.$name, share),)+ }
+            }
+        }
+    };
+}
+
+tokens! {
+    background, surface, surface_raised, overlay, scrim, border, border_strong, ink, ink_muted, ink_subtle, accent,
+    accent_ink, accent_soft, positive, warning, danger, focus, selection, lyric_active, lyric_idle, viz1, viz2, viz3,
+}
+
+impl Tokens {
+    /// Every screen takes its colours from here, each time it draws.
+    pub fn get(cx: &App) -> &Self {
+        &cx.global::<Colours>().shown
+    }
+
+    fn is_dark(&self) -> bool {
+        self.background.l < 0.5
+    }
+}
+
+pub fn colour(from: Rgba) -> Hsla {
+    gpui_kit::rgba(from.0).into()
+}
+
+fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {
+    let (from, to) = (gpui_kit::Rgba::from(from), gpui_kit::Rgba::from(to));
+    let between = |a: f32, b: f32| a + (b - a) * share;
+    gpui_kit::Rgba {
+        r: between(from.r, to.r),
+        g: between(from.g, to.g),
+        b: between(from.b, to.b),
+        a: between(from.a, to.a),
+    }
+    .into()
+}
+
+struct Colours {
+    shown: Tokens,
+    goal: Tokens,
+    /// Runs while they change. Dropping it stops the change.
+    blend: Option<Task<()>>,
+}
+
+impl Global for Colours {}
+
+/// Before the engine has sent the first colours: the gold of the app on its near black.
+pub(crate) fn brand() -> ThemeTokens {
+    ThemeTokens {
+        background: Rgba(0x0F1117FF),
+        surface: Rgba(0x171A21FF),
+        surface_raised: Rgba(0x1F232CFF),
+        overlay: Rgba(0x232833FF),
+        scrim: Rgba(0x000000A6),
+        border: Rgba(0x2B303BFF),
+        border_strong: Rgba(0x434A58FF),
+        ink: Rgba(0xF2F3F5FF),
+        ink_muted: Rgba(0xB1B7C3FF),
+        ink_subtle: Rgba(0x868D9BFF),
+        accent: Rgba(0xE9B44CFF),
+        accent_ink: Rgba(0x1D1503FF),
+        accent_soft: Rgba(0xE9B44C2E),
+        positive: Rgba(0x5DC98AFF),
+        warning: Rgba(0xF0A63CFF),
+        danger: Rgba(0xF0716AFF),
+        focus: Rgba(0xF4CC7CFF),
+        selection: Rgba(0xE9B44C4D),
+        lyric_active: Rgba(0xF2F3F5FF),
+        lyric_idle: Rgba(0x868D9BFF),
+        viz1: Rgba(0xE9B44CFF),
+        viz2: Rgba(0xD9775FFF),
+        viz3: Rgba(0x7FA6E8FF),
+    }
+}
+
+pub(crate) fn init(cx: &mut App) {
+    let shown = Tokens::from(&brand());
+    cx.set_global(Colours {
+        shown,
+        goal: shown,
+        blend: None,
+    });
+    dress(&shown, cx);
+}
+
+/// Shows these colours from now on. They blend into each other, unless the user wants less motion.
+///
+/// The shell calls it for every new [`ThemeSlice`]. No screen has to do anything: it is drawn again and keeps its state.
+pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
+    set_reduce_motion_preference(
+        if theme.reduce_motion {
+            ReduceMotionPreference::Reduce
+        } else {
+            ReduceMotionPreference::System
+        },
+        cx,
+    );
+    let goal = Tokens::from(&*theme.tokens);
+    let colours = cx.global::<Colours>();
+    if colours.goal == goal {
+        return;
+    }
+    if cx.reduce_motion() {
+        cx.set_global(Colours {
+            shown: goal,
+            goal,
+            blend: None,
+        });
+        dress(&goal, cx);
+        return;
+    }
+    let from = colours.shown;
+    let began = cx.background_executor().now();
+    let blend = cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(STEP).await;
+            let arrived = cx.update(|cx| {
+                let since = cx.background_executor().now().saturating_duration_since(began);
+                let share = (since.as_secs_f32() / BLEND.as_secs_f32()).min(1.0);
+                let shown = if share < 1.0 { from.blend(&goal, share) } else { goal };
+                cx.global_mut::<Colours>().shown = shown;
+                dress(&shown, cx);
+                share >= 1.0
+            });
+            if arrived {
+                break;
+            }
+        }
+    });
+    let colours = cx.global_mut::<Colours>();
+    colours.goal = goal;
+    colours.blend = Some(blend);
+}
+
+/// The controls of `gpui-kit` have a theme of their own. This is the only place that fills it from ours.
+fn dress(tokens: &Tokens, cx: &mut App) {
+    let dark = tokens.is_dark();
+    let hex = |colour: Hsla| {
+        let [r, g, b, a] = {
+            let c = gpui_kit::Rgba::from(colour);
+            [c.r, c.g, c.b, c.a].map(|part| (part.clamp(0.0, 1.0) * 255.0).round() as u8)
+        };
+        format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
+    };
+    let over = |share: f32| hex(mix(tokens.surface, tokens.ink, share));
+    let config = json!({
+        "name": "Aurestia",
+        "mode": if dark { "dark" } else { "light" },
+        "font.family": FONT,
+        "mono_font.family": FONT,
+        "font.size": 14.0,
+        "radius": 8,
+        "radius.lg": 12,
+        "shadow": false,
+        "colors": {
+            "background": hex(tokens.background),
+            "foreground": hex(tokens.ink),
+            "border": hex(tokens.border),
+            "input.border": hex(tokens.border_strong),
+            "ring": hex(tokens.focus),
+            "caret": hex(tokens.accent),
+            "selection.background": hex(tokens.selection),
+            "primary.background": hex(tokens.accent),
+            "primary.hover.background": hex(mix(tokens.accent, tokens.ink, 0.12)),
+            "primary.active.background": hex(mix(tokens.accent, tokens.background, 0.16)),
+            "primary.foreground": hex(tokens.accent_ink),
+            "secondary.background": hex(tokens.surface_raised),
+            "secondary.hover.background": over(0.12),
+            "secondary.active.background": over(0.16),
+            "secondary.foreground": hex(tokens.ink),
+            "accent.background": over(0.08),
+            "accent.foreground": hex(tokens.ink),
+            "muted.background": hex(tokens.surface),
+            "muted.foreground": hex(tokens.ink_muted),
+            "popover.background": hex(tokens.overlay),
+            "popover.foreground": hex(tokens.ink),
+            "overlay": hex(tokens.scrim),
+            "danger.background": hex(tokens.danger),
+            "danger.foreground": hex(tokens.background),
+            "warning.background": hex(tokens.warning),
+            "warning.foreground": hex(tokens.background),
+            "success.background": hex(tokens.positive),
+            "success.foreground": hex(tokens.background),
+            "info.background": hex(tokens.viz3),
+            "info.foreground": hex(tokens.background),
+            "link": hex(tokens.accent),
+            "list.background": hex(tokens.background),
+            "list.hover.background": over(0.06),
+            "list.active.background": hex(tokens.accent_soft),
+            "list.active.border": hex(tokens.accent),
+            "slider.background": hex(tokens.accent),
+            "slider.thumb.background": hex(tokens.ink),
+            "switch.background": hex(tokens.border_strong),
+            "skeleton.background": over(0.10),
+            "progress.bar.background": hex(tokens.accent),
+            "scrollbar.thumb.background": hex(tokens.border_strong),
+            // The chosen part has the colour of the page, so the bar needs one that is clearly different.
+            "tab_bar.segmented.background": hex(tokens.border),
+            "tab.foreground": hex(tokens.ink_muted),
+            "tab.active.foreground": hex(tokens.ink),
+            "title_bar.background": hex(tokens.background),
+            "title_bar.border": hex(tokens.border),
+            "sidebar.background": hex(tokens.surface),
+            "sidebar.foreground": hex(tokens.ink),
+        }
+    });
+    let config: Rc<ThemeConfig> = match serde_json::from_value(config) {
+        Ok(config) => Rc::new(config),
+        Err(error) => {
+            tracing::error!(%error, "gpui-kit does not understand these colours");
+            return;
+        }
+    };
+    Theme::update(cx, |theme| {
+        theme.mode = if dark { ThemeMode::Dark } else { ThemeMode::Light };
+        if dark {
+            theme.dark_theme = config.clone();
+        } else {
+            theme.light_theme = config.clone();
+        }
+        theme.apply_config(&config);
+    });
+}

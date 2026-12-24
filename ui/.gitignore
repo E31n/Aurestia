@@ -1,0 +1,3 @@
+# What a picture test leaves behind when the picture has changed.
+/*/tests/shots/*.new.png
+/*/tests/shots/*.diff.png
