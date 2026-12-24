@@ -181,13 +181,11 @@ impl MediaRepo {
             let quality = quality_text(quality)?;
             let bytes_done = i64::try_from(bytes_done).unwrap_or(i64::MAX);
             let bytes_total = bytes_total.map(|value| i64::try_from(value).unwrap_or(i64::MAX));
-            let error = match error {
-                Some(error) => Some(
-                    serde_json::to_string(&error)
-                        .map_err(|err| CoreError::new(ErrorCode::Internal, err.to_string()))?,
-                ),
-                None => None,
-            };
+            let error = error
+                .as_ref()
+                .map(serde_json::to_string)
+                .transpose()
+                .map_err(|err| CoreError::new(ErrorCode::Internal, err.to_string()))?;
             db.write::<Result<(), CoreError>>("media.save_download", move |tx| {
                 let exists: bool = tx.query_row(
                     "SELECT EXISTS(SELECT 1 FROM track_versions WHERE id = ?1)",
@@ -216,15 +214,15 @@ impl MediaRepo {
         let db = self.db.clone();
         Box::pin(async move {
             db.write::<Option<String>>("media.remove_download", move |tx| {
-                let path: Option<Option<String>> = tx
+                let path: Option<String> = tx
                     .query_row(
-                        "SELECT path FROM downloads WHERE version_id = ?1",
+                        "SELECT COALESCE(path, '') FROM downloads WHERE version_id = ?1",
                         [version.0],
-                        |row| row.get::<_, Option<String>>(0),
+                        |row| row.get(0),
                     )
                     .optional()?;
                 tx.execute("DELETE FROM downloads WHERE version_id = ?1", [version.0])?;
-                Ok(path.flatten())
+                Ok(path.filter(|path| !path.is_empty()))
             })
             .await
         })

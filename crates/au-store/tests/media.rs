@@ -166,7 +166,6 @@ async fn lru_eviction() {
         .await
         .unwrap();
     let doc = r#"{"scene":{"art":{"kind":"link","url":"https://art.test/kept","fallback":"builtin"}}}"#;
-    let doc = doc.to_owned();
     db.write::<()>("pin art", move |tx| {
         tx.execute(
             "INSERT INTO home_presets(name, doc_json, updated_at) VALUES ('Pinned', ?1, 0)",
