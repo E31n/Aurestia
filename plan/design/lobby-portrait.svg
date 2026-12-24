@@ -8,16 +8,16 @@
 <rect x="113.1" y="21.3" width="35.2" height="35.2" rx="4.6" fill="#fff" fill-opacity=".22"/>
 <rect x="160.9" y="21.3" width="35.2" height="35.2" rx="4.6" fill="#fff" fill-opacity=".22"/>
 <rect x="208.7" y="21.3" width="35.2" height="35.2" rx="4.6" fill="#fff" fill-opacity=".22"/>
-<rect x="9.2" y="539.6" width="393.7" height="109.9" rx="2.3" fill="#f6f6f4" fill-opacity=".94"/>
-<rect x="9.2" y="538.2" width="82.4" height="3.2" fill="#ff5a1f"/>
-<rect x="17.4" y="547.9" width="93.4" height="93.4" rx="1.8" fill="url(#art)"/>
-<text x="119.0" y="554.7" font-size="8.7" fill="#1b1d21" fill-opacity=".6" letter-spacing=".08em">NOW PLAYING</text>
-<text x="119.0" y="601.1" font-size="29.3" fill="#1b1d21" font-weight="600">Afterglow</text>
-<text x="119.0" y="619.6" font-size="9.6" fill="#1b1d21" fill-opacity=".7">Nova Kei · Long Way Home</text>
-<rect x="119.0" y="637.6" width="275.6" height="3.7" rx="1.8" fill="#1b1d21" fill-opacity=".18"/>
-<rect x="119.0" y="637.6" width="170.9" height="3.7" rx="1.8" fill="#ff5a1f"/>
-<text x="394.6" y="594.6" font-size="36.6" fill="#1b1d21" text-anchor="end" font-weight="600">12</text>
-<text x="394.6" y="606.5" font-size="8.7" fill="#1b1d21" text-anchor="end" fill-opacity=".6">LEFT</text>
+<rect x="9.2" y="512.2" width="393.7" height="137.3" rx="2.3" fill="#f6f6f4" fill-opacity=".94"/>
+<rect x="9.2" y="510.8" width="82.4" height="3.2" fill="#ff5a1f"/>
+<rect x="17.4" y="520.4" width="120.9" height="120.9" rx="1.8" fill="url(#art)"/>
+<text x="146.5" y="527.3" font-size="8.7" fill="#1b1d21" fill-opacity=".6" letter-spacing=".08em">NOW PLAYING</text>
+<text x="146.5" y="589.1" font-size="29.3" fill="#1b1d21" font-weight="600">Afterglow</text>
+<text x="146.5" y="607.5" font-size="9.6" fill="#1b1d21" fill-opacity=".7">Nova Kei · Long Way Home</text>
+<rect x="146.5" y="637.6" width="248.1" height="3.7" rx="1.8" fill="#1b1d21" fill-opacity=".18"/>
+<rect x="146.5" y="637.6" width="153.8" height="3.7" rx="1.8" fill="#ff5a1f"/>
+<text x="394.6" y="580.8" font-size="36.6" fill="#1b1d21" text-anchor="end" font-weight="600">12</text>
+<text x="394.6" y="592.7" font-size="8.7" fill="#1b1d21" text-anchor="end" fill-opacity=".6">LEFT</text>
 <rect x="9.2" y="658.6" width="192.3" height="68.7" rx="2.3" fill="#f6f6f4" fill-opacity=".94"/>
 <rect x="9.2" y="657.3" width="76.9" height="3.2" fill="#ff5a1f"/>
 <text x="17.4" y="673.8" font-size="8.7" fill="#1b1d21" fill-opacity=".6" letter-spacing=".08em">QUEUES</text>

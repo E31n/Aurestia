@@ -11,19 +11,21 @@ Reference document: [`golden/signal-lobby.json`](golden/signal-lobby.json). Wire
 ```rust
 pub struct HomeDoc { pub schema: u32 /* 1 */, pub id: String, pub name: String, pub scene: Scene, pub hero: Option<Hero>, pub skin: SkinRef, pub motion: Motion, pub layouts: Layouts }
 pub struct Point { pub x: f32, pub y: f32 }     pub struct Size { pub w: f32, pub h: f32 }     pub struct Rect { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }     // in JSON: [x, y], [w, h], [x, y, w, h]
-pub struct Scene { pub art: ArtRef, pub fit: Fit, pub focal: Point, pub scale: f32, pub dim: f32, pub blur: f32, pub parallax: f32, pub effects: Vec<Effect> }
-pub struct Hero { pub art: ArtRef, pub anchor: Point, pub height: f32, pub flip: bool, pub parallax: f32, pub idle: Idle }
+pub struct Scene { pub art: ArtRef, pub fit: Fit, pub focal: Point, pub scale: f32, pub dim: f32, pub blur: f32, pub parallax: f32, pub effects: Vec<Effect>, pub reactions: Vec<Reaction> }
+pub struct Hero { pub art: ArtRef, pub anchor: Point, pub height: f32, pub flip: bool, pub parallax: f32, pub idle: Idle, pub reactions: Vec<Reaction> }
 pub enum Fit { Cover, Contain }      pub enum Idle { Still, Breathe, Sway }
-pub struct Effect { pub effect: EffectKind, pub amount: f32 }    pub enum EffectKind { Embers, Snow, Rain, Petals, Dust, Scanlines, Grain }
+pub struct Effect { pub effect: EffectKind, pub amount: f32 }    pub enum EffectKind { Embers, Snow, Rain, Petals, Dust, Sparks, Shards, Scanlines, Grain, Strings }
+pub struct Reaction { pub when: Trigger, pub spot: Option<Rect> /* part of the picture, 0 to 1. None: all of it */, pub clip: Option<ArtRef>, pub gesture: Option<Gesture>, pub say: Option<String>, pub sound: Option<ArtRef>, pub action: Option<Action> }
+pub enum Trigger { Tap, Double, Hold, Hover, Open /* the lobby appears */, Song /* a new one starts */, Like, Playing, Paused }     pub enum Gesture { Hop, Nod, Shake, Notes /* fly off where it was touched */ }
 pub struct SkinRef { pub id: String, pub accent: Accent }
 pub enum Accent { Auto, Fixed { hex: String } }                  // Auto follows the playing cover
-pub struct Motion { pub pointer: f32, pub gyro: f32, pub beat: f32 }                // 0 = off, 1 = normal
+pub struct Motion { pub pointer: f32, pub gyro: f32, pub beat: f32, pub idle: f32 /* particles, emblems, light */ }                // 0 = off, 1 = normal
 pub struct Layouts { pub landscape: Layout, pub portrait: Layout }
 pub struct Layout { pub tiles: Vec<Tile> }                       // later tiles lie on top
 pub struct Tile { pub id: String, pub widget: String, pub rect: Rect, pub pin: Option<Pin>, pub style: TileStyle, pub config: serde_json::Value, pub actions: TileActions, pub hidden: bool, pub locked: bool }
 pub struct Pin { pub x: PinX, pub y: PinY }     pub enum PinX { Left, Center, Right, Stretch }     pub enum PinY { Top, Middle, Bottom, Stretch }
 pub struct TileActions { pub tap: Option<Action>, pub double: Option<Action>, pub hold: Option<Action>, pub scroll_up: Option<Action>, pub scroll_down: Option<Action> }
-pub struct Action { pub name: String, pub args: serde_json::Value }                 // any app feature: 07-widgets, "Actions"
+pub struct Action { pub name: String, pub args: serde_json::Value, pub grants: Option<Vec<Permission>> }     // any app feature: 07-widgets, "Actions". `grants`: see "Theme pack"
 pub struct TileStyle { pub variant: Variant, pub fill: Option<Paint>, pub picture: Option<ArtRef>, pub ink: Option<String>, pub accent: Option<String>, pub border: Option<Stroke>, pub corner: Option<Corner>, pub corner_size: Option<f32>,
                        pub shadow: Option<f32>, pub frosted: Option<bool>, pub opacity: Option<f32>, pub pad: Option<f32>, pub font: Option<FontRef>, pub text_scale: Option<f32> }
 pub enum Variant { Hero, Tile, Accent, Quiet, Bubble, Banner, Chip, Gauge, Bare }
@@ -42,7 +44,9 @@ pub enum Variant { Hero, Tile, Accent, Quiet, Bubble, Banner, Chip, Gauge, Bare 
 | unknown `widget` | | keep it, show a "missing widget" tile |
 | unknown variant, effect, fit, corner … | | leave it out with [`read_tolerant`](01-core.md#reading-documents), say so in edit mode |
 | unknown action | | keep it, do nothing, say so in edit mode |
-| `schema` newer than the app | | open read-only, never overwrite |
+| `schema` newer than the app | | read what can be read |
+
+A document that is built in, newer than the app or had parts left out is never written over: the first change makes a copy, says so, and works on that ([why](01-core.md#reading-documents)).
 
 ## Where tiles go
 
@@ -50,6 +54,8 @@ pub enum Variant { Hero, Tile, Accent, Quiet, Bubble, Banner, Chip, Gauge, Bare 
 
 - The canvas is 160 × 90 units in landscape and 90 × 160 in portrait. Portrait is used when the window is taller than wide.
 - One unit is `min(width / canvas width, height / canvas height)`, so every tile always fits.
+- **Inside a tile a unit is never smaller than 8 px.** On a phone or in a small window a tile therefore has room for fewer units than its `rect` says. Its widget gets that size and shows the version made for it ([`views`](07-widgets.md#manifest)): fewer things, never tiny ones.
+- On a touch screen every press area is at least 44 × 44 px, also where the thing looks smaller.
 - Tiles at most 3 units apart form a **block** and move together.
 - Windows usually have room left over in one direction. A block moves to the edge it is nearer to. If both edges are about equally far (within 10 % of the width or 15 % of the height), it is centred.
 - `pin` overrides this for one tile and takes it out of its block. `Stretch` lets it grow with the window.
@@ -63,12 +69,14 @@ pub enum Variant { Hero, Tile, Accent, Quiet, Bubble, Banner, Chip, Gauge, Bare 
 | Tile content | The block renderer (HOM-15 in GPUI, AND-09 in Compose) |
 | Frosted tiles | GPUI has no backdrop blur (checked in source, 2026-12-24). Blur the scene once on the CPU when it changes; each frosted tile shows its own part of the blurred copy |
 | Depth | Pointer or gyro shifts scene and hero by a few units. Tiles stay where they are |
+| Strings | Five strings, one per frequency band from bass to air, run behind the hero from the left edge to the emblem of `now-playing`. They swing with the music and can be plucked with the pointer |
+| Emblems, ornament | Layers of one colour each, moved by turning, shifting and scaling only ([skins](#skins)) |
 
 ## Art links
 
 ```rust
 pub enum ArtRef { Link { url: String, fallback: String }, File { path: String }, Cover, Builtin { id: String } }
-pub enum ArtState { Ready { path: String, width: u32, height: u32, page: Option<String> }, Loading { fallback: String }, Fallback { id: String, reason: ArtProblem } }
+pub enum ArtState { Ready { path: String, width: u32, height: u32, moving: bool, page: Option<String> }, Loading { fallback: String }, Fallback { id: String, reason: ArtProblem } }
 pub enum ArtProblem { Offline, NotAnImage, TooLarge, Blocked, NotFound }
 pub struct ArtPreview { pub link: String, pub image_url: String, pub page: Option<String>, pub path: String, pub width: u32, pub height: u32, pub bytes: u64, pub has_alpha: bool }   // answer to Query::ArtPreview
 ```
@@ -86,8 +94,8 @@ Load order: cache → network → previously cached copy → built-in fallback. 
 
 A `path` is a file on desktop and Android. In the browser it is a key; `Query::Blob` returns the bytes. `au_ui_kit::picture(path)` hides the difference.
 
-- Limits: `http`/`https` only, 5 redirects, 15 s, 32 MiB, 8192 × 8192. Decide the type from magic bytes, never from the header. Accept PNG, JPEG, WebP, GIF. Reject SVG and HTML.
-- Store a copy scaled to at most twice the display size. Animated files keep their frames up to 120 frames.
+- Limits: `http`/`https` only, 5 redirects, 15 s, 32 MiB, 8192 × 8192. Decide the type from magic bytes, never from the header. Accept PNG, APNG, JPEG, WebP, GIF. Reject SVG and HTML.
+- Store a copy scaled to at most twice the display size. Moving pictures stay as they came: at most 2 048 px, 600 frames and 32 MiB.
 - Cache for good. Revalidate with the ETag after 30 days, in the background. Evict least recently used above 256 MiB; art used by a saved preset is never evicted.
 - User agent: `Aurestia/<version>`. Zerochan's API rules ask for the project name **and the user's Zerochan username** and may ban anonymous clients, so append ` - <art.zerochan_user>` when set. At most 1 request per second per host.
 - Never fake a browser user agent: the wiki's API answered an honest one and rejected a bare `Mozilla/5.0`.
@@ -96,13 +104,28 @@ A `path` is a file on desktop and Android. In the browser it is a key; `Query::B
 
 Browser limits (checked 2026-12-24): `static.zerochan.net` images allow cross-origin reads, so they work directly. `arknights.wiki.gg` sends no CORS header, and Zerochan's JSON is unconfirmed, so on the web both go through the relay's art proxy (CON-01). Without a relay, web shows the fallback and says why.
 
+## Living art
+
+Hero and scene can move and answer, like the living skins people know from games (owner, 2026-12-24). The picture itself loops: GIF, animated WebP or APNG from a link or a file, later also video (UIX-26). `reactions` say what happens when:
+
+- **Trigger.** `Tap`, `Double`, `Hold` and `Hover` may belong to a `spot`; where spots overlap, the smallest one answers. `Open`, `Song` and `Like` happen by themselves. `Playing` and `Paused` last: their clip loops as long as that is true, for example a sleeping picture while nothing plays.
+- **What happens.** Everything that is set, at the same time: a `clip` plays once and the loop goes on, a `gesture` moves the picture, `say` shows a line of text, `sound` plays a short sound over the music (at most 10 s and 2 MiB), `action` runs any app feature.
+- A new touch replaces the clip that is playing. An action never waits for a clip that is still loading.
+- With reduced motion the first frame stands still. Text, sound and action work all the same.
+- `au_home::react` decides which reaction fires, for the desktop and for Android.
+- Live2D and Spine files cannot be supported: their runtimes are closed or do not fit GPL-3.0.
+
 ## Skins
 
 A skin is a folder: `skin.json` plus fonts and textures. No code.
 
 ```rust
 pub struct Skin { pub id: String, pub name: String, pub author: String, pub license: String, pub base: SkinBase, pub looks: BTreeMap<Variant, TileLook>, pub fonts: SkinFonts, pub icon: IconStyle, pub bar: AccentBar,
-                  pub badge: BadgeStyle, pub gauge: GaugeStyle, pub motion: SkinMotion, pub sfx: BTreeMap<String, String> }
+                  pub badge: BadgeStyle, pub gauge: GaugeStyle, pub motion: SkinMotion, pub emblems: BTreeMap<String /* widget id */, Emblem>, pub ornaments: BTreeMap<Variant, Vec<Ornament>>, pub sfx: BTreeMap<String, String> }
+pub struct Emblem { pub layers: Vec<Layer> }     // on a square of 100 × 100, the first one at the back, at most 12
+pub struct Layer { pub path: String /* SVG path data */, pub color: String, pub line: Option<f32> /* width of a line. None: filled */, pub dash: Vec<f32>, pub opacity: f32, pub motion: LayerMotion, pub beats: f32 /* length of one round */, pub by: f32 /* how far: degrees, or parts of 100 */, pub pivot: Point }
+pub enum LayerMotion { Still, Spin, Swing, SlideX, SlideY, Blink, Kick /* grows with the bass */ }
+pub struct Ornament { pub layers: Vec<Layer>, pub at: Pin, pub offset: Point, pub size: Size, pub outside: bool /* may leave the tile */ }     // at most 8 per variant
 pub enum SkinBase { Light, Dark }
 pub struct TileLook { pub fill: Paint, pub ink: String, pub ink_muted: String, pub border: Option<Stroke>, pub corner: Corner, pub corner_size: f32, pub texture: Option<Texture>, pub frosted: bool, pub shadow: f32 }
 pub enum Paint { Solid(String), Linear { angle: f32, stops: Vec<Stop> } }    pub struct Stop { pub at: f32, pub color: String }    pub enum Corner { Square, Round, Cut }
@@ -116,10 +139,12 @@ pub struct SkinMotion { pub entrance: Entrance, pub press: Press, pub beat: f32 
 ```
 
 - `looks` needs `tile`; every other variant falls back to it.
-- Lengths are lobby units. `sfx` maps `press`, `open`, `back` and `swap` to a file; without a file there is silence.
-- Colours are `#RRGGBBAA` or token names (`accent`, `surface`, `ink`). `accent` follows the album cover when `Accent::Auto`. Short JSON form of a `Paint`: `"#FFFFFFEE"` or `{ "angle": 90, "stops": [[0, "#FFFFFF"], [1, "#DDDDDD"]] }`.
+- Lengths are lobby units. `sfx` maps `press`, `open`, `back` and `swap` to a file, played like the `sound` of a reaction; without a file there is silence.
+- **Emblems.** Every widget has one, made of single-colour layers, each with one simple motion. The skin's emblem for that widget wins, else the widget's own ([manifest](07-widgets.md#manifest)) in the skin's colours. A round is counted in beats of the playing song, or in half seconds when the beat is unknown.
+- **Ornaments** decorate a variant: ticks, corner marks, a strip over an edge. They lie under the text, catch no press, and do nothing for screen readers.
+- Colours are `#RRGGBBAA` or token names (`accent`, `surface`, `ink`). `accent` follows the album cover when `Accent::Auto`. Short JSON form of a `Paint`: `"#FFFFFFEE"` or `{ "angle": 90, "stops": [{ "at": 0, "color": "#FFFFFF" }, { "at": 1, "color": "#DDDDDD" }] }`.
 - The loader rejects a skin whose `ink` on `fill` is below 4.5:1 contrast at the default accent, and adjusts `accent` text at runtime to keep 4.5:1. A user's own tile style only gets a warning: it is their screen.
-- Built-in ids: `aurestia.signal`, `.afterglow`, `.glacier`, `.vinyl`, `.lantern`, `.arcade`, `.blueprint`. Changing a skin in the app saves a copy named `user.<name>`.
+- Built-in ids: `aurestia.<name>`, the names are in [lobby](../design/lobby.md#built-in-skins). Changing a skin in the app saves a copy named `user.<name>`.
 
 ## Editing
 
@@ -130,7 +155,7 @@ pub enum EditOp { MoveTiles { layout: LayoutKind, tiles: Vec<TileMove> }, AddTil
 pub struct TileMove { pub id: String, pub rect: Rect }
 pub enum EditError { NoSuchTile, DuplicateId, TooManyTiles, Invalid(String) }
 pub struct PresetSummary { pub id: PresetId, pub name: String, pub builtin: bool, pub active: bool, pub skin: String }
-pub struct PackReview { pub name: String, pub author: String, pub license: String, pub art_hosts: Vec<String>, pub widgets: Vec<WidgetReview>, pub has_skin: bool, pub warnings: Vec<String> }
+pub struct PackReview { pub name: String, pub author: String, pub license: String, pub art_hosts: Vec<String>, pub widgets: Vec<WidgetReview>, pub actions: Vec<Action> /* what its tiles and pictures do when touched */, pub wants: Vec<Permission> /* for those */, pub has_skin: bool, pub warnings: Vec<String> }
 ```
 
 - `apply(&HomeDoc, &EditOp) -> Result<HomeDoc, EditError>` is pure. Undo keeps 100 documents. A drag is one undo step.
@@ -140,5 +165,6 @@ pub struct PackReview { pub name: String, pub author: String, pub license: Strin
 
 - Zip: `pack.json` (`schema`, `name`, `author`, `license`, `home`), optional `skin/`, `widgets/<id>/`, `preview.webp`. It contains every own or installed widget the lobby uses.
 - Import never writes outside its own folder: reject absolute paths, `..`, symlinks, more than 500 files, more than 64 MiB unpacked.
-- Import shows a review first (`PackReview`): what it contains, which hosts its art links use, which permissions its widgets want. Nothing is fetched or run before the user confirms.
+- Import shows a review first (`PackReview`): what it contains, which hosts its art links use, which permissions its widgets want, and what its tiles and pictures do when touched. Nothing is fetched or run before the user confirms.
+- **Actions from a pack are not the user's own.** Import writes the confirmed permissions into `grants` of every action in the document: tiles, reactions and settings of kind `action`, whatever stood there before. Such an action may do only that. An action set in the app has no `grants` and may do everything. Export leaves `grants` out.
 - Export refuses to embed cached copies of linked art. It keeps the link.

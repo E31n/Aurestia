@@ -79,6 +79,8 @@ Milestone = when it must work on desktop and web. Android catches up with M1 to 
 | R-HOM-08 | Widgets can show any app data and trigger any app feature | M3 | D W A |
 | R-HOM-09 | Every single tile has its own content, look and actions | M3 | D W A |
 | R-HOM-10 | Widget builder in the app, without code. Built-in widgets can be copied and changed | M3 | D W A |
+| R-HOM-11 | Living art: moving pictures for character and scene that react to touch and music | M3 | D W A |
+| R-HOM-12 | A lobby full of life: moving emblems, ornament, particles, strings that follow the music | M3 | D W A |
 | R-UI-01 | Colours follow the album cover; light, dark and true-black | M3 | D W A |
 | R-UI-02 | Customisable Now Playing views | M3 | D W A |
 | R-UI-03 | Ctrl+K command palette and keyboard shortcuts | M3 | D W |

@@ -28,7 +28,7 @@
     "portrait": {
       "tiles": [
         {"id": "actions", "widget": "hud-actions", "rect": [2, 3, 86, 11], "style": {"variant": "bare"}},
-        {"id": "np", "widget": "now-playing", "rect": [2, 78, 86, 24], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+        {"id": "np", "widget": "now-playing", "rect": [2, 72, 86, 30], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
         {"id": "queues", "widget": "queues", "rect": [2, 104, 42, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
         {"id": "library", "widget": "library", "rect": [46, 104, 42, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}},
         {"id": "mixes", "widget": "mixes", "rect": [2, 121, 30, 15], "style": {"variant": "accent"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},

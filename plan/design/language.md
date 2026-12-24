@@ -4,10 +4,22 @@ Two moods share one set of tokens: the **lobby** is a stage, the **app** is a to
 
 | | Lobby | App (library, settings, search) |
 |---|---|---|
-| Feels like | A game's home screen: bold, layered, alive | T3 Code: quiet, dense, quick |
+| Feels like | A game's home screen: bold, dense, alive | T3 Code: quiet, dense, quick |
 | Type | Condensed display from the skin | One neutral UI face |
 | Colour | Skin plus album accent | Neutral surfaces, accent only for state |
-| Motion | Entrance, parallax, beat | Under 180 ms, or none |
+| Motion | Something always moves a little | Under 180 ms, or none |
+
+## What makes the lobby alive
+
+The owner's measure is the Arknights home screen: "see how full of life it is. I want you to create such UIs" (2026-12-24). We take the principles and invent every shape.
+
+1. **Every tile has an emblem of its own**, from the world of sound: records, grooves, faders, pads, cables, waves. Several layers, and at least one of them moves.
+2. **Ornament means something.** Ticks of a level scale, strobe dots of a platter, a row of teeth over what never ends. Small and sharp, never under text.
+3. **Some things cross the edges:** the strings, a tag, the burst around the cover.
+4. **One loud colour**, taken from the cover, on black, white and grey. The accent row glows from below.
+5. **Numbers and pictures are real data.** They count, change and slide.
+6. **Everything breathes:** particles drift through the scene, emblems turn with the beat, light walks over the tiles, the art answers a touch.
+7. **The big tile is dense, the small ones are read at a glance.** Text keeps 4.5 : 1 and nothing covers it.
 
 ## References
 
@@ -27,9 +39,10 @@ Two moods share one set of tokens: the **lobby** is a stage, the **app** is a to
 
 - Springs only: `Snappy`, `Smooth`, `Soft`. One idea per transition.
 - Lobby entrance: blocks slide 6 units from their edge, tiles follow 35 ms apart, 420 ms in total. Coming back from another page: 160 ms, no stagger.
-- Beat pulse: accent bars and gauges only, at most 6 % size and 12 % brightness, driven by the low band.
-- Reduced motion: no parallax, no beat, no entrance; fades of 120 ms.
-- Hidden window or paused music: nothing moves.
+- Beat pulse: emblems, accent bars and gauges, at most 8 % size and 12 % brightness, driven by the low band. Text never pulses.
+- Idle motion: slow (a round takes 4 to 60 beats), and never two fast things next to each other.
+- Reduced motion: no parallax, no beat, no idle motion, no entrance; fades of 120 ms.
+- Music paused: what follows the beat comes to rest, the scene drifts on slowly. Window hidden or minimised: nothing moves.
 
 ## Voice
 

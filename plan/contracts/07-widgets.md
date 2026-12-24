@@ -30,6 +30,7 @@ The core turns either into a **frame**: the finished tree with real values. GPUI
 ```
 
 - `size` is in lobby units. `views` instead of `view` gives several versions: `[{ "from": [40, 20], "view": … }, { "view": … }]`. The first one that fits the tile is used, so a bigger tile can show more.
+- `emblem` (optional) is the widget's own [emblem](06-home.md#skins). A skin may replace it. Without one, an icon in the skin's colours takes its place.
 - A script widget has `main` instead of `view`, and `refresh`: `state` (when something it uses changes), `second` or `minute`.
 
 ## App data
@@ -39,7 +40,7 @@ Anything here can be shown in a widget: in blocks as `{playing.title}`, in scrip
 | Topic | Values |
 |---|---|
 | `playing` | `active`, `status`, `title`, `artist`, `album`, `cover`, `track`, `liked`, `rating`, `position`, `duration`, `left`, `progress`, `format` (the nerd line), `source`, `speed` |
-| `queue` | `name`, `count`, `left` (songs after this one), `leftTime`, `shuffle`, `repeat`, `next` (up to 50 songs), `all` (every queue: `id`, `name`, `icon`, `count`, `title`) |
+| `queue` | `name`, `count`, `left` (songs after this one), `leftTime`, `shuffle`, `repeat`, `next` (up to 50 entries: `id` names the entry, `track` the song, which can be there twice), `all` (every queue: `id`, `name`, `icon`, `count`, `title`) |
 | `lyrics` | `state`, `line`, `next`, `translation`, `romanized`, `lines` (five around the current one) |
 | `library` | `tracks`, `albums`, `artists`, `hours`, and every list below |
 | `stats` | `today`, `week` (minutes), `streak`, `plays`, `topTracks`, `topArtists`, `topAlbums`, `days` (28 numbers), `hours` (24 numbers) |
@@ -89,7 +90,7 @@ Any app feature can be put on a tap, a double tap, a long press or the scroll wh
 | `playback.toggle`, `.play`, `.pause`, `.next`, `.previous`, `.stop` | | `do:playback` |
 | `playback.seek`, `.volume`, `.speed`, `.pitch` | `to` or `by` | `do:playback` |
 | `queue.play`, `queue.playNext`, `queue.add` | one of `track`, `album`, `artist`, `playlist`, `folder`, `mix`, `liked`, `list` (a name from `data`); `start`, `shuffle` | `do:queue` |
-| `queue.jump`, `queue.switch`, `queue.shuffle`, `queue.repeat` | `item`: the `id` of a song in `queue.next`; `to` for the others | `do:queue` |
+| `queue.jump`, `queue.switch`, `queue.shuffle`, `queue.repeat` | `item`: the `id` of an entry in `queue.next`; `to` for the others | `do:queue` |
 | `track.like`, `track.rate`, `track.bookmark`, `playlist.add` | `track` (default: the playing one), `on`, `stars`, `playlist` | `do:library` |
 | `downloads.add`, `sources.rescan` | as `queue.play`; `source` | `do:library` |
 | `sound.eq`, `.output`, `.ambient`, `.sleep`, `.crossfade` | `profile`; `device`; `sound`, `volume`; `minutes`; `ms` | `do:sound` |
@@ -113,10 +114,11 @@ Any app feature can be put on a tap, a double tap, a long press or the scroll wh
 | `cover` | `of`, `size` |
 | `picture` | `art`: a file of the widget, a link, or a setting of kind `picture`; `fit` |
 | `icon` | `name`, `size`, `color` |
+| `emblem` | `size`: the moving sign of this widget, from the skin or the widget itself |
 | `bar`, `ring` | `value` 0 to 1, `color`, `track`; `ring` also `size`, `width`, `children` in its middle |
 | `chart` | `values`, `style` (`bars`, `line`, `heat`), `color` |
 | `stars` | `value`, `track`; a press rates |
-| `spectrum` | `style` (any visualiser), `bars`, `color` |
+| `spectrum` | `style` (any visualiser, also `burst` around a cover and `strings`), `bars`, `color` |
 | `lyric` | the line being sung, word by word; `lines` 1 to 5, `translation`, `color` |
 | `button` | `icon`, `text`, `look` (`filled`, `soft`, `plain`) |
 | `slider` | `of`: `volume`, `position`, `speed`, `pitch`, `crossfade`, `ambient:<sound>`; `color` |
@@ -124,7 +126,8 @@ Any app feature can be put on a tap, a double tap, a long press or the scroll wh
 | `space` | |
 
 - Every block also takes `if`, `press`, `hold`, `grow`, `w`, `h`, `pad`, `fill`, `round`, `opacity`, `enter` (`none`, `fade`, `slide`, `type`), `pulse` (0 to 1, follows the beat) and `label` (for screen readers).
-- Lengths are lobby units. Fonts come from the skin by `role`, or from the tile's own style.
+- Lengths are lobby units, inside a tile at least [8 px each](06-home.md#where-tiles-go). Fonts come from the skin by `role`, or from the tile's own style.
+- Text sizes in units, the same on every platform: `display` 4.0, `title` 2.65, `body` 1.65, `label` 1.5, `mono` 1.5, `numeral` 4.4, times `scale` and the tile's `text_scale`.
 - A colour is one string: `"accent"` is a token, `"#E9B44C"` a fixed colour.
 - `slider` and `toggle` talk to the app directly and need the matching `do:` permission.
 
@@ -144,7 +147,7 @@ export default {
 ```
 
 - `ctx` has one object per topic in `uses`, plus `system`, `theme`, `config`, `size`, `data` (the lists from the manifest) and `now` in ms. A topic that was not granted is `undefined`.
-- `ctx.do(name, args)` runs an action from the table above. `await ctx.net.get(url, { headers })` and `await ctx.storage.get/set(key)` are the only asynchronous calls.
+- `ctx.do(name, args)` runs an action from the table above. It works only while a press is being answered, at most 4 times. `await ctx.net.get(url, { headers })` and `await ctx.storage.get/set(key)` are the only asynchronous calls.
 - Not available: DOM, timers, `eval`, `Function`, dynamic `import`, `fetch`.
 
 ## Frame
@@ -156,7 +159,7 @@ pub struct Common { pub press: Option<String>, pub hold: Option<String> /* ids f
                     pub enter: Enter, pub pulse: f32, pub label: Option<String> }
 pub enum Block { Column { gap: f32, align: Align, justify: Justify, children: Vec<Node> }, Row { gap: f32, align: Align, justify: Justify, children: Vec<Node> }, Stack { children: Vec<Node> }, Grid { columns: u8, gap: f32, children: Vec<Node> },
     Scroll { children: Vec<Node> }, Carousel { every_s: f32, children: Vec<Node> }, Text { value: TextValue, role: TextRole, color: Color, align: TextAlign, lines: u8, scale: f32 }, Cover { of: Option<CoverId>, size: f32 },
-    Picture { art: ArtState, fit: Fit }, Icon { name: String, size: f32, color: Color }, Bar { value: NumberValue, color: Color, track: Color }, Ring { value: NumberValue, size: f32, width: f32, color: Color, track: Color, children: Vec<Node> },
+    Picture { art: ArtState, fit: Fit }, Icon { name: String, size: f32, color: Color }, Emblem { size: f32 }, Bar { value: NumberValue, color: Color, track: Color }, Ring { value: NumberValue, size: f32, width: f32, color: Color, track: Color, children: Vec<Node> },
     Chart { values: Vec<f32>, style: ChartStyle, color: Color }, Stars { value: u8, track: Option<TrackId> }, Spectrum { style: String, bars: u8, color: Color }, Lyric { lines: u8, translation: bool, color: Color },
     Button { icon: Option<String>, text: Option<String>, look: ButtonLook }, Slider { of: Bind, color: Color }, Toggle { of: Bind, icon: Option<String>, color: Color }, Space }
 pub enum TextValue { Fixed(String), Live(Live) }     pub enum NumberValue { Fixed(f32), Live(Live) }
@@ -168,7 +171,9 @@ pub enum Enter { None, Fade, Slide, Type }           pub enum ChartStyle { Bars,
 ```
 
 - The core turns a block it does not know into `Space` and names the problem, so older apps survive newer widgets. Renderers do the same in their fallback arm.
-- Each mounted widget has its own stream, `EngineApi::frame(instance)`. A new frame is sent only when `revision` changed.
+- Each widget has its own stream, `EngineApi::frame(instance)`; `instance` is the id of its tile. A new frame is sent only when `revision` changed, and frames arrive in order, so the last one always belongs to the newest size and settings.
+- `Mount` for a tile that is already mounted changes its size and settings and keeps its script running. `Unmount` stops the work and keeps the last frame, so coming back to the lobby or turning the phone never shows an empty tile. The frame goes when its tile leaves the document; a preview has no tile and goes at once.
+- `frame` never mounts anything. Before the first frame it holds an empty one: `Space`, revision 0.
 
 ## Host types
 
@@ -177,7 +182,7 @@ pub enum Permission { See { topic: String }, Do { area: String }, Net { host: St
 pub enum WidgetSource { Folder(String), Zip(FileInput), Url(String) }
 pub enum WidgetKind { Blocks, Script }     pub enum WidgetOrigin { Builtin, Installed, Own }
 pub struct WidgetInfo { pub id: WidgetId, pub name: String, pub version: String, pub author: String, pub kind: WidgetKind, pub origin: WidgetOrigin, pub grants: Vec<Permission>, pub min: Size, pub default: Size, pub max: Size,
-                        pub settings: Vec<SettingField>, pub state: WidgetState }
+                        pub settings: Vec<SettingField>, pub emblem: Option<Emblem>, pub state: WidgetState }
 pub enum WidgetState { Ready, Suspended { reason: String }, Broken { reason: String } }
 pub struct WidgetReview { pub info: WidgetInfo, pub wants: Vec<Permission>, pub added_since_last: Vec<Permission>, pub art_hosts: Vec<String> }
 pub struct SettingField { pub key: String, pub label: String, pub kind: FieldKind, pub default: serde_json::Value }
@@ -192,7 +197,8 @@ pub struct DataEntry { pub path: String, pub label: String, pub list: bool, pub 
 - `storage`: 64 KiB of the widget's own key-value data.
 - A widget can never read files, secrets, source addresses, other widgets, or the network beyond its hosts.
 - `app.command` is no way around a permission: every command says which one a widget needs for it, and a command that says nothing cannot be run by a widget. The shell checks it, because the palette lives there.
-- Built-in widgets and widgets the user made in the app need no permission dialog. Everything else shows a review first.
+- Built-in widgets and widgets the user made in the app need no permission dialog: they may do what their `uses` says. Everything else shows a review first.
+- Only what the user set on this device may do everything (`grants` is `None`). Widgets of every kind, and actions from an imported lobby, carry the permissions they have.
 - An update that asks for more stays on the old version until the user approves `added_since_last`.
 
 ## Limits
@@ -201,7 +207,8 @@ pub struct DataEntry { pub path: String, pub label: String, pub list: bool, pub 
 |---|---|---|
 | Blocks per frame | 300, depth 12 | Cut, and name the problem |
 | Text per block | 500 characters | Cut |
-| Runs per second and tile | 10 | Coalesce |
+| Runs per second and tile | 10 | Coalesce. A change waits 16 ms for others, so a new song costs one run and not four |
+| Actions per press of a script | 4, of them one `web.open` | Ignore the rest, name the problem |
 | Mounted widgets / of them scripts | 60 / 12 | Refuse to mount |
 | Time per script call | 8 ms budget, killed at 50 ms | Keep the last good frame; 3 kills in a minute suspends the widget with a visible reason |
 | Loop iterations / recursion per script call | 200 000 / 256 | Kill the call |

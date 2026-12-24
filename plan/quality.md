@@ -12,6 +12,7 @@ Measured by REL-04 on the owner's PC (Core Ultra 5 225H, Arc 130T, Windows 11), 
 | Seek: local or buffered / not buffered | 80 ms / 500 ms + one round trip |
 | Gapless FLAC join | 0 samples inserted or lost |
 | Lobby frame time, 1080p, everything moving | 8 ms CPU, 60 fps |
+| Lobby visible, music paused | 2 % CPU, 30 fps at most |
 | Memory, playing with the lobby open | 350 MB |
 | CPU: playing, window hidden | 1.5 % |
 | CPU: paused, window hidden | 0.2 % |
@@ -58,7 +59,7 @@ There is no automatic CI (ADR-24): GitHub Actions minutes are limited.
 | M0 | Workspace builds on Windows and for WASM; contracts merged; all spikes reported; mockups of lobby and widget builder approved | The look; web yes or no (SPK-02) |
 | M1 | On Windows: add a folder, browse, search, play gaplessly, restart and continue where it stopped, use media keys | Use it for a day |
 | M2 | Navidrome and Jellyfin play on desktop and in the browser. On the desktop, likes, playlists, downloads and scrobbles survive going offline | Connect your own server |
-| M3 | Lobby, skins, art links, editor, tile settings, widget builder, lyrics, visualisers, mixes, bookmarks and statistics on desktop and web. **First public release** | Build your own lobby and a widget |
+| M3 | Lobby, skins, art links, living art, editor, tile settings, widget builder, lyrics, visualisers, mixes, bookmarks and statistics on desktop and web. **First public release** | Build your own lobby and a widget |
 | M4 | Android app with the same library, lyrics, lobby and widgets | Use it on your phone |
 | M5 | Sound, smart playlists, Vibe Radio, practice tools | Listen |
 | M6 | Handoff, rooms, casting, command line | Two devices |

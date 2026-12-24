@@ -7,7 +7,7 @@ Desktop and web implement this in `au-audio`. On Android Kotlin does the work on
 ```rust
 pub struct PlayToken(pub u64);         // unique per load; every event carries it, stale tokens are ignored
 pub struct PlayItem { pub token: PlayToken, pub track: TrackId, pub source: StreamSource, pub format: AudioFormat,
-                      pub gain: ReplayGain, pub trim: Trim, pub duration_ms: u32, pub album: Option<AlbumId>, pub mix: Option<MixPlan> }
+                      pub gain: ReplayGain, pub trim: Trim, pub duration_ms: u32, pub album: Option<AlbumId> /* of the version that plays */, pub mix: Option<MixPlan> }
 pub struct MixPlan { pub out_ms: u32 /* in the previous track */, pub in_ms: u32 /* in this one */, pub length_ms: u32, pub tempo_ratio: f32, pub pitch_semitones: f32, pub bass_swap_ms: u32 }
 
 pub trait AudioEvents: MaybeSend + MaybeSync { fn on(&self, event: AudioEvent); }     // the engine's ear. Returns at once, keeps the order, drops nothing. Only the sending end of a queue, so nothing holds itself alive
@@ -20,6 +20,7 @@ pub trait AudioBackend: MaybeSend + MaybeSync {
     fn set_dsp(&self, dsp: DspSettings);                  // whole value, applied atomically at a buffer boundary
     fn set_loop(&self, range: Option<Span>);
     fn set_ambient(&self, layers: Vec<AmbientLayer>);
+    fn sound(&self, path: String, volume: f32);           // a short one over the music: skins and living art. Also while paused
     fn set_output(&self, device: Option<String>);         // None = follow the system default
     fn outputs(&self) -> Vec<OutputDevice>;
     fn tap(&self) -> Option<Arc<dyn PcmTap>>;             // None when the platform cannot provide samples
@@ -39,7 +40,7 @@ pub trait PcmTap: MaybeSend + MaybeSync { fn latest(&self, out: &mut [f32]) -> T
 pub struct TapInfo { pub sample_rate_hz: u32, pub written: usize, pub playing: bool }
 ```
 
-- Backend methods never block and never fail; failures arrive as events.
+- Backend methods never block and never fail; failures arrive as events. A `sound` that cannot be played is silence. It never touches the music, its position or the visualisers.
 - The engine ignores a `Position` whose `seq` is older than its last seek, so the time never jumps back.
 - `Failed` with the token of the preloaded song means: it will not follow. The engine resolves it again or takes another version while the current one plays on. It changes nothing about the playing song and is none of the three failures that stop playback.
 - A stream that fails after its `expires_at` is resolved anew and loaded at the same position. That is no failure either. The backend itself never asks for a new address.
