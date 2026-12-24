@@ -1,4 +1,5 @@
 //! The decoder gives clean samples, exact trims and sample-accurate seeks.
+#![cfg(test)]
 
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
@@ -60,11 +61,8 @@ fn open_fixture(name: &str, audio: AudioFormat) -> Decoder {
 fn decode_all(decoder: &mut Decoder) -> Vec<f32> {
     let channels = usize::from(decoder.format().channels.unwrap_or(1));
     let mut out = Vec::new();
-    loop {
-        match decoder.next(&mut out).expect("decoding succeeds") {
-            Decoded::Frames(frames) => assert!(frames > 0, "an empty chunk is never reported"),
-            Decoded::End => break,
-        }
+    while let Decoded::Frames(frames) = decoder.next(&mut out).expect("decoding succeeds") {
+        assert!(frames > 0, "an empty chunk is never reported");
     }
     assert_eq!(out.len() % channels, 0, "output holds whole frames");
     out
