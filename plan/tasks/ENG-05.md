@@ -23,7 +23,7 @@ requirements = ["R-PLY-01", "R-PLY-04", "R-LIB-05"]
 
 ## Interfaces
 
-Handlers for `PlaybackIntent` and `QueueIntent` (single queue for now), and the `PlaybackSlice` and `QueueSlice` publishers. Songs come from the `Library` trait of the contract; use a fake here, ENG-07 brings the real one.
+Handlers for `PlaybackIntent` and `QueueIntent` (single queue for now), the `PlaybackSlice` and `QueueSlice` publishers, `Query::Queue`, and the events `PlayStarted`, `PlayEnded`, `QueueEnded`, `StreamStored`. Songs come from the `Library` trait of the contract; use a fake here, ENG-07 brings the real one.
 
 ## Tests first
 
@@ -35,6 +35,12 @@ With `FakeAudio`, `FakeProvider`, `FakeRuntime`:
 - `three_failures_stop`.
 - `previous_rule`: under 3 s goes back, later restarts.
 - `rapid_next_only_loads_last`: 20 quick `Next` calls load the final track once.
+- `old_positions_after_a_seek_are_ignored`: the time never jumps back, also with ten seeks in a row.
+- `failed_preload_is_replaced_in_time`: the next version, or the next song, is ready before the current one ends.
+- `song_nobody_has_is_skipped`: a track without versions gives a notice, not a panic.
+- `every_play_ends_once`: `PlayEnded` carries the time really heard. Repeating a song is a new play, seeking back is not.
+- `sorted_list_plays_from_the_clicked_song`: `List` with `Start::Song` plays the whole list in that order, also when a scan added songs meanwhile.
+- `queue_pages`: `Query::Queue` answers in play order, with the revision the slice shows.
 - `expired_url_is_resolved_again`.
 
 ## Build

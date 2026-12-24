@@ -31,7 +31,8 @@ requirements = ["R-Q-06", "R-Q-02", "R-UI-01"]
 - `every_module_registers`: each `ui/` crate's `register` calls one stub per module.
 - `registry_can_be_asked`: `Registry::get(cx)` lists commands and settings pages in a fixed order; a second command with the same id is refused and logged.
 - `spring_settles`: each preset settles within its documented time and never overshoots by more than 8 %.
-- Pictures of the gallery in light, dark and black.
+- Pictures of the gallery in light, dark and black, through `au_ui_kit::testing::shot`: the same view twice gives the same bytes.
+- `command_without_a_word_is_not_for_widgets`: `widgets: None` is refused when the request comes with grants.
 
 ## Build
 
@@ -39,6 +40,7 @@ requirements = ["R-Q-06", "R-Q-02", "R-UI-01"]
 - Wrap `gpui-kit` controls; do not rebuild them. Map `ThemeTokens` onto its theme once.
 - `nav`: history stack of 50, restores scroll position when going back.
 - `cargo run -p au-ui-kit --example gallery` shows every control in every state.
+- `testing::shot` as described under "Tests" in the [contract](../contracts/10-ui.md#tests), behind a feature. A failed comparison saves the new picture and the difference next to the old one.
 - Icons: Lucide from `gpui-kit`.
 - `build.rs` collects the `.ftl` files by folder, as in the contract.
 - Write `lib.rs` and an empty `register` stub per module in **all** `ui/` crates, so later tasks stay in their own folders.

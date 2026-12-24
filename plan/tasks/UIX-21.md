@@ -28,7 +28,8 @@ View for `Queue`, usable as a page and as a side panel.
 
 ## Tests first
 
-- `drag_reorders`: dispatches one `Move` on drop, and shows the new order at once.
+- `drag_reorders`: dispatches one `Move` on drop, naming the entry and the one it goes before, and shows the new order at once.
+- `pages_follow_the_revision`: only visible pages are asked for again when `revision` changes; a song change alone asks for nothing.
 - `sections`: now playing, next in queue (added by hand), next from the album or playlist.
 - `opens_at_current_song`.
 - `queue_switcher`: with two or more queues, tabs show name, icon, song and position; switching dispatches `Switch`. With one queue there are no tabs, only "New queue".
@@ -36,7 +37,7 @@ View for `Queue`, usable as a page and as a side panel.
 
 ## Build
 
-- Built against the full `QueueSlice`, so it works unchanged when ENG-02 adds more queues.
+- `current` and `next` come from the slice at once, the full list in pages from `Query::Queue`. Built against several queues, so it works unchanged when ENG-02 adds them; other queues can be looked at without switching.
 
 ## Verify
 

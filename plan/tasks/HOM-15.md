@@ -36,7 +36,7 @@ requirements = ["R-HOM-06", "R-HOM-08"]
 - `long_text_is_cut_with_an_ellipsis`; `right_to_left_text`.
 - `unknown_block_is_empty_space`.
 - `accessibility_tree` has a label for everything that can be pressed.
-- `only_changed_blocks_are_built_again`.
+- `only_changed_blocks_are_built_again`, and a new frame of one tile leaves the others alone.
 
 ## Build
 

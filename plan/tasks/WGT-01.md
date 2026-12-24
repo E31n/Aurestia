@@ -25,7 +25,7 @@ requirements = ["R-HOM-06"]
 
 ## Interfaces
 
-- `Manifest::parse(&str) -> Result<Manifest, Vec<WidgetProblem>>`. `view`, `views` and `data` stay raw JSON; WGT-06 checks what is in them.
+- `Manifest::parse(&str) -> Result<Manifest, Vec<Problem>>`. `view`, `views` and `data` stay raw JSON; WGT-06 checks what is in them.
 - `Installer::{review(source) -> WidgetReview, install(review, grants), update, remove, list, save_own(id, manifest)}`.
 - `builtin() -> &'static [Builtin]`: every folder of `assets/widgets/`, packed into the program by `build.rs`. Adding a folder is enough.
 

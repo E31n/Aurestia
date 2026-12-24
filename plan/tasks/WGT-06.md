@@ -25,10 +25,10 @@ requirements = ["R-HOM-06", "R-HOM-10"]
 ## Interfaces
 
 ```rust
-pub fn check(manifest: &serde_json::Value) -> Vec<WidgetProblem>;                       // everything wrong in `view`, `views` and `data` at once, each with its JSON path
+pub fn check(manifest: &serde_json::Value) -> Vec<Problem>;                       // everything wrong in `view`, `views` and `data` at once, each with its JSON path
 pub fn uses(manifest: &serde_json::Value) -> BTreeSet<String>;                          // topics and lists it reads, to know when to run it
-pub fn evaluate(manifest: &serde_json::Value, values: &Values, size: [f32; 2]) -> (serde_json::Value, Vec<WidgetProblem>);
-pub mod frame { pub fn finish(tree: serde_json::Value, limits: &Limits) -> (WidgetFrame, Vec<WidgetProblem>); }      // shared with scripts
+pub fn evaluate(manifest: &serde_json::Value, values: &Values, size: Size) -> (serde_json::Value, Vec<Problem>);
+pub mod frame { pub fn finish(tree: serde_json::Value, limits: &Limits) -> (WidgetFrame, Vec<Problem>); }      // shared with scripts
 ```
 
 ## Tests first

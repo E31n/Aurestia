@@ -32,6 +32,7 @@ Views for `Folders` and `Search`.
 - `folder_breadcrumb_navigation` including back and forward.
 - `play_folder_recursively`.
 - `typing_is_debounced_and_latest_wins`: an old slow answer never replaces a newer one.
+- `live_sources_answer_one_by_one`: each source that is not indexed gets a section of its own that fills when it answers, or says why not. The library's results never wait for it. Their covers come through `RemoteCover`.
 - `sections_and_keyboard`: arrows move through all sections; Enter plays or opens.
 - `lyric_hit_seeks`: choosing a lyric line plays the song from that line.
 

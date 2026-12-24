@@ -27,7 +27,8 @@ With `FixtureServer` at 2 Mbit/s and 80 ms delay:
 - `starts_before_the_download_ends`: a 40 MB FLAC plays within 700 ms.
 - `seek_to_90_percent`: sound within 500 ms plus one round trip, using a second range request.
 - `seek_back_is_local`: already loaded parts cause no request.
-- `stall_then_resume`: the server is silent for 8 s; playback uses the buffer, reports `Buffering`, and continues at the right sample.
+- `buffered_parts_are_told`: after a jump to 90 %, `Buffered` names two spans.
+- `stall_then_resume`: the server is silent for 8 s; playback uses the buffer, reports `Waiting`, and continues at the right sample.
 - `server_without_ranges`: plays; seeking forward waits for the data and says so.
 - `finished_file_is_offered`: once every byte is there, `AudioEvent::Stored` names a file identical to the original.
 - `url_expired_mid_song`: asks for a new URL and continues.

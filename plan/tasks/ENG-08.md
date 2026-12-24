@@ -19,7 +19,7 @@ requirements = ["R-SRC-01", "R-LIB-02"]
 
 ## Interfaces
 
-`SourceIntent`, `SourcesSlice`, starting the `SyncWorker`, and filling `Providers` from the `ProviderFactories` in the builder. `compose` registers the real ones, so this task needs no provider crate.
+`SourceIntent`, `SourcesSlice`, `Query::SearchSource`, `Query::RemoteCover`, starting the `SyncWorker`, and filling `Providers` from the `ProviderFactories` in the builder. `compose` registers the real ones, so this task needs no provider crate.
 
 ## Tests first
 
@@ -27,6 +27,7 @@ requirements = ["R-SRC-01", "R-LIB-02"]
 - `untrusted_certificate_can_be_accepted`: `Certificate` in the test result, then adding with its fingerprint works.
 - `add_saves_secret_first`: if the keychain fails, no source is created.
 - `remove_deletes_secret_and_versions` and keeps likes.
+- `live_search_asks_one_source`: a slow or failing one never holds up another, and a dropped query stops its request.
 - `toggle_updates_lists_and_queue`: songs of a disabled source in the queue are skipped, not removed.
 - `address_is_cleaned`: `music.example.com/` gets `https`; a trailing `/rest` or `/web` is removed; `http` outside the home network shows a warning.
 

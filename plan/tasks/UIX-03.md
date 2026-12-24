@@ -33,11 +33,12 @@ requirements = ["R-PLY-04", "R-Q-02"]
 
 - `opens_registered_view_and_falls_back`: an unregistered route shows a friendly page, not a crash.
 - `player_bar_reflects_slice`: title, time, like, volume, buffered range; each control sends the right intent.
-- `time_moves_between_updates`: with one slice update, the shown time advances by itself while playing and stops when paused.
+- `time_moves_between_updates`: by `EngineApi::mono_ms` and one slice update, the shown time advances by itself while playing and stops when paused.
 - `narrow_window_switches_layout` at 1100 px and 720 px.
 - `back_and_forward` with mouse buttons and `Alt+Left`.
 - `notices_become_toasts`, at most 3 at once, errors stay until dismissed.
 - `requests_are_carried_out`: `Open` goes to the page, `Command` runs it, `Browse` opens the browser (after asking when `ask` is set), `Raise` brings the window to the front.
+- `widget_commands_need_their_permission`: with grants for `do:app` alone, "Like this song" does nothing and says so; with `do:library` it works.
 
 ## Build
 

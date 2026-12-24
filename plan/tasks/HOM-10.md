@@ -38,7 +38,7 @@ View for `Home`. From back to front it stacks `scene::layer`, the tiles, `editor
 ## Build
 
 - Ordinary GPUI elements, placed absolutely. Lobby units become pixels in one place.
-- Mounts a widget for each visible tile (`WidgetIntent::Mount`) and unmounts it when the lobby is left.
+- Mounts a widget for each visible tile (`WidgetIntent::Mount`), watches its own `EngineApi::frame`, and unmounts it when the lobby is left. A new frame draws one tile again, not the lobby.
 - Frosted tiles as described in `06-home.md`.
 - Entrance and beat pulse as in `language.md`.
 

@@ -29,7 +29,7 @@ requirements = ["R-HOM-04", "R-HOM-05", "R-HOM-06", "R-HOM-08"]
 - `import_needs_confirmation`: nothing is loaded or run before `ConfirmImport`.
 - `broken_saved_document_falls_back` to the default preset, and the broken one is kept in a file.
 - `widgets_mount_only_when_visible`.
-- `act_runs_any_action`: an intent goes to its module, a page or a command becomes a `UiRequest`, an unknown name a quiet notice.
+- `act_runs_any_action`: an intent goes to its module, a page or a command becomes a `UiRequest`, an unknown name a quiet notice. A command from an installed widget carries that widget's grants; a tile's own tap was chosen by the user and carries none.
 - `preview_stays_apart`: the builder's preview gets a frame of its own and changes nothing that is saved.
 - `saved_widget_updates_every_tile` that shows it, at once.
 - `changed_builtin_skin_is_a_copy`; deleting the skin in use goes back to Signal.

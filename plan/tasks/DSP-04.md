@@ -19,7 +19,7 @@ requirements = ["R-DSP-05", "R-PRA-01"]
 
 ## Interfaces
 
-`Stretcher` (replaces the stub) with the library SPK-04 chose.
+`Stretcher` (replaces the stub, implements `Stretch`) with the library SPK-04 chose.
 
 ## Tests first
 

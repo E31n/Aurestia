@@ -40,6 +40,7 @@ With `FixtureServer` standing in for each site:
 - Use the resolver table and limits from `06-home.md`. Decode with `images::decode`.
 - MediaWiki: find the API next to the page (`/api.php`), else through `<link rel="EditURI">`.
 - On the web, hosts without CORS go through the relay when one is configured, else `Blocked`.
+- Pictures are stored through `Files`, so the browser keeps them too.
 - No list of artworks in code. Links live in presets and settings.
 
 ## Verify

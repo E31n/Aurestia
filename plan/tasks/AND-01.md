@@ -35,9 +35,10 @@ class FakeCore : CoreClient                    // in :testing, with setters and 
 
 ## Build
 
-- UniFFI 0.33 proc macros in `au-ffi` only; contracts stay free of UniFFI. Mirror types with a macro, and let a test fail when a field is missing.
+- The way types cross is the one SPK-05 chose (typed bindings or JSON text). Either way contracts stay free of UniFFI, Kotlin's types are generated and not written by hand, and a test fails when a field is missing.
+- Kotlin's player is wrapped in `au-ffi`: calls go down, events are pushed up and get their `at_mono_ms` there.
 - `cargo-ndk` for `arm64-v8a` and `x86_64`, called from Gradle; release strips symbols and keeps them as an artefact.
-- `compose::android`, first version: store, session, local folders. AND-13 completes it.
+- `compose::android`, first version: store, session, local folders, `DiskFiles`. AND-13 completes it.
 - Database and logs in `noBackupFilesDir`. Kotlin implements `Platform`: folders, secrets through the Android Keystore, network (stub until AND-12), battery, time zone.
 
 ## Verify

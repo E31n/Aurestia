@@ -30,15 +30,16 @@ requirements = ["R-Q-04"]
 ```rust
 pub struct Paths { pub config: PathBuf, pub data: PathBuf, pub cache: PathBuf, pub logs: PathBuf }   impl Paths { pub fn system() -> Result<Self, CoreError>; pub fn portable(dir: &Path) -> Self; }
 pub struct DesktopPlatform;  impl DesktopPlatform { pub fn new(paths: Paths) -> Result<Arc<Self>, CoreError>; }   // implements Platform
-pub struct KeyringSecrets;   pub struct TokioRuntime;     // implement SecretStore and Runtime
+pub struct KeyringSecrets;   pub struct TokioRuntime;   pub struct DiskFiles;     // implement SecretStore, Runtime and Files
 pub fn single_instance(name: &str, on_second: impl Fn(Vec<String>) + Send + 'static) -> Result<InstanceGuard, AlreadyRunning>;
 ```
 
 ## Tests first
 
 - `portable_mode`: a file `aurestia-portable` next to the program keeps everything beside it.
-- `no_keychain_falls_back`: without a system keychain, secrets go to a file only the user can read, and a warning is returned for the UI. Never into the database or a log.
+- `no_keychain_falls_back`: without a system keychain, secrets go to a file only the user can read, and `SystemWarning::SecretsInFile` is returned for the UI. Never into the database or a log.
 - `second_start_forwards_arguments` and exits.
+- `files_are_whole_or_absent`: ending the program in the middle of `write` leaves the old file. A path with `..` or outside `Dirs` is refused.
 - `log_files_rotate`: 5 files of 5 MB; redaction test on tokens, passwords and home folder paths.
 
 ## Build

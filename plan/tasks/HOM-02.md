@@ -19,12 +19,12 @@ requirements = ["R-HOM-04", "R-HOM-09"]
 
 ## Interfaces
 
-`validate(&HomeDoc) -> Fixed { doc, notes }`, `migrate(Value) -> Result<HomeDoc, CoreError>`, `apply(&HomeDoc, &EditOp) -> Result<HomeDoc, EditError>`, `History { push, undo, redo, begin_drag, end_drag }`, `snap(layout, moving: &[&str], rect, free: bool) -> ([f32; 4], Vec<Guide>)`, `place_free(layout, size) -> [f32; 2]` (a free spot for a new tile).
+`open(Value) -> Result<Opened { doc, notes, read_only }, CoreError>` (`read_tolerant`, then migration, then `validate`), `validate(&HomeDoc) -> Fixed { doc, notes }`, `apply(&HomeDoc, &EditOp) -> Result<HomeDoc, EditError>`, `History { push, undo, redo, begin_drag, end_drag }`, `snap(layout, moving: &[&str], rect, free: bool) -> (Rect, Vec<Guide>)`, `place_free(layout, size) -> Point` (a free spot for a new tile).
 
 ## Tests first
 
 - `out_of_range_is_clamped_and_noted`; `too_many_tiles_is_refused`.
-- `unknown_widget_and_action_are_kept`.
+- `unknown_widget_and_action_are_kept`; an unknown variant or effect is left out and named.
 - `newer_schema_opens_read_only`.
 - `every_op_then_undo_is_identical` for 2 000 random operations.
 - `drag_is_one_undo_step`, also for several tiles.

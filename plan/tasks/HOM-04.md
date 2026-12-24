@@ -19,7 +19,7 @@ requirements = ["R-HOM-05"]
 
 ## Interfaces
 
-`export(doc, skin_dir, widgets) -> Result<Vec<u8>, CoreError>`, `inspect(bytes) -> Result<PackReview, PackError>`, `unpack(bytes, into: &Path) -> Result<ImportedPack, PackError>`.
+`export(doc, skin_dir, widgets) -> Result<Vec<u8>, CoreError>`, `inspect(bytes) -> Result<PackReview, PackError>`, `unpack(bytes, files: &dyn Files, into: &str) -> BoxFut<Result<ImportedPack, PackError>>`.
 
 ## Tests first
 

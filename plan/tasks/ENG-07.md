@@ -35,6 +35,7 @@ requirements = ["R-LIB-06", "R-LIB-04", "R-LIB-03"]
 - `split_and_merge_version` update search as well.
 - `bookmarks_add_edit_remove`.
 - `today_is_local`: statistics use `Platform::utc_offset_min`.
+- `plays_are_recorded_from_events`: one row in the history for every `PlayEnded`.
 
 ## Build
 
