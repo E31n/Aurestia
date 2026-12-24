@@ -44,7 +44,9 @@ pub enum Next {
     },
     Ready(Ready),
     /// The queue runs out. Somebody thinks about what would fit.
-    Asking { job: u64 },
+    Asking {
+        job: u64,
+    },
 }
 
 pub struct Ready {
@@ -269,10 +271,7 @@ impl Player {
         if until.this_song {
             return self.rest();
         }
-        let finished = self
-            .play
-            .as_ref()
-            .is_some_and(|play| play.over == Some(Over::Finished));
+        let finished = self.play.as_ref().is_some_and(|play| play.over == Some(Over::Finished));
         let goes_on = if finished {
             self.entries.finish()
         } else {

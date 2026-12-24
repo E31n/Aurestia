@@ -187,7 +187,9 @@ impl Chaos {
             }
             15 => {
                 let says_so = self.rng.bool();
-                self.note(format!("the output is gone, and the backend says that it pauses: {says_so}"));
+                self.note(format!(
+                    "the output is gone, and the backend says that it pauses: {says_so}"
+                ));
                 radio.lose_output(says_so);
             }
             16..18 => {

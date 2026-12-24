@@ -111,7 +111,11 @@ pub async fn read(cx: &EngineCx, ids: BTreeSet<TrackId>) -> Vec<(TrackId, Option
             }
             Poll::Pending => true,
         });
-        if asked.is_empty() { Poll::Ready(()) } else { Poll::Pending }
+        if asked.is_empty() {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
     })
     .await;
     songs

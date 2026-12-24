@@ -18,7 +18,9 @@ mod checks;
 
 use std::collections::{BTreeMap, VecDeque};
 
-use au_contracts::engine::{EngineApi, Intent, PlayStatus, PlaybackIntent, QueueIntent, RepeatMode, ShuffleMode, Start};
+use au_contracts::engine::{
+    EngineApi, Intent, PlayStatus, PlaybackIntent, QueueIntent, RepeatMode, ShuffleMode, Start,
+};
 use au_contracts::ids::TrackId;
 use au_contracts::provider::MediaProvider;
 use au_engine::handlers::playback;
@@ -206,7 +208,10 @@ impl Chaos {
         self.compare();
         let stands = |world: &World<Radio>| (world.stands().0, world.stands().1);
         let plays = (PlayStatus::Playing, GOOD[0]);
-        self.must(stands(&self.world) == plays, "somebody has pressed play, and it does not play");
+        self.must(
+            stands(&self.world) == plays,
+            "somebody has pressed play, and it does not play",
+        );
         let next = Some(TrackId(GOOD[1]));
         self.must(self.world.audio.follows() == next, "the next song is not ready");
 
@@ -224,7 +229,10 @@ impl Chaos {
         let saved = self.world.close();
         self.look();
         self.must(self.before.open.is_none(), "a play has never ended");
-        self.must(self.world.audio.sounds().is_none(), "the music plays on without the app");
+        self.must(
+            self.world.audio.sounds().is_none(),
+            "the music plays on without the app",
+        );
         let count = self.world.queue().count as usize;
         self.must(saved.entries.len() == count, "not everything was saved");
         self.must(self.before.began > 50, "that was too quiet to prove anything");

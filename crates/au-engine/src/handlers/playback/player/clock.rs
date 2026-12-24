@@ -152,6 +152,10 @@ mod tests {
         clock.end_ms = 0;
         clock.set(3_000, 9_000);
         clock.run(true, 9_000);
-        assert_eq!(clock.at(10_000), 3_000, "nobody knows how long it is, so nobody guesses");
+        assert_eq!(
+            clock.at(10_000),
+            3_000,
+            "nobody knows how long it is, so nobody guesses"
+        );
     }
 }

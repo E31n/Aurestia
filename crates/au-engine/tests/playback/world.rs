@@ -173,7 +173,11 @@ impl World {
     /// Both servers need so long for every answer.
     pub fn slow(songs: i64, needs_ms: u64) -> Self {
         let world = Self::with(songs, [needs_ms; 2], |rt| FakeAudio::new(rt));
-        assert_eq!(world.asked(), ["dsp"], "the backend gets to know the volume before it plays anything");
+        assert_eq!(
+            world.asked(),
+            ["dsp"],
+            "the backend gets to know the volume before it plays anything"
+        );
         world
     }
 

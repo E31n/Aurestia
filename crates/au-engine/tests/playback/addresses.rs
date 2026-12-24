@@ -59,11 +59,7 @@ impl MediaProvider for Hourly {
     fn health(&self) -> BoxFut<'_, Result<Health, CoreError>> {
         Box::pin(ready(Err(CoreError::new(ErrorCode::Unsupported, "it does not say"))))
     }
-    fn scan<'a>(
-        &'a self,
-        _: Option<SyncCursor>,
-        _: &'a mut dyn ScanSink,
-    ) -> BoxFut<'a, Result<SyncCursor, CoreError>> {
+    fn scan<'a>(&'a self, _: Option<SyncCursor>, _: &'a mut dyn ScanSink) -> BoxFut<'a, Result<SyncCursor, CoreError>> {
         Box::pin(ready(Err(CoreError::new(ErrorCode::Unsupported, "it has no list"))))
     }
     fn resolve<'a>(&'a self, item: &'a str, _: &'a StreamRequest) -> BoxFut<'a, Result<StreamSource, CoreError>> {

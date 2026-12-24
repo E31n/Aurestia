@@ -30,7 +30,11 @@ fn plays_and_preloads() {
     world.wait(20_000);
     assert_eq!(world.stands(), (PlayStatus::Playing, 1, 20_000));
     world.finish();
-    assert_eq!(world.asked(), ["next 3a"], "it goes on by itself, and is ready for the one after");
+    assert_eq!(
+        world.asked(),
+        ["next 3a"],
+        "it goes on by itself, and is ready for the one after"
+    );
     assert_eq!(world.told(), ["1 finishes 1a, heard 200000", "2 begins with 2a"]);
     assert_eq!(world.stands(), (PlayStatus::Playing, 2, 0));
     assert_eq!((world.queue().place, world.next()), (Some(1), vec![3]));
@@ -78,7 +82,11 @@ fn previous_rule() {
     world.press(PlaybackIntent::Next);
     world.wait(2_999);
     world.press(PlaybackIntent::Previous);
-    assert_eq!(world.stands(), (PlayStatus::Playing, 1, 0), "under three seconds: the one before");
+    assert_eq!(
+        world.stands(),
+        (PlayStatus::Playing, 1, 0),
+        "under three seconds: the one before"
+    );
 
     world.wait(3_000);
     let play = world.now().play;
@@ -86,7 +94,11 @@ fn previous_rule() {
     assert_eq!(world.stands(), (PlayStatus::Playing, 1, 0));
     world.wait(1_000);
     world.press(PlaybackIntent::Previous);
-    assert_eq!(world.stands(), (PlayStatus::Playing, 1, 0), "nothing is before the first one");
+    assert_eq!(
+        world.stands(),
+        (PlayStatus::Playing, 1, 0),
+        "nothing is before the first one"
+    );
     assert_eq!(world.now().play, play, "going back to the beginning is no new play");
 }
 
@@ -100,7 +112,11 @@ fn rapid_next_only_loads_last() {
         world.engine.dispatch(Intent::Playback(PlaybackIntent::Next));
     }
     world.rest();
-    assert_eq!(world.stands(), (PlayStatus::Loading, 21, 0), "the screen shows it at once");
+    assert_eq!(
+        world.stands(),
+        (PlayStatus::Loading, 21, 0),
+        "the screen shows it at once"
+    );
     world.wait(250);
     assert_eq!(world.asked(), ["next nothing", "stop", "load 21a at 0", "next 22a"]);
     assert_eq!(world.servers[0].calls()[resolved..], ["resolve 21a", "resolve 22a"]);
@@ -219,7 +235,11 @@ fn stopped_song_begins_again() {
 fn who_pauses_while_it_loads_hears_nothing() {
     let world = World::slow(10, 500);
     world.play([1, 2]);
-    assert_eq!(world.stands(), (PlayStatus::Loading, 1, 0), "the title does not wait for the server");
+    assert_eq!(
+        world.stands(),
+        (PlayStatus::Loading, 1, 0),
+        "the title does not wait for the server"
+    );
     world.press(PlaybackIntent::Pause);
     assert_eq!(world.stands(), (PlayStatus::Paused, 1, 0));
     world.wait(1_000);

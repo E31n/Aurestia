@@ -27,7 +27,9 @@ fn output(world: &World) -> Option<String> {
 #[test]
 fn output_lost_pauses() {
     let world = World::new();
-    world.audio.set_outputs(vec![device("speakers", true), device("headphones", false)]);
+    world
+        .audio
+        .set_outputs(vec![device("speakers", true), device("headphones", false)]);
     let device_key = Some("headphones".to_owned());
     world.press(PlaybackIntent::SelectOutput {
         device: device_key.clone(),
@@ -46,7 +48,11 @@ fn output_lost_pauses() {
     assert_eq!(world.asked(), ["pause"], "nothing starts on the speakers");
     assert_eq!(world.stands(), (PlayStatus::Paused, 1, 5_000));
     assert_eq!(world.notices(), ["playback.output-lost"]);
-    assert_eq!(output(&world).as_deref(), Some("speakers"), "that is where it would play now");
+    assert_eq!(
+        output(&world).as_deref(),
+        Some("speakers"),
+        "that is where it would play now"
+    );
 
     // Some backends say first that they have paused.
     world.press(PlaybackIntent::Play);
@@ -108,7 +114,11 @@ fn a_dead_stream_waits_for_its_server() {
     world.asked();
     world.servers[0].go_offline(true);
     world.fail(world.token(), ErrorCode::Offline);
-    assert_eq!(world.stands(), (PlayStatus::Paused, 1, 60_000), "it has played until now, so nobody skips it");
+    assert_eq!(
+        world.stands(),
+        (PlayStatus::Paused, 1, 60_000),
+        "it has played until now, so nobody skips it"
+    );
     assert_eq!(world.notices(), ["playback.cut-off"]);
     world.servers[0].go_offline(false);
     world.wait(5_000);
@@ -179,7 +189,11 @@ fn a_version_that_is_picked_goes_on_at_the_same_place() {
         version: version(1, server).id,
     };
     world.press(pick(2));
-    assert_eq!(world.asked(), ["next nothing", "load 1b at 5000", "next 2a"], "the old one plays until then");
+    assert_eq!(
+        world.asked(),
+        ["next nothing", "load 1b at 5000", "next 2a"],
+        "the old one plays until then"
+    );
     assert_eq!(world.stands(), (PlayStatus::Playing, 1, 5_000));
     assert_eq!(world.told(), NOTHING);
 
@@ -253,7 +267,11 @@ fn failed_preload_is_replaced_in_time() {
     assert_eq!(world.asked(), ["load 1a at 0", "next 2a"]);
     world.wait(30_000);
     world.fail(world.next_token(), ErrorCode::MediaUnplayable);
-    assert_eq!(world.asked(), ["next nothing", "next 2b"], "another file of the same song");
+    assert_eq!(
+        world.asked(),
+        ["next nothing", "next 2b"],
+        "another file of the same song"
+    );
     world.fail(world.next_token(), ErrorCode::MediaUnplayable);
     assert_eq!(world.asked(), ["next nothing", "next 3a"], "then the song after it");
     assert_eq!(world.stands(), (PlayStatus::Playing, 1, 30_000));
@@ -270,7 +288,10 @@ fn failed_preload_is_replaced_in_time() {
     let token = world.next_token();
     world.finish();
     world.asked();
-    assert_eq!(world.notices(), ["playback.nobody-has Song 5", "playback.nobody-has Song 6"]);
+    assert_eq!(
+        world.notices(),
+        ["playback.nobody-has Song 5", "playback.nobody-has Song 6"]
+    );
     world.fail(token, ErrorCode::MediaUnplayable);
     assert_eq!(world.notices(), ["playback.skipped Song 7"]);
     assert_eq!(world.asked(), ["next nothing", "stop", "load 8a at 0"]);

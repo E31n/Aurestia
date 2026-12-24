@@ -37,7 +37,11 @@ fn queue_pages() {
     world.press(PlaybackIntent::Next);
     let slice = world.queue();
     let (first, second) = (page(&world, 0, 9_999), page(&world, 500, 500));
-    assert_eq!((first.items.len(), first.total, first.offset), (500, 600, 0), "never more");
+    assert_eq!(
+        (first.items.len(), first.total, first.offset),
+        (500, 600, 0),
+        "never more"
+    );
     assert_eq!((second.items.len(), second.total, second.offset), (100, 600, 500));
     assert_eq!((first.revision, second.revision), (slice.revision, slice.revision));
 
@@ -79,7 +83,10 @@ fn sorted_list_plays_from_the_clicked_song() {
         shuffle: None,
     });
     assert_eq!(world.stands(), (PlayStatus::Playing, 12, 0));
-    assert_eq!(songs(&page(&world, 0, 50)), [1, 10, 100, 11, 12, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(
+        songs(&page(&world, 0, 50)),
+        [1, 10, 100, 11, 12, 2, 3, 4, 5, 6, 7, 8, 9]
+    );
     assert_eq!(world.queue().place, Some(4));
     world.finish();
     assert_eq!(world.stands(), (PlayStatus::Playing, 2, 0));
@@ -90,7 +97,10 @@ fn sorted_list_plays_from_the_clicked_song() {
         start: Start::Place { index: 2 },
         shuffle: None,
     });
-    assert_eq!((world.stands().1, world.queue().place, world.next()), (7, Some(2), vec![9]));
+    assert_eq!(
+        (world.stands().1, world.queue().place, world.next()),
+        (7, Some(2), vec![9])
+    );
 }
 
 #[test]
@@ -184,7 +194,10 @@ fn next_song_keeps_the_revision() {
     world.press(PlaybackIntent::Next);
     world.press(PlaybackIntent::Previous);
     world.change(QueueIntent::SetRepeat { mode: RepeatMode::All });
-    assert_eq!((world.queue().revision, world.queue().repeat), (revision, RepeatMode::All));
+    assert_eq!(
+        (world.queue().revision, world.queue().repeat),
+        (revision, RepeatMode::All)
+    );
 
     let queue = world.queue().active;
     world.change(QueueIntent::Append { what: tracks([5]) });

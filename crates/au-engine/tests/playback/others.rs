@@ -39,9 +39,16 @@ fn comes_back_as_it_was() {
     let back = playback::bring_back(&cx, saved.clone(), false);
     assert_eq!(again.rt.block_on(back), Ok(()));
     assert_eq!(again.stands(), (PlayStatus::Paused, song, 52_500));
-    assert_eq!(again.asked(), ["dsp"], "nothing is loaded before somebody wants to hear it");
+    assert_eq!(
+        again.asked(),
+        ["dsp"],
+        "nothing is loaded before somebody wants to hear it"
+    );
     let (old, new) = (world.queue(), again.queue());
-    assert_eq!((&new.current, &new.next, new.place), (&old.current, &old.next, old.place));
+    assert_eq!(
+        (&new.current, &new.next, new.place),
+        (&old.current, &old.next, old.place)
+    );
     assert_eq!((new.active, new.count), (old.active, old.count));
     assert_eq!((new.shuffle, new.repeat), (old.shuffle, old.repeat));
     assert_eq!(again.now().dsp, world.now().dsp);
