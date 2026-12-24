@@ -1,6 +1,11 @@
 {
   "schemaVersion": 1,
-  "sharedContracts": [],
+  "sharedContracts": [
+    "crates/au-contracts/",
+    "plan/contracts/",
+    "Cargo.toml",
+    "Cargo.lock"
+  ],
   "protectedPaths": [
     ".tri/agents.json",
     ".tri/config.json",

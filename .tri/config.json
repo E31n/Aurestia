@@ -12,7 +12,7 @@
   "remoteExecutionPolicy": "explicit-owner-approval",
   "commands": {
     "setup": null,
-    "test": null,
+    "test": "python plan/tools/plan.py check",
     "build": null,
     "lint": null
   },
