@@ -76,6 +76,34 @@ $cases.failed_installs_stop = {
         }
     } finally { Remove-Item -Recurse -Force -LiteralPath $fake }
 }
+$cases.llvm_is_visible_in_a_fresh_shell = {
+    $env:CC_wasm32_unknown_unknown = $env:AR_wasm32_unknown_unknown = $null
+    $before = $env:LIBCLANG_PATH
+    $facts = & ./tools/enter.ps1 -Json | ConvertFrom-Json
+    Assert ([bool]$facts.llvmBin -and $facts.llvmBin -eq $env:AU_LLVM_BIN) "LLVM directory missing in JSON or environment"
+    foreach ($tool in 'clang.exe', 'llvm-ar.exe') {
+        $where = (Get-Command $tool -CommandType Application | Select-Object -First 1).Source
+        Assert ($where -eq "$($facts.llvmBin)\$tool") "wrong $tool on PATH: $where"
+    }
+    Assert ($env:CC_wasm32_unknown_unknown -eq "$env:AU_LLVM_BIN\clang.exe") "compiler is $env:CC_wasm32_unknown_unknown"
+    Assert ($env:AR_wasm32_unknown_unknown -eq "$env:AU_LLVM_BIN\llvm-ar.exe") "archiver is $env:AR_wasm32_unknown_unknown"
+    Assert ($before -eq $env:LIBCLANG_PATH) 'LLVM tools alone are no proof of libclang.dll'
+    Assert ((Get-Command link.exe).Source -match '\\VC\\Tools\\MSVC\\') 'the Windows linker changed'
+    $said = & ./tools/enter.ps1
+    Assert ("$said".Contains($facts.llvmBin)) "startup omitted the LLVM location: $said"
+}
+$cases.wasm_tools_respect_independent_overrides = {
+    $env:CC_wasm32_unknown_unknown = $null
+    $env:AR_wasm32_unknown_unknown = 'D:\my own\ar.exe'
+    & ./tools/enter.ps1 | Out-Null
+    Assert ($env:AR_wasm32_unknown_unknown -eq 'D:\my own\ar.exe') "archiver overwritten: $env:AR_wasm32_unknown_unknown"
+    Assert ([bool]$env:CC_wasm32_unknown_unknown) 'compiler missing'
+    $env:AR_wasm32_unknown_unknown = $null
+    $env:CC_wasm32_unknown_unknown = 'D:\my own\clang.exe'
+    & ./tools/enter.ps1 | Out-Null
+    Assert ($env:CC_wasm32_unknown_unknown -eq 'D:\my own\clang.exe') "compiler overwritten: $env:CC_wasm32_unknown_unknown"
+    Assert ([bool]$env:AR_wasm32_unknown_unknown) 'archiver missing'
+}
 $cases.c_builds_for_the_browser = {
     $env:CC_wasm32_unknown_unknown = $env:AR_wasm32_unknown_unknown = $null
     & ./tools/enter.ps1 | Out-Null

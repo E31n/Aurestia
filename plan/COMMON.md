@@ -22,6 +22,8 @@ powershell -NoProfile -Command "& ./tools/enter.ps1; cargo clippy -p <crate> --a
 powershell -NoProfile -Command "& ./tools/enter.ps1; cargo fmt --all --check"
 ```
 
+LLVM 19.0.1 is installed on this PC in `E:\Android\Sdk\ndk\28.2.13676358\toolchains\llvm\prebuilt\windows-x86_64\bin`. A fresh shell may not see it. The startup script finds it from the selected NDK, puts it on the process PATH after Visual Studio, and prints the directory. Run `& ./tools/enter.ps1 -Json` to see `llvmBin`, or `& ./tools/enter.ps1` followed by `clang --version` and `llvm-ar --version` in the same shell. Set `AU_LLVM_BIN` to point at another LLVM bin directory. Explicit `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` settings win independently. Tools that load `libclang.dll` need that DLL separately.
+
 Linux and macOS: `. tools/enter.sh && cargo test -p <crate> --locked --test <name>`
 
 - `enter` sets one shared `CARGO_TARGET_DIR`, no incremental files and no debug info. Never create another target directory. Never build on C:.
