@@ -453,15 +453,17 @@ async fn meets_budget() {
     for query in queries {
         let started = Instant::now();
         let hits = fixture.repo.search(query, 20).await.unwrap();
-        times.push(started.elapsed().as_secs_f64() * 1_000.0);
+        times.push((started.elapsed().as_secs_f64() * 1_000.0, query));
         std::hint::black_box(&hits);
     }
-    times.sort_by(|a, b| a.total_cmp(b));
-    let p95_index = ((times.len() as f64) * 0.95).ceil() as usize - 1;
-    let p95 = times[p95_index];
-    let worst = *times.last().unwrap();
-    println!("search p95 {p95:.2} ms, worst {worst:.2} ms");
-    assert!(p95 < 16.0, "search p95 {p95:.2} ms is over 16 ms (worst {worst:.2} ms)");
+    for query in base {
+        let of_query = times.iter().filter(|(_, other)| *other == query).map(|(ms, _)| *ms);
+        println!("{query}: worst {:.2} ms", of_query.fold(0.0, f64::max));
+    }
+    times.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let p95 = times[times.len() * 95 / 100].0;
+    println!("search p95 {p95:.2} ms");
+    assert!(p95 < 16.0, "search p95 {p95:.2} ms is over 16 ms");
 }
 
 #[tokio::test]
