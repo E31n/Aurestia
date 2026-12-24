@@ -38,7 +38,7 @@ The widgets of the table in `lobby.md` that name HOM-13.
 
 ## Tests first
 
-- `greeting_fits_the_time_of_day`, or shows the user's own lines in turn.
+- `greeting_fits_the_time_of_day`, or shows the user's own line.
 - `news_rotates_every_8_s`, stops under the pointer, and shows its position.
 - `ring_modes`: song progress, minutes today against a goal, day streak.
 - `shortcut_runs_any_action`, for example "sleep in 30 minutes" or "open statistics".
