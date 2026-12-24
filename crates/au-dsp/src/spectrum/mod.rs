@@ -7,7 +7,7 @@ use std::sync::Arc;
 use realfft::num_complex::Complex;
 use realfft::{RealFftPlanner, RealToComplex};
 
-use analysis::{BarBand, advance, fill_window, hann, plan_bands};
+use analysis::{advance, fill_window, hann, plan_bands};
 
 const MAIN_LEN: usize = 2_048;
 const BASS_LEN: usize = 4_096;
@@ -47,7 +47,7 @@ pub struct Frame {
 
 /// Turns whatever mono samples arrived since the last display frame into bars, a waveform, a level and a beat.
 pub struct Analyzer {
-    bands: Vec<BarBand>,
+    bands: Vec<analysis::BarBand>,
     low_band: (usize, usize),
     ring: Vec<f32>,
     write: usize,
