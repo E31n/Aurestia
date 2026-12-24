@@ -1,5 +1,6 @@
 //! URLs in logs and errors, and the few decisions about them shared by all platforms.
 
+#[cfg(not(target_family = "wasm"))]
 use std::net::IpAddr;
 
 use au_contracts::error::{CoreError, ErrorCode};
