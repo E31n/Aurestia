@@ -4,10 +4,8 @@ spikes/*/target/
 android/**/build/
 __pycache__/
 
-# Tools
+# Locks and records of this machine
 .tri/.local/
-.omp/
-.playwright-mcp/
 
 # Personal
 .env
