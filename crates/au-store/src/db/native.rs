@@ -23,7 +23,7 @@ pub(super) fn open(cfg: DbConfig, rt: Arc<dyn Runtime>) -> Result<Db, CoreError>
         DbLocation::Memory => {
             let conn = Connection::open_in_memory().map_err(map_sqlite)?;
             setup::configure(&conn, None)?;
-            Ok(Db::from_executor(Arc::new(DirectExecutor::new(conn))))
+            Ok(Db::new(Arc::new(DirectExecutor::new(conn)), None))
         }
         DbLocation::Opfs(_) => Err(CoreError::new(
             ErrorCode::Unsupported,
@@ -33,32 +33,24 @@ pub(super) fn open(cfg: DbConfig, rt: Arc<dyn Runtime>) -> Result<Db, CoreError>
 }
 
 fn open_file(path: &Path, readers: u8, now: i64) -> Result<Db, CoreError> {
-    match prepare(path, now) {
-        Ok(conn) => {
-            let readers = usize::from(readers.max(1));
-            let mut pool = Vec::with_capacity(readers);
-            for _ in 0..readers {
-                let reader = Connection::open_with_flags(
-                    path,
-                    OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-                )
-                .map_err(map_sqlite)?;
-                setup::configure_reader(&reader)?;
-                pool.push(reader);
-            }
-            let executor = ThreadExecutor::new(conn, pool)?;
-            Ok(Db::from_executor(Arc::new(executor)))
-        }
+    let (writer, recovered) = match prepare(path, now) {
+        Ok(writer) => (writer, None),
         Err(err) if err.code == ErrorCode::Corrupt => {
-            backup::recover(path, now)?;
-            // The recovery has happened; tell the caller before the next open uses the restored file.
-            Err(CoreError::new(
-                ErrorCode::Corrupt,
-                "database file was corrupt and has been moved aside",
-            ))
+            let recovered = backup::recover(path, now)?;
+            tracing::error!(?recovered, "the database was damaged: {}", err.message);
+            (prepare(path, now)?, Some(recovered))
         }
-        Err(err) => Err(err),
-    }
+        Err(err) => return Err(err),
+    };
+    let readers = (0..readers.max(1))
+        .map(|_| {
+            let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+            let reader = Connection::open_with_flags(path, flags).map_err(map_sqlite)?;
+            setup::configure_reader(&reader)?;
+            Ok(reader)
+        })
+        .collect::<Result<_, CoreError>>()?;
+    Ok(Db::new(Arc::new(ThreadExecutor::new(writer, readers)?), recovered))
 }
 
 fn prepare(path: &Path, now: i64) -> Result<Connection, CoreError> {

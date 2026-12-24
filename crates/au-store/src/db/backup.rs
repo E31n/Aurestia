@@ -8,6 +8,7 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::UnixMs;
 use rusqlite::{Connection, OpenFlags};
 
+use super::Recovered;
 use super::error::{map_io, map_sqlite};
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -46,15 +47,15 @@ pub(super) fn daily(conn: &Connection, path: &Path, now: UnixMs) -> Result<(), C
 }
 
 /// Moves the damaged file and its sidecars aside and copies the newest good backup back.
-pub(super) fn recover(path: &Path, now: UnixMs) -> Result<(), CoreError> {
+pub(super) fn recover(path: &Path, now: UnixMs) -> Result<Recovered, CoreError> {
     move_aside(path, now)?;
-    for (_, candidate) in backups(path).into_iter().rev() {
+    for (from, candidate) in backups(path).into_iter().rev() {
         if is_good(&candidate) {
             fs::copy(&candidate, path).map_err(map_io)?;
-            return Ok(());
+            return Ok(Recovered::Backup { from });
         }
     }
-    Ok(())
+    Ok(Recovered::Empty)
 }
 
 fn backup_path(path: &Path, stamp: UnixMs) -> PathBuf {

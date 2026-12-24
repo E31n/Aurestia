@@ -31,7 +31,7 @@ pub(super) async fn open(cfg: DbConfig, _rt: Arc<dyn Runtime>) -> Result<Db, Cor
         }
     };
     setup::configure(&conn, journal)?;
-    Ok(Db::from_executor(Arc::new(DirectExecutor::new(conn))))
+    Ok(Db::new(Arc::new(DirectExecutor::new(conn)), None))
 }
 
 fn map_opfs(err: OpfsSAHError) -> CoreError {

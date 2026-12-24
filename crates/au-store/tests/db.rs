@@ -1,4 +1,5 @@
 //! The shared database core and its schema.
+#![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
 use std::ffi::OsStr;
@@ -11,7 +12,7 @@ use std::time::Duration;
 
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::rt::Runtime;
-use au_store::db::{Db, DbConfig, DbLocation, MIGRATIONS, Migration, apply_migrations};
+use au_store::db::{Db, DbConfig, DbLocation, MIGRATIONS, Migration, Recovered, apply_migrations};
 use au_testkit::FakeRuntime;
 use rusqlite::{Connection, OptionalExtension};
 
@@ -106,7 +107,10 @@ fn failed_migration_changes_nothing() {
         sql: "ALTER TABLE queues ADD COLUMN broken_column TEXT; INSERT INTO settings(key, value_json) VALUES ('broken', '1'); THIS IS NOT SQL;",
     });
     let err = apply_migrations(&conn, &list).unwrap_err();
-    assert!(matches!(&err, rusqlite::Error::SqliteFailure(..)), "{err:?}");
+    assert!(
+        err.to_string().contains("THIS"),
+        "it fails at its last statement: {err}"
+    );
     assert_eq!(user_version(&conn), before);
     assert_eq!(settings_get_sync(&conn, "keep").as_deref(), Some("1"));
     assert_eq!(settings_get_sync(&conn, "broken"), None);
@@ -304,8 +308,13 @@ async fn corrupt_file_is_replaced() {
     let damaged = [0xA5u8; 4096];
     std::fs::write(&path, &damaged[..]).unwrap();
 
-    let err = open_file(&path, clock.clone()).await.unwrap_err();
-    assert_eq!(err.code, ErrorCode::Corrupt);
+    let db = open_file(&path, clock.clone()).await.unwrap();
+    let from = i64::try_from(2 * DAY_MS).unwrap() + au_testkit::START;
+    assert_eq!(
+        db.recovered(),
+        Some(Recovered::Backup { from }),
+        "the newest one that is good"
+    );
     let moved: Vec<PathBuf> = std::fs::read_dir(dir.path())
         .unwrap()
         .map(|entry| entry.unwrap().path())
@@ -317,8 +326,6 @@ async fn corrupt_file_is_replaced() {
         .collect();
     assert_eq!(moved.len(), 1);
     assert_eq!(std::fs::read(&moved[0]).unwrap(), damaged.to_vec());
-
-    let db = open_file(&path, clock.clone()).await.unwrap();
     db.integrity().await.unwrap();
     let mark = settings_get(&db, "mark").await;
     assert_eq!(mark.as_deref(), Some("2"));
@@ -332,6 +339,60 @@ async fn corrupt_file_is_replaced() {
         })
         .unwrap();
     assert_eq!(copied_mark, "2");
+
+    drop(db);
+    let db = open_file(&path, clock.clone()).await.unwrap();
+    assert_eq!(db.recovered(), None, "told once");
+    drop(db);
+    for file in backups(dir.path(), "library.db") {
+        std::fs::write(file, b"damaged backup").unwrap();
+    }
+    std::fs::write(&path, &damaged[..]).unwrap();
+    let db = open_file(&path, clock).await.unwrap();
+    assert_eq!(db.recovered(), Some(Recovered::Empty));
+    assert_eq!(settings_get(&db, "mark").await, None);
+}
+
+#[tokio::test]
+async fn closing_leaves_one_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("one.db");
+    for _ in 0..20 {
+        let db = open_file(&path, FakeRuntime::new()).await.unwrap();
+        assert_eq!(read_many(db.clone(), 8).await, 8, "every reader has the file open");
+        db.write::<()>("touch", |tx| tx.execute_batch("PRAGMA user_version = 1;"))
+            .await
+            .unwrap();
+        drop(db);
+        for beside in ["one.db-wal", "one.db-shm"] {
+            assert!(!dir.path().join(beside).exists(), "{beside} is left");
+        }
+    }
+}
+
+#[tokio::test]
+async fn panic_stays_with_the_one_who_asked() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = open_file(&dir.path().join("panic.db"), FakeRuntime::new())
+        .await
+        .unwrap();
+    let broken = db.write::<()>("panics", |tx| {
+        tx.execute("INSERT INTO settings(key, value_json) VALUES ('half', '1')", [])?;
+        panic!("on purpose")
+    });
+    assert_eq!(broken.await.unwrap_err().code, ErrorCode::Internal);
+    for _ in 0..4 {
+        let broken = db.read::<()>(|_| panic!("on purpose"));
+        assert_eq!(broken.await.unwrap_err().code, ErrorCode::Internal);
+    }
+    db.write::<()>("goes on", |tx| {
+        tx.execute("INSERT INTO settings(key, value_json) VALUES ('whole', '1')", [])?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(settings_get(&db, "half").await, None, "rolled back");
+    assert_eq!(settings_get(&db, "whole").await.as_deref(), Some("1"));
 }
 
 #[tokio::test]
@@ -480,7 +541,10 @@ fn ids_never_come_back() {
             "sources",
             "INSERT INTO sources(kind, name, created_at) VALUES ('local', 's', 0)",
         ),
-        ("covers", "INSERT INTO covers(source_id, cover_key) VALUES (1, 'c')"),
+        (
+            "covers",
+            "INSERT INTO covers(source_id, cover_key) SELECT max(id), 'c' FROM sources",
+        ),
         (
             "artists",
             "INSERT INTO artists(name, sort_name, match_key) VALUES ('a', 'a', 'a')",
@@ -495,11 +559,11 @@ fn ids_never_come_back() {
         ),
         (
             "track_versions",
-            "INSERT INTO track_versions(track_id, source_id, item, title, duration_ms, meta_json, codec, joined) VALUES (1, 1, 'i', 't', 1000, '{}', 'flac', 1)",
+            "INSERT INTO track_versions(track_id, source_id, item, title, duration_ms, meta_json, codec, joined) SELECT max(tracks.id), max(sources.id), 'i', 't', 1000, '{}', 'flac', 1 FROM tracks, sources",
         ),
         (
             "bookmarks",
-            "INSERT INTO bookmarks(track_id, start_ms, label, created_at) VALUES (1, 0, 'l', 0)",
+            "INSERT INTO bookmarks(track_id, start_ms, label, created_at) SELECT max(id), 0, 'l', 0 FROM tracks",
         ),
         (
             "playlists",

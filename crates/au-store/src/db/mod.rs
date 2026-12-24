@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::ids::UnixMs;
 use au_contracts::rt::{BoxFut, Runtime};
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
@@ -34,6 +35,16 @@ pub struct Db {
 
 struct Inner {
     executor: Arc<dyn Executor>,
+    recovered: Option<Recovered>,
+}
+
+/// What became of a damaged database. The damaged file still lies beside the new one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Recovered {
+    /// The newest good backup took its place. Whatever changed after `from` is lost.
+    Backup { from: UnixMs },
+    /// There was no good backup, so everything begins anew.
+    Empty,
 }
 
 impl fmt::Debug for Db {
@@ -57,7 +68,7 @@ pub enum DbLocation {
 }
 
 impl Db {
-    /// Opens the database and applies pending migrations.
+    /// Opens the database and applies pending migrations. A damaged one is replaced, see [`recovered`](Self::recovered).
     #[cfg(not(target_family = "wasm"))]
     pub fn open(cfg: DbConfig, rt: Arc<dyn Runtime>) -> BoxFut<'static, Result<Db, CoreError>> {
         Box::pin(async move { native::open(cfg, rt) })
@@ -69,10 +80,15 @@ impl Db {
         Box::pin(async move { web::open(cfg, rt).await })
     }
 
-    pub(crate) fn from_executor(executor: Arc<dyn Executor>) -> Self {
+    pub(crate) fn new(executor: Arc<dyn Executor>, recovered: Option<Recovered>) -> Self {
         Self {
-            inner: Arc::new(Inner { executor }),
+            inner: Arc::new(Inner { executor, recovered }),
         }
+    }
+
+    /// Set when the database was damaged and something else took its place just now. The user has to know.
+    pub fn recovered(&self) -> Option<Recovered> {
+        self.inner.recovered
     }
 
     /// Runs `f` on a read-only connection.
@@ -89,7 +105,7 @@ impl Db {
             sent?;
             match reply_rx.await {
                 Ok(result) => result,
-                Err(_) => Err(CoreError::new(ErrorCode::Internal, "database reader stopped")),
+                Err(_) => Err(CoreError::new(ErrorCode::Internal, "the database did not answer")),
             }
         })
     }
@@ -113,7 +129,7 @@ impl Db {
             sent?;
             match reply_rx.await {
                 Ok(result) => result,
-                Err(_) => Err(CoreError::new(ErrorCode::Internal, "database writer stopped")),
+                Err(_) => Err(CoreError::new(ErrorCode::Internal, "the database did not answer")),
             }
         })
     }
@@ -156,7 +172,7 @@ impl Db {
             sent?;
             match reply_rx.await {
                 Ok(result) => result,
-                Err(_) => Err(CoreError::new(ErrorCode::Internal, "database writer stopped")),
+                Err(_) => Err(CoreError::new(ErrorCode::Internal, "the database did not answer")),
             }
         })
     }
