@@ -8,8 +8,8 @@ publish = false
 
 [features]
 default = []
-# Optional: requires LLVM/libclang for bindgen and a C++ compiler. Default is
-# off because the owner's PC has no libclang and WASM cannot build the C++.
+# Optional comparison. Windows needs a C++ compiler and host libclang for bindgen.
+# The browser target also needs a matching C++ standard library.
 signalsmith = ["dep:signalsmith-stretch"]
 
 [dependencies]
