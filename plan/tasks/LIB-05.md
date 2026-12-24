@@ -12,6 +12,7 @@ resources = [
   "crates/au-store/src/playlists/",
   "crates/au-store/tests/queues.rs",
   "crates/au-store/tests/playlists.rs",
+  "crates/au-store/migrations/0003_queue_current.sql",
 ]
 requirements = ["R-PLY-03", "R-QUE-01"]
 +++
