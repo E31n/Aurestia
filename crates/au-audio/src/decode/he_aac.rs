@@ -98,8 +98,5 @@ fn asc_signals_sbr(extra: &[u8]) -> Option<bool> {
         return Some(false);
     }
     let extension_type = read_object_type(&mut bits)?;
-    if (extension_type == 5 || extension_type == 29) && bits.read_bit()? {
-        return Some(true);
-    }
-    Some(false)
+    Some((extension_type == 5 || extension_type == 29) && bits.read_bit()?)
 }

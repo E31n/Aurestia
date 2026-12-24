@@ -116,12 +116,11 @@ fn frame_trims(pts: i64, block: i64, end_pts: Option<i64>) -> (u64, u64) {
     let negative = if pts < 0 { (-pts) as u64 } else { 0 };
     let trim_start = negative.min(block_u64);
     let mut trim_end = 0u64;
-    if let Some(end) = end_pts {
-        if let Some(packet_end) = pts.checked_add(block) {
-            if packet_end > end {
-                trim_end = (packet_end - end) as u64;
-            }
-        }
+    if let Some(end) = end_pts
+        && let Some(packet_end) = pts.checked_add(block)
+        && packet_end > end
+    {
+        trim_end = (packet_end - end) as u64;
     }
     (trim_start, trim_end)
 }
