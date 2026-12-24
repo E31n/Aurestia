@@ -86,7 +86,7 @@ impl Transport for Fake {
         };
         lock(&self.seen).push(seen.clone());
         let fut = (self.handler)(seen);
-        Box::pin(async move { fut.await })
+        Box::pin(fut)
     }
 }
 
