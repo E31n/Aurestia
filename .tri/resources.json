@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "sharedContracts": [],
+  "protectedPaths": [
+    ".tri/agents.json",
+    ".tri/config.json",
+    ".github/workflows/tri-validate.yml"
+  ],
+  "ownership": {}
+}

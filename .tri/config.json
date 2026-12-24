@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "templateVersion": "1.0.0",
+  "stateBranch": "tri/state",
+  "protectedBranches": [
+    "main",
+    "master"
+  ],
+  "maxConcurrentWorkers": 3,
+  "requireArchitectureReview": true,
+  "requireIndependentReview": true,
+  "requireHumanMergeApproval": true,
+  "remoteExecutionPolicy": "explicit-owner-approval",
+  "commands": {
+    "setup": null,
+    "test": null,
+    "build": null,
+    "lint": null
+  },
+  "detectedStacks": [],
+  "isMonorepo": false,
+  "requiresMaintainerReview": true
+}

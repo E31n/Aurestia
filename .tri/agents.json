@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "revision": 0,
+  "approved": false,
+  "updatedAt": null,
+  "environments": {
+    "ThunderBlaze": {
+      "enabled": true,
+      "approvedBy": null,
+      "approvedAt": null,
+      "remoteExecutionAllowed": false,
+      "roles": {
+        "coordinator": {
+          "provider": null,
+          "model": null
+        },
+        "primary": {
+          "provider": null,
+          "model": null
+        },
+        "secondary": {
+          "provider": null,
+          "model": null
+        }
+      }
+    }
+  }
+}

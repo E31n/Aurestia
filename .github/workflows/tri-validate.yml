@@ -1,0 +1,46 @@
+name: TRI Validate
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate TRI configuration files
+        run: |
+          python - <<'PY'
+          import json, pathlib, sys
+          root = pathlib.Path(".")
+          required = [".tri/config.json", ".tri/agents.json", ".tri/resources.json"]
+          errors = []
+          for rel in required:
+              p = root / rel
+              if not p.is_file():
+                  errors.append(f"Missing {rel}")
+                  continue
+              try:
+                  data = json.loads(p.read_text(encoding="utf-8"))
+                  if not isinstance(data, dict) or data.get("schemaVersion") != 1:
+                      errors.append(f"Invalid schemaVersion in {rel}")
+              except Exception as exc:
+                  errors.append(f"Failed to parse {rel}: {exc}")
+          if errors:
+              for e in errors:
+                  print(f"::error::{e}")
+              sys.exit(1)
+          print("TRI configuration files valid.")
+          PY
