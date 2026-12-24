@@ -13,8 +13,8 @@ use au_dsp::chain::{Chain, LengthNode};
 use crate::output::StreamInfo;
 use crate::short::ShortSounds;
 use crate::tap::Tap;
-pub(crate) use clock::Cursor;
 use clock::Clock;
+pub(crate) use clock::Cursor;
 use length::{Stage, Track};
 pub(crate) use source::{Batch, Source};
 
@@ -39,8 +39,16 @@ struct Input {
 
 impl Input {
     fn new(item: &PlayItem, same_album: bool) -> Self {
-        let track = Track { token: item.token, gain: item.gain, same_album };
-        Self { track, data: Batch::default(), read: 0 }
+        let track = Track {
+            token: item.token,
+            gain: item.gain,
+            same_album,
+        };
+        Self {
+            track,
+            data: Batch::default(),
+            read: 0,
+        }
     }
 }
 
@@ -78,7 +86,10 @@ pub(crate) struct Pipeline {
 
 impl Pipeline {
     pub fn new(tap: Arc<Tap>, sounds: ShortSounds, gate: Box<dyn LengthNode>, stretch: Box<dyn LengthNode>) -> Self {
-        let info = StreamInfo { sample_rate_hz: 48_000, channels: 2 };
+        let info = StreamInfo {
+            sample_rate_hz: 48_000,
+            channels: 2,
+        };
         let settings = DspSettings::default();
         Self {
             info,
@@ -173,13 +184,20 @@ impl Pipeline {
     }
 
     pub fn buffered(&self, token: PlayToken) -> usize {
-        self.current.iter().chain(&self.next)
+        self.current
+            .iter()
+            .chain(&self.next)
             .find(|input| input.track.token == token)
             .map_or(0, |input| input.data.frames)
     }
 
     pub fn feed(&mut self, token: PlayToken, mut batch: Batch) {
-        if let Some(input) = self.current.iter_mut().chain(&mut self.next).find(|i| i.track.token == token) {
+        if let Some(input) = self
+            .current
+            .iter_mut()
+            .chain(&mut self.next)
+            .find(|i| i.track.token == token)
+        {
             input.data.frames += batch.frames;
             input.data.end = batch.end;
             input.data.packets.append(&mut batch.packets);
@@ -194,5 +212,9 @@ impl Pipeline {
 
 // The music reaching process_with already contains every effect except volume and limiting.
 fn monitor_settings(settings: &DspSettings) -> DspSettings {
-    DspSettings { muted: settings.muted, volume: settings.volume, ..Default::default() }
+    DspSettings {
+        muted: settings.muted,
+        volume: settings.volume,
+        ..Default::default()
+    }
 }

@@ -9,7 +9,9 @@ use crate::output::{Ask, Place};
 
 impl Input {
     fn pass(&mut self, gate: &mut Stage) -> bool {
-        let Some(packet) = self.data.packets.front() else { return false };
+        let Some(packet) = self.data.packets.front() else {
+            return false;
+        };
         let samples = &packet.stereo[2 * self.read..];
         let left = samples.len() / 2;
         let run = Run {
@@ -84,7 +86,9 @@ impl Pipeline {
             };
             let n = match result {
                 Ok(()) => {
-                    let Some((input, mut run)) = self.stretch.front() else { break };
+                    let Some((input, mut run)) = self.stretch.front() else {
+                        break;
+                    };
                     let mut n = run.len.min(limit);
                     if matches!(self.mode, Mode::Fade) {
                         n = n.min(self.fade_left);
@@ -107,7 +111,10 @@ impl Pipeline {
                 }
             };
             let (block, rest) = out.split_at_mut(n * channels);
-            for (frame, &[l, r]) in block.chunks_exact_mut(channels).zip(self.scratch[..n * 2].as_chunks::<2>().0) {
+            for (frame, &[l, r]) in block
+                .chunks_exact_mut(channels)
+                .zip(self.scratch[..n * 2].as_chunks::<2>().0)
+            {
                 if channels == 1 {
                     frame[0] = (l + r) * 0.5;
                 } else {
@@ -121,7 +128,9 @@ impl Pipeline {
     }
 
     fn mix(&mut self, n: usize, run: Option<Run>) {
-        if let Some(run) = run && self.track != Some(run.track) {
+        if let Some(run) = run
+            && self.track != Some(run.track)
+        {
             self.track = Some(run.track);
             self.chain.set_track(run.track.gain, run.track.same_album);
         }
@@ -130,25 +139,36 @@ impl Pipeline {
         let fade = matches!(self.mode, Mode::Fade);
         let total = frames(30, sample_rate).max(1) as f32;
         let start = self.clock.given;
-        self.chain.process_with(Block { samples, channels: 2, sample_rate }, |block| {
-            if fade {
-                for frame in block.samples.as_chunks_mut::<2>().0 {
-                    let gain = self.fade_left as f32 / total;
-                    frame[0] *= gain;
-                    frame[1] *= gain;
-                    self.fade_left -= 1;
+        self.chain.process_with(
+            Block {
+                samples,
+                channels: 2,
+                sample_rate,
+            },
+            |block| {
+                if fade {
+                    for frame in block.samples.as_chunks_mut::<2>().0 {
+                        let gain = self.fade_left as f32 / total;
+                        frame[0] *= gain;
+                        frame[1] *= gain;
+                        self.fade_left -= 1;
+                    }
                 }
-            }
-            // Keep the volume ramp and limiter history of the music independent of short sounds.
-            // Even the release of a loud effect must not change what the visualiser sees.
-            let dry = &mut self.dry[..2 * n];
-            dry.copy_from_slice(block.samples);
-            self.monitor.process(Block { samples: dry, channels: 2, sample_rate });
-            if run.is_some() {
-                self.tap.write(start, dry);
-            }
-            self.sounds.mix(block);
-        });
+                // Keep the volume ramp and limiter history of the music independent of short sounds.
+                // Even the release of a loud effect must not change what the visualiser sees.
+                let dry = &mut self.dry[..2 * n];
+                dry.copy_from_slice(block.samples);
+                self.monitor.process(Block {
+                    samples: dry,
+                    channels: 2,
+                    sample_rate,
+                });
+                if run.is_some() {
+                    self.tap.write(start, dry);
+                }
+                self.sounds.mix(block);
+            },
+        );
         if fade && self.fade_left == 0 {
             self.mode = Mode::Idle;
         }

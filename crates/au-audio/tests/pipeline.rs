@@ -25,7 +25,9 @@ fn song(id: u64) -> PlayItem {
     PlayItem {
         token: PlayToken(id),
         track: TrackId(id as i64),
-        source: StreamSource::File { path: fixture(name).to_string_lossy().into_owned() },
+        source: StreamSource::File {
+            path: fixture(name).to_string_lossy().into_owned(),
+        },
         format: AudioFormat {
             codec: Codec::Flac,
             sample_rate_hz: None,
@@ -43,7 +45,9 @@ fn song(id: u64) -> PlayItem {
 
 fn reference(id: u64) -> Vec<f32> {
     let item = song(id);
-    let file = FakeRuntime::new().block_on(Files.open(item.source)).expect("local fixture");
+    let file = FakeRuntime::new()
+        .block_on(Files.open(item.source))
+        .expect("local fixture");
     let mut decoder = Decoder::open(file.bytes, item.format).expect("opens");
     let mut pcm = Vec::new();
     while let Decoded::Frames(_) = decoder.next(&mut pcm).expect("complete fixture") {}
@@ -54,7 +58,10 @@ fn reference(id: u64) -> Vec<f32> {
 fn matches_pcm(got: &[f32], want: &[f32]) {
     assert_eq!(got.len(), want.len());
     for (frame, (&actual, &expected)) in got.iter().zip(want).enumerate() {
-        assert!((actual - expected).abs() < 1e-3, "frame {frame}: got {actual}, want {expected}");
+        assert!(
+            (actual - expected).abs() < 1e-3,
+            "frame {frame}: got {actual}, want {expected}"
+        );
     }
 }
 
@@ -76,8 +83,16 @@ impl Rig {
         let audio = make(clock.clone(), Box::new(device.clone()));
         let ears = FakeEars::new();
         audio.start(ears.clone());
-        audio.set_dsp(DspSettings { volume: 1.0, ..Default::default() });
-        Self { clock, device, audio, ears }
+        audio.set_dsp(DspSettings {
+            volume: 1.0,
+            ..Default::default()
+        });
+        Self {
+            clock,
+            device,
+            audio,
+            ears,
+        }
     }
 
     fn after(&self, ms: u64) -> Vec<AudioEvent> {
@@ -92,10 +107,28 @@ fn gapless_through_the_pipeline() {
     rig.audio.load(song(1), 0, true);
     rig.audio.preload_next(Some(song(2)));
     let early = rig.after(1_499);
-    assert!(early.iter().any(|e| matches!(e, AudioEvent::Loaded { token: PlayToken(1), duration_ms: 1500, .. })));
-    assert!(!early.iter().any(|e| matches!(e, AudioEvent::Advanced { .. } | AudioEvent::Ended { .. })));
-    assert!(rig.after(1).contains(&AudioEvent::Advanced { from: PlayToken(1), to: PlayToken(2), heard_ms: 1_500 }));
-    assert!(rig.after(1_500).contains(&AudioEvent::Ended { token: PlayToken(2), heard_ms: 1_500 }));
+    assert!(early.iter().any(|e| matches!(
+        e,
+        AudioEvent::Loaded {
+            token: PlayToken(1),
+            duration_ms: 1500,
+            ..
+        }
+    )));
+    assert!(
+        !early
+            .iter()
+            .any(|e| matches!(e, AudioEvent::Advanced { .. } | AudioEvent::Ended { .. }))
+    );
+    assert!(rig.after(1).contains(&AudioEvent::Advanced {
+        from: PlayToken(1),
+        to: PlayToken(2),
+        heard_ms: 1_500
+    }));
+    assert!(rig.after(1_500).contains(&AudioEvent::Ended {
+        token: PlayToken(2),
+        heard_ms: 1_500
+    }));
     let output = rig.device.recorded();
     matches_pcm(&output[..144_000], &[reference(1), reference(2)].concat());
     matches_pcm(&output[..144_000], &sine(440.0, 3.0, 48_000));
@@ -110,7 +143,10 @@ fn gapless_across_sample_rates() {
     rate.process(&reference(1), &mut converted);
     rate.process(&[0.0; 2_048], &mut converted);
     let first = &converted[rate.latency_frames()..][..66_150];
-    let bytes = Memory { file: wav(first, 44_100, 1).into(), arrived: None };
+    let bytes = Memory {
+        file: wav(first, 44_100, 1).into(),
+        arrived: None,
+    };
     let rig = Rig::with(|rt, sink| RustAudio::new(rt, sink, Arc::new(bytes)));
     let mut item = song(1);
     item.source = StreamSource::Blob { key: "44k".into() };
@@ -118,7 +154,11 @@ fn gapless_across_sample_rates() {
     rig.audio.load(item, 0, true);
     rig.audio.preload_next(Some(song(2)));
     let events = rig.after(3_000);
-    assert!(events.contains(&AudioEvent::Advanced { from: PlayToken(1), to: PlayToken(2), heard_ms: 1_500 }));
+    assert!(events.contains(&AudioEvent::Advanced {
+        from: PlayToken(1),
+        to: PlayToken(2),
+        heard_ms: 1_500
+    }));
     let output = rig.device.recorded();
     let join = &output[71_000..73_000];
     assert!(join.windows(2).all(|p| (p[1] - p[0]).abs() < 0.04));
@@ -143,12 +183,25 @@ fn seek_is_fast_and_exact() {
         let new = &output[before + 240..];
         assert!(new.len() >= 48 * 50 && rig.clock.mono_ms() - started < 80);
         matches_pcm(new, &reference[ms as usize * 48 + 240..][..new.len()]);
-        let positions: Vec<_> = rig.after(200).into_iter().filter_map(|event| match event {
-            AudioEvent::Position { token: PlayToken(1), seq, ms, .. } => Some((seq, ms)),
-            _ => None,
-        }).collect();
+        let positions: Vec<_> = rig
+            .after(200)
+            .into_iter()
+            .filter_map(|event| match event {
+                AudioEvent::Position {
+                    token: PlayToken(1),
+                    seq,
+                    ms,
+                    ..
+                } => Some((seq, ms)),
+                _ => None,
+            })
+            .collect();
         assert!(!positions.is_empty());
-        assert!(positions.iter().all(|&(tag, at)| tag == seq && (ms..=ms + 270).contains(&at)));
+        assert!(
+            positions
+                .iter()
+                .all(|&(tag, at)| tag == seq && (ms..=ms + 270).contains(&at))
+        );
     }
 }
 
@@ -185,9 +238,13 @@ fn stale_tokens_never_appear() {
                 assert!(token > loaded);
                 loaded = token;
             }
-            AudioEvent::Position { token, .. } | AudioEvent::Started { token } | AudioEvent::Paused { token }
-            | AudioEvent::Ended { token, .. } | AudioEvent::Waiting { token, .. }
-            | AudioEvent::Buffered { token, .. } | AudioEvent::Stored { token, .. } => assert_eq!(token, loaded),
+            AudioEvent::Position { token, .. }
+            | AudioEvent::Started { token }
+            | AudioEvent::Paused { token }
+            | AudioEvent::Ended { token, .. }
+            | AudioEvent::Waiting { token, .. }
+            | AudioEvent::Buffered { token, .. }
+            | AudioEvent::Stored { token, .. } => assert_eq!(token, loaded),
             _ => panic!("unexpected event {event:?}"),
         }
     }
@@ -204,8 +261,16 @@ fn preload_can_be_replaced() {
     rig.clock.advance_ms(500);
     rig.audio.preload_next(Some(song(2)));
     let events = rig.after(2_500);
-    assert!(events.contains(&AudioEvent::Advanced { from: PlayToken(1), to: PlayToken(2), heard_ms: 1_500 }));
-    assert!(!events.iter().any(|e| matches!(e, AudioEvent::Advanced { to: PlayToken(3), .. })));
+    assert!(events.contains(&AudioEvent::Advanced {
+        from: PlayToken(1),
+        to: PlayToken(2),
+        heard_ms: 1_500
+    }));
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, AudioEvent::Advanced { to: PlayToken(3), .. }))
+    );
     matches_pcm(&rig.device.recorded()[72_000..144_000], &reference(2));
 }
 
@@ -213,11 +278,21 @@ fn preload_can_be_replaced() {
 fn loop_range_repeats_exactly() {
     let rig = Rig::new();
     rig.audio.load(song(1), 103, true);
-    rig.audio.set_loop(Some(Span { start_ms: 103, end_ms: 340 }));
+    rig.audio.set_loop(Some(Span {
+        start_ms: 103,
+        end_ms: 340,
+    }));
     let events = rig.after(2_370);
-    assert!(!events.iter().any(|e| matches!(e, AudioEvent::Ended { .. } | AudioEvent::Failed { .. })));
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, AudioEvent::Ended { .. } | AudioEvent::Failed { .. }))
+    );
     let reference = reference(1);
-    matches_pcm(&rig.device.recorded()[..2_370 * 48], &reference[103 * 48..340 * 48].repeat(10));
+    matches_pcm(
+        &rig.device.recorded()[..2_370 * 48],
+        &reference[103 * 48..340 * 48].repeat(10),
+    );
 }
 
 #[test]
@@ -225,10 +300,17 @@ fn a_seek_belongs_to_a_song() {
     let rig = Rig::new();
     rig.audio.load(song(1), 0, true);
     rig.audio.preload_next(Some(song(2)));
-    assert!(rig.after(1_510).iter().any(|e| matches!(e, AudioEvent::Advanced { .. })));
+    assert!(
+        rig.after(1_510)
+            .iter()
+            .any(|e| matches!(e, AudioEvent::Advanced { .. }))
+    );
     rig.audio.seek(PlayToken(1), 877, 12);
     let events = rig.after(1_490);
-    assert!(events.contains(&AudioEvent::Ended { token: PlayToken(2), heard_ms: 1_500 }));
+    assert!(events.contains(&AudioEvent::Ended {
+        token: PlayToken(2),
+        heard_ms: 1_500
+    }));
     assert!(!events.iter().any(|e| matches!(e, AudioEvent::Position { seq: 12, .. })));
     matches_pcm(&rig.device.recorded()[72_000..144_000], &reference(2));
 }
@@ -243,7 +325,10 @@ impl ByteOpener for Memory {
         if !matches!(source, StreamSource::Blob { .. }) {
             return Files.open(source);
         }
-        let bytes = Box::new(Partial { cursor: Cursor::new(self.file.clone()), arrived: self.arrived.clone() });
+        let bytes = Box::new(Partial {
+            cursor: Cursor::new(self.file.clone()),
+            arrived: self.arrived.clone(),
+        });
         let arrived = self.arrived.clone();
         Box::pin(async move { Ok(Opened { bytes, arrived }) })
     }
@@ -258,9 +343,15 @@ impl Read for Partial {
     fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
         let at = self.cursor.position();
         let mut n = out.len();
-        if let Some(rx) = &self.arrived && at < self.cursor.get_ref().len() as u64 {
+        if let Some(rx) = &self.arrived
+            && at < self.cursor.get_ref().len() as u64
+        {
             let available = rx.borrow();
-            let range = available.parts.iter().find(|p| p.contains(&at)).ok_or(io::ErrorKind::WouldBlock)?;
+            let range = available
+                .parts
+                .iter()
+                .find(|p| p.contains(&at))
+                .ok_or(io::ErrorKind::WouldBlock)?;
             n = n.min((range.end - at) as usize);
         }
         self.cursor.read(&mut out[..n])
@@ -292,7 +383,10 @@ fn a_late_stream_waits_and_goes_on() {
         len: Some(len),
         stored: None,
     });
-    let bytes = Memory { file: file.into(), arrived: Some(rx) };
+    let bytes = Memory {
+        file: file.into(),
+        arrived: Some(rx),
+    };
     let rig = Rig::with(|rt, sink| RustAudio::new(rt, sink, Arc::new(bytes)));
     let mut item = song(1);
     item.source = StreamSource::Blob { key: "partial".into() };
@@ -302,23 +396,55 @@ fn a_late_stream_waits_and_goes_on() {
     assert!(early.iter().any(|e| matches!(e, AudioEvent::Buffered { spans, .. }
         if spans.len() == 2 && spans[0].start_ms == 0 && spans[0].end_ms < spans[1].start_ms && spans[1].end_ms == 1_500)));
     let stalled = rig.after(1_500);
-    assert_eq!(stalled.iter().filter(|e| matches!(e, AudioEvent::Waiting { on: true, .. })).count(), 1);
+    assert_eq!(
+        stalled
+            .iter()
+            .filter(|e| matches!(e, AudioEvent::Waiting { on: true, .. }))
+            .count(),
+        1
+    );
     let before = rig.device.recorded();
-    let cut = before.iter().rposition(|s| *s != 0.0).expect("some music before the hole") + 1;
+    let cut = before
+        .iter()
+        .rposition(|s| *s != 0.0)
+        .expect("some music before the hole")
+        + 1;
     assert!((1..72_000).contains(&cut));
     let want = reference(1);
     matches_pcm(&before[..cut], &want[..cut]);
-    let all = Arrived { parts: std::iter::once(0..len).collect(), len: Some(len), stored: Some("local.flac".into()) };
+    let all = Arrived {
+        parts: std::iter::once(0..len).collect(),
+        len: Some(len),
+        stored: Some("local.flac".into()),
+    };
     tx.send(all.clone()).expect("stream still open");
     let mut later = rig.after(300);
     tx.send(all).expect("still decoding");
     later.extend(rig.after(1_600));
-    assert!(later.contains(&AudioEvent::Waiting { token: PlayToken(1), on: false }));
-    assert!(later.contains(&AudioEvent::Ended { token: PlayToken(1), heard_ms: 1_500 }));
-    assert_eq!(later.iter().filter(|e| matches!(e, AudioEvent::Stored { path, .. } if path == "local.flac")).count(), 1);
+    assert!(later.contains(&AudioEvent::Waiting {
+        token: PlayToken(1),
+        on: false
+    }));
+    assert!(later.contains(&AudioEvent::Ended {
+        token: PlayToken(1),
+        heard_ms: 1_500
+    }));
+    assert_eq!(
+        later
+            .iter()
+            .filter(|e| matches!(e, AudioEvent::Stored { path, .. } if path == "local.flac"))
+            .count(),
+        1
+    );
     assert!(later.iter().any(|e| matches!(e, AudioEvent::Buffered { spans, .. }
         if spans == &[Span { start_ms: 0, end_ms: 1_500 }])));
-    assert!(!early.iter().chain(&stalled).chain(&later).any(|e| matches!(e, AudioEvent::Paused { .. } | AudioEvent::Failed { .. })));
+    assert!(
+        !early
+            .iter()
+            .chain(&stalled)
+            .chain(&later)
+            .any(|e| matches!(e, AudioEvent::Paused { .. } | AudioEvent::Failed { .. }))
+    );
     let out = rig.device.recorded();
     let end = out.iter().rposition(|s| *s != 0.0).expect("resumed") + 1;
     let resume = end - (want.len() - cut);
@@ -331,7 +457,10 @@ fn a_late_stream_waits_and_goes_on() {
 fn press_play_after_a_lost_output() {
     let rig = Rig::new();
     let old = rig.device.devices().remove(0);
-    let spare = OutputDevice { key: "dev:spare".into(), ..old.clone() };
+    let spare = OutputDevice {
+        key: "dev:spare".into(),
+        ..old.clone()
+    };
     rig.audio.set_output(Some(old.key.clone()));
     rig.audio.load(song(1), 0, true);
     rig.clock.advance_ms(100);
@@ -341,7 +470,9 @@ fn press_play_after_a_lost_output() {
     assert_eq!(rig.device.device(), None);
     assert!(lost.contains(&AudioEvent::Paused { token: PlayToken(1) }));
     assert!(lost.contains(&AudioEvent::OutputLost { device: old.key }));
-    assert!(lost.contains(&AudioEvent::OutputsChanged { devices: vec![spare.clone()] }));
+    assert!(lost.contains(&AudioEvent::OutputsChanged {
+        devices: vec![spare.clone()]
+    }));
     assert_eq!(rig.audio.outputs(), vec![spare.clone()]);
     rig.audio.play();
     let events = rig.after(100);
@@ -374,30 +505,52 @@ impl LengthNode for Ratio {
             let at = i * self.used / self.made * 2;
             frame.copy_from_slice(&input[at..at + 2]);
         }
-        Moved { used: count * self.used, made }
+        Moved {
+            used: count * self.used,
+            made,
+        }
     }
 
-    fn finish(&mut self, _: &mut [f32]) -> usize { 0 }
-    fn delay_frames(&self) -> usize { 0 }
+    fn finish(&mut self, _: &mut [f32]) -> usize {
+        0
+    }
+    fn delay_frames(&self) -> usize {
+        0
+    }
     fn reset(&mut self) {}
 }
 
 fn ratio(used: usize, made: usize, skip: usize) -> Rig {
-    Rig::with(|rt, sink| RustAudio::with_length_nodes(
-        rt, sink, Arc::new(Files),
-        Box::new(Ratio { used: 1, made: 1, skip }),
-        Box::new(Ratio { used, made, skip: 0 }),
-    ))
+    Rig::with(|rt, sink| {
+        RustAudio::with_length_nodes(
+            rt,
+            sink,
+            Arc::new(Files),
+            Box::new(Ratio { used: 1, made: 1, skip }),
+            Box::new(Ratio { used, made, skip: 0 }),
+        )
+    })
 }
 
 #[test]
 fn heard_counts_every_frame_once() {
-    for (rig, heard) in [(Rig::new(), 60_000), (ratio(1, 2, 0), 30_000), (ratio(2, 1, 0), 120_000)] {
+    for (rig, heard) in [
+        (Rig::new(), 60_000),
+        (ratio(1, 2, 0), 30_000),
+        (ratio(2, 1, 0), 120_000),
+    ] {
         rig.audio.load(song(1), 0, true);
-        rig.audio.set_loop(Some(Span { start_ms: 0, end_ms: 1_000 }));
+        rig.audio.set_loop(Some(Span {
+            start_ms: 0,
+            end_ms: 1_000,
+        }));
         let events = rig.after(60_000);
         assert!(events.contains(&AudioEvent::Position {
-            token: PlayToken(1), seq: 0, ms: 0, at_mono_ms: 60_000, heard_ms: heard
+            token: PlayToken(1),
+            seq: 0,
+            ms: 0,
+            at_mono_ms: 60_000,
+            heard_ms: heard
         }));
         assert_eq!(rig.device.underruns(), 0);
     }
@@ -405,8 +558,15 @@ fn heard_counts_every_frame_once() {
     rig.audio.load(song(1), 0, true);
     rig.audio.preload_next(Some(song(2)));
     let events = rig.after(2_800);
-    assert!(events.contains(&AudioEvent::Advanced { from: PlayToken(1), to: PlayToken(2), heard_ms: 1_400 }));
-    assert!(rig.after(3_000).contains(&AudioEvent::Ended { token: PlayToken(2), heard_ms: 1_500 }));
+    assert!(events.contains(&AudioEvent::Advanced {
+        from: PlayToken(1),
+        to: PlayToken(2),
+        heard_ms: 1_400
+    }));
+    assert!(rig.after(3_000).contains(&AudioEvent::Ended {
+        token: PlayToken(2),
+        heard_ms: 1_500
+    }));
 
     let rig = Rig::new();
     rig.audio.load(song(1), 0, true);
@@ -416,7 +576,10 @@ fn heard_counts_every_frame_once() {
     rig.audio.seek(PlayToken(1), 1_400, 1);
     rig.clock.advance_ms(500);
     rig.audio.play();
-    assert!(rig.after(150).contains(&AudioEvent::Ended { token: PlayToken(1), heard_ms: 630 }));
+    assert!(rig.after(150).contains(&AudioEvent::Ended {
+        token: PlayToken(1),
+        heard_ms: 630
+    }));
 }
 
 #[test]
@@ -503,16 +666,32 @@ impl LengthNode for Delayed {
 
 #[test]
 fn both_delay_lines_survive_the_join_and_drain_at_the_end() {
-    let rig = Rig::with(|rt, sink| RustAudio::with_length_nodes(
-        rt, sink, Arc::new(Files), Box::<Delayed>::default(), Box::<Delayed>::default(),
-    ));
+    let rig = Rig::with(|rt, sink| {
+        RustAudio::with_length_nodes(
+            rt,
+            sink,
+            Arc::new(Files),
+            Box::<Delayed>::default(),
+            Box::<Delayed>::default(),
+        )
+    });
     let mut first = song(1);
-    first.trim = Trim { start_ms: 107, end_ms: Some(841) };
+    first.trim = Trim {
+        start_ms: 107,
+        end_ms: Some(841),
+    };
     rig.audio.load(first, 0, true);
     rig.audio.preload_next(Some(song(2)));
     let events = rig.after(2_240);
-    assert!(events.contains(&AudioEvent::Advanced { from: PlayToken(1), to: PlayToken(2), heard_ms: 734 }));
-    assert!(events.contains(&AudioEvent::Ended { token: PlayToken(2), heard_ms: 1_500 }));
+    assert!(events.contains(&AudioEvent::Advanced {
+        from: PlayToken(1),
+        to: PlayToken(2),
+        heard_ms: 734
+    }));
+    assert!(events.contains(&AudioEvent::Ended {
+        token: PlayToken(2),
+        heard_ms: 1_500
+    }));
     let mut want = reference(1)[107 * 48..841 * 48].to_vec();
     want.extend(reference(2));
     matches_pcm(&rig.device.recorded()[..want.len()], &want);
@@ -526,13 +705,28 @@ fn a_bad_preload_fails_early_and_can_be_replaced() {
     bad.source = StreamSource::Blob { key: "missing".into() };
     rig.audio.preload_next(Some(bad));
     let events = rig.after(20);
-    assert!(events.iter().any(|e| matches!(e, AudioEvent::Failed { token: PlayToken(3), .. })));
-    assert!(!events.iter().any(|e| matches!(e, AudioEvent::Paused { .. } | AudioEvent::Ended { .. })));
+    assert!(events.iter().any(|e| matches!(
+        e,
+        AudioEvent::Failed {
+            token: PlayToken(3),
+            ..
+        }
+    )));
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, AudioEvent::Paused { .. } | AudioEvent::Ended { .. }))
+    );
     rig.audio.preload_next(Some(song(2)));
     assert!(rig.after(2_980).contains(&AudioEvent::Advanced {
-        from: PlayToken(1), to: PlayToken(2), heard_ms: 1_500,
+        from: PlayToken(1),
+        to: PlayToken(2),
+        heard_ms: 1_500,
     }));
-    matches_pcm(&rig.device.recorded()[..144_000], &[reference(1), reference(2)].concat());
+    matches_pcm(
+        &rig.device.recorded()[..144_000],
+        &[reference(1), reference(2)].concat(),
+    );
 }
 
 #[test]
@@ -542,10 +736,16 @@ fn stereo_is_folded_down_or_padded_at_the_device() {
     for channels in [1, 2, 6] {
         let clock = FakeRuntime::new();
         let device = NullSink::with_format(clock.clone(), 48_000, channels);
-        let bytes = Memory { file: wav(&stereo, 48_000, 2).into(), arrived: None };
+        let bytes = Memory {
+            file: wav(&stereo, 48_000, 2).into(),
+            arrived: None,
+        };
         let audio = RustAudio::new(clock.clone(), Box::new(device.clone()), Arc::new(bytes));
         audio.start(FakeEars::new());
-        audio.set_dsp(DspSettings { volume: 1.0, ..Default::default() });
+        audio.set_dsp(DspSettings {
+            volume: 1.0,
+            ..Default::default()
+        });
         let mut item = song(1);
         item.source = StreamSource::Blob { key: "stereo".into() };
         item.format.codec = Codec::Wav;
@@ -572,7 +772,9 @@ fn the_first_song_can_choose_the_output_rate() {
     let ears = FakeEars::new();
     audio.start(ears.clone());
     let mut item = song(1);
-    item.source = StreamSource::File { path: fixture("hires.flac").to_string_lossy().into_owned() };
+    item.source = StreamSource::File {
+        path: fixture("hires.flac").to_string_lossy().into_owned(),
+    };
     audio.load(item, 0, false);
     clock.advance_ms(100);
     assert_eq!(device.device(), None);
@@ -582,7 +784,10 @@ fn the_first_song_can_choose_the_output_rate() {
     assert_eq!(tap.latest(&mut [0.0; 32]).sample_rate_hz, 96_000);
     assert!(device.recorded().len() >= 2 * 9_600);
     clock.advance_ms(400);
-    assert!(ears.take().contains(&AudioEvent::Ended { token: PlayToken(1), heard_ms: 500 }));
+    assert!(ears.take().contains(&AudioEvent::Ended {
+        token: PlayToken(1),
+        heard_ms: 500
+    }));
 }
 
 struct SlowOpen(Arc<dyn Runtime>);
@@ -602,12 +807,25 @@ fn waiting_for_an_open_does_not_block_a_new_seek() {
     let rig = Rig::with(|rt, sink| RustAudio::new(rt.clone(), sink, Arc::new(SlowOpen(rt))));
     rig.audio.load(song(1), 0, true);
     let early = rig.after(50);
-    assert_eq!(early, vec![AudioEvent::Waiting { token: PlayToken(1), on: true }]);
+    assert_eq!(
+        early,
+        vec![AudioEvent::Waiting {
+            token: PlayToken(1),
+            on: true
+        }]
+    );
     rig.audio.seek(PlayToken(1), 400, 1);
     let events = rig.after(350);
-    assert!(events.contains(&AudioEvent::Waiting { token: PlayToken(1), on: false }));
+    assert!(events.contains(&AudioEvent::Waiting {
+        token: PlayToken(1),
+        on: false
+    }));
     assert!(events.contains(&AudioEvent::Position {
-        token: PlayToken(1), seq: 1, ms: 650, at_mono_ms: 350, heard_ms: 250,
+        token: PlayToken(1),
+        seq: 1,
+        ms: 650,
+        at_mono_ms: 350,
+        heard_ms: 250,
     }));
     matches_pcm(&rig.device.recorded()[..4_800], &reference(1)[400 * 48..500 * 48]);
 }

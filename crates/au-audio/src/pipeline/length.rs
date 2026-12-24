@@ -30,7 +30,11 @@ impl Run {
 
     pub fn take(&mut self, count: usize) -> Self {
         let frames = self.offset(count as u64);
-        let part = Self { frames, len: count, ..*self };
+        let part = Self {
+            frames,
+            len: count,
+            ..*self
+        };
         self.first += frames;
         self.frames -= frames;
         self.len -= count;

@@ -45,7 +45,10 @@ pub struct RustAudio {
 }
 
 impl RustAudio {
-    #[allow(clippy::new_ret_no_self, reason = "the public constructor returns the platform-independent backend")]
+    #[allow(
+        clippy::new_ret_no_self,
+        reason = "the public constructor returns the platform-independent backend"
+    )]
     pub fn new(rt: Arc<dyn Runtime>, sink: Box<dyn Sink>, open: Arc<dyn ByteOpener>) -> Arc<dyn AudioBackend> {
         Self::with_length_nodes(rt, sink, open, Box::new(SilenceGate::new()), Box::new(Stretcher::new()))
     }
@@ -66,7 +69,12 @@ impl RustAudio {
         let (changes, devices) = watch::channel(sink.devices());
         let control = Control::new(rt.clone(), sink, open, changes, sounds, pipeline);
         let task = rt.spawn("au-audio-control", Box::pin(control.run(commands)));
-        Arc::new(Self { send, devices, tap, _task: task })
+        Arc::new(Self {
+            send,
+            devices,
+            tap,
+            _task: task,
+        })
     }
 
     fn queue(&self, command: Command) {

@@ -37,7 +37,8 @@ impl Tap {
         self.version.fetch_add(1, Ordering::AcqRel);
         self.rate.store(rate, Ordering::Relaxed);
         self.end.store(end as usize, Ordering::Relaxed);
-        self.available.store(available.min((CAPACITY / 2) as u64) as usize, Ordering::Relaxed);
+        self.available
+            .store(available.min((CAPACITY / 2) as u64) as usize, Ordering::Relaxed);
         self.version.fetch_add(1, Ordering::Release);
     }
 }
@@ -59,7 +60,11 @@ impl PcmTap for Tap {
             }
             std::sync::atomic::fence(Ordering::Acquire);
             if self.version.load(Ordering::Relaxed) == before {
-                return TapInfo { sample_rate_hz, written: written as u32, playing: available > 0 };
+                return TapInfo {
+                    sample_rate_hz,
+                    written: written as u32,
+                    playing: available > 0,
+                };
             }
         }
         TapInfo::default()

@@ -30,7 +30,10 @@ impl Output {
             devices,
             pipeline: Arc::new(Mutex::new(pipeline)),
             active: None,
-            info: StreamInfo { sample_rate_hz: 48_000, channels: 2 },
+            info: StreamInfo {
+                sample_rate_hz: 48_000,
+                channels: 2,
+            },
             key: None,
             wish: None,
         }
@@ -49,7 +52,10 @@ impl Output {
             return Ok(());
         }
         let devices = self.devices.borrow();
-        let selected = self.wish.clone().filter(|key| devices.iter().any(|device| device.key == *key));
+        let selected = self
+            .wish
+            .clone()
+            .filter(|key| devices.iter().any(|device| device.key == *key));
         drop(devices);
         self.sink.prefer(selected, rate);
         let active = Arc::new(AtomicBool::new(true));

@@ -48,7 +48,9 @@ impl Control {
         pipeline: Pipeline,
     ) -> Self {
         Self {
-            rt, open, sounds,
+            rt,
+            open,
+            sounds,
             output: Output::new(sink, devices, pipeline),
             events: None,
             current: None,
@@ -87,9 +89,16 @@ impl Control {
                 Wake::Change(Err(broadcast::error::RecvError::Closed)) => watching = false,
                 Wake::Change(change) => self.device_change(change.unwrap_or(DeviceChange::Changed), now),
                 Wake::Tick => {
-                    if self.playing && self.cursor.is_none() && !self.opening_wait && let Some(song) = &self.current {
+                    if self.playing
+                        && self.cursor.is_none()
+                        && !self.opening_wait
+                        && let Some(song) = &self.current
+                    {
                         self.opening_wait = true;
-                        self.emit(AudioEvent::Waiting { token: song.item.token, on: true });
+                        self.emit(AudioEvent::Waiting {
+                            token: song.item.token,
+                            on: true,
+                        });
                     }
                 }
             }
@@ -104,9 +113,15 @@ impl Control {
         if self.sounds.busy() {
             return 10;
         }
-        if let Some(at) = self.pause_at && self.output.running() {
+        if let Some(at) = self.pause_at
+            && self.output.running()
+        {
             let elapsed = now.saturating_sub(at);
-            return if elapsed < 50 { 10 } else { 250.min(10_000_u64.saturating_sub(elapsed).max(1)) };
+            return if elapsed < 50 {
+                10
+            } else {
+                250.min(10_000_u64.saturating_sub(elapsed).max(1))
+            };
         }
         250
     }
@@ -132,7 +147,9 @@ impl Control {
             }
             self.emit(event);
         }
-        if let Some(info) = changed && self.output.running() {
+        if let Some(info) = changed
+            && self.output.running()
+        {
             let old = self.output.info.sample_rate_hz;
             self.output.info = info;
             self.cursor = self.cursor.map(|c| c.at_rate(old, info.sample_rate_hz));
@@ -163,7 +180,10 @@ impl Control {
             Command::Play | Command::Pause => {}
             Command::Stop => self.clear(),
             Command::Seek(token, ms, seq) => {
-                if let Some(song) = &mut self.current && song.item.token == token && seq > song.seq {
+                if let Some(song) = &mut self.current
+                    && song.item.token == token
+                    && seq > song.seq
+                {
                     song.start_ms = ms;
                     song.seq = seq;
                     if let Some(cursor) = &mut self.cursor {
@@ -202,7 +222,9 @@ impl Control {
         self.current = None;
         self.next = None;
         self.cursor = None;
-        self.output.pipeline().reset(self.output.info, None, Mode::Idle, None, None);
+        self.output
+            .pipeline()
+            .reset(self.output.info, None, Mode::Idle, None, None);
     }
 
     fn mode(&self) -> Mode {
@@ -221,17 +243,28 @@ impl Control {
     }
 
     fn arrived(&mut self, token: PlayToken, now: u64) {
-        if let Some(song) = &mut self.next && song.item.token == token {
+        if let Some(song) = &mut self.next
+            && song.item.token == token
+        {
             song.prepare_next(self.output.info.sample_rate_hz);
             return;
         }
-        let Some(song) = self.current.as_ref().filter(|s| s.item.token == token) else { return };
+        let Some(song) = self.current.as_ref().filter(|s| s.item.token == token) else {
+            return;
+        };
         if self.cursor.is_some() || song.source.is_none() {
             return;
         }
-        self.emit(AudioEvent::Loaded { token, format: song.item.format, duration_ms: song.item.duration_ms });
+        self.emit(AudioEvent::Loaded {
+            token,
+            format: song.item.format,
+            duration_ms: song.item.duration_ms,
+        });
         self.cursor = Some(Cursor {
-            token, seq: song.seq, frame: frames(song.start_ms, self.output.info.sample_rate_hz), heard: 0,
+            token,
+            seq: song.seq,
+            frame: frames(song.start_ms, self.output.info.sample_rate_hz),
+            heard: 0,
         });
         self.position_at = now + 250;
         self.begin();
@@ -270,7 +303,9 @@ impl Control {
     }
 
     fn device_change(&mut self, change: DeviceChange, now: u64) {
-        if let DeviceChange::Lost(device) = change && self.output.key.as_ref() == Some(&device) {
+        if let DeviceChange::Lost(device) = change
+            && self.output.key.as_ref() == Some(&device)
+        {
             self.output.stop();
             if self.playing {
                 self.pause(now, Mode::Idle);
@@ -322,7 +357,13 @@ impl Control {
             next.reset_next(rate);
         }
         let mut pipe = self.output.pipeline();
-        pipe.reset(info, self.cursor, mode, self.current.as_ref().map(|s| &s.item), self.next.as_ref().map(|s| &s.item));
+        pipe.reset(
+            info,
+            self.cursor,
+            mode,
+            self.current.as_ref().map(|s| &s.item),
+            self.next.as_ref().map(|s| &s.item),
+        );
         if let Some((token, batch)) = initial {
             if std::mem::take(&mut self.opening_wait) {
                 pipe.waiting_for_first_frame();
@@ -358,7 +399,8 @@ impl Control {
                 self.cursor = self.cursor.map(|c| c.at_rate(old, self.output.info.sample_rate_hz));
                 self.rebuild(self.mode());
             }
-        } else if !self.playing && !self.sounds.busy()
+        } else if !self.playing
+            && !self.sounds.busy()
             && self.pause_at.is_none_or(|at| now.saturating_sub(at) >= 10_000)
         {
             self.output.stop();

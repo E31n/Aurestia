@@ -135,18 +135,27 @@ impl Song {
     pub fn report(&mut self, now: u64, events: &mut Vec<AudioEvent>) {
         let Some(progress) = &self.progress else { return };
         let token = self.item.token;
-        if !self.stored && let Some(path) = progress.stored.clone() {
+        if !self.stored
+            && let Some(path) = progress.stored.clone()
+        {
             events.push(AudioEvent::Stored { token, path });
             self.stored = true;
         }
         if self.buffered_at.is_some_and(|at| now.saturating_sub(at) < 1_000) {
             return;
         }
-        let Some(len) = progress.len.filter(|&len| len > 0) else { return };
+        let Some(len) = progress.len.filter(|&len| len > 0) else {
+            return;
+        };
         let duration = self.item.duration_ms;
         let time = |byte: u64| (u128::from(byte.min(len)) * u128::from(duration) / u128::from(len)) as u32;
-        let spans = progress.parts.iter()
-            .map(|p| Span { start_ms: time(p.start), end_ms: time(p.end) })
+        let spans = progress
+            .parts
+            .iter()
+            .map(|p| Span {
+                start_ms: time(p.start),
+                end_ms: time(p.end),
+            })
             .filter(|span| span.end_ms > span.start_ms)
             .take(16)
             .collect();
@@ -157,7 +166,10 @@ impl Song {
 }
 
 fn incomplete() -> CoreError {
-    CoreError::new(ErrorCode::Offline, "the stream closed before the requested bytes arrived")
+    CoreError::new(
+        ErrorCode::Offline,
+        "the stream closed before the requested bytes arrived",
+    )
 }
 
 // Only used by a streaming decoder. This lock is local to decoder calls on the control task.

@@ -169,7 +169,10 @@ impl Source {
         let count = (stereo.len() / 2).min(remaining as usize);
         if count > 0 {
             stereo.truncate(count * 2);
-            batch.packets.push_back(Packet { first: self.output, stereo });
+            batch.packets.push_back(Packet {
+                first: self.output,
+                stereo,
+            });
             self.output += count as u64;
             batch.frames += count;
         }
@@ -190,7 +193,10 @@ impl Source {
             }
             self.push(batch, tail);
             if self.output < target {
-                return Err(CoreError::new(ErrorCode::Unsupported, "cannot convert the output sample rate"));
+                return Err(CoreError::new(
+                    ErrorCode::Unsupported,
+                    "cannot convert the output sample rate",
+                ));
             }
         }
         if let Some(start) = self.repeat.filter(|&start| self.next > start && self.next > self.first) {

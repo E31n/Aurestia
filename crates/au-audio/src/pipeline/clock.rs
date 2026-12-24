@@ -29,7 +29,11 @@ impl Cursor {
     }
 
     pub fn at_rate(self, from: u32, to: u32) -> Self {
-        Self { frame: scale(self.frame, to, from), heard: scale(self.heard, to, from), ..self }
+        Self {
+            frame: scale(self.frame, to, from),
+            heard: scale(self.heard, to, from),
+            ..self
+        }
     }
 }
 
@@ -66,7 +70,12 @@ impl Clock {
         let mut marks = std::mem::take(&mut self.marks);
         marks.clear();
         marks.reserve(128);
-        *self = Self { cursor, waiting, marks, ..Self::default() };
+        *self = Self {
+            cursor,
+            waiting,
+            marks,
+            ..Self::default()
+        };
         tap.publish(rate, 0, 0);
     }
 
@@ -92,7 +101,12 @@ impl Clock {
 
     pub fn sync(&mut self, now: u64, rate: u32, tap: &Tap) -> Vec<AudioEvent> {
         let elapsed = now.saturating_sub(self.at).saturating_mul(u64::from(rate)) / 1_000;
-        let heard = self.anchor.saturating_add(elapsed).saturating_sub(self.ahead).min(self.given).max(self.seen);
+        let heard = self
+            .anchor
+            .saturating_add(elapsed)
+            .saturating_sub(self.ahead)
+            .min(self.given)
+            .max(self.seen);
         let mut events = Vec::new();
         while let Some(&(start, what)) = self.marks.front() {
             if start > heard {
@@ -104,7 +118,10 @@ impl Clock {
             };
             let waiting = matches!(what, What::Silence(Silence::Waiting));
             if waiting != self.waiting {
-                events.push(AudioEvent::Waiting { token: cursor.token, on: waiting });
+                events.push(AudioEvent::Waiting {
+                    token: cursor.token,
+                    on: waiting,
+                });
                 self.waiting = waiting;
             }
             match what {
@@ -116,7 +133,12 @@ impl Clock {
                             to: run.track.token,
                             heard_ms: ms(cursor.heard, rate),
                         });
-                        cursor = Cursor { token: run.track.token, seq: 0, frame: run.first, heard: 0 };
+                        cursor = Cursor {
+                            token: run.track.token,
+                            seq: 0,
+                            frame: run.first,
+                            heard: 0,
+                        };
                     }
                     let count = (heard - start).min(run.len as u64);
                     let previous = self.seen.saturating_sub(start).min(count);
@@ -130,7 +152,10 @@ impl Clock {
                 What::Silence(why) => {
                     self.tap_from = None;
                     if why == Silence::End {
-                        events.push(AudioEvent::Ended { token: cursor.token, heard_ms: ms(cursor.heard, rate) });
+                        events.push(AudioEvent::Ended {
+                            token: cursor.token,
+                            heard_ms: ms(cursor.heard, rate),
+                        });
                         self.cursor = None;
                     }
                 }
@@ -138,7 +163,11 @@ impl Clock {
             self.marks.pop_front();
         }
         self.seen = heard;
-        tap.publish(rate, heard, self.tap_from.map_or(0, |start| heard.saturating_sub(start)));
+        tap.publish(
+            rate,
+            heard,
+            self.tap_from.map_or(0, |start| heard.saturating_sub(start)),
+        );
         events
     }
 }
