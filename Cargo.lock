@@ -1166,6 +1166,7 @@ version = "0.1.0"
 dependencies = [
  "au-contracts",
  "au-testkit",
+ "fastrand",
  "js-sys",
  "nucleo-matcher",
  "proptest",
