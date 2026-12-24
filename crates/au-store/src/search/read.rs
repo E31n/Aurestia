@@ -86,10 +86,14 @@ pub(super) fn read_tracks(conn: &Connection, ids: &[TrackId]) -> rusqlite::Resul
                 year: row.get::<_, Option<i64>>(5)?.and_then(as_u16),
                 cover_id: row.get(6)?,
                 trim_start_ms: as_u32(row.get::<_, i64>(7)?),
-                trim_end_ms: row.get::<_, Option<i64>>(8)?.and_then(|value| u32::try_from(value).ok()),
+                trim_end_ms: row
+                    .get::<_, Option<i64>>(8)?
+                    .and_then(|value| u32::try_from(value).ok()),
                 added_at: row.get(9)?,
                 liked: row.get::<_, i64>(10)? != 0,
-                rating: row.get::<_, Option<i64>>(11)?.and_then(|value| u8::try_from(value).ok()),
+                rating: row
+                    .get::<_, Option<i64>>(11)?
+                    .and_then(|value| u8::try_from(value).ok()),
                 play_count: as_u32(row.get::<_, i64>(12)?),
                 skip_count: as_u32(row.get::<_, i64>(13)?),
                 last_played_at: row.get(14)?,
@@ -176,12 +180,22 @@ pub(super) fn read_tracks(conn: &Connection, ids: &[TrackId]) -> rusqlite::Resul
             let album = album_id.and_then(|id| album_title.map(|title| AlbumRef { id: AlbumId(id), title }));
             let format = AudioFormat {
                 codec: parse_codec(&codec),
-                sample_rate_hz: row.get::<_, Option<i64>>(10)?.and_then(|value| u32::try_from(value).ok()),
-                bit_depth: row.get::<_, Option<i64>>(11)?.and_then(|value| u8::try_from(value).ok()),
-                channels: row.get::<_, Option<i64>>(12)?.and_then(|value| u8::try_from(value).ok()),
-                bitrate_kbps: row.get::<_, Option<i64>>(13)?.and_then(|value| u32::try_from(value).ok()),
+                sample_rate_hz: row
+                    .get::<_, Option<i64>>(10)?
+                    .and_then(|value| u32::try_from(value).ok()),
+                bit_depth: row
+                    .get::<_, Option<i64>>(11)?
+                    .and_then(|value| u8::try_from(value).ok()),
+                channels: row
+                    .get::<_, Option<i64>>(12)?
+                    .and_then(|value| u8::try_from(value).ok()),
+                bitrate_kbps: row
+                    .get::<_, Option<i64>>(13)?
+                    .and_then(|value| u32::try_from(value).ok()),
             };
-            let size_bytes = row.get::<_, Option<i64>>(14)?.and_then(|value| u64::try_from(value).ok());
+            let size_bytes = row
+                .get::<_, Option<i64>>(14)?
+                .and_then(|value| u64::try_from(value).ok());
             let rg_track_db: Option<f32> = row.get(16)?;
             let track_db = rg_track_db.or_else(|| loudness.map(|lufs| -18.0 - lufs));
             let gain = ReplayGain {

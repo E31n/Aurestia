@@ -50,9 +50,7 @@ async fn build_fixture(generated: i64) -> Fixture {
 }
 
 async fn seed(db: &Db, generated: i64) {
-    db.write("seed-search", move |tx| seed_tx(tx, generated))
-        .await
-        .unwrap();
+    db.write("seed-search", move |tx| seed_tx(tx, generated)).await.unwrap();
 }
 
 fn ensure_artist(tx: &Transaction<'_>, name: &str, key: &str) -> rusqlite::Result<i64> {
@@ -280,9 +278,9 @@ fn seed_tx(tx: &Transaction<'_>, generated: i64) -> rusqlite::Result<()> {
         "INSERT INTO track_versions(track_id, source_id, item, title, album_id, disc_no, track_no, year, duration_ms, meta_json, codec, joined) \
          VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6, 2020, ?7, '{}', 'flac', 1)",
     )?;
-    let mut insert_artist = tx.prepare("INSERT INTO track_artists(track_id, position, artist_id) VALUES (?1, 0, ?2)")?;
-    let mut insert_state =
-        tx.prepare("INSERT INTO track_state(track_id, liked, play_count) VALUES (?1, ?2, ?3)")?;
+    let mut insert_artist =
+        tx.prepare("INSERT INTO track_artists(track_id, position, artist_id) VALUES (?1, 0, ?2)")?;
+    let mut insert_state = tx.prepare("INSERT INTO track_state(track_id, liked, play_count) VALUES (?1, ?2, ?3)")?;
     let mut insert_fts = tx.prepare(
         "INSERT INTO tracks_fts(rowid, title, artists, album, genres, reading) VALUES (?1, ?2, ?3, ?4, '', '')",
     )?;
@@ -327,7 +325,10 @@ async fn prefix_and_any_order() {
         .find(|track| track.title == "夜に駆ける")
         .expect("夜に駆ける is found by its reading");
     assert!(found.artists.iter().any(|artist| artist.name == "YOASOBI"));
-    assert_eq!(hits.tracks.first().map(|track| track.title.as_str()), Some("夜に駆ける"));
+    assert_eq!(
+        hits.tracks.first().map(|track| track.title.as_str()),
+        Some("夜に駆ける")
+    );
     let middle = repo.search("駆ける", 20).await.unwrap();
     assert!(
         middle.tracks.iter().any(|track| track.title == "夜に駆ける"),
@@ -460,10 +461,7 @@ async fn meets_budget() {
     let p95 = times[p95_index];
     let worst = *times.last().unwrap();
     println!("search p95 {p95:.2} ms, worst {worst:.2} ms");
-    assert!(
-        p95 < 16.0,
-        "search p95 {p95:.2} ms is over 16 ms (worst {worst:.2} ms)"
-    );
+    assert!(p95 < 16.0, "search p95 {p95:.2} ms is over 16 ms (worst {worst:.2} ms)");
 }
 
 #[tokio::test]
@@ -485,7 +483,11 @@ async fn warm_and_reindex_keep_the_list_current() {
     );
 
     let radiohead_track: i64 = db
-        .read(|conn| conn.query_row("SELECT id FROM tracks WHERE title = 'Search Fixture'", [], |row| row.get(0)))
+        .read(|conn| {
+            conn.query_row("SELECT id FROM tracks WHERE title = 'Search Fixture'", [], |row| {
+                row.get(0)
+            })
+        })
         .await
         .unwrap();
     db.write::<()>("hide", move |tx| {
@@ -494,9 +496,7 @@ async fn warm_and_reindex_keep_the_list_current() {
     })
     .await
     .unwrap();
-    repo.reindex(vec![TrackId(radiohead_track)])
-        .await
-        .unwrap();
+    repo.reindex(vec![TrackId(radiohead_track)]).await.unwrap();
     let hidden_typo = repo.search("radiohaed", 20).await.unwrap();
     assert!(hidden_typo.artists.is_empty());
     let hidden_track = repo.search("radiohead", 20).await.unwrap();
@@ -508,9 +508,7 @@ async fn warm_and_reindex_keep_the_list_current() {
     })
     .await
     .unwrap();
-    repo.reindex(vec![TrackId(radiohead_track)])
-        .await
-        .unwrap();
+    repo.reindex(vec![TrackId(radiohead_track)]).await.unwrap();
     let back = repo.search("radiohead", 20).await.unwrap();
     assert!(back.tracks.iter().any(|track| track.title == "Search Fixture"));
 }

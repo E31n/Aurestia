@@ -97,7 +97,10 @@ pub(super) fn load_entries_by_ids(conn: &Connection, ids: &[i64]) -> rusqlite::R
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    let sql = format!("{ENTRY_SELECT} WHERE t.hidden = 0 AND t.id IN ({})", placeholders(ids.len()));
+    let sql = format!(
+        "{ENTRY_SELECT} WHERE t.hidden = 0 AND t.id IN ({})",
+        placeholders(ids.len())
+    );
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(params_from_iter(ids.iter().copied()), read_raw)?;
     let mut entries = Vec::new();
@@ -161,10 +164,7 @@ impl TopK {
     }
 
     pub(super) fn into_vec(self) -> Vec<Candidate> {
-        self.heap
-            .into_iter()
-            .map(|Reverse(candidate)| candidate)
-            .collect()
+        self.heap.into_iter().map(|Reverse(candidate)| candidate).collect()
     }
 }
 
@@ -201,8 +201,7 @@ pub(super) fn scan_index(state: &Shared, query: &Query, fts_ids: &[TrackId], cap
         match index.entries.binary_search_by_key(&id.0, |entry| entry.id.0) {
             Ok(position) => {
                 let entry = &index.entries[position];
-                if let Some(score) = score_haystack(query, &entry.title, &entry.haystack, entry.mask, &mut matcher)
-                {
+                if let Some(score) = score_haystack(query, &entry.title, &entry.haystack, entry.mask, &mut matcher) {
                     scored.push(Candidate {
                         id,
                         score,

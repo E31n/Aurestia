@@ -19,9 +19,8 @@ pub(super) fn read_relations(
     let marks = placeholders(ids.len());
     let mut albums = Vec::new();
     {
-        let sql = format!(
-            "SELECT id, album_id FROM tracks WHERE hidden = 0 AND album_id IS NOT NULL AND id IN ({marks})"
-        );
+        let sql =
+            format!("SELECT id, album_id FROM tracks WHERE hidden = 0 AND album_id IS NOT NULL AND id IN ({marks})");
         let mut stmt = conn.prepare(&sql)?;
         let mut rows = stmt.query(params_from_iter(ids.iter().map(|id| id.0)))?;
         while let Some(row) = rows.next()? {
