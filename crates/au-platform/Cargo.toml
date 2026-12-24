@@ -20,6 +20,7 @@ tokio = { workspace = true, features = ["fs", "io-util", "net", "rt-multi-thread
 [target.'cfg(not(any(target_family = "wasm", target_os = "android")))'.dependencies]
 discord-rich-presence.workspace = true
 global-hotkey.workspace = true
+jiff = { workspace = true, features = ["tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 keyring.workspace = true
 raw-window-handle.workspace = true
 souvlaki.workspace = true
@@ -30,7 +31,7 @@ tray-icon.workspace = true
 workspace = true
 features = [
     "Foundation", "Networking_Connectivity", "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization",
-    "Win32_Storage_FileSystem", "Win32_System_Pipes", "Win32_System_Threading", "Win32_UI_Shell",
+    "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading", "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ]
 
