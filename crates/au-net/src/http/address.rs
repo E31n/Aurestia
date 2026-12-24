@@ -71,26 +71,16 @@ fn is_public_v6(address: Ipv6Addr) -> bool {
 }
 
 fn embedded_v4(high: u16, low: u16) -> Ipv4Addr {
-    Ipv4Addr::new(
-        (high >> 8) as u8,
-        high as u8,
-        (low >> 8) as u8,
-        low as u8,
-    )
+    Ipv4Addr::new((high >> 8) as u8, high as u8, (low >> 8) as u8, low as u8)
 }
 
 /// Checks every resolved address and returns exactly those addresses, in the same order.
 ///
 /// If any address is not public, the whole resolution is refused: there is no private fallback.
-pub fn public_addresses(
-    addresses: impl IntoIterator<Item = SocketAddr>,
-) -> Result<Vec<SocketAddr>, CoreError> {
+pub fn public_addresses(addresses: impl IntoIterator<Item = SocketAddr>) -> Result<Vec<SocketAddr>, CoreError> {
     let addresses: Vec<SocketAddr> = addresses.into_iter().collect();
     if addresses.is_empty() {
-        return Err(CoreError::new(
-            ErrorCode::Offline,
-            "the host name has no addresses",
-        ));
+        return Err(CoreError::new(ErrorCode::Offline, "the host name has no addresses"));
     }
     if addresses.iter().any(|address| !is_public_ip(address.ip())) {
         return Err(CoreError::new(
@@ -124,17 +114,11 @@ fn platform_check_public_url(url: &Url) -> Result<(), CoreError> {
         Some(ip) if !is_public_ip(ip) => Err(blocked()),
         Some(_) => Ok(()),
         None if url.host().is_some() => Ok(()),
-        None => Err(CoreError::new(
-            ErrorCode::InvalidInput,
-            "the address has no host",
-        )),
+        None => Err(CoreError::new(ErrorCode::InvalidInput, "the address has no host")),
     }
 }
 
 #[cfg(not(target_family = "wasm"))]
 fn blocked() -> CoreError {
-    CoreError::new(
-        ErrorCode::PermissionDenied,
-        "the address is not on the public internet",
-    )
+    CoreError::new(ErrorCode::PermissionDenied, "the address is not on the public internet")
 }

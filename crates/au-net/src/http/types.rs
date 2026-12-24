@@ -97,9 +97,7 @@ impl Headers {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.entries
-            .iter()
-            .map(|(name, value)| (name.as_str(), value.as_str()))
+        self.entries.iter().map(|(name, value)| (name.as_str(), value.as_str()))
     }
 
     /// Parses `Retry-After` when it is a number of seconds, as servers send it for `429` and `503`.
@@ -277,9 +275,8 @@ pub struct Response {
 
 impl Response {
     pub fn text(&self) -> Result<String, CoreError> {
-        String::from_utf8(self.body.clone()).map_err(|_| {
-            CoreError::new(ErrorCode::Corrupt, "the response text is not valid UTF-8")
-        })
+        String::from_utf8(self.body.clone())
+            .map_err(|_| CoreError::new(ErrorCode::Corrupt, "the response text is not valid UTF-8"))
     }
 
     pub fn json<T: serde::de::DeserializeOwned>(&self) -> Result<T, CoreError> {

@@ -10,14 +10,10 @@ use au_contracts::rt::BoxFut;
 use futures_util::StreamExt;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
-use rustls::client::danger::{
-    HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier,
-};
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::CryptoProvider;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
-use rustls::{
-    CertificateError, DigitallySignedStruct, Error as TlsError, OtherError, SignatureScheme,
-};
+use rustls::{CertificateError, DigitallySignedStruct, Error as TlsError, OtherError, SignatureScheme};
 use sha2::{Digest, Sha256};
 use url::Url;
 
@@ -90,17 +86,13 @@ impl Transport for NativeTransport {
             let method = reqwest_method(request.method);
             let mut request_headers = HeaderMap::new();
             for (name, value) in request.headers.iter() {
-                let header_name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| {
-                    CoreError::new(ErrorCode::InvalidInput, "a request header has an invalid name")
-                })?;
-                let header_value = HeaderValue::from_str(value).map_err(|_| {
-                    CoreError::new(ErrorCode::InvalidInput, "a request header has an invalid value")
-                })?;
+                let header_name = HeaderName::from_bytes(name.as_bytes())
+                    .map_err(|_| CoreError::new(ErrorCode::InvalidInput, "a request header has an invalid name"))?;
+                let header_value = HeaderValue::from_str(value)
+                    .map_err(|_| CoreError::new(ErrorCode::InvalidInput, "a request header has an invalid value"))?;
                 request_headers.append(header_name, header_value);
             }
-            let mut builder = client
-                .request(method, request.url.clone())
-                .headers(request_headers);
+            let mut builder = client.request(method, request.url.clone()).headers(request_headers);
             if !request.body.is_empty() {
                 builder = builder.body(request.body.as_bytes().to_vec());
             }
@@ -217,9 +209,9 @@ impl ServerCertVerifier for TrustedVerifier {
                 if self.rules.accepts(&self.service, host.as_ref(), &fingerprint) {
                     Ok(ServerCertVerified::assertion())
                 } else {
-                    Err(TlsError::InvalidCertificate(CertificateError::Other(
-                        OtherError(Arc::new(CertificateFailure { fingerprint })),
-                    )))
+                    Err(TlsError::InvalidCertificate(CertificateError::Other(OtherError(
+                        Arc::new(CertificateFailure { fingerprint }),
+                    ))))
                 }
             }
         }
@@ -284,7 +276,12 @@ impl Resolve for PublicResolver {
         Box::pin(async move {
             let resolved = tokio::net::lookup_host((host.as_str(), 80))
                 .await
-                .map_err(|_| boxed_error(CoreError::new(ErrorCode::Offline, "the host name could not be resolved")))?
+                .map_err(|_| {
+                    boxed_error(CoreError::new(
+                        ErrorCode::Offline,
+                        "the host name could not be resolved",
+                    ))
+                })?
                 .map(|mut address| {
                     // Zero lets the connector substitute the port of the scheme (80 or 443).
                     address.set_port(0);
@@ -332,12 +329,7 @@ fn map_reqwest_error(error: &reqwest::Error, url: &Url) -> CoreError {
     if error.is_redirect() {
         return CoreError::new(ErrorCode::InvalidInput, format!("the redirect failed for {safe}"));
     }
-    if error.is_connect()
-        || error.is_dns()
-        || error.is_request()
-        || error.is_body()
-        || error.is_decode()
-    {
+    if error.is_connect() || error.is_dns() || error.is_request() || error.is_body() || error.is_decode() {
         return CoreError::new(ErrorCode::Offline, format!("cannot reach {safe}"));
     }
     CoreError::new(ErrorCode::Internal, format!("the request failed for {safe}"))

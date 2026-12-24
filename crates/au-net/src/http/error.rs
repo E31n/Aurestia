@@ -37,7 +37,5 @@ pub fn retry_delay_ms(attempt: u32, retry_after_ms: Option<u64>) -> u64 {
     if let Some(ms) = retry_after_ms {
         return ms.min(MAX_RETRY_AFTER_MS);
     }
-    RETRY_BASE_MS
-        .saturating_mul(1u64 << attempt.min(5))
-        .min(RETRY_MAX_MS)
+    RETRY_BASE_MS.saturating_mul(1u64 << attempt.min(5)).min(RETRY_MAX_MS)
 }

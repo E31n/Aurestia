@@ -11,8 +11,8 @@ use url::Url;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
-    AbortController, Headers as JsHeaders, ReadableStreamDefaultReader, Request as JsRequest,
-    RequestCredentials, RequestInit, RequestMode, RequestRedirect, Response as JsResponse,
+    AbortController, Headers as JsHeaders, ReadableStreamDefaultReader, Request as JsRequest, RequestCredentials,
+    RequestInit, RequestMode, RequestRedirect, Response as JsResponse,
 };
 
 use super::stream::{BodyStream, Transport, TransportRequest};
@@ -56,9 +56,9 @@ async fn send(request: TransportRequest) -> Result<BodyStream, CoreError> {
             // Browsers never allow changing the user agent, and this client never sends ambient cookies.
             continue;
         }
-        headers.append(name, value).map_err(|_| {
-            CoreError::new(ErrorCode::InvalidInput, "the browser refused a request header")
-        })?;
+        headers
+            .append(name, value)
+            .map_err(|_| CoreError::new(ErrorCode::InvalidInput, "the browser refused a request header"))?;
     }
     let init = RequestInit::new();
     init.set_method(request.method.as_str());
@@ -82,9 +82,7 @@ async fn send(request: TransportRequest) -> Result<BodyStream, CoreError> {
     let js_request = JsRequest::new_with_str_and_init(request.url.as_str(), &init)
         .map_err(|_| CoreError::new(ErrorCode::InvalidInput, "the browser refused this request"))?;
     let promise = fetch_promise(&js_request)?;
-    let response_value = JsFuture::from(promise)
-        .await
-        .map_err(|error| map_js_error(&error))?;
+    let response_value = JsFuture::from(promise).await.map_err(|error| map_js_error(&error))?;
     let response: JsResponse = response_value
         .dyn_into()
         .map_err(|_| browser_error("the browser returned an unexpected response"))?;
@@ -108,64 +106,53 @@ async fn send(request: TransportRequest) -> Result<BodyStream, CoreError> {
     let content_length = response_headers
         .get("content-length")
         .and_then(|value| value.parse::<u64>().ok());
-    let chunks: Pin<Box<dyn Stream<Item = Result<Vec<u8>, CoreError>> + 'static>> =
-        match response.body() {
-            Some(body) => {
-                let reader: ReadableStreamDefaultReader = body
-                    .get_reader()
-                    .dyn_into()
-                    .map_err(|_| browser_error("the browser cannot read the response"))?;
-                Box::pin(futures_util::stream::unfold(
-                    (reader, false),
-                    |(reader, finished)| async move {
-                        if finished {
-                            return None;
-                        }
-                        match JsFuture::from(reader.read()).await {
-                            Ok(value) => {
-                                let done = Reflect::get(&value, &JsValue::from_str("done"))
-                                    .ok()
-                                    .and_then(|flag| flag.as_bool())
-                                    .unwrap_or(false);
-                                if done {
-                                    return None;
-                                }
-                                let chunk = Reflect::get(&value, &JsValue::from_str("value"))
-                                    .unwrap_or(JsValue::UNDEFINED);
-                                match chunk.dyn_into::<Uint8Array>() {
-                                    Ok(bytes) => Some((
-                                        Ok::<Vec<u8>, CoreError>(bytes.to_vec()),
-                                        (reader, false),
-                                    )),
-                                    Err(_) => Some((
-                                        Err(CoreError::new(
-                                            ErrorCode::Corrupt,
-                                            "the browser returned an unreadable response chunk",
-                                        )),
-                                        (reader, true),
-                                    )),
-                                }
+    let chunks: Pin<Box<dyn Stream<Item = Result<Vec<u8>, CoreError>> + 'static>> = match response.body() {
+        Some(body) => {
+            let reader: ReadableStreamDefaultReader = body
+                .get_reader()
+                .dyn_into()
+                .map_err(|_| browser_error("the browser cannot read the response"))?;
+            Box::pin(futures_util::stream::unfold(
+                (reader, false),
+                |(reader, finished)| async move {
+                    if finished {
+                        return None;
+                    }
+                    match JsFuture::from(reader.read()).await {
+                        Ok(value) => {
+                            let done = Reflect::get(&value, &JsValue::from_str("done"))
+                                .ok()
+                                .and_then(|flag| flag.as_bool())
+                                .unwrap_or(false);
+                            if done {
+                                return None;
                             }
-                            Err(_) => Some((
-                                Err(CoreError::new(
-                                    ErrorCode::Offline,
-                                    "the response body could not be read",
+                            let chunk = Reflect::get(&value, &JsValue::from_str("value")).unwrap_or(JsValue::UNDEFINED);
+                            match chunk.dyn_into::<Uint8Array>() {
+                                Ok(bytes) => Some((Ok::<Vec<u8>, CoreError>(bytes.to_vec()), (reader, false))),
+                                Err(_) => Some((
+                                    Err(CoreError::new(
+                                        ErrorCode::Corrupt,
+                                        "the browser returned an unreadable response chunk",
+                                    )),
+                                    (reader, true),
                                 )),
-                                (reader, true),
-                            )),
+                            }
                         }
-                    },
-                ))
-            }
-            None => Box::pin(futures_util::stream::empty::<Result<Vec<u8>, CoreError>>()),
-        };
-    let mut stream = BodyStream::with_length(
-        status,
-        response_url,
-        response_headers,
-        content_length,
-        chunks,
-    );
+                        Err(_) => Some((
+                            Err(CoreError::new(
+                                ErrorCode::Offline,
+                                "the response body could not be read",
+                            )),
+                            (reader, true),
+                        )),
+                    }
+                },
+            ))
+        }
+        None => Box::pin(futures_util::stream::empty::<Result<Vec<u8>, CoreError>>()),
+    };
+    let mut stream = BodyStream::with_length(status, response_url, response_headers, content_length, chunks);
     stream.set_abort(controller);
     Ok(stream)
 }

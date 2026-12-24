@@ -61,21 +61,11 @@ impl HostLimiter {
             if *next > now {
                 rt.sleep_ms(*next - now).await;
             }
-            let permit = gates
-                .slots
-                .clone()
-                .acquire_owned()
-                .await
-                .map_err(|_| closed())?;
+            let permit = gates.slots.clone().acquire_owned().await.map_err(|_| closed())?;
             *next = rt.mono_ms().saturating_add(ART_INTERVAL_MS);
             Ok(permit)
         } else {
-            gates
-                .slots
-                .clone()
-                .acquire_owned()
-                .await
-                .map_err(|_| closed())
+            gates.slots.clone().acquire_owned().await.map_err(|_| closed())
         }
     }
 }

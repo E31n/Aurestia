@@ -79,9 +79,7 @@ pub(super) fn strip_sensitive(headers: &mut Headers) {
 
 fn same_origin(first: &Url, second: &Url) -> bool {
     first.scheme() == second.scheme()
-        && first
-            .host_str()
-            .map(|host| host.to_ascii_lowercase())
+        && first.host_str().map(|host| host.to_ascii_lowercase())
             == second.host_str().map(|host| host.to_ascii_lowercase())
         && first.port_or_known_default() == second.port_or_known_default()
 }

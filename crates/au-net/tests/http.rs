@@ -1,3 +1,4 @@
+#![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
 use std::net::{IpAddr, SocketAddr};
@@ -9,9 +10,9 @@ use au_contracts::ids::{SourceId, WidgetId};
 use au_contracts::platform::Service;
 use au_contracts::rt::{BoxFut, Runtime, TaskHandle};
 use au_net::http::{
-    Body, BodyStream, CertificateRules, Headers, Method, Net, NetConfig, Request, Response, Retry,
-    Transport, TransportRequest, check_public_url, install_crypto_provider, is_public_ip,
-    public_addresses, redact_url, retry_delay_ms, status_error,
+    Body, BodyStream, CertificateRules, Headers, Method, Net, NetConfig, Request, Response, Retry, Transport,
+    TransportRequest, check_public_url, install_crypto_provider, is_public_ip, public_addresses, redact_url,
+    retry_delay_ms, status_error,
 };
 use au_testkit::{FakeRuntime, FixtureServer, Route};
 use futures_util::StreamExt;
@@ -374,9 +375,7 @@ fn secrets_never_logged() {
     let response_debug = format!("{response:?}");
 
     let captured = lines.clone();
-    let result = tracing::subscriber::with_default(Capture { lines: captured }, || {
-        rt.block_on(net.send(req))
-    });
+    let result = tracing::subscriber::with_default(Capture { lines: captured }, || rt.block_on(net.send(req)));
     let error = result.unwrap_err();
     assert_eq!(error.code, ErrorCode::Timeout);
 
@@ -454,18 +453,9 @@ fn public_only_refuses_the_home_network() {
         public_addresses([loopback]).unwrap_err().code,
         ErrorCode::PermissionDenied
     );
-    let mixed: Vec<SocketAddr> = vec![
-        "8.8.8.8:443".parse().unwrap(),
-        "10.0.0.1:443".parse().unwrap(),
-    ];
-    assert_eq!(
-        public_addresses(mixed).unwrap_err().code,
-        ErrorCode::PermissionDenied
-    );
-    let public: Vec<SocketAddr> = vec![
-        "8.8.8.8:443".parse().unwrap(),
-        "1.1.1.1:443".parse().unwrap(),
-    ];
+    let mixed: Vec<SocketAddr> = vec!["8.8.8.8:443".parse().unwrap(), "10.0.0.1:443".parse().unwrap()];
+    assert_eq!(public_addresses(mixed).unwrap_err().code, ErrorCode::PermissionDenied);
+    let public: Vec<SocketAddr> = vec!["8.8.8.8:443".parse().unwrap(), "1.1.1.1:443".parse().unwrap()];
     assert_eq!(public_addresses(public.clone()).unwrap(), public);
 
     assert_eq!(
@@ -481,9 +471,7 @@ fn public_only_refuses_the_home_network() {
 
     // Checked before the first connection, and again at every redirect.
     let rt = FakeRuntime::new();
-    let fake = Fake::new(rt.clone(), |seen| {
-        reply(&seen, 200, &[], b"public".to_vec())
-    });
+    let fake = Fake::new(rt.clone(), |seen| reply(&seen, 200, &[], b"public".to_vec()));
     let net = net_with(fake.clone(), rt.clone());
     let mut req = request(Method::Get, "http://127.0.0.1:1234/", Service::Lrclib);
     req.public_only = true;
@@ -548,12 +536,7 @@ fn too_large_body_stops_early() {
         let url = seen.url.clone();
         Box::pin(async move {
             let guard = DropFlag(dropped);
-            let chunks = vec![
-                vec![1u8; 300],
-                vec![2u8; 300],
-                vec![3u8; 300],
-                vec![4u8; 300],
-            ];
+            let chunks = vec![vec![1u8; 300], vec![2u8; 300], vec![3u8; 300], vec![4u8; 300]];
             let stream = futures_util::stream::unfold((guard, chunks.into_iter()), move |(guard, mut chunks)| {
                 let yielded = yielded.clone();
                 async move {
@@ -598,10 +581,7 @@ fn too_large_body_stops_early() {
     let net = net_with(fake, rt.clone());
     let mut req = request(Method::Get, "http://example.test/big", Service::Lrclib);
     req.max_bytes = Some(500);
-    assert_eq!(
-        rt.block_on(net.send(req)).unwrap_err().code,
-        ErrorCode::InvalidInput
-    );
+    assert_eq!(rt.block_on(net.send(req)).unwrap_err().code, ErrorCode::InvalidInput);
     assert_eq!(dropped.load(Ordering::SeqCst), 1);
 
     // The streaming API fails at the same limit and drops the stream too.
@@ -614,15 +594,12 @@ fn too_large_body_stops_early() {
         Box::pin(async move {
             let guard = DropFlag(dropped);
             let chunks = vec![vec![1u8; 300], vec![2u8; 300], vec![3u8; 300]];
-            let stream = futures_util::stream::unfold(
-                (guard, chunks.into_iter()),
-                |(guard, mut chunks)| async move {
-                    let Some(chunk) = chunks.next() else {
-                        return None;
-                    };
-                    Some((Ok::<Vec<u8>, CoreError>(chunk), (guard, chunks)))
-                },
-            );
+            let stream = futures_util::stream::unfold((guard, chunks.into_iter()), |(guard, mut chunks)| async move {
+                let Some(chunk) = chunks.next() else {
+                    return None;
+                };
+                Some((Ok::<Vec<u8>, CoreError>(chunk), (guard, chunks)))
+            });
             Ok::<BodyStream, CoreError>(BodyStream::from_stream(200, url, Headers::new(), stream))
         })
     });
@@ -682,9 +659,7 @@ fn per_host_limit() {
         request(Method::Get, "http://art.example/two", Service::Art),
         request(Method::Get, "http://other.example/one", Service::Art),
     ];
-    let results = rt.block_on(async {
-        join_all(requests.into_iter().map(|req| net.send(req))).await
-    });
+    let results = rt.block_on(async { join_all(requests.into_iter().map(|req| net.send(req))).await });
     for result in &results {
         assert!(result.is_ok());
     }
@@ -713,15 +688,12 @@ fn dropping_a_body_stream_releases_its_place() {
         Box::pin(async move {
             let guard = DropFlag(dropped);
             let chunks = vec![vec![1u8, 2, 3]].into_iter();
-            let stream = futures_util::stream::unfold(
-                (guard, chunks),
-                |(guard, mut chunks)| async move {
-                    let Some(chunk) = chunks.next() else {
-                        return None;
-                    };
-                    Some((Ok::<Vec<u8>, CoreError>(chunk), (guard, chunks)))
-                },
-            );
+            let stream = futures_util::stream::unfold((guard, chunks), |(guard, mut chunks)| async move {
+                let Some(chunk) = chunks.next() else {
+                    return None;
+                };
+                Some((Ok::<Vec<u8>, CoreError>(chunk), (guard, chunks)))
+            });
             Ok::<BodyStream, CoreError>(BodyStream::from_stream(200, url, Headers::new(), stream))
         })
     });
@@ -821,11 +793,7 @@ fn redirects_are_followed_carefully() {
     });
     let net = net_with(fake.clone(), rt.clone());
     let error = rt
-        .block_on(net.send(request(
-            Method::Get,
-            "http://example.test/start",
-            Service::Lrclib,
-        )))
+        .block_on(net.send(request(Method::Get, "http://example.test/start", Service::Lrclib)))
         .unwrap_err();
     assert_eq!(error.code, ErrorCode::InvalidInput);
     assert_eq!(fake.seen().len(), 6);
@@ -837,11 +805,7 @@ fn redirects_are_followed_carefully() {
     });
     let net = net_with(fake.clone(), rt.clone());
     let error = rt
-        .block_on(net.send(request(
-            Method::Get,
-            "https://example.test/start",
-            Service::Lrclib,
-        )))
+        .block_on(net.send(request(Method::Get, "https://example.test/start", Service::Lrclib)))
         .unwrap_err();
     assert_eq!(error.code, ErrorCode::PermissionDenied);
     assert_eq!(fake.seen().len(), 1);
@@ -922,11 +886,7 @@ fn redirects_are_followed_carefully() {
     let fake = Fake::new(rt.clone(), |seen| reply(&seen, 302, &[], Vec::new()));
     let net = net_with(fake.clone(), rt.clone());
     let error = rt
-        .block_on(net.send(request(
-            Method::Get,
-            "http://x.example/",
-            Service::Lrclib,
-        )))
+        .block_on(net.send(request(Method::Get, "http://x.example/", Service::Lrclib)))
         .unwrap_err();
     assert_eq!(error.code, ErrorCode::InvalidInput);
     assert_eq!(fake.seen().len(), 1);
@@ -1055,15 +1015,9 @@ async fn real_loopback_round_trip() {
     assert_eq!(response.body, b"payload");
 
     let missing = Request::get(url(&format!("{base}/missing")), Service::Lrclib);
-    assert_eq!(
-        net.send(missing).await.unwrap_err().code,
-        ErrorCode::NotFound
-    );
+    assert_eq!(net.send(missing).await.unwrap_err().code, ErrorCode::NotFound);
 
     let mut big = Request::get(url(&format!("{base}/big")), Service::Lrclib);
     big.max_bytes = Some(1_000);
-    assert_eq!(
-        net.send(big).await.unwrap_err().code,
-        ErrorCode::InvalidInput
-    );
+    assert_eq!(net.send(big).await.unwrap_err().code, ErrorCode::InvalidInput);
 }

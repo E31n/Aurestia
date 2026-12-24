@@ -1,8 +1,8 @@
 //! The one door to the network.
 
 use std::fmt;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::platform::Service;
@@ -348,10 +348,7 @@ enum Final {
 
 enum Hop {
     Final(Final),
-    Redirect {
-        status: u16,
-        location: Option<String>,
-    },
+    Redirect { status: u16, location: Option<String> },
 }
 
 struct AttemptFailure {
@@ -391,8 +388,5 @@ impl AttemptFailure {
 }
 
 fn too_large() -> CoreError {
-    CoreError::new(
-        ErrorCode::InvalidInput,
-        "the response body exceeds the size limit",
-    )
+    CoreError::new(ErrorCode::InvalidInput, "the response body exceeds the size limit")
 }
