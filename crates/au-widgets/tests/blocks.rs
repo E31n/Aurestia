@@ -7,18 +7,10 @@ use au_contracts::home::Size;
 use au_contracts::widget::Block;
 use au_widgets::blocks::{Values, check, evaluate, press_action, uses};
 use au_widgets::frame::{Limits, finish};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 fn size() -> Size {
     Size { w: 28.0, h: 22.0 }
-}
-
-fn obj(pairs: Vec<(&str, Value)>) -> Value {
-    let mut map = Map::new();
-    for (key, value) in pairs {
-        map.insert(key.to_string(), value);
-    }
-    Value::Object(map)
 }
 
 fn eval_tree(manifest: &Value, values: &Values) -> Value {
@@ -892,9 +884,17 @@ fn example_evaluates_in_under_50_microseconds() {
 
 #[cfg(not(target_family = "wasm"))]
 mod random_cases {
-    use super::*;
+    use au_contracts::home::Size;
     use proptest::prelude::*;
     use serde_json::{Map, Value, json};
+
+    fn obj(pairs: Vec<(&str, Value)>) -> Value {
+        let mut map = Map::new();
+        for (key, value) in pairs {
+            map.insert(key.to_string(), value);
+        }
+        Value::Object(map)
+    }
 
     fn named(name: &'static str) -> Value {
         Value::String(name.to_string())
@@ -907,7 +907,7 @@ mod random_cases {
             ]),
             0..12,
         )
-        .prop_map(|chars| chars.into_iter().collect())
+        .prop_map(|chars| chars.into_iter().collect::<String>())
         .boxed()
     }
 

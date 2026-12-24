@@ -490,8 +490,11 @@ impl<'a> Evaluate<'a> {
                 }
                 break;
             }
+            let Some(item) = items.get(index) else {
+                break;
+            };
             child_locals.push(Local {
-                item: &items[index],
+                item,
                 index: index as u64,
             });
             self.nodes(std::slice::from_ref(show), &child_locals, depth + 1, out);

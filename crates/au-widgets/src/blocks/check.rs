@@ -232,11 +232,17 @@ impl Checker {
             }
             "each" => {
                 match fields.get("in") {
-                    Some(Value::String(text)) => {
-                        if let Err(message) = Template::parse(text) {
-                            self.problem(&self.at(path, "in"), message);
+                    Some(Value::String(text)) => match Template::parse(text) {
+                        Err(message) => self.problem(&self.at(path, "in"), message),
+                        Ok(template) => {
+                            if template.lone().is_none_or(|slot| !slot.filters.is_empty()) {
+                                self.problem(
+                                    &self.at(path, "in"),
+                                    "in must be one value path such as {songs}",
+                                );
+                            }
                         }
-                    }
+                    },
                     Some(_) => self.problem(&self.at(path, "in"), "in must be a value path"),
                     None => self.problem(&self.at(path, "in"), "each needs 'in': the list to repeat"),
                 }

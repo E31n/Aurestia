@@ -171,16 +171,16 @@ impl Template {
         let mut literal_chars = 0usize;
         let bytes = text.as_bytes();
         let mut at = 0;
-        while at < bytes.len() {
-            match bytes[at] {
-                b'{' if at + 1 < bytes.len() && bytes[at + 1] == b'{' => {
+        while let Some(byte) = bytes.get(at).copied() {
+            match byte {
+                b'{' if bytes.get(at + 1).copied() == Some(b'{') => {
                     if literal_chars < MAX_LITERAL {
                         literal.push('{');
                         literal_chars += 1;
                     }
                     at += 2;
                 }
-                b'}' if at + 1 < bytes.len() && bytes[at + 1] == b'}' => {
+                b'}' if bytes.get(at + 1).copied() == Some(b'}') => {
                     if literal_chars < MAX_LITERAL {
                         literal.push('}');
                         literal_chars += 1;
@@ -189,11 +189,16 @@ impl Template {
                 }
                 b'{' => {
                     let start = at + 1;
-                    let Some(rel) = text[start..].find('}') else {
+                    let Some(tail) = text.get(start..) else {
+                        return Err("a '{' is missing its '}'".into());
+                    };
+                    let Some(rel) = tail.find('}') else {
                         return Err("a '{' is missing its '}'".into());
                     };
                     let end = start + rel;
-                    let inner = &text[start..end];
+                    let Some(inner) = text.get(start..end) else {
+                        return Err("a '{' is missing its '}'".into());
+                    };
                     if inner.contains('{') {
                         return Err("a '{' cannot stand inside another value".into());
                     }
@@ -206,7 +211,7 @@ impl Template {
                     at = end + 1;
                 }
                 _ => {
-                    let Some(ch) = text[at..].chars().next() else {
+                    let Some(ch) = text.get(at..).and_then(|rest| rest.chars().next()) else {
                         break;
                     };
                     if literal_chars < MAX_LITERAL {

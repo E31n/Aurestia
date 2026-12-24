@@ -48,8 +48,8 @@ impl Condition {
         let mut found: Option<(usize, usize, Op)> = None;
         let bytes = rest.as_bytes();
         let mut i = 0;
-        while i < bytes.len() {
-            let op = match (bytes[i], bytes.get(i + 1).copied()) {
+        while let Some(byte) = bytes.get(i).copied() {
+            let op = match (byte, bytes.get(i + 1).copied()) {
                 (b'=', Some(b'=')) => Some((2, Op::Eq)),
                 (b'!', Some(b'=')) => Some((2, Op::Ne)),
                 (b'>', Some(b'=')) => Some((2, Op::Ge)),
@@ -75,8 +75,11 @@ impl Condition {
                 })
             }
             Some((at, len, op)) => {
-                let left_text = rest[..at].trim();
-                let right_text = rest[at + len..].trim();
+                let (Some(left), Some(right)) = (rest.get(..at), rest.get(at + len..)) else {
+                    return Err(format!("the condition \"{}\" is not complete", text.trim()));
+                };
+                let left_text = left.trim();
+                let right_text = right.trim();
                 if left_text.is_empty() || right_text.is_empty() {
                     return Err(format!("the condition \"{}\" is not complete", text.trim()));
                 }
