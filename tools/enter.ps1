@@ -7,7 +7,8 @@ Prepares this PowerShell to build Aurestia. Run it in the process that does the 
 -Tools      install what is missing, in the versions of plan/dependencies.md
 -Json       print what was found as JSON
 
-Your own settings win: AU_TARGET_DIR, AU_VCVARS, AU_MIN_FREE_GB, ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME.
+Your own settings win: AU_TARGET_DIR, AU_VCVARS, AU_MIN_FREE_GB, ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME,
+CC_wasm32_unknown_unknown.
 Works in Windows PowerShell 5.1 and PowerShell 7. On Linux and macOS: . tools/enter.sh
 #>
 [CmdletBinding()]
@@ -104,13 +105,20 @@ if ($link -notmatch '\\VC\\Tools\\MSVC\\') { throw "The linker on PATH is '$link
 if (!(Get-Command cargo -ErrorAction SilentlyContinue)) { throw 'cargo is not on PATH. Install Rust from https://rustup.rs' }
 
 # ---- Android, when it is there -----------------------------------------------------------------------
-$android = Find-Folder 'ANDROID_HOME' 'platform-tools', 'ndk', 'cmdline-tools' @($env:ANDROID_SDK_ROOT, 'E:\Android\Sdk', "$env:LOCALAPPDATA\Android\Sdk")
+$android = Find-Folder 'ANDROID_HOME' 'platform-tools', 'ndk', 'cmdline-tools' @((Get-Setting 'ANDROID_SDK_ROOT'), 'E:\Android\Sdk', "$env:LOCALAPPDATA\Android\Sdk")
 $ndks = if ($android) {
     Get-ChildItem -Directory -LiteralPath "$android\ndk" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+(\.\d+){1,3}$' } |
         Sort-Object { [version]$_.Name } -Descending | ForEach-Object FullName
 }
 $ndk = Find-Folder 'ANDROID_NDK_HOME' 'source.properties' $ndks
 $java = Find-Folder 'JAVA_HOME' 'bin\java.exe' @('E:\Android\Android Studio\jbr', "$env:ProgramFiles\Android\Android Studio\jbr")
+
+# ---- C for the browser: SQLite is written in it, and Visual Studio does not know WebAssembly -------------
+if (!(Get-Setting 'CC_wasm32_unknown_unknown')) {
+    $llvm = @("$env:ProgramFiles\LLVM\bin", "$ndk\toolchains\llvm\prebuilt\windows-x86_64\bin") |
+        Where-Object { (Test-Any "$_\clang.exe") -and (Test-Any "$_\llvm-ar.exe") } | Select-Object -First 1
+    if ($llvm) { $env:CC_wasm32_unknown_unknown, $env:AR_wasm32_unknown_unknown = "$llvm\clang.exe", "$llvm\llvm-ar.exe" }
+}
 
 $env:CARGO_TARGET_DIR = $target
 $env:CARGO_INCREMENTAL = '0'

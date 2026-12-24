@@ -76,6 +76,22 @@ $cases.failed_installs_stop = {
         }
     } finally { Remove-Item -Recurse -Force -LiteralPath $fake }
 }
+$cases.c_builds_for_the_browser = {
+    $env:CC_wasm32_unknown_unknown = $env:AR_wasm32_unknown_unknown = $null
+    & ./tools/enter.ps1 | Out-Null
+    $dir = Join-Path $env:CARGO_TARGET_DIR "enter-wasm-$PID"
+    try {
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        Set-Content "$dir/one.c" 'int one(void) { return 1; }'
+        Assert ([bool]$env:CC_wasm32_unknown_unknown) 'no C compiler for WebAssembly'
+        & $env:CC_wasm32_unknown_unknown --target=wasm32-unknown-unknown -c "$dir/one.c" -o "$dir/one.o"
+        & $env:AR_wasm32_unknown_unknown rcs "$dir/one.a" "$dir/one.o"
+        Assert (Test-Path "$dir/one.a") 'nothing was built'
+    } finally { Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue }
+    $env:CC_wasm32_unknown_unknown = 'D:\my own\clang.exe'
+    & ./tools/enter.ps1 | Out-Null
+    Assert ($env:CC_wasm32_unknown_unknown -eq 'D:\my own\clang.exe') "the user's own compiler is ignored: $env:CC_wasm32_unknown_unknown"
+}
 $cases.git_helpers_stay = {
     & ./tools/enter.ps1 | Out-Null
     Assert ([bool](Get-Command sh.exe -ErrorAction SilentlyContinue)) 'sh.exe is gone from PATH, git push needs it'
