@@ -3,7 +3,7 @@ id = "FND-05"
 title = "Checks on this PC, workflows by hand"
 milestone = "M0"
 size = "S"
-role = "secondary"
+role = "developer"
 review = "standard"
 gate = "none"
 depends = ["FND-02"]
@@ -19,7 +19,7 @@ requirements = ["R-Q-01"]
 
 ## Interfaces
 
-- `python tools/check.py [--base critical] [--all] [--fast]`: runs the list in `quality.md` for what changed since the base, prints one line per check and a summary, exit code 1 on failure.
+- `python tools/check.py [--base develop] [--all] [--fast]`: runs the list in `quality.md` for what changed since the base, prints one line per check and a summary, exit code 1 on failure.
 - `tools/ci/check_layers.py`: compares `cargo metadata` with the table in `plan/architecture.md`.
 - `tools/ci/changed_crates.py BASE`: the crates a diff touches plus everything that depends on them.
 - `.github/workflows/ci.yml`: only `workflow_dispatch`, with a choice `job` (`linux`, `macos`, `windows`). Each job runs `tools/check.py --all`.

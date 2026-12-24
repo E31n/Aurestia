@@ -12,8 +12,9 @@
 | 8 | Merging rules join or split the wrong songs | Bug reports after M2 | Manual split and merge that survives rescans (LIB-08, UIX-13) |
 | 9 | AAC files are not gapless in Symphonia | SPK-04 | Trim with `iTunSMPB`; without that tag a tiny gap remains and is documented |
 | 10 | Google Play rejects something | Review feedback | No downloaded executable code (widgets are interpreted data, plugins are remote services); F-Droid and GitHub are the main channels |
-| 11 | Two controllers finish work but only one can push | Conflicts on `critical` | Small merges, merge often, one pushing controller at a time |
+| 11 | Two coordinators finish work but only one can push | Conflicts on `develop` | Small merges, merge often, one pushing coordinator at a time |
 | 12 | No automatic CI: something breaks on Linux or macOS unnoticed | A hand-started run fails at a milestone | `tools/check.py` before every merge, including the browser target; run the other systems before each milestone |
+| 13 | Four agents and a UI build at once need more memory than this PC has (23 GB) | A build or an agent is killed | One target directory, so builds queue. Look at free memory before starting another agent |
 
 ## Open, to be settled by a task
 

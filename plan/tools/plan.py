@@ -3,7 +3,7 @@
   python plan/tools/plan.py ready [--lane AUD] [--all]        what can start now
   python plan/tools/plan.py show ID                           card facts and live status
   python plan/tools/plan.py claim ID --owner O --env E        lock a task through tri
-  python plan/tools/plan.py brief ID [-o FILE]                one self-contained brief for a worker
+  python plan/tools/plan.py brief ID [--review] [-o FILE]     one self-contained brief for the builder, or for a reviewer
   python plan/tools/plan.py verify ID                         did task/ID change only its own files?
   python plan/tools/plan.py done ID [--approved-by NAME]      release a merged task
   python plan/tools/plan.py drop ID --reason WHY              release without finishing
@@ -33,9 +33,9 @@ SHARED = {"Cargo.toml": {"FND-02"}, "Cargo.lock": {"FND-02"}, "crates/au-contrac
 SECTIONS = ["## Tests first", "## Build", "## Verify", "## Done when"]
 REQUIRED = {"id": str, "title": str, "milestone": str, "size": str, "role": str, "review": str, "gate": str,
             "depends": list, "resources": list, "requirements": list}
-CHOICES = {"milestone": MILESTONES, "size": ["S", "M", "L"], "role": ["primary", "secondary", "coordinator"],
+CHOICES = {"milestone": MILESTONES, "size": ["S", "M", "L"], "role": ["developer", "coordinator"],
            "review": ["standard", "deep"], "gate": ["none", "owner"]}
-BRANCH = "critical"
+BRANCH = "develop"
 
 
 class PlanError(Exception):
@@ -220,7 +220,7 @@ class Plan:
                 lines.append(f"| [{t.id}](tasks/{t.id}.md) | {t.title} | {t.size} | {', '.join(t.depends) or 'nothing'} | {marks} |")
         return "\n".join(lines) + "\n"
 
-    def brief(self, tid: str) -> str:
+    def brief(self, tid: str, review: bool = False) -> str:
         t = self.tasks[tid]
         read = re.search(r"\*\*Read:\*\*(.*)", t.body)
         docs, seen = [], set()
@@ -229,9 +229,11 @@ class Plan:
             if doc.suffix == ".md" and doc not in seen and doc.name != "COMMON.md":
                 seen.add(doc)
                 docs.append(doc)
-        head = (f"# Brief for {t.id}\n\nWork only in this worktree, on branch `task/{t.id}`. You may change only:\n\n"
-                + "\n".join(f"- `{r}`" for r in t.resources) + "\n\nEverything you need is below. Links point into the repository.\n")
-        parts = [head, t.body.strip(), (self.root / "COMMON.md").read_text(encoding="utf-8").strip()]
+        owned = "\n".join(f"- `{r}`" for r in t.resources) + "\n\nEverything you need is below. Links point into the repository.\n"
+        head = (f"# Review of {t.id}\n\nReview branch `task/{t.id}` against this card. Change nothing on it. The builder could change only:\n\n" if review else
+                f"# Brief for {t.id}\n\nWork only in this worktree, on branch `task/{t.id}`. You may change only:\n\n") + owned
+        rules = ["REVIEW.md", "COMMON.md"] if review else ["COMMON.md"]
+        parts = [head, t.body.strip(), *((self.root / r).read_text(encoding="utf-8").strip() for r in rules)]
         parts += [f"<!-- {d.relative_to(self.root.parent).as_posix()} -->\n" + d.read_text(encoding="utf-8").strip() for d in docs]
         return "\n\n---\n\n".join(parts) + "\n"
 
@@ -334,7 +336,7 @@ def run(args: argparse.Namespace, plan: Plan) -> int:
     if getattr(args, "id", None) and args.id not in plan.tasks:
         raise PlanError(f"unknown task {args.id}")
     if args.cmd == "brief":
-        text = plan.brief(args.id)
+        text = plan.brief(args.id, args.review)
         if args.output:
             out = Path(args.output)
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -419,6 +421,7 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
             p.add_argument("--env", required=True)
         if name == "brief":
             p.add_argument("-o", "--output")
+            p.add_argument("--review", action="store_true")
         if name == "done":
             p.add_argument("--approved-by")
         if name == "drop":

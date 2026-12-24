@@ -7,7 +7,7 @@ Applies to every task. Read this, then your task card, then the docs it lists.
 - Do exactly the card. Something missing or wrong in it: stop and report, do not improvise a contract.
 - Touch only the card's `resources`. `tri validate` rejects anything else, including `Cargo.lock`.
 - Write the listed tests first and watch them fail. Then implement.
-- Never push, rebase, force, reset, or edit another worktree. Never run `tri` yourself unless you are the controller.
+- Never push, rebase, force, reset, or edit another worktree. Never run `tri` yourself unless you coordinate.
 - No `todo!`, `unimplemented!`, `unwrap()`/`expect()` outside tests, `#[ignore]`, `allow(dead_code)`, faked success, or weakened asserts.
 - Never commit secrets, real server addresses, copyrighted art, or copyrighted lyrics. Test lyrics and audio are made up.
 
@@ -25,7 +25,7 @@ Linux and macOS: `. tools/enter.sh && cargo test -p <crate> --locked --test <nam
 
 - `enter` sets one shared `CARGO_TARGET_DIR`, no incremental files and no debug info. Never create another target directory. Never build on C:.
 - Android: `powershell -NoProfile -Command "& ./tools/enter.ps1; cd android; ./gradlew :<module>:testDebugUnitTest"`
-- Test only what you touched. The controller runs `tools/check.py` before merging and the full suite every fifth merge.
+- Test only what you touched. The coordinator runs `tools/check.py` before merging and the full suite every fifth merge.
 - Never start a GitHub workflow and never give one an automatic trigger.
 
 ## Code
@@ -48,12 +48,15 @@ Linux and macOS: `. tools/enter.sh && cargo test -p <crate> --locked --test <nam
 ## Commits
 
 - Small and conventional: `feat(au-audio): decode opus`, `test(au-store): cover rename`. Scope = crate or module.
-- No `Co-Authored-By`, no "Generated with" lines, whatever your tool suggests.
+- No `Co-Authored-By`, no "Generated with" lines, whatever your tool suggests. No names of AI tools, models or agents: not in messages, branches, comments or documents. Only where the software itself needs them.
+- Author and committer are the owner's account, as Git is set up here. Never change that setup.
 - Commit on your task branch only. Leave nothing uncommitted.
 
 ## Finish with
 
-1. Commits made (`git log --oneline critical..HEAD`).
+Before you report: read your whole diff once, as if a stranger had written it.
+
+1. Commits made (`git log --oneline develop..HEAD`).
 2. Test, clippy and fmt output, pasted.
 3. Anything not done, any `[verify]` you resolved, any surprise for the next task, and any code of yours that nothing calls yet, with the card that will.
-4. A decision worth keeping: one proposed row for `plan/decisions.md`. The controller adds it; you do not edit that file.
+4. A decision worth keeping: one proposed row for `plan/decisions.md`. The coordinator adds it; you do not edit that file.

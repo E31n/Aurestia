@@ -37,7 +37,7 @@ Measured by REL-04 on the owner's PC (Core Ultra 5 225H, Arc 130T, Windows 11), 
 
 There is no automatic CI (ADR-24): GitHub Actions minutes are limited.
 
-- `python tools/check.py` (FND-05) takes its place on this PC. It looks only at what changed: format, clippy, tests of changed crates and of those that depend on them, layer check, `plan.py check`, `cargo deny`, and a type check for the browser. The controller runs it before every merge.
+- `python tools/check.py` (FND-05) takes its place on this PC. It looks only at what changed: format, clippy, tests of changed crates and of those that depend on them, layer check, `plan.py check`, `cargo deny`, and a type check for the browser. The coordinator runs it before every merge.
 - Workflows on GitHub have only `workflow_dispatch`. Start one by hand when something cannot be tested here, and before each milestone.
 - No task may add a `push`, `pull_request` or `schedule` trigger.
 - A Windows minute costs 1.7 times, a macOS minute 10 times as much as a Linux one (GitHub's price list, 2026-12-24). The free plan covers about 2 000 Linux minutes a month for private repositories. Run one job, not all.

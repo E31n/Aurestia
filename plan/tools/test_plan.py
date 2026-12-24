@@ -19,7 +19,7 @@ def card(root: Path, tid: str, depends=(), resources=("a/",), milestone="M1", ga
     listing = lambda xs: "[" + ", ".join(f'"{x}"' for x in xs) + "]"
     (root / "tasks").mkdir(parents=True, exist_ok=True)
     (root / "tasks" / f"{tid}.md").write_text(
-        f'+++\nid = "{tid}"\ntitle = "T {tid}"\nmilestone = "{milestone}"\nsize = "S"\nrole = "primary"\nreview = "standard"\ngate = "{gate}"\n'
+        f'+++\nid = "{tid}"\ntitle = "T {tid}"\nmilestone = "{milestone}"\nsize = "S"\nrole = "developer"\nreview = "standard"\ngate = "{gate}"\n'
         f"depends = {listing(depends)}\nresources = {listing(resources)}\nrequirements = {listing(reqs)}\n+++\n" + BODY.format(id=tid), encoding="utf-8")
 
 

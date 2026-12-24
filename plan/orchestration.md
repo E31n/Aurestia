@@ -1,34 +1,63 @@
-# Running many agents with tri
+# Running the agents with tri
 
 tri hands out locks on file paths, stored on the `tri/state` branch of `origin`. `plan.py` knows the task graph. Together: any number of agents can ask "what can I do now?" and never collide.
 
-## The loop
+## The team
+
+- **Four agents with an equal say.** `.tri/agents.json` names them, with provider, model and effort. Nothing else in this repository does.
+- All four develop, fix, review and approve. Work is shared out by what an agent is good at and what it already has on its plate, so nobody only writes or only reviews.
+- One of them also **coordinates**: it claims, starts agents, merges, keeps the records and talks to the owner. It builds as well, and its opinion counts no more than the others'.
+- Never swap a model, lower an effort or speak for another agent. Changes to the file need the owner's yes.
+- An agent is missing or out of quota: tell the owner at once. The others go on with cards that are ready. Nothing is approved or merged until the missing one has reviewed it.
+- Reports, discussions and approvals of single agents stay in `.tri/.local/` on the coordinator's machine (git-ignored). They never go into commits, pull requests or documents.
+
+## From card to `develop`
+
+| Step | Every card | Also for `review = "deep"`, contracts, and what shapes several cards |
+|---|---|---|
+| 1. Think | The builder studies card, contracts and code | All four write their own analysis without seeing the others: problems, risks, a solution, its weak points, what must be checked |
+| 2. Discuss | | Share all four and challenge them. Tests, sources and measurements decide, not votes. No agreement: the owner gets both sides |
+| 3. Build | One agent, one worktree, tests first | |
+| 4. Review | All four alone, the builder too, as in [REVIEW](REVIEW.md) | |
+| 5. Settle | Check every finding in the code, whoever found it. Fix the cause, then all four look again | Until nobody has an open point |
+| 6. Merge | Four approvals of the same commit, and every check passes | The owner's yes when `gate = "owner"` |
 
 ```powershell
-python plan/tools/plan.py ready                                          # 1. what can start now
-python plan/tools/plan.py claim AUD-01 --owner <you> --env <machine>     # 2. lock it (runs tri claim)
-git worktree add ../au-wt/AUD-01 -b task/AUD-01 critical                 # 3. isolate it
-python plan/tools/plan.py brief AUD-01 -o ../au-wt/briefs/AUD-01.md      # 4. one self-contained brief
-#    … an agent does the work and commits on task/AUD-01 …
-python plan/tools/plan.py verify AUD-01                                  # 5. tri validate: only its own files changed?
-#    … review, run the card's tests, merge …
-python plan/tools/plan.py done AUD-01                                    # 6. release as merged; dependents open up
-git worktree remove ../au-wt/AUD-01
+python plan/tools/plan.py ready                                          # what can start now
+python plan/tools/plan.py claim AUD-01 --owner <you> --env <machine>     # lock it (runs tri claim)
+python plan/tools/plan.py brief AUD-01 -o <folder>/AUD-01.md             # everything the builder needs
+#    … an agent builds it on task/AUD-01, in a worktree of its own …
+python plan/tools/plan.py verify AUD-01                                  # tri validate: only its own files changed?
+python plan/tools/plan.py brief AUD-01 --review -o <folder>/AUD-01-review.md    # everything the four reviewers need
+#    … review, settle, four approvals …
+git merge --no-ff task/AUD-01 -m "merge(AUD-01): <title>"                # on develop
+python plan/tools/plan.py done AUD-01                                    # release as merged; dependents open up
 ```
 
-Step 6 unlocks every task that waited for this one. Run `ready` again and start the next batch.
+## Merging a card
 
-## Who does what
+1. `plan.py verify <ID>` passes.
+2. Run the card's **Verify** commands yourself, then `python tools/check.py` (from FND-05 on). Never trust pasted output.
+3. Search the added lines for the red flags listed in [COMMON](COMMON.md#rules).
+4. Every commit has the owner's name and address as author and committer, no trailers, and follows [COMMON](COMMON.md#commits).
+5. Four approvals of exactly this commit are noted in `.tri/.local/reviews/<ID>.md`.
+6. `gate = "owner"`: show the owner the result and wait for a yes. Then `done <ID> --approved-by <name>`.
+7. Merge into `develop`. If it moved since the branch started, run the card's tests again.
+8. `plan.py done <ID>`, remove the worktrees, delete the branch, `git worktree prune`, check `df -h`. Add proposed decisions and settled `[verify]` marks to the plan.
+9. Every fifth merge: the full test suite.
+10. Push `develop`, so other machines see it. Never force, never push task branches. Only the coordinator pushes.
 
-| Role | Does | Never |
-|---|---|---|
-| **Controller** (one per machine, a Claude session) | Claims, creates worktrees and briefs, starts workers, verifies, reviews, merges, releases | Writes feature code while workers run |
-| **Worker** (OMP, a T3 delegate, or a person) | One card in one worktree | Claims, merges, pushes, edits outside its card |
-| **Reviewer** (a fresh Claude agent, cards with `review = "deep"`) | Reads the diff against the card and contracts | Reviews its own work |
-| **Owner** | Approves cards with `gate = "owner"` | |
+## From `develop` to `critical`
 
-- Every controller claims through tri, so several machines can run at once.
-- The owner's PC runs **two workers at a time** (memory limit). Another machine adds its own.
+- `critical` is what the owner has accepted. Nothing goes in without their yes (ADR-25).
+- Offer a batch at each milestone, when a card with `gate = "owner"` is ready, and otherwise about every ten cards. Say what is in it, what a person can now do, what was checked and what is still open.
+- After the yes: `git switch critical`, `git merge --no-ff develop -m "merge: <what this batch brings>"`, push, back to `develop`.
+
+## Starting an agent
+
+- **T3 Code:** `delegate_task` with `isolation: "worktree"`, the brief as the task, and provider, model and options from `.tri/agents.json`. The new worktree starts from the coordinator's commit, so check out `develop` first. The agent's first command is `git switch -c task/<ID>`, a reviewer's is `git switch --detach task/<ID>`.
+- **A person or another tool:** `git worktree add ../au-wt/<ID> -b task/<ID> develop`, and the same brief.
+- Builds share one target directory and queue there by themselves. Before starting another agent, look at free memory: a build of the UI needs several GB.
 
 ## Why this plan parallelises
 
@@ -37,51 +66,22 @@ Step 6 unlocks every task that waited for this one. Run `ready` again and start 
 - **No hot files.** FND-02 creates every crate, module folder, dependency and `Cargo.lock` entry up front. ENG-04 and UIX-01 write a stub for every later module, so a feature fills its own folder and is already connected.
 - **How far it scales.** Simulated with S = 1, M = 2, L = 4 units of work: 2 workers are busy 100 % of the time, 4 workers 96 %, 6 workers 92 %, 8 workers 88 %. Beyond about 12 the longest chain decides (38 of 343 units), not the number of agents. The narrow spot is FND-02 to FND-04; meanwhile the experiments, the check command, the Android skeleton and the mockups can run.
 
-## tri facts, tested with 0.1.0 on 2026-12-24
+## tri facts, tested with 0.1.1 on 2026-12-24
 
-Rows marked **0.1.1** are fixed in that version (pull request 2 in `tri-orchestrator`, open on 2026-12-24, not installed yet). What the table says also works with 0.1.1, so keep to it until every machine has it.
+Every machine needs tri 0.1.1 or later (`tri --version`). With 0.1.0, features block their own tasks, only the last `--resources` counts, and a Git hook in a linked worktree can break the main checkout.
 
 | Behaviour | What to do |
 |---|---|
 | Two overlapping claims: exactly one wins (6 agents racing, 1 winner). Different paths all succeed | Nothing, this is the point |
-| **0.1.1** · A **feature** claim blocks its **own tasks** when their paths overlap (exit 5) | Claim features **without** `--resources` |
+| A feature and its own tasks may hold the same paths. Everyone else is kept out | Name the feature with `--feature` when claiming a task by hand |
 | `--depends-on` is stored but **not enforced** | Use `plan.py claim`; it refuses while a dependency is open |
 | A task released as merged can be claimed again | `plan.py claim` refuses finished tasks |
-| **0.1.1** · Only the **last** `--resources` flag counts | Pass all paths after one flag. tri's own `tri-feature` workflow repeats the flag, so it locks only the last path; do not use it with more than one |
-| **0.1.1** · SHA-256 repository on a machine without `init.defaultObjectFormat=sha256`: claims fail with a misleading "network error" (exit 7) | `plan.py` sets `GIT_DEFAULT_HASH=sha256`. For raw `tri` commands export it yourself |
 | Lock tokens are plain text on `tri/state` | Keep the repository private, or treat locks as advisory |
-| **0.1.1** · `tri update` and `tri init --update` rewrite `.github/workflows/tri-validate.yml`: automatic runs on `main, master` with `actions/checkout@v4`, which cannot fetch a SHA-256 repository. We want hand-started runs only | Restore our version with `git checkout -- .github/workflows/tri-validate.yml` |
-| **0.1.1** · Called from a Git hook in a linked worktree, tri changes the main repository: `core.bare` becomes true, and Git refuses to work there | Never call tri from a hook. Repair: `git config core.bare false` |
-| Tokens are shown once, at claim | `plan.py` saves them in `.tri/.local/claims/` (git-ignored) |
+| Tokens are shown once, at claim | `plan.py` saves them in `.tri/.local/claims/` |
+| `tri update` overwrites `.tri/workflow.ts` and `tri-validate.yml` | Do not edit them by hand |
+| `tri configure --from-json` keeps the revision number of the file | Raise `revision` in the file yourself |
 
 Exit codes: 0 ok · 3 configuration · 4 wrong files changed · 5 already taken · 6 wrong token · 7 remote unreachable. Never treat 7 as success.
-
-## Starting a worker
-
-**OMP** (the owner's default worker). Write the brief first, launch in a separate call:
-
-```bash
-omp -p --model opencode-go/deepseek-v4.1-flash --auto-approve --session-dir D:/Files/Projects/Aurestia/.omp/sessions/AUD-01 \
-  --cwd D:/Files/Projects/au-wt/AUD-01 --max-time 90m @D:/Files/Projects/au-wt/briefs/AUD-01.md "Implement AUD-01" \
-  < /dev/null > E:/Files/Projects/AutoCortex/.superpowers/sdd/logs/aurestia-AUD-01-A.log 2>&1
-```
-
-Run it in the background, always with `< /dev/null`. Check after about a minute that the log says "Working...". Add a row to [OMP_SESSIONS](OMP_SESSIONS.md) at launch and update it at the end. Resume with `--continue` and the same `--session-dir`.
-
-**T3 Code.** `delegate_task` with `isolation: "worktree"`, base `critical`, the brief as the task, and the provider and model mapped to the card's `role` in `.tri/agents.json`. Set T3's "Worktree location" to `D:/Files/Projects/au-wt`: the default is on C:, which is full.
-
-## Finishing a task
-
-1. `plan.py verify <ID>` passes.
-2. Run the card's **Verify** commands yourself, then `python tools/check.py` (from FND-05 on). Never trust pasted output.
-3. Search the added lines for the red flags listed in [COMMON](COMMON.md#rules).
-4. Read the public API, migrations and the tests. `review = "deep"`: start a fresh reviewer (Claude, effort xhigh) with the card, the contracts and the diff.
-5. Problems go back to the same worker as a short list. Small ones you fix yourself on the task branch.
-6. `gate = "owner"`: show the owner the result and wait for a yes. Then `done <ID> --approved-by <name>`.
-7. In the main checkout: `git merge --no-ff task/<ID> -m "merge(<ID>): <title>"`. If `critical` moved since the branch started, run the card's tests again after merging.
-8. `plan.py done <ID>`, remove the worktree, delete the branch, check `df -h`. Add the worker's proposed decisions and resolved `[verify]` marks to the plan.
-9. Every fifth merge: full test suite.
-10. Push: `git push origin critical`. The owner allowed this for every merge (ADR-23), so other machines see the new code. Never force, never push task branches. Workers never push.
 
 ## Special tasks
 
@@ -95,20 +95,20 @@ tri claim --kind task --id CCR-1 --owner <you> --env <machine> --resources crate
 
 ### Adding a dependency
 
-`DEP-<n>`: claim `Cargo.toml`, `Cargo.lock` and the crate's `Cargo.toml`, add it, run `cargo deny check`, merge within minutes, release. Workers never add dependencies inside a feature task.
+`DEP-<n>`: claim `Cargo.toml`, `Cargo.lock` and the crate's `Cargo.toml`, add it, run `cargo deny check`, merge within minutes, release. Builders never add dependencies inside a card.
 
 ### Stuck or abandoned work
 
-- Worker died: resume its session. Not resumable: `plan.py drop <ID> --reason "<why>"`, keep the branch, claim again later.
+- An agent died: resume its session. Not resumable: `plan.py drop <ID> --reason "<why>"`, keep the branch, claim again later.
 - Someone else holds the lock and is gone: only the owner decides. `tri transfer … --approved-by <owner>`. Never edit `tri/state` by hand.
 
 ### After FND-02
 
-`commands` in `.tri/config.json` holds only the plan check, because there is no workspace yet. When FND-02 is merged, the controller sets build and lint there (the file is protected, so no worker can). Tests stay per card.
+`commands` in `.tri/config.json` holds only the plan check, because there is no workspace yet. When FND-02 is merged, the coordinator sets build and lint there (the file is protected, so no builder can). Tests stay per card.
 
 ## Leading a lane
 
-One controller can own a whole feature and hand out its cards. The claim has no paths:
+The coordinator of another machine can take a whole lane and hand out its cards:
 
 ```powershell
 tri claim --kind feature --id F-AUD --owner <you> --env <machine>
