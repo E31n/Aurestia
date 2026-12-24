@@ -46,7 +46,7 @@ requirements = ["R-HOM-11"]
 
 ## Build
 
-- Decode at most 8 frames ahead, in the background, at least one, and only one while the clip stands still. All clips share one budget of 64 MiB. Give each texture back as soon as its frame is over.
+- Scale each frame to the size it is drawn, then keep it. Decode at most 8 frames ahead, in the background, and none while the clip stands still. All clips share one budget of 64 MiB; when it is short, they look less far ahead. Give each texture back as soon as its frame is over.
 - Sound and actions run in the core, so permissions of imported lobbies are checked in one place.
 
 ## Verify

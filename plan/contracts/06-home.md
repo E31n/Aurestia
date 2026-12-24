@@ -113,7 +113,7 @@ Hero and scene can move and answer, like the living skins people know from games
 
 - **Trigger.** `Tap`, `Double`, `Hold` and `Hover` may belong to a `spot`; where spots overlap, the smallest one answers. `Open`, `Song` and `Like` happen by themselves. `Playing` and `Paused` last: their clip loops as long as that is true, for example a sleeping picture while nothing plays. Only what the user does on purpose, `Tap`, `Double` and `Hold`, can run an `action`: "next song" on `Song` would never end.
 - **What happens.** Everything that is set, at the same time: a `clip` plays once and the loop goes on, a `gesture` moves the picture, `say` shows a line of text, `sound` plays a short sound over the music, `action` runs any app feature. The screen sends the last two as `HomeIntent::Sound` and `Act`, so nothing depends on places in a list.
-- A new touch replaces the clip that is playing. An action never waits for a clip that is still loading. Clips are decoded when they are needed, and all moving pictures of the lobby together keep at most 64 MiB of decoded frames.
+- A new touch replaces the clip that is playing. An action never waits for a clip that is still loading. Clips are decoded when they are needed and kept at the size they are drawn. All moving pictures of the lobby together keep at most 64 MiB of decoded frames.
 - With reduced motion the first frame stands still. Text, sound and action work all the same.
 - `au_home::react` decides which reaction fires, for the desktop and for Android.
 - Live2D and Spine files cannot be supported: their runtimes are closed or do not fit GPL-3.0.
@@ -125,8 +125,8 @@ A skin is a folder: `skin.json` plus fonts and textures. No code.
 ```rust
 pub struct Skin { pub id: String, pub name: String, pub author: String, pub license: String, pub base: SkinBase, pub looks: BTreeMap<Variant, TileLook>, pub fonts: SkinFonts, pub icon: IconStyle, pub bar: AccentBar,
                   pub badge: BadgeStyle, pub gauge: GaugeStyle, pub motion: SkinMotion, pub emblems: BTreeMap<String /* widget id */, Emblem>, pub ornaments: BTreeMap<Variant, Vec<Ornament>>, pub sfx: BTreeMap<String, String> }
-pub struct Emblem { pub layers: Vec<Layer> }     // on a square of 100 × 100, the first one at the back, at most 12
-pub struct Layer { pub path: String /* SVG path data */, pub color: String, pub line: Option<f32> /* width of a line. None: filled */, pub dash: Vec<f32>, pub opacity: f32, pub motion: LayerMotion, pub beats: f32 /* length of one round */, pub by: f32 /* how far: degrees, or parts of 100 */, pub pivot: Point }
+pub struct Emblem { pub layers: Vec<Layer> }     // on a square of 100 × 100, the first one at the back, at most 16
+pub struct Layer { pub path: String /* SVG path data */, pub color: String, pub line: Option<f32> /* width of a line. None: filled */, pub dash: Vec<f32>, pub opacity: f32, pub motion: LayerMotion, pub beats: f32 /* length of one round */, pub by: f32 /* how far: degrees, or parts of 100. Below 0 the other way round */, pub pivot: Point }
 pub enum LayerMotion { Still, Spin, Swing, SlideX, SlideY, Blink, Kick /* grows with the bass */ }
 pub struct Ornament { pub layers: Vec<Layer>, pub at: Pin /* Stretch: repeated along the whole edge */, pub offset: Point, pub size: Size, pub outside: bool /* may leave the tile */ }     // at most 8 per variant, with 24 layers together
 pub enum SkinBase { Light, Dark }
@@ -159,7 +159,7 @@ pub enum EditOp { MoveTiles { layout: LayoutKind, tiles: Vec<TileMove> }, AddTil
 pub struct TileMove { pub id: String, pub rect: Rect }
 pub enum EditError { NoSuchTile, DuplicateId, TooManyTiles, Invalid(String) }
 pub struct PresetSummary { pub id: PresetId, pub name: String, pub builtin: bool, pub active: bool, pub skin: String }
-pub struct PackReview { pub id: String, pub name: String, pub author: String, pub license: String, pub art_hosts: Vec<String>, pub widgets: Vec<WidgetReview>, pub actions: Vec<Action> /* what its tiles and pictures do when touched */, pub wants: Vec<Permission> /* for those */, pub has_skin: bool, pub warnings: Vec<String> }
+pub struct PackReview { pub id: String, pub name: String, pub author: String, pub license: String, pub art_hosts: Vec<String> /* of pictures, clips and sounds */, pub widgets: Vec<WidgetReview>, pub actions: Vec<Action> /* what its tiles and pictures do when touched */, pub wants: Vec<Permission> /* for those */, pub has_skin: bool, pub warnings: Vec<String> }
 ```
 
 - `apply(&HomeDoc, &EditOp) -> Result<HomeDoc, EditError>` is pure. Undo keeps 100 documents. A drag is one undo step.
@@ -170,5 +170,5 @@ pub struct PackReview { pub id: String, pub name: String, pub author: String, pu
 - Zip: `pack.json` (`schema`, `name`, `author`, `license`, `home`), optional `skin/`, `widgets/<id>/`, `preview.webp`. It contains every own or installed widget the lobby uses.
 - Import never writes outside its own folder: reject absolute paths, `..`, symlinks, more than 500 files, more than 64 MiB unpacked.
 - Import shows a review first (`PackReview`): what it contains, which hosts its art links use, which permissions its widgets want, and what its tiles and pictures do when touched. Nothing is fetched or run before the user confirms.
-- **Actions from a pack are not the user's own.** Import writes the confirmed permissions into `grants` of every action in the document: tiles, reactions and settings of kind `action`, whatever stood there before. Such an action may do only that, and nothing at all when nothing was confirmed. An action set in the app has no `grants` and may do everything. Export leaves `grants` out.
+- **Actions from a pack are not the user's own.** What is confirmed holds for the pack's widgets, each as far as it asks for it, and for its actions. Import writes it into `grants` of every action in the document: tiles, reactions and settings of kind `action`, whatever stood there before. Such an action may do only that, and nothing at all when nothing was confirmed. Links to hosts that were not allowed do not come along: a picture shows its fallback, a sound is gone. An action set in the app has no `grants` and may do everything. Export leaves `grants` out.
 - Export refuses to embed cached copies of linked art. It keeps the link.

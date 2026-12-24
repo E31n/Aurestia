@@ -30,7 +30,7 @@ requirements = ["R-HOM-01", "R-HOM-02", "R-HOM-07"]
 - `portrait_and_landscape_switch_layouts`, also on foldables and tablets.
 - `never_blank` for every `ArtState`.
 - `living_art_answers`: a GIF loops and reacts by the rules of `au_home::react`; spots hit after scaling and flipping.
-- `units_inside_a_tile` are at least 8 dp, press areas at least 48 dp.
+- `units_inside_a_tile` are at least 8 dp, press areas 48 dp where there is room, never over a neighbour.
 - `talkback_reads_tiles_in_order`.
 
 ## Build

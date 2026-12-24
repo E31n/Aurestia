@@ -39,6 +39,7 @@ requirements = ["R-HOM-04", "R-HOM-05", "R-HOM-06", "R-HOM-08"]
 
 ## Build
 
+- A `Skin` sound is a name in `Skin.sfx`: look it up in the skin that is in use, then load it like a file.
 - The active document and the frames of built-in widgets are ready before the first slice, so the lobby is right from the first frame.
 
 ## Verify

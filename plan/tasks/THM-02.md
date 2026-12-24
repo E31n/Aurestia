@@ -34,7 +34,7 @@ requirements = ["R-HOM-02", "R-HOM-12"]
 - `unreadable_skin_is_refused`: ink on fill under 4.5:1.
 - `accent_follows_cover_and_stays_readable` for 500 random accents.
 - `missing_font_uses_ui_face`.
-- `emblem_and_ornament_limits`: 12 layers per emblem, 8 ornaments with 24 layers per variant, path data up to 4 KB with only path commands, `beats` 0.25 to 64, up to 8 dashes above 0; what is over or broken is named and left out.
+- `emblem_and_ornament_limits`: 16 layers per emblem, 8 ornaments with 24 layers per variant, path data up to 4 KB with only path commands, `beats` 0.25 to 64, up to 8 dashes above 0; what is over or broken is named and left out.
 - `skin_emblem_beats_the_widgets_own`, and both take the skin's colours.
 - `nothing_outside_the_folder`: `../` and absolute paths fail.
 
