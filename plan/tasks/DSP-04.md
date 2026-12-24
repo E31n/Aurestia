@@ -27,7 +27,7 @@ requirements = ["R-DSP-05", "R-PRA-01"]
 - `semitones_are_exact` within 3 cents from -12 to +12.
 - `one_and_zero_are_bit_identical`.
 - `position_follows_the_song`: after 60 s at 0.75×, the position is 45 s ± 20 ms, and lyrics stay in sync.
-- `gapless_still_holds` at 1.25×.
+- `gapless_still_holds` at 1.25×. `the_last_note_is_heard`: `finish` gives out what is left.
 - `changing_speed_does_not_click`.
 
 ## Build

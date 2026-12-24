@@ -40,7 +40,7 @@ With `FakeAudio`, `FakeProvider`, `FakeRuntime`:
 - `speed_change_keeps_the_time`: the slice with a new speed also has a new position and moment, so the shown time does not jump.
 - `seek_is_acknowledged`: the slice names the newest `SeekTo` it contains, also when several waiting ones became one.
 - `gone_entry_changes_nothing`: moving or removing an ordinal that has left the queue gives a notice. `next_song_keeps_the_revision`.
-- `heard_time_is_song_time`: at half speed, 60 s of listening are 30 s heard.
+- `heard_time_is_song_time`: at half speed, 60 s of listening are 30 s heard. Skipped silence, seeks and pauses do not count, and the last quarter second before `Advanced` does.
 - `song_nobody_has_is_skipped`: a track without versions gives a notice, not a panic.
 - `every_play_ends_once`: `PlayEnded` carries the time really heard. Repeating a song is a new play, seeking back is not.
 - `sorted_list_plays_from_the_clicked_song`: `List` with `Start::Song` plays the whole list in that order, also when a scan added songs meanwhile.
@@ -50,6 +50,7 @@ With `FakeAudio`, `FakeProvider`, `FakeRuntime`:
 ## Build
 
 - A state machine with explicit states; every transition logged at debug level.
+- `heard_ms` adds up, from one `Position` to the next, how far the song went, but never more than the time that passed times the speed. No new event is needed for it.
 - Position in the slice at most 4 times a second. Seeking updates it at once, before the backend confirms.
 - Which intents belong here, and which stubs to ask (`policy::choose`, `handlers::downloads::local`, `handlers::automix::plan`, `handlers::discovery`), is in the table "Inside `au-engine`".
 - Not here: persistence (ENG-06), quality choice (ENG-09), several queues (ENG-02), timers and loops (ENG-14).

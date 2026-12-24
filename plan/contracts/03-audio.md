@@ -40,7 +40,7 @@ pub trait PcmTap: MaybeSend + MaybeSync { fn latest(&self, out: &mut [f32]) -> T
 pub struct TapInfo { pub sample_rate_hz: u32, pub written: usize, pub playing: bool }
 ```
 
-- Backend methods never block and never fail; failures arrive as events. A `sound` that cannot be played is silence. It never touches the music, its position or the visualisers.
+- Backend methods never block and never fail; failures arrive as events. The path of a `sound` is one of [`Files`](01-core.md#platform). One that cannot be played is silence. It never touches the music, its position or the visualisers.
 - The engine ignores a `Position` whose `seq` is older than its last seek, so the time never jumps back.
 - `Failed` with the token of the preloaded song means: it will not follow. The engine resolves it again or takes another version while the current one plays on. It changes nothing about the playing song and is none of the three failures that stop playback.
 - A stream that fails after its `expires_at` is resolved anew and loaded at the same position. That is no failure either. The backend itself never asks for a new address.
@@ -81,14 +81,15 @@ pub struct Block<'a> { pub samples: &'a mut [f32], pub channels: usize, pub samp
 pub trait Node: Send { fn configure(&mut self, dsp: &DspSettings, sample_rate: u32, channels: usize); fn process(&mut self, block: Block<'_>); fn reset(&mut self); }
 pub trait LengthNode: Send {                    // skipping silence, and speed with pitch: the two steps that change the length
     fn configure(&mut self, dsp: &DspSettings, sample_rate: u32, channels: usize);
-    fn process(&mut self, input: &[f32], output: &mut [f32]) -> Moved;
+    fn process(&mut self, input: &[f32], output: &mut [f32]) -> Moved;     // one straight piece of the song: it either passes frames on or skips some (made = 0), never both
+    fn finish(&mut self, output: &mut [f32]) -> usize;     // nothing follows: hands out what is still inside, until it says 0
     fn delay_frames(&self) -> usize;            // positions are corrected by this
     fn reset(&mut self);
 }
 pub struct Moved { pub used: usize, pub made: usize }      // frames read from `input`, frames written to `output`
 ```
 
-- Position is counted in frames of the song: what the first `LengthNode` has used, minus what still waits behind it, in song time. So it stays right at any speed, and jumps over silence that was skipped.
+- Position is counted in frames of the song: what the first `LengthNode` has used, minus what still waits behind it, in song time. So it stays right at any speed, and jumps over silence that was skipped. Because a call never mixes passing and skipping, every frame that is heard has one place in the song.
 - A new speed or pitch keeps what a node holds in its delay line, also across the join of two songs.
 
 - `process` runs on the audio thread: no allocation, no lock, no logging, no panic.
