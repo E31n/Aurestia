@@ -247,7 +247,10 @@ fn build_engine(rt: Arc<FakeRuntime>, db: Db, shelf: Arc<Shelf>, audio: Arc<Fake
             ..base.clone()
         })
         .collect();
-    engine.cx(Part::Playback).providers.put(Arc::new(FakeProvider::with(rows)));
+    engine
+        .cx(Part::Playback)
+        .providers
+        .put(Arc::new(FakeProvider::with(rows)));
     engine
 }
 
@@ -343,7 +346,9 @@ impl World {
     }
 
     fn restart(self) -> Self {
-        let World { rt, db, shelf, engine, .. } = self;
+        let World {
+            rt, db, shelf, engine, ..
+        } = self;
         rt.block_on(engine.shutdown());
         drop(engine);
         let audio = FakeAudio::new(rt.clone());
@@ -358,7 +363,9 @@ impl World {
     }
 
     fn crash(self) -> Self {
-        let World { rt, db, shelf, engine, .. } = self;
+        let World {
+            rt, db, shelf, engine, ..
+        } = self;
         drop(engine);
         let audio = FakeAudio::new(rt.clone());
         let engine = build_engine(rt.clone(), db.clone(), shelf.clone(), audio.clone());
@@ -429,7 +436,10 @@ fn restores_queue_position_and_modes() {
     assert_eq!(new_queue.repeat, RepeatMode::All);
     assert_eq!(new_queue.place, old_queue.place);
     let current = |queue: &QueueSlice| {
-        queue.current.as_ref().map(|item| (item.ordinal, item.track, item.duration_ms))
+        queue
+            .current
+            .as_ref()
+            .map(|item| (item.ordinal, item.track, item.duration_ms))
     };
     assert_eq!(current(&new_queue), current(&old_queue));
     let next = |queue: &QueueSlice| {
@@ -591,7 +601,10 @@ fn delayed_library_waits_before_the_first_screen() {
     shelf.needs(750);
     let world = World::from_parts(rt, db, shelf);
     world.rest();
-    assert!(at_once(world.engine.ready()).is_none(), "the first screen waits for the library");
+    assert!(
+        at_once(world.engine.ready()).is_none(),
+        "the first screen waits for the library"
+    );
     assert_eq!(world.stored().base.len(), 2, "the saved queue is not written over");
 
     world.rt.advance_ms(750);

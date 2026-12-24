@@ -252,8 +252,10 @@ async fn keep(cx: EngineCx, db: Db, seed: u64, applied: bool, hold: Hold) {
             }
             () = tick_at(&cx, next_tick) => {
                 let now = cx.rt.mono_ms();
-                let q = queue.borrow_and_update().clone();
-                let play = playback.borrow_and_update().clone();
+                // A change can arrive between select! polling the watchers and this
+                // tick. Leave it unread so the next iteration still saves order and DSP.
+                let q = queue.borrow().clone();
+                let play = playback.borrow().clone();
                 if let Some(item) = q.current.as_ref() {
                     save_place(&db, q.active, item.ordinal, play.position_at(now), &mut keeping).await;
                 }
@@ -262,7 +264,6 @@ async fn keep(cx: EngineCx, db: Db, seed: u64, applied: bool, hold: Hold) {
                 } else {
                     None
                 };
-                last_play = play;
             }
         }
     }
@@ -276,11 +277,8 @@ async fn tick_at(cx: &EngineCx, at: Option<u64>) {
 }
 
 async fn save_dsp(db: &Db, dsp: &DspSettings) -> Result<(), CoreError> {
-    let value =
-        serde_json::to_value(dsp).map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
-    SettingsRepo::new(db.clone())
-        .set(SettingKey::PlaybackDsp, value)
-        .await
+    let value = serde_json::to_value(dsp).map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
+    SettingsRepo::new(db.clone()).set(SettingKey::PlaybackDsp, value).await
 }
 
 async fn save_place(db: &Db, queue: QueueId, ordinal: u32, position_ms: u32, keeping: &mut Keeping) {
@@ -289,6 +287,7 @@ async fn save_place(db: &Db, queue: QueueId, ordinal: u32, position_ms: u32, kee
         .await
     {
         warn_save("position", &error);
+        return;
     }
     keeping.current = Some(ordinal);
 }
@@ -305,7 +304,10 @@ async fn save_whole(cx: &EngineCx, db: &Db, seed: u64) -> Option<Saved> {
         seed,
         speed: saved.dsp.speed,
     };
-    match QueueRepo::new(db.clone()).save_items(saved.queue, items, cx.rt.unix_ms()).await {
+    match QueueRepo::new(db.clone())
+        .save_items(saved.queue, items, cx.rt.unix_ms())
+        .await
+    {
         Ok(()) => Some(saved),
         Err(error) => {
             warn_save("queue", &error);
@@ -316,32 +318,18 @@ async fn save_whole(cx: &EngineCx, db: &Db, seed: u64) -> Option<Saved> {
 
 /// The player has stopped already: its last position is there to write.
 async fn finish(cx: &EngineCx, db: &Db, keeping: &Keeping) {
-    let saved = playback::saved(cx);
     let queue = cx.slices.queue.get();
     let whole = queue.revision != keeping.revision
         || queue.shuffle != keeping.shuffle
         || queue.repeat != keeping.repeat
         || queue.active != keeping.queue;
-    let mut wrote = false;
-    if whole {
-        let items = QueueItems {
-            base: saved.entries.iter().map(queue_slot).collect(),
-            play: saved.play_order.clone(),
-            current: saved.current,
-            position_ms: saved.position_ms,
-            shuffle: saved.shuffle,
-            repeat: saved.repeat,
-            seed: keeping.seed,
-            speed: saved.dsp.speed,
-        };
-        match QueueRepo::new(db.clone())
-            .save_items(saved.queue, items, cx.rt.unix_ms())
-            .await
-        {
-            Ok(()) => wrote = true,
-            Err(error) => warn_save("queue", &error),
-        }
-    }
+    let written = if whole {
+        save_whole(cx, db, keeping.seed).await
+    } else {
+        None
+    };
+    let wrote = written.is_some();
+    let saved = written.unwrap_or_else(|| playback::saved(cx));
     if !wrote && let Some(ordinal) = saved.current {
         match QueueRepo::new(db.clone())
             .save_position(saved.queue, ordinal, saved.position_ms)
@@ -351,7 +339,9 @@ async fn finish(cx: &EngineCx, db: &Db, keeping: &Keeping) {
             Err(error) => warn_save("position", &error),
         }
     }
-    if saved.dsp != keeping.dsp && let Err(error) = save_dsp(db, &saved.dsp).await {
+    if saved.dsp != keeping.dsp
+        && let Err(error) = save_dsp(db, &saved.dsp).await
+    {
         warn_save("sound", &error);
     }
 }
