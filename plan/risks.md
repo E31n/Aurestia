@@ -6,7 +6,7 @@
 | 2 | GPUI on the web is too big, too slow, or awkward on phones | SPK-02 misses its targets | Owner decides: ship desktop first and web later, or a small Svelte web client |
 | 3 | Disk space on the owner's PC | Builds fail with "no space" | D has 38 GB since the clean-up of 2026-12-24. One shared target directory there, `cargo sweep` after merges |
 | 4 | GPUI is before 1.0 and changes often | An upgrade breaks the UI | `gpui-kit` is pinned exactly; upgrades are their own `DEP-` task |
-| 5 | Widget scripts can exhaust memory (Boa has no heap limit) | SPK-03 memory bomb test | QuickJS on native targets, or a separate process |
+| 5 | Widget scripts can exhaust memory or never end | WGT-02 fuzz run | Each script lives in a WebAssembly instance of its own with 16 MiB, fuel and a clock (ADR-37). If Android cannot run that: one isolated service for all scripts |
 | 6 | Game art in presets draws a takedown request after the public release | A letter or a store rejection | Presets hold links only. Swapping them for original art is a one-file change (`assets/presets/`) |
 | 7 | Wiki and Zerochan change or block access | Art stops loading | Cached copies stay, fallback art shows, users paste another link |
 | 8 | Merging rules join or split the wrong songs | Bug reports after M2 | Manual split and merge that survives rescans (LIB-08, UIX-13) |
@@ -20,9 +20,7 @@
 
 | Question | Settled by |
 |---|---|
-| Which Opus decoder: `opus-pure` or `opus-decoder` | SPK-04 |
-| Which time-stretcher: `timestretch` or `signalsmith-stretch` | SPK-04 |
-| Script engine: Boa or QuickJS | SPK-03 |
+| Does Wasmtime run the precompiled script guest on a real Android phone | WGT-02 |
 | Web audio backend and thread model | SPK-02 |
 | Whether Android can run the Rust audio engine | SPK-05 |
 | Does GPUI expose accessibility and text input properly in browsers | SPK-02 |

@@ -7,7 +7,12 @@ role = "developer"
 review = "deep"
 gate = "none"
 depends = ["WGT-06", "SPK-03"]
-resources = ["crates/au-widgets/src/runtime/", "crates/au-widgets/tests/runtime.rs", "crates/au-widgets/tests/limits.rs"]
+resources = [
+  "crates/au-widgets/src/runtime/",
+  "crates/au-widgets/tests/runtime.rs",
+  "crates/au-widgets/tests/limits.rs",
+  "crates/au-widget-guest/src/",
+]
 requirements = ["R-HOM-06"]
 +++
 
@@ -34,7 +39,9 @@ The returned tree goes through `frame::finish` of WGT-06, like that of a block w
 
 ## Build
 
-- Engine and enforcement as decided in `plan/spikes/SPK-03.md`. One instance per widget on a worker thread.
+- Engine and enforcement as decided in `plan/spikes/SPK-03.md` (ADR-37), section "For WGT-02". One instance per widget on a worker thread.
+- `crates/au-widget-guest` is the module with QuickJS. `au-widgets/build.rs` compiles it for `wasm32-unknown-unknown` and precompiles it for the target. The app itself gets no compiler, only `wasmtime` with `runtime` and `std`. The coordinator adds the empty guest crate, the dependencies and this part of `build.rs` before the card starts, from `spikes/SPK-03`.
+- Only bytes from our own build are ever given to `Module::deserialize`.
 - Values cross the border as JSON-like data only. No host object is ever visible to a script. `ctx` is frozen.
 
 ## Verify

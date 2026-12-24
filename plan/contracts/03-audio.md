@@ -98,6 +98,6 @@ pub struct Moved { pub used: usize, pub made: usize }      // frames read from `
 
 ## Verified library facts (2026-12-24)
 
-- Symphonia 0.6.1 has **no Opus decoder** and **no gapless support for AAC/MP4**. Opus comes from a pure-Rust decoder wrapped as a Symphonia decoder; AAC trims come from the `iTunSMPB` tag. SPK-04 picks the crate.
+- Symphonia 0.6.1 has **no Opus decoder** and **no gapless support for AAC/MP4**. Opus comes from `opus-pure`, wrapped as a Symphonia decoder; AAC trims come from the `iTunSMPB` tag. An exact seek in Opus begins 400 ms earlier. The calls that work: [SPK-04](../spikes/SPK-04.md).
 - `symphonia-adapter-fdk-aac` links Fraunhofer FDK AAC, whose licence is not GPL-compatible. Never add it. HE-AAC is `Unsupported` locally and is requested transcoded from servers.
 - cpal 0.18 on the web has two backends: Web Audio (stable Rust, main thread) and `audioworklet` (nightly, needs atomics and cross-origin isolation). SPK-02 picks one.
