@@ -9,6 +9,7 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::rt::BoxFut;
 use tokio::sync::watch;
 
+use super::output::Output;
 use crate::bytes::{Arrived, ByteOpener, Opened};
 use crate::decode::{ByteSource, Decoder, is_not_yet};
 use crate::pipeline::Source;
@@ -24,6 +25,7 @@ pub(super) struct Song {
     progress: Option<Arrived>,
     buffered_at: Option<u64>,
     stored: bool,
+    prepared: bool,
 }
 
 impl Song {
@@ -40,6 +42,7 @@ impl Song {
             progress: None,
             buffered_at: None,
             stored: false,
+            prepared: false,
         }
     }
 
@@ -93,7 +96,36 @@ impl Song {
         Ok(())
     }
 
-    pub fn can_resume(&self) -> Result<(), CoreError> {
+    pub fn prepare_next(&mut self, rate: u32) {
+        if !self.prepared {
+            self.reset_next(rate);
+        }
+    }
+
+    pub fn reset_next(&mut self, rate: u32) {
+        if let Some(source) = &mut self.source {
+            source.reset(0, rate, self.item.trim, None);
+            self.prepared = true;
+        }
+    }
+
+    pub fn fill(&mut self, output: &Output, seconds: usize) -> Result<(), CoreError> {
+        let Some(source) = &mut self.source else { return Ok(()) };
+        if !source.end && !source.blocked {
+            let token = self.item.token;
+            let rate = output.info.sample_rate_hz as usize;
+            let buffered = output.pipeline().buffered(token);
+            let want = (seconds * rate).saturating_sub(buffered);
+            if want > 0 {
+                // Bounded turns let a new command interrupt a long preload.
+                let batch = source.read(want.min((rate / 2).max(1)))?;
+                output.pipeline().feed(token, batch);
+            }
+        }
+        self.can_resume()
+    }
+
+    fn can_resume(&self) -> Result<(), CoreError> {
         if self.arrived.is_none() && self.source.as_ref().is_some_and(|source| source.blocked) {
             return Err(incomplete());
         }
