@@ -258,7 +258,7 @@ impl EngineApi for ScreenSide {
 
     fn query(&self, query: Query) -> BoxFut<'static, Answer> {
         let id = self.next_query.fetch_add(1, Ordering::Relaxed);
-        let (sender, answered) = oneshot::channel();
+        let (sender, answered) = oneshot::channel::<Answer>();
         {
             let mut queries = lock(&self.queries);
             queries.insert(id, sender);
