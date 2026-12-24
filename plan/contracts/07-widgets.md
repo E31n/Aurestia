@@ -69,6 +69,8 @@ Items have `id`, `title`, `name`, `artist`, `album`, `cover`, `count`, `duration
 
 - `{path}` anywhere in a string. A string that is only `{path}` keeps its type, so `"limit": "{config.rows}"` is a number and `"in": "{songs}"` a list.
 - `{path|filter}` formats: `time`, `hours`, `number`, `percent`, `clock`, `date`, `ago`, `upper`, `round`, `or:<text>`, `plural:<one>,<many>`. Several filters run from left to right.
+- `time` takes seconds (`2:41`), `hours` minutes (`2 h 30 min`), `percent` 0 to 1, and `clock`, `date` and `ago` milliseconds since 1970, shown as the clock on the wall has it. So `playing.position`, `duration` and `left` are in seconds. Text that is no number passes through as it is. `{{` and `}}` give braces.
+- A missing value is not equal to a number, `true` or `false`, and counts as empty text beside a text. A list shows at most 200 entries.
 - A missing value is empty text. Nothing in a widget can make a tile fail.
 - `"if"` hides a block: `"playing.active"`, `"!lyrics.line"`, `"queue.left > 0"`, `"item.track == playing.track"`. One comparison (`==`, `!=`, `>`, `>=`, `<`, `<=`) of a path with a path, a number, `true`, `false` or a `'text'`.
 - `each` repeats `show` for every entry of a list, with `item` and `index`; `empty` is shown when there is none.
