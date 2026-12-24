@@ -1,6 +1,6 @@
 //! Which song an item belongs to. The rules and the SQL follow `plan/tools/songs.py`.
 
-use rusqlite::{OptionalExtension, Transaction, named_params};
+use rusqlite::{OptionalExtension, Transaction, named_params, params};
 
 use super::unite::unite;
 
@@ -98,7 +98,7 @@ pub(super) fn choose(
     } = input;
     let pin: Option<String> = tx
         .prepare_cached("SELECT pin FROM track_pins WHERE source_id = ?1 AND item = ?2")?
-        .query_row([source_id, item], |row| row.get(0))
+        .query_row(params![source_id, item], |row| row.get(0))
         .optional()?;
     if let Some(pin) = pin.filter(|pin| !pin.is_empty()) {
         let track: Option<i64> = tx
