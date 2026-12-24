@@ -71,7 +71,11 @@ fn hsv(hue: f32, saturation: f32, value: f32) -> [u8; 3] {
 fn mix(first: [u8; 3], second: [u8; 3], amount: f32) -> [u8; 3] {
     let amount = amount.clamp(0.0, 1.0);
     let blend = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * amount).round() as u8;
-    [blend(first[0], second[0]), blend(first[1], second[1]), blend(first[2], second[2])]
+    [
+        blend(first[0], second[0]),
+        blend(first[1], second[1]),
+        blend(first[2], second[2]),
+    ]
 }
 
 fn cover(seed: u64, size: u32) -> Vec<u8> {
@@ -302,9 +306,18 @@ fn same_cover_same_theme() {
         let themes: Vec<ThemeTokens> = MODES.iter().map(|&mode| tokens(first.seed, mode, 50)).collect();
         let source = RgbaImage::from_raw(128, 128, base).expect("cover buffer size");
         let rescaled = [
-            ("nearest x2", image::imageops::resize(&source, 256, 256, FilterType::Nearest)),
-            ("triangle x2", image::imageops::resize(&source, 256, 256, FilterType::Triangle)),
-            ("triangle 96", image::imageops::resize(&source, 96, 96, FilterType::Triangle)),
+            (
+                "nearest x2",
+                image::imageops::resize(&source, 256, 256, FilterType::Nearest),
+            ),
+            (
+                "triangle x2",
+                image::imageops::resize(&source, 256, 256, FilterType::Triangle),
+            ),
+            (
+                "triangle 96",
+                image::imageops::resize(&source, 96, 96, FilterType::Triangle),
+            ),
         ];
         for (label, scaled) in rescaled {
             let (width, height) = scaled.dimensions();
@@ -365,10 +378,26 @@ fn themes_contact_sheet() {
         let theme = tokens(colours.seed, mode, contrast);
         let x0 = ((index % COLUMNS) * CELL_WIDTH) as usize;
         let y0 = ((index / COLUMNS) * CELL_HEIGHT) as usize;
-        fill_rect(&mut sheet, width, x0, y0, CELL_WIDTH as usize, CELL_HEIGHT as usize, theme.background);
+        fill_rect(
+            &mut sheet,
+            width,
+            x0,
+            y0,
+            CELL_WIDTH as usize,
+            CELL_HEIGHT as usize,
+            theme.background,
+        );
         blit(&mut sheet, width, x0 + 16, y0 + 18, &cover_pixels, COVER_SIZE as usize);
         for (slot, swatch) in colours.swatches.iter().enumerate() {
-            fill_rect(&mut sheet, width, x0 + 16 + slot * 20, y0 + 186, 16, 16, Rgba::from(*swatch));
+            fill_rect(
+                &mut sheet,
+                width,
+                x0 + 16 + slot * 20,
+                y0 + 186,
+                16,
+                16,
+                Rgba::from(*swatch),
+            );
         }
         let px = x0 + 192;
         let py = y0 + 18;
@@ -400,7 +429,13 @@ fn themes_contact_sheet() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
     fs::create_dir_all(folder).expect("target tmp folder");
     let path = folder.join("themes.png");
-    image::save_buffer(&path, &sheet, width as u32, height as u32, image::ExtendedColorType::Rgba8)
-        .expect("save contact sheet");
+    image::save_buffer(
+        &path,
+        &sheet,
+        width as u32,
+        height as u32,
+        image::ExtendedColorType::Rgba8,
+    )
+    .expect("save contact sheet");
     assert!(fs::metadata(&path).expect("contact sheet file").len() > 0);
 }

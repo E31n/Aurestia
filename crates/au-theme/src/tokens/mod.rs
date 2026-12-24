@@ -152,7 +152,11 @@ pub fn ensure_contrast(fg: Rgb, bg: Rgb, min: f32) -> Rgb {
         return fg;
     }
     let lighter = luminance(fg) >= luminance(bg);
-    let preferred = if lighter { Rgb::new(255, 255, 255) } else { Rgb::new(0, 0, 0) };
+    let preferred = if lighter {
+        Rgb::new(255, 255, 255)
+    } else {
+        Rgb::new(0, 0, 0)
+    };
     if contrast_ratio(preferred, bg) >= min {
         let hct = Hct::new(to_material(fg));
         let hue = hct.get_hue();
@@ -188,7 +192,11 @@ pub fn ensure_contrast(fg: Rgb, bg: Rgb, min: f32) -> Rgb {
         }
         return preferred;
     }
-    let opposite = if lighter { Rgb::new(0, 0, 0) } else { Rgb::new(255, 255, 255) };
+    let opposite = if lighter {
+        Rgb::new(0, 0, 0)
+    } else {
+        Rgb::new(255, 255, 255)
+    };
     if contrast_ratio(opposite, bg) >= min {
         opposite
     } else if contrast_ratio(preferred, bg) >= contrast_ratio(opposite, bg) {
@@ -204,7 +212,11 @@ pub fn tokens(seed: Rgb, mode: ResolvedMode, contrast: u8) -> ThemeTokens {
     let neutral = seed_hct.get_chroma() < NEUTRAL_CHROMA;
     let hue = if neutral { 0.0 } else { seed_hct.get_hue() };
     let seed_chroma = seed_hct.get_chroma();
-    let surface_chroma = if neutral { 0.0 } else { (seed_chroma * 0.12).clamp(2.0, 6.0) };
+    let surface_chroma = if neutral {
+        0.0
+    } else {
+        (seed_chroma * 0.12).clamp(2.0, 6.0)
+    };
     let accent_chroma = if neutral { 0.0 } else { seed_chroma.clamp(24.0, 64.0) };
     let amount = f64::from(contrast.min(100)) / 100.0;
     let spec = ModeSpec::of(mode);
