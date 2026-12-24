@@ -38,6 +38,7 @@ pub fn match_key(t: &Track) -> MatchKey;              // for other devices
 - `artist_spelling_merges`: "Beyoncé"/"Beyonce", "AC/DC"/"ACDC", "Simon & Garfunkel"/"Simon and Garfunkel", "The Beatles"/"Beatles".
 - `wide_and_narrow_text`: "ＡＢＣ" equals "ABC", half-width kana equals full-width.
 - `title_that_is_only_a_qualifier`: a song called "Live" or "(Remix)" keeps its title.
+- `a_key_has_no_hash`: "Song #1" and "C#" differ from "Song 2" and "C", but no key contains `#`; the store marks split songs with it.
 - `featured_artist_moves_to_artists`: "A feat. B" and artists ["A", "B"] give the same key.
 
 ## Build

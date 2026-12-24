@@ -98,13 +98,15 @@ CREATE TRIGGER tracks_gone AFTER DELETE ON tracks BEGIN DELETE FROM tracks_fts W
 
 The first rule that fits decides. A wrong split is a small annoyance, a wrong join loses a song. [`plan/tools/songs.py`](../tools/songs.py) is the reference for this section and the next two: it runs the schema above and plays the difficult cases.
 
-1. **Pinned by the user.** An item in `track_pins` belongs to the track with that `pin`, which is made when it is missing. Joining two tracks pins every item of both to the one that stays. Splitting pins the item to a new track, and `#<pin>` is added to that track's `match_key`. A track with a `#` is closed: nothing joins it by itself, not through the MusicBrainz id either.
+1. **Pinned by the user.** An item in `track_pins` belongs to the track with that `pin`, which is made when it is missing. Joining two tracks pins every item of both to the one that stays. Splitting pins the item to a new track, and `#<pin>` is added to that track's `match_key`; a `key` itself never contains a `#`. Such a track is closed: nothing joins it by itself, not through the MusicBrainz id either.
 2. **Known, same key:** it stays where it is.
 3. **Known, but its tags changed:** when no other item shares its track, the track changes with it and keeps likes and playlists. Otherwise the item leaves and is treated as new.
 4. **New:** it joins a track with the same `key` or the same MusicBrainz recording, when the durations differ by at most 2 000 ms. When several fit: the same album and number first, then the closest duration.
 5. Otherwise it starts a new track.
-6. **A song that comes twice on an album is two songs.** An item never joins a track of which its own source still has another item on the same album, unless both carry the same track number and disc (none counts as disc 1). It starts a track of its own, and what other sources have at this place of the album comes along, so the order of the scans does not matter. Different numbers in different sources alone mean nothing: editions and taggers differ.
-7. **Renamed and moved files.** At the end of a complete scan some items are missing. When nothing is left of a track, and this scan started exactly one track for a single item with the same key, album and duration, that is the same song: the old track takes the item, and what the user did with the new one meanwhile. When there is more than one candidate, nobody guesses.
+6. **A song that comes twice on an album is two songs.** An item never joins a track of which its own source still has another item on the same album, unless both carry the same track number and disc (none counts as disc 1). As soon as one source has the song at two places of an album, the numbers decide for all sources: every place has one track, the oldest item of a track keeps it and with it everything the user did, the others move to the track of their place. So the order of the scans does not matter. As long as no source has it twice, different numbers mean nothing: editions and taggers differ.
+7. **Renamed and moved files.** At the end of a complete scan some items are missing. When nothing is left of a track, and this scan started exactly one track for a single item with the same key, album and duration, that is the same song: they are joined, and the old track stays. When there is more than one candidate, nobody guesses. `missing_since` is the first time an item was not found; later scans do not move it.
+
+**Joining** two tracks keeps what the user did with either: liked when one of them is, the rating and trim of the one that stays or else of the other, plays added up, bookmarks, own lyrics, places in playlists and queues.
 
 ## What a song shows
 
