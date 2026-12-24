@@ -76,7 +76,11 @@ Checked and refused: `symphonia-adapter-fdk-aac` (Fraunhofer licence, not GPL-co
 | Media3 | 1.11.2 |
 | Navigation3 | 1.2.2 |
 | WorkManager / Glance | 2.12.0 / 1.2.0 |
-| Coil / Haze / JNA | 3.7.0 / 2.3.0 / 5.19.1 |
+| Coil (`coil-compose`, `coil-gif`) / Haze / JNA | 3.7.0 / 2.3.0 / 5.19.1 |
+| AndroidX Core / Activity / Lifecycle | 1.20.0 / 1.13.1 / 2.11.1 |
+| Coroutines | 1.11.0 |
+| CameraX, ZXing `core` (reading a QR code, without Google's services) | 1.7.0, 3.6.0 |
+| Tests: JUnit / Robolectric / AndroidX Test runner and rules / `ext:junit` | 4.13.2 / 4.18.1 / 1.7.0 / 1.3.0 |
 | `cargo-ndk` | 4.1.2 |
 
-`compileSdk` 37.1, `minSdk` 26, NDK 28.2.13676358, Java 21 (Android Studio's own). All present on the owner's PC under `E:\Android` except `cargo-ndk` and the 37.1 platform, which FND-06 installs.
+`compileSdk` 37.1, `minSdk` 26, NDK 28.2.13676358, Java 21 (Android Studio's own). All present on the owner's PC under `E:\Android` except `cargo-ndk` and the 37.1 platform, which FND-06 installs. The NDK's `clang` also builds SQLite for the browser; `tools/enter` finds it.

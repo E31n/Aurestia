@@ -7,7 +7,7 @@ role = "developer"
 review = "standard"
 gate = "none"
 depends = ["FND-01"]
-resources = ["Cargo.toml", "Cargo.lock", "deny.toml", "clippy.toml", "crates/", "ui/", "apps/", "assets/", "tools/README.md"]
+resources = ["Cargo.toml", "Cargo.lock", "deny.toml", "clippy.toml", "crates/", "ui/", "apps/", "assets/", "tools/README.md", "tools/enter.ps1", "tools/enter.sh", "tools/tests/enter.test.ps1"]
 requirements = ["R-Q-01"]
 +++
 
@@ -41,6 +41,7 @@ requirements = ["R-Q-01"]
 - `au-lyrics` has a default feature `finder` that pulls in `au-net` and `au-store`. The `ui/` crates switch it off.
 - `deny.toml`: allow only licences on the dependency list; ban `symphonia-adapter-fdk-aac`.
 - Record the size of the target directory after the first full check in `tools/README.md`.
+- SQLite for the browser is C code. `tools/enter` finds a `clang` that knows WebAssembly, for example the one of the Android NDK.
 
 ## Verify
 

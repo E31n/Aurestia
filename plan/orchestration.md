@@ -56,6 +56,7 @@ python plan/tools/plan.py done AUD-01 <approved commit>                  # relea
 ## Starting an agent
 
 - **T3 Code:** `delegate_task` with `isolation: "worktree"`, the brief as the task, and provider, model and options from `.tri/agents.json`. The new worktree starts from the coordinator's commit, so check out `develop` first. The agent's first command is `git switch -c task/<ID>`, a reviewer's is `git switch --detach task/<ID>`.
+- **Android cards on Windows** need a checkout on the drive of the build folder (`AU_ANDROID_BUILD`), or the Android plugin stops. Make the worktree yourself as in the next line and name it in the task.
 - **A person or another tool:** `git worktree add ../au-wt/<ID> -b task/<ID> develop`, and the same brief.
 - Builds share one target directory and queue there by themselves. Before starting another agent, look at free memory: a build of the UI needs several GB.
 
