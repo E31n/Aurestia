@@ -1,7 +1,8 @@
 //! The system slice: what the device says, and what broke in here.
 
-use au_contracts::engine::SystemSlice;
+use au_contracts::engine::{SystemSlice, SystemWarning};
 use au_contracts::rt::TaskHandle;
+use au_store::db::Recovered;
 use tokio::sync::watch;
 
 use super::cx::EngineCx;
@@ -9,6 +10,11 @@ use super::lock;
 
 pub(super) fn start(cx: &EngineCx) -> Option<TaskHandle> {
     refresh(cx); // right from the first moment
+    match cx.db().ok().and_then(|db| db.recovered()) {
+        Some(Recovered::Backup { from }) => cx.warn(SystemWarning::DatabaseRestored { from }),
+        Some(Recovered::Empty) => cx.warn(SystemWarning::DatabaseRebuilt),
+        None => {}
+    }
     Some(cx.spawn(follow(cx.clone())))
 }
 

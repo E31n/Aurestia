@@ -11,6 +11,8 @@ use au_contracts::rt::{BoxFut, MaybeSend, Runtime};
 use au_contracts::widget::{Node, WidgetFrame};
 use au_engine::EngineBuilder;
 use au_engine::spine::{Part, notice};
+#[cfg(not(target_family = "wasm"))]
+use au_store::db::{Db, DbConfig, DbLocation};
 use tokio::sync::watch;
 
 use crate::intents::Owners;
@@ -66,6 +68,27 @@ fn system_slice_follows_platform() {
     kit.platform.warn(vec![]);
     kit.rt.run_until_idle();
     assert_eq!(now().2, [SystemWarning::DatabaseRebuilt], "the engine's own stay");
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn replaced_database_stays_in_the_warnings() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("music.db");
+    std::fs::write(&path, "no database").unwrap();
+    let kit = Kit::new();
+    let config = DbConfig {
+        location: DbLocation::File(path),
+        readers: 1,
+    };
+    let warnings = || {
+        let db = Some(kit.rt.block_on(Db::open(config.clone(), kit.rt.clone())).unwrap());
+        let engine = EngineBuilder { db, ..kit.builder() }.build();
+        kit.rt.run_until_idle();
+        engine.slices().system.borrow().warnings.clone()
+    };
+    assert_eq!(warnings(), [SystemWarning::DatabaseRebuilt]);
+    assert_eq!(warnings(), [], "only until the next start");
 }
 
 /// A device that says something once and never again: nobody is at the other end of its channels.
