@@ -45,6 +45,25 @@
       "claimedAt": "2026-12-24T09:24:15Z",
       "updatedAt": "2026-12-24T09:24:15Z",
       "featureId": "F-DSN"
+    },
+    "SPK-03": {
+      "id": "SPK-03",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_5fjaUVZzVCk-Cxi9ydETl3-C",
+      "runId": "run_c725806d63c61975",
+      "resources": [
+        "spikes/SPK-03/",
+        "plan/spikes/SPK-03.md"
+      ],
+      "claimedAt": "2026-12-24T09:41:26Z",
+      "updatedAt": "2026-12-24T09:41:26Z",
+      "featureId": "F-SPK",
+      "dependsOn": [
+        "FND-01"
+      ]
     }
   },
   "events": [
@@ -93,6 +112,19 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "merged"
+    },
+    {
+      "at": "2026-12-24T09:41:26Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SPK-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_c725806d63c61975",
+      "resources": [
+        "spikes/SPK-03/",
+        "plan/spikes/SPK-03.md"
+      ]
     }
   ]
 }
