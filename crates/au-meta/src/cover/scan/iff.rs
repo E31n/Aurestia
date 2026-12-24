@@ -24,9 +24,9 @@ fn iff_has_id3(src: &mut dyn ReadSeek, magic: [u8; 4], big_endian: bool, aiff: b
     }
     let form = &header[8..12];
     let form_ok = if aiff {
-        form == b"AIFF" || form == b"AIFC"
+        form.starts_with(b"AIFF") || form.starts_with(b"AIFC")
     } else {
-        form == b"WAVE"
+        form.starts_with(b"WAVE")
     };
     if !form_ok {
         return false;

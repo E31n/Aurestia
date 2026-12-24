@@ -172,7 +172,7 @@ fn id3v2_has_picture(src: &mut dyn ReadSeek, offset: u64) -> bool {
             }
             let raw_size = [frame[4], frame[5], frame[6], frame[7]];
             let frame_size = if version == 4 {
-                if raw_size.iter().all(|byte| byte & 0x80 == 0) {
+                if raw_size.iter().all(|byte| *byte & 0x80 == 0) {
                     (u32::from(raw_size[0]) << 21)
                         | (u32::from(raw_size[1]) << 14)
                         | (u32::from(raw_size[2]) << 7)
@@ -211,7 +211,9 @@ fn id3v2_in_junk(src: &mut dyn ReadSeek) -> bool {
     while index + 10 <= filled {
         if &buffer[index..index + 3] == b"ID3"
             && (2..=4).contains(&buffer[index + 3])
-            && buffer[index + 6..index + 10].iter().all(|byte| byte & 0x80 == 0)
+            && buffer[index + 6..index + 10]
+                .iter()
+                .all(|byte| *byte & 0x80 == 0)
             && id3v2_has_picture(src, index as u64)
         {
             return true;

@@ -52,10 +52,8 @@ pub(crate) fn extract(
             }
         }
     }
-    if artists.is_empty() {
-        if let Some(artist) = filename.artist {
-            artists.push(artist);
-        }
+    if artists.is_empty() && let Some(artist) = filename.artist {
+        artists.push(artist);
     }
 
     let album = first_text(&decoded, ItemKey::AlbumTitle);
