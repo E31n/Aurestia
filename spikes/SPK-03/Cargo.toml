@@ -1,0 +1,64 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "spk03"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(spk_meter)"] }
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "spk03-run"
+path = "src/main.rs"
+
+[features]
+default = ["boa", "quickjs", "both"]
+boa = ["dep:boa_engine", "dep:serde_json"]
+quickjs = ["dep:rquickjs", "dep:serde_json"]
+guest = ["dep:wasmi"]
+epoch = ["dep:wasmtime", "dep:cranelift-codegen"]
+fuel = ["dep:wasmtime", "dep:cranelift-codegen"]
+both = ["dep:wasmtime", "dep:cranelift-codegen"]
+
+# Cargo keeps these host-only features separate from the runtime dependency.
+# Enable only the two architectures measured in this spike.
+[build-dependencies]
+wasmtime = { version = "=52.0.1", default-features = false, features = ["cranelift"], optional = true }
+cranelift-codegen = { version = "=0.139.1", default-features = false, features = ["x86", "arm64"], optional = true }
+
+[dependencies]
+boa_engine = { version = "=0.22.0", default-features = false, optional = true }
+rquickjs = { version = "=0.15.0", optional = true }
+serde_json = { version = "1", optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+boa_engine = { version = "=0.22.0", default-features = false, optional = true, features = ["js"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rquickjs = { version = "=0.15.0", optional = true, features = ["bindgen"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wasmtime = { version = "=52.0.1", optional = true, default-features = false, features = ["runtime", "std"] }
+wasmi = { version = "=2.0.6", optional = true, default-features = false, features = ["stable", "std", "validate", "auto-dispatch"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation", "Win32_Security", "Win32_System_JobObjects",
+    "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_System_Diagnostics_Debug",
+] }
+
+[profile.release]
+strip = "symbols"
+
+[profile.test]
+inherits = "release"
+
+# Building the browser guest from build.rs must never take the outer profile's lock.
+[profile.widget]
+inherits = "release"
