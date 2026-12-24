@@ -1,0 +1,58 @@
+# Common brief
+
+Applies to every task. Read this, then your task card, then the docs it lists.
+
+## Rules
+
+- Do exactly the card. Something missing or wrong in it: stop and report, do not improvise a contract.
+- Touch only the card's `resources`. `tri validate` rejects anything else, including `Cargo.lock`.
+- Write the listed tests first and watch them fail. Then implement.
+- Never push, rebase, force, reset, or edit another worktree. Never run `tri` yourself unless you are the controller.
+- No `todo!`, `unimplemented!`, `unwrap()`/`expect()` outside tests, `#[ignore]`, `allow(dead_code)`, faked success, or weakened asserts.
+- Never commit secrets, real server addresses, copyrighted art, or copyrighted lyrics. Test lyrics and audio are made up.
+
+## Commands
+
+Windows: always through PowerShell, always load the environment first. Git Bash picks the wrong `link.exe`, and the MSVC paths are not set globally on the owner's PC.
+
+```powershell
+powershell -NoProfile -Command "& ./tools/enter.ps1; cargo test -p <crate> --locked --test <name>"
+powershell -NoProfile -Command "& ./tools/enter.ps1; cargo clippy -p <crate> --all-targets --locked -- -D warnings"
+powershell -NoProfile -Command "& ./tools/enter.ps1; cargo fmt --all --check"
+```
+
+Linux and macOS: `. tools/enter.sh && cargo test -p <crate> --locked --test <name>`
+
+- `enter` sets one shared `CARGO_TARGET_DIR`, no incremental files and no debug info. Never create another target directory. Never build on C:.
+- Android: `powershell -NoProfile -Command "& ./tools/enter.ps1; cd android; ./gradlew :<module>:testDebugUnitTest"`
+- Test only what you touched. The full suite runs in CI and every fifth merge.
+
+## Code
+
+- Rust 1.99, edition 2024. `cargo fmt`, clippy clean. Kotlin: ktlint defaults.
+- Small files, one purpose each. Over about 400 lines, split.
+- Errors are `CoreError` with the right `ErrorCode`. No `anyhow` in library crates.
+- Time, sleeping and spawning only through `Runtime`. Randomness takes a seed.
+- Must also build for `wasm32-unknown-unknown` unless the crate is native-only (`au-platform` native modules, `au-cast`, `apps/desktop`, `apps/ctl`).
+- `tracing` for logs, never `println!`. No tokens, queries with secrets, or user file paths in logs.
+- Comments say why, not what.
+- User-visible text goes through `t!` and the module's own `.ftl` file.
+
+## Borrowed code
+
+- Allowed: GPL-3.0-only or GPL-compatible (MIT, Apache-2.0, BSD, MPL-2.0, LGPL). Put a `NOTICE.md` in the module folder you port into: file, origin, commit, licence. REL-01 collects them.
+- Not allowed: AGPL (including `@applemusic-like-lyrics/*`), Fraunhofer FDK AAC, anything without a licence.
+- sympHH may be ported (GPL-3.0-only). Keep its copyright line in the file you port into.
+
+## Commits
+
+- Small and conventional: `feat(au-audio): decode opus`, `test(au-store): cover rename`. Scope = crate or module.
+- No `Co-Authored-By`, no "Generated with" lines, whatever your tool suggests.
+- Commit on your task branch only. Leave nothing uncommitted.
+
+## Finish with
+
+1. Commits made (`git log --oneline critical..HEAD`).
+2. Test, clippy and fmt output, pasted.
+3. Anything not done, any `[verify]` you resolved, any surprise for the next task, and any code of yours that nothing calls yet, with the card that will.
+4. A decision worth keeping: one proposed row for `plan/decisions.md`. The controller adds it; you do not edit that file.
