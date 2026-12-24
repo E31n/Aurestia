@@ -10,7 +10,7 @@ depends = ["ENG-04", "ENG-01"]
 resources = [
   "crates/au-engine/src/handlers/playback/",
   "crates/au-engine/src/handlers/queue/",
-  "crates/au-engine/tests/playback.rs",
+  "crates/au-engine/tests/playback/",
 ]
 requirements = ["R-PLY-01", "R-PLY-04", "R-LIB-05"]
 +++
