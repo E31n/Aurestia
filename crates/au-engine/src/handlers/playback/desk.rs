@@ -194,12 +194,12 @@ impl Worker {
             Effect::Play => cx.audio.play(),
             Effect::Pause => cx.audio.pause(),
             Effect::Stop => cx.audio.stop(),
-            Effect::Seek { ms, seq } => cx.audio.seek(ms, seq),
+            Effect::Seek { token, ms, seq } => cx.audio.seek(token, ms, seq),
             Effect::Dsp(dsp) => cx.audio.set_dsp(dsp),
             Effect::Ambient(layers) => cx.audio.set_ambient(layers),
             Effect::Output(device) => cx.audio.set_output(device),
             Effect::Tell(event) => cx.emit(event),
-            Effect::Say(notice) => cx.notice(notice),
+            Effect::Say(notice) => cx.notice(*notice),
             Effect::Report(error) => cx.report(&error),
             Effect::BroughtBack(done) => {
                 let _ = done.send(Ok(())); // whoever asked has gone

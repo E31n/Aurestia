@@ -53,6 +53,30 @@ fn a_seek_shows_before_the_backend_knows_of_it() {
     }
 }
 
+/// The backend has begun the next song, and the player does not know it yet.
+#[test]
+fn a_seek_at_the_change_of_songs_stays_in_its_song() {
+    let world = World::with(3, [0, 0], Radio::new);
+    world.play([1, 2]);
+    while world.audio.tell(1) {
+        world.rest();
+    }
+    world.audio.hurry();
+    world.wait(3_000);
+    world.audio.tick();
+    world.seek(90_000);
+    while world.audio.tell(1) {
+        world.rest();
+    }
+    world.audio.tick();
+    while world.audio.tell(1) {
+        world.rest();
+    }
+    let (status, song, ms) = world.stands();
+    assert_eq!((status, song), (PlayStatus::Playing, 2));
+    assert!(ms < 5_000, "the second song is at {ms} ms");
+}
+
 #[test]
 fn seek_is_acknowledged() {
     let world = World::new();

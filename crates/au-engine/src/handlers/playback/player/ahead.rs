@@ -322,6 +322,7 @@ impl Player {
     /// These songs are left out now.
     fn announce_passed(&mut self) {
         let passed = self.ahead.passed.drain(..);
-        self.out.extend(passed.map(|passed| Effect::Say(passed.notice)));
+        self.out
+            .extend(passed.map(|passed| Effect::Say(Box::new(passed.notice))));
     }
 }

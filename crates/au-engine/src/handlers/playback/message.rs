@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use au_contracts::audio::{AmbientLayer, AudioEvent, DspSettings, PlayItem};
+use au_contracts::audio::{AmbientLayer, AudioEvent, DspSettings, PlayItem, PlayToken};
 use au_contracts::engine::{Notice, PlayTarget, PlaybackIntent, QueueEntry, QueueIntent};
 use au_contracts::error::CoreError;
 use au_contracts::ids::{SourceId, TrackId};
@@ -52,6 +52,7 @@ pub enum Effect {
     Pause,
     Stop,
     Seek {
+        token: PlayToken,
         ms: u32,
         seq: u32,
     },
@@ -61,7 +62,7 @@ pub enum Effect {
 
     // For everybody to hear.
     Tell(Event),
-    Say(Notice),
+    Say(Box<Notice>),
     Report(CoreError),
     BroughtBack(Done),
 

@@ -106,7 +106,8 @@ impl Player {
         self.wait_anew();
         if let Some(load) = self.play.as_mut().and_then(|play| play.stage.load_mut()) {
             load.seq += 1;
-            self.out.push(Effect::Seek { ms, seq: load.seq });
+            let (token, seq) = (load.token, load.seq);
+            self.out.push(Effect::Seek { token, ms, seq });
         }
     }
 

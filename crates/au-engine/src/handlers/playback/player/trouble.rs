@@ -96,7 +96,7 @@ impl Player {
             key
         };
         let notice = self.about(key, track);
-        self.out.push(Effect::Say(notice));
+        self.out.push(Effect::Say(Box::new(notice)));
         if goes_on {
             return self.take_up(0);
         }
@@ -210,7 +210,7 @@ impl Player {
     // ---- what the user reads
 
     pub(super) fn say(&mut self, level: NoticeLevel, key: &str) {
-        self.out.push(Effect::Say(notice(level, key)));
+        self.out.push(Effect::Say(Box::new(notice(level, key))));
     }
 
     /// Something about a song, with its title.

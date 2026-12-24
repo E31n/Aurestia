@@ -60,8 +60,9 @@ pub trait AudioBackend: MaybeSend + MaybeSync {
     fn play(&self);
     fn pause(&self);
     fn stop(&self);
-    /// `seq` counts up from 1 for every load.
-    fn seek(&self, ms: u32, seq: u32);
+    /// In this song and in no other: the next one may just have begun, and whoever asks does not know it yet. `seq` counts
+    /// up from 1 for every load.
+    fn seek(&self, token: PlayToken, ms: u32, seq: u32);
     /// The whole value, applied at once.
     fn set_dsp(&self, dsp: DspSettings);
     fn set_loop(&self, range: Option<Span>);

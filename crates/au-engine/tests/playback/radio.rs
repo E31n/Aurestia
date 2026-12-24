@@ -341,9 +341,9 @@ impl AudioBackend for Radio {
         state.next = None;
     }
 
-    fn seek(&self, ms: u32, seq: u32) {
+    fn seek(&self, token: PlayToken, ms: u32, seq: u32) {
         let mut state = self.now();
-        let news = state.deck.as_mut().map(|deck| {
+        let news = state.deck.as_mut().filter(|deck| deck.item.token == token).map(|deck| {
             deck.ms = f64::from(ms).min(deck.end_ms());
             deck.seq = seq;
             deck.position()
