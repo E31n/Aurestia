@@ -188,7 +188,8 @@ fn open(
         );
     });
     let mut reg = Registry::default();
-    au_ui_player::register(&mut reg);
+    // Each test controls whether the optional routes are present.
+    au_ui_player::now_playing::register(&mut reg);
     configure(&mut reg);
     cx.update(|cx| reg.install(cx));
     let ui = cx.update(|cx| {
