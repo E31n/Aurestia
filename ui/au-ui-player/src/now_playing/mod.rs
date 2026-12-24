@@ -90,20 +90,20 @@ impl NowPlaying {
     }
 }
 
-pub(super) struct NowPlaying {
-    pub(super) ui: UiCx,
-    pub(super) config: layout::Config,
-    pub(super) slots: slots::Slots,
-    pub(super) backdrop: background::Backdrop,
-    pub(super) seek: Entity<SliderState>,
-    pub(super) _seek: Subscription,
-    pub(super) playhead: Playhead,
-    pub(super) holding: bool,
-    pub(super) scheduled_for: Option<u64>,
-    pub(super) _tick: Option<Task<()>>,
-    pub(super) _visibility: Option<Subscription>,
-    pub(super) bookmarks: Vec<Bookmark>,
-    pub(super) bookmarks_for: Option<Option<TrackId>>,
-    pub(super) _bookmarks: Option<Task<()>>,
-    pub(super) _keys: Subscription,
+struct NowPlaying {
+    ui: UiCx,
+    config: layout::Config,
+    slots: slots::Slots,
+    backdrop: background::Backdrop,
+    seek: Entity<SliderState>,
+    _seek: Subscription,
+    playhead: Playhead,
+    holding: bool,
+    scheduled_for: Option<u64>,
+    _tick: Option<Task<()>>,
+    _visibility: Option<Subscription>,
+    bookmarks: Vec<Bookmark>,
+    bookmarks_for: Option<Option<TrackId>>,
+    _bookmarks: Option<Task<()>>,
+    _keys: Subscription,
 }

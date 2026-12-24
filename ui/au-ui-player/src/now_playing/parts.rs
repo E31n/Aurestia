@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use au_contracts::engine::{Intent, LibraryIntent, PlayTarget, PlaybackIntent, PlayStatus};
+use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{
     ButtonVariants, DropdownMenu, Sizable, button, icon_button, icon_toggle, menu_item, segmented, slider,
@@ -32,7 +32,11 @@ impl Page {
             .flex()
             .flex_col()
             .gap(px(8.0));
-        meta = if centered { meta.items_center() } else { meta.items_start() };
+        meta = if centered {
+            meta.items_center()
+        } else {
+            meta.items_start()
+        };
         if title {
             meta = meta.child(self.title(centered));
         }
@@ -72,17 +76,13 @@ impl Page {
             return base.child(line).into_any_element();
         }
         let overflow = (f32::from(self.title_width) - available).max(1.0);
-        let moving = div()
-            .relative()
-            .whitespace_nowrap()
-            .child(text!(text))
-            .with_animation(
-                "now-playing-title-text",
-                Animation::new(Duration::from_secs(7))
-                    .repeat()
-                    .with_easing(marquee_ease),
-                move |this, phase| this.left(px(-overflow * phase)),
-            );
+        let moving = div().relative().whitespace_nowrap().child(text!(text)).with_animation(
+            "now-playing-title-text",
+            Animation::new(Duration::from_secs(7))
+                .repeat()
+                .with_easing(marquee_ease),
+            move |this, phase| this.left(px(-overflow * phase)),
+        );
         base.child(
             div()
                 .id("now-playing-title-marquee")
@@ -101,9 +101,12 @@ impl Page {
             .opacity(self.alpha)
             .flex()
             .flex_wrap()
-            .items_center()
-            .gap(px(4.0));
-        row = if centered { row.justify_center() } else { row.justify_start() };
+            .items_center();
+        row = if centered {
+            row.justify_center()
+        } else {
+            row.justify_start()
+        };
         for (index, artist) in self.track.artists.iter().enumerate() {
             if index > 0 {
                 row = row.child(
@@ -262,12 +265,13 @@ impl Page {
             .on_click(move |_, _, _| next_engine.dispatch(Intent::Playback(PlaybackIntent::Next)));
 
         let weak = self.weak.clone();
-        let bookmark = icon_button("now-playing-bookmark", IconName::Bookmark, t!("now_playing.bookmark"))
-            .on_click(move |_, _, cx| {
+        let bookmark = icon_button("now-playing-bookmark", IconName::Bookmark, t!("now_playing.bookmark")).on_click(
+            move |_, _, cx| {
                 let _ = weak.update(cx, |view, cx| {
                     view.add_bookmark(cx);
                 });
-            });
+            },
+        );
 
         div()
             .w_full()

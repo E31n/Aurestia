@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use au_contracts::audio::{OutputDevice, OutputKind, Span};
 use au_contracts::engine::{
-    Bookmark, CoverData, Intent, LibraryIntent, PlaybackSlice, PlayStatus, Query, QueryResult, SettingKey,
+    Bookmark, CoverData, Intent, LibraryIntent, PlayStatus, PlaybackSlice, Query, QueryResult, SettingKey,
     SettingsIntent, SettingsSlice, ThemeSlice,
 };
 use au_contracts::ids::{ArtistId, BookmarkId, CoverId, SourceId, TrackId, VersionId};
@@ -151,10 +151,7 @@ fn prepare(engine: &FakeEngine) {
     let bytes = cover_png();
     for px in [64_u32, 128, 256, 512, 1024] {
         engine.answer(
-            Query::Cover {
-                id: CoverId(41),
-                px,
-            },
+            Query::Cover { id: CoverId(41), px },
             QueryResult::Cover(CoverData::Bytes(bytes.clone())),
         );
     }
@@ -365,7 +362,7 @@ fn hidden_elements_stay_hidden(cx: &mut TestAppContext) {
 #[test]
 fn nerd_line() {
     let sample = Facts {
-        format: flac(),
+        format: Some(flac()),
         output_rate_hz: Some(96_000),
         local: Some(true),
         transcoded: false,
@@ -377,7 +374,7 @@ fn nerd_line() {
     );
 
     let resampled = Facts {
-        format: flac(),
+        format: Some(flac()),
         output_rate_hz: Some(48_000),
         local: Some(true),
         transcoded: false,
@@ -401,7 +398,11 @@ fn nerd_line() {
         transcoded: false,
         buffer_ms: Some(0),
     };
-    assert_eq!(nerds::line(&zeros), "Opus", "unknown values are left out, not shown as 0");
+    assert_eq!(
+        nerds::line(&zeros),
+        "Opus",
+        "unknown values are left out, not shown as 0"
+    );
 
     let transcoded = Facts {
         format: format(Codec::Opus, None, Some(48_000), Some(160)),
@@ -419,10 +420,7 @@ fn nerd_line() {
         format: format(Codec::Alac, Some(16), Some(44_100), Some(1000)),
         ..Facts::default()
     };
-    assert_eq!(
-        nerds::line(&alac),
-        "ALAC / 16 bit / 44.1 kHz / 1\u{2009}000 kbps"
-    );
+    assert_eq!(nerds::line(&alac), "ALAC / 16 bit / 44.1 kHz / 1\u{2009}000 kbps");
 
     let unknown_rate = Facts {
         format: format(Codec::Wav, Some(16), None, None),
@@ -431,10 +429,7 @@ fn nerd_line() {
         transcoded: false,
         buffer_ms: None,
     };
-    assert_eq!(
-        nerds::line(&unknown_rate),
-        "WAV / 16 bit / Local / Output 44.1 kHz"
-    );
+    assert_eq!(nerds::line(&unknown_rate), "WAV / 16 bit / Local / Output 44.1 kHz");
 
     let matching_rate = Facts {
         format: format(Codec::Aac, None, Some(44_100), Some(256)),
@@ -525,10 +520,12 @@ fn bookmarks_show_on_the_seek_bar(cx: &mut TestAppContext) {
         "the second mark is there too"
     );
     assert!(
-        engine
-            .asked()
-            .iter()
-            .any(|query| matches!(query, Query::Bookmarks { track: Some(TrackId(7)) })),
+        engine.asked().iter().any(|query| matches!(
+            query,
+            Query::Bookmarks {
+                track: Some(TrackId(7))
+            }
+        )),
         "the marks come from Query::Bookmarks"
     );
     let bar = bounds_of(view, "now-playing-track");
@@ -703,9 +700,7 @@ fn empty_state_when_nothing_plays(cx: &mut TestAppContext) {
         );
         assert!(!labelled(&shown, "0:00"), "{layout}: no zeros");
         assert!(
-            shown
-                .iter()
-                .all(|node| node["aria"]["role"].as_str() != Some("Slider")),
+            shown.iter().all(|node| node["aria"]["role"].as_str() != Some("Slider")),
             "{layout}: no seek bar"
         );
         assert!(
@@ -782,7 +777,13 @@ fn picture(layout: &'static str, window: &mut Window, cx: &mut App) -> AnyView {
     };
     ui.share(cx);
     let mut reg = Registry::default();
-    au_ui_player::register(&mut reg);
+    au_ui_player::now_playing::register(&mut reg);
+    // Capture the actual panel layouts, including in isolation from other cards.
+    for kind in [RouteKind::Queue, RouteKind::Lyrics, RouteKind::Visualizer] {
+        if !reg.has_view(kind) {
+            reg.view(kind, slot_page);
+        }
+    }
     reg.install(cx);
     Registry::open(route(RouteKind::Player), &ui, window, cx)
 }

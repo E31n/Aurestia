@@ -9,8 +9,8 @@ use au_ui_kit::controls::{ButtonVariants, SliderState, button, empty_state};
 use au_ui_kit::cover::cover;
 use au_ui_kit::{IconName, Tokens, UiCx, t};
 use gpui_kit::{
-    AnyElement, AnyView, Context, Entity, InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _,
-    Pixels, Render, RenderImage, Styled as _, StyledImage as _, TestSupportExt as _, WeakEntity, Window, div, img, px,
+    AnyElement, AnyView, Context, Entity, InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, Pixels,
+    Render, RenderImage, Styled as _, StyledImage as _, TestSupportExt as _, WeakEntity, Window, div, img, px,
 };
 
 use super::NowPlaying;
@@ -123,19 +123,13 @@ impl Page {
             if self.shows(Hidden::Cover) {
                 let size = if self.phone { self.width } else { self.height };
                 root = root.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(
-                            div()
-                                .relative()
-                                .flex_shrink_0()
-                                .left(px(24.0 * self.slide))
-                                .child(cover(self.track.cover, px(size))),
-                        ),
+                    div().absolute().inset_0().flex().items_center().justify_center().child(
+                        div()
+                            .relative()
+                            .flex_shrink_0()
+                            .left(px(24.0 * self.slide))
+                            .child(cover(self.track.cover, px(size))),
+                    ),
                 );
             }
             if self.backdrop_image.is_some() || self.shows(Hidden::Cover) {
@@ -203,7 +197,6 @@ impl Page {
     pub(super) fn shows_nerds(&self) -> bool {
         self.shows(Hidden::Nerds) && !self.line.is_empty()
     }
-
 
     fn cover_size(&self) -> f32 {
         let has_slot = self.slot.is_some();
@@ -317,8 +310,7 @@ impl Page {
         if let Some(slot) = &self.slot {
             root = root.child(div().absolute().inset_0().child(slot.clone()));
         }
-        root.child(self.centered_column(self.cover_size()))
-            .into_any_element()
+        root.child(self.centered_column(self.cover_size())).into_any_element()
     }
 
     fn poster_body(&self) -> AnyElement {
@@ -355,11 +347,7 @@ impl Page {
     }
 
     fn tint_layer(&self) -> AnyElement {
-        let wash = if self.tokens.background.l < 0.5 {
-            0.35
-        } else {
-            0.72
-        };
+        let wash = if self.tokens.background.l < 0.5 { 0.35 } else { 0.72 };
         div()
             .absolute()
             .inset_0()

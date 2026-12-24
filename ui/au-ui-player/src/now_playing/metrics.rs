@@ -47,10 +47,7 @@ pub(super) fn measure_title(window: &Window, title: &str, size: f32) -> Pixels {
         font,
         ..TextRun::default()
     };
-    window
-        .text_system()
-        .layout_line(title.to_owned(), px(size), &[run], None)
-        .width
+    window.text_system().layout_line(title, px(size), &[run], None).width
 }
 
 /// How far the cover slides in and how much the text has faded in after a song change: both 0 to 1.

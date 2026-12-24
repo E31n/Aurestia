@@ -38,9 +38,7 @@ pub(super) fn handle(
         && !stroke.modifiers.alt
         && !stroke.modifiers.platform;
     if bookmark {
-        let added = view
-            .update(cx, |view, cx| view.add_bookmark(cx))
-            .unwrap_or(false);
+        let added = view.update(cx, |view, cx| view.add_bookmark(cx)).unwrap_or(false);
         if added {
             window.prevent_default();
             cx.stop_propagation();

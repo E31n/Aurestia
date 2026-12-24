@@ -53,7 +53,9 @@ impl NowPlaying {
                 CoverData::Path(path) => {
                     #[cfg(not(target_family = "wasm"))]
                     {
-                        cx.background_executor().spawn(async move { std::fs::read(path).ok() }).await
+                        cx.background_executor()
+                            .spawn(async move { std::fs::read(path).ok() })
+                            .await
                     }
                     #[cfg(target_family = "wasm")]
                     {
@@ -68,7 +70,10 @@ impl NowPlaying {
             let Some(bytes) = bytes else {
                 return;
             };
-            let blurred = cx.background_executor().spawn(async move { decode_and_blur(&bytes) }).await;
+            let blurred = cx
+                .background_executor()
+                .spawn(async move { decode_and_blur(&bytes) })
+                .await;
             let Some(blurred) = blurred else {
                 tracing::debug!("the background cover could not be decoded");
                 return;

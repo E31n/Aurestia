@@ -2,9 +2,7 @@
 
 use std::time::Duration;
 
-use au_contracts::engine::{
-    Intent, LibraryIntent, PlayStatus, PlaybackSlice, Query, QueryResult,
-};
+use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlaybackSlice, Query, QueryResult};
 use au_contracts::ids::TrackId;
 use au_ui_kit::controls::SliderEvent;
 use gpui_kit::{Context, Window};
@@ -92,16 +90,13 @@ impl NowPlaying {
 
     pub(super) fn observe_visibility(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self._visibility.is_none() {
-            self._visibility = Some(cx.observe_window_visibility(
-                window,
-                |view, visibility, _window, cx| {
-                    if !visibility.is_visible() {
-                        view.scheduled_for = None;
-                        view._tick = None;
-                    }
-                    cx.notify();
-                },
-            ));
+            self._visibility = Some(cx.observe_window_visibility(window, |view, visibility, _window, cx| {
+                if !visibility.is_visible() {
+                    view.scheduled_for = None;
+                    view._tick = None;
+                }
+                cx.notify();
+            }));
         }
     }
 
