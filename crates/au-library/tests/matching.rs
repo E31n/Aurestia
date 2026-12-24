@@ -4,9 +4,7 @@ use std::collections::BTreeSet;
 
 use au_contracts::ids::{AlbumId, ArtistId, SourceId, TrackId};
 use au_contracts::library::Qualifier;
-use au_contracts::model::{
-    AlbumRef, ArtistRef, AudioFormat, Codec, MatchKey, ReplayGain, Track, TrackState, Trim,
-};
+use au_contracts::model::{AlbumRef, ArtistRef, AudioFormat, Codec, MatchKey, ReplayGain, Track, TrackState, Trim};
 use au_contracts::provider::RemoteTrack;
 use au_library::matching::{key_track, match_key, normalize_title};
 use au_testkit::FakeReadings;
@@ -236,18 +234,20 @@ fn unlabelled_discs_stay_apart() {
         .collect();
     assert!(!selected.is_empty());
     for pair in selected {
-        assert_eq!(key_of(&pair.a) == key_of(&pair.b), pair.same, "{}: {:?}", pair.label, pair);
+        assert_eq!(
+            key_of(&pair.a) == key_of(&pair.b),
+            pair.same,
+            "{}: {:?}",
+            pair.label,
+            pair
+        );
     }
 }
 
 #[test]
 fn featured_artist_moves_to_artists() {
     check_label("featured_artist_moves_to_artists", true);
-    let merged = key_track(
-        SourceId(1),
-        &remote(&side("Song", &["A feat. B"])),
-        None,
-    );
+    let merged = key_track(SourceId(1), &remote(&side("Song", &["A feat. B"])), None);
     let split = key_track(SourceId(1), &remote(&side("Song", &["A", "B"])), None);
     assert_eq!(merged.key, split.key);
     assert_eq!(merged.artists, split.artists);
@@ -313,12 +313,24 @@ fn reading_comes_from_readings() {
 fn albums_group_compilations_and_keep_editions_apart() {
     let first = key_track(
         SourceId(1),
-        &remote(&side_album("Track 1", &["Artist One"], "Now", Some("Various Artists"), Some(true))),
+        &remote(&side_album(
+            "Track 1",
+            &["Artist One"],
+            "Now",
+            Some("Various Artists"),
+            Some(true),
+        )),
         None,
     );
     let second = key_track(
         SourceId(1),
-        &remote(&side_album("Track 2", &["Artist Two"], "Now", Some("Various Artists"), Some(true))),
+        &remote(&side_album(
+            "Track 2",
+            &["Artist Two"],
+            "Now",
+            Some("Various Artists"),
+            Some(true),
+        )),
         None,
     );
     let first_album = first.album.unwrap();
@@ -329,7 +341,13 @@ fn albums_group_compilations_and_keep_editions_apart() {
 
     let studio = key_track(
         SourceId(1),
-        &remote(&side_album("Song", &["Artist One"], "Album", Some("Artist One"), Some(false))),
+        &remote(&side_album(
+            "Song",
+            &["Artist One"],
+            "Album",
+            Some("Artist One"),
+            Some(false),
+        )),
         None,
     );
     let deluxe = key_track(
@@ -405,9 +423,37 @@ mod properties {
         let pieces = prop_oneof![
             any::<char>().prop_map(|ch| ch.to_string()),
             prop::sample::select(vec![
-                "(", ")", "[", "]", "{", "}", "【", "】", "「", "」", " - ", " – ", "feat. ", "ft. ",
-                "featuring ", "Live", "Remix", "Acoustic", "Instrumental", "Demo", "Cover", "Karaoke",
-                "Remastered 2011", "[Explicit]", "&", "#", "C#", "ＡＢＣ", "ｶﾀｶﾅ", "夜", "🎵",
+                "(",
+                ")",
+                "[",
+                "]",
+                "{",
+                "}",
+                "【",
+                "】",
+                "「",
+                "」",
+                " - ",
+                " – ",
+                "feat. ",
+                "ft. ",
+                "featuring ",
+                "Live",
+                "Remix",
+                "Acoustic",
+                "Instrumental",
+                "Demo",
+                "Cover",
+                "Karaoke",
+                "Remastered 2011",
+                "[Explicit]",
+                "&",
+                "#",
+                "C#",
+                "ＡＢＣ",
+                "ｶﾀｶﾅ",
+                "夜",
+                "🎵",
             ])
             .prop_map(|piece| piece.to_owned()),
         ];

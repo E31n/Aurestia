@@ -6,5 +6,5 @@ mod parse;
 mod text;
 mod track;
 
-pub use text::{normalize_title, NormalTitle, Qualifier};
+pub use text::{NormalTitle, Qualifier, normalize_title};
 pub use track::{key_track, match_key};

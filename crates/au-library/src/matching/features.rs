@@ -52,11 +52,7 @@ pub(crate) fn trim_featured_after(raw: &str) -> String {
 pub(crate) fn feature_tail_from(raw: &str) -> Option<String> {
     let (_, end) = find_feature_marker(raw, false)?;
     let tail = trim_featured_after(&raw[end..]);
-    if tail.is_empty() {
-        None
-    } else {
-        Some(tail)
-    }
+    if tail.is_empty() { None } else { Some(tail) }
 }
 
 /// Splits an artist string into its primary and featured artists.

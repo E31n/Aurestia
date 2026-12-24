@@ -9,7 +9,7 @@ use au_contracts::provider::RemoteTrack;
 
 use super::features::split_feature_artists;
 use super::fold::{clean_text, encode_fallback, fold_text};
-use super::text::{analyze_title, NormalTitle, Qualifier};
+use super::text::{NormalTitle, Qualifier, analyze_title};
 
 /// Builds the keyed form of one item of a source.
 pub fn key_track(source: SourceId, t: &RemoteTrack, readings: Option<&dyn Readings>) -> KeyedTrack {
@@ -134,11 +134,7 @@ fn fallback_place(t: &RemoteTrack) -> String {
 fn parent_folder(value: &str) -> Option<&str> {
     let index = value.rfind(|ch| ch == '/' || ch == '\\')?;
     let folder = value[..index].trim_end_matches(|ch| ch == '/' || ch == '\\');
-    if folder.is_empty() {
-        None
-    } else {
-        Some(folder)
-    }
+    if folder.is_empty() { None } else { Some(folder) }
 }
 
 fn path_key(value: &str) -> String {
@@ -250,7 +246,9 @@ fn keyed_album(t: &RemoteTrack, first_artist: &str) -> Option<KeyedAlbum> {
         .map(str::trim)
         .filter(|name| !name.is_empty())
         .and_then(album_artist_name);
-    let is_various = album_artist.as_ref().is_some_and(|artist| artist.key == "various artists");
+    let is_various = album_artist
+        .as_ref()
+        .is_some_and(|artist| artist.key == "various artists");
     let compilation = t.compilation.unwrap_or(is_various);
     let effective_artist = match &album_artist {
         Some(artist) => artist.key.clone(),

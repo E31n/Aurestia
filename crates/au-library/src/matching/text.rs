@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::fold::{clean_text, encode_fallback, fold_text, nfkc};
-use super::parse::{classify, parse_plain, parse_segments, Meaning, Segment};
+use super::parse::{Meaning, Segment, classify, parse_plain, parse_segments};
 
 /// A title split into its base and the qualifiers that keep versions apart.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

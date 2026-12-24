@@ -338,8 +338,18 @@ fn is_cosmetic_word(token: &str) -> bool {
 fn is_cosmetic_filler(token: &str) -> bool {
     matches!(
         token,
-        "version" | "versions" | "edition" | "editions" | "digital" | "digitally" | "album" | "track" | "content"
-            | "the" | "a" | "an"
+        "version"
+            | "versions"
+            | "edition"
+            | "editions"
+            | "digital"
+            | "digitally"
+            | "album"
+            | "track"
+            | "content"
+            | "the"
+            | "a"
+            | "an"
     ) || token.chars().all(|ch| ch.is_ascii_digit())
 }
 
