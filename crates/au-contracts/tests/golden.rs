@@ -15,12 +15,22 @@ use serde::de::{self, DeserializeOwned, DeserializeSeed, Deserializer, MapAccess
 use serde::{Serialize, forward_to_deserialize_any};
 use serde_json::Value;
 
-type Check = fn(&[Value]) -> Result<Vec<Value>, Box<dyn Error>>;
+type Check = fn(&str, &str, &[Value]) -> Result<Vec<Value>, Box<dyn Error>>;
+
+macro_rules! ids {
+    ($($(#[$meta:meta])* $name:ident),+ $(,)?) => {
+        const IDS: &[(&str, Check)] = &[
+            $((stringify!($name), check::<au_contracts::ids::$name>),)+
+            ("WidgetId", check::<au_contracts::ids::WidgetId>),
+        ];
+    };
+}
+include!("../src/id_names.rs");
 
 macro_rules! types {
     ($($module:ident: $($name:ident),+;)+) => {
         const TYPES: &[(&str, &[(&str, Check)])] =
-            &[$((stringify!($module), &[$((stringify!($name), check::<au_contracts::$module::$name>)),+])),+];
+            &[("ids", IDS), $((stringify!($module), &[$((stringify!($name), check::<au_contracts::$module::$name>)),+])),+];
     };
 }
 
@@ -47,7 +57,6 @@ types! {
         Ornament, TileLook, Paint, Stop, Corner, Stroke, Texture, SkinFonts, FontRef, IconStyle, AccentBar,
         Edge, BadgeStyle, GaugeStyle, SkinMotion, Entrance, Press, LayoutKind, EditOp, TileMove, EditError,
         PresetSummary, PackReview;
-    ids: WidgetId;
     json: Problem;
     library: KeyedName, KeyedAlbum, KeyedTrack, UpsertStats, StateField, Outgoing;
     lyrics: LyricsDoc, SyncLevel, LyricsOrigin, LyricLine, LyricWord, Ruby, Voice, RawLyrics, LyricsFormat,
@@ -69,6 +78,21 @@ types! {
 const AT_HOME: &[&str] = &["Slices", "TaskHandle", "Secret"];
 
 #[test]
+fn missing_custom_wire_forms_are_rejected() {
+    use au_contracts::engine::SettingKey;
+    use au_contracts::widget::Color;
+    use serde_json::json;
+
+    assert!(check::<Color>("widget", "Color", &[json!("accent")]).is_err());
+    let closed = SettingKey::ALL
+        .iter()
+        .map(|key| json!(key.to_string()))
+        .collect::<Vec<_>>();
+    assert!(check::<SettingKey>("engine", "SettingKey", &closed).is_err());
+    assert!(check::<String>("other", "Unregistered", &[json!("opaque")]).is_err());
+}
+
+#[test]
 fn round_trips_every_type() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
     let update = std::env::var_os("UPDATE_GOLDEN").is_some();
@@ -80,7 +104,7 @@ fn round_trips_every_type() {
         let mut written = Vec::new();
         for (name, check) in *types {
             let examples = golden.remove(*name).unwrap_or_default();
-            match crossing(|| check(&examples)) {
+            match crossing(|| check(module, name, &examples)) {
                 Ok(again) => {
                     for (new, old) in again.iter().zip(&examples).filter(|(new, old)| new != old && !update) {
                         wrong.push(format!("{module}::{name}\n  example {old}\n  written {new}"));
@@ -136,6 +160,8 @@ fn no_type_is_forgotten() {
 
 /// Reads the examples, writes them as JSON and MessagePack, reads both again. Returns what was written.
 fn check<T: Serialize + DeserializeOwned + PartialEq + Debug>(
+    module: &str,
+    name: &str,
     examples: &[Value],
 ) -> Result<Vec<Value>, Box<dyn Error>> {
     let mut written = Vec::new();
@@ -157,7 +183,10 @@ fn check<T: Serialize + DeserializeOwned + PartialEq + Debug>(
         Err(Names::Fields(names)) => (names, written.iter().take(1).flat_map(keys).collect()),
         Err(Names::Variants(names)) => (names, written.iter().filter_map(variant).collect()),
         _ if written.is_empty() => return Err("no example".into()),
-        _ => return Ok(written),
+        _ => {
+            custom_forms(module, name, &written)?;
+            return Ok(written);
+        }
     };
     let missing: Vec<_> = names.iter().filter(|name| !shown.contains(*name)).collect();
     if missing.is_empty() {
@@ -165,6 +194,76 @@ fn check<T: Serialize + DeserializeOwned + PartialEq + Debug>(
     } else {
         Err(format!("no example shows {missing:?}").into())
     }
+}
+
+/// Serde cannot enumerate a hand-written deserializer or an untagged choice.
+/// The rows already round-tripped, so classify their canonical JSON.
+fn custom_forms(module: &str, name: &str, rows: &[Value]) -> Result<(), Box<dyn Error>> {
+    let require = |label: &str, test: fn(&Value) -> bool| -> Result<(), String> {
+        if rows.iter().any(test) {
+            Ok(())
+        } else {
+            Err(format!("no example of {label}"))
+        }
+    };
+    match (module, name) {
+        // Each has a single representation. The IDs come from the declaration itself.
+        ("ids", _)
+        | ("audio", "PlayToken")
+        | ("home", "Point" | "Size" | "Rect")
+        | ("provider", "SyncCursor" | "Capabilities")
+        | ("platform", "Private") => {}
+        ("theme", "Rgba") => {
+            require("opaque color", |v| v.as_str().is_some_and(|s| s.len() == 7))?;
+            require("translucent color", |v| v.as_str().is_some_and(|s| s.len() == 9))?;
+        }
+        ("engine", "SettingKey") => {
+            for key in au_contracts::engine::SettingKey::ALL {
+                let key = key.to_string();
+                if !rows.iter().any(|v| v == &key) {
+                    return Err(format!("no example of {key}").into());
+                }
+            }
+            require("UI key", |v| v.as_str().is_some_and(|s| s.starts_with("ui.")))?;
+        }
+        ("home", "Paint") => {
+            require("solid", Value::is_string)?;
+            require("linear", Value::is_object)?;
+        }
+        ("home", "Accent") => {
+            require("automatic accent", |v| v == "auto")?;
+            require("fixed accent", |v| v.as_str().is_some_and(|s| s.starts_with('#')))?;
+        }
+        ("home", "Action") => {
+            require("local action", |v| v.get("grants").is_none())?;
+            require("action with arguments and grants", |v| {
+                v.get("args").is_some() && v.get("grants").is_some()
+            })?;
+        }
+        ("widget", "Color") => {
+            require("token", |v| v.as_str().is_some_and(|s| !s.starts_with('#')))?;
+            require("fixed color", |v| v.as_str().is_some_and(|s| s.starts_with('#')))?;
+        }
+        ("widget", "Permission") => {
+            require("storage", |v| v == "storage")?;
+            require("action", |v| v.as_str().is_some_and(|s| s.starts_with("do:")))?;
+            require("network", |v| v.as_str().is_some_and(|s| s.starts_with("net:")))?;
+            require("topic", |v| {
+                v.as_str()
+                    .is_some_and(|s| s != "storage" && !s.starts_with("do:") && !s.starts_with("net:"))
+            })?;
+        }
+        // FieldKind has its own complete set of examples. Here it must be flattened.
+        ("widget", "SettingField") => {
+            require("flattened field with default", |v| {
+                ["key", "label", "kind", "default"]
+                    .iter()
+                    .all(|key| v.get(key).is_some())
+            })?;
+        }
+        _ => return Err("unknown wire shape, add an explicit coverage check".into()),
+    }
+    Ok(())
 }
 
 fn keys(example: &Value) -> impl Iterator<Item = &str> {

@@ -14,21 +14,7 @@ macro_rules! ids {
     )+};
 }
 
-ids! {
-    /// One recording, however many files there are of it.
-    TrackId,
-    AlbumId,
-    ArtistId,
-    PlaylistId,
-    SourceId,
-    QueueId,
-    /// One file, or one item of a server.
-    VersionId,
-    BookmarkId,
-    CoverId,
-    PresetId,
-    EqProfileId,
-}
+include!("id_names.rs");
 
 /// `now-playing` is built in, `user.*` was made in the app, all others are reverse domain names like `dev.example.clock`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
