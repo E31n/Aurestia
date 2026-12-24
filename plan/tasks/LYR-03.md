@@ -33,6 +33,7 @@ requirements = ["R-LYR-01"]
 ## Build
 
 - Ask embedded, sidecar and server at once; ask lrclib only when no word sync was found.
+- What is saved gets `StoredLyrics.lines` from the `LyricsDoc`: text and start of every line, no start when there is no sync. The search finds a line by them.
 - lrclib: at most 1 request per song and 5 per minute in the background.
 
 ## Verify
