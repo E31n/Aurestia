@@ -82,7 +82,7 @@ impl Net {
     pub async fn send(&self, req: Request) -> Result<Response, CoreError> {
         match self.run(req, true).await? {
             Final::Response(response) => Ok(response),
-            Final::Stream(stream) => stream.collect().await,
+            Final::Stream(stream) => stream.into_response().await,
         }
     }
 
@@ -152,7 +152,11 @@ impl Net {
             }
             validate_url(&url)?;
             validate_headers(&headers)?;
-            check_public_url(&url)?;
+            if public_only {
+                // Only a literal address, also after every redirect. A name is resolved and checked right before the
+                // connection.
+                check_public_url(&url)?;
+            }
             let host = host_key(&url).ok_or_else(|| invalid_input("the address has no host"))?;
             tracing::debug!(
                 method = method.as_str(),
@@ -229,9 +233,6 @@ impl Net {
                 return Err(error);
             };
             let next = redirect::follow(&url, status, &location, method, &service)?;
-            // A literal address is checked here; a name is resolved and checked by the public-only resolver
-            // right before the connection.
-            check_public_url(&next.url)?;
             if next.strip_sensitive {
                 redirect::strip_sensitive(&mut headers);
             }
@@ -293,15 +294,8 @@ impl Net {
                 stream.set_limit(limit);
             }
             if collect {
-                let response_url = stream.url().clone();
-                let response_headers = stream.headers().clone();
-                let body = stream.collect().await.map_err(AttemptFailure::fatal)?;
-                return Ok(Hop::Final(Final::Response(Response {
-                    status,
-                    url: response_url,
-                    headers: response_headers,
-                    body,
-                })));
+                let response = stream.into_response().await.map_err(AttemptFailure::fatal)?;
+                return Ok(Hop::Final(Final::Response(response)));
             }
             stream.attach_permit(permit);
             Ok(Hop::Final(Final::Stream(stream)))

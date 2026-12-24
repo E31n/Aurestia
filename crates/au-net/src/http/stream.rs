@@ -127,13 +127,19 @@ impl BodyStream {
         self.abort = Some(abort);
     }
 
-    pub(crate) async fn collect(mut self) -> Result<Vec<u8>, CoreError> {
+    /// Reads the whole body into memory.
+    pub(crate) async fn into_response(mut self) -> Result<Response, CoreError> {
         use futures_util::StreamExt;
-        let mut all = Vec::new();
+        let mut body = Vec::new();
         while let Some(chunk) = self.next().await {
-            all.extend_from_slice(&chunk?);
+            body.extend_from_slice(&chunk?);
         }
-        Ok(all)
+        Ok(Response {
+            status: self.status,
+            url: self.url.clone(),
+            headers: self.headers.clone(),
+            body,
+        })
     }
 }
 
