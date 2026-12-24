@@ -235,6 +235,42 @@ $cases.tool_versions_match_the_plan = {
         Assert ("$has" -eq "$plan") "$script has: $has. The plan has: $plan"
     }
 }
+$cases.sh_keeps_spaces_in_the_ndk_path = {
+    $bash = (Get-Command bash.exe).Source
+    $facts = & ./tools/enter.ps1 -Json | ConvertFrom-Json
+    $scratch = Join-Path (Split-Path -Parent $facts.main) 'au-tmp'
+    $name = 'ENV-01-' + [guid]::NewGuid().ToString('N')
+    $dir = Join-Path $scratch $name
+    $null = New-Item -ItemType Directory -Path $dir
+    try {
+        # A system clang without wasm support must give way to the NDK, including in a strict shell.
+        $script = @'
+set -euo pipefail
+export PATH="/usr/bin:$PATH"
+uname() { echo Linux; }
+clang() { :; }
+unset CC_wasm32_unknown_unknown
+here="$(dirname "$0")"
+export AU_TARGET_DIR="$here/target" ANDROID_NDK_HOME="$here/Android SDK/ndk/28.1"
+bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+mkdir -p "$bin"
+touch "$ANDROID_NDK_HOME/source.properties"
+printf '%s\n' '#!/bin/sh' 'echo "    wasm32 - WebAssembly 32-bit"' > "$bin/clang"
+chmod +x "$bin/clang"
+. tools/enter.sh >/dev/null
+test "${CC_wasm32_unknown_unknown:-}" = "$bin/clang"
+'@
+        $file = Join-Path $dir 'check.sh'
+        [IO.File]::WriteAllText($file, $script.Replace("`r", ""))
+        & $bash $file.Replace('\', '/')
+        Assert ($LASTEXITCODE -eq 0) 'LLVM was lost when the NDK path contained a space'
+    } finally {
+        $full = (Resolve-Path -LiteralPath $dir).Path
+        if ($full -eq [IO.Path]::GetFullPath((Join-Path $scratch $name))) {
+            Remove-Item -LiteralPath $full -Recurse -Force
+        }
+    }
+}
 $cases.sh_works_on_linux = {
     $bash = (Get-Command bash.exe).Source
     # Only the name of the system is faked. The script runs as it would on Linux.
