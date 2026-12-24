@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use super::{Render, StreamInfo};
 use super::ring::Ring;
+use super::{Render, StreamInfo};
 
 pub(crate) struct Producer {
     render: Render,
@@ -14,11 +14,7 @@ pub(crate) struct Producer {
 }
 
 impl Producer {
-    pub(crate) fn new(
-        render: Render,
-        info: StreamInfo,
-        ring: Arc<Ring>,
-    ) -> Self {
+    pub(crate) fn new(render: Render, info: StreamInfo, ring: Arc<Ring>) -> Self {
         let channels = info.channels.max(1);
         let max_frames = (info.sample_rate_hz as usize / 100).max(1);
         Self {

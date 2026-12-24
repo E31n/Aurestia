@@ -8,10 +8,10 @@ use au_contracts::rt::{Runtime, TaskHandle};
 
 #[cfg(not(target_family = "wasm"))]
 use super::Sink;
-use super::{Render, StreamInfo};
 use super::consumer::{AtomicStats, DeviceConsumer};
 use super::producer::Producer;
 use super::ring::Ring;
+use super::{Render, StreamInfo};
 
 pub struct NullSink {
     rt: Arc<dyn Runtime>,
