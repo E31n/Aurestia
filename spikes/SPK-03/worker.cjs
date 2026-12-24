@@ -24,7 +24,7 @@ if (isMainThread) {
     timer = setTimeout(async () => {
       expired = true;
       await worker.terminate();
-      process.stdout.write("11 " + Math.ceil((performance.now() - start) * 1000) + " 0 0 0\n");
+      process.stdout.write("11 " + Math.ceil((performance.now() - start) * 1000) + " 0 0 0 0 0\n");
     }, sample ? 4900 : 32);
     worker.postMessage("run");
   });
@@ -62,6 +62,7 @@ if (isMainThread) {
     }
     times.sort((a, b) => a - b);
     const growth = (api.memory.buffer.byteLength - baseline) / 1024;
-    parentPort.postMessage([code, times[99] ?? times[0] ?? 0, times[189] ?? times[0] ?? 0, alive, growth].join(" "));
+    parentPort.postMessage([code, times[99] ?? times[0] ?? 0, times[189] ?? times[0] ?? 0,
+      alive, growth, api.memory.buffer.byteLength / 1024, 0].join(" "));
   });
 }

@@ -16,6 +16,7 @@ pub const DEPTH_CAP: u32 = 13;
 pub const STACK_CAP: u32 = 14;
 pub const EXPOSED: u32 = 15;
 pub const MODULE_ERROR: u32 = 16;
+pub const EPOCH: u32 = 17;
 
 pub fn label(code: u32) -> &'static str {
     match code {
@@ -35,6 +36,7 @@ pub fn label(code: u32) -> &'static str {
         STACK_CAP => "stack-cap",
         EXPOSED => "exposed",
         MODULE_ERROR => "module-error",
+        EPOCH => "epoch",
         _ => "invalid",
     }
 }

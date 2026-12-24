@@ -98,11 +98,21 @@ impl Job {
     }
 
     pub fn baseline(child: &Child) -> io::Result<usize> {
+        Self::private_bytes(child.as_raw_handle())
+    }
+
+    #[cfg(any(feature = "epoch", feature = "fuel", feature = "both"))]
+    pub fn current() -> io::Result<usize> {
+        // SAFETY: the pseudo handle is valid for the lifetime of this process.
+        Self::private_bytes(unsafe { windows_sys::Win32::System::Threading::GetCurrentProcess() })
+    }
+
+    fn private_bytes(process: HANDLE) -> io::Result<usize> {
         let mut mem = PROCESS_MEMORY_COUNTERS_EX::default();
         // SAFETY: GetProcessMemoryInfo accepts the extended struct when given its full size.
         unsafe {
             check(GetProcessMemoryInfo(
-                child.as_raw_handle(),
+                process,
                 ptr::from_mut(&mut mem).cast(),
                 size_of_val(&mem) as u32,
             ))?;

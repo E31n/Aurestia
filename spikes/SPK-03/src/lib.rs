@@ -1,8 +1,18 @@
-//! Fixed corpus, with a small integer ABI shared by native, Node and Wasmi.
+//! Fixed corpus, with one integer ABI shared by all engines and hosts.
 use std::cell::RefCell;
 
+#[cfg(all(
+    any(feature = "epoch", feature = "fuel", feature = "both"),
+    not(target_arch = "wasm32")
+))]
+pub mod aot;
 #[cfg(feature = "boa")]
 mod boa;
+#[cfg(all(
+    any(feature = "epoch", feature = "fuel", feature = "both"),
+    not(target_arch = "wasm32")
+))]
+mod config;
 #[cfg(any(feature = "boa", feature = "quickjs"))]
 mod frame;
 #[cfg(all(feature = "guest", not(target_arch = "wasm32")))]
@@ -37,6 +47,24 @@ impl Runtime {
 trait Backend {
     fn step(&mut self, case: &str) -> u32;
     fn ping(&mut self) -> bool;
+    fn metrics(&self) -> Metrics {
+        Metrics::default()
+    }
+}
+
+#[derive(Default, Clone, Copy)]
+pub struct Metrics {
+    pub fuel: u64,
+    pub growth: usize,
+    pub linear: usize,
+    pub trapped: bool,
+}
+
+pub fn metrics() -> Metrics {
+    TRIAL.with_borrow(|slot| {
+        slot.as_ref()
+            .map_or_else(Metrics::default, |trial| trial.engine.metrics())
+    })
 }
 
 struct Trial {
@@ -69,6 +97,18 @@ fn load(engine: u32, index: u32, diagnostic: bool) -> Option<Trial> {
         1 => Some(Box::new(quick::Quick::new(&source, widget, !diagnostic)?)),
         #[cfg(all(feature = "guest", not(target_arch = "wasm32")))]
         2 => Some(Box::new(guest::Guest::new(index)?)),
+        #[cfg(all(
+            any(feature = "epoch", feature = "fuel", feature = "both"),
+            not(target_arch = "wasm32")
+        ))]
+        3..=5 => Some(Box::new(
+            aot::Aot::new(["epoch", "fuel", "both"][engine as usize - 3], index)
+                .map_err(|err| {
+                    use std::io::Write;
+                    let _ = writeln!(std::io::stderr(), "AOT setup failed: {err:?}");
+                })
+                .ok()?,
+        )),
         _ => None,
     };
     Some(Trial { case, engine: backend? })

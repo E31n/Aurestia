@@ -22,10 +22,17 @@ fn worker() -> io::Result<()> {
     Job::require_guard()?;
     let (mode, index) = command.split_once(' ').ok_or_else(error)?;
     let index = index.parse::<u32>().map_err(|_| error())?;
+    #[cfg(any(feature = "epoch", feature = "fuel", feature = "both"))]
+    if let Some(policy) = mode.strip_prefix("mount-") {
+        return spk03::aot::measure_mount(policy, index, Job::current).map_err(|e| io::Error::other(format!("{e:?}")));
+    }
     let engine = match mode {
         "boa" | "count" | "job" | "convert" => 0,
         "quickjs" | "raw" | "quota" => 1,
         "guest" => 2,
+        "epoch" => 3,
+        "fuel" => 4,
+        "both" => 5,
         _ => return Err(error()),
     };
     if !spk_open(engine, index, matches!(mode, "convert" | "raw") as u32) {
@@ -71,8 +78,23 @@ fn worker() -> io::Result<()> {
         elapsed.fill(single);
     }
     elapsed.sort_unstable();
-    let alive = u32::from(spk_ping());
-    writeln!(out, "{status} {} {} {alive} 0", elapsed[99], elapsed[189])?;
+    let metrics = spk03::metrics();
+    let alive = if !spk_ping() {
+        0
+    } else if metrics.trapped {
+        2
+    } else {
+        1
+    };
+    writeln!(
+        out,
+        "{status} {} {} {alive} {} {} {}",
+        elapsed[99],
+        elapsed[189],
+        metrics.growth / 1024,
+        metrics.linear / 1024,
+        metrics.fuel
+    )?;
     out.flush()?;
     spk_close();
     Ok(())
@@ -84,7 +106,7 @@ impl Runtime {
     fn run_worker() -> io::Result<()> {
         // The Windows executable reserves just 1 MiB for its main stack.
         // Keep a margin above the native counter experiment's 2 MiB byte guard.
-        if cfg!(spk_meter) {
+        if cfg!(any(spk_meter, feature = "epoch", feature = "fuel", feature = "both")) {
             return std::thread::Builder::new()
                 .stack_size(4 << 20)
                 .spawn(worker)?
@@ -160,6 +182,23 @@ impl Runtime {
             let _ = child.kill();
             let _ = child.wait();
         })?;
+        if mode.starts_with("mount-") {
+            // The 13 fixed rows fit in the output pipe. Keep the same guard
+            // and outer timeout as the sample's 220-call batch.
+            writeln!(child.stdin.take().ok_or_else(error)?, "{mode} {index}")?;
+            // SAFETY: the process handle is owned by child until wait_with_output.
+            if unsafe { WaitForSingleObject(child.as_raw_handle(), 5000) } != WAIT_OBJECT_0 {
+                child.kill()?;
+            }
+            let result = child.wait_with_output()?;
+            if !result.status.success() {
+                return Err(io::Error::other(format!(
+                    "mount failed: {}",
+                    String::from_utf8_lossy(&result.stderr)
+                )));
+            }
+            return io::stdout().write_all(&result.stdout);
+        }
         let lines = Self::collect(&mut child)?;
         let mut input = child.stdin.take().ok_or_else(error)?;
         writeln!(input, "{mode} {index}")?;
@@ -177,13 +216,13 @@ impl Runtime {
         drop(input);
         let response = Self::response(&lines, start, case == "next", module.is_some());
         let wall = Clock::now_us() - start;
-        let (mut result, median, p95, mut health, linear) = match response {
+        let (mut result, median, p95, mut health, linear, total, fuel) = match response {
             Ok(_) if case != "next" && wall >= 50_000 => {
                 // A delayed supervisor must never accept a stale result.
                 if child.try_wait()?.is_none() {
                     child.kill()?;
                 }
-                ("late", wall as usize, 0, "lost", 0)
+                ("late", wall as usize, 0, "lost", 0, 0, 0)
             }
             Ok(line) => {
                 let fields = line
@@ -191,21 +230,27 @@ impl Runtime {
                     .map(str::parse::<usize>)
                     .collect::<Result<Vec<_>, _>>()
                     .map_err(|_| error())?;
-                let [code, median, p95, alive, linear] = fields.as_slice() else {
+                let [code, median, p95, alive, linear, total, fuel] = fields.as_slice() else {
                     return Err(error());
                 };
                 (
                     status::label(u32::try_from(*code).map_err(|_| error())?),
                     *median,
                     *p95,
-                    if *alive == 1 { "alive" } else { "lost" },
+                    match *alive {
+                        1 => "alive",
+                        2 => "replaced",
+                        _ => "lost",
+                    },
                     *linear,
+                    *total,
+                    *fuel,
                 )
             }
-            Err(RecvTimeoutError::Disconnected) => ("abort", wall as usize, 0, "lost", 0),
+            Err(RecvTimeoutError::Disconnected) => ("abort", wall as usize, 0, "lost", 0, 0, 0),
             Err(RecvTimeoutError::Timeout) => {
                 child.kill()?;
-                ("watchdog", wall as usize, 0, "lost", 0)
+                ("watchdog", wall as usize, 0, "lost", 0, 0, 0)
             }
         };
         // SAFETY: the child is still owned here. Bound teardown too, including the engine's GC.
@@ -234,7 +279,7 @@ impl Runtime {
         let extra = job.peak()?.saturating_sub(baseline).div_ceil(1024);
         writeln!(
             io::stdout().lock(),
-            "{mode}\t{case}\t{result}\t{median}\t{p95}\t{extra}\t{health}\t{wall}\t{}\t{}\t{failed}\t{linear}",
+            "{mode}\t{case}\t{result}\t{median}\t{p95}\t{extra}\t{health}\t{wall}\t{}\t{}\t{failed}\t{linear}\t{total}\t{fuel}",
             baseline / 1024,
             exit.code().unwrap_or(-1)
         )?;
@@ -277,8 +322,21 @@ pub fn run() -> io::Result<()> {
             if cfg!(feature = "quickjs") {
                 modes.push(("quickjs", None));
             }
+            if cfg!(feature = "epoch") {
+                modes.push(("epoch", None));
+            }
+            if cfg!(feature = "fuel") {
+                modes.push(("fuel", None));
+            }
+            if cfg!(feature = "both") {
+                modes.push(("both", None));
+            }
         }
         [key] if key == "--guest" && cfg!(feature = "guest") => modes.push(("guest", None)),
+        [key, policy] if key == "--mount" && matches!(policy.as_str(), "epoch" | "fuel" | "both") => {
+            let index = PROBES.lines().position(|s| s.starts_with("next\t")).ok_or_else(error)?;
+            return Runtime::measure(&format!("mount-{policy}"), "next", index, None);
+        }
         [key, mode, case] if key == "--case" => {
             if !PROBES
                 .lines()
@@ -302,7 +360,7 @@ pub fn run() -> io::Result<()> {
     }
     writeln!(
         io::stdout().lock(),
-        "engine\tcase\tresult\tus\tp95_us\tpeak_KiB\tping\twall_us\tbase_KiB\texit\tfailed_B\tlinear_KiB"
+        "engine\tcase\tresult\tus\tp95_us\tpeak_KiB\tping\twall_us\tbase_KiB\texit\tfailed_B\tlinear_KiB\ttotal_KiB\tfuel"
     )?;
     for (mode, module) in modes {
         for (index, line) in PROBES.lines().enumerate() {
