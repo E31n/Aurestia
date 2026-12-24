@@ -81,10 +81,10 @@ fn assert_read_all(path: &Path, ext: &str) {
     assert_eq!(track.disc_no, Some(1), "{ext}");
     assert_eq!(track.year, Some(2004), "{ext}");
     assert_eq!(track.genres, vec!["Electronic".to_string()], "{ext}");
+    let duration_ms = track.duration_ms;
     assert!(
-        (1400..=1600).contains(&track.duration_ms),
-        "{ext}: duration {}",
-        track.duration_ms
+        (1400..=1600).contains(&duration_ms),
+        "{ext}: duration {duration_ms}"
     );
     assert_eq!(track.format.sample_rate_hz, Some(48_000), "{ext}");
     assert_eq!(track.format.channels, Some(1), "{ext}");
@@ -258,7 +258,7 @@ fn put_field(slot: &mut [u8], value: &[u8]) {
 #[test]
 fn several_artists() {
     let dir = tempfile::tempdir().unwrap();
-    let cases: Vec<(&str, Vec<(ItemKey, &str)>)> = vec![
+    let cases: [(&str, Vec<(ItemKey, &str)>); 6] = [
         ("artists", vec![(ItemKey::TrackArtists, "A; B")]),
         ("semicolon", vec![(ItemKey::TrackArtist, "A; B")]),
         ("slash", vec![(ItemKey::TrackArtist, "A / B")]),
@@ -363,7 +363,7 @@ fn remote_track(
         title: "Track".into(),
         artists: vec![artist.into()],
         album: Some(album.into()),
-        album_artist: album_artist.map(str::to_string),
+        album_artist: album_artist.map(|value| value.to_string()),
         disc_no: None,
         track_no: None,
         year: None,
@@ -411,7 +411,8 @@ fn compilation_detection() {
     ];
     mark_compilations(&mut folder);
     for track in &folder[..3] {
-        assert_eq!(track.compilation, Some(true), "{}", track.album.as_deref().unwrap_or(""));
+        let album = track.album.as_deref().unwrap_or("");
+        assert_eq!(track.compilation, Some(true), "{album}");
     }
     for track in &folder[3..5] {
         assert_eq!(track.compilation, Some(false));
@@ -455,9 +456,12 @@ fn corrupt_file_is_an_error_not_a_panic() {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
-            bytes.push(state as u8);
+            let byte = state as u8;
+            // Keep noise from accidentally containing an MPEG frame sync.
+            bytes.push(if byte == 0xFF { 0 } else { byte });
         }
-        let name = format!("fuzz-{case}.{}", extensions[case % extensions.len()]);
+        let extension = extensions[case % extensions.len()];
+        let name = format!("fuzz-{case}.{extension}");
         let mut cursor = Cursor::new(bytes.clone());
         let result = read(&mut cursor, &name);
         assert!(result.is_err(), "random blob {case} parsed as Ok");
@@ -467,6 +471,12 @@ fn corrupt_file_is_an_error_not_a_panic() {
             assert!(read_file(&path).is_err());
         }
     }
+
+    let huge_tag = [
+        b'I', b'D', b'3', 4, 0, 0, 0x7f, 0x7f, 0x7f, 0x7f, 0, 0, 0, 0,
+    ];
+    let mut cursor = Cursor::new(huge_tag.to_vec());
+    assert!(read(&mut cursor, "huge-id3.mp3").is_err());
 }
 
 #[test]
@@ -529,7 +539,7 @@ fn covers_lyrics_and_sidecars() {
     fs::write(&folder_path, [0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0]).unwrap();
     let cover = read_cover(&plain).unwrap().unwrap();
     assert_eq!(cover.mime, "image/jpeg");
-    assert_eq!(cover.data, [0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0]);
+    assert_eq!(cover.data, vec![0xFFu8, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0]);
 
     fs::write(dir.path().join("song.lrc"), "\u{feff}[00:10.00]line one\n").unwrap();
     fs::write(
