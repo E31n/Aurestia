@@ -8,7 +8,6 @@ use au_contracts::nav::{Route, RouteKind};
 use au_testkit::FakeEngine;
 use au_ui_kit::{Nav, Registry, Tokens, UiCx, home};
 use au_ui_shell::window::Shell;
-use gpui_kit::assets::AllAssets;
 use gpui_kit::{
     AnyView, App, AppContext, Context, FontWeight, IntoElement, ParentElement, Render, Styled, TaskExt, Window, div,
     px, text,
@@ -77,31 +76,33 @@ fn demo_track() -> Track {
 }
 
 fn main() {
-    gpui_kit::application().with_assets(AllAssets).run(|cx: &mut App| {
-        au_ui_kit::init(cx);
-        let engine = FakeEngine::new();
-        engine.set_playback(PlaybackSlice {
-            status: PlayStatus::Paused,
-            play: 1,
-            track: Some(demo_track()),
-            position_ms: 48_000,
-            duration_ms: 214_000,
-            buffered: vec![Span {
-                start_ms: 0,
-                end_ms: 120_000,
-            }],
-            ..PlaybackSlice::default()
+    gpui_kit::application()
+        .with_assets(au_ui_kit::Assets)
+        .run(|cx: &mut App| {
+            au_ui_kit::init(cx);
+            let engine = FakeEngine::new();
+            engine.set_playback(PlaybackSlice {
+                status: PlayStatus::Paused,
+                play: 1,
+                track: Some(demo_track()),
+                position_ms: 48_000,
+                duration_ms: 214_000,
+                buffered: vec![Span {
+                    start_ms: 0,
+                    end_ms: 120_000,
+                }],
+                ..PlaybackSlice::default()
+            });
+            let ui = UiCx {
+                engine,
+                nav: Nav::new(home(), cx),
+            };
+            ui.share(cx);
+            let mut reg = Registry::default();
+            reg.view(RouteKind::Home, page);
+            reg.view(RouteKind::Tracks, page);
+            au_ui_shell::register(&mut reg);
+            let options = Shell::window_options(&ui, cx);
+            gpui_kit::open_window(options, cx, move |_, cx| cx.new(|_| Shell::new(ui, reg))).detach_and_log_err(cx);
         });
-        let ui = UiCx {
-            engine,
-            nav: Nav::new(home(), cx),
-        };
-        ui.share(cx);
-        let mut reg = Registry::default();
-        reg.view(RouteKind::Home, page);
-        reg.view(RouteKind::Tracks, page);
-        au_ui_shell::register(&mut reg);
-        let options = Shell::window_options(&ui, cx);
-        gpui_kit::open_window(options, cx, move |_, cx| cx.new(|_| Shell::new(ui, reg))).detach_and_log_err(cx);
-    });
 }

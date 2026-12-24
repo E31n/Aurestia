@@ -9,8 +9,7 @@ use au_ui_kit::controls::{
     Disableable, DropdownMenu, SliderEvent, SliderState, icon, icon_button, icon_toggle, menu_item, slider,
     slider_state,
 };
-use au_ui_kit::{Command, Playhead, Registry, Tokens, UiCx, follow, t};
-use gpui_kit::assets::IconName;
+use au_ui_kit::{Command, IconName, Playhead, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::{
     AnyElement, App, Context, Entity, FontFeatures, FontWeight, InteractiveElement as _, IntoElement, ParentElement,
     Render, SharedString, Styled, Subscription, Task, TestSupportExt as _, Window, div, px, text,
@@ -365,7 +364,7 @@ impl Render for PlayerBar {
         let previous_engine = self.ui.engine.clone();
         let previous = slot(
             "shell-previous-slot",
-            icon_button("shell-previous", IconName::SkipBack, t!("shell.previous"))
+            icon_button("shell-previous", IconName::SkipPrevious, t!("shell.previous"))
                 .disabled(!has_track)
                 .on_click(move |_, _, _| {
                     previous_engine.dispatch(Intent::Playback(PlaybackIntent::Previous));
@@ -388,7 +387,7 @@ impl Render for PlayerBar {
         let next_engine = self.ui.engine.clone();
         let next = slot(
             "shell-next-slot",
-            icon_button("shell-next", IconName::SkipForward, t!("shell.next"))
+            icon_button("shell-next", IconName::SkipNext, t!("shell.next"))
                 .disabled(!has_track)
                 .on_click(move |_, _, _| {
                     next_engine.dispatch(Intent::Playback(PlaybackIntent::Next));
@@ -481,14 +480,14 @@ impl Render for PlayerBar {
         let queue_ui = self.ui.clone();
         let queue = slot(
             "shell-queue-slot",
-            icon_button("shell-queue", IconName::ListMusic, t!("shell.queue")).on_click(move |_, _, cx| {
+            icon_button("shell-queue", IconName::Playlist, t!("shell.queue")).on_click(move |_, _, cx| {
                 queue_ui.nav.go(nav::route(RouteKind::Queue), cx);
             }),
         );
         let lyrics_ui = self.ui.clone();
         let lyrics = slot(
             "shell-lyrics-slot",
-            icon_button("shell-lyrics", IconName::Mic, t!("shell.lyrics")).on_click(move |_, _, cx| {
+            icon_button("shell-lyrics", IconName::ChatSquareQuote, t!("shell.lyrics")).on_click(move |_, _, cx| {
                 lyrics_ui.nav.go(nav::route(RouteKind::Lyrics), cx);
             }),
         );
@@ -496,6 +495,8 @@ impl Render for PlayerBar {
         let mut bar = div()
             .id("shell-player-bar")
             .test_support()
+            .flex()
+            .items_center()
             .w_full()
             .h(px(72.0))
             .flex_shrink_0()
@@ -511,7 +512,14 @@ impl Render for PlayerBar {
                 .child(meta)
                 .child(like)
                 .child(transport);
-            bar = bar.flex().flex_col().gap_1().px_3().py_1().child(top).child(seek_group);
+            bar = bar
+                .flex_col()
+                .items_stretch()
+                .gap_1()
+                .px_3()
+                .py_1()
+                .child(top)
+                .child(seek_group);
         } else {
             let mut row = div()
                 .flex()
@@ -550,7 +558,7 @@ fn cover_placeholder(tokens: &Tokens) -> AnyElement {
         .bg(tokens.surface_raised)
         .border_1()
         .border_color(tokens.border)
-        .child(icon("music").text_color(tokens.ink_muted))
+        .child(icon("music-note").text_color(tokens.ink_muted))
         .into_any_element()
 }
 

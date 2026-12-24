@@ -1,19 +1,18 @@
 //! Going from page to page.
 
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::{Registry, UiCx, t};
+use au_ui_kit::{IconName, Registry, UiCx, t};
 use gpui_kit::App;
 use gpui_kit::SharedString;
-use gpui_kit::assets::IconName;
 
 /// The places of the rail, in their order.
 pub(crate) const RAIL: [(RouteKind, IconName); 7] = [
-    (RouteKind::Home, IconName::House),
-    (RouteKind::Tracks, IconName::Library),
-    (RouteKind::Playlists, IconName::ListMusic),
+    (RouteKind::Home, IconName::HomeSmile),
+    (RouteKind::Tracks, IconName::MusicLibrary2),
+    (RouteKind::Playlists, IconName::Playlist2),
     (RouteKind::Search, IconName::Search),
-    (RouteKind::Mixes, IconName::Shuffle),
-    (RouteKind::Downloads, IconName::Download),
+    (RouteKind::Mixes, IconName::StarsMinimalistic),
+    (RouteKind::Downloads, IconName::CloudDownload),
     (RouteKind::Sources, IconName::Server),
 ];
 
@@ -26,7 +25,30 @@ pub(crate) fn route(kind: RouteKind) -> Route {
     }
 }
 
-/// The name of a page in the title bar and of a rail item.
+/// What the rail calls a place. The library opens with its songs.
+pub(crate) fn rail_label(kind: RouteKind) -> SharedString {
+    match kind {
+        RouteKind::Tracks => t!("shell.nav-library"),
+        _ => title(kind),
+    }
+}
+
+/// The place of the rail that a page belongs to.
+pub(crate) fn rail_place(kind: RouteKind) -> RouteKind {
+    match kind {
+        RouteKind::Albums
+        | RouteKind::Album
+        | RouteKind::Artists
+        | RouteKind::Artist
+        | RouteKind::Folders
+        | RouteKind::Recent
+        | RouteKind::Bookmarks => RouteKind::Tracks,
+        RouteKind::Playlist => RouteKind::Playlists,
+        _ => kind,
+    }
+}
+
+/// The name of a page in the title bar.
 pub(crate) fn title(kind: RouteKind) -> SharedString {
     match kind {
         RouteKind::Home => t!("shell.nav-lobby"),

@@ -4,12 +4,12 @@ use std::time::Duration;
 
 use au_contracts::engine::{Intent, PlaybackIntent, SettingKey, SettingsIntent};
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::controls::{ButtonVariants, Disableable, Selectable, button, icon_button};
-use au_ui_kit::{Registry, Tokens, UiCx, follow, set_theme, t};
-use gpui_kit::assets::IconName;
+use au_ui_kit::controls::{ButtonVariants, Disableable, Selectable, Sizable, icon_button};
+use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, set_theme, t};
 #[cfg(not(target_os = "macos"))]
 use gpui_kit::component::TitleBar;
-use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{Icon, WindowExt as _};
 use gpui_kit::{
     AnyView, App, AppContext, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
     MouseButton, MouseDownEvent, NavigationDirection, ParentElement, Render, Styled, Subscription, Task,
@@ -234,8 +234,8 @@ impl Shell {
             .border_r_1()
             .border_color(tokens.border);
         for (index, (kind, icon)) in nav::RAIL.into_iter().enumerate() {
-            let selected = route.kind == kind;
-            let label = nav::title(kind);
+            let selected = nav::rail_place(route.kind) == kind;
+            let label = nav::rail_label(kind);
             let click = cx.listener(move |shell: &mut Shell, _: &ClickEvent, _, cx| {
                 shell.ui.nav.go(nav::route(kind), cx);
             });
@@ -246,12 +246,23 @@ impl Shell {
                     .on_click(click)
                     .into_any_element()
             } else {
-                button(("shell-nav", index), label)
+                // A label of its own would be centred, and the icons would not stand in one line.
+                let content = div()
+                    .w_full()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .px_1()
+                    .child(Icon::new(icon).with_size(px(18.0)))
+                    .child(div().text_size(px(14.0)).child(label.clone()));
+                Button::new(("shell-nav", index))
                     .ghost()
-                    .icon(icon)
+                    .accessibility_label(label)
+                    .child(content)
                     .selected(selected)
                     .aria_selected(selected)
                     .w_full()
+                    .h(px(36.0))
                     .on_click(click)
                     .into_any_element()
             };
@@ -275,8 +286,8 @@ impl Shell {
             .border_t_1()
             .border_color(tokens.border);
         for (index, (kind, icon)) in nav::RAIL.into_iter().enumerate() {
-            let selected = route.kind == kind;
-            let label = nav::title(kind);
+            let selected = nav::rail_place(route.kind) == kind;
+            let label = nav::rail_label(kind);
             let item = icon_button(("shell-nav-bottom", index), icon, label)
                 .selected(selected)
                 .aria_selected(selected)
