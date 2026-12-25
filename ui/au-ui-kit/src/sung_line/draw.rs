@@ -50,7 +50,7 @@ impl Element for SungLine {
         _id: Option<&GlobalElementId>,
         _inspector_id: Option<&InspectorElementId>,
         window: &mut Window,
-        cx: &mut App,
+        _cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
         let line = self.line.clone();
         let now = self.now;
