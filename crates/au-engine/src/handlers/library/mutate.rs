@@ -62,19 +62,25 @@ async fn set_field(cx: &EngineCx, what: &PlayTarget, field: StateField) -> Resul
     let db = cx.db()?.clone();
     let state = StateRepo::new(db.clone());
     let now = cx.rt.unix_ms();
-    let mut retries = 0u8;
-    loop {
-        let mut out = Vec::new();
-        if let Some(hook) = &cx.hooks.likes {
-            for &track in &tracks {
-                out.extend(hook.outgoing(track, field).await?);
+    let save = async {
+        let mut retries = 0u8;
+        loop {
+            let mut out = Vec::new();
+            if let Some(hook) = &cx.hooks.likes {
+                for &track in &tracks {
+                    out.extend(hook.outgoing(track, field).await?);
+                }
+            }
+            match state.set_state(tracks.clone(), field, out, now).await {
+                Ok(()) => return Ok(()),
+                Err(error) if error.code == ErrorCode::Conflict && retries < 3 => retries += 1,
+                Err(error) => return Err(error),
             }
         }
-        match state.set_state(tracks.clone(), field, out, now).await {
-            Ok(()) => break,
-            Err(error) if error.code == ErrorCode::Conflict && retries < 3 => retries += 1,
-            Err(error) => return Err(error),
-        }
+    };
+    match &cx.hooks.likes {
+        Some(hook) => hook.change(Box::pin(save)).await?,
+        None => save.await?,
     }
     // The player already watches this revision and refreshes both slices together.
     cx.slices.library.update(|slice| slice.revision += 1);

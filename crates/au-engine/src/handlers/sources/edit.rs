@@ -59,6 +59,11 @@ async fn add(
     secret: Option<Secret>,
 ) -> Result<(), CoreError> {
     let warn = config::clean(&mut cfg)?;
+    if let Some(id) = same_folders(cx, &cfg) {
+        // Adding a folder again means: look at it again.
+        worker.request(id, false);
+        return Ok(());
+    }
     let secrets = cx.platform.secrets();
     let staging = config::key(SourceId(0));
     if let Some(value) = &secret {
@@ -101,6 +106,31 @@ async fn add(
     // Also introduce disabled sources to the planner so a later enable sees the transition.
     worker.request(id, true);
     Ok(())
+}
+
+/// The source that has all folders of this one already.
+fn same_folders(cx: &EngineCx, cfg: &SourceConfig) -> Option<SourceId> {
+    let paths = |cfg: &SourceConfig| -> Vec<String> {
+        let roots = cfg.options["roots"].as_array().map(Vec::as_slice).unwrap_or_default();
+        roots
+            .iter()
+            .filter_map(|root| root["path"].as_str())
+            .map(|path| path.trim_end_matches(['/', '\\']).to_owned())
+            .collect()
+    };
+    if cfg.kind != SourceKind::Local {
+        return None;
+    }
+    let wanted = paths(cfg);
+    let sources = cx.slices.sources.get();
+    let same = sources.sources.iter().find(|status| {
+        let has = paths(&status.config);
+        status.config.kind == SourceKind::Local
+            && status.config.options["opened"] == cfg.options["opened"]
+            && !wanted.is_empty()
+            && wanted.iter().all(|path| has.contains(path))
+    });
+    same.map(|status| status.config.id)
 }
 
 async fn rollback_add(cx: &EngineCx, id: SourceId) -> Result<(), CoreError> {
