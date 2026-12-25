@@ -50,7 +50,12 @@ impl Pipeline {
                 continue;
             }
             let input = if self.joined { &mut self.next } else { &mut self.current };
-            let input = self.crossfade.tail.as_mut().filter(|i| i.data.frames > 0).or(input.as_mut());
+            let input = self
+                .crossfade
+                .tail
+                .as_mut()
+                .filter(|i| i.data.frames > 0)
+                .or(input.as_mut());
             let Some(input) = input else { return Err(Silence::Idle) };
             if input.data.frames > 0 {
                 if !input.pass(&mut self.gate) {

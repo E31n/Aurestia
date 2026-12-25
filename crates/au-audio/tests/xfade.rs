@@ -187,7 +187,10 @@ fn skip_during_a_fade() {
         token: PlayToken(3),
         heard_ms: 1_500,
     }));
-    check_pcm(&rig.device.recorded()[at + 240..at + 72_000], &sine(440.0, 1.5, 48_000)[240..]);
+    check_pcm(
+        &rig.device.recorded()[at + 240..at + 72_000],
+        &sine(440.0, 1.5, 48_000)[240..],
+    );
 }
 
 #[test]
@@ -274,5 +277,9 @@ fn slow_network() {
     assert!(!events.iter().any(|e| matches!(e, AudioEvent::Waiting { on: true, .. })));
     assert_eq!(rig.device.underruns(), 0);
     let out = rig.device.recorded();
-    assert!(out[..2_500 * 48].chunks(480).all(|block| block.iter().any(|x| x.abs() > 0.1)));
+    assert!(
+        out[..2_500 * 48]
+            .chunks(480)
+            .all(|block| block.iter().any(|x| x.abs() > 0.1))
+    );
 }

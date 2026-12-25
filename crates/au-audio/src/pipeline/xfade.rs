@@ -32,7 +32,8 @@ impl Crossfade {
     }
 
     pub(super) fn uses(&self, input: Option<&Input>) -> bool {
-        self.active.is_some_and(|join| input.is_some_and(|i| i.track.token == join.from))
+        self.active
+            .is_some_and(|join| input.is_some_and(|i| i.track.token == join.from))
     }
 
     pub(super) fn reset(&mut self, cursor: Option<Cursor>, next: Option<&PlayItem>, same_device: bool) {
@@ -41,9 +42,7 @@ impl Crossfade {
         self.resume = self.active.take().or(self.resume).filter(|join| {
             same_device
                 && next.is_some_and(|item| item.token == join.to.token)
-                && cursor.is_some_and(|at| {
-                    at.token == join.from && at.seq == join.seq && at.frame >= join.first
-                })
+                && cursor.is_some_and(|at| at.token == join.from && at.seq == join.seq && at.frame >= join.first)
         });
     }
 
@@ -127,7 +126,9 @@ impl Pipeline {
         if left < 2 {
             return limit;
         }
-        let Some(packet) = next.data.packets.front() else { return limit };
+        let Some(packet) = next.data.packets.front() else {
+            return limit;
+        };
         let resume = self.crossfade.resume.take().filter(|join| {
             join.to.token == next.track.token && join.length <= available && join.first + join.length as u64 == end
         });
@@ -161,7 +162,12 @@ impl Pipeline {
         let boundary = if join.position < mid { mid } else { join.length };
         n = n.min(boundary - join.position);
         // Promotion moves the incoming queue from next to current while the producer is still mixing.
-        if let Some(input) = self.current.iter_mut().chain(&mut self.next).find(|i| i.track.token == join.to.token) {
+        if let Some(input) = self
+            .current
+            .iter_mut()
+            .chain(&mut self.next)
+            .find(|i| i.track.token == join.to.token)
+        {
             input.read_head(skip, &mut self.crossfade.incoming[..2 * n]);
         }
         n
