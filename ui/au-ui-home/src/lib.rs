@@ -1,17 +1,26 @@
 //! The lobby and the widget builder.
 
+mod area;
 pub mod blocks;
 pub mod builder;
 pub mod customise;
+mod decor;
 pub mod editor;
+mod material;
 pub mod pickers;
 pub mod scene;
+mod stage;
+mod tile;
 pub mod tile_settings;
 
 use au_ui_kit::Registry;
 
-/// Tells the app what is in this crate. A new screen fills the `register` of its own module.
+pub use area::{Hit, StageArea, TileArea};
+pub use decor::Tempo;
+pub use tile::TileBody;
+
 pub fn register(reg: &mut Registry) {
+    stage::register(reg);
     blocks::register(reg);
     builder::register(reg);
     customise::register(reg);
