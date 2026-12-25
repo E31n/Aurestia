@@ -331,43 +331,79 @@
             "children": [
               {"kind":"row","if":"config.count == 'songs'","align":"center","justify":"center","gap":0.5,
                 "children": [
-                  {"kind":"text","value":"{library.tracks|number}","role":"numeral","lines":1,"scale":0.66},
+                  {"kind":"text","value":"{library.tracks|number}","role":"numeral","lines":1,"scale":0.54},
                   {"kind":"text","value":"songs","role":"body","lines":1}
                 ]
               },
               {"kind":"row","if":"config.count == 'albums'","align":"center","justify":"center","gap":0.5,
                 "children": [
-                  {"kind":"text","value":"{library.albums|number}","role":"numeral","lines":1,"scale":0.66},
+                  {"kind":"text","value":"{library.albums|number}","role":"numeral","lines":1,"scale":0.54},
                   {"kind":"text","value":"albums","role":"body","lines":1}
                 ]
               },
               {"kind":"row","if":"config.count == 'artists'","align":"center","justify":"center","gap":0.5,
                 "children": [
-                  {"kind":"text","value":"{library.artists|number}","role":"numeral","lines":1,"scale":0.66},
+                  {"kind":"text","value":"{library.artists|number}","role":"numeral","lines":1,"scale":0.54},
                   {"kind":"text","value":"artists","role":"body","lines":1}
                 ]
               },
               {"kind":"row","if":"config.count == 'hours'","align":"center","justify":"center","gap":0.5,
                 "children": [
-                  {"kind":"text","value":"{library.hours|round}","role":"numeral","lines":1,"scale":0.66},
+                  {"kind":"text","value":"{library.hours|round}","role":"numeral","lines":1,"scale":0.54},
                   {"kind":"text","value":"hours","role":"body","lines":1}
                 ]
               },
               {"kind":"row","align":"end","justify":"center","gap":0.5,
                 "children": [
                   {"kind":"each","in":"{added}","max":3,"if":"config.sort == 'added'",
-                    "show": {"kind":"column","w":3.2,"round":0.45,"lift":1.5,"fill":"cover","align":"stretch","label":"Play {item.title}","children":[{"kind":"cover","of":"{item.cover}","size":3.2}],
-                      "press": {"name":"queue.play","args":{"list":"{config.sort}","start":"{index}"}}
+                    "show": {
+                      "kind": "column",
+                      "w": 3.2,
+                      "round": 0.45,
+                      "lift": 1.5,
+                      "fill": "cover",
+                      "align": "stretch",
+                      "label": "Play {item.title}",
+                      "press": {"name":"queue.play","args":{"list":"{config.sort}","start":"{index}"}},
+                      "children": [
+                        {"kind":"cover","of":"{item.cover}","size":3.2},
+                        {"kind":"space","h":"{item.duration|scale:120,330,0.25,0.85}"},
+                        {"kind":"space","if":"item.track == playing.track","h":0.24,"fill":"accent"}
+                      ]
                     }
                   },
                   {"kind":"each","in":"{lastPlayed}","max":3,"if":"config.sort == 'lastPlayed'",
-                    "show": {"kind":"column","w":3.2,"round":0.45,"lift":1.5,"fill":"cover","align":"stretch","label":"Play {item.title}","children":[{"kind":"cover","of":"{item.cover}","size":3.2}],
-                      "press": {"name":"queue.play","args":{"list":"{config.sort}","start":"{index}"}}
+                    "show": {
+                      "kind": "column",
+                      "w": 3.2,
+                      "round": 0.45,
+                      "lift": 1.5,
+                      "fill": "cover",
+                      "align": "stretch",
+                      "label": "Play {item.title}",
+                      "press": {"name":"queue.play","args":{"list":"{config.sort}","start":"{index}"}},
+                      "children": [
+                        {"kind":"cover","of":"{item.cover}","size":3.2},
+                        {"kind":"space","h":"{item.duration|scale:120,330,0.25,0.85}"},
+                        {"kind":"space","if":"item.track == playing.track","h":0.24,"fill":"accent"}
+                      ]
                     }
                   },
                   {"kind":"each","in":"{playCount}","max":3,"if":"config.sort == 'playCount'",
-                    "show": {"kind":"column","w":3.2,"round":0.45,"lift":1.5,"fill":"cover","align":"stretch","label":"Play {item.title}","children":[{"kind":"cover","of":"{item.cover}","size":3.2}],
-                      "press": {"name":"queue.play","args":{"list":"{config.sort}","start":"{index}"}}
+                    "show": {
+                      "kind": "column",
+                      "w": 3.2,
+                      "round": 0.45,
+                      "lift": 1.5,
+                      "fill": "cover",
+                      "align": "stretch",
+                      "label": "Play {item.title}",
+                      "press": {"name":"queue.play","args":{"list":"{config.sort}","start":"{index}"}},
+                      "children": [
+                        {"kind":"cover","of":"{item.cover}","size":3.2},
+                        {"kind":"space","h":"{item.duration|scale:120,330,0.25,0.85}"},
+                        {"kind":"space","if":"item.track == playing.track","h":0.24,"fill":"accent"}
+                      ]
                     }
                   }
                 ]

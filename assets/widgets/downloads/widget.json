@@ -90,7 +90,7 @@
             "children": [
               {"kind":"column","pad":0.4,"justify":"center","align":"center",
                 "children": [
-                  {"kind":"text","value":"{downloads.count|number}","role":"numeral","lines":1,"scale":0.8},
+                  {"kind":"text","value":"{downloads.count|number}","role":"numeral","lines":1,"scale":0.66},
                   {"kind":"text","value":"saved","role":"body","lines":1}
                 ]
               }
