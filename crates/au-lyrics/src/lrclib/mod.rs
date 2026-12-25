@@ -1,1 +1,177 @@
-//! lrclib.net.
+//! lrclib.net: finding numbered lyrics online.
+
+mod parse;
+
+pub use parse::{LyricsPayload, SearchHit};
+
+use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::platform::Service;
+use au_contracts::rt::{BoxFut, MaybeSend, MaybeSync};
+use au_net::http::{Request, Response, Retry};
+use url::Url;
+
+use self::parse::{Entry, parse_entry};
+
+pub const DEFAULT_BASE_URL: &str = "https://lrclib.net";
+const MAX_RESPONSE_BYTES: u64 = 4 * 1024 * 1024;
+
+/// The name lrclib asks clients to send: the app and its version, nothing else.
+pub fn client_name() -> String {
+    format!("Aurestia/{}", env!("CARGO_PKG_VERSION"))
+}
+
+/// Where HTTP requests go. The finder wraps it to apply the background limits.
+pub trait HttpClient: MaybeSend + MaybeSync {
+    fn send(&self, request: Request) -> BoxFut<'_, Result<Response, CoreError>>;
+}
+
+/// What to look up on lrclib.
+#[derive(Clone, Debug)]
+pub struct Query {
+    pub artist: String,
+    pub title: String,
+    pub album: Option<String>,
+    pub duration_ms: u32,
+}
+
+/// What lrclib knew about a song.
+pub enum Lookup {
+    Found(LyricsPayload),
+    Instrumental,
+    NotFound,
+}
+
+#[derive(Clone, Debug)]
+pub struct Lrclib {
+    base_url: String,
+}
+
+impl Default for Lrclib {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Lrclib {
+    pub fn new() -> Self {
+        Self {
+            base_url: DEFAULT_BASE_URL.to_owned(),
+        }
+    }
+
+    pub fn with_base_url(base_url: impl Into<String>) -> Self {
+        Self {
+            base_url: base_url.into(),
+        }
+    }
+
+    fn url(&self, path: &str) -> Result<Url, CoreError> {
+        let text = format!("{}{path}", self.base_url.trim_end_matches('/'));
+        Url::parse(&text).map_err(|_| CoreError::new(ErrorCode::Internal, "the lrclib address is invalid"))
+    }
+
+    fn request(url: Url) -> Request {
+        let mut request = Request::get(url, Service::Lrclib);
+        request.max_bytes = Some(MAX_RESPONSE_BYTES);
+        // One lookup, one request (plus the documented search after 404). A failure is retried by a later find.
+        request.retry = Retry::NONE;
+        let agent = client_name();
+        #[cfg(not(target_family = "wasm"))]
+        request.headers.insert("user-agent", agent);
+        #[cfg(target_family = "wasm")]
+        request.headers.insert("lrclib-client", agent);
+        request
+    }
+
+    fn get_url(&self, query: &Query) -> Result<Url, CoreError> {
+        let mut url = self.url("/api/get")?;
+        {
+            let mut pairs = url.query_pairs_mut();
+            pairs.append_pair("artist_name", &query.artist);
+            pairs.append_pair("track_name", &query.title);
+            if let Some(album) = query.album.as_deref().filter(|album| !album.trim().is_empty()) {
+                pairs.append_pair("album_name", album);
+            }
+            let seconds = query.duration_ms.saturating_add(500) / 1000;
+            pairs.append_pair("duration", &seconds.to_string());
+        }
+        Ok(url)
+    }
+
+    fn search_url(&self, artist: &str, title: &str, album: Option<&str>) -> Result<Url, CoreError> {
+        let mut url = self.url("/api/search")?;
+        {
+            let mut pairs = url.query_pairs_mut();
+            pairs.append_pair("artist_name", artist);
+            pairs.append_pair("track_name", title);
+            if let Some(album) = album.filter(|album| !album.trim().is_empty()) {
+                pairs.append_pair("album_name", album);
+            }
+        }
+        Ok(url)
+    }
+
+    /// Looks one song up: `GET /api/get`, and after a 404 one `GET /api/search` checked by the match rules.
+    pub async fn lookup(&self, http: &dyn HttpClient, query: &Query) -> Result<Lookup, CoreError> {
+        let request = Self::request(self.get_url(query)?);
+        match http.send(request).await {
+            Ok(response) => {
+                let entry: Entry = response.json()?;
+                Ok(parse_entry(entry))
+            }
+            Err(error) if matches!(&error.code, ErrorCode::NotFound) => self.search_after_miss(http, query).await,
+            Err(error) => Err(error),
+        }
+    }
+
+    async fn search_after_miss(&self, http: &dyn HttpClient, query: &Query) -> Result<Lookup, CoreError> {
+        let request = Self::request(self.search_url(&query.artist, &query.title, query.album.as_deref())?);
+        let response = http.send(request).await?;
+        let entries: Vec<Entry> = response.json()?;
+        let mut instrumental = false;
+        let mut best: Option<LyricsPayload> = None;
+        for entry in entries {
+            if !parse::matches(&entry, query) {
+                continue;
+            }
+            match parse_entry(entry) {
+                Lookup::Found(payload) => {
+                    let better = best.as_ref().is_none_or(|current| payload.doc.sync > current.doc.sync);
+                    if better {
+                        best = Some(payload);
+                    }
+                }
+                Lookup::Instrumental => instrumental = true,
+                Lookup::NotFound => {}
+            }
+        }
+        if let Some(payload) = best {
+            Ok(Lookup::Found(payload))
+        } else if instrumental {
+            Ok(Lookup::Instrumental)
+        } else {
+            Ok(Lookup::NotFound)
+        }
+    }
+
+    /// Every playable result for a search the user started. Not narrowed by duration or artist.
+    pub async fn search(
+        &self,
+        http: &dyn HttpClient,
+        artist: &str,
+        title: &str,
+        album: Option<&str>,
+    ) -> Result<Vec<SearchHit>, CoreError> {
+        let request = Self::request(self.search_url(artist, title, album)?);
+        let response = http.send(request).await?;
+        let entries: Vec<Entry> = response.json()?;
+        let mut hits = Vec::new();
+        for entry in entries {
+            let hit = parse::search_hit(entry);
+            if hit.lyrics.is_some() {
+                hits.push(hit);
+            }
+        }
+        Ok(hits)
+    }
+}

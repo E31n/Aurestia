@@ -17,6 +17,7 @@ use crate::spine::Event;
 pub enum Input {
     Playback(PlaybackIntent),
     Queue(QueueIntent),
+    Park(oneshot::Sender<bool>),
     Audio(AudioEvent),
     /// To the [`Effect::Ask`] with this number.
     Answer {
@@ -87,6 +88,11 @@ pub enum Question {
     Expand(PlayTarget),
     /// Songs that go on after these.
     More(Vec<TrackId>),
+    Refill {
+        seed: TrackId,
+        heard: Vec<TrackId>,
+        skipped: Option<TrackId>,
+    },
     Songs {
         round: u64,
         ids: BTreeSet<TrackId>,

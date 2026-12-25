@@ -1003,6 +1003,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+ "url",
 ]
 
 [[package]]
@@ -1036,6 +1037,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "symphonia",
  "tempfile",
  "tokio",
  "tracing",
@@ -1302,6 +1304,8 @@ dependencies = [
  "au-testkit",
  "au-ui-kit",
  "gpui-kit",
+ "js-sys",
+ "nucleo-matcher",
  "serde",
  "serde_json",
  "tokio",
@@ -1319,6 +1323,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "tokio",
  "tracing",

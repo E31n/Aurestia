@@ -64,6 +64,7 @@ impl KeyControl {
                 | SettingKey::DownloadsMetered
                 | SettingKey::LibraryAnalysis
                 | SettingKey::LyricsOnline
+                | SettingKey::CoversOnline
                 | SettingKey::LyricsTranslateAlways
                 | SettingKey::ScrobbleListenbrainz
                 | SettingKey::ScrobbleLastfm
@@ -290,13 +291,21 @@ impl Render for KeyControl {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let slice = self.ui.engine.slices().settings.borrow().clone();
-        let current = effective(&self.key, slice.as_ref());
+        let missing_id = self.key == SettingKey::DiscordPresence
+            && slice
+                .ui::<String>("discord.application_id")
+                .is_none_or(|id| !crate::mini::valid_id(&id));
+        let current = if missing_id {
+            Value::Bool(false)
+        } else {
+            effective(&self.key, slice.as_ref())
+        };
         if current != self.seen {
             self.seen = current.clone();
             self.sync(&current, window, cx);
         }
         let label = t!(self.label_key);
-        let blocked = slice.privacy_offline_only() && is_network_key(&self.key);
+        let blocked = missing_id || (slice.privacy_offline_only() && is_network_key(&self.key));
         let inner = self.control(&current, &label, blocked, &tokens);
         div()
             .id(format!("control-{}", self.key))

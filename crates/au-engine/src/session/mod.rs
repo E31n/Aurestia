@@ -14,6 +14,7 @@ use au_store::queues::{LoadedQueue, QueueItems, QueueRepo, QueueSlot};
 use au_store::settings::SettingsRepo;
 
 use crate::handlers::playback::{self, Saved};
+use crate::handlers::queues;
 use crate::spine::{EngineCx, Hold};
 
 /// While the music plays, its place is kept at least this often.
@@ -27,17 +28,20 @@ const FIRST_ICON: &str = "music";
 pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
     let db = Db::clone(cx.db().ok()?);
     let hold = cx.hold();
-    Some(cx.spawn(run(cx.clone(), db, hold)))
+    let requests = queues::requests(cx);
+    Some(cx.spawn(run(cx.clone(), db, hold, requests)))
 }
 
-async fn run(cx: EngineCx, db: Db, hold: Hold) {
+type Requests = tokio::sync::mpsc::UnboundedReceiver<queues::Request>;
+
+async fn run(cx: EngineCx, db: Db, hold: Hold, requests: Requests) {
     let found = tokio::select! {
         biased;
         () = cx.stopping() => None,
         found = try_restore(&cx, &db) => Some(found),
     };
     let Some((seed, applied)) = found else { return };
-    keep(cx, db, seed, applied, hold).await;
+    keep(cx, db, seed, applied, hold, requests).await;
 }
 
 /// Reads what was there, puts it into the player, and answers whether that worked. A database that has never
@@ -64,6 +68,7 @@ async fn restore(cx: &EngineCx, db: &Db) -> Result<(u64, bool), CoreError> {
     if let Some(queue) = queues.iter().find(|queue| queue.active).or(queues.last()) {
         let seed = queue.seed;
         let saved = saved_of(queue, dsp);
+        queues::restore(cx, &queues, queue.id).await?;
         let applied = bring_back(cx, saved).await;
         return Ok((seed, applied));
     }
@@ -79,6 +84,7 @@ async fn restore(cx: &EngineCx, db: &Db) -> Result<(u64, bool), CoreError> {
         dsp,
     };
     let applied = bring_back(cx, saved).await;
+    queues::first(cx, id, FIRST_NAME.to_owned(), FIRST_ICON.to_owned());
     Ok((0, applied))
 }
 
@@ -109,7 +115,8 @@ async fn read_dsp(db: &Db) -> Result<DspSettings, CoreError> {
     Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
-fn saved_of(queue: &LoadedQueue, dsp: DspSettings) -> Saved {
+pub(crate) fn saved_of(queue: &LoadedQueue, mut dsp: DspSettings) -> Saved {
+    dsp.speed = queue.speed;
     Saved {
         queue: queue.id,
         entries: queue.base.iter().map(saved_slot).collect(),
@@ -139,7 +146,7 @@ fn queue_slot(slot: &Slot) -> QueueSlot {
 // ---- keeping it ----------------------------------------------------------------------------------------------
 
 /// What the database has, as far as this session knows. It decides what has to be written.
-struct Keeping {
+pub(crate) struct Keeping {
     queue: QueueId,
     revision: u64,
     shuffle: ShuffleMode,
@@ -149,7 +156,30 @@ struct Keeping {
     seed: u64,
 }
 
-async fn keep(cx: EngineCx, db: Db, seed: u64, applied: bool, hold: Hold) {
+impl Keeping {
+    /// An earlier play or edit can reach the player before its slice reaches this listener.
+    pub(crate) async fn flush_order(&self, cx: &EngineCx, saved: &Saved, revision: u64) -> Result<(), CoreError> {
+        if self.queue != saved.queue
+            || self.revision != revision
+            || self.shuffle != saved.shuffle
+            || self.repeat != saved.repeat
+        {
+            write_items(cx, cx.db()?, saved, self.seed).await?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn switched(&mut self, saved: &Saved, seed: u64, revision: u64) {
+        self.queue = saved.queue;
+        self.revision = revision;
+        self.shuffle = saved.shuffle;
+        self.repeat = saved.repeat;
+        self.current = saved.current;
+        self.seed = seed;
+    }
+}
+
+async fn keep(cx: EngineCx, db: Db, seed: u64, applied: bool, hold: Hold, mut requests: Requests) {
     let mut playback = cx.slices.playback.watch();
     let mut queue = cx.slices.queue.watch();
     let mut last_play = playback.borrow_and_update().clone();
@@ -174,6 +204,7 @@ async fn keep(cx: EngineCx, db: Db, seed: u64, applied: bool, hold: Hold) {
         keeping.repeat = last_queue.repeat;
         keeping.current = saved.current;
     }
+    queues::refresh(&cx);
     drop(hold);
     let mut next_tick = (last_play.status == PlayStatus::Playing).then(|| cx.rt.mono_ms() + EVERY_MS);
     let mut stopping = pin!(cx.stopping());
@@ -187,6 +218,9 @@ async fn keep(cx: EngineCx, db: Db, seed: u64, applied: bool, hold: Hold) {
             Ok(()) = playback.changed() => {
                 let new_play = playback.borrow_and_update().clone();
                 let now = cx.rt.mono_ms();
+                if new_play.dsp.speed != last_play.dsp.speed {
+                    save_speed(&db, keeping.queue, new_play.dsp.speed).await;
+                }
                 if new_play.dsp != last_play.dsp {
                     match save_dsp(&db, &new_play.dsp).await {
                         Ok(()) => keeping.dsp = new_play.dsp.clone(),
@@ -224,9 +258,11 @@ async fn keep(cx: EngineCx, db: Db, seed: u64, applied: bool, hold: Hold) {
                     next_tick = Some(now + EVERY_MS);
                 }
                 last_play = new_play;
+                queues::refresh(&cx);
             }
             Ok(()) = queue.changed() => {
                 let new_queue = queue.borrow_and_update().clone();
+                queues::refresh(&cx);
                 let whole = new_queue.revision != keeping.revision
                     || new_queue.shuffle != keeping.shuffle
                     || new_queue.repeat != keeping.repeat
@@ -250,6 +286,7 @@ async fn keep(cx: EngineCx, db: Db, seed: u64, applied: bool, hold: Hold) {
                     }
                 }
             }
+            Some(request) = requests.recv() => request.apply(&cx, &mut keeping).await,
             () = tick_at(&cx, next_tick) => {
                 let now = cx.rt.mono_ms();
                 // A change can arrive between select! polling the watchers and this
@@ -281,6 +318,12 @@ async fn save_dsp(db: &Db, dsp: &DspSettings) -> Result<(), CoreError> {
     SettingsRepo::new(db.clone()).set(SettingKey::PlaybackDsp, value).await
 }
 
+async fn save_speed(db: &Db, queue: QueueId, speed: f32) {
+    if let Err(error) = QueueRepo::new(db.clone()).save_speed(queue, speed).await {
+        warn_save("speed", &error);
+    }
+}
+
 async fn save_place(db: &Db, queue: QueueId, ordinal: u32, position_ms: u32, keeping: &mut Keeping) {
     if let Err(error) = QueueRepo::new(db.clone())
         .save_position(queue, ordinal, position_ms)
@@ -294,6 +337,16 @@ async fn save_place(db: &Db, queue: QueueId, ordinal: u32, position_ms: u32, kee
 
 async fn save_whole(cx: &EngineCx, db: &Db, seed: u64) -> Option<Saved> {
     let saved = playback::saved(cx);
+    match write_items(cx, db, &saved, seed).await {
+        Ok(()) => Some(saved),
+        Err(error) => {
+            warn_save("queue", &error);
+            None
+        }
+    }
+}
+
+async fn write_items(cx: &EngineCx, db: &Db, saved: &Saved, seed: u64) -> Result<(), CoreError> {
     let items = QueueItems {
         base: saved.entries.iter().map(queue_slot).collect(),
         play: saved.play_order.clone(),
@@ -304,16 +357,9 @@ async fn save_whole(cx: &EngineCx, db: &Db, seed: u64) -> Option<Saved> {
         seed,
         speed: saved.dsp.speed,
     };
-    match QueueRepo::new(db.clone())
+    QueueRepo::new(db.clone())
         .save_items(saved.queue, items, cx.rt.unix_ms())
         .await
-    {
-        Ok(()) => Some(saved),
-        Err(error) => {
-            warn_save("queue", &error);
-            None
-        }
-    }
 }
 
 /// The player has stopped already: its last position is there to write.
@@ -338,6 +384,9 @@ async fn finish(cx: &EngineCx, db: &Db, keeping: &Keeping) {
             Ok(()) => {}
             Err(error) => warn_save("position", &error),
         }
+    }
+    if !wrote && saved.dsp.speed != keeping.dsp.speed {
+        save_speed(db, saved.queue, saved.dsp.speed).await;
     }
     if saved.dsp != keeping.dsp
         && let Err(error) = save_dsp(db, &saved.dsp).await

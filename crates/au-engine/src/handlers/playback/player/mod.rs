@@ -75,6 +75,8 @@ pub struct Player {
     sound: Sound,
     /// What the backend has loaded, as far as it was told.
     deck: Option<PlayToken>,
+    /// Keep the old deck until its pause fade has finished.
+    parking: bool,
     /// Songs in a row that nobody could play.
     failures: u32,
     /// Versions that the user has chosen, until the app is closed.
@@ -107,6 +109,7 @@ impl Player {
         match input {
             Input::Playback(intent) => self.playback(intent),
             Input::Queue(intent) => self.queue(intent),
+            Input::Park(done) => self.in_turn(line::Step::Park(done), None),
             Input::Audio(event) => self.audio(event),
             Input::Answer { job, answer } => self.answer(job, answer),
             Input::Song(song) => self.songs.put(*song),
@@ -125,7 +128,9 @@ impl Player {
     pub fn settle(&mut self) {
         self.run_out();
         self.begin();
-        self.clear_deck();
+        if !self.parking {
+            self.clear_deck();
+        }
         self.obey();
         self.look_ahead();
         self.read_songs();
