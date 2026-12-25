@@ -407,7 +407,7 @@ impl Checker {
             self.problem(&self.at(path, "grow"), "grow must be a number that is not negative");
         }
         for key in ["w", "h"] {
-            if self.from_data(fields, path, key) {
+            if self.filled_in(fields, path, key) {
                 continue;
             }
             if let Some(size) = fields.get(key)
@@ -417,7 +417,7 @@ impl Checker {
             }
         }
         for key in ["dx", "dy", "turn"] {
-            if !self.from_data(fields, path, key) {
+            if !self.filled_in(fields, path, key) {
                 self.maybe_number(fields, path, key, 0.0);
             }
         }
@@ -450,7 +450,7 @@ impl Checker {
                 self.problem(&self.at(path, key), message);
             }
         }
-        if !self.from_data(fields, path, "opacity")
+        if !self.filled_in(fields, path, "opacity")
             && let Some(opacity) = fields.get("opacity")
             && !opacity
                 .as_f64()
@@ -632,7 +632,7 @@ impl Checker {
     }
 
     /// A number may also be a text with braces, which the data fills in.
-    fn from_data(&mut self, fields: &Map<String, Value>, path: &str, key: &str) -> bool {
+    fn filled_in(&mut self, fields: &Map<String, Value>, path: &str, key: &str) -> bool {
         let from_data = fields
             .get(key)
             .and_then(Value::as_str)
