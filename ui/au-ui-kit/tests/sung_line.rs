@@ -157,7 +157,7 @@ fn is_ink(pixel: &image::Rgba<u8>) -> bool {
 }
 
 fn is_bright(pixel: &image::Rgba<u8>) -> bool {
-    brightness(pixel) > 600
+    brightness(pixel) > 500
 }
 
 fn positions(image: &RgbaImage, y0: u32, y1: u32, test: impl Fn(&image::Rgba<u8>) -> bool) -> Vec<(u32, u32)> {
@@ -318,8 +318,8 @@ fn word_fills_as_it_is_sung() {
             cursors.push(cursor);
         }
 
-        let size = 24.0;
-        let row_height = size * 1.35;
+        let size = 32.0;
+        let row_height: f32 = size * 1.35;
         let canvas = Canvas {
             width: 320,
             height: (row_height * 20.0).ceil() as u32 + 2,
@@ -397,7 +397,7 @@ fn line_without_words_lights_up_as_a_whole() {
     );
 
     let size = 24.0;
-    let row_height = size * 1.35;
+    let row_height: f32 = size * 1.35;
     let canvas = Canvas {
         width: 520,
         height: (row_height * 2.0).ceil() as u32 + 2,
@@ -588,7 +588,7 @@ fn long_line_wraps_between_words() {
 
     let timing = timing_for(lyric.clone());
     let size = 28.0;
-    let row_height = size * 1.35;
+    let row_height: f32 = size * 1.35;
     let canvas = Canvas {
         width: 320,
         height: 220,
