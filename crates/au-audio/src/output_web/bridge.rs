@@ -17,6 +17,7 @@ use super::sink::Output;
 use super::{Listener, WebSink, amplitude};
 use crate::backend::RustAudio;
 use crate::bytes::ByteOpener;
+use crate::short::ShortSounds;
 
 #[derive(Serialize, Deserialize)]
 enum Command {
@@ -199,7 +200,7 @@ impl Player {
             Command::Ambient(layers) => self.audio.set_ambient(layers),
             Command::Sound(path, volume) => {
                 if self.ready.get() {
-                    self.audio.sound(path, volume);
+                    self.output.sound(path, volume);
                 }
             }
             Command::Output(device) => self.audio.set_output(device),
@@ -244,6 +245,8 @@ impl AudioWorker {
     ) -> Self {
         let sink = WebSink::connected(feed, sample_rate_hz, Some(page.clone()));
         let output = sink.output.clone();
+        // Short effects cannot sit behind the 400 ms music queue or advance its clock.
+        output.set_effects(ShortSounds::new(rt.clone(), opener.clone()));
         let audio = RustAudio::new(rt, Box::new(sink), opener);
         output.tap.replace(audio.tap());
         let player = Rc::new(Player {

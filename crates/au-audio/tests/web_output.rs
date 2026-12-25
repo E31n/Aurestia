@@ -12,7 +12,7 @@ use au_audio::bytes::{ByteOpener, Opened};
 use au_audio::decode::ByteSource;
 use au_audio::output::{NullSink, Place, Sink};
 use au_audio::output_web::{AudioWorker, WebBackend, WebOutput, WebSink};
-use au_contracts::audio::{AudioBackend, AudioEvent, DspSettings, PlayItem, PlayToken};
+use au_contracts::audio::{AudioBackend, AudioEvent, DspSettings, PcmTap, PlayItem, PlayToken};
 use au_contracts::error::CoreError;
 use au_contracts::ids::TrackId;
 use au_contracts::model::{AudioFormat, Codec, ReplayGain, Trim};
@@ -40,6 +40,8 @@ extern "C" {
         mode: &str,
         seconds: u32,
     ) -> Result<(), JsValue>;
+    #[wasm_bindgen(catch)]
+    async fn effect(node: &AudioWorkletNode, feed: MessagePort) -> Result<(), JsValue>;
     async fn turn();
 }
 
@@ -200,6 +202,14 @@ async fn background_tab_keeps_playing() {
 }
 
 #[wasm_bindgen_test]
+async fn worklet_plays_effect_before_first_song() {
+    let output = WebOutput::open().await.expect("worklet");
+    output.resume().await.expect("resume");
+    effect(output.node(), output.feed_port()).await.expect("effect");
+    assert_eq!(output.latest(&mut [0.0; 64]).written, 0);
+}
+
+#[wasm_bindgen_test]
 async fn waits_for_a_click() {
     // Keep the gate shut even on browsers that permit autoplay. Use real MessagePorts on both sides.
     let output = WebOutput::waiting().await.expect("suspended output");
@@ -237,4 +247,20 @@ async fn waits_for_a_click() {
     }
     assert!(!output.waiting_for_gesture());
     assert_eq!(events.iter().filter(|e| **e == started).count(), 1);
+    assert!(backend.outputs().iter().any(|device| device.is_default));
+    let mut mono = [0.0; 128];
+    assert!(output.latest(&mut mono).playing);
+    assert!(mono.iter().any(|sample| sample.abs() > 0.1));
+
+    backend.pause();
+    backend.seek(PlayToken(id), 850, 1);
+    for _ in 0..20 {
+        turn().await;
+        clock.advance_ms(5);
+    }
+    let replies = ears.take();
+    let pause = replies.iter().position(|e| matches!(e, AudioEvent::Paused { .. })).expect("pause");
+    let seek = replies.iter().position(|e| matches!(e, AudioEvent::Position { seq: 1, ms: 850, .. })).expect("seek");
+    assert!(pause < seek);
+    assert!(!output.latest(&mut mono).playing);
 }

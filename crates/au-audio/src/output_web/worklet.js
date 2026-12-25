@@ -3,6 +3,9 @@ class Aurestia extends AudioWorkletProcessor {
     constructor(options) {
         super();
         this.blocks = [];
+        this.effects = [];
+        this.effectAt = 0;
+        this.credit = ["effect"];
         this.at = this.have = this.played = this.missing = 0;
         this.report = [0, 0];
         this.monitor = null;
@@ -28,6 +31,10 @@ class Aurestia extends AudioWorkletProcessor {
         if (value === this.target) return;
         this.target = value;
         this.ramp = Math.max(1, Math.round(sampleRate / 50));
+        if (!this.played && !this.effects.length) {
+            this.gain = value;
+            this.ramp = 0;
+        }
     }
 
     clear(generation) {
@@ -40,6 +47,8 @@ class Aurestia extends AudioWorkletProcessor {
     take([key, value]) {
         if (key === "gain") {
             this.volume(value);
+        } else if (key === "effect") {
+            this.effects.push(value);
         } else if (key === "start") {
             this.clear(value);
             this.feed.postMessage(this.report);
@@ -64,12 +73,16 @@ class Aurestia extends AudioWorkletProcessor {
     process(inputs, outputs) {
         const left = outputs[0][0], right = outputs[0][1];
         const count = Math.min(left.length, this.have);
-        for (let i = 0; i < count; i++) {
-            const block = this.blocks[0];
-            let l = block[this.at++], r = block[this.at++];
-            if (this.at === block.length) {
-                this.blocks.shift();
-                this.at = 0;
+        for (let i = 0; i < left.length && (i < count || this.effects.length); i++) {
+            let l = 0, r = 0;
+            if (i < count) {
+                const block = this.blocks[0];
+                l = block[this.at++];
+                r = block[this.at++];
+                if (this.at === block.length) {
+                    this.blocks.shift();
+                    this.at = 0;
+                }
             }
             if (this.ramp) this.gain += (this.target - this.gain) / this.ramp--;
             if (this.fade) {
@@ -79,8 +92,21 @@ class Aurestia extends AudioWorkletProcessor {
             }
             this.left = l;
             this.right = r;
-            left[i] = l * this.gain;
-            right[i] = r * this.gain;
+            if (this.effects.length) {
+                const effect = this.effects[0];
+                l += effect[this.effectAt++];
+                r += effect[this.effectAt++];
+                if (this.effectAt === effect.length) {
+                    this.effects.shift();
+                    this.effectAt = 0;
+                    this.feed.postMessage(this.credit);
+                }
+            }
+            // Only the final overlay can take already-limited music above -1 dBFS.
+            const peak = Math.max(Math.abs(l), Math.abs(r));
+            const gain = Math.min(this.gain, 0.8912509 / peak);
+            left[i] = l * gain;
+            right[i] = r * gain;
         }
         this.have -= count;
         this.played += count;

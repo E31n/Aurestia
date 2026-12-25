@@ -24,6 +24,33 @@ export async function offline(script, samples) {
     }
 }
 
+export async function effect(node, feed) {
+    const meter = node.context.createAnalyser();
+    meter.fftSize = 8192;
+    const mute = node.context.createGain();
+    mute.gain.value = 0;
+    node.disconnect();
+    node.connect(meter).connect(mute).connect(node.context.destination);
+    let timer;
+    try {
+        await new Promise((resolve, reject) => {
+            timer = setTimeout(() => reject(new Error("no effect credit")), 3000);
+            feed.onmessage = ({data}) => {
+                if (data[0] !== "effect") reject(new Error("effect advanced music"));
+                else resolve();
+            };
+            const samples = new Float32Array(2048).fill(0.5);
+            feed.postMessage(["effect", samples], [samples.buffer]);
+        });
+        const signal = new Float32Array(meter.fftSize);
+        meter.getFloatTimeDomainData(signal);
+        if (!signal.some(sample => sample === 0.5)) throw new Error("missing effect before music");
+    } finally {
+        clearTimeout(timer);
+        feed.close();
+    }
+}
+
 function startWorker(module, feed, rate) {
     // Reuse the runner's compiled module, with an independent instance and memory.
     const resource = performance.getEntriesByType("resource").find(r => r.name.endsWith("_bg.wasm"));
