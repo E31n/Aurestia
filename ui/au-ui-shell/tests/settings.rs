@@ -6,15 +6,14 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use au_contracts::engine::{
-    Intent, LoginService, LoginState, LoginStatus, Quality, SettingKey, SettingsIntent, SettingsSlice, SystemSlice,
-};
+    Intent, LoginService, LoginState, LoginStatus, Quality, SettingKey, SettingsIntent, SettingsSlice, SystemSlice, WidgetsSlice};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::home::Size as LobbySize;
 use au_contracts::ids::{SourceId, WidgetId};
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::platform::{Private, Secret, Service};
 use au_contracts::theme::ThemeMode;
-use au_contracts::widget::{Permission, WidgetInfo, WidgetKind, WidgetOrigin, WidgetState, WidgetsSlice};
+use au_contracts::widget::{Permission, WidgetInfo, WidgetKind, WidgetOrigin, WidgetState};
 use au_testkit::FakeEngine;
 use au_ui_kit::testing::{DESKTOP, shot, theme};
 use au_ui_kit::{Control, Nav, Registry, UiCx, set_theme, t};

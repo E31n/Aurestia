@@ -4,7 +4,7 @@ use au_contracts::nav::Route;
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::base::A11yDisabledExt as _;
 use gpui_kit::{
-    AnyView, App, AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _, TestSupportExt as _,
+    AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, TestSupportExt as _,
     Window, div, px, text,
 };
 

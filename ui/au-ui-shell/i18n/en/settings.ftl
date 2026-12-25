@@ -41,7 +41,10 @@ close-ask = Ask
 close-tray = Keep playing in the tray
 close-quit = Quit
 
-accent-auto = Auto
+accent-auto = From the album
+accent-neutral = Neutral
+accent-own = My colour
+accent-field = Colour, for example #E9B44C
 folder-app = App folder
 account-none = No account
 relay-none = No relay
@@ -94,8 +97,8 @@ lyrics-layers-help = Show readings, romanisation and translation under the origi
 
 appearance-mode-label = Colour mode
 appearance-mode-help = Follow the system, or choose light, dark or black.
-appearance-accent-label = Accent colour
-appearance-accent-help = Write a colour like #E9B44C, or auto to follow the cover of the song.
+appearance-accent-label = Colours
+appearance-accent-help = The app can take its colours from the cover of the song, stay grey, or use one colour you choose.
 appearance-contrast-label = Contrast
 appearance-contrast-help = Make text and borders stronger.
 appearance-motion-label = Reduce motion

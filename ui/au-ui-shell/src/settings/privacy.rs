@@ -1,7 +1,7 @@
 //! The privacy rows that come from installed widgets with network access.
 
-use au_contracts::engine::SettingsSlice;
-use au_contracts::widget::{Permission, WidgetsSlice};
+use au_contracts::engine::{SettingsSlice, WidgetsSlice};
+use au_contracts::widget::Permission;
 use au_ui_kit::{Tokens, t};
 use gpui_kit::base::A11yDisabledExt as _;
 use gpui_kit::{

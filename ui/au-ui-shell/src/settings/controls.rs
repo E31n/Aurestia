@@ -193,7 +193,10 @@ impl KeyControl {
             Kind::CloseAction => choices::close(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::ThemeMode => choices::mode(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::ReduceMotion => choices::motion(&self.key, self.ui.engine.clone(), current, label, blocked),
-            Kind::Accent { input } | Kind::Text { input } => field(input, label.clone())
+            Kind::Accent { input } => {
+                choices::accent(&self.key, self.ui.engine.clone(), current, input, label, blocked)
+            }
+            Kind::Text { input } => field(input, label.clone())
                 .id(format!("input-{}", self.key))
                 .w(px(220.0))
                 .disabled(blocked)

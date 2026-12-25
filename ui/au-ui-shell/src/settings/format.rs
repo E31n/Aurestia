@@ -86,7 +86,7 @@ pub(super) fn mode_label(mode: ThemeMode) -> SharedString {
 pub(super) fn accent_display(value: &Value) -> String {
     match parse::<Accent>(value) {
         Some(Accent::Fixed { color }) => color.to_string(),
-        _ => "auto".to_owned(),
+        _ => String::new(),
     }
 }
 
@@ -99,12 +99,7 @@ pub(super) fn translate_label(service: &TranslateService) -> SharedString {
 }
 
 pub(super) fn accent_from_text(text: &str) -> Option<Accent> {
-    let trimmed = text.trim();
-    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("auto") {
-        Some(Accent::Auto)
-    } else {
-        trimmed.parse::<Rgba>().ok().map(|color| Accent::Fixed { color })
-    }
+    text.trim().parse::<Rgba>().ok().map(|color| Accent::Fixed { color })
 }
 
 /// The default or current value in words, for the undo line.
@@ -148,6 +143,7 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
         },
         SettingKey::ThemeAccent => match parse::<Accent>(value) {
             Some(Accent::Fixed { color }) => SharedString::from(color.to_string()),
+            Some(Accent::Neutral) => t!("settings.accent-neutral"),
             _ => t!("settings.accent-auto"),
         },
         SettingKey::ThemeContrast => t!("settings.percent", value = value.as_u64().unwrap_or(0).to_string()),

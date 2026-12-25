@@ -3,18 +3,23 @@
 use std::sync::Arc;
 
 use au_contracts::engine::{CloseAction, EngineApi, Intent, Quality, SettingKey, SettingsIntent};
-use au_contracts::theme::ThemeMode;
-use au_ui_kit::controls::Sizable as _;
+use au_contracts::home::Accent;
+use au_contracts::theme::{Rgba, ThemeMode};
+use au_ui_kit::controls::{Sizable as _, field};
 use au_ui_kit::t;
 use gpui_kit::base::A11yDisabledExt as _;
+use gpui_kit::component::input::InputState;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::{
-    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div,
+    AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Role, SharedString,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, px,
 };
 use serde_json::Value;
 
 use super::format::{close_label, mode_label, parse, quality_label};
+
+/// What an own colour begins with: the gold of the app.
+const OWN_COLOUR: Rgba = Rgba(0xE9B4_4CFF);
 
 pub(super) fn quality(
     key: &SettingKey,
@@ -111,6 +116,61 @@ pub(super) fn mode(
             }
         },
     )
+}
+
+/// Where the colours come from. The field for a colour is only there for an own one.
+pub(super) fn accent(
+    key: &SettingKey,
+    engine: Arc<dyn EngineApi>,
+    current: &Value,
+    input: &Entity<InputState>,
+    label: &SharedString,
+    blocked: bool,
+) -> AnyElement {
+    let key = key.clone();
+    let now = parse::<Accent>(current).unwrap_or_default();
+    let own = matches!(now, Accent::Fixed { .. });
+    let chosen = match now {
+        Accent::Neutral => 1,
+        Accent::Fixed { .. } => 2,
+        _ => 0,
+    };
+    let labels = vec![
+        t!("settings.accent-auto"),
+        t!("settings.accent-neutral"),
+        t!("settings.accent-own"),
+    ];
+    let choices = choices_control(
+        format!("choices-{key}"),
+        label.clone(),
+        labels,
+        chosen,
+        blocked,
+        move |index, _, _| {
+            let accent = match index {
+                0 => Accent::Auto,
+                1 => Accent::Neutral,
+                _ if own => return,
+                _ => Accent::Fixed { color: OWN_COLOUR },
+            };
+            if let Ok(value) = serde_json::to_value(accent) {
+                engine.dispatch(Intent::Settings(SettingsIntent::Set {
+                    key: key.clone(),
+                    value,
+                }));
+            }
+        },
+    );
+    let mut row = div().flex().items_center().gap_2().child(choices);
+    if own {
+        row = row.child(
+            field(input, t!("settings.accent-field"))
+                .id("input-theme.accent")
+                .w(px(110.0))
+                .disabled(blocked),
+        );
+    }
+    row.into_any_element()
 }
 
 pub(super) fn motion(

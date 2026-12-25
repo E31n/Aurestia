@@ -12,7 +12,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, FontWeight,
-    InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, div, px,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px,
     text,
 };
 
@@ -212,7 +212,7 @@ impl SettingsView {
 }
 
 impl Render for SettingsView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let settings = self.ui.engine.slices().settings.borrow().clone();
         let widgets = self.ui.engine.slices().widgets.borrow().clone();
@@ -264,7 +264,7 @@ impl Render for SettingsView {
             .flex()
             .flex_col()
             .gap_1()
-            .w(px(220.0))
+            .w(px(244.0))
             .flex_shrink_0()
             .px_3()
             .py_4()
