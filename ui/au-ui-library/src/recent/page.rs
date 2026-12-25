@@ -47,6 +47,18 @@ struct RecentView {
     _task: Option<Task<()>>,
 }
 
+struct SectionSpec {
+    key: &'static str,
+    title: SharedString,
+    empty_note: SharedString,
+}
+
+struct RowContext<'a> {
+    tokens: &'a Tokens,
+    window: &'a Window,
+    cx: &'a App,
+}
+
 impl RecentView {
     fn new(ui: UiCx, cx: &mut Context<Self>) -> Self {
         let revision = ui.engine.slices().library.borrow().revision;
@@ -140,31 +152,40 @@ impl Render for RecentView {
             Some(data) => {
                 let mut offset = 0usize;
                 let added_section = self.render_section(
-                    "added",
-                    t!("discover.recent-added"),
-                    t!("discover.recent-added-empty"),
+                    SectionSpec {
+                        key: "added",
+                        title: t!("discover.recent-added"),
+                        empty_note: t!("discover.recent-added-empty"),
+                    },
                     &data.added,
                     &mut offset,
                     &tokens,
                     window,
+                    cx,
                 );
                 let played_section = self.render_section(
-                    "played",
-                    t!("discover.recent-played"),
-                    t!("discover.recent-played-empty"),
+                    SectionSpec {
+                        key: "played",
+                        title: t!("discover.recent-played"),
+                        empty_note: t!("discover.recent-played-empty"),
+                    },
                     &data.played,
                     &mut offset,
                     &tokens,
                     window,
+                    cx,
                 );
                 let on_this_day_section = self.render_section(
-                    "on-this-day",
-                    t!("discover.recent-on-this-day"),
-                    t!("discover.recent-on-this-day-empty"),
+                    SectionSpec {
+                        key: "on-this-day",
+                        title: t!("discover.recent-on-this-day"),
+                        empty_note: t!("discover.recent-on-this-day-empty"),
+                    },
                     &data.on_this_day,
                     &mut offset,
                     &tokens,
                     window,
+                    cx,
                 );
                 div()
                     .id("recent-scroll")
@@ -200,17 +221,17 @@ impl Render for RecentView {
 }
 
 impl RecentView {
-    #[expect(clippy::too_many_arguments, reason = "section rendering passes view metadata and focus cursor")]
     fn render_section(
         &self,
-        key: &'static str,
-        title: SharedString,
-        empty_note: SharedString,
+        spec: SectionSpec,
         items: &[RecentItem],
         focus_offset: &mut usize,
         tokens: &Tokens,
-        window: &mut Window,
+        window: &Window,
+        cx: &App,
     ) -> AnyElement {
+        let key = spec.key;
+        let row_context = RowContext { tokens, window, cx };
         let content: AnyElement = if items.is_empty() {
             div()
                 .w_full()
@@ -223,7 +244,7 @@ impl RecentView {
                 .text_color(tokens.ink_muted)
                 .child(text!(
                     id = ElementId::Name(format!("recent-empty-{key}").into()),
-                    empty_note
+                    spec.empty_note
                 ))
                 .into_any_element()
         } else {
@@ -231,7 +252,7 @@ impl RecentView {
             for (index, item) in items.iter().enumerate() {
                 let focus = self.focus.get(*focus_offset).clone();
                 *focus_offset += 1;
-                list = list.child(self.recent_row(key, index, item, focus, tokens, window));
+                list = list.child(self.recent_row(key, index, item, focus, &row_context));
             }
             list.into_any_element()
         };
@@ -247,7 +268,7 @@ impl RecentView {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(text!(
                         id = ElementId::Name(format!("recent-heading-{key}").into()),
-                        title
+                        spec.title
                     )),
             )
             .child(content)
@@ -260,9 +281,11 @@ impl RecentView {
         index: usize,
         item: &RecentItem,
         focus: FocusHandle,
-        tokens: &Tokens,
-        window: &mut Window,
+        context: &RowContext,
     ) -> AnyElement {
+        let tokens = context.tokens;
+        let window = context.window;
+        let cx = context.cx;
         let date = format_date_ms(item.at);
         let (title, subtitle, cover_id, duration, action) = if let Some(track) = &item.track {
             let artists = artists_line(&track.artists);
@@ -384,8 +407,7 @@ impl RecentView {
             );
         }
         if check_focus.is_focused(window) && window.last_input_was_keyboard() {
-            // Focus ring needs ThemeStyled::focus_ring_style with App context; use token border fallback via inline styling.
-            row = row.border_1().border_color(tokens.focus);
+            row = row.focus_ring_style(window, cx);
         }
         row.into_any_element()
     }
