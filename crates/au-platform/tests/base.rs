@@ -678,3 +678,21 @@ fn acl_sddl(path: &Path) -> String {
     }
     result
 }
+
+#[test]
+fn runtime_can_end_in_its_own_task() {
+    let rt = TokioRuntime::new().expect("runtime");
+    let (done, ended) = std::sync::mpsc::channel();
+    let last = rt.clone();
+    let task = rt.spawn(
+        "last owner",
+        Box::pin(async move {
+            last.sleep_ms(50).await;
+            drop(last);
+            let _ = done.send(());
+        }),
+    );
+    task.detach();
+    drop(rt);
+    ended.recv().expect("the task goes on after the runtime has ended");
+}
