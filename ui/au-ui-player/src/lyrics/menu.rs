@@ -19,11 +19,47 @@ pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tok
     let choices = slice.choices.clone();
     let layers = slice.layers;
     let offset_ms = slice.offset_ms;
+    let translating = slice.translating;
+    let track = slice.track;
     icon_button("lyrics-menu", IconName::MenuDots, t!("lyrics.menu"))
         .sized(px(32.0), px(18.0))
         .rounded(px(999.0))
         .text_color(tokens.ink_muted)
-        .dropdown_menu(move |menu, _window, _cx| {
+        .dropdown_menu(move |mut menu, _window, cx| {
+            if doc.as_deref().is_some_and(|doc| !AvailableLayers::of(doc).translation)
+                && let Some(view) = weak.upgrade()
+            {
+                let target = view.read(cx).ui.engine.slices().settings.borrow().lyrics_translate_to();
+                let language = target.split('-').next().unwrap_or(&target).to_ascii_lowercase();
+                let label = if translating {
+                    t!("lyrics.translating")
+                } else {
+                    t!("lyrics.translate", language = language.as_str())
+                };
+                let request = weak.clone();
+                menu = menu.item(
+                    PopupMenuItem::new(label)
+                        .disabled(translating)
+                        .on_click(move |_, _, cx| {
+                            let _ = request.update(cx, |view, cx| {
+                                // The menu might still be open after the player moved to another song.
+                                if view
+                                    .ui
+                                    .engine
+                                    .slices()
+                                    .playback
+                                    .borrow()
+                                    .track
+                                    .as_ref()
+                                    .map(|song| song.id)
+                                    == track
+                                {
+                                    view.dispatch_lyrics(LyricsIntent::Translate, cx);
+                                }
+                            });
+                        }),
+                );
+            }
             build_menu(menu, weak.clone(), doc.as_deref(), &choices, layers, offset_ms)
         })
         .into_any_element()

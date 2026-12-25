@@ -1,12 +1,14 @@
 //! Mixes, autoplay and smart playlists.
 
-use au_contracts::engine::{MixKind, PlaylistIntent, Query, QueryResult, SmartRules, TrackSort};
+use au_contracts::engine::{MixKind, PlaylistIntent, Query, QueryResult, SmartRules, TrackFilter, TrackSort};
 use au_contracts::error::CoreError;
 use au_contracts::ids::TrackId;
 use au_contracts::rt::TaskHandle;
 use au_library::mixes::{self, Context, Session};
+use au_library::smart::compile;
+use au_store::playlists::PlaylistRepo;
 
-use super::playback;
+use super::{playback, playlists};
 use crate::spine::{EngineCx, unfilled};
 
 fn context(cx: &EngineCx) -> Result<Context<'_>, CoreError> {
@@ -41,14 +43,34 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
 }
 
 /// `SaveSmart`.
-pub(crate) async fn handle(_cx: &EngineCx, _intent: PlaylistIntent) -> Result<(), CoreError> {
-    unfilled()
+pub(crate) async fn handle(cx: &EngineCx, intent: PlaylistIntent) -> Result<(), CoreError> {
+    let PlaylistIntent::SaveSmart { id, name, rules } = intent else {
+        return unfilled();
+    };
+    let name = playlists::checked_name(name)?;
+    compile(&rules)?;
+    PlaylistRepo::new(cx.db()?.clone())
+        .save_smart(id, &name, &rules, cx.rt.unix_ms())
+        .await?;
+    playlists::bump(cx);
+    Ok(())
 }
 
 /// `Query::Mixes`, and `Query::Tracks` with `TrackFilter::Rules`.
 pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, CoreError> {
     match query {
         Query::Mixes => Ok(QueryResult::Mixes(mixes::list(&context(cx)?).await?)),
+        Query::Tracks {
+            filter: TrackFilter::Rules(rules),
+            sort,
+            offset,
+            limit,
+        } => {
+            let page = compile(&rules)?
+                .run(cx.db()?, cx.rt.unix_ms(), sort, offset, limit)
+                .await?;
+            Ok(QueryResult::Tracks(page))
+        }
         _ => unfilled(),
     }
 }
@@ -59,8 +81,8 @@ pub(crate) async fn mix(cx: &EngineCx, kind: MixKind) -> Result<Vec<TrackId>, Co
 }
 
 /// The songs these rules mean. The library asks for smart playlists and lists by rules, through `EngineCx::matching`.
-pub(crate) async fn matching(_cx: &EngineCx, _rules: &SmartRules, _sort: TrackSort) -> Result<Vec<TrackId>, CoreError> {
-    unfilled()
+pub(crate) async fn matching(cx: &EngineCx, rules: &SmartRules, sort: TrackSort) -> Result<Vec<TrackId>, CoreError> {
+    compile(rules)?.ids(cx.db()?, cx.rt.unix_ms(), sort).await
 }
 
 /// The player asks only at the end of the play order and owns the final check against repeat, sleep and edits.

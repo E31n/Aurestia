@@ -3,10 +3,11 @@
 pub mod canvas;
 pub(crate) mod covers;
 mod recent;
+mod smart;
 
 use std::sync::OnceLock;
 
-use au_contracts::engine::{Query, QueryResult, TrackPage};
+use au_contracts::engine::{Query, QueryResult, TrackPage, TrackSortKey};
 use au_contracts::error::CoreError;
 use au_contracts::ids::TrackId;
 use au_contracts::rt::TaskHandle;
@@ -41,6 +42,15 @@ pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, C
             sort,
             offset,
             limit,
+        } if sort.by == TrackSortKey::Random => {
+            let ids = au_store::smart::random_ids(&db, &filter, sort.descending, cx.rt.unix_ms()).await?;
+            Ok(QueryResult::Tracks(smart::page(cx, &ids, offset, limit).await?))
+        }
+        Query::Tracks {
+            filter,
+            sort,
+            offset,
+            limit,
         } => Ok(QueryResult::Tracks(
             library.tracks(filter, sort, offset, limit.min(500)).await?,
         )),
@@ -55,8 +65,11 @@ pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, C
         Query::Artists { offset, limit } => Ok(QueryResult::Artists(library.artists(offset, limit.min(500)).await?)),
         Query::Album { id } => Ok(QueryResult::Album(library.album(id).await?)),
         Query::Artist { id } => Ok(QueryResult::Artist(library.artist(id).await?)),
-        Query::Playlists => Ok(QueryResult::Playlists(PlaylistRepo::new(db.clone()).list().await?)),
+        Query::Playlists => Ok(QueryResult::Playlists(smart::playlists(cx).await?)),
         Query::PlaylistItems { id, offset, limit } => {
+            if let Some(page) = smart::items(cx, id, offset, limit).await? {
+                return Ok(QueryResult::Tracks(page));
+            }
             let page = PlaylistRepo::new(db.clone()).items(id, offset, limit.min(500)).await?;
             let total = page.total;
             let ids: Vec<TrackId> = page.items.into_iter().map(|item| item.track).collect();

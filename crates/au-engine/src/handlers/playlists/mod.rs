@@ -3,6 +3,8 @@
 mod listen;
 mod mutate;
 
+pub(super) use mutate::checked_name;
+
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use au_contracts::engine::{NoticeLevel, PlaylistIntent};
