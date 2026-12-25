@@ -1,43 +1,77 @@
 //! The visualiser fills the page, or covers the shell while the window is fullscreen.
 
+mod controls;
+mod overlay;
+mod prefs;
+
 use std::time::Duration;
 
-use au_contracts::ids::CoverId;
+use au_contracts::engine::PlayStatus;
+use au_contracts::ids::{CoverId, TrackId};
+use au_contracts::model::AudioFormat;
 use au_contracts::nav::RouteKind;
 use au_ui_kit::backdrop::{self, veil};
-use au_ui_kit::controls::{IconSized as _, icon_button};
 use au_ui_kit::cover::cover;
 use au_ui_kit::visualizer::{Kind, spectrum};
-use au_ui_kit::{IconName, Registry, Tokens, UiCx, t};
+use au_ui_kit::{Registry, Tokens, UiCx};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, InteractiveElement as _, IntoElement, KeyDownEvent, Keystroke,
-    ParentElement as _, PlatformInput, Point, Render, Styled as _, Subscription, Task, TestSupportExt as _, Window,
-    anchored, canvas, deferred, div, point, px, size, text,
+    AppContext as _, Context, InteractiveElement as _, IntoElement, KeyDownEvent, Keystroke, ParentElement as _,
+    PlatformInput, Point, Render, Styled as _, Subscription, Task, Window, anchored, canvas, deferred, div, point, px,
+    size,
 };
 
+use self::prefs::{Density, Prefs, Sensitivity};
+
 const IDLE: Duration = Duration::from_secs(2);
+const LYRIC_TICK: Duration = Duration::from_millis(80);
 const HIDE_POINTER: &str = "visualizer-hide-pointer";
 
 pub fn register(reg: &mut Registry) {
     reg.view(RouteKind::Visualizer, |route, ui, window, cx| {
-        let initial = route.text.as_deref().and_then(Kind::named).unwrap_or_default();
-        cx.new(|cx| Visualizer::new(ui, initial, window, cx)).into()
+        let (style, prefs) = prefs::load(ui, route.text.as_deref());
+        cx.new(|cx| Visualizer::new(ui, style, prefs, window, cx)).into()
     });
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PlaybackKey {
+    cover: Option<CoverId>,
+    track: Option<TrackId>,
+    format: Option<AudioFormat>,
+    output_rate: Option<u32>,
+    transcoded: bool,
+    status: PlayStatus,
+}
+
+impl PlaybackKey {
+    fn from_slice(slice: &au_contracts::engine::PlaybackSlice) -> Self {
+        Self {
+            cover: slice.track.as_ref().and_then(|t| t.cover),
+            track: slice.track.as_ref().map(|t| t.id),
+            format: slice.format,
+            output_rate: slice.output.as_ref().and_then(|d| d.sample_rate_hz),
+            transcoded: slice.transcoded,
+            status: slice.status,
+        }
+    }
 }
 
 struct Visualizer {
     ui: UiCx,
     style: Kind,
+    prefs: Prefs,
     hidden: bool,
     timeout: Option<Task<()>>,
-    _cover: Task<()>,
+    lyric_tick: Option<Task<()>>,
+    _playback: Task<()>,
+    _lyrics: Task<()>,
     _keys: Subscription,
     _visibility: Subscription,
 }
 
 impl Visualizer {
-    fn new(ui: UiCx, style: Kind, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(ui: UiCx, style: Kind, prefs: Prefs, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let handle = window.window_handle();
         let weak = cx.weak_entity();
         let keys = cx.intercept_keystrokes(move |event, window, cx| {
@@ -61,6 +95,8 @@ impl Visualizer {
                     "left" => view.step(false, window, cx),
                     "right" => view.step(true, window, cx),
                     "f" => view.toggle(window, cx),
+                    "i" => view.toggle_info(window, cx),
+                    "l" => view.toggle_lyrics(window, cx),
                     "escape" if window.is_fullscreen() => view.toggle(window, cx),
                     _ => return false,
                 }
@@ -71,47 +107,103 @@ impl Visualizer {
                 cx.stop_propagation();
             }
         });
-        let visibility = cx.observe_window_visibility(window, |view, visibility, _, cx| {
+        let visibility = cx.observe_window_visibility(window, |view, visibility, window, cx| {
             view.timeout = None;
             view.hidden = false;
+            view.sync_lyric_tick(window, cx);
             if visibility.is_visible() {
                 cx.notify();
             }
         });
-        // The canvas already handles play and pause. Position ticks should not redraw the page.
+        // Watch track, quality and status changes without redrawing on every position tick.
         let mut playback = ui.engine.slices().playback.clone();
-        let mut previous = playback
-            .borrow_and_update()
-            .track
-            .as_ref()
-            .and_then(|track| track.cover);
-        let covers = cx.spawn_in(window, async move |view, cx| {
+        let mut previous = PlaybackKey::from_slice(&playback.borrow_and_update());
+        let playback_task = cx.spawn_in(window, async move |view, cx| {
             while playback.changed().await.is_ok() {
-                let next = playback
-                    .borrow_and_update()
-                    .track
-                    .as_ref()
-                    .and_then(|track| track.cover);
+                let next = PlaybackKey::from_slice(&playback.borrow_and_update());
                 if next == previous {
                     continue;
                 }
+                let old = previous;
                 previous = next;
                 let _ = view.update_in(cx, |view, window, cx| {
-                    if window.is_visible() && matches!(view.style, Kind::Ring | Kind::Burst) {
+                    if next.status != old.status || next.track != old.track {
+                        view.sync_lyric_tick(window, cx);
+                    }
+                    let cover_moved = next.cover != old.cover && matches!(view.style, Kind::Ring | Kind::Burst);
+                    let info_moved = view.prefs.info
+                        && (next.track != old.track
+                            || next.format != old.format
+                            || next.output_rate != old.output_rate
+                            || next.transcoded != old.transcoded);
+                    if window.is_visible() && (cover_moved || info_moved) {
                         cx.notify();
                     }
                 });
             }
         });
-        Self {
+        let mut lyrics = ui.engine.slices().lyrics.clone();
+        drop(lyrics.borrow_and_update());
+        let lyrics_task = cx.spawn_in(window, async move |view, cx| {
+            while lyrics.changed().await.is_ok() {
+                let _ = view.update_in(cx, |view, window, cx| {
+                    if window.is_visible() && view.prefs.lyrics {
+                        view.sync_lyric_tick(window, cx);
+                        cx.notify();
+                    }
+                });
+            }
+        });
+        let mut view = Self {
             ui,
             style,
+            prefs,
             hidden: false,
             timeout: None,
-            _cover: covers,
+            lyric_tick: None,
+            _playback: playback_task,
+            _lyrics: lyrics_task,
             _keys: keys,
             _visibility: visibility,
+        };
+        view.sync_lyric_tick(window, cx);
+        view
+    }
+
+    fn sync_lyric_tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let playing = self.ui.engine.slices().playback.borrow().status == PlayStatus::Playing;
+        let active = self.prefs.lyrics && window.is_visible() && playing && overlay::has_synced_lyrics(&self.ui);
+        if !active {
+            self.lyric_tick = None;
+            return;
         }
+        if self.lyric_tick.is_some() {
+            return;
+        }
+        self.lyric_tick = Some(cx.spawn_in(window, async move |view, cx| {
+            loop {
+                cx.background_executor().timer(LYRIC_TICK).await;
+                let keep = view.update_in(cx, |view, window, cx| {
+                    let playing = view.ui.engine.slices().playback.borrow().status == PlayStatus::Playing;
+                    let on = view.prefs.lyrics && window.is_visible() && playing && overlay::has_synced_lyrics(&view.ui);
+                    if !on {
+                        view.lyric_tick = None;
+                        return false;
+                    }
+                    if view.ui.nav.current(cx).kind == RouteKind::Visualizer {
+                        cx.notify();
+                    }
+                    true
+                });
+                if !matches!(keep, Ok(true)) {
+                    break;
+                }
+            }
+        }));
+    }
+
+    fn save(&self) {
+        prefs::save(self.ui.engine.as_ref(), &self.prefs);
     }
 
     fn step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -119,7 +211,42 @@ impl Visualizer {
         let i = styles.iter().position(|&kind| kind == self.style).unwrap_or_default();
         let by = if forward { 1 } else { styles.len() - 1 };
         self.style = styles[(i + by) % styles.len()];
+        self.prefs.style = self.style.name().to_owned();
+        self.save();
         self.reveal(window, cx);
+        cx.notify();
+    }
+
+    fn toggle_info(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.prefs.info = !self.prefs.info;
+        self.save();
+        self.reveal(window, cx);
+        cx.notify();
+    }
+
+    fn toggle_lyrics(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.prefs.lyrics = !self.prefs.lyrics;
+        self.save();
+        self.sync_lyric_tick(window, cx);
+        self.reveal(window, cx);
+        cx.notify();
+    }
+
+    fn set_sensitivity(&mut self, sensitivity: Sensitivity, cx: &mut Context<Self>) {
+        if self.prefs.sensitivity == sensitivity {
+            return;
+        }
+        self.prefs.sensitivity = sensitivity;
+        self.save();
+        cx.notify();
+    }
+
+    fn set_density(&mut self, density: Density, cx: &mut Context<Self>) {
+        if self.prefs.density == density {
+            return;
+        }
+        self.prefs.density = density;
+        self.save();
         cx.notify();
     }
 
@@ -163,58 +290,6 @@ impl Visualizer {
         }));
     }
 
-    fn controls(&self, full: bool, cx: &Context<Self>) -> AnyElement {
-        let tokens = Tokens::get(cx);
-        let label = match self.style {
-            Kind::Bars => "visualizer.bars",
-            Kind::Mirror => "visualizer.mirror",
-            Kind::Ring => "visualizer.ring",
-            Kind::Burst => "visualizer.burst",
-            Kind::Wave => "visualizer.wave",
-            Kind::Strings => "visualizer.strings",
-            Kind::Dots => "visualizer.dots",
-            Kind::Ascii => "visualizer.ascii",
-            Kind::Spectrogram => "visualizer.spectrogram",
-        };
-        let (icon, action) = if full {
-            (IconName::QuitFullScreen, t!("visualizer.leave"))
-        } else {
-            (IconName::FullScreen, t!("visualizer.enter"))
-        };
-        let previous = icon_button("visualizer-previous", IconName::AltArrowLeft, t!("visualizer.previous"))
-            .sized(px(38.0), px(18.0))
-            .on_click(cx.listener(|view, _, window, cx| view.step(false, window, cx)));
-        let next = icon_button("visualizer-next", IconName::AltArrowRight, t!("visualizer.next"))
-            .sized(px(38.0), px(18.0))
-            .on_click(cx.listener(|view, _, window, cx| view.step(true, window, cx)));
-        let fullscreen = icon_button("visualizer-fullscreen", icon, action)
-            .sized(px(38.0), px(18.0))
-            .on_click(cx.listener(|view, _, window, cx| view.toggle(window, cx)));
-        div()
-            .id("visualizer-controls")
-            .test_support()
-            .flex()
-            .items_center()
-            .p(px(5.0))
-            .bg(tokens.sheet_strong)
-            .border_1()
-            .border_color(tokens.sheet_edge)
-            .rounded(px(24.0))
-            .child(previous)
-            .child(
-                div()
-                    .id(label)
-                    .test_support()
-                    .w(px(112.0))
-                    .text_center()
-                    .text_size(px(14.0))
-                    .child(text!(t!(label))),
-            )
-            .child(next)
-            .child(div().mx(px(5.0)).h(px(18.0)).w(px(1.0)).bg(tokens.sheet_edge))
-            .child(fullscreen)
-            .into_any_element()
-    }
 }
 
 impl Render for Visualizer {
@@ -239,7 +314,12 @@ impl Render for Visualizer {
             .on_any_mouse_down(cx.listener(|view, _, window, cx| view.reveal(window, cx)))
             .child(veil());
 
-        let mut picture = div().relative().size_full().child(spectrum(self.style, 80, 1.0, None));
+        let mut picture = div().relative().size_full().child(spectrum(
+            self.style,
+            self.prefs.density.bars(),
+            self.prefs.sensitivity.gain(),
+            None,
+        ));
         if matches!(self.style, Kind::Ring | Kind::Burst) {
             let playback = self.ui.engine.slices().playback.borrow();
             picture = picture.child(center_art(playback.track.as_ref().and_then(|t| t.cover)));
@@ -248,10 +328,31 @@ impl Render for Visualizer {
             div()
                 .absolute()
                 .inset_0()
-                .px(px(20.0))
-                .py(px(if full { 12.0 } else { 70.0 }))
+                .px(px(24.0))
+                .py(px(if full { 16.0 } else { 70.0 }))
                 .child(picture),
         );
+
+        let info = if self.prefs.info {
+            overlay::info(&self.ui, &tokens)
+        } else {
+            None
+        };
+        let lyric = if self.prefs.lyrics {
+            overlay::lyric(&self.ui, full, &tokens)
+        } else {
+            None
+        };
+        if info.is_some() || lyric.is_some() {
+            stage = stage.child(overlay::bottom_scrim(&tokens));
+        }
+        if let Some(info) = info {
+            stage = stage.child(info);
+        }
+        if let Some(lyric) = lyric {
+            stage = stage.child(lyric);
+        }
+
         if !self.hidden {
             stage = stage.child(
                 div()
@@ -278,14 +379,19 @@ impl Render for Visualizer {
     }
 }
 
-/// The page can be much narrower than the window. Fit the square's diagonal inside the actual ring.
+/// The page can be much narrower than the window. Fit the round disc inside the ring and let it breathe with the bass.
 fn center_art(id: Option<CoverId>) -> impl IntoElement {
     canvas(
         move |bounds, window, cx| {
-            let side = bounds.size.width.min(bounds.size.height) * 0.33;
+            let swell = if cx.reduce_motion() {
+                1.0
+            } else {
+                1.0 + au_ui_kit::visualizer::bass(cx) * 0.06
+            };
+            let side = bounds.size.width.min(bounds.size.height) * 0.33 * swell;
             let center = bounds.center();
             let origin = point(center.x - side * 0.5, center.y - side * 0.5);
-            let mut art = cover(id, side).into_any_element();
+            let mut art = cover(id, side).round(side * 0.5).into_any_element();
             let _ = art.prepaint_as_root(origin, size(side, side).into(), window, cx);
             art
         },

@@ -7,8 +7,23 @@ strings = Strings
 dots = Dots
 ascii = ASCII
 spectrogram = Spectrogram
+line = Line
+fill = Fill
+text-wave = Text wave
 
 previous = Previous style (Left arrow)
 next = Next style (Right arrow)
 enter = Fullscreen (F)
 leave = Leave fullscreen (Esc)
+
+info = Song info (I)
+lyrics = Lyrics (L)
+options = Options
+sensitivity = Sensitivity
+sensitivity-calm = Calm
+sensitivity-normal = Normal
+sensitivity-strong = Strong
+bars-count = Bars
+bars-few = Few
+bars-normal = Normal
+bars-many = Many
