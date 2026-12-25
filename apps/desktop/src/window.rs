@@ -10,7 +10,8 @@ use au_ui_kit::{Nav, Registry, Tokens, UiCx, follow, t};
 use au_ui_shell::mini;
 use au_ui_shell::window::Shell;
 use gpui_kit::{
-    AnyWindowHandle, App, AppContext, AsyncApp, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px, text,
+    AnyWindowHandle, App, AppContext, AsyncApp, Context, Entity, IntoElement, ParentElement, Render, SharedString,
+    Styled, Window, div, px, text,
 };
 
 fn route(kind: RouteKind) -> Route {

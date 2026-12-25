@@ -16,22 +16,40 @@ fn desktop_groups_existing_settings_once() {
     let mut reg = Registry::default();
     au_ui_shell::mini::desktop(&mut reg);
     au_ui_shell::register(&mut reg);
-    let page = reg.pages().iter().find(|page| page.id == "desktop").expect("desktop page");
+    let page = reg
+        .pages()
+        .iter()
+        .find(|page| page.id == "desktop")
+        .expect("desktop page");
     assert_eq!(t!(page.title).as_str(), "Desktop");
     for key in [SettingKey::DesktopCloseAction, SettingKey::DiscordPresence] {
-        let pages: Vec<_> = reg.pages().iter().filter(|page| page.rows.iter().any(|row| {
-            matches!(&row.control, Control::Key(found) if *found == key)
-        })).map(|page| page.id).collect();
+        let pages: Vec<_> = reg
+            .pages()
+            .iter()
+            .filter(|page| {
+                page.rows
+                    .iter()
+                    .any(|row| matches!(&row.control, Control::Key(found) if *found == key))
+            })
+            .map(|page| page.id)
+            .collect();
         assert_eq!(pages, ["desktop"]);
     }
-    assert!(reg.commands().iter().any(|c| c.id == "desktop-quit" && c.widgets.is_none()));
+    assert!(
+        reg.commands()
+            .iter()
+            .any(|c| c.id == "desktop-quit" && c.widgets.is_none())
+    );
 }
 
 #[gpui_kit::test]
 fn mini_player_remembers_its_place(cx: &mut TestAppContext) {
     cx.update(au_ui_kit::init);
     let engine = FakeEngine::new();
-    let ui = cx.update(|cx| UiCx { engine: engine.clone(), nav: Nav::new(home(), cx) });
+    let ui = cx.update(|cx| UiCx {
+        engine: engine.clone(),
+        nav: Nav::new(home(), cx),
+    });
     let origin = point(px(80.0), px(104.0));
     remember(engine.as_ref(), origin);
     let intents = engine.intents();
@@ -47,7 +65,10 @@ fn mini_player_remembers_its_place(cx: &mut TestAppContext) {
         let options = cx.update(|cx| options(&ui, tiny, cx));
         assert_eq!(options.kind, WindowKind::PopUp);
         assert!(!options.is_resizable);
-        assert_eq!(options.window_bounds, Some(WindowBounds::Windowed(Bounds::new(origin, size(px(width), px(height))))));
+        assert_eq!(
+            options.window_bounds,
+            Some(WindowBounds::Windowed(Bounds::new(origin, size(px(width), px(height)))))
+        );
     }
 }
 
@@ -58,7 +79,10 @@ fn tray_dialog_saves_the_choice(cx: &mut TestAppContext) {
         cx.set_reduce_motion(true);
     });
     let engine = FakeEngine::new();
-    let ui = cx.update(|cx| UiCx { engine: engine.clone(), nav: Nav::new(home(), cx) });
+    let ui = cx.update(|cx| UiCx {
+        engine: engine.clone(),
+        nav: Nav::new(home(), cx),
+    });
     let (_, cx) = cx.add_window_view(|window, cx| {
         let bar = cx.new(|cx| Mini::new(ui, false, window, cx));
         Root::new(bar, window, cx)
@@ -83,7 +107,10 @@ fn tray_dialog_saves_the_choice(cx: &mut TestAppContext) {
 fn tiny_transport_dispatches_playback(cx: &mut TestAppContext) {
     cx.update(au_ui_kit::init);
     let engine = FakeEngine::new();
-    let ui = cx.update(|cx| UiCx { engine: engine.clone(), nav: Nav::new(home(), cx) });
+    let ui = cx.update(|cx| UiCx {
+        engine: engine.clone(),
+        nav: Nav::new(home(), cx),
+    });
     let (_, cx) = cx.add_window_view(|window, cx| {
         let bar = cx.new(|cx| Mini::new(ui, true, window, cx));
         Root::new(bar, window, cx)
@@ -95,9 +122,16 @@ fn tiny_transport_dispatches_playback(cx: &mut TestAppContext) {
         let center = cx.update(|window, _| window.find(id).bounds().center());
         cx.simulate_click(center, Modifiers::none());
     }
-    let controls: Vec<_> = engine.intents().into_iter().filter_map(|intent| match intent {
-        Intent::Playback(play) => Some(play),
-        _ => None,
-    }).collect();
-    assert_eq!(controls, [PlaybackIntent::Previous, PlaybackIntent::Toggle, PlaybackIntent::Next]);
+    let controls: Vec<_> = engine
+        .intents()
+        .into_iter()
+        .filter_map(|intent| match intent {
+            Intent::Playback(play) => Some(play),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        controls,
+        [PlaybackIntent::Previous, PlaybackIntent::Toggle, PlaybackIntent::Next]
+    );
 }

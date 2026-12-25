@@ -15,7 +15,9 @@ async fn connect() -> io::Result<Stream> {
         }
         #[cfg(unix)]
         {
-            let base = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+            let base = std::env::var_os("XDG_RUNTIME_DIR")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(std::env::temp_dir);
             for dir in ["", "app/com.discordapp.Discord", "snap.discord"] {
                 if let Ok(pipe) = Stream::connect(base.join(dir).join(format!("discord-ipc-{i}"))).await {
                     return Ok(pipe);
@@ -36,11 +38,14 @@ fn frame(op: u32, data: Value) -> Vec<u8> {
 }
 
 fn command(activity: &Value, nonce: u64) -> Vec<u8> {
-    frame(1, json!({
-        "cmd": "SET_ACTIVITY",
-        "args": {"pid": std::process::id(), "activity": activity},
-        "nonce": nonce.to_string(),
-    }))
+    frame(
+        1,
+        json!({
+            "cmd": "SET_ACTIVITY",
+            "args": {"pid": std::process::id(), "activity": activity},
+            "nonce": nonce.to_string(),
+        }),
+    )
 }
 
 pub(super) struct Session {

@@ -21,8 +21,14 @@ impl Native {
     fn new(engine: Arc<dyn EngineApi>, labels: Labels, ready: oneshot::Sender<Report>) -> Self {
         let icon = icon(&engine, labels);
         let (keys, errors) = Registered::register(&engine);
-        let _ = ready.send(Report { tray: icon.is_some(), errors });
-        Self { _icon: icon, _keys: keys }
+        let _ = ready.send(Report {
+            tray: icon.is_some(),
+            errors,
+        });
+        Self {
+            _icon: icon,
+            _keys: keys,
+        }
     }
 }
 
@@ -77,7 +83,9 @@ impl Drop for Stop {
         use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_QUIT};
 
         // SAFETY: the event thread owns a message queue before it publishes this id. No pointers are passed.
-        unsafe { let _ = PostThreadMessageW(self.thread, WM_QUIT, WPARAM(0), LPARAM(0)); }
+        unsafe {
+            let _ = PostThreadMessageW(self.thread, WM_QUIT, WPARAM(0), LPARAM(0));
+        }
     }
 }
 
@@ -93,7 +101,9 @@ fn run(stop: oneshot::Sender<Stop>) {
     // the entire loop, and only messages returned by GetMessageW are dispatched.
     unsafe {
         let _ = PeekMessageW(&mut message, None, 0, 0, PM_NOREMOVE);
-        let _ = stop.send(Stop { thread: GetCurrentThreadId() });
+        let _ = stop.send(Stop {
+            thread: GetCurrentThreadId(),
+        });
         while GetMessageW(&mut message, None, 0, 0).0 > 0 {
             let _ = TranslateMessage(&message);
             DispatchMessageW(&message);

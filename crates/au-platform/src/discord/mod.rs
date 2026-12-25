@@ -21,7 +21,12 @@ pub fn activity(settings: &SettingsSlice, playback: &PlaybackSlice) -> Option<(S
         return None;
     }
     let track = playback.track.as_ref()?;
-    let artist = track.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
+    let artist = track
+        .artists
+        .iter()
+        .map(|a| a.name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
     let limit = |text: &str| text.chars().take(128).collect::<String>();
     Some((id, json!({"details": limit(&track.title), "state": limit(&artist)})))
 }
@@ -41,68 +46,74 @@ pub fn start_with<C: Connection>(engine: &dyn EngineApi, rt: Arc<dyn Runtime>) -
     let mut settings = engine.slices().settings.clone();
     let mut playback = engine.slices().playback.clone();
     let clock = rt.clone();
-    rt.spawn("discord", Box::pin(async move {
-        let mut connection: Option<C> = None;
-        let mut published: Option<(String, Value)> = None;
-        let mut next = 0_u64;
-        loop {
-            let wanted = activity(&settings.borrow_and_update(), &playback.borrow_and_update());
-            if wanted.is_none() || published.as_ref().map(|(id, _)| id) != wanted.as_ref().map(|(id, _)| id) {
-                connection = None;
-                published = None;
-            }
-            let pending = wanted != published;
-            let delay = next.saturating_sub(clock.mono_ms());
-            if pending && delay == 0 && let Some((id, data)) = &wanted {
-                let send = async {
-                    if connection.is_none() {
-                        connection = Some(C::open(id).await?);
-                    }
-                    if let Some(session) = &mut connection {
-                        session.publish(data).await?;
-                    }
-                    Ok::<_, std::io::Error>(())
-                };
-                let sent = tokio::select! {
-                    biased;
-                    result = settings.changed() => {
-                        if result.is_err() { break; }
-                        connection = None;
-                        published = None;
-                        continue;
-                    }
-                    result = playback.changed() => {
-                        if result.is_err() { break; }
-                        connection = None;
-                        published = None;
-                        continue;
-                    }
-                    result = send => result.is_ok(),
-                    _ = clock.sleep_ms(1_000) => false,
-                };
-                next = clock.mono_ms().saturating_add(INTERVAL);
-                if sent {
-                    published = wanted;
-                } else {
+    rt.spawn(
+        "discord",
+        Box::pin(async move {
+            let mut connection: Option<C> = None;
+            let mut published: Option<(String, Value)> = None;
+            let mut next = 0_u64;
+            loop {
+                let wanted = activity(&settings.borrow_and_update(), &playback.borrow_and_update());
+                if wanted.is_none() || published.as_ref().map(|(id, _)| id) != wanted.as_ref().map(|(id, _)| id) {
                     connection = None;
                     published = None;
                 }
-                continue;
-            }
-            tokio::select! {
-                result = settings.changed() => if result.is_err() { break; },
-                result = playback.changed() => if result.is_err() { break; },
-                _ = clock.sleep_ms(delay), if pending => {},
-                _ = async {
-                    match &mut connection {
-                        Some(session) => session.disconnected().await,
-                        None => std::future::pending().await,
+                let pending = wanted != published;
+                let delay = next.saturating_sub(clock.mono_ms());
+                if pending
+                    && delay == 0
+                    && let Some((id, data)) = &wanted
+                {
+                    let send = async {
+                        if connection.is_none() {
+                            connection = Some(C::open(id).await?);
+                        }
+                        if let Some(session) = &mut connection {
+                            session.publish(data).await?;
+                        }
+                        Ok::<_, std::io::Error>(())
+                    };
+                    let sent = tokio::select! {
+                        biased;
+                        result = settings.changed() => {
+                            if result.is_err() { break; }
+                            connection = None;
+                            published = None;
+                            continue;
+                        }
+                        result = playback.changed() => {
+                            if result.is_err() { break; }
+                            connection = None;
+                            published = None;
+                            continue;
+                        }
+                        result = send => result.is_ok(),
+                        _ = clock.sleep_ms(1_000) => false,
+                    };
+                    next = clock.mono_ms().saturating_add(INTERVAL);
+                    if sent {
+                        published = wanted;
+                    } else {
+                        connection = None;
+                        published = None;
                     }
-                } => {
-                    connection = None;
-                    published = None;
+                    continue;
+                }
+                tokio::select! {
+                    result = settings.changed() => if result.is_err() { break; },
+                    result = playback.changed() => if result.is_err() { break; },
+                    _ = clock.sleep_ms(delay), if pending => {},
+                    _ = async {
+                        match &mut connection {
+                            Some(session) => session.disconnected().await,
+                            None => std::future::pending().await,
+                        }
+                    } => {
+                        connection = None;
+                        published = None;
+                    }
                 }
             }
-        }
-    }))
+        }),
+    )
 }

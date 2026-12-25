@@ -10,7 +10,10 @@ use au_contracts::widget::WidgetFrame;
 use tokio::sync::watch;
 
 pub fn listening(engine: Arc<dyn EngineApi>, raise: impl Fn() + Send + Sync + 'static) -> Arc<dyn EngineApi> {
-    Arc::new(Listener { engine, raise: Arc::new(raise) })
+    Arc::new(Listener {
+        engine,
+        raise: Arc::new(raise),
+    })
 }
 
 struct Listener {
@@ -24,7 +27,10 @@ impl EngineApi for Listener {
         let raise = self.raise.clone();
         Box::pin(async move {
             let request = next.await;
-            if matches!(request, UiRequest::Raise | UiRequest::Open { .. } | UiRequest::Browse { ask: true, .. }) {
+            if matches!(
+                request,
+                UiRequest::Raise | UiRequest::Open { .. } | UiRequest::Browse { ask: true, .. }
+            ) {
                 raise();
             }
             request

@@ -4,11 +4,19 @@ use gpui_kit::{App, Bounds, Pixels, Point, WindowBounds, WindowKind, WindowOptio
 use serde_json::json;
 
 pub fn options(ui: &UiCx, tiny: bool, cx: &App) -> WindowOptions {
-    let size = if tiny { size(px(240.0), px(56.0)) } else { size(px(320.0), px(96.0)) };
+    let size = if tiny {
+        size(px(240.0), px(56.0))
+    } else {
+        size(px(320.0), px(96.0))
+    };
     let saved = ui.engine.slices().settings.borrow().ui::<[f32; 2]>("mini");
     let bounds = saved
         .map(|[x, y]| Bounds::new(point(px(x), px(y)), size))
-        .filter(|bounds| cx.displays().iter().any(|display| bounds.is_contained_within(&display.visible_bounds())))
+        .filter(|bounds| {
+            cx.displays()
+                .iter()
+                .any(|display| bounds.is_contained_within(&display.visible_bounds()))
+        })
         .unwrap_or_else(|| Bounds::centered(None, size, cx));
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),

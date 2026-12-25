@@ -57,7 +57,10 @@ fn discord_off_by_default() {
         track: Some(Track {
             id: TrackId(1),
             title: "Seabirds".into(),
-            artists: vec![ArtistRef { id: ArtistId(2), name: "Haze".into() }],
+            artists: vec![ArtistRef {
+                id: ArtistId(2),
+                name: "Haze".into(),
+            }],
             album: None,
             disc_no: None,
             track_no: None,
@@ -154,11 +157,16 @@ fn closed_to_tray_still_listens() {
     for _ in 0..2 {
         let pending = screen.next_request();
         tray::dispatch(engine.as_ref(), Action::new("app.open"));
-        assert!(matches!(engine.intents().last(), Some(Intent::Home(HomeIntent::Act { action })) if action.name == "app.open"));
+        assert!(
+            matches!(engine.intents().last(), Some(Intent::Home(HomeIntent::Act { action })) if action.name == "app.open")
+        );
         engine.request(UiRequest::Raise);
         assert!(matches!(rt.block_on(pending), UiRequest::Raise));
     }
-    engine.request(UiRequest::Command { id: "next".into(), grants: None });
+    engine.request(UiRequest::Command {
+        id: "next".into(),
+        grants: None,
+    });
     assert!(matches!(rt.block_on(screen.next_request()), UiRequest::Command { .. }));
     assert_eq!(raises.load(Ordering::Relaxed), 2, "transport does not steal focus");
 }

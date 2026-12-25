@@ -47,14 +47,20 @@ pub(crate) struct Registered {
 }
 
 pub fn bindings(engine: &dyn EngineApi) -> BTreeMap<String, Action> {
-    engine.slices().settings.borrow().ui::<BTreeMap<String, Action>>("desktop.shortcuts")
-            .unwrap_or_else(|| BTreeMap::from([
+    engine
+        .slices()
+        .settings
+        .borrow()
+        .ui::<BTreeMap<String, Action>>("desktop.shortcuts")
+        .unwrap_or_else(|| {
+            BTreeMap::from([
                 ("Ctrl+Alt+A".into(), Action::new("app.open")),
                 ("Ctrl+Alt+Space".into(), command("play-pause")),
                 ("Ctrl+Alt+Left".into(), command("previous")),
                 ("Ctrl+Alt+Right".into(), command("next")),
                 ("Ctrl+Alt+M".into(), command("mini-player")),
-            ]))
+            ])
+        })
 }
 
 impl Registered {

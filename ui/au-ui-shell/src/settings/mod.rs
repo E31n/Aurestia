@@ -24,7 +24,10 @@ pub fn register(reg: &mut Registry) {
     for mut page in pages::all() {
         if desktop {
             page.rows.retain(|row| {
-                !matches!(&row.control, Control::Key(SettingKey::DesktopCloseAction | SettingKey::DiscordPresence))
+                !matches!(
+                    &row.control,
+                    Control::Key(SettingKey::DesktopCloseAction | SettingKey::DiscordPresence)
+                )
             });
         }
         reg.settings(page);

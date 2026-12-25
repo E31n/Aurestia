@@ -8,8 +8,8 @@ use au_ui_kit::{Command, Registry, UiCx};
 use gpui_kit::{AnyWindowHandle, App, AppContext as _, Global, open_window};
 
 pub use self::bar::Mini;
-pub use self::desktop::{ask, desktop, report};
 pub(crate) use self::desktop::valid_id;
+pub use self::desktop::{ask, desktop, report};
 pub use self::place::{options, remember};
 
 pub fn register(reg: &mut Registry) {
@@ -63,5 +63,6 @@ fn toggle(ui: &UiCx, tiny: bool, cx: &mut App) {
                 tracing::warn!("cannot open the mini player");
             }
         });
-    }).detach();
+    })
+    .detach();
 }

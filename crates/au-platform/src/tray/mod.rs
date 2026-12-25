@@ -43,14 +43,18 @@ pub struct Extras {
 impl Extras {
     /// For hosts without a shared runtime or a localised menu.
     pub fn start(engine: Arc<dyn EngineApi>) -> Result<Self, CoreError> {
-        Self::start_on(engine, TokioRuntime::new()?, Labels {
-            open: "Aurestia".into(),
-            previous: "⏮".into(),
-            toggle: "⏯".into(),
-            next: "⏭".into(),
-            mini: "▣".into(),
-            quit: "⏻".into(),
-        })
+        Self::start_on(
+            engine,
+            TokioRuntime::new()?,
+            Labels {
+                open: "Aurestia".into(),
+                previous: "⏮".into(),
+                toggle: "⏯".into(),
+                next: "⏭".into(),
+                mini: "▣".into(),
+                quit: "⏻".into(),
+            },
+        )
     }
 
     pub fn start_on(engine: Arc<dyn EngineApi>, rt: Arc<dyn Runtime>, labels: Labels) -> Result<Self, CoreError> {
@@ -71,7 +75,11 @@ impl Extras {
 }
 
 pub fn on_close(settings: &SettingsSlice, available: bool) -> CloseAction {
-    if available { settings.desktop_close_action() } else { CloseAction::Quit }
+    if available {
+        settings.desktop_close_action()
+    } else {
+        CloseAction::Quit
+    }
 }
 
 pub fn dispatch(engine: &dyn EngineApi, action: Action) {
@@ -79,7 +87,10 @@ pub fn dispatch(engine: &dyn EngineApi, action: Action) {
 }
 
 pub(crate) fn command(id: &str) -> Action {
-    Action { args: json!({"id": id}), ..Action::new("app.command") }
+    Action {
+        args: json!({"id": id}),
+        ..Action::new("app.command")
+    }
 }
 
 fn icon(engine: &Arc<dyn EngineApi>, labels: Labels) -> Option<TrayIcon> {
@@ -110,7 +121,8 @@ fn icon(engine: &Arc<dyn EngineApi>, labels: Labels) -> Option<TrayIcon> {
         .with_tooltip("Aurestia")
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)
-        .build().ok()?;
+        .build()
+        .ok()?;
     let player = Arc::downgrade(engine);
     let _ = MenuEvent::set_event_handler(Some(Arc::new(move |event| {
         let Some(engine) = player.upgrade() else { return };
@@ -123,8 +135,14 @@ fn icon(engine: &Arc<dyn EngineApi>, labels: Labels) -> Option<TrayIcon> {
     })));
     let player = Arc::downgrade(engine);
     TrayIconEvent::set_event_handler(Some(move |event| {
-        if matches!(event, TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. })
-            && let Some(engine) = player.upgrade()
+        if matches!(
+            event,
+            TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            }
+        ) && let Some(engine) = player.upgrade()
         {
             dispatch(engine.as_ref(), Action::new("app.open"));
         }
