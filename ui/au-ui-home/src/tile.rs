@@ -1,0 +1,352 @@
+//! A widget instance lives across moves. Only a change of widget, configuration or usable size remounts it.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use au_contracts::engine::{HomeIntent, Intent, WidgetIntent};
+use au_contracts::home::{ArtState, Press, Tile, TileStyle, Variant};
+use au_contracts::ids::WidgetId;
+use au_contracts::widget::WidgetFrame;
+use au_theme::skin::{DrawnLayer, DrawnTile, ResolvedSkin};
+use au_ui_kit::{Tokens, UiCx, colour, t};
+use gpui_kit::{
+    AccessibleAction, Bounds, Context, Div, Entity, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
+    KeyDownEvent, ParentElement as _, Pixels, Point, Render, Role, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled as _, Task, Window, div, point, px, size, text,
+};
+
+use crate::area::at;
+use crate::blocks::{self, Line};
+use crate::{Tempo, decor, material, scene};
+
+pub(crate) type Frames = Rc<RefCell<HashMap<String, (String, Arc<WidgetFrame>)>>>;
+
+pub(crate) struct Spec {
+    pub tile: Tile,
+    pub bounds: Bounds<Pixels>,
+    pub unit: f32,
+    pub content_unit: f32,
+    pub rank: usize,
+    pub picture: Option<ArtState>,
+    pub skin: Rc<ResolvedSkin>,
+    pub folder: Option<String>,
+    pub emblem: Vec<DrawnLayer>,
+    pub broken: bool,
+    pub name: String,
+    pub tempo: Tempo,
+    pub animate: bool,
+}
+
+impl Spec {
+    fn mount(&self) -> WidgetIntent {
+        let unit = self.content_unit;
+        WidgetIntent::Mount {
+            instance: self.tile.id.clone(),
+            id: WidgetId(self.tile.widget.clone()),
+            width: self.bounds.size.width.as_f32() / unit,
+            height: self.bounds.size.height.as_f32() / unit,
+            config: self.tile.config.clone(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PressKind {
+    Tap,
+    Double,
+    Hold,
+    Up,
+    Down,
+}
+
+pub struct TileBody {
+    ui: UiCx,
+    spec: Spec,
+    look: DrawnTile,
+    lines: Vec<Line>,
+    frame: Arc<WidgetFrame>,
+    cache: Frames,
+    pub(crate) focus: FocusHandle,
+    _watch: Task<()>,
+}
+
+impl TileBody {
+    pub(crate) fn new(spec: Spec, ui: UiCx, cache: Frames, cx: &mut Context<Self>) -> Self {
+        ui.engine.dispatch(Intent::Widget(spec.mount()));
+        let mut receiver = ui.engine.frame(&spec.tile.id);
+        let mut frame = receiver.borrow_and_update().clone();
+        if frame.revision == 0
+            && let Some((widget, last)) = cache.borrow().get(&spec.tile.id)
+            && *widget == spec.tile.widget
+        {
+            frame = last.clone();
+        }
+        let watch = cx.spawn(async move |tile, cx| {
+            while receiver.changed().await.is_ok() {
+                let next = receiver.borrow_and_update().clone();
+                if tile
+                    .update(cx, |tile, cx| {
+                        tile.accept(next);
+                        cx.notify();
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+        let look = spec.skin.tile(&spec.tile.style);
+        let mut body = Self {
+            ui,
+            spec,
+            look,
+            frame: Arc::default(),
+            cache,
+            lines: Vec::new(),
+            focus: cx.focus_handle(),
+            _watch: watch,
+        };
+        body.accept(frame);
+        body
+    }
+
+    pub(crate) fn entrance(&self) -> au_contracts::home::Entrance {
+        self.spec.skin.motion.entrance
+    }
+
+    pub(crate) fn widget(&self) -> &str {
+        &self.spec.tile.widget
+    }
+
+    pub(crate) fn configure(&mut self, spec: Spec, cx: &mut Context<Self>) {
+        let mount = spec.mount();
+        if mount != self.spec.mount() {
+            self.ui.engine.dispatch(Intent::Widget(mount));
+        }
+        self.spec = spec;
+        self.resolve();
+        cx.notify();
+    }
+
+    fn accept(&mut self, frame: Arc<WidgetFrame>) {
+        if frame.revision != 0 {
+            self.cache.borrow_mut().insert(
+                self.spec.tile.id.clone(),
+                (self.spec.tile.widget.clone(), frame.clone()),
+            );
+        }
+        let was_missing = self.missing();
+        self.lines = blocks::lines(&frame);
+        self.frame = frame;
+        if self.missing() || was_missing {
+            self.resolve();
+        }
+    }
+
+    fn missing(&self) -> bool {
+        self.spec.broken || self.frame.revision == 0
+    }
+
+    fn resolve(&mut self) {
+        self.look = if self.missing() {
+            self.spec.skin.tile(&TileStyle {
+                variant: Variant::Quiet,
+                ..TileStyle::default()
+            })
+        } else {
+            self.spec.skin.tile(&self.spec.tile.style)
+        };
+    }
+
+    fn label(&self) -> SharedString {
+        if self.missing() {
+            return t!("stage.missing", name = self.spec.name.as_str());
+        }
+        self.frame
+            .root
+            .common
+            .label
+            .as_ref()
+            .filter(|s| !s.is_empty())
+            .or_else(|| self.lines.first().map(|l| &l.text))
+            .unwrap_or(&self.spec.name)
+            .clone()
+            .into()
+    }
+
+    /// A preview can position the existing entity without rebuilding the frame or mounting a second widget.
+    pub fn at(body: &Entity<Self>, bounds: Bounds<Pixels>, stage: Bounds<Pixels>) -> Div {
+        at(bounds, stage).child(body.clone().cached(StyleRefinement::default().size_full()))
+    }
+
+    fn content(&self) -> (Bounds<Pixels>, f32) {
+        let bounds = self.spec.bounds;
+        let (w, h) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
+        let pad = (self.look.pad * self.spec.unit).min(w.min(h) / 2.);
+        let (width, height) = ((w - pad * 2.).max(0.), (h - pad * 2.).max(0.));
+        let sign = if self.spec.emblem.is_empty() || self.missing() {
+            0.
+        } else {
+            height.min(width / 3.)
+        };
+        (
+            Bounds {
+                origin: bounds.origin + point(px(pad), px(pad)),
+                size: size(px(width - sign), px(height)),
+            },
+            sign,
+        )
+    }
+
+    pub fn node(&self, position: Option<Point<Pixels>>, hold: bool) -> Option<&str> {
+        if self.missing() {
+            return None;
+        }
+        let common = &self.frame.root.common;
+        position
+            .and_then(|p| blocks::hit(&self.lines, self.content().0, p, hold))
+            .or(if hold {
+                common.hold.as_deref()
+            } else {
+                common.press.as_deref()
+            })
+    }
+
+    pub(crate) fn double(&self, at: Point<Pixels>) -> bool {
+        self.spec.tile.actions.double.is_some() && self.node(Some(at), false).is_none()
+    }
+
+    pub(crate) fn activate(&self, kind: PressKind, at: Option<Point<Pixels>>) -> bool {
+        if matches!(kind, PressKind::Tap | PressKind::Hold)
+            && let Some(node) = self.node(at, kind == PressKind::Hold)
+        {
+            self.ui.engine.dispatch(Intent::Widget(WidgetIntent::Press {
+                instance: self.spec.tile.id.clone(),
+                node: node.into(),
+            }));
+            return true;
+        }
+        let actions = &self.spec.tile.actions;
+        let action = match kind {
+            PressKind::Tap => &actions.tap,
+            PressKind::Hold => &actions.hold,
+            PressKind::Double => &actions.double,
+            PressKind::Up => &actions.scroll_up,
+            PressKind::Down => &actions.scroll_down,
+        };
+        if let Some(action) = action {
+            self.ui
+                .engine
+                .dispatch(Intent::Home(HomeIntent::Act { action: action.clone() }));
+            return true;
+        }
+        false
+    }
+}
+
+impl Render for TileBody {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let spec = &self.spec;
+        let look = &self.look;
+        let label = self.label();
+        let tokens = *Tokens::get(cx);
+        let (area, sign) = self.content();
+        let family = material::family(&look.font, spec.folder.as_deref(), cx);
+        let weak = cx.weak_entity();
+        let mut body = div()
+            .id(spec.tile.id.clone())
+            .size_full()
+            .relative()
+            .role(Role::Button)
+            .aria_label(label.clone())
+            // A handle of its own has to say itself that Tab stops here.
+            .track_focus(&self.focus.clone().tab_index(spec.rank as isize).tab_stop(true))
+            .cursor_pointer()
+            .opacity(look.opacity)
+            .on_a11y_action(AccessibleAction::Click, move |_, _, cx| {
+                let _ = weak.update(cx, |tile, _| tile.activate(PressKind::Tap, None));
+            })
+            .on_key_down(cx.listener(|tile, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "enter" {
+                    let kind = if event.keystroke.modifiers.shift {
+                        PressKind::Hold
+                    } else {
+                        PressKind::Tap
+                    };
+                    tile.activate(kind, None);
+                    window.prevent_default();
+                    cx.stop_propagation();
+                }
+            }))
+            .child(material::surface(
+                look,
+                spec.bounds,
+                spec.unit,
+                spec.folder.as_deref(),
+                window,
+                cx,
+            ));
+        if let Some(source) = &look.picture
+            && let Some(image) = scene::art(
+                spec.picture.as_ref(),
+                source,
+                spec.bounds,
+                &self.ui,
+                "tile-picture",
+                spec.animate,
+            )
+        {
+            body = body.child(div().absolute().inset_0().overflow_hidden().child(image));
+        }
+        let accent = colour(look.accent);
+        for item in &look.ornaments {
+            body = body.child(decor::ornament(
+                item,
+                spec.bounds,
+                spec.unit,
+                spec.tempo,
+                accent,
+                window,
+                cx,
+            ));
+        }
+        if let Some(bar) = material::bar(&spec.skin, look, spec.unit, spec.tempo) {
+            body = body.child(bar);
+        }
+        if sign > 0. {
+            body = body.child(
+                decor::layers(&spec.emblem, sign, sign, spec.tempo, accent, window, cx)
+                    .left(area.origin.x - spec.bounds.origin.x + area.size.width)
+                    .top((spec.bounds.size.height - px(sign)) / 2.),
+            );
+        }
+        let mut content = at(area, spec.bounds)
+            .overflow_hidden()
+            .font_family(family)
+            .font_weight(FontWeight(f32::from(look.font.weight)))
+            .text_size(px(14. * look.text_scale))
+            .text_color(colour(look.ink));
+        if self.missing() || self.lines.is_empty() {
+            content = content.flex().items_center().child(text!(label));
+        } else {
+            content = content.child(blocks::draw(&self.lines, area, cx));
+        }
+        let feedback = match spec.skin.motion.press {
+            Press::Invert => colour(look.ink).opacity(0.3),
+            Press::Flash => accent.opacity(0.3),
+            _ => tokens.press,
+        };
+        body.child(content)
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .id("feedback")
+                    .hover(|s| s.bg(tokens.hover))
+                    .active(|s| s.bg(feedback)),
+            )
+            .focus_visible(|s| s.border_2().border_color(tokens.focus))
+    }
+}
