@@ -136,9 +136,9 @@ fn actions_reach_the_app(cx: &mut TestAppContext) {
     engine.set_frame("a", frame);
     paint(view);
     view.simulate_click(position, Modifiers::none());
-    view.simulate_mouse_down(position, MouseButton::Right, Modifiers::none());
-    view.executor().advance_clock(Duration::from_millis(600));
-    view.run_until_parked();
+    view.simulate_mouse_down(position, MouseButton::Left, Modifiers::none());
+    view.executor().advance_clock(Duration::from_millis(650));
+    view.simulate_mouse_up(position, MouseButton::Left, Modifiers::none());
     assert_eq!(
         actions(&engine),
         ["first", "twice", "hold", "up", "down", "inner", "long"]

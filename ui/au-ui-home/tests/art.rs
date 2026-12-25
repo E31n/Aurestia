@@ -72,7 +72,7 @@ fn p(x: f32, y: f32) -> Point<Pixels> {
     point(px(x), px(y))
 }
 
-/// Inside of them, where no tile lies. A loose lobby is 1152 × 648 pixels large and begins at (64, 0).
+/// Inside of them, where no tile lies. A loose lobby keeps its full size.
 fn chest() -> Point<Pixels> {
     p(640., 360.)
 }
@@ -218,22 +218,22 @@ fn dragging_the_character_moves_it(cx: &mut TestAppContext) {
     pull(v, chest(), to);
     let frame = bounds(v, "editor-character");
     near(frame.center().x.as_f32(), 730., 1.);
-    near(frame.bottom().as_f32(), 603., 1.);
+    near(frame.bottom().as_f32(), 675., 1.);
     assert!(changes(&fake).is_empty(), "nothing is sent while the hand moves");
     let_go(v, to);
     let hero = new_hero(&fake, 0).expect("still there");
-    near(hero.anchor.x, 0.5 + 90. / 1152., 0.001);
-    near(hero.anchor.y, 1. - 45. / 648., 0.001);
+    near(hero.anchor.x, 0.5 + 90. / 1280., 0.001);
+    near(hero.anchor.y, 1. - 45. / 720., 0.001);
     assert_eq!(hero.height, 0.9);
     let waiting = bounds(v, "editor-character");
     near(waiting.center().x.as_f32(), 730., 1.);
-    near(waiting.bottom().as_f32(), 603., 1.);
+    near(waiting.bottom().as_f32(), 675., 1.);
     let moved = t!("editor.moved", name = t!("editor.character").as_str());
     assert!(labels(v).contains(&*moved));
     replay(v, &fake, 0);
     let there = bounds(v, "editor-character");
     near(there.center().x.as_f32(), 730., 1.);
-    near(there.bottom().as_f32(), 603., 1.);
+    near(there.bottom().as_f32(), 675., 1.);
 }
 
 #[gpui_kit::test]
@@ -260,7 +260,7 @@ fn the_wheel_scales_it(cx: &mut TestAppContext) {
     assert!(changes(&fake).is_empty(), "the wheel has not rested yet");
     let larger = (3. * 48. * 0.0012_f32).exp();
     let width = bounds(v, "editor-character").size.width.as_f32();
-    near(width, 0.9 * 648. * 0.6 * larger, 1.5);
+    near(width, 0.9 * 720. * 0.6 * larger, 1.5);
     wait(v, 150);
     let hero = new_hero(&fake, 0).expect("still there");
     near(hero.height, 0.9 * larger, 0.001);
@@ -287,7 +287,7 @@ fn a_tile_wins_over_the_character(cx: &mut TestAppContext) {
     let fake = engine(fixture(lobby()));
     let v = open(cx, fake.clone());
     key(v, "e");
-    let both = p(480., 110.);
+    let both = p(460., 110.);
     turn(v, both, 48.);
     wait(v, 400);
     assert!(changes(&fake).is_empty());
