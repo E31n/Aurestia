@@ -444,6 +444,9 @@ document! {
         pub pad: Option<f32> = None,
         pub font: Option<FontRef> = None,
         pub text_scale: Option<f32> = None,
+        /// How far each corner of the card is moved: top left, top right, bottom right, bottom left.
+        pub lean: Option<[Point; 4]> = None,
+        pub mirror: Option<bool> = None,
     }
 }
 

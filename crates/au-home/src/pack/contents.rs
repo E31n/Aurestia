@@ -175,6 +175,9 @@ fn check_skin(skin: &Skin, files: &Folder) -> Result<(), PackError> {
         .filter_map(|look| look.texture.as_ref().map(|t| &t.file));
     for file in fonts
         .iter()
+        .copied()
+        .chain(&skin.fonts.label)
+        .chain(skin.cutout.iter().flat_map(|c| &c.pieces).map(|piece| &piece.font))
         .filter_map(|font| font.file.as_ref())
         .chain(textures)
         .chain(skin.sfx.values())

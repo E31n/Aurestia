@@ -10,6 +10,7 @@ use au_contracts::theme::{Rgba, ThemeTokens};
 
 use super::art::{EMBLEM_LIMIT, issues};
 use super::color::{DrawnPaint, checked, lookup, paint};
+use super::shape::{DrawnCutout, cutout};
 use super::{Skin, SkinProblem, problem};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -32,6 +33,8 @@ pub struct DrawnOrnament {
     pub offset: Point,
     pub size: Size,
     pub outside: bool,
+    /// Of the tile it lies on, so that it can follow the edges.
+    pub lean: Option<[Point; 4]>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -50,6 +53,10 @@ pub struct DrawnTile {
     pub texture: Option<Texture>,
     pub shadow: f32,
     pub frosted: bool,
+    pub lean: Option<[Point; 4]>,
+    pub glow: Option<DrawnStroke>,
+    pub cutout: bool,
+    pub mirror: bool,
     pub opacity: f32,
     pub pad: f32,
     pub font: FontRef,
@@ -83,6 +90,7 @@ pub struct ResolvedSkin {
     pub gauge: DrawnGauge,
     pub motion: SkinMotion,
     pub emblems: BTreeMap<String, Vec<DrawnLayer>>,
+    pub cutout: Option<DrawnCutout>,
     pub sfx: BTreeMap<String, String>,
     tokens: ThemeTokens,
 }
@@ -106,6 +114,7 @@ fn ornament(item: &Ornament, t: &ThemeTokens) -> DrawnOrnament {
         offset: item.offset,
         size: item.size,
         outside: item.outside,
+        lean: None,
     }
 }
 
@@ -144,6 +153,13 @@ fn draw(look: &TileLook, t: &ThemeTokens, font: &FontRef) -> DrawnTile {
         texture: look.texture.clone(),
         shadow: look.shadow,
         frosted: look.frosted,
+        lean: look.lean,
+        glow: look.glow.as_ref().map(|glow| DrawnStroke {
+            color: checked(&glow.color, t, "glow.color", &mut warnings),
+            width: glow.width,
+        }),
+        cutout: look.cutout,
+        mirror: look.mirror,
         opacity: 1.0,
         pad: 0.0,
         font: font.clone(),
@@ -190,6 +206,7 @@ impl ResolvedSkin {
                 round: gauge.round,
             },
             motion: skin.motion.clone(),
+            cutout: skin.cutout.as_ref().and_then(|c| cutout(c, t)),
             emblems: skin
                 .emblems
                 .iter()
@@ -265,6 +282,11 @@ impl ResolvedSkin {
             tile.font.clone_from(font);
         }
         tile.text_scale = style.text_scale.unwrap_or(tile.text_scale);
+        tile.lean = style.lean.or(tile.lean);
+        tile.mirror = style.mirror.unwrap_or(tile.mirror);
+        for ornament in &mut tile.ornaments {
+            ornament.lean = tile.lean;
+        }
         tile
     }
 }
