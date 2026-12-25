@@ -105,7 +105,7 @@ pub struct SourcesSlice { pub sources: Vec<SourceStatus> }
 pub struct SourceStatus { pub config: SourceConfig, pub state: SourceState, pub tracks: u32, pub last_sync_at: Option<UnixMs>, pub capabilities: Capabilities }
 pub enum SourceState { Idle, Syncing { done: u32, total: Option<u32> }, Offline, NeedsLogin, Failed { error: CoreError } }
 pub struct LyricsSlice { pub track: Option<TrackId>, pub state: LyricsState, pub doc: Option<Arc<LyricsDoc>>, pub choices: Vec<LyricsChoice>, pub offset_ms: i32, pub layers: LyricLayers }
-pub struct ThemeSlice { pub mode: ThemeMode, pub accent: Accent, pub tokens: Arc<ThemeTokens>, pub contrast: u8, pub reduce_motion: bool }
+pub struct ThemeSlice { pub mode: ThemeMode, pub accent: Accent, pub tokens: Arc<ThemeTokens>, pub contrast: u8, pub reduce_motion: bool, pub backdrop: Option<CoverId> }
 pub struct HomeSlice { pub doc: Arc<HomeDoc>, pub problems: Vec<Problem> /* what this app could not read in it */, pub copy_on_edit: bool /* built in, newer, or with such parts: the first change makes a copy */, pub skin: Arc<Skin>, pub skins: Arc<Vec<Skin>> /* all to choose from */, pub scene: ArtState, pub hero: ArtState, pub pictures: BTreeMap<String, ArtState> /* tile backgrounds by tile id, clips of reactions as `hero/<index>` and `scene/<index>` */, pub presets: Vec<PresetSummary>, pub can_undo: bool, pub can_redo: bool, pub pending_import: Option<PackReview> }
 pub struct WidgetsSlice { pub installed: Vec<WidgetInfo> /* built-in, installed, own */, pub problems: BTreeMap<String, Vec<Problem>> /* by instance */, pub review: Option<WidgetReview> }
 pub struct DownloadsSlice { pub items: Vec<DownloadItem>, pub used_bytes: u64, pub cache_bytes: u64, pub cache_limit: u64, pub free_bytes: Option<u64>, pub paused: bool }
@@ -234,7 +234,8 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle>;                       
 | `handlers::sources` | `Source`, `Query`: `TestSource`, `SearchSource`, `RemoteCover` | network | ENG-08 |
 | `handlers::downloads` | `Download`; function `local(version) -> Option<StreamSource>`, asked before a provider's `resolve`. Stub: `None` | network, `StreamStored` | ENG-10 |
 | `handlers::scrobble` | `Settings: Login, Logout` | `PlayStarted`, `PlayEnded` | SRC-12 |
-| `handlers::lyrics`, `handlers::theme` | `Lyrics`, `Theme` | current track | ENG-12 |
+| `handlers::lyrics` | `Lyrics` | current track | ENG-12 |
+| `handlers::theme` | `Theme` | current track | THM-04 |
 | `handlers::home`, `handlers::widgets` | `Home`, `Widget`, `Query`: `ArtPreview`, `ExportPack`, `WidgetCatalog`, `WidgetManifest`, `Blob` | every slice a mounted widget uses | ENG-13 |
 | `handlers::sound` | `Sound`, `Query::Headphones` | output device | ENG-15 |
 | `handlers::connect`, `handlers::together` | `Connect`; the room intents go to `together` | playback, queue | CON-03, CON-04 |
