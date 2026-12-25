@@ -13,10 +13,10 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::{
     AnyElement, ClickEvent, Context, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, px, text,
+    SharedString, Styled as _, TestSupportExt as _, Window, div, px, text,
 };
 #[cfg(target_os = "windows")]
-use gpui_kit::{WindowControlArea, white};
+use gpui_kit::{StatefulInteractiveElement as _, WindowControlArea, white};
 
 use super::frame;
 use super::shell::Shell;
