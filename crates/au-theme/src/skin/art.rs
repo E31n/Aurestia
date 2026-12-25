@@ -1,7 +1,7 @@
 //! Filter indivisible layers before recovering the rest of the document. Otherwise
 //! a malformed field could turn into a default and leave a different shape on screen.
 
-use au_contracts::home::Layer;
+use au_contracts::home::{Layer, Ornament};
 use au_contracts::json::read_tolerant;
 use serde_json::Value;
 
@@ -25,8 +25,25 @@ pub(super) fn clean(doc: &mut Value, notes: &mut Vec<SkinProblem>) {
                 let at = format!("ornaments.{variant}[{i}]");
                 if kept.len() == 8 {
                     notes.push(problem(at, "at most 8 ornaments per variant"));
-                } else if clean_layers(&mut item, &at, &mut remaining, notes) {
+                    continue;
+                }
+                // Only a drawable ornament spends part of the variant's layer budget.
+                let mut budget = remaining;
+                if !clean_layers(&mut item, &at, &mut budget, notes) {
+                    continue;
+                }
+                let (ornament, errors) = read_tolerant::<Ornament>(item.clone());
+                if !errors.is_empty() {
+                    append_notes(&at, errors, notes);
+                    continue;
+                }
+                if let Some(ornament) = ornament {
+                    if ornament.size.w <= 0.0 || ornament.size.h <= 0.0 {
+                        notes.push(problem(format!("{at}.size"), "expected a positive width and height"));
+                        continue;
+                    }
                     kept.push(item);
+                    remaining = budget;
                 }
             }
             *items = kept;
@@ -39,6 +56,10 @@ fn clean_layers(item: &mut Value, at: &str, remaining: &mut usize, notes: &mut V
         notes.push(problem(format!("{at}.layers"), "expected a list of layers"));
         return false;
     };
+    if layers.is_empty() {
+        notes.push(problem(format!("{at}.layers"), "expected at least one layer"));
+        return false;
+    }
     let mut kept = Vec::new();
     for (i, raw) in layers.drain(..).enumerate() {
         let prefix = format!("{at}.layers[{i}]");
@@ -48,13 +69,7 @@ fn clean_layers(item: &mut Value, at: &str, remaining: &mut usize, notes: &mut V
         }
         let (layer, errors) = read_tolerant::<Layer>(raw.clone());
         if !errors.is_empty() {
-            for mut error in errors {
-                error.path = match error.path.as_str() {
-                    "." | "" => prefix.clone(),
-                    field => format!("{prefix}.{field}"),
-                };
-                notes.push(error);
-            }
+            append_notes(&prefix, errors, notes);
         } else if let Some(layer) = layer {
             let before = notes.len();
             for (field, message) in issues(&layer) {
@@ -68,6 +83,16 @@ fn clean_layers(item: &mut Value, at: &str, remaining: &mut usize, notes: &mut V
     }
     *layers = kept;
     !layers.is_empty()
+}
+
+fn append_notes(prefix: &str, errors: Vec<SkinProblem>, notes: &mut Vec<SkinProblem>) {
+    for mut error in errors {
+        error.path = match error.path.as_str() {
+            "." | "" => prefix.to_owned(),
+            field => format!("{prefix}.{field}"),
+        };
+        notes.push(error);
+    }
 }
 
 pub(super) fn issues(layer: &Layer) -> impl Iterator<Item = (&'static str, &'static str)> {

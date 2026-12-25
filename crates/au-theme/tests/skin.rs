@@ -260,3 +260,21 @@ fn symlinks_cannot_escape_the_skin() {
     fs::write(file, doc.to_string()).expect("skin");
     assert!(Skin::load(root.path()).is_err());
 }
+
+#[test]
+fn only_drawable_ornaments_spend_the_shared_budget() {
+    let mut doc = plain();
+    let layer = json!({"path":"M1 1H2"});
+    let item = json!({"layers":vec![layer;13],"at":{"x":"right","y":"bottom"},"size":[1,1]});
+    doc["ornaments"] = json!({"tile":[item,item,item,item]});
+    doc["ornaments"]["tile"][0]["layers"] = json!([]);
+    doc["ornaments"]["tile"][1]["size"] = json!([0,1]);
+    let read = open(doc).expect("recover ornaments");
+    let kept = &read.skin.ornaments[&Variant::Tile];
+    assert_eq!(kept.len(), 2);
+    assert_eq!(kept[0].layers.len(), 13);
+    assert_eq!(kept[1].layers.len(), 11);
+    for path in ["ornaments.tile[0].layers", "ornaments.tile[1].size", "ornaments.tile[3].layers[11]"] {
+        assert!(read.notes.iter().any(|p| p.path == path), "{path}: {:?}", read.notes);
+    }
+}
