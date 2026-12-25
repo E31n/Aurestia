@@ -135,7 +135,7 @@ fn format_audio(codec: Codec, bitrate_kbps: u32) -> AudioFormat {
 }
 
 fn choose_target(accept: &[Codec]) -> (Codec, &'static str) {
-    if accept.is_empty() || accept.iter().any(|codec| *codec == Codec::Opus) {
+    if accept.is_empty() || accept.contains(&Codec::Opus) {
         return (Codec::Opus, "opus");
     }
     for codec in accept {
