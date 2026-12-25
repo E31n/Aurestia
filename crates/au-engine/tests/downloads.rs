@@ -421,6 +421,104 @@ async fn album_expands_and_skips_present() {
 }
 
 #[tokio::test]
+async fn deleted_album_song_stays_deleted() {
+    let kit = Kit::new().await;
+    let source = add_source(&kit.db, SourceKind::Subsonic, "Server").await;
+    let seeded = seed(
+        &kit.db,
+        source,
+        vec![
+            song("a", "Alpha", "Test Artist", "Made Up Album", 1),
+            song("b", "Beta", "Test Artist", "Made Up Album", 2),
+            song("c", "Gamma", "Test Artist", "Made Up Album", 3),
+        ],
+    )
+    .await;
+    let server = FixtureServer::start(vec![
+        Route::new("/a", bytes(1)),
+        Route::new("/b", bytes(2)),
+        Route::new("/c", bytes(3)),
+        Route::new("/d", bytes(4)),
+        Route::new("/e", bytes(5)),
+    ])
+    .await;
+    let provider = Arc::new(Provider::new(source, &server.url(), flac()));
+    let media: Arc<dyn MediaProvider> = provider.clone();
+    let engine = kit.engine(vec![media]);
+    engine.ready().await;
+    let album = LibraryRepo::new(kit.db.clone())
+        .albums(
+            AlbumFilter::All,
+            AlbumSort {
+                by: AlbumSortKey::Title,
+                descending: false,
+            },
+            0,
+            10,
+        )
+        .await
+        .expect("albums")
+        .items
+        .into_iter()
+        .find(|album| album.title == "Made Up Album")
+        .expect("the seeded album")
+        .id;
+
+    engine.dispatch(Intent::Download(DownloadIntent::Add {
+        what: PlayTarget::Album(album),
+        quality: Quality::Kbps128,
+    }));
+    for seeded_song in &seeded {
+        wait_state(&engine, seeded_song.1, DownloadState::Done).await;
+    }
+    assert_eq!(provider.calls_for("a"), vec![Some(128)]);
+    assert_eq!(provider.calls_for("b"), vec![Some(128)]);
+    assert_eq!(provider.calls_for("c"), vec![Some(128)]);
+
+    // Deleting a downloaded song of the wished album leaves that song out on later syncs.
+    engine.dispatch(Intent::Download(DownloadIntent::Cancel { version: seeded[1].1 }));
+    wait_slice(&engine, "the deleted song to leave the downloads", |slice| {
+        slice.items.iter().all(|item| item.version != seeded[1].1)
+    })
+    .await;
+    let added = seed(&kit.db, source, vec![song("d", "Delta", "Test Artist", "Made Up Album", 4)]).await;
+    engine.cx(Part::Downloads).emit(Event::ScanFinished { source });
+    let slice = wait_state(&engine, added[0].1, DownloadState::Done).await;
+    assert_eq!(provider.calls_for("d"), vec![Some(128)]);
+    assert_eq!(
+        provider.calls_for("b"),
+        vec![Some(128)],
+        "a deleted song must not be fetched by a later scan"
+    );
+    assert!(slice.items.iter().all(|item| item.version != seeded[1].1));
+    engine.shutdown().await;
+
+    // The song is still left out after a restart, and taking the album again brings it back.
+    let media: Arc<dyn MediaProvider> = provider.clone();
+    let engine = kit.engine(vec![media]);
+    engine.ready().await;
+    let added = seed(&kit.db, source, vec![song("e", "Epsilon", "Test Artist", "Made Up Album", 5)]).await;
+    engine.cx(Part::Downloads).emit(Event::ScanFinished { source });
+    let slice = wait_state(&engine, added[0].1, DownloadState::Done).await;
+    assert_eq!(provider.calls_for("e"), vec![Some(128)]);
+    assert_eq!(
+        provider.calls_for("b"),
+        vec![Some(128)],
+        "a deleted song must not be fetched after a restart"
+    );
+    assert!(slice.items.iter().all(|item| item.version != seeded[1].1));
+
+    engine.dispatch(Intent::Download(DownloadIntent::Add {
+        what: PlayTarget::Album(album),
+        quality: Quality::Kbps128,
+    }));
+    let slice = wait_state(&engine, seeded[1].1, DownloadState::Done).await;
+    assert_eq!(provider.calls_for("b"), vec![Some(128), Some(128)]);
+    assert!(slice.items.iter().any(|item| item.version == seeded[1].1));
+    engine.shutdown().await;
+}
+
+#[tokio::test]
 async fn cancel_names_the_version() {
     let kit = Kit::new().await;
     let source_a = add_source(&kit.db, SourceKind::Subsonic, "A").await;
