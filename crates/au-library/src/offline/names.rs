@@ -46,20 +46,22 @@ pub(crate) fn build_path(data_dir: &str, info: &VersionInfo, codec: Codec, colli
         else {
             break;
         };
-        match which {
-            0 => {
-                artist.pop();
-            }
-            1 => {
-                album.pop();
-            }
-            _ => {
-                title.pop();
-            }
-        }
+        shorten(match which {
+            0 => &mut artist,
+            1 => &mut album,
+            _ => &mut title,
+        });
         path = make(&artist, &album, &title);
     }
     path
+}
+
+/// Windows drops a space or a dot at the end of a name, and then the file is somewhere else than we say.
+fn shorten(name: &mut String) {
+    name.pop();
+    while name.len() > 1 && name.ends_with([' ', '.']) {
+        name.pop();
+    }
 }
 
 fn prefix(info: &VersionInfo) -> String {
@@ -99,4 +101,19 @@ fn reserved(name: &str) -> bool {
         || (stem.len() == 4
             && (stem.starts_with("COM") || stem.starts_with("LPT"))
             && matches!(stem.as_bytes()[3], b'1'..=b'9'))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shorten;
+
+    #[test]
+    fn a_shortened_name_ends_with_a_letter() {
+        let mut name = "Live at Budokan ... X".to_owned();
+        shorten(&mut name);
+        assert_eq!(name, "Live at Budokan");
+        let mut short = "A B".to_owned();
+        shorten(&mut short);
+        assert_eq!(short, "A");
+    }
 }

@@ -72,7 +72,7 @@ async fn execute(
     events: &UnboundedSender<Event>,
     generation: u64,
 ) -> Outcome {
-    let mut part_len = file_len(files, &spec.parts_dir, &spec.part_name).await.unwrap_or(0);
+    let part_len = file_len(files, &spec.parts_dir, &spec.part_name).await.unwrap_or(0);
     let mut meta = meta::load(files, &spec.meta_path).await;
     let empty_done = meta
         .as_ref()
@@ -82,7 +82,6 @@ async fn execute(
         remove_if_there(files, &spec.meta_path).await;
     } else if part_len > 0 && meta.is_none() {
         remove_if_there(files, &spec.part_path).await;
-        part_len = 0;
     }
     let mut failures = 0u32;
     let mut restarts = 0u32;
@@ -91,7 +90,7 @@ async fn execute(
     let mut last_progress: Option<u64> = None;
 
     loop {
-        part_len = match file_len(files, &spec.parts_dir, &spec.part_name).await {
+        let mut part_len = match file_len(files, &spec.parts_dir, &spec.part_name).await {
             Ok(len) => len,
             Err(error) => {
                 return Outcome::Failed {
@@ -356,7 +355,6 @@ async fn execute(
         } else {
             if part_len > 0 || meta.is_some() {
                 discard(files, spec, &mut part_len, &mut meta).await;
-                total = None;
             }
             attempt_start = 0;
             start_at = 0;
