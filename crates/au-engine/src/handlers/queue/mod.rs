@@ -9,12 +9,12 @@ pub(crate) mod songs;
 use std::collections::BTreeMap;
 
 use au_contracts::engine::{Query, QueryResult, QueueEntry, QueueIntent, QueueItem, QueuePage};
-use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::error::CoreError;
 use au_contracts::ids::TrackId;
 use au_contracts::model::Track;
 use au_contracts::rt::TaskHandle;
 
-use super::playback;
+use super::{playback, queues};
 use crate::spine::{EngineCx, unfilled};
 
 /// As for every list.
@@ -34,11 +34,12 @@ pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, C
     let Query::Queue { queue, offset, limit } = query else {
         return unfilled();
     };
-    let page = playback::queue_page(cx, offset, limit.min(MOST_IN_A_PAGE));
-    if queue.is_some_and(|queue| queue != page.queue) {
-        // The player has only one. Once there are others, `queues` knows what is in them.
-        return Err(CoreError::new(ErrorCode::NotFound, "this queue does not play"));
-    }
+    let limit = limit.min(MOST_IN_A_PAGE);
+    let active = playback::queue_page(cx, offset, limit);
+    let page = match queue {
+        Some(id) if id != active.queue => queues::page(cx, id, offset, limit)?,
+        _ => active,
+    };
     let ids = page.entries.iter().map(|(_, entry)| entry.track).collect();
     let songs: BTreeMap<TrackId, Option<Track>> = songs::read(cx, ids).await.into_iter().collect();
     let items = page.entries.iter().map(|(ordinal, entry)| {

@@ -1307,6 +1307,7 @@ dependencies = [
  "au-ui-kit",
  "gpui-kit",
  "js-sys",
+ "nucleo-matcher",
  "serde",
  "serde_json",
  "tokio",

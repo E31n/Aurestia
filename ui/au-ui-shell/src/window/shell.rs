@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use au_contracts::engine::{Intent, PlaybackIntent, SettingKey, SettingsIntent, ThemeIntent};
+use au_contracts::engine::{Intent, SettingKey, SettingsIntent, ThemeIntent};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
 use au_ui_kit::controls::{ButtonVariants, Disableable, Selectable, Sizable, icon_button};
@@ -119,18 +119,14 @@ impl Shell {
     fn watch_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let handle = window.window_handle();
         let weak = cx.weak_entity();
-        let engine = self.ui.engine.clone();
+        let ui = self.ui.clone();
+        let recent = crate::palette::Recent::default();
         self._keys = Some(cx.intercept_keystrokes(move |event, window, cx| {
-            if window.window_handle() != handle {
+            if window.window_handle() != handle || window.has_active_dialog(cx) {
                 return;
             }
             let stroke = &event.keystroke;
-            let space = stroke.key == "space" || stroke.key == " " || stroke.key_char.as_deref() == Some(" ");
-            if space && !stroke.modifiers.modified() {
-                if window.has_focused_input(cx) {
-                    return;
-                }
-                engine.dispatch(Intent::Playback(PlaybackIntent::Toggle));
+            if crate::keymap::handle(event, &ui, &recent, window, cx) {
                 window.prevent_default();
                 cx.stop_propagation();
                 return;

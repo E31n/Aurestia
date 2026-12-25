@@ -725,6 +725,67 @@ fn video_site_songs_use_artist_and_title() {
 }
 
 #[test]
+fn names_abroad_and_shared_credits() {
+    let itunes = |artist: &str, length: u32| {
+        Reply::json(json!({
+            "results": [{
+                "trackName": "Song Name",
+                "artistName": artist,
+                "trackTimeMillis": length,
+                "artworkUrl100": "https://img.example/a/100x100bb.jpg"
+            }]
+        }))
+    };
+    let run = |wanted: Wanted, routes: Vec<(&str, Reply)>| {
+        let (rt, seen, search) = setup(|all| {
+            for (needle, reply) in routes {
+                all.insert_when("itunes.apple.com", "/search", needle, reply);
+            }
+            all.insert("img.example", "/a/1200x1200bb.jpg", Reply::image(picture(600, 600)));
+        });
+        let found = rt.block_on(search.find(&wanted)).unwrap_or(None).is_some();
+        let asked: Vec<bool> = lock(&seen)
+            .seen
+            .iter()
+            .filter(|seen| seen.url.host_str() == Some("itunes.apple.com"))
+            .map(|seen| query_of(&seen.url).contains("country=JP"))
+            .collect();
+        (found, asked)
+    };
+
+    // The Japanese store writes the name like the tag, so it is asked first.
+    let (found, asked) = run(
+        song("バンド", "Song Name", 239_000),
+        vec![("country=JP", itunes("バンド", 233_000))],
+    );
+    assert!(found);
+    assert_eq!(asked, [true]);
+    let (_, asked) = run(song("Band", "Song Name", 239_000), Vec::new());
+    assert!(asked.iter().all(|japanese| !japanese));
+
+    // A name in other letters cannot be compared: then title and length decide.
+    for (length, expected) in [(206_500, true), (215_000, false)] {
+        let (found, _) = run(
+            song("歌手", "Song Name", 206_000),
+            vec![("Song Name", itunes("Singer", length))],
+        );
+        assert_eq!(found, expected, "{length}");
+    }
+
+    // One of several credited names is enough, a part of a name is not.
+    for (artist, expected) in [
+        ("Label Records, First Person & Third", true),
+        ("Label Records Band", false),
+    ] {
+        let (found, _) = run(
+            song("Label Records", "Song Name", 200_000),
+            vec![("Song Name", itunes(artist, 200_000))],
+        );
+        assert_eq!(found, expected, "{artist}");
+    }
+}
+
+#[test]
 fn errors_are_not_an_empty_answer() {
     let (rt, _routes, search) = setup(|routes| {
         routes.insert(
