@@ -72,11 +72,13 @@ impl Player {
         }
     }
 
-    /// Everything but the loop, the sleep timer and the stop after this song: those belong to `practice`.
-    fn show_playback(&self, slice: &mut PlaybackSlice) {
+    fn show_playback(&mut self, slice: &mut PlaybackSlice) {
+        let status = self.status();
+        crate::handlers::practice::follow(slice, self.last_play, status);
+        self.clock.set_loop(slice.loop_range, self.around.mono_ms);
         let play = self.play.as_ref();
         let load = self.load();
-        slice.status = self.status();
+        slice.status = status;
         slice.play = self.last_play;
         slice.track = play.and_then(|play| self.songs.get(play.track)).cloned();
         slice.version = play.and_then(Self::version_of);

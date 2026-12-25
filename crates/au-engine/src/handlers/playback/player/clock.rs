@@ -1,5 +1,7 @@
 //! The time of the song as the screens see it.
 
+use au_contracts::audio::Span;
+
 /// The backend may say more often where it is. Nobody has to know.
 const EVERY_MS: u64 = 250;
 /// Further ahead than this is no inaccuracy any more. Then the backend is right, even when the time has to jump back.
@@ -18,6 +20,7 @@ pub struct Clock {
     pub end_ms: u32,
     runs: bool,
     speed: f32,
+    range: Option<Span>,
     /// From this moment on the backend may correct it again.
     due_mono_ms: u64,
 }
@@ -30,6 +33,7 @@ impl Default for Clock {
             end_ms: 0,
             runs: false,
             speed: 1.0,
+            range: None,
             due_mono_ms: 0,
         }
     }
@@ -41,7 +45,27 @@ impl Clock {
             return self.ms;
         }
         let since = mono_ms.saturating_sub(self.at_mono_ms) as f64 * f64::from(self.speed);
-        ((f64::from(self.ms) + since) as u32).min(self.end_ms.max(self.ms))
+        let position = f64::from(self.ms) + since;
+        // Pause, speed changes and session saves must agree with PlaybackSlice::position_at between reports.
+        if let Some(Span { start_ms, end_ms }) = self.range
+            && start_ms < end_ms
+            && end_ms <= self.end_ms
+            && self.ms <= end_ms
+            && position >= f64::from(end_ms)
+        {
+            let offset = (position - f64::from(end_ms)) % f64::from(end_ms - start_ms);
+            return start_ms + offset as u32;
+        }
+        (position as u32).min(self.end_ms.max(self.ms))
+    }
+
+    pub fn set_loop(&mut self, range: Option<Span>, mono_ms: u64) {
+        if self.range != range {
+            if self.range.is_some() {
+                self.fix(mono_ms);
+            }
+            self.range = range;
+        }
     }
 
     /// Now the song is here, because it begins or somebody wants to hear this place.

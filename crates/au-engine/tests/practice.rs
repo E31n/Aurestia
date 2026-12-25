@@ -161,6 +161,11 @@ fn loop_from_two_lyric_lines() {
     assert_eq!(w.now().position_ms, span.start_ms);
     w.rt.advance_ms(2_950);
     assert_eq!(w.now().position_at(w.engine.mono_ms()), span.start_ms);
+    w.press(PlaybackIntent::Pause);
+    assert_eq!(w.now().position_ms, span.start_ms);
+    w.press(PlaybackIntent::SetLoop { range: None });
+    assert_eq!(w.now().loop_range, None);
+    assert_eq!(w.now().position_ms, span.start_ms);
 }
 
 #[test]
