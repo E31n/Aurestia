@@ -100,11 +100,8 @@ pub fn check_public_url(url: &Url) -> Result<(), CoreError> {
 }
 
 #[cfg(target_family = "wasm")]
-fn platform_check_public_url(url: &Url) -> Result<(), CoreError> {
-    tracing::debug!(
-        url = %super::url::redact_url(url),
-        "public_only is skipped in the browser: fetch hides addresses"
-    );
+fn platform_check_public_url(_url: &Url) -> Result<(), CoreError> {
+    tracing::debug!("public_only is skipped in the browser: fetch hides addresses");
     Ok(())
 }
 
