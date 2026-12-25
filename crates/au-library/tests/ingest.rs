@@ -163,7 +163,9 @@ enum Step {
     Cancel,
     Refused(ScanBatch),
     /// The sink knows one item; whether with its size and date.
-    Knows { stamped: bool },
+    Knows {
+        stamped: bool,
+    },
 }
 
 struct ScriptProvider {
@@ -275,7 +277,10 @@ async fn full_scan_reads_every_file_again() {
             plan(None, vec![batch("Old name")]),
             plan(
                 Some(SyncCursor(String::new())),
-                vec![Step::Knows { stamped: true }, Step::Unchanged(vec!["one.flac".to_owned()])],
+                vec![
+                    Step::Knows { stamped: true },
+                    Step::Unchanged(vec!["one.flac".to_owned()]),
+                ],
             ),
             plan(None, vec![Step::Knows { stamped: false }, batch("New name")]),
         ],
