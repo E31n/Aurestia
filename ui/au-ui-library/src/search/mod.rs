@@ -2,6 +2,7 @@
 
 mod cover;
 mod error;
+mod filter;
 mod highlight;
 mod item;
 mod logic;
@@ -22,6 +23,7 @@ use gpui_kit::{
 };
 
 pub(crate) use self::error::error_text;
+use self::filter::Filter;
 use self::model::{ItemKey, LibraryState, LiveSection, PendingSeek, Row};
 
 /// How many results each part of the search asks for.
@@ -44,6 +46,7 @@ struct SearchView {
     generation: u64,
     library: LibraryState,
     live: Vec<LiveSection>,
+    filter: Filter,
     rows: Rc<Vec<Row>>,
     selectable: Vec<ItemKey>,
     selected: Option<ItemKey>,
@@ -124,6 +127,7 @@ impl SearchView {
                 generation: 0,
                 library: LibraryState::default(),
                 live: Vec::new(),
+                filter: Filter::default(),
                 rows: Rc::new(Vec::new()),
                 selectable: Vec::new(),
                 selected: None,

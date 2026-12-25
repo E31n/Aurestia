@@ -6,6 +6,8 @@ use au_contracts::ids::{AlbumId, ArtistId, PlaylistId, SourceId, TrackId};
 use au_contracts::model::{Album, Artist, Playlist, Track};
 use gpui_kit::{ElementId, SharedString};
 
+use super::filter::Filter;
+
 /// What a result is, and what choosing it does.
 #[derive(Clone)]
 pub(super) enum ItemKind {
@@ -26,6 +28,8 @@ pub(super) enum ItemKey {
     Playlist(PlaylistId),
     Lyric { track: TrackId, index: usize },
     Live { source: SourceId, index: usize },
+    /// The row at the end of a part that was cut.
+    ShowAll(Filter),
 }
 
 impl ItemKey {
@@ -37,6 +41,7 @@ impl ItemKey {
             Self::Playlist(id) => playlist_id(*id),
             Self::Lyric { track, index } => lyric_id(*track, *index),
             Self::Live { source, index } => live_id(*source, *index),
+            Self::ShowAll(part) => part.show_all_id(),
         }
     }
 
@@ -45,7 +50,7 @@ impl ItemKey {
             Self::Track(id) => Some(track_like_id(*id)),
             Self::Lyric { track, index } => Some(lyric_like_id(*track, *index)),
             Self::Live { source, index } => Some(live_like_id(*source, *index)),
-            Self::Album(_) | Self::Artist(_) | Self::Playlist(_) => None,
+            Self::Album(_) | Self::Artist(_) | Self::Playlist(_) | Self::ShowAll(_) => None,
         }
     }
 
@@ -58,6 +63,7 @@ impl ItemKey {
             Self::Playlist(id) => ("search-play-playlist", id.0 as u64),
             Self::Lyric { track, index } => ("search-play-lyric", packed(track.0, *index as u32)),
             Self::Live { source, index } => ("search-play-live", packed(source.0, *index as u32)),
+            Self::ShowAll(_) => return None,
         };
         Some(id.into())
     }
@@ -74,12 +80,16 @@ pub(super) enum Row {
     Header(SharedString),
     Note { text: SharedString, error: bool },
     Item(SearchItem),
+    ShowAll { key: ItemKey, count: usize },
+    /// Holds the place of a result. The first one of a part says what is being waited for.
+    Skeleton(Option<SharedString>),
 }
 
 impl Row {
     pub(super) fn key(&self) -> Option<&ItemKey> {
         match self {
             Self::Item(item) => Some(&item.key),
+            Self::ShowAll { key, .. } => Some(key),
             _ => None,
         }
     }

@@ -11,6 +11,7 @@ use au_contracts::provider::Capabilities;
 use au_ui_kit::UiCx;
 use gpui_kit::{App, Context, ScrollStrategy};
 
+use super::filter::Filter;
 use super::model::{Hits, ItemKey, ItemKind, LibraryState, LiveHits, LiveSection, PendingSeek, find_item};
 
 impl super::SearchView {
@@ -22,6 +23,7 @@ impl super::SearchView {
         self.debounce = None;
         self.debouncing = false;
         self.generation = self.generation.wrapping_add(1);
+        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         if self.text.trim().is_empty() {
             self.requested.clear();
             self.library = LibraryState::default();
@@ -36,6 +38,7 @@ impl super::SearchView {
             return;
         }
         self.schedule_query(cx);
+        self.rebuild_rows();
         cx.notify();
     }
 
@@ -93,9 +96,11 @@ impl super::SearchView {
                     }
                     Ok(_) => {
                         view.library.error = Some(CoreError::new(ErrorCode::Internal, "expected search results"));
+                        view.library.hits = None;
                     }
                     Err(error) => {
                         view.library.error = Some(error);
+                        view.library.hits = None;
                     }
                 }
                 view.rebuild_rows();
@@ -168,6 +173,11 @@ impl super::SearchView {
             .collect();
         let ids: Vec<SourceId> = live.iter().map(|(source, _)| *source).collect();
         self.live.retain(|section| ids.contains(&section.source));
+        if let Filter::Source(source) = self.filter
+            && !ids.contains(&source)
+        {
+            self.filter = Filter::All;
+        }
         let mut added = Vec::new();
         for (source, name) in live {
             if let Some(section) = self.live.iter_mut().find(|section| section.source == source) {
@@ -239,6 +249,10 @@ impl super::SearchView {
     }
 
     pub(super) fn activate(&mut self, key: &ItemKey, cx: &mut Context<Self>) {
+        if let ItemKey::ShowAll(part) = key {
+            self.choose_filter(*part, cx);
+            return;
+        }
         let Some(item) = find_item(self.rows.as_slice(), key).cloned() else {
             return;
         };

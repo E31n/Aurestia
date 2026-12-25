@@ -29,6 +29,14 @@ playlists-section = Playlists
 lyrics-section = Lyrics
 library-no-matches = No matches in your library
 source-no-matches = No matches on { $source }
+source-error = { $source }: { $error }
+filter-no-matches = Nothing of this kind in your library
+filters = Show
+filter-all = All
+filter-count = { $name } { $count }
+show-all = Show all { $count }
+nothing-title = Nothing found for “{ $text }”
+nothing-help = Check the spelling, or add a source that has it.
 like-song = Like { $title }
 play-item = Play { $title }
 

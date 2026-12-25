@@ -2,16 +2,18 @@
 
 use std::ops::Range;
 
-use au_ui_kit::controls::{empty_state, field, skeleton};
+use au_ui_kit::controls::{Sizable as _, empty_state, field, skeleton};
 use au_ui_kit::{IconName, Tokens, t};
-use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, Size, ThemeStyled as _, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render,
-    Styled, TestSupportExt as _, Window, div, px, text, uniform_list,
+    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
+    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _,
+    Window, div, px, text, uniform_list,
 };
 
 use super::SearchView;
-use super::model::Row;
+use super::model::{ItemKey, Row};
 
 /// Of every row, whatever is in it: the list is a uniform one.
 pub(super) const ROW_HEIGHT: f32 = 52.0;
@@ -89,10 +91,61 @@ impl SearchView {
                     .child(text!(id = ("search-status", index), message.clone()))
                     .into_any_element(),
                 Row::Item(item) => self.item_element(item, rows.clone(), &tokens, cx),
+                Row::ShowAll { key, count } => self.show_all_element(key, *count, &tokens, cx),
+                Row::Skeleton(label) => skeleton_element(index, label.clone()),
             };
             out.push(element);
         }
         out
+    }
+
+    fn show_all_element(&self, key: &ItemKey, count: usize, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let selected = self.selected.as_ref() == Some(key);
+        let label = t!("find.show-all", count = count);
+        let chosen = key.clone();
+        let show = cx.listener(
+            move |view: &mut SearchView, _: &ClickEvent, window: &mut Window, cx: &mut Context<SearchView>| {
+                window.focus(&view.focus, cx);
+                view.activate(&chosen, cx);
+            },
+        );
+        div()
+            .id(key.element_id())
+            .test_support()
+            .role(Role::Button)
+            .aria_label(label.clone())
+            .aria_selected(selected)
+            .h(px(ROW_HEIGHT))
+            .w_full()
+            .flex()
+            .items_center()
+            .gap_1()
+            // Below the titles: the padding of a row, its cover and the gap after that.
+            .pl(px(12.0 + COVER_SIZE + 12.0))
+            .pr_3()
+            .text_size(px(13.0))
+            .text_color(tokens.ink_muted)
+            .hover(|style| if selected { style } else { style.bg(tokens.hover) })
+            .when(selected, |this| this.bg(tokens.selection))
+            .child(label)
+            .child(Icon::new(IconName::AltArrowRight).with_size(Size::Size(px(14.0))))
+            .on_click(show)
+            .into_any_element()
+    }
+
+    /// Nobody has anything. What went wrong on the way stays above it.
+    fn nothing(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let notes = self.render_rows(0..self.rows.len(), cx);
+        let state = empty_state(
+            IconName::Search,
+            t!("find.nothing-title", text = self.requested.clone()),
+            t!("find.nothing-help"),
+        );
+        v_flex()
+            .size_full()
+            .children(notes)
+            .child(div().flex_1().min_h_0().child(state))
+            .into_any_element()
     }
 }
 
@@ -100,17 +153,18 @@ impl Render for SearchView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let search_field = field(&self.input, t!("find.search-label")).id("search-input").w_full();
-        let header = h_flex()
+        let empty = self.text.trim().is_empty();
+        let header = v_flex()
             .flex_shrink_0()
-            .items_center()
             .gap_2()
             .px_4()
             .py_3()
             .border_b_1()
             .border_color(tokens.border)
             .bg(tokens.surface)
-            .child(div().flex_1().min_w_0().child(search_field));
-        let body = if self.text.trim().is_empty() {
+            .child(search_field)
+            .when(!empty, |this| this.child(self.filter_bar(cx)));
+        let body = if empty {
             div()
                 .size_full()
                 .flex()
@@ -122,12 +176,8 @@ impl Render for SearchView {
                     t!("find.search-empty-help"),
                 ))
                 .into_any_element()
-        } else if self.rows.is_empty() {
-            div()
-                .size_full()
-                .p_4()
-                .child(v_flex().gap_3().children((0..6).map(|_| skeleton(px(240.0), px(14.0)))))
-                .into_any_element()
+        } else if self.nothing_found() {
+            self.nothing(cx)
         } else {
             self.results(window, cx)
         };
@@ -140,5 +190,30 @@ impl Render for SearchView {
             .text_size(px(14.0))
             .child(header)
             .child(div().flex_1().min_h_0().relative().child(body))
+    }
+}
+
+/// As high as a result, with bars where its cover and its two lines will be.
+fn skeleton_element(index: usize, label: Option<SharedString>) -> AnyElement {
+    let bars = div()
+        .h(px(ROW_HEIGHT))
+        .px_3()
+        .flex()
+        .items_center()
+        .gap_3()
+        .child(skeleton(px(COVER_SIZE), px(COVER_SIZE)))
+        .child(
+            v_flex()
+                .gap_1p5()
+                .child(skeleton(px(180.0), px(10.0)))
+                .child(skeleton(px(110.0), px(8.0))),
+        );
+    match label {
+        Some(label) => bars
+            .id(("search-loading", index))
+            .role(Role::Status)
+            .aria_label(label)
+            .into_any_element(),
+        None => bars.into_any_element(),
     }
 }
