@@ -25,23 +25,30 @@ use au_testkit::audio_files::{fixture, sine, wav};
 use au_testkit::{FakePlatform, FakeRuntime, START, library};
 use tokio::sync::watch;
 
-struct Bytes(Cursor<Vec<u8>>);
+struct Bytes {
+    data: Cursor<Vec<u8>>,
+    on_read: Option<Box<dyn FnMut(usize) + Send>>,
+}
 
 impl Read for Bytes {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.0.read(buf)
+        let size = self.data.read(buf)?;
+        if let Some(on_read) = &mut self.on_read {
+            on_read(size);
+        }
+        Ok(size)
     }
 }
 
 impl Seek for Bytes {
     fn seek(&mut self, from: SeekFrom) -> io::Result<u64> {
-        self.0.seek(from)
+        self.data.seek(from)
     }
 }
 
 impl ByteSource for Bytes {
     fn len(&self) -> Option<u64> {
-        Some(self.0.get_ref().len() as u64)
+        Some(self.data.get_ref().len() as u64)
     }
 
     fn is_live(&self) -> bool {
@@ -50,6 +57,10 @@ impl ByteSource for Bytes {
 }
 
 fn input(bytes: Vec<u8>, codec: Codec) -> Input {
+    with_source(Bytes { data: Cursor::new(bytes), on_read: None }, codec)
+}
+
+fn with_source(source: Bytes, codec: Codec) -> Input {
     let hint = AudioFormat {
         codec,
         sample_rate_hz: None,
@@ -57,7 +68,7 @@ fn input(bytes: Vec<u8>, codec: Codec) -> Input {
         bit_depth: None,
         bitrate_kbps: None,
     };
-    (Box::new(Bytes(Cursor::new(bytes))), hint)
+    (Box::new(source), hint)
 }
 
 fn tone() -> Input {
@@ -160,6 +171,7 @@ fn same_song_other_codec_is_near() {
         noise as f32 / u32::MAX as f32 - 0.5
     }).collect();
     for other in [features(&hiss), features(&sine(8500.0, 3.0, 22_050))] {
+        assert!(other.0.is_some());
         for encoded in [stored(1), stored(2)] {
             let near = distance(&original, &encoded);
             assert!(near < distance(&original, &other));
@@ -197,20 +209,34 @@ fn pauses_for_playback_and_battery() {
     let attempts = starts.clone();
     let budget = kit.budget.clone();
     let device = platform.clone();
+    let bytes_read = Arc::new(AtomicUsize::new(0));
+    let count = bytes_read.clone();
     let job = kit.start(move |_| {
-        if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
-            device.set_battery(Some(Battery { percent: 4, charging: false }));
-            if device.battery().borrow().is_some_and(|b| !b.charging && b.percent < 10) {
-                budget.send_replace(PAUSE);
-            }
+        if attempts.fetch_add(1, Ordering::SeqCst) != 0 {
+            return Some(tone());
         }
-        Some(tone())
+        let count = count.clone();
+        let device = device.clone();
+        let budget = budget.clone();
+        let source = Bytes {
+            data: Cursor::new(wav(&sine(1000.0, 10.0, 48_000), 48_000, 1)),
+            on_read: Some(Box::new(move |size| {
+                if count.fetch_add(size, Ordering::SeqCst) + size >= 128 * 1024 {
+                    device.set_battery(Some(Battery { percent: 4, charging: false }));
+                    if device.battery().borrow().is_some_and(|b| !b.charging && b.percent < 10) {
+                        budget.send_replace(PAUSE);
+                    }
+                }
+            })),
+        };
+        Some(with_source(source, Codec::Wav))
     });
     kit.rt.advance_ms(1000);
     assert_eq!(starts.load(Ordering::SeqCst), 0);
     kit.budget.send_replace(RUN);
     kit.rt.advance_ms(1000);
     assert_eq!(starts.load(Ordering::SeqCst), 1);
+    assert!((128 * 1024..256 * 1024).contains(&bytes_read.load(Ordering::SeqCst)));
     assert!(kit.row(0).is_none());
     platform.set_battery(None);
     kit.budget.send_replace(Budget { allowed: true, threads: 2 });
