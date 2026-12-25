@@ -34,7 +34,10 @@ impl Request {
         let source = if *art == ArtRef::Cover {
             let id = ui.engine.slices().playback.borrow().track.as_ref()?.cover?;
             Source::Cover(id)
-        } else if let ArtState::Ready { path, moving: false, .. } = state {
+        } else if let ArtState::Ready {
+            path, moving: false, ..
+        } = state
+        {
             Source::Path(path.clone())
         } else {
             return None;
@@ -141,7 +144,11 @@ fn decode(bytes: &[u8], request: &Request) -> Option<Photo> {
     if request.flip {
         imageops::flip_horizontal_in_place(&mut pixels);
     }
-    let masks = if request.masks { separate(&pixels).unwrap_or_default() } else { Vec::new() };
+    let masks = if request.masks {
+        separate(&pixels).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     for p in pixels.pixels_mut() {
         p.0.swap(0, 2);
     }

@@ -20,7 +20,9 @@ struct Surface {
 impl Drop for Surface {
     fn drop(&mut self) {
         let image = self.image.clone();
-        self.app.spawn(async move |cx| cx.update(|cx| cx.drop_image(image, None))).detach();
+        self.app
+            .spawn(async move |cx| cx.update(|cx| cx.drop_image(image, None)))
+            .detach();
     }
 }
 
@@ -53,7 +55,10 @@ impl Finish {
 
     fn filter(&mut self, image: Image, flip: bool, blur: f32, limit: u32, cx: &App) -> Option<Image> {
         if let Some(done) = self.next.take() {
-            self.last = Some(Surface { image: done, app: cx.to_async() });
+            self.last = Some(Surface {
+                image: done,
+                app: cx.to_async(),
+            });
             self.pending = None;
             return self.last.as_ref().map(|s| s.image.clone());
         }
@@ -61,21 +66,24 @@ impl Finish {
             self.source = Some(image.id.0);
             let next = self.next.clone();
             self.pending = Some(cx.spawn(async move |cx| {
-                let result = cx.background_executor().spawn(async move {
-                    let size = image.size(0);
-                    let mut pixels = RgbaImage::from_raw(
-                        size.width.0 as u32,
-                        size.height.0 as u32,
-                        image.as_bytes(0)?.to_vec(),
-                    )?;
-                    if flip {
-                        imageops::flip_horizontal_in_place(&mut pixels);
-                    }
-                    if blur > 0. {
-                        pixels = blurred(&pixels, blur.min(64.), limit);
-                    }
-                    Some(Arc::new(RenderImage::new([Frame::new(pixels)])))
-                }).await;
+                let result = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let size = image.size(0);
+                        let mut pixels = RgbaImage::from_raw(
+                            size.width.0 as u32,
+                            size.height.0 as u32,
+                            image.as_bytes(0)?.to_vec(),
+                        )?;
+                        if flip {
+                            imageops::flip_horizontal_in_place(&mut pixels);
+                        }
+                        if blur > 0. {
+                            pixels = blurred(&pixels, blur.min(64.), limit);
+                        }
+                        Some(Arc::new(RenderImage::new([Frame::new(pixels)])))
+                    })
+                    .await;
                 *next.borrow_mut() = result;
                 cx.refresh();
             }));

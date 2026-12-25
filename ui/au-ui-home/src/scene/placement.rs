@@ -31,7 +31,10 @@ pub fn picture_point(bounds: BoxPx, at: At, flip: bool) -> Option<Point> {
             h: bounds.size.height.as_f32(),
         },
         flip,
-        Point { x: at.x.as_f32(), y: at.y.as_f32() },
+        Point {
+            x: at.x.as_f32(),
+            y: at.y.as_f32(),
+        },
     )
 }
 

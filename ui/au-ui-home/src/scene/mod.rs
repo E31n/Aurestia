@@ -168,7 +168,10 @@ pub fn blurred_scene(layers: &Frost, radius: Pixels) -> Option<AnyElement> {
 }
 
 fn raster(image: &Arc<RenderImage>) -> AnyElement {
-    img(image.clone()).size_full().object_fit(ObjectFit::Fill).into_any_element()
+    img(image.clone())
+        .size_full()
+        .object_fit(ObjectFit::Fill)
+        .into_any_element()
 }
 
 fn character(
@@ -273,9 +276,16 @@ pub fn layer(
     }
     // Size decoders before the transient gesture so a nod never restarts a clip.
     let (sky_frame, hero_frame) = if visible {
-        let mut screen = Screen { now, still: reduced, window, cx };
+        let mut screen = Screen {
+            now,
+            still: reduced,
+            window,
+            cx,
+        };
         let sky = state.living.sky.frame(home, false, area.scene, &mut screen);
-        let hero = area.character.and_then(|bounds| state.living.muse.frame(home, true, bounds, &mut screen));
+        let hero = area
+            .character
+            .and_then(|bounds| state.living.muse.frame(home, true, bounds, &mut screen));
         let flip = doc.hero.as_ref().is_some_and(|h| h.flip);
         (
             state.living.sky.finish.apply(sky, false, scene.blur, cx),
@@ -290,11 +300,17 @@ pub fn layer(
     if hero_frame.is_some() {
         state.muse.end_blend();
     }
-    area.hero_image = hero_frame.clone().or_else(|| state.muse.photo.as_ref().map(|p| p.image.clone()));
+    area.hero_image = hero_frame
+        .clone()
+        .or_else(|| state.muse.photo.as_ref().map(|p| p.image.clone()));
     let rest_scene = area.scene;
     let notes = state.living.feedback.pose(area, now, reduced, window);
-    let reply = div().absolute().inset_0().text_color(Tokens::get(cx).accent)
-        .child(notes).children(state.bubble(area, now, reduced, window, cx));
+    let reply = div()
+        .absolute()
+        .inset_0()
+        .text_color(Tokens::get(cx).accent)
+        .child(notes)
+        .children(state.bubble(area, now, reduced, window, cx));
     let frost = if let Some(frame) = &sky_frame {
         state.living.frost.poster(frame, cx)
     } else {
@@ -310,7 +326,9 @@ pub fn layer(
         sky.size.height += area.scene.size.height - rest_scene.size.height;
         background = background.child(at(sky, area.bounds).child(fallback::sky(sky, tokens)));
     }
-    if sky_frame.is_none() && let Some(old) = &state.sky.previous {
+    if sky_frame.is_none()
+        && let Some(old) = &state.sky.previous
+    {
         let old_bounds = fit(scene, area.bounds, old.dimensions);
         let under = at(old_bounds, area.bounds).child(raster(&old.image));
         background = if !full {
@@ -355,17 +373,16 @@ pub fn layer(
             tokens.accent.opacity(amount),
         ));
     }
-    let character = doc
-        .hero
-        .as_ref()
-        .zip(area.character)
-        .map(|(hero, bounds)| {
-            if let Some(frame) = hero_frame {
-                div().absolute().inset_0().child(at(bounds, area.bounds).child(raster(&frame)))
-            } else {
-                character(&state.muse, hero, area, bounds, motion, reduced, tokens)
-            }
-        });
+    let character = doc.hero.as_ref().zip(area.character).map(|(hero, bounds)| {
+        if let Some(frame) = hero_frame {
+            div()
+                .absolute()
+                .inset_0()
+                .child(at(bounds, area.bounds).child(raster(&frame)))
+        } else {
+            character(&state.muse, hero, area, bounds, motion, reduced, tokens)
+        }
+    });
     Layers {
         reply,
         background,

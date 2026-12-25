@@ -84,7 +84,9 @@ impl Player {
         }
         let base = if hero { &home.hero } else { &home.scene };
         if let ArtState::Ready { path, moving: true, .. } = base {
-            Movie::sample(&mut self.base, path, None, true, bounds, screen).ok().flatten()
+            Movie::sample(&mut self.base, path, None, true, bounds, screen)
+                .ok()
+                .flatten()
         } else {
             self.base = None;
             None

@@ -106,7 +106,13 @@ impl Stage {
         let mut receiver = slices.playback.clone();
         let signature = |slice: &PlaybackSlice| {
             let (status, bpm, cover) = playback(slice);
-            (status, bpm, cover, slice.play, slice.track.as_ref().is_some_and(|t| t.state.liked))
+            (
+                status,
+                bpm,
+                cover,
+                slice.play,
+                slice.track.as_ref().is_some_and(|t| t.state.liked),
+            )
         };
         let mut last = signature(&receiver.borrow_and_update());
         let watch = cx.spawn(async move |stage, cx| {
@@ -217,7 +223,8 @@ impl Stage {
         }
         let source = selected(home);
         let skin = Rc::new(ResolvedSkin::new(source, &tokens));
-        self.scene.skin(skin.clone(), source.id.strip_prefix("aurestia.").map(str::to_owned));
+        self.scene
+            .skin(skin.clone(), source.id.strip_prefix("aurestia.").map(str::to_owned));
         let (status, bpm, _) = playback(&slices.playback.borrow());
         let playing = status == PlayStatus::Playing;
         let motion = &home.doc.motion;
@@ -317,14 +324,22 @@ impl Stage {
             window,
             cx,
         );
-        if active && !self.hidden && let Some(group) = character.take() {
+        if active
+            && !self.hidden
+            && let Some(group) = character.take()
+        {
             let page = cx.weak_entity();
-            let button = self.scene.button(&area, &home.doc.name, move |cx| {
-                let _ = page.update(cx, |stage, cx| {
-                    stage.scene.enter(&stage.ui);
-                    cx.notify();
-                });
-            }, cx);
+            let button = self.scene.button(
+                &area,
+                &home.doc.name,
+                move |cx| {
+                    let _ = page.update(cx, |stage, cx| {
+                        stage.scene.enter(&stage.ui);
+                        cx.notify();
+                    });
+                },
+                cx,
+            );
             character = Some(group.children(button));
         }
         self.area = Some(area.clone());

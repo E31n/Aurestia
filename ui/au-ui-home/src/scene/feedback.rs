@@ -50,14 +50,25 @@ impl Feedback {
             *slot = Some(Movement { kind, start, spot });
         }
         if let Some(text) = reaction.say.as_ref().filter(|s| !s.trim().is_empty()) {
-            self.speech = Some(Speech { hero, text: text.clone(), spot, start, wake: None });
+            self.speech = Some(Speech {
+                hero,
+                text: text.clone(),
+                spot,
+                start,
+                wake: None,
+            });
         }
     }
 
     pub fn pose(&mut self, area: &mut StageArea, now: u64, reduced: bool, window: &Window) -> Div {
         let mut notes = div().absolute().inset_0();
-        for (slot, bounds) in [(&mut self.sky, Some(&mut area.scene)), (&mut self.muse, area.character.as_mut())] {
-            let (Some(movement), Some(rect)) = (slot.as_ref(), bounds) else { continue };
+        for (slot, bounds) in [
+            (&mut self.sky, Some(&mut area.scene)),
+            (&mut self.muse, area.character.as_mut()),
+        ] {
+            let (Some(movement), Some(rect)) = (slot.as_ref(), bounds) else {
+                continue;
+            };
             let t = now.saturating_sub(movement.start) as f32 / 480.;
             if reduced || t >= 1. {
                 *slot = None;
@@ -95,7 +106,10 @@ fn burst(origin: At, t: f32) -> Div {
             .to(Transformation::rotate(radians(0.24)))
             .alternate();
         group = group.child(
-            svg().data(data).absolute().size(px(20.))
+            svg()
+                .data(data)
+                .absolute()
+                .size(px(20.))
                 .left(origin.x + px(i * (14. + 36. * t) - 10.))
                 .top(origin.y - px(12. + (96. - 26. * i.abs()) * t))
                 .with_timed_transformation(swing),
@@ -120,7 +134,11 @@ impl State {
         let focus = self.living.focus.get_or_insert_with(|| cx.focus_handle());
         let click = tap.clone();
         let ring = Tokens::get(cx).focus;
-        let label = if label.is_empty() { t!("stage.title") } else { label.to_owned().into() };
+        let label = if label.is_empty() {
+            t!("stage.title")
+        } else {
+            label.to_owned().into()
+        };
         let control = div()
             .size_full()
             .id("lobby-character")
@@ -164,7 +182,10 @@ impl State {
             }));
         }
         let (skin, folder) = self.bubble.as_ref()?;
-        let look = skin.tile(&TileStyle { variant: Variant::Bubble, ..Default::default() });
+        let look = skin.tile(&TileStyle {
+            variant: Variant::Bubble,
+            ..Default::default()
+        });
         let view = area.bounds;
         let anchor = speech.spot.unwrap_or_else(|| {
             let target = area.character.filter(|_| speech.hero).unwrap_or(view);
@@ -187,12 +208,30 @@ impl State {
         };
         let alpha = ((3000 - elapsed) as f32 / fade as f32).min(1.);
         let family = material::family(&look.font, folder.as_deref(), cx);
-        Some(at(bounds, view)
-            .opacity(alpha * look.opacity)
-            .child(material::surface(&look, bounds, area.content_unit(), folder.as_deref(), window, cx))
-            .child(LiveRegion::new("lobby-speech", speech.text.clone())
-                .absolute().inset_0().px(px(12.)).truncate().text_center()
-                .font_family(family).font_weight(FontWeight(f32::from(look.font.weight)))
-                .text_size(px(font)).line_height(height).text_color(colour(look.ink))))
+        Some(
+            at(bounds, view)
+                .opacity(alpha * look.opacity)
+                .child(material::surface(
+                    &look,
+                    bounds,
+                    area.content_unit(),
+                    folder.as_deref(),
+                    window,
+                    cx,
+                ))
+                .child(
+                    LiveRegion::new("lobby-speech", speech.text.clone())
+                        .absolute()
+                        .inset_0()
+                        .px(px(12.))
+                        .truncate()
+                        .text_center()
+                        .font_family(family)
+                        .font_weight(FontWeight(f32::from(look.font.weight)))
+                        .text_size(px(font))
+                        .line_height(height)
+                        .text_color(colour(look.ink)),
+                ),
+        )
     }
 }

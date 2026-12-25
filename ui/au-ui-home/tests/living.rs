@@ -13,8 +13,8 @@ use au_contracts::home::{ArtState, Reaction, SoundRef};
 use au_contracts::theme::ThemeMode;
 use au_testkit::FakeEngine;
 use au_ui_kit::clip::decoded_bytes;
-use au_ui_kit::testing::{shot, theme};
 use au_ui_kit::set_theme;
+use au_ui_kit::testing::{shot, theme};
 use gpui_kit::component::Root;
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext, WindowVisibility, point, px, size};
 use image::{Delay, Frame, Rgba, RgbaImage, codecs::gif::GifEncoder};
@@ -62,9 +62,12 @@ fn lobby(reactions: Vec<Value>) -> HomeSlice {
     doc.layouts = Default::default();
     doc.scene = Default::default();
     doc.motion.pointer = 0.;
-    doc.hero = Some(serde_json::from_value(json!({
-        "art":{"kind":"builtin","id":"muse-01"}, "reactions":reactions
-    })).expect("hero"));
+    doc.hero = Some(
+        serde_json::from_value(json!({
+            "art":{"kind":"builtin","id":"muse-01"}, "reactions":reactions
+        }))
+        .expect("hero"),
+    );
     fixture(doc)
 }
 
@@ -105,10 +108,14 @@ fn bytes(view: &mut VisualTestContext) -> usize {
 }
 
 fn actions(engine: &FakeEngine) -> Vec<String> {
-    engine.intents().into_iter().filter_map(|i| match i {
-        Intent::Home(HomeIntent::Act { action }) => Some(action.name),
-        _ => None,
-    }).collect()
+    engine
+        .intents()
+        .into_iter()
+        .filter_map(|i| match i {
+            Intent::Home(HomeIntent::Act { action }) => Some(action.name),
+            _ => None,
+        })
+        .collect()
 }
 
 #[gpui_kit::test]
@@ -137,7 +144,12 @@ fn action_does_not_wait_for_the_clip(cx: &mut TestAppContext) {
     let movie = Movie::new();
     let mut slice = lobby(vec![tap()]);
     slice.hero = movie.ready();
-    slice.pictures.insert("hero/0".into(), ArtState::Loading { fallback: "muse-01".into() });
+    slice.pictures.insert(
+        "hero/0".into(),
+        ArtState::Loading {
+            fallback: "muse-01".into(),
+        },
+    );
     let engine = engine(slice);
     let view = open(cx, engine.clone(), true);
     let first = bytes(view);
@@ -146,8 +158,10 @@ fn action_does_not_wait_for_the_clip(cx: &mut TestAppContext) {
     let sent = engine.intents();
     assert!(sent.iter().any(|i| matches!(i, Intent::Home(HomeIntent::Act { action })
         if action.name == "next" && action.grants.as_deref() == Some(&[]))));
-    assert!(sent.iter().any(|i| matches!(i, Intent::Home(HomeIntent::Sound { sound: SoundRef::Skin { name } })
-        if name == "press")));
+    assert!(sent.iter().any(
+        |i| matches!(i, Intent::Home(HomeIntent::Sound { sound: SoundRef::Skin { name } })
+        if name == "press")
+    ));
     engine.set_mono_ms(150);
     paint(view);
     view.simulate_click(point(px(190.), px(90.)), Modifiers::none());
@@ -169,9 +183,11 @@ fn keyboard_and_screen_reader(cx: &mut TestAppContext) {
     let tree = |view: &mut VisualTestContext| {
         let data = view.update(|window, _| window.debug_a11y_tree_json()).expect("tree");
         let tree: Value = serde_json::from_str(&data).expect("JSON");
-        tree["nodes"].as_object().expect("nodes").values().any(|n| {
-            n["aria"]["role"] == "Status" && n["aria"]["label"] == "Ready to play?"
-        })
+        tree["nodes"]
+            .as_object()
+            .expect("nodes")
+            .values()
+            .any(|n| n["aria"]["role"] == "Status" && n["aria"]["label"] == "Ready to play?")
     };
     assert!(tree(view));
     engine.set_mono_ms(5000);
@@ -227,7 +243,8 @@ fn flipped_spots_and_scene_fallback(cx: &mut TestAppContext) {
     doc.hero.as_mut().expect("hero").flip = true;
     doc.scene.reactions = serde_json::from_value(json!([
         {"when":"tap","action":"scene"}, {"when":"hold","action":"hold"}
-    ])).expect("background reactions");
+    ]))
+    .expect("background reactions");
     slice.hero = movie.ready();
     let engine = engine(slice);
     let view = open(cx, engine.clone(), true);
@@ -235,7 +252,11 @@ fn flipped_spots_and_scene_fallback(cx: &mut TestAppContext) {
     for x in [190., 167., 140.] {
         view.simulate_click(point(px(x), px(90.)), Modifiers::none());
     }
-    view.simulate_mouse_down(point(px(190.), px(90.)), gpui_kit::MouseButton::Right, Modifiers::none());
+    view.simulate_mouse_down(
+        point(px(190.), px(90.)),
+        gpui_kit::MouseButton::Right,
+        Modifiers::none(),
+    );
     assert_eq!(actions(&engine), ["middle", "side", "scene", "hold"]);
 }
 
@@ -244,7 +265,10 @@ fn character_speaks() {
     let slice = lobby(vec![json!({"when":"open","say":"Ready to play?"})]);
     std::fs::create_dir_all(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/shots/living"))
         .expect("shot directory");
-    shot("living/hello", size(px(640.), px(360.)), ThemeMode::Dark, |window, cx| {
-        page(engine(slice), window, cx).1
-    });
+    shot(
+        "living/hello",
+        size(px(640.), px(360.)),
+        ThemeMode::Dark,
+        |window, cx| page(engine(slice), window, cx).1,
+    );
 }

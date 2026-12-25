@@ -62,7 +62,9 @@ impl Stage {
             .target(e.position, window.last_input_was_touch())
             .map(str::to_owned)
         else {
-            if let Some(area) = &self.area && self.scene.down(area, e, &self.ui, window, cx) {
+            if let Some(area) = &self.area
+                && self.scene.down(area, e, &self.ui, window, cx)
+            {
                 cx.notify();
                 cx.stop_propagation();
             }
@@ -165,7 +167,11 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
             }),
         )
         .on_mouse_move(cx.listener(|stage, e: &MouseMoveEvent, _, cx| {
-            let hover = !stage.hidden && stage.area.as_ref().is_some_and(|area| stage.scene.hover(area, e.position, &stage.ui));
+            let hover = !stage.hidden
+                && stage
+                    .area
+                    .as_ref()
+                    .is_some_and(|area| stage.scene.hover(area, e.position, &stage.ui));
             if stage.scene.pointer(e.position, &stage.ui) || hover {
                 cx.notify();
             }
