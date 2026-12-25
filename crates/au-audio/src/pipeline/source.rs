@@ -22,8 +22,13 @@ pub(crate) struct Batch {
     pub(super) end: bool,
 }
 
+/// A new decoder over the same bytes, for one that cannot go back: that of an MP3 of which not everything was here.
+/// `true`: the beginning is enough. Otherwise it says "not yet" until everything is.
+pub(crate) type Reopen = Box<dyn FnMut(bool) -> Result<Decoder, CoreError> + Send>;
+
 pub(crate) struct Source {
     decoder: Decoder,
+    reopen: Option<Reopen>,
     native: u32,
     channels: usize,
     rate: u32,
@@ -41,12 +46,13 @@ pub(crate) struct Source {
 }
 
 impl Source {
-    pub fn new(decoder: Decoder) -> Self {
+    pub fn new(decoder: Decoder, reopen: Option<Reopen>) -> Self {
         let format = decoder.format();
         let native = format.sample_rate_hz.unwrap_or(48_000).max(1);
         let channels = usize::from(format.channels.unwrap_or(2)).max(1);
         Self {
             decoder,
+            reopen,
             native,
             channels,
             rate: native,
@@ -133,7 +139,15 @@ impl Source {
             return self.finish(batch);
         }
         if self.seek {
-            self.decoder.seek_frame(self.next)?;
+            match (self.decoder.seek_frame(self.next), &mut self.reopen) {
+                (Err(error), Some(reopen)) if error.code == ErrorCode::Unsupported => {
+                    self.decoder = reopen(self.next == 0)?;
+                    if self.next != 0 {
+                        self.decoder.seek_frame(self.next)?;
+                    }
+                }
+                (result, _) => result?,
+            }
             self.seek = false;
         }
         self.scratch.clear();

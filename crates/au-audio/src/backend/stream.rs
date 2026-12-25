@@ -11,8 +11,8 @@ use tokio::sync::watch;
 
 use super::output::Output;
 use crate::bytes::{Arrived, ByteOpener, Opened};
-use crate::decode::{ByteSource, Decoder, is_not_yet};
-use crate::pipeline::Source;
+use crate::decode::{ByteSource, Decoder, is_not_yet, not_yet};
+use crate::pipeline::{Reopen, Source};
 
 pub(super) struct Song {
     pub item: PlayItem,
@@ -73,7 +73,7 @@ impl Song {
             self.opening = None;
             self.arrived = arrived;
             if self.arrived.is_none() {
-                return self.decode(bytes);
+                return self.decode(bytes, None);
             }
             self.header = Some(SharedBytes(Arc::new(Mutex::new(bytes))));
         } else if let Some(rx) = &mut self.arrived {
@@ -91,7 +91,7 @@ impl Song {
         if let Some(source) = &mut self.source {
             source.arrived();
         } else if let Some(header) = self.header.clone() {
-            match self.decode(Box::new(header.clone())) {
+            match self.decode(Box::new(header.clone()), Some(header.clone())) {
                 Ok(()) => self.header = None,
                 Err(error) if is_not_yet(&error) => {
                     // Decoder::open takes ownership, even when part of the header is still absent.
@@ -103,8 +103,20 @@ impl Song {
         Ok(())
     }
 
-    fn decode(&mut self, bytes: Box<dyn ByteSource>) -> Result<(), CoreError> {
-        let source = Source::new(Decoder::open(bytes, self.item.format)?);
+    fn decode(&mut self, bytes: Box<dyn ByteSource>, stream: Option<SharedBytes>) -> Result<(), CoreError> {
+        let hint = self.item.format;
+        let reopen = stream.filter(|bytes| bytes.is_live()).map(|bytes| -> Reopen {
+            Box::new(move |beginning| {
+                if bytes.is_live() && !beginning {
+                    // The browser keeps only a part, so there it would never come.
+                    let never = CoreError::new(ErrorCode::Unsupported, "this stream cannot be searched");
+                    return Err(if cfg!(target_family = "wasm") { never } else { not_yet() });
+                }
+                bytes.lock().rewind().map_err(|_| incomplete())?;
+                Decoder::open(Box::new(bytes.clone()), hint)
+            })
+        });
+        let source = Source::new(Decoder::open(bytes, hint)?, reopen);
         self.item.format = source.format();
         self.item.duration_ms = source.duration_ms(self.item.duration_ms);
         self.source = Some(source);

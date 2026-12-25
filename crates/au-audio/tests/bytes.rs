@@ -137,6 +137,11 @@ fn wave(seconds: usize) -> Vec<u8> {
 
 impl Player {
     async fn new(bytes: Vec<u8>, codec: Codec, link: Link) -> Self {
+        Self::with(bytes, codec, link, false).await
+    }
+
+    /// `whole`: where data costs nothing.
+    async fn with(bytes: Vec<u8>, codec: Codec, link: Link, whole: bool) -> Self {
         let server = FixtureServer::start(vec![
             Route::new("/track", bytes).header("ETag", TAG),
             Route::new("/expired", Vec::new()).status(403),
@@ -154,7 +159,10 @@ impl Player {
             ..Default::default()
         };
         let spill = tempfile::tempdir().expect("spill");
-        let streams = Streams::new(Net::new(cfg, rt.clone()), spill.path().into(), rt.clone());
+        let mut streams = Streams::new(Net::new(cfg, rt.clone()), spill.path().into(), rt.clone());
+        if whole {
+            streams = streams.whole(Arc::default());
+        }
         let device = NullSink::with_format(rt.clone(), 48_000, 1);
         let audio = RustAudio::new(rt.clone(), Box::new(device.clone()), Arc::new(streams));
         let ears = FakeEars::new();
@@ -397,6 +405,50 @@ async fn finished_file_is_offered() {
     assert_eq!(fs::read_dir(p.spill.path()).expect("spill").count(), 0);
 }
 
+fn stored(events: &[AudioEvent]) -> Vec<(PlayToken, String)> {
+    let name = |event: &AudioEvent| match event {
+        AudioEvent::Stored { token, path } => Some((*token, path.clone())),
+        _ => None,
+    };
+    events.iter().filter_map(name).collect()
+}
+
+#[tokio::test]
+async fn whole_songs_arrive_early_where_data_is_free() {
+    // 19 s for 50 s of music, and the song after it.
+    let file = wave(50);
+    let p = Player::with(file.clone(), Codec::Wav, Link::Normal, true).await;
+    let mut next = p.item.clone();
+    next.token = PlayToken(2);
+    p.audio.preload_next(Some(next));
+    let events = p.after(30_000).await;
+    let mut done = stored(&events);
+    done.sort_by_key(|(token, _)| token.0);
+    assert_eq!(done.iter().map(|(token, _)| token.0).collect::<Vec<_>>(), [1, 2], "{events:?}");
+    for (_, path) in done {
+        assert_eq!(fs::read(path).expect("stored"), file);
+    }
+    assert_eq!(p.server.requests().len(), 2, "one request for each");
+
+    let saving = Player::new(file, Codec::Wav, Link::Normal).await;
+    let events = saving.after(19_000).await;
+    assert!(stored(&events).is_empty(), "only half a minute ahead");
+}
+
+#[tokio::test]
+async fn what_a_jump_left_out_follows() {
+    let file = wave(50);
+    let p = Player::with(file.clone(), Codec::Wav, Link::Normal, true).await;
+    p.after(1_000).await;
+    p.audio.seek(TOKEN, 30_000, 1);
+    let events = p.after(4_000).await;
+    assert!(stored(&events).is_empty());
+    let events = p.after(15_500).await;
+    let done = stored(&events);
+    assert_eq!(done.len(), 1, "{events:?}");
+    assert_eq!(fs::read(&done[0].1).expect("stored"), file);
+}
+
 #[tokio::test]
 async fn expired_address_fails_clearly() {
     let p = Player::playing(Link::Expire).await;
@@ -515,4 +567,55 @@ async fn the_next_song_wanted_early_is_not_fetched_again() {
         assert!(events.contains(&event), "{events:?}");
     }
     assert_eq!(p.device.underruns(), 0);
+}
+
+/// A minute long, so that it is opened before all of it is here. Too big to keep as a file.
+fn long_mp3() -> Vec<u8> {
+    let made = std::process::Command::new("ffmpeg")
+        .args(["-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=60:sample_rate=48000"])
+        .args(["-c:a", "libmp3lame", "-b:a", "192k", "-f", "mp3", "pipe:1"])
+        .output()
+        .expect("ffmpeg");
+    assert!(made.stdout.len() > 1_000_000);
+    made.stdout
+}
+
+fn failed(events: &[AudioEvent]) -> bool {
+    events.iter().any(|event| matches!(event, AudioEvent::Failed { .. }))
+}
+
+#[tokio::test]
+async fn an_mp3_that_came_ahead_can_be_taken_early() {
+    let song = long_mp3();
+    for wait in [150, 1_000, 3_000, 15_000] {
+        let p = Player::new(song.clone(), Codec::Mp3, Link::Normal).await;
+        let mut next = p.item.clone();
+        next.token = PlayToken(2);
+        p.audio.preload_next(Some(next.clone()));
+        p.after(wait).await;
+        next.token = PlayToken(3);
+        p.audio.load(next, 0, true);
+        let events = p.after(3_000).await;
+        assert!(!failed(&events), "after {wait} ms: {events:?}");
+        assert!(events.contains(&AudioEvent::Started { token: PlayToken(3) }), "{events:?}");
+        let out = p.device.recorded();
+        assert!(out[out.len() - 48_000..].iter().any(|s| s.abs() > 0.05));
+    }
+}
+
+#[tokio::test]
+async fn an_mp3_can_be_searched_while_it_arrives() {
+    let p = Player::new(long_mp3(), Codec::Mp3, Link::Normal).await;
+    p.after(700).await;
+    for (seq, to) in [(1, 40_000), (2, 5_000), (3, 50_000)] {
+        p.audio.seek(TOKEN, to, seq);
+        let events = p.after(8_000).await;
+        assert!(!failed(&events), "to {to}: {events:?}");
+        let place = events.iter().rev().find_map(|event| match event {
+            AudioEvent::Position { seq: of, ms, .. } if *of == seq => Some(*ms),
+            _ => None,
+        });
+        // The first jump waits until everything is here.
+        assert!(place.is_some_and(|ms| ms > to + 500), "to {to}: {place:?}");
+    }
 }

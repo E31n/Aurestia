@@ -20,7 +20,7 @@ use crate::tap::Tap;
 use clock::Clock;
 pub(crate) use clock::Cursor;
 use length::{Stage, Track};
-pub(crate) use source::{Batch, Source};
+pub(crate) use source::{Batch, Reopen, Source};
 
 fn scale(n: u64, to: u32, from: u32) -> u64 {
     let den = u128::from(from.max(1));

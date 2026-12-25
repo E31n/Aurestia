@@ -24,6 +24,7 @@ mod source;
 mod tag;
 
 pub use errors::is_not_yet;
+pub(crate) use errors::not_yet;
 use errors::sym_error;
 use mp3::Mp3Stream;
 use reader::{ReaderConfig, ReaderStream};
