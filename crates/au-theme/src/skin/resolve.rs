@@ -183,7 +183,8 @@ impl ResolvedSkin {
 
     /// Widget-provided paths pass the same checks and use the same palette.
     pub fn emblem(&self, widget: &str, own: Option<&Emblem>) -> Vec<DrawnLayer> {
-        if let Some(layers) = self.emblems.get(widget).filter(|items| !items.is_empty()) {
+        // An empty one means that this skin wants none here.
+        if let Some(layers) = self.emblems.get(widget) {
             return layers.clone();
         }
         own.map(|emblem| layers(&emblem.layers, &self.tokens, EMBLEM_LIMIT))

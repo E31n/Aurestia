@@ -52,11 +52,9 @@ fn signal_loads_and_passes_contrast() {
         "hud-status",
         "ambient",
     ] {
-        let layers = &skin.emblems[id].layers;
-        assert!(layers.len() >= 2, "{id}");
         assert!(
-            layers.iter().any(|l| l.motion != LayerMotion::Still && l.by != 0.0),
-            "{id}"
+            skin.emblems[id].layers.is_empty(),
+            "the calm skin has no emblem for {id}"
         );
     }
     let resolved = ResolvedSkin::new(&skin, &theme());
