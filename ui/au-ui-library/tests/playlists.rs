@@ -391,11 +391,11 @@ fn conflict_banner(cx: &mut TestAppContext) {
     let (_, cx) = open(cx, engine.clone(), at(RouteKind::Playlist, Some(1)));
     frame(cx);
     let shown = tree_nodes(cx);
-    assert!(contains_text(&shown, &t!("playlists.conflict-title").to_string()));
+    assert!(contains_text(&shown, t!("playlists.conflict-title").as_ref()));
     assert!(contains_text(&shown, "Road Trip"));
-    assert!(contains_text(&shown, &t!("kit.songs", count = 5).to_string()));
+    assert!(contains_text(&shown, t!("kit.songs", count = 5).as_ref()));
     assert!(contains_text(&shown, &length));
-    assert!(contains_text(&shown, &t!("playlists.conflict-theirs").to_string()));
+    assert!(contains_text(&shown, t!("playlists.conflict-theirs").as_ref()));
     let keep = t!("playlists.conflict-keep-mine").to_string();
     let take = t!("playlists.conflict-take-theirs").to_string();
     assert!(named(&shown, "Button", &keep), "{shown:?}");
@@ -445,8 +445,8 @@ fn sync_badges(cx: &mut TestAppContext) {
         let label = t!(key).to_string();
         assert!(contains_text(&shown, &label), "missing {label}: {shown:?}");
     }
-    assert!(contains_text(&shown, &t!("playlists.liked-songs").to_string()));
-    assert!(contains_text(&shown, &t!("kit.songs", count = 2).to_string()));
+    assert!(contains_text(&shown, t!("playlists.liked-songs").as_ref()));
+    assert!(contains_text(&shown, t!("kit.songs", count = 2).as_ref()));
 }
 
 #[gpui_kit::test]
@@ -557,7 +557,7 @@ fn liked_songs_entry_opens(cx: &mut TestAppContext) {
     let (_, cx) = open(cx, engine, at(RouteKind::Playlist, None));
     frame(cx);
     let shown = tree_nodes(cx);
-    assert!(contains_text(&shown, &t!("playlists.liked-songs").to_string()));
+    assert!(contains_text(&shown, t!("playlists.liked-songs").as_ref()));
     assert!(
         label_of(cx, ("track-row", 0usize)).is_some_and(|label| label.contains("Bravo")),
         "the liked songs are listed"
