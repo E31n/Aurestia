@@ -1,6 +1,6 @@
 # Reviewing a card
 
-For all four agents, the builder too. Review **alone** first: do not look for other reviews, and do not take the builder's word for anything. Read the code and run it.
+For the reviewer named in `.tri/agents.json`. Reviews happen once the program is complete, before a batch goes into `critical` (ADR-64); cards have entered `develop` on passing tests alone. So do not take anybody's word for anything. Read the code and run it.
 
 ## Look at
 

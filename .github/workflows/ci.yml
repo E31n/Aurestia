@@ -1,0 +1,69 @@
+name: CI
+
+# Started by hand only (ADR-24): it uses no GitHub Actions minutes by itself.
+#   gh workflow run ci.yml -f job=linux
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: System to check on
+        required: true
+        default: linux
+        type: choice
+        options:
+          - linux
+          - macos
+          - windows
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    if: github.event.inputs.job == 'linux'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install desktop audio and windowing libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libxkbcommon-x11-dev libxcb1-dev libvulkan1 mesa-vulkan-drivers
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked --version 0.22.3
+      - name: Run all checks
+        run: python tools/check.py --all
+
+  macos:
+    if: github.event.inputs.job == 'macos'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked --version 0.22.3
+      - name: Run all checks
+        run: python tools/check.py --all
+
+  windows:
+    if: github.event.inputs.job == 'windows'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked --version 0.22.3
+      - name: Run all checks
+        run: python tools/check.py --all
