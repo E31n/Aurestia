@@ -34,10 +34,20 @@ const GAP: f32 = 24.;
 
 fn covers(engine: &FakeEngine) {
     let inks = [
-        (0xcc3467, 0xffd98c), (0x285982, 0x92eed1), (0xd65d34, 0xffeba3), (0x5442ac, 0xffb694),
-        (0x168080, 0xffdc94), (0xdf8097, 0x4f2049), (0x28215b, 0x96bfff), (0xbfc748, 0x423155),
-        (0x317194, 0xffdf54), (0x993764, 0xf5a6de), (0x449670, 0x263369), (0xb74529, 0xffba82),
-        (0x735496, 0xe2d9ff), (0xdfa736, 0x302040),
+        (0xcc3467, 0xffd98c),
+        (0x285982, 0x92eed1),
+        (0xd65d34, 0xffeba3),
+        (0x5442ac, 0xffb694),
+        (0x168080, 0xffdc94),
+        (0xdf8097, 0x4f2049),
+        (0x28215b, 0x96bfff),
+        (0xbfc748, 0x423155),
+        (0x317194, 0xffdf54),
+        (0x993764, 0xf5a6de),
+        (0x449670, 0x263369),
+        (0xb74529, 0xffba82),
+        (0x735496, 0xe2d9ff),
+        (0xdfa736, 0x302040),
     ];
     for (index, (paper, ink)) in inks.into_iter().enumerate() {
         let id = CoverId(index as i64 + 1);
@@ -55,9 +65,14 @@ fn covers(engine: &FakeEngine) {
             image::Rgba([(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, 255])
         });
         let mut png = Cursor::new(Vec::new());
-        image.write_to(&mut png, image::ImageFormat::Png).expect("generated cover");
+        image
+            .write_to(&mut png, image::ImageFormat::Png)
+            .expect("generated cover");
         for px in [64, 128, 256, 512] {
-            engine.answer(Query::Cover { id, px }, QueryResult::Cover(CoverData::Bytes(png.get_ref().clone())));
+            engine.answer(
+                Query::Cover { id, px },
+                QueryResult::Cover(CoverData::Bytes(png.get_ref().clone())),
+            );
         }
     }
 }
@@ -66,11 +81,19 @@ fn engine() -> Arc<FakeEngine> {
     let engine = FakeEngine::new();
     engine.set_theme(theme(ThemeMode::Dark));
     let mut lobby = engine.slices().home.borrow().as_ref().clone();
-    lobby.skin = Arc::new(au_theme::skin::builtin_skins().expect("skins").into_iter()
-        .find(|skin| skin.id == "aurestia.signal").expect("Signal skin"));
+    lobby.skin = Arc::new(
+        au_theme::skin::builtin_skins()
+            .expect("skins")
+            .into_iter()
+            .find(|skin| skin.id == "aurestia.signal")
+            .expect("Signal skin"),
+    );
     engine.set_home(lobby);
     engine.set_playback(PlaybackSlice {
-        status: PlayStatus::Playing, position_ms: 82_000, duration_ms: 226_000, ..PlaybackSlice::default()
+        status: PlayStatus::Playing,
+        position_ms: 82_000,
+        duration_ms: 226_000,
+        ..PlaybackSlice::default()
     });
     covers(&engine);
     engine
@@ -87,12 +110,20 @@ struct Sample {
 impl Sample {
     fn read(id: &str, state: &str, [w, h]: [f32; 2]) -> Self {
         let instance = format!("{state}-{w}x{h}");
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/au-widgets/tests/golden")
-            .join(id).join(format!("{instance}.json"));
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../crates/au-widgets/tests/golden")
+            .join(id)
+            .join(format!("{instance}.json"));
         let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let frame: WidgetFrame = serde_json::from_slice(&bytes).expect("golden frame");
         assert_ne!(frame.revision, 0);
-        Self { instance, frame, tree: BlockTree::default(), width: w * UNIT, height: h * UNIT }
+        Self {
+            instance,
+            frame,
+            tree: BlockTree::default(),
+            width: w * UNIT,
+            height: h * UNIT,
+        }
     }
 }
 
@@ -112,18 +143,40 @@ impl Render for Preview {
         let family = material::family(&look.font, folder, cx);
         let tempo = Tempo::new(true, true, true, 0., 120.);
         assert!(tempo.fps().is_none());
-        let mut strip = div().size_full().flex().items_center().gap(px(GAP)).p(px(GAP)).bg(linear_gradient(
-            135.,
-            linear_color_stop(colour(Rgba(0x1f2444ff)), 0.),
-            linear_color_stop(colour(Rgba(0x69465aff)), 1.),
-        ));
+        let mut strip = div()
+            .size_full()
+            .flex()
+            .items_center()
+            .gap(px(GAP))
+            .p(px(GAP))
+            .bg(linear_gradient(
+                135.,
+                linear_color_stop(colour(Rgba(0x1f2444ff)), 0.),
+                linear_color_stop(colour(Rgba(0x69465aff)), 1.),
+            ));
         for sample in &mut self.samples {
-            let bounds = Bounds { origin: point(px(0.), px(0.)), size: size(px(sample.width), px(sample.height)) };
-            let mut tile = div().id(sample.instance.clone()).relative().flex_shrink_0().opacity(look.opacity)
-                .w(bounds.size.width).h(bounds.size.height)
+            let bounds = Bounds {
+                origin: point(px(0.), px(0.)),
+                size: size(px(sample.width), px(sample.height)),
+            };
+            let mut tile = div()
+                .id(sample.instance.clone())
+                .relative()
+                .flex_shrink_0()
+                .opacity(look.opacity)
+                .w(bounds.size.width)
+                .h(bounds.size.height)
                 .child(material::surface(&look, bounds, UNIT, folder, window, cx));
             for ornament in &look.ornaments {
-                tile = tile.child(decor::ornament(ornament, bounds, UNIT, tempo, colour(look.accent), window, cx));
+                tile = tile.child(decor::ornament(
+                    ornament,
+                    bounds,
+                    UNIT,
+                    tempo,
+                    colour(look.accent),
+                    window,
+                    cx,
+                ));
             }
             if let Some(bar) = material::bar(&skin, &look, UNIT, tempo) {
                 tile = tile.child(bar);
@@ -131,9 +184,17 @@ impl Render for Preview {
             let pad = look.pad * UNIT;
             let area = size(px(sample.width - 2. * pad), px(sample.height - 2. * pad));
             let mut context = BlockCx::new(&self.ui, &mut sample.tree, &sample.instance, self.id, UNIT, cx);
-            let body = div().absolute().left(px(pad)).top(px(pad)).w(area.width).h(area.height)
-                .overflow_hidden().font_family(family.clone()).font_weight(FontWeight(f32::from(look.font.weight)))
-                .text_size(px(14. * look.text_scale)).text_color(colour(look.ink))
+            let body = div()
+                .absolute()
+                .left(px(pad))
+                .top(px(pad))
+                .w(area.width)
+                .h(area.height)
+                .overflow_hidden()
+                .font_family(family.clone())
+                .font_weight(FontWeight(f32::from(look.font.weight)))
+                .text_size(px(14. * look.text_scale))
+                .text_color(colour(look.ink))
                 .child(blocks::draw(&sample.frame, area, &mut context));
             strip = strip.child(tile.child(body));
         }
@@ -158,16 +219,33 @@ fn picture(id: &'static str) {
     let height = samples[0].height + GAP * 2.;
     let engine = engine();
     std::fs::create_dir_all(root.join("tests/shots/builtin_core")).expect("picture folder");
-    shot(&format!("builtin_core/{id}"), size(px(width), px(height)), ThemeMode::Dark, |_, cx| {
-        let ui = UiCx { engine, nav: Nav::new(home(), cx) };
-        ui.share(cx);
-        cx.new(|_| Preview { ui, id, samples }).into()
-    });
+    shot(
+        &format!("builtin_core/{id}"),
+        size(px(width), px(height)),
+        ThemeMode::Dark,
+        |_, cx| {
+            let ui = UiCx {
+                engine,
+                nav: Nav::new(home(), cx),
+            };
+            ui.share(cx);
+            cx.new(|_| Preview { ui, id, samples }).into()
+        },
+    );
 }
 
 #[test]
 fn core_tiles_at_four_sizes() {
-    for id in ["now-playing", "queues", "library", "mixes", "radio", "playlists", "sources", "downloads"] {
+    for id in [
+        "now-playing",
+        "queues",
+        "library",
+        "mixes",
+        "radio",
+        "playlists",
+        "sources",
+        "downloads",
+    ] {
         picture(id);
     }
 }

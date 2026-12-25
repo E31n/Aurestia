@@ -12,7 +12,9 @@ use au_contracts::engine::{
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::home::{ArtRef, ArtState, Size};
 use au_contracts::ids::{AlbumId, ArtistId, BookmarkId, CoverId, PlaylistId, QueueId, SourceId, TrackId, VersionId};
-use au_contracts::model::{AlbumRef, ArtistRef, AudioFormat, Codec, Playlist, PlaylistKind, SyncState, Track, TrackState, Trim};
+use au_contracts::model::{
+    AlbumRef, ArtistRef, AudioFormat, Codec, Playlist, PlaylistKind, SyncState, Track, TrackState, Trim,
+};
 use au_contracts::platform::{Battery, Dirs, Network};
 use au_contracts::provider::{Capabilities, SourceConfig, SourceKind};
 use au_contracts::rt::BoxFut;
@@ -27,38 +29,81 @@ const NOW: i64 = 1_798_241_400_000;
 pub const STATES: [&str; 5] = ["normal", "idle", "empty", "offline", "long"];
 
 const SONGS: [(&str, u32); 14] = [
-    ("Copper rain", 226), ("Gull atlas", 310), ("Tin orchard", 146), ("Glass courier", 282),
-    ("Orbit in wool", 110), ("Blush engine", 197), ("Salt window", 370), ("Foam stairs", 155),
-    ("Apricot night", 260), ("Wax river", 182), ("Lilac transit", 338), ("Nine moths", 120),
-    ("Silk buoy", 217), ("Linen signal", 305),
+    ("Copper rain", 226),
+    ("Gull atlas", 310),
+    ("Tin orchard", 146),
+    ("Glass courier", 282),
+    ("Orbit in wool", 110),
+    ("Blush engine", 197),
+    ("Salt window", 370),
+    ("Foam stairs", 155),
+    ("Apricot night", 260),
+    ("Wax river", 182),
+    ("Lilac transit", 338),
+    ("Nine moths", 120),
+    ("Silk buoy", 217),
+    ("Linen signal", 305),
 ];
 
 fn songs(long: bool) -> Vec<Track> {
-    let artists = ["Iris Vale", "Kite bureau", "Rin Umbra", "Aster Hatch", "Indigo ferry", "Nami Venn", "Cove Lune"];
-    SONGS.iter().enumerate().map(|(i, &(title, seconds))| {
-        let id = i as i64 + 1;
-        let artist = i % artists.len();
-        Track {
-            id: TrackId(id),
-            title: if long {
-                format!("أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر {title} {}", "Echoes of rain ".repeat(6))
-            } else {
-                title.into()
-            },
-            artists: vec![ArtistRef {
-                id: ArtistId(artist as i64 + 1),
-                name: if long { "فرقة المدينة البعيدة ".repeat(5) } else { artists[artist].into() },
-            }],
-            album: Some(AlbumRef { id: AlbumId(id), title: format!("Paper seas {id}") }),
-            disc_no: None, track_no: None, year: None, genres: Vec::new(),
-            duration_ms: seconds * 1000, cover: Some(CoverId(id)), versions: Vec::new(),
-            state: TrackState {
-                liked: i.is_multiple_of(2), rating: None, play_count: (i * 5 % 14) as u32,
-                skip_count: 0, last_played_at: Some(NOW - (15 - id) * 600_000), added_at: NOW - id * 86_400_000,
-            },
-            trim: Trim::default(), bpm: None, key: None,
-        }
-    }).collect()
+    let artists = [
+        "Iris Vale",
+        "Kite bureau",
+        "Rin Umbra",
+        "Aster Hatch",
+        "Indigo ferry",
+        "Nami Venn",
+        "Cove Lune",
+    ];
+    SONGS
+        .iter()
+        .enumerate()
+        .map(|(i, &(title, seconds))| {
+            let id = i as i64 + 1;
+            let artist = i % artists.len();
+            Track {
+                id: TrackId(id),
+                title: if long {
+                    format!(
+                        "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر {title} {}",
+                        "Echoes of rain ".repeat(6)
+                    )
+                } else {
+                    title.into()
+                },
+                artists: vec![ArtistRef {
+                    id: ArtistId(artist as i64 + 1),
+                    name: if long {
+                        "فرقة المدينة البعيدة ".repeat(5)
+                    } else {
+                        artists[artist].into()
+                    },
+                }],
+                album: Some(AlbumRef {
+                    id: AlbumId(id),
+                    title: format!("Paper seas {id}"),
+                }),
+                disc_no: None,
+                track_no: None,
+                year: None,
+                genres: Vec::new(),
+                duration_ms: seconds * 1000,
+                cover: Some(CoverId(id)),
+                versions: Vec::new(),
+                state: TrackState {
+                    liked: i.is_multiple_of(2),
+                    rating: None,
+                    play_count: (i * 5 % 14) as u32,
+                    skip_count: 0,
+                    last_played_at: Some(NOW - (15 - id) * 600_000),
+                    added_at: NOW - id * 86_400_000,
+                },
+                trim: Trim::default(),
+                bpm: None,
+                key: None,
+            }
+        })
+        .collect()
 }
 
 struct Source {
@@ -68,18 +113,36 @@ struct Source {
 
 fn entry(track: &Track) -> QueueItem {
     QueueItem {
-        ordinal: 100 + track.id.0 as u32, track: track.id, title: track.title.clone(),
-        artist: track.artists[0].name.clone(), cover: track.cover, duration_ms: track.duration_ms, origin: ItemOrigin::Context,
+        ordinal: 100 + track.id.0 as u32,
+        track: track.id,
+        title: track.title.clone(),
+        artist: track.artists[0].name.clone(),
+        cover: track.cover,
+        duration_ms: track.duration_ms,
+        origin: ItemOrigin::Context,
     }
 }
 
 fn socket(id: i64, name: &str, state: SourceState, tracks: u32) -> SourceStatus {
     SourceStatus {
         config: SourceConfig {
-            id: SourceId(id), kind: if id == 1 { SourceKind::Local } else { SourceKind::Subsonic },
-            name: name.into(), enabled: true, priority: 0, base_url: None, username: None, options: json!({}),
+            id: SourceId(id),
+            kind: if id == 1 {
+                SourceKind::Local
+            } else {
+                SourceKind::Subsonic
+            },
+            name: name.into(),
+            enabled: true,
+            priority: 0,
+            base_url: None,
+            username: None,
+            options: json!({}),
         },
-        state, tracks, last_sync_at: None, capabilities: Capabilities::default(),
+        state,
+        tracks,
+        last_sync_at: None,
+        capabilities: Capabilities::default(),
     }
 }
 
@@ -90,54 +153,101 @@ impl Source {
         let offline = state == "offline";
         engine.set_system(SystemSlice {
             network: if offline { Network::Offline } else { Network::Unmetered },
-            battery: Some(Battery { percent: 73, charging: false }),
+            battery: Some(Battery {
+                percent: 73,
+                charging: false,
+            }),
             ..SystemSlice::default()
         });
         if state == "empty" {
-            return Self { engine, songs: Vec::new() };
+            return Self {
+                engine,
+                songs: Vec::new(),
+            };
         }
         let songs = songs(state == "long");
         if state != "idle" {
             engine.set_playback(PlaybackSlice {
-                status: PlayStatus::Playing, track: Some(songs[0].clone()),
+                status: PlayStatus::Playing,
+                track: Some(songs[0].clone()),
                 format: Some(AudioFormat {
-                    codec: Codec::Flac, sample_rate_hz: Some(44_100), bit_depth: Some(16),
-                    channels: Some(2), bitrate_kbps: None,
+                    codec: Codec::Flac,
+                    sample_rate_hz: Some(44_100),
+                    bit_depth: Some(16),
+                    channels: Some(2),
+                    bitrate_kbps: None,
                 }),
-                position_ms: 82_000, duration_ms: songs[0].duration_ms, ..PlaybackSlice::default()
+                position_ms: 82_000,
+                duration_ms: songs[0].duration_ms,
+                ..PlaybackSlice::default()
             });
         }
         engine.set_library(LibrarySlice {
-            tracks: 14, albums: 14, artists: 7, total_ms: duration(&songs), analysed: 14, revision: 1,
+            tracks: 14,
+            albums: 14,
+            artists: 7,
+            total_ms: duration(&songs),
+            analysed: 14,
+            revision: 1,
         });
         engine.set_queue(QueueSlice {
             active: QueueId(1),
-            queues: ["Morning", "Studio", "Night"].into_iter().enumerate().map(|(i, name)| QueueSummary {
-                id: QueueId(i as i64 + 1), name: name.into(), icon: "playlist".into(),
-                count: 8, current_title: Some(songs[i].title.clone()), position_ms: 0, speed: 1.,
-            }).collect(),
-            count: 8, current: Some(entry(&songs[0])), place: Some(0),
-            next: songs[1..8].iter().map(entry).collect(), after_current_ms: duration(&songs[1..8]),
+            queues: ["Morning", "Studio", "Night"]
+                .into_iter()
+                .enumerate()
+                .map(|(i, name)| QueueSummary {
+                    id: QueueId(i as i64 + 1),
+                    name: name.into(),
+                    icon: "playlist".into(),
+                    count: 8,
+                    current_title: Some(songs[i].title.clone()),
+                    position_ms: 0,
+                    speed: 1.,
+                })
+                .collect(),
+            count: 8,
+            current: Some(entry(&songs[0])),
+            place: Some(0),
+            next: songs[1..8].iter().map(entry).collect(),
+            after_current_ms: duration(&songs[1..8]),
             ..QueueSlice::default()
         });
         let remote = match state {
             "offline" => SourceState::Offline,
             "idle" => SourceState::NeedsLogin,
-            "long" => SourceState::Syncing { done: 2, total: Some(5) },
+            "long" => SourceState::Syncing {
+                done: 2,
+                total: Some(5),
+            },
             _ => SourceState::Idle,
         };
         engine.set_sources(SourcesSlice {
-            sources: vec![socket(1, "On device", SourceState::Idle, 9), socket(2, "Moon pier", remote, 5)],
+            sources: vec![
+                socket(1, "On device", SourceState::Idle, 9),
+                socket(2, "Moon pier", remote, 5),
+            ],
         });
         engine.set_downloads(DownloadsSlice {
-            items: songs[..6].iter().enumerate().map(|(i, track)| {
-                let active = i > 3 && !offline && state != "idle";
-                DownloadItem {
-                    track: track.id, version: VersionId(track.id.0), title: track.title.clone(),
-                    state: if active { DownloadState::Running } else { DownloadState::Done },
-                    bytes_done: if active { 240 } else { 1000 }, bytes_total: Some(1000), error: None,
-                }
-            }).collect(),
+            items: songs[..6]
+                .iter()
+                .enumerate()
+                .map(|(i, track)| {
+                    let active = i > 3 && !offline && state != "idle";
+                    DownloadItem {
+                        track: track.id,
+                        version: VersionId(track.id.0),
+                        title: track.title.clone(),
+                        state: if active {
+                            DownloadState::Running
+                        } else {
+                            DownloadState::Done
+                        },
+                        bytes_done: if active { 240 } else { 1000 },
+                        bytes_total: Some(1000),
+                        error: None,
+                    }
+                })
+                .collect(),
             ..DownloadsSlice::default()
         });
         Self { engine, songs }
@@ -162,29 +272,40 @@ impl AppData for Source {
     }
 
     fn art(&self, _: &ArtRef) -> ArtState {
-        ArtState::Loading { fallback: "sample".into() }
+        ArtState::Loading {
+            fallback: "sample".into(),
+        }
     }
 
     fn stats(&self) -> StatsReport {
         if self.songs.is_empty() {
             return StatsReport::default();
         }
-        let by_day: Vec<_> = (1..=25).map(|day| DayTotal {
-            day: 20_261_200 + day,
-            listened_ms: (day as u64 * 13 % 47 + 9) * 60_000,
-        }).collect();
+        let by_day: Vec<_> = (1..=25)
+            .map(|day| DayTotal {
+                day: 20_261_200 + day,
+                listened_ms: (day as u64 * 13 % 47 + 9) * 60_000,
+            })
+            .collect();
         StatsReport {
-            plays: 250, listened_ms: by_day.iter().map(|d| d.listened_ms).sum(), streak_days: 25,
-            by_day, by_hour: (0..24).map(|h| (h * 17 % 31) * 60_000).collect(),
+            plays: 250,
+            listened_ms: by_day.iter().map(|d| d.listened_ms).sum(),
+            streak_days: 25,
+            by_day,
+            by_hour: (0..24).map(|h| (h * 17 % 31) * 60_000).collect(),
             ..StatsReport::default()
         }
     }
 
     fn query(&self, query: Query) -> BoxFut<'static, Result<QueryResult, CoreError>> {
         let songs = &self.songs;
-        let page = |items: &[Track]| QueryResult::Tracks(TrackPage {
-            items: items.to_vec(), total: items.len() as u32, offset: 0,
-        });
+        let page = |items: &[Track]| {
+            QueryResult::Tracks(TrackPage {
+                items: items.to_vec(),
+                total: items.len() as u32,
+                offset: 0,
+            })
+        };
         let answer = match query {
             Query::Tracks { .. } => page(songs),
             Query::PlaylistItems { id, .. } => page(match id.0 {
@@ -192,24 +313,69 @@ impl AppData for Source {
                 2 if !songs.is_empty() => &songs[8..],
                 _ => &[],
             }),
-            Query::Playlists => QueryResult::Playlists(songs.chunks(8).enumerate().map(|(i, tracks)| Playlist {
-                id: PlaylistId(i as i64 + 1), name: ["Roof garden", "Tram lights"][i].into(),
-                kind: PlaylistKind::Manual, track_count: tracks.len() as u32, duration_ms: duration(tracks),
-                cover: tracks[0].cover, source: None, sync: SyncState::LocalOnly,
-                updated_at: NOW - i as i64 * 1000, rules: None,
-            }).collect()),
-            Query::Mixes => QueryResult::Mixes([MixKind::MostPlayed, MixKind::RecentlyAdded, MixKind::OnThisDay]
-                .into_iter().zip(songs.chunks(4)).map(|(kind, group)| MixCard {
-                    kind, because: None, covers: group.iter().filter_map(|t| t.cover).collect(), count: 4,
-                }).collect()),
-            Query::Recent { .. } => QueryResult::Recent(songs.iter().rev().take(4).map(|t| RecentItem {
-                at: t.state.last_played_at.expect("last play"), album: None, track: Some(t.clone()),
-            }).collect()),
-            Query::Bookmarks { .. } => QueryResult::Bookmarks(songs.iter().take(1).map(|t| Bookmark {
-                id: BookmarkId(1), track: t.id, start_ms: 47_000, end_ms: None,
-                label: "Brass entrance".into(), note: String::new(), created_at: NOW - 60_000,
-            }).collect()),
-            _ => return Box::pin(std::future::ready(Err(CoreError::new(ErrorCode::Unsupported, "no fixture")))),
+            Query::Playlists => QueryResult::Playlists(
+                songs
+                    .chunks(8)
+                    .enumerate()
+                    .map(|(i, tracks)| Playlist {
+                        id: PlaylistId(i as i64 + 1),
+                        name: ["Roof garden", "Tram lights"][i].into(),
+                        kind: PlaylistKind::Manual,
+                        track_count: tracks.len() as u32,
+                        duration_ms: duration(tracks),
+                        cover: tracks[0].cover,
+                        source: None,
+                        sync: SyncState::LocalOnly,
+                        updated_at: NOW - i as i64 * 1000,
+                        rules: None,
+                    })
+                    .collect(),
+            ),
+            Query::Mixes => QueryResult::Mixes(
+                [MixKind::MostPlayed, MixKind::RecentlyAdded, MixKind::OnThisDay]
+                    .into_iter()
+                    .zip(songs.chunks(4))
+                    .map(|(kind, group)| MixCard {
+                        kind,
+                        because: None,
+                        covers: group.iter().filter_map(|t| t.cover).collect(),
+                        count: 4,
+                    })
+                    .collect(),
+            ),
+            Query::Recent { .. } => QueryResult::Recent(
+                songs
+                    .iter()
+                    .rev()
+                    .take(4)
+                    .map(|t| RecentItem {
+                        at: t.state.last_played_at.expect("last play"),
+                        album: None,
+                        track: Some(t.clone()),
+                    })
+                    .collect(),
+            ),
+            Query::Bookmarks { .. } => QueryResult::Bookmarks(
+                songs
+                    .iter()
+                    .take(1)
+                    .map(|t| Bookmark {
+                        id: BookmarkId(1),
+                        track: t.id,
+                        start_ms: 47_000,
+                        end_ms: None,
+                        label: "Brass entrance".into(),
+                        note: String::new(),
+                        created_at: NOW - 60_000,
+                    })
+                    .collect(),
+            ),
+            _ => {
+                return Box::pin(std::future::ready(Err(CoreError::new(
+                    ErrorCode::Unsupported,
+                    "no fixture",
+                ))));
+            }
         };
         Box::pin(std::future::ready(Ok(answer)))
     }
@@ -222,9 +388,14 @@ pub fn manifest(id: &str) -> Value {
 
 pub fn frame(id: &str, [w, h]: [f32; 2], state: &str, config: Value) -> WidgetFrame {
     let app = Arc::new(Source::new(state));
-    let dirs = Dirs { data: "/data".into(), cache: "/cache".into(), logs: "/logs".into() };
+    let dirs = Dirs {
+        data: "/data".into(),
+        cache: "/cache".into(),
+        logs: "/logs".into(),
+    };
     let mut host = WidgetHost::new(app.clone(), None, Storage::new(FakeFiles::new(), dirs));
-    host.register(&manifest(id), WidgetOrigin::Builtin, &[], None).expect("register");
+    host.register(&manifest(id), WidgetOrigin::Builtin, &[], None)
+        .expect("register");
     host.mount("sample", id, Size { w, h }, config).expect("mount");
     let rt = FakeRuntime::new();
     while let Some(actions) = rt.block_on(host.step()) {
@@ -234,7 +405,11 @@ pub fn frame(id: &str, [w, h]: [f32; 2], state: &str, config: Value) -> WidgetFr
     app.engine.set_mono_ms(100);
     host.run_due();
     let widgets = host.widgets().borrow().clone();
-    assert!(widgets.problems.is_empty(), "{id} {state} {w}x{h}: {:?}", widgets.problems);
+    assert!(
+        widgets.problems.is_empty(),
+        "{id} {state} {w}x{h}: {:?}",
+        widgets.problems
+    );
     let frame = host.frame("sample").borrow().clone();
     assert!(frame.revision > 0, "{id} did not publish");
     check_presses(&mut host, &frame.root);
@@ -246,11 +421,20 @@ pub fn frame(id: &str, [w, h]: [f32; 2], state: &str, config: Value) -> WidgetFr
 fn check_presses(host: &mut WidgetHost, node: &Node) {
     if let Some(press) = &node.common.press {
         assert!(node.common.label.as_deref().is_some_and(|s| !s.is_empty()), "{press}");
-        assert_eq!(host.press("sample", press).len(), 1, "{press}: {:?}", host.widgets().borrow().problems);
+        assert_eq!(
+            host.press("sample", press).len(),
+            1,
+            "{press}: {:?}",
+            host.widgets().borrow().problems
+        );
     }
     match &node.block {
-        Block::Row { children, .. } | Block::Column { children, .. } | Block::Stack { children }
-        | Block::Grid { children, .. } | Block::Scroll { children } | Block::Carousel { children, .. }
+        Block::Row { children, .. }
+        | Block::Column { children, .. }
+        | Block::Stack { children }
+        | Block::Grid { children, .. }
+        | Block::Scroll { children }
+        | Block::Carousel { children, .. }
         | Block::Ring { children, .. } => {
             for child in children {
                 check_presses(host, child);
@@ -265,10 +449,17 @@ pub fn golden(id: &str, size: [f32; 2], state: &str) {
 }
 
 pub fn snapshot(id: &str, [w, h]: [f32; 2], state: &str, actual: &WidgetFrame) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(id).join(format!("{state}-{w}x{h}.json"));
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden")
+        .join(id)
+        .join(format!("{state}-{w}x{h}.json"));
     if std::env::var("UPDATE_GOLDEN").as_deref() == Ok("1") {
         std::fs::create_dir_all(path.parent().expect("widget folder")).expect("golden folder");
-        std::fs::write(&path, format!("{}\n", serde_json::to_string_pretty(actual).expect("frame"))).expect("golden");
+        std::fs::write(
+            &path,
+            format!("{}\n", serde_json::to_string_pretty(actual).expect("frame")),
+        )
+        .expect("golden");
         return;
     }
     let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
@@ -285,7 +476,11 @@ fn compare(expected: &Value, actual: &Value, path: &str) {
             }
         }
         (Value::Object(a), Value::Object(b)) => {
-            assert_eq!(a.keys().collect::<Vec<_>>(), b.keys().collect::<Vec<_>>(), "{path} fields");
+            assert_eq!(
+                a.keys().collect::<Vec<_>>(),
+                b.keys().collect::<Vec<_>>(),
+                "{path} fields"
+            );
             for (key, value) in a {
                 compare(value, &b[key], &format!("{path}.{key}"));
             }
