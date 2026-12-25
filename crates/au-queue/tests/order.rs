@@ -132,13 +132,19 @@ impl Model {
             let mut cycle: Vec<_> = draw.into_iter().map(|i| self.base[i].clone()).collect();
             let last = self.play.last()?.entry.track;
             if cycle == self.play || cycle.first()?.entry.track == last {
+                let mut start = None;
                 for i in 1..cycle.len() {
                     let song = &cycle[i].entry;
                     let same_album = song.album.is_some() && song.album == cycle[i - 1].entry.album;
                     if song.track != last && !(self.shuffle == ShuffleMode::Albums && same_album) {
-                        cycle.rotate_left(i);
-                        break;
+                        start = Some(i);
+                        if cycle[i] != self.play[0] {
+                            break;
+                        }
                     }
+                }
+                if let Some(i) = start {
+                    cycle.rotate_left(i);
                 }
             }
             self.play = cycle;

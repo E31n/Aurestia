@@ -57,6 +57,16 @@ fn artist_gap() {
         assert!(positions.windows(2).all(|pair| (2..=3).contains(&(pair[1] - pair[0]))));
     }
 
+    let queue = Queue::new(items, 16, ShuffleMode::Smart, RepeatMode::Off, 5);
+    let positions: Vec<_> = queue
+        .in_play_order()
+        .enumerate()
+        .filter_map(|(at, slot)| slot.entry.artist.map(|_| at))
+        .collect();
+    assert_eq!(queue.current().expect("pinned").ordinal, 16);
+    assert_eq!(positions.len(), 8);
+    assert!(positions.windows(2).all(|pair| (2..=3).contains(&(pair[1] - pair[0]))));
+
     let mut items = songs(40);
     for song in &mut items {
         song.album = Some(AlbumId(song.track.0 % 2));
@@ -150,6 +160,15 @@ fn every_song_once() {
 
 #[test]
 fn reshuffle_differs() {
+    for seed in 0..50 {
+        let mut short = Queue::new(songs(3), 0, ShuffleMode::Smart, RepeatMode::All, seed);
+        let before: Vec<_> = short.in_play_order().map(|slot| slot.ordinal).collect();
+        short.advance(Advance::Ended);
+        let last = short.advance(Advance::Ended).expect("last").ordinal;
+        let next = short.advance(Advance::Ended).expect("next").ordinal;
+        assert_ne!(next, last);
+        assert!(!short.in_play_order().map(|slot| slot.ordinal).eq(before));
+    }
     let items = songs(20);
     assert_ne!(smart(&items, 1), smart(&items, 2));
     for mode in [ShuffleMode::Smart, ShuffleMode::Tracks, ShuffleMode::Albums] {

@@ -408,15 +408,20 @@ impl Queue {
         let last = self.slot(current)?.entry.track;
         if items[*draw.first()?].track == last || draw.iter().map(|&i| self.base[i]).eq(self.play.iter().copied()) {
             // Rotate whole albums only. With just one album there may be no other legal start.
-            let alternative = (1..draw.len()).find(|&at| {
+            let mut alternatives = (1..draw.len()).filter(|&at| {
                 let song = &items[draw[at]];
                 song.track != last
                     && (self.shuffle != ShuffleMode::Albums
                         || song.album.is_none()
                         || song.album != items[draw[at - 1]].album)
             });
-            if let Some(at) = alternative {
-                draw.rotate_left(at);
+            if let Some(at) = alternatives.next() {
+                let start = if Some(&self.base[draw[at]]) == self.play.first() {
+                    alternatives.next().unwrap_or(at)
+                } else {
+                    at
+                };
+                draw.rotate_left(start);
             }
         }
         let play: Vec<_> = draw.into_iter().map(|i| self.base[i]).collect();

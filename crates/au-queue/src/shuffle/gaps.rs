@@ -110,18 +110,21 @@ fn schedule(
     let mut reserved = vec![None; play.len()];
     let mut ready = BinaryHeap::new();
     let mut waiting = VecDeque::new();
+    // A pinned song from a smaller group leaves one fewer slot for the full intervals.
+    let pin_separately = pinned && crowded.is_none_or(|(most, _)| groups[0].len() < most);
+    let offset = usize::from(pin_separately);
     let mut column = 0;
     for (id, group) in groups.iter().enumerate() {
         if let Some((most, tied)) = crowded
             && group.len() == most
-            && (!pinned || groups[0].len() == most)
         {
             for round in 0..most {
-                let start = (round as u64 * (play.len() - tied) as u64 / (most - 1) as u64) as usize;
-                reserved[start + column] = Some(id);
+                let span = play.len() - tied - offset;
+                let start = (round as u64 * span as u64 / (most - 1) as u64) as usize;
+                reserved[offset + start + column] = Some(id);
             }
             column += 1;
-        } else if pinned && id == 0 {
+        } else if pin_separately && id == 0 {
             reserved[0] = Some(id);
         } else {
             ready.push((group.len(), Reverse(group[0].0), id));
@@ -146,7 +149,7 @@ fn schedule(
                 *slot = song;
             }
             if let Some(&(rank, _)) = group.front()
-                && (reserved.is_none() || (pinned && at == 0 && column == 0))
+                && (reserved.is_none() || (pin_separately && at == 0))
             {
                 waiting.push_back((at + distance, (group.len(), Reverse(rank), id)));
             }
