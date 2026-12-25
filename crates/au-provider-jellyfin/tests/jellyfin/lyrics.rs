@@ -1,11 +1,11 @@
-//! Lyrics, including Jellyfin tick conversion and unsynced lyrics.
+//! Lyrics go to `au-lyrics` as the server sent them. The ticks and the unsynced form are tested there.
 #![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
-use au_contracts::lyrics::{LyricsFormat, LyricsLayer, SyncLevel};
+use au_contracts::lyrics::{LyricsFormat, LyricsLayer};
 use au_contracts::provider::{Capabilities, MediaProvider};
 use au_net::http::Method;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::support::{Answer, Seen, TOKEN, fake_net, token_header, token_provider};
 
@@ -35,6 +35,11 @@ fn lyrics_ticks() {
             { "Text": "Made up plain line two", "Start": null },
         ],
     });
+    let sent = [
+        ("track-1", synced.clone()),
+        ("track-word", word_synced.clone()),
+        ("track-plain", unsynced.clone()),
+    ];
     let (rt, fake, net) = fake_net(move |seen| match seen.path() {
         "/Audio/track-1/Lyrics" => Answer::json(synced.clone()),
         "/Audio/track-word/Lyrics" => Answer::json(word_synced.clone()),
@@ -49,39 +54,14 @@ fn lyrics_ticks() {
             .contains(Capabilities::LYRICS | Capabilities::WORD_LYRICS)
     );
 
-    let raws = rt.block_on(provider.lyrics("track-1")).expect("synced lyrics");
-    assert_eq!(raws.len(), 1);
-    assert_eq!(raws[0].format, LyricsFormat::Structured);
-    assert_eq!(raws[0].layer, LyricsLayer::Main);
-    assert!(raws[0].lang.is_none());
-    let doc = au_lyrics::structured::from_structured(&raws).expect("parse synced lyrics");
-    assert_eq!(doc.sync, SyncLevel::Line);
-    assert_eq!(doc.lines.len(), 2);
-    assert_eq!(doc.lines[0].start_ms, 1_500);
-    assert_eq!(doc.lines[0].end_ms, 3_250);
-    assert_eq!(doc.lines[0].text, "First made up line");
-    assert_eq!(doc.lines[1].start_ms, 3_250);
-    assert_eq!(doc.lines[1].end_ms, 13_250);
-
-    let word_raws = rt.block_on(provider.lyrics("track-word")).expect("word lyrics");
-    let word_doc = au_lyrics::structured::from_structured(&word_raws).expect("parse word lyrics");
-    assert_eq!(word_doc.sync, SyncLevel::Word);
-    assert_eq!(word_doc.lines.len(), 1);
-    let line = &word_doc.lines[0];
-    assert_eq!(line.start_ms, 2_000);
-    assert_eq!(line.words.len(), 2);
-    let ranges: Vec<(u32, u32)> = line.words.iter().map(|word| (word.from, word.to)).collect();
-    assert_eq!(ranges, vec![(0, 5), (6, 10)]);
-    let times: Vec<(u32, u32)> = line.words.iter().map(|word| (word.start_ms, word.end_ms)).collect();
-    assert_eq!(times, vec![(2_000, 2_400), (2_400, 3_000)]);
-
-    let plain = rt.block_on(provider.lyrics("track-plain")).expect("unsynced lyrics");
-    let plain_doc = au_lyrics::structured::from_structured(&plain).expect("parse unsynced lyrics");
-    assert_eq!(plain_doc.sync, SyncLevel::None);
-    assert_eq!(plain_doc.lines.len(), 2);
-    assert_eq!(plain_doc.lines[0].text, "Made up plain line one");
-    assert_eq!(plain_doc.lines[0].start_ms, 0);
-    assert_eq!(plain_doc.lines[0].end_ms, 0);
+    for (item, sent) in sent {
+        let raws = rt.block_on(provider.lyrics(item)).expect(item);
+        assert_eq!(raws.len(), 1);
+        assert_eq!(raws[0].format, LyricsFormat::Structured);
+        assert_eq!(raws[0].layer, LyricsLayer::Main);
+        assert!(raws[0].lang.is_none());
+        assert_eq!(serde_json::from_str::<Value>(&raws[0].body).expect("json"), sent);
+    }
 
     assert!(
         rt.block_on(provider.lyrics("track-missing"))
