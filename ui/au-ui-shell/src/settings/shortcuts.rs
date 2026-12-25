@@ -1,43 +1,40 @@
 //! The Shortcuts page: every command with the keys that run it.
 
 use au_contracts::nav::Route;
-use au_ui_kit::{Registry, Tokens, UiCx, t};
+use au_ui_kit::controls::button;
+use au_ui_kit::{Registry, Tokens, UiCx, follow, t};
 use gpui_kit::{
     AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     Styled as _, Window, div, px, text,
 };
 
-pub(super) fn view(_: Route, _: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| ShortcutsView).into()
+use crate::{keymap, palette};
+
+pub(super) fn view(_: Route, ui: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|cx| {
+        follow(&ui.engine.slices().settings, cx, |_: &mut ShortcutsView, _, cx| cx.notify());
+        ShortcutsView(ui)
+    }).into()
 }
 
-struct ShortcutsView;
+struct ShortcutsView(UiCx);
 
 impl Render for ShortcutsView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let rows: Vec<(gpui_kit::SharedString, String)> = Registry::get(cx)
-            .commands()
-            .iter()
-            .map(|command| {
-                let keys = if command.keys.is_empty() {
-                    t!("settings.shortcuts.none").to_string()
-                } else {
-                    command.keys.join(", ")
-                };
-                (t!(command.title), keys)
-            })
-            .collect();
-        let mut list = div().flex().flex_col().gap_2().w_full();
-        if rows.is_empty() {
-            list = list.child(
-                div()
-                    .text_size(px(12.0))
-                    .text_color(tokens.ink_muted)
-                    .child(text!(id = "settings-shortcuts-empty", t!("settings.shortcuts.empty"))),
-            );
-        }
-        for (index, (title, keys)) in rows.into_iter().enumerate() {
+        let bindings = keymap::Bindings::load(&self.0);
+        let ui = self.0.clone();
+        let edit = button("settings-edit-shortcuts", t!("palette.edit")).on_click(move |_, window, cx| {
+            palette::open(&ui, palette::Recent::default(), true, window, cx);
+        });
+        let mut list = div().flex().flex_col().gap_2().w_full().child(edit);
+        let registry = Registry::get(cx);
+        for (index, command) in keymap::shortcuts(registry).enumerate() {
+            let title = t!(command.title);
+            let mut keys = bindings.label(command.id, registry);
+            if keys.is_empty() {
+                keys = t!("settings.shortcuts.none").to_string();
+            }
             list = list.child(
                 div()
                     .id(("settings-shortcut", index))
