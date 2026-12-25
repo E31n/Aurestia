@@ -41,7 +41,7 @@ With `wasm-pack test --headless --chrome` inside a worker, the one the engine ru
 ## Verify
 
 ```sh
-wasm-pack test --headless --chrome crates/au-store -- --test web_db
+wasm-pack test --headless --chrome crates/au-store --test web_db
 ```
 
 ## Done when
