@@ -9,7 +9,7 @@ use au_contracts::engine::{
     EngineApi, Intent, LoginService, LyricsIntent, LyricsSlice, PlayStatus, SettingKey, SettingsIntent, TrackFilter,
     TrackSort,
 };
-use au_contracts::error::CoreError;
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::SourceId;
 use au_contracts::lyrics::{LyricsFormat, LyricsOrigin, LyricsState};
 use au_contracts::model::Track;
@@ -46,6 +46,10 @@ impl Drop for Pending<'_> {
 
 impl Transport for TransportFixture {
     fn execute(&self, request: TransportRequest) -> BoxFut<'_, Result<BodyStream, CoreError>> {
+        if request.service == Service::Art {
+            // The picture of the lobby is not what these tests are about.
+            return Box::pin(async { Err(CoreError::new(ErrorCode::Offline, "no pictures here")) });
+        }
         assert_eq!(request.service, Service::Translate);
         assert_eq!(request.url.host_str(), Some("api.mymemory.translated.net"));
         let query: Vec<_> = request.url.query_pairs().collect();

@@ -1,0 +1,319 @@
+{
+ "schema": 1,
+ "id": "sleep",
+ "name": "Sleep timer",
+ "version": "1.0.0",
+ "author": "Aurestia",
+ "license": "MIT",
+ "size": {
+  "min": [
+   13,
+   8
+  ],
+  "default": [
+   23,
+   15
+  ],
+  "max": [
+   36,
+   22
+  ]
+ },
+ "uses": [
+  "sound",
+  "do:sound",
+  "do:app"
+ ],
+ "emblem": {
+  "layers": [
+   {
+    "path": "M62 8A44 44 0 1 0 92 66 36 36 0 0 1 62 8Z",
+    "color": "accent",
+    "motion": "swing",
+    "by": 4,
+    "beats": 16
+   },
+   {
+    "path": "M66 30H88L68 50H90",
+    "color": "ink",
+    "line": 5,
+    "motion": "slideY",
+    "by": 5,
+    "beats": 8
+   },
+   {
+    "path": "M50 52H62L51 63H63",
+    "color": "ink",
+    "line": 4,
+    "opacity": 0.6,
+    "motion": "slideY",
+    "by": 5,
+    "beats": 8
+   }
+  ]
+ },
+ "views": [
+  {
+   "from": [
+    20,
+    12
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Sleep timer",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "sound"
+     }
+    },
+    "children": [
+     {
+      "kind": "row",
+      "align": "center",
+      "gap": 1,
+      "pad": 1.2,
+      "children": [
+       {
+        "kind": "stack",
+        "w": 10.5,
+        "h": 10.5,
+        "children": [
+         {
+          "kind": "emblem",
+          "size": 10.5
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "align": "stretch",
+        "justify": "center",
+        "gap": 0.45,
+        "grow": 1,
+        "children": [
+         {
+          "kind": "text",
+          "value": "Sleep",
+          "role": "title",
+          "lines": 1,
+          "align": "end",
+          "scale": 0.86
+         },
+         {
+          "kind": "text",
+          "value": "{live.sleep}",
+          "role": "body",
+          "lines": 1,
+          "align": "end",
+          "if": "sound.sleepLeft",
+          "scale": 1.15
+         },
+         {
+          "kind": "text",
+          "value": "Music fades out",
+          "role": "label",
+          "lines": 1,
+          "align": "end",
+          "color": "inkMuted"
+         },
+         {
+          "kind": "row",
+          "gap": 0.4,
+          "children": [
+           {
+            "kind": "row",
+            "align": "center",
+            "justify": "center",
+            "round": 1.4,
+            "h": 2.8,
+            "grow": 1,
+            "fill": "hover",
+            "label": "Sleep in 15 minutes",
+            "press": {
+             "name": "sound.sleep",
+             "args": {
+              "minutes": 15
+             }
+            },
+            "children": [
+             {
+              "kind": "text",
+              "value": "15",
+              "role": "body",
+              "lines": 1,
+              "align": "center"
+             }
+            ]
+           },
+           {
+            "kind": "row",
+            "align": "center",
+            "justify": "center",
+            "round": 1.4,
+            "h": 2.8,
+            "grow": 1,
+            "fill": "hover",
+            "label": "Sleep in 30 minutes",
+            "press": {
+             "name": "sound.sleep",
+             "args": {
+              "minutes": 30
+             }
+            },
+            "children": [
+             {
+              "kind": "text",
+              "value": "30",
+              "role": "body",
+              "lines": 1,
+              "align": "center"
+             }
+            ]
+           },
+           {
+            "kind": "row",
+            "align": "center",
+            "justify": "center",
+            "round": 1.4,
+            "h": 2.8,
+            "grow": 1,
+            "fill": "hover",
+            "label": "Sleep in 60 minutes",
+            "press": {
+             "name": "sound.sleep",
+             "args": {
+              "minutes": 60
+             }
+            },
+            "children": [
+             {
+              "kind": "text",
+              "value": "60",
+              "role": "body",
+              "lines": 1,
+              "align": "center"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "view": {
+    "kind": "stack",
+    "label": "Sleep timer",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "sound"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "align": "stretch",
+      "justify": "center",
+      "gap": 0.4,
+      "pad": 0.7,
+      "children": [
+       {
+        "kind": "text",
+        "value": "Sleep timer",
+        "role": "body",
+        "lines": 1
+       },
+       {
+        "kind": "row",
+        "gap": 0.4,
+        "children": [
+         {
+          "kind": "row",
+          "align": "center",
+          "justify": "center",
+          "round": 1.4,
+          "h": 2.8,
+          "grow": 1,
+          "fill": "hover",
+          "label": "Sleep in 15 minutes",
+          "press": {
+           "name": "sound.sleep",
+           "args": {
+            "minutes": 15
+           }
+          },
+          "children": [
+           {
+            "kind": "text",
+            "value": "15",
+            "role": "body",
+            "lines": 1,
+            "align": "center"
+           }
+          ]
+         },
+         {
+          "kind": "row",
+          "align": "center",
+          "justify": "center",
+          "round": 1.4,
+          "h": 2.8,
+          "grow": 1,
+          "fill": "hover",
+          "label": "Sleep in 30 minutes",
+          "press": {
+           "name": "sound.sleep",
+           "args": {
+            "minutes": 30
+           }
+          },
+          "children": [
+           {
+            "kind": "text",
+            "value": "30",
+            "role": "body",
+            "lines": 1,
+            "align": "center"
+           }
+          ]
+         },
+         {
+          "kind": "row",
+          "align": "center",
+          "justify": "center",
+          "round": 1.4,
+          "h": 2.8,
+          "grow": 1,
+          "fill": "hover",
+          "label": "Sleep in 60 minutes",
+          "press": {
+           "name": "sound.sleep",
+           "args": {
+            "minutes": 60
+           }
+          },
+          "children": [
+           {
+            "kind": "text",
+            "value": "60",
+            "role": "body",
+            "lines": 1,
+            "align": "center"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

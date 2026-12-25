@@ -20,6 +20,8 @@ use url::Url;
 
 use crate::http::Net;
 
+/// A slow host still brings its picture. The lobby shows the backup meanwhile.
+const LINK_MS: u64 = 45_000;
 const IMAGE_BYTES: u64 = 32 * 1024 * 1024;
 const SOUND_BYTES: u64 = 2 * 1024 * 1024;
 
@@ -243,7 +245,7 @@ impl ArtLoader {
             }
         };
         // Include redirects, the metadata page and its image in one deadline.
-        let resolved = match select(Box::pin(request), self.rt.sleep_ms(15_000)).await {
+        let resolved = match select(Box::pin(request), self.rt.sleep_ms(LINK_MS)).await {
             Either::Left((result, _)) => result?,
             Either::Right(_) => return Err(ArtProblem::Offline),
         };

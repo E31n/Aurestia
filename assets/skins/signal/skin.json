@@ -5,26 +5,129 @@
   "license": "GPL-3.0-only",
   "base": "dark",
   "looks": {
-    "hero": {"fill": "sheet", "ink": "ink", "inkMuted": "inkMuted", "border": {"color": "sheetEdge", "width": 0.1}, "corner": "round", "cornerSize": 1.6, "shadow": 0.0, "frosted": true},
-    "tile": {"fill": "sheet", "ink": "ink", "inkMuted": "inkMuted", "border": {"color": "sheetEdge", "width": 0.1}, "corner": "round", "cornerSize": 1.6, "shadow": 0.0, "frosted": true},
-    "accent": {"fill": "accent", "ink": "accentInk", "inkMuted": "accentInk", "border": {"color": "sheetEdge", "width": 0.08}, "corner": "round", "cornerSize": 1.6, "shadow": 0.0, "frosted": false},
-    "quiet": {"fill": "sheet", "ink": "ink", "inkMuted": "inkMuted", "border": {"color": "sheetEdge", "width": 0.1}, "corner": "round", "cornerSize": 1.6, "shadow": 0.0, "frosted": true},
-    "bubble": {"fill": "sheet", "ink": "ink", "inkMuted": "inkMuted", "border": {"color": "sheetEdge", "width": 0.1}, "corner": "round", "cornerSize": 1.6, "shadow": 0.0, "frosted": true},
-    "banner": {"fill": "sheet", "ink": "ink", "inkMuted": "inkMuted", "border": {"color": "sheetEdge", "width": 0.1}, "corner": "round", "cornerSize": 1.6, "shadow": 0.0, "frosted": true},
-    "chip": {"fill": "sheet", "ink": "ink", "inkMuted": "inkMuted", "border": {"color": "sheetEdge", "width": 0.1}, "corner": "round", "cornerSize": 1.6, "shadow": 0.0, "frosted": true},
-    "gauge": {"fill": "#00000000", "ink": "ink", "inkMuted": "inkMuted", "corner": "square"},
-    "bare": {"fill": "#00000000", "ink": "ink", "inkMuted": "inkMuted", "corner": "square"}
+    "hero": {
+      "fill": "sheet",
+      "ink": "ink",
+      "inkMuted": "inkMuted",
+      "border": {
+        "color": "sheetEdge",
+        "width": 0.1
+      },
+      "corner": "round",
+      "cornerSize": 1.6,
+      "shadow": 0.0,
+      "frosted": true
+    },
+    "tile": {
+      "fill": "sheet",
+      "ink": "ink",
+      "inkMuted": "inkMuted",
+      "border": {
+        "color": "sheetEdge",
+        "width": 0.1
+      },
+      "corner": "round",
+      "cornerSize": 1.6,
+      "shadow": 0.0,
+      "frosted": true
+    },
+    "accent": {
+      "fill": "accent",
+      "ink": "accentInk",
+      "inkMuted": "accentInk",
+      "border": {
+        "color": "sheetEdge",
+        "width": 0.08
+      },
+      "corner": "round",
+      "cornerSize": 1.6,
+      "shadow": 0.0,
+      "frosted": false
+    },
+    "quiet": {
+      "fill": "sheet",
+      "ink": "ink",
+      "inkMuted": "inkMuted",
+      "border": {
+        "color": "sheetEdge",
+        "width": 0.1
+      },
+      "corner": "round",
+      "cornerSize": 1.6,
+      "shadow": 0.0,
+      "frosted": true
+    },
+    "bubble": {
+      "fill": "sheet",
+      "ink": "ink",
+      "inkMuted": "inkMuted",
+      "border": {
+        "color": "sheetEdge",
+        "width": 0.1
+      },
+      "corner": "round",
+      "cornerSize": 1.6,
+      "shadow": 0.0,
+      "frosted": true
+    },
+    "banner": {
+      "fill": "sheet",
+      "ink": "ink",
+      "inkMuted": "inkMuted",
+      "border": {
+        "color": "sheetEdge",
+        "width": 0.1
+      },
+      "corner": "round",
+      "cornerSize": 1.6,
+      "shadow": 0.0,
+      "frosted": true
+    },
+    "chip": {
+      "fill": "sheet",
+      "ink": "ink",
+      "inkMuted": "inkMuted",
+      "border": {
+        "color": "sheetEdge",
+        "width": 0.1
+      },
+      "corner": "round",
+      "cornerSize": 1.6,
+      "shadow": 0.0,
+      "frosted": true
+    },
+    "gauge": {
+      "fill": "#00000000",
+      "ink": "ink",
+      "inkMuted": "inkMuted",
+      "corner": "square"
+    },
+    "bare": {
+      "fill": "#00000000",
+      "ink": "ink",
+      "inkMuted": "inkMuted",
+      "corner": "square"
+    }
   },
   "fonts": {
-    "display": {"family": "Inter", "weight": 600},
-    "body": {"family": "Inter", "weight": 500},
-    "numeral": {"family": "Inter", "weight": 600},
+    "display": {
+      "family": "Inter",
+      "weight": 600
+    },
+    "body": {
+      "family": "Inter",
+      "weight": 500
+    },
+    "numeral": {
+      "family": "Inter",
+      "weight": 600
+    },
     "caps": false,
     "tracking": 0.0
   },
   "icon": {
     "stroke": 2,
-    "watermark": 0.18
+    "watermark": 0
   },
   "bar": {
     "edge": "none",
@@ -46,28 +149,6 @@
     "entrance": "slide",
     "press": "sink",
     "beat": 1
-  },
-  "emblems": {
-    "now-playing": {"layers": []},
-    "queues": {"layers": []},
-    "library": {"layers": []},
-    "mixes": {"layers": []},
-    "radio": {"layers": []},
-    "playlists": {"layers": []},
-    "sources": {"layers": []},
-    "downloads": {"layers": []},
-    "greeting": {"layers": []},
-    "news": {"layers": []},
-    "ring": {"layers": []},
-    "stats": {"layers": []},
-    "bookmarks": {"layers": []},
-    "clock": {"layers": []},
-    "visualizer": {"layers": []},
-    "picture": {"layers": []},
-    "shortcut": {"layers": []},
-    "hud-actions": {"layers": []},
-    "hud-status": {"layers": []},
-    "ambient": {"layers": []}
   },
   "ornaments": {},
   "sfx": {}

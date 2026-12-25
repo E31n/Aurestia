@@ -3,206 +3,340 @@
     "kind": "stack",
     "children": [
       {
-        "kind": "column",
+        "kind": "row",
         "gap": 0.0,
         "align": "stretch",
         "justify": "start",
         "children": [
           {
-            "kind": "row",
-            "gap": 0.0,
+            "kind": "stack",
+            "children": [
+              {
+                "kind": "spectrum",
+                "style": "burst",
+                "bars": 72,
+                "color": "accent"
+              },
+              {
+                "kind": "ring",
+                "value": {
+                  "kind": "live",
+                  "value": "progress"
+                },
+                "size": 14.6,
+                "width": 0.42,
+                "color": "accent",
+                "track": "borderStrong",
+                "children": []
+              },
+              {
+                "kind": "cover",
+                "of": 1,
+                "size": 13.0,
+                "round": 6.5,
+                "enter": "fade"
+              },
+              {
+                "kind": "space",
+                "w": 2.6,
+                "h": 2.6,
+                "fill": "surface",
+                "round": 1.3
+              },
+              {
+                "kind": "space",
+                "w": 0.9,
+                "h": 0.9,
+                "fill": "accent",
+                "round": 0.45
+              }
+            ],
+            "press": "{\"args\":{\"page\":\"player\"},\"name\":\"app.open\"}",
+            "w": 21.5,
+            "label": "Open player"
+          },
+          {
+            "kind": "column",
+            "gap": 0.2,
             "align": "stretch",
             "justify": "start",
             "children": [
               {
-                "kind": "stack",
-                "children": [
-                  {
-                    "kind": "cover",
-                    "of": 1,
-                    "size": 24.0,
-                    "enter": "fade"
-                  }
-                ],
-                "press": "{\"args\":{\"page\":\"player\"},\"name\":\"app.open\"}",
-                "w": 24.0,
-                "label": "Open player"
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Copper rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                },
+                "role": "title",
+                "color": "ink",
+                "align": "start",
+                "lines": 1,
+                "scale": 1.05,
+                "enter": "fade"
               },
               {
-                "kind": "column",
-                "gap": 0.0,
-                "align": "stretch",
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة "
+                },
+                "role": "body",
+                "color": "inkMuted",
+                "align": "start",
+                "lines": 1,
+                "scale": 1.0,
+                "enter": "fade"
+              },
+              {
+                "kind": "spectrum",
+                "style": "strings",
+                "bars": 5,
+                "color": "accent",
+                "grow": 1.0
+              },
+              {
+                "kind": "row",
+                "gap": 0.35,
+                "align": "center",
                 "justify": "start",
                 "children": [
                   {
                     "kind": "text",
                     "value": {
-                      "kind": "fixed",
-                      "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Copper rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                      "kind": "live",
+                      "value": "position"
                     },
-                    "role": "title",
+                    "role": "numeral",
                     "color": "ink",
                     "align": "start",
                     "lines": 1,
-                    "scale": 1.7,
-                    "enter": "fade"
+                    "scale": 0.92,
+                    "grow": 1.0
                   },
                   {
-                    "kind": "text",
-                    "value": {
-                      "kind": "fixed",
-                      "value": "فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة "
-                    },
-                    "role": "body",
-                    "color": "ink",
-                    "align": "start",
-                    "lines": 1,
-                    "scale": 1.0,
-                    "enter": "fade"
+                    "kind": "button",
+                    "icon": "skip-previous",
+                    "text": null,
+                    "look": "plain",
+                    "press": "playback.previous",
+                    "label": "Previous"
                   },
                   {
-                    "kind": "column",
+                    "kind": "row",
                     "gap": 0.0,
-                    "align": "stretch",
-                    "justify": "start",
+                    "align": "center",
+                    "justify": "center",
+                    "children": [
+                      {
+                        "kind": "icon",
+                        "name": "pause",
+                        "size": 2.4,
+                        "color": "accentInk"
+                      }
+                    ],
+                    "press": "playback.toggle",
+                    "w": 4.4,
+                    "h": 4.4,
+                    "fill": "accent",
+                    "round": 3.0,
+                    "pulse": 0.4,
+                    "label": "Play or pause"
+                  },
+                  {
+                    "kind": "button",
+                    "icon": "skip-next",
+                    "text": null,
+                    "look": "plain",
+                    "press": "playback.next",
+                    "label": "Next"
+                  }
+                ],
+                "h": 4.6
+              },
+              {
+                "kind": "slider",
+                "of": {
+                  "kind": "position"
+                },
+                "color": "#00000000",
+                "h": 1.6,
+                "label": "Song position"
+              },
+              {
+                "kind": "row",
+                "gap": 0.6,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "stack",
                     "children": [
                       {
                         "kind": "text",
                         "value": {
                           "kind": "fixed",
-                          "value": "Paper seas 1"
+                          "value": "7 songs left"
                         },
                         "role": "label",
                         "color": "inkMuted",
                         "align": "start",
                         "lines": 1,
-                        "scale": 1.0,
-                        "enter": "fade"
-                      }
-                    ]
-                  },
-                  {
-                    "kind": "spectrum",
-                    "style": "bars",
-                    "bars": 30,
-                    "color": "accent",
-                    "grow": 1.0
-                  },
-                  {
-                    "kind": "slider",
-                    "of": {
-                      "kind": "position"
-                    },
-                    "color": "#00000000",
-                    "h": 2.0,
-                    "label": "Song position"
-                  },
-                  {
-                    "kind": "row",
-                    "gap": 0.0,
-                    "align": "start",
-                    "justify": "between",
-                    "children": [
-                      {
-                        "kind": "text",
-                        "value": {
-                          "kind": "live",
-                          "value": "position"
-                        },
-                        "role": "label",
-                        "color": "ink",
-                        "align": "start",
-                        "lines": 1,
                         "scale": 1.0
-                      },
-                      {
-                        "kind": "text",
-                        "value": {
-                          "kind": "live",
-                          "value": "left"
-                        },
-                        "role": "label",
-                        "color": "ink",
-                        "align": "end",
-                        "lines": 1,
-                        "scale": 1.0
-                      }
-                    ]
-                  },
-                  {
-                    "kind": "row",
-                    "gap": 0.45,
-                    "align": "center",
-                    "justify": "start",
-                    "children": [
-                      {
-                        "kind": "button",
-                        "icon": "skip-previous",
-                        "text": null,
-                        "look": "plain",
-                        "press": "playback.previous",
-                        "label": "Previous"
-                      },
-                      {
-                        "kind": "row",
-                        "gap": 0.0,
-                        "align": "center",
-                        "justify": "center",
-                        "children": [
-                          {
-                            "kind": "icon",
-                            "name": "pause",
-                            "size": 2.6,
-                            "color": "accentInk"
-                          }
-                        ],
-                        "press": "playback.toggle",
-                        "w": 4.25,
-                        "h": 4.25,
-                        "fill": "accent",
-                        "round": 3.0,
-                        "pulse": 0.4,
-                        "label": "Play or pause"
-                      },
-                      {
-                        "kind": "button",
-                        "icon": "skip-next",
-                        "text": null,
-                        "look": "plain",
-                        "press": "playback.next",
-                        "label": "Next"
-                      },
-                      {
-                        "kind": "toggle",
-                        "of": {
-                          "kind": "shuffle"
-                        },
-                        "icon": "shuffle",
-                        "color": "accent",
-                        "label": "Shuffle"
-                      },
-                      {
-                        "kind": "space",
-                        "grow": 1.0
-                      },
-                      {
-                        "kind": "toggle",
-                        "of": {
-                          "kind": "liked"
-                        },
-                        "icon": "heart",
-                        "color": "accent",
-                        "label": "Like song"
                       }
                     ],
-                    "h": 4.25
+                    "grow": 1.0,
+                    "h": 2.4
+                  },
+                  {
+                    "kind": "toggle",
+                    "of": {
+                      "kind": "shuffle"
+                    },
+                    "icon": "shuffle",
+                    "color": "accent",
+                    "w": 2.6,
+                    "h": 2.4,
+                    "label": "Shuffle"
+                  },
+                  {
+                    "kind": "toggle",
+                    "of": {
+                      "kind": "liked"
+                    },
+                    "icon": "heart",
+                    "color": "accent",
+                    "w": 2.6,
+                    "h": 2.4,
+                    "label": "Like song"
                   }
-                ],
-                "grow": 1.0,
-                "pad": 1.2
+                ]
               }
             ],
-            "grow": 1.0
+            "grow": 1.0,
+            "pad": 1.1
+          },
+          {
+            "kind": "stack",
+            "children": [
+              {
+                "kind": "column",
+                "gap": 0.8,
+                "align": "stretch",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "stack",
+                    "children": [
+                      {
+                        "kind": "cover",
+                        "of": 2,
+                        "size": 14.5,
+                        "round": 0.4
+                      },
+                      {
+                        "kind": "column",
+                        "gap": 0.0,
+                        "align": "stretch",
+                        "justify": "end",
+                        "children": [
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "Next"
+                            },
+                            "role": "label",
+                            "color": "#FFFFFFCC",
+                            "align": "start",
+                            "lines": 1,
+                            "scale": 0.9
+                          },
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Gull atlas Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                            },
+                            "role": "body",
+                            "color": "#FFFFFF",
+                            "align": "start",
+                            "lines": 2,
+                            "scale": 0.95
+                          }
+                        ],
+                        "pad": 0.7,
+                        "fill": "#00000099",
+                        "round": 0.4
+                      }
+                    ],
+                    "press": "{\"args\":{\"item\":102},\"name\":\"queue.jump\"}",
+                    "grow": 1.0,
+                    "w": 14.5,
+                    "lift": 0.5,
+                    "label": "Play أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Gull atlas Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                  },
+                  {
+                    "kind": "stack",
+                    "children": [
+                      {
+                        "kind": "stack",
+                        "children": [
+                          {
+                            "kind": "cover",
+                            "of": 3,
+                            "size": 14.5,
+                            "round": 0.4
+                          },
+                          {
+                            "kind": "column",
+                            "gap": 0.0,
+                            "align": "stretch",
+                            "justify": "end",
+                            "children": [
+                              {
+                                "kind": "text",
+                                "value": {
+                                  "kind": "fixed",
+                                  "value": "Then"
+                                },
+                                "role": "label",
+                                "color": "#FFFFFFCC",
+                                "align": "start",
+                                "lines": 1,
+                                "scale": 0.9
+                              },
+                              {
+                                "kind": "text",
+                                "value": {
+                                  "kind": "fixed",
+                                  "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Tin orchard Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                                },
+                                "role": "body",
+                                "color": "#FFFFFF",
+                                "align": "start",
+                                "lines": 2,
+                                "scale": 0.95
+                              }
+                            ],
+                            "pad": 0.7,
+                            "fill": "#00000099",
+                            "round": 0.4
+                          }
+                        ],
+                        "press": "{\"args\":{\"item\":103},\"name\":\"queue.jump\"}",
+                        "grow": 1.0,
+                        "w": 14.5,
+                        "lift": 0.5,
+                        "label": "Play أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Tin orchard Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                      }
+                    ],
+                    "grow": 1.0
+                  }
+                ],
+                "w": 16.3,
+                "pad": 0.9
+              }
+            ]
           }
         ]
       }

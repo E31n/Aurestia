@@ -1,0 +1,75 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "row",
+        "gap": 1.0,
+        "align": "center",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "stack",
+            "children": [
+              {
+                "kind": "emblem",
+                "size": 8.0
+              }
+            ],
+            "w": 8.0,
+            "h": 8.0
+          },
+          {
+            "kind": "column",
+            "gap": 0.25,
+            "align": "stretch",
+            "justify": "center",
+            "children": [
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Artists"
+                },
+                "role": "title",
+                "color": "ink",
+                "align": "end",
+                "lines": 1,
+                "scale": 0.86
+              },
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Nobody yet"
+                },
+                "role": "body",
+                "color": "ink",
+                "align": "end",
+                "lines": 2,
+                "scale": 1.0
+              },
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "add some music"
+                },
+                "role": "label",
+                "color": "inkMuted",
+                "align": "end",
+                "lines": 1,
+                "scale": 1.0
+              }
+            ],
+            "grow": 1.0
+          }
+        ],
+        "pad": 1.2
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"artists\"},\"name\":\"app.open\"}",
+    "label": "Artists"
+  },
+  "revision": 1
+}

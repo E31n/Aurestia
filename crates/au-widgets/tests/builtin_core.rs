@@ -10,7 +10,7 @@ use au_widgets::{blocks, builtin};
 use serde_json::{Value, json};
 use tiles::{STATES, frame, golden, manifest};
 
-const IDS: [&str; 8] = [
+const IDS: [&str; 13] = [
     "now-playing",
     "queues",
     "library",
@@ -19,6 +19,11 @@ const IDS: [&str; 8] = [
     "playlists",
     "sources",
     "downloads",
+    "top",
+    "recent",
+    "artists",
+    "favourites",
+    "sleep",
 ];
 
 fn nodes(frame: &WidgetFrame) -> Vec<&Node> {
@@ -157,12 +162,25 @@ fn now_playing_grows() {
     for size in [[60., 22.], [84., 24.], [80., 40.], [96., 46.]] {
         let player = frame("now-playing", size, "normal", json!({}));
         let content = nodes(&player);
-        assert!(content.iter().any(|n| matches!(
-            &n.block, Block::Spectrum { style, bars: 30, .. } if style == "bars"
-        )));
-        assert!(content.iter().any(|n| matches!(
-            n.block, Block::Cover { of: Some(_), size: side } if side >= size[1]
-        )));
+        // A record that turns into its own spectrum, or the whole cover where there is room.
+        let record = size[1] < 40.;
+        let style = if record { "burst" } else { "bars" };
+        assert!(
+            content
+                .iter()
+                .any(|n| matches!(&n.block, Block::Spectrum { style: s, .. } if s == style))
+        );
+        assert!(content.iter().any(|n| match n.block {
+            Block::Cover {
+                of: Some(_),
+                size: side,
+            } if record => n.common.round == side / 2.,
+            Block::Cover {
+                of: Some(_),
+                size: side,
+            } => side >= size[1],
+            _ => false,
+        }));
         assert!(!content.iter().any(|n| matches!(n.block, Block::Bar { .. })));
         for n in content {
             if let Block::Slider { color, .. } = &n.block {
@@ -171,6 +189,10 @@ fn now_playing_grows() {
         }
         assert!(!words(&player).iter().any(|text| text.contains("FLAC")));
     }
+
+    let record = frame("now-playing", [65.5, 23.], "normal", json!({}));
+    assert_eq!(covers(&record), [1, 2, 3], "what plays and the two after it");
+    assert_eq!(actions(&record, "queue.jump").len(), 2);
 
     let large = frame("now-playing", [80., 40.], "normal", json!({}));
     assert_eq!(covers(&large), [1, 2, 3, 4, 5, 6]);
@@ -195,7 +217,7 @@ fn now_playing_grows() {
 
 #[test]
 fn queue_viewport_holds_whole_rows() {
-    for (size, visible) in [([20., 16.], 2.), ([36., 30.], 4.), ([44., 44.], 7.)] {
+    for (size, visible) in [([36., 30.], 4.), ([44., 44.], 7.)] {
         let ticket = frame("queues", size, "normal", json!({}));
         let content = nodes(&ticket);
         assert!(words(&ticket).contains(&"7 next"));
@@ -214,7 +236,7 @@ fn queue_viewport_holds_whole_rows() {
 
 #[test]
 fn radio_has_two_halves() {
-    for size in [[42., 10.], [32., 9.], [14., 7.5]] {
+    for size in [[42., 14.], [42., 10.], [32., 9.], [14., 7.5]] {
         let tuner = frame("radio", size, "normal", json!({}));
         assert_eq!(
             actions(&tuner, "queue.play"),
@@ -231,10 +253,10 @@ fn radio_has_two_halves() {
             .collect();
         let labels = words(&tuner);
         if size[0] >= 32. {
-            assert!(labels.contains(&"Copper rain"));
-            assert!(labels.contains(&"From this song") && labels.contains(&"Shuffle all"));
-            let marks = nodes(&tuner).into_iter().filter(|n| n.common.w == Some(0.18)).count();
-            assert_eq!(marks, 7);
+            assert!(labels.contains(&"Shuffle all"));
+            if size[1] < 12. {
+                assert!(labels.contains(&"Copper rain") && labels.contains(&"From this song"));
+            }
         } else {
             assert!(labels.contains(&"Radio") && labels.contains(&"Shuffle"));
         }
@@ -246,54 +268,55 @@ fn radio_has_two_halves() {
 }
 
 #[test]
-fn sources_badge() {
-    for (state, badge) in [
-        ("normal", None),
-        ("idle", Some("Sign in to Moon pier")),
-        ("offline", Some("Reconnect Moon pier")),
+fn sources_say_who_needs_help() {
+    for (state, says) in [
+        ("normal", "All online"),
+        ("idle", "1 need you"),
+        ("offline", "1 need you"),
     ] {
         let tile = frame("sources", [28., 12.], state, json!({}));
-        let pills = nodes(&tile)
-            .into_iter()
-            .filter(|n| n.common.fill == Some(Color::Token("surface".into())) && n.common.h == Some(5.5))
-            .count();
-        assert_eq!(pills, 2);
-        let warnings: Vec<_> = nodes(&tile)
-            .into_iter()
-            .filter(|n| n.common.label.as_deref() == Some("Open source settings"))
-            .collect();
-        assert_eq!(warnings.len(), usize::from(badge.is_some()));
-        if let Some(message) = badge {
-            assert!(words(&tile).contains(&message));
-            let action = blocks::press_action(warnings[0].common.press.as_deref().expect("press")).expect("action");
-            assert_eq!(action.name, "app.open");
-            assert_eq!(action.args, json!({"page":"sources"}));
-        }
+        assert!(words(&tile).contains(&says), "{state}: {:?}", words(&tile));
+        assert!(actions(&tile, "app.open").contains(&json!({"page":"sources"})));
+    }
+    let empty = frame("sources", [28., 12.], "empty", json!({}));
+    assert!(words(&empty).contains(&"Add one"));
+}
+
+/// Every poster has a drawing or real covers on one side, and a title with a fact on the other.
+#[test]
+fn posters_have_a_drawing_a_title_and_a_fact() {
+    for (id, size, title, fact) in [
+        ("queues", [29., 15.6], "Queues", "Gull atlas"),
+        ("library", [35.4, 15.6], "Library", "14"),
+        ("mixes", [25., 15.6], "Mixes", "Most played"),
+        ("radio", [35.4, 15.6], "Vibe radio", "from this song"),
+        ("playlists", [23., 15.6], "Playlists", "Roof garden"),
+        ("sources", [23., 15.6], "Sources", "All online"),
+        ("downloads", [14.3, 15.6], "Saved", "songs"),
+        ("top", [30.5, 21.], "On repeat", "plays"),
+        ("recent", [30.5, 15.], "Play again", ""),
+        ("artists", [30.5, 16.6], "Artists", "Iris Vale"),
+        ("favourites", [23., 15.6], "Loved", ""),
+        ("sleep", [23., 15.6], "Sleep", "30"),
+    ] {
+        let tile = frame(id, size, "normal", json!({}));
+        let drawn = nodes(&tile)
+            .iter()
+            .any(|n| matches!(n.block, Block::Emblem { .. } | Block::Cover { of: Some(_), .. }));
+        let words = words(&tile);
+        assert!(drawn, "{id} has a drawing");
+        assert!(words.contains(&title), "{id}: {words:?}");
+        assert!(words.iter().any(|w| w.contains(fact)), "{id}: {words:?}");
     }
 }
 
 #[test]
-fn shelf_hand_and_download_progress() {
-    let shelf = frame("library", [54., 14.], "normal", json!({}));
-    assert!(words(&shelf).contains(&"Copper rain"));
-    assert!(nodes(&shelf).iter().any(|n| n.common.h == Some(0.15)));
+fn mixes_and_download_progress() {
     let hand = frame("mixes", [42., 18.], "normal", json!({}));
     assert_eq!(actions(&hand, "queue.play").len(), 3);
-    let angles: Vec<_> = nodes(&hand)
-        .into_iter()
-        .filter_map(|n| match n.block {
-            Block::Cover { size, .. } => {
-                assert_eq!(size, 11.5);
-                Some(n.common.turn)
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(angles, [-9., 9., 0.]);
     for state in ["normal", "idle"] {
         let downloads = frame("downloads", [14., 14.], state, json!({}));
-        assert!(words(&downloads).contains(&"saved"));
-        assert_eq!(words(&downloads).contains(&"2 on the way"), state == "normal");
+        assert!(words(&downloads).contains(&"Saved"));
         let bar = nodes(&downloads).iter().any(|n| matches!(n.block, Block::Bar { .. }));
         assert_eq!(bar, state == "normal");
     }
@@ -319,17 +342,20 @@ fn settings_change_the_content() {
         assert_eq!(actions(&player(json!({"next":count})), "queue.jump").len(), count);
     }
     for count in ["songs", "albums", "artists", "hours"] {
-        assert!(words(&frame("library", [54., 14.], "normal", json!({"count":count}))).contains(&count));
+        for size in [[54., 14.], [64., 17.]] {
+            let tile = frame("library", size, "normal", json!({"count":count}));
+            assert!(words(&tile).iter().any(|w| w.starts_with(count)), "{count} {size:?}");
+        }
     }
     for (sort, first) in [
         ("added", "Play Copper rain"),
         ("lastPlayed", "Play Linen signal"),
         ("playCount", "Play Nine moths"),
     ] {
-        let shelf = frame("library", [54., 14.], "normal", json!({"sort":sort}));
+        let shelf = frame("library", [64., 17.], "normal", json!({"sort":sort}));
         assert!(covers(&shelf).is_empty());
         let spines = actions(&shelf, "queue.play");
-        assert_eq!(spines.len(), 8);
+        assert!(spines.len() >= 8, "{sort}");
         for (index, args) in spines.iter().enumerate() {
             assert_eq!(args, &json!({"list":sort,"start":index}));
         }
@@ -342,6 +368,8 @@ fn settings_change_the_content() {
     let mix = frame("mixes", [42., 18.], "normal", json!({"lead":"Second"}));
     assert!(words(&mix).contains(&"Recently added"));
     assert_eq!(covers(&mix).last(), Some(&5));
+    let poster = frame("mixes", [25., 15.6], "normal", json!({"lead":"Second"}));
+    assert!(words(&poster).contains(&"Recently added"));
     let radio = frame(
         "radio",
         [42., 10.],

@@ -1,0 +1,279 @@
+{
+ "schema": 1,
+ "id": "favourites",
+ "name": "Favourites",
+ "version": "1.0.0",
+ "author": "Aurestia",
+ "license": "MIT",
+ "size": {
+  "min": [
+   13,
+   8
+  ],
+  "default": [
+   23,
+   15
+  ],
+  "max": [
+   36,
+   22
+  ]
+ },
+ "uses": [
+  "library",
+  "do:queue",
+  "do:app"
+ ],
+ "emblem": {
+  "layers": [
+   {
+    "path": "M50 90L11 50A24 24 0 0 1 45 17L50 22 55 17A24 24 0 0 1 89 50Z",
+    "color": "accent",
+    "motion": "kick",
+    "by": 5,
+    "beats": 1
+   },
+   {
+    "path": "M26 36A12 12 0 0 1 38 28",
+    "color": "accentInk",
+    "line": 5,
+    "opacity": 0.8
+   }
+  ]
+ },
+ "data": {
+  "hearts": {
+   "from": "tracks",
+   "liked": true,
+   "sort": "lastPlayed",
+   "limit": 50
+  }
+ },
+ "views": [
+  {
+   "from": [
+    20,
+    12
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Shuffle your favourites",
+    "press": {
+     "name": "queue.play",
+     "args": {
+      "list": "hearts",
+      "shuffle": true
+     }
+    },
+    "children": [
+     {
+      "kind": "row",
+      "align": "center",
+      "gap": 1,
+      "pad": 1.2,
+      "children": [
+       {
+        "kind": "stack",
+        "w": 11,
+        "h": 11,
+        "children": [
+         {
+          "kind": "emblem",
+          "size": 11
+         },
+         {
+          "kind": "stack",
+          "if": "hearts",
+          "dy": -0.3,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hearts.0.cover}",
+            "size": 5,
+            "round": 2.5
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "grow": 1,
+        "h": 12,
+        "children": [
+         {
+          "kind": "column",
+          "grow": 1,
+          "align": "stretch",
+          "justify": "center",
+          "gap": 0.25,
+          "if": "hearts",
+          "children": [
+           {
+            "kind": "text",
+            "value": "Loved",
+            "role": "title",
+            "lines": 1,
+            "align": "end",
+            "scale": 0.86
+           },
+           {
+            "kind": "text",
+            "value": "{hearts.0.title}",
+            "role": "body",
+            "lines": 2,
+            "align": "end",
+            "scale": 1.0
+           },
+           {
+            "kind": "text",
+            "value": "shuffle them all",
+            "role": "label",
+            "lines": 1,
+            "align": "end",
+            "color": "inkMuted"
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "grow": 1,
+          "align": "stretch",
+          "justify": "center",
+          "gap": 0.25,
+          "if": "!hearts",
+          "children": [
+           {
+            "kind": "text",
+            "value": "Loved",
+            "role": "title",
+            "lines": 1,
+            "align": "end",
+            "scale": 0.86
+           },
+           {
+            "kind": "text",
+            "value": "Nothing yet",
+            "role": "body",
+            "lines": 2,
+            "align": "end",
+            "scale": 1.0
+           },
+           {
+            "kind": "text",
+            "value": "press the heart",
+            "role": "label",
+            "lines": 1,
+            "align": "end",
+            "color": "inkMuted"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "from": [
+    13,
+    8
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Shuffle your favourites",
+    "press": {
+     "name": "queue.play",
+     "args": {
+      "list": "hearts",
+      "shuffle": true
+     }
+    },
+    "children": [
+     {
+      "kind": "row",
+      "align": "center",
+      "gap": 0.5,
+      "pad": 0.8,
+      "children": [
+       {
+        "kind": "stack",
+        "w": 5.6,
+        "h": 5.6,
+        "children": [
+         {
+          "kind": "emblem",
+          "size": 5.6
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "align": "stretch",
+        "justify": "center",
+        "gap": 0.1,
+        "grow": 1,
+        "children": [
+         {
+          "kind": "text",
+          "value": "Loved",
+          "role": "title",
+          "lines": 1,
+          "align": "end",
+          "scale": 0.72
+         },
+         {
+          "kind": "text",
+          "value": "{hearts.0.title|or:nothing yet}",
+          "role": "label",
+          "lines": 1,
+          "align": "end",
+          "color": "inkMuted"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "view": {
+    "kind": "stack",
+    "label": "Shuffle your favourites",
+    "press": {
+     "name": "queue.play",
+     "args": {
+      "list": "hearts",
+      "shuffle": true
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "align": "stretch",
+      "justify": "center",
+      "pad": 0.8,
+      "children": [
+       {
+        "kind": "text",
+        "value": "Loved",
+        "role": "body",
+        "lines": 1
+       },
+       {
+        "kind": "text",
+        "value": "{hearts.0.title|or:Nothing yet}",
+        "role": "label",
+        "lines": 1,
+        "color": "inkMuted"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

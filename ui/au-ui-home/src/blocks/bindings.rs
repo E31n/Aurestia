@@ -9,7 +9,7 @@ use au_contracts::engine::{
 use au_contracts::ids::TrackId;
 use au_contracts::widget::{Bind, Block, Permission, WidgetState};
 use au_ui_kit::controls::{SliderEvent, SliderState, slider, slider_state};
-use au_ui_kit::{Playhead, t};
+use au_ui_kit::{Playhead, colour, t};
 use gpui_kit::{Context, Div, Entity, ParentElement as _, SharedString, Styled as _, Subscription, Window, div};
 
 use super::render::Part;
@@ -244,8 +244,14 @@ impl Part {
             .clone()
             .map(SharedString::from)
             .unwrap_or_else(|| label(of));
+        // The gauge of the skin, or what the tile has instead of the accent.
+        let style = &self.data.style;
+        let ink = match colour(style.gauge.fill) {
+            fill if fill == style.tokens.accent => colour(style.look.accent),
+            fill => fill,
+        };
         div()
             .w_full()
-            .child(slider(&slider_state.state, label).disabled(!allowed))
+            .child(slider(&slider_state.state, label).ink(ink).disabled(!allowed))
     }
 }

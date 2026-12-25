@@ -1,0 +1,122 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.4,
+        "align": "stretch",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "center",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Play again"
+                },
+                "role": "title",
+                "color": "ink",
+                "align": "start",
+                "lines": 1,
+                "scale": 0.82,
+                "grow": 1.0
+              }
+            ],
+            "h": 2.8
+          },
+          {
+            "kind": "row",
+            "gap": 0.7,
+            "align": "center",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "cover",
+                "of": 14,
+                "size": 9.0,
+                "press": "{\"args\":{\"list\":\"last\",\"start\":0},\"name\":\"queue.play\"}",
+                "lift": 0.8,
+                "round": 0.5,
+                "label": "Play Linen signal"
+              },
+              {
+                "kind": "cover",
+                "of": 13,
+                "size": 9.0,
+                "press": "{\"args\":{\"list\":\"last\",\"start\":1},\"name\":\"queue.play\"}",
+                "lift": 0.8,
+                "round": 0.5,
+                "label": "Play Silk buoy"
+              },
+              {
+                "kind": "cover",
+                "of": 12,
+                "size": 9.0,
+                "press": "{\"args\":{\"list\":\"last\",\"start\":2},\"name\":\"queue.play\"}",
+                "lift": 0.8,
+                "round": 0.5,
+                "label": "Play Nine moths"
+              },
+              {
+                "kind": "cover",
+                "of": 11,
+                "size": 9.0,
+                "press": "{\"args\":{\"list\":\"last\",\"start\":3},\"name\":\"queue.play\"}",
+                "lift": 0.8,
+                "round": 0.5,
+                "label": "Play Lilac transit"
+              },
+              {
+                "kind": "cover",
+                "of": 10,
+                "size": 9.0,
+                "press": "{\"args\":{\"list\":\"last\",\"start\":4},\"name\":\"queue.play\"}",
+                "lift": 0.8,
+                "round": 0.5,
+                "label": "Play Wax river"
+              },
+              {
+                "kind": "cover",
+                "of": 9,
+                "size": 9.0,
+                "press": "{\"args\":{\"list\":\"last\",\"start\":5},\"name\":\"queue.play\"}",
+                "lift": 0.8,
+                "round": 0.5,
+                "label": "Play Apricot night"
+              },
+              {
+                "kind": "cover",
+                "of": 8,
+                "size": 9.0,
+                "press": "{\"args\":{\"list\":\"last\",\"start\":6},\"name\":\"queue.play\"}",
+                "lift": 0.8,
+                "round": 0.5,
+                "label": "Play Foam stairs"
+              },
+              {
+                "kind": "cover",
+                "of": 7,
+                "size": 9.0,
+                "press": "{\"args\":{\"list\":\"last\",\"start\":7},\"name\":\"queue.play\"}",
+                "lift": 0.8,
+                "round": 0.5,
+                "label": "Play Salt window"
+              }
+            ],
+            "grow": 1.0
+          }
+        ],
+        "pad": 1.2
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"tracks\"},\"name\":\"app.open\"}",
+    "label": "Play again"
+  },
+  "revision": 2
+}

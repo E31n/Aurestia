@@ -126,6 +126,10 @@ impl FakeTransport {
     fn decide(&self, request: &TransportRequest) -> Result<&'static str, CoreError> {
         let host = request.url.host_str().unwrap_or_default().to_owned();
         let path = request.url.path().to_owned();
+        if host == "assets.arkpedia.net" {
+            // The character of the default lobby. It has nothing to do with covers.
+            return Err(CoreError::new(ErrorCode::Offline, "no pictures here"));
+        }
         let mut state = lock(&self.state);
         state.seen.push(Seen {
             host: host.clone(),

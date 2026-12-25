@@ -144,7 +144,7 @@ fn answerer(query: &str) -> &'static str {
         "testSource" | "searchSource" | "remoteCover" => "sources",
         "mixes" => "discovery",
         "headphones" => "sound",
-        "artPreview" | "exportPack" | "blob" => "home",
+        "artPreview" | "exportPack" | "blob" | "lobby" => "home",
         "widgetCatalog" | "widgetManifest" => "widgets",
         "canvas" => "canvas",
         "tracks" | "albums" | "artists" | "album" | "artist" | "playlists" | "playlistItems" | "folder" | "search"

@@ -1,0 +1,215 @@
+{
+ "schema": 1,
+ "id": "recent",
+ "name": "Play again",
+ "version": "1.0.0",
+ "author": "Aurestia",
+ "license": "MIT",
+ "size": {
+  "min": [
+   16,
+   9
+  ],
+  "default": [
+   33,
+   14
+  ],
+  "max": [
+   63,
+   20
+  ]
+ },
+ "uses": [
+  "library",
+  "do:queue",
+  "do:app"
+ ],
+ "emblem": {
+  "layers": [
+   {
+    "path": "M70.0 15.4A40 40 0 1 1 36.3 12.4",
+    "color": "ink",
+    "line": 7
+   },
+   {
+    "path": "M6 26L34 24 20 48Z",
+    "color": "ink",
+    "motion": "swing",
+    "by": 6,
+    "beats": 8
+   },
+   {
+    "path": "M50 26V52L68 62",
+    "color": "accent",
+    "line": 7
+   }
+  ]
+ },
+ "data": {
+  "last": {
+   "from": "tracks",
+   "sort": "lastPlayed",
+   "limit": 8
+  }
+ },
+ "views": [
+  {
+   "from": [
+    24,
+    12
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Play again",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "tracks"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "align": "stretch",
+      "gap": 0.4,
+      "pad": 1.2,
+      "if": "last",
+      "children": [
+       {
+        "kind": "row",
+        "align": "center",
+        "h": 2.8,
+        "children": [
+         {
+          "kind": "text",
+          "value": "Play again",
+          "role": "title",
+          "lines": 1,
+          "grow": 1,
+          "scale": 0.82
+         }
+        ]
+       },
+       {
+        "kind": "row",
+        "gap": 0.7,
+        "align": "center",
+        "grow": 1,
+        "children": [
+         {
+          "kind": "each",
+          "in": "{last}",
+          "show": {
+           "kind": "cover",
+           "of": "{item.cover}",
+           "size": 9,
+           "round": 0.5,
+           "lift": 0.8,
+           "label": "Play {item.title}",
+           "press": {
+            "name": "queue.play",
+            "args": {
+             "list": "last",
+             "start": "{index}"
+            }
+           }
+          },
+          "max": 8
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "row",
+      "align": "center",
+      "gap": 1,
+      "pad": 1.2,
+      "if": "!last",
+      "children": [
+       {
+        "kind": "stack",
+        "w": 8,
+        "h": 8,
+        "children": [
+         {
+          "kind": "emblem",
+          "size": 8
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "grow": 1,
+        "align": "stretch",
+        "justify": "center",
+        "gap": 0.25,
+        "children": [
+         {
+          "kind": "text",
+          "value": "Play again",
+          "role": "title",
+          "lines": 1,
+          "align": "end",
+          "scale": 0.86
+         },
+         {
+          "kind": "text",
+          "value": "Nothing yet",
+          "role": "body",
+          "lines": 2,
+          "align": "end",
+          "scale": 1.0
+         },
+         {
+          "kind": "text",
+          "value": "songs you played last",
+          "role": "label",
+          "lines": 1,
+          "align": "end",
+          "color": "inkMuted"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "view": {
+    "kind": "stack",
+    "label": "Play again",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "tracks"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "align": "stretch",
+      "justify": "center",
+      "pad": 0.8,
+      "children": [
+       {
+        "kind": "text",
+        "value": "Play again",
+        "role": "body",
+        "lines": 1
+       },
+       {
+        "kind": "text",
+        "value": "{last.0.title|or:Nothing yet}",
+        "role": "label",
+        "lines": 1,
+        "color": "inkMuted"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

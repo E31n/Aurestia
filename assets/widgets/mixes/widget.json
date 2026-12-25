@@ -1,264 +1,1762 @@
 {
-  "schema": 1,
-  "id": "mixes",
-  "name": "Mixes",
-  "version": "1.0.0",
-  "author": "Aurestia",
-  "license": "MIT",
-  "size": {"min":[16,10],"default":[42,18],"max":[52,24]},
-  "uses": ["library","do:queue","do:app"],
-  "emblem": {
-    "layers": [
-      {"path":"M10 25L46 16 61 75 25 84ZM54 16L90 25 75 84 39 75Z","line":3,"color":"inkMuted"},
-      {"path":"M31 20H69V80H31Z","color":"surfaceRaised"},
-      {"path":"M31 20H69V80H31ZM45 41L58 50 45 59Z","line":4,"color":"accent","motion":"slideY","by":5,"beats":6}
-    ]
-  },
-  "settings": [{"key":"lead","label":"Leading mix","kind":"choice","options":["First","Second","Third"],"default":"First"}],
-  "data": {"hand":{"from":"mixes","limit":3}},
-  "views": [
-    {
-      "from": [42,22],
-      "view": {"kind":"stack","label":"Mixes","press":{"name":"app.open","args":{"page":"mixes"}},
-        "children": [
-          {"kind":"stack","if":"hand",
-            "children": [
-              {"kind":"column","if":"config.lead == 'First'","align":"stretch","enter":"fade","justify":"center","gap":0.6,
-                "children": [
-                  {"kind":"stack","h":14.4,
-                    "children": [
-                      {"kind":"cover","of":"{hand.1.cover}","size":11.5,"if":"hand.1","turn":-9,"dx":-9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.2.cover}","size":11.5,"if":"hand.2","turn":9,"dx":9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"hand.0","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  },
-                  {"kind":"column","align":"stretch","justify":"end","pad":0,
-                    "children": [
-                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"align":"center","scale":1},
-                      {"kind":"text","value":"{hand.0.reason}","role":"label","lines":1,"color":"inkMuted","if":"hand.0.reason","align":"center"}
-                    ]
-                  }
-                ]
-              },
-              {"kind":"column","if":"config.lead == 'Second'","align":"stretch","enter":"fade","justify":"center","gap":0.6,
-                "children": [
-                  {"kind":"stack","h":14.4,
-                    "children": [
-                      {"kind":"cover","of":"{hand.2.cover}","size":11.5,"if":"hand.2","turn":-9,"dx":-9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"hand.1","turn":9,"dx":9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
-                      {"kind":"cover","of":"{hand.1.cover}","size":11.5,"if":"hand.1","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"!hand.1","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  },
-                  {"kind":"column","align":"stretch","justify":"end","pad":0,
-                    "children": [
-                      {"kind":"text","value":"{hand.1.name}","role":"title","lines":1,"if":"hand.1","align":"center","scale":1},
-                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"if":"!hand.1","align":"center","scale":1},
-                      {"kind":"text","value":"{hand.1.reason}","role":"label","lines":1,"color":"inkMuted","if":"hand.1.reason","align":"center"},
-                      {"kind":"text","value":"{hand.0.reason}","role":"label","lines":1,"color":"inkMuted","if":"!hand.1","align":"center"}
-                    ]
-                  }
-                ]
-              },
-              {"kind":"column","if":"config.lead == 'Third'","align":"stretch","enter":"fade","justify":"center","gap":0.6,
-                "children": [
-                  {"kind":"stack","h":14.4,
-                    "children": [
-                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"hand.2","turn":-9,"dx":-9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
-                      {"kind":"cover","of":"{hand.1.cover}","size":11.5,"if":"hand.1","turn":9,"dx":9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.2.cover}","size":11.5,"if":"hand.2","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"!hand.2","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  },
-                  {"kind":"column","align":"stretch","justify":"end","pad":0,
-                    "children": [
-                      {"kind":"text","value":"{hand.2.name}","role":"title","lines":1,"if":"hand.2","align":"center","scale":1},
-                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"if":"!hand.2","align":"center","scale":1},
-                      {"kind":"text","value":"{hand.2.reason}","role":"label","lines":1,"color":"inkMuted","if":"hand.2.reason","align":"center"},
-                      {"kind":"text","value":"{hand.0.reason}","role":"label","lines":1,"color":"inkMuted","if":"!hand.2","align":"center"}
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {"kind":"text","value":"Listen a little, mixes appear here","role":"body","lines":1,"if":"!hand","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":1.2}
-        ]
-      }
-    },
-    {
-      "from": [35,17.5],
-      "view": {"kind":"stack","label":"Mixes","press":{"name":"app.open","args":{"page":"mixes"}},
-        "children": [
-          {"kind":"stack","if":"hand",
-            "children": [
-              {"kind":"column","if":"config.lead == 'First'","align":"stretch","enter":"fade","justify":"center","gap":0.25,
-                "children": [
-                  {"kind":"stack","h":14.4,
-                    "children": [
-                      {"kind":"cover","of":"{hand.1.cover}","size":11.5,"if":"hand.1","turn":-9,"dx":-9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.2.cover}","size":11.5,"if":"hand.2","turn":9,"dx":9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"hand.0","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  },
-                  {"kind":"column","align":"stretch","justify":"end","pad":0,
-                    "children": [{"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"align":"center","scale":0.8}]
-                  }
-                ]
-              },
-              {"kind":"column","if":"config.lead == 'Second'","align":"stretch","enter":"fade","justify":"center","gap":0.25,
-                "children": [
-                  {"kind":"stack","h":14.4,
-                    "children": [
-                      {"kind":"cover","of":"{hand.2.cover}","size":11.5,"if":"hand.2","turn":-9,"dx":-9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"hand.1","turn":9,"dx":9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
-                      {"kind":"cover","of":"{hand.1.cover}","size":11.5,"if":"hand.1","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"!hand.1","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  },
-                  {"kind":"column","align":"stretch","justify":"end","pad":0,
-                    "children": [
-                      {"kind":"text","value":"{hand.1.name}","role":"title","lines":1,"if":"hand.1","align":"center","scale":0.8},
-                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"if":"!hand.1","align":"center","scale":0.8}
-                    ]
-                  }
-                ]
-              },
-              {"kind":"column","if":"config.lead == 'Third'","align":"stretch","enter":"fade","justify":"center","gap":0.25,
-                "children": [
-                  {"kind":"stack","h":14.4,
-                    "children": [
-                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"hand.2","turn":-9,"dx":-9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
-                      {"kind":"cover","of":"{hand.1.cover}","size":11.5,"if":"hand.1","turn":9,"dx":9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.2.cover}","size":11.5,"if":"hand.2","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"!hand.2","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  },
-                  {"kind":"column","align":"stretch","justify":"end","pad":0,
-                    "children": [
-                      {"kind":"text","value":"{hand.2.name}","role":"title","lines":1,"if":"hand.2","align":"center","scale":0.8},
-                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"if":"!hand.2","align":"center","scale":0.8}
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {"kind":"text","value":"Listen a little, mixes appear here","role":"body","lines":1,"if":"!hand","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":1.2}
-        ]
-      }
-    },
-    {
-      "from": [20,13.5],
-      "view": {"kind":"stack","label":"Mixes","press":{"name":"app.open","args":{"page":"mixes"}},
-        "children": [
-          {"kind":"stack","if":"hand",
-            "children": [
-              {"kind":"column","if":"config.lead == 'First'","align":"stretch","enter":"fade","justify":"center","gap":0.25,
-                "children": [
-                  {"kind":"stack","h":10.25,
-                    "children": [
-                      {"kind":"cover","of":"{hand.1.cover}","size":8,"if":"hand.1","turn":-9,"dx":-3.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":8,"if":"hand.0","turn":5,"dx":3.2,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  },
-                  {"kind":"column","align":"stretch","justify":"end","pad":0,
-                    "children": [{"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"align":"center","scale":0.8}]
-                  }
-                ]
-              },
-              {"kind":"column","if":"config.lead == 'Second'","align":"stretch","enter":"fade","justify":"center","gap":0.25,
-                "children": [
-                  {"kind":"stack","h":10.25,
-                    "children": [
-                      {"kind":"cover","of":"{hand.2.cover}","size":8,"if":"hand.2","turn":-9,"dx":-3.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.1.cover}","size":8,"if":"hand.1","turn":5,"dx":3.2,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":8,"if":"!hand.1","turn":5,"dx":3.2,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  },
-                  {"kind":"column","align":"stretch","justify":"end","pad":0,
-                    "children": [
-                      {"kind":"text","value":"{hand.1.name}","role":"title","lines":1,"if":"hand.1","align":"center","scale":0.8},
-                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"if":"!hand.1","align":"center","scale":0.8}
-                    ]
-                  }
-                ]
-              },
-              {"kind":"column","if":"config.lead == 'Third'","align":"stretch","enter":"fade","justify":"center","gap":0.25,
-                "children": [
-                  {"kind":"stack","h":10.25,
-                    "children": [
-                      {"kind":"cover","of":"{hand.0.cover}","size":8,"if":"hand.2","turn":-9,"dx":-3.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
-                      {"kind":"cover","of":"{hand.2.cover}","size":8,"if":"hand.2","turn":5,"dx":3.2,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":8,"if":"!hand.2","turn":5,"dx":3.2,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  },
-                  {"kind":"column","align":"stretch","justify":"end","pad":0,
-                    "children": [
-                      {"kind":"text","value":"{hand.2.name}","role":"title","lines":1,"if":"hand.2","align":"center","scale":0.8},
-                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"if":"!hand.2","align":"center","scale":0.8}
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {"kind":"text","value":"Listen a little, mixes appear here","role":"body","lines":1,"if":"!hand","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":1.2}
-        ]
-      }
-    },
-    {
-      "view": {"kind":"stack","label":"Mixes","press":{"name":"app.open","args":{"page":"mixes"}},
-        "children": [
-          {"kind":"stack","if":"hand",
-            "children": [
-              {"kind":"row","if":"config.lead == 'First'","align":"stretch","enter":"fade",
-                "children": [
-                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.4,"children":[{"kind":"text","value":"{hand.0.name}","role":"body","lines":2}]},
-                  {"kind":"stack","w":6.7,
-                    "children": [
-                      {"kind":"cover","of":"{hand.0.cover}","size":5.3,"if":"hand.0","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  }
-                ]
-              },
-              {"kind":"row","if":"config.lead == 'Second'","align":"stretch","enter":"fade",
-                "children": [
-                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.4,
-                    "children": [
-                      {"kind":"text","value":"{hand.1.name}","role":"body","lines":2,"if":"hand.1"},
-                      {"kind":"text","value":"{hand.0.name}","role":"body","lines":2,"if":"!hand.1"}
-                    ]
-                  },
-                  {"kind":"stack","w":6.7,
-                    "children": [
-                      {"kind":"cover","of":"{hand.1.cover}","size":5.3,"if":"hand.1","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":5.3,"if":"!hand.1","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  }
-                ]
-              },
-              {"kind":"row","if":"config.lead == 'Third'","align":"stretch","enter":"fade",
-                "children": [
-                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.4,
-                    "children": [
-                      {"kind":"text","value":"{hand.2.name}","role":"body","lines":2,"if":"hand.2"},
-                      {"kind":"text","value":"{hand.0.name}","role":"body","lines":2,"if":"!hand.2"}
-                    ]
-                  },
-                  {"kind":"stack","w":6.7,
-                    "children": [
-                      {"kind":"cover","of":"{hand.2.cover}","size":5.3,"if":"hand.2","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":5.3,"if":"!hand.2","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {"kind":"text","value":"Listen a little, mixes appear here","role":"body","lines":3,"if":"!hand","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":0.35}
-        ]
-      }
-    }
+ "schema": 1,
+ "id": "mixes",
+ "name": "Mixes",
+ "version": "1.0.0",
+ "author": "Aurestia",
+ "license": "MIT",
+ "size": {
+  "min": [
+   16,
+   10
+  ],
+  "default": [
+   42,
+   18
+  ],
+  "max": [
+   52,
+   24
   ]
+ },
+ "uses": [
+  "library",
+  "do:queue",
+  "do:app"
+ ],
+ "emblem": {
+  "layers": [
+   {
+    "path": "M6 50A30 30 0 0 1 66 50A30 30 0 0 1 6 50Z",
+    "color": "ink",
+    "line": 2.2,
+    "motion": "spin",
+    "by": -360,
+    "beats": 48,
+    "pivot": [
+     36,
+     50
+    ],
+    "dash": [
+     3,
+     3
+    ]
+   },
+   {
+    "path": "M36 50V25A25 25 0 0 1 57.600 37.500ZM36 50V75A25 25 0 0 1 14.400 62.500Z",
+    "color": "ink",
+    "opacity": 0.9
+   },
+   {
+    "path": "M36 50A30 30 0 0 1 96 50A30 30 0 0 1 36 50Z",
+    "color": "accent",
+    "line": 2.2,
+    "motion": "spin",
+    "by": 360,
+    "beats": 32,
+    "pivot": [
+     66,
+     50
+    ],
+    "dash": [
+     11,
+     4
+    ]
+   },
+   {
+    "path": "M66 50H41A25 25 0 0 1 53.500 28.400ZM66 50H91A25 25 0 0 1 78.500 71.600Z",
+    "color": "accent"
+   }
+  ]
+ },
+ "settings": [
+  {
+   "key": "lead",
+   "label": "Leading mix",
+   "kind": "choice",
+   "options": [
+    "First",
+    "Second",
+    "Third"
+   ],
+   "default": "First"
+  }
+ ],
+ "data": {
+  "hand": {
+   "from": "mixes",
+   "limit": 3
+  }
+ },
+ "views": [
+  {
+   "from": [
+    42,
+    22
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Mixes",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "mixes"
+     }
+    },
+    "children": [
+     {
+      "kind": "stack",
+      "if": "hand",
+      "children": [
+       {
+        "kind": "column",
+        "if": "config.lead == 'First'",
+        "align": "stretch",
+        "enter": "fade",
+        "justify": "center",
+        "gap": 0.6,
+        "children": [
+         {
+          "kind": "stack",
+          "h": 14.4,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.1.cover}",
+            "size": 11.5,
+            "if": "hand.1",
+            "turn": -9,
+            "dx": -9.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.1.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.1.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.2.cover}",
+            "size": 11.5,
+            "if": "hand.2",
+            "turn": 9,
+            "dx": 9.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.2.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.2.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 11.5,
+            "if": "hand.0",
+            "turn": 0,
+            "dx": 0,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "align": "stretch",
+          "justify": "end",
+          "pad": 0,
+          "children": [
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "title",
+            "lines": 1,
+            "align": "center",
+            "scale": 1
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.reason}",
+            "role": "label",
+            "lines": 1,
+            "color": "inkMuted",
+            "if": "hand.0.reason",
+            "align": "center"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "if": "config.lead == 'Second'",
+        "align": "stretch",
+        "enter": "fade",
+        "justify": "center",
+        "gap": 0.6,
+        "children": [
+         {
+          "kind": "stack",
+          "h": 14.4,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.2.cover}",
+            "size": 11.5,
+            "if": "hand.2",
+            "turn": -9,
+            "dx": -9.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.2.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.2.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 11.5,
+            "if": "hand.1",
+            "turn": 9,
+            "dx": 9.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.1.cover}",
+            "size": 11.5,
+            "if": "hand.1",
+            "turn": 0,
+            "dx": 0,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.1.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.1.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 11.5,
+            "if": "!hand.1",
+            "turn": 0,
+            "dx": 0,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "align": "stretch",
+          "justify": "end",
+          "pad": 0,
+          "children": [
+           {
+            "kind": "text",
+            "value": "{hand.1.name}",
+            "role": "title",
+            "lines": 1,
+            "if": "hand.1",
+            "align": "center",
+            "scale": 1
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "title",
+            "lines": 1,
+            "if": "!hand.1",
+            "align": "center",
+            "scale": 1
+           },
+           {
+            "kind": "text",
+            "value": "{hand.1.reason}",
+            "role": "label",
+            "lines": 1,
+            "color": "inkMuted",
+            "if": "hand.1.reason",
+            "align": "center"
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.reason}",
+            "role": "label",
+            "lines": 1,
+            "color": "inkMuted",
+            "if": "!hand.1",
+            "align": "center"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "if": "config.lead == 'Third'",
+        "align": "stretch",
+        "enter": "fade",
+        "justify": "center",
+        "gap": 0.6,
+        "children": [
+         {
+          "kind": "stack",
+          "h": 14.4,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 11.5,
+            "if": "hand.2",
+            "turn": -9,
+            "dx": -9.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.1.cover}",
+            "size": 11.5,
+            "if": "hand.1",
+            "turn": 9,
+            "dx": 9.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.1.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.1.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.2.cover}",
+            "size": 11.5,
+            "if": "hand.2",
+            "turn": 0,
+            "dx": 0,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.2.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.2.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 11.5,
+            "if": "!hand.2",
+            "turn": 0,
+            "dx": 0,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "align": "stretch",
+          "justify": "end",
+          "pad": 0,
+          "children": [
+           {
+            "kind": "text",
+            "value": "{hand.2.name}",
+            "role": "title",
+            "lines": 1,
+            "if": "hand.2",
+            "align": "center",
+            "scale": 1
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "title",
+            "lines": 1,
+            "if": "!hand.2",
+            "align": "center",
+            "scale": 1
+           },
+           {
+            "kind": "text",
+            "value": "{hand.2.reason}",
+            "role": "label",
+            "lines": 1,
+            "color": "inkMuted",
+            "if": "hand.2.reason",
+            "align": "center"
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.reason}",
+            "role": "label",
+            "lines": 1,
+            "color": "inkMuted",
+            "if": "!hand.2",
+            "align": "center"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "text",
+      "value": "Listen a little, mixes appear here",
+      "role": "body",
+      "lines": 1,
+      "if": "!hand",
+      "align": "center",
+      "label": "Choose a song",
+      "press": {
+       "name": "app.open",
+       "args": {
+        "page": "tracks"
+       }
+      },
+      "pad": 1.2
+     }
+    ]
+   }
+  },
+  {
+   "from": [
+    35,
+    17.5
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Mixes",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "mixes"
+     }
+    },
+    "children": [
+     {
+      "kind": "stack",
+      "if": "hand",
+      "children": [
+       {
+        "kind": "column",
+        "if": "config.lead == 'First'",
+        "align": "stretch",
+        "enter": "fade",
+        "justify": "center",
+        "gap": 0.25,
+        "children": [
+         {
+          "kind": "stack",
+          "h": 14.4,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.1.cover}",
+            "size": 11.5,
+            "if": "hand.1",
+            "turn": -9,
+            "dx": -9.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.1.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.1.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.2.cover}",
+            "size": 11.5,
+            "if": "hand.2",
+            "turn": 9,
+            "dx": 9.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.2.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.2.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 11.5,
+            "if": "hand.0",
+            "turn": 0,
+            "dx": 0,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "align": "stretch",
+          "justify": "end",
+          "pad": 0,
+          "children": [
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "title",
+            "lines": 1,
+            "align": "center",
+            "scale": 0.8
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "if": "config.lead == 'Second'",
+        "align": "stretch",
+        "enter": "fade",
+        "justify": "center",
+        "gap": 0.25,
+        "children": [
+         {
+          "kind": "stack",
+          "h": 14.4,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.2.cover}",
+            "size": 11.5,
+            "if": "hand.2",
+            "turn": -9,
+            "dx": -9.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.2.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.2.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 11.5,
+            "if": "hand.1",
+            "turn": 9,
+            "dx": 9.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.1.cover}",
+            "size": 11.5,
+            "if": "hand.1",
+            "turn": 0,
+            "dx": 0,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.1.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.1.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 11.5,
+            "if": "!hand.1",
+            "turn": 0,
+            "dx": 0,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "align": "stretch",
+          "justify": "end",
+          "pad": 0,
+          "children": [
+           {
+            "kind": "text",
+            "value": "{hand.1.name}",
+            "role": "title",
+            "lines": 1,
+            "if": "hand.1",
+            "align": "center",
+            "scale": 0.8
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "title",
+            "lines": 1,
+            "if": "!hand.1",
+            "align": "center",
+            "scale": 0.8
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "if": "config.lead == 'Third'",
+        "align": "stretch",
+        "enter": "fade",
+        "justify": "center",
+        "gap": 0.25,
+        "children": [
+         {
+          "kind": "stack",
+          "h": 14.4,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 11.5,
+            "if": "hand.2",
+            "turn": -9,
+            "dx": -9.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.1.cover}",
+            "size": 11.5,
+            "if": "hand.1",
+            "turn": 9,
+            "dx": 9.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.1.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.1.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.2.cover}",
+            "size": 11.5,
+            "if": "hand.2",
+            "turn": 0,
+            "dx": 0,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.2.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.2.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 11.5,
+            "if": "!hand.2",
+            "turn": 0,
+            "dx": 0,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "align": "stretch",
+          "justify": "end",
+          "pad": 0,
+          "children": [
+           {
+            "kind": "text",
+            "value": "{hand.2.name}",
+            "role": "title",
+            "lines": 1,
+            "if": "hand.2",
+            "align": "center",
+            "scale": 0.8
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "title",
+            "lines": 1,
+            "if": "!hand.2",
+            "align": "center",
+            "scale": 0.8
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "text",
+      "value": "Listen a little, mixes appear here",
+      "role": "body",
+      "lines": 1,
+      "if": "!hand",
+      "align": "center",
+      "label": "Choose a song",
+      "press": {
+       "name": "app.open",
+       "args": {
+        "page": "tracks"
+       }
+      },
+      "pad": 1.2
+     }
+    ]
+   }
+  },
+  {
+   "from": [
+    20,
+    12
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Mixes",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "mixes"
+     }
+    },
+    "children": [
+     {
+      "kind": "stack",
+      "pad": 1,
+      "if": "hand",
+      "children": [
+       {
+        "kind": "row",
+        "align": "center",
+        "gap": 0.6,
+        "if": "config.lead == 'First'",
+        "children": [
+         {
+          "kind": "stack",
+          "w": 10.6,
+          "h": 11.5,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.2.cover}",
+            "size": 7.6,
+            "if": "hand.2",
+            "turn": 10,
+            "dx": 2.3,
+            "dy": -0.5,
+            "round": 0.5,
+            "lift": 0.8,
+            "label": "Play {hand.2.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.2.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.1.cover}",
+            "size": 7.6,
+            "if": "hand.1",
+            "turn": -10,
+            "dx": -2.3,
+            "dy": -0.5,
+            "round": 0.5,
+            "lift": 0.8,
+            "label": "Play {hand.1.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.1.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 7.6,
+            "if": "hand.0",
+            "turn": 0,
+            "dx": 0,
+            "dy": 0.7,
+            "round": 0.5,
+            "lift": 0.8,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "grow": 1,
+          "align": "stretch",
+          "justify": "center",
+          "gap": 0.25,
+          "children": [
+           {
+            "kind": "text",
+            "value": "Mixes",
+            "role": "title",
+            "lines": 1,
+            "align": "end",
+            "scale": 0.86
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "body",
+            "lines": 2,
+            "align": "end",
+            "scale": 1.0
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.count} {hand.0.count|plural:song,songs}",
+            "role": "label",
+            "lines": 1,
+            "align": "end",
+            "color": "inkMuted",
+            "if": "hand.0.count"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "row",
+        "align": "center",
+        "gap": 0.6,
+        "if": "config.lead == 'Second'",
+        "children": [
+         {
+          "kind": "stack",
+          "w": 10.6,
+          "h": 11.5,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.2.cover}",
+            "size": 7.6,
+            "if": "hand.2",
+            "turn": 10,
+            "dx": 2.3,
+            "dy": -0.5,
+            "round": 0.5,
+            "lift": 0.8,
+            "label": "Play {hand.2.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.2.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 7.6,
+            "if": "hand.0",
+            "turn": -10,
+            "dx": -2.3,
+            "dy": -0.5,
+            "round": 0.5,
+            "lift": 0.8,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.1.cover}",
+            "size": 7.6,
+            "if": "hand.1",
+            "turn": 0,
+            "dx": 0,
+            "dy": 0.7,
+            "round": 0.5,
+            "lift": 0.8,
+            "label": "Play {hand.1.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.1.id}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "grow": 1,
+          "align": "stretch",
+          "justify": "center",
+          "gap": 0.25,
+          "children": [
+           {
+            "kind": "text",
+            "value": "Mixes",
+            "role": "title",
+            "lines": 1,
+            "align": "end",
+            "scale": 0.86
+           },
+           {
+            "kind": "text",
+            "value": "{hand.1.name}",
+            "role": "body",
+            "lines": 2,
+            "align": "end",
+            "scale": 1.0
+           },
+           {
+            "kind": "text",
+            "value": "{hand.1.count} {hand.1.count|plural:song,songs}",
+            "role": "label",
+            "lines": 1,
+            "align": "end",
+            "color": "inkMuted",
+            "if": "hand.1.count"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "row",
+        "align": "center",
+        "gap": 0.6,
+        "if": "config.lead == 'Third'",
+        "children": [
+         {
+          "kind": "stack",
+          "w": 10.6,
+          "h": 11.5,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.1.cover}",
+            "size": 7.6,
+            "if": "hand.1",
+            "turn": 10,
+            "dx": 2.3,
+            "dy": -0.5,
+            "round": 0.5,
+            "lift": 0.8,
+            "label": "Play {hand.1.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.1.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 7.6,
+            "if": "hand.0",
+            "turn": -10,
+            "dx": -2.3,
+            "dy": -0.5,
+            "round": 0.5,
+            "lift": 0.8,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.2.cover}",
+            "size": 7.6,
+            "if": "hand.2",
+            "turn": 0,
+            "dx": 0,
+            "dy": 0.7,
+            "round": 0.5,
+            "lift": 0.8,
+            "label": "Play {hand.2.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.2.id}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "grow": 1,
+          "align": "stretch",
+          "justify": "center",
+          "gap": 0.25,
+          "children": [
+           {
+            "kind": "text",
+            "value": "Mixes",
+            "role": "title",
+            "lines": 1,
+            "align": "end",
+            "scale": 0.86
+           },
+           {
+            "kind": "text",
+            "value": "{hand.2.name}",
+            "role": "body",
+            "lines": 2,
+            "align": "end",
+            "scale": 1.0
+           },
+           {
+            "kind": "text",
+            "value": "{hand.2.count} {hand.2.count|plural:song,songs}",
+            "role": "label",
+            "lines": 1,
+            "align": "end",
+            "color": "inkMuted",
+            "if": "hand.2.count"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "row",
+      "align": "center",
+      "gap": 0.6,
+      "pad": 1,
+      "if": "!hand",
+      "children": [
+       {
+        "kind": "stack",
+        "w": 10.4,
+        "h": 10.4,
+        "children": [
+         {
+          "kind": "emblem",
+          "size": 10.4
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "grow": 1,
+        "align": "stretch",
+        "justify": "center",
+        "gap": 0.25,
+        "children": [
+         {
+          "kind": "text",
+          "value": "Mixes",
+          "role": "title",
+          "lines": 1,
+          "align": "end",
+          "scale": 0.86
+         },
+         {
+          "kind": "text",
+          "value": "Play a few songs",
+          "role": "body",
+          "lines": 2,
+          "align": "end",
+          "scale": 1.0
+         },
+         {
+          "kind": "text",
+          "value": "then they appear here",
+          "role": "label",
+          "lines": 1,
+          "align": "end",
+          "color": "inkMuted"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "from": [
+    20,
+    13.5
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Mixes",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "mixes"
+     }
+    },
+    "children": [
+     {
+      "kind": "stack",
+      "if": "hand",
+      "children": [
+       {
+        "kind": "column",
+        "if": "config.lead == 'First'",
+        "align": "stretch",
+        "enter": "fade",
+        "justify": "center",
+        "gap": 0.25,
+        "children": [
+         {
+          "kind": "stack",
+          "h": 10.25,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.1.cover}",
+            "size": 8,
+            "if": "hand.1",
+            "turn": -9,
+            "dx": -3.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.1.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.1.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 8,
+            "if": "hand.0",
+            "turn": 5,
+            "dx": 3.2,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "align": "stretch",
+          "justify": "end",
+          "pad": 0,
+          "children": [
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "title",
+            "lines": 1,
+            "align": "center",
+            "scale": 0.8
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "if": "config.lead == 'Second'",
+        "align": "stretch",
+        "enter": "fade",
+        "justify": "center",
+        "gap": 0.25,
+        "children": [
+         {
+          "kind": "stack",
+          "h": 10.25,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.2.cover}",
+            "size": 8,
+            "if": "hand.2",
+            "turn": -9,
+            "dx": -3.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.2.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.2.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.1.cover}",
+            "size": 8,
+            "if": "hand.1",
+            "turn": 5,
+            "dx": 3.2,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.1.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.1.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 8,
+            "if": "!hand.1",
+            "turn": 5,
+            "dx": 3.2,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "align": "stretch",
+          "justify": "end",
+          "pad": 0,
+          "children": [
+           {
+            "kind": "text",
+            "value": "{hand.1.name}",
+            "role": "title",
+            "lines": 1,
+            "if": "hand.1",
+            "align": "center",
+            "scale": 0.8
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "title",
+            "lines": 1,
+            "if": "!hand.1",
+            "align": "center",
+            "scale": 0.8
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "if": "config.lead == 'Third'",
+        "align": "stretch",
+        "enter": "fade",
+        "justify": "center",
+        "gap": 0.25,
+        "children": [
+         {
+          "kind": "stack",
+          "h": 10.25,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 8,
+            "if": "hand.2",
+            "turn": -9,
+            "dx": -3.2,
+            "dy": 0.45,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.2.cover}",
+            "size": 8,
+            "if": "hand.2",
+            "turn": 5,
+            "dx": 3.2,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.2.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.2.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 8,
+            "if": "!hand.2",
+            "turn": 5,
+            "dx": 3.2,
+            "dy": -0.65,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "align": "stretch",
+          "justify": "end",
+          "pad": 0,
+          "children": [
+           {
+            "kind": "text",
+            "value": "{hand.2.name}",
+            "role": "title",
+            "lines": 1,
+            "if": "hand.2",
+            "align": "center",
+            "scale": 0.8
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "title",
+            "lines": 1,
+            "if": "!hand.2",
+            "align": "center",
+            "scale": 0.8
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "text",
+      "value": "Listen a little, mixes appear here",
+      "role": "body",
+      "lines": 1,
+      "if": "!hand",
+      "align": "center",
+      "label": "Choose a song",
+      "press": {
+       "name": "app.open",
+       "args": {
+        "page": "tracks"
+       }
+      },
+      "pad": 1.2
+     }
+    ]
+   }
+  },
+  {
+   "view": {
+    "kind": "stack",
+    "label": "Mixes",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "mixes"
+     }
+    },
+    "children": [
+     {
+      "kind": "stack",
+      "if": "hand",
+      "children": [
+       {
+        "kind": "row",
+        "if": "config.lead == 'First'",
+        "align": "stretch",
+        "enter": "fade",
+        "children": [
+         {
+          "kind": "column",
+          "grow": 1,
+          "align": "stretch",
+          "justify": "end",
+          "pad": 0.4,
+          "children": [
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "body",
+            "lines": 2
+           }
+          ]
+         },
+         {
+          "kind": "stack",
+          "w": 6.7,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 5.3,
+            "if": "hand.0",
+            "turn": -9,
+            "dx": 0,
+            "dy": 0,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "row",
+        "if": "config.lead == 'Second'",
+        "align": "stretch",
+        "enter": "fade",
+        "children": [
+         {
+          "kind": "column",
+          "grow": 1,
+          "align": "stretch",
+          "justify": "end",
+          "pad": 0.4,
+          "children": [
+           {
+            "kind": "text",
+            "value": "{hand.1.name}",
+            "role": "body",
+            "lines": 2,
+            "if": "hand.1"
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "body",
+            "lines": 2,
+            "if": "!hand.1"
+           }
+          ]
+         },
+         {
+          "kind": "stack",
+          "w": 6.7,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.1.cover}",
+            "size": 5.3,
+            "if": "hand.1",
+            "turn": -9,
+            "dx": 0,
+            "dy": 0,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.1.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.1.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 5.3,
+            "if": "!hand.1",
+            "turn": -9,
+            "dx": 0,
+            "dy": 0,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "row",
+        "if": "config.lead == 'Third'",
+        "align": "stretch",
+        "enter": "fade",
+        "children": [
+         {
+          "kind": "column",
+          "grow": 1,
+          "align": "stretch",
+          "justify": "end",
+          "pad": 0.4,
+          "children": [
+           {
+            "kind": "text",
+            "value": "{hand.2.name}",
+            "role": "body",
+            "lines": 2,
+            "if": "hand.2"
+           },
+           {
+            "kind": "text",
+            "value": "{hand.0.name}",
+            "role": "body",
+            "lines": 2,
+            "if": "!hand.2"
+           }
+          ]
+         },
+         {
+          "kind": "stack",
+          "w": 6.7,
+          "children": [
+           {
+            "kind": "cover",
+            "of": "{hand.2.cover}",
+            "size": 5.3,
+            "if": "hand.2",
+            "turn": -9,
+            "dx": 0,
+            "dy": 0,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.2.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.2.id}"
+             }
+            }
+           },
+           {
+            "kind": "cover",
+            "of": "{hand.0.cover}",
+            "size": 5.3,
+            "if": "!hand.2",
+            "turn": -9,
+            "dx": 0,
+            "dy": 0,
+            "lift": 1.2,
+            "round": 0.65,
+            "label": "Play {hand.0.name}",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "{hand.0.id}"
+             }
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "text",
+      "value": "Listen a little, mixes appear here",
+      "role": "body",
+      "lines": 3,
+      "if": "!hand",
+      "align": "center",
+      "label": "Choose a song",
+      "press": {
+       "name": "app.open",
+       "args": {
+        "page": "tracks"
+       }
+      },
+      "pad": 0.35
+     }
+    ]
+   }
+  }
+ ]
 }

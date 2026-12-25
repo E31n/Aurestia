@@ -77,14 +77,6 @@ fn covers(engine: &FakeEngine) {
     }
 }
 
-fn variant(id: &str) -> Variant {
-    match id {
-        "library" | "mixes" | "sources" => Variant::Bare,
-        "downloads" => Variant::Accent,
-        _ => Variant::Tile,
-    }
-}
-
 fn engine(id: &str, raw: &Value) -> Arc<FakeEngine> {
     let engine = FakeEngine::new();
     engine.set_theme(theme(ThemeMode::Dark));
@@ -99,7 +91,7 @@ fn engine(id: &str, raw: &Value) -> Arc<FakeEngine> {
     // BlockCx::new uses the Tile look. Keep its text and controls in the same
     // variant as the surface without changing the skin outside this preview.
     let skin = Arc::make_mut(&mut lobby.skin);
-    if let Some(look) = skin.looks.get(&variant(id)).cloned() {
+    if let Some(look) = skin.looks.get(&Variant::Tile).cloned() {
         skin.looks.insert(Variant::Tile, look);
     }
     engine.set_home(lobby);
@@ -165,7 +157,7 @@ impl Render for Preview {
         let skin = ResolvedSkin::new(&lobby.skin, &slices.theme.borrow().tokens);
         let folder = lobby.skin.id.strip_prefix("aurestia.");
         let look = skin.tile(&TileStyle {
-            variant: variant(self.id),
+            variant: Variant::Tile,
             ..TileStyle::default()
         });
         let family = material::family(&look.font, folder, cx);
@@ -273,6 +265,11 @@ fn core_tiles_at_four_sizes() {
         "playlists",
         "sources",
         "downloads",
+        "top",
+        "recent",
+        "artists",
+        "favourites",
+        "sleep",
     ] {
         picture(id);
     }

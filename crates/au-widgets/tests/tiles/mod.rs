@@ -5,15 +5,15 @@ use std::path::Path;
 use std::sync::Arc;
 
 use au_contracts::engine::{
-    Bookmark, DayTotal, DownloadItem, DownloadState, DownloadsSlice, EngineApi as _, ItemOrigin, LibrarySlice, MixCard,
-    MixKind, PlayStatus, PlaybackSlice, Query, QueryResult, QueueItem, QueueSlice, QueueSummary, RecentItem, Slices,
-    SourceState, SourceStatus, SourcesSlice, StatsReport, SystemSlice, TrackPage,
+    ArtistPage, Bookmark, DayTotal, DownloadItem, DownloadState, DownloadsSlice, EngineApi as _, ItemOrigin,
+    LibrarySlice, MixCard, MixKind, PlayStatus, PlaybackSlice, Query, QueryResult, QueueItem, QueueSlice, QueueSummary,
+    Ranked, RecentItem, Slices, SourceState, SourceStatus, SourcesSlice, StatsReport, SystemSlice, TrackPage,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::home::{ArtRef, ArtState, Size};
 use au_contracts::ids::{AlbumId, ArtistId, BookmarkId, CoverId, PlaylistId, QueueId, SourceId, TrackId, VersionId};
 use au_contracts::model::{
-    AlbumRef, ArtistRef, AudioFormat, Codec, Playlist, PlaylistKind, SyncState, Track, TrackState, Trim,
+    AlbumRef, Artist, ArtistRef, AudioFormat, Codec, Playlist, PlaylistKind, SyncState, Track, TrackState, Trim,
 };
 use au_contracts::platform::{Battery, Dirs, Network};
 use au_contracts::provider::{Capabilities, SourceConfig, SourceKind};
@@ -293,6 +293,19 @@ impl AppData for Source {
             streak_days: 25,
             by_day,
             by_hour: (0..24).map(|h| (h * 17 % 31) * 60_000).collect(),
+            top_tracks: self
+                .songs
+                .iter()
+                .take(6)
+                .zip([31, 24, 17, 9, 4, 1])
+                .map(|(song, plays)| Ranked {
+                    id: song.id.0,
+                    name: song.title.clone(),
+                    plays,
+                    listened_ms: u64::from(plays * song.duration_ms),
+                    cover: song.cover,
+                })
+                .collect(),
             ..StatsReport::default()
         }
     }
@@ -331,6 +344,27 @@ impl AppData for Source {
                     })
                     .collect(),
             ),
+            Query::Artists { .. } => {
+                let mut items: Vec<Artist> = Vec::new();
+                for song in songs {
+                    let who = &song.artists[0];
+                    match items.iter_mut().find(|artist| artist.id == who.id) {
+                        Some(artist) => artist.track_count += 1,
+                        None => items.push(Artist {
+                            id: who.id,
+                            name: who.name.clone(),
+                            album_count: 1,
+                            track_count: 1,
+                            cover: song.cover,
+                        }),
+                    }
+                }
+                QueryResult::Artists(ArtistPage {
+                    total: items.len() as u32,
+                    items,
+                    offset: 0,
+                })
+            }
             Query::Mixes => QueryResult::Mixes(
                 [MixKind::MostPlayed, MixKind::RecentlyAdded, MixKind::OnThisDay]
                     .into_iter()

@@ -3,18 +3,25 @@
   "id": "aurestia.signal",
   "name": "Signal",
   "scene": {"art": {"kind": "cover"}, "fit": "cover", "focal": [0.5, 0.5], "dim": 0.3, "blur": 40, "parallax": 0.0},
-  "hero": {"art": {"kind": "link", "url": "https://assets.arkpedia.net/arkpedia/arkpedia-skin-assets/8f744a4c7c56082f1563dc5787c1c449a1d41770/five-star-skins/Amiya%20(Medic)%20-%20Solo%20Around%20The%20World.webp", "fallback": "muse-01"}, "anchor": [0.37, 0.99], "height": 0.9, "parallax": 0.03, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
+  "hero": {"art": {"kind": "link", "url": "https://assets.arkpedia.net/arkpedia/arkpedia-skin-assets/8f744a4c7c56082f1563dc5787c1c449a1d41770/five-star-skins/Amiya%20(Medic)%20-%20Solo%20Around%20The%20World.webp", "fallback": "muse-01"}, "anchor": [0.33, 0.99], "height": 0.9, "parallax": 0.03, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
   "skin": {"id": "aurestia.signal", "accent": "auto"},
   "motion": {"pointer": 1.0, "gyro": 1.0, "beat": 0.0},
   "layouts": {
     "landscape": { "tiles": [
-      {"id": "actions", "widget": "hud-actions", "rect": [5, 4, 22, 5], "style": {"variant": "chip"}},
-      {"id": "status", "widget": "hud-status", "rect": [129, 4, 26, 5], "style": {"variant": "chip"}},
-      {"id": "clock", "widget": "clock", "rect": [5, 11, 30, 14], "style": {"variant": "bare"}},
-      {"id": "np", "widget": "now-playing", "rect": [95, 13, 60, 24], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
-      {"id": "queues", "widget": "queues", "rect": [95, 39.5, 30.5, 28], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
-      {"id": "mixes", "widget": "mixes", "rect": [128, 39.5, 27, 28], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
-      {"id": "library", "widget": "library", "rect": [95, 70, 60, 15], "style": {"variant": "tile", "pad": 1.4}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}}
+      {"id": "actions", "widget": "hud-actions", "rect": [5, 3, 22, 5], "style": {"variant": "chip"}},
+      {"id": "status", "widget": "hud-status", "rect": [129, 3, 26, 5], "style": {"variant": "chip"}},
+      {"id": "clock", "widget": "clock", "rect": [5, 11.3, 30, 13], "style": {"variant": "bare"}},
+      {"id": "np", "widget": "now-playing", "rect": [89.5, 11.3, 65.5, 23], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+      {"id": "queues", "widget": "queues", "rect": [85.5, 35.9, 29, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
+      {"id": "library", "widget": "library", "rect": [116.1, 35.9, 35.4, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "tracks"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [93, 53.1, 25, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "radio", "widget": "radio", "rect": [119.6, 53.1, 35.4, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "playlists", "widget": "playlists", "rect": [88.5, 70.3, 23, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "playlists"}}}},
+      {"id": "sources", "widget": "sources", "rect": [113.1, 70.3, 23, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "sources"}}}},
+      {"id": "downloads", "widget": "downloads", "rect": [137.7, 70.3, 14.3, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}},
+      {"id": "news", "widget": "news", "rect": [5, 66.9, 30.5, 19], "style": {"variant": "tile"}},
+      {"id": "stats", "widget": "stats", "rect": [37.1, 66.9, 18, 8.7], "style": {"variant": "tile"}},
+      {"id": "bookmarks", "widget": "bookmarks", "rect": [39.9, 77.2, 18, 8.7], "style": {"variant": "tile"}}
     ] },
     "portrait": { "tiles": [
       {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 40, 8], "style": {"variant": "chip"}},

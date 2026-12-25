@@ -1,138 +1,1084 @@
 {
-  "schema": 1,
-  "id": "radio",
-  "name": "Radio",
-  "version": "1.0.0",
-  "author": "Aurestia",
-  "license": "MIT",
-  "size": {"min":[16,9],"default":[42,10],"max":[54,14]},
-  "uses": ["library","queue","playing","do:queue","do:app"],
-  "emblem": {
-    "layers": [
-      {"path":"M10 63A40 40 0 0 1 90 63M18 70H82","line":4,"color":"ink"},
-      {"path":"M24 48L30 51M34 32L38 40M50 29V38M66 32L62 40M76 48L70 51","line":3,"color":"inkMuted"},
-      {"path":"M50 66V22","line":5,"color":"accent","motion":"swing","by":48,"beats":12,"pivot":[50,66]}
-    ]
-  },
-  "settings": [
-    {"key":"left","label":"Left action","kind":"choice","options":["From this song","Shuffle everything"],"default":"From this song"},
-    {"key":"right","label":"Right action","kind":"choice","options":["Shuffle everything","From this song"],"default":"Shuffle everything"}
+ "schema": 1,
+ "id": "radio",
+ "name": "Radio",
+ "version": "1.0.0",
+ "author": "Aurestia",
+ "license": "MIT",
+ "size": {
+  "min": [
+   16,
+   9
   ],
-  "data": {"songs":{"from":"tracks","sort":"title","limit":1}},
-  "views": [
-    {
-      "from": [32,9],
-      "view": {"kind":"stack","label":"Radio","press":{"name":"app.open","args":{"page":"mixes"}},
-        "children": [
-          {"kind":"column","if":"library.tracks","gap":0.3,"pad":1.2,"align":"stretch",
-            "children": [
-              {"kind":"text","value":"{playing.title}","role":"body","lines":1,"if":"playing.track","enter":"fade"},
-              {"kind":"text","value":"Choose a song","role":"body","lines":1,"if":"!playing.track","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}}},
-              {"kind":"column","align":"stretch","h":1.95,
-                "children": [
-                  {"kind":"row","align":"end","justify":"between","grow":1,
-                    "children": [
-                      {"kind":"space","if":"playing.track","w":0.35,"h":1.85,"fill":"accent","round":0.15,"pulse":0.3},
-                      {"kind":"each","in":"{queue.next}","max":8,"show":{"kind":"space","w":0.18,"h":0.9,"fill":"inkMuted","round":0.09}}
-                    ]
-                  },
-                  {"kind":"space","h":0.08,"fill":"border"}
-                ]
-              },
-              {"kind":"row","gap":0.55,"grow":1,"align":"stretch",
-                "children": [
-                  {"kind":"row","grow":1,"align":"stretch","if":"config.left == 'From this song'",
-                    "children": [
-                      {"kind":"row","align":"center","justify":"center","gap":0,"round":0.7,"fill":"hover","grow":1,"if":"playing.track","label":"From this song","press":{"name":"queue.play","args":{"mix":"songRadio:{playing.track}"}},
-                        "children": [
-                          {"kind":"icon","name":"soundwave","size":1.8,"if":"size.w >= 37","dx":1.1},
-                          {"kind":"text","value":"From this song","role":"label","lines":1,"grow":1,"align":"center"}
-                        ]
-                      },
-                      {"kind":"row","align":"center","justify":"center","gap":0,"round":0.7,"fill":"hover","grow":1,"if":"!playing.track","opacity":0.45,
-                        "children": [
-                          {"kind":"icon","name":"soundwave","size":1.8,"if":"size.w >= 37","dx":1.1},
-                          {"kind":"text","value":"From this song","role":"label","lines":1,"grow":1,"align":"center"}
-                        ]
-                      }
-                    ]
-                  },
-                  {"kind":"row","align":"center","justify":"center","gap":0,"round":0.7,"fill":"hover","grow":1,"label":"Shuffle everything","press":{"name":"queue.play","args":{"list":"songs","shuffle":true}},"if":"config.left == 'Shuffle everything'",
-                    "children": [
-                      {"kind":"icon","name":"shuffle","size":1.8,"if":"size.w >= 37","dx":1.1},
-                      {"kind":"text","value":"Shuffle all","role":"label","lines":1,"grow":1,"align":"center"}
-                    ]
-                  },
-                  {"kind":"row","grow":1,"align":"stretch","if":"config.right == 'From this song'",
-                    "children": [
-                      {"kind":"row","align":"center","justify":"center","gap":0,"round":0.7,"fill":"hover","grow":1,"if":"playing.track","label":"From this song","press":{"name":"queue.play","args":{"mix":"songRadio:{playing.track}"}},
-                        "children": [
-                          {"kind":"icon","name":"soundwave","size":1.8,"if":"size.w >= 37","dx":1.1},
-                          {"kind":"text","value":"From this song","role":"label","lines":1,"grow":1,"align":"center"}
-                        ]
-                      },
-                      {"kind":"row","align":"center","justify":"center","gap":0,"round":0.7,"fill":"hover","grow":1,"if":"!playing.track","opacity":0.45,
-                        "children": [
-                          {"kind":"icon","name":"soundwave","size":1.8,"if":"size.w >= 37","dx":1.1},
-                          {"kind":"text","value":"From this song","role":"label","lines":1,"grow":1,"align":"center"}
-                        ]
-                      }
-                    ]
-                  },
-                  {"kind":"row","align":"center","justify":"center","gap":0,"round":0.7,"fill":"hover","grow":1,"label":"Shuffle everything","press":{"name":"queue.play","args":{"list":"songs","shuffle":true}},"if":"config.right == 'Shuffle everything'",
-                    "children": [
-                      {"kind":"icon","name":"shuffle","size":1.8,"if":"size.w >= 37","dx":1.1},
-                      {"kind":"text","value":"Shuffle all","role":"label","lines":1,"grow":1,"align":"center"}
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {"kind":"text","value":"Add music","role":"body","lines":1,"if":"!library.tracks","align":"center","label":"Add music","press":{"name":"app.open","args":{"page":"sources"}},"pad":1.2}
-        ]
-      }
-    },
-    {
-      "view": {"kind":"stack","label":"Radio","press":{"name":"app.open","args":{"page":"mixes"}},
-        "children": [
-          {"kind":"column","if":"library.tracks","gap":0.4,"pad":0.3,"align":"stretch",
-            "children": [
-              {"kind":"row","gap":0.55,"grow":1,"align":"stretch",
-                "children": [
-                  {"kind":"row","grow":1,"align":"stretch","if":"config.left == 'From this song'",
-                    "children": [
-                      {"kind":"column","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"playing.track","label":"From this song","press":{"name":"queue.play","args":{"mix":"songRadio:{playing.track}"}},
-                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"Radio","role":"label","lines":1}]
-                      },
-                      {"kind":"column","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"!playing.track","opacity":0.45,
-                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"Radio","role":"label","lines":1}]
-                      }
-                    ]
-                  },
-                  {"kind":"column","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"label":"Shuffle everything","press":{"name":"queue.play","args":{"list":"songs","shuffle":true}},"if":"config.left == 'Shuffle everything'",
-                    "children": [{"kind":"icon","name":"shuffle","size":2},{"kind":"text","value":"Shuffle","role":"label","lines":1}]
-                  },
-                  {"kind":"row","grow":1,"align":"stretch","if":"config.right == 'From this song'",
-                    "children": [
-                      {"kind":"column","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"playing.track","label":"From this song","press":{"name":"queue.play","args":{"mix":"songRadio:{playing.track}"}},
-                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"Radio","role":"label","lines":1}]
-                      },
-                      {"kind":"column","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"!playing.track","opacity":0.45,
-                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"Radio","role":"label","lines":1}]
-                      }
-                    ]
-                  },
-                  {"kind":"column","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"label":"Shuffle everything","press":{"name":"queue.play","args":{"list":"songs","shuffle":true}},"if":"config.right == 'Shuffle everything'",
-                    "children": [{"kind":"icon","name":"shuffle","size":2},{"kind":"text","value":"Shuffle","role":"label","lines":1}]
-                  }
-                ]
-              }
-            ]
-          },
-          {"kind":"text","value":"Add music","role":"body","lines":1,"if":"!library.tracks","align":"center","label":"Add music","press":{"name":"app.open","args":{"page":"sources"}},"pad":1.2}
-        ]
-      }
-    }
+  "default": [
+   42,
+   10
+  ],
+  "max": [
+   54,
+   14
   ]
+ },
+ "uses": [
+  "library",
+  "queue",
+  "playing",
+  "do:queue",
+  "do:app"
+ ],
+ "emblem": {
+  "layers": [
+   {
+    "path": "M35.6 46.1A20 20 0 0 1 64.4 46.1",
+    "color": "ink",
+    "line": 5,
+    "opacity": 1,
+    "motion": "blink",
+    "by": 1,
+    "beats": 4
+   },
+   {
+    "path": "M26.3 37.1A33 33 0 0 1 73.7 37.1",
+    "color": "ink",
+    "line": 5,
+    "opacity": 0.8,
+    "motion": "blink",
+    "by": 1,
+    "beats": 4
+   },
+   {
+    "path": "M16.9 28.0A46 46 0 0 1 83.1 28.0",
+    "color": "ink",
+    "line": 5,
+    "opacity": 0.55,
+    "motion": "blink",
+    "by": 1,
+    "beats": 4
+   },
+   {
+    "path": "M7.6 19.0A59 59 0 0 1 92.4 19.0",
+    "color": "ink",
+    "line": 5,
+    "opacity": 0.32,
+    "motion": "blink",
+    "by": 1,
+    "beats": 4
+   },
+   {
+    "path": "M50 47L60 57 50 67 40 57Z",
+    "color": "accent",
+    "motion": "kick",
+    "by": 6,
+    "beats": 1
+   },
+   {
+    "path": "M48 68H52L66 98H59L50 78 41 98H34Z",
+    "color": "ink"
+   },
+   {
+    "path": "M41 88H59",
+    "color": "accent",
+    "line": 2.4
+   },
+   {
+    "path": "M6 98H28M72 98H94",
+    "color": "inkMuted",
+    "line": 1.4
+   }
+  ]
+ },
+ "settings": [
+  {
+   "key": "left",
+   "label": "Left action",
+   "kind": "choice",
+   "options": [
+    "From this song",
+    "Shuffle everything"
+   ],
+   "default": "From this song"
+  },
+  {
+   "key": "right",
+   "label": "Right action",
+   "kind": "choice",
+   "options": [
+    "Shuffle everything",
+    "From this song"
+   ],
+   "default": "Shuffle everything"
+  }
+ ],
+ "data": {
+  "songs": {
+   "from": "tracks",
+   "sort": "title",
+   "limit": 1
+  }
+ },
+ "views": [
+  {
+   "from": [
+    30,
+    12
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Radio",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "mixes"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "align": "stretch",
+      "children": [
+       {
+        "kind": "row",
+        "align": "center",
+        "gap": 1,
+        "h": 2.5,
+        "pad": 0.6,
+        "children": [
+         {
+          "kind": "space",
+          "h": 0.12,
+          "grow": 1,
+          "fill": "ink",
+          "opacity": 0.4
+         },
+         {
+          "kind": "text",
+          "value": "Never ends",
+          "role": "label",
+          "lines": 1
+         },
+         {
+          "kind": "space",
+          "h": 0.12,
+          "grow": 1,
+          "fill": "ink",
+          "opacity": 0.4
+         }
+        ]
+       },
+       {
+        "kind": "row",
+        "align": "center",
+        "gap": 0.8,
+        "pad": 1,
+        "grow": 1,
+        "children": [
+         {
+          "kind": "stack",
+          "grow": 1,
+          "if": "config.left == 'From this song'",
+          "children": [
+           {
+            "kind": "row",
+            "align": "center",
+            "gap": 0.6,
+            "grow": 1,
+            "label": "From this song",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "songRadio:{playing.track}"
+             }
+            },
+            "if": "playing.track",
+            "children": [
+             {
+              "kind": "stack",
+              "w": 7.6,
+              "h": 7.6,
+              "children": [
+               {
+                "kind": "emblem",
+                "size": 7.6
+               }
+              ]
+             },
+             {
+              "kind": "column",
+              "align": "stretch",
+              "justify": "center",
+              "gap": 0.2,
+              "grow": 1,
+              "children": [
+               {
+                "kind": "text",
+                "value": "Vibe radio",
+                "role": "title",
+                "lines": 2,
+                "scale": 0.66
+               },
+               {
+                "kind": "text",
+                "value": "from this song",
+                "role": "label",
+                "lines": 2,
+                "color": "inkMuted",
+                "scale": 0.94
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "row",
+            "align": "center",
+            "gap": 0.6,
+            "grow": 1,
+            "label": "Choose a song",
+            "press": {
+             "name": "app.open",
+             "args": {
+              "page": "tracks"
+             }
+            },
+            "if": "!playing.track",
+            "children": [
+             {
+              "kind": "stack",
+              "w": 7.6,
+              "h": 7.6,
+              "children": [
+               {
+                "kind": "emblem",
+                "size": 7.6
+               }
+              ]
+             },
+             {
+              "kind": "column",
+              "align": "stretch",
+              "justify": "center",
+              "gap": 0.2,
+              "grow": 1,
+              "children": [
+               {
+                "kind": "text",
+                "value": "Vibe radio",
+                "role": "title",
+                "lines": 2,
+                "scale": 0.66
+               },
+               {
+                "kind": "text",
+                "value": "choose a song first",
+                "role": "label",
+                "lines": 2,
+                "color": "inkMuted",
+                "scale": 0.94
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "kind": "stack",
+          "grow": 1,
+          "if": "config.left == 'Shuffle everything'",
+          "children": [
+           {
+            "kind": "row",
+            "align": "center",
+            "gap": 0.6,
+            "grow": 1,
+            "label": "Shuffle everything",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "list": "songs",
+              "shuffle": true
+             }
+            },
+            "children": [
+             {
+              "kind": "stack",
+              "w": 6.8,
+              "h": 9,
+              "children": [
+               {
+                "kind": "icon",
+                "name": "shuffle",
+                "size": 6.4,
+                "color": "ink"
+               }
+              ]
+             },
+             {
+              "kind": "column",
+              "align": "stretch",
+              "justify": "center",
+              "gap": 0.2,
+              "grow": 1,
+              "children": [
+               {
+                "kind": "text",
+                "value": "Shuffle all",
+                "role": "title",
+                "lines": 2,
+                "scale": 0.66
+               },
+               {
+                "kind": "text",
+                "value": "{library.tracks|number} songs",
+                "role": "label",
+                "lines": 2,
+                "color": "inkMuted",
+                "scale": 0.94
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "kind": "space",
+          "w": 0.1,
+          "h": 8,
+          "fill": "borderStrong"
+         },
+         {
+          "kind": "stack",
+          "grow": 1,
+          "if": "config.right == 'From this song'",
+          "children": [
+           {
+            "kind": "row",
+            "align": "center",
+            "gap": 0.6,
+            "grow": 1,
+            "label": "From this song",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "songRadio:{playing.track}"
+             }
+            },
+            "if": "playing.track",
+            "children": [
+             {
+              "kind": "stack",
+              "w": 7.6,
+              "h": 7.6,
+              "children": [
+               {
+                "kind": "emblem",
+                "size": 7.6
+               }
+              ]
+             },
+             {
+              "kind": "column",
+              "align": "stretch",
+              "justify": "center",
+              "gap": 0.2,
+              "grow": 1,
+              "children": [
+               {
+                "kind": "text",
+                "value": "Vibe radio",
+                "role": "title",
+                "lines": 2,
+                "scale": 0.66
+               },
+               {
+                "kind": "text",
+                "value": "from this song",
+                "role": "label",
+                "lines": 2,
+                "color": "inkMuted",
+                "scale": 0.94
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "row",
+            "align": "center",
+            "gap": 0.6,
+            "grow": 1,
+            "label": "Choose a song",
+            "press": {
+             "name": "app.open",
+             "args": {
+              "page": "tracks"
+             }
+            },
+            "if": "!playing.track",
+            "children": [
+             {
+              "kind": "stack",
+              "w": 7.6,
+              "h": 7.6,
+              "children": [
+               {
+                "kind": "emblem",
+                "size": 7.6
+               }
+              ]
+             },
+             {
+              "kind": "column",
+              "align": "stretch",
+              "justify": "center",
+              "gap": 0.2,
+              "grow": 1,
+              "children": [
+               {
+                "kind": "text",
+                "value": "Vibe radio",
+                "role": "title",
+                "lines": 2,
+                "scale": 0.66
+               },
+               {
+                "kind": "text",
+                "value": "choose a song first",
+                "role": "label",
+                "lines": 2,
+                "color": "inkMuted",
+                "scale": 0.94
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "kind": "stack",
+          "grow": 1,
+          "if": "config.right == 'Shuffle everything'",
+          "children": [
+           {
+            "kind": "row",
+            "align": "center",
+            "gap": 0.6,
+            "grow": 1,
+            "label": "Shuffle everything",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "list": "songs",
+              "shuffle": true
+             }
+            },
+            "children": [
+             {
+              "kind": "stack",
+              "w": 6.8,
+              "h": 9,
+              "children": [
+               {
+                "kind": "icon",
+                "name": "shuffle",
+                "size": 6.4,
+                "color": "ink"
+               }
+              ]
+             },
+             {
+              "kind": "column",
+              "align": "stretch",
+              "justify": "center",
+              "gap": 0.2,
+              "grow": 1,
+              "children": [
+               {
+                "kind": "text",
+                "value": "Shuffle all",
+                "role": "title",
+                "lines": 2,
+                "scale": 0.66
+               },
+               {
+                "kind": "text",
+                "value": "{library.tracks|number} songs",
+                "role": "label",
+                "lines": 2,
+                "color": "inkMuted",
+                "scale": 0.94
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "from": [
+    32,
+    9
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Radio",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "mixes"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "if": "library.tracks",
+      "gap": 0.3,
+      "pad": 1.2,
+      "align": "stretch",
+      "children": [
+       {
+        "kind": "text",
+        "value": "{playing.title}",
+        "role": "body",
+        "lines": 1,
+        "if": "playing.track",
+        "enter": "fade"
+       },
+       {
+        "kind": "text",
+        "value": "Choose a song",
+        "role": "body",
+        "lines": 1,
+        "if": "!playing.track",
+        "label": "Choose a song",
+        "press": {
+         "name": "app.open",
+         "args": {
+          "page": "tracks"
+         }
+        }
+       },
+       {
+        "kind": "column",
+        "align": "stretch",
+        "h": 1.95,
+        "children": [
+         {
+          "kind": "row",
+          "align": "end",
+          "justify": "between",
+          "grow": 1,
+          "children": [
+           {
+            "kind": "space",
+            "if": "playing.track",
+            "w": 0.35,
+            "h": 1.85,
+            "fill": "accent",
+            "round": 0.15,
+            "pulse": 0.3
+           },
+           {
+            "kind": "each",
+            "in": "{queue.next}",
+            "max": 8,
+            "show": {
+             "kind": "space",
+             "w": 0.18,
+             "h": 0.9,
+             "fill": "inkMuted",
+             "round": 0.09
+            }
+           }
+          ]
+         },
+         {
+          "kind": "space",
+          "h": 0.08,
+          "fill": "border"
+         }
+        ]
+       },
+       {
+        "kind": "row",
+        "gap": 0.55,
+        "grow": 1,
+        "align": "stretch",
+        "children": [
+         {
+          "kind": "row",
+          "grow": 1,
+          "align": "stretch",
+          "if": "config.left == 'From this song'",
+          "children": [
+           {
+            "kind": "row",
+            "align": "center",
+            "justify": "center",
+            "gap": 0,
+            "round": 0.7,
+            "fill": "hover",
+            "grow": 1,
+            "if": "playing.track",
+            "label": "From this song",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "songRadio:{playing.track}"
+             }
+            },
+            "children": [
+             {
+              "kind": "icon",
+              "name": "soundwave",
+              "size": 1.8,
+              "if": "size.w >= 37",
+              "dx": 1.1
+             },
+             {
+              "kind": "text",
+              "value": "From this song",
+              "role": "label",
+              "lines": 1,
+              "grow": 1,
+              "align": "center"
+             }
+            ]
+           },
+           {
+            "kind": "row",
+            "align": "center",
+            "justify": "center",
+            "gap": 0,
+            "round": 0.7,
+            "fill": "hover",
+            "grow": 1,
+            "if": "!playing.track",
+            "opacity": 0.45,
+            "children": [
+             {
+              "kind": "icon",
+              "name": "soundwave",
+              "size": 1.8,
+              "if": "size.w >= 37",
+              "dx": 1.1
+             },
+             {
+              "kind": "text",
+              "value": "From this song",
+              "role": "label",
+              "lines": 1,
+              "grow": 1,
+              "align": "center"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "kind": "row",
+          "align": "center",
+          "justify": "center",
+          "gap": 0,
+          "round": 0.7,
+          "fill": "hover",
+          "grow": 1,
+          "label": "Shuffle everything",
+          "press": {
+           "name": "queue.play",
+           "args": {
+            "list": "songs",
+            "shuffle": true
+           }
+          },
+          "if": "config.left == 'Shuffle everything'",
+          "children": [
+           {
+            "kind": "icon",
+            "name": "shuffle",
+            "size": 1.8,
+            "if": "size.w >= 37",
+            "dx": 1.1
+           },
+           {
+            "kind": "text",
+            "value": "Shuffle all",
+            "role": "label",
+            "lines": 1,
+            "grow": 1,
+            "align": "center"
+           }
+          ]
+         },
+         {
+          "kind": "row",
+          "grow": 1,
+          "align": "stretch",
+          "if": "config.right == 'From this song'",
+          "children": [
+           {
+            "kind": "row",
+            "align": "center",
+            "justify": "center",
+            "gap": 0,
+            "round": 0.7,
+            "fill": "hover",
+            "grow": 1,
+            "if": "playing.track",
+            "label": "From this song",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "songRadio:{playing.track}"
+             }
+            },
+            "children": [
+             {
+              "kind": "icon",
+              "name": "soundwave",
+              "size": 1.8,
+              "if": "size.w >= 37",
+              "dx": 1.1
+             },
+             {
+              "kind": "text",
+              "value": "From this song",
+              "role": "label",
+              "lines": 1,
+              "grow": 1,
+              "align": "center"
+             }
+            ]
+           },
+           {
+            "kind": "row",
+            "align": "center",
+            "justify": "center",
+            "gap": 0,
+            "round": 0.7,
+            "fill": "hover",
+            "grow": 1,
+            "if": "!playing.track",
+            "opacity": 0.45,
+            "children": [
+             {
+              "kind": "icon",
+              "name": "soundwave",
+              "size": 1.8,
+              "if": "size.w >= 37",
+              "dx": 1.1
+             },
+             {
+              "kind": "text",
+              "value": "From this song",
+              "role": "label",
+              "lines": 1,
+              "grow": 1,
+              "align": "center"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "kind": "row",
+          "align": "center",
+          "justify": "center",
+          "gap": 0,
+          "round": 0.7,
+          "fill": "hover",
+          "grow": 1,
+          "label": "Shuffle everything",
+          "press": {
+           "name": "queue.play",
+           "args": {
+            "list": "songs",
+            "shuffle": true
+           }
+          },
+          "if": "config.right == 'Shuffle everything'",
+          "children": [
+           {
+            "kind": "icon",
+            "name": "shuffle",
+            "size": 1.8,
+            "if": "size.w >= 37",
+            "dx": 1.1
+           },
+           {
+            "kind": "text",
+            "value": "Shuffle all",
+            "role": "label",
+            "lines": 1,
+            "grow": 1,
+            "align": "center"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "text",
+      "value": "Add music",
+      "role": "body",
+      "lines": 1,
+      "if": "!library.tracks",
+      "align": "center",
+      "label": "Add music",
+      "press": {
+       "name": "app.open",
+       "args": {
+        "page": "sources"
+       }
+      },
+      "pad": 1.2
+     }
+    ]
+   }
+  },
+  {
+   "view": {
+    "kind": "stack",
+    "label": "Radio",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "mixes"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "if": "library.tracks",
+      "gap": 0.4,
+      "pad": 0.3,
+      "align": "stretch",
+      "children": [
+       {
+        "kind": "row",
+        "gap": 0.55,
+        "grow": 1,
+        "align": "stretch",
+        "children": [
+         {
+          "kind": "row",
+          "grow": 1,
+          "align": "stretch",
+          "if": "config.left == 'From this song'",
+          "children": [
+           {
+            "kind": "column",
+            "align": "center",
+            "justify": "center",
+            "gap": 0.4,
+            "round": 0.7,
+            "fill": "hover",
+            "grow": 1,
+            "if": "playing.track",
+            "label": "From this song",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "songRadio:{playing.track}"
+             }
+            },
+            "children": [
+             {
+              "kind": "icon",
+              "name": "soundwave",
+              "size": 2
+             },
+             {
+              "kind": "text",
+              "value": "Radio",
+              "role": "label",
+              "lines": 1
+             }
+            ]
+           },
+           {
+            "kind": "column",
+            "align": "center",
+            "justify": "center",
+            "gap": 0.4,
+            "round": 0.7,
+            "fill": "hover",
+            "grow": 1,
+            "if": "!playing.track",
+            "opacity": 0.45,
+            "children": [
+             {
+              "kind": "icon",
+              "name": "soundwave",
+              "size": 2
+             },
+             {
+              "kind": "text",
+              "value": "Radio",
+              "role": "label",
+              "lines": 1
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "align": "center",
+          "justify": "center",
+          "gap": 0.4,
+          "round": 0.7,
+          "fill": "hover",
+          "grow": 1,
+          "label": "Shuffle everything",
+          "press": {
+           "name": "queue.play",
+           "args": {
+            "list": "songs",
+            "shuffle": true
+           }
+          },
+          "if": "config.left == 'Shuffle everything'",
+          "children": [
+           {
+            "kind": "icon",
+            "name": "shuffle",
+            "size": 2
+           },
+           {
+            "kind": "text",
+            "value": "Shuffle",
+            "role": "label",
+            "lines": 1
+           }
+          ]
+         },
+         {
+          "kind": "row",
+          "grow": 1,
+          "align": "stretch",
+          "if": "config.right == 'From this song'",
+          "children": [
+           {
+            "kind": "column",
+            "align": "center",
+            "justify": "center",
+            "gap": 0.4,
+            "round": 0.7,
+            "fill": "hover",
+            "grow": 1,
+            "if": "playing.track",
+            "label": "From this song",
+            "press": {
+             "name": "queue.play",
+             "args": {
+              "mix": "songRadio:{playing.track}"
+             }
+            },
+            "children": [
+             {
+              "kind": "icon",
+              "name": "soundwave",
+              "size": 2
+             },
+             {
+              "kind": "text",
+              "value": "Radio",
+              "role": "label",
+              "lines": 1
+             }
+            ]
+           },
+           {
+            "kind": "column",
+            "align": "center",
+            "justify": "center",
+            "gap": 0.4,
+            "round": 0.7,
+            "fill": "hover",
+            "grow": 1,
+            "if": "!playing.track",
+            "opacity": 0.45,
+            "children": [
+             {
+              "kind": "icon",
+              "name": "soundwave",
+              "size": 2
+             },
+             {
+              "kind": "text",
+              "value": "Radio",
+              "role": "label",
+              "lines": 1
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "kind": "column",
+          "align": "center",
+          "justify": "center",
+          "gap": 0.4,
+          "round": 0.7,
+          "fill": "hover",
+          "grow": 1,
+          "label": "Shuffle everything",
+          "press": {
+           "name": "queue.play",
+           "args": {
+            "list": "songs",
+            "shuffle": true
+           }
+          },
+          "if": "config.right == 'Shuffle everything'",
+          "children": [
+           {
+            "kind": "icon",
+            "name": "shuffle",
+            "size": 2
+           },
+           {
+            "kind": "text",
+            "value": "Shuffle",
+            "role": "label",
+            "lines": 1
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "text",
+      "value": "Add music",
+      "role": "body",
+      "lines": 1,
+      "if": "!library.tracks",
+      "align": "center",
+      "label": "Add music",
+      "press": {
+       "name": "app.open",
+       "args": {
+        "page": "sources"
+       }
+      },
+      "pad": 1.2
+     }
+    ]
+   }
+  }
+ ]
 }

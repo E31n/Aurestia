@@ -97,7 +97,7 @@ Load order: cache → network → previously cached copy → built-in fallback. 
 
 A `path` is a file on desktop and Android. In the browser it is a key; `Query::Blob` returns the bytes. `au_ui_kit::picture(path)` hides the difference.
 
-- Limits: `http`/`https` only, 5 redirects, 15 s, 32 MiB, 8192 × 8192. Decide the type from magic bytes, never from the header. Accept PNG, APNG, JPEG, WebP, GIF. Reject SVG and HTML.
+- Limits: `http`/`https` only, 5 redirects, 45 s, 32 MiB, 8192 × 8192. Decide the type from magic bytes, never from the header. Accept PNG, APNG, JPEG, WebP, GIF. Reject SVG and HTML.
 - Store a copy scaled to at most twice the display size. Moving pictures stay as they came: at most 2 048 px, 600 frames and 32 MiB.
 - Short sounds (`SoundRef`) are fetched, kept and evicted the same way: WAV, Ogg, Opus or MP3 by their magic bytes, at most 10 s and 2 MiB.
 - Cache for good. Revalidate with the ETag after 30 days, in the background. Evict least recently used above 256 MiB; art used by a saved preset is never evicted.
@@ -136,7 +136,7 @@ pub enum Paint { Solid(String), Linear { angle: f32, stops: Vec<Stop> } }    pub
 pub struct Stroke { pub color: String, pub width: f32 }                             pub struct Texture { pub file: String, pub opacity: f32, pub tile: bool }
 pub struct SkinFonts { pub display: FontRef, pub body: FontRef, pub numeral: FontRef, pub caps: bool /* labels in capitals */, pub tracking: f32 }
 pub struct FontRef { pub file: Option<String> /* None = UI face */, pub family: String, pub weight: u16 }
-pub struct IconStyle { pub folder: Option<String> /* SVGs with the names of the app's icons; None = those */, pub stroke: f32 /* only for icons of the skin that are lines */, pub watermark: f32 /* opacity */ }
+pub struct IconStyle { pub folder: Option<String> /* SVGs with the names of the app's icons; None = those */, pub stroke: f32 /* only for icons of the skin that are lines */, pub watermark: f32 /* opacity; above 0 a widget without a place for its sign gets it beside its content */ }
 pub struct AccentBar { pub edge: Edge, pub thickness: f32, pub overhang: f32 }      pub enum Edge { None, Top, Right, Bottom, Left }
 pub struct BadgeStyle { pub fill: Paint, pub ink: String, pub corner: Corner }      pub struct GaugeStyle { pub fill: String, pub track: String, pub width: f32, pub round: bool }
 pub struct SkinMotion { pub entrance: Entrance, pub press: Press, pub beat: f32 }   pub enum Entrance { Slide, Fade, None }   pub enum Press { Sink, Flash, Invert }

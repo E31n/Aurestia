@@ -1,0 +1,402 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.5,
+        "align": "stretch",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "center",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "On repeat"
+                },
+                "role": "title",
+                "color": "ink",
+                "align": "start",
+                "lines": 1,
+                "scale": 0.82,
+                "grow": 1.0
+              },
+              {
+                "kind": "stack",
+                "children": [
+                  {
+                    "kind": "emblem",
+                    "size": 3.0
+                  }
+                ],
+                "w": 3.0,
+                "h": 3.0
+              }
+            ],
+            "h": 2.8
+          },
+          {
+            "kind": "scroll",
+            "children": [
+              {
+                "kind": "column",
+                "gap": 0.0,
+                "align": "stretch",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "row",
+                    "gap": 0.7,
+                    "align": "center",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "1"
+                        },
+                        "role": "numeral",
+                        "color": "accent",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 0.5,
+                        "w": 2.4
+                      },
+                      {
+                        "kind": "cover",
+                        "of": 1,
+                        "size": 2.8,
+                        "round": 0.35
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "Copper rain"
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0,
+                        "grow": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "31 plays"
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "press": "{\"args\":{\"track\":1},\"name\":\"queue.play\"}",
+                    "h": 3.4,
+                    "lift": 0.4,
+                    "label": "Play Copper rain"
+                  },
+                  {
+                    "kind": "row",
+                    "gap": 0.7,
+                    "align": "center",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "2"
+                        },
+                        "role": "numeral",
+                        "color": "accent",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 0.5,
+                        "w": 2.4
+                      },
+                      {
+                        "kind": "cover",
+                        "of": 2,
+                        "size": 2.8,
+                        "round": 0.35
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "Gull atlas"
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0,
+                        "grow": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "24 plays"
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "press": "{\"args\":{\"track\":2},\"name\":\"queue.play\"}",
+                    "h": 3.4,
+                    "lift": 0.4,
+                    "label": "Play Gull atlas"
+                  },
+                  {
+                    "kind": "row",
+                    "gap": 0.7,
+                    "align": "center",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "3"
+                        },
+                        "role": "numeral",
+                        "color": "accent",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 0.5,
+                        "w": 2.4
+                      },
+                      {
+                        "kind": "cover",
+                        "of": 3,
+                        "size": 2.8,
+                        "round": 0.35
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "Tin orchard"
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0,
+                        "grow": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "17 plays"
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "press": "{\"args\":{\"track\":3},\"name\":\"queue.play\"}",
+                    "h": 3.4,
+                    "lift": 0.4,
+                    "label": "Play Tin orchard"
+                  },
+                  {
+                    "kind": "row",
+                    "gap": 0.7,
+                    "align": "center",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "4"
+                        },
+                        "role": "numeral",
+                        "color": "accent",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 0.5,
+                        "w": 2.4
+                      },
+                      {
+                        "kind": "cover",
+                        "of": 4,
+                        "size": 2.8,
+                        "round": 0.35
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "Glass courier"
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0,
+                        "grow": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "9 plays"
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "press": "{\"args\":{\"track\":4},\"name\":\"queue.play\"}",
+                    "h": 3.4,
+                    "lift": 0.4,
+                    "label": "Play Glass courier"
+                  },
+                  {
+                    "kind": "row",
+                    "gap": 0.7,
+                    "align": "center",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "5"
+                        },
+                        "role": "numeral",
+                        "color": "accent",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 0.5,
+                        "w": 2.4
+                      },
+                      {
+                        "kind": "cover",
+                        "of": 5,
+                        "size": 2.8,
+                        "round": 0.35
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "Orbit in wool"
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0,
+                        "grow": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "4 plays"
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "press": "{\"args\":{\"track\":5},\"name\":\"queue.play\"}",
+                    "h": 3.4,
+                    "lift": 0.4,
+                    "label": "Play Orbit in wool"
+                  },
+                  {
+                    "kind": "row",
+                    "gap": 0.7,
+                    "align": "center",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "6"
+                        },
+                        "role": "numeral",
+                        "color": "accent",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 0.5,
+                        "w": 2.4
+                      },
+                      {
+                        "kind": "cover",
+                        "of": 6,
+                        "size": 2.8,
+                        "round": 0.35
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "Blush engine"
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0,
+                        "grow": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "1 play"
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "press": "{\"args\":{\"track\":6},\"name\":\"queue.play\"}",
+                    "h": 3.4,
+                    "lift": 0.4,
+                    "label": "Play Blush engine"
+                  }
+                ]
+              }
+            ],
+            "grow": 1.0
+          }
+        ],
+        "pad": 1.2
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"stats\"},\"name\":\"app.open\"}",
+    "label": "On repeat"
+  },
+  "revision": 1
+}

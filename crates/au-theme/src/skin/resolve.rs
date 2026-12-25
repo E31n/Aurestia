@@ -40,7 +40,10 @@ pub struct DrawnTile {
     pub picture: Option<ArtRef>,
     pub ink: Rgba,
     pub ink_muted: Rgba,
+    /// The accent, or the ink where the accent would vanish in the fill.
     pub accent: Rgba,
+    /// What can be read on `accent`.
+    pub accent_ink: Rgba,
     pub border: Option<DrawnStroke>,
     pub corner: Corner,
     pub corner_size: f32,
@@ -111,10 +114,25 @@ fn draw(look: &TileLook, t: &ThemeTokens, font: &FontRef) -> DrawnTile {
     let fill = paint(&look.fill, t, "fill", &mut warnings);
     let ink = checked(&look.ink, t, "ink", &mut warnings);
     let muted = checked(&look.ink_muted, t, "inkMuted", &mut warnings);
+    // On the scene itself the skin alone knows what can be read.
+    let words = |ink| {
+        if fill.is_clear() {
+            ink
+        } else {
+            fill.text(ink, t.background)
+        }
+    };
+    let (ink, ink_muted) = (words(ink), words(muted));
+    let (accent, accent_ink) = if fill.shows(t.accent, t.background) {
+        (t.accent, t.accent_ink)
+    } else {
+        (ink, fill.solid(t.background))
+    };
     DrawnTile {
-        ink: fill.text(ink, t.background),
-        ink_muted: fill.text(muted, t.background),
-        accent: t.accent,
+        ink,
+        ink_muted,
+        accent,
+        accent_ink,
         fill,
         picture: None,
         border: look.border.as_ref().map(|stroke| DrawnStroke {
@@ -191,6 +209,21 @@ impl ResolvedSkin {
             .unwrap_or_default()
     }
 
+    /// The sign of a widget in the colours of the tile it stands on.
+    pub fn sign(&self, widget: &str, own: Option<&Emblem>, on: &DrawnTile) -> Vec<DrawnLayer> {
+        let mut drawn = self.emblem(widget, own);
+        for item in &mut drawn {
+            item.color = match item.layer.color.as_str() {
+                "ink" => on.ink,
+                "inkMuted" => on.ink_muted,
+                "accent" => on.accent,
+                "accentInk" => on.accent_ink,
+                _ => item.color,
+            };
+        }
+        drawn
+    }
+
     /// Explicit tile colours belong to the user. Preserve them even when contrast is low.
     pub fn tile(&self, style: &TileStyle) -> DrawnTile {
         let mut tile = self
@@ -202,6 +235,7 @@ impl ResolvedSkin {
         let mut t = self.tokens;
         if let Some(name) = &style.accent {
             tile.accent = checked(name, &t, "style.accent", &mut tile.warnings);
+            tile.accent_ink = t.accent_ink;
             t.accent = tile.accent;
         }
         if let Some(fill) = &style.fill {

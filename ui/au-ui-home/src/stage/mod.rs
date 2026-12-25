@@ -289,7 +289,11 @@ impl Stage {
                 skin: skin.clone(),
                 folder: source.id.strip_prefix("aurestia.").map(str::to_owned),
                 picture: home.pictures.get(&tile.id).cloned(),
-                emblem: skin.emblem(&tile.widget, info.and_then(|i| i.emblem.as_ref())),
+                emblem: skin.sign(
+                    &tile.widget,
+                    info.and_then(|i| i.emblem.as_ref()),
+                    &skin.tile(&tile.style),
+                ),
                 broken: info.is_some_and(|i| !matches!(&i.state, WidgetState::Ready)),
                 name: info.map_or_else(|| tile.widget.clone(), |i| i.name.clone()),
                 tempo,

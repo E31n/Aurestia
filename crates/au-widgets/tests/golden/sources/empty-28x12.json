@@ -3,26 +3,88 @@
     "kind": "stack",
     "children": [
       {
-        "kind": "text",
-        "value": {
-          "kind": "fixed",
-          "value": "Add source"
-        },
-        "role": "body",
-        "color": "ink",
-        "align": "center",
-        "lines": 1,
-        "scale": 1.0,
-        "press": "{\"args\":{\"page\":\"sources\"},\"name\":\"app.open\"}",
-        "pad": 1.2,
-        "label": "Add source"
-      },
-      {
-        "kind": "column",
-        "gap": 0.0,
-        "align": "stretch",
-        "justify": "start",
-        "children": []
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "stack",
+            "children": [
+              {
+                "kind": "row",
+                "gap": 0.6,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "stack",
+                    "children": [
+                      {
+                        "kind": "emblem",
+                        "size": 10.5
+                      }
+                    ],
+                    "w": 10.5,
+                    "h": 10.5
+                  },
+                  {
+                    "kind": "stack",
+                    "children": [
+                      {
+                        "kind": "column",
+                        "gap": 0.25,
+                        "align": "stretch",
+                        "justify": "center",
+                        "children": [
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "Sources"
+                            },
+                            "role": "title",
+                            "color": "ink",
+                            "align": "end",
+                            "lines": 1,
+                            "scale": 0.86
+                          },
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "Add one"
+                            },
+                            "role": "body",
+                            "color": "ink",
+                            "align": "end",
+                            "lines": 2,
+                            "scale": 1.0
+                          },
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "a folder or a server"
+                            },
+                            "role": "label",
+                            "color": "inkMuted",
+                            "align": "end",
+                            "lines": 1,
+                            "scale": 1.0
+                          }
+                        ],
+                        "grow": 1.0
+                      }
+                    ],
+                    "grow": 1.0,
+                    "h": 12.0
+                  }
+                ],
+                "pad": 1.0
+              }
+            ],
+            "press": "{\"args\":{\"page\":\"sources\"},\"name\":\"app.open\"}",
+            "label": "Sources"
+          }
+        ]
       }
     ],
     "press": "{\"args\":{\"page\":\"sources\"},\"name\":\"app.open\"}",

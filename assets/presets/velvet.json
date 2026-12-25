@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "aurestia.velvet",
+  "name": "Velvet",
+  "scene": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-image-assets@9036787cf6b7b182ac5d2b9e166b8b63f53620e1/content-art/integrated-strategies/cg/24_rl02.webp", "fallback": "dawn-relay"}, "fit": "cover", "focal": [0.5, 0.5], "dim": 0, "parallax": 0.02, "effects": [{"effect": "embers", "amount": 0.5}]},
+  "hero": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/Lappland%20the%20Decadenza%20-%20Base.webp", "fallback": "muse-01"}, "anchor": [0.325, 1.12], "height": 1.16, "parallax": 0.05, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
+  "skin": {"id": "aurestia.velvet", "accent": "#C22A40"},
+  "motion": {"pointer": 1, "gyro": 1, "beat": 0.3},
+  "layouts": {
+    "landscape": { "tiles": [
+      {"id": "actions", "widget": "hud-actions", "rect": [5, 3, 22, 5], "style": {"variant": "chip"}},
+      {"id": "status", "widget": "hud-status", "rect": [129, 3, 26, 5], "style": {"variant": "chip"}},
+      {"id": "clock", "widget": "clock", "rect": [5, 11.3, 27, 12.5], "style": {"variant": "chip", "pad": 1.2}},
+      {"id": "np", "widget": "now-playing", "rect": [89.5, 11.3, 65.5, 23], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+      {"id": "queues", "widget": "queues", "rect": [85.5, 35.9, 29, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
+      {"id": "library", "widget": "library", "rect": [116.1, 35.9, 35.4, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "tracks"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [93, 53.1, 25, 15.6], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "radio", "widget": "radio", "rect": [119.6, 53.1, 35.4, 15.6], "style": {"variant": "accent"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "playlists", "widget": "playlists", "rect": [88.5, 70.3, 23, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "playlists"}}}},
+      {"id": "sources", "widget": "sources", "rect": [113.1, 70.3, 23, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "sources"}}}},
+      {"id": "downloads", "widget": "downloads", "rect": [137.7, 70.3, 14.3, 15.6], "style": {"variant": "quiet"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}},
+      {"id": "top", "widget": "top", "rect": [5, 64.9, 30.5, 21], "style": {"variant": "tile"}},
+      {"id": "favourites", "widget": "favourites", "rect": [37.1, 66.9, 18, 8.7], "style": {"variant": "quiet"}},
+      {"id": "bookmarks", "widget": "bookmarks", "rect": [39.9, 77.2, 18, 8.7], "style": {"variant": "quiet"}}
+    ] },
+    "portrait": { "tiles": [
+      {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 40, 8], "style": {"variant": "chip"}},
+      {"id": "status", "widget": "hud-status", "rect": [47, 3, 40, 8], "style": {"variant": "chip"}},
+      {"id": "clock", "widget": "clock", "rect": [4, 14, 46, 18], "style": {"variant": "bare"}},
+      {"id": "np", "widget": "now-playing", "rect": [3, 76, 84, 28], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+      {"id": "queues", "widget": "queues", "rect": [3, 106, 41, 28], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [46, 106, 41, 28], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "library", "widget": "library", "rect": [3, 136, 56, 19], "style": {"variant": "accent", "pad": 1.4}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}},
+      {"id": "downloads", "widget": "downloads", "rect": [61, 136, 26, 19], "style": {"variant": "quiet"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}
+    ] }
+  }
+}

@@ -242,7 +242,12 @@ impl TileBody {
         let (w, h) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
         let pad = (self.look.pad * self.spec.unit).min(w.min(h) / 2.);
         let (width, height) = ((w - pad * 2.).max(0.), (h - pad * 2.).max(0.));
-        let sign = if self.spec.emblem.is_empty() || self.missing() || blocks::has_emblem(&self.frame.root) {
+        // Beside a widget that has no place for its sign, only where the skin wants one.
+        let sign = if self.spec.emblem.is_empty()
+            || self.spec.skin.icon.watermark <= 0.
+            || self.missing()
+            || blocks::has_emblem(&self.frame.root)
+        {
             0.
         } else {
             height.min(width / 3.)

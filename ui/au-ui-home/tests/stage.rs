@@ -319,9 +319,8 @@ fn reduced_motion_is_still(cx: &mut TestAppContext) {
     let tempo = Tempo::new(true, true, true, 1., 120.);
     assert_eq!(tempo.fps(), None);
     let engine = engine(fixture(pair()));
-    for layer in &engine.slices().home.borrow().skin.emblems["queues"].layers {
-        assert!(tempo.animation(layer, 100.).is_none());
-    }
+    let turning = serde_json::from_value(json!({"path":"M0 0H9V9Z","motion":"spin","by":360})).expect("layer");
+    assert!(tempo.animation(&turning, 100.).is_none());
     let (_, view) = open(cx, engine);
     assert_eq!(paint(view), 0);
 }

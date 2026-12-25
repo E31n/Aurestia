@@ -1,0 +1,43 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.0,
+        "align": "stretch",
+        "justify": "center",
+        "children": [
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Artists"
+            },
+            "role": "body",
+            "color": "ink",
+            "align": "start",
+            "lines": 1,
+            "scale": 1.0
+          },
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Iris Vale"
+            },
+            "role": "label",
+            "color": "inkMuted",
+            "align": "start",
+            "lines": 1,
+            "scale": 1.0
+          }
+        ],
+        "pad": 0.8
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"artists\"},\"name\":\"app.open\"}",
+    "label": "Artists"
+  },
+  "revision": 2
+}

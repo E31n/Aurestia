@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use au_contracts::engine::{CoverData, EngineApi as _, PlayStatus, PlaybackSlice, Query, QueryResult, WidgetsSlice};
-use au_contracts::home::{ArtState, Corner, SkinBase, TileStyle, Variant};
+use au_contracts::home::{ArtState, Corner, TileStyle, Variant};
 use au_contracts::ids::CoverId;
 use au_contracts::theme::{Rgba, ThemeMode};
 use au_contracts::widget::{Block, Node, WidgetFrame};
@@ -98,9 +98,8 @@ pub fn engine(id: &str, variant: Variant, animated: bool) -> Arc<FakeEngine> {
     let mut skin = au_theme::skin::builtin_skins()
         .expect("skins")
         .into_iter()
-        .filter(|skin| skin.base == SkinBase::Dark)
-        .max_by_key(|skin| (skin.id == "aurestia.afterglow", skin.looks.contains_key(&variant)))
-        .expect("dark built-in skin");
+        .find(|skin| skin.id == "aurestia.signal")
+        .expect("Signal skin");
     // BlockCx::new takes the default look. Give the preview the requested variant's inks.
     if let Some(look) = skin.looks.get(&variant).cloned() {
         skin.looks.insert(Variant::Tile, look);

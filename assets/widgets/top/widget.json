@@ -1,0 +1,257 @@
+{
+ "schema": 1,
+ "id": "top",
+ "name": "On repeat",
+ "version": "1.0.0",
+ "author": "Aurestia",
+ "license": "MIT",
+ "size": {
+  "min": [
+   16,
+   9
+  ],
+  "default": [
+   33,
+   19
+  ],
+  "max": [
+   50,
+   32
+  ]
+ },
+ "uses": [
+  "stats",
+  "do:queue",
+  "do:app"
+ ],
+ "emblem": {
+  "layers": [
+   {
+    "path": "M6 96V60H28V96Z",
+    "color": "ink",
+    "opacity": 0.35
+   },
+   {
+    "path": "M38 96V34H60V96Z",
+    "color": "accent",
+    "motion": "kick",
+    "by": 4,
+    "beats": 1
+   },
+   {
+    "path": "M70 96V48H92V96Z",
+    "color": "ink",
+    "opacity": 0.6
+   },
+   {
+    "path": "M49 4L53 14 64 15 55.500 22 58 32 49 26 40 32 42.500 22 34 15 45 14Z",
+    "color": "ink"
+   }
+  ]
+ },
+ "views": [
+  {
+   "from": [
+    24,
+    14
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "On repeat",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "stats"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "align": "stretch",
+      "gap": 0.5,
+      "pad": 1.2,
+      "if": "stats.topTracks",
+      "children": [
+       {
+        "kind": "row",
+        "align": "center",
+        "h": 2.8,
+        "children": [
+         {
+          "kind": "text",
+          "value": "On repeat",
+          "role": "title",
+          "lines": 1,
+          "grow": 1,
+          "scale": 0.82
+         },
+         {
+          "kind": "stack",
+          "w": 3,
+          "h": 3,
+          "children": [
+           {
+            "kind": "emblem",
+            "size": 3
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "scroll",
+        "grow": 1,
+        "children": [
+         {
+          "kind": "column",
+          "align": "stretch",
+          "children": [
+           {
+            "kind": "each",
+            "in": "{stats.topTracks}",
+            "show": {
+             "kind": "row",
+             "align": "center",
+             "gap": 0.7,
+             "h": 3.4,
+             "label": "Play {item.title}",
+             "press": {
+              "name": "queue.play",
+              "args": {
+               "track": "{item.id}"
+              }
+             },
+             "lift": 0.4,
+             "children": [
+              {
+               "kind": "text",
+               "value": "{index|scale:0,9,1,10|round}",
+               "role": "numeral",
+               "lines": 1,
+               "color": "accent",
+               "w": 2.4,
+               "scale": 0.5
+              },
+              {
+               "kind": "cover",
+               "of": "{item.cover}",
+               "size": 2.8,
+               "round": 0.35
+              },
+              {
+               "kind": "text",
+               "value": "{item.title}",
+               "role": "body",
+               "lines": 1,
+               "grow": 1
+              },
+              {
+               "kind": "text",
+               "value": "{item.count} {item.count|plural:play,plays}",
+               "role": "label",
+               "lines": 1,
+               "color": "inkMuted"
+              }
+             ]
+            },
+            "max": 6
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "row",
+      "align": "center",
+      "gap": 1,
+      "pad": 1.2,
+      "if": "!stats.topTracks",
+      "children": [
+       {
+        "kind": "stack",
+        "w": 8,
+        "h": 8,
+        "children": [
+         {
+          "kind": "emblem",
+          "size": 8
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "grow": 1,
+        "align": "stretch",
+        "justify": "center",
+        "gap": 0.25,
+        "children": [
+         {
+          "kind": "text",
+          "value": "On repeat",
+          "role": "title",
+          "lines": 1,
+          "align": "end",
+          "scale": 0.86
+         },
+         {
+          "kind": "text",
+          "value": "Nothing yet",
+          "role": "body",
+          "lines": 2,
+          "align": "end",
+          "scale": 1.0
+         },
+         {
+          "kind": "text",
+          "value": "your most played songs",
+          "role": "label",
+          "lines": 1,
+          "align": "end",
+          "color": "inkMuted"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "view": {
+    "kind": "stack",
+    "label": "On repeat",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "stats"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "align": "stretch",
+      "justify": "center",
+      "pad": 0.8,
+      "children": [
+       {
+        "kind": "text",
+        "value": "On repeat",
+        "role": "body",
+        "lines": 1
+       },
+       {
+        "kind": "text",
+        "value": "{stats.topTracks.0.title|or:Nothing yet}",
+        "role": "label",
+        "lines": 1,
+        "color": "inkMuted"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

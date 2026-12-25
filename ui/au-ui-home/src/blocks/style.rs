@@ -48,7 +48,7 @@ impl Appearance {
                 "scrim" => t.scrim,
                 "border" => t.border,
                 "borderStrong" => t.border_strong,
-                "accentInk" => t.accent_ink,
+                "accentInk" => colour(self.look.accent_ink),
                 "accentSoft" => t.accent_soft,
                 "accentSoftInk" => t.accent_soft_ink,
                 "positive" => t.positive,

@@ -1,7 +1,7 @@
 use gpui_kit::component::slider::Slider as Inner;
 use gpui_kit::{
-    App, AppContext, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window,
-    div, relative,
+    App, AppContext, Entity, Hsla, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
+    Window, div, relative,
 };
 
 /// `Change` comes with every movement, `Release` once at the end. A key does both at once.
@@ -21,6 +21,7 @@ pub struct Slider {
     label: SharedString,
     buffered: Vec<(f32, f32)>,
     disabled: bool,
+    ink: Option<Hsla>,
 }
 
 /// `label` says what it changes, for a screen reader.
@@ -30,6 +31,7 @@ pub fn slider(state: &Entity<SliderState>, label: impl Into<SharedString>) -> Sl
         label: label.into(),
         buffered: Vec::new(),
         disabled: false,
+        ink: None,
     }
 }
 
@@ -37,6 +39,12 @@ impl Slider {
     /// Parts of the whole, from 0 to 1, that are loaded already. They are drawn under the bar.
     pub fn buffered(mut self, parts: impl IntoIterator<Item = (f32, f32)>) -> Self {
         self.buffered = parts.into_iter().collect();
+        self
+    }
+
+    /// Another colour than the accent of the app, for a tile with a look of its own.
+    pub fn ink(mut self, ink: Hsla) -> Self {
+        self.ink = Some(ink);
         self
     }
 
@@ -77,10 +85,14 @@ impl RenderOnce for Slider {
             .w_full()
             .opacity(if self.disabled { 0.45 } else { 1.0 })
             .child(under)
-            .child(
-                Inner::new(&self.state)
+            .child({
+                let bar = Inner::new(&self.state)
                     .accessibility_label(self.label)
-                    .disabled(self.disabled),
-            )
+                    .disabled(self.disabled);
+                match self.ink {
+                    Some(ink) => bar.bg(ink).text_color(ink),
+                    None => bar,
+                }
+            })
     }
 }

@@ -43,7 +43,7 @@ impl Part {
             ButtonLook::Filled => control
                 .primary()
                 .bg(colour(skin.look.accent))
-                .text_color(skin.tokens.accent_ink),
+                .text_color(colour(skin.look.accent_ink)),
             ButtonLook::Soft => control
                 .ghost()
                 .bg(skin.tokens.accent_soft)

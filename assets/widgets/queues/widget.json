@@ -1,196 +1,1021 @@
 {
-  "schema": 1,
-  "id": "queues",
-  "name": "Queues",
-  "version": "1.0.0",
-  "author": "Aurestia",
-  "license": "MIT",
-  "size": {"min":[16,10],"default":[36,30],"max":[44,44]},
-  "uses": ["queue","library","do:queue","do:app"],
-  "emblem": {
-    "layers": [
-      {"path":"M15 13H85V40L77 50 85 60V87H15V60L23 50 15 40Z","line":4,"color":"ink"},
-      {"path":"M26 49H74","line":3,"color":"inkMuted","dash":[5,4]},
-      {"path":"M31 29H68M31 67H53","line":6,"color":"accent","motion":"slideX","by":5,"beats":8}
-    ]
-  },
-  "data": { "added": {"from":"tracks","sort":"added","limit":8} },
-  "views": [
-    {
-      "from": [30,24],
-      "view": {"kind":"stack","label":"Queues","press":{"name":"app.open","args":{"page":"queue"}},
-        "children": [
-          {"kind":"column","if":"queue.left","align":"stretch","pad":1.2,
-            "children": [
-              {"kind":"row","align":"center","h":3.35,
-                "children": [
-                  {"kind":"text","value":"{queue.left} next","role":"title","lines":1,"grow":1},
-                  {"kind":"text","value":"{queue.leftTime|time}","role":"label","lines":1,"if":"queue.leftTime","align":"end","color":"accent"}
-                ]
-              },
-              {"kind":"row","h":0.65,"align":"center","gap":0.65,
-                "children": [
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1}
-                ]
-              },
-              {"kind":"scroll","h":"{size.h|scale:13.7,47.3,1,8|round|scale:1,8,4.8,38.4}","if":"!queue.all.1",
-                "children": [
-                  {"kind":"each","in":"{queue.next}","max":40,
-                    "show": {"kind":"row","align":"center","gap":0.8,"h":4.8,"pad":0.3,"label":"Play {item.title}","press":{"name":"queue.jump","args":{"item":"{item.id}"}},
-                      "children": [
-                        {"kind":"cover","of":"{item.cover}","size":4,"round":0.35,"lift":0.7},
-                        {"kind":"column","align":"stretch","grow":1,
-                          "children": [
-                            {"kind":"text","value":"{item.title}","role":"body","lines":1},
-                            {"kind":"text","value":"{item.artist}","role":"label","lines":1,"color":"inkMuted","if":"item.artist"}
-                          ]
-                        },
-                        {"kind":"text","value":"{item.duration|time}","role":"label","lines":1,"color":"inkMuted","if":"item.duration"}
-                      ]
-                    }
-                  }
-                ]
-              },
-              {"kind":"scroll","h":"{size.h|scale:17.2,50.8,1,8|round|scale:1,8,4.8,38.4}","if":"queue.all.1",
-                "children": [
-                  {"kind":"each","in":"{queue.next}","max":40,
-                    "show": {"kind":"row","align":"center","gap":0.8,"h":4.8,"pad":0.3,"label":"Play {item.title}","press":{"name":"queue.jump","args":{"item":"{item.id}"}},
-                      "children": [
-                        {"kind":"cover","of":"{item.cover}","size":4,"round":0.35,"lift":0.7},
-                        {"kind":"column","align":"stretch","grow":1,
-                          "children": [
-                            {"kind":"text","value":"{item.title}","role":"body","lines":1},
-                            {"kind":"text","value":"{item.artist}","role":"label","lines":1,"color":"inkMuted","if":"item.artist"}
-                          ]
-                        },
-                        {"kind":"text","value":"{item.duration|time}","role":"label","lines":1,"color":"inkMuted","if":"item.duration"}
-                      ]
-                    }
-                  }
-                ]
-              },
-              {"kind":"space","grow":1},
-              {"kind":"row","if":"queue.all.1","pad":0,"h":3.5,"gap":0.6,"align":"center",
-                "children": [
-                  {"kind":"each","in":"{queue.all}","max":5,
-                    "show": {"kind":"stack",
-                      "children": [
-                        {"kind":"text","value":"{item.name}","role":"label","lines":1,"if":"item.name == queue.name","round":0.6,"pad":0.55,"fill":"accent","color":"accentInk","press":{"name":"queue.switch","args":{"to":"{item.id}"}},"label":"Switch to {item.name}"},
-                        {"kind":"text","value":"{item.name}","role":"label","lines":1,"if":"item.name != queue.name","round":0.6,"pad":0.55,"fill":"hover","color":"ink","press":{"name":"queue.switch","args":{"to":"{item.id}"}},"label":"Switch to {item.name}"}
-                      ]
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {"kind":"stack","if":"!queue.left","children":[
-            {"kind":"text","value":"Add music","role":"body","lines":1,"if":"!library.tracks","align":"center","label":"Add music","press":{"name":"app.open","args":{"page":"sources"}},"pad":1.2},
-            {"kind":"column","if":"library.tracks","align":"stretch","pad":1.4,"gap":0.65,"children":[
-              {"kind":"text","value":"Recently added","role":"title","lines":1,"h":3.35},
-              {"kind":"scroll","h":"{size.h|scale:13.7,47.3,1,8|round|scale:1,8,4.8,38.4}","children":[{"kind":"each","in":"{added}","max":8,"show":{"kind":"row","align":"center","gap":0.8,"h":4.8,"pad":0.3,"label":"Play {item.title}","press":{"name":"queue.play","args":{"list":"added","start":"{index}"}},"children":[{"kind":"cover","of":"{item.cover}","size":3.9,"round":0.45},{"kind":"column","align":"stretch","grow":1,"children":[{"kind":"text","value":"{item.title}","role":"body","lines":1},{"kind":"text","value":"{item.artist}","role":"label","lines":1,"color":"inkMuted","if":"item.artist"}]}]}}]},
-              {"kind":"space","grow":1}
-            ]}
-          ]}
-        ]
-      }
-    },
-    {
-      "from": [20,16],
-      "view": {"kind":"stack","label":"Queues","press":{"name":"app.open","args":{"page":"queue"}},
-        "children": [
-          {"kind":"column","if":"queue.left","align":"stretch","pad":1.2,
-            "children": [
-              {"kind":"row","align":"center","h":3.25,
-                "children": [
-                  {"kind":"text","value":"{queue.left} next","role":"title","lines":1,"grow":1,"scale":0.95},
-                  {"kind":"text","value":"{queue.leftTime|time}","role":"label","lines":1,"if":"queue.leftTime","align":"end","color":"accent"}
-                ]
-              },
-              {"kind":"row","h":0.65,"align":"center","gap":0.65,
-                "children": [
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1},
-                  {"kind":"space","fill":"border","h":0.16,"grow":1}
-                ]
-              },
-              {"kind":"scroll","h":9.6,
-                "children": [
-                  {"kind":"each","in":"{queue.next}","max":2,
-                    "show": {"kind":"row","align":"center","gap":0.8,"h":4.8,"pad":0.3,"label":"Play {item.title}","press":{"name":"queue.jump","args":{"item":"{item.id}"}},
-                      "children": [
-                        {"kind":"cover","of":"{item.cover}","size":4,"round":0.35,"lift":0.7},
-                        {"kind":"column","align":"stretch","grow":1,
-                          "children": [
-                            {"kind":"text","value":"{item.title}","role":"body","lines":1},
-                            {"kind":"text","value":"{item.artist}","role":"label","lines":1,"color":"inkMuted","if":"item.artist"}
-                          ]
-                        },
-                        {"kind":"text","value":"{item.duration|time}","role":"label","lines":1,"color":"inkMuted","if":"item.duration"}
-                      ]
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {"kind":"stack","if":"!queue.left","children":[
-            {"kind":"text","value":"Add music","role":"body","lines":1,"if":"!library.tracks","align":"center","label":"Add music","press":{"name":"app.open","args":{"page":"sources"}},"pad":1.2},
-            {"kind":"column","if":"library.tracks","align":"stretch","pad":1.4,"gap":0.65,"children":[
-              {"kind":"text","value":"Recently added","role":"title","lines":1,"h":3.35,"scale":0.95},
-              {"kind":"scroll","h":9.6,"children":[{"kind":"each","in":"{added}","max":2,"show":{"kind":"row","align":"center","gap":0.8,"h":4.8,"pad":0.3,"label":"Play {item.title}","press":{"name":"queue.play","args":{"list":"added","start":"{index}"}},"children":[{"kind":"cover","of":"{item.cover}","size":3.9,"round":0.45},{"kind":"column","align":"stretch","grow":1,"children":[{"kind":"text","value":"{item.title}","role":"body","lines":1},{"kind":"text","value":"{item.artist}","role":"label","lines":1,"color":"inkMuted","if":"item.artist"}]}]}}]},
-              {"kind":"space","grow":1}
-            ]}
-          ]}
-        ]
-      }
-    },
-    {
-      "view": {"kind":"stack","label":"Queues","press":{"name":"app.open","args":{"page":"queue"}},
-        "children": [
-          {"kind":"column","if":"queue.left","pad":1.2,"align":"stretch","justify":"center",
-            "children": [
-              {"kind":"text","value":"{queue.left} next","role":"title","lines":1,"scale":0.88},
-              {"kind":"text","value":"{queue.next.0.title}","role":"body","lines":1,"if":"queue.next.0.title","label":"Play {queue.next.0.title}","press":{"name":"queue.jump","args":{"item":"{queue.next.0.id}"}}}
-            ]
-          },
-          {"kind":"text","value":"Choose a song","role":"body","lines":1,"if":"!queue.left","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":1.2}
-        ]
-      }
-    }
+ "schema": 1,
+ "id": "queues",
+ "name": "Queues",
+ "version": "1.0.0",
+ "author": "Aurestia",
+ "license": "MIT",
+ "size": {
+  "min": [
+   16,
+   10
+  ],
+  "default": [
+   36,
+   30
+  ],
+  "max": [
+   44,
+   44
   ]
+ },
+ "uses": [
+  "queue",
+  "library",
+  "do:queue",
+  "do:app"
+ ],
+ "emblem": {
+  "layers": [
+   {
+    "path": "M8 6V94M4 6H12M4 28H12M4 50H12M4 72H12M4 94H12",
+    "color": "inkMuted",
+    "line": 1.2,
+    "opacity": 0.7
+   },
+   {
+    "path": "M20 8H72L80 22H28Z",
+    "color": "ink",
+    "opacity": 0.22
+   },
+   {
+    "path": "M24 29H76L84 45H32Z",
+    "color": "ink",
+    "opacity": 0.4
+   },
+   {
+    "path": "M28 52H84L94 72H38Z",
+    "color": "accent",
+    "motion": "kick",
+    "by": 4,
+    "beats": 1
+   },
+   {
+    "path": "M52 55.500L64 62.500 52 69.500Z",
+    "color": "accentInk"
+   },
+   {
+    "path": "M36 79H88L95 93H43Z",
+    "color": "ink"
+   },
+   {
+    "path": "M10 30H24L17 40Z",
+    "color": "ink",
+    "motion": "slideY",
+    "by": 14,
+    "beats": 4
+   },
+   {
+    "path": "M10 43H24L17 53Z",
+    "color": "accent",
+    "motion": "slideY",
+    "by": 14,
+    "beats": 4
+   }
+  ]
+ },
+ "data": {
+  "added": {
+   "from": "tracks",
+   "sort": "added",
+   "limit": 8
+  }
+ },
+ "views": [
+  {
+   "from": [
+    30,
+    24
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Queues",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "queue"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "if": "queue.left",
+      "align": "stretch",
+      "pad": 1.2,
+      "children": [
+       {
+        "kind": "row",
+        "align": "center",
+        "h": 3.35,
+        "children": [
+         {
+          "kind": "text",
+          "value": "{queue.left} next",
+          "role": "title",
+          "lines": 1,
+          "grow": 1
+         },
+         {
+          "kind": "text",
+          "value": "{queue.leftTime|time}",
+          "role": "label",
+          "lines": 1,
+          "if": "queue.leftTime",
+          "align": "end",
+          "color": "accent"
+         }
+        ]
+       },
+       {
+        "kind": "row",
+        "h": 0.65,
+        "align": "center",
+        "gap": 0.65,
+        "children": [
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         }
+        ]
+       },
+       {
+        "kind": "scroll",
+        "h": "{size.h|scale:13.7,47.3,1,8|round|scale:1,8,4.8,38.4}",
+        "if": "!queue.all.1",
+        "children": [
+         {
+          "kind": "each",
+          "in": "{queue.next}",
+          "max": 40,
+          "show": {
+           "kind": "row",
+           "align": "center",
+           "gap": 0.8,
+           "h": 4.8,
+           "pad": 0.3,
+           "label": "Play {item.title}",
+           "press": {
+            "name": "queue.jump",
+            "args": {
+             "item": "{item.id}"
+            }
+           },
+           "children": [
+            {
+             "kind": "cover",
+             "of": "{item.cover}",
+             "size": 4,
+             "round": 0.35,
+             "lift": 0.7
+            },
+            {
+             "kind": "column",
+             "align": "stretch",
+             "grow": 1,
+             "children": [
+              {
+               "kind": "text",
+               "value": "{item.title}",
+               "role": "body",
+               "lines": 1
+              },
+              {
+               "kind": "text",
+               "value": "{item.artist}",
+               "role": "label",
+               "lines": 1,
+               "color": "inkMuted",
+               "if": "item.artist"
+              }
+             ]
+            },
+            {
+             "kind": "text",
+             "value": "{item.duration|time}",
+             "role": "label",
+             "lines": 1,
+             "color": "inkMuted",
+             "if": "item.duration"
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "kind": "scroll",
+        "h": "{size.h|scale:17.2,50.8,1,8|round|scale:1,8,4.8,38.4}",
+        "if": "queue.all.1",
+        "children": [
+         {
+          "kind": "each",
+          "in": "{queue.next}",
+          "max": 40,
+          "show": {
+           "kind": "row",
+           "align": "center",
+           "gap": 0.8,
+           "h": 4.8,
+           "pad": 0.3,
+           "label": "Play {item.title}",
+           "press": {
+            "name": "queue.jump",
+            "args": {
+             "item": "{item.id}"
+            }
+           },
+           "children": [
+            {
+             "kind": "cover",
+             "of": "{item.cover}",
+             "size": 4,
+             "round": 0.35,
+             "lift": 0.7
+            },
+            {
+             "kind": "column",
+             "align": "stretch",
+             "grow": 1,
+             "children": [
+              {
+               "kind": "text",
+               "value": "{item.title}",
+               "role": "body",
+               "lines": 1
+              },
+              {
+               "kind": "text",
+               "value": "{item.artist}",
+               "role": "label",
+               "lines": 1,
+               "color": "inkMuted",
+               "if": "item.artist"
+              }
+             ]
+            },
+            {
+             "kind": "text",
+             "value": "{item.duration|time}",
+             "role": "label",
+             "lines": 1,
+             "color": "inkMuted",
+             "if": "item.duration"
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "kind": "space",
+        "grow": 1
+       },
+       {
+        "kind": "row",
+        "if": "queue.all.1",
+        "pad": 0,
+        "h": 3.5,
+        "gap": 0.6,
+        "align": "center",
+        "children": [
+         {
+          "kind": "each",
+          "in": "{queue.all}",
+          "max": 5,
+          "show": {
+           "kind": "stack",
+           "children": [
+            {
+             "kind": "text",
+             "value": "{item.name}",
+             "role": "label",
+             "lines": 1,
+             "if": "item.name == queue.name",
+             "round": 0.6,
+             "pad": 0.55,
+             "fill": "accent",
+             "color": "accentInk",
+             "press": {
+              "name": "queue.switch",
+              "args": {
+               "to": "{item.id}"
+              }
+             },
+             "label": "Switch to {item.name}"
+            },
+            {
+             "kind": "text",
+             "value": "{item.name}",
+             "role": "label",
+             "lines": 1,
+             "if": "item.name != queue.name",
+             "round": 0.6,
+             "pad": 0.55,
+             "fill": "hover",
+             "color": "ink",
+             "press": {
+              "name": "queue.switch",
+              "args": {
+               "to": "{item.id}"
+              }
+             },
+             "label": "Switch to {item.name}"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "stack",
+      "if": "!queue.left",
+      "children": [
+       {
+        "kind": "text",
+        "value": "Add music",
+        "role": "body",
+        "lines": 1,
+        "if": "!library.tracks",
+        "align": "center",
+        "label": "Add music",
+        "press": {
+         "name": "app.open",
+         "args": {
+          "page": "sources"
+         }
+        },
+        "pad": 1.2
+       },
+       {
+        "kind": "column",
+        "if": "library.tracks",
+        "align": "stretch",
+        "pad": 1.4,
+        "gap": 0.65,
+        "children": [
+         {
+          "kind": "text",
+          "value": "Recently added",
+          "role": "title",
+          "lines": 1,
+          "h": 3.35
+         },
+         {
+          "kind": "scroll",
+          "h": "{size.h|scale:13.7,47.3,1,8|round|scale:1,8,4.8,38.4}",
+          "children": [
+           {
+            "kind": "each",
+            "in": "{added}",
+            "max": 8,
+            "show": {
+             "kind": "row",
+             "align": "center",
+             "gap": 0.8,
+             "h": 4.8,
+             "pad": 0.3,
+             "label": "Play {item.title}",
+             "press": {
+              "name": "queue.play",
+              "args": {
+               "list": "added",
+               "start": "{index}"
+              }
+             },
+             "children": [
+              {
+               "kind": "cover",
+               "of": "{item.cover}",
+               "size": 3.9,
+               "round": 0.45
+              },
+              {
+               "kind": "column",
+               "align": "stretch",
+               "grow": 1,
+               "children": [
+                {
+                 "kind": "text",
+                 "value": "{item.title}",
+                 "role": "body",
+                 "lines": 1
+                },
+                {
+                 "kind": "text",
+                 "value": "{item.artist}",
+                 "role": "label",
+                 "lines": 1,
+                 "color": "inkMuted",
+                 "if": "item.artist"
+                }
+               ]
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "kind": "space",
+          "grow": 1
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "from": [
+    20,
+    12
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Queues",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "queue"
+     }
+    },
+    "children": [
+     {
+      "kind": "row",
+      "align": "center",
+      "gap": 0.6,
+      "pad": 1,
+      "children": [
+       {
+        "kind": "stack",
+        "w": 12,
+        "h": 12,
+        "children": [
+         {
+          "kind": "emblem",
+          "size": 12
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "grow": 1,
+        "align": "stretch",
+        "justify": "center",
+        "gap": 0.25,
+        "children": [
+         {
+          "kind": "text",
+          "value": "Queues",
+          "role": "title",
+          "lines": 1,
+          "align": "end",
+          "scale": 0.86
+         },
+         {
+          "kind": "text",
+          "value": "{queue.next.0.title|or:Up next}",
+          "role": "body",
+          "lines": 2,
+          "align": "end",
+          "scale": 1.0
+         },
+         {
+          "kind": "column",
+          "align": "stretch",
+          "children": [
+           {
+            "kind": "text",
+            "value": "{queue.left|number} {queue.left|plural:song,songs}",
+            "role": "label",
+            "lines": 1,
+            "align": "end",
+            "color": "inkMuted",
+            "if": "queue.left"
+           },
+           {
+            "kind": "text",
+            "value": "Nothing waits",
+            "role": "label",
+            "lines": 1,
+            "align": "end",
+            "color": "inkMuted",
+            "if": "!queue.left"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "from": [
+    20,
+    16
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Queues",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "queue"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "if": "queue.left",
+      "align": "stretch",
+      "pad": 1.2,
+      "children": [
+       {
+        "kind": "row",
+        "align": "center",
+        "h": 3.25,
+        "children": [
+         {
+          "kind": "text",
+          "value": "{queue.left} next",
+          "role": "title",
+          "lines": 1,
+          "grow": 1,
+          "scale": 0.95
+         },
+         {
+          "kind": "text",
+          "value": "{queue.leftTime|time}",
+          "role": "label",
+          "lines": 1,
+          "if": "queue.leftTime",
+          "align": "end",
+          "color": "accent"
+         }
+        ]
+       },
+       {
+        "kind": "row",
+        "h": 0.65,
+        "align": "center",
+        "gap": 0.65,
+        "children": [
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         },
+         {
+          "kind": "space",
+          "fill": "border",
+          "h": 0.16,
+          "grow": 1
+         }
+        ]
+       },
+       {
+        "kind": "scroll",
+        "h": 9.6,
+        "children": [
+         {
+          "kind": "each",
+          "in": "{queue.next}",
+          "max": 2,
+          "show": {
+           "kind": "row",
+           "align": "center",
+           "gap": 0.8,
+           "h": 4.8,
+           "pad": 0.3,
+           "label": "Play {item.title}",
+           "press": {
+            "name": "queue.jump",
+            "args": {
+             "item": "{item.id}"
+            }
+           },
+           "children": [
+            {
+             "kind": "cover",
+             "of": "{item.cover}",
+             "size": 4,
+             "round": 0.35,
+             "lift": 0.7
+            },
+            {
+             "kind": "column",
+             "align": "stretch",
+             "grow": 1,
+             "children": [
+              {
+               "kind": "text",
+               "value": "{item.title}",
+               "role": "body",
+               "lines": 1
+              },
+              {
+               "kind": "text",
+               "value": "{item.artist}",
+               "role": "label",
+               "lines": 1,
+               "color": "inkMuted",
+               "if": "item.artist"
+              }
+             ]
+            },
+            {
+             "kind": "text",
+             "value": "{item.duration|time}",
+             "role": "label",
+             "lines": 1,
+             "color": "inkMuted",
+             "if": "item.duration"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "stack",
+      "if": "!queue.left",
+      "children": [
+       {
+        "kind": "text",
+        "value": "Add music",
+        "role": "body",
+        "lines": 1,
+        "if": "!library.tracks",
+        "align": "center",
+        "label": "Add music",
+        "press": {
+         "name": "app.open",
+         "args": {
+          "page": "sources"
+         }
+        },
+        "pad": 1.2
+       },
+       {
+        "kind": "column",
+        "if": "library.tracks",
+        "align": "stretch",
+        "pad": 1.4,
+        "gap": 0.65,
+        "children": [
+         {
+          "kind": "text",
+          "value": "Recently added",
+          "role": "title",
+          "lines": 1,
+          "h": 3.35,
+          "scale": 0.95
+         },
+         {
+          "kind": "scroll",
+          "h": 9.6,
+          "children": [
+           {
+            "kind": "each",
+            "in": "{added}",
+            "max": 2,
+            "show": {
+             "kind": "row",
+             "align": "center",
+             "gap": 0.8,
+             "h": 4.8,
+             "pad": 0.3,
+             "label": "Play {item.title}",
+             "press": {
+              "name": "queue.play",
+              "args": {
+               "list": "added",
+               "start": "{index}"
+              }
+             },
+             "children": [
+              {
+               "kind": "cover",
+               "of": "{item.cover}",
+               "size": 3.9,
+               "round": 0.45
+              },
+              {
+               "kind": "column",
+               "align": "stretch",
+               "grow": 1,
+               "children": [
+                {
+                 "kind": "text",
+                 "value": "{item.title}",
+                 "role": "body",
+                 "lines": 1
+                },
+                {
+                 "kind": "text",
+                 "value": "{item.artist}",
+                 "role": "label",
+                 "lines": 1,
+                 "color": "inkMuted",
+                 "if": "item.artist"
+                }
+               ]
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "kind": "space",
+          "grow": 1
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "view": {
+    "kind": "stack",
+    "label": "Queues",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "queue"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "if": "queue.left",
+      "pad": 1.2,
+      "align": "stretch",
+      "justify": "center",
+      "children": [
+       {
+        "kind": "text",
+        "value": "{queue.left} next",
+        "role": "title",
+        "lines": 1,
+        "scale": 0.88
+       },
+       {
+        "kind": "text",
+        "value": "{queue.next.0.title}",
+        "role": "body",
+        "lines": 1,
+        "if": "queue.next.0.title",
+        "label": "Play {queue.next.0.title}",
+        "press": {
+         "name": "queue.jump",
+         "args": {
+          "item": "{queue.next.0.id}"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "kind": "text",
+      "value": "Choose a song",
+      "role": "body",
+      "lines": 1,
+      "if": "!queue.left",
+      "align": "center",
+      "label": "Choose a song",
+      "press": {
+       "name": "app.open",
+       "args": {
+        "page": "tracks"
+       }
+      },
+      "pad": 1.2
+     }
+    ]
+   }
+  }
+ ]
 }
