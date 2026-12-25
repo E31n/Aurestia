@@ -117,7 +117,7 @@ impl Script for Guest {
                     ctx.values()["sources"].to_string()
                 }
                 "picture" => return Ok(json!({"kind":"picture","art":{"kind":"ready","path":"/private/music"}})),
-                "kill" if ctx.values()["config"]["kill"] == true => return Err(ScriptError::Killed),
+                "kill" if ctx.values()["config"]["kill"] == true => return Err(ScriptError::Killed("too long".into())),
                 "get" => {
                     let mut headers = Headers::new();
                     headers.insert("CoOkIe", "private");
@@ -175,7 +175,7 @@ impl Rig {
         let engine = FakeEngine::new();
         let source = Arc::new(Source(engine.clone()));
         let storage = Storage::new(FakeFiles::new(), dirs());
-        let host = WidgetHost::new(source, net, storage).with_runner(Arc::new(Runner));
+        let host = WidgetHost::new(source, net, storage).with_runner(Some(Arc::new(Runner)));
         Self { engine, host }
     }
 
@@ -236,7 +236,10 @@ fn missing_permission_is_empty() {
     }
     rig.script(ID, "context", &TOPICS, &[]);
     // A full context is longer than a text block, so check the keys in the guest.
-    assert_eq!(rig.mount("a", ID, json!({})), "config,data,now,size,system,theme");
+    assert_eq!(
+        rig.mount("a", ID, json!({})),
+        "config,data,now,size,system,theme,utcOffset"
+    );
     assert!(rig.engine.asked().is_empty());
 }
 

@@ -80,7 +80,7 @@ impl Plugin {
         };
         let worker = plugin.worker().await.map_err(|stop| {
             tracing::warn!(plugin = %plugin.world.id, %stop, "a plugin cannot be loaded");
-            brief(&stop.to_string())
+            stop.brief()
         })?;
         plugin.keep(worker);
         Ok(Arc::new(plugin))
@@ -225,16 +225,6 @@ impl Plugin {
             }
         })
     }
-}
-
-/// What is wrong and where, in one line. The log has all of it.
-fn brief(error: &str) -> String {
-    let (what, place) = error.split_once('\n').unwrap_or((error, ""));
-    let at = place.find("main.js:").map(|start| {
-        let place = &place[start..];
-        &place[..place.find([')', '\n', ' ']).unwrap_or(place.len())]
-    });
-    at.map_or_else(|| what.to_owned(), |at| format!("{what} ({at})"))
 }
 
 async fn respond(State(plugin): State<Arc<Plugin>>, request: Request) -> Response<Body> {

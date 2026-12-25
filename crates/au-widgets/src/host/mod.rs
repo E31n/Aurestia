@@ -96,9 +96,9 @@ impl WidgetHost {
         }
     }
 
-    /// Supply the sandbox at construction, before mounting any scripts.
-    pub fn with_runner(mut self, runner: Arc<dyn ScriptRunner>) -> Self {
-        Arc::make_mut(&mut self.ports).runner = Some(runner);
+    /// Supply the sandbox at construction, before mounting any scripts. Without one they only say that they cannot run.
+    pub fn with_runner(mut self, runner: Option<Arc<dyn ScriptRunner>>) -> Self {
+        Arc::make_mut(&mut self.ports).runner = runner;
         self
     }
 

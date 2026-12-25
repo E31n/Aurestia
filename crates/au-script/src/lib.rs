@@ -32,7 +32,8 @@ impl Limits {
     pub const WIDGET: Self = Self {
         memory: 16 << 20,
         time_ms: 50,
-        work: 40_000_000,
+        // About 15 ms. Reading the data of a widget with full lists takes a third of it.
+        work: 120_000_000,
     };
     /// A page of search results may be a megabyte of JSON.
     pub const PLUGIN: Self = Self {
@@ -86,6 +87,19 @@ impl fmt::Display for Stop {
 }
 
 impl std::error::Error for Stop {}
+
+impl Stop {
+    /// What is wrong and where in `main.js`, in one line.
+    pub fn brief(&self) -> String {
+        let text = self.to_string();
+        let (what, place) = text.split_once('\n').unwrap_or((&text, ""));
+        let at = place.find("main.js:").map(|start| {
+            let place = &place[start..];
+            &place[..place.find([')', '\n', ' ']).unwrap_or(place.len())]
+        });
+        at.map_or_else(|| what.to_owned(), |at| format!("{what} ({at})"))
+    }
+}
 
 #[cfg(target_family = "wasm")]
 mod web {

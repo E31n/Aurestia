@@ -1350,7 +1350,9 @@ version = "0.1.0"
 dependencies = [
  "au-contracts",
  "au-net",
+ "au-script",
  "au-testkit",
+ "futures-util",
  "jiff 1.1.1",
  "proptest",
  "serde",

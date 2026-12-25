@@ -15,7 +15,7 @@ use serde_json::Value;
 use tokio::sync::{mpsc, watch};
 
 use super::data::Data;
-use super::packages;
+use super::packages::{self, Package};
 use super::pictures::{Pictures, Update};
 use super::{Change, Command};
 use crate::spine::{EngineCx, Hold, unfilled};
@@ -46,9 +46,9 @@ fn tiles(doc: &HomeDoc) -> impl Iterator<Item = &Tile> {
 }
 
 impl Driver {
-    fn register(&mut self, info: WidgetInfo, raw: Value) -> Result<(), CoreError> {
-        // WGT-02 will add a runner and supply main via Installer::read_file.
-        self.host.register(&raw, info.origin, &info.grants, None)?;
+    fn register(&mut self, info: WidgetInfo, package: Package) -> Result<(), CoreError> {
+        let Package { raw, main } = package;
+        self.host.register(&raw, info.origin, &info.grants, main)?;
         let id = info.id.0;
         self.broken.remove(&id);
         let raw = Arc::new(raw);
@@ -125,7 +125,7 @@ impl Driver {
         match change {
             Change::First(doc) => self.first(cx, doc),
             Change::Review(review) => self.host.show_review(review.map(|r| *r)),
-            Change::Register(info, raw) => self.register(*info, raw)?,
+            Change::Register(info, package) => self.register(*info, package)?,
             Change::Remove(id) => {
                 if self.broken.remove(&id).is_some() {
                     self.widgets.mark_changed();
@@ -236,7 +236,8 @@ pub(super) async fn run(cx: EngineCx, mut commands: mpsc::UnboundedReceiver<Comm
     let mut slices = cx.slices.watch();
     let mut revision = slices.library.borrow().revision;
     let storage = Storage::new(cx.files.clone(), cx.platform.dirs());
-    let host = WidgetHost::new(data.clone(), cx.net().ok().cloned(), storage);
+    let host =
+        WidgetHost::new(data.clone(), cx.net().ok().cloned(), storage).with_runner(au_widgets::runtime::runner());
     let (updates, mut results) = mpsc::unbounded_channel();
     let mut driver = Driver {
         widgets: host.widgets(),
@@ -252,7 +253,7 @@ pub(super) async fn run(cx: EngineCx, mut commands: mpsc::UnboundedReceiver<Comm
         Ok(installed) => {
             for mut info in installed {
                 let result = match packages::read(&source, &info.id.0).await {
-                    Ok(raw) => driver.register(info.clone(), raw),
+                    Ok(package) => driver.register(info.clone(), package),
                     Err(error) => Err(error),
                 };
                 if result.is_err() {

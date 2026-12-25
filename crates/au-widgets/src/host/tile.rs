@@ -294,10 +294,10 @@ impl Tile {
             Err(error) => {
                 self.problems.retain(|p| p.path != "main");
                 let message = match error {
-                    ScriptError::Killed => {
+                    ScriptError::Killed(reason) => {
                         self.script = None;
                         done.killed = true;
-                        "the script exceeded its limits".into()
+                        reason
                     }
                     ScriptError::Failed(message) => message,
                 };

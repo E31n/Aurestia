@@ -15,7 +15,6 @@ use au_contracts::home::HomeDoc;
 use au_contracts::rt::TaskHandle;
 use au_contracts::widget::{WidgetInfo, WidgetReview};
 use au_widgets::catalog::{self, Resolved};
-use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 
 use self::data::Data;
@@ -25,7 +24,7 @@ enum Change {
     Intent(WidgetIntent),
     First(Arc<HomeDoc>),
     Review(Option<Box<WidgetReview>>),
-    Register(Box<WidgetInfo>, Value),
+    Register(Box<WidgetInfo>, packages::Package),
     Remove(String),
 }
 
