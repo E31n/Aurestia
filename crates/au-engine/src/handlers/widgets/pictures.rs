@@ -31,7 +31,11 @@ pub(super) struct Pictures {
 
 impl Pictures {
     pub fn new(raw: Arc<Value>, config: Value) -> Self {
-        Self { raw, config, watching: BTreeMap::new() }
+        Self {
+            raw,
+            config,
+            watching: BTreeMap::new(),
+        }
     }
 
     pub fn replace(&mut self, raw: Arc<Value>) {
@@ -40,7 +44,11 @@ impl Pictures {
     }
 
     pub fn receive(&self, host: &mut WidgetHost, update: Update) {
-        if self.watching.get(&update.reference).is_some_and(|(token, _)| Arc::ptr_eq(token, &update.token)) {
+        if self
+            .watching
+            .get(&update.reference)
+            .is_some_and(|(token, _)| Arc::ptr_eq(token, &update.token))
+        {
             host.picture(&update.instance, update.reference, update.state);
         }
     }
@@ -53,15 +61,21 @@ impl Pictures {
         host: &WidgetHost,
         tx: &mpsc::UnboundedSender<Update>,
     ) {
-        self.watching.retain(|name, _| host.pictures(instance).any(|r| r == name));
+        self.watching
+            .retain(|name, _| host.pictures(instance).any(|r| r == name));
         for reference in host.pictures(instance) {
             if self.watching.contains_key(reference) {
                 continue;
             }
-            let Some(source) = self.source(widget, reference) else { continue };
+            let Some(source) = self.source(widget, reference) else {
+                continue;
+            };
             let token = Arc::new(());
             let mut update = Update {
-                instance: instance.into(), reference: reference.into(), token: token.clone(), state: missing(),
+                instance: instance.into(),
+                reference: reference.into(),
+                token: token.clone(),
+                state: missing(),
             };
             let own = cx.clone();
             let tx = tx.clone();
@@ -86,7 +100,9 @@ impl Pictures {
         let mut name = reference;
         let mut setting = false;
         if let Some(key) = reference.strip_prefix("config.") {
-            let field = self.raw["settings"].as_array()?.iter()
+            let field = self.raw["settings"]
+                .as_array()?
+                .iter()
                 .find(|s| s["kind"] == "picture" && s["key"] == key)?;
             if let Some(value) = self.config.get(key) {
                 if let Ok(art) = serde_json::from_value::<ArtRef>(value.clone()) {
@@ -102,9 +118,12 @@ impl Pictures {
             setting = true;
         }
         if name.starts_with("https://") || name.starts_with("http://") {
-            return (setting || declared(&self.raw, name)).then(|| Source::Chosen(ArtRef::Link {
-                url: name.into(), fallback: "dawn-relay".into(),
-            }));
+            return (setting || declared(&self.raw, name)).then(|| {
+                Source::Chosen(ArtRef::Link {
+                    url: name.into(),
+                    fallback: "dawn-relay".into(),
+                })
+            });
         }
         Some(Source::Package(widget?.into(), name.into()))
     }
@@ -112,8 +131,9 @@ impl Pictures {
 
 fn declared(value: &Value, url: &str) -> bool {
     match value {
-        Value::Object(fields) => fields.get("art").and_then(Value::as_str) == Some(url)
-            || fields.values().any(|item| declared(item, url)),
+        Value::Object(fields) => {
+            fields.get("art").and_then(Value::as_str) == Some(url) || fields.values().any(|item| declared(item, url))
+        }
         Value::Array(values) => values.iter().any(|item| declared(item, url)),
         _ => false,
     }
@@ -139,7 +159,10 @@ impl Source {
 }
 
 fn missing() -> ArtState {
-    ArtState::Fallback { id: "dawn-relay".into(), reason: ArtProblem::NotFound }
+    ArtState::Fallback {
+        id: "dawn-relay".into(),
+        reason: ArtProblem::NotFound,
+    }
 }
 
 // A synchronous AppData lookup can come back for the state of a load it started earlier.
@@ -174,7 +197,11 @@ impl EngineCx {
                 self.spawn(async move {
                     let mut last = None;
                     loop {
-                        let id = playback.borrow_and_update().track.as_ref().and_then(|track| track.cover);
+                        let id = playback
+                            .borrow_and_update()
+                            .track
+                            .as_ref()
+                            .and_then(|track| track.cover);
                         if last != Some(id) {
                             last = Some(id);
                             let state = match id {
@@ -190,7 +217,8 @@ impl EngineCx {
                             result = playback.changed() => if result.is_err() { break },
                         }
                     }
-                }).detach();
+                })
+                .detach();
                 rx
             }
             _ => match self.art_loader() {

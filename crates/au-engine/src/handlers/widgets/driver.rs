@@ -53,7 +53,11 @@ impl Driver {
         self.broken.remove(&id);
         let raw = Arc::new(raw);
         let clock = au_widgets::blocks::uses(&raw).contains("system");
-        for instance in self.instances.values_mut().filter(|item| item.widget.as_ref() == Some(&id)) {
+        for instance in self
+            .instances
+            .values_mut()
+            .filter(|item| item.widget.as_ref() == Some(&id))
+        {
             instance.clock = clock;
             instance.pictures.replace(raw.clone());
         }
@@ -74,7 +78,10 @@ impl Driver {
         let previous = std::mem::replace(&mut self.document, next.clone());
         for tile in tiles(&previous) {
             if !tiles(&next).any(|t| t.id == tile.id && t.widget == tile.widget)
-                && self.instances.get(&tile.id).is_some_and(|item| item.widget.as_ref() == Some(&tile.widget))
+                && self
+                    .instances
+                    .get(&tile.id)
+                    .is_some_and(|item| item.widget.as_ref() == Some(&tile.widget))
             {
                 self.forget(cx, &tile.id);
             }
@@ -89,17 +96,27 @@ impl Driver {
             if tile.hidden || tile.widget.contains('.') || self.instances.contains_key(&tile.id) {
                 continue;
             }
-            let size = Size { w: tile.rect.w, h: tile.rect.h };
-            if self.host.mount(&tile.id, &tile.widget, size, tile.config.clone()).is_ok() {
+            let size = Size {
+                w: tile.rect.w,
+                h: tile.rect.h,
+            };
+            if self
+                .host
+                .mount(&tile.id, &tile.widget, size, tile.config.clone())
+                .is_ok()
+            {
                 self.host.unmount(&tile.id);
-                self.instances.insert(tile.id.clone(), Instance {
-                    widget: Some(tile.widget.clone()),
-                    frames: self.host.frame(&tile.id),
-                    published: 0,
-                    mounted: false,
-                    clock: false,
-                    pictures: Pictures::default(),
-                });
+                self.instances.insert(
+                    tile.id.clone(),
+                    Instance {
+                        widget: Some(tile.widget.clone()),
+                        frames: self.host.frame(&tile.id),
+                        published: 0,
+                        mounted: false,
+                        clock: false,
+                        pictures: Pictures::default(),
+                    },
+                );
             }
         }
     }
@@ -124,27 +141,47 @@ impl Driver {
                 });
             }
             Change::Intent(intent) => match intent {
-                WidgetIntent::Mount { instance, id, width, height, config } => {
-                    self.host.mount(&instance, &id.0, Size { w: width, h: height }, config.clone())?;
-                    self.instances.insert(instance.clone(), Instance {
-                        frames: self.host.frame(&instance),
-                        published: 0,
-                        mounted: true,
-                        clock: au_widgets::blocks::uses(&self.manifests[&id.0]).contains("system"),
-                        pictures: Pictures::new(self.manifests[&id.0].clone(), config),
-                        widget: Some(id.0),
-                    });
+                WidgetIntent::Mount {
+                    instance,
+                    id,
+                    width,
+                    height,
+                    config,
+                } => {
+                    self.host
+                        .mount(&instance, &id.0, Size { w: width, h: height }, config.clone())?;
+                    self.instances.insert(
+                        instance.clone(),
+                        Instance {
+                            frames: self.host.frame(&instance),
+                            published: 0,
+                            mounted: true,
+                            clock: au_widgets::blocks::uses(&self.manifests[&id.0]).contains("system"),
+                            pictures: Pictures::new(self.manifests[&id.0].clone(), config),
+                            widget: Some(id.0),
+                        },
+                    );
                 }
-                WidgetIntent::Preview { instance, manifest, width, height, config } => {
-                    self.host.preview(&instance, &manifest, Size { w: width, h: height }, config.clone())?;
-                    self.instances.insert(instance.clone(), Instance {
-                        frames: self.host.frame(&instance),
-                        published: 0,
-                        mounted: true,
-                        clock: au_widgets::blocks::uses(&manifest).contains("system"),
-                        pictures: Pictures::new(Arc::new(manifest), config),
-                        widget: None,
-                    });
+                WidgetIntent::Preview {
+                    instance,
+                    manifest,
+                    width,
+                    height,
+                    config,
+                } => {
+                    self.host
+                        .preview(&instance, &manifest, Size { w: width, h: height }, config.clone())?;
+                    self.instances.insert(
+                        instance.clone(),
+                        Instance {
+                            frames: self.host.frame(&instance),
+                            published: 0,
+                            mounted: true,
+                            clock: au_widgets::blocks::uses(&manifest).contains("system"),
+                            pictures: Pictures::new(Arc::new(manifest), config),
+                            widget: None,
+                        },
+                    );
                 }
                 WidgetIntent::Unmount { instance } => {
                     if let Some(item) = self.instances.get_mut(&instance) {
@@ -176,7 +213,8 @@ impl Driver {
                 cx.frames.set(key, (**frame).clone());
             }
             if item.mounted {
-                item.pictures.sync(cx, key, item.widget.as_deref(), &self.host, &self.updates);
+                item.pictures
+                    .sync(cx, key, item.widget.as_deref(), &self.host, &self.updates);
             }
         }
         if self.widgets.has_changed().unwrap_or(false) {
@@ -211,17 +249,21 @@ pub(super) async fn run(cx: EngineCx, mut commands: mpsc::UnboundedReceiver<Comm
     };
     let source = packages::installer(&cx);
     match source.list().await {
-        Ok(installed) => for mut info in installed {
-            let result = match packages::read(&source, &info.id.0).await {
-                Ok(raw) => driver.register(info.clone(), raw),
-                Err(error) => Err(error),
-            };
-            if result.is_err() {
-                info.state = WidgetState::Broken { reason: "invalid widget package".into() };
-                driver.broken.insert(info.id.0.clone(), info);
-                driver.widgets.mark_changed();
+        Ok(installed) => {
+            for mut info in installed {
+                let result = match packages::read(&source, &info.id.0).await {
+                    Ok(raw) => driver.register(info.clone(), raw),
+                    Err(error) => Err(error),
+                };
+                if result.is_err() {
+                    info.state = WidgetState::Broken {
+                        reason: "invalid widget package".into(),
+                    };
+                    driver.broken.insert(info.id.0.clone(), info);
+                    driver.widgets.mark_changed();
+                }
             }
-        },
+        }
         Err(error) => cx.report(&error),
     }
     driver.publish(&cx);
@@ -245,7 +287,11 @@ pub(super) async fn run(cx: EngineCx, mut commands: mpsc::UnboundedReceiver<Comm
             stats = cx.db().is_ok().then(|| data.refresh());
         }
         let tick = active.then(|| {
-            let delay = if clock { 1000 - local.rem_euclid(1000) } else { data.until_midnight() };
+            let delay = if clock {
+                1000 - local.rem_euclid(1000)
+            } else {
+                data.until_midnight()
+            };
             cx.rt.mono_ms().saturating_add(delay as u64)
         });
         let deadline = driver.host.deadline().into_iter().chain(tick).min();

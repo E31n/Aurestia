@@ -82,7 +82,9 @@ impl EngineCx {
 
 pub(crate) async fn handle(cx: &EngineCx, intent: WidgetIntent) -> Result<(), CoreError> {
     match intent {
-        WidgetIntent::Mount { .. } | WidgetIntent::Unmount { .. } | WidgetIntent::Press { .. }
+        WidgetIntent::Mount { .. }
+        | WidgetIntent::Unmount { .. }
+        | WidgetIntent::Press { .. }
         | WidgetIntent::Preview { .. } => cx.change_widgets(Change::Intent(intent)).await,
         _ => packages::change(cx, intent).await,
     }

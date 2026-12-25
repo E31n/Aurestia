@@ -21,11 +21,15 @@ pub(super) struct Data {
 
 impl Data {
     pub fn shared(cx: &EngineCx) -> Arc<Self> {
-        cx.state::<OnceLock<Arc<Self>>>().get_or_init(|| Arc::new(Self {
-            cx: cx.clone(),
-            slices: cx.slices.watch(),
-            stats: watch::Sender::default(),
-        })).clone()
+        cx.state::<OnceLock<Arc<Self>>>()
+            .get_or_init(|| {
+                Arc::new(Self {
+                    cx: cx.clone(),
+                    slices: cx.slices.watch(),
+                    stats: watch::Sender::default(),
+                })
+            })
+            .clone()
     }
 
     pub fn local_ms(&self) -> i64 {

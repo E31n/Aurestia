@@ -87,8 +87,11 @@ impl EngineCx {
                 installed.push(info.id.0.clone());
                 register(self, &widget.source, info).await?;
             }
-            SettingsRepo::new(self.db()?.clone()).create_active_preset(pack.doc.clone(), self.rt.unix_ms()).await
-        }.await;
+            SettingsRepo::new(self.db()?.clone())
+                .create_active_preset(pack.doc.clone(), self.rt.unix_ms())
+                .await
+        }
+        .await;
         match result {
             Ok(id) => Ok((id, pack.doc, pack.skin)),
             Err(error) => {
@@ -108,7 +111,10 @@ impl EngineCx {
 
     pub(crate) async fn export_pack(&self, preset: PresetId) -> Result<Vec<u8>, CoreError> {
         let home = self.slices.home.get();
-        let row = home.presets.iter().find(|row| row.id == preset)
+        let row = home
+            .presets
+            .iter()
+            .find(|row| row.id == preset)
             .ok_or_else(|| CoreError::new(ErrorCode::NotFound, "unknown preset"))?;
         let doc = if row.active {
             // Includes unsaved edits and the first copy, which still has a temporary id.
@@ -176,7 +182,9 @@ async fn prepare(cx: &EngineCx, root: &str, key: &str, pack: &mut ImportedPack) 
             let path = format!("{folder}/widget.json");
             let mut raw: Value = serde_json::from_slice(&cx.files.read(&path).await?).map_err(|_| invalid())?;
             raw["id"] = Value::String(target.clone());
-            cx.files.write(&path, serde_json::to_vec(&raw).map_err(|_| invalid())?).await?;
+            cx.files
+                .write(&path, serde_json::to_vec(&raw).map_err(|_| invalid())?)
+                .await?;
             renamed.insert(id.clone(), target.clone());
             target
         } else {
@@ -191,9 +199,20 @@ async fn prepare(cx: &EngineCx, root: &str, key: &str, pack: &mut ImportedPack) 
         if review.info.id.0 != target || !review.info.grants.is_empty() {
             return Err(invalid());
         }
-        staged.push(Staged { source, review: review.id, grants: info.grants.clone() });
+        staged.push(Staged {
+            source,
+            review: review.id,
+            grants: info.grants.clone(),
+        });
     }
-    for tile in pack.doc.layouts.landscape.tiles.iter_mut().chain(&mut pack.doc.layouts.portrait.tiles) {
+    for tile in pack
+        .doc
+        .layouts
+        .landscape
+        .tiles
+        .iter_mut()
+        .chain(&mut pack.doc.layouts.portrait.tiles)
+    {
         if let Some(target) = renamed.get(&tile.widget) {
             tile.widget.clone_from(target);
         }

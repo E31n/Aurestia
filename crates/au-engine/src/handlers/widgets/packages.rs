@@ -99,8 +99,15 @@ pub(super) async fn change(cx: &EngineCx, intent: WidgetIntent) -> Result<(), Co
             source.save_own(id.as_ref().map(|id| id.0.as_str()), manifest).await?
         }
         WidgetIntent::SetGrants { id, grants } => {
-            if !displayed.installed.iter().any(|w| w.id == id && w.origin == WidgetOrigin::Installed) {
-                return Err(CoreError::new(ErrorCode::InvalidInput, "only installed widgets need grants"));
+            if !displayed
+                .installed
+                .iter()
+                .any(|w| w.id == id && w.origin == WidgetOrigin::Installed)
+            {
+                return Err(CoreError::new(
+                    ErrorCode::InvalidInput,
+                    "only installed widgets need grants",
+                ));
             }
             source.set_grants(&id.0, &grants).await?
         }

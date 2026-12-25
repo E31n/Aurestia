@@ -84,7 +84,10 @@ impl EngineCx {
         self.state::<Loader>().0.borrow().clone()
     }
 
-    pub(crate) async fn widget_cover(&self, id: au_contracts::ids::CoverId) -> Result<au_contracts::home::ArtState, ArtProblem> {
+    pub(crate) async fn widget_cover(
+        &self,
+        id: au_contracts::ids::CoverId,
+    ) -> Result<au_contracts::home::ArtState, ArtProblem> {
         pictures::cover_state(self, id).await
     }
 }
@@ -154,7 +157,11 @@ impl Lobby {
                 self.pending = Some(cx.review_pack(file).await?);
                 return Ok(());
             }
-            HomeIntent::ConfirmImport { review, grants, allow_hosts } => {
+            HomeIntent::ConfirmImport {
+                review,
+                grants,
+                allow_hosts,
+            } => {
                 let Some(snapshot) = self.pending.as_ref().filter(|(current, _)| current.id == review) else {
                     cx.review_replaced();
                     return Ok(());

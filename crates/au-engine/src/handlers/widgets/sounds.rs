@@ -14,7 +14,9 @@ impl EngineCx {
         self.spawn(async move {
             let sound = match sound {
                 SoundRef::Skin { name } => {
-                    let Some(path) = skin_file(&own, &skin, &name).await else { return };
+                    let Some(path) = skin_file(&own, &skin, &name).await else {
+                        return;
+                    };
                     SoundRef::File { path }
                 }
                 other => other,
@@ -23,9 +25,11 @@ impl EngineCx {
                 let Ok(db) = own.db() else { return };
                 let cached = MediaRepo::new(db.clone()).art(url).await.ok().flatten();
                 let ready = match cached {
-                    Some(entry) if entry.width == 0 && entry.bytes > 0 => {
-                        own.files.read_at(&entry.path, 0, 1).await.is_ok_and(|head| !head.is_empty())
-                    }
+                    Some(entry) if entry.width == 0 && entry.bytes > 0 => own
+                        .files
+                        .read_at(&entry.path, 0, 1)
+                        .await
+                        .is_ok_and(|head| !head.is_empty()),
                     _ => false,
                 };
                 if !ready {
@@ -36,7 +40,8 @@ impl EngineCx {
             if let Ok(path) = loader.sound(&sound).await {
                 own.audio.sound(path, 1.0);
             }
-        }).detach();
+        })
+        .detach();
     }
 }
 
@@ -47,7 +52,8 @@ async fn skin_file(cx: &EngineCx, skin: &Skin, name: &str) -> Option<String> {
         return Some(format!("{}/skins/{}/{file}", dirs.data, skin.id));
     }
     let folder = skin.id.strip_prefix("aurestia.")?;
-    let packed = au_theme::skin::packed_skins().iter()
+    let packed = au_theme::skin::packed_skins()
+        .iter()
         .find(|entry| entry.folder == folder || entry.folder == skin.id)?;
     let bytes = packed.file(&file)?;
     let path = format!("{}/skin-sounds/{}", dirs.cache, sha256_hex(bytes));
