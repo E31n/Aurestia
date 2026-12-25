@@ -46,7 +46,7 @@ pub(super) enum Silence {
 
 #[derive(Clone, Copy)]
 enum What {
-    Music(Run),
+    Music(Run, u64),
     Silence(Silence),
 }
 
@@ -85,9 +85,9 @@ impl Clock {
         self.ahead = ahead as u64;
     }
 
-    pub fn music(&mut self, run: Run) {
+    pub fn music(&mut self, run: Run, lead_in: u64) {
         self.silence = None;
-        self.marks.push_back((self.given, What::Music(run)));
+        self.marks.push_back((self.given, What::Music(run, lead_in)));
         self.given += run.len as u64;
     }
 
@@ -125,7 +125,7 @@ impl Clock {
                 self.waiting = waiting;
             }
             match what {
-                What::Music(run) => {
+                What::Music(run, lead_in) => {
                     self.tap_from.get_or_insert(start);
                     if cursor.token != run.track.token {
                         events.push(AudioEvent::Advanced {
@@ -137,7 +137,8 @@ impl Clock {
                             token: run.track.token,
                             seq: 0,
                             frame: run.first,
-                            heard: 0,
+                            // At the midpoint, the incoming song has already played half the fade.
+                            heard: lead_in,
                         };
                     }
                     let count = (heard - start).min(run.len as u64);
