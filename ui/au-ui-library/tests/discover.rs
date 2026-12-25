@@ -334,15 +334,15 @@ fn heat_map_by_day_and_hour(cx: &mut TestAppContext) {
     let mut sample = report(3, 12_600_000, 2, 1, "Heat");
     sample.by_day = vec![
         DayTotal {
-            day: 2026_12_21,
+            day: 20261221,
             listened_ms: 3_600_000,
         },
         DayTotal {
-            day: 2026_12_22,
+            day: 20261222,
             listened_ms: 7_200_000,
         },
         DayTotal {
-            day: 2026_12_24,
+            day: 20261224,
             listened_ms: 1_800_000,
         },
     ];
