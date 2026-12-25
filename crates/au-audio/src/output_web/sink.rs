@@ -14,7 +14,6 @@ use web_sys::MessagePort;
 
 use super::{Listener, unavailable};
 use crate::output::{Ask, DeviceChange, Place, Render, Sink, StreamInfo, device_key, device_kind, diff_devices};
-
 use crate::short::ShortSounds;
 
 const DEFAULT: &str = "default";
@@ -34,6 +33,7 @@ impl Producer {
         let chunk = (self.info.sample_rate_hz as usize / 100).max(1);
         let mut written = 0;
         let mut replaced = false;
+        let mut transferred = 0;
         while ahead < target {
             let frames = chunk.min(target - ahead);
             let samples = &mut self.scratch[written..written + frames * 2];
@@ -49,22 +49,33 @@ impl Producer {
                 self.scratch.copy_within(written..written + frames * 2, 0);
                 // A second reset in one refill must not keep the worker in an unbounded loop.
                 if replaced {
+                    transferred = 0;
                     written = frames * 2;
                     self.sent = frames as u64;
                     break;
                 }
                 replaced = true;
                 self.sent = 0;
+                transferred = 0;
                 ahead = 0;
                 written = 0;
             }
             ahead += frames;
             self.sent += frames as u64;
             written += frames * 2;
+            // Let a pause or seek reach the worklet while the remainder of the 400 ms is still rendering.
+            if replaced && written - transferred >= chunk * 2 * 4 {
+                self.post(feed, generation.get(), transferred, written)?;
+                transferred = written;
+            }
         }
-        if written > 0 {
-            let pcm = Float32Array::from(&self.scratch[..written]);
-            let message = Array::of2(&generation.get().into(), &pcm);
+        self.post(feed, generation.get(), transferred, written)
+    }
+
+    fn post(&self, feed: &MessagePort, generation: u32, start: usize, end: usize) -> Result<(), JsValue> {
+        if start < end {
+            let pcm = Float32Array::from(&self.scratch[start..end]);
+            let message = Array::of2(&generation.into(), &pcm);
             feed.post_message_with_transferable(&message, &Array::of1(&pcm.buffer()))?;
         }
         Ok(())

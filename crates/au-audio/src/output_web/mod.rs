@@ -125,10 +125,16 @@ impl WebOutput {
 
 impl PcmTap for WebOutput {
     fn latest(&self, out: &mut [f32]) -> TapInfo {
-        let tail = read_tap(&self.graph, out.len() as u32);
-        let written = tail.length();
-        tail.copy_to(&mut out[..written as usize]);
-        TapInfo { sample_rate_hz: self.sample_rate_hz(), written, playing: written != 0 }
+        let tail = read_tap(&self.graph, out.len().max(1) as u32);
+        let written = tail.length().min(out.len() as u32);
+        if written > 0 {
+            tail.copy_to(&mut out[..written as usize]);
+        }
+        TapInfo {
+            sample_rate_hz: self.sample_rate_hz(),
+            written,
+            playing: tail.length() > 0,
+        }
     }
 }
 
