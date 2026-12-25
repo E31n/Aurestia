@@ -33,7 +33,8 @@ fn out_of_range_is_clamped_and_noted() {
         "layouts": {
             "landscape": { "tiles": [
                 { "id": "a", "widget": "clock", "rect": [-4, 100, 2, 200],
-                  "style": { "opacity": 2.0, "textScale": 0.1, "cornerSize": -3.0, "pad": 40.0 } },
+                  "style": { "opacity": 2.0, "textScale": 0.1, "cornerSize": -3.0, "pad": 40.0,
+                             "lean": [[0, -9], [1, 1], [0, 0], [20, 0]] } },
                 { "id": "b", "widget": "clock", "rect": [150, 80, 20, 20],
                   "style": { "opacity": 0.05, "textScale": 9.0, "cornerSize": 30.0, "pad": -2.0 } }
             ] },
@@ -73,6 +74,8 @@ fn out_of_range_is_clamped_and_noted() {
     assert_eq!(landscape[0].style.opacity, Some(1.0));
     assert_eq!(landscape[0].style.text_scale, Some(0.5));
     assert_eq!(landscape[0].style.corner_size, Some(0.0));
+    let lean = landscape[0].style.lean.expect("the corners stay moved");
+    assert_eq!((lean[0].y, lean[1].x, lean[3].x), (-8.0, 1.0, 8.0));
     assert_eq!(landscape[0].style.pad, Some(10.0));
     assert_eq!(landscape[1].style.opacity, Some(0.1));
     assert_eq!(landscape[1].style.text_scale, Some(3.0));
@@ -105,6 +108,7 @@ fn out_of_range_is_clamped_and_noted() {
         "layouts.landscape.tiles[0].style.textScale",
         "layouts.landscape.tiles[0].style.cornerSize",
         "layouts.landscape.tiles[0].style.pad",
+        "layouts.landscape.tiles[0].style.lean",
         "layouts.landscape.tiles[1].rect",
         "layouts.landscape.tiles[1].style.opacity",
         "layouts.landscape.tiles[1].style.textScale",

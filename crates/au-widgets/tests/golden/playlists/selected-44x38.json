@@ -18,9 +18,9 @@
             "color": "coverInk:9",
             "align": "start",
             "lines": 1,
-            "scale": 1.0,
+            "scale": 0.86,
             "h": 4.0,
-            "pad": 0.45,
+            "pad": 1.0,
             "fill": "cover:9",
             "round": 0.7
           },
@@ -118,7 +118,7 @@
             "children": [
               {
                 "kind": "row",
-                "gap": 0.65,
+                "gap": 0.8,
                 "align": "center",
                 "justify": "start",
                 "children": [
@@ -162,7 +162,7 @@
               },
               {
                 "kind": "row",
-                "gap": 0.65,
+                "gap": 0.8,
                 "align": "center",
                 "justify": "start",
                 "children": [
@@ -206,7 +206,7 @@
               },
               {
                 "kind": "row",
-                "gap": 0.65,
+                "gap": 0.8,
                 "align": "center",
                 "justify": "start",
                 "children": [
@@ -250,7 +250,7 @@
               },
               {
                 "kind": "row",
-                "gap": 0.65,
+                "gap": 0.8,
                 "align": "center",
                 "justify": "start",
                 "children": [

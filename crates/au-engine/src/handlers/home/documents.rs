@@ -152,7 +152,6 @@ impl Documents {
             self.history = History::new(base);
             self.protected = false;
             self.notes.clear();
-            cx.notice(notice(NoticeLevel::Info, "home.copied"));
         }
 
         // EditOp has no pointer-up marker. A different selection, operation or pause ends a drag.

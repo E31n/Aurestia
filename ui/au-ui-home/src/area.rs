@@ -30,6 +30,7 @@ pub struct StageArea {
     pub(crate) hero_image: Option<std::sync::Arc<gpui_kit::RenderImage>>,
     pub kind: LayoutKind,
     pub solved: Solved,
+    pub(crate) window_zoom: f32,
     /// Back to front. The solver groups neighbours, so its output order isn't the paint order.
     pub tiles: Vec<TileArea>,
 }
@@ -41,24 +42,49 @@ fn dimensions(art: &ArtState, fallback: (f32, f32)) -> (f32, f32) {
     }
 }
 
-/// `part` of `block`, when the block grows from the nearer edge of the window, or from its middle.
-fn grow(part: Bounds<Pixels>, block: Bounds<Pixels>, window: Bounds<Pixels>, zoom: f32) -> Bounds<Pixels> {
-    let fixed = |from: Pixels, to: Pixels, low: Pixels, high: Pixels| {
-        let (before, after) = (from - low, high - to);
-        if (before - after).abs() < (high - low) * 0.1 {
-            (from + to) / 2.
-        } else if before < after {
-            from
-        } else {
-            to
-        }
+fn anchor(block: Bounds<Pixels>, window: Bounds<Pixels>) -> Point<Pixels> {
+    let left = block.origin.x - window.origin.x;
+    let right = window.right() - block.right();
+    let x = if (left - right).abs() <= window.size.width * 0.1 {
+        window.center().x
+    } else if left < right {
+        window.origin.x
+    } else {
+        window.right()
     };
-    let x = fixed(block.origin.x, block.right(), window.origin.x, window.right());
-    let y = fixed(block.origin.y, block.bottom(), window.origin.y, window.bottom());
+    point(x, window.center().y)
+}
+
+fn grow(tile: Bounds<Pixels>, fixed: Point<Pixels>, factor: f32) -> Bounds<Pixels> {
+    let delta = tile.origin - fixed;
     Bounds {
-        origin: point(x + (part.origin.x - x) * zoom, y + (part.origin.y - y) * zoom),
-        size: size(part.size.width * zoom, part.size.height * zoom),
+        origin: fixed + point(delta.x * factor, delta.y * factor),
+        size: size(tile.size.width * factor, tile.size.height * factor),
     }
+}
+
+fn margin_limit(tile: Bounds<Pixels>, fixed: Point<Pixels>, window: Bounds<Pixels>) -> f32 {
+    let edges = [
+        (tile.origin.x - window.origin.x, fixed.x - tile.origin.x),
+        (window.right() - tile.right(), tile.right() - fixed.x),
+        (tile.origin.y - window.origin.y, fixed.y - tile.origin.y),
+        (window.bottom() - tile.bottom(), tile.bottom() - fixed.y),
+    ];
+    let margin = edges
+        .iter()
+        .map(|(space, _)| space.as_f32())
+        .fold(f32::INFINITY, f32::min);
+    edges
+        .into_iter()
+        .filter(|(_, rate)| *rate > px(0.))
+        .map(|(space, rate)| 1. + (space.as_f32() - margin) / rate.as_f32())
+        .fold(f32::INFINITY, f32::min)
+}
+
+fn distance(a: Bounds<Pixels>, b: Bounds<Pixels>) -> f32 {
+    let dx = (a.origin.x - b.right()).max(b.origin.x - a.right()).max(px(0.));
+    let dy = (a.origin.y - b.bottom()).max(b.origin.y - a.bottom()).max(px(0.));
+    dx.as_f32().hypot(dy.as_f32())
 }
 
 impl StageArea {
@@ -127,37 +153,71 @@ impl StageArea {
             hero_image: None,
             kind,
             solved,
+            window_zoom: 1.,
             tiles,
         }
     }
 
-    /// The tiles follow the zoom of the app as far as there is room: every block grows from the edge it belongs to,
-    /// until it would leave the window or reach another one. The lobby is not changed, so an editor must not use this.
+    /// The editor uses the original solver coordinates. Only the displayed lobby scales.
     pub fn zoomed(mut self, zoom: f32) -> Self {
-        let blocks = self.blocks();
-        let touch = |a: &Bounds<Pixels>, b: &Bounds<Pixels>| a.intersects(b);
-        let fits = |zoom: f32| {
-            let grown: Vec<_> = blocks.iter().map(|(_, r)| grow(*r, *r, self.bounds, zoom)).collect();
-            grown.iter().enumerate().all(|(i, a)| {
-                let inside = a.origin.x >= self.bounds.origin.x
-                    && a.origin.y >= self.bounds.origin.y
-                    && a.right() <= self.bounds.right()
-                    && a.bottom() <= self.bounds.bottom();
-                inside && (0..i).all(|j| !touch(a, &grown[j]) || touch(&blocks[i].1, &blocks[j].1))
-            })
-        };
-        let mut zoom = zoom;
-        while zoom > 1. && !fits(zoom) {
-            zoom = (zoom - 0.02).max(1.);
+        self.window_zoom = zoom;
+        if zoom == 1. {
+            return self;
         }
-        let place = self.bounds;
-        for tile in &mut self.tiles {
-            if let Some((_, block)) = blocks.iter().find(|(id, _)| *id == tile.block) {
-                tile.bounds = grow(tile.bounds, *block, place, zoom);
+        let blocks = self.blocks();
+        let anchors: Vec<_> = self
+            .tiles
+            .iter()
+            .map(|tile| {
+                let block = blocks
+                    .iter()
+                    .find(|(id, _)| *id == tile.block)
+                    .map_or(tile.bounds, |(_, rect)| *rect);
+                anchor(block, self.bounds)
+            })
+            .collect();
+        let factor = if zoom < 1. {
+            zoom
+        } else {
+            self.zoom_limit(&anchors, zoom)
+        };
+        if factor != 1. {
+            for (tile, fixed) in self.tiles.iter_mut().zip(anchors) {
+                tile.bounds = grow(tile.bounds, fixed, factor);
+            }
+            self.solved.unit *= factor;
+        }
+        self
+    }
+
+    fn zoom_limit(&self, anchors: &[Point<Pixels>], wanted: f32) -> f32 {
+        let factor = self.tiles.iter().zip(anchors).fold(wanted, |limit, (tile, fixed)| {
+            limit.min(margin_limit(tile.bounds, *fixed, self.bounds))
+        });
+        if factor == 1. {
+            return factor;
+        }
+        let grown: Vec<_> = self
+            .tiles
+            .iter()
+            .zip(anchors)
+            .map(|(tile, fixed)| grow(tile.bounds, *fixed, factor))
+            .collect();
+        for (i, a) in self.tiles.iter().enumerate() {
+            for (j, b) in self.tiles[..i].iter().enumerate() {
+                if anchors[i] == anchors[j] {
+                    continue;
+                }
+                // The distance between moving rectangles is convex. If it shrank at the limit,
+                // every intermediate enlargement also brings the tiles too close.
+                if distance(grown[i], grown[j]) < distance(a.bounds, b.bounds)
+                    || (grown[i].intersects(&grown[j]) && !a.bounds.intersects(&b.bounds))
+                {
+                    return 1.;
+                }
             }
         }
-        self.solved.unit *= zoom;
-        self
+        factor
     }
 
     fn blocks(&self) -> Vec<(u16, Bounds<Pixels>)> {
@@ -220,7 +280,8 @@ impl StageArea {
     }
 
     pub fn content_unit(&self) -> f32 {
-        self.solved.unit.max(8.)
+        let least = if self.kind == LayoutKind::Portrait { 8. } else { 6. };
+        self.solved.unit.max(least / self.window_zoom.max(1.))
     }
 }
 

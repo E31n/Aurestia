@@ -1,7 +1,7 @@
 use au_contracts::home::SkinFonts;
 use au_contracts::ids::CoverId;
 use au_contracts::widget::Color;
-use au_theme::skin::{DrawnGauge, DrawnLayer, DrawnTile};
+use au_theme::skin::{DrawnCutout, DrawnGauge, DrawnLayer, DrawnTile};
 use au_ui_kit::cover::tint;
 use au_ui_kit::{Tokens, colour};
 use gpui_kit::{App, Hsla, Pixels, Window, px};
@@ -15,6 +15,8 @@ pub(super) struct Appearance {
     pub unit: f32,
     pub look: DrawnTile,
     pub fonts: SkinFonts,
+    /// For titles of one line, if this tile wants them cut out.
+    pub cutout: Option<DrawnCutout>,
     pub override_font: bool,
     pub folder: Option<String>,
     pub emblem: Vec<DrawnLayer>,
@@ -33,6 +35,16 @@ impl Appearance {
         px(self.unit * units)
     }
 
+    /// The app's own colours are made for the app's ground. A tile can be light in a dark app.
+    fn on_paper(&self, mut c: Hsla) -> Hsla {
+        if colour(self.look.ink).l < 0.5 {
+            c.l = c.l.min(0.36);
+        } else {
+            c.l = c.l.max(0.55);
+        }
+        c
+    }
+
     pub fn color(&self, value: &Color, window: &mut Window, cx: &mut App) -> Hsla {
         let t = self.tokens;
         match value {
@@ -40,7 +52,7 @@ impl Appearance {
             Color::Token(name) => match name.as_str() {
                 "accent" => colour(self.look.accent),
                 "inkMuted" => colour(self.look.ink_muted),
-                "inkSubtle" => t.ink_subtle,
+                "inkSubtle" => self.on_paper(t.ink_subtle),
                 "background" => t.background,
                 "surface" => t.surface,
                 "surfaceRaised" => t.surface_raised,
@@ -51,9 +63,9 @@ impl Appearance {
                 "accentInk" => colour(self.look.accent_ink),
                 "accentSoft" => t.accent_soft,
                 "accentSoftInk" => t.accent_soft_ink,
-                "positive" => t.positive,
-                "warning" => t.warning,
-                "danger" => t.danger,
+                "positive" => self.on_paper(t.positive),
+                "warning" => self.on_paper(t.warning),
+                "danger" => self.on_paper(t.danger),
                 "focus" => t.focus,
                 "selection" => t.selection,
                 "lyricActive" => t.lyric_active,

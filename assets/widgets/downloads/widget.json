@@ -79,22 +79,22 @@
       "kind": "column",
       "align": "stretch",
       "justify": "center",
-      "gap": 0.3,
-      "pad": 1,
+      "gap": 0.35,
+      "pad": 0.8,
       "children": [
        {
         "kind": "row",
         "justify": "center",
-        "h": 7.2,
+        "h": 6.6,
         "children": [
          {
           "kind": "stack",
-          "w": 7.2,
-          "h": 7.2,
+          "w": 6.6,
+          "h": 6.6,
           "children": [
            {
             "kind": "emblem",
-            "size": 7.2
+            "size": 6.6
            }
           ]
          }
@@ -160,19 +160,20 @@
         "grow": 1,
         "align": "stretch",
         "justify": "center",
-        "pad": 0.18,
+        "pad": 1,
         "children": [
          {
           "kind": "text",
           "value": "{downloads.count|number}",
           "role": "numeral",
           "lines": 1,
-          "scale": 0.5,
+          "scale": 0.44,
           "color": "ink",
           "align": "center"
          },
          {
           "kind": "text",
+          "scale": 0.8,
           "value": "saved",
           "role": "label",
           "lines": 1,
@@ -181,6 +182,7 @@
          },
          {
           "kind": "text",
+          "scale": 0.8,
           "value": "{downloads.active} on the way",
           "role": "label",
           "lines": 1,

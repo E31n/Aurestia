@@ -11,8 +11,10 @@ use gpui_kit::{
     ParentElement as _, Pixels, SharedString, Styled as _, TextRun, Window, canvas, div, px, text,
 };
 
+use super::headline::headline;
 use super::live;
 use super::render::Part;
+use super::style::Appearance;
 use crate::material;
 
 pub(super) fn units(role: TextRole) -> f32 {
@@ -23,6 +25,39 @@ pub(super) fn units(role: TextRole) -> f32 {
         TextRole::Numeral => 4.4,
         _ => 1.65,
     }
+}
+
+/// On a mirrored tile the words change sides together with the rows.
+fn side(align: TextAlign, mirror: bool, words: &str) -> gpui_kit::TextAlign {
+    if align == TextAlign::Center {
+        gpui_kit::TextAlign::Center
+    } else if (align == TextAlign::End) != (mirror != is_rtl(words)) {
+        gpui_kit::TextAlign::Right
+    } else {
+        gpui_kit::TextAlign::Left
+    }
+}
+
+/// Whether these words are a title of cut-out letters.
+pub(super) fn cut_out(role: TextRole, lines: u8, skin: &Appearance) -> bool {
+    role == TextRole::Title && lines == 1 && !skin.override_font && skin.cutout.is_some()
+}
+
+/// What the skin adds to the size of these words.
+pub(super) fn scale(role: TextRole, lines: u8, skin: &Appearance) -> f32 {
+    match &skin.cutout {
+        Some(cut) if cut_out(role, lines, skin) => cut.scale,
+        _ if role == TextRole::Label && skin.fonts.label.is_some() => skin.fonts.label_scale,
+        _ => 1.,
+    }
+}
+
+/// About how wide a letter is, in parts of its size. A label face may be all capitals with room between them.
+pub(super) fn wide(role: TextRole, skin: &Appearance) -> f32 {
+    if role != TextRole::Label || skin.fonts.label.is_none() {
+        return 0.62;
+    }
+    (if skin.fonts.caps { 0.7 } else { 0.62 }) + skin.fonts.tracking.max(0.)
 }
 
 /// Smaller than this words do not get. Then they are cut like all others.
@@ -60,7 +95,7 @@ fn fitting(words: &str, face: Font, em: Pixels, room: Pixels, window: &Window) -
 }
 
 /// Finds out how wide the words may be, and draws them again when that changes.
-fn measure(room: Rc<Cell<Pixels>>) -> impl gpui_kit::IntoElement {
+pub(super) fn measure(room: Rc<Cell<Pixels>>) -> impl gpui_kit::IntoElement {
     canvas(
         move |area: Bounds<Pixels>, window, _| {
             if (room.replace(area.size.width) - area.size.width).abs() > px(0.5) {
@@ -109,12 +144,20 @@ impl Part {
             match role {
                 TextRole::Title | TextRole::Display => &style.fonts.display,
                 TextRole::Numeral | TextRole::Mono => &style.fonts.numeral,
+                TextRole::Label => style.fonts.label.as_ref().unwrap_or(&style.fonts.body),
                 _ => &style.fonts.body,
             }
         };
         let family = material::family(font, style.folder.as_deref(), cx);
         let weight = FontWeight(f32::from(font.weight));
-        let mut em = style.px(units(*role) * scale * style.look.text_scale);
+        let mut em = style.px(units(*role) * scale * style.look.text_scale * self::scale(*role, *lines, style));
+        let side = side(*align, style.look.mirror, &s);
+        if cut_out(*role, *lines, style)
+            && let Some(cut) = &style.cutout
+            && let Some(title) = headline(&s, cut, style.folder.as_deref(), (em, side), &self.room, window, cx)
+        {
+            return title;
+        }
         let even = matches!(role, TextRole::Mono | TextRole::Numeral);
         let shrinks = *lines == 1 && smallest(*role) < 1.;
         if shrinks {
@@ -135,13 +178,7 @@ impl Part {
             .text_color(style.color(color, window, cx))
             .text_size(em)
             .line_height(step);
-        body = if *align == TextAlign::Center {
-            body.text_center()
-        } else if (*align == TextAlign::End) != is_rtl(&s) {
-            body.text_right()
-        } else {
-            body.text_left()
-        };
+        body = body.text_align(side);
         body = match *lines {
             0 => body,
             1 => body.truncate(),

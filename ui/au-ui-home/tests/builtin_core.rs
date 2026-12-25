@@ -3,6 +3,8 @@
 #![cfg(not(target_family = "wasm"))]
 
 // Share the stage painters without making them public for the screenshot harness.
+#[path = "../src/card.rs"]
+mod card;
 #[path = "../src/decor.rs"]
 mod decor;
 #[path = "../src/material.rs"]

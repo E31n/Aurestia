@@ -160,12 +160,20 @@ pub(super) fn references(
         ));
         None
     };
-    for (role, font) in [
-        ("display", &mut skin.fonts.display),
-        ("body", &mut skin.fonts.body),
-        ("numeral", &mut skin.fonts.numeral),
-    ] {
-        let at = format!("fonts.{role}.file");
+    let mut fonts = vec![
+        ("fonts.display".to_owned(), &mut skin.fonts.display),
+        ("fonts.body".to_owned(), &mut skin.fonts.body),
+        ("fonts.numeral".to_owned(), &mut skin.fonts.numeral),
+    ];
+    fonts.extend(skin.fonts.label.as_mut().map(|font| ("fonts.label".to_owned(), font)));
+    let pieces = skin.cutout.iter_mut().flat_map(|cutout| cutout.pieces.iter_mut());
+    fonts.extend(
+        pieces
+            .enumerate()
+            .map(|(i, piece)| (format!("cutout.pieces[{i}].font"), &mut piece.font)),
+    );
+    for (role, font) in fonts {
+        let at = format!("{role}.file");
         if let Some(file) = &font.file
             && check(file, &at) == Some(false)
         {

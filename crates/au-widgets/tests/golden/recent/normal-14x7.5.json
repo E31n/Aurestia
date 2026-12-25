@@ -33,7 +33,7 @@
             "scale": 1.0
           }
         ],
-        "pad": 0.8
+        "pad": 1.0
       }
     ],
     "press": "{\"args\":{\"page\":\"tracks\"},\"name\":\"app.open\"}",

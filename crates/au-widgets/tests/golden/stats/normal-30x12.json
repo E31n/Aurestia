@@ -4,7 +4,7 @@
     "children": [
       {
         "kind": "column",
-        "gap": 0.38,
+        "gap": 0.8,
         "align": "stretch",
         "justify": "start",
         "children": [
@@ -152,7 +152,7 @@
           }
         ],
         "press": "{\"args\":{\"page\":\"stats\"},\"name\":\"app.open\"}",
-        "pad": 0.45,
+        "pad": 1.0,
         "label": "Open statistics"
       }
     ]

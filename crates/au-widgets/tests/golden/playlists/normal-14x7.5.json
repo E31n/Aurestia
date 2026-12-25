@@ -18,9 +18,9 @@
             "color": "coverInk:1",
             "align": "start",
             "lines": 1,
-            "scale": 1.0,
+            "scale": 0.82,
             "h": 2.75,
-            "pad": 0.32,
+            "pad": 1.0,
             "fill": "cover:1",
             "round": 0.7
           },
@@ -32,7 +32,7 @@
             "children": [
               {
                 "kind": "space",
-                "w": 0.5
+                "w": 0.25
               },
               {
                 "kind": "text",

@@ -136,9 +136,9 @@ fn actions_reach_the_app(cx: &mut TestAppContext) {
     engine.set_frame("a", frame);
     paint(view);
     view.simulate_click(position, Modifiers::none());
-    view.simulate_mouse_down(position, MouseButton::Right, Modifiers::none());
-    view.executor().advance_clock(Duration::from_millis(600));
-    view.run_until_parked();
+    view.simulate_mouse_down(position, MouseButton::Left, Modifiers::none());
+    view.executor().advance_clock(Duration::from_millis(650));
+    view.simulate_mouse_up(position, MouseButton::Left, Modifiers::none());
     assert_eq!(
         actions(&engine),
         ["first", "twice", "hold", "up", "down", "inner", "long"]
@@ -242,7 +242,7 @@ fn units_inside_a_tile(cx: &mut TestAppContext) {
     paint(view);
     assert!(engine.intents().iter().any(|i| matches!(i,
         Intent::Widget(WidgetIntent::Mount {instance, width, height, ..})
-        if instance == "a" && *width == 1.5 && *height == 1.25)));
+        if instance == "a" && *width == 2. && *height == 1.7)));
     for phase in [TouchPhase::Started, TouchPhase::Ended] {
         view.simulate_event(TouchEvent {
             id: TouchId(1),
@@ -374,21 +374,176 @@ fn zoomed_tiles_grow_from_their_edge_and_never_collide() {
     };
     let area = |zoom: f32| StageArea::new(&fixture(doc.clone()), bounds).zoomed(zoom);
     let (plain, large, small, huge) = (area(1.), area(1.25), area(0.8), area(3.));
-    for (zoom, other) in [(1.25, &large), (0.8, &small)] {
-        assert!((other.solved.unit - plain.solved.unit * zoom).abs() < 0.01);
-        assert_eq!(
-            other.tiles[0].bounds.origin, plain.tiles[0].bounds.origin,
-            "it stays at the left"
-        );
-        assert!(
-            (other.tiles[2].bounds.right() - plain.tiles[2].bounds.right()).abs() < px(0.1),
-            "and at the right"
-        );
-        assert!((other.tiles[1].bounds.size.width - plain.tiles[1].bounds.size.width * zoom).abs() < px(0.1));
-    }
-    assert!(huge.solved.unit > large.solved.unit && huge.solved.unit < plain.solved.unit * 3.);
-    for tile in &huge.tiles {
-        assert!(bounds.intersect(&tile.bounds).size.width >= tile.bounds.size.width - px(0.1));
-    }
+    assert_eq!(large.solved.unit, plain.solved.unit);
+    assert_eq!(huge.solved.unit, plain.solved.unit);
+    assert_eq!(large.tiles[0].bounds, plain.tiles[0].bounds);
     assert!(!huge.tiles[0].bounds.intersects(&huge.tiles[1].bounds));
+    assert_eq!(small.tiles[0].bounds.origin, bounds.origin + point(px(40.), px(130.)));
+    assert_eq!(small.tiles[2].bounds.right(), bounds.right() - px(40.));
+    assert_eq!(small.tiles[2].bounds.origin.x - small.tiles[1].bounds.right(), px(16.));
+}
+
+#[test]
+fn zoom_stops_at_the_first_margin_or_gap() {
+    let mut doc = pair();
+    let tiles = &mut doc.layouts.landscape.tiles;
+    for (tile, y) in tiles.iter_mut().zip([25., 50.]) {
+        tile.rect.x = 5.;
+        tile.rect.y = y;
+        tile.rect.h = 15.;
+    }
+    let bounds = Bounds {
+        origin: point(px(56.), px(48.)),
+        size: size(px(1600.), px(900.)),
+    };
+    let area = StageArea::new(&fixture(doc.clone()), bounds);
+    let large = area.clone().zoomed(1.25);
+    assert_eq!(large.solved.unit, 12.5);
+    assert_eq!(large.tiles[0].bounds.origin, bounds.origin + point(px(62.5), px(200.)));
+    assert_eq!(
+        large.tiles[1].bounds.origin.y - large.tiles[0].bounds.bottom(),
+        px(125.)
+    );
+    let limit = area.zoomed(3.);
+    assert_eq!(limit.solved.unit, 20.);
+    assert_eq!(limit.tiles[0].bounds.origin.y, bounds.origin.y + px(50.));
+    assert_eq!(limit.tiles[1].bounds.bottom(), bounds.bottom() - px(50.));
+
+    doc.layouts.landscape.tiles[1].rect.x = 131.;
+    doc.layouts.landscape.tiles[1].rect.y = 25.;
+    let opposite = StageArea::new(&fixture(doc), bounds).zoomed(1.25);
+    assert_eq!(opposite.solved.unit, 10., "the gap across the middle would shrink");
+}
+
+fn margin(rect: Bounds<gpui_kit::Pixels>, stage: Bounds<gpui_kit::Pixels>) -> f32 {
+    (rect.origin.x - stage.origin.x)
+        .min(stage.right() - rect.right())
+        .min(rect.origin.y - stage.origin.y)
+        .min(stage.bottom() - rect.bottom())
+        .as_f32()
+}
+
+fn check_zoom(base: &StageArea, zoom: f32) {
+    let scaled = base.clone().zoomed(zoom);
+    let factor = scaled.solved.unit / base.solved.unit;
+    if zoom < 1. {
+        assert!((factor - zoom).abs() < 0.0001);
+    } else {
+        assert!((1.0..=zoom + 0.0001).contains(&factor));
+    }
+    assert_eq!(base.tiles.len(), scaled.tiles.len());
+    let anchor_x = |i: usize| {
+        let tile = &base.tiles[i];
+        let block = base
+            .tiles
+            .iter()
+            .filter(|t| t.block == tile.block)
+            .fold(tile.bounds, |rect, t| rect.union(&t.bounds));
+        let offset = (block.center().x - base.bounds.center().x).as_f32();
+        if offset.abs() <= base.bounds.size.width.as_f32() * 0.05 {
+            base.bounds.center().x
+        } else if offset < 0. {
+            base.bounds.origin.x
+        } else {
+            base.bounds.right()
+        }
+    };
+    for (i, original) in base.tiles.iter().enumerate() {
+        let a = original.bounds;
+        let b = scaled.tiles[i].bounds;
+        assert!((b.size.width - a.size.width * factor).abs() < px(0.01));
+        assert!((b.size.height - a.size.height * factor).abs() < px(0.01));
+        assert!(margin(b, base.bounds) + 0.01 >= margin(a, base.bounds) * factor.min(1.));
+        let center = base.bounds.center().y;
+        assert!((b.origin.y - center - (a.origin.y - center) * factor).abs() < px(0.01));
+        for j in 0..i {
+            let c = base.tiles[j].bounds;
+            let d = scaled.tiles[j].bounds;
+            let dy = (a.origin.y - c.bottom()).max(c.origin.y - a.bottom());
+            let next_y = (b.origin.y - d.bottom()).max(d.origin.y - b.bottom());
+            assert!((next_y - dy * factor).abs() < px(0.01));
+            if zoom < 1. {
+                // Between different anchors the space in the middle opens up as well.
+                let shift = (anchor_x(i) - anchor_x(j)) * (1. - factor);
+                let expected = (a.origin.x - c.right()) * factor + shift;
+                assert!((b.origin.x - d.right() - expected).abs() < px(0.01));
+            } else {
+                let dx = (a.origin.x - c.right()).max(c.origin.x - a.right());
+                let next_x = (b.origin.x - d.right()).max(d.origin.x - b.right());
+                let gap = |x: gpui_kit::Pixels, y: gpui_kit::Pixels| x.as_f32().max(0.).hypot(y.as_f32().max(0.));
+                assert!(gap(next_x, next_y) + 0.01 >= gap(dx, dy));
+                assert!(!b.intersects(&d) || a.intersects(&c));
+            }
+        }
+    }
+}
+
+#[test]
+fn presets_zoom_as_one() {
+    for doc in au_home::presets::builtin_presets().expect("built-in lobbies") {
+        let home = fixture(doc);
+        for (w, h) in [
+            (1000., 640.),
+            (1280., 752.),
+            (1366., 700.),
+            (1600., 900.),
+            (1658., 1000.),
+            (1920., 1000.),
+            (2560., 1300.),
+        ] {
+            for (width, height) in [(w, h), (h, w)] {
+                let bounds = Bounds {
+                    origin: point(px(20.), px(30.)),
+                    size: size(px(width), px(height)),
+                };
+                let base = StageArea::new(&home, bounds);
+                for zoom in [0.5, 0.8, 1.1, 1.25, 1.5, 2.] {
+                    check_zoom(&base, zoom);
+                }
+            }
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn one_pixel_resize_does_not_remount_widgets(cx: &mut TestAppContext) {
+    let engine = engine(fixture(pair()));
+    let (_, view) = open(cx, engine.clone());
+    let mounts = || {
+        engine
+            .intents()
+            .into_iter()
+            .filter(|i| matches!(i, Intent::Widget(WidgetIntent::Mount { .. })))
+            .count()
+    };
+    let before = mounts();
+    assert!(before >= 2);
+    view.simulate_resize(size(px(1279.), px(720.)));
+    paint(view);
+    assert_eq!(mounts(), before);
+}
+
+#[test]
+fn window_zoom_keeps_widget_width_in_canvas_units() {
+    let home = fixture(pair());
+    let portrait = StageArea::new(
+        &home,
+        Bounds {
+            origin: point(px(0.), px(0.)),
+            size: size(px(360.), px(640.)),
+        },
+    );
+    assert_eq!(portrait.content_unit(), 8.);
+    assert_eq!(portrait.zoomed(1.25).content_unit(), 6.4);
+    for (w, h) in [(1326., 800.), (1000., 640.)] {
+        for zoom in [1., 1.25] {
+            let bounds = Bounds {
+                origin: point(px(0.), px(0.)),
+                size: size(px(w / zoom), px(h / zoom)),
+            };
+            let area = StageArea::new(&home, bounds).zoomed(zoom);
+            let width = area.tiles[0].bounds.size.width.as_f32() / area.content_unit();
+            assert!((width - 24.).abs() < 0.001);
+        }
+    }
 }

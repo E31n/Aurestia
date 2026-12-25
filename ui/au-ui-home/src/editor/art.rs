@@ -17,7 +17,6 @@ use super::{
     At, BoxPx, Editor,
     chip::Offer,
     drag::{Source, target},
-    paint::marks,
 };
 use crate::scene::adjust_hero;
 use crate::{Hit, StageArea, area::at, stage::Stage};
@@ -179,7 +178,12 @@ impl Editor {
         }
         if !self.art.chosen {
             let hover = self.drag.is_none() && self.over_character(area);
-            return hover.then(|| at(frame, view).child(marks(frame, t.ink)));
+            return hover.then(|| {
+                at(frame, view)
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(t.ink.opacity(0.4))
+            });
         }
         let side = px(44.);
         let gap = px(8.);
@@ -218,13 +222,11 @@ impl Editor {
                     .items_center()
                     .justify_center()
                     .rounded(px(12.))
-                    .border_1()
-                    .border_color(t.sheet_edge)
-                    .bg(t.sheet)
+                    .shadow_md()
+                    .bg(t.sheet_strong)
                     .text_color(t.ink)
                     .child(Icon::new(IconName::FlipHorizontal).size(px(18.))),
             );
-        let hairline = div().absolute().inset_0().border_1().border_color(t.focus.opacity(0.5));
         Some(
             div()
                 .absolute()
@@ -232,8 +234,9 @@ impl Editor {
                 .child(
                     at(frame, view)
                         .debug_selector(|| "editor-character".into())
-                        .child(hairline)
-                        .child(marks(frame, t.focus)),
+                        .rounded(px(8.))
+                        .border_2()
+                        .border_color(t.accent),
                 )
                 .child(button),
         )

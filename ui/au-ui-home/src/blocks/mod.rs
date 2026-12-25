@@ -4,6 +4,7 @@ mod bindings;
 mod button;
 mod chart;
 mod gauge;
+mod headline;
 mod layout;
 mod live;
 mod lyric;
@@ -123,6 +124,7 @@ impl<'a> BlockCx<'a> {
             unit: unit.max(8.),
             look: skin.tile(&TileStyle::default()),
             fonts: skin.fonts.clone(),
+            cutout: None,
             override_font: false,
             folder: home.skin.id.strip_prefix("aurestia.").map(str::to_owned),
             emblem: skin.emblem(widget, own),
@@ -152,6 +154,7 @@ impl<'a> BlockCx<'a> {
             unit: spec.content_unit.max(8.),
             look: look.clone(),
             fonts: spec.skin.fonts.clone(),
+            cutout: spec.skin.cutout.clone().filter(|_| look.cutout),
             override_font: spec.tile.style.font.is_some(),
             folder: spec.folder.clone(),
             emblem: spec.emblem.clone(),

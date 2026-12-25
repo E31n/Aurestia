@@ -15,6 +15,8 @@ use gpui_kit::{
     StyledImage as _, Window, canvas, div, img, linear_color_stop, linear_gradient, point, px, size,
 };
 
+use crate::card;
+
 #[derive(Default)]
 struct Fonts(HashSet<(&'static str, String)>);
 
@@ -38,7 +40,7 @@ pub(crate) fn family(font: &FontRef, folder: Option<&str>, cx: &mut App) -> Stri
     }
 }
 
-fn paint(color: Rgba) -> (String, f32) {
+pub(crate) fn paint(color: Rgba) -> (String, f32) {
     (format!("#{:06x}", color.0 >> 8), (color.0 & 255) as f32 / 255.)
 }
 
@@ -95,6 +97,23 @@ fn vector(look: &DrawnTile, bounds: Bounds<Pixels>, unit: f32) -> Arc<Image> {
     Arc::new(Image::from_bytes(ImageFormat::Svg, data.into_bytes()))
 }
 
+/// The material of a card with a shape of its own.
+fn texture<'a>(look: &'a DrawnTile, folder: Option<&str>) -> Option<card::Texture<'a>> {
+    let texture = look.texture.as_ref()?;
+    let skin = packed_skins().iter().find(|skin| Some(skin.folder) == folder)?;
+    Some(card::Texture {
+        bytes: skin.file(&texture.file)?,
+        mime: match texture.file.rsplit('.').next() {
+            Some("jpg" | "jpeg") => "image/jpeg",
+            Some("webp") => "image/webp",
+            _ => "image/png",
+        },
+        name: &texture.file,
+        opacity: texture.opacity,
+        tile: texture.tile,
+    })
+}
+
 pub(crate) fn surface(
     look: &DrawnTile,
     bounds: Bounds<Pixels>,
@@ -103,6 +122,10 @@ pub(crate) fn surface(
     window: &mut Window,
     cx: &mut App,
 ) -> Div {
+    if card::special(look) {
+        let texture = texture(look, folder);
+        return card::face(look, bounds, unit, texture.as_ref(), window, cx);
+    }
     let radius = px(if look.corner == Corner::Round {
         look.corner_size * unit
     } else {

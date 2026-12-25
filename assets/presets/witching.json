@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "aurestia.witching",
+  "name": "Witching Hour",
+  "scene": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-image-assets@9036787cf6b7b182ac5d2b9e166b8b63f53620e1/endfield/maps/Yinglung%20Pass.webp", "fallback": "dawn-relay"}, "fit": "cover", "focal": [0.5, 0.5], "scale": 1.22, "parallax": 0.02, "effects": [{"effect": "dust", "amount": 0.6}]},
+  "hero": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/Skadi%20-%20Base.webp", "fallback": "muse-01"}, "anchor": [0.35, 1.5], "height": 1.46, "parallax": 0.05, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
+  "skin": {"id": "aurestia.witching", "accent": "#F0184F"},
+  "motion": {"pointer": 1, "gyro": 1, "beat": 0.3},
+  "layouts": {
+    "landscape": { "tiles": [
+      {"id": "actions", "widget": "hud-actions", "rect": [2, 2.4, 27, 6], "style": {"variant": "bare"}},
+      {"id": "status", "widget": "hud-status", "rect": [124, 1.61, 36, 5.45], "style": {"variant": "chip", "lean": [[0, 1.61], [0, -1.61], [0, -1.39], [0, 1.39]]}},
+      {"id": "ring", "widget": "ring", "rect": [6, 30, 15, 15], "style": {"variant": "gauge"}, "config": {"shows": "minutes"}},
+      {"id": "clock", "widget": "clock", "rect": [3, 46.1, 21, 9], "style": {"variant": "bare"}},
+      {"id": "recent", "widget": "recent", "rect": [3, 58.91, 51, 12.31], "style": {"variant": "bubble", "lean": [[0, 0.7], [0, -0.7], [0, -1.18], [0, 1.18]]}},
+      {"id": "news", "widget": "news", "rect": [3, 73.37, 32.6, 15.22], "style": {"variant": "quiet", "mirror": false, "pad": 0.45, "lean": [[0, 0.8], [0, -0.8], [0, -1.17], [0, 1.17]]}},
+      {"id": "favourites", "widget": "favourites", "rect": [36.4, 72.09, 18.4, 8.28], "style": {"variant": "quiet", "lean": [[0, 0.45], [0, -0.45], [0, -0.57], [0, 0.57]]}},
+      {"id": "bookmarks", "widget": "bookmarks", "rect": [36.4, 81.06, 18.4, 8.28], "style": {"variant": "quiet", "lean": [[0, 0.58], [0, -0.58], [0, -0.7], [0, 0.7]]}},
+      {"id": "np", "widget": "now-playing", "rect": [89.5, 11.06, 70.5, 22.71], "style": {"variant": "hero", "lean": [[0, 1.79], [0, -1.79], [0, -0.43], [0, 0.43]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+      {"id": "queues", "widget": "queues", "rect": [85.6, 35.61, 28.8, 14.34], "style": {"variant": "tile", "lean": [[0, 0.14], [0, -0.14], [0, 0.23], [0, -0.23]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
+      {"id": "library", "widget": "library", "rect": [116, 35.29, 35, 15.19], "style": {"variant": "tile", "lean": [[0, 0.17], [0, -0.17], [0, 0.28], [0, -0.28]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "tracks"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [93.4, 51.6, 24.6, 14.78], "style": {"variant": "banner", "lean": [[0, -0.23], [0, 0.23], [0, 0.55], [0, -0.55]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "radio", "widget": "radio", "rect": [118.4, 52.21, 40.6, 15.63], "style": {"variant": "accent", "lean": [[0, -0.38], [0, 0.38], [0, 0.9], [0, -0.9]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "playlists", "widget": "playlists", "rect": [88.4, 67.71, 25, 14.75], "style": {"variant": "tile", "lean": [[0, -0.59], [0, 0.59], [0, 0.91], [0, -0.91]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "playlists"}}}},
+      {"id": "sources", "widget": "sources", "rect": [115, 69.0, 26.6, 15.46], "style": {"variant": "tile", "lean": [[0, -0.63], [0, 0.63], [0, 0.97], [0, -0.97]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "sources"}}}},
+      {"id": "downloads", "widget": "downloads", "rect": [142, 69.99, 14.6, 16.01], "style": {"variant": "quiet", "lean": [[0, -0.34], [0, 0.34], [0, 0.53], [0, -0.53]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}
+    ] },
+    "portrait": { "tiles": [
+      {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 40, 8], "style": {"variant": "bare"}},
+      {"id": "status", "widget": "hud-status", "rect": [47, 3, 43, 7.5], "style": {"variant": "chip", "lean": [[0, 0.6], [0, -0.6], [0, -0.6], [0, 0.6]]}},
+      {"id": "ring", "widget": "ring", "rect": [68, 43.5, 17, 17], "style": {"variant": "gauge"}, "config": {"shows": "minutes"}},
+      {"id": "clock", "widget": "clock", "rect": [61, 62.2, 29, 11], "style": {"variant": "chip", "pad": 1}},
+      {"id": "np", "widget": "now-playing", "rect": [3, 76.45, 87, 27.06], "style": {"variant": "hero", "lean": [[0, 1.39], [0, -1.39], [0, 0.21], [0, -0.21]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+      {"id": "queues", "widget": "queues", "rect": [3, 105.34, 42, 22.34], "style": {"variant": "tile", "lean": [[0, -0.16], [0, 0.16], [0, 0.81], [0, -0.81]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
+      {"id": "library", "widget": "library", "rect": [46.6, 105.67, 41, 23.69], "style": {"variant": "tile", "lean": [[0, -0.15], [0, 0.15], [0, 0.79], [0, -0.79]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "tracks"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [5, 129.49, 36, 23.67], "style": {"variant": "banner", "lean": [[0, -0.74], [0, 0.74], [0, 1.34], [0, -1.34]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "radio", "widget": "radio", "rect": [41.6, 130.85, 28.4, 24.76], "style": {"variant": "accent", "lean": [[0, -0.59], [0, 0.59], [0, 1.06], [0, -1.06]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "downloads", "widget": "downloads", "rect": [71.4, 131.83, 16.6, 25.55], "style": {"variant": "quiet", "lean": [[0, -0.34], [0, 0.34], [0, 0.62], [0, -0.62]]}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}
+    ] }
+  }
+}
