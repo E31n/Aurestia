@@ -1,6 +1,7 @@
 //! The queue itself: slots, the order without shuffle and the order that is played.
 
 use au_contracts::engine::{ItemOrigin, QueueEntry, RepeatMode, ShuffleMode};
+use au_contracts::ids::TrackId;
 use fastrand::Rng;
 
 use crate::history::History;
@@ -121,6 +122,22 @@ impl Queue {
             rng: Rng::with_seed(seed),
             history: History::new(),
         }
+    }
+
+    /// Joining songs changes all occurrences. Splitting off the version being heard changes
+    /// just that occurrence. Neither operation changes the order, names or back history.
+    pub fn replace_track(&mut self, from: TrackId, to: &QueueEntry, current_only: bool) -> bool {
+        let mut changed = false;
+        for slot in self.slots.iter_mut().flatten() {
+            if slot.entry.track == from && (!current_only || Some(slot.ordinal) == self.current) {
+                slot.entry = QueueEntry {
+                    origin: slot.entry.origin,
+                    ..to.clone()
+                };
+                changed = true;
+            }
+        }
+        changed
     }
 
     /// The entry that is playing, if any.

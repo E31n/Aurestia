@@ -1,0 +1,179 @@
+//! Runs on the sink's producer task, ahead of the device. It can only consume packets already in memory.
+
+use au_dsp::chain::Block;
+
+use super::clock::Silence;
+use super::length::{Run, Stage};
+use super::{Input, Mode, Pipeline, frames};
+use crate::output::{Ask, Place};
+
+impl Input {
+    fn pass(&mut self, gate: &mut Stage) -> bool {
+        let Some(packet) = self.data.packets.front() else {
+            return false;
+        };
+        let samples = &packet.stereo[2 * self.read..];
+        let left = samples.len() / 2;
+        let run = Run {
+            track: self.track,
+            first: packet.first + self.read as u64,
+            frames: left as u64,
+            len: left,
+        };
+        let used = gate.process(samples, run);
+        self.data.frames -= used;
+        if used == left {
+            self.data.packets.pop_front();
+            self.read = 0;
+        } else {
+            self.read += used;
+        }
+        used > 0 || gate.front().is_some()
+    }
+}
+
+impl Pipeline {
+    /// Pull from the last stage first. A node may consume many packets without making any frames,
+    /// or make more than one block from a single packet.
+    fn pump(&mut self) -> Result<(), Silence> {
+        while self.stretch.front().is_none() {
+            if let Some((samples, run)) = self.gate.front() {
+                let used = self.stretch.process(samples, run);
+                if used == 0 && self.stretch.front().is_none() {
+                    return Err(Silence::Waiting);
+                }
+                self.gate.consume(used);
+                continue;
+            }
+            let input = if self.joined { &mut self.next } else { &mut self.current };
+            let Some(input) = input else { return Err(Silence::Idle) };
+            if input.data.frames > 0 {
+                if !input.pass(&mut self.gate) {
+                    return Err(Silence::Waiting);
+                }
+            } else if !input.data.end {
+                return Err(Silence::Waiting);
+            } else if !self.joined && self.next.is_some() {
+                self.joined = true;
+            } else {
+                self.draining = true;
+                if self.gate.finish() && self.stretch.finish() {
+                    return Err(Silence::End);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn render(&mut self, ask: Ask<'_>, now: u64) -> Place {
+        let Ask { samples, info, ahead } = ask;
+        samples.fill(0.0);
+        if info != self.info {
+            // Rebuilding converters and repositioning both decoders belong to the control task.
+            let first = self.changed.replace(info) != Some(info);
+            return if first { Place::Now } else { Place::Next };
+        }
+        let jump = std::mem::take(&mut self.jump);
+        self.clock.anchor(now, if jump { 0 } else { ahead });
+        let channels = info.channels.max(1);
+        let mut out = samples;
+        while out.len() >= channels {
+            let limit = (out.len() / channels).min(self.scratch.len() / 2);
+            let result = match self.mode {
+                Mode::Idle => Err(Silence::Idle),
+                Mode::Fade => self.pump().map_err(|_| Silence::Idle),
+                Mode::Play => self.pump(),
+            };
+            let n = match result {
+                Ok(()) => {
+                    let Some((input, mut run)) = self.stretch.front() else {
+                        break;
+                    };
+                    let mut n = run.len.min(limit);
+                    if matches!(self.mode, Mode::Fade) {
+                        n = n.min(self.fade_left);
+                    }
+                    self.scratch[..n * 2].copy_from_slice(&input[..n * 2]);
+                    self.stretch.consume(n);
+                    self.mix(n, Some(run.take(n)));
+                    n
+                }
+                Err(why) => {
+                    if matches!(self.mode, Mode::Fade) {
+                        self.mode = Mode::Idle;
+                    }
+                    self.scratch[..limit * 2].fill(0.0);
+                    if self.sounds.busy() {
+                        self.mix(limit, None);
+                    }
+                    self.clock.silence(why, limit);
+                    limit
+                }
+            };
+            let (block, rest) = out.split_at_mut(n * channels);
+            for (frame, &[l, r]) in block
+                .chunks_exact_mut(channels)
+                .zip(self.scratch[..n * 2].as_chunks::<2>().0)
+            {
+                if channels == 1 {
+                    frame[0] = (l + r) * 0.5;
+                } else {
+                    frame[0] = l;
+                    frame[1] = r;
+                }
+            }
+            out = rest;
+        }
+        if jump { Place::Now } else { Place::Next }
+    }
+
+    fn mix(&mut self, n: usize, run: Option<Run>) {
+        if let Some(run) = run
+            && self.track != Some(run.track)
+        {
+            self.track = Some(run.track);
+            self.chain.set_track(run.track.gain, run.track.same_album);
+        }
+        let samples = &mut self.scratch[..2 * n];
+        let sample_rate = self.info.sample_rate_hz;
+        let fade = matches!(self.mode, Mode::Fade);
+        let total = frames(30, sample_rate).max(1) as f32;
+        let start = self.clock.given;
+        self.chain.process_with(
+            Block {
+                samples,
+                channels: 2,
+                sample_rate,
+            },
+            |block| {
+                if fade {
+                    for frame in block.samples.as_chunks_mut::<2>().0 {
+                        let gain = self.fade_left as f32 / total;
+                        frame[0] *= gain;
+                        frame[1] *= gain;
+                        self.fade_left -= 1;
+                    }
+                }
+                // Keep the volume ramp and limiter history of the music independent of short sounds.
+                // Even the release of a loud effect must not change what the visualiser sees.
+                let dry = &mut self.dry[..2 * n];
+                dry.copy_from_slice(block.samples);
+                self.monitor.process(Block {
+                    samples: dry,
+                    channels: 2,
+                    sample_rate,
+                });
+                if run.is_some() {
+                    self.tap.write(start, dry);
+                }
+                self.sounds.mix(block);
+            },
+        );
+        if fade && self.fade_left == 0 {
+            self.mode = Mode::Idle;
+        }
+        if let Some(run) = run {
+            self.clock.music(run);
+        }
+    }
+}

@@ -103,7 +103,9 @@ impl StateRepo {
                     {
                         let mut stmt = conn.prepare(
                             "SELECT ta.track_id, ar.id, ar.name, ar.cover_id FROM track_artists ta \
-                             JOIN artists ar ON ar.id = ta.artist_id ORDER BY ta.track_id, ta.position",
+                             JOIN artists ar ON ar.id = ta.artist_id \
+                             WHERE ta.track_id IN (SELECT DISTINCT track_id FROM plays) \
+                             ORDER BY ta.track_id, ta.position",
                         )?;
                         let rows = stmt.query_map([], |row| {
                             Ok(RawArtist {

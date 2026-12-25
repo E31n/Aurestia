@@ -240,7 +240,7 @@ fn unique_pin(tx: &Transaction<'_>, base: String) -> rusqlite::Result<String> {
 pub(super) fn split(
     tx: &Transaction<'_>,
     version: VersionId,
-) -> rusqlite::Result<Result<TrackId, au_contracts::error::CoreError>> {
+) -> rusqlite::Result<Result<(TrackId, TrackId), au_contracts::error::CoreError>> {
     let row = tx
         .prepare_cached("SELECT v.track_id, v.source_id, v.item, v.meta_json FROM track_versions v WHERE v.id = ?1")?
         .query_row([version.0], |row| {
@@ -268,5 +268,5 @@ pub(super) fn split(
     .execute(params![source_id, item, pin])?;
     move_version(tx, version.0, new_track)?;
     tidy(tx, old_track)?;
-    Ok(Ok(TrackId(new_track)))
+    Ok(Ok((TrackId(old_track), TrackId(new_track))))
 }

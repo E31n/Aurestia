@@ -57,7 +57,7 @@
 | Platform | UI | Engine and store | Audio |
 |---|---|---|---|
 | Desktop | GPUI main thread | tokio runtime (4 workers), 1 SQLite writer, 4 readers | cpal callback + 1 decode thread |
-| Browser | GPUI on the page | One worker: engine, network, decoding, SQLite on OPFS. It exchanges messages with the page (ADR-27, SPK-02 proves it) | Audio worklet, fed by the worker directly |
+| Browser | GPUI on the page | One worker: engine, network, SQLite on OPFS. It exchanges messages with the page (ADR-27) | A second worker decodes and mixes (ADR-60) and feeds an audio worklet directly |
 | Android | Compose main thread | tokio runtime inside the core | Media3 threads |
 
 - The audio callback never locks, allocates or logs.

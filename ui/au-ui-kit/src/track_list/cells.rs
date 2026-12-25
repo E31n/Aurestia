@@ -97,11 +97,7 @@ pub(super) fn render_td(
             .text_color(tokens.ink_muted)
             .child(track.state.play_count.to_string())
             .into_any_element(),
-        Column::Rating => div()
-            .text_size(px(12.0))
-            .text_color(tokens.ink_muted)
-            .child(rating_text(track.state.rating))
-            .into_any_element(),
+        Column::Rating => rating(track.state.rating, &tokens),
         Column::Like => Icon::new(IconName::Heart)
             .with_size(gpui_kit::component::Size::Size(px(16.0)))
             .text_color(if track.state.liked {
@@ -309,16 +305,25 @@ fn number_text(delegate: &TrackDelegate, track: &Track, row_ix: usize) -> String
     }
 }
 
-fn rating_text(rating: Option<u8>) -> String {
-    match rating {
-        Some(rating) => {
-            let filled = usize::from(rating.min(5));
-            let full = "★".repeat(filled);
-            let empty = "☆".repeat(5 - filled);
-            format!("{full}{empty}")
-        }
-        None => "—".to_owned(),
-    }
+/// Five filled stars. Those that were not given are only faint.
+fn rating(stars: Option<u8>, tokens: &Tokens) -> AnyElement {
+    let Some(stars) = stars else {
+        return div()
+            .text_size(px(12.0))
+            .text_color(tokens.ink_muted)
+            .child("—")
+            .into_any_element();
+    };
+    let star = |place: u8| {
+        Icon::new(IconName::Star)
+            .with_size(gpui_kit::component::Size::Size(px(12.0)))
+            .text_color(if place < stars {
+                tokens.ink_muted
+            } else {
+                tokens.ink_subtle.opacity(0.35)
+            })
+    };
+    h_flex().gap(px(1.0)).children((0..5).map(star)).into_any_element()
 }
 
 pub(super) fn fmt_duration(ms: u32) -> String {
