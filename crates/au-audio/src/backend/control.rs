@@ -271,7 +271,15 @@ impl Control {
         if let Some(song) = &mut self.next
             && song.item.token == token
         {
-            song.prepare_next(self.output.info.sample_rate_hz);
+            let opened = song.prepare_next(self.output.info.sample_rate_hz);
+            // It will be heard without another load, so its length is told now.
+            if let Some((format, duration_ms)) = opened {
+                self.emit(AudioEvent::Loaded {
+                    token,
+                    format,
+                    duration_ms,
+                });
+            }
             return;
         }
         let Some(song) = self.current.as_ref().filter(|s| s.item.token == token) else {

@@ -123,10 +123,13 @@ impl Song {
         Ok(())
     }
 
-    pub fn prepare_next(&mut self, rate: u32) {
-        if !self.prepared {
-            self.reset_next(rate);
+    /// Its format and length, when this is the moment it was opened.
+    pub fn prepare_next(&mut self, rate: u32) -> Option<(AudioFormat, u32)> {
+        if self.prepared {
+            return None;
         }
+        self.reset_next(rate);
+        self.prepared.then_some((self.item.format, self.item.duration_ms))
     }
 
     pub fn reset_next(&mut self, rate: u32) {
