@@ -153,7 +153,11 @@ impl Measurements {
         if self.head == self.frames {
             self.head += pcm.iter().position(audible).map_or(frames, |i| (i / channels) as u64);
         }
-        self.tail = pcm.iter().rev().position(audible).map_or(self.tail + frames, |i| (i / channels) as u64);
+        self.tail = pcm
+            .iter()
+            .rev()
+            .position(audible)
+            .map_or(self.tail + frames, |i| (i / channels) as u64);
         self.frames += frames;
 
         if self.mono.output == LIMIT {
@@ -228,7 +232,11 @@ impl Mono {
         self.block.clear();
         let scale = 1.0 / self.rate as f32;
         for frame in pcm.chunks_exact(self.channels) {
-            let sample = if self.channels == 1 { frame[0] } else { (frame[0] + frame[1]) * 0.5 };
+            let sample = if self.channels == 1 {
+                frame[0]
+            } else {
+                (frame[0] + frame[1]) * 0.5
+            };
             let mut width = RATE;
             while width > 0 {
                 let take = self.remaining.min(width);

@@ -9,7 +9,8 @@ pub struct Features(pub Option<[f32; FEATURE_COUNT]>);
 
 impl Features {
     pub fn to_le_bytes(self) -> Option<Vec<u8>> {
-        self.0.map(|values| values.into_iter().flat_map(f32::to_le_bytes).collect())
+        self.0
+            .map(|values| values.into_iter().flat_map(f32::to_le_bytes).collect())
     }
 
     pub fn from_le_bytes(bytes: &[u8]) -> Option<Self> {

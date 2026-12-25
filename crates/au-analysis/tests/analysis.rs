@@ -57,7 +57,13 @@ impl ByteSource for Bytes {
 }
 
 fn input(bytes: Vec<u8>, codec: Codec) -> Input {
-    with_source(Bytes { data: Cursor::new(bytes), on_read: None }, codec)
+    with_source(
+        Bytes {
+            data: Cursor::new(bytes),
+            on_read: None,
+        },
+        codec,
+    )
 }
 
 fn with_source(source: Bytes, codec: Codec) -> Input {
@@ -75,8 +81,14 @@ fn tone() -> Input {
     input(wav(&sine(1000.0, 1.0, 48_000), 48_000, 1), Codec::Wav)
 }
 
-const RUN: Budget = Budget { allowed: true, threads: 1 };
-const PAUSE: Budget = Budget { allowed: false, threads: 1 };
+const RUN: Budget = Budget {
+    allowed: true,
+    threads: 1,
+};
+const PAUSE: Budget = Budget {
+    allowed: false,
+    threads: 1,
+};
 
 struct Kit {
     rt: Arc<FakeRuntime>,
@@ -89,17 +101,30 @@ struct Kit {
 impl Kit {
     fn new(n: usize, kind: SourceKind) -> Self {
         let rt = FakeRuntime::new();
-        let db = rt.block_on(Db::open(DbConfig { location: DbLocation::Memory, readers: 1 }, rt.clone())).unwrap();
-        let source = rt.block_on(SourceRepo::new(db.clone()).add(SourceConfig {
-            id: SourceId(0),
-            kind,
-            name: "Music".into(),
-            enabled: true,
-            priority: 0,
-            base_url: None,
-            username: None,
-            options: Default::default(),
-        }, START)).unwrap();
+        let db = rt
+            .block_on(Db::open(
+                DbConfig {
+                    location: DbLocation::Memory,
+                    readers: 1,
+                },
+                rt.clone(),
+            ))
+            .unwrap();
+        let source = rt
+            .block_on(SourceRepo::new(db.clone()).add(
+                SourceConfig {
+                    id: SourceId(0),
+                    kind,
+                    name: "Music".into(),
+                    enabled: true,
+                    priority: 0,
+                    base_url: None,
+                    username: None,
+                    options: Default::default(),
+                },
+                START,
+            ))
+            .unwrap();
         let mut tracks = library(74, n);
         for (i, t) in tracks.iter_mut().enumerate() {
             t.added_at = Some(START - (n - i) as i64 * 1000);
@@ -109,18 +134,27 @@ impl Kit {
             t.gain.track_db = (i == 1).then_some(3.0);
         }
         let items = tracks.iter().map(|t| t.item.clone()).collect();
-        let keyed = tracks.into_iter().map(|remote| KeyedTrack {
-            key: remote.item.clone(),
-            sort_title: remote.title.clone(),
-            artists: vec![],
-            album: None,
-            reading: String::new(),
-            remote,
-        }).collect();
+        let keyed = tracks
+            .into_iter()
+            .map(|remote| KeyedTrack {
+                key: remote.item.clone(),
+                sort_title: remote.title.clone(),
+                artists: vec![],
+                album: None,
+                reading: String::new(),
+                remote,
+            })
+            .collect();
         let repo = LibraryRepo::new(db.clone());
         rt.block_on(repo.upsert(source, keyed)).unwrap();
         let ids = rt.block_on(repo.item_tracks(source, items)).unwrap();
-        Self { rt, db, source, ids, budget: watch::Sender::new(RUN) }
+        Self {
+            rt,
+            db,
+            source,
+            ids,
+            budget: watch::Sender::new(RUN),
+        }
     }
 
     fn start(&self, open: impl Fn(TrackId) -> Option<Input> + Send + Sync + 'static) -> Analyzer {
@@ -136,7 +170,9 @@ impl Kit {
     }
 
     fn row(&self, index: usize) -> Option<TrackAnalysis> {
-        self.rt.block_on(MediaRepo::new(self.db.clone()).analysis(self.ids[index])).unwrap()
+        self.rt
+            .block_on(MediaRepo::new(self.db.clone()).analysis(self.ids[index]))
+            .unwrap()
     }
 }
 
@@ -166,10 +202,12 @@ fn same_song_other_codec_is_near() {
     let original = stored(0);
     assert_eq!(distance(&original, &original), 0.0);
     let mut noise = 37_u32;
-    let hiss: Vec<_> = (0..66_150).map(|_| {
-        noise = noise.wrapping_mul(1664525).wrapping_add(1013904223);
-        noise as f32 / u32::MAX as f32 - 0.5
-    }).collect();
+    let hiss: Vec<_> = (0..66_150)
+        .map(|_| {
+            noise = noise.wrapping_mul(1664525).wrapping_add(1013904223);
+            noise as f32 / u32::MAX as f32 - 0.5
+        })
+        .collect();
     for other in [features(&hiss), features(&sine(8500.0, 3.0, 22_050))] {
         assert!(other.0.is_some());
         for encoded in [stored(1), stored(2)] {
@@ -183,7 +221,10 @@ fn same_song_other_codec_is_near() {
 #[test]
 fn loudness_matches_reference() {
     // A 1 kHz stereo sine at -20 dBFS peak measures -20 LUFS (BS.1770).
-    let samples: Vec<_> = sine(1000.0, 3.0, 48_000).into_iter().flat_map(|x| [x * 0.2; 2]).collect();
+    let samples: Vec<_> = sine(1000.0, 3.0, 48_000)
+        .into_iter()
+        .flat_map(|x| [x * 0.2; 2])
+        .collect();
     let level = loudness(&samples, 48_000, 2);
     assert!((level.lufs + 20.0).abs() < 0.2);
     assert!((level.gain_db() - 2.0).abs() < 0.2);
@@ -192,7 +233,10 @@ fn loudness_matches_reference() {
     let kit = Kit::new(2, SourceKind::Local);
     let job = kit.start(move |_| Some(input(wav(&samples, 48_000, 2), Codec::Wav)));
     assert_eq!(kit.drain(job).len(), 2);
-    let tracks = kit.rt.block_on(LibraryRepo::new(kit.db.clone()).tracks_by_ids(kit.ids.clone())).unwrap();
+    let tracks = kit
+        .rt
+        .block_on(LibraryRepo::new(kit.db.clone()).tracks_by_ids(kit.ids.clone()))
+        .unwrap();
     for (i, id) in kit.ids.iter().enumerate() {
         let track = tracks.iter().find(|t| t.id == *id).unwrap();
         let gain = track.versions[0].gain.track_db.unwrap();
@@ -222,7 +266,10 @@ fn pauses_for_playback_and_battery() {
             data: Cursor::new(wav(&sine(1000.0, 10.0, 48_000), 48_000, 1)),
             on_read: Some(Box::new(move |size| {
                 if count.fetch_add(size, Ordering::SeqCst) + size >= 128 * 1024 {
-                    device.set_battery(Some(Battery { percent: 4, charging: false }));
+                    device.set_battery(Some(Battery {
+                        percent: 4,
+                        charging: false,
+                    }));
                     if device.battery().borrow().is_some_and(|b| !b.charging && b.percent < 10) {
                         budget.send_replace(PAUSE);
                     }
@@ -239,7 +286,10 @@ fn pauses_for_playback_and_battery() {
     assert!((128 * 1024..256 * 1024).contains(&bytes_read.load(Ordering::SeqCst)));
     assert!(kit.row(0).is_none());
     platform.set_battery(None);
-    kit.budget.send_replace(Budget { allowed: true, threads: 2 });
+    kit.budget.send_replace(Budget {
+        allowed: true,
+        threads: 2,
+    });
     assert_eq!(kit.drain(job), kit.ids);
     assert_eq!(starts.load(Ordering::SeqCst), 2);
     assert!(kit.row(0).unwrap().loudness_lufs.is_some());
@@ -266,7 +316,9 @@ fn resumes_where_it_stopped() {
     assert_eq!(kit.drain(job), [older]);
     let mut row = kit.row(1).unwrap();
     row.algo_version = ALGO_VERSION - 1;
-    kit.rt.block_on(MediaRepo::new(kit.db.clone()).save_analysis(row)).unwrap();
+    kit.rt
+        .block_on(MediaRepo::new(kit.db.clone()).save_analysis(row))
+        .unwrap();
     assert_eq!(kit.drain(kit.start(|_| Some(tone()))), [kit.ids[1]]);
     assert_eq!(kit.row(1).unwrap().algo_version, ALGO_VERSION);
 }
@@ -277,14 +329,16 @@ fn server_tracks_only_if_cached() {
     // A server's own path is never sufficient, even when it looks like a local path.
     assert!(kit.drain(kit.start(|_| panic!("online track requested"))).is_empty());
     let cached = kit.ids[0];
-    kit.rt.block_on(kit.db.write("test.download", move |tx| {
-        tx.execute(
-            "INSERT INTO downloads(version_id, state, quality, path, created_at) \
+    kit.rt
+        .block_on(kit.db.write("test.download", move |tx| {
+            tx.execute(
+                "INSERT INTO downloads(version_id, state, quality, path, created_at) \
              SELECT id, 'done', 'original', 'cache/song', 0 FROM track_versions WHERE track_id = ?1",
-            [cached.0],
-        )?;
-        Ok(())
-    })).unwrap();
+                [cached.0],
+            )?;
+            Ok(())
+        }))
+        .unwrap();
     assert!(kit.drain(kit.start(|_| None)).is_empty());
     assert!(kit.row(0).is_none());
     let job = kit.start(move |track| {
@@ -311,14 +365,19 @@ fn broken_file_is_not_tried_again() {
 fn played_songs_first() {
     let kit = Kit::new(4, SourceKind::Local);
     for (i, started_at) in [(1, START - 5000), (0, START - 1000)] {
-        kit.rt.block_on(StateRepo::new(kit.db.clone()).record_play(PlayRecord {
-            track: kit.ids[i],
-            source: Some(kit.source),
-            started_at,
-            played_ms: 480_000,
-            completed: true,
-            device: "desk".into(),
-        })).unwrap();
+        kit.rt
+            .block_on(StateRepo::new(kit.db.clone()).record_play(PlayRecord {
+                track: kit.ids[i],
+                source: Some(kit.source),
+                started_at,
+                played_ms: 480_000,
+                completed: true,
+                device: "desk".into(),
+            }))
+            .unwrap();
     }
-    assert_eq!(kit.drain(kit.start(|_| Some(tone()))), [kit.ids[0], kit.ids[1], kit.ids[3], kit.ids[2]]);
+    assert_eq!(
+        kit.drain(kit.start(|_| Some(tone()))),
+        [kit.ids[0], kit.ids[1], kit.ids[3], kit.ids[2]]
+    );
 }

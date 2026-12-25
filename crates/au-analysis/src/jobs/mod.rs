@@ -48,12 +48,20 @@ impl Analyzer {
         F: Fn(TrackId) -> Option<Input> + MaybeSend + MaybeSync + 'static,
     {
         let (send, done) = mpsc::channel(32);
-        let pass = Pass { repo: MediaRepo::new(db), open: Arc::new(open), rt: rt.clone(), budget };
-        let task = rt.spawn("analysis", Box::pin(async move {
-            if let Err(error) = pass.run(&send).await {
-                let _ = send.send(Err(error)).await;
-            }
-        }));
+        let pass = Pass {
+            repo: MediaRepo::new(db),
+            open: Arc::new(open),
+            rt: rt.clone(),
+            budget,
+        };
+        let task = rt.spawn(
+            "analysis",
+            Box::pin(async move {
+                if let Err(error) = pass.run(&send).await {
+                    let _ = send.send(Err(error)).await;
+                }
+            }),
+        );
         Self { _task: task, done }
     }
 
@@ -100,7 +108,10 @@ where
             }
             let budget = *self.budget.borrow_and_update();
             for (index, slot) in [&mut first, &mut second].into_iter().enumerate() {
-                if slot.is_none() && budget.permits(index) && let Some(track) = queue.pop_front() {
+                if slot.is_none()
+                    && budget.permits(index)
+                    && let Some(track) = queue.pop_front()
+                {
                     *slot = Some(self.start(index, track));
                 }
             }
@@ -136,29 +147,43 @@ where
         let rt = self.rt.clone();
         let budget = self.budget.clone();
         let (send, recv) = oneshot::channel();
-        let task = self.rt.spawn("analyse song", Box::pin(async move {
-            let outcome = if !budget.borrow().permits(slot) {
-                Outcome::Interrupted
-            } else if let Some((source, format)) = open(track) {
-                if source.is_live() {
-                    Outcome::Deferred
-                } else {
-                    match measure::song(track, source, format, rt.as_ref(), &budget, slot).await {
-                        Ok(result) => result,
-                        Err(error) if error.retryable || is_not_yet(&error)
-                            || matches!(error.code, ErrorCode::NotFound | ErrorCode::PermissionDenied
-                                | ErrorCode::DeviceUnavailable | ErrorCode::Cancelled) => Outcome::Deferred,
-                        Err(_) => Outcome::Save(measure::empty(track, rt.unix_ms())),
+        let task = self.rt.spawn(
+            "analyse song",
+            Box::pin(async move {
+                let outcome = if !budget.borrow().permits(slot) {
+                    Outcome::Interrupted
+                } else if let Some((source, format)) = open(track) {
+                    if source.is_live() {
+                        Outcome::Deferred
+                    } else {
+                        match measure::song(track, source, format, rt.as_ref(), &budget, slot).await {
+                            Ok(result) => result,
+                            Err(error)
+                                if error.retryable
+                                    || is_not_yet(&error)
+                                    || matches!(
+                                        error.code,
+                                        ErrorCode::NotFound
+                                            | ErrorCode::PermissionDenied
+                                            | ErrorCode::DeviceUnavailable
+                                            | ErrorCode::Cancelled
+                                    ) =>
+                            {
+                                Outcome::Deferred
+                            }
+                            Err(_) => Outcome::Save(measure::empty(track, rt.unix_ms())),
+                        }
                     }
-                }
-            } else {
-                Outcome::Deferred
-            };
-            let _ = send.send((track, outcome));
-        }));
+                } else {
+                    Outcome::Deferred
+                };
+                let _ = send.send((track, outcome));
+            }),
+        );
         Box::pin(async move {
             let _task = task;
-            recv.await.map_err(|_| CoreError::new(ErrorCode::Internal, "analysis worker stopped"))
+            recv.await
+                .map_err(|_| CoreError::new(ErrorCode::Internal, "analysis worker stopped"))
         })
     }
 }

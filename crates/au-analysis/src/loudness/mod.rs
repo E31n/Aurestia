@@ -43,7 +43,10 @@ impl Meter {
 
     pub(crate) fn finish(self) -> Loudness {
         let Some(meter) = self.0 else {
-            return Loudness { lufs: f32::NEG_INFINITY, peak: 0.0 };
+            return Loudness {
+                lufs: f32::NEG_INFINITY,
+                peak: 0.0,
+            };
         };
         let peak = (0..meter.channels())
             .filter_map(|channel| meter.sample_peak(channel).ok())
