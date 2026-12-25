@@ -1,0 +1,588 @@
+//! Settings: search, reset, privacy, logins and about, driven with the fake engine.
+#![cfg(test)]
+#![cfg(not(target_family = "wasm"))]
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use au_contracts::engine::{
+    Intent, LoginService, LoginState, LoginStatus, Quality, SettingKey, SettingsIntent, SettingsSlice, SystemSlice,
+};
+use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::home::Size as LobbySize;
+use au_contracts::ids::{SourceId, WidgetId};
+use au_contracts::nav::{Route, RouteKind};
+use au_contracts::platform::{Private, Secret, Service};
+use au_contracts::theme::ThemeMode;
+use au_contracts::widget::{Permission, WidgetInfo, WidgetKind, WidgetOrigin, WidgetState, WidgetsSlice};
+use au_testkit::FakeEngine;
+use au_ui_kit::testing::{DESKTOP, shot, theme};
+use au_ui_kit::{Control, Nav, Registry, UiCx, set_theme, t};
+use gpui_kit::component::Root;
+use gpui_kit::test::{ElementSnapshot, TestWindowExt as _};
+use gpui_kit::{AnyView, App, ElementId, TestAppContext, VisualTestContext, Window};
+use serde_json::{Value, json};
+
+fn route(kind: RouteKind) -> Route {
+    Route {
+        kind,
+        id: None,
+        text: None,
+    }
+}
+
+fn frame(cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+}
+
+fn open(cx: &mut TestAppContext, engine: Arc<FakeEngine>) -> &mut VisualTestContext {
+    cx.update(|cx| {
+        au_ui_kit::init(cx);
+        set_theme(&theme(ThemeMode::Dark), cx);
+    });
+    let ui = cx.update(|cx| {
+        let ui = UiCx {
+            engine,
+            nav: Nav::new(route(RouteKind::Settings), cx),
+        };
+        ui.share(cx);
+        ui
+    });
+    let open_ui = ui.clone();
+    let (_, vcx) = cx.add_window_view(move |window, cx| {
+        let mut registry = Registry::default();
+        au_ui_shell::register(&mut registry);
+        registry.install(cx);
+        let view = Registry::open(route(RouteKind::Settings), &open_ui, window, cx);
+        Root::new(view, window, cx)
+    });
+    vcx.simulate_resize(DESKTOP);
+    frame(vcx);
+    vcx
+}
+
+fn picture(window: &mut Window, cx: &mut App, engine: Arc<FakeEngine>) -> AnyView {
+    let ui = UiCx {
+        engine,
+        nav: Nav::new(route(RouteKind::Settings), cx),
+    };
+    ui.share(cx);
+    let mut registry = Registry::default();
+    au_ui_shell::register(&mut registry);
+    registry.install(cx);
+    Registry::open(route(RouteKind::Settings), &ui, window, cx)
+}
+
+fn tree_nodes(cx: &mut VisualTestContext) -> Vec<Value> {
+    cx.simulate_accessibility_activation();
+    frame(cx);
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility gives a tree");
+    let tree: Value = serde_json::from_str(&json).expect("the tree is JSON");
+    tree["nodes"]
+        .as_object()
+        .expect("it has nodes")
+        .values()
+        .cloned()
+        .collect()
+}
+
+fn labelled(found: &[Value], expected: impl AsRef<str>) -> bool {
+    let expected = expected.as_ref();
+    found.iter().any(|node| {
+        node["aria"]["role"].as_str() == Some("Label") && node["aria"]["value"].as_str() == Some(expected)
+    })
+}
+
+fn element(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Option<ElementSnapshot> {
+    cx.update(|window, _| window.try_find(id))
+}
+
+fn click(cx: &mut VisualTestContext, id: impl Into<ElementId>) {
+    cx.update(|window, cx| window.click(id, cx));
+    frame(cx);
+}
+
+fn disabled(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
+    element(cx, id).and_then(|node| node.disabled()).unwrap_or(false)
+}
+
+fn checked(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Option<bool> {
+    element(cx, id).and_then(|node| node.checked())
+}
+
+fn settings(entries: &[(SettingKey, Value)], logins: Vec<LoginStatus>) -> SettingsSlice {
+    let mut values = BTreeMap::new();
+    for (key, value) in entries {
+        values.insert(key.clone(), value.clone());
+    }
+    SettingsSlice {
+        values: Arc::new(values),
+        logins,
+    }
+}
+
+fn set_logins(engine: &Arc<FakeEngine>, logins: Vec<LoginStatus>) {
+    engine.set_settings(settings(&[], logins));
+}
+
+fn widget(id: &str, name: &str, host: Option<&str>) -> WidgetInfo {
+    WidgetInfo {
+        id: WidgetId(id.to_owned()),
+        name: name.to_owned(),
+        version: "1.0.0".to_owned(),
+        author: "Test".to_owned(),
+        kind: WidgetKind::Script,
+        origin: WidgetOrigin::Installed,
+        grants: host
+            .map(|host| vec![Permission::Net { host: host.to_owned() }])
+            .unwrap_or_default(),
+        min: LobbySize { w: 4.0, h: 2.0 },
+        default: LobbySize { w: 4.0, h: 2.0 },
+        max: LobbySize { w: 8.0, h: 4.0 },
+        settings: Vec::new(),
+        emblem: None,
+        state: WidgetState::Ready,
+    }
+}
+
+#[gpui_kit::test]
+fn search_finds_by_label_and_help_text(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let cx = open(cx, engine);
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, t!("settings.playback.autoplay-label")));
+    assert!(!labelled(&shown, t!("settings.appearance.contrast-label")));
+
+    click(cx, "settings-search");
+    cx.simulate_input("contrast");
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(
+        labelled(&shown, t!("settings.appearance.contrast-label")),
+        "a setting is found by its label"
+    );
+    assert!(labelled(&shown, t!("settings.appearance.contrast-help")));
+    assert!(
+        !labelled(&shown, t!("settings.playback.autoplay-label")),
+        "other settings are filtered out"
+    );
+
+    for _ in 0.."contrast".len() {
+        cx.simulate_keystrokes("backspace");
+    }
+    frame(cx);
+    cx.simulate_input("tray");
+    frame(cx);
+    let shown = tree_nodes(cx);
+    let help = t!("settings.playback.close-help");
+    assert!(help.to_lowercase().contains("tray"));
+    assert!(
+        labelled(&shown, t!("settings.playback.close-label")),
+        "a setting is found by a word in its help text"
+    );
+    assert!(!labelled(&shown, t!("settings.playback.autoplay-label")));
+}
+
+#[gpui_kit::test]
+fn reset_single_setting(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_settings(settings(
+        &[
+            (SettingKey::PlaybackAutoplay, json!(true)),
+            (
+                SettingKey::PlaybackQualityWifi,
+                serde_json::to_value(Quality::Kbps320).expect("a quality"),
+            ),
+        ],
+        Vec::new(),
+    ));
+    let cx = open(cx, engine.clone());
+    assert_eq!(checked(cx, "switch-playback.autoplay"), Some(true));
+    let reset = element(cx, "reset-playback.autoplay").expect("the undo of the changed setting");
+    let undo_label = t!(
+        "settings.reset",
+        name = t!("settings.playback.autoplay-label").to_string()
+    );
+    assert_eq!(reset.label(), Some(undo_label.as_str()));
+    let shown = tree_nodes(cx);
+    assert!(labelled(
+        &shown,
+        t!("settings.default-value", value = t!("settings.off").to_string())
+    ));
+    assert!(labelled(
+        &shown,
+        t!("settings.default-value", value = t!("settings.quality-original").to_string())
+    ));
+
+    click(cx, "reset-playback.autoplay");
+    assert_eq!(
+        engine.intents(),
+        vec![Intent::Settings(SettingsIntent::Reset {
+            key: SettingKey::PlaybackAutoplay,
+        })],
+        "the undo resets only its own setting"
+    );
+
+    engine.set_settings(settings(
+        &[(
+            SettingKey::PlaybackQualityWifi,
+            serde_json::to_value(Quality::Kbps320).expect("a quality"),
+        )],
+        Vec::new(),
+    ));
+    frame(cx);
+    assert!(element(cx, "reset-playback.autoplay").is_none());
+    assert!(element(cx, "reset-playback.quality.wifi").is_some());
+    assert_eq!(checked(cx, "switch-playback.autoplay"), Some(false));
+    let shown = tree_nodes(cx);
+    assert!(!labelled(
+        &shown,
+        t!("settings.default-value", value = t!("settings.off").to_string())
+    ));
+    assert!(labelled(
+        &shown,
+        t!("settings.default-value", value = t!("settings.quality-original").to_string())
+    ));
+}
+
+#[gpui_kit::test]
+fn privacy_lists_every_service(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_widgets(WidgetsSlice {
+        installed: vec![
+            widget("dev.example.clock", "Clock", Some("api.example.test")),
+            widget("dev.example.weather", "Weather", Some("weather.example.test")),
+            widget("dev.example.local", "Local notes", None),
+        ],
+        ..WidgetsSlice::default()
+    });
+    let cx = open(cx, engine);
+    click(cx, "settings-page-privacy");
+    let shown = tree_nodes(cx);
+    let services = [
+        Service::Source(SourceId(1)),
+        Service::Lrclib,
+        Service::ListenBrainz,
+        Service::LastFm,
+        Service::Art,
+        Service::Translate,
+        Service::Relay,
+        Service::Widget(WidgetId("dev.example.clock".into())),
+        Service::Widget(WidgetId("dev.example.weather".into())),
+        Service::Assets,
+    ];
+    for service in services {
+        match &service {
+            Service::Source(_) => {
+                assert!(labelled(&shown, t!("settings.privacy.sources-label")), "{service:?} has a row");
+                assert!(labelled(&shown, t!("settings.privacy.sources-help")), "{service:?} says what it does");
+            }
+            Service::Lrclib => {
+                assert!(labelled(&shown, t!("settings.privacy.lrclib-label")), "{service:?} has a row");
+                assert!(labelled(&shown, t!("settings.privacy.lrclib-help")), "{service:?} says what is sent");
+            }
+            Service::ListenBrainz => {
+                assert!(labelled(&shown, t!("settings.privacy.listenbrainz-label")), "{service:?} has a row");
+                assert!(
+                    labelled(&shown, t!("settings.privacy.listenbrainz-help")),
+                    "{service:?} says what is sent"
+                );
+            }
+            Service::LastFm => {
+                assert!(labelled(&shown, t!("settings.privacy.lastfm-label")), "{service:?} has a row");
+                assert!(labelled(&shown, t!("settings.privacy.lastfm-help")), "{service:?} says what is sent");
+            }
+            Service::Art => {
+                assert!(labelled(&shown, t!("settings.privacy.art-label")), "{service:?} has a row");
+                assert!(labelled(&shown, t!("settings.privacy.art-help")), "{service:?} says what is sent");
+            }
+            Service::Translate => {
+                assert!(labelled(&shown, t!("settings.privacy.translate-label")), "{service:?} has a row");
+                assert!(labelled(&shown, t!("settings.privacy.translate-help")), "{service:?} says what is sent");
+            }
+            Service::Relay => {
+                assert!(labelled(&shown, t!("settings.privacy.relay-label")), "{service:?} has a row");
+                assert!(labelled(&shown, t!("settings.privacy.relay-help")), "{service:?} says what it does");
+            }
+            Service::Widget(id) => {
+                let row = format!("service-widget-{}", id.0);
+                assert!(element(cx, row).is_some(), "{service:?} has a row of its own");
+            }
+            Service::Assets => {
+                assert!(labelled(&shown, t!("settings.privacy.assets-label")), "{service:?} has a row");
+                assert!(labelled(&shown, t!("settings.privacy.assets-help")), "{service:?} says what is sent");
+            }
+            _ => panic!("a new service variant needs a row here and a test of its own"),
+        }
+    }
+    assert!(labelled(&shown, "Clock"));
+    assert!(labelled(&shown, "Weather"));
+    assert!(labelled(
+        &shown,
+        t!("settings.privacy.widget-help-one", host = "api.example.test")
+    ));
+    assert!(labelled(
+        &shown,
+        t!("settings.privacy.widget-help-one", host = "weather.example.test")
+    ));
+    assert!(
+        !labelled(&shown, "Local notes"),
+        "a widget without network access has no row on this page"
+    );
+}
+
+#[gpui_kit::test]
+fn offline_only_disables_the_rest(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_settings(settings(&[(SettingKey::PrivacyOfflineOnly, json!(true))], Vec::new()));
+    engine.set_widgets(WidgetsSlice {
+        installed: vec![widget("dev.example.clock", "Clock", Some("api.example.test"))],
+        ..WidgetsSlice::default()
+    });
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-page-privacy");
+    assert_eq!(checked(cx, "switch-privacy.offline_only"), Some(true));
+    assert!(!disabled(cx, "switch-privacy.offline_only"), "the switch itself stays usable");
+
+    for id in [
+        "control-lyrics.online",
+        "control-scrobble.listenbrainz",
+        "control-scrobble.lastfm",
+        "control-art.zerochan_user",
+        "control-lyrics.translate_service",
+        "service-relay",
+        "service-assets",
+        "service-widget-dev.example.clock",
+    ] {
+        assert!(element(cx, id).is_some(), "{id} is on the privacy page");
+        assert!(disabled(cx, id), "{id} is disabled while Offline only is on");
+    }
+    assert!(!disabled(cx, "service-source"), "the user's own sources keep working");
+
+    let before = engine.intents().len();
+    click(cx, "switch-lyrics.online");
+    assert_eq!(engine.intents().len(), before, "a blocked service cannot be changed");
+
+    click(cx, "switch-privacy.offline_only");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: SettingKey::PrivacyOfflineOnly,
+            value: json!(false),
+        }))
+    );
+
+    engine.set_settings(settings(&[(SettingKey::PrivacyOfflineOnly, json!(false))], Vec::new()));
+    frame(cx);
+    for id in [
+        "control-lyrics.online",
+        "control-scrobble.listenbrainz",
+        "control-scrobble.lastfm",
+        "control-art.zerochan_user",
+        "control-lyrics.translate_service",
+        "service-relay",
+        "service-assets",
+        "service-widget-dev.example.clock",
+    ] {
+        assert!(!disabled(cx, id), "{id} works again");
+    }
+    assert!(!disabled(cx, "service-source"));
+    click(cx, "switch-lyrics.online");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: SettingKey::LyricsOnline,
+            value: json!(false),
+        }))
+    );
+}
+
+#[gpui_kit::test]
+fn logins(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-page-scrobbling");
+
+    click(cx, "listenbrainz-token");
+    cx.simulate_input("lb-token-123");
+    frame(cx);
+    click(cx, "listenbrainz-connect");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Login {
+            service: LoginService::ListenBrainz,
+            secret: Some(Secret::new("lb-token-123")),
+        }))
+    );
+
+    set_logins(
+        &engine,
+        vec![LoginStatus {
+            service: LoginService::ListenBrainz,
+            state: LoginState::Waiting {
+                url: Private::new("https://example.test/finish"),
+            },
+        }],
+    );
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, t!("settings.login.waiting")));
+
+    set_logins(
+        &engine,
+        vec![LoginStatus {
+            service: LoginService::ListenBrainz,
+            state: LoginState::On { name: "luna".into() },
+        }],
+    );
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, t!("settings.login.on", name = "luna")));
+    assert!(element(cx, "listenbrainz-logout").is_some(), "there is a way out");
+    click(cx, "listenbrainz-logout");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Logout {
+            service: LoginService::ListenBrainz,
+        }))
+    );
+
+    assert!(element(cx, "lastfm-login").is_some());
+    click(cx, "lastfm-login");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Login {
+            service: LoginService::LastFm,
+            secret: None,
+        })),
+        "Last.fm signs in through the browser"
+    );
+
+    set_logins(
+        &engine,
+        vec![
+            LoginStatus {
+                service: LoginService::ListenBrainz,
+                state: LoginState::On { name: "luna".into() },
+            },
+            LoginStatus {
+                service: LoginService::LastFm,
+                state: LoginState::Failed {
+                    error: CoreError::new(ErrorCode::Unauthorized, "bad session"),
+                },
+            },
+        ],
+    );
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, t!("settings.login.failed", error = "bad session")));
+    assert!(element(cx, "lastfm-login").is_some(), "a failed sign-in can be tried again");
+
+    set_logins(
+        &engine,
+        vec![
+            LoginStatus {
+                service: LoginService::ListenBrainz,
+                state: LoginState::On { name: "luna".into() },
+            },
+            LoginStatus {
+                service: LoginService::LastFm,
+                state: LoginState::On { name: "mira".into() },
+            },
+        ],
+    );
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, t!("settings.login.on", name = "mira")));
+    click(cx, "lastfm-logout");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Logout {
+            service: LoginService::LastFm,
+        }))
+    );
+}
+
+#[gpui_kit::test]
+fn about_shows_licences(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_system(SystemSlice {
+        version: "0.1.0".into(),
+        ..SystemSlice::default()
+    });
+    let cx = open(cx, engine);
+    click(cx, "settings-page-about");
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, t!("settings.about.version-label")));
+    assert!(labelled(&shown, "0.1.0"));
+    const LICENCES: &str = include_str!("../src/settings/licences.txt");
+    for line in LICENCES
+        .lines()
+        .map(str::trim_end)
+        .filter(|line| !line.is_empty())
+    {
+        assert!(labelled(&shown, line), "the licence line {line:?} is shown");
+    }
+    assert!(LICENCES.contains("480 Design"));
+    assert!(LICENCES.contains("GPL-3.0-only"));
+}
+
+#[test]
+fn every_setting_appears_once() {
+    let mut registry = Registry::default();
+    au_ui_shell::register(&mut registry);
+    let pages = registry.pages();
+    assert_eq!(pages.len(), 8, "this card brings eight pages");
+    let mut seen: BTreeMap<SettingKey, usize> = BTreeMap::new();
+    for page in pages {
+        assert!(t!(page.title).as_str() != page.title, "page {} has a title", page.id);
+        assert!(!page.rows.is_empty(), "{} has rows", page.id);
+        for row in &page.rows {
+            assert!(t!(row.label).as_str() != row.label, "row label {} has a text", row.label);
+            assert!(t!(row.help).as_str() != row.help, "row help {} has a text", row.help);
+            if let Control::Key(key) = &row.control {
+                *seen.entry(key.clone()).or_default() += 1;
+            }
+        }
+    }
+    let left_out = |key: &SettingKey| -> Option<&'static str> {
+        match key {
+            SettingKey::PlaybackDsp => Some("the Sound page (UIX-24) draws its own control"),
+            SettingKey::HomeShowOnStart => Some("the Lobby and widgets page (HOM-16) draws it"),
+            SettingKey::ConnectRelay | SettingKey::ConnectDeviceName => Some("the Connect page (CON-08) draws it"),
+            SettingKey::Ui(_) => Some("screen memory kept by the screens, not a user setting"),
+            _ => None,
+        }
+    };
+    for (key, count) in &seen {
+        assert_eq!(*count, 1, "{key} appears {count} times");
+        assert!(SettingKey::ALL.contains(key), "{key} is not a setting key");
+        assert!(left_out(key).is_none(), "{key} is both shown and left out");
+    }
+    for key in SettingKey::ALL {
+        if !seen.contains_key(key) {
+            assert!(left_out(key).is_some(), "{key} is neither shown nor left out with a reason");
+        }
+    }
+    let open = SettingKey::Ui("window".into());
+    assert!(!seen.contains_key(&open));
+    assert!(left_out(&open).is_some());
+}
+
+#[test]
+fn settings_looks_right() {
+    for (name, mode) in [("dark", ThemeMode::Dark), ("light", ThemeMode::Light)] {
+        let shot_name = format!("settings/settings-{name}");
+        shot(&shot_name, DESKTOP, mode, move |window, cx| {
+            let engine = FakeEngine::new();
+            engine.set_settings(settings(&[(SettingKey::PlaybackAutoplay, json!(true))], Vec::new()));
+            picture(window, cx, engine)
+        });
+    }
+}
