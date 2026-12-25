@@ -1,0 +1,530 @@
+//! Rendering for every lyrics state: loading, not found, instrumental, unsynced and synced lines.
+
+use std::sync::Arc;
+
+use au_contracts::engine::{LyricsSlice, PlayStatus, PlaybackSlice};
+use au_contracts::lyrics::{Cursor, LyricLayers, LyricLine, LyricsDoc, LyricsState, SyncLevel, Voice};
+use au_ui_kit::backdrop::veil;
+use au_ui_kit::controls::{ButtonVariants as _, Sizable as _, button, empty_state, skeleton};
+use au_ui_kit::sung_line::{SungLook, sung_line};
+use au_ui_kit::{IconName, Tokens, t};
+use gpui_kit::{
+    AnyElement, Context, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
+    ParentElement as _, Render, Role, ScrollEvent, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _,
+    Window, div, point, px, text,
+};
+
+use super::LyricsView;
+use super::dialogs;
+use super::menu;
+use super::metrics::{
+    BlurTier, blur_tier, font_sizes, frame_wait_ms, horizontal_pad, line_gap, line_opacity, voice_font_size,
+    voice_opacity,
+};
+
+impl Render for LyricsView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.observe_visibility(window, cx);
+        let tokens = *Tokens::get(cx);
+        let slice = self.ui.engine.slices().lyrics.borrow().clone();
+        let playback = self.ui.engine.slices().playback.borrow().clone();
+        self.sync_slice(&slice, cx);
+
+        let standalone = self.is_standalone(cx);
+        let viewport = window.viewport_size();
+        let width_hint = f32::from(self.scroll.bounds().size.width);
+        let layout_width = if width_hint > 1.0 {
+            width_hint
+        } else {
+            f32::from(viewport.width)
+        };
+        let reduce_motion = cx.reduce_motion();
+        let now = self.ui.engine.mono_ms();
+        let position = self.playhead.at(playback.as_ref(), now);
+
+        let visible = window.visibility().is_visible();
+        let doc = slice.doc.clone();
+        let cursor = match (&self.timing, slice.state, doc.as_deref()) {
+            (Some(timing), LyricsState::Ready, Some(doc)) if doc.sync != SyncLevel::None => timing.at(position),
+            _ => Cursor::default(),
+        };
+
+        let playing = playback.status == PlayStatus::Playing;
+        let speed = f64::from(playback.dsp.speed);
+        let wait_ms = if visible && playing && slice.state == LyricsState::Ready {
+            match (doc.as_deref(), self.timing.as_ref()) {
+                (Some(doc), Some(timing)) => frame_wait_ms(doc, timing, position, slice.offset_ms, cursor, speed),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        match wait_ms {
+            Some(wait) => self.schedule_tick(wait, now, cx),
+            None => self.cancel_tick(),
+        }
+
+        let content = match slice.state {
+            LyricsState::None | LyricsState::Loading => self.render_loading(&tokens, standalone, layout_width),
+            LyricsState::NotFound => self.render_not_found(&tokens),
+            LyricsState::Instrumental => self.render_instrumental(&tokens),
+            LyricsState::Ready => match doc {
+                Some(doc) if !doc.lines.is_empty() => self.render_ready(
+                    &doc,
+                    cursor,
+                    slice.layers,
+                    &tokens,
+                    standalone,
+                    layout_width,
+                    reduce_motion,
+                    window,
+                    cx,
+                ),
+                _ => self.render_not_found(&tokens),
+            },
+            _ => self.render_loading(&tokens, standalone, layout_width),
+        };
+
+        let mut root = div()
+            .id("lyrics-view")
+            .test_support()
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .flex()
+            .flex_col()
+            .text_color(tokens.ink);
+
+        if standalone {
+            root = root.bg(tokens.background).child(veil());
+        }
+
+        root.child(self.render_header(slice.as_ref(), playback.as_ref(), &tokens, standalone, layout_width))
+            .child(div().relative().flex_1().min_h_0().min_w_0().child(content))
+            .into_any_element()
+    }
+}
+
+impl LyricsView {
+    fn render_header(
+        &self,
+        slice: &LyricsSlice,
+        playback: &PlaybackSlice,
+        tokens: &Tokens,
+        standalone: bool,
+        width: f32,
+    ) -> AnyElement {
+        let pad_x = horizontal_pad(standalone, width);
+        let menu_btn = menu::menu_button(self.weak.clone(), slice, tokens);
+
+        if !standalone {
+            return div()
+                .w_full()
+                .flex_shrink_0()
+                .px(px(pad_x))
+                .pt(px(8.0))
+                .pb(px(4.0))
+                .flex()
+                .items_center()
+                .justify_end()
+                .child(menu_btn)
+                .into_any_element();
+        }
+
+        let mut heading = div().flex_1().min_w_0().flex().flex_col().gap(px(2.0));
+        if let Some(track) = playback.track.as_ref() {
+            let artists = track
+                .artists
+                .iter()
+                .map(|artist| artist.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ");
+            heading = heading.child(
+                div()
+                    .w_full()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(16.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(tokens.ink)
+                    .child(text!(id = "lyrics-track-title", track.title.clone())),
+            );
+            if !artists.is_empty() {
+                heading = heading.child(
+                    div()
+                        .w_full()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(13.0))
+                        .text_color(tokens.ink_muted)
+                        .child(text!(id = "lyrics-track-artist", artists)),
+                );
+            }
+        } else {
+            heading = heading.child(
+                div()
+                    .text_size(px(16.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(tokens.ink)
+                    .child(text!(id = "lyrics-heading", t!("lyrics.title"))),
+            );
+        }
+
+        div()
+            .relative()
+            .w_full()
+            .flex_shrink_0()
+            .px(px(pad_x))
+            .pt(px(16.0))
+            .pb(px(10.0))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(12.0))
+            .child(heading)
+            .child(menu_btn)
+            .into_any_element()
+    }
+
+    fn render_loading(&self, tokens: &Tokens, standalone: bool, width: f32) -> AnyElement {
+        let pad_x = horizontal_pad(standalone, width);
+        let widths = [280.0_f32, 220.0, 310.0, 190.0, 260.0];
+        let mut col = div()
+            .id("lyrics-loading")
+            .test_support()
+            .size_full()
+            .px(px(pad_x))
+            .py(px(32.0))
+            .flex()
+            .flex_col()
+            .items_start()
+            .justify_center()
+            .gap(px(18.0))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .text_size(px(14.0))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(id = "lyrics-loading-label", t!("lyrics.loading"))),
+            );
+        for (idx, w) in widths.into_iter().enumerate() {
+            let capped = w.min((width - pad_x * 2.0).max(120.0));
+            col = col.child(div().id(("lyrics-skeleton", idx)).child(skeleton(px(capped), px(22.0))));
+        }
+        col.into_any_element()
+    }
+
+    fn render_not_found(&self, tokens: &Tokens) -> AnyElement {
+        let weak_search = self.weak.clone();
+        let search = button("lyrics-search", t!("lyrics.search-action"))
+            .primary()
+            .icon(IconName::Search)
+            .on_click(move |_, window, cx| {
+                dialogs::open_search(weak_search.clone(), window, cx);
+            });
+
+        let weak_paste = self.weak.clone();
+        let paste = button("lyrics-paste", t!("lyrics.paste-action"))
+            .outline()
+            .icon(IconName::Pen)
+            .on_click(move |_, window, cx| {
+                dialogs::open_paste(weak_paste.clone(), window, cx);
+            });
+
+        let actions = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_center()
+            .gap(px(10.0))
+            .pt(px(4.0))
+            .text_color(tokens.ink)
+            .child(search)
+            .child(paste);
+
+        div()
+            .id("lyrics-not-found")
+            .test_support()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .p(px(24.0))
+            .child(
+                empty_state(
+                    IconName::ChatSquareQuote,
+                    t!("lyrics.not-found-title"),
+                    t!("lyrics.not-found-help"),
+                )
+                .action(actions),
+            )
+            .into_any_element()
+    }
+
+    fn render_instrumental(&self, tokens: &Tokens) -> AnyElement {
+        div()
+            .id("lyrics-instrumental")
+            .test_support()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .p(px(24.0))
+            .text_color(tokens.ink_muted)
+            .child(empty_state(
+                IconName::MusicNote,
+                t!("lyrics.instrumental-title"),
+                t!("lyrics.instrumental-help"),
+            ))
+            .into_any_element()
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "keeps all frame inputs flat without a transient wrapper")]
+    fn render_ready(
+        &mut self,
+        doc: &Arc<LyricsDoc>,
+        cursor: Cursor,
+        layers: LyricLayers,
+        tokens: &Tokens,
+        standalone: bool,
+        layout_width: f32,
+        reduce_motion: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let synced = doc.sync != SyncLevel::None;
+        let active_index = if synced {
+            cursor.line.map(|line| line as usize)
+        } else {
+            None
+        };
+        let (base_size, active_size) = font_sizes(layout_width, standalone);
+        let gap = line_gap(standalone, layout_width);
+        let pad_x = horizontal_pad(standalone, layout_width);
+
+        let container_height = f32::from(self.scroll.bounds().size.height);
+        let top_spacer = if synced && container_height > 1.0 {
+            (container_height * 0.40).round()
+        } else if synced {
+            160.0
+        } else {
+            20.0
+        };
+        let bottom_spacer = if synced && container_height > 1.0 {
+            (container_height * 0.55).round()
+        } else {
+            48.0
+        };
+
+        self.sync_scroll(active_index, synced, reduce_motion, window, cx);
+
+        let weak_scroll = self.weak.clone();
+        let weak_keys = self.weak.clone();
+        let mut scroller = div()
+            .id("lyrics-scroll")
+            .test_support()
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
+            .flex()
+            .flex_col()
+            .gap(px(gap))
+            .px(px(pad_x))
+            .on_scroll(move |_event: &ScrollEvent, _window, cx| {
+                let _ = weak_scroll.update(cx, |view, cx| view.on_manual_scroll(cx));
+            })
+            .on_key_down(move |event: &KeyDownEvent, _window, cx| {
+                if matches!(
+                    event.keystroke.key.as_str(),
+                    "up" | "down" | "pageup" | "pagedown" | "home" | "end"
+                ) {
+                    let _ = weak_keys.update(cx, |view, cx| view.on_manual_scroll(cx));
+                }
+            });
+
+        // Direct children match indices in `ScrollHandle::bounds_for_item`:
+        // 0 = top spacer, 1..=lines.len() = lyric lines, after = credits & bottom spacer.
+        scroller = scroller.child(div().w_full().h(px(top_spacer)).flex_shrink_0());
+
+        let has_active = active_index.is_some();
+        for (index, line) in doc.lines.iter().enumerate() {
+            let is_active = active_index == Some(index);
+            let distance = match active_index {
+                Some(active) => index as i64 - active as i64,
+                None => 0,
+            };
+            let element = self.render_line(
+                index,
+                line,
+                is_active,
+                distance,
+                synced,
+                has_active,
+                cursor,
+                layers,
+                base_size,
+                active_size,
+                reduce_motion,
+                tokens,
+            );
+            scroller = scroller.child(element);
+        }
+
+        if !doc.credits.is_empty() {
+            let mut credits = div()
+                .id("lyrics-credits")
+                .w_full()
+                .pt(px(20.0))
+                .flex()
+                .flex_col()
+                .gap(px(4.0));
+            for (idx, credit) in doc.credits.iter().enumerate() {
+                credits = credits.child(
+                    div()
+                        .id(("lyrics-credit", idx))
+                        .text_size(px(12.0))
+                        .text_color(tokens.ink_subtle)
+                        .child(text!(id = ("lyrics-credit-text", idx), credit.clone())),
+                );
+            }
+            scroller = scroller.child(credits);
+        }
+
+        scroller = scroller.child(div().w_full().h(px(bottom_spacer)).flex_shrink_0());
+
+        let mut wrap = div()
+            .id(if synced { "lyrics-synced" } else { "lyrics-unsynced" })
+            .test_support()
+            .relative()
+            .size_full()
+            .min_h_0()
+            .min_w_0();
+
+        if standalone {
+            wrap = wrap.max_w(px(760.0)).mx_auto();
+        }
+
+        wrap = wrap.child(scroller);
+
+        if synced && !self.following {
+            let weak_back = self.weak.clone();
+            wrap = wrap.child(
+                div()
+                    .absolute()
+                    .bottom(px(20.0))
+                    .left_0()
+                    .right_0()
+                    .flex()
+                    .justify_center()
+                    .child(
+                        button("lyrics-back-to-now", t!("lyrics.back-to-now"))
+                            .primary()
+                            .small()
+                            .rounded(px(999.0))
+                            .icon(IconName::ArrowDown)
+                            .on_click(move |_, _, cx| {
+                                let _ = weak_back.update(cx, |view, cx| view.resume_following(cx));
+                            }),
+                    ),
+            );
+        }
+
+        wrap.into_any_element()
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "keeps per-line styling explicit and allocation-free")]
+    fn render_line(
+        &self,
+        index: usize,
+        line: &LyricLine,
+        is_active: bool,
+        distance: i64,
+        synced: bool,
+        has_active: bool,
+        cursor: Cursor,
+        layers: LyricLayers,
+        base_size: f32,
+        active_size: f32,
+        reduce_motion: bool,
+        tokens: &Tokens,
+    ) -> AnyElement {
+        let base_opacity = line_opacity(distance, synced, has_active);
+        let opacity = voice_opacity(base_opacity, line.voice);
+        let _blur = blur_tier(distance, synced, reduce_motion);
+        // Ensure fade-only fallback never loses blur classification check in debug assertions.
+        debug_assert!(!reduce_motion || _blur == BlurTier::None);
+
+        let size_px = voice_font_size(if is_active { active_size } else { base_size }, line.voice);
+        let line_cursor = if is_active { cursor } else { Cursor::default() };
+        let look = SungLook {
+            size: px(size_px),
+            active: if !synced || is_active {
+                tokens.lyric_active
+            } else {
+                tokens.lyric_idle
+            },
+            idle: tokens.lyric_idle,
+            reading: layers.reading,
+            romanized: layers.romanized,
+            translation: layers.translation,
+            max_lines: None,
+        };
+
+        let mut row = div()
+            .id(ElementId::from(("lyrics-line", index)))
+            .test_support()
+            .w_full()
+            .min_w_0()
+            .px(px(12.0))
+            .py(px(6.0))
+            .rounded(px(12.0))
+            .flex()
+            .flex_col()
+            .opacity(opacity)
+            .border_1()
+            .border_color(tokens.focus.opacity(0.0));
+
+        row = match line.voice {
+            Voice::Second => row.items_end().text_right(),
+            Voice::Background => row.items_start().pl(px(20.0)),
+            _ => row.items_start().text_left(),
+        };
+
+        row = row.child(sung_line(line, line_cursor, &look));
+
+        if synced {
+            let start_ms = line.start_ms;
+            let weak_click = self.weak.clone();
+            let weak_key = self.weak.clone();
+            let hover_bg = tokens.hover;
+            let focus_border = tokens.focus;
+            row = row
+                .tab_stop(true)
+                .role(Role::Button)
+                .aria_label(line.text.clone())
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover_bg).opacity(1.0_f32.min(opacity + 0.25)))
+                .focus_visible(move |style| style.border_color(focus_border))
+                .on_click(move |_, _, cx| {
+                    let _ = weak_click.update(cx, |view, cx| view.seek_to_line(start_ms, cx));
+                })
+                .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        let _ = weak_key.update(cx, |view, cx| view.seek_to_line(start_ms, cx));
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    }
+                });
+        } else {
+            row = row.role(Role::Label).aria_label(line.text.clone());
+        }
+
+        row.into_any_element()
+    }
+}
+
+pub(super) fn set_scroll_offset(view: &LyricsView, y: f32) {
+    view.scroll.set_offset(point(px(0.0), px(y)));
+}
