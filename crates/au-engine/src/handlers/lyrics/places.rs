@@ -36,7 +36,8 @@ impl SourcePlaces {
     }
 
     async fn local_split(&self, track: &Track) -> Result<LocalSplit, CoreError> {
-        if let Some(cached) = lock(&self.local).clone() {
+        let cached = lock(&self.local).clone();
+        if let Some(cached) = cached {
             return cached;
         }
         let split = self.fetch_local(track).await;

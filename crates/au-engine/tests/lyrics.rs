@@ -58,7 +58,7 @@ struct Reply {
 }
 
 impl Reply {
-    fn lyrics(delay_ms: u64, lyrics: Vec<RawLyrics>) -> Self {
+    fn ok(delay_ms: u64, lyrics: Vec<RawLyrics>) -> Self {
         Self {
             delay_ms,
             lyrics: Ok(lyrics),
@@ -403,8 +403,8 @@ async fn dispatch(kit: &Kit, engine: &Engine, intent: Intent) {
 async fn next_song_is_prepared() {
     let kit = Kit::new().await;
     let provider = TestProvider::new(kit.source, SourceKind::Subsonic, kit.rt.clone());
-    provider.reply("first", Reply::lyrics(0, word_lyrics("first")));
-    provider.reply("second", Reply::lyrics(0, word_lyrics("second")));
+    provider.reply("first", Reply::ok(0, word_lyrics("first")));
+    provider.reply("second", Reply::ok(0, word_lyrics("second")));
     let first = kit.seed(kit.source, "first", "First Song", 200_000, 1);
     let second = kit.seed(kit.source, "second", "Second Song", 200_000, 2);
     let engine = kit.engine(&[provider.clone()]);
@@ -445,8 +445,8 @@ async fn next_song_is_prepared() {
 async fn late_answer_is_dropped() {
     let kit = Kit::new().await;
     let provider = TestProvider::new(kit.source, SourceKind::Subsonic, kit.rt.clone());
-    provider.reply("slow", Reply::lyrics(1_000, word_lyrics("stale")));
-    provider.reply("slow", Reply::lyrics(0, word_lyrics("fresh")));
+    provider.reply("slow", Reply::ok(1_000, word_lyrics("stale")));
+    provider.reply("slow", Reply::ok(0, word_lyrics("fresh")));
     let song = kit.seed(kit.source, "slow", "Slow Song", 200_000, 1);
     let engine = kit.engine(&[provider]);
 
@@ -473,7 +473,7 @@ async fn late_answer_is_dropped() {
 async fn readings_only_when_shown() {
     let kit = Kit::new().await;
     let provider = TestProvider::new(kit.source, SourceKind::Subsonic, kit.rt.clone());
-    provider.reply("song", Reply::lyrics(0, word_lyrics("line")));
+    provider.reply("song", Reply::ok(0, word_lyrics("line")));
     let song = kit.seed(kit.source, "song", "Plain Song", 200_000, 1);
     let engine = kit.engine(&[provider.clone()]);
 
@@ -517,8 +517,8 @@ async fn readings_only_when_shown() {
 async fn offset_is_remembered_per_song() {
     let kit = Kit::new().await;
     let provider = TestProvider::new(kit.source, SourceKind::Subsonic, kit.rt.clone());
-    provider.reply("one", Reply::lyrics(0, word_lyrics("one")));
-    provider.reply("two", Reply::lyrics(0, word_lyrics("two")));
+    provider.reply("one", Reply::ok(0, word_lyrics("one")));
+    provider.reply("two", Reply::ok(0, word_lyrics("two")));
     let one = kit.seed(kit.source, "one", "First Song", 200_000, 1);
     let two = kit.seed(kit.source, "two", "Second Song", 200_000, 2);
     let engine = kit.engine(&[provider.clone()]);
@@ -560,7 +560,7 @@ async fn search_and_own_text() {
     let second_hit = search_hit("search made up beta");
     let kit = Kit::with_search(json!([first_hit.clone()]), json!([first_hit, second_hit])).await;
     let provider = TestProvider::new(kit.source, SourceKind::Subsonic, kit.rt.clone());
-    provider.reply("song", Reply::lyrics(0, word_lyrics("server")));
+    provider.reply("song", Reply::ok(0, word_lyrics("server")));
     let song = kit.seed(kit.source, "song", "First Song", 180_000, 1);
     let engine = kit.engine(&[provider.clone()]);
 
@@ -690,7 +690,7 @@ async fn local_tags_and_sidecar_are_told_apart() {
     let provider = TestProvider::new(kit.source, SourceKind::Local, kit.rt.clone());
     let mut both = plain_lyrics("tag made up line");
     both.extend(sidecars);
-    provider.reply("root/song.flac", Reply::lyrics(0, both));
+    provider.reply("root/song.flac", Reply::ok(0, both));
     let audio_text = audio_path.to_string_lossy().into_owned();
     provider.path("root/song.flac", &audio_text);
     let song = kit.seed(kit.source, "root/song.flac", "Local Song", 200_000, 1);
@@ -722,8 +722,8 @@ async fn local_tags_and_sidecar_are_told_apart() {
 async fn online_follows_settings_and_privacy() {
     let kit = Kit::new().await;
     let provider = TestProvider::new(kit.source, SourceKind::Subsonic, kit.rt.clone());
-    provider.reply("one", Reply::lyrics(0, word_lyrics("online")));
-    provider.reply("two", Reply::lyrics(0, word_lyrics("two")));
+    provider.reply("one", Reply::ok(0, word_lyrics("online")));
+    provider.reply("two", Reply::ok(0, word_lyrics("two")));
     let one = kit.seed(kit.source, "one", "First Song", 200_000, 1);
     let two = kit.seed(kit.source, "two", "Second Song", 200_000, 2);
     kit.rt
