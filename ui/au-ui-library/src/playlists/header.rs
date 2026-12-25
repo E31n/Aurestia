@@ -70,7 +70,7 @@ impl PlaylistView {
                     };
                     let entity = sort_entity.clone();
                     let item = menu_item(label, icon, move |_, cx| {
-                        let _ = entity.update(cx, |view, cx| view.set_sort(choice, cx));
+                        entity.update(cx, |view, cx| view.set_sort(choice, cx));
                     })
                     .checked(current_sort == choice);
                     menu = menu.item(item);
@@ -124,7 +124,7 @@ impl PlaylistView {
                     input_rename.update(cx, |state, cx| state.set_value(name_rename.clone(), window, cx));
                     let handle = input_rename.read(cx).focus_handle(cx);
                     window.focus(&handle, cx);
-                    let _ = entity_rename.update(cx, |view, cx| {
+                    entity_rename.update(cx, |view, cx| {
                         view.renaming = true;
                         cx.notify();
                     });

@@ -229,7 +229,7 @@ impl PlaylistsView {
                 input_rename.update(cx, |state, cx| state.set_value(name_rename.clone(), window, cx));
                 let handle = input_rename.read(cx).focus_handle(cx);
                 window.focus(&handle, cx);
-                let _ = entity_rename.update(cx, |view, cx| {
+                entity_rename.update(cx, |view, cx| {
                     view.editor = Some(Editor::Rename(id));
                     cx.notify();
                 });
