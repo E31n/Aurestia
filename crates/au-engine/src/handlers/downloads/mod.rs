@@ -17,6 +17,7 @@ use au_contracts::provider::{Providers, StreamSource};
 use au_contracts::rt::TaskHandle;
 use au_library::offline::{Limits, Offline, OfflineConfig, TagHook};
 use au_store::settings::SettingsRepo;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tokio::sync::{mpsc, oneshot, watch};
 
@@ -26,6 +27,10 @@ use crate::spine::{EngineCx, Event, Hold};
 const SAVE_KEY: &str = "engine.downloads";
 /// At most two updates of the slice per second.
 const PUBLISH_EVERY_MS: u64 = 500;
+
+fn saved_key() -> SettingKey {
+    SettingKey::Ui(SAVE_KEY.into())
+}
 
 type Reply = oneshot::Sender<Result<(), CoreError>>;
 type Request = (DownloadIntent, Reply);
@@ -147,9 +152,9 @@ async fn run(
     // Settings may still be loading when this module starts; read the values once so the first resumed download
     // already has the limits they name. Changes after that come from `SettingsSlice`.
     let fallback = cx.slices.settings.get();
-    let cache_limit = setting_u64(&repo, SettingKey::CacheLimitBytes, fallback.cache_limit_bytes()).await;
-    let metered = setting_bool(&repo, SettingKey::DownloadsMetered, fallback.downloads_metered()).await;
-    let folder = setting_string(&repo, SettingKey::DownloadsFolder).await;
+    let cache_limit = setting(&repo, SettingKey::CacheLimitBytes, fallback.cache_limit_bytes()).await;
+    let metered = setting(&repo, SettingKey::DownloadsMetered, fallback.downloads_metered()).await;
+    let folder = setting(&repo, SettingKey::DownloadsFolder, String::new()).await;
     let mut dirs = cx.platform.dirs();
     if !folder.trim().is_empty() {
         dirs.data = folder;
@@ -357,4 +362,16 @@ enum Wake {
     Sources,
     Network(Network),
     Idle,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Straight from the store: the slice of the settings may still be empty when the downloads start.
+async fn setting<T: DeserializeOwned>(repo: &SettingsRepo, key: SettingKey, fallback: T) -> T {
+    match repo.get(key).await {
+        Ok(value) => serde_json::from_value(value).unwrap_or(fallback),
+        Err(_) => fallback,
+    }
 }

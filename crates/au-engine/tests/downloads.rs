@@ -86,7 +86,7 @@ fn song(item: &str, title: &str, artist: &str, album: &str, track_no: u16) -> Re
 }
 
 fn bytes(seed: u8) -> Vec<u8> {
-    (0..2_500u32).map(|index| ((index as u8).wrapping_add(seed))).collect()
+    (0..2_500u32).map(|index| (index as u8).wrapping_add(seed)).collect()
 }
 
 fn source_config(kind: SourceKind, name: &str) -> SourceConfig {
