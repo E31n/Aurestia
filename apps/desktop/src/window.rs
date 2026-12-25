@@ -8,7 +8,7 @@ use au_engine::compose::desktop::Desktop;
 use au_platform::{hotkeys, tray};
 use au_ui_kit::{Nav, Registry, Tokens, UiCx, follow, t};
 use au_ui_shell::mini;
-use au_ui_shell::window::Shell;
+use au_ui_shell::window::{Shell, Splash};
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, AsyncApp, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Window, div, px, text,
@@ -27,7 +27,7 @@ pub fn init(app: Arc<Desktop>, cx: &mut App) -> UiCx {
     let first = if app.engine.slices().library.borrow().tracks == 0 {
         RouteKind::Sources
     } else {
-        RouteKind::Tracks
+        RouteKind::Home
     };
     let ui = UiCx {
         engine: app.engine.clone(),
@@ -47,6 +47,7 @@ pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -
     au_ui_home::register(&mut registry);
 
     let shell = cx.new(|_| Shell::new(ui.clone(), registry));
+    let splash = cx.new(|cx| Splash::new(ui.clone(), cx));
     cx.new(|cx| {
         let slices = ui.engine.slices();
         follow(&slices.system, cx, |_: &mut Frame, _, _| {});
@@ -57,7 +58,17 @@ pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -
             }
         })
         .detach();
-        Frame { ui, shell }
+        cx.observe(&splash, |frame: &mut Frame, splash, cx| {
+            if splash.read(cx).done() {
+                frame.splash = None;
+            }
+        })
+        .detach();
+        Frame {
+            ui,
+            shell,
+            splash: Some(splash),
+        }
     })
 }
 
@@ -104,6 +115,8 @@ fn hide(window: &Window) {
 pub struct Frame {
     ui: UiCx,
     shell: Entity<Shell>,
+    /// Over everything until the first page is there.
+    splash: Option<Entity<Splash>>,
 }
 
 fn progress(ui: &UiCx) -> Option<SharedString> {
@@ -153,6 +166,6 @@ impl Render for Frame {
                     .child(text!(message)),
             );
         }
-        frame
+        frame.relative().children(self.splash.clone())
     }
 }

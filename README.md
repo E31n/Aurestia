@@ -1,3 +1,5 @@
+<img src="assets/brand/aurestia.svg" alt="" width="120">
+
 # Aurestia
 
 A music player people open for fun.

@@ -1,6 +1,7 @@
 # The app frame: navigation, title bar, player bar and notices.
 
 app-title = Aurestia
+opening = Aurestia is opening
 
 nav-lobby = Lobby
 nav-library = Library

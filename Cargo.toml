@@ -36,6 +36,7 @@ chardetng = "1.0.0"
 cpal = "0.18.2"
 discord-rich-presence = "1.2.0"
 ebur128 = "0.1.11"
+embed-resource = "3.0.12"
 encoding_rs = "0.8.44"
 fastrand = { version = "2.5.0", features = ["js"] }
 fluent-bundle = "0.16.0"
