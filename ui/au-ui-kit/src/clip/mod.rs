@@ -14,8 +14,8 @@ use au_contracts::home::ArtProblem;
 use gpui_kit::{App, AsyncApp, RenderImage, Task};
 use image::{Frame, RgbaImage};
 
-pub use budget::decoded_bytes;
 use budget::Budget;
+pub use budget::decoded_bytes;
 use playback::{Playback, delay_ns};
 
 use crate::Registry;
@@ -82,7 +82,11 @@ impl Clip {
     fn new(source: Source, size: Size) -> Self {
         Self {
             source,
-            options: Options { size: target(size), still: false, looping: true },
+            options: Options {
+                size: target(size),
+                still: false,
+                looping: true,
+            },
             app: None,
             task: None,
             state: Rc::default(),
@@ -124,7 +128,9 @@ impl Clip {
 
     fn reset(&mut self) {
         self.task = None;
-        if self.until.is_some() && let Some(image) = self.state.borrow_mut().frames.pop_front() {
+        if self.until.is_some()
+            && let Some(image) = self.state.borrow_mut().frames.pop_front()
+        {
             self.retire(image);
         }
         self.state = Rc::default();

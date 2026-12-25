@@ -21,13 +21,41 @@ const AT: Point = Point { x: 0.25, y: 0.5 };
 #[test]
 fn smallest_spot_answers() {
     let mut wide = reaction(Trigger::Tap);
-    wide.spot = Some(Rect { x: 0.1, y: 0.2, w: 0.6, h: 0.6 });
+    wide.spot = Some(Rect {
+        x: 0.1,
+        y: 0.2,
+        w: 0.6,
+        h: 0.6,
+    });
     let mut small = reaction(Trigger::Tap);
-    small.spot = Some(Rect { x: 0.2, y: 0.4, w: 0.1, h: 0.2 });
+    small.spot = Some(Rect {
+        x: 0.2,
+        y: 0.4,
+        w: 0.1,
+        h: 0.2,
+    });
     let list = [reaction(Trigger::Tap), wide, small.clone(), small];
     for (bounds, flip, touch) in [
-        (Rect { x: 0., y: 0., w: 100., h: 100. }, false, Point { x: 25., y: 50. }),
-        (Rect { x: -20., y: 10., w: 400., h: 200. }, true, Point { x: 280., y: 110. }),
+        (
+            Rect {
+                x: 0.,
+                y: 0.,
+                w: 100.,
+                h: 100.,
+            },
+            false,
+            Point { x: 25., y: 50. },
+        ),
+        (
+            Rect {
+                x: -20.,
+                y: 10.,
+                w: 400.,
+                h: 200.,
+            },
+            true,
+            Point { x: 280., y: 110. },
+        ),
     ] {
         let at = picture_point(bounds, flip, touch);
         assert_eq!(at, Some(AT));
@@ -61,7 +89,11 @@ fn double_tap_is_one_double_tap() {
 
 #[test]
 fn hold_is_no_tap() {
-    let list = [reaction(Trigger::Tap), reaction(Trigger::Hold), reaction(Trigger::Double)];
+    let list = [
+        reaction(Trigger::Tap),
+        reaction(Trigger::Hold),
+        reaction(Trigger::Double),
+    ];
     let mut press = Press::default();
     press.down(&list, AT, 0, false);
     assert_eq!(press.deadline(), Some(500));
@@ -82,14 +114,20 @@ fn new_touch_replaces_the_clip() {
     let list = [reaction(Trigger::Tap), reaction(Trigger::Double)];
     let mut stage = Stage::default();
     stage.fire(&list, Trigger::Tap, Some(AT));
-    let Showing::Once(first) = stage.showing() else { panic!("missing tap") };
+    let Showing::Once(first) = stage.showing() else {
+        panic!("missing tap")
+    };
     stage.fire(&list, Trigger::Tap, Some(AT));
-    let Showing::Once(second) = stage.showing() else { panic!("missing repeat") };
+    let Showing::Once(second) = stage.showing() else {
+        panic!("missing repeat")
+    };
     assert_ne!(first, second);
     stage.finish(first);
     assert_eq!(stage.showing(), Showing::Once(second));
     stage.fire(&list, Trigger::Double, Some(AT));
-    let Showing::Once(third) = stage.showing() else { panic!("missing double") };
+    let Showing::Once(third) = stage.showing() else {
+        panic!("missing double")
+    };
     assert_eq!(third.index, 1);
     stage.finish(third);
     assert_eq!(stage.showing(), Showing::Loop);
@@ -97,17 +135,27 @@ fn new_touch_replaces_the_clip() {
 
 #[test]
 fn lasting_clip_comes_and_goes() {
-    let list = [reaction(Trigger::Playing), reaction(Trigger::Paused), reaction(Trigger::Tap)];
+    let list = [
+        reaction(Trigger::Playing),
+        reaction(Trigger::Paused),
+        reaction(Trigger::Tap),
+    ];
     let mut stage = Stage::default();
     stage.fire(&list, Trigger::Playing, None);
-    let Showing::Lasting(playing) = stage.showing() else { panic!("missing playing") };
+    let Showing::Lasting(playing) = stage.showing() else {
+        panic!("missing playing")
+    };
     assert_eq!(playing.index, 0);
     stage.fire(&list, Trigger::Tap, Some(AT));
-    let Showing::Once(tap) = stage.showing() else { panic!("missing tap") };
+    let Showing::Once(tap) = stage.showing() else {
+        panic!("missing tap")
+    };
     stage.fire(&list, Trigger::Paused, None);
     assert_eq!(stage.showing(), Showing::Once(tap));
     stage.finish(tap);
-    let Showing::Lasting(paused) = stage.showing() else { panic!("missing paused") };
+    let Showing::Lasting(paused) = stage.showing() else {
+        panic!("missing paused")
+    };
     assert_eq!(paused.index, 1);
     stage.fire(&list[1..], Trigger::Playing, None);
     assert_eq!(stage.showing(), Showing::Loop);
@@ -116,7 +164,11 @@ fn lasting_clip_comes_and_goes() {
 #[test]
 fn action_does_not_wait_for_the_clip() {
     let mut tap = reaction(Trigger::Tap);
-    tap.action = Some(Action { name: "next".into(), args: serde_json::json!({}), grants: Some(vec![]) });
+    tap.action = Some(Action {
+        name: "next".into(),
+        args: serde_json::json!({}),
+        grants: Some(vec![]),
+    });
     let list = [tap];
     let mut stage = Stage::default();
     let reply = stage.fire(&list, Trigger::Tap, Some(AT)).expect("immediate answer");
@@ -128,7 +180,9 @@ fn action_does_not_wait_for_the_clip() {
 fn broken_clip_keeps_the_loop() {
     let mut stage = Stage::default();
     stage.fire(&[reaction(Trigger::Playing)], Trigger::Playing, None);
-    let Showing::Lasting(cue) = stage.showing() else { panic!("missing cue") };
+    let Showing::Lasting(cue) = stage.showing() else {
+        panic!("missing cue")
+    };
     stage.finish(cue);
     assert_eq!(stage.showing(), Showing::Loop);
 }

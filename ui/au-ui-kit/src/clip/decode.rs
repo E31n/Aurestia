@@ -78,7 +78,14 @@ impl Decoder {
         if source.0.min(source.1) == 0 {
             return Err(NotAnImage);
         }
-        Ok(Self { reader, source, count: 0, base: None, clear: None, canvas: None })
+        Ok(Self {
+            reader,
+            source,
+            count: 0,
+            base: None,
+            clear: None,
+            canvas: None,
+        })
     }
 
     pub fn canvas_bytes(&self) -> usize {
@@ -158,7 +165,9 @@ impl Part {
         // avoid copying an entire WebP canvas just to swap its colour channels.
         if self.channels == 4 && source == size && (self.region.w, self.region.h) == size {
             let mut pixels = self.pixels;
-            let previous = base.and_then(|image| image.as_bytes(0)).map(|data| data.as_chunks::<4>().0);
+            let previous = base
+                .and_then(|image| image.as_bytes(0))
+                .map(|data| data.as_chunks::<4>().0);
             for (i, pixel) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 pixel.swap(0, 2);
                 if self.blend == BlendOp::Over && pixel[3] < 255 {
@@ -210,7 +219,9 @@ impl Part {
 }
 
 fn gif_part(reader: &mut gif::Decoder<Input>) -> Result<Option<Part>> {
-    let Some(frame) = reader.next_frame_info().map_err(|_| NotAnImage)? else { return Ok(None) };
+    let Some(frame) = reader.next_frame_info().map_err(|_| NotAnImage)? else {
+        return Ok(None);
+    };
     let region = Region {
         x: frame.left.into(),
         y: frame.top.into(),
@@ -225,7 +236,15 @@ fn gif_part(reader: &mut gif::Decoder<Input>) -> Result<Option<Part>> {
     let delay = Delay::from_numer_denom_ms(u32::from(frame.delay) * 10, 1);
     let mut pixels = vec![0; reader.buffer_size()];
     reader.read_into_buffer(&mut pixels).map_err(|_| NotAnImage)?;
-    Ok(Some(Part { region, pixels, stride: region.w as usize * 4, channels: 4, delay, blend: BlendOp::Over, dispose }))
+    Ok(Some(Part {
+        region,
+        pixels,
+        stride: region.w as usize * 4,
+        channels: 4,
+        delay,
+        blend: BlendOp::Over,
+        dispose,
+    }))
 }
 
 fn png_part(reader: &mut png::Reader<Input>, count: u32) -> Result<Option<Part>> {
@@ -241,9 +260,18 @@ fn png_part(reader: &mut png::Reader<Input>, count: u32) -> Result<Option<Part>>
     let control = reader.info().frame_control.ok_or(NotAnImage)?;
     let den = if control.delay_den == 0 { 100 } else { control.delay_den };
     let channels = info.color_type.samples();
-    let stride = if reader.info().interlaced { reader.info().width as usize * channels } else { info.line_size };
+    let stride = if reader.info().interlaced {
+        reader.info().width as usize * channels
+    } else {
+        info.line_size
+    };
     Ok(Some(Part {
-        region: Region { x: control.x_offset, y: control.y_offset, w: info.width, h: info.height },
+        region: Region {
+            x: control.x_offset,
+            y: control.y_offset,
+            w: info.width,
+            h: info.height,
+        },
         pixels,
         stride,
         channels,

@@ -99,10 +99,12 @@ async fn decode(
             state.borrow_mut().decoder = Some(decoder);
             break;
         };
-        let (decoder, result, permit) = executor.spawn(async move {
-            let result = decoder.next(options.size);
-            (decoder, result, permit)
-        }).await;
+        let (decoder, result, permit) = executor
+            .spawn(async move {
+                let result = decoder.next(options.size);
+                (decoder, result, permit)
+            })
+            .await;
         let mut player = state.borrow_mut();
         let Some(image) = result? else {
             player.length = player.elapsed;
@@ -137,23 +139,27 @@ async fn decode(
 async fn load(path: String, cx: &AsyncApp) -> Result<Bytes, ArtProblem> {
     use std::io::Read as _;
 
-    cx.background_executor().spawn(async move {
-        let file = std::fs::File::open(path).map_err(|_| NotFound)?;
-        let mut data = Vec::new();
-        file.take(MAX_BYTES as u64 + 1).read_to_end(&mut data).map_err(|_| NotFound)?;
-        Ok(data.into())
-    }).await
+    cx.background_executor()
+        .spawn(async move {
+            let file = std::fs::File::open(path).map_err(|_| NotFound)?;
+            let mut data = Vec::new();
+            file.take(MAX_BYTES as u64 + 1)
+                .read_to_end(&mut data)
+                .map_err(|_| NotFound)?;
+            Ok(data.into())
+        })
+        .await
 }
 
 #[cfg(target_family = "wasm")]
 async fn load(path: String, cx: &AsyncApp) -> Result<Bytes, ArtProblem> {
     use au_contracts::engine::{Query, QueryResult};
 
-    let engine = cx.update(|cx| crate::UiCx::shared(cx).map(|ui| ui.engine.clone())).ok_or(NotFound)?;
+    let engine = cx
+        .update(|cx| crate::UiCx::shared(cx).map(|ui| ui.engine.clone()))
+        .ok_or(NotFound)?;
     match engine.query(Query::Blob { path }).await {
-        Ok(QueryResult::Bytes(bytes)) => {
-            cx.background_executor().spawn(async move { Ok(bytes.into()) }).await
-        }
+        Ok(QueryResult::Bytes(bytes)) => cx.background_executor().spawn(async move { Ok(bytes.into()) }).await,
         _ => Err(NotFound),
     }
 }

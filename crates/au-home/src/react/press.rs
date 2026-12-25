@@ -34,7 +34,10 @@ impl Press {
     pub fn down(&mut self, list: &[Reaction], at: Point, now: u64, repeat: bool) -> Option<(Trigger, Point)> {
         let double = pick(list, Trigger::Double, Some(at));
         let first = self.pending.take();
-        let second = repeat && first.as_ref().is_some_and(|p| now <= p.until && Some(p.double) == double);
+        let second = repeat
+            && first
+                .as_ref()
+                .is_some_and(|p| now <= p.until && Some(p.double) == double);
         self.down = Some(Down {
             at,
             hold_at: pick(list, Trigger::Hold, Some(at)).map(|_| now.saturating_add(HOLD_MS)),
@@ -66,7 +69,10 @@ impl Press {
     }
 
     pub fn deadline(&self) -> Option<u64> {
-        self.down.as_ref().and_then(|d| d.hold_at).or_else(|| self.pending.as_ref().map(|p| p.until))
+        self.down
+            .as_ref()
+            .and_then(|d| d.hold_at)
+            .or_else(|| self.pending.as_ref().map(|p| p.until))
     }
 
     pub fn tick(&mut self, now: u64) -> Option<(Trigger, Point)> {

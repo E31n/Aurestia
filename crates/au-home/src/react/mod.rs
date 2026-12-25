@@ -74,7 +74,10 @@ impl Stage {
         let index = pick(reactions, when, at);
         let clip = index.filter(|&i| reactions[i].clip.is_some()).map(|index| {
             self.serial = self.serial.wrapping_add(1);
-            Cue { index, serial: self.serial }
+            Cue {
+                index,
+                serial: self.serial,
+            }
         });
         match when {
             Trigger::Playing | Trigger::Paused => self.lasting = clip,

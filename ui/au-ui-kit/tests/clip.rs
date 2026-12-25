@@ -164,11 +164,10 @@ fn memory_is_bounded(cx: &mut TestAppContext) {
     let mut previous = [None; 3];
     for index in 0..15 {
         cx.run_until_parked();
-        for (i, (clip, side, start)) in [
-            (&mut hero, 1200, 12000),
-            (&mut scene, 1200, 0),
-            (&mut large, 2048, 0),
-        ].into_iter().enumerate() {
+        for (i, (clip, side, start)) in [(&mut hero, 1200, 12000), (&mut scene, 1200, 0), (&mut large, 2048, 0)]
+            .into_iter()
+            .enumerate()
+        {
             let frame = clip.frame(start + index * 40);
             assert_eq!(frame.as_bytes(0).expect("pixels").len(), side * side * 4);
             assert_ne!(previous[i], Some(frame.id));
