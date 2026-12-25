@@ -198,7 +198,7 @@ fn has_albums_query(engine: &FakeEngine, filter: &AlbumFilter, sort: AlbumSort) 
     })
 }
 
-fn click_menu_item(cx: &mut VisualTestContext, trigger: &str, index: usize) {
+fn click_menu_item(cx: &mut VisualTestContext, trigger: &'static str, index: usize) {
     cx.update(|window, cx| window.click(trigger, cx));
     frame(cx);
     cx.update(|window, cx| window.within("popup-menu").click(index, cx));

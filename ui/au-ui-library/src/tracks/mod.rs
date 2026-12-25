@@ -63,7 +63,8 @@ impl Render for TracksView {
                 t!("kit.songs", count = count),
             ));
         } else {
-            let subtitle: Option<SharedString> = (self.filter == TrackFilter::All).then(|| t!("kit.songs", count = count));
+            let subtitle: Option<SharedString> =
+                (self.filter == TrackFilter::All).then(|| t!("kit.songs", count = count));
             let filter_button = filter::tracks_filter_button(&self.ui, &self.filter, cx.entity().downgrade(), cx);
             page = page.child(ui::page_header_with_tools(
                 t!("library.songs-title"),

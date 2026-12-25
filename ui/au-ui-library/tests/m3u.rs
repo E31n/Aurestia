@@ -79,7 +79,12 @@ fn files_of_other_players_are_read() {
 #[test]
 fn songs_are_found_again() {
     let engine = FakeEngine::new();
-    let hits = |tracks| QueryResult::Search(SearchHits { tracks, ..SearchHits::default() });
+    let hits = |tracks| {
+        QueryResult::Search(SearchHits {
+            tracks,
+            ..SearchHits::default()
+        })
+    };
     let ask = |text: &str| Query::Search {
         text: text.into(),
         limit: 20,

@@ -30,10 +30,7 @@ pub fn parse(text: &str) -> Vec<Entry> {
                 // `#EXTINF:123 key="value",Name`: some write more before the name.
                 let seconds = length.split_whitespace().next().and_then(|n| n.parse::<f64>().ok());
                 let seconds = seconds.filter(|n| *n > 0.0).map(|n| n.round() as u32);
-                Entry {
-                    seconds,
-                    ..named(name)
-                }
+                Entry { seconds, ..named(name) }
             });
         } else if !line.is_empty() && !line.starts_with('#') {
             let entry = described.take().filter(|entry| !entry.title.is_empty());
@@ -95,7 +92,10 @@ fn best(entry: &Entry, hits: &[Track]) -> Option<TrackId> {
         .filter(|track| plain(&track.title) == title)
         .filter(|track| {
             let theirs: BTreeSet<_> = track.artists.iter().map(|one| plain(&one.name)).collect();
-            artist.is_empty() || theirs.iter().any(|one| artist.contains(one.as_str()) || one.contains(&artist))
+            artist.is_empty()
+                || theirs
+                    .iter()
+                    .any(|one| artist.contains(one.as_str()) || one.contains(&artist))
         })
         .filter(|track| off(track) <= LENGTH_TOLERANCE_MS)
         .min_by_key(|track| off(track))
@@ -187,7 +187,10 @@ mod native {
         let notice = Notice {
             level,
             key: key.to_owned(),
-            args: args.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect(),
+            args: args
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), value.clone()))
+                .collect(),
             action: None,
         };
         toast(&notice, ui, window, cx);
@@ -247,7 +250,13 @@ mod native {
     pub(in crate::playlists) fn save(ui: &UiCx, id: PlaylistId, name: &str, window: &mut Window, cx: &mut App) {
         let clean: String = name
             .chars()
-            .map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '-' } else { c })
+            .map(|c| {
+                if c.is_control() || "<>:\"/\\|?*".contains(c) {
+                    '-'
+                } else {
+                    c
+                }
+            })
             .collect();
         let suggested = format!("{}.m3u8", clean.trim());
         let folder = std::env::home_dir().unwrap_or_else(|| PathBuf::from("."));
@@ -262,7 +271,9 @@ mod native {
                 };
                 let done = match export(ui.engine.as_ref(), id, &sources).await {
                     Some(text) => {
-                        let writing = cx.background_executor().spawn(async move { std::fs::write(path, text) });
+                        let writing = cx
+                            .background_executor()
+                            .spawn(async move { std::fs::write(path, text) });
                         writing.await.is_ok()
                     }
                     None => false,

@@ -57,7 +57,12 @@ pub(super) fn load_prefs(ui: &UiCx) -> AlbumsPrefs {
     let filter = map
         .get("filter")
         .and_then(|value| serde_json::from_value::<AlbumFilter>(value.clone()).ok())
-        .filter(|filter| matches!(filter, AlbumFilter::All | AlbumFilter::Compilations | AlbumFilter::Source(_)))
+        .filter(|filter| {
+            matches!(
+                filter,
+                AlbumFilter::All | AlbumFilter::Compilations | AlbumFilter::Source(_)
+            )
+        })
         .unwrap_or(AlbumFilter::All);
     let layout = map
         .get("layout")
@@ -107,12 +112,7 @@ fn filter_label(filter: &AlbumFilter, sources: &[(SourceId, String)]) -> SharedS
     }
 }
 
-pub(super) fn albums_tools(
-    ui: &UiCx,
-    prefs: &AlbumsPrefs,
-    weak: WeakEntity<AlbumsView>,
-    cx: &App,
-) -> impl IntoElement {
+pub(super) fn albums_tools(ui: &UiCx, prefs: &AlbumsPrefs, weak: WeakEntity<AlbumsView>, cx: &App) -> impl IntoElement {
     let sources = enabled_sources(ui);
     let sort_active = prefs.sort != AlbumSort::default();
     let filter_active = prefs.filter != AlbumFilter::All;

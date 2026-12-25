@@ -131,12 +131,16 @@ impl PlaylistView {
                         }));
                     },
                 ))
-                .item(menu_item(t!("playlists.export"), IconName::Export, move |window, cx| {
-                    #[cfg(not(target_family = "wasm"))]
-                    super::m3u::save(&ui_save, id, &name_save, window, cx);
-                    #[cfg(target_family = "wasm")]
-                    let _ = (&ui_save, &name_save, window, cx);
-                }))
+                .item(menu_item(
+                    t!("playlists.export"),
+                    IconName::Export,
+                    move |window, cx| {
+                        #[cfg(not(target_family = "wasm"))]
+                        super::m3u::save(&ui_save, id, &name_save, window, cx);
+                        #[cfg(target_family = "wasm")]
+                        let _ = (&ui_save, &name_save, window, cx);
+                    },
+                ))
                 .separator()
                 .item(menu_item(t!("playlists.rename"), IconName::Pen, move |window, cx| {
                     input_rename.update(cx, |state, cx| state.set_value(name_rename.clone(), window, cx));

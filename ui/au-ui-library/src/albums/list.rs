@@ -15,8 +15,8 @@ use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement as _, Render, Role, ScrollStrategy, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Task, TestSupportExt as _, UniformListScrollHandle, Window, div, point, px, text, uniform_list,
+    ParentElement as _, Render, Role, ScrollStrategy, SharedString, StatefulInteractiveElement as _, Styled as _, Task,
+    TestSupportExt as _, UniformListScrollHandle, Window, div, point, px, text, uniform_list,
 };
 
 const PAGE_SIZE: u32 = 200;
@@ -91,13 +91,7 @@ impl AlbumList {
         list
     }
 
-    pub(super) fn set_query(
-        &mut self,
-        filter: AlbumFilter,
-        sort: AlbumSort,
-        query_gen: u64,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn set_query(&mut self, filter: AlbumFilter, sort: AlbumSort, query_gen: u64, cx: &mut Context<Self>) {
         self.filter = filter;
         self.sort = sort;
         self.query_gen = query_gen;
