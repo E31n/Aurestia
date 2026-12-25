@@ -8,9 +8,9 @@ Wireframes from the real layout numbers: [landscape](lobby-landscape.svg) · [po
 
 | Level | What they do | Where |
 |---|---|---|
-| 1. Pick | Choose a preset, a scene, a character, a skin | Customise sheet |
-| 2. Arrange | Drag, resize, add and remove tiles, for landscape and portrait | Edit mode |
-| 3. Tune | Give a single tile its own content, look and actions | Tile settings |
+| 1. Pick | Choose a lobby, a scene, a character, a skin | All lobbies |
+| 2. Arrange | Drag, resize, add and remove tiles, for landscape and portrait | The loose lobby |
+| 3. Tune | Give a single tile its own content, look and actions | On the tile itself |
 | 4. Build | Make a new widget from blocks and any app data, or start from a copy of a built-in one | Widget builder |
 | 5. Code | Write a widget in JavaScript | A folder, reloaded on save |
 
@@ -44,53 +44,52 @@ Lyrics are not on the lobby by default, and no built-in widget shows them (ADR-2
 | `hud-status` | Clock, battery, songs, hours | | which values | HOM-13 |
 | `ambient` | On/off and level per sound | Ambient panel | which sounds | UIX-25 |
 
-## Customise sheet
+## Changing it by hand
 
-Opens from the gear, by holding an empty spot, or with `E`. Changes show live behind it.
+There is no side panel, no sheet and no properties form for the lobby. You touch the thing itself, where it is, and it answers (owner, 2026-12-25; [ADR-66](../decisions.md)).
 
-- **Scene:** paste a link, pick a file, follow the album cover, or choose a built-in one. Then drag to position, scroll to zoom, sliders for dim and blur, effects.
-- **Hero:** the same, plus height, flip, idle motion, or none.
-- **When you touch it**, under the picture of hero and scene: the list of its [reactions](../contracts/06-home.md#living-art). Add one, choose the trigger, draw the spot on the picture, pick a clip by link or file, a gesture, a line of text, a sound, an app action. "Try it" shows it at once.
-- **Skin:** cards drawn with the real skin. "Adjust" changes its fonts, corners, borders, shadow and colours, and saves the result as an own skin. Accent: follow the cover, or fixed.
-- **Tiles:** starts edit mode.
-- **Widgets:** built-in, installed and own ones; add from file or link; permissions; "Build a new one".
-- **Presets:** save, rename, duplicate, export, import, reset.
+**Loose and fixed.** The lobby is fixed while you use it. The grip button in the corner, `E`, or a double click on the empty sky makes it loose: every tile drops off its place by a few pixels and shows its corners, the hand of cards rises at the lower edge. `Esc`, `E` or a click on the sky fixes it again. The music and everything on the tiles go on.
 
-Pasting a link: check → preview → position → done. A wiki page or Zerochan post works as well as a direct image. Problems are named: "That page has no image", "Too big (41 MB)", "Can't reach the site; it will load when you're online".
+| You do | It does |
+|---|---|
+| Drag a tile | It moves. Neighbours make room, guides show what it lines up with. `Alt` turns snapping off |
+| Pull an edge or a corner | It gets larger or smaller, and shows more or less while you pull |
+| Press the folded corner, or `F` | It turns over to its next content: songs, albums, hours. Only if it has more than one |
+| Press a word, number, cover or button on a loose tile | That part offers its alternatives right there, as a small ring of chips around it, each showing the real value. A word you may write yourself becomes a text field in place |
+| Throw a tile off the lower edge, or `Delete` | It goes back into the hand |
+| Pull a card up from the hand | It is a new tile, drawn with your own data. Type while the hand is up to find one |
+| Drag the character or the scene, scroll on them | They move and grow. Up and down on the empty sky makes the scene brighter or darker |
+| Drop a picture, a link or a song anywhere, or paste it | A picture with a transparent ground becomes the character, any other the scene, a song or playlist a tile. One chip offers the other choice |
+| Hold a spot on the character | A speech bubble opens there: write what it says, or choose what a touch does. The spot is drawn as large as you pull it |
+| Press the swatch on a selected tile | Four colours of the cover, the theme's, and a pipette for any colour of the scene. Beside it the tile's ground: glass, solid, cover, none |
 
-## Edit mode
+- Several tiles: `Shift`+click or a rubber band over the sky. They move, line up and go as one.
+- Every change can be undone: `Ctrl+Z`, and a chip that stays for four seconds after a change.
+- What is touched is never covered: chips open on the side with room and are gone with the next touch.
+- Everything also works with the keyboard: `Tab` goes from tile to tile, arrows move by 1 unit, `Shift`+arrows resize, `Enter` goes into a tile and from part to part, `F`, `Delete`, `Ctrl+D`, `Ctrl+Z`, `Esc`.
+- Landscape and portrait are kept apart; the first time one is empty it is filled from the other.
+- A tile that is too small for a finger on a phone gets a small mark with the reason. It is still allowed.
+- Nobody can lock themselves out: `Ctrl+,`, the palette and holding the screen always lead to the settings.
+- The first change to a built-in lobby makes a copy, and one line says so.
 
-- Drag a tile to move it, drag its edges or corners to resize. Select several with `Shift` or a rubber band.
-- Snaps to the grid, to neighbours and to equal gaps, with guides. Hold `Alt` to turn that off.
-- Tiles next to each other move as one block when the window changes. The editor outlines the block and shows which edge it sticks to; "Keep at" changes that for one tile.
-- A shelf with every widget, searchable, each drawn with the user's own data. Drag one onto the canvas.
-- Nothing being edited is ever covered: tile settings open on the side with room, the shelf lies below, and the lobby shrinks to what is left. On a phone the bar holds only Undo, More and Done.
-- `Ctrl+Z` / `Ctrl+Shift+Z`, `Ctrl+D` duplicates, `Delete`, arrow keys nudge by 1 unit, lock, bring to front.
-- Landscape and portrait are edited separately, with a preview of the other and "copy from the other".
-- Preview at phone, laptop and ultra-wide size.
-- Settings can always be reached (`Ctrl+,`, the palette, or holding the screen), so nobody can lock themselves out.
-- Leaving with changes asks: keep, save as preset, or discard.
+**All lobbies.** Zooming out (`Ctrl`+scroll, the layers button, or a pinch) shows every lobby side by side, each alive and small. Press one to be in it. There: a new one, duplicate, rename in place, delete, share as a file, and a file dropped here is shown with what it brings before anything is applied. Skins are the same view one level down: your own lobby, drawn in each skin.
 
-## Tile settings
+Pasting a link: check, then the picture is there, then drag it into place. A wiki page or Zerochan post works as well as a direct image. Problems are named where the picture would be: "That page has no image", "Too big (41 MB)", "Can't reach the site; it will load when you're online".
 
-Opens beside the selected tile, never over it. Three tabs:
+**Actions.** What a tap, a double tap, a long press and the wheel do is changed on the tile: hold a loose tile, and the four gestures appear around it with what each does now. Pressing one opens the command palette to choose from every feature of the app.
 
-- **Content:** the widget's own settings, with real pickers for playlists, albums, artists, pages, icons, colours and pictures.
-- **Look:** variant, fill (colour, gradient, picture, album cover, glass), text and accent colour, border, corners, shadow, opacity, font, text size, padding. Each has "as the skin says".
-- **Actions:** what a tap, a double tap, a long press and the scroll wheel do. A searchable list of every app feature, the same one as the command palette, with its options.
-
-"Use this look for all tiles" and "Copy look" save work.
+The settings page "Lobby" has no layout controls. It holds what is not a thing on the lobby: motion, sounds, permissions of widgets, and "Open all lobbies".
 
 ## Widget builder
 
 - Start from a copy of any widget, from one of nine templates (number, text, picture with text, list, buttons, progress, chart, lyrics, empty), or from nothing.
 - Three areas: blocks on the left as a tree, the live widget in the middle with the user's own data and skin, the selected block's fields on the right.
 - **Data picker:** every value the app offers, by topic, each with its current value next to it. Click to insert. Formats are chosen from examples ("3:41", "3 minutes ago"), nobody has to learn the `{…|…}` notation.
-- **Action picker:** the same as in tile settings.
+- **Action picker:** the command palette, as on a tile.
 - **Own settings:** any value can become a setting of the widget, so the same widget can be placed twice with different content.
 - Different versions for small and large tiles, with a size slider to try them.
 - Problems are shown at the block that has them. A "Code" tab shows the `widget.json` for those who want it.
-- Saved widgets appear on the shelf at once and can be exported or put into a theme pack.
+- Saved widgets are in the hand at once and can be exported or put into a theme pack.
 
 ## States
 
@@ -100,7 +99,7 @@ Opens beside the selected tile, never over it. Three tabs:
 | Nothing playing | `now-playing` offers the last queue |
 | Offline | Local tiles work, `sources` shows the badge, linked art comes from the cache |
 | Art still loading | Fallback art first, then a 240 ms crossfade. Touching it already works |
-| Art failed | Fallback art stays. The customise sheet names the reason |
+| Art failed | Fallback art stays. The picture itself names the reason while the lobby is loose |
 | Widget missing or broken | A quiet tile with its name and "Why?". Never an empty hole, never a crash |
 | Tiles hidden (eye icon) | Only scene, hero and a faint eye icon. Any tap brings the tiles back |
 

@@ -174,6 +174,7 @@ fn profile_applies_before_the_first_sound() {
 #[test]
 fn unknown_device_uses_default() {
     let k = Kit::new();
+    assert!(k.notices().iter().all(|n| n.key != "sound.offer"), "the first device");
     k.play(PlaybackIntent::SetVolume { value: 0.47 });
     k.remember("desk");
     k.play(PlaybackIntent::SetVolume { value: 0.22 });

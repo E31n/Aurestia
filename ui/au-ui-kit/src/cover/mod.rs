@@ -3,8 +3,10 @@
 mod cache;
 mod load;
 mod tint;
+mod turn;
 
 pub use tint::{Tint, tint};
+pub use turn::turned_picture;
 
 use std::sync::Arc;
 
@@ -25,13 +27,22 @@ pub fn register(_: &mut Registry) {}
 
 /// A cover of `size` px. A cache hit is drawn at once; a new one fades in from the placeholder.
 pub fn cover(id: Option<CoverId>, size: Pixels) -> Cover {
-    Cover { id, size }
+    Cover { id, size, angle: 0 }
 }
 
 #[derive(IntoElement)]
 pub struct Cover {
     id: Option<CoverId>,
     size: Pixels,
+    angle: u16,
+}
+
+impl Cover {
+    /// Turn clockwise around the centre, keeping the original square in layout.
+    pub fn turned(mut self, degrees: f32) -> Self {
+        self.angle = turn::angle(degrees);
+        self
+    }
 }
 
 struct CoverState {
@@ -64,7 +75,19 @@ impl RenderOnce for Cover {
 
         let pixel_size = target_px(self.size, window.scale_factor());
         let key = CacheKey { id, px: pixel_size };
-        let cached = cache::get(cx, key);
+        if self.angle != 0 {
+            let Some(image) = turn::cover(key, self.size, radius, self.angle, window, cx) else {
+                return base.into_any_element();
+            };
+            let side = px(image.size(0).width.0 as f32 / window.scale_factor());
+            let offset = (self.size - side) * 0.5;
+            return div()
+                .relative()
+                .size(self.size)
+                .child(img(image).absolute().size(side).left(offset).top(offset))
+                .into_any_element();
+        }
+        let cached = cache::get(cx, &key);
         let ui = UiCx::shared(cx).cloned();
         let renderer = cx.svg_renderer();
         let state = window.use_keyed_state::<CoverState>(cover_key(id, pixel_size), cx, move |window, cx| {
@@ -89,7 +112,7 @@ impl RenderOnce for Cover {
         let held = state.read(cx).image.clone();
         let image = match held {
             Some(image) => Some(image),
-            None => cache::get(cx, key),
+            None => cache::get(cx, &key),
         };
         let target: f32 = if image.is_some() { 1.0 } else { 0.0 };
         let fade: ElementId = ("cover-fade", packed(id, pixel_size)).into();

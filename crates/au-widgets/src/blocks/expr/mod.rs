@@ -150,7 +150,11 @@ impl Filter {
             },
             "scale" => {
                 let ends = arg
-                    .map(|text| text.split(',').map(|n| n.trim().parse::<f64>()).collect::<Result<Vec<_>, _>>())
+                    .map(|text| {
+                        text.split(',')
+                            .map(|n| n.trim().parse::<f64>())
+                            .collect::<Result<Vec<_>, _>>()
+                    })
                     .and_then(Result::ok)
                     .and_then(|ends| <[f64; 4]>::try_from(ends).ok())
                     .filter(|ends| ends.iter().all(|n| n.is_finite()) && ends[0] != ends[1]);
