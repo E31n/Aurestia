@@ -38,7 +38,8 @@ impl Documents {
             return Ok(Self::new(repo, presets, id, opened));
         }
         for row in &presets {
-            if row.builtin && Some(row.id) != selected
+            if row.builtin
+                && Some(row.id) != selected
                 && let Some(opened) = read(cx, &repo, row.id).await?
             {
                 let id = row.id;
@@ -52,13 +53,28 @@ impl Documents {
         if presets.iter().any(|row| row.builtin) {
             key = format!("aurestia.recovery.{}", presets.last().map_or(0, |row| row.id.0));
         }
-        let doc = HomeDoc { id: key.clone(), name: "Signal".into(), ..HomeDoc::default() };
-        let id = repo.save_preset(None, doc.name.clone(), doc.clone(), Some(key), cx.rt.unix_ms()).await?;
+        let doc = HomeDoc {
+            id: key.clone(),
+            name: "Signal".into(),
+            ..HomeDoc::default()
+        };
+        let id = repo
+            .save_preset(None, doc.name.clone(), doc.clone(), Some(key), cx.rt.unix_ms())
+            .await?;
         if selected.is_some() {
             repo.activate_preset(id).await?;
         }
         presets.push(summary(id, &doc, true));
-        Ok(Self::new(repo, presets, id, Opened { doc, notes: Vec::new(), copy_on_edit: true }))
+        Ok(Self::new(
+            repo,
+            presets,
+            id,
+            Opened {
+                doc,
+                notes: Vec::new(),
+                copy_on_edit: true,
+            },
+        ))
     }
 
     fn new(repo: SettingsRepo, mut presets: Vec<PresetSummary>, active: PresetId, mut opened: Opened) -> Self {
@@ -116,8 +132,8 @@ impl Documents {
     }
 
     pub(super) fn edit(&mut self, cx: &EngineCx, op: EditOp) -> Result<(), CoreError> {
-        let mut next = apply(self.current(), &op)
-            .map_err(|error| CoreError::new(ErrorCode::InvalidInput, error.to_string()))?;
+        let mut next =
+            apply(self.current(), &op).map_err(|error| CoreError::new(ErrorCode::InvalidInput, error.to_string()))?;
         if next == *self.current() {
             return Ok(());
         }
@@ -186,7 +202,9 @@ impl Documents {
                 row.id = self.active;
             }
         } else {
-            self.repo.save_preset(Some(self.active), doc.name.clone(), doc, None, cx.rt.unix_ms()).await?;
+            self.repo
+                .save_preset(Some(self.active), doc.name.clone(), doc, None, cx.rt.unix_ms())
+                .await?;
         }
         self.dirty = false;
         Ok(())
@@ -198,7 +216,11 @@ impl Documents {
         let doc = self.copy(cx, name);
         let id = self.repo.create_active_preset(doc.clone(), cx.rt.unix_ms()).await?;
         self.presets.push(summary(id, &doc, false));
-        let opened = Opened { doc, notes: Vec::new(), copy_on_edit: false };
+        let opened = Opened {
+            doc,
+            notes: Vec::new(),
+            copy_on_edit: false,
+        };
         *self = Self::new(self.repo.clone(), std::mem::take(&mut self.presets), id, opened);
         Ok(())
     }
@@ -218,7 +240,9 @@ impl Documents {
     }
 
     fn find(&self, id: PresetId) -> Result<&PresetSummary, CoreError> {
-        self.presets.iter().find(|row| row.id == id)
+        self.presets
+            .iter()
+            .find(|row| row.id == id)
             .ok_or_else(|| CoreError::new(ErrorCode::NotFound, "unknown preset"))
     }
 
@@ -238,7 +262,10 @@ impl Documents {
 
     pub(super) async fn delete(&mut self, id: PresetId) -> Result<(), CoreError> {
         if self.find(id)?.builtin || id == self.active {
-            return Err(CoreError::new(ErrorCode::Conflict, "cannot delete the active or a built-in preset"));
+            return Err(CoreError::new(
+                ErrorCode::Conflict,
+                "cannot delete the active or a built-in preset",
+            ));
         }
         self.repo.delete_preset(id).await?;
         self.presets.retain(|row| row.id != id);
@@ -277,7 +304,13 @@ fn check_name(name: &str) -> Result<(), CoreError> {
 }
 
 fn summary(id: PresetId, doc: &HomeDoc, builtin: bool) -> PresetSummary {
-    PresetSummary { id, name: doc.name.clone(), builtin, active: true, skin: doc.skin.id.clone() }
+    PresetSummary {
+        id,
+        name: doc.name.clone(),
+        builtin,
+        active: true,
+        skin: doc.skin.id.clone(),
+    }
 }
 
 async fn read(cx: &EngineCx, repo: &SettingsRepo, id: PresetId) -> Result<Option<Opened>, CoreError> {
@@ -287,7 +320,12 @@ async fn read(cx: &EngineCx, repo: &SettingsRepo, id: PresetId) -> Result<Option
     {
         return Ok(Some(opened));
     }
-    let path = format!("{}/home/broken-{}-{}.json", cx.platform.dirs().data, id.0, cx.rt.unix_ms());
+    let path = format!(
+        "{}/home/broken-{}-{}.json",
+        cx.platform.dirs().data,
+        id.0,
+        cx.rt.unix_ms()
+    );
     // Even on a full disk the original row survives and the screen can still use another lobby.
     match cx.files.write(&path, text.into_bytes()).await {
         Ok(()) => cx.notice(notice(NoticeLevel::Warning, "home.recovered")),

@@ -21,7 +21,9 @@ pub(super) fn act(cx: &EngineCx, action: Action) {
     // These direct targets need do:app. Commands carry even an empty grant list to the shell.
     if !matches!(result, Target::Screen(UiRequest::Command { .. }))
         && let Some(grants) = &action.grants
-        && !grants.iter().any(|p| matches!(p, Permission::Do { area } if area == "app"))
+        && !grants
+            .iter()
+            .any(|p| matches!(p, Permission::Do { area } if area == "app"))
     {
         return;
     }
@@ -51,7 +53,12 @@ fn resolve(action: &Action) -> Option<Target> {
         }
         "app.command" => {
             let id = args.get("id")?.as_str()?.trim();
-            (!id.is_empty()).then(|| Target::Screen(UiRequest::Command { id: id.into(), grants: action.grants.clone() }))
+            (!id.is_empty()).then(|| {
+                Target::Screen(UiRequest::Command {
+                    id: id.into(),
+                    grants: action.grants.clone(),
+                })
+            })
         }
         _ => None,
     }

@@ -14,7 +14,10 @@ fn folder(cx: &EngineCx) -> String {
 
 fn user_id(id: &str) -> bool {
     id.strip_prefix("user.").is_some_and(|name| {
-        !name.is_empty() && name.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+        !name.is_empty()
+            && name
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
             && !name.ends_with('.')
     })
 }
@@ -54,9 +57,13 @@ pub(super) async fn load(cx: &EngineCx) -> Result<Arc<Vec<Skin>>, CoreError> {
 
 pub(super) fn selected(skins: &[Skin], id: &str) -> Arc<Skin> {
     let signal = SkinRef::default().id;
-    skins.iter().find(|skin| skin.id == id)
+    skins
+        .iter()
+        .find(|skin| skin.id == id)
         .or_else(|| skins.iter().find(|skin| skin.id == signal))
-        .cloned().unwrap_or_default().into()
+        .cloned()
+        .unwrap_or_default()
+        .into()
 }
 
 pub(super) async fn save(cx: &EngineCx, skins: &mut Arc<Vec<Skin>>, skin: Skin) -> Result<String, CoreError> {
@@ -65,7 +72,11 @@ pub(super) async fn save(cx: &EngineCx, skins: &mut Arc<Vec<Skin>>, skin: Skin) 
     let mut skin = opened.skin;
     if opened.copy_on_edit || !user_id(&skin.id) {
         let stem: String = skin.name.chars().filter(char::is_ascii_alphanumeric).take(64).collect();
-        let stem = if stem.is_empty() { "skin".into() } else { stem.to_ascii_lowercase() };
+        let stem = if stem.is_empty() {
+            "skin".into()
+        } else {
+            stem.to_ascii_lowercase()
+        };
         skin.id = format!("user.{stem}");
         let mut n = 1;
         while skins.iter().any(|other| other.id == skin.id) {
@@ -75,7 +86,9 @@ pub(super) async fn save(cx: &EngineCx, skins: &mut Arc<Vec<Skin>>, skin: Skin) 
     }
     let id = skin.id.clone();
     let path = format!("{}/{id}/skin.json", folder(cx));
-    cx.files.write(&path, serde_json::to_vec(&skin).map_err(|_| invalid())?).await?;
+    cx.files
+        .write(&path, serde_json::to_vec(&skin).map_err(|_| invalid())?)
+        .await?;
     let list = Arc::make_mut(skins);
     if let Some(old) = list.iter_mut().find(|other| other.id == id) {
         *old = skin;
@@ -87,7 +100,10 @@ pub(super) async fn save(cx: &EngineCx, skins: &mut Arc<Vec<Skin>>, skin: Skin) 
 
 pub(super) async fn delete(cx: &EngineCx, skins: &mut Arc<Vec<Skin>>, id: &str) -> Result<(), CoreError> {
     if !user_id(id) || !skins.iter().any(|skin| skin.id == id) {
-        return Err(CoreError::new(ErrorCode::InvalidInput, "only a user skin can be deleted"));
+        return Err(CoreError::new(
+            ErrorCode::InvalidInput,
+            "only a user skin can be deleted",
+        ));
     }
     cx.files.remove(&format!("{}/{id}/skin.json", folder(cx))).await?;
     Arc::make_mut(skins).retain(|skin| skin.id != id);

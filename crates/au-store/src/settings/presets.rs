@@ -78,8 +78,8 @@ impl SettingsRepo {
     pub fn create_active_preset(&self, doc: HomeDoc, at: UnixMs) -> BoxFut<'static, Result<PresetId, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
-            let text = serde_json::to_string(&doc)
-                .map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
+            let text =
+                serde_json::to_string(&doc).map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
             db.write("settings.create_active_preset", move |tx| {
                 tx.execute("UPDATE home_presets SET active = 0 WHERE active <> 0", [])?;
                 tx.execute(

@@ -106,7 +106,14 @@ impl Pictures {
     pub(super) fn new(cx: &EngineCx, choices: Choices, tx: mpsc::UnboundedSender<ResultMessage>) -> Self {
         let loader = choices.loader(cx);
         cx.state::<Loader>().0.send_replace(loader.clone());
-        Self { slots: BTreeMap::new(), generation: 0, cover: None, choices, loader, tx }
+        Self {
+            slots: BTreeMap::new(),
+            generation: 0,
+            cover: None,
+            choices,
+            loader,
+            tx,
+        }
     }
 
     pub(super) fn configure(&mut self, cx: &EngineCx, choices: Choices, doc: &HomeDoc) -> bool {
@@ -189,7 +196,10 @@ impl Pictures {
                 ArtRef::Link { fallback, .. } => fallback.clone(),
                 _ => BACKUP.to_owned(),
             };
-            item.accept(ArtState::Fallback { id, reason: ArtProblem::Offline });
+            item.accept(ArtState::Fallback {
+                id,
+                reason: ArtProblem::Offline,
+            });
             return None;
         };
         // The engine has no window size. Keep detail up to a 4K long edge.
@@ -212,7 +222,9 @@ impl Pictures {
     }
 
     pub(super) fn show(&self, slice: &mut HomeSlice) {
-        slice.hero = ArtState::Loading { fallback: BACKUP.into() };
+        slice.hero = ArtState::Loading {
+            fallback: BACKUP.into(),
+        };
         slice.pictures.clear();
         for (key, item) in &self.slots {
             match key {
@@ -223,7 +235,10 @@ impl Pictures {
                 }
             }
             if let Some(reason) = item.problem {
-                slice.problems.push(Problem { path: item.path.clone(), message: format!("{reason:?}") });
+                slice.problems.push(Problem {
+                    path: item.path.clone(),
+                    message: format!("{reason:?}"),
+                });
             }
         }
     }
@@ -236,15 +251,24 @@ fn sources(doc: &HomeDoc) -> BTreeMap<Slot, (&ArtRef, String)> {
     }
     for (name, reactions) in [
         ("scene", doc.scene.reactions.as_slice()),
-        ("hero", doc.hero.as_ref().map_or(&[][..], |hero| hero.reactions.as_slice())),
+        (
+            "hero",
+            doc.hero.as_ref().map_or(&[][..], |hero| hero.reactions.as_slice()),
+        ),
     ] {
         for (i, reaction) in reactions.iter().enumerate() {
             if let Some(clip) = &reaction.clip {
-                map.insert(Slot::Picture(format!("{name}/{i}")), (clip, format!("{name}.reactions[{i}].clip")));
+                map.insert(
+                    Slot::Picture(format!("{name}/{i}")),
+                    (clip, format!("{name}.reactions[{i}].clip")),
+                );
             }
         }
     }
-    for (name, layout) in [("landscape", &doc.layouts.landscape), ("portrait", &doc.layouts.portrait)] {
+    for (name, layout) in [
+        ("landscape", &doc.layouts.landscape),
+        ("portrait", &doc.layouts.portrait),
+    ] {
         for (i, tile) in layout.tiles.iter().enumerate() {
             if let Some(art) = &tile.style.picture {
                 map.entry(Slot::Picture(tile.id.clone()))
@@ -265,7 +289,10 @@ fn loading(source: &ArtRef) -> ArtState {
 }
 
 fn fallback(reason: ArtProblem) -> ArtState {
-    ArtState::Fallback { id: BACKUP.into(), reason }
+    ArtState::Fallback {
+        id: BACKUP.into(),
+        reason,
+    }
 }
 
 fn playing_cover(cx: &EngineCx) -> Option<CoverId> {
@@ -286,11 +313,20 @@ async fn cover_state(cx: &EngineCx, id: CoverId) -> Result<ArtState, ArtProblem>
         }
         CoverData::Bytes(bytes) => {
             let path = format!("{}/home/cover-{}.jpg", cx.platform.dirs().cache, id.0);
-            cx.files.write(&path, bytes.clone()).await.map_err(|_| ArtProblem::Blocked)?;
+            cx.files
+                .write(&path, bytes.clone())
+                .await
+                .map_err(|_| ArtProblem::Blocked)?;
             (path, bytes)
         }
         _ => return Err(ArtProblem::NotFound),
     };
     let image = au_net::images::decode(&bytes, 1024).map_err(|_| ArtProblem::NotAnImage)?;
-    Ok(ArtState::Ready { path, width: image.width, height: image.height, moving: false, page: None })
+    Ok(ArtState::Ready {
+        path,
+        width: image.width,
+        height: image.height,
+        moving: false,
+        page: None,
+    })
 }

@@ -48,7 +48,9 @@ pub(crate) async fn handle(cx: &EngineCx, intent: HomeIntent) -> Result<(), Core
             actions::act(cx, action);
             return Ok(());
         }
-        HomeIntent::Sound { .. } | HomeIntent::ImportPack { .. } | HomeIntent::ConfirmImport { .. } => return unfilled(),
+        HomeIntent::Sound { .. } | HomeIntent::ImportPack { .. } | HomeIntent::ConfirmImport { .. } => {
+            return unfilled();
+        }
         _ => {}
     }
     let inbox = cx.state::<Inbox>();
@@ -83,7 +85,10 @@ struct Lobby {
 
 impl Lobby {
     fn publish(&self, cx: &EngineCx) {
-        let mut next = HomeSlice { skins: self.skins.clone(), ..HomeSlice::default() };
+        let mut next = HomeSlice {
+            skins: self.skins.clone(),
+            ..HomeSlice::default()
+        };
         self.docs.show(&mut next);
         let old = cx.slices.home.get();
         next.skin = if Arc::ptr_eq(&old.skins, &self.skins) && old.doc.skin.id == next.doc.skin.id {
@@ -96,7 +101,10 @@ impl Lobby {
     }
 
     fn choose_skin(&mut self, cx: &EngineCx, id: String) -> Result<(), CoreError> {
-        let skin = SkinRef { id, ..self.docs.current().skin.clone() };
+        let skin = SkinRef {
+            id,
+            ..self.docs.current().skin.clone()
+        };
         self.docs.edit(cx, EditOp::SetSkin { skin })
     }
 
@@ -105,7 +113,10 @@ impl Lobby {
         let mut refresh = true;
         match intent {
             HomeIntent::Edit { op } => {
-                refresh = !matches!(op, EditOp::MoveTiles { .. } | EditOp::SetMotion { .. } | EditOp::SetSkin { .. });
+                refresh = !matches!(
+                    op,
+                    EditOp::MoveTiles { .. } | EditOp::SetMotion { .. } | EditOp::SetSkin { .. }
+                );
                 self.docs.edit(cx, op)?;
             }
             HomeIntent::Undo => self.docs.step(cx, false),

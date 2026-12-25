@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use au_contracts::engine::{EngineApi, HomeIntent, HomeSlice, Intent, NoticeLevel, Query, QueryResult, UiRequest};
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::home::{Action, ArtProblem, ArtRef, ArtState, EditOp, HomeDoc, LayoutKind, Motion, Rect, Tile, TileMove};
+use au_contracts::home::{
+    Action, ArtProblem, ArtRef, ArtState, EditOp, HomeDoc, LayoutKind, Motion, Rect, Tile, TileMove,
+};
 use au_contracts::ids::PresetId;
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::platform::Files;
@@ -36,8 +38,21 @@ struct Kit {
 impl Kit {
     fn new() -> Self {
         let rt = FakeRuntime::new();
-        let db = rt.block_on(Db::open(DbConfig { location: DbLocation::Memory, readers: 1 }, rt.clone())).unwrap();
-        Self { rt, files: FakeFiles::new(), repo: SettingsRepo::new(db.clone()), db }
+        let db = rt
+            .block_on(Db::open(
+                DbConfig {
+                    location: DbLocation::Memory,
+                    readers: 1,
+                },
+                rt.clone(),
+            ))
+            .unwrap();
+        Self {
+            rt,
+            files: FakeFiles::new(),
+            repo: SettingsRepo::new(db.clone()),
+            db,
+        }
     }
 
     fn start(&self) -> Engine {
@@ -47,26 +62,32 @@ impl Kit {
             files: self.files.clone(),
             db: Some(self.db.clone()),
             net: Some(Net::new(
-                NetConfig { transport: Some(Arc::new(Offline)), ..NetConfig::default() },
+                NetConfig {
+                    transport: Some(Arc::new(Offline)),
+                    ..NetConfig::default()
+                },
                 self.rt.clone(),
             )),
             audio: FakeAudio::new(self.rt.clone()),
             factories: Default::default(),
             hooks: Default::default(),
-        }.build();
+        }
+        .build();
         self.rt.block_on(engine.ready());
         engine
     }
 
     fn seed(&self, raw: &'static str, builtin: bool) -> PresetId {
-        self.rt.block_on(self.db.write("seed", move |tx| {
-            tx.execute(
-                "INSERT INTO home_presets(name, doc_json, builtin, active, updated_at)
+        self.rt
+            .block_on(self.db.write("seed", move |tx| {
+                tx.execute(
+                    "INSERT INTO home_presets(name, doc_json, builtin, active, updated_at)
                  VALUES ('First', ?1, ?2, 1, 0)",
-                [Some(raw), builtin.then_some("first")],
-            )?;
-            Ok(PresetId(tx.last_insert_rowid()))
-        })).unwrap()
+                    [Some(raw), builtin.then_some("first")],
+                )?;
+                Ok(PresetId(tx.last_insert_rowid()))
+            }))
+            .unwrap()
     }
 
     fn send(&self, engine: &Engine, intent: HomeIntent) {
@@ -92,7 +113,12 @@ fn active(engine: &Engine) -> PresetId {
 }
 
 fn motion(beat: f32) -> EditOp {
-    EditOp::SetMotion { motion: Motion { beat, ..Motion::default() } }
+    EditOp::SetMotion {
+        motion: Motion {
+            beat,
+            ..Motion::default()
+        },
+    }
 }
 
 #[test]
@@ -118,7 +144,10 @@ fn editing_a_builtin_makes_a_copy() {
     for (raw, builtin) in [
         (r#"{ "name": "First" }"#, true),
         (r#"{ "schema": 99, "future": 100 }"#, false),
-        (r#"{ "layouts": { "landscape": { "tiles": [{"id":"a","widget":"x"}] } } }"#, false),
+        (
+            r#"{ "layouts": { "landscape": { "tiles": [{"id":"a","widget":"x"}] } } }"#,
+            false,
+        ),
     ] {
         let kit = Kit::new();
         let original = kit.seed(raw, builtin);
@@ -154,19 +183,38 @@ fn broken_saved_document_falls_back() {
     assert_eq!(slice.skin.id, "aurestia.signal");
     assert!(slice.doc.layouts.landscape.tiles.is_empty());
     assert!(matches!(&slice.doc.scene.art, ArtRef::Builtin { id } if id == "dawn-relay"));
-    assert!(kit.files.paths().iter().any(|path| kit.rt.block_on(kit.files.read(path)).unwrap() == b"{ not JSON"));
+    assert!(
+        kit.files
+            .paths()
+            .iter()
+            .any(|path| kit.rt.block_on(kit.files.read(path)).unwrap() == b"{ not JSON")
+    );
 }
 
 #[test]
 fn undo_and_redo_after_a_restart() {
     let kit = Kit::new();
-    let id = kit.seed(r#"{"layouts":{"landscape":{"tiles":[{"id":"a","widget":"x","rect":[1,2,10,8]}]}}}"#, false);
+    let id = kit.seed(
+        r#"{"layouts":{"landscape":{"tiles":[{"id":"a","widget":"x","rect":[1,2,10,8]}]}}}"#,
+        false,
+    );
     let engine = kit.start();
     let layout = LayoutKind::Landscape;
     for n in 2..=40 {
         let x = n as f32;
-        let rect = Rect { x, y: 2.0, w: x + 10.0, h: 8.0 };
-        kit.edit(&engine, EditOp::MoveTiles { layout, tiles: vec![TileMove { id: "a".into(), rect }] });
+        let rect = Rect {
+            x,
+            y: 2.0,
+            w: x + 10.0,
+            h: 8.0,
+        };
+        kit.edit(
+            &engine,
+            EditOp::MoveTiles {
+                layout,
+                tiles: vec![TileMove { id: "a".into(), rect }],
+            },
+        );
         assert_eq!(home(&engine).doc.layouts.landscape.tiles[0].rect, rect);
         kit.rt.advance_ms(16);
     }
@@ -210,7 +258,13 @@ fn presets() {
     kit.send(&engine, HomeIntent::SaveAs { name: "Night".into() });
     let second = active(&engine);
     assert_ne!(first, second);
-    kit.send(&engine, HomeIntent::Rename { preset: second, name: "Dusk".into() });
+    kit.send(
+        &engine,
+        HomeIntent::Rename {
+            preset: second,
+            name: "Dusk".into(),
+        },
+    );
     kit.edit(&engine, motion(0.2));
     kit.send(&engine, HomeIntent::Delete { preset: second });
     assert_eq!(active(&engine), second);
@@ -253,7 +307,16 @@ fn act_runs_any_action() {
     let first = active(&engine);
     kit.send(&engine, HomeIntent::SaveAs { name: "Second".into() });
     let act = |name: &str, args, grants| {
-        kit.send(&engine, HomeIntent::Act { action: Action { name: name.into(), args, grants } });
+        kit.send(
+            &engine,
+            HomeIntent::Act {
+                action: Action {
+                    name: name.into(),
+                    args,
+                    grants,
+                },
+            },
+        );
     };
     act("home.preset", json!({"to": first}), Some(vec![]));
     assert_ne!(active(&engine), first);
@@ -262,12 +325,30 @@ fn act_runs_any_action() {
     assert_eq!(active(&engine), first);
     act("app.open", json!({"page":"player"}), Some(Vec::new()));
     act("app.open", json!({"page":"album","id":9}), None);
-    assert_eq!(kit.rt.block_on(engine.next_request()), UiRequest::Open {
-        route: Route { kind: RouteKind::Album, id: Some(9), text: None },
-    });
-    for allowed in [grants, Some(vec![Permission::Do { area: "queue".into() }]), Some(Vec::new()), None] {
+    assert_eq!(
+        kit.rt.block_on(engine.next_request()),
+        UiRequest::Open {
+            route: Route {
+                kind: RouteKind::Album,
+                id: Some(9),
+                text: None
+            },
+        }
+    );
+    for allowed in [
+        grants,
+        Some(vec![Permission::Do { area: "queue".into() }]),
+        Some(Vec::new()),
+        None,
+    ] {
         act("app.command", json!({"id":"test"}), allowed.clone());
-        assert_eq!(kit.rt.block_on(engine.next_request()), UiRequest::Command { id: "test".into(), grants: allowed });
+        assert_eq!(
+            kit.rt.block_on(engine.next_request()),
+            UiRequest::Command {
+                id: "test".into(),
+                grants: allowed
+            }
+        );
     }
     act("no.such.action", json!({}), None);
     let notice = kit.rt.block_on(engine.next_notice());
@@ -282,12 +363,21 @@ fn blob_reads_only_our_files() {
     kit.rt.block_on(kit.files.write("/cache/picture", vec![1, 2])).unwrap();
     let read = |path: &str| kit.rt.block_on(engine.query(Query::Blob { path: path.into() }));
     assert_eq!(read("/cache/picture").unwrap(), QueryResult::Bytes(vec![1, 2]));
-    for path in ["/other/path", "/cache/../outside", "/cache2/picture", r"/data\..\outside"] {
+    for path in [
+        "/other/path",
+        "/cache/../outside",
+        "/cache2/picture",
+        r"/data\..\outside",
+    ] {
         assert_eq!(read(path).unwrap_err().code, ErrorCode::NotFound);
     }
-    let preview = kit.rt.block_on(engine.query(Query::ArtPreview { link: "file:///cache/picture".into() }));
+    let preview = kit.rt.block_on(engine.query(Query::ArtPreview {
+        link: "file:///cache/picture".into(),
+    }));
     assert_eq!(preview.unwrap(), QueryResult::ArtPreview(Err(ArtProblem::Blocked)));
-    let preview = kit.rt.block_on(engine.query(Query::ArtPreview { link: "https://art.test/image".into() }));
+    let preview = kit.rt.block_on(engine.query(Query::ArtPreview {
+        link: "https://art.test/image".into(),
+    }));
     assert_eq!(preview.unwrap(), QueryResult::ArtPreview(Err(ArtProblem::Offline)));
 }
 
@@ -300,7 +390,13 @@ fn art_problem_keeps_the_picture() {
     kit.rt.block_on(kit.files.write("/data/good", gif.to_vec())).unwrap();
     let layout = LayoutKind::Landscape;
     let mut tile: Tile = serde_json::from_value(json!({"id":"a","widget":"x","rect":[1,2,10,8]})).unwrap();
-    kit.edit(&engine, EditOp::AddTile { layout, tile: tile.clone() });
+    kit.edit(
+        &engine,
+        EditOp::AddTile {
+            layout,
+            tile: tile.clone(),
+        },
+    );
     let mut set = |path: &str| {
         let art = ArtRef::File { path: path.into() };
         let mut scene = home(&engine).doc.scene.clone();
@@ -309,19 +405,37 @@ fn art_problem_keeps_the_picture() {
         let hero = serde_json::from_value(json!({"art": art})).unwrap();
         kit.edit(&engine, EditOp::SetHero { hero: Some(hero) });
         tile.style.picture = Some(art);
-        kit.edit(&engine, EditOp::SetTile { layout, tile: tile.clone() });
+        kit.edit(
+            &engine,
+            EditOp::SetTile {
+                layout,
+                tile: tile.clone(),
+            },
+        );
         home(&engine)
     };
     let good = set("/data/good");
     for art in [&good.scene, &good.hero, &good.pictures["a"]] {
-        assert!(matches!(art, ArtState::Ready { width: 1, height: 1, .. }));
+        assert!(matches!(
+            art,
+            ArtState::Ready {
+                width: 1,
+                height: 1,
+                ..
+            }
+        ));
     }
     let failed = set("/data/missing");
     assert_eq!(failed.scene, good.scene);
     assert_eq!(failed.hero, good.hero);
     assert_eq!(failed.pictures, good.pictures);
     for path in ["scene.art", "hero.art", "layouts.landscape.tiles[0].style.picture"] {
-        assert!(failed.problems.iter().any(|p| p.path == path && p.message.contains("NotFound")));
+        assert!(
+            failed
+                .problems
+                .iter()
+                .any(|p| p.path == path && p.message.contains("NotFound"))
+        );
     }
     kit.rt.block_on(kit.files.write("/data/missing", gif.to_vec())).unwrap();
     kit.send(&engine, HomeIntent::RetryArt);
