@@ -44,7 +44,7 @@ pub fn adjust_scene(scene: &Scene, area: &StageArea, start: At, end: At, factor:
     let focal = |offset: Pixels, space: Pixels, old: f32| {
         if space.abs() < px(0.001) { old } else { (offset / space).clamp(0., 1.) }
     };
-    let free = area.bounds.size - area.scene.size * ratio;
+    let free = area.bounds.size - area.scene.size.map(|v| v * ratio);
     next.focal.x = focal(offset.x, free.width, scene.focal.x);
     next.focal.y = focal(offset.y, free.height, scene.focal.y);
     next
@@ -87,7 +87,7 @@ pub fn parallax(area: &mut StageArea, doc: &HomeDoc, pointer: At) {
             let scale = ((view.size.width + margin * 2.2) / scene.size.width)
                 .max((view.size.height + margin * 2.2) / scene.size.height)
                 .max(1.);
-            let extra = scene.size * (scale - 1.);
+            let extra = scene.size.map(|v| v * (scale - 1.));
             scene.size *= scale;
             let d = shift(margin);
             let move_axis = |origin: Pixels, space: Pixels, span: Pixels, extra: Pixels, delta: Pixels, focal: f32| {
