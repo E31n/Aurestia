@@ -199,28 +199,46 @@ impl PlaylistRepo {
         now: UnixMs,
     ) -> BoxFut<'static, Result<PlaylistId, CoreError>> {
         let name = name.to_owned();
-        let rules_json = serde_json::to_string(rules)
-            .map_err(|err| CoreError::new(ErrorCode::Internal, format!("could not store playlist rules: {err}")));
+        let rules = rules.clone();
         let db = self.db.clone();
         Box::pin(async move {
-            let rules_json = rules_json?;
+            let json = serde_json::to_string(&rules)
+                .map_err(|err| CoreError::new(ErrorCode::Internal, format!("could not store playlist rules: {err}")))?;
             db.write::<Result<PlaylistId, CoreError>>("save smart playlist", move |tx| {
-                if let Some(id) = id {
-                    let changed = tx.execute(
-                        "UPDATE playlists SET name = ?1, kind = 'smart', rules_json = ?2, updated_at = ?3 WHERE id = ?4",
-                        params![name, rules_json, now, id.0],
-                    )?;
-                    if changed == 0 {
-                        return Ok(Err(not_found("playlist")));
+                // Check references on the writer. Two simultaneous edits must not be able to create a cycle.
+                let target = if let Some(id) = id {
+                    let smart: Option<bool> = tx.query_row(
+                        "SELECT kind = 'smart' FROM playlists WHERE id = ?", [id.0], |row| row.get(0),
+                    ).optional()?;
+                    match smart {
+                        Some(true) => id,
+                        Some(false) => return Ok(Err(CoreError::new(ErrorCode::InvalidInput, "expected a smart playlist"))),
+                        None => return Ok(Err(not_found("playlist"))),
                     }
-                    Ok(Ok(id))
                 } else {
+                    // Even a new list can be named by a dangling reference. Check its actual allocated id.
+                    tx.execute_batch("SAVEPOINT new_smart")?;
                     tx.execute(
-                        "INSERT INTO playlists(name, kind, rules_json, sync, updated_at) VALUES (?1, 'smart', ?2, 'localOnly', ?3)",
-                        params![name, rules_json, now],
+                        "INSERT INTO playlists(name, kind, rules_json, sync, updated_at) VALUES (?, 'smart', ?, 'localOnly', ?)",
+                        params![name, json, now],
                     )?;
-                    Ok(Ok(PlaylistId(tx.last_insert_rowid())))
+                    PlaylistId(tx.last_insert_rowid())
+                };
+                if crate::smart::cyclic(tx, target, &rules)? {
+                    if id.is_none() {
+                        tx.execute_batch("ROLLBACK TO new_smart; RELEASE new_smart")?;
+                    }
+                    return Ok(Err(CoreError::new(ErrorCode::Conflict, "InPlaylist would create a loop")));
                 }
+                if id.is_some() {
+                    tx.execute(
+                        "UPDATE playlists SET name = ?, rules_json = ?, updated_at = ? WHERE id = ?",
+                        params![name, json, now, target.0],
+                    )?;
+                } else {
+                    tx.execute_batch("RELEASE new_smart")?;
+                }
+                Ok(Ok(target))
             })
             .await?
         })
