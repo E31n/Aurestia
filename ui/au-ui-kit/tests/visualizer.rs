@@ -125,7 +125,8 @@ fn every_offered_part_changes_the_picture() {
         })
         .expect("draw the visualiser")
     };
-    let changes: [(Part, fn(&mut SpectrumLook)); 10] = [
+    type Change = fn(&mut SpectrumLook);
+    let changes: [(Part, Change); 10] = [
         (Part::Thickness, |look| look.thickness = 40),
         (Part::Length, |look| look.length = 40),
         (Part::Rounding, |look| look.rounding = 100),

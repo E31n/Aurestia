@@ -110,16 +110,14 @@ fn click(view: &mut VisualTestContext, id: impl Into<ElementId>) {
 fn nodes(view: &mut VisualTestContext) -> Vec<Value> {
     view.simulate_accessibility_activation();
     frame(view);
-    let json = view
+    let tree: Value = view
         .update(|window, _| window.debug_a11y_tree_json())
-        .expect("accessible player");
-    let tree: Value = serde_json::from_str(&json).expect("JSON tree");
-    tree["nodes"]
-        .as_object()
-        .expect("nodes")
-        .values()
-        .map(|node| node["aria"].clone())
-        .collect()
+        .and_then(|json| serde_json::from_str(&json).ok())
+        .unwrap_or_default();
+    let Some(nodes) = tree["nodes"].as_object() else {
+        panic!("the player has no accessible nodes")
+    };
+    nodes.values().map(|node| node["aria"].clone()).collect()
 }
 
 fn more(view: &mut VisualTestContext) -> Vec<Value> {
