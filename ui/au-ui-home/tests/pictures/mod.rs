@@ -43,23 +43,26 @@ fn rects_match_layout() {
             page(engine(slice.clone()), window, cx).1
         })
         .expect("picture");
-        let clear = image.get_pixel(0, 0);
+        // The scene behind has shapes of its own, so a tile is told apart by its flat colour.
+        let apart = |a: (u32, u32), b: (u32, u32)| {
+            let (a, b) = (image.get_pixel(a.0, a.1).0, image.get_pixel(b.0, b.1).0);
+            (0..3).map(|i| a[i].abs_diff(b[i])).max().unwrap_or(0)
+        };
         for tile in &solved.tiles {
             // One pixel of rounding is allowed at each edge. Sample inside and in each adjoining gap.
             let left = tile.x.round() as u32;
             let top = tile.y.round() as u32;
             let right = (tile.x + tile.w).round() as u32;
             let bottom = (tile.y + tile.h).round() as u32;
-            for (x, y) in [(left + 2, top + 2), (right - 3, bottom - 3)] {
-                assert_ne!(image.get_pixel(x, y), clear, "{w}x{h} {tile:?}");
-            }
+            let inside = (left + 2, top + 2);
+            assert!(apart(inside, (right - 3, bottom - 3)) <= 2, "{w}x{h} {tile:?}");
             for (x, y) in [
                 (left - 2, top + 2),
                 (left + 2, top - 2),
                 (right + 1, bottom - 3),
                 (right - 3, bottom + 1),
             ] {
-                assert_eq!(image.get_pixel(x, y), clear, "{w}x{h} {tile:?}");
+                assert!(apart(inside, (x, y)) >= 40, "{w}x{h} {tile:?} at {x}, {y}");
             }
         }
     }

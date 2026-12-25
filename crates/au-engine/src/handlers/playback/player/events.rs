@@ -71,7 +71,10 @@ impl Player {
                     self.out.push(Effect::Tell(Event::StreamStored { version, path }));
                 }
             }
-            AudioEvent::OutputsChanged { devices } => self.sound.outputs = devices,
+            AudioEvent::OutputsChanged { devices } => {
+                self.sound.outputs = devices;
+                self.apply_profile();
+            }
             AudioEvent::OutputLost { .. } => self.output_lost(),
             _ => {}
         }

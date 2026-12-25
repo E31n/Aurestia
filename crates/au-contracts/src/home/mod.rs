@@ -307,6 +307,8 @@ document! {
     pub struct Layout: Default {
         /// Later ones lie on top.
         pub tiles: Vec<Tile> = Vec::new(),
+        /// Number of tile entries below the character, including hidden ones.
+        pub hero_index: u16 = 0,
     }
 }
 
