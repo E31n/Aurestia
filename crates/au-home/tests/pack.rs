@@ -180,6 +180,9 @@ fn cached_art_is_never_packed() {
     let bytes = export_with_files(&doc, None, &widgets(), &local).expect("export links");
     assert_eq!(ZipArchive::new(Cursor::new(&bytes)).expect("zip").len(), 2);
     assert!(String::from_utf8(packed(&bytes, "pack.json")).expect("json").contains("https://sky.test/bg"));
+    doc.scene.art = ArtRef::File { path:"/cache/art.png".into() };
+    let cached = export_with_files(&doc, None, &widgets(), &local).expect("refuse cached copy");
+    assert_eq!(ZipArchive::new(Cursor::new(cached)).expect("zip").len(), 2);
     doc.scene.art = ArtRef::File { path:"/private/pic.png".into() };
     let denied = export(&doc, None, &widgets()).expect("without local files");
     assert!(!String::from_utf8(packed(&denied,"pack.json")).expect("json").contains("/private"));
@@ -236,11 +239,18 @@ fn hostile_zips() {
         reject(&archive(&[("skin/art",b"1"),(other,b"2")]), PackError::Duplicate);
     }
     let mut duplicate = archive(&[("skin/X",b"1"),("skin/Y",b"2")]);
-    for byte in &mut duplicate {
-        if *byte == b'Y' { *byte = b'X'; }
+    for i in 0..=duplicate.len() - 6 {
+        if &duplicate[i..i+6] == b"skin/Y" {
+            duplicate[i+5] = b'X';
+        }
     }
     reject(&duplicate, PackError::Duplicate);
     reject(&bomb(), PackError::TooLarge);
+    let mut over = ZipWriter::new(Cursor::new(Vec::new()));
+    for n in 0..501 {
+        over.start_file(format!("media/{n}"), stored()).expect("entry");
+    }
+    reject(&over.finish().expect("zip").into_inner(), PackError::TooManyFiles);
     let mut many = ZipWriter::new(Cursor::new(Vec::new()));
     for n in 0..100_000 {
         many.start_file(format!("media/{n}"), stored()).expect("entry");
@@ -256,6 +266,18 @@ fn rejects_builtin_ids_and_external_file_references() {
     reject(&archive(&[("pack.json",manifest),("widgets/clock/widget.json",br#"{"id":"clock"}"#)]), PackError::Builtin);
     let bad = br#"{"schema":1,"name":"A","author":"","license":"","home":{"scene":{"art":{"kind":"file","path":"../other"}}}}"#;
     reject(&archive(&[("pack.json",bad)]), PackError::UnsafePath);
+}
+
+#[test]
+fn import_never_merges_with_an_existing_folder() {
+    let files = FakeFiles::new();
+    let rt = FakeRuntime::new();
+    let original = format!("{DEST}/pack.json");
+    rt.block_on(files.write(&original, vec![11])).expect("original");
+    let result = rt.block_on(unpack(&untrusted(), files.as_ref(), DEST, &[], &[]));
+    assert_eq!(result.expect_err("occupied"), PackError::Occupied);
+    assert_eq!(rt.block_on(files.read(&original)).expect("unchanged"), [11]);
+    assert_eq!(files.paths(), [original]);
 }
 
 #[test]
