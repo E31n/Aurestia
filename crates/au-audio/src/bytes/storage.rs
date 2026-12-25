@@ -65,6 +65,24 @@ mod platform {
         CoreError::new(code, format!("audio buffer I/O failed: {}", e.kind()))
     }
 
+    #[cfg(windows)]
+    fn sparse(file: &File) {
+        use std::os::windows::io::AsRawHandle;
+
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::System::IO::DeviceIoControl;
+        use windows::Win32::System::Ioctl::FSCTL_SET_SPARSE;
+
+        // Windows otherwise zero-fills the entire gap on the first far seek. Filesystems
+        // without sparse support can still store the same bytes as a regular file.
+        let mut returned = 0;
+        // SAFETY: the synchronous handle stays open throughout the call, there are no data
+        // buffers and the writable byte count lives until DeviceIoControl returns.
+        let _ = unsafe {
+            DeviceIoControl(HANDLE(file.as_raw_handle()), FSCTL_SET_SPARSE, None, 0, None, 0, Some(&mut returned), None)
+        };
+    }
+
     impl Writer {
         pub fn create(spill: &Path) -> Result<(Reader, Self), CoreError> {
             static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -85,6 +103,8 @@ mod platform {
                     Err(e) => return Err(storage_error(e)),
                 };
                 let cleanup = Temporary(path);
+                #[cfg(windows)]
+                sparse(&file);
                 let reader = File::open(&cleanup.0).map_err(storage_error)?;
                 let path = cleanup.0.to_str().ok_or_else(|| {
                     CoreError::new(ErrorCode::InvalidInput, "the audio buffer path is not Unicode")

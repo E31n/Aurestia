@@ -113,7 +113,11 @@ struct StreamBytes {
 
 impl ByteSource for StreamBytes {
     fn len(&self) -> Option<u64> {
-        self.arrived.borrow().len
+        // Symphonia probes for APE and ID3v1 at the last 160 bytes of any seekable
+        // source with a length. Do not force a sequential download just for these tags.
+        // Absolute seeks and Arrived::len remain available from the start.
+        let progress = self.arrived.borrow();
+        progress.len.filter(|&len| progress.available_to(len.saturating_sub(160)) == len)
     }
 
     fn is_live(&self) -> bool {
@@ -127,7 +131,7 @@ impl Seek for StreamBytes {
         let at = match to {
             SeekFrom::Start(at) => Some(at),
             SeekFrom::Current(by) => self.at.checked_add_signed(by),
-            SeekFrom::End(by) => self.len().ok_or(io::ErrorKind::Unsupported)?.checked_add_signed(by),
+            SeekFrom::End(by) => self.arrived.borrow().len.ok_or(io::ErrorKind::Unsupported)?.checked_add_signed(by),
         };
         // Decoder probes rewind after WouldBlock. Only a read expresses actual demand.
         self.at = at.ok_or(io::ErrorKind::InvalidInput)?;

@@ -91,6 +91,9 @@ impl Remote {
         if self.identity.as_ref().is_some_and(|old| *old != identity) {
             return Err(changed());
         }
+        if headers.get_all("etag").count() > 1 || headers.get_all("content-range").count() > 1 {
+            return Err(invalid());
+        }
         if headers.get("content-encoding").is_some_and(|s| !s.eq_ignore_ascii_case("identity")) {
             return Err(invalid());
         }
@@ -104,7 +107,7 @@ impl Remote {
                 (Some(end), total)
             }
             // A full response to If-Range means the server rejected the old validator.
-            200 if self.ranges && (validator.is_some() || self.identity.is_some()) => return Err(changed()),
+            200 if self.ranges && self.identity.is_some() => return Err(changed()),
             200 if at == 0 => {
                 self.ranges = false;
                 (body.content_length(), body.content_length())

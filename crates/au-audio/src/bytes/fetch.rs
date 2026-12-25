@@ -26,7 +26,8 @@ pub(super) struct Download {
     writer: Writer,
     parts: Arrived,
     ahead: u64,
-    tail: bool,
+    tail: u64,
+    initial: u64,
     rt: Arc<dyn Runtime>,
     wanted: watch::Receiver<Want>,
     progress: watch::Sender<Arrived>,
@@ -62,7 +63,19 @@ impl Download {
             writer,
             parts: Arrived::default(),
             ahead: read_ahead(format),
-            tail: matches!(format.codec, Codec::Aac | Codec::HeAac | Codec::Alac | Codec::Opus | Codec::Vorbis),
+            tail: match format.codec {
+                Codec::Aac | Codec::HeAac | Codec::Alac | Codec::Opus | Codec::Vorbis => INDEX,
+                // FLAC seeks relative to EOF and so requires a known length at probe time.
+                Codec::Flac => 160,
+                _ => 0,
+            },
+            // A live MP3 cannot recover by seeking. Prime the pipeline's two seconds plus
+            // its packet lookahead before handing the live decoder its first bytes.
+            initial: if format.codec == Codec::Mp3 {
+                (read_ahead(format) / 10 + 16 * 1024).max(32 * 1024)
+            } else {
+                32 * 1024
+            },
             rt,
             wanted,
             progress,
@@ -83,16 +96,22 @@ impl Download {
         let mut published = false;
         let mut deadline = self.rt.mono_ms().saturating_add(IDLE);
         let mut retries = 0;
-        loop {
-            let want = *self.wanted.borrow_and_update();
+        'fetch: loop {
+            let want = {
+                let current = self.wanted.borrow_and_update();
+                if current.has_changed() {
+                    deadline = self.rt.mono_ms().saturating_add(IDLE);
+                }
+                *current
+            };
             let gap = self.parts.available_to(want.at);
             let missing = want.missing && gap == want.at;
             let active = connection.as_ref().map(|c: &Connection| c.at);
-            let idle = self.rt.mono_ms() >= deadline && !missing;
+            let idle = published && self.rt.mono_ms() >= deadline && !missing;
             // A local rewind does not start a new request. Retain the outstanding body until
             // the reader needs another extent or the inactivity deadline passes.
             let elsewhere = self.remote.ranges && active.is_some_and(|at| at != gap) && !missing;
-            let buffered = gap - want.at >= self.ahead || self.parts.len.is_some_and(|len| gap >= len);
+            let buffered = published && (gap - want.at >= self.ahead || self.parts.len.is_some_and(|len| gap >= len));
             if idle {
                 connection = None;
             }
@@ -103,19 +122,29 @@ impl Download {
 
             // Reads are the only activity signal ByteOpener receives. An outstanding miss
             // must keep making progress even when no new read comes in during a stall.
-            let until_idle = deadline.saturating_sub(self.rt.mono_ms());
-            let pulled = tokio::select! {
-                biased;
-                result = self.wanted.changed() => {
-                    if result.is_err() {
-                        return Ok(());
+            let pulling = !idle && !elsewhere && !buffered;
+            let pulled = {
+                let mut next = std::pin::pin!(pull(&mut self.remote, &mut connection, offset, &*self.rt));
+                loop {
+                    let until_idle = deadline.saturating_sub(self.rt.mono_ms());
+                    tokio::select! {
+                        biased;
+                        result = self.wanted.changed() => {
+                            if result.is_err() {
+                                return Ok(());
+                            }
+                            deadline = self.rt.mono_ms().saturating_add(IDLE);
+                            let new = *self.wanted.borrow_and_update();
+                            // During a reconnect, reads from the same extent must not keep
+                            // cancelling the request before its headers can arrive.
+                            if !pulling || self.parts.available_to(new.at) != gap || new.missing != missing {
+                                continue 'fetch;
+                            }
+                        }
+                        () = self.rt.sleep_ms(until_idle), if published && !idle && !missing => continue 'fetch,
+                        result = &mut next, if pulling => break result,
                     }
-                    deadline = self.rt.mono_ms().saturating_add(IDLE);
-                    continue;
                 }
-                () = self.rt.sleep_ms(until_idle), if !idle && !missing => continue,
-                result = pull(&mut self.remote, &mut connection, offset, &*self.rt),
-                    if !idle && !elsewhere && !buffered => result,
             };
             let (at, chunk) = match pulled {
                 Ok(result) => result,
@@ -139,9 +168,20 @@ impl Download {
                 if self.parts.len.is_some_and(|len| at + bytes.len() as u64 > len) {
                     return Err(changed());
                 }
-                if self.parts.available_to(at) < at + bytes.len() as u64 {
-                    self.writer.write(at, &bytes, want.at, &mut self.parts)?;
+                // A server without ranges starts at zero again after a pause. Never
+                // overwrite published bytes while the reader may be using them.
+                let mut cursor = at;
+                let end = at + bytes.len() as u64;
+                while cursor < end {
+                    cursor = self.parts.available_to(cursor);
+                    if cursor >= end {
+                        break;
+                    }
+                    let stop = self.parts.parts.iter().find(|p| p.start > cursor).map_or(end, |p| p.start.min(end));
+                    let new = &bytes[(cursor - at) as usize..(stop - at) as usize];
+                    self.writer.write(cursor, new, want.at, &mut self.parts)?;
                     retries = 0;
+                    cursor = stop;
                 }
             } else {
                 connection = None;
@@ -152,11 +192,11 @@ impl Download {
             }
             if !published {
                 let head = self.parts.available_to(0);
-                if head < 32 * 1024 && !self.parts.complete() {
+                if head < self.initial && !self.parts.complete() {
                     continue;
                 }
-                if self.tail && self.remote.ranges && let Some(len) = self.parts.len {
-                    let start = len.saturating_sub(INDEX);
+                if self.tail > 0 && self.remote.ranges && let Some(len) = self.parts.len {
+                    let start = len.saturating_sub(self.tail);
                     if start > head {
                         self.index(start, len).await?;
                     } else if head < len {
@@ -164,6 +204,7 @@ impl Download {
                     }
                 }
                 published = true;
+                deadline = self.rt.mono_ms().saturating_add(IDLE);
             }
             let complete = self.parts.complete();
             if complete {
@@ -202,5 +243,11 @@ async fn pull(
         None => connection.insert(remote.connect(offset, rt).await?),
     };
     let at = body.at;
-    Ok((at, body.next().await?))
+    // Net's timeout covers the response head only. A silent body must eventually
+    // release its host permit so a retry can resume at the first missing byte.
+    tokio::select! {
+        biased;
+        chunk = body.next() => Ok((at, chunk?)),
+        () = rt.sleep_ms(20_000) => Err(CoreError::new(ErrorCode::Timeout, "the audio stream stalled")),
+    }
 }
