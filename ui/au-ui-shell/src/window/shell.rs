@@ -310,7 +310,7 @@ impl Shell {
                 .child(
                     Icon::new(IconName::AurestiaStar)
                         .with_size(px(28.0))
-                        .text_color(super::mark(&tokens))
+                        .text_color(super::mark(tokens))
                         .flex_shrink_0(),
                 )
                 .child(

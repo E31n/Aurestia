@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::Path;
 
-use au_contracts::home::{ArtRef, Corner, Emblem, FontRef, LayerMotion, Paint, Stroke, TileStyle, Variant};
+use au_contracts::home::{ArtRef, Corner, Emblem, FontRef, Paint, Stroke, TileStyle, Variant};
 use au_contracts::theme::{Rgba, ThemeTokens};
 use au_theme::palette::{BRAND_SEED, Rgb};
 use au_theme::skin::{DrawnPaint, DrawnStroke, ResolvedSkin, Skin, SkinIo, builtin_skins, open};
