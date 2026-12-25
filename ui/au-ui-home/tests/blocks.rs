@@ -6,8 +6,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use au_contracts::engine::{
-    EngineApi as _, Intent, PlayStatus, PlaybackIntent, PlaybackSlice, WidgetIntent, WidgetsSlice,
+    CoverData, EngineApi as _, Intent, PlayStatus, PlaybackIntent, PlaybackSlice, Query, QueryResult, WidgetIntent,
+    WidgetsSlice,
 };
+use au_contracts::ids::CoverId;
 use au_contracts::theme::ThemeMode;
 use au_contracts::widget::{Block, Live, Node, WidgetFrame};
 use au_testkit::FakeEngine;
@@ -16,7 +18,7 @@ use au_ui_kit::testing::{draw, shot, theme};
 use au_ui_kit::{Nav, Registry, UiCx, home};
 use gpui_kit::component::Root;
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement as _, Render,
+    App, AppContext as _, Context, Entity, Hsla, IntoElement, Modifiers, MouseButton, ParentElement as _, Render,
     ScrollDelta, ScrollEvent, ScrollSource, StyleRefinement, Styled as _, TestAppContext, TouchPhase,
     VisualTestContext, Window, div, point, px, size,
 };
@@ -128,6 +130,9 @@ fn picture(name: &str, root: Value) {
     std::fs::create_dir_all("tests/shots/blocks").expect("picture folder");
     let frame = frame(root);
     let engine = engine();
+    if name == "hand" {
+        covers(&engine);
+    }
     engine.set_lyrics(
         serde_json::from_value(json!({
             "track":null, "state":"ready", "offsetMs":0, "choices":[],
@@ -586,4 +591,172 @@ fn another_instance_keeps_its_frame(cx: &mut TestAppContext) {
         assert_eq!(right.read(cx).tree.builds(), 1);
         assert_eq!(right.read(cx).frame, frame(text("Right")));
     });
+}
+
+fn covers(engine: &FakeEngine) {
+    let colours = [
+        [211, 52, 34], [223, 118, 37], [236, 185, 51], [130, 181, 69],
+        [29, 168, 147], [39, 116, 202], [114, 70, 185], [191, 60, 135],
+    ];
+    for (i, [r, g, b]) in colours.into_iter().enumerate() {
+        let id = CoverId(i as i64 + 1);
+        let art = image::RgbaImage::from_fn(64, 64, |x, y| {
+            if (x + y).abs_diff(48) < 4 {
+                image::Rgba([250, 240, 225, 255])
+            } else {
+                image::Rgba([r, g, b, 255])
+            }
+        });
+        let mut png = std::io::Cursor::new(Vec::new());
+        art.write_to(&mut png, image::ImageFormat::Png).expect("cover PNG");
+        for px in [64, 128, 256, 512] {
+            engine.answer(Query::Cover { id, px }, QueryResult::Cover(CoverData::Bytes(png.get_ref().clone())));
+        }
+    }
+}
+
+fn row(middle: Value) -> WidgetFrame {
+    let side = json!({"kind":"space","w":8,"h":8,"fill":"surface"});
+    frame(json!({"kind":"row","gap":0,"align":"center","justify":"center","children":[side,middle,side]}))
+}
+
+fn replace(preview: &Entity<Preview>, next: WidgetFrame, cx: &mut App) {
+    preview.update(cx, |body, cx| {
+        body.frame = next;
+        cx.notify();
+    });
+}
+
+fn neighbours(preview: &Entity<Preview>, cx: &App) -> [gpui_kit::Bounds<gpui_kit::Pixels>; 2] {
+    let tree = &preview.read(cx).tree;
+    [72., 248.].map(|x| tree.at(point(px(x), px(80.))).expect("neighbour").bounds)
+}
+
+#[gpui_kit::test]
+fn shifted_blocks_overlap_and_keep_their_neighbours(cx: &mut TestAppContext) {
+    let mut middle = json!({"kind":"space","w":8,"h":8,"fill":"accent","press":"moved"});
+    let (preview, view) = open(cx, engine(), row(middle.clone()));
+    let before = view.update(|_, cx| neighbours(&preview, cx));
+    middle["dx"] = json!(-4);
+    middle["dy"] = json!(2);
+    view.update(|_, cx| replace(&preview, row(middle), cx));
+    paint(view);
+    view.update(|_, cx| {
+        assert_eq!(neighbours(&preview, cx), before);
+        let tree = &preview.read(cx).tree;
+        let overlap = point(px(108.), px(80.));
+        assert_eq!(tree.at(overlap).expect("moved block").bounds.origin, point(px(96.), px(64.)));
+        assert_eq!(tree.action(overlap, false), Some("moved"));
+        assert_eq!(tree.action(point(px(150.), px(122.)), false), Some("moved"));
+        assert_eq!(tree.action(point(px(180.), px(56.)), false), None);
+    });
+}
+
+#[gpui_kit::test]
+fn turned_cover_keeps_its_slot(cx: &mut TestAppContext) {
+    let engine = engine();
+    covers(&engine);
+    let mut middle = json!({"kind":"cover","of":1,"size":8});
+    let (preview, view) = open(cx, engine, row(middle.clone()));
+    paint(view);
+    let sprite = |window: &Window| {
+        let image = window.rendered_scene().polychrome_sprites.last().expect("loaded cover");
+        (image.bounds, image.tile.bounds, image.content_mask.bounds)
+    };
+    let (before, straight) = view.update(|window, cx| (neighbours(&preview, cx), sprite(window)));
+    middle["turn"] = json!(30);
+    view.update(|_, cx| replace(&preview, row(middle), cx));
+    paint(view);
+    paint(view);
+    view.update(|window, cx| {
+        assert_eq!(neighbours(&preview, cx), before);
+        let turned = sprite(window);
+        assert_ne!(straight.1, turned.1);
+        assert!(turned.0.size.width > straight.0.size.width);
+        assert!(turned.2.size.width >= turned.0.size.width);
+        assert!((straight.0.center().x.0 - turned.0.center().x.0).abs() <= 1.);
+        assert!((straight.0.center().y.0 - turned.0.center().y.0).abs() <= 1.);
+    });
+}
+
+#[gpui_kit::test]
+fn lift_follows_pointer_and_focus(cx: &mut TestAppContext) {
+    let root = frame(json!({"kind":"row","align":"center","justify":"center","gap":0,"children":[
+        {"kind":"space","w":8,"h":8,"lift":2,"press":"first","fill":"accent"},
+        {"kind":"space","w":8,"h":8,"press":"next"}]}));
+    let (preview, view) = open(cx, engine(), root);
+    let top = |view: &mut VisualTestContext| {
+        paint(view);
+        view.update(|_, cx| {
+            let hit = preview.read(cx).tree.at(point(px(120.), px(72.))).expect("first");
+            assert_eq!(hit.path, [0]);
+            hit.bounds.origin.y
+        })
+    };
+    assert_eq!(top(view), px(48.));
+    for y in [80., 111., 110., 111., 33.] {
+        view.simulate_mouse_move(point(px(120.), px(y)), None, Modifiers::none());
+        assert_eq!(top(view), px(32.));
+    }
+    view.simulate_mouse_move(point(px(300.), px(80.)), None, Modifiers::none());
+    assert_eq!(top(view), px(48.));
+    for expected in [32., 48.] {
+        view.simulate_keystrokes("tab");
+        view.update(|window, cx| window.focus_next(cx));
+        assert_eq!(top(view), px(expected));
+    }
+}
+
+fn luminance(ink: Hsla) -> f32 {
+    let rgb = ink.to_rgb();
+    let linear = |c: f32| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
+    0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b)
+}
+
+#[gpui_kit::test]
+fn cover_colours_arrive_later(cx: &mut TestAppContext) {
+    let engine = engine();
+    covers(&engine);
+    let (preview, view) = open(cx, engine, frame(json!({"kind":"space"})));
+    let colours = |window: &Window| {
+        [0., 160.].map(|x| {
+            window.rendered_scene().quads.iter().find_map(|q| {
+                let scale = window.scale_factor();
+                (q.bounds.origin.x.0 == x * scale && q.bounds.size.width.0 == 160. * scale)
+                    .then(|| q.background.as_solid()).flatten()
+            }).expect("painted half")
+        })
+    };
+    let fallback = view.update(|window, cx| {
+        let root = frame(json!({"kind":"grid","columns":2,"gap":0,"children":[
+            {"kind":"space","fill":"cover:1"},{"kind":"space","fill":"coverInk:1"}]}));
+        replace(&preview, root, cx);
+        window.refresh();
+        window.draw(cx).clear(cx);
+        let first = colours(window);
+        assert_eq!(first[0], au_ui_kit::Tokens::get(cx).surface_raised);
+        first
+    });
+    paint(view);
+    let [main, ink] = view.update(|window, _| colours(window));
+    assert_ne!(fallback[0], main);
+    assert!(main.to_rgb().r > main.to_rgb().b);
+    assert!((0.28..=0.62).contains(&main.l));
+    let (a, b) = (luminance(main), luminance(ink));
+    assert!((a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5);
+}
+
+#[test]
+fn hand() {
+    let cards: Vec<_> = [-14, -7, 0, 7, 14].into_iter().enumerate().map(|(i, turn)| {
+        json!({"kind":"cover","of":i+1,"size":14,"turn":turn,"dx":(i as i32-2)*4,
+            "dy":if i == 0 || i == 4 { 1.5 } else { 0. }})
+    }).collect();
+    let swatches: Vec<_> = (1..=8).map(|id| {
+        json!({"kind":"space","w":1.75,"h":14,"round":0.875,"fill":format!("cover:{id}")})
+    }).collect();
+    picture("hand", json!({"kind":"row","align":"center","justify":"center","gap":1,"children":[
+        {"kind":"stack","w":34,"h":24,"children":cards},
+        {"kind":"row","gap":0.75,"align":"center","justify":"center","children":swatches}
+    ]}));
 }

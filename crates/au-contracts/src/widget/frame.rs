@@ -34,6 +34,14 @@ document! {
         pub grow: f32 = 0.0,
         pub w: Option<f32> = None,
         pub h: Option<f32> = None,
+        /// Moves the drawing to the right, without moving its neighbours. Negative: to the left.
+        pub dx: f32 = 0.0,
+        /// The same downwards.
+        pub dy: f32 = 0.0,
+        /// Degrees clockwise. Only a cover, a picture and an icon can lie at an angle.
+        pub turn: f32 = 0.0,
+        /// How far it rises while the pointer is on it or it has the focus.
+        pub lift: f32 = 0.0,
         pub pad: f32 = 0.0,
         pub fill: Option<Color> = None,
         pub round: f32 = 0.0,
@@ -209,6 +217,7 @@ pub enum Bind {
 }
 
 /// One string in JSON: `"accent"` names a colour of the theme, `"#E9B44C"` is a fixed one.
+/// A finished frame may also hold `"cover:42"`, the main colour of that cover, and `"coverInk:42"`, readable on it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 #[non_exhaustive]

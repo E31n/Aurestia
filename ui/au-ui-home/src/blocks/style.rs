@@ -1,8 +1,10 @@
 use au_contracts::home::SkinFonts;
+use au_contracts::ids::CoverId;
 use au_contracts::widget::Color;
+use au_ui_kit::cover::tint;
 use au_theme::skin::{DrawnGauge, DrawnLayer, DrawnTile};
 use au_ui_kit::{Tokens, colour};
-use gpui_kit::{Hsla, Pixels, px};
+use gpui_kit::{App, Hsla, Pixels, Window, px};
 
 use crate::Tempo;
 
@@ -27,7 +29,11 @@ impl Appearance {
         px(self.unit * units.max(0.))
     }
 
-    pub fn color(&self, value: &Color) -> Hsla {
+    pub fn offset(&self, units: f32) -> Pixels {
+        px(self.unit * units)
+    }
+
+    pub fn color(&self, value: &Color, window: &mut Window, cx: &mut App) -> Hsla {
         let t = self.tokens;
         match value {
             Color::Fixed(c) => colour(*c),
@@ -61,7 +67,22 @@ impl Appearance {
                 "sheetEdge" => t.sheet_edge,
                 "hover" => t.hover,
                 "press" => t.press,
-                _ => colour(self.look.ink),
+                _ => {
+                    let ink = colour(self.look.ink);
+                    let (id, foreground) = if let Some(id) = name.strip_prefix("cover:") {
+                        (id, false)
+                    } else if let Some(id) = name.strip_prefix("coverInk:") {
+                        (id, true)
+                    } else {
+                        return ink;
+                    };
+                    let pair = id.parse().ok().and_then(|id| tint(CoverId(id), window, cx));
+                    if foreground {
+                        pair.map_or(ink, |pair| pair.ink)
+                    } else {
+                        pair.map_or(t.surface_raised, |pair| pair.main)
+                    }
+                }
             },
             _ => colour(self.look.ink),
         }

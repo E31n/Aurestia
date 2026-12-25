@@ -75,6 +75,8 @@ pub(crate) enum Filter {
     Round,
     Or(String),
     Plural(String, String),
+    /// From one range to another, never beyond its ends.
+    Scale([f64; 4]),
 }
 
 impl Filter {
@@ -141,6 +143,15 @@ impl Filter {
                 }
                 None => Err("the filter \"plural\" needs two words, as in plural:song,songs".into()),
             },
+            "scale" => {
+                let ends = arg
+                    .map(|text| text.split(',').map(|n| n.trim().parse::<f64>()).collect::<Result<Vec<_>, _>>())
+                    .and_then(Result::ok)
+                    .and_then(|ends| <[f64; 4]>::try_from(ends).ok())
+                    .filter(|ends| ends.iter().all(|n| n.is_finite()) && ends[0] != ends[1]);
+                ends.map(Self::Scale)
+                    .ok_or_else(|| "the filter \"scale\" needs four numbers, as in scale:0,300,6,14".into())
+            }
             "" => Err("there is an empty filter after '|'".into()),
             other => Err(format!("unknown filter \"{other}\"")),
         }
@@ -335,6 +346,11 @@ pub(crate) struct Scope<'a, 'b> {
 impl<'a, 'b> Scope<'a, 'b> {
     pub(crate) fn new(values: &'a Values, locals: &'b [Local<'a>], size: Size) -> Self {
         Self { values, locals, size }
+    }
+
+    /// The entry of the innermost `each`.
+    pub(crate) fn entry(&self) -> Option<&'a Value> {
+        self.locals.last().map(|local| local.item)
     }
 
     pub(crate) fn resolve(&self, path: &Path) -> Resolved<'a> {
