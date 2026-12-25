@@ -236,9 +236,7 @@ impl Worker {
     }
 
     pub(super) async fn pause_all(&mut self) {
-        self.shared
-            .paused_all
-            .store(true, std::sync::atomic::Ordering::Relaxed);
+        self.shared.paused_all.store(true, std::sync::atomic::Ordering::Relaxed);
         let running: Vec<VersionId> = self.jobs.keys().copied().collect();
         for version in running {
             drop(self.jobs.remove(&version));
@@ -251,7 +249,9 @@ impl Worker {
             .collect();
         for version in paused {
             let record = {
-                let Some(entry) = self.entries.get_mut(&version) else { continue };
+                let Some(entry) = self.entries.get_mut(&version) else {
+                    continue;
+                };
                 entry.state = DownloadState::Paused;
                 entry.error = None;
                 entry.generation = 0;
@@ -276,7 +276,9 @@ impl Worker {
             .collect();
         for version in paused {
             let record = {
-                let Some(entry) = self.entries.get_mut(&version) else { continue };
+                let Some(entry) = self.entries.get_mut(&version) else {
+                    continue;
+                };
                 entry.state = DownloadState::Queued;
                 entry.error = None;
                 entry.generation = 0;

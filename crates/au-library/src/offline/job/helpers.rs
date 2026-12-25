@@ -72,7 +72,7 @@ pub(super) fn report_progress(
 
 pub(super) fn room(spec: &JobSpec, need: u64) -> bool {
     spec.free_bytes.as_ref().is_none_or(|free| {
-        let available = (&**free)();
+        let available = (**free)();
         available.is_none_or(|bytes| bytes.saturating_sub(need) >= spec.reserve_bytes)
     })
 }
@@ -134,9 +134,7 @@ pub(super) async fn retry_after(
     }
     if progressed {
         *failures = 0;
-        if retry_after_ms.is_none() {
-            return None;
-        }
+        retry_after_ms?;
     } else {
         *failures = (*failures).saturating_add(1);
         if *failures > MAX_FAILURES {

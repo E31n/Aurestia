@@ -26,11 +26,14 @@ pub(crate) fn build_path(data_dir: &str, info: &VersionInfo, codec: Codec, colli
     let mut artist = sanitize(&info.artist, "Unknown Artist");
     let mut album = sanitize(&info.album, "Unknown Album");
     let mut title = sanitize(&info.title, "Unknown Title");
-    let suffix = if collide > 1 { format!(" ({collide})") } else { String::new() };
-    let prefix = prefix(info);
-    let make = |artist: &str, album: &str, title: &str| {
-        format!("{root}/{artist}/{album}/{prefix}{title}{suffix}.{ext}")
+    let suffix = if collide > 1 {
+        format!(" ({collide})")
+    } else {
+        String::new()
     };
+    let prefix = prefix(info);
+    let make =
+        |artist: &str, album: &str, title: &str| format!("{root}/{artist}/{album}/{prefix}{title}{suffix}.{ext}");
     let mut path = make(&artist, &album, &title);
     while path.len() > 180 {
         let choices = [

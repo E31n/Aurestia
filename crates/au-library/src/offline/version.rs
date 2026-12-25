@@ -97,11 +97,21 @@ fn build(version: VersionId, raw: Raw) -> VersionInfo {
         .and_then(|meta| meta.album_artist.as_ref())
         .map(|name| name.name.trim())
         .filter(|name| !name.is_empty());
-    let first_artist = meta
-        .as_ref()
-        .and_then(|meta| meta.artists.iter().map(|name| name.name.trim()).find(|name| !name.is_empty()));
-    let fallback_artist = raw.primary_artist.as_deref().map(str::trim).filter(|name| !name.is_empty());
-    let artist = album_artist.or(first_artist).or(fallback_artist).unwrap_or("Unknown Artist");
+    let first_artist = meta.as_ref().and_then(|meta| {
+        meta.artists
+            .iter()
+            .map(|name| name.name.trim())
+            .find(|name| !name.is_empty())
+    });
+    let fallback_artist = raw
+        .primary_artist
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty());
+    let artist = album_artist
+        .or(first_artist)
+        .or(fallback_artist)
+        .unwrap_or("Unknown Artist");
     let title = raw.title.trim();
     let title = if title.is_empty() { "Unknown Title" } else { title };
     let album = raw.album.as_deref().map(str::trim).filter(|album| !album.is_empty());

@@ -121,7 +121,10 @@ impl Offline {
             free_bytes: limits.free_bytes,
         });
         let rt: Arc<dyn Runtime> = config.rt.clone();
-        let task = rt.spawn("offline", worker::run(config, from, items_tx, loaded_tx, shared.clone()));
+        let task = rt.spawn(
+            "offline",
+            worker::run(config, from, items_tx, loaded_tx, shared.clone()),
+        );
         Self {
             inner: Arc::new(Inner {
                 to,
@@ -233,7 +236,7 @@ impl Offline {
     /// Free space on the volume, when the platform reports it.
     pub fn free_bytes(&self) -> Option<u64> {
         let free = self.inner.shared.free_bytes.as_ref()?;
-        (&**free)()
+        (**free)()
     }
 }
 

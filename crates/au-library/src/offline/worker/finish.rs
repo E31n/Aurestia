@@ -8,9 +8,7 @@ use au_contracts::platform::Files;
 use au_store::media::DownloadRecord;
 
 use crate::offline::version::VersionInfo;
-use crate::offline::{
-    TagHook, file_len, hide_error, meta_path, part_name, part_path, parts_dir, remove_if_there,
-};
+use crate::offline::{TagHook, file_len, hide_error, meta_path, part_name, part_path, parts_dir, remove_if_there};
 
 use super::{Event, Outcome, Worker};
 
@@ -36,7 +34,9 @@ impl Worker {
                     return;
                 }
                 let record = {
-                    let Some(entry) = self.entries.get_mut(&version) else { return };
+                    let Some(entry) = self.entries.get_mut(&version) else {
+                        return;
+                    };
                     if entry.state != DownloadState::Running {
                         return;
                     }
@@ -90,14 +90,11 @@ impl Worker {
     }
 
     async fn finish(&mut self, version: VersionId, outcome: Outcome) {
-        let Some((info, quality, created_at, previous)) = self.entries.get(&version).map(|entry| {
-            (
-                entry.info.clone(),
-                entry.quality,
-                entry.created_at,
-                entry.path.clone(),
-            )
-        }) else {
+        let Some((info, quality, created_at, previous)) = self
+            .entries
+            .get(&version)
+            .map(|entry| (entry.info.clone(), entry.quality, entry.created_at, entry.path.clone()))
+        else {
             self.cleanup_files(version).await;
             return;
         };
@@ -327,7 +324,9 @@ impl Worker {
         bytes_total: Option<u64>,
     ) {
         let record = {
-            let Some(entry) = self.entries.get_mut(&version) else { return };
+            let Some(entry) = self.entries.get_mut(&version) else {
+                return;
+            };
             entry.state = state;
             entry.error = error;
             entry.bytes_done = bytes_done;

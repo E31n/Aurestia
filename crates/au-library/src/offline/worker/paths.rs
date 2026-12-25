@@ -27,15 +27,9 @@ impl Worker {
             let candidate = names::build_path(&self.shared.dirs.data, info, codec, collide);
             let lower = candidate.to_lowercase();
             let claimed = self.entries.iter().any(|(other, entry)| {
-                *other != version
-                    && entry
-                        .path
-                        .as_deref()
-                        .is_some_and(|path| path.to_lowercase() == lower)
+                *other != version && entry.path.as_deref().is_some_and(|path| path.to_lowercase() == lower)
             });
-            let own_previous = previous
-                .as_deref()
-                .is_some_and(|path| path.to_lowercase() == lower);
+            let own_previous = previous.as_deref().is_some_and(|path| path.to_lowercase() == lower);
             let exists = if claimed {
                 true
             } else {
@@ -81,9 +75,7 @@ impl Worker {
     }
 
     pub(super) fn is_cache_path(&self, version: VersionId, path: &str) -> bool {
-        self.cache
-            .get(&version)
-            .is_some_and(|cached| cached.path == path)
+        self.cache.get(&version).is_some_and(|cached| cached.path == path)
     }
 
     pub(super) fn update_cache_bytes(&self) {
@@ -123,10 +115,7 @@ impl Worker {
         }
         for (version, cached) in &self.cache {
             paths.cache.insert(*version, cached.path.clone());
-            paths
-                .local
-                .entry(*version)
-                .or_insert_with(|| cached.path.clone());
+            paths.local.entry(*version).or_insert_with(|| cached.path.clone());
         }
     }
 

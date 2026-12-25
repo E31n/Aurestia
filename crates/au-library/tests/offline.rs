@@ -13,8 +13,8 @@ use au_contracts::ids::{SourceId, TrackId, UnixMs, VersionId};
 use au_contracts::model::{AudioFormat, Availability, Codec, ReplayGain};
 use au_contracts::platform::{Dirs, Files, Network, Private};
 use au_contracts::provider::{
-    Capabilities, Health, MediaProvider, Providers, RemoteTrack, ScanSink, SourceConfig, SourceKind,
-    StreamRequest, StreamSource, SyncCursor,
+    Capabilities, Health, MediaProvider, Providers, RemoteTrack, ScanSink, SourceConfig, SourceKind, StreamRequest,
+    StreamSource, SyncCursor,
 };
 use au_contracts::rt::{BoxFut, Runtime, TaskHandle};
 use au_library::matching::key_track;
@@ -152,10 +152,7 @@ fn remote(
 async fn add_track(db: &Db, source: SourceId, remote: RemoteTrack) -> (TrackId, VersionId) {
     let item = remote.item.clone();
     let keyed = key_track(source, &remote, None);
-    LibraryRepo::new(db.clone())
-        .upsert(source, vec![keyed])
-        .await
-        .unwrap();
+    LibraryRepo::new(db.clone()).upsert(source, vec![keyed]).await.unwrap();
     let page = LibraryRepo::new(db.clone())
         .tracks(TrackFilter::All, TrackSort::default(), 0, 500)
         .await
@@ -281,12 +278,7 @@ impl Kit {
         add_track(&self.db, self.source, track).await
     }
 
-    fn offline(
-        &self,
-        provider: Arc<dyn MediaProvider>,
-        network: watch::Receiver<Network>,
-        limits: Limits,
-    ) -> Offline {
+    fn offline(&self, provider: Arc<dyn MediaProvider>, network: watch::Receiver<Network>, limits: Limits) -> Offline {
         let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![provider]));
         let files: Arc<dyn Files> = self.files.clone();
         Offline::new(OfflineConfig {
@@ -330,10 +322,7 @@ async fn wait_state(
     loop {
         let found = {
             let current = items.borrow_and_update();
-            current
-                .iter()
-                .find(|item| item.version == version)
-                .cloned()
+            current.iter().find(|item| item.version == version).cloned()
         };
         if let Some(item) = found {
             if item.state == state {
@@ -364,10 +353,7 @@ async fn wait_part_len(files: &FakeFiles, expected: u64) {
                 return;
             }
         }
-        assert!(
-            Instant::now() < deadline,
-            "the part never reached {expected} bytes"
-        );
+        assert!(Instant::now() < deadline, "the part never reached {expected} bytes");
         tokio::time::sleep(Duration::from_millis(2)).await;
     }
 }
@@ -405,11 +391,7 @@ async fn resumes_after_restart() {
             .delay_ms(60),
     ])
     .await;
-    let provider = Arc::new(HttpProvider::new(
-        kit.source,
-        &server.url(),
-        audio_format(Codec::Flac),
-    ));
+    let provider = Arc::new(HttpProvider::new(kit.source, &server.url(), audio_format(Codec::Flac)));
     let (network_tx, network_rx) = watch::channel(Network::Unmetered);
     let limits = plain_limits();
     let offline = kit.offline(provider.clone(), network_rx.clone(), limits.clone());
@@ -444,12 +426,8 @@ async fn changed_file_case(with_etag: bool) {
     let kit = Kit::new().await;
     let first: Vec<u8> = (0..6_000u32).map(|i| (i % 211) as u8).collect();
     let second_len = if with_etag { 6_000usize } else { 7_000usize };
-    let second: Vec<u8> = (0..second_len as u32)
-        .map(|i| ((i * 7 + 3) % 251) as u8)
-        .collect();
-    let first_route = Route::new("/song", first.clone())
-        .cut_after(1500)
-        .delay_ms(60);
+    let second: Vec<u8> = (0..second_len as u32).map(|i| ((i * 7 + 3) % 251) as u8).collect();
+    let first_route = Route::new("/song", first.clone()).cut_after(1500).delay_ms(60);
     let first_route = if with_etag {
         first_route.header("ETag", "\"one\"")
     } else {
@@ -530,11 +508,7 @@ async fn full_disk_pauses_with_reason() {
         ))
         .await;
     let server = FixtureServer::start(vec![Route::new("/song", bytes.clone())]).await;
-    let provider = Arc::new(HttpProvider::new(
-        kit.source,
-        &server.url(),
-        audio_format(Codec::Flac),
-    ));
+    let provider = Arc::new(HttpProvider::new(kit.source, &server.url(), audio_format(Codec::Flac)));
     let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
     let offline = kit.offline(provider.clone(), network_rx.clone(), plain_limits());
     offline.ready().await;
@@ -552,10 +526,7 @@ async fn full_disk_pauses_with_reason() {
         .unwrap()
         .expect("download record");
     assert_eq!(record.state, DownloadState::Paused);
-    assert_eq!(
-        record.error.expect("saved reason").code,
-        ErrorCode::StorageFull
-    );
+    assert_eq!(record.error.expect("saved reason").code, ErrorCode::StorageFull);
     assert!(offline.paused(), "a full disk leaves downloads paused");
     drop(offline);
 
@@ -572,11 +543,7 @@ async fn full_disk_pauses_with_reason() {
         ))
         .await;
     let server2 = FixtureServer::start(vec![Route::new("/song2", bytes.clone())]).await;
-    let provider2 = Arc::new(HttpProvider::new(
-        kit.source,
-        &server2.url(),
-        audio_format(Codec::Flac),
-    ));
+    let provider2 = Arc::new(HttpProvider::new(kit.source, &server2.url(), audio_format(Codec::Flac)));
     let limits = Limits {
         reserve_bytes: Limits::RESERVE_BYTES,
         ..free_space_limits(Limits::RESERVE_BYTES)
@@ -592,7 +559,10 @@ async fn full_disk_pauses_with_reason() {
     );
     assert_eq!(paused.bytes_done, 0);
     assert!(
-        !kit.files.paths().iter().any(|path| path.ends_with(".flac") || path.ends_with(".part")),
+        !kit.files
+            .paths()
+            .iter()
+            .any(|path| path.ends_with(".flac") || path.ends_with(".part")),
         "the reserve was not kept"
     );
 }
@@ -613,24 +583,13 @@ async fn downloaded_plays_offline() {
             120_000,
         ))
         .await;
-    let second = remote(
-        "song",
-        "Title",
-        "Artist",
-        "Album",
-        Some(1),
-        Codec::Opus,
-        120_000,
-    );
+    let second = remote("song", "Title", "Artist", "Album", Some(1), Codec::Opus, 120_000);
     let keyed = key_track(source_b, &second, None);
     LibraryRepo::new(kit.db.clone())
         .upsert(source_b, vec![keyed])
         .await
         .unwrap();
-    let track = LibraryRepo::new(kit.db.clone())
-        .track(track_id)
-        .await
-        .unwrap();
+    let track = LibraryRepo::new(kit.db.clone()).track(track_id).await.unwrap();
     assert_eq!(track.versions.len(), 2);
     let version_b = track
         .versions
@@ -644,11 +603,7 @@ async fn downloaded_plays_offline() {
     );
 
     let server = FixtureServer::start(vec![Route::new("/song", bytes.clone())]).await;
-    let provider = Arc::new(HttpProvider::new(
-        source_b,
-        &server.url(),
-        audio_format(Codec::Opus),
-    ));
+    let provider = Arc::new(HttpProvider::new(source_b, &server.url(), audio_format(Codec::Opus)));
     let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
     let offline = kit.offline(provider, network_rx, plain_limits());
     offline.ready().await;
@@ -660,10 +615,7 @@ async fn downloaded_plays_offline() {
     assert_eq!(path, "/data/downloads/Artist/Album/01 Title.opus");
     assert_eq!(kit.files.read(&path).await.unwrap(), bytes);
 
-    let track = LibraryRepo::new(kit.db.clone())
-        .track(track_id)
-        .await
-        .unwrap();
+    let track = LibraryRepo::new(kit.db.clone()).track(track_id).await.unwrap();
     assert_eq!(track.versions[0].id, version_b);
     assert_eq!(track.versions[0].availability, Availability::Downloaded);
     assert_eq!(track.versions[1].id, version_a);
@@ -681,26 +633,10 @@ async fn downloaded_plays_offline() {
 async fn cache_respects_limit_and_pins() {
     let kit = Kit::new().await;
     let (_, version_a) = kit
-        .add(remote(
-            "one",
-            "One",
-            "Artist",
-            "Album",
-            Some(1),
-            Codec::Flac,
-            100_000,
-        ))
+        .add(remote("one", "One", "Artist", "Album", Some(1), Codec::Flac, 100_000))
         .await;
     let (_, version_b) = kit
-        .add(remote(
-            "two",
-            "Two",
-            "Artist",
-            "Album",
-            Some(2),
-            Codec::Flac,
-            110_000,
-        ))
+        .add(remote("two", "Two", "Artist", "Album", Some(2), Codec::Flac, 110_000))
         .await;
     let provider = Arc::new(HttpProvider::new(
         kit.source,
@@ -716,14 +652,8 @@ async fn cache_respects_limit_and_pins() {
     offline.ready().await;
     let incoming_a = vec![1u8; 1000];
     let incoming_b = vec![2u8; 1000];
-    kit.files
-        .write("/data/incoming/a", incoming_a.clone())
-        .await
-        .unwrap();
-    kit.files
-        .write("/data/incoming/b", incoming_b.clone())
-        .await
-        .unwrap();
+    kit.files.write("/data/incoming/a", incoming_a.clone()).await.unwrap();
+    kit.files.write("/data/incoming/b", incoming_b.clone()).await.unwrap();
 
     offline.offer_cache(version_a, "/data/incoming/a".into());
     wait_until("the first cached file", || offline.local_path(version_a).is_some()).await;
@@ -731,10 +661,7 @@ async fn cache_respects_limit_and_pins() {
     assert!(path_a.starts_with("/cache/playback/"));
     assert!(path_a.ends_with(".flac"));
     assert_eq!(kit.files.read(&path_a).await.unwrap(), incoming_a);
-    let entries = MediaRepo::new(kit.db.clone())
-        .cache_entries(CACHE_KIND)
-        .await
-        .unwrap();
+    let entries = MediaRepo::new(kit.db.clone()).cache_entries(CACHE_KIND).await.unwrap();
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].key, version_a.0.to_string());
     assert_eq!(entries[0].path, path_a);
@@ -773,10 +700,7 @@ async fn cache_respects_limit_and_pins() {
     assert!(kit.files.read(&path_a).await.is_ok());
     assert!(kit.files.read(&path_b).await.is_err());
     assert_eq!(offline.cache_bytes(), 1000);
-    let left = MediaRepo::new(kit.db.clone())
-        .cache_entries(CACHE_KIND)
-        .await
-        .unwrap();
+    let left = MediaRepo::new(kit.db.clone()).cache_entries(CACHE_KIND).await.unwrap();
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].path, path_a);
 }
@@ -786,37 +710,17 @@ async fn metered_network_waits() {
     let kit = Kit::new().await;
     let bytes: Vec<u8> = (0..3_000u32).map(|i| (i % 197) as u8).collect();
     let (_, version_a) = kit
-        .add(remote(
-            "song-a",
-            "A",
-            "Artist",
-            "Album",
-            Some(1),
-            Codec::Flac,
-            120_000,
-        ))
+        .add(remote("song-a", "A", "Artist", "Album", Some(1), Codec::Flac, 120_000))
         .await;
     let (_, version_b) = kit
-        .add(remote(
-            "song-b",
-            "B",
-            "Artist",
-            "Album",
-            Some(2),
-            Codec::Flac,
-            120_000,
-        ))
+        .add(remote("song-b", "B", "Artist", "Album", Some(2), Codec::Flac, 120_000))
         .await;
     let server = FixtureServer::start(vec![
         Route::new("/song-a", bytes.clone()),
         Route::new("/song-b", bytes.clone()),
     ])
     .await;
-    let provider = Arc::new(HttpProvider::new(
-        kit.source,
-        &server.url(),
-        audio_format(Codec::Flac),
-    ));
+    let provider = Arc::new(HttpProvider::new(kit.source, &server.url(), audio_format(Codec::Flac)));
     let (network_tx, network_rx) = watch::channel(Network::Metered);
     let offline = kit.offline(provider.clone(), network_rx.clone(), plain_limits());
     offline.ready().await;
@@ -853,7 +757,12 @@ async fn metered_network_waits() {
     offline.enqueue(vec![version_b], Quality::Original);
     let done = wait_state(&mut items, version_b, DownloadState::Done).await;
     assert_eq!(done.bytes_done, bytes.len() as u64);
-    assert!(server.requests().iter().any(|request| request.target.starts_with("/song-b")));
+    assert!(
+        server
+            .requests()
+            .iter()
+            .any(|request| request.target.starts_with("/song-b"))
+    );
     drop(network_tx);
 }
 
@@ -872,25 +781,13 @@ async fn file_names_are_safe() {
     let mut versions = Vec::new();
     for (item, title, duration_ms) in tracks {
         let (_, version) = kit
-            .add(remote(
-                item,
-                title,
-                "CON",
-                "NUL",
-                None,
-                Codec::Flac,
-                duration_ms,
-            ))
+            .add(remote(item, title, "CON", "NUL", None, Codec::Flac, duration_ms))
             .await;
         versions.push(version);
         routes.push(Route::new(&format!("/{item}"), payload.clone()));
     }
     let server = FixtureServer::start(routes).await;
-    let provider = Arc::new(HttpProvider::new(
-        kit.source,
-        &server.url(),
-        audio_format(Codec::Flac),
-    ));
+    let provider = Arc::new(HttpProvider::new(kit.source, &server.url(), audio_format(Codec::Flac)));
     let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
     let offline = kit.offline(provider, network_rx, plain_limits());
     offline.ready().await;
@@ -910,11 +807,7 @@ async fn file_names_are_safe() {
         assert!(path.starts_with("/data/downloads/"), "{path}");
         assert!(path.len() <= 180, "path has {} bytes: {path}", path.len());
         assert!(path.ends_with(".flac"), "{path}");
-        let parts: Vec<&str> = path
-            .strip_prefix("/data/downloads/")
-            .unwrap()
-            .split('/')
-            .collect();
+        let parts: Vec<&str> = path.strip_prefix("/data/downloads/").unwrap().split('/').collect();
         assert_eq!(parts.len(), 3, "{path}");
         assert_eq!(parts[0], "_CON");
         assert_eq!(parts[1], "_NUL");
@@ -928,26 +821,17 @@ async fn file_names_are_safe() {
         assert!(!name.ends_with('.') && !name.ends_with(' '), "{name}");
         assert!(!reserved_windows(name), "{name} is reserved on Windows");
         assert!(
-            !name.chars().any(|ch| matches!(
-                ch,
-                '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'
-            )),
+            !name
+                .chars()
+                .any(|ch| matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')),
             "{name} holds a forbidden character"
         );
     }
-    let names: BTreeSet<&str> = paths
-        .iter()
-        .map(|path| path.rsplit('/').next().unwrap())
-        .collect();
+    let names: BTreeSet<&str> = paths.iter().map(|path| path.rsplit('/').next().unwrap()).collect();
     assert!(names.iter().any(|name| *name == "Same.flac"), "{names:?}");
     assert!(names.iter().any(|name| *name == "Same (2).flac"), "{names:?}");
     let long_path = &paths[3];
-    let stem = long_path
-        .rsplit('/')
-        .next()
-        .unwrap()
-        .strip_suffix(".flac")
-        .unwrap();
+    let stem = long_path.rsplit('/').next().unwrap().strip_suffix(".flac").unwrap();
     assert!(!stem.is_empty());
     assert!(stem.chars().all(|ch| ch == '長'), "cut inside a character");
     let cut = paths[0].rsplit('/').next().unwrap();
@@ -983,11 +867,7 @@ async fn random_cuts_still_finish() {
             ))
             .await;
         let server = FixtureServer::start(vec![Route::new("/song", bytes.clone()).cut_after(cut)]).await;
-        let provider = Arc::new(HttpProvider::new(
-            kit.source,
-            &server.url(),
-            audio_format(Codec::Flac),
-        ));
+        let provider = Arc::new(HttpProvider::new(kit.source, &server.url(), audio_format(Codec::Flac)));
         let (network_tx, network_rx) = watch::channel(Network::Unmetered);
         let offline = kit.offline(provider, network_rx, plain_limits());
         offline.ready().await;

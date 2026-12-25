@@ -13,8 +13,8 @@ use futures_util::StreamExt;
 use tokio::sync::mpsc::UnboundedSender;
 
 use self::helpers::{
-    FLUSH_BYTES, discard, flush_buffer, hide, partial, quality_request, report_progress, retry_after, room,
-    save_error, storage_error,
+    FLUSH_BYTES, discard, flush_buffer, hide, partial, quality_request, report_progress, retry_after, room, save_error,
+    storage_error,
 };
 use super::meta::{self, JobMeta};
 use super::worker::{Event, Outcome};
@@ -114,7 +114,10 @@ async fn execute(
             && let Some(format) = m.format
             && (part_len > 0 || file_exists(files, &spec.part_path).await)
         {
-            return Outcome::Done { bytes: part_len, format };
+            return Outcome::Done {
+                bytes: part_len,
+                format,
+            };
         }
         let mut total = meta.as_ref().and_then(|m| m.total);
 
@@ -179,10 +182,7 @@ async fn execute(
                     (Some(old), Some(new)) => old == new,
                     _ => true,
                 };
-                let fits = same_quality
-                    && m.format.is_some()
-                    && part_len <= m.total.unwrap_or(u64::MAX)
-                    && same_length;
+                let fits = same_quality && m.format.is_some() && part_len <= m.total.unwrap_or(u64::MAX) && same_length;
                 if fits && supports_range && (m.validator().is_some() || m.total.is_some()) {
                     resume = true;
                     validator = m.validator().map(str::to_owned);
@@ -236,9 +236,7 @@ async fn execute(
                     auth_retried = true;
                     continue;
                 }
-                if matches!(&error.code, ErrorCode::InvalidInput)
-                    && part_len > 0
-                    && error.message.contains("HTTP 416")
+                if matches!(&error.code, ErrorCode::InvalidInput) && part_len > 0 && error.message.contains("HTTP 416")
                 {
                     discard(files, spec, &mut part_len, &mut meta).await;
                     total = None;
@@ -500,4 +498,3 @@ async fn execute(
         };
     }
 }
-

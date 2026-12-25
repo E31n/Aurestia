@@ -25,9 +25,7 @@ use tokio::sync::watch;
 
 use super::job::{self, JobSpec};
 use super::version::{self, VersionInfo};
-use super::{
-    Limits, Shared, TagHook, hide_error, lock, meta_path, part_name, part_path, parts_dir,
-};
+use super::{Limits, Shared, TagHook, hide_error, lock, meta_path, part_name, part_path, parts_dir};
 
 const MAX_ACTIVE: usize = 3;
 
@@ -58,10 +56,23 @@ pub(crate) enum Command {
 }
 
 pub(crate) enum Outcome {
-    Done { bytes: u64, format: AudioFormat },
-    Local { path: String },
-    Paused { error: CoreError, bytes_done: u64, bytes_total: Option<u64> },
-    Failed { error: CoreError, bytes_done: u64, bytes_total: Option<u64> },
+    Done {
+        bytes: u64,
+        format: AudioFormat,
+    },
+    Local {
+        path: String,
+    },
+    Paused {
+        error: CoreError,
+        bytes_done: u64,
+        bytes_total: Option<u64>,
+    },
+    Failed {
+        error: CoreError,
+        bytes_done: u64,
+        bytes_total: Option<u64>,
+    },
 }
 
 pub(crate) enum Event {
@@ -291,7 +302,9 @@ impl Worker {
         let generation = self.take_generation();
         let dirs = self.shared.dirs.clone();
         let (spec, record) = {
-            let Some(entry) = self.entries.get_mut(&version) else { return };
+            let Some(entry) = self.entries.get_mut(&version) else {
+                return;
+            };
             entry.generation = generation;
             entry.state = DownloadState::Running;
             entry.error = None;
@@ -363,7 +376,9 @@ impl Worker {
         }
         for version in running {
             let record = {
-                let Some(entry) = self.entries.get_mut(&version) else { continue };
+                let Some(entry) = self.entries.get_mut(&version) else {
+                    continue;
+                };
                 if entry.state != DownloadState::Running {
                     continue;
                 }
@@ -390,7 +405,9 @@ impl Worker {
     }
 
     pub(super) fn is_current(&self, version: VersionId, generation: u64) -> bool {
-        self.jobs.get(&version).is_some_and(|slot| slot.generation == generation)
+        self.jobs
+            .get(&version)
+            .is_some_and(|slot| slot.generation == generation)
             && self
                 .entries
                 .get(&version)

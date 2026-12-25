@@ -5,9 +5,7 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::VersionId;
 use au_contracts::platform::{Dirs, Files};
 
-use crate::offline::{
-    CACHE_KIND, file_exists, file_len, meta_path, part_name, parts_dir, remove_if_there,
-};
+use crate::offline::{CACHE_KIND, file_exists, file_len, meta_path, part_name, parts_dir, remove_if_there};
 
 use super::{CachedFile, Entry, Worker};
 
@@ -94,9 +92,7 @@ impl Worker {
                     entry.error = None;
                     let path = entry.path.clone();
                     let missing = match path.as_deref() {
-                        Some(path) if self.is_managed_path(path) => {
-                            !file_exists(self.files.as_ref(), path).await
-                        }
+                        Some(path) if self.is_managed_path(path) => !file_exists(self.files.as_ref(), path).await,
                         _ => false,
                     };
                     if missing {
@@ -117,18 +113,15 @@ impl Worker {
                 DownloadState::Paused | DownloadState::Failed => {
                     let path = entry.path.clone();
                     let missing = match path.as_deref() {
-                        Some(path) if self.is_managed_path(path) => {
-                            !file_exists(self.files.as_ref(), path).await
-                        }
+                        Some(path) if self.is_managed_path(path) => !file_exists(self.files.as_ref(), path).await,
                         _ => false,
                     };
                     if missing {
                         entry.path = None;
                     }
-                    entry.bytes_done =
-                        file_len(self.files.as_ref(), &parts_dir(&dirs), &part_name(version))
-                            .await
-                            .unwrap_or(0);
+                    entry.bytes_done = file_len(self.files.as_ref(), &parts_dir(&dirs), &part_name(version))
+                        .await
+                        .unwrap_or(0);
                 }
                 _ => {}
             }
@@ -151,12 +144,16 @@ impl Worker {
 
     async fn cleanup_parts(&self, dirs: &Dirs) {
         let folder = parts_dir(dirs);
-        let Ok(entries) = Files::list(self.files.as_ref(), &folder).await else { return };
+        let Ok(entries) = Files::list(self.files.as_ref(), &folder).await else {
+            return;
+        };
         for entry in entries {
             if entry.folder {
                 continue;
             }
-            let Some(stem) = entry.name.split('.').next() else { continue };
+            let Some(stem) = entry.name.split('.').next() else {
+                continue;
+            };
             let Ok(id) = stem.parse::<i64>() else { continue };
             if !self.entries.contains_key(&VersionId(id)) {
                 remove_if_there(self.files.as_ref(), &format!("{folder}/{}", entry.name)).await;

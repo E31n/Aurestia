@@ -114,11 +114,7 @@ impl Worker {
         for entry in evicted {
             if let Ok(id) = entry.key.parse::<i64>() {
                 let version = VersionId(id);
-                if self
-                    .cache
-                    .get(&version)
-                    .is_some_and(|cached| cached.path == entry.path)
-                {
+                if self.cache.get(&version).is_some_and(|cached| cached.path == entry.path) {
                     self.cache.remove(&version);
                 }
             }
@@ -127,5 +123,4 @@ impl Worker {
         self.update_cache_bytes();
         self.sync_shared_paths();
     }
-
 }
