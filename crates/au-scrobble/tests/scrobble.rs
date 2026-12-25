@@ -34,10 +34,7 @@ fn lastfm_signature() {
         ("method".to_owned(), "auth.getSession".to_owned()),
         ("token".to_owned(), "yyyyyy".to_owned()),
     ]);
-    assert_eq!(
-        signature(&params, "ilovecher"),
-        "b87d61da3cda91a8b6746c4aef55d6f8"
-    );
+    assert_eq!(signature(&params, "ilovecher"), "b87d61da3cda91a8b6746c4aef55d6f8");
 
     // `format` and `callback` never go into the signature.
     let mut with_unsignable = params.clone();

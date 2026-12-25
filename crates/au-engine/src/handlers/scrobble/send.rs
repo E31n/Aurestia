@@ -256,7 +256,10 @@ pub(super) async fn server(cx: EngineCx, state: Arc<State>, queue: Queue) {
 async fn send_server(cx: &EngineCx, queue: &Queue, entry: &Pending<au_scrobble::ServerPlay>, now: UnixMs) {
     let play = &entry.payload;
     let provider = cx.providers.get(play.source);
-    if provider.as_ref().is_some_and(|p| !p.capabilities().contains(Capabilities::REPORT)) {
+    if provider
+        .as_ref()
+        .is_some_and(|p| !p.capabilities().contains(Capabilities::REPORT))
+    {
         let _ = queue.succeed(entry.id).await;
         return;
     }
