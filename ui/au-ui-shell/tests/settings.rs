@@ -614,7 +614,10 @@ fn plugins_are_switched_and_set_up(cx: &mut TestAppContext) {
     assert!(labelled(&shown, "Radio one") && labelled(&shown, "Songs for a test"));
     let hosts = "api.example.com, *.example.net";
     assert!(labelled(&shown, t!("settings.plugins.reaches", hosts = hosts)));
-    assert!(labelled(&shown, t!("settings.plugins.program")), "the other one is a program");
+    assert!(
+        labelled(&shown, t!("settings.plugins.program")),
+        "the other one is a program"
+    );
     assert!(labelled(
         &shown,
         t!("settings.plugins.failed", message = "it has no wire")
