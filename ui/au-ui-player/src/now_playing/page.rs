@@ -9,13 +9,14 @@ use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
 use au_ui_kit::controls::{ButtonVariants, IconSized as _, Sizable as _, SliderState, button, icon_button};
 use au_ui_kit::cover::cover;
 use au_ui_kit::{IconName, Tokens, UiCx, t};
+use gpui_kit::base::LayoutDirection;
 use gpui_kit::{
     AnyElement, AnyView, Context, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
     Render, Styled as _, TestSupportExt as _, WeakEntity, Window, div, px, text,
 };
 
 use super::NowPlaying;
-use super::layout::{BackgroundMode, Config, Hidden, Panel};
+use super::layout::{BackgroundMode, Config, Hidden, Panel, SeekStyle};
 use super::metrics::{controls_width_px, cover_px, measure_title, play_radius, song_reveal, title_px};
 use crate::nerds;
 
@@ -32,6 +33,7 @@ pub(super) struct Page {
     pub(super) repeat: RepeatMode,
     pub(super) position: u32,
     pub(super) bookmarks: Vec<Bookmark>,
+    pub(super) waveform: Option<Arc<[u8]>>,
     pub(super) config: Config,
     pub(super) slot: Option<AnyView>,
     pub(super) split: bool,
@@ -40,6 +42,7 @@ pub(super) struct Page {
     pub(super) play_radius: f32,
     pub(super) line: String,
     pub(super) phone: bool,
+    pub(super) rtl: bool,
     pub(super) width: f32,
     pub(super) height: f32,
     pub(super) reduce_motion: bool,
@@ -64,11 +67,8 @@ impl Render for NowPlaying {
         self.sync_seek(slice.as_ref(), position, window, cx);
         self.sync_volume(slice.as_ref(), window, cx);
         self.schedule_tick(slice.as_ref(), position, now, window, cx);
-        self.sync_bookmarks(slice.track.as_ref().map(|track| track.id), cx);
-
-        let Some(track) = slice.track.clone() else {
-            return empty_page(&self.ui, &tokens, self.config.background);
-        };
+        let track_id = slice.track.as_ref().map(|track| track.id);
+        self.sync_bookmarks(track_id, cx);
 
         let size = window.viewport_size();
         let width = f32::from(size.width);
@@ -76,6 +76,14 @@ impl Render for NowPlaying {
         let phone = width < 720.0;
         let panel = self.config.panel;
         let split = panel != Panel::None;
+        let show_waveform = self.config.seek_look == SeekStyle::Waveform
+            && !self.config.hidden.contains(&Hidden::Seek)
+            && !(phone && split);
+        self.sync_waveform(track_id.filter(|_| show_waveform), cx);
+        let Some(track) = slice.track.clone() else {
+            return empty_page(&self.ui, &tokens, self.config.background);
+        };
+
         let slot = self.slot(panel, window, cx);
         let title_size = title_px(split, phone, width);
         let controls_w = controls_width_px(split, phone, width);
@@ -101,6 +109,7 @@ impl Render for NowPlaying {
             repeat,
             position,
             bookmarks: self.bookmarks.clone(),
+            waveform: self.waveform.clone(),
             config: self.config.clone(),
             slot,
             split,
@@ -109,6 +118,7 @@ impl Render for NowPlaying {
             play_radius,
             line,
             phone,
+            rtl: LayoutDirection::global(cx).is_rtl(),
             width,
             height,
             reduce_motion,

@@ -3,20 +3,23 @@
 #![cfg(not(target_family = "wasm"))]
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use au_contracts::audio::{OutputDevice, OutputKind, Span};
+use au_contracts::audio::{OutputDevice, OutputKind, PcmTap, Span};
 use au_contracts::engine::{
-    Bookmark, CoverData, Intent, LibraryIntent, PlayStatus, PlaybackSlice, Query, QueryResult, SettingKey,
-    SettingsIntent, SettingsSlice, ThemeSlice,
+    Bookmark, CoverData, EngineApi, Intent, LibraryIntent, Notice, PlayStatus, PlaybackSlice, Query, QueryResult,
+    SettingKey, SettingsIntent, SettingsSlice, Slices, ThemeSlice, UiRequest,
 };
+use au_contracts::error::CoreError;
 use au_contracts::home::Accent;
 use au_contracts::ids::{ArtistId, BookmarkId, CoverId, SourceId, TrackId, VersionId};
 use au_contracts::model::{
     ArtistRef, AudioFormat, Availability, Codec, ReplayGain, Track, TrackState, TrackVersion, Trim,
 };
 use au_contracts::nav::{Route, RouteKind};
+use au_contracts::rt::BoxFut;
 use au_contracts::theme::{Rgba, ThemeMode, ThemeTokens};
+use au_contracts::widget::WidgetFrame;
 use au_testkit::FakeEngine;
 use au_ui_kit::backdrop;
 use au_ui_kit::controls::{field, field_state};
@@ -31,6 +34,7 @@ use gpui_kit::{
     Styled, TestAppContext, VisualTestContext, Window, div, px, text,
 };
 use serde_json::Value;
+use tokio::sync::{oneshot, watch};
 
 fn route(kind: RouteKind) -> Route {
     Route {
@@ -215,7 +219,7 @@ fn with_settings(engine: &FakeEngine, settings: Value) {
 
 fn open(
     cx: &mut TestAppContext,
-    engine: Arc<FakeEngine>,
+    engine: Arc<dyn EngineApi>,
     reduce_motion: bool,
     configure: impl FnOnce(&mut Registry),
 ) -> (UiCx, &mut VisualTestContext) {
@@ -677,6 +681,208 @@ fn bookmarks_show_on_the_seek_bar(cx: &mut TestAppContext) {
     frame(view);
     frame(view);
     assert!(!present(view, ("now-playing-bookmark", 0usize)));
+}
+
+fn waveform_requests(engine: &FakeEngine) -> Vec<TrackId> {
+    engine
+        .asked()
+        .into_iter()
+        .filter_map(|query| match query {
+            Query::Waveform { track } => Some(track),
+            _ => None,
+        })
+        .collect()
+}
+
+#[gpui_kit::test]
+fn waveform_is_loaded_once_per_song(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    let mut playback = slice_with(Some(covered_track("Morning Rain")));
+    playback.status = PlayStatus::Loading;
+    engine.set_playback(playback.clone());
+    engine.answer(
+        Query::Waveform { track: TrackId(7) },
+        QueryResult::Waveform(vec![120; 400]),
+    );
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    let height = bounds_of(view, "now-playing-track").size.height;
+    assert_eq!(height, px(44.0));
+    playback.status = PlayStatus::Paused;
+    engine.set_playback(playback.clone());
+    frame(view);
+    frame(view);
+    assert!(present(view, "au-seek-waveform"));
+    assert_eq!(bounds_of(view, "now-playing-track").size.height, height);
+    let nodes = tree_nodes(view);
+    let slider = nodes
+        .iter()
+        .find(|node| node["aria"]["role"] == "Slider" && node["aria"]["label"] == "Seek")
+        .expect("the waveform is a slider");
+    assert_eq!(slider["aria"]["numeric_value"].as_f64(), Some(62_000.0));
+    playback.position_ms += 1_000;
+    engine.set_playback(playback);
+    frame(view);
+    assert_eq!(waveform_requests(&engine), [TrackId(7)]);
+
+    let mut next = covered_track("Second Song");
+    next.id = TrackId(8);
+    engine.answer(Query::Waveform { track: next.id }, QueryResult::Waveform(Vec::new()));
+    engine.set_playback(slice_with(Some(next)));
+    frame(view);
+    frame(view);
+    assert_eq!(waveform_requests(&engine), [TrackId(7), TrackId(8)]);
+    assert!(!present(view, "au-seek-waveform"));
+    assert_eq!(bounds_of(view, "now-playing-track").size.height, height);
+    assert!(
+        tree_nodes(view)
+            .iter()
+            .any(|node| node["aria"]["role"] == "Slider" && node["aria"]["label"] == "Seek")
+    );
+}
+
+#[gpui_kit::test]
+fn only_a_visible_waveform_asks_for_samples(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
+    engine.answer(
+        Query::Waveform { track: TrackId(7) },
+        QueryResult::Waveform(vec![180; 400]),
+    );
+    with_settings(&engine, serde_json::json!({ "seekLook": "line" }));
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    assert!(waveform_requests(&engine).is_empty());
+    with_settings(&engine, serde_json::json!({ "hidden": ["seek"] }));
+    frame(view);
+    frame(view);
+    assert!(!present(view, "now-playing-track"));
+    assert!(waveform_requests(&engine).is_empty());
+
+    for count in 1..=2 {
+        with_settings(&engine, serde_json::json!({ "seekLook": "waveform" }));
+        frame(view);
+        frame(view);
+        assert!(present(view, "au-seek-waveform"));
+        assert_eq!(waveform_requests(&engine).len(), count);
+        with_settings(&engine, serde_json::json!({ "seekLook": "wave" }));
+        frame(view);
+        frame(view);
+        assert!(present(view, "au-seek-wave"));
+        assert_eq!(waveform_requests(&engine).len(), count);
+    }
+}
+
+#[gpui_kit::test]
+fn customise_remembers_the_seek_look(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
+    let saved = {
+        let (_, view) = open(cx, engine.clone(), true, |_| {});
+        view.update(|window, cx| window.click("now-playing-more", cx));
+        frame(view);
+        frame(view);
+        view.simulate_keystrokes("down down down");
+        frame(view);
+        view.simulate_keystrokes("enter");
+        frame(view);
+        frame(view);
+        view.update(|window, cx| window.within("customise-seek-look").click(1usize, cx));
+        frame(view);
+        assert!(present(view, "au-seek-wave"));
+        let Some(Intent::Settings(SettingsIntent::Set { key, value })) = engine.intents().pop() else {
+            panic!("expected the seek look to be saved");
+        };
+        assert_eq!(key, SettingKey::Ui("now-playing".into()));
+        assert_eq!(value["seekLook"], "wave");
+        value
+    };
+    with_settings(&engine, saved);
+    let (_, view) = open(cx, engine, true, |_| {});
+    assert!(present(view, "au-seek-wave"));
+}
+
+// Keep the first answer pending while the next song loads.
+struct SlowWaveform {
+    inner: Arc<FakeEngine>,
+    pending: Mutex<Option<oneshot::Receiver<()>>>,
+}
+
+impl EngineApi for SlowWaveform {
+    fn query(&self, query: Query) -> BoxFut<'static, Result<QueryResult, CoreError>> {
+        let slow = matches!(query, Query::Waveform { track: TrackId(7) });
+        let answer = self.inner.query(query);
+        if slow {
+            let wait = self
+                .pending
+                .lock()
+                .expect("pending waveform")
+                .take()
+                .expect("one request");
+            Box::pin(async move {
+                let _ = wait.await;
+                answer.await
+            })
+        } else {
+            answer
+        }
+    }
+
+    fn dispatch(&self, intent: Intent) {
+        self.inner.dispatch(intent);
+    }
+    fn slices(&self) -> &Slices {
+        self.inner.slices()
+    }
+    fn next_seek_sequence(&self) -> u64 {
+        self.inner.next_seek_sequence()
+    }
+    fn frame(&self, instance: &str) -> watch::Receiver<Arc<WidgetFrame>> {
+        self.inner.frame(instance)
+    }
+    fn next_notice(&self) -> BoxFut<'static, Notice> {
+        self.inner.next_notice()
+    }
+    fn next_request(&self) -> BoxFut<'static, UiRequest> {
+        self.inner.next_request()
+    }
+    fn tap(&self) -> Option<Arc<dyn PcmTap>> {
+        self.inner.tap()
+    }
+    fn mono_ms(&self) -> u64 {
+        self.inner.mono_ms()
+    }
+}
+
+#[gpui_kit::test]
+fn late_waveform_does_not_replace_the_new_song(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
+    engine.answer(
+        Query::Waveform { track: TrackId(7) },
+        QueryResult::Waveform(vec![255; 400]),
+    );
+    let (finish, wait) = oneshot::channel();
+    let slow = Arc::new(SlowWaveform {
+        inner: engine.clone(),
+        pending: Mutex::new(Some(wait)),
+    });
+    let (_, view) = open(cx, slow, true, |_| {});
+    assert_eq!(waveform_requests(&engine), [TrackId(7)]);
+    assert!(!present(view, "au-seek-waveform"));
+    let mut next = covered_track("Second Song");
+    next.id = TrackId(8);
+    engine.answer(Query::Waveform { track: next.id }, QueryResult::Waveform(Vec::new()));
+    engine.set_playback(slice_with(Some(next)));
+    frame(view);
+    frame(view);
+    assert_eq!(waveform_requests(&engine), [TrackId(7), TrackId(8)]);
+    let _ = finish.send(());
+    frame(view);
+    frame(view);
+    assert!(!present(view, "au-seek-waveform"));
 }
 
 #[gpui_kit::test]
