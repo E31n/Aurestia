@@ -84,7 +84,7 @@ fn shape(layer: &Layer) -> String {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} 200 200" preserveAspectRatio="none"><path d="{path}" {stroke}/></svg>"#)
 }
 
-pub(crate) fn layers(items: &[DrawnLayer], w: f32, h: f32, tempo: Tempo, accent: Hsla, cx: &gpui_kit::App) -> Div {
+pub(crate) fn layers(items: &[DrawnLayer], w: f32, h: f32, tempo: Tempo, accent: Hsla, window: &mut Window, cx: &mut gpui_kit::App) -> Div {
     let mut base = div().absolute().w(px(w)).h(px(h));
     for item in items {
         let l = &item.layer;
@@ -99,7 +99,7 @@ pub(crate) fn layers(items: &[DrawnLayer], w: f32, h: f32, tempo: Tempo, accent:
             let colored = markup.replace("<svg ", &format!(r##"<svg width="{}" height="{}" fill="#{:06x}" color="#{:06x}" opacity="{}" "##,
                 (w*2.).ceil().clamp(1.,1024.), (h*2.).ceil().clamp(1.,1024.), rgba >> 8, rgba >> 8, color.a));
             let data = gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Svg, colored.into_bytes());
-            if let Ok(image) = data.to_image_data(cx.svg_renderer()) {
+            if let Some(image) = std::sync::Arc::new(data).use_render_image(window, cx) {
                 base = base.child(slot.child(spectrum(Kick { image, by: l.by }, 1, tempo.pulse, Some([ink;3]))));
                 continue;
             }
@@ -114,7 +114,7 @@ pub(crate) fn layers(items: &[DrawnLayer], w: f32, h: f32, tempo: Tempo, accent:
     base
 }
 
-pub(crate) fn ornament(item: &DrawnOrnament, bounds: Bounds<Pixels>, unit: f32, tempo: Tempo, accent: Hsla, cx: &gpui_kit::App) -> Div {
+pub(crate) fn ornament(item: &DrawnOrnament, bounds: Bounds<Pixels>, unit: f32, tempo: Tempo, accent: Hsla, window: &mut Window, cx: &mut gpui_kit::App) -> Div {
     let (width, height) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
     let (w,h) = (item.size.w * unit, item.size.h * unit);
     let mut group = div().absolute().inset_0();
@@ -138,7 +138,7 @@ pub(crate) fn ornament(item: &DrawnOrnament, bounds: Bounds<Pixels>, unit: f32, 
     };
     // Cap work even for a malformed, sub-pixel repeat size.
     for i in 0..cols.saturating_mul(rows).min(256) {
-        group = group.child(layers(&item.layers,w,h,tempo,accent,cx)
+        group = group.child(layers(&item.layers,w,h,tempo,accent,window,cx)
             .left(px(x + item.offset.x * unit + (i%cols) as f32 * w))
             .top(px(y + item.offset.y * unit + (i/cols) as f32 * h)));
     }

@@ -20,6 +20,7 @@ pub enum Hit<'a> {
     Scene,
 }
 
+#[derive(Clone, Debug)]
 pub struct StageArea {
     pub bounds: Bounds<Pixels>,
     pub scene: Bounds<Pixels>,
@@ -119,7 +120,9 @@ impl StageArea {
                 }
             }
         }
-        best.or(Some(if self.character.is_some_and(|hero| hero.contains(&at)) { Hit::Character } else { Hit::Scene }))
+        Some(best.unwrap_or_else(|| {
+            if self.character.is_some_and(|hero| hero.contains(&at)) { Hit::Character } else { Hit::Scene }
+        }))
     }
 
     pub fn content_unit(&self) -> f32 {

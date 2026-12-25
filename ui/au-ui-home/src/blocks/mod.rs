@@ -51,9 +51,9 @@ pub fn hit(lines: &[Line], area: Bounds<Pixels>, at: Point<Pixels>, hold: bool) 
 
 pub fn draw(frame: &[Line], area: Bounds<Pixels>, _: &App) -> Div {
     let mut body = div().size_full().flex().flex_col().overflow_hidden();
-    for line in frame {
+    for (index,line) in frame.iter().enumerate() {
         body = body.child(div().w_full().h(area.size.height / frame.len() as f32).flex_shrink_0()
-            .flex().items_center().overflow_hidden().whitespace_nowrap().child(text!(line.text.clone())));
+            .flex().items_center().overflow_hidden().whitespace_nowrap().child(text!(id = ("line", index), line.text.clone())));
     }
     body
 }

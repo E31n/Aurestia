@@ -12,7 +12,7 @@ use au_contracts::widget::WidgetFrame;
 use au_theme::skin::{DrawnLayer, DrawnTile, ResolvedSkin};
 use au_ui_kit::{Tokens, UiCx, colour, font_family, t};
 use gpui_kit::{
-    AccessibleAction, App, Bounds, Context, Div, Entity, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
+    AccessibleAction, Bounds, Context, Div, Entity, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
     KeyDownEvent, ParentElement as _, Pixels, Point, Render, Role, SharedString, StatefulInteractiveElement as _,
     StyleRefinement, Styled as _, Task, Window, div, point, px, size, text,
 };
@@ -27,6 +27,7 @@ pub(crate) struct Spec {
     pub tile: Tile,
     pub bounds: Bounds<Pixels>,
     pub unit: f32,
+    pub content_unit: f32,
     pub rank: usize,
     pub picture: Option<ArtState>,
     pub skin: Rc<ResolvedSkin>,
@@ -40,7 +41,7 @@ pub(crate) struct Spec {
 
 impl Spec {
     fn mount(&self) -> WidgetIntent {
-        let unit = self.unit.max(8.);
+        let unit = self.content_unit;
         WidgetIntent::Mount {
             instance: self.tile.id.clone(),
             id: WidgetId(self.tile.widget.clone()),
@@ -113,9 +114,12 @@ impl TileBody {
         if frame.revision != 0 {
             self.cache.borrow_mut().insert(self.spec.tile.id.clone(), (self.spec.tile.widget.clone(),frame.clone()));
         }
+        let was_missing = self.missing();
         self.lines = blocks::lines(&frame);
         self.frame = frame;
-        self.resolve();
+        if self.missing() || was_missing {
+            self.resolve();
+        }
     }
 
     fn missing(&self) -> bool {
@@ -155,7 +159,7 @@ impl TileBody {
         },sign)
     }
 
-    fn node(&self, position: Option<Point<Pixels>>, hold: bool) -> Option<&str> {
+    pub fn node(&self, position: Option<Point<Pixels>>, hold: bool) -> Option<&str> {
         if self.missing() {
             return None;
         }
@@ -194,7 +198,7 @@ impl TileBody {
 }
 
 impl Render for TileBody {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let spec = &self.spec;
         let look = &self.look;
         let label = self.label();
@@ -227,13 +231,13 @@ impl Render for TileBody {
         }
         let accent = colour(look.accent);
         for item in &look.ornaments {
-            body = body.child(decor::ornament(item,spec.bounds,spec.unit,spec.tempo,accent,cx));
+            body = body.child(decor::ornament(item,spec.bounds,spec.unit,spec.tempo,accent,window,cx));
         }
         if let Some(bar) = material::bar(&spec.skin,look,spec.unit) {
             body = body.child(bar);
         }
         if sign > 0. {
-            body = body.child(decor::layers(&spec.emblem,sign,sign,spec.tempo,accent,cx)
+            body = body.child(decor::layers(&spec.emblem,sign,sign,spec.tempo,accent,window,cx)
                 .left(area.origin.x - spec.bounds.origin.x + area.size.width)
                 .top((spec.bounds.size.height - px(sign))/2.));
         }

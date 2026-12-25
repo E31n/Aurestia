@@ -15,7 +15,7 @@ use au_theme::skin::ResolvedSkin;
 use au_ui_kit::controls::{ButtonVariants as _, button, empty_state};
 use au_ui_kit::{Command, IconName, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, AnyView, App, AppContext as _, AvailableSpace, Bounds, Context, Entity,
+    Animation, AnimationExt as _, AnyElement, AppContext as _, AvailableSpace, Bounds, Context, Entity,
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, SpringConfig, Styled as _, Subscription,
     Task, WeakEntity, Window, canvas, div, px, sampled_easing, text,
 };
@@ -135,8 +135,10 @@ impl Stage {
         let theme = slices.theme.borrow().clone();
         let widgets = slices.widgets.borrow().clone();
         let mut tokens = *theme.tokens;
-        if let Accent::Fixed { color } = home.doc.skin.accent {
-            tokens.accent = color;
+        match home.doc.skin.accent {
+            Accent::Fixed { color } => tokens.accent = color,
+            Accent::Neutral => tokens.accent = tokens.ink_muted,
+            _ => {}
         }
         let skin = Rc::new(ResolvedSkin::new(&home.skin, &tokens));
         let (playing,bpm,_) = playback(&slices.playback.borrow());
@@ -146,6 +148,10 @@ impl Stage {
         tempo.pulse = motion.beat * skin.motion.beat;
         let layout = if area.kind == LayoutKind::Portrait { &home.doc.layouts.portrait } else { &home.doc.layouts.landscape };
         let engine = &self.ui.engine;
+        self.frames.borrow_mut().retain(|id,(widget,_)| {
+            home.doc.layouts.landscape.tiles.iter().chain(&home.doc.layouts.portrait.tiles)
+                .any(|tile| &tile.id == id && tile.widget == *widget)
+        });
         self.tiles.retain(|id,body| {
             let keep = layout.tiles.iter().any(|tile| !tile.hidden && &tile.id == id && tile.widget == body.read(cx).widget());
             if !keep {
@@ -157,7 +163,7 @@ impl Stage {
             let Some(tile) = layout.tiles.iter().find(|t| t.id == placed.id) else { continue };
             let info = widgets.installed.iter().find(|item| item.id.0 == tile.widget);
             let spec = Spec {
-                tile: tile.clone(), bounds: placed.bounds, unit: area.solved.unit, rank: placed.reading_order,
+                tile: tile.clone(), bounds: placed.bounds, unit: area.solved.unit, content_unit: area.content_unit(), rank: placed.reading_order,
                 skin: skin.clone(), folder: home.skin.id.strip_prefix("aurestia.").map(str::to_owned),
                 picture: home.pictures.get(&tile.id).cloned(),
                 emblem: skin.emblem(&tile.widget,info.and_then(|i| i.emblem.as_ref())),
@@ -190,7 +196,7 @@ impl Stage {
         };
         let reduced = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
         let animate = visible && active && !reduced;
-        let mut root = div().relative().size_full().overflow_hidden().tab_group()
+        let mut root = input::listen(div().relative().size_full().overflow_hidden().tab_group(),cx)
             .child(scene::layer(&home,&area,&self.ui,animate,cx));
         if self.hidden {
             root = root.child(div().absolute().bottom_4().right_4().text_color(Tokens::get(cx).ink_muted)
@@ -210,11 +216,11 @@ impl Stage {
                     root = root.child(enter(tile,placed,&area,home.skin.motion.entrance,self.returning,animate));
                 }
             }
-            if let Some(overlay) = editor::overlay(area,&self.ui,window,cx) {
+            if let Some(overlay) = editor::overlay(area,&self.tiles,&self.ui,window,cx) {
                 root = root.child(overlay);
             }
         }
-        input::listen(root,cx).into_any_element()
+        root.into_any_element()
     }
 }
 
