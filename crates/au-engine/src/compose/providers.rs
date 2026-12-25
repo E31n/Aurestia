@@ -1,8 +1,10 @@
 //! Every kind of source the app can talk to. One factory per kind goes into the engine, which opens, tests and
 //! closes sources itself.
 
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
+use au_audio::bytes::{ByteOpener, Opened, Streams};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::SourceId;
 use au_contracts::lyrics::RawLyrics;
@@ -17,8 +19,9 @@ use au_provider_http::HttpPluginProvider;
 use au_provider_jellyfin::JellyfinProvider;
 use au_provider_subsonic::SubsonicProvider;
 use tokio::sync::{OnceCell, mpsc};
+use url::Url;
 
-use crate::spine::{EngineCx, ProviderSet};
+use crate::spine::{EngineCx, ProviderSet, Slices};
 use crate::{ProviderFactories, ProviderFactory};
 
 /// What a source noticed by itself.
@@ -204,22 +207,55 @@ impl MediaProvider for Plugin {
     }
 }
 
-/// The open sources of an engine that is still being put together: hooks are needed before they exist.
+/// The sources of an engine that is still being put together: likes and sound are needed before they exist.
 #[derive(Default)]
-pub(super) struct Later(OnceLock<Arc<ProviderSet>>);
+pub(super) struct Later(OnceLock<(Arc<ProviderSet>, Arc<Slices>)>);
 
 impl Later {
-    pub(super) fn fill(&self, providers: Arc<ProviderSet>) {
-        let _ = self.0.set(providers);
+    pub(super) fn fill(&self, cx: &EngineCx) {
+        let _ = self.0.set((cx.providers.clone(), cx.slices.clone()));
+    }
+
+    /// The source whose server this address belongs to.
+    fn owner(&self, address: &str) -> Option<SourceId> {
+        let origin = Url::parse(address).ok()?.origin();
+        let (_, slices) = self.0.get()?;
+        let sources = slices.sources.get();
+        let owner = sources.sources.iter().find(|status| {
+            let base = status.config.base_url.as_deref().and_then(|base| Url::parse(base).ok());
+            base.is_some_and(|base| base.origin() == origin)
+        });
+        owner.map(|status| status.config.id)
+    }
+}
+
+/// Files and streams. A stream follows the certificate rules of the server it comes from.
+pub(super) struct Sound {
+    pub net: Arc<Net>,
+    pub rt: Arc<dyn Runtime>,
+    /// Where a stream is kept while it plays.
+    pub spill: PathBuf,
+    pub sources: Arc<Later>,
+}
+
+impl ByteOpener for Sound {
+    fn open(&self, source: StreamSource) -> BoxFut<'static, Result<Opened, CoreError>> {
+        let mut streams = Streams::new(self.net.clone(), self.spill.clone(), self.rt.clone());
+        if let StreamSource::Http { url, .. } = &source
+            && let Some(owner) = self.sources.owner(url.expose())
+        {
+            streams = streams.with_source(owner);
+        }
+        streams.open(source)
     }
 }
 
 impl Providers for Later {
     fn get(&self, id: SourceId) -> Option<Arc<dyn MediaProvider>> {
-        self.0.get()?.get(id)
+        self.0.get()?.0.get(id)
     }
 
     fn enabled(&self) -> Vec<Arc<dyn MediaProvider>> {
-        self.0.get().map(|open| open.enabled()).unwrap_or_default()
+        self.0.get().map(|(open, _)| open.enabled()).unwrap_or_default()
     }
 }

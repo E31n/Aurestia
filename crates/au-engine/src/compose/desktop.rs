@@ -4,7 +4,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use au_audio::backend::RustAudio;
-use au_audio::bytes::Files;
 use au_audio::output::{CpalSink, Sink};
 use au_contracts::engine::{
     CoverData, EngineApi, Intent, PlayTarget, Query, QueryResult, QueueIntent, SourceIntent, Start, SystemWarning,
@@ -23,7 +22,7 @@ use au_store::db::{Db, DbConfig, DbLocation};
 use serde::Deserialize;
 use tokio::sync::{Mutex, mpsc};
 
-use super::providers::{self, Later, News};
+use super::providers::{self, Later, News, Sound};
 use crate::handlers::sources;
 use crate::spine::{EngineCx, Part};
 use crate::{Engine, EngineBuilder, Hooks, ProviderFactory};
@@ -53,6 +52,7 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
         readers: 4,
     };
     let files = Arc::new(DiskFiles::from_paths(&paths));
+    let spill = paths.cache.join("streams");
     let platform = DesktopPlatform::new(paths, rt.clone())?;
     let db = Db::open(cfg, rt.clone())
         .await
@@ -68,13 +68,19 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
     let likes = db
         .clone()
         .map(|db| LikeSync::new(db, open.clone(), rt.clone()));
+    let sound = Sound {
+        net: net.clone(),
+        rt: rt.clone(),
+        spill,
+        sources: open.clone(),
+    };
     let core = Arc::new(
         EngineBuilder {
             platform,
             files,
             db,
             net: Some(net),
-            audio: RustAudio::new(rt.clone(), sink, Arc::new(Files)),
+            audio: RustAudio::new(rt.clone(), sink, Arc::new(sound)),
             rt,
             factories,
             hooks: Hooks {
@@ -85,7 +91,7 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
         .build(),
     );
     let sources = core.cx(Part::Sources);
-    open.fill(sources.providers.clone());
+    open.fill(&sources);
     providers::follow(&sources, heard);
     if sources.db().is_err() {
         sources.warn(SystemWarning::PartFailed {
