@@ -107,6 +107,7 @@ fn a_saved_playlist_comes_back() {
     let engine = FakeEngine::new();
     let page = TrackPage {
         total: 2,
+        offset: 0,
         items: vec![
             track(1, "Harbor Trio", "Paper Lanterns", 215, "r1/Harbor Trio/01.flac"),
             track(2, "Harbor Trio", "Silver Waves", 180, "elsewhere"),
