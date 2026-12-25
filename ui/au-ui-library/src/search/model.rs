@@ -48,6 +48,19 @@ impl ItemKey {
             Self::Album(_) | Self::Artist(_) | Self::Playlist(_) => None,
         }
     }
+
+    /// Of the play button on the cover.
+    pub(super) fn play_id(&self) -> Option<ElementId> {
+        let id = match self {
+            Self::Track(id) => ("search-play-track", id.0 as u64),
+            Self::Album(id) => ("search-play-album", id.0 as u64),
+            Self::Artist(id) => ("search-play-artist", id.0 as u64),
+            Self::Playlist(id) => ("search-play-playlist", id.0 as u64),
+            Self::Lyric { track, index } => ("search-play-lyric", packed(track.0, *index as u32)),
+            Self::Live { source, index } => ("search-play-live", packed(source.0, *index as u32)),
+        };
+        Some(id.into())
+    }
 }
 
 #[derive(Clone)]

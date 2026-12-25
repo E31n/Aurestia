@@ -264,6 +264,24 @@ impl super::SearchView {
         }
     }
 
+    /// Plays a result at once, also an album, an artist or a playlist, which [`Self::activate`] would open.
+    pub(super) fn play(&mut self, key: &ItemKey, cx: &mut Context<Self>) {
+        let Some(item) = find_item(self.rows.as_slice(), key) else {
+            return;
+        };
+        let what = match &item.kind {
+            ItemKind::Album(album) => PlayTarget::Album(album.id),
+            ItemKind::Artist(artist) => PlayTarget::Artist(artist.id),
+            ItemKind::Playlist(playlist) => PlayTarget::Playlist(playlist.id),
+            _ => return self.activate(key, cx),
+        };
+        self.ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
+            what,
+            start: Start::First,
+            shuffle: None,
+        }));
+    }
+
     fn choose_lyric(&mut self, hit: &LyricHit) {
         let after_play = self.ui.engine.slices().playback.borrow().play;
         let id = hit.track.id;

@@ -3,6 +3,7 @@
 mod cover;
 mod error;
 mod highlight;
+mod item;
 mod logic;
 mod menu;
 mod model;

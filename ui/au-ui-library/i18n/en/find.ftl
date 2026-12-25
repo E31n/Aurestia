@@ -30,6 +30,7 @@ lyrics-section = Lyrics
 library-no-matches = No matches in your library
 source-no-matches = No matches on { $source }
 like-song = Like { $title }
+play-item = Play { $title }
 
 error-offline = You are offline
 error-timeout = The search took too long
