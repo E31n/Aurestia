@@ -100,6 +100,7 @@ impl Ingest {
             db: self.db.clone(),
             source,
             began_at,
+            full,
             readings: self.readings.clone(),
             unseen,
             removed: BTreeSet::new(),
@@ -162,6 +163,8 @@ struct IngestSink {
     db: Db,
     source: SourceId,
     began_at: UnixMs,
+    /// Everything is read again, also what looks the same.
+    full: bool,
     readings: Option<Arc<dyn Readings>>,
     /// Items known before a full scan. Anything left when it ends is missing.
     unseen: Option<BTreeSet<String>>,
@@ -239,7 +242,14 @@ impl ScanSink for IngestSink {
     }
 
     fn known(&mut self) -> BoxFut<'_, Result<BTreeMap<String, Stamp>, CoreError>> {
-        Box::pin(async move { LibraryRepo::new(self.db.clone()).known(self.source).await })
+        Box::pin(async move {
+            let mut known = LibraryRepo::new(self.db.clone()).known(self.source).await?;
+            if self.full {
+                // Without its size and date no file can pass for unchanged, so its tags are read again.
+                known.values_mut().for_each(|stamp| *stamp = Stamp::default());
+            }
+            Ok(known)
+        })
     }
 
     fn unchanged(&mut self, items: Vec<String>) -> BoxFut<'_, Result<(), CoreError>> {
