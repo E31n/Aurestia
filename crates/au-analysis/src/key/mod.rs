@@ -183,15 +183,24 @@ fn classify(mut chroma: [f32; 12]) -> (MusicalKey, f32) {
         normalize(&mut profile);
         for root in 0..12 {
             let index = mode * 12 + root;
-            scores[index] = profile.iter().enumerate().map(|(i, v)| v * chroma[(root + i) % 12]).sum();
+            scores[index] = profile
+                .iter()
+                .enumerate()
+                .map(|(i, v)| v * chroma[(root + i) % 12])
+                .sum();
             if scores[index] > scores[best] {
                 best = index;
             }
         }
     }
-    let from_index = |i: usize| MusicalKey { pitch_class: (i % 12) as u8, minor: i >= 12 };
+    let from_index = |i: usize| MusicalKey {
+        pitch_class: (i % 12) as u8,
+        minor: i >= 12,
+    };
     let key = from_index(best);
-    let other = scores.iter().enumerate()
+    let other = scores
+        .iter()
+        .enumerate()
         .filter(|(i, _)| harmonic_distance(key, from_index(*i)) > 1)
         .map(|(_, &score)| score)
         .fold(-1.0, f32::max);

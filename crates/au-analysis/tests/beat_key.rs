@@ -129,7 +129,13 @@ fn real_music_like() {
         let pcm = groove(bpm, true);
         let grid = beats(&pcm, RATE);
         assert!((grid.bpm - bpm).abs() < 1.0, "{bpm}: {grid:?}");
-        assert_eq!(key(&pcm, RATE).0, MusicalKey { pitch_class: 9, minor: true });
+        assert_eq!(
+            key(&pcm, RATE).0,
+            MusicalKey {
+                pitch_class: 9,
+                minor: true
+            }
+        );
     }
 }
 
@@ -144,15 +150,36 @@ fn no_beat_low_confidence() {
 
 #[test]
 fn camelot_neighbours() {
-    let a = MusicalKey { pitch_class: 9, minor: true };
-    let e = MusicalKey { pitch_class: 4, minor: true };
-    let c = MusicalKey { pitch_class: 0, minor: false };
-    let b_flat = MusicalKey { pitch_class: 10, minor: true };
+    let a = MusicalKey {
+        pitch_class: 9,
+        minor: true,
+    };
+    let e = MusicalKey {
+        pitch_class: 4,
+        minor: true,
+    };
+    let c = MusicalKey {
+        pitch_class: 0,
+        minor: false,
+    };
+    let b_flat = MusicalKey {
+        pitch_class: 10,
+        minor: true,
+    };
     assert_eq!(harmonic_distance(a, a), 0);
     assert_eq!(harmonic_distance(a, e), 1);
     assert_eq!(harmonic_distance(a, c), 1);
     assert_eq!(harmonic_distance(a, b_flat), 5);
-    assert_eq!(harmonic_distance(a, MusicalKey { pitch_class: 6, minor: false }), 7);
+    assert_eq!(
+        harmonic_distance(
+            a,
+            MusicalKey {
+                pitch_class: 6,
+                minor: false
+            }
+        ),
+        7
+    );
 }
 
 #[test]

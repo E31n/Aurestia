@@ -83,7 +83,11 @@ impl Spectrum {
         for ((dest, sample), weight) in self.input.iter_mut().zip(&self.frame).zip(&self.window) {
             *dest = sample * weight;
         }
-        if self.fft.process_with_scratch(&mut self.input, &mut self.bins, &mut self.scratch).is_ok() {
+        if self
+            .fft
+            .process_with_scratch(&mut self.input, &mut self.bins, &mut self.scratch)
+            .is_ok()
+        {
             visit(&self.bins);
         }
         self.started = true;
