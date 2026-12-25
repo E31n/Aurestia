@@ -275,7 +275,7 @@
 {"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":8},"kind":"failed"}
 ],
 "LyricsSlice": [
-{"choices":[{"foundAs":null,"key":"key","lang":null,"origin":{"kind":"embedded"},"sync":"none"}],"doc":{"credits":[],"lang":null,"lines":[],"origin":{"kind":"embedded"},"sync":"none"},"layers":{"reading":true,"romanized":true,"translation":true},"offsetMs":-10,"state":"loading","track":9}
+{"choices":[{"foundAs":null,"key":"key","lang":null,"origin":{"kind":"embedded"},"sync":"none"}],"doc":{"credits":[],"lang":null,"lines":[],"origin":{"kind":"embedded"},"sync":"none"},"layers":{"reading":true,"romanized":true,"translation":true},"offsetMs":-10,"state":"loading","track":9,"translating":false}
 ],
 "ThemeSlice": [
 {"accent":"#E9B44C","backdrop":3,"contrast":2,"mode":"light","reduceMotion":true,"tokens":{"accent":"#E9B44C","accentInk":"#E9B44C","accentSoft":"#E9B44C","accentSoftInk":"#E9B44C","background":"#E9B44C","border":"#E9B44C","borderStrong":"#E9B44C","danger":"#E9B44C","focus":"#E9B44C","hover":"#E9B44C","ink":"#E9B44C","inkMuted":"#E9B44C","inkSubtle":"#E9B44C","lyricActive":"#E9B44C","lyricIdle":"#E9B44C","overlay":"#E9B44C","positive":"#E9B44C","press":"#E9B44C","scrim":"#E9B44C","selection":"#E9B44C","sheet":"#E9B44C","sheetEdge":"#E9B44C","sheetStrong":"#E9B44C","surface":"#E9B44C","surfaceRaised":"#E9B44C","veil":"#E9B44C","viz1":"#E9B44C","viz2":"#E9B44C","viz3":"#E9B44C","warning":"#E9B44C"}}

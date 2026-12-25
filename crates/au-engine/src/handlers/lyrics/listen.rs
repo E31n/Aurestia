@@ -130,6 +130,7 @@ impl Follow {
         self.prepared.retain(|(play, _)| *play == slice.play);
         let seq = self.shared.next_seq();
         cx.slices.lyrics.set(LyricsSlice {
+            translating: false,
             track: Some(track.id),
             state: LyricsState::Loading,
             doc: None,
@@ -201,6 +202,7 @@ impl Follow {
             return;
         }
         cx.slices.lyrics.set(LyricsSlice {
+            translating: false,
             track: Some(track),
             state: result.state,
             doc: result.chosen.map(Arc::new),
@@ -297,6 +299,7 @@ impl Follow {
 
     fn publish_idle(&self, cx: &EngineCx) {
         cx.slices.lyrics.set(LyricsSlice {
+            translating: false,
             track: None,
             state: LyricsState::None,
             doc: None,
