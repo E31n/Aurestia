@@ -180,6 +180,30 @@ impl TileBody {
         at(bounds, stage).child(body.clone().cached(StyleRefinement::default().size_full()))
     }
 
+    pub(crate) fn emblem_center(&self) -> Point<Pixels> {
+        let (content, sign) = self.content();
+        scene::emblem_center(
+            self.spec.bounds,
+            content.origin.x - self.spec.bounds.origin.x,
+            sign > 0.,
+        )
+    }
+
+    pub(crate) fn frost(&self, frost: &scene::Frost) -> Option<gpui_kit::AnyElement> {
+        if !self.look.frosted {
+            return None;
+        }
+        let round = self.look.corner == au_contracts::home::Corner::Round;
+        scene::blurred_scene(
+            frost,
+            px(if round {
+                self.look.corner_size * self.spec.unit
+            } else {
+                0.
+            }),
+        )
+    }
+
     fn content(&self) -> (Bounds<Pixels>, f32) {
         let bounds = self.spec.bounds;
         let (w, h) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());

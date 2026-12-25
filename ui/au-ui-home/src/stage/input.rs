@@ -144,7 +144,10 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
             MouseButton::Left,
             cx.listener(|stage, _, _, _| stage.input.cancel_hold()),
         )
-        .on_mouse_move(cx.listener(|stage, e: &MouseMoveEvent, _, _| {
+        .on_mouse_move(cx.listener(|stage, e: &MouseMoveEvent, _, cx| {
+            if stage.scene.pointer(e.position, &stage.ui) {
+                cx.notify();
+            }
             if let Some((_, at)) = &stage.input.down {
                 let d = e.position - *at;
                 if d.x.abs() > px(6.) || d.y.abs() > px(6.) {
