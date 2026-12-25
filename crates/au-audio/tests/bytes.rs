@@ -50,6 +50,7 @@ enum Link {
     Sequential,
     Expire,
     Replace,
+    Resize,
 }
 
 struct Paced {
@@ -74,24 +75,35 @@ impl Transport for Paced {
             if again && self.link == Link::Replace {
                 headers.insert("etag", "\"second\"");
             }
+            if again && self.link == Link::Resize {
+                let (range, _) = headers.get("content-range").expect("range").split_once('/').expect("extent");
+                headers.insert("content-range", format!("{range}/5000000"));
+            }
             let status = body.status();
             let url = body.url().clone();
             let socket = self.socket.clone();
             let rt = self.rt.clone();
             let stall = self.link == Link::Stall;
-            let chunks = stream::unfold((body, 0, false), move |(mut body, sent, paused)| {
+            let state = (body, Vec::<u8>::new().into_iter(), 0, false);
+            let chunks = stream::unfold(state, move |(mut body, mut pending, sent, paused)| {
                 let socket = socket.clone();
                 let rt = rt.clone();
                 async move {
-                    let chunk = socket.wait(body.next()).await?;
-                    let n = chunk.as_ref().map_or(0, Vec::len);
+                    if pending.as_slice().is_empty() {
+                        match socket.wait(body.next()).await? {
+                            Ok(bytes) => pending = bytes.into_iter(),
+                            Err(error) => return Some((Err(error), (body, pending, sent, paused))),
+                        }
+                    }
+                    let chunk: Vec<_> = pending.by_ref().take(16_000).collect();
+                    let n = chunk.len();
                     // Two megabits per second. Pause once, after at least a second of PCM.
                     rt.sleep_ms(n.div_ceil(250) as u64).await;
                     let pause = stall && !paused && sent >= 96_000;
                     if pause {
                         rt.sleep_ms(8_000).await;
                     }
-                    Some((chunk, (body, sent + n, paused || pause)))
+                    Some((Ok(chunk), (body, pending, sent + n, paused || pause)))
                 }
             });
             Ok(BodyStream::from_stream(status, url, headers, chunks))
@@ -107,6 +119,7 @@ struct Player {
     socket: Socket,
     server: FixtureServer,
     spill: tempfile::TempDir,
+    item: PlayItem,
 }
 
 fn sample(i: usize) -> f32 {
@@ -168,8 +181,8 @@ impl Player {
             album: None,
             mix: None,
         };
-        audio.load(item, 0, true);
-        Self { audio, rt, device, ears, socket, server, spill }
+        audio.load(item.clone(), 0, true);
+        Self { audio, rt, device, ears, socket, server, spill, item }
     }
 
     async fn after(&self, ms: u64) -> Vec<AudioEvent> {
@@ -266,7 +279,9 @@ async fn seek_back_is_local() {
     p.audio.seek(TOKEN, 120, 2);
     p.after(70).await;
     assert_eq!(p.server.requests().len(), count);
-    for (i, &s) in p.device.recorded()[before..].iter().enumerate().skip(240) {
+    let pcm = p.device.recorded();
+    assert!(pcm.len() >= before + 48 * 50);
+    for (i, &s) in pcm[before..].iter().enumerate().skip(240) {
         assert!((s - sample(120 * 48 + i)).abs() < 1e-3);
     }
 }
@@ -348,4 +363,50 @@ async fn a_new_etag_cannot_fill_an_old_gap() {
     let events = p.after(200).await;
     assert!(events.iter().any(|e| matches!(e, AudioEvent::Failed { error, .. }
         if error.code == ErrorCode::Conflict)), "{events:?}");
+}
+
+#[tokio::test]
+async fn a_changed_length_is_not_a_continuation() {
+    let p = Player::playing(Link::Resize).await;
+    p.audio.seek(TOKEN, 45_000, 1);
+    let events = p.after(200).await;
+    assert!(events.iter().any(|e| matches!(e, AudioEvent::Failed { error, .. }
+        if error.code == ErrorCode::Conflict)), "{events:?}");
+}
+
+#[tokio::test]
+async fn long_pause_releases_the_body_and_play_reopens_it() {
+    let p = Player::playing(Link::Normal).await;
+    p.audio.pause();
+    p.after(65_000).await;
+    let path = fs::read_dir(p.spill.path()).expect("spill").next().expect("partial").expect("entry").path();
+    let size = fs::metadata(path).expect("partial size").len();
+    assert!((30 * 96_000..34 * 96_000).contains(&size));
+    assert_eq!(p.server.requests().len(), 1);
+    p.audio.play();
+    let events = p.after(2_000).await;
+    assert!(events.contains(&AudioEvent::Started { token: TOKEN }));
+    let requests = p.server.requests();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[1].header("Range").expect("resume"), format!("bytes={size}-"));
+    p.audio.stop();
+    p.after(0).await;
+    assert_eq!(fs::read_dir(p.spill.path()).expect("spill").count(), 0);
+}
+
+#[tokio::test]
+async fn gapless_through_streamed_sources() {
+    let p = Player::new(wave(3), Codec::Wav, Link::Normal).await;
+    let mut next = p.item.clone();
+    next.token = PlayToken(2);
+    next.track = TrackId(2);
+    p.audio.preload_next(Some(next));
+    let events = p.after(6_700).await;
+    assert!(events.contains(&AudioEvent::Advanced { from: TOKEN, to: PlayToken(2), heard_ms: 3_000 }));
+    assert!(events.contains(&AudioEvent::Ended { token: PlayToken(2), heard_ms: 3_000 }));
+    let pcm = p.device.recorded();
+    for (i, &s) in pcm[..288_000].iter().enumerate() {
+        assert!((s - sample(i % 144_000)).abs() < 1e-3, "sample {i}");
+    }
+    assert_eq!(p.device.underruns(), 0);
 }
