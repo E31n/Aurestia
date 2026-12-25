@@ -7,7 +7,7 @@
         "children": [
           {
             "kind": "column",
-            "gap": 0.8,
+            "gap": 0.25,
             "align": "stretch",
             "justify": "center",
             "children": [
@@ -67,10 +67,9 @@
                     "color": "ink",
                     "align": "center",
                     "lines": 1,
-                    "scale": 0.72
+                    "scale": 0.8
                   }
-                ],
-                "pad": 1.0
+                ]
               }
             ],
             "enter": "fade"

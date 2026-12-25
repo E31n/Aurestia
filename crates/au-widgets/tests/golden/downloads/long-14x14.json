@@ -4,7 +4,7 @@
     "children": [
       {
         "kind": "column",
-        "gap": 0.8,
+        "gap": 0.35,
         "align": "stretch",
         "justify": "center",
         "children": [
@@ -19,14 +19,14 @@
                 "children": [
                   {
                     "kind": "emblem",
-                    "size": 7.2
+                    "size": 6.6
                   }
                 ],
-                "w": 7.2,
-                "h": 7.2
+                "w": 6.6,
+                "h": 6.6
               }
             ],
-            "h": 7.2
+            "h": 6.6
           },
           {
             "kind": "text",
@@ -63,7 +63,7 @@
             "h": 0.3
           }
         ],
-        "pad": 1.0
+        "pad": 0.8
       }
     ],
     "press": "{\"args\":{\"page\":\"downloads\"},\"name\":\"app.open\"}",

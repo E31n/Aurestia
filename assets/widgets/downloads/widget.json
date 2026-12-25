@@ -79,22 +79,22 @@
       "kind": "column",
       "align": "stretch",
       "justify": "center",
-      "gap": 0.8,
-      "pad": 1,
+      "gap": 0.35,
+      "pad": 0.8,
       "children": [
        {
         "kind": "row",
         "justify": "center",
-        "h": 7.2,
+        "h": 6.6,
         "children": [
          {
           "kind": "stack",
-          "w": 7.2,
-          "h": 7.2,
+          "w": 6.6,
+          "h": 6.6,
           "children": [
            {
             "kind": "emblem",
-            "size": 7.2
+            "size": 6.6
            }
           ]
          }
