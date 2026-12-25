@@ -155,10 +155,10 @@ impl Plot<'_> {
 
         // Mirror left to right so both sides meet cleanly with no seam.
         let mut raw = [0.0_f32; 96];
-        for i in 0..n {
+        for (i, raw) in raw.iter_mut().enumerate().take(n) {
             let mirrored = if i < half { i } else { n - 1 - i };
             let level = self.level(self.frame.bars(), mirrored, half);
-            raw[i] = level.powf(0.7);
+            *raw = level.powf(0.7);
         }
         let mut smooth = [0.0_f32; 96];
         smooth_closed(&raw, n, &mut smooth);

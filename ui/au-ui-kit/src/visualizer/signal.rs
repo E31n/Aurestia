@@ -167,10 +167,7 @@ impl DisplayFrame {
                 *bar = next;
             }
 
-            if reduced {
-                self.peaks[i] = *bar;
-                self.peak_vel[i] = 0.0;
-            } else if *bar >= self.peaks[i] {
+            if reduced || *bar >= self.peaks[i] {
                 self.peaks[i] = *bar;
                 self.peak_vel[i] = 0.0;
             } else {
