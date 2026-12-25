@@ -76,7 +76,11 @@ impl Transport for Paced {
                 headers.insert("etag", "\"second\"");
             }
             if again && self.link == Link::Resize {
-                let (range, _) = headers.get("content-range").expect("range").split_once('/').expect("extent");
+                let (range, _) = headers
+                    .get("content-range")
+                    .expect("range")
+                    .split_once('/')
+                    .expect("extent");
                 headers.insert("content-range", format!("{range}/5000000"));
             }
             let status = body.status();
@@ -155,7 +159,10 @@ impl Player {
         let audio = RustAudio::new(rt.clone(), Box::new(device.clone()), Arc::new(streams));
         let ears = FakeEars::new();
         audio.start(ears.clone());
-        audio.set_dsp(DspSettings { volume: 1.0, ..Default::default() });
+        audio.set_dsp(DspSettings {
+            volume: 1.0,
+            ..Default::default()
+        });
         let format = AudioFormat {
             codec,
             sample_rate_hz: Some(48_000),
@@ -168,7 +175,10 @@ impl Player {
             track: TrackId(1),
             source: StreamSource::Http {
                 url: Private::new(format!("{}/track?private=hidden", server.url())),
-                headers: vec![Header { name: "X-Test".into(), value: Private::new("secret") }],
+                headers: vec![Header {
+                    name: "X-Test".into(),
+                    value: Private::new("secret"),
+                }],
                 supports_range: link != Link::Sequential,
                 content_length: None,
                 expires_at: (link == Link::Expire).then_some(START + 500),
@@ -182,7 +192,16 @@ impl Player {
             mix: None,
         };
         audio.load(item.clone(), 0, true);
-        Self { audio, rt, device, ears, socket, server, spill, item }
+        Self {
+            audio,
+            rt,
+            device,
+            ears,
+            socket,
+            server,
+            spill,
+            item,
+        }
     }
 
     async fn after(&self, ms: u64) -> Vec<AudioEvent> {
@@ -221,9 +240,13 @@ fn long_flac() -> Vec<u8> {
     file.extend([0; 6]);
     file.extend(((48_000_u64 << 44) | (15 << 36) | (BLOCKS * 4096)).to_be_bytes());
     file.extend([0; 16]);
-    let pcm: Vec<_> = (0..4096).flat_map(|i| ((sample(i) * 32767.0) as i16).to_be_bytes()).collect();
+    let pcm: Vec<_> = (0..4096)
+        .flat_map(|i| ((sample(i) * 32767.0) as i16).to_be_bytes())
+        .collect();
     let table: [u16; 256] = std::array::from_fn(|i| {
-        (0..8).fold((i as u16) << 8, |c, _| (c << 1) ^ if c & 0x8000 == 0 { 0 } else { 0x8005 })
+        (0..8).fold((i as u16) << 8, |c, _| {
+            (c << 1) ^ if c & 0x8000 == 0 { 0 } else { 0x8005 }
+        })
     });
     for i in 0..BLOCKS {
         let start = file.len();
@@ -235,9 +258,9 @@ fn long_flac() -> Vec<u8> {
         });
         file.extend([header, 2]);
         file.extend_from_slice(&pcm);
-        let crc = file[start..].iter().fold(0_u16, |c, &b| {
-            (c << 8) ^ table[usize::from((c >> 8) as u8 ^ b)]
-        });
+        let crc = file[start..]
+            .iter()
+            .fold(0_u16, |c, &b| (c << 8) ^ table[usize::from((c >> 8) as u8 ^ b)]);
         file.extend(crc.to_be_bytes());
     }
     assert!(file.len() >= 40_000_000);
@@ -250,7 +273,11 @@ async fn starts_before_the_download_ends() {
     let events = p.after(700).await;
     assert!(events.contains(&AudioEvent::Started { token: TOKEN }), "{events:?}");
     assert!(p.device.recorded().iter().any(|&s| s > 0.1));
-    assert!(!events.iter().any(|e| matches!(e, AudioEvent::Stored { .. } | AudioEvent::Failed { .. })));
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, AudioEvent::Stored { .. } | AudioEvent::Failed { .. }))
+    );
     assert_eq!(p.server.requests()[0].header("X-Test"), Some("secret"));
 }
 
@@ -264,7 +291,14 @@ async fn seek_to_90_percent() {
     assert_eq!(requests.len(), 2);
     assert_eq!(requests[1].header("If-Range"), Some(TAG));
     assert!(requests[1].header("Range").expect("range").starts_with("bytes=43"));
-    assert!(events.iter().any(|e| matches!(e, AudioEvent::Position { seq: 1, ms: 45000.., .. })));
+    assert!(events.iter().any(|e| matches!(
+        e,
+        AudioEvent::Position {
+            seq: 1,
+            ms: 45000..,
+            ..
+        }
+    )));
     assert!(p.device.recorded()[before + 240..].iter().any(|&s| s > 0.1));
 }
 
@@ -301,13 +335,22 @@ async fn stall_then_resume() {
     let p = Player::new(wave(4), Codec::Wav, Link::Stall).await;
     p.after(700).await;
     let stalled = p.after(7_500).await;
-    assert!(stalled.contains(&AudioEvent::Waiting { token: TOKEN, on: true }), "{stalled:?}");
+    assert!(
+        stalled.contains(&AudioEvent::Waiting { token: TOKEN, on: true }),
+        "{stalled:?}"
+    );
     let before = p.device.recorded();
     assert!(before[24_000..].iter().any(|&s| s > 0.1));
     assert!(before.ends_with(&[0.0; 480]));
     let later = p.after(5_000).await;
-    assert!(later.contains(&AudioEvent::Waiting { token: TOKEN, on: false }));
-    assert!(later.contains(&AudioEvent::Ended { token: TOKEN, heard_ms: 4_000 }));
+    assert!(later.contains(&AudioEvent::Waiting {
+        token: TOKEN,
+        on: false
+    }));
+    assert!(later.contains(&AudioEvent::Ended {
+        token: TOKEN,
+        heard_ms: 4_000
+    }));
     let pcm: Vec<_> = p.device.recorded().into_iter().filter(|&s| s != 0.0).collect();
     assert_eq!(pcm.len(), 4 * 48_000);
     for (i, &s) in pcm.iter().enumerate() {
@@ -322,8 +365,15 @@ async fn server_without_ranges() {
     let waiting = p.after(400).await;
     assert!(waiting.contains(&AudioEvent::Waiting { token: TOKEN, on: true }));
     let later = p.after(2_500).await;
-    assert!(later.contains(&AudioEvent::Waiting { token: TOKEN, on: false }));
-    assert!(later.iter().any(|e| matches!(e, AudioEvent::Position { seq: 1, ms: 5100.., .. })));
+    assert!(later.contains(&AudioEvent::Waiting {
+        token: TOKEN,
+        on: false
+    }));
+    assert!(
+        later
+            .iter()
+            .any(|e| matches!(e, AudioEvent::Position { seq: 1, ms: 5100.., .. }))
+    );
     assert_eq!(p.server.requests().len(), 1);
     assert!(p.server.requests()[0].header("Range").is_none());
 }
@@ -333,10 +383,13 @@ async fn finished_file_is_offered() {
     let file = wave(3);
     let p = Player::new(file.clone(), Codec::Wav, Link::Normal).await;
     let events = p.after(2_000).await;
-    let paths: Vec<_> = events.iter().filter_map(|e| match e {
-        AudioEvent::Stored { path, .. } => Some(path),
-        _ => None,
-    }).collect();
+    let paths: Vec<_> = events
+        .iter()
+        .filter_map(|e| match e {
+            AudioEvent::Stored { path, .. } => Some(path),
+            _ => None,
+        })
+        .collect();
     assert_eq!(paths.len(), 1, "{events:?}");
     assert_eq!(fs::read(paths[0]).expect("stored"), file);
     p.audio.stop();
@@ -349,10 +402,19 @@ async fn expired_address_fails_clearly() {
     let p = Player::playing(Link::Expire).await;
     p.audio.seek(TOKEN, 45_000, 1);
     let events = p.after(150).await;
-    assert!(events.iter().any(|e| matches!(e, AudioEvent::Position { seq: 1, ms: 45_000, .. })));
-    assert!(events.iter().any(|e| matches!(e, AudioEvent::Failed { token: TOKEN, error }
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, AudioEvent::Position { seq: 1, ms: 45_000, .. }))
+    );
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, AudioEvent::Failed { token: TOKEN, error }
         if error.code == ErrorCode::PermissionDenied && !error.message.contains("hidden")
-            && !error.message.contains("127.0.0.1"))), "{events:?}");
+            && !error.message.contains("127.0.0.1"))),
+        "{events:?}"
+    );
     assert_eq!(p.server.requests().len(), 2);
 }
 
@@ -361,8 +423,11 @@ async fn a_new_etag_cannot_fill_an_old_gap() {
     let p = Player::playing(Link::Replace).await;
     p.audio.seek(TOKEN, 45_000, 1);
     let events = p.after(200).await;
-    assert!(events.iter().any(|e| matches!(e, AudioEvent::Failed { error, .. }
-        if error.code == ErrorCode::Conflict)), "{events:?}");
+    assert!(
+        events.iter().any(|e| matches!(e, AudioEvent::Failed { error, .. }
+        if error.code == ErrorCode::Conflict)),
+        "{events:?}"
+    );
 }
 
 #[tokio::test]
@@ -370,8 +435,11 @@ async fn a_changed_length_is_not_a_continuation() {
     let p = Player::playing(Link::Resize).await;
     p.audio.seek(TOKEN, 45_000, 1);
     let events = p.after(200).await;
-    assert!(events.iter().any(|e| matches!(e, AudioEvent::Failed { error, .. }
-        if error.code == ErrorCode::Conflict)), "{events:?}");
+    assert!(
+        events.iter().any(|e| matches!(e, AudioEvent::Failed { error, .. }
+        if error.code == ErrorCode::Conflict)),
+        "{events:?}"
+    );
 }
 
 #[tokio::test]
@@ -379,7 +447,12 @@ async fn long_pause_releases_the_body_and_play_reopens_it() {
     let p = Player::playing(Link::Normal).await;
     p.audio.pause();
     p.after(65_000).await;
-    let path = fs::read_dir(p.spill.path()).expect("spill").next().expect("partial").expect("entry").path();
+    let path = fs::read_dir(p.spill.path())
+        .expect("spill")
+        .next()
+        .expect("partial")
+        .expect("entry")
+        .path();
     let size = fs::metadata(path).expect("partial size").len();
     assert!((30 * 96_000..34 * 96_000).contains(&size));
     assert_eq!(p.server.requests().len(), 1);
@@ -402,8 +475,15 @@ async fn gapless_through_streamed_sources() {
     next.track = TrackId(2);
     p.audio.preload_next(Some(next));
     let events = p.after(6_700).await;
-    assert!(events.contains(&AudioEvent::Advanced { from: TOKEN, to: PlayToken(2), heard_ms: 3_000 }));
-    assert!(events.contains(&AudioEvent::Ended { token: PlayToken(2), heard_ms: 3_000 }));
+    assert!(events.contains(&AudioEvent::Advanced {
+        from: TOKEN,
+        to: PlayToken(2),
+        heard_ms: 3_000
+    }));
+    assert!(events.contains(&AudioEvent::Ended {
+        token: PlayToken(2),
+        heard_ms: 3_000
+    }));
     let pcm = p.device.recorded();
     for (i, &s) in pcm[..288_000].iter().enumerate() {
         assert!((s - sample(i % 144_000)).abs() < 1e-3, "sample {i}");

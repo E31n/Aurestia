@@ -29,7 +29,12 @@ pub struct Streams {
 impl Streams {
     pub fn new(net: Arc<Net>, spill: PathBuf, rt: Arc<dyn Runtime>) -> Self {
         // StreamSource carries no database id. Never borrow a real provider's certificate exceptions.
-        Self { net, spill, rt, source: SourceId(0) }
+        Self {
+            net,
+            spill,
+            rt,
+            source: SourceId(0),
+        }
     }
 
     /// Use a provider's own certificate rules when its id is known to the caller.
@@ -41,10 +46,26 @@ impl Streams {
 
 impl ByteOpener for Streams {
     fn open(&self, source: StreamSource) -> BoxFut<'static, Result<Opened, CoreError>> {
-        let StreamSource::Http { url, headers, supports_range, content_length, expires_at, format } = source else {
+        let StreamSource::Http {
+            url,
+            headers,
+            supports_range,
+            content_length,
+            expires_at,
+            format,
+        } = source
+        else {
             return Files.open(source);
         };
-        let remote = Remote::new(self.net.clone(), url, headers, supports_range, content_length, expires_at, self.source);
+        let remote = Remote::new(
+            self.net.clone(),
+            url,
+            headers,
+            supports_range,
+            content_length,
+            expires_at,
+            self.source,
+        );
         let rt = self.rt.clone();
         let spill = self.spill.clone();
         Box::pin(async move {
@@ -71,7 +92,10 @@ impl ByteOpener for Streams {
                 arrived: arrived.clone(),
                 failed,
             };
-            Ok(Opened { bytes: Box::new(bytes), arrived: Some(arrived) })
+            Ok(Opened {
+                bytes: Box::new(bytes),
+                arrived: Some(arrived),
+            })
         })
     }
 }
@@ -91,13 +115,17 @@ type Cancel = tokio::sync::oneshot::Sender<()>;
 #[cfg(target_family = "wasm")]
 fn start(rt: &dyn Runtime, task: BoxFut<'static, ()>) -> Cancel {
     let (cancel, stop) = tokio::sync::oneshot::channel();
-    rt.spawn("au-audio-stream", Box::pin(async move {
-        tokio::select! {
-            biased;
-            _ = stop => {}
-            () = task => {}
-        }
-    })).detach();
+    rt.spawn(
+        "au-audio-stream",
+        Box::pin(async move {
+            tokio::select! {
+                biased;
+                _ = stop => {}
+                () = task => {}
+            }
+        }),
+    )
+    .detach();
     cancel
 }
 
@@ -117,7 +145,9 @@ impl ByteSource for StreamBytes {
         // source with a length. Do not force a sequential download just for these tags.
         // Absolute seeks and Arrived::len remain available from the start.
         let progress = self.arrived.borrow();
-        progress.len.filter(|&len| progress.available_to(len.saturating_sub(160)) == len)
+        progress
+            .len
+            .filter(|&len| progress.available_to(len.saturating_sub(160)) == len)
     }
 
     fn is_live(&self) -> bool {
@@ -131,7 +161,12 @@ impl Seek for StreamBytes {
         let at = match to {
             SeekFrom::Start(at) => Some(at),
             SeekFrom::Current(by) => self.at.checked_add_signed(by),
-            SeekFrom::End(by) => self.arrived.borrow().len.ok_or(io::ErrorKind::Unsupported)?.checked_add_signed(by),
+            SeekFrom::End(by) => self
+                .arrived
+                .borrow()
+                .len
+                .ok_or(io::ErrorKind::Unsupported)?
+                .checked_add_signed(by),
         };
         // Decoder probes rewind after WouldBlock. Only a read expresses actual demand.
         self.at = at.ok_or(io::ErrorKind::InvalidInput)?;
@@ -155,13 +190,19 @@ impl Read for StreamBytes {
             progress.available_to(self.at) - self.at
         };
         if available == 0 {
-            self.want.send_replace(Want { at: self.at, missing: true });
+            self.want.send_replace(Want {
+                at: self.at,
+                missing: true,
+            });
             return Err(io::ErrorKind::WouldBlock.into());
         }
         let n = available.min(out.len() as u64) as usize;
         let read = self.reader.read(self.at, &mut out[..n])?;
         self.at += read as u64;
-        self.want.send_replace(Want { at: self.at, missing: false });
+        self.want.send_replace(Want {
+            at: self.at,
+            missing: false,
+        });
         Ok(read)
     }
 }

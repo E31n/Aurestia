@@ -45,7 +45,11 @@ fn read_ahead(format: AudioFormat) -> u64 {
     };
     let bytes = (bits * 30 / 8).max(INDEX);
     // Leave room for the decoder's history and for index probes.
-    if cfg!(target_family = "wasm") { bytes.min(8 * 1024 * 1024) } else { bytes }
+    if cfg!(target_family = "wasm") {
+        bytes.min(8 * 1024 * 1024)
+    } else {
+        bytes
+    }
 }
 
 impl Download {
@@ -177,7 +181,12 @@ impl Download {
                     if cursor >= end {
                         break;
                     }
-                    let stop = self.parts.parts.iter().find(|p| p.start > cursor).map_or(end, |p| p.start.min(end));
+                    let stop = self
+                        .parts
+                        .parts
+                        .iter()
+                        .find(|p| p.start > cursor)
+                        .map_or(end, |p| p.start.min(end));
                     let new = &bytes[(cursor - at) as usize..(stop - at) as usize];
                     self.writer.write(cursor, new, want.at, &mut self.parts)?;
                     retries = 0;
@@ -195,7 +204,10 @@ impl Download {
                 if head < self.initial && !self.parts.complete() {
                     continue;
                 }
-                if self.tail > 0 && self.remote.ranges && let Some(len) = self.parts.len {
+                if self.tail > 0
+                    && self.remote.ranges
+                    && let Some(len) = self.parts.len
+                {
                     let start = len.saturating_sub(self.tail);
                     if start > head {
                         self.index(start, len).await?;

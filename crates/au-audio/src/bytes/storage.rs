@@ -79,7 +79,16 @@ mod platform {
         // SAFETY: the synchronous handle stays open throughout the call, there are no data
         // buffers and the writable byte count lives until DeviceIoControl returns.
         let _ = unsafe {
-            DeviceIoControl(HANDLE(file.as_raw_handle()), FSCTL_SET_SPARSE, None, 0, None, 0, Some(&mut returned), None)
+            DeviceIoControl(
+                HANDLE(file.as_raw_handle()),
+                FSCTL_SET_SPARSE,
+                None,
+                0,
+                None,
+                0,
+                Some(&mut returned),
+                None,
+            )
         };
     }
 
@@ -106,10 +115,18 @@ mod platform {
                 #[cfg(windows)]
                 sparse(&file);
                 let reader = File::open(&cleanup.0).map_err(storage_error)?;
-                let path = cleanup.0.to_str().ok_or_else(|| {
-                    CoreError::new(ErrorCode::InvalidInput, "the audio buffer path is not Unicode")
-                })?.to_owned();
-                return Ok((Reader { file: reader, _cleanup: cleanup }, Self { file, path }));
+                let path = cleanup
+                    .0
+                    .to_str()
+                    .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "the audio buffer path is not Unicode"))?
+                    .to_owned();
+                return Ok((
+                    Reader {
+                        file: reader,
+                        _cleanup: cleanup,
+                    },
+                    Self { file, path },
+                ));
             }
         }
 
@@ -127,7 +144,8 @@ mod platform {
 
     impl Reader {
         pub fn read(&mut self, at: u64, out: &mut [u8]) -> io::Result<usize> {
-            self.file.seek(SeekFrom::Start(at))
+            self.file
+                .seek(SeekFrom::Start(at))
                 .and_then(|_| self.file.read_exact(out))
                 .map_err(|e| io::Error::other(storage_error(e)))?;
             Ok(out.len())
@@ -166,26 +184,38 @@ mod platform {
             Ok((pages.clone(), pages))
         }
 
-        pub fn write(&mut self, mut at: u64, mut bytes: &[u8], playing: u64, parts: &mut Arrived) -> Result<(), CoreError> {
+        pub fn write(
+            &mut self,
+            mut at: u64,
+            mut bytes: &[u8],
+            playing: u64,
+            parts: &mut Arrived,
+        ) -> Result<(), CoreError> {
             let mut pages = self.0.lock().unwrap_or_else(PoisonError::into_inner);
             while !bytes.is_empty() {
                 let start = at / PAGE * PAGE;
                 let offset = (at - start) as usize;
                 let n = bytes.len().min(PAGE as usize - offset);
                 if !pages.iter().any(|p| p.start == start) {
-                        if pages.len() == LIMIT {
-                            // Spare the working set on backwards seeks and during index reads.
-                            let victim = pages.iter().position(|p| p.start.abs_diff(playing) > 4 * 1024 * 1024)
-                                .unwrap_or(0);
-                            if let Some(old) = pages.remove(victim) {
-                                evict(parts, old.start);
-                            }
+                    if pages.len() == LIMIT {
+                        // Spare the working set on backwards seeks and during index reads.
+                        let victim = pages
+                            .iter()
+                            .position(|p| p.start.abs_diff(playing) > 4 * 1024 * 1024)
+                            .unwrap_or(0);
+                        if let Some(old) = pages.remove(victim) {
+                            evict(parts, old.start);
                         }
-                        pages.push_back(Page { start, bytes: vec![0; PAGE as usize].into_boxed_slice() });
+                    }
+                    pages.push_back(Page {
+                        start,
+                        bytes: vec![0; PAGE as usize].into_boxed_slice(),
+                    });
                 }
-                let page = pages.iter_mut().find(|p| p.start == start).ok_or_else(|| {
-                    CoreError::new(ErrorCode::Internal, "lost an audio buffer page")
-                })?;
+                let page = pages
+                    .iter_mut()
+                    .find(|p| p.start == start)
+                    .ok_or_else(|| CoreError::new(ErrorCode::Internal, "lost an audio buffer page"))?;
                 page.bytes[offset..offset + n].copy_from_slice(&bytes[..n]);
                 parts.insert(at..at + n as u64);
                 at += n as u64;
@@ -199,7 +229,10 @@ mod platform {
         pub fn read(&mut self, at: u64, out: &mut [u8]) -> io::Result<usize> {
             let pages = self.0.lock().unwrap_or_else(PoisonError::into_inner);
             let start = at / PAGE * PAGE;
-            let page = pages.iter().find(|p| p.start == start).ok_or(io::ErrorKind::WouldBlock)?;
+            let page = pages
+                .iter()
+                .find(|p| p.start == start)
+                .ok_or(io::ErrorKind::WouldBlock)?;
             let offset = (at - start) as usize;
             let n = out.len().min(PAGE as usize - offset);
             out[..n].copy_from_slice(&page.bytes[offset..offset + n]);

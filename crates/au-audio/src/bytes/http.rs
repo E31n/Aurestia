@@ -27,7 +27,10 @@ struct Identity {
 
 impl Identity {
     fn validator(&self) -> Option<&str> {
-        self.etag.as_deref().filter(|s| !s.starts_with("W/")).or(self.modified.as_deref())
+        self.etag
+            .as_deref()
+            .filter(|s| !s.starts_with("W/"))
+            .or(self.modified.as_deref())
     }
 }
 
@@ -47,9 +50,10 @@ impl Remote {
         expires: Option<UnixMs>,
         source: SourceId,
     ) -> Result<Self, CoreError> {
-        let url = url.expose().parse().map_err(|_| {
-            CoreError::new(ErrorCode::InvalidInput, "invalid audio stream address")
-        })?;
+        let url = url
+            .expose()
+            .parse()
+            .map_err(|_| CoreError::new(ErrorCode::InvalidInput, "invalid audio stream address"))?;
         let mut request = Request::get(url, Service::Source(source));
         for header in headers {
             request.headers.append(header.name, header.value.expose());
@@ -58,7 +62,14 @@ impl Remote {
         request.headers.remove("if-range");
         #[cfg(not(target_family = "wasm"))]
         request.headers.insert("accept-encoding", "identity");
-        Ok(Self { net, request, expires, ranges, len, identity: None })
+        Ok(Self {
+            net,
+            request,
+            expires,
+            ranges,
+            len,
+            identity: None,
+        })
     }
 
     pub fn expired(&self, rt: &dyn Runtime) -> bool {
@@ -94,7 +105,10 @@ impl Remote {
         if headers.get_all("etag").count() > 1 || headers.get_all("content-range").count() > 1 {
             return Err(invalid());
         }
-        if headers.get("content-encoding").is_some_and(|s| !s.eq_ignore_ascii_case("identity")) {
+        if headers
+            .get("content-encoding")
+            .is_some_and(|s| !s.eq_ignore_ascii_case("identity"))
+        {
             return Err(invalid());
         }
 
@@ -135,9 +149,12 @@ impl Remote {
 
 impl Connection {
     pub async fn next(&mut self) -> Result<Option<Vec<u8>>, CoreError> {
-        let chunk = self.body.next().await.transpose().map_err(|error| {
-            CoreError::new(error.code, "the audio stream was interrupted")
-        })?;
+        let chunk = self
+            .body
+            .next()
+            .await
+            .transpose()
+            .map_err(|error| CoreError::new(error.code, "the audio stream was interrupted"))?;
         if let Some(bytes) = &chunk {
             let next = self.at.checked_add(bytes.len() as u64).ok_or_else(invalid)?;
             if self.end.is_some_and(|end| next > end) {
@@ -156,18 +173,30 @@ fn partial(body: &BodyStream, at: u64) -> Result<(u64, Option<u64>), CoreError> 
     // is always a single open-ended range, so a 206 still gives us its extent.
     #[cfg(target_family = "wasm")]
     if !body.headers().contains("content-range") {
-        let end = body.content_length().filter(|&n| n > 0).and_then(|n| at.checked_add(n)).ok_or_else(invalid)?;
+        let end = body
+            .content_length()
+            .filter(|&n| n > 0)
+            .and_then(|n| at.checked_add(n))
+            .ok_or_else(invalid)?;
         return Ok((end, Some(end)));
     }
     let value = body.headers().get("content-range").ok_or_else(invalid)?;
     let (unit, extent) = value.split_once(' ').ok_or_else(invalid)?;
     let (range, total) = extent.split_once('/').ok_or_else(invalid)?;
     let (start, last) = range.split_once('-').ok_or_else(invalid)?;
-    let end = last.parse::<u64>().ok().and_then(|n| n.checked_add(1)).ok_or_else(invalid)?;
+    let end = last
+        .parse::<u64>()
+        .ok()
+        .and_then(|n| n.checked_add(1))
+        .ok_or_else(invalid)?;
     if !unit.eq_ignore_ascii_case("bytes") || start.parse::<u64>().ok() != Some(at) || end <= at {
         return Err(invalid());
     }
-    let len = if total == "*" { None } else { Some(total.parse().map_err(|_| invalid())?) };
+    let len = if total == "*" {
+        None
+    } else {
+        Some(total.parse().map_err(|_| invalid())?)
+    };
     Ok((end, len))
 }
 
