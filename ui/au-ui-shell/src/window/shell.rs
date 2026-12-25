@@ -330,14 +330,18 @@ impl Render for Shell {
                     cx.new(|cx| Shelf::new(ui, cx))
                 })
                 .clone();
-            let body = div()
-                .flex()
-                .flex_1()
-                .min_h_0()
-                .w_full()
-                .child(rail::draw(&self.ui, shelf, &route, rail_width, frosted_frame, &tokens))
-                .child(page_area);
-            root = root.child(body);
+            // The page has its new size at once and is laid out once, not again for every step of the rail. An opening
+            // rail covers its place from the start, a closing one lies over the page until it is gone.
+            let closes = rail_width > target + 0.5;
+            let panel = rail_width.max(target);
+            let rail = rail::draw(&self.ui, shelf, &route, panel, rail_width, frosted_frame, &tokens);
+            let body = div().relative().flex().flex_1().min_h_0().w_full();
+            root = root.child(if closes {
+                body.child(page_area.ml(px(target)))
+                    .child(div().absolute().left_0().top_0().bottom_0().occlude().child(rail))
+            } else {
+                body.child(rail).child(page_area)
+            });
             if let Some(bar) = bar {
                 root = root.child(bar);
             }

@@ -24,10 +24,12 @@ const ALBUMS: usize = 8;
 /// Played songs are asked for, and several can come from one album.
 const PLAYED: u32 = 40;
 
+/// `panel` is how much of the window it covers, `width` how far it has opened.
 pub(super) fn draw(
     ui: &UiCx,
     shelf: Entity<Shelf>,
     route: &Route,
+    panel: f32,
     width: f32,
     frosted_frame: bool,
     tokens: &Tokens,
@@ -39,16 +41,10 @@ pub(super) fn draw(
         .id("shell-rail")
         .test_support()
         .relative()
-        .flex()
-        .flex_col()
         .flex_shrink_0()
         .overflow_hidden()
-        .w(px(width))
+        .w(px(panel))
         .h_full()
-        .items_center()
-        .gap_1()
-        .px_2()
-        .py_3()
         .border_r_1()
         .border_color(edge);
     if frosted_frame {
@@ -56,21 +52,33 @@ pub(super) fn draw(
     } else {
         rail = rail.bg(tokens.surface);
     }
+    let mut places = div()
+        .flex()
+        .flex_col()
+        .w(px(width))
+        .h_full()
+        .overflow_hidden()
+        .items_center()
+        .gap_1()
+        .px_2()
+        .py_3();
     let last = nav::RAIL.len() - 1;
     for index in 0..last {
-        rail = rail.child(place(ui, index, route, icons_only, tokens));
+        places = places.child(place(ui, index, route, icons_only, tokens));
     }
-    rail.child(
-        div()
-            .w(px(if icons_only { 24.0 } else { width - 32.0 }))
-            .h(px(1.0))
-            .my_2()
-            .flex_shrink_0()
-            .bg(edge),
-    )
-    .child(div().flex_1().min_h_0().w_full().child(shelf.clone()))
-    .children((!icons_only).then(|| status(ui, tokens)).flatten())
-    .child(place(ui, last, route, icons_only, tokens))
+    places = places
+        .child(
+            div()
+                .w(px(if icons_only { 24.0 } else { width - 32.0 }))
+                .h(px(1.0))
+                .my_2()
+                .flex_shrink_0()
+                .bg(edge),
+        )
+        .child(div().flex_1().min_h_0().w_full().child(shelf.clone()))
+        .children((!icons_only).then(|| status(ui, tokens)).flatten())
+        .child(place(ui, last, route, icons_only, tokens));
+    rail.child(places)
 }
 
 fn place(ui: &UiCx, index: usize, route: &Route, icons_only: bool, tokens: &Tokens) -> AnyElement {

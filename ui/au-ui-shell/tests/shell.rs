@@ -1041,6 +1041,9 @@ fn the_sidebar_opens_and_closes(cx: &mut TestAppContext) {
         cx.update(|_, cx| assert!(Registry::run("sidebar", None, &session.ui, cx).is_ok()));
     };
     press(cx, "Open the sidebar");
+    // Its place is taken at once, so that the page beside it is laid out once.
+    frame(cx);
+    assert!((width_of(bounds_of(cx, "shell-rail")) - 220.0).abs() < 1.0);
     assert!((settled(cx) - 220.0).abs() < 1.0);
     press(cx, "Close the sidebar");
     assert!((settled(cx) - 56.0).abs() < 1.0);
