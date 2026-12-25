@@ -109,7 +109,11 @@ impl MediaProvider for Server {
         self.fake.health()
     }
 
-    fn scan<'a>(&'a self, cursor: Option<SyncCursor>, sink: &'a mut dyn ScanSink) -> BoxFut<'a, Result<SyncCursor, CoreError>> {
+    fn scan<'a>(
+        &'a self,
+        cursor: Option<SyncCursor>,
+        sink: &'a mut dyn ScanSink,
+    ) -> BoxFut<'a, Result<SyncCursor, CoreError>> {
         self.fake.scan(cursor, sink)
     }
 
@@ -195,7 +199,15 @@ async fn source(db: &Db, kind: SourceKind) -> SourceId {
 impl Fixture {
     async fn new() -> Self {
         let rt = FakeRuntime::new();
-        let db = Db::open(DbConfig { location: DbLocation::Memory, readers: 1 }, rt.clone()).await.unwrap();
+        let db = Db::open(
+            DbConfig {
+                location: DbLocation::Memory,
+                readers: 1,
+            },
+            rt.clone(),
+        )
+        .await
+        .unwrap();
         let src = source(&db, SourceKind::Subsonic).await;
         let local = source(&db, SourceKind::Local).await;
         let mut songs = library(12, 6);
@@ -204,11 +216,21 @@ impl Fixture {
             song.item = key;
         }
         let lib = LibraryRepo::new(db.clone());
-        lib.upsert(local, vec![key_track(local, &songs.pop().unwrap(), None)]).await.unwrap();
-        let fake = FakeProvider::with(songs).id(src).capabilities(Capabilities::PLAYLISTS_READ | Capabilities::PLAYLISTS_WRITE);
-        lib.upsert(src, fake.tracks().iter().map(|t| key_track(src, t, None)).collect()).await.unwrap();
+        lib.upsert(local, vec![key_track(local, &songs.pop().unwrap(), None)])
+            .await
+            .unwrap();
+        let fake = FakeProvider::with(songs)
+            .id(src)
+            .capabilities(Capabilities::PLAYLISTS_READ | Capabilities::PLAYLISTS_WRITE);
+        lib.upsert(src, fake.tracks().iter().map(|t| key_track(src, t, None)).collect())
+            .await
+            .unwrap();
         let page = lib.tracks(TrackFilter::All, TrackSort::default(), 0, 50).await.unwrap();
-        let tracks = page.items.into_iter().map(|t| (t.versions[0].item.clone(), t.id)).collect();
+        let tracks = page
+            .items
+            .into_iter()
+            .map(|t| (t.versions[0].item.clone(), t.id))
+            .collect();
         let server = Arc::new(Server {
             fake,
             row: Mutex::new(Some(remote("ABC"))),
@@ -222,13 +244,24 @@ impl Fixture {
         let repo = PlaylistRepo::new(db.clone());
         sync.pull(src).await.unwrap();
         let id = repo.find_by_remote(src, "list").await.unwrap().unwrap();
-        let this = Self { sync, server, repo, rt, outbox: OutboxRepo::new(db), id, tracks };
+        let this = Self {
+            sync,
+            server,
+            repo,
+            rt,
+            outbox: OutboxRepo::new(db),
+            id,
+            tracks,
+        };
         this.assert_items("ABC").await;
         this
     }
 
     async fn append(&self, key: &str) {
-        self.repo.insert_at(self.id, u32::MAX, self.tracks[key], START).await.unwrap();
+        self.repo
+            .insert_at(self.id, u32::MAX, self.tracks[key], START)
+            .await
+            .unwrap();
     }
 
     async fn assert_items(&self, expected: &str) {
@@ -242,7 +275,14 @@ impl Fixture {
     }
 
     async fn state(&self) -> SyncState {
-        self.repo.list().await.unwrap().into_iter().find(|p| p.id == self.id).unwrap().sync
+        self.repo
+            .list()
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|p| p.id == self.id)
+            .unwrap()
+            .sync
     }
 }
 
@@ -288,7 +328,10 @@ async fn mixed_sources() {
 async fn lost_update_is_retried() {
     let f = Fixture::new().await;
     f.append("X").await;
-    *f.server.race.lock().unwrap() = Some(RemotePlaylist { revision: Some("2".into()), ..remote("ABCY") });
+    *f.server.race.lock().unwrap() = Some(RemotePlaylist {
+        revision: Some("2".into()),
+        ..remote("ABCY")
+    });
     f.sync.push(f.id).await.unwrap();
     f.assert_items("ABCXY").await;
     assert_eq!(f.remote().items, keys("ABCXY"));

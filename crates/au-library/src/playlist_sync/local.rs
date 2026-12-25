@@ -21,7 +21,11 @@ pub(super) struct Local {
 
 impl Local {
     pub async fn load(repo: &PlaylistRepo, id: PlaylistId) -> Result<Self, CoreError> {
-        let list = repo.list().await?.into_iter().find(|p| p.id == id)
+        let list = repo
+            .list()
+            .await?
+            .into_iter()
+            .find(|p| p.id == id)
             .ok_or_else(|| CoreError::new(ErrorCode::NotFound, "playlist no longer exists"))?;
         Self::read(repo, list).await
     }
@@ -29,30 +33,53 @@ impl Local {
     pub async fn read(repo: &PlaylistRepo, list: Playlist) -> Result<Self, CoreError> {
         let info = repo.sync_info(list.id).await?;
         let tracks = repo.all_items(list.id).await?.into_iter().map(|p| p.track).collect();
-        Ok(Self { id: list.id, name: list.name, state: list.sync, info, tracks })
+        Ok(Self {
+            id: list.id,
+            name: list.name,
+            state: list.sync,
+            info,
+            tracks,
+        })
     }
 
     pub fn source(&self) -> Result<SourceId, CoreError> {
-        self.info.source.ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "playlist has no server"))
+        self.info
+            .source
+            .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "playlist has no server"))
     }
 
     pub fn base(&self) -> Result<Option<RemotePlaylist>, CoreError> {
-        self.info.base_json.as_deref().map(|json| {
-            serde_json::from_str(json).map_err(|_| CoreError::new(ErrorCode::Corrupt, "invalid playlist base"))
-        }).transpose()
+        self.info
+            .base_json
+            .as_deref()
+            .map(|json| {
+                serde_json::from_str(json).map_err(|_| CoreError::new(ErrorCode::Corrupt, "invalid playlist base"))
+            })
+            .transpose()
     }
 
-    fn compare(&self, index: &Index, remote: Option<&RemotePlaylist>, choice: Option<Choice>) -> Result<Action, CoreError> {
+    fn compare(
+        &self,
+        index: &Index,
+        remote: Option<&RemotePlaylist>,
+        choice: Option<Choice>,
+    ) -> Result<Action, CoreError> {
         let base = self.base()?;
         let original = base.as_ref().map_or(&[][..], |p| p.items.as_slice());
         let mine = index.project(&self.tracks, original);
-        let own = || Action::Keep { name: self.name.clone(), items: mine.clone() };
+        let own = || Action::Keep {
+            name: self.name.clone(),
+            items: mine.clone(),
+        };
         if choice == Some(Choice::KeepMine) {
             return Ok(own());
         }
         if choice == Some(Choice::TakeTheirs) {
             return Ok(match remote {
-                Some(row) => Action::Keep { name: row.name.clone(), items: server(&row.items) },
+                Some(row) => Action::Keep {
+                    name: row.name.clone(),
+                    items: server(&row.items),
+                },
                 None => Action::Remove,
             });
         }
@@ -65,11 +92,13 @@ impl Local {
             }
             // This also protects a local-only addition, even after a successful
             // push of the other songs marked the server portion as synced.
-            return Ok(if base.is_some_and(|b| self.name == b.name && mine == server(&b.items)) {
-                Action::Remove
-            } else {
-                Action::Conflict
-            });
+            return Ok(
+                if base.is_some_and(|b| self.name == b.name && mine == server(&b.items)) {
+                    Action::Remove
+                } else {
+                    Action::Conflict
+                },
+            );
         };
 
         let old_name = base.as_ref().map_or(self.name.as_str(), |b| &b.name);
@@ -82,7 +111,10 @@ impl Local {
         };
         let merged = merge(&server(original), &mine, &server(&row.items));
         Ok(if merged.conflicts.is_empty() {
-            Action::Keep { name, items: merged.items }
+            Action::Keep {
+                name,
+                items: merged.items,
+            }
         } else {
             Action::Conflict
         })
@@ -97,12 +129,23 @@ enum Action {
 
 fn change(name: &str, items: Vec<String>, remote: Option<&RemotePlaylist>) -> Option<PlaylistWrite> {
     let Some(row) = remote else {
-        return Some(PlaylistWrite::Create { name: name.to_owned(), items });
+        return Some(PlaylistWrite::Create {
+            name: name.to_owned(),
+            items,
+        });
     };
     if items != row.items {
-        Some(PlaylistWrite::Replace { key: row.key.clone(), items, base: row.revision.clone() })
+        Some(PlaylistWrite::Replace {
+            key: row.key.clone(),
+            items,
+            base: row.revision.clone(),
+        })
     } else if name != row.name {
-        Some(PlaylistWrite::Rename { key: row.key.clone(), name: name.to_owned(), base: row.revision.clone() })
+        Some(PlaylistWrite::Rename {
+            key: row.key.clone(),
+            name: name.to_owned(),
+            base: row.revision.clone(),
+        })
     } else {
         None
     }
@@ -115,7 +158,9 @@ impl PlaylistSync {
         source: SourceId,
         row: Option<&RemotePlaylist>,
     ) -> Result<(), CoreError> {
-        let base_json = row.map(serde_json::to_string).transpose()
+        let base_json = row
+            .map(serde_json::to_string)
+            .transpose()
             .map_err(|_| CoreError::new(ErrorCode::Internal, "could not encode playlist base"))?;
         let info = PlaylistSyncInfo {
             source: Some(source),
@@ -186,7 +231,11 @@ impl PlaylistSync {
                 if local.base()?.as_ref() != row || (row.is_none() && local.info.remote_key.is_some()) {
                     self.remember(id, local.source()?, row).await?;
                 }
-                let state = if op.is_some() { SyncState::Pending } else { SyncState::Synced };
+                let state = if op.is_some() {
+                    SyncState::Pending
+                } else {
+                    SyncState::Synced
+                };
                 if local.state != state {
                     self.repo.set_sync(id, state, now).await?;
                 }

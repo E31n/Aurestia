@@ -17,11 +17,14 @@ type Place<'a, T> = (&'a T, usize);
 
 fn number<T: Ord>(items: &[T]) -> Vec<Place<'_, T>> {
     let mut counts = BTreeMap::new();
-    items.iter().map(|item| {
-        let count = counts.entry(item).or_default();
-        *count += 1;
-        (item, *count)
-    }).collect()
+    items
+        .iter()
+        .map(|item| {
+            let count = counts.entry(item).or_default();
+            *count += 1;
+            (item, *count)
+        })
+        .collect()
 }
 
 /// The nth copy on each side denotes the same occurrence. A removal beats a
@@ -37,7 +40,10 @@ pub fn merge<T: Clone + Ord>(base: &[T], mine: &[T], theirs: &[T]) -> Merge<T> {
     mine.retain(|p| !original.contains(p) || there.contains(p));
     theirs.retain(|p| !original.contains(p) || here.contains(p));
 
-    let survivors: Vec<_> = base.into_iter().filter(|p| here.contains(p) && there.contains(p)).collect();
+    let survivors: Vec<_> = base
+        .into_iter()
+        .filter(|p| here.contains(p) && there.contains(p))
+        .collect();
     let local: Vec<_> = mine.iter().copied().filter(|p| original.contains(p)).collect();
     let remote: Vec<_> = theirs.iter().copied().filter(|p| original.contains(p)).collect();
     let mut conflicts = Vec::new();

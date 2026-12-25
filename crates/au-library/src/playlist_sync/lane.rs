@@ -21,12 +21,19 @@ const MAX_ATTEMPTS: usize = 6;
 
 impl PlaylistSync {
     pub(super) async fn enqueue(&self, id: PlaylistId, source: SourceId) -> Result<(), CoreError> {
-        self.outbox.push(LANE, Some(&id.0.to_string()), Some(source), &id, self.rt.unix_ms()).await?;
+        self.outbox
+            .push(LANE, Some(&id.0.to_string()), Some(source), &id, self.rt.unix_ms())
+            .await?;
         Ok(())
     }
 
     pub(super) async fn queued(&self) -> Result<BTreeSet<PlaylistId>, CoreError> {
-        self.outbox.due(LANE, UnixMs::MAX, u32::MAX).await?.iter().map(|e| e.payload()).collect()
+        self.outbox
+            .due(LANE, UnixMs::MAX, u32::MAX)
+            .await?
+            .iter()
+            .map(|e| e.payload())
+            .collect()
     }
 
     pub fn flush(&self) -> BoxFut<'_, Result<SyncReport, CoreError>> {
@@ -48,8 +55,13 @@ impl PlaylistSync {
             match self.send(id, source, report).await {
                 Ok(()) => self.outbox.succeed(entry.id).await?,
                 Err(error) => {
-                    let permanent = matches!(error.code, ErrorCode::PermissionDenied | ErrorCode::Unsupported
-                        | ErrorCode::InvalidInput | ErrorCode::NotFound);
+                    let permanent = matches!(
+                        error.code,
+                        ErrorCode::PermissionDenied
+                            | ErrorCode::Unsupported
+                            | ErrorCode::InvalidInput
+                            | ErrorCode::NotFound
+                    );
                     report.failed.push((id, error));
                     if permanent {
                         self.outbox.succeed(entry.id).await?;
@@ -70,7 +82,12 @@ impl PlaylistSync {
     async fn stop_waiting(&self, id: PlaylistId, report: &mut SyncReport) -> Result<(), CoreError> {
         let _edit = self.edit().await;
         if !self.queued().await?.contains(&id)
-            && self.repo.list().await?.iter().any(|p| p.id == id && p.sync == SyncState::Pending)
+            && self
+                .repo
+                .list()
+                .await?
+                .iter()
+                .any(|p| p.id == id && p.sync == SyncState::Pending)
         {
             self.conflict(id, report).await?;
         }
@@ -130,19 +147,32 @@ impl PlaylistSync {
             let _edit = self.edit().await;
             let latest = Local::load(&self.repo, id).await?;
             if latest.info.source != Some(source) || latest.info.remote_key != info.remote_key {
-                return Err(CoreError::new(ErrorCode::Conflict, "playlist link changed during write"));
+                return Err(CoreError::new(
+                    ErrorCode::Conflict,
+                    "playlist link changed during write",
+                ));
             }
             if !matches!(op, PlaylistWrite::Create { .. }) && Some(&answer.key) != info.remote_key.as_ref() {
-                return Err(CoreError::new(ErrorCode::Corrupt, "provider answered for another playlist"));
+                return Err(CoreError::new(
+                    ErrorCode::Corrupt,
+                    "provider answered for another playlist",
+                ));
             }
             self.remember(id, source, Some(&answer)).await?;
             let confirmed = Local::load(&self.repo, id).await?;
             let mut index = Index::local(&self.library, source, &confirmed.tracks).await?;
             index.include(&self.library, source, &answer.items).await?;
-            if self.apply(&confirmed, &index, Some(&answer), None, report).await?.is_none() {
+            if self
+                .apply(&confirmed, &index, Some(&answer), None, report)
+                .await?
+                .is_none()
+            {
                 return Ok(());
             }
         }
-        Err(CoreError::new(ErrorCode::Conflict, "playlist kept changing during sync"))
+        Err(CoreError::new(
+            ErrorCode::Conflict,
+            "playlist kept changing during sync",
+        ))
     }
 }

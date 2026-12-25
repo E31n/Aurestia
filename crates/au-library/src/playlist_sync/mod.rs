@@ -77,18 +77,23 @@ impl PlaylistSync {
     }
 
     fn provider(&self, source: SourceId) -> Result<Arc<dyn MediaProvider>, CoreError> {
-        self.providers.get(source).ok_or_else(|| {
-            CoreError::new(ErrorCode::Offline, "playlist source is unavailable").from_source(source)
-        })
+        self.providers
+            .get(source)
+            .ok_or_else(|| CoreError::new(ErrorCode::Offline, "playlist source is unavailable").from_source(source))
     }
 
     /// Whether the handler should edit this playlist directly or offer a copy.
     pub fn writable(&self, id: PlaylistId) -> BoxFut<'_, Result<bool, CoreError>> {
         Box::pin(async move {
             let local = Local::load(&self.repo, id).await?;
-            let Some(source) = local.info.source else { return Ok(true) };
+            let Some(source) = local.info.source else {
+                return Ok(true);
+            };
             Ok(local.base()?.is_none_or(|row| row.writable)
-                && self.provider(source)?.capabilities().contains(Capabilities::PLAYLISTS_WRITE))
+                && self
+                    .provider(source)?
+                    .capabilities()
+                    .contains(Capabilities::PLAYLISTS_WRITE))
         })
     }
 
@@ -150,7 +155,9 @@ impl PlaylistSync {
             {
                 let _edit = self.edit().await;
                 let local = Local::load(&self.repo, id).await?;
-                let Some(source) = local.info.source else { return Ok(SyncReport::default()) };
+                let Some(source) = local.info.source else {
+                    return Ok(SyncReport::default());
+                };
                 if local.state == SyncState::Conflict {
                     let mut report = SyncReport::default();
                     report.conflicts.insert(id);
@@ -186,9 +193,16 @@ impl PlaylistSync {
             {
                 let _edit = self.edit().await;
                 if Local::load(&self.repo, id).await? != before {
-                    return Err(CoreError::new(ErrorCode::Conflict, "playlist changed during resolution"));
+                    return Err(CoreError::new(
+                        ErrorCode::Conflict,
+                        "playlist changed during resolution",
+                    ));
                 }
-                if self.apply(&before, &index, row.as_ref(), Some(choice), &mut report).await?.is_some() {
+                if self
+                    .apply(&before, &index, row.as_ref(), Some(choice), &mut report)
+                    .await?
+                    .is_some()
+                {
                     self.enqueue(id, source).await?;
                 }
             }

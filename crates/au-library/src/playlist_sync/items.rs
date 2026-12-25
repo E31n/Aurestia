@@ -20,17 +20,23 @@ pub(super) fn server(keys: &[String]) -> Vec<Item> {
 }
 
 pub(super) fn keys(items: &[Item]) -> Vec<String> {
-    items.iter().filter_map(|item| match item {
-        Item::Server(key) => Some(key.clone()),
-        Item::Local(_) => None,
-    }).collect()
+    items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Server(key) => Some(key.clone()),
+            Item::Local(_) => None,
+        })
+        .collect()
 }
 
 pub(super) fn local_only(items: &[Item]) -> Vec<TrackId> {
-    items.iter().filter_map(|item| match item {
-        Item::Local(id) => Some(*id),
-        Item::Server(_) => None,
-    }).collect()
+    items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Local(id) => Some(*id),
+            Item::Server(_) => None,
+        })
+        .collect()
 }
 
 #[derive(Default)]
@@ -76,7 +82,9 @@ impl Index {
     pub(super) async fn load_all(&mut self, lib: &LibraryRepo, source: SourceId) -> Result<(), CoreError> {
         let mut offset = 0;
         loop {
-            let page = lib.tracks(TrackFilter::Source(source), TrackSort::default(), offset, 500).await?;
+            let page = lib
+                .tracks(TrackFilter::Source(source), TrackSort::default(), offset, 500)
+                .await?;
             if page.items.is_empty() {
                 break;
             }
@@ -99,10 +107,16 @@ impl Index {
                 editions.entry(*id).or_default().push_back(key);
             }
         }
-        tracks.iter().map(|id| {
-            let key = editions.get_mut(id).and_then(VecDeque::pop_front).or_else(|| self.preferred.get(id));
-            key.map_or(Item::Local(*id), |key| Item::Server(key.clone()))
-        }).collect()
+        tracks
+            .iter()
+            .map(|id| {
+                let key = editions
+                    .get_mut(id)
+                    .and_then(VecDeque::pop_front)
+                    .or_else(|| self.preferred.get(id));
+                key.map_or(Item::Local(*id), |key| Item::Server(key.clone()))
+            })
+            .collect()
     }
 
     // Check the incoming list before merging. Checking only the result would
@@ -116,10 +130,13 @@ impl Index {
     }
 
     pub(super) fn tracks(&self, items: &[Item]) -> Result<Vec<TrackId>, CoreError> {
-        items.iter().map(|item| match item {
-            Item::Local(id) => Ok(*id),
-            Item::Server(key) => self.by_key.get(key).copied().ok_or_else(unindexed),
-        }).collect()
+        items
+            .iter()
+            .map(|item| match item {
+                Item::Local(id) => Ok(*id),
+                Item::Server(key) => self.by_key.get(key).copied().ok_or_else(unindexed),
+            })
+            .collect()
     }
 }
 
