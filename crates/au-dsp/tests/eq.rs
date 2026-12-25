@@ -12,7 +12,14 @@ use au_dsp::eq::{EqNode, HeadphoneIndex, builtin_presets, parse_autoeq, parse_au
 const RATE: u32 = 48_000;
 
 fn configure(node: &mut EqNode, eq: Option<EqCurve>) {
-    node.configure(&DspSettings { eq, ..DspSettings::default() }, RATE, 2);
+    node.configure(
+        &DspSettings {
+            eq,
+            ..DspSettings::default()
+        },
+        RATE,
+        2,
+    );
 }
 
 fn process(node: &mut EqNode, samples: &mut [f32]) {
@@ -27,7 +34,11 @@ fn process(node: &mut EqNode, samples: &mut [f32]) {
 fn measured_equals_drawn() {
     let mut curve = EqCurve::flat();
     curve.preamp_db = -3.0;
-    for (band, gain) in curve.bands.iter_mut().zip([4.0, -2.0, 3.0, -3.0, 1.0, 5.0, -6.0, 2.0, -4.0, 3.0]) {
+    for (band, gain) in curve
+        .bands
+        .iter_mut()
+        .zip([4.0, -2.0, 3.0, -3.0, 1.0, 5.0, -6.0, 2.0, -4.0, 3.0])
+    {
         band.gain_db = gain;
     }
     curve.bands[0].shape = EqShape::LowShelf;
@@ -52,7 +63,10 @@ fn measured_equals_drawn() {
         assert!(frames.iter().all(|frame| frame[1] == 0.0));
         let power: f64 = frames.iter().map(|frame| f64::from(frame[0]).powi(2)).sum();
         let measured = 10.0 * (power / 2400.0).log10();
-        assert!((measured - f64::from(drawn)).abs() < 0.1, "{hz} Hz: {measured} vs {drawn}");
+        assert!(
+            (measured - f64::from(drawn)).abs() < 0.1,
+            "{hz} Hz: {measured} vs {drawn}"
+        );
     }
 }
 
@@ -180,7 +194,11 @@ fn autoeq_file() {
     assert_eq!(curve.bands[1].q, 2.12);
     assert_eq!(curve.bands[2].shape, EqShape::HighShelf);
     assert!(curve.bands[3..].iter().all(|b| !b.on));
-    for line in ["Filter 1: ON PK Fc NaN Hz Gain 0 dB Q 1", "Filter: ON LP Fc 80 Hz", "Preamp: 16 dB"] {
+    for line in [
+        "Filter 1: ON PK Fc NaN Hz Gain 0 dB Q 1",
+        "Filter: ON LP Fc 80 Hz",
+        "Preamp: 16 dB",
+    ] {
         let error = parse_autoeq(&format!("# EQ\n{line}")).expect_err("invalid input");
         assert_eq!(error.code, ErrorCode::InvalidInput);
         assert!(error.message.contains("line 2"));

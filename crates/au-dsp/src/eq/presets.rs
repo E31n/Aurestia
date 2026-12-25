@@ -101,7 +101,11 @@ impl HeadphoneIndex {
 
     /// Match model and measurement author, ignoring case, punctuation and spacing in model numbers.
     pub fn search(&self, text: &str) -> Vec<Headphone> {
-        let terms: Vec<_> = text.split_whitespace().map(normalise).filter(|s| !s.is_empty()).collect();
+        let terms: Vec<_> = text
+            .split_whitespace()
+            .map(normalise)
+            .filter(|s| !s.is_empty())
+            .collect();
         self.entries
             .values()
             .filter(|entry| terms.iter().all(|term| matches_term(&entry.searchable, term)))

@@ -20,7 +20,12 @@ struct Section {
 
 impl Section {
     fn new(band: &EqBand, rate: u32) -> Option<Self> {
-        if !band.on || band.gain_db == 0.0 || !band.gain_db.is_finite() || !band.freq_hz.is_finite() || !band.q.is_finite() {
+        if !band.on
+            || band.gain_db == 0.0
+            || !band.gain_db.is_finite()
+            || !band.freq_hz.is_finite()
+            || !band.q.is_finite()
+        {
             return None;
         }
         let db = f64::from(band.gain_db.clamp(-15.0, 15.0));
@@ -99,12 +104,15 @@ impl Filter {
 pub fn response(curve: &EqCurve, freqs: &[f32], rate: u32) -> Vec<f32> {
     let filter = Filter::new(Some(curve), rate);
     let preamp = 20.0 * filter.gain.log10();
-    freqs.iter().map(|&hz| {
-        let cycles = (f64::from(hz) / f64::from(rate.max(1))).clamp(0.0, 0.5);
-        let (sin, cos) = (TAU * cycles).sin_cos();
-        let sections = &filter.sections[..filter.count];
-        (preamp + sections.iter().map(|s| s.db(sin, cos)).sum::<f64>()) as f32
-    }).collect()
+    freqs
+        .iter()
+        .map(|&hz| {
+            let cycles = (f64::from(hz) / f64::from(rate.max(1))).clamp(0.0, 0.5);
+            let (sin, cos) = (TAU * cycles).sin_cos();
+            let sections = &filter.sections[..filter.count];
+            (preamp + sections.iter().map(|s| s.db(sin, cos)).sum::<f64>()) as f32
+        })
+        .collect()
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -113,7 +121,12 @@ pub(super) struct History([Delay; BANDS]);
 impl History {
     pub(super) fn retune(&mut self, old: &Filter, new: &Filter) {
         // Up to the first changed section the two cascades have had exactly the same input.
-        let common = old.sections.iter().zip(&new.sections).take_while(|(a, b)| a == b).count();
+        let common = old
+            .sections
+            .iter()
+            .zip(&new.sections)
+            .take_while(|(a, b)| a == b)
+            .count();
         self.0[common..].fill(Delay::default());
     }
 }
@@ -129,7 +142,12 @@ struct Delay {
 impl Delay {
     fn run(&mut self, c: Section, frames: &mut [Stereo]) {
         // Direct form I. The two lanes are independent and only the last term depends on y[n-1].
-        let Self { mut x1, mut x2, mut y1, mut y2 } = *self;
+        let Self {
+            mut x1,
+            mut x2,
+            mut y1,
+            mut y2,
+        } = *self;
         for frame in frames {
             let x = *frame;
             for i in 0..2 {

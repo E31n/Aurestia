@@ -26,7 +26,12 @@ pub fn parse_autoeq_report(text: &str) -> Result<EqImport, CoreError> {
         if line.is_empty() {
             continue;
         }
-        let invalid = || CoreError::new(ErrorCode::InvalidInput, format!("invalid EQ setting on line {}", index + 1));
+        let invalid = || {
+            CoreError::new(
+                ErrorCode::InvalidInput,
+                format!("invalid EQ setting on line {}", index + 1),
+            )
+        };
         let (key, body) = line.split_once(':').ok_or_else(invalid)?;
         let key = key.trim();
         if key.eq_ignore_ascii_case("Preamp") {

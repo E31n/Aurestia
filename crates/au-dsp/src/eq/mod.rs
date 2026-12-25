@@ -6,8 +6,8 @@ mod presets;
 
 use au_contracts::audio::DspSettings;
 
-use self::filter::{FRAMES, Filter, History, Stereo};
 pub use self::filter::response;
+use self::filter::{FRAMES, Filter, History, Stereo};
 pub use self::import::{EqImport, parse_autoeq, parse_autoeq_report};
 pub use self::presets::{Headphone, HeadphoneIndex, builtin_presets};
 use crate::chain::{Block, Node};
@@ -123,7 +123,10 @@ impl Node for EqNode {
     }
 
     fn process(&mut self, block: Block<'_>) {
-        if block.channels != self.channels || block.sample_rate != self.rate || !(1..=2 * PAIRS).contains(&self.channels) {
+        if block.channels != self.channels
+            || block.sample_rate != self.rate
+            || !(1..=2 * PAIRS).contains(&self.channels)
+        {
             return;
         }
         let mut samples = block.samples;
