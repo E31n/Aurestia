@@ -22,7 +22,9 @@ struct Fonts(HashSet<(&'static str, String)>);
 impl Global for Fonts {}
 
 pub(crate) fn family(font: &FontRef, folder: Option<&str>, cx: &mut App) -> String {
-    let Some(file) = &font.file else { return font_family().into() };
+    let Some(file) = &font.file else {
+        return font_family().into();
+    };
     if let Some(skin) = packed_skins().iter().find(|s| Some(s.folder) == folder)
         && let Some(bytes) = skin.file(file)
         && cx.default_global::<Fonts>().0.insert((skin.folder, file.clone()))
@@ -30,7 +32,11 @@ pub(crate) fn family(font: &FontRef, folder: Option<&str>, cx: &mut App) -> Stri
     {
         tracing::warn!(%error, "could not load lobby font");
     }
-    if font.family.is_empty() { font_family().into() } else { font.family.clone() }
+    if font.family.is_empty() {
+        font_family().into()
+    } else {
+        font.family.clone()
+    }
 }
 
 fn paint(color: Rgba) -> (String, f32) {
@@ -38,71 +44,103 @@ fn paint(color: Rgba) -> (String, f32) {
 }
 
 fn vector(look: &DrawnTile, bounds: Bounds<Pixels>, unit: f32) -> Arc<Image> {
-    let w = bounds.size.width.as_f32().clamp(1.,4096.);
-    let h = bounds.size.height.as_f32().clamp(1.,4096.);
+    let w = bounds.size.width.as_f32().clamp(1., 4096.);
+    let h = bounds.size.height.as_f32().clamp(1., 4096.);
     let r = (look.corner_size * unit).clamp(0., w.min(h) / 2.);
     let mut data = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">"#);
     let (fill, opacity) = match &look.fill {
         DrawnPaint::Solid(color) => paint(*color),
         DrawnPaint::Linear { angle, stops } => {
-            let (x,y) = angle.to_radians().sin_cos();
-            let half = (x.abs()*w + y.abs()*h)/2.;
-            let (dx,dy) = (x*half,-y*half);
-            let _ = write!(data, r#"<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="{}" y1="{}" x2="{}" y2="{}">"#,
-                w/2.-dx,h/2.-dy,w/2.+dx,h/2.+dy);
+            let (x, y) = angle.to_radians().sin_cos();
+            let half = (x.abs() * w + y.abs() * h) / 2.;
+            let (dx, dy) = (x * half, -y * half);
+            let _ = write!(
+                data,
+                r#"<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="{}" y1="{}" x2="{}" y2="{}">"#,
+                w / 2. - dx,
+                h / 2. - dy,
+                w / 2. + dx,
+                h / 2. + dy
+            );
             for stop in stops {
-                let (color,alpha) = paint(stop.color);
-                let _ = write!(data,r#"<stop offset="{}" stop-color="{color}" stop-opacity="{alpha}"/>"#,stop.at);
+                let (color, alpha) = paint(stop.color);
+                let _ = write!(
+                    data,
+                    r#"<stop offset="{}" stop-color="{color}" stop-opacity="{alpha}"/>"#,
+                    stop.at
+                );
             }
             data.push_str("</linearGradient></defs>");
-            ("url(#g)".into(),1.)
+            ("url(#g)".into(), 1.)
         }
     };
     if look.corner == Corner::Cut {
-        let (right,bottom) = (w-r,h-r);
-        let _ = write!(data,r#"<path d="M{r} 0H{right}L{w} {r}V{bottom}L{right} {h}H{r}L0 {bottom}V{r}Z" "#);
+        let (right, bottom) = (w - r, h - r);
+        let _ = write!(
+            data,
+            r#"<path d="M{r} 0H{right}L{w} {r}V{bottom}L{right} {h}H{r}L0 {bottom}V{r}Z" "#
+        );
     } else {
         let radius = if look.corner == Corner::Round { r } else { 0. };
-        let _ = write!(data,r#"<rect width="{w}" height="{h}" rx="{radius}" "#);
+        let _ = write!(data, r#"<rect width="{w}" height="{h}" rx="{radius}" "#);
     }
     if let Some(border) = &look.border {
-        let (color,alpha) = paint(border.color);
-        let _ = write!(data,r#"stroke="{color}" stroke-opacity="{alpha}" stroke-width="{}" "#,border.width*unit*2.);
+        let (color, alpha) = paint(border.color);
+        let _ = write!(
+            data,
+            r#"stroke="{color}" stroke-opacity="{alpha}" stroke-width="{}" "#,
+            border.width * unit * 2.
+        );
     }
-    let _ = write!(data,r#"fill="{fill}" fill-opacity="{opacity}"/></svg>"#);
+    let _ = write!(data, r#"fill="{fill}" fill-opacity="{opacity}"/></svg>"#);
     Arc::new(Image::from_bytes(ImageFormat::Svg, data.into_bytes()))
 }
 
-pub(crate) fn surface(look: &DrawnTile, bounds: Bounds<Pixels>, unit: f32, folder: Option<&str>, window: &mut Window, cx: &mut App) -> Div {
-    let radius = px(if look.corner == Corner::Round { look.corner_size*unit } else { 0. });
+pub(crate) fn surface(
+    look: &DrawnTile,
+    bounds: Bounds<Pixels>,
+    unit: f32,
+    folder: Option<&str>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Div {
+    let radius = px(if look.corner == Corner::Round {
+        look.corner_size * unit
+    } else {
+        0.
+    });
     let mut base = div().absolute().inset_0().rounded(radius);
     if look.shadow > 0. {
-        let depth = px(look.shadow*unit);
-        let mut shadow = BoxShadow::new(px(0.),depth,Tokens::get(cx).scrim);
-        shadow.blur_radius = depth*2.;
+        let depth = px(look.shadow * unit);
+        let mut shadow = BoxShadow::new(px(0.), depth, Tokens::get(cx).scrim);
+        shadow.blur_radius = depth * 2.;
         base = base.shadow(vec![shadow]);
     }
     if look.frosted {
         base = base.child(frosted(FrostLevel::Sheet).rounded(radius));
     }
     let mut face = div().absolute().inset_0().rounded(radius);
-    let native = look.corner != Corner::Cut && !matches!(&look.fill, DrawnPaint::Linear { stops,.. } if stops.len() != 2);
+    let native =
+        look.corner != Corner::Cut && !matches!(&look.fill, DrawnPaint::Linear { stops,.. } if stops.len() != 2);
     if native {
         face = match &look.fill {
             DrawnPaint::Solid(color) => face.bg(colour(*color)),
-            DrawnPaint::Linear { angle, stops } => face.bg(linear_gradient(*angle,
-                linear_color_stop(colour(stops[0].color),stops[0].at),
-                linear_color_stop(colour(stops[1].color),stops[1].at))),
+            DrawnPaint::Linear { angle, stops } => face.bg(linear_gradient(
+                *angle,
+                linear_color_stop(colour(stops[0].color), stops[0].at),
+                linear_color_stop(colour(stops[1].color), stops[1].at),
+            )),
         };
         if let Some(edge) = &look.border {
-            face = face.border(px(edge.width*unit)).border_color(colour(edge.color));
+            face = face.border(px(edge.width * unit)).border_color(colour(edge.color));
         }
     } else {
-        face = face.child(img(vector(look,bounds,unit)).size_full().object_fit(ObjectFit::Fill));
+        face = face.child(img(vector(look, bounds, unit)).size_full().object_fit(ObjectFit::Fill));
     }
     base = base.child(face);
     if let Some(texture) = &look.texture
-        && let Some(bytes) = folder.and_then(|dir| packed_skins().iter().find(|s| s.folder == dir))
+        && let Some(bytes) = folder
+            .and_then(|dir| packed_skins().iter().find(|s| s.folder == dir))
             .and_then(|skin| skin.file(&texture.file))
     {
         let format = match texture.file.rsplit('.').next() {
@@ -110,23 +148,39 @@ pub(crate) fn surface(look: &DrawnTile, bounds: Bounds<Pixels>, unit: f32, folde
             Some("webp") => ImageFormat::Webp,
             _ => ImageFormat::Png,
         };
-        let picture = Arc::new(Image::from_bytes(format,bytes.to_vec()));
+        let picture = Arc::new(Image::from_bytes(format, bytes.to_vec()));
         let layer = div().absolute().inset_0().overflow_hidden().opacity(texture.opacity);
         if !texture.tile {
             base = base.child(layer.child(img(picture).size_full().object_fit(ObjectFit::Cover).rounded(radius)));
         } else if let Some(texture) = picture.use_render_image(window, cx) {
-            base = base.child(layer.child(canvas(|_,_,_| (), move |bounds,(),window,_| {
-                let native = texture.size(0);
-                let (w,h) = (native.width.0.max(1) as f32, native.height.0.max(1) as f32);
-                let cols = (bounds.size.width.as_f32()/w).ceil() as usize;
-                let rows = (bounds.size.height.as_f32()/h).ceil() as usize;
-                // Bound the cost of very small textures in a user skin.
-                for index in 0..cols.saturating_mul(rows).min(4096) {
-                    let offset = point(px((index%cols) as f32*w),px((index/cols) as f32*h));
-                    let image = Bounds { origin: bounds.origin + offset, size: size(px(w),px(h)) };
-                    if window.paint_image(bounds,image,radius.into(),texture.clone(),0,false).is_err() { break; }
-                }
-            }).size_full()));
+            base = base.child(
+                layer.child(
+                    canvas(
+                        |_, _, _| (),
+                        move |bounds, (), window, _| {
+                            let native = texture.size(0);
+                            let (w, h) = (native.width.0.max(1) as f32, native.height.0.max(1) as f32);
+                            let cols = (bounds.size.width.as_f32() / w).ceil() as usize;
+                            let rows = (bounds.size.height.as_f32() / h).ceil() as usize;
+                            // Bound the cost of very small textures in a user skin.
+                            for index in 0..cols.saturating_mul(rows).min(4096) {
+                                let offset = point(px((index % cols) as f32 * w), px((index / cols) as f32 * h));
+                                let image = Bounds {
+                                    origin: bounds.origin + offset,
+                                    size: size(px(w), px(h)),
+                                };
+                                if window
+                                    .paint_image(bounds, image, radius.into(), texture.clone(), 0, false)
+                                    .is_err()
+                                {
+                                    break;
+                                }
+                            }
+                        },
+                    )
+                    .size_full(),
+                ),
+            );
         }
     }
     base
@@ -135,10 +189,18 @@ pub(crate) fn surface(look: &DrawnTile, bounds: Bounds<Pixels>, unit: f32, folde
 struct Pulse;
 
 impl Style for Pulse {
-    fn paint(&self, frame: &DisplayFrame, bounds: Bounds<Pixels>, _: u8, sensitivity: f32, colors: [gpui_kit::Hsla;3], window: &mut Window) {
-        let bass = frame.bars().iter().take(8).copied().fold(0.,f32::max);
+    fn paint(
+        &self,
+        frame: &DisplayFrame,
+        bounds: Bounds<Pixels>,
+        _: u8,
+        sensitivity: f32,
+        colors: [gpui_kit::Hsla; 3],
+        window: &mut Window,
+    ) {
+        let bass = frame.bars().iter().take(8).copied().fold(0., f32::max);
         let mut ink = colors[0];
-        ink.l = (ink.l * (1. + 0.12 * (bass * sensitivity).clamp(0.,1.))).min(1.);
+        ink.l = (ink.l * (1. + 0.12 * (bass * sensitivity).clamp(0., 1.))).min(1.);
         window.paint_quad(gpui_kit::fill(bounds, ink));
     }
 }
@@ -149,7 +211,7 @@ pub(crate) fn bar(skin: &ResolvedSkin, look: &DrawnTile, unit: f32, tempo: crate
     let ink = colour(look.accent);
     let mut line = div().absolute().bg(ink);
     if tempo.playing && tempo.pulse > 0. {
-        line = line.child(spectrum(Pulse,1,tempo.pulse,Some([ink;3])));
+        line = line.child(spectrum(Pulse, 1, tempo.pulse, Some([ink; 3])));
     }
     Some(match skin.bar.edge {
         Edge::Top => line.left(over).right(over).top_0().h(thickness),

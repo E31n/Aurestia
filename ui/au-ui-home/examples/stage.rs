@@ -20,7 +20,11 @@ impl PcmTap for Bass {
         for (index, sample) in out.iter_mut().enumerate() {
             *sample = (std::f32::consts::TAU * 80. * index as f32 / 48_000.).sin();
         }
-        TapInfo { sample_rate_hz: 48_000, written: out.len() as u32, playing: true }
+        TapInfo {
+            sample_rate_hz: 48_000,
+            written: out.len() as u32,
+            playing: true,
+        }
     }
 }
 
@@ -28,27 +32,62 @@ fn sample() -> Result<Arc<FakeEngine>, String> {
     let engine = FakeEngine::new();
     let mut doc: HomeDoc = serde_json::from_str(include_str!("../../../plan/contracts/golden/signal-lobby.json"))
         .map_err(|error| error.to_string())?;
-    let skin = au_theme::skin::builtin_skins().map_err(|errors| format!("{errors:?}"))?
-        .into_iter().find(|skin| skin.id == doc.skin.id).ok_or("missing reference skin")?;
+    let skin = au_theme::skin::builtin_skins()
+        .map_err(|errors| format!("{errors:?}"))?
+        .into_iter()
+        .find(|skin| skin.id == doc.skin.id)
+        .ok_or("missing reference skin")?;
     let source = doc.layouts.landscape.tiles;
-    doc.layouts.landscape.tiles = source.iter().cycle().take(20).enumerate().map(|(i,tile)| {
-        let mut tile = tile.clone();
-        tile.id = format!("sample-{i}");
-        tile.rect = Rect { x: 1. + (i%5) as f32*32., y: 1. + (i/5) as f32*22., w:30., h:20. };
-        let block = Block::Text {
-            value: TextValue::Fixed(tile.widget.clone()), role:TextRole::Body, color:Color::Token("ink".into()),
-            align:TextAlign::Start, lines:1, scale:1.,
-        };
-        engine.set_frame(&tile.id, WidgetFrame { root:Node { block, ..Node::default() },revision:1 });
-        tile
-    }).collect();
-    engine.set_home(HomeSlice { doc:Arc::new(doc), skin:Arc::new(skin), ..HomeSlice::default() });
+    doc.layouts.landscape.tiles = source
+        .iter()
+        .cycle()
+        .take(20)
+        .enumerate()
+        .map(|(i, tile)| {
+            let mut tile = tile.clone();
+            tile.id = format!("sample-{i}");
+            tile.rect = Rect {
+                x: 1. + (i % 5) as f32 * 32.,
+                y: 1. + (i / 5) as f32 * 22.,
+                w: 30.,
+                h: 20.,
+            };
+            let block = Block::Text {
+                value: TextValue::Fixed(tile.widget.clone()),
+                role: TextRole::Body,
+                color: Color::Token("ink".into()),
+                align: TextAlign::Start,
+                lines: 1,
+                scale: 1.,
+            };
+            engine.set_frame(
+                &tile.id,
+                WidgetFrame {
+                    root: Node {
+                        block,
+                        ..Node::default()
+                    },
+                    revision: 1,
+                },
+            );
+            tile
+        })
+        .collect();
+    engine.set_home(HomeSlice {
+        doc: Arc::new(doc),
+        skin: Arc::new(skin),
+        ..HomeSlice::default()
+    });
     let mut theme = au_ui_kit::testing::theme(ThemeMode::Dark);
     theme.reduce_motion = false;
     engine.set_theme(theme);
     let paused = std::env::args().any(|arg| arg == "--paused");
     engine.set_playback(PlaybackSlice {
-        status: if paused { PlayStatus::Paused } else { PlayStatus::Playing },
+        status: if paused {
+            PlayStatus::Paused
+        } else {
+            PlayStatus::Playing
+        },
         ..PlaybackSlice::default()
     });
     if !paused {
@@ -57,24 +96,30 @@ fn sample() -> Result<Arc<FakeEngine>, String> {
     Ok(engine)
 }
 
-fn main() -> Result<(),String> {
+fn main() -> Result<(), String> {
     let engine = sample()?;
-    gpui_kit::application().with_assets(au_ui_kit::Assets).run(move |cx: &mut App| {
-        au_ui_kit::init(cx);
-        let ui = UiCx { engine, nav:Nav::new(home(),cx) };
-        ui.share(cx);
-        au_ui_kit::set_theme(&ui.engine.slices().theme.borrow(),cx);
-        let mut reg = Registry::default();
-        au_ui_home::register(&mut reg);
-        reg.install(cx);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::centered(None,size(px(1920.),px(1080.)),cx)),
-            ..WindowOptions::default()
-        };
-        gpui_kit::open_window(options,cx,move |window,cx| {
-            let view = Registry::open(home(),&ui,window,cx);
-            cx.new(|cx| Root::new(view,window,cx))
-        }).detach_and_log_err(cx);
-    });
+    gpui_kit::application()
+        .with_assets(au_ui_kit::Assets)
+        .run(move |cx: &mut App| {
+            au_ui_kit::init(cx);
+            let ui = UiCx {
+                engine,
+                nav: Nav::new(home(), cx),
+            };
+            ui.share(cx);
+            au_ui_kit::set_theme(&ui.engine.slices().theme.borrow(), cx);
+            let mut reg = Registry::default();
+            au_ui_home::register(&mut reg);
+            reg.install(cx);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::centered(None, size(px(1920.), px(1080.)), cx)),
+                ..WindowOptions::default()
+            };
+            gpui_kit::open_window(options, cx, move |window, cx| {
+                let view = Registry::open(home(), &ui, window, cx);
+                cx.new(|cx| Root::new(view, window, cx))
+            })
+            .detach_and_log_err(cx);
+        });
     Ok(())
 }
