@@ -59,6 +59,8 @@ pub(crate) fn register(reg: &mut Registry) {
 struct Stage {
     ui: UiCx,
     area: Option<Rc<StageArea>>,
+    rest: Option<Rc<StageArea>>,
+    scene: scene::State,
     tiles: HashMap<String, Entity<TileBody>>,
     frames: Frames,
     hidden: bool,
@@ -110,7 +112,11 @@ impl Stage {
         let watch = cx.spawn(async move |stage, cx| {
             while receiver.changed().await.is_ok() {
                 let next = playback(&receiver.borrow_and_update());
-                if next != last {
+                if next == last && next.0 {
+                    if stage.update(cx, |stage, cx| {
+                        if stage.scene.sample(&stage.ui) { cx.notify(); }
+                    }).is_err() { break; }
+                } else if next != last {
                     last = next;
                     if stage
                         .update(cx, |stage, cx| {
@@ -143,6 +149,8 @@ impl Stage {
         Self {
             ui,
             area: None,
+            rest: None,
+            scene: scene::State::default(),
             tiles: HashMap::new(),
             frames,
             hidden: false,
@@ -156,6 +164,7 @@ impl Stage {
     fn invalidate(&mut self) {
         self.input = input::Input::default();
         self.area = None;
+        self.rest = None;
     }
 
     fn set_hidden(&mut self, hidden: bool, cx: &mut Context<Self>) {
@@ -258,20 +267,31 @@ impl Stage {
         let home = self.ui.engine.slices().home.borrow().clone();
         let visible = window.is_visible();
         let active = self.ui.nav.current(cx).kind == RouteKind::Home;
-        let area = if let Some(area) = self.area.as_ref().filter(|area| area.bounds == bounds) {
+        let mut area = if let Some(area) = self.rest.as_ref().filter(|area| area.bounds == bounds) {
             area.clone()
         } else {
             let area = Rc::new(StageArea::new(&home, bounds));
             if active && !self.hidden {
                 self.sync(&home, &area, visible, cx);
             }
-            self.area = Some(area.clone());
+            self.rest = Some(area.clone());
             area
         };
         let reduced = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
         let animate = visible && active && !reduced;
+        let emblem = area.tiles.iter().rev().find_map(|p| {
+            let body = self.tiles.get(&p.id)?.read(cx);
+            (body.widget() == "now-playing").then(|| body.emblem_center())
+        });
+        let presentation = scene::Presentation { visible: visible && active, reduced, emblem };
+        let scene::Layers { background, mut character, frost } =
+            scene::layer(&home, Rc::make_mut(&mut area), &self.ui, &mut self.scene, presentation, window, cx);
+        self.area = Some(area.clone());
         let mut root = input::listen(div().relative().size_full().overflow_hidden().tab_group(), cx)
-            .child(scene::layer(&home, &area, &self.ui, animate, cx));
+            .child(background);
+        if self.hidden || area.hero_index == 0 {
+            root = root.children(character.take());
+        }
         if self.hidden {
             root = root.child(
                 div()
@@ -303,9 +323,15 @@ impl Stage {
                     ),
                 );
             }
-            for placed in &area.tiles {
+            for (index, placed) in area.tiles.iter().enumerate() {
+                if index == area.hero_index {
+                    root = root.children(character.take());
+                }
                 if let Some(body) = self.tiles.get(&placed.id) {
-                    let tile = TileBody::at(body, placed.bounds, bounds);
+                    let mut tile = TileBody::at(body, placed.bounds, bounds);
+                    if let Some(glass) = body.read(cx).frost(&frost) {
+                        tile = crate::area::at(placed.bounds, bounds).child(glass).child(tile.left_0().top_0());
+                    }
                     root = root.child(enter(
                         tile,
                         placed,
@@ -316,6 +342,7 @@ impl Stage {
                     ));
                 }
             }
+            root = root.children(character);
             if let Some(overlay) = editor::overlay(area, &self.tiles, &self.ui, window, cx) {
                 root = root.child(overlay);
             }
