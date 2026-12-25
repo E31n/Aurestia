@@ -1111,6 +1111,10 @@ async fn pause_and_resume_survive_restart() {
     .await;
 
     engine.dispatch(Intent::Download(DownloadIntent::ResumeAll));
+    wait_slice(&engine, "the download to go on", |slice| {
+        !slice.paused && slice.items.iter().all(|item| item.state != DownloadState::Paused)
+    })
+    .await;
     let slice = wait_state(&engine, seeded[0].1, DownloadState::Done).await;
     assert!(!slice.paused);
     engine.shutdown().await;
