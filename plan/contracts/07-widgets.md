@@ -121,7 +121,7 @@ Any app feature can be put on a tap, a double tap, a long press or the scroll wh
 | `bar`, `ring` | `value` 0 to 1, `color`, `track`; `ring` also `size`, `width`, `children` in its middle |
 | `chart` | `values`, `style` (`bars`, `line`, `heat`), `color` |
 | `stars` | `value`, `track`; a press rates |
-| `spectrum` | `style` (any visualiser, also `burst` around a cover and `strings`), `bars`, `color` |
+| `spectrum` | `style` (any visualiser, also `burst` around a cover and `strings`), `bars`, `color`, `look`: an object of `thickness` 10 to 200, `length` 20 to 150, `rounding` 0 to 100, `tipSize` 50 to 400, `hole` 40 to 160 (all in percent) and `segments`, `tips`, `echo`, `flip`, `centred`, `fade` (true or false). `bars` and everything in `look` may come from a setting |
 | `lyric` | the line being sung, word by word; `lines` 1 to 5, `translation`, `color` |
 | `button` | `icon`, `text`, `look` (`filled`, `soft`, `plain`) |
 | `slider` | `of`: `volume`, `position`, `speed`, `pitch`, `crossfade`, `ambient:<sound>`; `color` |

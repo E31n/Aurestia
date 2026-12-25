@@ -1,6 +1,7 @@
 //! The visualiser fills the page, or covers the shell while the window is fullscreen.
 
 mod controls;
+mod options;
 mod overlay;
 mod prefs;
 
@@ -21,7 +22,8 @@ use gpui_kit::{
     size,
 };
 
-use self::prefs::{Density, Prefs, Sensitivity};
+use self::options::Options;
+use self::prefs::Prefs;
 
 const IDLE: Duration = Duration::from_secs(2);
 const LYRIC_TICK: Duration = Duration::from_millis(80);
@@ -61,6 +63,9 @@ struct Visualizer {
     ui: UiCx,
     style: Kind,
     prefs: Prefs,
+    options: Option<Options>,
+    /// A slider is still being moved.
+    unsaved: bool,
     hidden: bool,
     timeout: Option<Task<()>>,
     lyric_tick: Option<Task<()>>,
@@ -91,7 +96,15 @@ impl Visualizer {
                 if view.ui.nav.current(cx).kind != RouteKind::Visualizer {
                     return false;
                 }
+                // There the arrows move a slider.
+                let inside = view
+                    .options
+                    .as_ref()
+                    .is_some_and(|options| options.focus.contains_focused(window, cx));
                 match key.key.as_str() {
+                    "escape" if view.options.is_some() => view.toggle_options(window, cx),
+                    _ if inside => return false,
+                    "o" => view.toggle_options(window, cx),
                     "left" => view.step(false, window, cx),
                     "right" => view.step(true, window, cx),
                     "f" => view.toggle(window, cx),
@@ -158,6 +171,8 @@ impl Visualizer {
             ui,
             style,
             prefs,
+            options: None,
+            unsaved: false,
             hidden: false,
             timeout: None,
             lyric_tick: None,
@@ -233,24 +248,6 @@ impl Visualizer {
         cx.notify();
     }
 
-    fn set_sensitivity(&mut self, sensitivity: Sensitivity, cx: &mut Context<Self>) {
-        if self.prefs.sensitivity == sensitivity {
-            return;
-        }
-        self.prefs.sensitivity = sensitivity;
-        self.save();
-        cx.notify();
-    }
-
-    fn set_density(&mut self, density: Density, cx: &mut Context<Self>) {
-        if self.prefs.density == density {
-            return;
-        }
-        self.prefs.density = density;
-        self.save();
-        cx.notify();
-    }
-
     fn toggle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.timeout = None;
         self.hidden = false;
@@ -260,6 +257,11 @@ impl Visualizer {
 
     fn reveal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !window.is_fullscreen() || !window.is_visible() {
+            return;
+        }
+        if self.options.is_some() {
+            self.hidden = false;
+            self.timeout = None;
             return;
         }
         if self.hidden {
@@ -298,7 +300,7 @@ impl Render for Visualizer {
         if !full {
             self.timeout = None;
             self.hidden = false;
-        } else if !self.hidden && self.timeout.is_none() {
+        } else if !self.hidden && self.timeout.is_none() && self.options.is_none() {
             self.reveal(window, cx);
         }
         backdrop::sync(window, cx);
@@ -322,15 +324,17 @@ impl Render for Visualizer {
         } else {
             70.0
         };
+        let setup = self.prefs.setup(self.style);
+        let hole = f32::from(setup.look.hole) / 100.0;
         let mut picture = div().relative().size_full().child(spectrum(
-            self.style,
-            self.prefs.density.bars(),
-            self.prefs.sensitivity.gain(),
+            self.style.with(setup.look),
+            setup.bars,
+            f32::from(setup.gain) / 100.0,
             None,
         ));
         if matches!(self.style, Kind::Ring | Kind::Burst) {
             let playback = self.ui.engine.slices().playback.borrow();
-            picture = picture.child(center_art(playback.track.as_ref().and_then(|t| t.cover)));
+            picture = picture.child(center_art(playback.track.as_ref().and_then(|t| t.cover), hole));
         }
         stage = stage.child(
             div()
@@ -372,6 +376,7 @@ impl Render for Visualizer {
                     .justify_center()
                     .child(self.controls(full, cx)),
             );
+            stage = stage.children(self.options_panel(window, cx));
         }
         if full {
             let viewport = window.viewport_size();
@@ -389,7 +394,7 @@ impl Render for Visualizer {
 }
 
 /// The page can be much narrower than the window. Fit the round disc inside the ring and let it breathe with the bass.
-fn center_art(id: Option<CoverId>) -> impl IntoElement {
+fn center_art(id: Option<CoverId>, hole: f32) -> impl IntoElement {
     canvas(
         move |bounds, window, cx| {
             let swell = if cx.reduce_motion() {
@@ -397,7 +402,7 @@ fn center_art(id: Option<CoverId>) -> impl IntoElement {
             } else {
                 1.0 + au_ui_kit::visualizer::bass(cx) * 0.06
             };
-            let side = bounds.size.width.min(bounds.size.height) * 0.33 * swell;
+            let side = bounds.size.width.min(bounds.size.height) * 0.33 * hole * swell;
             let center = bounds.center();
             let origin = point(center.x - side * 0.5, center.y - side * 0.5);
             let mut art = cover(id, side).round(side * 0.5).into_any_element();

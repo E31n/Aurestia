@@ -70,7 +70,7 @@ types! {
         StreamSource, Header, PlaybackReport, ReportState, RemotePlaylist, PlaylistWrite, SimilarItem,
         Capabilities;
     theme: Rgba, ThemeMode, ThemeTokens;
-    widget: WidgetFrame, Node, Common, Block, TextValue, NumberValue, Live, Bind, Color, TextRole, Align,
+    widget: WidgetFrame, Node, Common, Block, SpectrumLook, TextValue, NumberValue, Live, Bind, Color, TextRole, Align,
         Justify, TextAlign, Enter, ChartStyle, ButtonLook, Permission, WidgetSource, WidgetKind, WidgetOrigin,
         WidgetInfo, WidgetState, WidgetReview, SettingField, FieldKind, WidgetCatalog, DataEntry, ActionEntry;
 }

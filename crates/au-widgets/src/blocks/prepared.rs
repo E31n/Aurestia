@@ -212,8 +212,9 @@ pub(crate) enum BlockKind {
     },
     Spectrum {
         style: Template,
-        bars: u8,
+        bars: ArgDef,
         color: String,
+        look: Option<ArgDef>,
     },
     Lyric {
         lines: u8,
@@ -439,8 +440,11 @@ impl Compile {
             },
             "spectrum" => BlockKind::Spectrum {
                 style: template_field(fields, "style"),
-                bars: integer(fields, "bars", 32).clamp(1, 255) as u8,
+                bars: fields
+                    .get("bars")
+                    .map_or(ArgDef::Static(Value::from(32)), |bars| compile_arg(bars, 0)),
                 color: color(text(fields, "color"), "accent"),
+                look: fields.get("look").map(|look| compile_arg(look, 0)),
             },
             "lyric" => BlockKind::Lyric {
                 lines: integer(fields, "lines", 1).clamp(1, 5) as u8,
