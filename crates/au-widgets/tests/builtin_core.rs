@@ -199,8 +199,14 @@ fn queue_viewport_holds_whole_rows() {
         let ticket = frame("queues", size, "normal", json!({}));
         let content = nodes(&ticket);
         assert!(words(&ticket).contains(&"7 next"));
-        let viewport = content.iter().find(|n| matches!(n.block, Block::Scroll { .. })).expect("queue list");
-        let first = content.iter().find(|n| n.common.label.as_deref() == Some("Play Gull atlas")).expect("first song");
+        let viewport = content
+            .iter()
+            .find(|n| matches!(n.block, Block::Scroll { .. }))
+            .expect("queue list");
+        let first = content
+            .iter()
+            .find(|n| n.common.label.as_deref() == Some("Play Gull atlas"))
+            .expect("first song");
         let rows = viewport.common.h.expect("viewport height") / first.common.h.expect("row height");
         assert!((rows - visible).abs() < 0.001);
     }
