@@ -13,10 +13,11 @@ use super::stream::Song;
 use crate::bytes::ByteOpener;
 use crate::output::{DeviceChange, Sink};
 use crate::pipeline::{Cursor, Mode, Pipeline, frames};
-use crate::short::ShortSounds;
+use crate::short::{ShortSounds, Sound};
 
 enum Wake {
     Command(Command),
+    Sound(Sound),
     Change(Result<DeviceChange, broadcast::error::RecvError>),
     Stream(PlayToken, Result<(), CoreError>),
     Tick,
@@ -75,6 +76,7 @@ impl Control {
                     Some(command) => Wake::Command(command),
                     None => break,
                 },
+                Some(sound) = self.sounds.ready() => Wake::Sound(sound),
                 (token, result) = Song::change(&mut self.current) => Wake::Stream(token, result),
                 (token, result) = Song::change(&mut self.next) => Wake::Stream(token, result),
                 () = self.rt.sleep_ms(delay), if self.current.is_some() || self.output.running() => Wake::Tick,
@@ -84,6 +86,7 @@ impl Control {
             self.sync(now);
             match wake {
                 Wake::Command(command) => self.command(command, now),
+                Wake::Sound(sound) => self.output.pipeline().sounds.start(sound),
                 Wake::Stream(token, Ok(())) => self.arrived(token, now),
                 Wake::Stream(token, Err(error)) => self.failed(token, error),
                 Wake::Change(Err(broadcast::error::RecvError::Closed)) => watching = false,
@@ -307,6 +310,7 @@ impl Control {
             && self.output.key.as_ref() == Some(&device)
         {
             self.output.stop();
+            self.output.pipeline().sounds.stop();
             if self.playing {
                 self.pause(now, Mode::Idle);
             }
@@ -397,7 +401,10 @@ impl Control {
             let old = self.output.info.sample_rate_hz;
             if self.output.start(self.rt.clone(), None).is_ok() {
                 self.cursor = self.cursor.map(|c| c.at_rate(old, self.output.info.sample_rate_hz));
-                self.rebuild(self.mode());
+                // Starting an effect must not open or seek a paused track.
+                self.output.pipeline().reset(self.output.info, self.cursor, Mode::Idle, None, None);
+            } else {
+                self.output.pipeline().sounds.stop();
             }
         } else if !self.playing
             && !self.sounds.busy()
