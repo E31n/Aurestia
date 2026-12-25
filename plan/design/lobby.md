@@ -26,7 +26,7 @@ Lyrics are not on the lobby by default, and no built-in widget shows them (ADR-2
 |---|---|---|---|---|
 | `now-playing` | Cover, title, artist, progress, songs left; bigger: next songs and controls | Player | cover side, controls, next songs | HOM-12 |
 | `queues` | Active queue, the others below | Queue switcher | which queue | HOM-12 |
-| `library` | Song count, watermark icon | Albums | songs, albums, artists or hours | HOM-12 |
+| `library` | A turntable and the song count; wide: a shelf of the songs | Albums | songs, albums, artists or hours | HOM-12 |
 | `mixes` | Today's top mix with its reason | Mixes | which mix | HOM-12 |
 | `radio` | Two halves: Vibe Radio from this song, shuffle everything | Starts playing | both halves | HOM-12 |
 | `playlists` | A playlist, or the most recent one; bigger: its songs | Playlist | which playlist, how many songs | HOM-12 |
@@ -36,6 +36,8 @@ Lyrics are not on the lobby by default, and no built-in widget shows them (ADR-2
 | `news` | Carousel: just added, on this day, pick up where you left off | Opens the item | which parts, speed | HOM-13 |
 | `ring` | Ring: song progress, minutes today, or day streak | Stats | what it shows, goal | HOM-13 |
 | `stats`, `bookmarks` | Small chips with a number | Their page | which number | HOM-13 |
+| `top`, `recent`, `artists`, `favourites` | Most played songs with their count; covers of the last songs; faces of the artists; the liked songs | Plays or opens the item | | HOM-16 |
+| `sleep` | The sleep timer: 15, 30 or 60 minutes, then what is left | Sets it | | HOM-16 |
 | `clock` | Time, date | | format, size | HOM-13 |
 | `visualizer` | Any visualiser style | Fullscreen visualiser | style, bars | HOM-13 |
 | `picture` | A picture from a link or file | | the picture | HOM-13 |
@@ -107,7 +109,10 @@ The settings page "Lobby" has no layout controls. It holds what is not a thing o
 
 | Skin | Material | Type `[verify licences]` | Mood |
 |---|---|---|---|
-| Signal | White card, hard shadow, one hot bar | Barlow Condensed | Bright, direct |
+| Signal | Thin glass, one border, the accent of the theme. The default | Inter | Calm |
+| Snowline | Ice and cobalt enamel, contour lines, red stitching | Instrument Serif | Cold, noble |
+| Velvet | Curtain folds, gold corners, one silver tile | IM Fell English SC | Theatre at night |
+| Harvest | Rice paper, indigo waves, jade, an ear of wheat | Federo | Warm, wide |
 | Afterglow | Smoked glass, amber edge light | Saira Condensed | Late night |
 | Glacier | Frosted pale blue, hairlines | Exo 2 | Cold, clean |
 | Vinyl | Matte black, groove rings, paper labels | Oswald | Record shop |
@@ -120,6 +125,6 @@ Each skin restyles tiles, icons, badges, gauges and press feedback, not only col
 ## Default art
 
 - The app draws no figure of its own. While a picture loads, or when it cannot be had, the ground is a quiet gradient in the colours of the theme and nobody stands there (2026-12-25). `dawn-relay` and `muse-01` are only the names of that state.
-- Built-in presets may link official character art from the Arknights wiki or art from Zerochan (owner's choice). They hold the link and that backup. The three that come with the app show Amiya, Rosmontis and Phantom from arkpedia.net.
+- Built-in presets may link official character art from the Arknights wiki or art from Zerochan (owner's choice). They hold the link and that backup. The six that come with the app show Amiya, Rosmontis, Phantom, SilverAsh, Lappland and Shu, from arkpedia.net or its files on jsDelivr, always at a fixed revision.
 - Transparent character art suits the hero slot. Full illustrations suit the scene slot.
 - Only links that a person checked: the right character, safe for work, correct page.

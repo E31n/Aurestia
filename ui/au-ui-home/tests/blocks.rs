@@ -44,8 +44,8 @@ fn engine() -> Arc<FakeEngine> {
         au_theme::skin::builtin_skins()
             .expect("skins")
             .into_iter()
-            .find(|skin| skin.emblems.contains_key("queues"))
-            .expect("skin with a queue emblem"),
+            .find(|skin| skin.id == "aurestia.signal")
+            .expect("Signal skin"),
     );
     home.doc = Arc::new(
         serde_json::from_value(json!({
