@@ -94,7 +94,9 @@ fn loops_are_seamless() {
             let db = 20.0 * rms(window).log10();
             assert!((-32.0..=-28.0).contains(&db), "{name} 30 s level {db}");
         }
-        if !matches!(name, "train" | "waves") {
+        // A worn patch can recur every turn (1.8 s at 33⅓ rpm), just as rail joints
+        // and breaking waves have their own deliberate rhythm.
+        if !matches!(name, "vinyl" | "train" | "waves") {
             check_envelope(name, &mut envelope);
         }
     }
@@ -149,6 +151,107 @@ fn brown_noise_falls_six_db_per_octave() {
             assert!((-7.0..=-5.0).contains(&db), "octave {octave} slope {db}");
         }
         previous = Some(power);
+    }
+}
+
+fn peak(samples: &[f32]) -> f32 {
+    samples.iter().fold(0.0_f32, |max, x| max.max(x.abs()))
+}
+
+// Fold the left channel at the mains period, then project onto the fundamental
+// and second harmonic. Broad-band dust in nearby bins is not part of the hum.
+fn hum_rms(samples: &[f32]) -> f32 {
+    let mut cycle = [0.0_f32; 320];
+    let periods = samples.as_chunks::<640>().0;
+    for period in periods {
+        for (sum, [left, _]) in cycle.iter_mut().zip(period.as_chunks::<2>().0) {
+            *sum += left;
+        }
+    }
+    let mut power = 0.0_f32;
+    for harmonic in [1.0, 2.0] {
+        let mut re = 0.0;
+        let mut im = 0.0;
+        for (i, sample) in cycle.iter().enumerate() {
+            let angle = std::f32::consts::TAU * harmonic * i as f32 / 320.0;
+            re += sample * angle.cos();
+            im += sample * angle.sin();
+        }
+        power += 2.0 * (re * re + im * im);
+    }
+    power.sqrt() / (320 * periods.len()) as f32
+}
+
+fn high_pass(samples: &mut [f32]) {
+    // Second-order Butterworth, 2 kHz at 16 kHz.
+    let mut state = [[0.0; 2]; 2];
+    for frame in samples.as_chunks_mut::<2>().0 {
+        for (x, [s1, s2]) in frame.iter_mut().zip(&mut state) {
+            let input = 0.569_035_6 * *x;
+            let y = input + *s1;
+            *s1 = *s2 - 2.0 * input + 0.942_809 * y;
+            *s2 = input - y / 3.0;
+            *x = y;
+        }
+    }
+}
+
+fn contrast(samples: &[f32], window: usize, trim: usize) -> f32 {
+    let mut levels: Vec<_> = samples.chunks_exact(window).map(rms).collect();
+    levels.sort_unstable_by(f32::total_cmp);
+    20.0 * (levels[levels.len() - trim - 1] / levels[trim]).log10()
+}
+
+#[test]
+fn sounds_have_their_character() {
+    for name in ["vinyl", "fire", "waves", "cafe"] {
+        let mut node = mixer(16_000, 2, &[layer(name, 1.0)]);
+        let mut samples = vec![0.0; 16_000 * 2 * 20];
+        node.process(Block {
+            samples: &mut samples,
+            channels: 2,
+            sample_rate: 16_000,
+        });
+        // Ignore the initial fade when measuring natural variation.
+        let sound = &mut samples[16_000..];
+        let level = rms(sound);
+        let crest = peak(sound) / level;
+        match name {
+            "vinyl" => {
+                let hum = hum_rms(sound);
+                let dust = (level * level - hum * hum).sqrt();
+                let db = 20.0 * (hum / dust).log10();
+                assert!((-23.0..=-17.0).contains(&db), "hum relative to dust {db} dB");
+                assert!(crest >= 5.0, "vinyl crest {crest}");
+                let ticks = sound
+                    .as_chunks::<320>()
+                    .0
+                    .iter()
+                    .filter(|&block| peak(block) > 5.0 * level)
+                    .count();
+                assert!((39..=137).contains(&ticks), "{ticks} prominent 10 ms intervals in 19.5 s");
+            }
+            "fire" => {
+                assert!(crest >= 6.0, "fire crest {crest}");
+                // Compare upper and lower deciles of 100 ms windows, so a lone pop cannot pass.
+                let bursts = contrast(sound, 3_200, 19);
+                assert!(bursts > 6.0, "crackle bursts {bursts} dB above the bed");
+            }
+            "waves" => {
+                let swell = contrast(sound, 16_000, 0);
+                high_pass(sound);
+                let foam = contrast(sound, 16_000, 0);
+                assert!((8.0..=12.0).contains(&swell), "swell {swell} dB");
+                assert!(foam > swell + 2.0, "foam {foam} dB, swell {swell} dB");
+            }
+            "cafe" => {
+                // A second spans several syllables. Discard the two extremes at each end
+                // so an isolated cup strike cannot supply the movement of a whole table.
+                let murmur = contrast(sound, 32_000, 2);
+                assert!(murmur > 1.0, "change in conversation level {murmur} dB");
+            }
+            _ => unreachable!(),
+        }
     }
 }
 

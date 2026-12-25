@@ -41,7 +41,7 @@ impl Crackle {
     fn start(&mut self, rate: f32, time: f32, amplitude: f32, random: &mut Random) {
         self.level = amplitude;
         self.decay = (-1.0 / (rate * time)).exp();
-        self.position = random.between(-0.42, 0.42);
+        self.position = random.between(-0.32, 0.32);
     }
 
     fn add(&mut self, out: &mut [f32; 2], random: &mut Random) {
@@ -65,8 +65,8 @@ pub(super) struct Fire {
 impl Sound for Fire {
     fn new(rate: f32) -> Self {
         Self {
-            coals: Band::new(rate, 36.0, 210.0, 0.025),
-            flame: Band::new(rate, 410.0, 2_000.0, 0.011),
+            coals: Band::new(rate, 36.0, 210.0, 0.017),
+            flame: Band::new(rate, 410.0, 2_000.0, 0.007),
             ember: Crackle::default(),
             pop: Strike::default(),
             sparks: 0,
@@ -77,24 +77,24 @@ impl Sound for Fire {
     fn next(&mut self, rate: f32, random: &mut Random) -> [f32; 2] {
         if self.wait == 0 {
             if self.sparks == 0 {
-                self.sparks = random.between(2.0, 10.0) as u32;
-                if random.between(0.0, 1.0) < 0.21 {
+                self.sparks = random.between(4.0, 10.0) as u32;
+                if random.between(0.0, 1.0) < 0.25 {
                     self.pop.start(
                         rate,
-                        random.between(240.0, 640.0),
-                        0.012,
-                        random.between(0.07, 0.125),
+                        random.between(125.0, 255.0),
+                        0.024,
+                        random.between(0.12, 0.19),
                         random.between(-0.4, 0.4),
                     );
                 }
             }
             self.sparks -= 1;
-            let time = random.between(0.003, 0.013);
-            self.ember.start(rate, time, random.between(0.04, 0.136), random);
+            let time = random.between(0.013, 0.022);
+            self.ember.start(rate, time, random.between(0.115, 0.188), random);
             self.wait = if self.sparks == 0 {
-                random.seconds(rate, 0.09, 0.65)
+                random.seconds(rate, 0.24, 0.62)
             } else {
-                random.seconds(rate, 0.005, 0.055)
+                random.seconds(rate, 0.020, 0.056)
             };
         }
         self.wait -= 1;
@@ -111,6 +111,8 @@ impl Sound for Fire {
 pub(super) struct Vinyl {
     groove: Band,
     grain: Crackle,
+    tick: Strike,
+    next_tick: u32,
     wait: u32,
     hum: [f32; 2],
     rotation: [f32; 2],
@@ -125,6 +127,8 @@ impl Sound for Vinyl {
         Self {
             groove: Band::new(rate, 330.0, 3_800.0, 0.022),
             grain: Crackle::default(),
+            tick: Strike::default(),
+            next_tick: 0,
             wait: 0,
             hum: [1.0, 0.0],
             rotation: [cos, sin],
@@ -145,16 +149,24 @@ impl Sound for Vinyl {
         }
         if self.wait == 0 {
             let scratch = self.turn < self.period / 18 && self.wear > 0.6;
-            let tick = random.between(0.0, 1.0) < if scratch { 0.23 } else { 0.019 };
-            let (time, amplitude) = if tick {
-                (0.0028, random.between(0.11, 0.155))
+            if self.next_tick == 0 {
+                // A larger speck kicks the stylus. Let it ring briefly above the fine dust.
+                self.tick.start(
+                    rate,
+                    random.between(1_100.0, 1_760.0),
+                    0.0011,
+                    random.between(0.155, 0.235),
+                    random.between(-0.18, 0.18),
+                );
+                self.next_tick = random.seconds(rate, 0.12, 0.40);
+                self.grain = Crackle::default();
             } else {
-                (0.0014, random.between(0.034, 0.106))
-            };
-            self.grain.start(rate, time, amplitude, random);
+                self.grain.start(rate, 0.0016, random.between(0.036, 0.110), random);
+            }
             self.wait = random.seconds(rate, 0.001, if scratch { 0.008 } else { 0.017 });
         }
         self.wait -= 1;
+        self.next_tick = self.next_tick.saturating_sub(1);
         self.turn += 1;
         if self.turn == self.period {
             self.turn = 0;
@@ -163,10 +175,11 @@ impl Sound for Vinyl {
         let [x, y] = self.hum;
         let [c, s] = self.rotation;
         self.hum = [c * x - s * y, s * x + c * y];
-        let hum = y * (0.014 + 0.012 * x);
+        let hum = y * (0.004 + 0.003 * x);
         let [l, r] = self.groove.next(random);
         let mut out = [l + hum, r + hum];
         self.grain.add(&mut out, random);
+        self.tick.add(&mut out);
         out
     }
 }

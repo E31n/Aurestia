@@ -92,54 +92,48 @@ impl Sound for Wind {
     }
 }
 
-struct Swell {
-    age: u32,
-    length: u32,
-}
-
-impl Swell {
-    fn next(&mut self, rate: f32, random: &mut Random) -> (f32, f32) {
-        if self.age >= self.length {
-            self.age = 0;
-            self.length = random.seconds(rate, 7.0, 12.0);
-        }
-        let phase = self.age as f32 / self.length as f32;
-        self.age += 1;
-        // The wash piles up quickly, breaks, then drains over the remaining two thirds.
-        let water = (phase * 3.0).min((1.0 - phase) * 1.5);
-        let foam = ((phase - 0.26) * 12.0).clamp(0.0, 1.0) * ((1.0 - phase) * 1.5).min(1.0);
-        (water, foam * foam)
-    }
-}
-
+/// One front rolling past two stretches of shore. The later break overlaps the
+/// first one's retreat, leaving a lull before the next wave reaches either side.
 pub(super) struct Waves {
     surf: Band,
     hiss: Band,
-    near: Swell,
-    far: Swell,
+    age: u32,
+    length: u32,
+    lag: f32,
+}
+
+fn swell(phase: f32) -> (f32, f32) {
+    let water = (phase * 3.0).min((1.0 - phase) * 1.5);
+    let foam = ((phase - 0.24) * 12.0).clamp(0.0, 1.0) * ((1.0 - phase) * 1.5).min(1.0);
+    (water, foam * foam)
 }
 
 impl Sound for Waves {
     fn new(rate: f32) -> Self {
         Self {
-            surf: Band::new(rate, 42.0, 440.0, 1.0),
+            surf: Band::new(rate, 42.0, 270.0, 1.0),
             hiss: Band::new(rate, 760.0, 4_500.0, 1.0),
-            near: Swell { age: 0, length: 0 },
-            far: Swell {
-                age: (4.0 * rate) as u32,
-                length: (9.0 * rate) as u32,
-            },
+            age: 0,
+            length: 0,
+            lag: 0.0,
         }
     }
 
     fn next(&mut self, rate: f32, random: &mut Random) -> [f32; 2] {
-        let (a, foam_a) = self.near.next(rate, random);
-        let (b, foam_b) = self.far.next(rate, random);
+        if self.age == self.length {
+            self.age = 0;
+            self.length = random.seconds(rate, 7.0, 12.0);
+            self.lag = random.between(0.08, 0.13);
+        }
+        let phase = self.age as f32 / self.length as f32;
+        self.age += 1;
+        let (a, foam_a) = swell(phase);
+        let (b, foam_b) = swell(((phase - self.lag) / (1.0 - self.lag)).max(0.0));
         let [lo_l, lo_r] = self.surf.next(random);
         let [hi_l, hi_r] = self.hiss.next(random);
         [
-            lo_l * (0.012 + 0.020 * a + 0.012 * b) + hi_l * (0.003 + 0.024 * foam_a + 0.012 * foam_b),
-            lo_r * (0.012 + 0.012 * a + 0.020 * b) + hi_r * (0.003 + 0.012 * foam_a + 0.024 * foam_b),
+            lo_l * (0.014 + 0.020 * a + 0.009 * b) + hi_l * (0.0015 + 0.022 * foam_a + 0.012 * foam_b),
+            lo_r * (0.014 + 0.009 * a + 0.020 * b) + hi_r * (0.0015 + 0.012 * foam_a + 0.022 * foam_b),
         ]
     }
 }

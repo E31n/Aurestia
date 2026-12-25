@@ -61,9 +61,50 @@ impl Voice {
     }
 }
 
+struct Table {
+    voices: [Voice; 4],
+    gain: f32,
+    step: f32,
+    remaining: u32,
+}
+
+impl Table {
+    fn new() -> Self {
+        Self {
+            voices: [Voice::default(); 4],
+            gain: 1.0,
+            step: 0.0,
+            remaining: 0,
+        }
+    }
+
+    fn add(&mut self, rate: f32, random: &mut Random, out: &mut [f32; 2]) {
+        // A rise and fall lasts 3–8 s. Each table takes its own conversational turns.
+        if self.remaining == 0 {
+            self.remaining = random.seconds(rate, 1.5, 4.0);
+            let target = if self.gain > 1.15 {
+                random.between(0.40, 1.1)
+            } else if self.gain < 0.8 {
+                random.between(0.85, 1.55)
+            } else {
+                random.between(0.40, 1.55)
+            };
+            self.step = (target - self.gain) / self.remaining as f32;
+        }
+        self.remaining -= 1;
+        self.gain += self.step;
+        let mut group = [0.0; 2];
+        for voice in &mut self.voices {
+            voice.add(rate, random, &mut group);
+        }
+        out[0] += group[0] * self.gain;
+        out[1] += group[1] * self.gain;
+    }
+}
+
 pub(super) struct Cafe {
     room: Band,
-    voices: [Voice; 8],
+    tables: [Table; 2],
     cup: [Strike; 3],
     wait: u32,
 }
@@ -72,7 +113,7 @@ impl Sound for Cafe {
     fn new(rate: f32) -> Self {
         Self {
             room: Band::new(rate, 120.0, 1_050.0, 0.022),
-            voices: [Voice::default(); 8],
+            tables: [Table::new(), Table::new()],
             cup: [Strike::default(); 3],
             wait: (rate * 1.3) as u32,
         }
@@ -89,8 +130,8 @@ impl Sound for Cafe {
         }
         self.wait -= 1;
         let mut out = self.room.next(random);
-        for voice in &mut self.voices {
-            voice.add(rate, random, &mut out);
+        for table in &mut self.tables {
+            table.add(rate, random, &mut out);
         }
         for mode in &mut self.cup {
             mode.add(&mut out);
