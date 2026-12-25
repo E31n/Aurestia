@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use au_contracts::audio::{AmbientLayer, AudioEvent, DspSettings, PlayItem, PlayToken};
 use au_contracts::engine::{Notice, PlayTarget, PlaybackIntent, QueueEntry, QueueIntent};
 use au_contracts::error::CoreError;
-use au_contracts::ids::{SourceId, TrackId};
+use au_contracts::ids::{SourceId, TrackId, VersionId};
 use au_contracts::model::Track;
 use tokio::sync::oneshot;
 
@@ -28,6 +28,12 @@ pub enum Input {
     /// The moment has come that `Player::alarm` has named.
     Alarm,
     LibraryChanged,
+    // A split only follows the named version. A merge moves every occurrence of the old id.
+    Reidentified {
+        from: TrackId,
+        to: QueueEntry,
+        split: Option<VersionId>,
+    },
     LookAgain,
     BringBack {
         saved: Box<Saved>,

@@ -1,0 +1,28 @@
+[package]
+name = "spk02-worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "worker"
+path = "src/main.rs"
+
+[dependencies]
+au-contracts.workspace = true
+console_error_panic_hook.workspace = true
+js-sys.workspace = true
+rusqlite = "0.44.0"
+serde.workspace = true
+serde_json.workspace = true
+spk02-shared.workspace = true
+sqlite-wasm-rs = { version = "0.7.1", features = ["wasm-bindgen"] }
+sqlite-wasm-vfs = { version = "0.3.1", features = ["sahpool"] }
+symphonia = { version = "=0.6.1", default-features = false, features = ["flac"] }
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = ["DedicatedWorkerGlobalScope", "MessageChannel", "MessageEvent", "MessagePort", "Performance", "WorkerGlobalScope", "console"]

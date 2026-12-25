@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use au_contracts::engine::{PlaybackSlice, QueueItem, QueueSlice};
+use au_contracts::engine::{PlaybackSlice, QueueEntry, QueueItem, QueueSlice};
 use au_contracts::ids::{TrackId, VersionId};
 
 use super::Player;
@@ -15,6 +15,49 @@ use crate::spine::Publishers;
 const MOST_NEXT: usize = 50;
 
 impl Player {
+    /// The version check belongs here, at the point the queue changes. While the database
+    /// was writing, the backend might already have moved to a different occurrence.
+    pub(super) fn reidentify(&mut self, from: TrackId, to: &QueueEntry, split: Option<VersionId>) {
+        let follows = self
+            .play
+            .as_ref()
+            .is_some_and(|play| play.track == from && (split.is_none() || Self::version_of(play) == split));
+        if split.is_none() || follows {
+            self.entries.replace_track(from, to, split.is_some());
+        }
+        if let Some(&picked) = self.picked.get(&from)
+            && (split.is_none() || split == Some(picked))
+        {
+            self.picked.remove(&from);
+            self.picked.entry(to.track).or_insert(picked);
+        }
+        if follows && let Some(play) = &mut self.play {
+            play.track = to.track;
+            if let Some(load) = play.stage.load_mut() {
+                load.found.track.id = to.track;
+            }
+        }
+        // Lookups and preloads can still refer to the old version set. Keep a loaded
+        // track playing, but never let a stale asynchronous lookup replace it.
+        if let Some(play) = &mut self.play
+            && (play.track == from || play.track == to.track)
+        {
+            self.out.extend(play.switching.take().map(Effect::Forget));
+            if matches!(play.stage, Stage::Finding { .. }) {
+                self.find();
+            }
+        }
+        let prepared = match &self.ahead.next {
+            super::Next::Finding { track, .. } => Some(*track),
+            super::Next::Ready(ready) => Some(ready.found.track.id),
+            _ => None,
+        };
+        if prepared == Some(from) || prepared == Some(to.track) {
+            self.drop_ahead();
+        }
+        self.songs.outdated();
+    }
+
     /// Publishes what is true now. A song that the library has not told about yet stays away until it has: the title of
     /// the old one is better than none, and it only takes a moment.
     pub fn show(&mut self, slices: &Publishers) {

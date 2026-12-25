@@ -112,7 +112,8 @@ impl<T> Pager<T> {
         self.pages.clear();
         self.in_flight.clear();
         self.tasks.clear();
-        self.total = None;
+        // Sorting changes the order only. Reporting zero rows here would empty
+        // the viewport and cancel the replacement requests on the next frame.
         self.started = true;
         let needed = self.needed_pages();
         let missing = self.missing_pages(&needed);
