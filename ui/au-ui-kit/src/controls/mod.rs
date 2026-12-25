@@ -13,7 +13,7 @@ pub use gpui_kit::component::button::ButtonVariants;
 pub use gpui_kit::component::menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem};
 pub use gpui_kit::component::{Disableable, Selectable, Sizable};
 
-pub use self::buttons::{Chip, IconToggle, button, chip, icon, icon_button, icon_toggle};
+pub use self::buttons::{Chip, IconSized, IconToggle, button, chip, icon, icon_button, icon_toggle};
 pub use self::choices::{Segmented, segmented, switch};
 pub use self::field::{field, field_state};
 pub use self::overlays::{menu_item, sheet, toast};
