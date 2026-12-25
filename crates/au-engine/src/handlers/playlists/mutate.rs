@@ -78,7 +78,11 @@ async fn editable(
     let tracks: Vec<TrackId> = repo.all_items(id).await?.into_iter().map(|item| item.track).collect();
     let copy = repo.create(NewPlaylist::manual(list.name), now).await?;
     repo.replace_items(copy, &tracks, now).await?;
-    tracing::info!(playlist = id.0, copy = copy.0, "a read-only playlist was copied for editing");
+    tracing::info!(
+        playlist = id.0,
+        copy = copy.0,
+        "a read-only playlist was copied for editing"
+    );
     Ok((copy, true))
 }
 
@@ -165,10 +169,11 @@ async fn delete(cx: &EngineCx, sync: &PlaylistSync, id: PlaylistId) -> Result<()
     let info = repo.sync_info(id).await?;
     if let Some(source) = info.source {
         if !sync.writable(id).await? {
-            return Err(
-                CoreError::new(ErrorCode::PermissionDenied, "a read-only server playlist cannot be deleted")
-                    .from_source(source),
-            );
+            return Err(CoreError::new(
+                ErrorCode::PermissionDenied,
+                "a read-only server playlist cannot be deleted",
+            )
+            .from_source(source));
         }
         if let Some(key) = info.remote_key.as_deref() {
             let provider = cx.providers.get(source).ok_or_else(|| {
@@ -264,13 +269,7 @@ async fn remove(cx: &EngineCx, sync: &PlaylistSync, id: PlaylistId, spots: Vec<S
     finished(cx, sync, &repo, target, changed || copied, copied).await
 }
 
-async fn move_from(
-    cx: &EngineCx,
-    sync: &PlaylistSync,
-    id: PlaylistId,
-    from: Spot,
-    to: u32,
-) -> Result<(), CoreError> {
+async fn move_from(cx: &EngineCx, sync: &PlaylistSync, id: PlaylistId, from: Spot, to: u32) -> Result<(), CoreError> {
     let repo = repo(cx)?;
     let now = cx.rt.unix_ms();
     let (target, copied, changed) = {

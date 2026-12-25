@@ -574,7 +574,12 @@ fn add_takes_any_target() {
     ) else {
         panic!("expected albums");
     };
-    let album = albums.items.iter().find(|album| album.title == "Record One").unwrap().id;
+    let album = albums
+        .items
+        .iter()
+        .find(|album| album.title == "Record One")
+        .unwrap()
+        .id;
     let album_playlist = create_local(&kit, &engine, "From album");
     playlist_intent(
         &kit,
@@ -683,19 +688,17 @@ fn add_duplicate_asks() {
             what: what.clone(),
         },
     );
-    assert_eq!(items(&kit, &engine, playlist), vec![ids["one"]], "nothing was added twice");
+    assert_eq!(
+        items(&kit, &engine, playlist),
+        vec![ids["one"]],
+        "nothing was added twice"
+    );
     let told = notices(&engine);
     assert_eq!(told.len(), 1);
     assert_eq!(told[0].level, NoticeLevel::Info);
     assert_eq!(told[0].key, "playlists.duplicate");
     let action = told[0].action.clone().expect("the notice offers to add anyway");
-    assert_eq!(
-        action,
-        Intent::Playlist(PlaylistIntent::Add {
-            id: playlist,
-            what,
-        })
-    );
+    assert_eq!(action, Intent::Playlist(PlaylistIntent::Add { id: playlist, what }));
 
     dispatch(&kit, &engine, action);
     assert_eq!(items(&kit, &engine, playlist), vec![ids["one"], ids["one"]]);
