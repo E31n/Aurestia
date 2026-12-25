@@ -41,9 +41,17 @@ pub(super) async fn headphones(cx: &EngineCx, profiles: &Profiles, key: String) 
         return Ok(());
     };
     let curve = index.curve(&key).ok_or_else(missing)?;
-    let model = index.search("").into_iter().find(|h| h.key == key).ok_or_else(missing)?;
+    let model = index
+        .search("")
+        .into_iter()
+        .find(|h| h.key == key)
+        .ok_or_else(missing)?;
     let name = format!("{} ({})", model.name, model.measured_by);
-    let existing = profiles.book().sound.eq_profiles.iter()
+    let existing = profiles
+        .book()
+        .sound
+        .eq_profiles
+        .iter()
         .find(|p| p.origin == EqOrigin::Headphones && p.name == name && p.curve == curve)
         .map(|p| p.id);
     if let Some(id) = existing {
@@ -111,7 +119,12 @@ pub(super) async fn save(
     }
     let repo = SettingsRepo::new(cx.db()?.clone());
     let id = repo.save_eq_profile(id, name.clone(), origin, curve.clone()).await?;
-    let preset = EqProfile { id, name, origin, curve: curve.clone() };
+    let preset = EqProfile {
+        id,
+        name,
+        origin,
+        curve: curve.clone(),
+    };
     let mut book = profiles.book();
     if let Some(old) = book.sound.eq_profiles.iter_mut().find(|p| p.id == id) {
         *old = preset;

@@ -79,7 +79,13 @@ impl Kit {
         .build();
         rt.block_on(engine.ready());
         rt.run_until_idle();
-        Self { rt, db, files, audio, engine }
+        Self {
+            rt,
+            db,
+            files,
+            audio,
+            engine,
+        }
     }
 
     fn restart(self, default: &str) -> Self {
@@ -98,7 +104,9 @@ impl Kit {
     }
 
     fn select(&self, key: &str) {
-        self.play(PlaybackIntent::SelectOutput { device: Some(key.into()) });
+        self.play(PlaybackIntent::SelectOutput {
+            device: Some(key.into()),
+        });
     }
 
     fn remember(&self, key: &str) {
@@ -115,14 +123,23 @@ impl Kit {
 
     fn notices(&self) -> Vec<Notice> {
         let mut notices = Vec::new();
-        while let Poll::Ready(notice) = self.engine.next_notice().as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        while let Poll::Ready(notice) = self
+            .engine
+            .next_notice()
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+        {
             notices.push(notice);
         }
         notices
     }
 
     fn save_curve(&self) -> EqProfileId {
-        self.sound(SoundIntent::SaveEq { id: None, name: "Early".into(), curve: curve() });
+        self.sound(SoundIntent::SaveEq {
+            id: None,
+            name: "Early".into(),
+            curve: curve(),
+        });
         self.slice().active_eq.expect("saved EQ selected")
     }
 }
@@ -141,7 +158,10 @@ fn profile_applies_before_the_first_sound() {
     k.select("phones");
     assert_eq!(
         &k.audio.calls()[from..],
-        &[AudioCall::Dsp(expected.clone()), AudioCall::Output(Some("phones".into()))]
+        &[
+            AudioCall::Dsp(expected.clone()),
+            AudioCall::Output(Some("phones".into()))
+        ]
     );
     let k = k.restart("phones");
     assert_eq!(k.audio.calls().first(), Some(&AudioCall::Dsp(expected.clone())));
@@ -226,7 +246,10 @@ fn holds_eq_gain_quality_volume() {
     assert_eq!(k.dsp().eq, None);
     assert_eq!(k.slice().active_eq, None);
     assert_eq!(k.dsp().volume, 0.26);
-    assert_eq!(k.slice().devices.iter().find(|p| p.device == "cast:room").unwrap().eq, None);
+    assert_eq!(
+        k.slice().devices.iter().find(|p| p.device == "cast:room").unwrap().eq,
+        None
+    );
 }
 
 #[test]
@@ -254,18 +277,31 @@ fn deleted_eq_falls_back() {
 fn import_reads_autoeq_and_equalizer_apo() {
     let k = Kit::new();
     let import = |name: &str, text: &str| {
-        k.sound(SoundIntent::ImportEq { name: name.into(), text: text.into() });
+        k.sound(SoundIntent::ImportEq {
+            name: name.into(),
+            text: text.into(),
+        });
     };
     import("Auto", "Preamp: -4 dB\nFilter 1: ON PK Fc 700 Hz Gain 4 dB Q 1.5");
     let auto = k.dsp().eq.unwrap();
     assert_eq!(auto.preamp_db, -4.0);
     assert_eq!(auto.bands[0].freq_hz, 700.0);
     assert_eq!(auto.bands[0].q, 1.5);
-    import("APO", "Filter: ON LS Fc 50 Hz Gain 1 dB\nFilter: OFF HS Fc 5000 Hz Gain -2 dB");
+    import(
+        "APO",
+        "Filter: ON LS Fc 50 Hz Gain 1 dB\nFilter: OFF HS Fc 5000 Hz Gain -2 dB",
+    );
     let apo = k.dsp().eq.unwrap();
     assert_eq!(apo.bands[0].shape, EqShape::LowShelf);
     assert!(!apo.bands[1].on);
-    assert_eq!(k.slice().eq_profiles.iter().filter(|p| p.origin == EqOrigin::Imported).count(), 2);
+    assert_eq!(
+        k.slice()
+            .eq_profiles
+            .iter()
+            .filter(|p| p.origin == EqOrigin::Imported)
+            .count(),
+        2
+    );
     k.notices();
     import("Broken", "# header\nPreamp: -2 dB\nFilter: ON XYZ");
     let error = k.notices().into_iter().find(|n| n.key == "sound.invalid-line").unwrap();
@@ -282,7 +318,11 @@ fn builtin_presets_cannot_be_changed() {
     let bass = k.slice().eq_profiles.iter().find(|p| p.name == "bass").unwrap().clone();
     assert_eq!(bass.origin, EqOrigin::Builtin);
     k.sound(SoundIntent::DeleteEq { id: bass.id });
-    k.sound(SoundIntent::SaveEq { id: Some(bass.id), name: bass.name.clone(), curve: curve() });
+    k.sound(SoundIntent::SaveEq {
+        id: Some(bass.id),
+        name: bass.name.clone(),
+        curve: curve(),
+    });
     let copy = k.slice().active_eq.expect("copy");
     assert_ne!(copy, bass.id);
     let k = k.restart("desk");
@@ -291,7 +331,9 @@ fn builtin_presets_cannot_be_changed() {
     let saved = slice.eq_profiles.iter().find(|p| p.id == copy).unwrap();
     assert_eq!(saved.origin, EqOrigin::User);
     assert_eq!(saved.curve, curve());
-    k.play(PlaybackIntent::SetEq { curve: Some(bass.curve) });
+    k.play(PlaybackIntent::SetEq {
+        curve: Some(bass.curve),
+    });
     k.remember("desk");
     let k = k.restart("desk");
     assert_eq!(k.slice().active_eq, Some(bass.id));
@@ -301,7 +343,10 @@ fn builtin_presets_cannot_be_changed() {
 fn optional_headphone_index() {
     let k = Kit::new();
     let search = || {
-        let query = Query::Headphones { text: "mx100".into(), limit: 1 };
+        let query = Query::Headphones {
+            text: "mx100".into(),
+            limit: 1,
+        };
         let QueryResult::Headphones(hits) = k.rt.block_on(k.engine.query(query)).unwrap() else {
             panic!("expected headphone results");
         };
@@ -311,10 +356,13 @@ fn optional_headphone_index() {
     k.sound(SoundIntent::UseHeadphones { key: "a".into() });
     assert!(k.notices().iter().any(|n| n.key == "sound.no-index"));
     let data = b"AUEQ1\na\tMX-100\tLab\tPreamp: -3 dB\nb\tMX-100\tLab 2\tPreamp: -4 dB\n";
-    k.rt.block_on(k.files.write("/data/headphones.aueq", data.to_vec())).unwrap();
+    k.rt.block_on(k.files.write("/data/headphones.aueq", data.to_vec()))
+        .unwrap();
     let hits = search();
     assert_eq!(hits.len(), 1);
-    k.sound(SoundIntent::UseHeadphones { key: hits[0].key.clone() });
+    k.sound(SoundIntent::UseHeadphones {
+        key: hits[0].key.clone(),
+    });
     assert_eq!(k.dsp().eq.unwrap().preamp_db, -3.0);
     assert!(k.slice().eq_profiles.iter().any(|p| p.origin == EqOrigin::Headphones));
 }
@@ -340,7 +388,11 @@ fn deleting_a_copy_does_not_delete_the_default() {
     let k = Kit::new();
     let original = k.save_curve();
     k.remember("desk");
-    k.sound(SoundIntent::SaveEq { id: None, name: "Copy".into(), curve: curve() });
+    k.sound(SoundIntent::SaveEq {
+        id: None,
+        name: "Copy".into(),
+        curve: curve(),
+    });
     let copy = k.slice().active_eq.unwrap();
     assert_ne!(original, copy);
     k.sound(SoundIntent::DeleteEq { id: copy });
@@ -356,7 +408,11 @@ fn failed_save_keeps_the_last_sound() {
     let original = k.save_curve();
     let from = k.audio.calls().len();
     k.notices();
-    k.sound(SoundIntent::SaveEq { id: None, name: "Early".into(), curve: EqCurve::flat() });
+    k.sound(SoundIntent::SaveEq {
+        id: None,
+        name: "Early".into(),
+        curve: EqCurve::flat(),
+    });
     assert!(k.notices().iter().any(|n| n.key == "spine.conflict"));
     assert_eq!(k.audio.calls().len(), from);
     assert_eq!(k.slice().active_eq, Some(original));
