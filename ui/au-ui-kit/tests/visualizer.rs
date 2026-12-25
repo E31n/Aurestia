@@ -8,16 +8,36 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use au_contracts::audio::{PcmTap, TapInfo};
 use au_contracts::engine::{PlayStatus, PlaybackSlice};
 use au_contracts::theme::ThemeMode;
+use au_contracts::widget::SpectrumLook;
 use au_dsp::spectrum::Frame;
 use au_testkit::FakeEngine;
 use au_ui_kit::testing::draw;
-use au_ui_kit::visualizer::{DisplayFrame, Kind, Style, spectrum, steady_wave};
+use au_ui_kit::visualizer::{DisplayFrame, Kind, Looked, Part, Style, spectrum, steady_wave};
 use au_ui_kit::{Nav, Tokens, UiCx, home};
 use gpui_kit::component::Root;
 use gpui_kit::{
     AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext,
     VisualTestContext, Window, WindowVisibility, canvas, div, point, px, size,
 };
+
+struct Set(Looked, Arc<DisplayFrame>);
+
+impl Render for Set {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (style, frame) = (self.0.clone(), self.1.clone());
+        let theme = *Tokens::get(cx);
+        div().size_full().bg(theme.background).child(
+            canvas(
+                |_, _, _| (),
+                move |bounds, (), window, _| {
+                    let ink = [theme.viz1, theme.viz2, theme.viz3];
+                    style.paint(&frame, bounds, 48, 1.0, ink, window);
+                },
+            )
+            .size_full(),
+        )
+    }
+}
 
 struct Still(Kind, Arc<DisplayFrame>);
 
@@ -91,6 +111,50 @@ fn each_style_with_a_fixed_frame() {
                     .expect("save picture");
             }
         }
+    }
+}
+
+/// What a style offers changes its picture, and what it does not offer does not.
+#[test]
+fn every_offered_part_changes_the_picture() {
+    let frame = Arc::new(fixture());
+    let drawn = |kind: Kind, look: SpectrumLook| {
+        let frame = frame.clone();
+        draw(size(px(240.0), px(135.0)), ThemeMode::Dark, move |_, cx| {
+            cx.new(|_| Set(kind.with(look), frame)).into()
+        })
+        .expect("draw the visualiser")
+    };
+    let changes: [(Part, fn(&mut SpectrumLook)); 10] = [
+        (Part::Thickness, |look| look.thickness = 40),
+        (Part::Length, |look| look.length = 40),
+        (Part::Rounding, |look| look.rounding = 100),
+        (Part::Segments, |look| look.segments = true),
+        (Part::Tips, |look| look.tips = false),
+        (Part::Echo, |look| look.echo = false),
+        (Part::Hole, |look| look.hole = 60),
+        (Part::Flip, |look| look.flip = true),
+        (Part::Centred, |look| look.centred = true),
+        (Part::Fade, |look| look.fade = false),
+    ];
+    for kind in Kind::ALL {
+        let usual = drawn(kind, SpectrumLook::default());
+        let mut all = SpectrumLook::default();
+        for (part, change) in changes {
+            let mut look = SpectrumLook::default();
+            change(&mut look);
+            let differs = drawn(kind, look) != usual;
+            // The second layer of the burst are the rings of a beat, and nothing beats here.
+            if (kind, part) != (Kind::Burst, Part::Echo) {
+                assert_eq!(differs, kind.parts().contains(&part), "{kind:?} {part:?}");
+            }
+            if part != Part::Flip {
+                change(&mut all);
+            }
+        }
+        let picture = drawn(kind, all);
+        let background = picture.get_pixel(0, 0);
+        assert!(picture.pixels().any(|pixel| pixel != background), "{kind:?} is empty");
     }
 }
 
