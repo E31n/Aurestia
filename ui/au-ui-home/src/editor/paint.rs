@@ -1,5 +1,5 @@
 //! Window-space projections are disposable. Rendering never changes the document.
-use au_contracts::home::Layout;
+use au_contracts::home::{Layout, Rect};
 use au_home::edit::Guide;
 use au_ui_kit::{
     Tokens,
@@ -9,11 +9,11 @@ use au_ui_kit::{
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{
     AccessibleAction, Context, CursorStyle, Div, Hsla, InteractiveElement as _, ParentElement as _, Role,
-    StatefulInteractiveElement as _, Styled as _, Window, div, point, px, size,
+    StatefulInteractiveElement as _, Styled as _, Window, div, point, px, size, text,
 };
 
 use super::{
-    At, BoxPx, Editor,
+    At, BoxPx, Edges, Editor,
     art::drop_hint,
     drag::{Source, target},
     layout, name,
@@ -48,6 +48,7 @@ impl Editor {
                 .unwrap_or(area.bounds.origin),
             _ => area.bounds.origin,
         };
+        lines = lines.child(self.destination(layout, origin, u, t));
         for guide in &d.guides {
             let line = match *guide {
                 Guide::Vertical(x) => div()
@@ -77,6 +78,64 @@ impl Editor {
             );
         }
         lines
+    }
+
+    fn destination(&self, layout: &Layout, origin: At, unit: f32, t: &Tokens) -> Div {
+        let mut layer = div().absolute().inset_0();
+        let Some(d) = &self.drag else { return layer };
+        let view = self.viewport;
+        let project = |r: Rect| BoxPx {
+            origin: origin + point(px(r.x * unit), px(r.y * unit)),
+            size: size(px(r.w * unit), px(r.h * unit)),
+        };
+        let landing = |b| at(b, view).rounded(px(8.)).bg(t.accent.opacity(0.12));
+        if let Some(r) = d.card {
+            layer = layer.child(landing(project(r)));
+        }
+        for step in &d.moves {
+            if !self.selected.contains(&step.id) {
+                continue;
+            }
+            let r = step.rect;
+            if d.moving() {
+                if let Some(initial) = d.area.tiles.iter().find(|p| p.id == step.id)
+                    && let Some(tile) = layout.tiles.iter().find(|p| p.id == step.id)
+                {
+                    let mut b = initial.bounds;
+                    b.origin += point(px((r.x - tile.rect.x) * unit), px((r.y - tile.rect.y) * unit));
+                    layer = layer.child(landing(b));
+                }
+            } else {
+                let label = t!("editor.size", width = r.w.round() as i32, height = r.h.round() as i32);
+                let b = BoxPx {
+                    origin: point(
+                        (d.to.x + px(14.)).min(view.right() - px(88.)).max(view.origin.x),
+                        (d.to.y + px(14.)).min(view.bottom() - px(28.)).max(view.origin.y),
+                    ),
+                    size: size(px(88.), px(28.)),
+                };
+                layer = layer.child(
+                    at(b, view)
+                        .debug_selector(|| "editor-size".into())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(8.))
+                        .bg(t.sheet_strong)
+                        .text_size(px(13.))
+                        .text_color(t.ink)
+                        .child(text!(label)),
+                );
+            }
+        }
+        for gap in &d.gaps {
+            layer = layer.child(
+                at(project(*gap), view)
+                    .debug_selector(|| "editor-gap".into())
+                    .bg(t.accent.opacity(0.35)),
+            );
+        }
+        layer
     }
 
     fn grip(&mut self, show: bool, t: &Tokens, cx: &mut Context<Stage>) -> Div {
@@ -243,28 +302,10 @@ impl Stage {
                 let mut marks = at(p.bounds, view).debug_selector(|| format!("editor-{}", p.id));
                 let chosen = editor.selected.contains(&p.id);
                 if chosen || hover.is_some_and(|(t, _)| t.id == p.id) {
-                    marks = marks.child(corners(p.bounds, view, &t, chosen));
+                    marks = marks.child(outline(p.bounds, &t, chosen));
                     if !chosen {
                         avoid.push(p.bounds);
                     }
-                }
-                if let Some(tile) = layout.tiles.iter().find(|t| t.id == p.id)
-                    && (tile.rect.w < 11. || tile.rect.h < 11.)
-                {
-                    let reason = t!("editor.small");
-                    marks = marks.child(
-                        div()
-                            .id(format!("small-{}", p.id))
-                            .role(Role::Note)
-                            .aria_label(reason.clone())
-                            .tooltip(move |window, cx| Tooltip::new(reason.clone()).build(window, cx))
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .size(px(8.))
-                            .rounded_full()
-                            .bg(t.warning),
-                    );
                 }
                 layer = layer.child(marks);
             }
@@ -358,37 +399,32 @@ pub(super) fn marks(b: BoxPx, ink: Hsla) -> Div {
     marks
 }
 
-fn corners(b: BoxPx, view: BoxPx, t: &Tokens, selected: bool) -> Div {
-    let mut marks = marks(b, if selected { t.focus } else { t.ink });
-    let fold = div()
-        .absolute()
-        .right_0()
-        .top_0()
-        .size(px(12.))
-        .rounded(px(3.))
-        .bg(t.accent);
-    marks = marks.child(fold);
-    if b.size.width >= px(72.) {
-        let mut dots = div()
-            .absolute()
-            .left((b.size.width - px(68.)) / 2.)
-            .w(px(68.))
-            .h(px(18.))
-            .rounded_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap_1()
-            .bg(t.surface);
-        dots = if b.bottom() + px(24.) <= view.bottom() {
-            dots.top(b.size.height + px(4.))
-        } else {
-            dots.top(px(-22.))
-        };
-        for c in [t.accent, t.viz1, t.viz2, t.viz3] {
-            dots = dots.child(div().size(px(10.)).rounded_full().bg(c));
-        }
-        marks = marks.child(dots);
+fn outline(b: BoxPx, t: &Tokens, selected: bool) -> Div {
+    let frame = at(b.dilate(px(3.)), b).rounded(px(8.));
+    if !selected {
+        return frame.border_1().border_color(t.ink.opacity(0.4));
     }
-    marks
+    let mut group = div()
+        .absolute()
+        .inset_0()
+        .child(frame.border_2().border_color(t.accent));
+    for (center, edges) in Edges::handles(b) {
+        let zone = BoxPx::centered_at(center, size(px(22.), px(22.)));
+        group = group.child(
+            at(zone, b)
+                .cursor(edges.cursor())
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    div()
+                        .size(px(10.))
+                        .rounded_full()
+                        .border_2()
+                        .border_color(t.accent)
+                        .bg(t.accent_ink),
+                ),
+        );
+    }
+    group
 }

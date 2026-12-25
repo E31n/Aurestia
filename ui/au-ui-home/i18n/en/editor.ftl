@@ -1,7 +1,7 @@
 settings = Open settings
 loosen = Rearrange the lobby (E)
 fix = Fix the tiles in place (E)
-small = Smaller than 44 pixels on a phone
+size = { $width } × { $height }
 position = { $name } at { $x }, { $y }, size { $width } by { $height }
 moved = Moved { $name }
 resized = Resized { $name }

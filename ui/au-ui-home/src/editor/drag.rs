@@ -1,8 +1,9 @@
 //! Keep the point in the grabbed tile in window pixels. The proposed edit lives in canvas units.
 use std::rc::Rc;
 
+use super::snap_with_spacing;
 use au_contracts::home::{Hero, Layout, LayoutKind, Rect, TileMove};
-use au_home::edit::{Guide, snap};
+use au_home::edit::Guide;
 use gpui_kit::{Context, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Window, point, px};
 
 use super::{At, BoxPx, Edges, drag_scene, info, layout, make_room, room::canvas};
@@ -27,6 +28,7 @@ pub(super) struct Drag {
     reopen: bool,
     pub moves: Vec<TileMove>,
     pub guides: Vec<Guide>,
+    pub gaps: Vec<Rect>,
     pub give: At,
     pub lean: At,
     pub card: Option<Rect>,
@@ -52,7 +54,7 @@ pub(super) fn target(area: &StageArea, at: At, touch: bool) -> Option<(&TileArea
         .iter()
         .rev()
         .find(|t| t.bounds.contains(&at))
-        .or_else(|| area.tiles.iter().rev().find(|t| t.bounds.dilate(px(6.)).contains(&at)));
+        .or_else(|| area.tiles.iter().rev().find(|t| t.bounds.dilate(px(14.)).contains(&at)));
     if let Some(tile) = tile {
         return Some((tile, Edges::hit(tile.bounds, at)));
     }
@@ -130,7 +132,13 @@ impl Stage {
         } else {
             editor.hand.lower();
             let touch = window.last_input_was_touch();
-            if let Some((tile, edges)) = target(&area, pos, touch) {
+            let handle = area
+                .tiles
+                .iter()
+                .rev()
+                .filter(|t| editor.selected.contains(&t.id))
+                .find_map(|t| Edges::handle(t.bounds, pos).map(|e| (t, e)));
+            if let Some((tile, edges)) = handle.or_else(|| target(&area, pos, touch)) {
                 if let Some(body) = self.tiles.get(&tile.id) {
                     body.read(cx).focus.clone().focus(window, cx);
                 }
@@ -178,6 +186,7 @@ impl Stage {
             reopen,
             moves: Vec::new(),
             guides: Vec::new(),
+            gaps: Vec::new(),
             give: At::default(),
             lean: At::default(),
             card: None,
@@ -244,11 +253,12 @@ impl Stage {
                     let mut r = super::hand::default_rect(i, area.kind);
                     r.x = local.x.as_f32() / u - r.w / 2.;
                     r.y = local.y.as_f32() / u - r.h / 2.;
-                    let (mut rect, guides) = snap(layout, &[], r, mods.alt);
+                    let (mut rect, guides, gaps) = snap_with_spacing(layout, &[], r, mods.alt);
                     rect.x = rect.x.clamp(0., w - rect.w);
                     rect.y = rect.y.clamp(0., h - rect.h);
                     d.card = Some(rect);
                     d.guides = guides;
+                    d.gaps = gaps;
                 }
             }
             Source::Tile(id, edges) => {
@@ -267,8 +277,9 @@ impl Stage {
                         y: r.y + delta.y.as_f32() / u,
                         ..r
                     };
-                    let (rect, guides) = snap(layout, &ids, raw, mods.alt);
+                    let (rect, guides, gaps) = snap_with_spacing(layout, &ids, raw, mods.alt);
                     d.guides = guides;
+                    d.gaps = gaps;
                     d.moves = translate(layout, area.kind, &editor.selected, rect.x - r.x, rect.y - r.y);
                 }
             }

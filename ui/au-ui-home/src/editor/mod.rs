@@ -8,6 +8,7 @@ mod keys;
 mod paint;
 mod resize;
 mod room;
+mod spacing;
 
 use au_contracts::engine::{HomeIntent, Intent, WidgetsSlice};
 use au_contracts::home::{EditOp, HomeDoc, Layout, LayoutKind, Tile, TileMove};
@@ -23,6 +24,7 @@ use crate::{StageArea, TileBody};
 pub use fit::fit;
 use resize::Edges;
 pub use room::make_room;
+pub use spacing::snap_with_spacing;
 
 type At = Point<Pixels>;
 type BoxPx = Bounds<Pixels>;
