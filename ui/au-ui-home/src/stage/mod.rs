@@ -312,21 +312,12 @@ impl Stage {
         let home = self.ui.engine.slices().home.borrow().clone();
         let visible = window.is_visible();
         let active = self.ui.nav.current(cx).kind == RouteKind::Home;
-        let viewport = bounds;
-        let bounds = if self.editor.loose {
-            Bounds {
-                origin: bounds.origin + gpui_kit::point(bounds.size.width * 0.05, px(0.)),
-                size: gpui_kit::size(bounds.size.width * 0.9, bounds.size.height * 0.9),
-            }
-        } else {
-            bounds
-        };
         let mut area = if let Some(area) = self.rest.as_ref().filter(|area| area.bounds == bounds) {
             area.clone()
         } else {
             let mut area = StageArea::new(&home, bounds);
             let zoom = Zoomed::now(cx);
-            if zoom != 1. && !self.editor.loose {
+            if zoom != 1. {
                 area = area.zoomed(zoom);
             }
             let area = Rc::new(area);
@@ -338,7 +329,7 @@ impl Stage {
         };
         let reduced = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
         let animate = visible && active && !reduced;
-        self.editor.prepare(&area, viewport);
+        self.editor.prepare(&area, bounds);
         self.editor.preview(&home.doc, Rc::make_mut(&mut area), cx);
         if active && self.editor.loose {
             self.project(Rc::make_mut(&mut area), animate, window, cx);
@@ -386,9 +377,12 @@ impl Stage {
             character = Some(group.children(button));
         }
         self.area = Some(area.clone());
-        let mut root = crate::area::at(bounds, viewport).child(background);
+        let mut root = crate::area::at(bounds, bounds).child(background);
         if self.hidden || area.hero_index == 0 {
             root = root.children(character.take());
+        }
+        if self.editor.loose {
+            root = root.child(div().absolute().inset_0().bg(Tokens::get(cx).background.opacity(0.25)));
         }
         if self.hidden {
             root = root.child(

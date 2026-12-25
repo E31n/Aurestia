@@ -137,8 +137,6 @@ impl Stage {
         let home = slices.home.borrow().clone();
         let layout = layout(&home.doc, area.kind);
         let widgets = slices.widgets.borrow().clone();
-        let n = area.tiles.len().max(1) as f32;
-        let elapsed = self.ui.engine.mono_ms().saturating_sub(editor.opened_at) as f32;
         let u = area.solved.unit;
         for p in &mut area.tiles {
             let Some(tile) = layout.tiles.iter().find(|t| t.id == p.id) else {
@@ -193,14 +191,6 @@ impl Stage {
                     drift = point(px(x), px(y)) - p.bounds.origin;
                 }
                 give = point(px(follow("w", give.x.as_f32())), px(follow("h", give.y.as_f32())));
-                let time = elapsed - 180. * p.reading_order as f32 / n;
-                if time < 350. && !selected {
-                    if time >= 0. {
-                        let s = time / 1000.;
-                        drift.y += px(4. * (-17. * s).exp() * ((11.4 * s).cos() + 1.49 * (11.4 * s).sin()));
-                    }
-                    window.request_animation_frame();
-                }
             }
             p.bounds.origin += drift;
             p.bounds.size.width += give.x;

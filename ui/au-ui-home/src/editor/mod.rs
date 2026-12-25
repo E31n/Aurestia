@@ -78,7 +78,6 @@ pub(crate) struct Editor {
     chip: Option<chip::Chip>,
     departing: Vec<(BoxPx, Entity<TileBody>)>,
     removed_at: u64,
-    opened_at: u64,
     pointer: Option<At>,
     seeded: Option<String>,
     copied: Option<String>,
@@ -160,7 +159,6 @@ impl Stage {
             self.editor.close(&self.ui);
         } else {
             self.editor.loose = true;
-            self.editor.opened_at = self.ui.engine.mono_ms();
         }
         self.rest = None;
         cx.notify();
