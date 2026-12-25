@@ -43,7 +43,7 @@
 | `ui/au-ui-kit` | Tokens, controls, covers, lists, motion, strings, visualiser styles, the sung line | `au-contracts`, `gpui-kit`, `au-dsp` (spectrum), `au-lyrics` without its default features (timing) |
 | `ui/au-ui-library`, `ui/au-ui-shell` | Screens | `au-ui-kit`, `au-contracts` |
 | `ui/au-ui-player` | Now Playing, queue, lyrics, visualisers, sound | `au-ui-kit`, `au-contracts`, `au-dsp` (EQ curve), `au-lyrics` without its default features (timing) |
-| `ui/au-ui-home` | Lobby, widget builder | `au-ui-kit`, `au-contracts`, `au-home`, `au-theme` (skins) |
+| `ui/au-ui-home` | Lobby, widget builder | `au-ui-kit`, `au-contracts`, `au-home`, `au-theme` (skins), `au-lyrics` without its default features (timing) |
 | `ui/au-ui-a11y` | Accessibility audit, tests only | every `ui/` crate, `au-testkit` |
 | `apps/{desktop,web,relay,ctl}` | Thin binaries `aurestia-desktop`, `aurestia-web`, `aurestia-relay`, `aurestia-ctl` | anything |
 

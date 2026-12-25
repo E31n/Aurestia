@@ -2,13 +2,16 @@
 
 use std::sync::Arc;
 
-use au_contracts::engine::{SourceState, SystemWarning};
+use au_contracts::engine::{CloseAction, SourceState, SystemWarning};
 use au_contracts::nav::{Route, RouteKind};
 use au_engine::compose::desktop::Desktop;
+use au_platform::{hotkeys, tray};
 use au_ui_kit::{Nav, Registry, Tokens, UiCx, follow, t};
+use au_ui_shell::mini;
 use au_ui_shell::window::Shell;
 use gpui_kit::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px, text,
+    AnyWindowHandle, App, AppContext, AsyncApp, Context, Entity, IntoElement, ParentElement, Render, SharedString,
+    Styled, Window, div, px, text,
 };
 
 fn route(kind: RouteKind) -> Route {
@@ -37,6 +40,7 @@ pub fn init(app: Arc<Desktop>, cx: &mut App) -> UiCx {
 pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -> Entity<Frame> {
     let mut registry = Registry::default();
     au_ui_kit::register(&mut registry);
+    mini::desktop(&mut registry);
     au_ui_shell::register(&mut registry);
     au_ui_library::register(&mut registry);
     au_ui_player::register(&mut registry);
@@ -55,6 +59,46 @@ pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -
         .detach();
         Frame { ui, shell }
     })
+}
+
+pub async fn extras(handle: AnyWindowHandle, app: &Desktop, cx: &mut AsyncApp) -> Option<tray::Extras> {
+    let labels = tray::Labels {
+        open: t!("mini.open").to_string(),
+        previous: t!("shell.previous").to_string(),
+        toggle: t!("shell.play-pause").to_string(),
+        next: t!("shell.next").to_string(),
+        mini: t!("mini.title").to_string(),
+        quit: t!("mini.quit").to_string(),
+    };
+    let engine = app.engine.clone();
+    let mut extras = match tray::Extras::start_on(engine.clone(), app.runtime().clone(), labels) {
+        Ok(extras) => extras,
+        Err(error) => {
+            cx.update(|cx| mini::report(false, vec![error], Default::default(), cx));
+            return None;
+        }
+    };
+    let report = extras.ready().await?;
+    let available = report.tray;
+    let _ = handle.update(cx, |_, window, cx| {
+        mini::report(available, report.errors, hotkeys::bindings(engine.as_ref()), cx);
+        window.on_window_should_close(cx, move |window, cx| {
+            let choice = tray::on_close(&engine.slices().settings.borrow(), available);
+            match choice {
+                CloseAction::Ask => mini::ask(engine.clone(), hide, window, cx),
+                CloseAction::Tray => hide(window),
+                _ => return true,
+            }
+            false
+        });
+    });
+    Some(extras)
+}
+
+fn hide(window: &Window) {
+    if !tray::visible(window, false) {
+        window.minimize_window();
+    }
 }
 
 pub struct Frame {
