@@ -10,6 +10,7 @@ use au_contracts::engine::{
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{CoverId, SourceId, TrackId};
+use au_contracts::library::Readings;
 use au_contracts::platform::Secret;
 use au_contracts::provider::{MediaProvider, SourceConfig, SourceKind};
 use au_contracts::rt::{BoxFut, Runtime, TaskHandle};
@@ -28,6 +29,14 @@ use crate::spine::{EngineCx, Part};
 use crate::{Engine, EngineBuilder, Hooks, ProviderFactory};
 
 pub use au_net::http::install_crypto_provider;
+
+/// How Japanese is read: part of the app with the feature `ja-embedded`, else not there.
+fn readings() -> Option<Arc<dyn Readings>> {
+    #[cfg(feature = "ja-embedded")]
+    return Some(Arc::new(super::readings::Embedded::default()));
+    #[cfg(not(feature = "ja-embedded"))]
+    None
+}
 
 pub struct Desktop {
     pub engine: Arc<dyn EngineApi>,
@@ -85,7 +94,7 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
             factories,
             hooks: Hooks {
                 likes: likes.clone().map(|likes| Arc::new(likes) as _),
-                reading: None,
+                reading: readings(),
             },
         }
         .build(),
