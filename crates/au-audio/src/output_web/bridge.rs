@@ -41,7 +41,10 @@ fn send(port: &MessagePort, message: &impl Serialize) {
         return;
     };
     let packet = Uint8Array::from(bytes.as_slice());
-    if port.post_message_with_transferable(&packet, &Array::of1(&packet.buffer())).is_err() {
+    if port
+        .post_message_with_transferable(&packet, &Array::of1(&packet.buffer()))
+        .is_err()
+    {
         tracing::error!("could not send an audio message");
     }
 }
@@ -171,7 +174,12 @@ impl Player {
         match command {
             Command::Start => {
                 self.audio.start(Arc::new(Events(events.clone())));
-                send(events, &AudioEvent::OutputsChanged { devices: self.output.devices() });
+                send(
+                    events,
+                    &AudioEvent::OutputsChanged {
+                        devices: self.output.devices(),
+                    },
+                );
             }
             Command::Load(item, start, autoplay) => {
                 self.pending_play.set(autoplay && !self.ready.get());
@@ -219,7 +227,8 @@ impl Player {
             Some("devices") => self.output.update(Array::from(&message.get(1))),
             Some("selected") => {
                 if let Some(generation) = message.get(1).as_f64() {
-                    self.output.selected(generation as u32, message.get(2).as_bool() == Some(true));
+                    self.output
+                        .selected(generation as u32, message.get(2).as_bool() == Some(true));
                 }
             }
             Some("read") => self.output.pending_tap.set(false),

@@ -114,7 +114,10 @@ async fn gapless_in_browser() {
     let audio = RustAudio::new(clock.clone(), Box::new(device.clone()), Arc::new(Fixtures));
     let ears = FakeEars::new();
     audio.start(ears.clone());
-    audio.set_dsp(DspSettings { volume: 1.0, ..Default::default() });
+    audio.set_dsp(DspSettings {
+        volume: 1.0,
+        ..Default::default()
+    });
     audio.load(song(1), 0, true);
     audio.preload_next(Some(song(2)));
     clock.advance_ms(3_000);
@@ -124,12 +127,17 @@ async fn gapless_in_browser() {
         heard_ms: 1_500,
     }));
     let input = Float32Array::from(&device.recorded()[..288_000]);
-    let output = offline(include_str!("../src/output_web/worklet.js"), input).await.expect("render");
+    let output = offline(include_str!("../src/output_web/worklet.js"), input)
+        .await
+        .expect("render");
     let stereo = Float32Array::new(&output).to_vec();
     assert_eq!(stereo.len(), 288_000);
     for (index, sample) in sine(440.0, 3.0, 48_000).into_iter().enumerate() {
         for channel in 0..2 {
-            assert!((stereo[channel * 144_000 + index] - sample).abs() < 1e-3, "frame {index}");
+            assert!(
+                (stereo[channel * 144_000 + index] - sample).abs() < 1e-3,
+                "frame {index}"
+            );
         }
     }
 }
@@ -235,7 +243,11 @@ async fn waits_for_a_click() {
         clock.run_until_idle();
         events.extend(ears.take());
     }
-    assert!(events.iter().any(|e| matches!(e, AudioEvent::Loaded { token, .. } if token.0 == id)));
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, AudioEvent::Loaded { token, .. } if token.0 == id))
+    );
     let started = AudioEvent::Started { token: PlayToken(id) };
     assert!(!events.contains(&started));
     assert!(output.waiting_for_gesture());
@@ -259,8 +271,14 @@ async fn waits_for_a_click() {
         clock.advance_ms(5);
     }
     let replies = ears.take();
-    let pause = replies.iter().position(|e| matches!(e, AudioEvent::Paused { .. })).expect("pause");
-    let seek = replies.iter().position(|e| matches!(e, AudioEvent::Position { seq: 1, ms: 850, .. })).expect("seek");
+    let pause = replies
+        .iter()
+        .position(|e| matches!(e, AudioEvent::Paused { .. }))
+        .expect("pause");
+    let seek = replies
+        .iter()
+        .position(|e| matches!(e, AudioEvent::Position { seq: 1, ms: 850, .. }))
+        .expect("seek");
     assert!(pause < seek);
     assert!(!output.latest(&mut mono).playing);
 }

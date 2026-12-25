@@ -44,7 +44,11 @@ fn unavailable() -> CoreError {
 }
 
 fn amplitude(volume: f32, muted: bool) -> f32 {
-    if muted || !volume.is_finite() { 0.0 } else { volume.clamp(0.0, 1.0).powi(3) }
+    if muted || !volume.is_finite() {
+        0.0
+    } else {
+        volume.clamp(0.0, 1.0).powi(3)
+    }
 }
 
 /// A listener never outlives its Rust closure, even when the browser keeps the port alive.
@@ -57,7 +61,10 @@ impl Listener {
     fn new(port: MessagePort, mut receive: impl FnMut(JsValue) + 'static) -> Self {
         let callback = Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| receive(event.data()));
         port.set_onmessage(Some(callback.as_ref().unchecked_ref()));
-        Self { port, _callback: callback }
+        Self {
+            port,
+            _callback: callback,
+        }
     }
 }
 
@@ -85,8 +92,13 @@ impl WebOutput {
     }
 
     async fn create(wait: bool) -> Result<Self, CoreError> {
-        let graph = open_graph(include_str!("worklet.js"), wait).await.map_err(|_| unavailable())?;
-        Ok(Self { node: graph_node(&graph), graph })
+        let graph = open_graph(include_str!("worklet.js"), wait)
+            .await
+            .map_err(|_| unavailable())?;
+        Ok(Self {
+            node: graph_node(&graph),
+            graph,
+        })
     }
 
     pub fn sample_rate_hz(&self) -> u32 {

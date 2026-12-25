@@ -168,10 +168,18 @@ impl Output {
         let Some(sounds) = effects.as_ref() else { return };
         while self.outstanding.get() < 2 && sounds.busy() {
             let mut samples = vec![0.0; (self.rate as usize / 100).max(1) * 2];
-            sounds.mix(Block { samples: &mut samples, channels: 2, sample_rate: self.rate });
+            sounds.mix(Block {
+                samples: &mut samples,
+                channels: 2,
+                sample_rate: self.rate,
+            });
             let pcm = Float32Array::from(samples.as_slice());
             let message = Array::of2(&"effect".into(), &pcm);
-            if self.feed.post_message_with_transferable(&message, &Array::of1(&pcm.buffer())).is_err() {
+            if self
+                .feed
+                .post_message_with_transferable(&message, &Array::of1(&pcm.buffer()))
+                .is_err()
+            {
                 break;
             }
             self.outstanding.set(self.outstanding.get() + 1);
@@ -189,7 +197,12 @@ impl Output {
         if self.generation.get() != generation || self.active.borrow().is_none() {
             return;
         }
-        if !ok || self.feed.post_message(&Array::of2(&"start".into(), &generation.into())).is_err() {
+        if !ok
+            || self
+                .feed
+                .post_message(&Array::of2(&"start".into(), &generation.into()))
+                .is_err()
+        {
             self.lost();
         }
     }
@@ -213,9 +226,11 @@ impl Output {
             return;
         }
         let Some(played) = report.get(1).as_f64() else { return };
-        let result = self.producer.borrow_mut().as_mut().map(|producer| {
-            producer.fill(&self.feed, &self.generation, played as u64)
-        });
+        let result = self
+            .producer
+            .borrow_mut()
+            .as_mut()
+            .map(|producer| producer.fill(&self.feed, &self.generation, played as u64));
         if let Some(Err(_)) = result {
             self.lost();
             return;
@@ -228,7 +243,10 @@ impl Output {
             let info = tap.latest(&mut mono);
             let pcm = Float32Array::from(&mono[..info.written as usize]);
             let message = Array::of2(&"tap".into(), &pcm);
-            self.pending_tap.set(page.post_message_with_transferable(&message, &Array::of1(&pcm.buffer())).is_ok());
+            self.pending_tap.set(
+                page.post_message_with_transferable(&message, &Array::of1(&pcm.buffer()))
+                    .is_ok(),
+            );
         }
     }
 
@@ -302,19 +320,37 @@ impl Sink for WebSink {
         let output = &self.output;
         let devices = output.devices.borrow();
         let key = self.preferred.as_deref().unwrap_or(DEFAULT);
-        let index = devices.list.iter().position(|device| device.key == key).ok_or_else(unavailable)?;
-        let info = StreamInfo { sample_rate_hz: output.rate, channels: 2 };
+        let index = devices
+            .list
+            .iter()
+            .position(|device| device.key == key)
+            .ok_or_else(unavailable)?;
+        let info = StreamInfo {
+            sample_rate_hz: output.rate,
+            channels: 2,
+        };
         let frames = (output.rate as usize * 400 / 1_000).max(1);
         let generation = output.generation.get();
         // The first render is triggered by a port reply, after the control task has installed the song.
         if let Some(page) = &output.page {
-            page.post_message(&Array::of3(&"select".into(), &generation.into(), &devices.ids[index].as_str().into()))
+            page.post_message(&Array::of3(
+                &"select".into(),
+                &generation.into(),
+                &devices.ids[index].as_str().into(),
+            ))
         } else {
-            output.feed.post_message(&Array::of2(&"start".into(), &generation.into()))
+            output
+                .feed
+                .post_message(&Array::of2(&"start".into(), &generation.into()))
         }
         .map_err(|_| unavailable())?;
         output.active.replace(Some(key.to_owned()));
-        output.producer.replace(Some(Producer { render, info, sent: 0, scratch: vec![0.0; frames * 2] }));
+        output.producer.replace(Some(Producer {
+            render,
+            info,
+            sent: 0,
+            scratch: vec![0.0; frames * 2],
+        }));
         Ok(info)
     }
 
