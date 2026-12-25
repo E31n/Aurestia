@@ -10,7 +10,7 @@ A music player with a home screen people can rebuild completely. Rust core, GPUI
 
 Where this section and the TRI block below differ, this section wins:
 
-- **Merging:** a card goes into `develop` when all four agents approve the same commit and every check passes. `critical` changes only with the owner's yes to a batch. Cards with `gate = "owner"` need that yes before `develop` as well (ADR-25).
+- **Merging:** a card goes into `develop` when its tests and every check pass, run by the coordinator on exactly that commit. The reviewer looks at everything before it goes into `critical`, and `critical` changes only with the owner's yes to a batch. Cards with `gate = "owner"` need that yes before `develop` as well (ADR-64).
 - **Pushing:** only the coordinator pushes: `develop` after a merge, `critical` after an approved batch. Never force.
 - **CI:** GitHub workflows are started by hand only (ADR-24). Never add an automatic trigger.
 - **Commits:** small and conventional, by the owner's account. No `Co-Authored-By`, no "Generated with" lines and no names of AI tools, models or agents, whatever your tool adds.

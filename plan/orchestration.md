@@ -4,23 +4,23 @@ tri hands out locks on file paths, stored on the `tri/state` branch of `origin`.
 
 ## The team
 
-- **Four agents with an equal say.** `.tri/agents.json` names them, with provider, model and effort. Nothing else in this repository does.
-- All four develop, fix, review and approve. Work is shared out by what an agent is good at and what it already has on its plate, so nobody only writes or only reviews.
-- One of them also **coordinates**: it claims, starts agents, merges, keeps the records and talks to the owner. It builds as well, and its opinion counts no more than the others'.
+- `.tri/agents.json` names who coordinates, who develops and who reviews, with provider, model and effort. Nothing else in this repository does.
+- **The coordinator** claims, starts agents, builds and tests what they wrote, merges, keeps the records and talks to the owner. It builds cards as well.
+- **Developers** write. They run no builds and no tests: the PC does not have the memory for several at once.
+- **The reviewer** looks at everything once the program is complete, before it goes into `critical` (ADR-64).
 - Never swap a model, lower an effort or speak for another agent. Changes to the file need the owner's yes.
-- An agent is missing or out of quota: tell the owner at once. The others go on with cards that are ready. Nothing is approved or merged until the missing one has reviewed it, unless the owner names another one for its seat. That one works in a thread of its own and signs with its own name, and the missing one looks over what was merged as soon as it is back.
+- An agent is missing or out of quota: tell the owner at once. The others go on with cards that are ready. The owner may name another one for its seat.
 - Reports, discussions and approvals of single agents stay in `.tri/.local/` on the coordinator's machine (git-ignored). They never go into commits, pull requests or documents.
 
 ## From card to `develop`
 
-| Step | Every card | Also for `review = "deep"`, contracts, and what shapes several cards |
-|---|---|---|
-| 1. Think | The builder studies card, contracts and code | All four write their own analysis without seeing the others: problems, risks, a solution, its weak points, what must be checked |
-| 2. Discuss | | Share all four and challenge them. Tests, sources and measurements decide, not votes. No agreement: the owner gets both sides |
-| 3. Build | One agent, one worktree, tests first | |
-| 4. Review | All four alone, the builder too, as in [REVIEW](REVIEW.md) | |
-| 5. Settle | Check every finding in the code, whoever found it. Fix the cause, then all four look again | Until nobody has an open point |
-| 6. Merge | Four approvals of the same commit, and every check passes | The owner's yes when `gate = "owner"` |
+| Step | What happens |
+|---|---|
+| 1. Brief | The coordinator reads the card and its contracts and writes down what to keep in mind |
+| 2. Build | One agent, one worktree, tests first |
+| 3. Test | The coordinator runs the card's tests, lints and the browser build on the merged state, and reads what is new. What fails goes back or is fixed |
+| 4. Merge | Every check passes. The owner's yes when `gate = "owner"` |
+| 5. Review | All of it at the end, as in [REVIEW](REVIEW.md), before `critical` |
 
 ```powershell
 python plan/tools/plan.py ready                                          # what can start now
@@ -28,10 +28,8 @@ python plan/tools/plan.py claim AUD-01 --owner <you> --env <machine>     # lock 
 python plan/tools/plan.py brief AUD-01 -o <folder>/AUD-01.md             # everything the builder needs
 #    … an agent builds it on task/AUD-01, in a worktree of its own …
 python plan/tools/plan.py verify AUD-01                                  # tri validate: only its own files changed?
-python plan/tools/plan.py brief AUD-01 --review -o <folder>/AUD-01-review.md    # everything the four reviewers need
-#    … review, settle, four approvals …
-git merge --no-ff <approved commit> -m "merge(AUD-01): <title>"         # on develop
-python plan/tools/plan.py done AUD-01 <approved commit>                  # release as merged; dependents open up
+git merge --no-ff <tested commit> -m "merge(AUD-01): <title>"         # on develop
+python plan/tools/plan.py done AUD-01 <tested commit>                  # release as merged; dependents open up
 ```
 
 ## Merging a card
@@ -40,16 +38,15 @@ python plan/tools/plan.py done AUD-01 <approved commit>                  # relea
 2. Run the card's **Verify** commands yourself, then `python tools/check.py` (from FND-05 on). Never trust pasted output.
 3. Search the added lines for the red flags listed in [COMMON](COMMON.md#rules).
 4. Every commit has the owner's name and address as author and committer, no trailers, and follows [COMMON](COMMON.md#commits).
-5. Four approvals of exactly this commit are noted in `.tri/.local/reviews/<ID>.md`.
-6. `gate = "owner"`: show the owner the result and wait for a yes before merging.
-7. Merge that commit into `develop` by its hash, never the branch: whatever was added to the branch later has no reviews. If `develop` moved since the branch started, run the card's tests again.
-8. `plan.py done <ID> <commit>`, with `--approved-by <name>` when the owner said yes in step 6. It refuses when any other commit was merged. Remove the worktrees, delete the branch, `git worktree prune`, check `df -h`. Add proposed decisions and settled `[verify]` marks to the plan.
-9. Every fifth merge: the full test suite.
-10. Push `develop`, so other machines see it. Never force, never push task branches. Only the coordinator pushes.
+5. `gate = "owner"`: show the owner the result and wait for a yes before merging.
+6. Merge the tested commit into `develop` by its hash, never the branch: whatever was added to the branch later was not tested. If `develop` moved since the branch started, run the card's tests again.
+7. `plan.py done <ID> <commit>`, with `--approved-by <name>` when the owner said yes in step 5. It refuses when any other commit was merged. Remove the worktrees, delete the branch, `git worktree prune`, check `df -h`. Add proposed decisions and settled `[verify]` marks to the plan.
+8. Every fifth merge: the full test suite.
+9. Push `develop`, so other machines see it. Never force, never push task branches. Only the coordinator pushes.
 
 ## From `develop` to `critical`
 
-- `critical` is what the owner has accepted. Nothing goes in without their yes (ADR-25).
+- `critical` is what the owner has accepted. Nothing goes in without a review and their yes (ADR-64).
 - Offer a batch at each milestone, when a card with `gate = "owner"` is ready, and otherwise about every ten cards. Say what is in it, what a person can now do, what was checked and what is still open.
 - After the yes: `git switch critical`, `git merge --no-ff <the commit of develop the owner saw> -m "merge: <what this batch brings>"`, push, back to `develop`.
 
