@@ -7,7 +7,7 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::lyrics::{LyricLayers, LyricsOrigin};
 use au_store::settings::SettingsRepo;
 
-use super::{Shared, current, lookup};
+use super::{Message, Shared, current, lookup};
 use crate::spine::{EngineCx, unfilled};
 
 pub(super) async fn handle(cx: &EngineCx, intent: LyricsIntent) -> Result<(), CoreError> {
@@ -21,7 +21,14 @@ pub(super) async fn handle(cx: &EngineCx, intent: LyricsIntent) -> Result<(), Co
         LyricsIntent::SetText { body } => set_text(cx, &shared, &body).await,
         LyricsIntent::SetOffset { ms } => set_offset(cx, &shared, ms).await,
         LyricsIntent::SetLayers { layers } => set_layers(cx, &shared, layers).await,
-        LyricsIntent::Translate => unfilled(),
+        LyricsIntent::Translate => {
+            if let Some((play, track)) = current(cx)
+                && cx.slices.lyrics.get().track == Some(track.id)
+            {
+                shared.send(Message::Translate { play, track: track.id });
+            }
+            Ok(())
+        }
         _ => unfilled(),
     }
 }

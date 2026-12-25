@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::pin::pin;
 use std::sync::Arc;
 
-use au_contracts::engine::{LyricsSlice, PlayStatus, PlaybackSlice, QueueItem, QueueSlice, SettingKey, SettingsSlice};
+use au_contracts::engine::{LyricsSlice, PlayStatus, PlaybackSlice, QueueItem, QueueSlice, SettingsSlice};
 use au_contracts::ids::TrackId;
 use au_contracts::lyrics::{LyricLayers, LyricsState};
 use au_contracts::model::Track;
@@ -12,7 +12,8 @@ use au_lyrics::pipeline::FindCtx;
 use au_store::settings::SettingsRepo;
 use tokio::sync::{mpsc, watch};
 
-use super::{Message, PREPARE_BEFORE_END_MS, Shared, lookup, read_setting};
+use super::translate::Translation;
+use super::{Message, PREPARE_BEFORE_END_MS, Shared, lookup};
 use crate::spine::{EngineCx, Hold};
 
 pub(super) async fn run(
@@ -24,7 +25,9 @@ pub(super) async fn run(
     mut results: mpsc::UnboundedReceiver<Message>,
     hold: Hold,
 ) {
-    let (layers, online) = stored_choices(&shared).await;
+    let stored = stored_choices(&shared).await;
+    let layers = stored.lyrics_layers();
+    let online = stored.lyrics_online() && !stored.privacy_offline_only();
     shared.finder.set_online(online);
     let mut follow = Follow {
         shared,
@@ -35,6 +38,7 @@ pub(super) async fn run(
         current_play: 0,
         current_track: None,
         prepared: BTreeSet::new(),
+        translation: Translation::new(&stored),
     };
     follow.publish_idle(&cx);
     let current_settings = settings.borrow_and_update().clone();
@@ -76,22 +80,18 @@ pub(super) async fn run(
                 follow.on_settings(&cx, &slice);
             }
             Some(message) = results.recv() => follow.on_message(&cx, message),
+            outcome = follow.translation.wait() => follow.translation.finish(&cx, outcome),
             _ = timer, if wait_ms.is_some() => follow.on_tick(&cx),
         }
     }
 }
 
-async fn stored_choices(shared: &Shared) -> (LyricLayers, bool) {
+async fn stored_choices(shared: &Shared) -> SettingsSlice {
     match SettingsRepo::new(shared.db.clone()).all().await {
-        Ok(values) => {
-            let layers: LyricLayers = read_setting(&values, &SettingKey::LyricsLayers).unwrap_or_default();
-            let lyrics_online: bool = read_setting(&values, &SettingKey::LyricsOnline).unwrap_or(true);
-            let offline_only: bool = read_setting(&values, &SettingKey::PrivacyOfflineOnly).unwrap_or(false);
-            (layers, lyrics_online && !offline_only)
-        }
+        Ok(values) => SettingsSlice { values: Arc::new(values), ..SettingsSlice::default() },
         Err(error) => {
             tracing::debug!(code = ?error.code, "lyrics settings could not be read");
-            (LyricLayers::default(), true)
+            SettingsSlice::default()
         }
     }
 }
@@ -99,6 +99,7 @@ async fn stored_choices(shared: &Shared) -> (LyricLayers, bool) {
 struct Follow {
     shared: Arc<Shared>,
     layers: LyricLayers,
+    translation: Translation,
     online: bool,
     playback: PlaybackSlice,
     next: Option<QueueItem>,
@@ -117,6 +118,7 @@ impl Follow {
             self.current_track = None;
             self.prepared.clear();
             if changed {
+                self.translation.reset();
                 self.publish_idle(cx);
             }
             return;
@@ -126,6 +128,7 @@ impl Follow {
             return;
         }
         self.current_play = slice.play;
+        self.translation.reset();
         self.current_track = Some(track.id);
         self.prepared.retain(|(play, _)| *play == slice.play);
         let seq = self.shared.next_seq();
@@ -159,6 +162,7 @@ impl Follow {
             self.layers = layers;
             cx.slices.lyrics.update(|value| value.layers = layers);
         }
+        self.translation.settings(cx, &self.shared, slice);
         let online = slice.lyrics_online() && !slice.privacy_offline_only();
         if online != self.online {
             self.online = online;
@@ -188,13 +192,15 @@ impl Follow {
     }
 
     fn on_message(&mut self, cx: &EngineCx, message: Message) {
-        let Message::Found {
-            seq,
-            play,
-            track,
-            result,
-            offset_ms,
-        } = message;
+        let (seq, play, track, result, offset_ms) = match message {
+            Message::Translate { play, track } => {
+                if play == self.current_play && self.current_track == Some(track) {
+                    self.translation.start(cx, &self.shared, true);
+                }
+                return;
+            }
+            Message::Found { seq, play, track, result, offset_ms } => (seq, play, track, result, offset_ms),
+        };
         if !self.shared.is_latest(seq) {
             return;
         }
@@ -210,6 +216,8 @@ impl Follow {
             offset_ms,
             layers: self.layers,
         });
+        self.translation.reset();
+        self.translation.start(cx, &self.shared, false);
     }
 
     fn on_tick(&mut self, cx: &EngineCx) {

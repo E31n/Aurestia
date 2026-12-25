@@ -3,12 +3,12 @@
 mod intents;
 mod listen;
 mod places;
+mod translate;
 
-use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use au_contracts::engine::{LyricsIntent, SettingKey};
+use au_contracts::engine::LyricsIntent;
 use au_contracts::error::CoreError;
 use au_contracts::ids::TrackId;
 use au_contracts::library::Readings;
@@ -18,11 +18,11 @@ use au_contracts::rt::TaskHandle;
 use au_lyrics::pipeline::{FindCtx, FindResult, Finder};
 use au_store::db::Db;
 use au_store::media::MediaRepo;
-use serde::de::DeserializeOwned;
-use serde_json::Value;
 use tokio::sync::mpsc;
 
 use crate::spine::{EngineCx, ProviderSet};
+
+pub(crate) const TRANSLATE_KEY: &str = "login:translate";
 
 /// How far before the end of the playing song the next one is looked up.
 const PREPARE_BEFORE_END_MS: u32 = 20_000;
@@ -43,6 +43,7 @@ pub(super) struct Shared {
 }
 
 pub(super) enum Message {
+    Translate { play: u64, track: TrackId },
     Found {
         seq: u64,
         play: u64,
@@ -101,10 +102,6 @@ pub(crate) async fn handle(cx: &EngineCx, intent: LyricsIntent) -> Result<(), Co
 
 pub(super) fn shared(cx: &EngineCx) -> Option<Arc<Shared>> {
     lock(&cx.state::<State>().shared).clone()
-}
-
-pub(super) fn read_setting<T: DeserializeOwned>(values: &BTreeMap<SettingKey, Value>, key: &SettingKey) -> Option<T> {
-    serde_json::from_value(values.get(key)?.clone()).ok()
 }
 
 pub(super) fn current(cx: &EngineCx) -> Option<(u64, Track)> {
