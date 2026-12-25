@@ -16,6 +16,7 @@ use crate::{SubsonicProvider, auth, lock};
 const API_VERSION: &str = "1.16.1";
 const CLIENT_NAME: &str = "Aurestia";
 const MAX_RESPONSE_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_QUERY_BYTES: usize = 2048;
 
 pub(crate) struct State {
     pub(crate) extensions: Extensions,
@@ -30,7 +31,7 @@ impl Default for State {
         Self {
             extensions: Extensions::default(),
             extensions_known: false,
-            capabilities: base_capabilities(),
+            capabilities: server_capabilities(Extensions::default()),
             counter: 0,
             tracks: BTreeMap::new(),
         }
@@ -43,6 +44,10 @@ pub(crate) struct Extensions {
     pub(crate) api_key_auth: bool,
     pub(crate) transcode_offset: bool,
     pub(crate) transcoding: bool,
+    pub(crate) song_lyrics: bool,
+    pub(crate) song_lyrics_v2: bool,
+    pub(crate) sonic_similarity: bool,
+    pub(crate) playback_report: bool,
 }
 
 impl Extensions {
@@ -57,6 +62,13 @@ impl Extensions {
                 extensions.transcode_offset = true;
             } else if extension.name.eq_ignore_ascii_case("transcoding") {
                 extensions.transcoding = true;
+            } else if extension.name.eq_ignore_ascii_case("songLyrics") {
+                extensions.song_lyrics = true;
+                extensions.song_lyrics_v2 = extension.versions.contains(&2);
+            } else if extension.name.eq_ignore_ascii_case("sonicSimilarity") {
+                extensions.sonic_similarity = true;
+            } else if extension.name.eq_ignore_ascii_case("playbackReport") {
+                extensions.playback_report = true;
             }
         }
         extensions
@@ -67,13 +79,31 @@ pub(crate) fn base_capabilities() -> Capabilities {
     Capabilities::INDEXABLE | Capabilities::LIVE_SEARCH | Capabilities::TRANSCODE
 }
 
+pub(crate) fn server_capabilities(extensions: Extensions) -> Capabilities {
+    let mut capabilities = base_capabilities()
+        | Capabilities::LIKES
+        | Capabilities::RATINGS
+        | Capabilities::PLAYLISTS_READ
+        | Capabilities::PLAYLISTS_WRITE
+        | Capabilities::SIMILAR
+        | Capabilities::REPORT;
+    if extensions.song_lyrics {
+        capabilities |= Capabilities::LYRICS;
+    }
+    if extensions.song_lyrics_v2 {
+        capabilities |= Capabilities::WORD_LYRICS;
+    }
+    capabilities
+}
+
 pub(crate) async fn health(provider: &SubsonicProvider) -> Result<Health, CoreError> {
     let started = provider.rt.mono_ms();
-    if let Some(extensions) = provider.load_extensions_unauthenticated().await? {
+    let refreshed = provider.load_extensions_unauthenticated().await?;
+    if let Some(extensions) = refreshed {
         provider.set_extensions(extensions);
     }
     let reply = provider.call_json("ping", &[]).await?;
-    if !provider.extensions_known() {
+    if refreshed.is_none() {
         match provider.load_extensions_authenticated().await? {
             Some(extensions) => provider.set_extensions(extensions),
             None => provider.set_extensions(Extensions::default()),
@@ -117,7 +147,7 @@ impl SubsonicProvider {
         let mut state = lock(&self.state);
         state.extensions = extensions;
         state.extensions_known = true;
-        state.capabilities = base_capabilities();
+        state.capabilities = server_capabilities(extensions);
     }
 
     pub(crate) fn capabilities_snapshot(&self) -> Capabilities {
@@ -220,14 +250,26 @@ impl SubsonicProvider {
         extensions: Extensions,
         known: bool,
     ) -> Result<Vec<(String, String)>, CoreError> {
+        let owned = extra
+            .iter()
+            .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+            .collect();
+        self.build_params_owned(owned, with_auth, extensions, known)
+    }
+
+    fn build_params_owned(
+        &self,
+        extra: Vec<(String, String)>,
+        with_auth: bool,
+        extensions: Extensions,
+        known: bool,
+    ) -> Result<Vec<(String, String)>, CoreError> {
         let mut params = vec![
             ("v".to_owned(), API_VERSION.to_owned()),
             ("c".to_owned(), CLIENT_NAME.to_owned()),
             ("f".to_owned(), "json".to_owned()),
         ];
-        for (key, value) in extra {
-            params.push(((*key).to_owned(), (*value).to_owned()));
-        }
+        params.extend(extra);
         if with_auth {
             self.add_auth(&mut params, extensions, known)?;
         }
@@ -241,8 +283,20 @@ impl SubsonicProvider {
         with_auth: bool,
     ) -> Result<Response, CoreError> {
         let (extensions, known) = self.extensions_snapshot();
-        let form_post = known && extensions.form_post;
         let params = self.build_params(extra, with_auth, extensions, known)?;
+        let form_post = should_form_post(known, extensions, &params);
+        self.send_raw(method, params, form_post).await
+    }
+
+    async fn send_owned(
+        &self,
+        method: &str,
+        extra: Vec<(String, String)>,
+        with_auth: bool,
+    ) -> Result<Response, CoreError> {
+        let (extensions, known) = self.extensions_snapshot();
+        let params = self.build_params_owned(extra, with_auth, extensions, known)?;
+        let form_post = should_form_post(known, extensions, &params);
         self.send_raw(method, params, form_post).await
     }
 
@@ -254,10 +308,11 @@ impl SubsonicProvider {
     ) -> Result<Response, CoreError> {
         tracing::debug!(source = self.id.0, method, "subsonic request");
         let mut url = self.endpoint(method)?;
+        let encoded = encode_params(&params);
         let (http_method, body) = if form_post {
-            (Method::Post, Some(encode_params(&params)))
+            (Method::Post, Some(encoded))
         } else {
-            url.set_query(Some(&encode_params(&params)));
+            url.set_query(Some(&encoded));
             (Method::Get, None)
         };
         let mut request = Request::new(http_method, url, Service::Source(self.id));
@@ -299,6 +354,12 @@ impl SubsonicProvider {
     pub(crate) async fn api_json(&self, method: &str, extra: &[(&str, &str)]) -> Result<Reply, CoreError> {
         self.ensure_extensions().await;
         self.call_json(method, extra).await
+    }
+
+    pub(crate) async fn api_json_owned(&self, method: &str, extra: Vec<(String, String)>) -> Result<Reply, CoreError> {
+        self.ensure_extensions().await;
+        let response = self.send_owned(method, extra, true).await?;
+        parse_reply(&response, self.id)
     }
 
     pub(crate) fn stream_url(&self, method: &str, extra: &[(&str, &str)]) -> Result<Url, CoreError> {
@@ -349,6 +410,10 @@ fn extensions_transport_error(error: CoreError) -> Result<Option<Extensions>, Co
         | ErrorCode::BlockedByBrowser => Err(error),
         _ => Ok(None),
     }
+}
+
+fn should_form_post(known: bool, extensions: Extensions, params: &[(String, String)]) -> bool {
+    (known && extensions.form_post) || encode_params(params).len() > MAX_QUERY_BYTES
 }
 
 fn encode_params(params: &[(String, String)]) -> String {
