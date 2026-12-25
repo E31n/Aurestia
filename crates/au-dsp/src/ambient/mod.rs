@@ -11,8 +11,8 @@ use std::fmt;
 use au_contracts::audio::{AmbientLayer, DspSettings};
 
 use self::cafe::Cafe;
-use self::synthesis::{Band, Random};
-use self::texture::{Fire, Train, Vinyl};
+use self::synthesis::Random;
+use self::texture::{Brown, Fire, Train, Vinyl};
 use self::weather::{Rain, Waves, Wind};
 use crate::chain::{Block, Node};
 
@@ -31,7 +31,7 @@ trait Sound {
 #[allow(clippy::large_enum_variant, reason = "all generator state stays inline through retirement")]
 enum Generator {
     Rain(Rain),
-    Brown(Band),
+    Brown(Brown),
     Vinyl(Vinyl),
     Cafe(Cafe),
     Fire(Fire),
@@ -44,8 +44,7 @@ impl Generator {
     fn new(name: &str, rate: f32) -> Option<Self> {
         Some(match name {
             "rain" => Self::Rain(Rain::new(rate)),
-            // A leaky integrator: -6 dB/octave above 24 Hz, with subsonics removed.
-            "brown-noise" => Self::Brown(Band::new(rate, 8.0, 24.0, 0.031_62)),
+            "brown-noise" => Self::Brown(Brown::new(rate)),
             "vinyl" => Self::Vinyl(Vinyl::new(rate)),
             "cafe" => Self::Cafe(Cafe::new(rate)),
             "fire" => Self::Fire(Fire::new(rate)),
@@ -59,7 +58,7 @@ impl Generator {
     fn next(&mut self, rate: f32, random: &mut Random) -> [f32; 2] {
         match self {
             Self::Rain(s) => s.next(rate, random),
-            Self::Brown(s) => s.next(random),
+            Self::Brown(s) => s.next(rate, random),
             Self::Vinyl(s) => s.next(rate, random),
             Self::Cafe(s) => s.next(rate, random),
             Self::Fire(s) => s.next(rate, random),
@@ -192,7 +191,7 @@ impl AmbientMixer {
     pub fn set_layers(&mut self, layers: &[AmbientLayer]) {
         let frames = fade_frames(self.rate);
         for (index, name) in SOUNDS.into_iter().enumerate() {
-            let request = layers.iter().rev().find(|l| l.sound == name);
+            let request = layers.iter().rfind(|l| l.sound == name);
             let volume = request.map_or(0.0, |l| {
                 if l.volume.is_finite() { l.volume.clamp(0.0, 1.0) } else { 0.0 }
             });

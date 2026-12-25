@@ -3,6 +3,32 @@ use std::f32::consts::TAU;
 use super::synthesis::{Band, Random, Strike, pan};
 use super::Sound;
 
+pub(super) struct Brown {
+    walk: Band,
+    correction: [f32; 2],
+}
+
+impl Sound for Brown {
+    fn new(rate: f32) -> Self {
+        Self {
+            walk: Band::new(rate, 8.0, 24.0, 0.031_62),
+            correction: [0.0; 2],
+        }
+    }
+
+    fn next(&mut self, _rate: f32, random: &mut Random) -> [f32; 2] {
+        let mut pair = self.walk.next(random);
+        // The discrete integrator falls as 1/sin(w/2). Approximate sinc(w/2)
+        // with a unity-DC pole/zero pair to keep -6 dB/octave up to the top octave.
+        for (x, memory) in pair.iter_mut().zip(&mut self.correction) {
+            let y = 0.865 * *x + *memory;
+            *memory = 0.350 * *x - 0.215 * y;
+            *x = y;
+        }
+        pair
+    }
+}
+
 /// A short noise transient with a different position and decay for each grain.
 #[derive(Default)]
 struct Crackle {

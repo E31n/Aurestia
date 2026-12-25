@@ -18,7 +18,7 @@ use au_testkit::{FakeEars, FakeRuntime};
 fn works_without_music() {
     let clock = FakeRuntime::new();
     let device = NullSink::with_format(clock.clone(), 48_000, 1);
-    let audio = RustAudio::new(clock.clone(), Box::new(device.clone()), Arc::new(Files));
+    let audio: Arc<dyn AudioBackend> = RustAudio::new(clock.clone(), Box::new(device.clone()), Arc::new(Files));
     let ears = FakeEars::new();
     audio.start(ears.clone());
     let token = PlayToken(1);

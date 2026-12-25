@@ -104,6 +104,40 @@ fn every_sound_has_its_loudness() {
 }
 
 #[test]
+fn brown_noise_falls_six_db_per_octave() {
+    // Average Hann-windowed power at three frequencies per octave, from 250 to 3000 Hz.
+    let mut node = mixer(RATE, 2, &[layer("brown-noise", 1.0)]);
+    let samples = render(&mut node, 256 * 640);
+    let mut previous = None;
+    for octave in 0..4 {
+        let mut power = 0.0;
+        for bin in [8, 10, 12] {
+            let mut basis = [[0.0; 2]; 256];
+            for (i, pair) in basis.iter_mut().enumerate() {
+                let angle = std::f32::consts::TAU * i as f32 / 256.0;
+                let window = 0.5 - 0.5 * angle.cos();
+                let (s, c) = (angle * (bin << octave) as f32).sin_cos();
+                *pair = [window * c, window * s];
+            }
+            for block in samples.as_chunks::<512>().0 {
+                let mut re = 0.0;
+                let mut im = 0.0;
+                for ([x, _], [c, s]) in block.as_chunks::<2>().0.iter().zip(&basis) {
+                    re += x * c;
+                    im += x * s;
+                }
+                power += re * re + im * im;
+            }
+        }
+        if let Some(last) = previous {
+            let db = 10.0 * f32::log10(power / last);
+            assert!((-7.0..=-5.0).contains(&db), "octave {octave} slope {db}");
+        }
+        previous = Some(power);
+    }
+}
+
+#[test]
 fn own_volume() {
     let mut curve = EqCurve::flat();
     curve.bands[3].on = true;
