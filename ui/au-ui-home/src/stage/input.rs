@@ -84,7 +84,11 @@ impl Stage {
     }
 
     fn editor_press(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.hidden || self.in_setting_input(e.position) || !self.editor_down(e, window, cx) {
+        if self.hidden
+            || self.editor.in_search(e.position)
+            || self.in_setting_input(e.position)
+            || !self.editor_down(e, window, cx)
+        {
             return false;
         }
         self.input.cancel_hold();
@@ -192,62 +196,65 @@ impl Stage {
     }
 }
 
-pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
+fn touch_drag(stage: &mut Stage, e: &TouchDragEvent, window: &mut Window, cx: &mut Context<Stage>) {
+    if !stage.editor.loose
+        || !stage.editor.inside(e.start_position)
+        || stage.editor.in_search(e.start_position)
+        || stage.in_setting_input(e.start_position)
+    {
+        return;
+    }
+    match e.phase {
+        TouchPhase::Started => {
+            stage.editor_press(
+                &MouseDownEvent {
+                    position: e.start_position,
+                    button: MouseButton::Left,
+                    modifiers: Modifiers::none(),
+                    click_count: 1,
+                    first_mouse: false,
+                },
+                window,
+                cx,
+            );
+        }
+        TouchPhase::Moved => {
+            stage.cancel_sky_on_move(e.position);
+            stage.editor_motion(e.position, Modifiers::none(), cx);
+        }
+        TouchPhase::Ended => {
+            stage.input.cancel_hold();
+            stage.editor_up(
+                &MouseUpEvent {
+                    position: e.position,
+                    button: MouseButton::Left,
+                    modifiers: Modifiers::none(),
+                    click_count: 1,
+                },
+                cx,
+            );
+        }
+        TouchPhase::Cancelled => {
+            stage.input.cancel_hold();
+            stage.editor.cancel();
+            cx.notify();
+        }
+    }
+    window.prevent_default();
+    cx.stop_propagation();
+}
+
+fn gestures(cx: &Context<Stage>) -> impl gpui_kit::IntoElement + use<> {
     let page = cx.weak_entity();
     let touch = page.clone();
-    let long_press = canvas(
+    canvas(
         |_, _, _| (),
         move |_, (), window, _| {
             window.on_mouse_event(move |e: &TouchDragEvent, phase, window, cx| {
                 if phase != DispatchPhase::Capture {
                     return;
                 }
-                let _ = touch.update(cx, |stage, cx| {
-                    if !stage.editor.loose
-                        || !stage.editor.inside(e.start_position)
-                        || stage.in_setting_input(e.start_position)
-                    {
-                        return;
-                    }
-                    match e.phase {
-                        TouchPhase::Started => {
-                            stage.editor_press(
-                                &MouseDownEvent {
-                                    position: e.start_position,
-                                    button: MouseButton::Left,
-                                    modifiers: Modifiers::none(),
-                                    click_count: 1,
-                                    first_mouse: false,
-                                },
-                                window,
-                                cx,
-                            );
-                        }
-                        TouchPhase::Moved => {
-                            stage.cancel_sky_on_move(e.position);
-                            stage.editor_motion(e.position, Modifiers::none(), cx);
-                        }
-                        TouchPhase::Ended => {
-                            stage.input.cancel_hold();
-                            stage.editor_up(
-                                &MouseUpEvent {
-                                    position: e.position,
-                                    button: MouseButton::Left,
-                                    modifiers: Modifiers::none(),
-                                    click_count: 1,
-                                },
-                                cx,
-                            );
-                        }
-                        TouchPhase::Cancelled => {
-                            stage.input.cancel_hold();
-                            stage.editor.cancel();
-                            cx.notify();
-                        }
-                    }
-                    window.prevent_default();
-                    cx.stop_propagation();
-                });
+                let _ = touch.update(cx, |stage, cx| touch_drag(stage, e, window, cx));
             });
             // Not on an element: those miss what is dropped when the last thing somebody used was a key.
             let drop = page.clone();
@@ -298,9 +305,14 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
         },
     )
     .absolute()
-    .inset_0();
-    root.child(long_press)
+    .inset_0()
+}
+
+pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
+    root.child(gestures(cx))
         .on_mouse_down_out(cx.listener(|stage, _: &MouseDownEvent, window, cx| {
+            stage.dismiss_menu(cx);
+            stage.close_sheet(cx);
             stage.finish_settings(true, true, window, cx);
         }))
         .capture_any_mouse_down(cx.listener(|stage, e: &MouseDownEvent, window, cx| {
@@ -313,7 +325,7 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
             cx.notify();
         }))
         .capture_any_mouse_up(cx.listener(|stage, e: &MouseUpEvent, window, cx| {
-            if stage.in_setting_input(e.position) {
+            if !stage.editor.dragging() && (stage.editor.in_search(e.position) || stage.in_setting_input(e.position)) {
                 return;
             }
             if e.button == MouseButton::Left && stage.editor.loose && !stage.editor.awaits_files(cx) {

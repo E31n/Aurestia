@@ -1,13 +1,15 @@
 //! The stage owns a single editing session. Only completed gestures reach the engine.
 mod art;
+mod bar;
 mod chip;
 mod drag;
 mod fit;
-mod hand;
 mod keys;
 mod paint;
 mod resize;
 mod room;
+mod sheet;
+mod spacing;
 
 use au_contracts::engine::{HomeIntent, Intent, WidgetsSlice};
 use au_contracts::home::{EditOp, HomeDoc, Layout, LayoutKind, Tile, TileMove};
@@ -23,6 +25,7 @@ use crate::{StageArea, TileBody};
 pub use fit::fit;
 use resize::Edges;
 pub use room::make_room;
+pub use spacing::snap_with_spacing;
 
 type At = Point<Pixels>;
 type BoxPx = Bounds<Pixels>;
@@ -73,12 +76,12 @@ pub(crate) struct Editor {
     pub(crate) settings: Option<crate::tile_settings::Cluster>,
     pub(crate) selected: Vec<String>,
     drag: Option<drag::Drag>,
-    hand: hand::Hand,
+    sheet: sheet::Sheet,
+    bars: bar::Bars,
     art: art::Art,
     chip: Option<chip::Chip>,
     departing: Vec<(BoxPx, Entity<TileBody>)>,
     removed_at: u64,
-    opened_at: u64,
     pointer: Option<At>,
     seeded: Option<String>,
     copied: Option<String>,
@@ -89,12 +92,13 @@ pub(crate) struct Editor {
 impl Editor {
     pub(crate) fn close(&mut self, ui: &UiCx) {
         self.loose = false;
+        self.bars = bar::Bars::default();
         self.cancel();
         self.send_unsent(ui);
         self.art.chosen = false;
         self.selected.clear();
         self.departing.clear();
-        self.hand.clear(ui);
+        self.sheet.clear(ui);
         self.announcement = None;
     }
 
@@ -160,7 +164,6 @@ impl Stage {
             self.editor.close(&self.ui);
         } else {
             self.editor.loose = true;
-            self.editor.opened_at = self.ui.engine.mono_ms();
         }
         self.rest = None;
         cx.notify();

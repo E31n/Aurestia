@@ -9,19 +9,32 @@ use super::{At, BoxPx, room::canvas};
 pub(super) struct Edges(pub i8, pub i8);
 
 impl Edges {
+    pub fn handles(b: BoxPx) -> impl Iterator<Item = (At, Self)> {
+        let frame = b.dilate(px(3.));
+        [-1, 0, 1].into_iter().flat_map(move |x| {
+            [-1, 0, 1].into_iter().filter_map(move |y| {
+                let center = frame.center()
+                    + point(
+                        frame.size.width * (f32::from(x) / 2.),
+                        frame.size.height * (f32::from(y) / 2.),
+                    );
+                (x != 0 || y != 0).then_some((center, Self(x, y)))
+            })
+        })
+    }
+
+    pub fn handle(b: BoxPx, at: At) -> Option<Self> {
+        Self::handles(b)
+            .filter_map(|(center, edges)| {
+                let d = at - center;
+                (d.x.abs() <= px(11.) && d.y.abs() <= px(11.)).then_some((d.x.abs() + d.y.abs(), edges))
+            })
+            .min_by(|a, b| a.0.as_f32().total_cmp(&b.0.as_f32()))
+            .map(|(_, e)| e)
+    }
+
     pub fn hit(bounds: BoxPx, at: At) -> Self {
-        let side = |a: f32, b: f32| {
-            if a <= 8. && a < b {
-                -1
-            } else if b <= 8. && b < a {
-                1
-            } else {
-                0
-            }
-        };
-        let a = at - bounds.origin;
-        let b = bounds.bottom_right() - at;
-        Self(side(a.x.as_f32(), b.x.as_f32()), side(a.y.as_f32(), b.y.as_f32()))
+        Self::handle(bounds, at).unwrap_or_default()
     }
 
     pub fn cursor(self) -> CursorStyle {
