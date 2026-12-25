@@ -1,0 +1,307 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.0,
+        "align": "start",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Tram lights"
+            },
+            "role": "title",
+            "color": "coverInk:9",
+            "align": "start",
+            "lines": 1,
+            "scale": 1.0,
+            "h": 4.0,
+            "pad": 0.45,
+            "fill": "cover:9",
+            "round": 0.7
+          },
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "stretch",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "column",
+                "gap": 0.0,
+                "align": "stretch",
+                "justify": "center",
+                "children": [
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "6"
+                    },
+                    "role": "numeral",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "songs"
+                    },
+                    "role": "label",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "23:42"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "grow": 1.0,
+                "pad": 1.2
+              },
+              {
+                "kind": "grid",
+                "columns": 2,
+                "gap": 0.0,
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 9,
+                    "size": 7.0,
+                    "lift": 0.7
+                  },
+                  {
+                    "kind": "cover",
+                    "of": 10,
+                    "size": 7.0,
+                    "lift": 0.7
+                  },
+                  {
+                    "kind": "cover",
+                    "of": 11,
+                    "size": 7.0,
+                    "lift": 0.7
+                  },
+                  {
+                    "kind": "cover",
+                    "of": 12,
+                    "size": 7.0,
+                    "lift": 0.7
+                  }
+                ],
+                "w": 14.0,
+                "h": 14.0
+              }
+            ],
+            "h": 14.0,
+            "fill": "hover"
+          },
+          {
+            "kind": "scroll",
+            "children": [
+              {
+                "kind": "row",
+                "gap": 0.65,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 9,
+                    "size": 3.25,
+                    "lift": 0.7,
+                    "round": 0.45
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Apricot night"
+                    },
+                    "role": "body",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0,
+                    "grow": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "4:20"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "press": "{\"args\":{\"list\":\"songs\",\"start\":0},\"name\":\"queue.play\"}",
+                "h": 4.0,
+                "pad": 0.32,
+                "label": "Play Apricot night"
+              },
+              {
+                "kind": "row",
+                "gap": 0.65,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 10,
+                    "size": 3.25,
+                    "lift": 0.7,
+                    "round": 0.45
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Wax river"
+                    },
+                    "role": "body",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0,
+                    "grow": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "3:02"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "press": "{\"args\":{\"list\":\"songs\",\"start\":1},\"name\":\"queue.play\"}",
+                "h": 4.0,
+                "pad": 0.32,
+                "label": "Play Wax river"
+              },
+              {
+                "kind": "row",
+                "gap": 0.65,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 11,
+                    "size": 3.25,
+                    "lift": 0.7,
+                    "round": 0.45
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Lilac transit"
+                    },
+                    "role": "body",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0,
+                    "grow": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "5:38"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "press": "{\"args\":{\"list\":\"songs\",\"start\":2},\"name\":\"queue.play\"}",
+                "h": 4.0,
+                "pad": 0.32,
+                "label": "Play Lilac transit"
+              },
+              {
+                "kind": "row",
+                "gap": 0.65,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 12,
+                    "size": 3.25,
+                    "lift": 0.7,
+                    "round": 0.45
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Nine moths"
+                    },
+                    "role": "body",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0,
+                    "grow": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "2:00"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "press": "{\"args\":{\"list\":\"songs\",\"start\":3},\"name\":\"queue.play\"}",
+                "h": 4.0,
+                "pad": 0.32,
+                "label": "Play Nine moths"
+              }
+            ],
+            "grow": 1.0
+          }
+        ],
+        "press": "{\"args\":{\"id\":2,\"page\":\"playlist\"},\"name\":\"app.open\"}",
+        "label": "Open Tram lights"
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"playlists\"},\"name\":\"app.open\"}",
+    "label": "Playlists"
+  },
+  "revision": 2
+}

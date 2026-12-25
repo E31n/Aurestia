@@ -1,0 +1,147 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.0,
+        "align": "stretch",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "stack",
+            "children": [
+              {
+                "kind": "row",
+                "gap": 0.7,
+                "align": "end",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "column",
+                    "gap": 0.0,
+                    "align": "stretch",
+                    "justify": "end",
+                    "children": [
+                      {
+                        "kind": "column",
+                        "gap": 0.0,
+                        "align": "stretch",
+                        "justify": "start",
+                        "children": [
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "14"
+                            },
+                            "role": "numeral",
+                            "color": "ink",
+                            "align": "start",
+                            "lines": 1,
+                            "scale": 0.8
+                          },
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "songs"
+                            },
+                            "role": "label",
+                            "color": "ink",
+                            "align": "start",
+                            "lines": 1,
+                            "scale": 1.0
+                          }
+                        ]
+                      }
+                    ],
+                    "w": 8.38
+                  },
+                  {
+                    "kind": "column",
+                    "gap": 0.0,
+                    "align": "start",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "column",
+                        "gap": 0.0,
+                        "align": "center",
+                        "justify": "start",
+                        "children": [
+                          {
+                            "kind": "space",
+                            "w": 2.2,
+                            "h": 0.25,
+                            "fill": "#FFFFFF66",
+                            "round": 0.125
+                          }
+                        ],
+                        "w": 5.0,
+                        "h": 3.8328571,
+                        "pad": 0.75,
+                        "fill": "cover:1",
+                        "round": 0.45
+                      }
+                    ],
+                    "press": "{\"args\":{\"list\":\"added\",\"start\":0},\"name\":\"queue.play\"}",
+                    "w": 5.0,
+                    "lift": 1.5,
+                    "label": "Play Copper rain"
+                  }
+                ]
+              },
+              {
+                "kind": "row",
+                "gap": 0.0,
+                "align": "end",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "column",
+                    "gap": 0.2,
+                    "align": "stretch",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "Copper rain"
+                        },
+                        "role": "label",
+                        "color": "ink",
+                        "align": "center",
+                        "lines": 1,
+                        "scale": 1.0,
+                        "pad": 0.2,
+                        "fill": "surface",
+                        "round": 0.55
+                      },
+                      {
+                        "kind": "space",
+                        "h": 3.8328571
+                      }
+                    ],
+                    "w": 10.5,
+                    "dx": 3.58
+                  }
+                ]
+              }
+            ],
+            "grow": 1.0
+          },
+          {
+            "kind": "space",
+            "h": 0.15,
+            "fill": "inkSubtle"
+          }
+        ]
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"tracks\"},\"name\":\"app.open\"}",
+    "label": "Library"
+  },
+  "revision": 2
+}

@@ -1,0 +1,84 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "column",
+            "gap": 0.25,
+            "align": "stretch",
+            "justify": "center",
+            "children": [
+              {
+                "kind": "stack",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 5,
+                    "size": 11.5,
+                    "press": "{\"args\":{\"mix\":\"recentlyAdded\"},\"name\":\"queue.play\"}",
+                    "dx": -9.2,
+                    "dy": 0.45,
+                    "turn": -9.0,
+                    "lift": 1.2,
+                    "round": 0.65,
+                    "label": "Play Recently added"
+                  },
+                  {
+                    "kind": "cover",
+                    "of": 9,
+                    "size": 11.5,
+                    "press": "{\"args\":{\"mix\":\"onThisDay\"},\"name\":\"queue.play\"}",
+                    "dx": 9.2,
+                    "dy": 0.45,
+                    "turn": 9.0,
+                    "lift": 1.2,
+                    "round": 0.65,
+                    "label": "Play On this day"
+                  },
+                  {
+                    "kind": "cover",
+                    "of": 1,
+                    "size": 11.5,
+                    "press": "{\"args\":{\"mix\":\"mostPlayed\"},\"name\":\"queue.play\"}",
+                    "dy": -0.65,
+                    "lift": 1.2,
+                    "round": 0.65,
+                    "label": "Play Most played"
+                  }
+                ],
+                "h": 14.4
+              },
+              {
+                "kind": "column",
+                "gap": 0.0,
+                "align": "stretch",
+                "justify": "end",
+                "children": [
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Most played"
+                    },
+                    "role": "title",
+                    "color": "ink",
+                    "align": "center",
+                    "lines": 1,
+                    "scale": 0.8
+                  }
+                ]
+              }
+            ],
+            "enter": "fade"
+          }
+        ]
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"mixes\"},\"name\":\"app.open\"}",
+    "label": "Mixes"
+  },
+  "revision": 2
+}

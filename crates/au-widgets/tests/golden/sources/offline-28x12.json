@@ -1,0 +1,202 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.0,
+        "align": "stretch",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "scroll",
+            "children": [
+              {
+                "kind": "column",
+                "gap": 1.0,
+                "align": "stretch",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "row",
+                    "gap": 0.5,
+                    "align": "center",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "space",
+                        "w": 0.7
+                      },
+                      {
+                        "kind": "stack",
+                        "children": [
+                          {
+                            "kind": "space",
+                            "w": 2.2,
+                            "h": 2.2,
+                            "fill": "border",
+                            "round": 1.1
+                          },
+                          {
+                            "kind": "stack",
+                            "children": [
+                              {
+                                "kind": "space",
+                                "w": 1.4,
+                                "h": 1.4,
+                                "fill": "positive",
+                                "round": 0.7,
+                                "pulse": 0.2
+                              }
+                            ]
+                          }
+                        ],
+                        "w": 2.3,
+                        "h": 2.3
+                      },
+                      {
+                        "kind": "column",
+                        "gap": 0.0,
+                        "align": "stretch",
+                        "justify": "center",
+                        "children": [
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "On device"
+                            },
+                            "role": "body",
+                            "color": "ink",
+                            "align": "start",
+                            "lines": 1,
+                            "scale": 1.0
+                          }
+                        ],
+                        "grow": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "9"
+                        },
+                        "role": "numeral",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 0.42
+                      },
+                      {
+                        "kind": "space",
+                        "w": 0.7
+                      }
+                    ],
+                    "press": "{\"args\":{\"page\":\"sources\"},\"name\":\"app.open\"}",
+                    "h": 5.5,
+                    "fill": "surface",
+                    "round": 1.0,
+                    "label": "Open On device"
+                  },
+                  {
+                    "kind": "row",
+                    "gap": 0.5,
+                    "align": "center",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "space",
+                        "w": 0.7
+                      },
+                      {
+                        "kind": "stack",
+                        "children": [
+                          {
+                            "kind": "space",
+                            "w": 2.2,
+                            "h": 2.2,
+                            "fill": "border",
+                            "round": 1.1
+                          },
+                          {
+                            "kind": "space",
+                            "w": 1.4,
+                            "h": 1.4,
+                            "fill": "inkSubtle",
+                            "round": 0.7
+                          }
+                        ],
+                        "w": 2.3,
+                        "h": 2.3
+                      },
+                      {
+                        "kind": "column",
+                        "gap": 0.0,
+                        "align": "stretch",
+                        "justify": "center",
+                        "children": [
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "Moon pier"
+                            },
+                            "role": "body",
+                            "color": "ink",
+                            "align": "start",
+                            "lines": 1,
+                            "scale": 1.0
+                          },
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "Reconnect Moon pier"
+                            },
+                            "role": "label",
+                            "color": "warning",
+                            "align": "start",
+                            "lines": 1,
+                            "scale": 1.0,
+                            "press": "{\"args\":{\"page\":\"sources\"},\"name\":\"app.open\"}",
+                            "label": "Open source settings"
+                          }
+                        ],
+                        "grow": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "5"
+                        },
+                        "role": "numeral",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 0.42
+                      },
+                      {
+                        "kind": "space",
+                        "w": 0.7
+                      }
+                    ],
+                    "press": "{\"args\":{\"page\":\"sources\"},\"name\":\"app.open\"}",
+                    "h": 5.5,
+                    "fill": "surface",
+                    "round": 1.0,
+                    "label": "Open Moon pier"
+                  }
+                ]
+              }
+            ],
+            "h": 12.0
+          }
+        ]
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"sources\"},\"name\":\"app.open\"}",
+    "label": "Sources"
+  },
+  "revision": 1
+}

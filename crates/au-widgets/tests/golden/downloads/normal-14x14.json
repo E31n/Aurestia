@@ -1,0 +1,74 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.0,
+        "align": "stretch",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "column",
+            "gap": 0.0,
+            "align": "stretch",
+            "justify": "center",
+            "children": [
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "6"
+                },
+                "role": "numeral",
+                "color": "accentInk",
+                "align": "center",
+                "lines": 1,
+                "scale": 1.12
+              },
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "saved"
+                },
+                "role": "body",
+                "color": "accentInk",
+                "align": "center",
+                "lines": 1,
+                "scale": 1.0
+              },
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "2 on the way"
+                },
+                "role": "label",
+                "color": "accentInk",
+                "align": "center",
+                "lines": 1,
+                "scale": 1.0
+              }
+            ],
+            "grow": 1.0,
+            "pad": 1.2
+          },
+          {
+            "kind": "bar",
+            "value": {
+              "kind": "fixed",
+              "value": 0.74666667
+            },
+            "color": "accentInk",
+            "track": "hover",
+            "h": 0.25
+          }
+        ]
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"downloads\"},\"name\":\"app.open\"}",
+    "label": "Downloads"
+  },
+  "revision": 1
+}

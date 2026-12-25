@@ -1,0 +1,25 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "text",
+        "value": {
+          "kind": "fixed",
+          "value": "Listen a little, mixes appear here"
+        },
+        "role": "body",
+        "color": "ink",
+        "align": "center",
+        "lines": 1,
+        "scale": 1.0,
+        "press": "{\"args\":{\"page\":\"tracks\"},\"name\":\"app.open\"}",
+        "pad": 1.2,
+        "label": "Choose a song"
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"mixes\"},\"name\":\"app.open\"}",
+    "label": "Mixes"
+  },
+  "revision": 1
+}
