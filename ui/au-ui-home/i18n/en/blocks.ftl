@@ -1,0 +1,16 @@
+action = Widget action
+scroll = Scroll items
+carousel = Browse pages
+volume = Volume
+position = Song position
+speed = Playback speed
+pitch = Pitch
+crossfade = Crossfade
+shuffle = Shuffle
+repeat = Repeat
+muted = Mute
+liked = Like song
+eq = Equalizer
+autoplay = Autoplay
+ambient = Ambient sound · { $sound }
+rate = Rate { $count } out of 5
