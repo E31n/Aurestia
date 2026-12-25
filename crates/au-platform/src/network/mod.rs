@@ -3,14 +3,12 @@
 //! A change must hold for three seconds before it is reported, so a brief drop does not make the player change
 //! quality. The system behind [`System`] reports its own raw state; tests run against a fake one.
 
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 
 use au_contracts::error::CoreError;
 use au_contracts::platform::Network;
 use au_contracts::rt::{BoxFut, Runtime, TaskHandle};
 use tokio::sync::{mpsc, watch};
-
-use crate::runtime::TokioRuntime;
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -100,13 +98,10 @@ pub struct Watch<T> {
     _task: TaskHandle,
 }
 
-/// Reports whether this machine is online and whether its data costs money.
-///
-/// All receivers share one system registration. It is removed when the last receiver goes away, and the next call
-/// registers it again.
-pub fn watch() -> watch::Receiver<Network> {
-    static SHARED: LazyLock<Arc<Shared>> = LazyLock::new(Shared::new);
-    SHARED.subscribe()
+/// Watches whether this machine is online and whether its data costs money.
+pub fn watch(runtime: Arc<dyn Runtime>) -> Watch<Network> {
+    let system = Arc::new(Native::new(runtime.clone()));
+    watch_with(runtime, system)
 }
 
 /// Starts watching `system` on `runtime`'s clock. Tests use this with a fake system and a `FakeRuntime`.
@@ -116,99 +111,24 @@ pub fn watch_with(runtime: Arc<dyn Runtime>, system: Arc<dyn System>) -> Watch<N
     let task = runtime.spawn(
         "network-watch",
         Box::pin(async move {
-            let _ = run_session(sender, clock, system).await;
+            run_session(sender, clock, system).await;
         }),
     );
     Watch { receiver, _task: task }
-}
-
-struct Shared {
-    sender: watch::Sender<Network>,
-    active: Mutex<bool>,
-    backend: Option<Backend>,
-}
-
-struct Backend {
-    runtime: Arc<dyn Runtime>,
-    system: Arc<dyn System>,
-}
-
-impl Shared {
-    fn new() -> Arc<Self> {
-        let sender = watch::channel(Network::Unmetered).0;
-        let backend = match TokioRuntime::new() {
-            Ok(runtime) => {
-                let runtime: Arc<dyn Runtime> = runtime;
-                let system: Arc<dyn System> = Arc::new(Native::new(Arc::clone(&runtime)));
-                Some(Backend { runtime, system })
-            }
-            Err(error) => {
-                tracing::warn!(%error, "cannot start the clock for network changes");
-                None
-            }
-        };
-        Arc::new(Self {
-            sender,
-            active: Mutex::new(false),
-            backend,
-        })
-    }
-
-    fn subscribe(self: &Arc<Self>) -> watch::Receiver<Network> {
-        let mut active = lock(&self.active);
-        let receiver = self.sender.subscribe();
-        if !*active {
-            if let Some(backend) = &self.backend {
-                *active = true;
-                let shared = Arc::clone(self);
-                let runtime = Arc::clone(&backend.runtime);
-                let system = Arc::clone(&backend.system);
-                let clock = Arc::clone(&runtime);
-                let task = runtime.spawn("network-watch", Box::pin(shared_task(shared, clock, system)));
-                task.detach();
-            }
-        }
-        receiver
-    }
-}
-
-async fn shared_task(shared: Arc<Shared>, runtime: Arc<dyn Runtime>, system: Arc<dyn System>) {
-    loop {
-        match run_session(shared.sender.clone(), Arc::clone(&runtime), Arc::clone(&system)).await {
-            Ending::Closed => {
-                let mut active = lock(&shared.active);
-                if shared.sender.receiver_count() == 0 {
-                    *active = false;
-                    return;
-                }
-            }
-            Ending::Failed => {
-                *lock(&shared.active) = false;
-                return;
-            }
-        }
-    }
-}
-
-enum Ending {
-    /// No receiver is left.
-    Closed,
-    /// The system could not be watched or stopped answering.
-    Failed,
 }
 
 async fn run_session(
     sender: watch::Sender<Network>,
     runtime: Arc<dyn Runtime>,
     system: Arc<dyn System>,
-) -> Ending {
+) {
     let (events_tx, mut events) = mpsc::unbounded_channel();
     let _guard = match system.subscribe(Notifier(events_tx)).await {
         Ok(subscription) => subscription,
         Err(error) => {
             tracing::debug!(%error, "cannot watch the network state");
             publish(&sender, map(system.state().await));
-            return Ending::Failed;
+            return;
         }
     };
     let initial = map(system.state().await);
@@ -228,7 +148,7 @@ async fn run_session(
             let wait = runtime.sleep_ms(deadline - now);
             tokio::select! {
                 biased;
-                () = sender.closed() => return Ending::Closed,
+                () = sender.closed() => return,
                 () = wait => {
                     publish(&sender, candidate);
                     published = candidate;
@@ -236,7 +156,7 @@ async fn run_session(
                 }
                 event = events.recv() => {
                     if event.is_none() {
-                        return Ending::Failed;
+                        return;
                     }
                     let observed = map(system.state().await);
                     pending = next_pending(observed, published, candidate, deadline, runtime.mono_ms());
@@ -245,10 +165,10 @@ async fn run_session(
         } else {
             tokio::select! {
                 biased;
-                () = sender.closed() => return Ending::Closed,
+                () = sender.closed() => return,
                 event = events.recv() => {
                     if event.is_none() {
-                        return Ending::Failed;
+                        return;
                     }
                     let observed = map(system.state().await);
                     if observed != published {
@@ -286,8 +206,4 @@ fn publish(sender: &watch::Sender<Network>, value: Network) {
             true
         }
     });
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

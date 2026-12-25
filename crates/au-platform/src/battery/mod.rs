@@ -3,14 +3,12 @@
 //! The battery is read every few seconds. A change of only the percentage while the charging flag stays the same
 //! is reported at most once a minute; other changes and the first value are reported as soon as they are read.
 
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 
 use au_contracts::error::CoreError;
 use au_contracts::platform::Battery;
 use au_contracts::rt::{Runtime, TaskHandle};
 use tokio::sync::watch;
-
-use crate::runtime::TokioRuntime;
 
 mod native;
 
@@ -31,13 +29,9 @@ pub struct Watch<T> {
     _task: TaskHandle,
 }
 
-/// Reports the battery level, or `None` on mains only.
-///
-/// All receivers share one background watch. It stops when the last receiver goes away, and the next call starts it
-/// again.
-pub fn watch() -> watch::Receiver<Option<Battery>> {
-    static SHARED: LazyLock<Arc<Shared>> = LazyLock::new(Shared::new);
-    SHARED.subscribe()
+/// Watches the battery of this machine. `None` on mains only.
+pub fn watch(runtime: Arc<dyn Runtime>) -> Watch<Option<Battery>> {
+    watch_with(runtime, Arc::new(native::Native))
 }
 
 /// Starts watching `system` on `runtime`'s clock. Tests use this with a fake system and a `FakeRuntime`.
@@ -47,72 +41,10 @@ pub fn watch_with(runtime: Arc<dyn Runtime>, system: Arc<dyn System>) -> Watch<O
     let task = runtime.spawn(
         "battery-watch",
         Box::pin(async move {
-            let _ = run_session(sender, clock, system).await;
+            run_session(sender, clock, system).await;
         }),
     );
     Watch { receiver, _task: task }
-}
-
-struct Shared {
-    sender: watch::Sender<Option<Battery>>,
-    active: Mutex<bool>,
-    backend: Option<Backend>,
-}
-
-struct Backend {
-    runtime: Arc<dyn Runtime>,
-    system: Arc<dyn System>,
-}
-
-impl Shared {
-    fn new() -> Arc<Self> {
-        let sender = watch::channel(None).0;
-        let backend = match TokioRuntime::new() {
-            Ok(runtime) => {
-                let runtime: Arc<dyn Runtime> = runtime;
-                let system: Arc<dyn System> = Arc::new(native::Native);
-                Some(Backend { runtime, system })
-            }
-            Err(error) => {
-                tracing::warn!(%error, "cannot start the clock for battery changes");
-                None
-            }
-        };
-        Arc::new(Self {
-            sender,
-            active: Mutex::new(false),
-            backend,
-        })
-    }
-
-    fn subscribe(self: &Arc<Self>) -> watch::Receiver<Option<Battery>> {
-        let mut active = lock(&self.active);
-        let receiver = self.sender.subscribe();
-        if !*active {
-            if let Some(backend) = &self.backend {
-                *active = true;
-                let shared = Arc::clone(self);
-                let runtime = Arc::clone(&backend.runtime);
-                let system = Arc::clone(&backend.system);
-                let clock = Arc::clone(&runtime);
-                runtime
-                    .spawn("battery-watch", Box::pin(shared_task(shared, clock, system)))
-                    .detach();
-            }
-        }
-        receiver
-    }
-}
-
-async fn shared_task(shared: Arc<Shared>, runtime: Arc<dyn Runtime>, system: Arc<dyn System>) {
-    loop {
-        run_session(shared.sender.clone(), Arc::clone(&runtime), Arc::clone(&system)).await;
-        let mut active = lock(&shared.active);
-        if shared.sender.receiver_count() == 0 {
-            *active = false;
-            return;
-        }
-    }
 }
 
 async fn run_session(sender: watch::Sender<Option<Battery>>, runtime: Arc<dyn Runtime>, system: Arc<dyn System>) {
@@ -174,8 +106,4 @@ fn publish(sender: &watch::Sender<Option<Battery>>, value: Option<Battery>) {
             true
         }
     });
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

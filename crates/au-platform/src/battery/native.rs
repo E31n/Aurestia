@@ -17,9 +17,9 @@ impl System for Native {
             return Ok(None);
         };
         let level = battery.state_of_charge().get::<percent>();
-        let percent = level.clamp(0.0, 100.0).round() as u8;
+        let level = level.clamp(0.0, 100.0).round() as u8;
         let charging = matches!(battery.state(), State::Charging | State::Full | State::Paused);
-        Ok(Some(Battery { percent, charging }))
+        Ok(Some(Battery { percent: level, charging }))
     }
 }
 
