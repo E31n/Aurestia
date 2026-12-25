@@ -156,14 +156,20 @@ impl Part {
     fn draw(self, source: Size, size: Size, base: Option<&RenderImage>, clear: Option<Region>) -> Result<RgbaImage> {
         // Full RGBA frames can become the output buffer directly. In particular,
         // avoid copying an entire WebP canvas just to swap its colour channels.
-        if self.channels == 4 && source == size && (self.region.w, self.region.h) == size
-            && (self.blend == BlendOp::Source || base.is_none())
-        {
+        if self.channels == 4 && source == size && (self.region.w, self.region.h) == size {
             let mut pixels = self.pixels;
-            for pixel in pixels.as_chunks_mut::<4>().0 {
+            let previous = base.and_then(|image| image.as_bytes(0)).map(|data| data.as_chunks::<4>().0);
+            for (i, pixel) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 pixel.swap(0, 2);
-                if self.blend == BlendOp::Over && pixel[3] == 0 {
-                    *pixel = [0; 4];
+                if self.blend == BlendOp::Over && pixel[3] < 255 {
+                    let cleared = clear.is_some_and(|r| {
+                        let x = i as u32 % size.0;
+                        let y = i as u32 / size.0;
+                        (r.x..r.x + r.w).contains(&x) && (r.y..r.y + r.h).contains(&y)
+                    });
+                    let mut under = Rgba(previous.filter(|_| !cleared).map_or([0; 4], |data| data[i]));
+                    under.blend(&Rgba(*pixel));
+                    *pixel = under.0;
                 }
             }
             return RgbaImage::from_raw(size.0, size.1, pixels).ok_or(NotAnImage);

@@ -151,7 +151,9 @@ async fn load(path: String, cx: &AsyncApp) -> Result<Bytes, ArtProblem> {
 
     let engine = cx.update(|cx| crate::UiCx::shared(cx).map(|ui| ui.engine.clone())).ok_or(NotFound)?;
     match engine.query(Query::Blob { path }).await {
-        Ok(QueryResult::Bytes(bytes)) => Ok(bytes.into()),
+        Ok(QueryResult::Bytes(bytes)) => {
+            cx.background_executor().spawn(async move { Ok(bytes.into()) }).await
+        }
         _ => Err(NotFound),
     }
 }
