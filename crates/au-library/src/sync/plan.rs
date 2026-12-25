@@ -463,22 +463,21 @@ impl Planner {
         let enabled = stored.config.enabled;
         let kind = stored.config.kind;
         let last_sync = stored.last_sync_at;
-        if !self.sources.contains_key(&source) {
-            self.sources.insert(source, Entry::from_stored(&stored));
-        }
-        if let Some(entry) = self.sources.get_mut(&source) {
-            entry.kind = kind;
-            entry.enabled = enabled;
-            entry.last_sync_at = last_sync;
-            entry.failures = 0;
-            entry.needs_login = false;
-            entry.offline = false;
-            entry.retry_at = None;
-            entry.next_due = None;
-            entry.burst_first = None;
-            entry.burst_last = None;
-            entry.state = SourceState::Idle;
-        }
+        let entry = self
+            .sources
+            .entry(source)
+            .or_insert_with(|| Entry::from_stored(&stored));
+        entry.kind = kind;
+        entry.enabled = enabled;
+        entry.last_sync_at = last_sync;
+        entry.failures = 0;
+        entry.needs_login = false;
+        entry.offline = false;
+        entry.retry_at = None;
+        entry.next_due = None;
+        entry.burst_first = None;
+        entry.burst_last = None;
+        entry.state = SourceState::Idle;
         let running = self.running.contains_key(&source);
         if !enabled {
             self.pending.remove(&source);
