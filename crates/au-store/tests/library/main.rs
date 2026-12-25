@@ -128,7 +128,19 @@ async fn trim_round_trip() {
     let (db, repo) = harness::open().await;
     let source = harness::add_source(&db, "Local", "local").await;
     let song = song_args!(
-        "cut", "Cut", "cut|x", 60_000, None, None, None, &[("X", "x")], &[], None, "flac", "cut", 0
+        "cut",
+        "Cut",
+        "cut|x",
+        60_000,
+        None,
+        None,
+        None,
+        &[("X", "x")],
+        &[],
+        None,
+        "flac",
+        "cut",
+        0
     );
     let id = harness::upsert(&db, &repo, source, song).await;
     let trim = Trim {

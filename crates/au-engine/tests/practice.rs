@@ -12,7 +12,6 @@ use au_contracts::ids::{QueueId, SourceId, TrackId};
 use au_contracts::lyrics::{LyricLine, LyricWord, Voice};
 use au_contracts::model::Trim;
 use au_contracts::provider::{SourceConfig, SourceKind};
-use au_testkit::{AudioCall, FakeAudio, FakeFiles, FakePlatform, FakeProvider, FakeRuntime, START, library};
 use au_engine::handlers::practice::loop_of_lines;
 use au_engine::spine::Part;
 use au_engine::{Engine, EngineBuilder, Hooks, ProviderFactories};
@@ -20,6 +19,7 @@ use au_library::matching::key_track;
 use au_store::db::{Db, DbConfig, DbLocation};
 use au_store::library::LibraryRepo;
 use au_store::sources::SourceRepo;
+use au_testkit::{AudioCall, FakeAudio, FakeFiles, FakePlatform, FakeProvider, FakeRuntime, START, library};
 
 struct World {
     rt: Arc<FakeRuntime>,
@@ -78,7 +78,14 @@ impl World {
         rt.block_on(engine.ready());
         rt.run_until_idle();
         engine.cx(Part::Playback).providers.put(provider.clone());
-        Self { rt, audio, db, engine, ids, provider }
+        Self {
+            rt,
+            audio,
+            db,
+            engine,
+            ids,
+            provider,
+        }
     }
 
     fn restart(self) -> Self {
@@ -119,10 +126,15 @@ impl World {
     }
 
     fn volume(&self) -> f32 {
-        self.audio.calls().iter().rev().find_map(|call| match call {
-            AudioCall::Dsp(dsp) => Some(dsp.volume),
-            _ => None,
-        }).unwrap()
+        self.audio
+            .calls()
+            .iter()
+            .rev()
+            .find_map(|call| match call {
+                AudioCall::Dsp(dsp) => Some(dsp.volume),
+                _ => None,
+            })
+            .unwrap()
     }
 
     fn sleep(&self, mode: SleepMode) {
@@ -136,7 +148,12 @@ fn loop_from_two_lyric_lines() {
         start_ms: 900,
         end_ms: 2_500,
         text: "One".into(),
-        words: vec![LyricWord { start_ms: 1_200, end_ms: 2_500, from: 0, to: 3 }],
+        words: vec![LyricWord {
+            start_ms: 1_200,
+            end_ms: 2_500,
+            from: 0,
+            to: 3,
+        }],
         voice: Voice::Main,
         ruby: vec![],
         romanized: None,
@@ -152,9 +169,32 @@ fn loop_from_two_lyric_lines() {
     let w = World::new();
     w.play();
     let span = loop_of_lines(&first, &last, w.now().duration_ms);
-    assert_eq!(span, Span { start_ms: 1_050, end_ms: 4_000 });
-    assert_eq!(loop_of_lines(&last, &last, 3_500), Span { start_ms: 2_450, end_ms: 3_500 });
-    assert_eq!(loop_of_lines(&LyricLine { start_ms: 50, ..last.clone() }, &last, 4_000).start_ms, 0);
+    assert_eq!(
+        span,
+        Span {
+            start_ms: 1_050,
+            end_ms: 4_000
+        }
+    );
+    assert_eq!(
+        loop_of_lines(&last, &last, 3_500),
+        Span {
+            start_ms: 2_450,
+            end_ms: 3_500
+        }
+    );
+    assert_eq!(
+        loop_of_lines(
+            &LyricLine {
+                start_ms: 50,
+                ..last.clone()
+            },
+            &last,
+            4_000
+        )
+        .start_ms,
+        0
+    );
     w.press(PlaybackIntent::SetLoop { range: Some(span) });
     assert_eq!(w.now().loop_range, Some(span));
     assert!(w.audio.calls().contains(&AudioCall::Loop(Some(span))));
@@ -172,7 +212,10 @@ fn loop_from_two_lyric_lines() {
 fn loop_ends_with_the_song() {
     let w = World::new();
     w.play();
-    let range = Some(Span { start_ms: 100, end_ms: 2_000 });
+    let range = Some(Span {
+        start_ms: 100,
+        end_ms: 2_000,
+    });
     w.press(PlaybackIntent::SetLoop { range });
     w.press(PlaybackIntent::Pause);
     assert_eq!(w.now().loop_range, range);
@@ -297,30 +340,55 @@ fn trim_applies_to_the_next_start() {
     let track = w.ids[0];
     let repo = LibraryRepo::new(w.db.clone());
     let set = |track, trim| w.send(Intent::Library(LibraryIntent::SetTrim { track, trim }));
-    let trim = Trim { start_ms: 10_000, end_ms: Some(15_000) };
+    let trim = Trim {
+        start_ms: 10_000,
+        end_ms: Some(15_000),
+    };
     let play = w.now().play;
     w.rt.advance_ms(1_000);
     set(track, trim);
     assert_eq!(w.rt.block_on(repo.track(track)).unwrap().trim, trim);
     assert_eq!(w.now().play, play);
     assert_eq!(w.now().position_at(w.engine.mono_ms()), 1_000);
-    assert_eq!(w.audio.calls().iter().filter(|call| matches!(call, AudioCall::Load { .. })).count(), 1);
-    set(track, Trim { start_ms: 10_001, ..trim });
+    assert_eq!(
+        w.audio
+            .calls()
+            .iter()
+            .filter(|call| matches!(call, AudioCall::Load { .. }))
+            .count(),
+        1
+    );
+    set(
+        track,
+        Trim {
+            start_ms: 10_001,
+            ..trim
+        },
+    );
     assert_eq!(w.rt.block_on(w.engine.next_notice()).key, "spine.invalid-input");
     assert_eq!(w.rt.block_on(repo.track(track)).unwrap().trim, trim);
     set(w.ids[1], trim);
     let calls = w.audio.calls();
-    let next = calls.iter().rev().find_map(|call| match call {
-        AudioCall::Preload(item) => Some(item.as_ref()),
-        _ => None,
-    }).flatten().unwrap();
+    let next = calls
+        .iter()
+        .rev()
+        .find_map(|call| match call {
+            AudioCall::Preload(item) => Some(item.as_ref()),
+            _ => None,
+        })
+        .flatten()
+        .unwrap();
     assert_eq!((next.track, next.trim), (w.ids[1], trim));
     w.press(PlaybackIntent::Stop);
     w.press(PlaybackIntent::Play);
     let calls = w.audio.calls();
-    let loaded = calls.iter().rev().find_map(|call| match call {
-        AudioCall::Load { item, .. } => Some(item),
-        _ => None,
-    }).unwrap();
+    let loaded = calls
+        .iter()
+        .rev()
+        .find_map(|call| match call {
+            AudioCall::Load { item, .. } => Some(item),
+            _ => None,
+        })
+        .unwrap();
     assert_eq!((loaded.track, loaded.trim), (track, trim));
 }

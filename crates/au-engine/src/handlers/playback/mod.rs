@@ -39,7 +39,10 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
 pub(crate) async fn handle(cx: &EngineCx, intent: PlaybackIntent) -> Result<(), CoreError> {
     if matches!(intent, PlaybackIntent::Play)
         || (matches!(intent, PlaybackIntent::Toggle)
-            && matches!(cx.slices.playback.get().status, PlayStatus::Paused | PlayStatus::Idle | PlayStatus::Failed))
+            && matches!(
+                cx.slices.playback.get().status,
+                PlayStatus::Paused | PlayStatus::Idle | PlayStatus::Failed
+            ))
     {
         super::practice::resume(cx);
     }

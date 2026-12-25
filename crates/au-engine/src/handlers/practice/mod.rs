@@ -73,7 +73,10 @@ pub(crate) async fn handle(cx: &EngineCx, intent: Intent) -> Result<(), CoreErro
             let duration = repo.track(track).await?.duration_ms;
             let end = trim.end_ms.unwrap_or(duration);
             if end > duration || end.saturating_sub(trim.start_ms) < 5_000 {
-                return Err(CoreError::new(ErrorCode::InvalidInput, "trim must leave at least five seconds"));
+                return Err(CoreError::new(
+                    ErrorCode::InvalidInput,
+                    "trim must leave at least five seconds",
+                ));
             }
             repo.set_trim(track, trim).await?;
             cx.slices.library.update(|slice| slice.revision += 1);

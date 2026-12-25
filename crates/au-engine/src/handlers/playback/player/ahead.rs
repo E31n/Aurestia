@@ -173,7 +173,9 @@ impl Player {
         }
         // A queue timer takes one pass through the remaining entries, even with repeat on.
         if self.around.until.this_queue {
-            return self.entries.behind()
+            return self
+                .entries
+                .behind()
                 .find(|(entry, _)| !self.ahead.passed.iter().any(|passed| passed.entry == *entry))
                 .map(|(entry, song)| (entry, song.track));
         }
