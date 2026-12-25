@@ -261,8 +261,8 @@ impl Render for TileBody {
             .relative()
             .role(Role::Button)
             .aria_label(label.clone())
-            .track_focus(&self.focus)
-            .tab_index(spec.rank as isize)
+            // A handle of its own has to say itself that Tab stops here.
+            .track_focus(&self.focus.clone().tab_index(spec.rank as isize).tab_stop(true))
             .cursor_pointer()
             .opacity(look.opacity)
             .on_a11y_action(AccessibleAction::Click, move |_, _, cx| {

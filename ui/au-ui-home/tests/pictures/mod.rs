@@ -103,7 +103,7 @@ fn every_style_field_changes_the_picture() {
         json!({"frosted":true}),
         json!({"opacity":0.3}),
         json!({"pad":3}),
-        json!({"font":{"weight":400}}),
+        // Not the weight of the font: these pictures draw every text in one weight, unlike the app.
         json!({"textScale":2}),
     ] {
         let changed = picture(serde_json::from_value(delta.clone()).expect("one override"));
