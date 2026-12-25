@@ -5,7 +5,9 @@
 use std::sync::Arc;
 
 use au_audio::output::NullSink;
-use au_contracts::engine::{Intent, PlayStatus, PlayTarget, PlaybackIntent, Query, QueryResult, QueueIntent, Start};
+use au_contracts::engine::{
+    Intent, PlayStatus, PlayTarget, PlaybackIntent, Query, QueryResult, QueueIntent, Start, SystemWarning,
+};
 use au_contracts::rt::Runtime;
 use au_engine::compose::desktop::with_sink;
 use au_platform::paths::Paths;
@@ -15,15 +17,21 @@ use tokio::sync::oneshot;
 
 #[test]
 fn compose_desktop() {
+    on_runtime(play_and_restart);
+}
+
+fn on_runtime<F: Future<Output = ()> + Send + 'static>(test: fn(Arc<dyn Runtime>) -> F) {
     // Keep the owner of the runtime outside its workers, including on a failed assertion.
     let rt = TokioRuntime::new().expect("runtime");
     let worker = rt.clone();
     let (done, result) = oneshot::channel();
     let _task = rt.spawn("desktop test", Box::pin(async move {
         tokio::select! {
-            () = play_and_restart(worker.clone()) => done.send(()).expect("test still waiting"),
+            () = test(worker.clone()) => {},
             () = worker.sleep_ms(30_000) => panic!("timed out scanning, playing or restoring"),
         }
+        drop(worker);
+        done.send(()).expect("test still waiting");
     }));
     result.blocking_recv().expect("desktop test finished");
 }
@@ -40,9 +48,9 @@ async fn play_and_restart(rt: Arc<dyn Runtime>) {
 
     let sink = NullSink::new(rt.clone());
     let app = with_sink(paths.clone(), rt.clone(), Box::new(sink.clone())).await.expect("open desktop");
-    app.add_folder(folder).await.expect("scan folder");
+    app.add_folder(folder.clone()).await.expect("scan folder");
     let mut library = app.engine.slices().library.clone();
-    library.wait_for(|s| s.revision > 0 && s.tracks == 30).await.expect("scan published");
+    library.wait_for(|s| s.revision > 0 && s.tracks == 30 && s.total_ms > 0).await.expect("scan published");
     let hits = app.engine.query(Query::Search {
         text: "Lantern".into(),
         limit: 40,
@@ -78,5 +86,44 @@ async fn play_and_restart(rt: Arc<dyn Runtime>) {
     let resumed = playback.wait_for(|p| p.status == PlayStatus::Playing && p.position_ms > paused.position_ms)
         .await.expect("continue").clone();
     assert_eq!(resumed.track.as_ref().map(|track| track.id), Some(first));
+    next.add_folder(folder).await.expect("rescan restored folder");
+    let sources = next.engine.slices().sources.borrow().clone();
+    assert_eq!(sources.sources.len(), 1, "rescan must reuse the same source");
+    assert_eq!(sources.sources[0].tracks, 30);
     next.shutdown().await;
+}
+
+#[test]
+fn unavailable_database_still_opens() {
+    on_runtime(|rt| async move {
+        let dir = tempfile::tempdir().expect("temporary profile");
+        let paths = Paths::portable(dir.path());
+        // A directory in the file's place fails reliably, even under an administrator account.
+        std::fs::create_dir_all(paths.data.join("aurestia.db")).expect("block database");
+        let app = with_sink(paths, rt.clone(), Box::new(NullSink::new(rt))).await.expect("open degraded");
+        let system = app.engine.slices().system.borrow().clone();
+        assert!(system.warnings.iter().any(|w| matches!(w, SystemWarning::PartFailed { name } if name == "database")));
+        app.shutdown().await;
+    });
+}
+
+#[test]
+fn handed_over_files_keep_their_order_and_leave_siblings_alone() {
+    on_runtime(|rt| async move {
+        let dir = tempfile::tempdir().expect("temporary profile");
+        let paths = Paths::portable(dir.path());
+        let data = wav(&sine(440.0, 4.0, 48_000), 48_000, 1);
+        let [first, second, other] = ["Dusk.wav", "Dawn.wav", "Noon.wav"].map(|name| dir.path().join(name));
+        for path in [&first, &second, &other] {
+            std::fs::write(path, &data).expect("write WAV");
+        }
+        let app = with_sink(paths, rt.clone(), Box::new(NullSink::new(rt))).await.expect("open desktop");
+        app.open_files(vec![first, second]).await;
+        let mut queue = app.engine.slices().queue.clone();
+        let opened = queue.wait_for(|q| q.count == 2 && q.current.is_some()).await.expect("opened files").clone();
+        assert_eq!(opened.current.as_ref().expect("first file").title, "Dusk");
+        assert_eq!(opened.next[0].title, "Dawn");
+        assert_eq!(app.engine.slices().library.borrow().tracks, 2);
+        app.shutdown().await;
+    });
 }

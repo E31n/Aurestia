@@ -34,7 +34,7 @@ pub struct Desktop {
     pub engine: Arc<dyn EngineApi>,
     core: Arc<Engine>,
     sources: EngineCx,
-    imports: Mutex<()>,
+    imports: Arc<Mutex<()>>,
     cancel: CancelToken,
 }
 
@@ -66,13 +66,17 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
         hooks: Default::default(),
     }.build());
     let sources = core.cx(Part::Sources);
+    let imports = Arc::new(Mutex::new(()));
     // Reading the source records overlaps session restoration. Never walk a music folder at startup.
     if let Ok(db) = sources.db() {
         let hold = sources.hold();
+        // If ready times out, a new import still must not race the old source list.
+        let restoring = imports.clone().lock_owned().await;
         let list = SourceRepo::new(db.clone()).list();
         let cx = sources.clone();
         sources.spawn(async move {
             let _hold = hold;
+            let _restoring = restoring;
             match list.await {
                 Ok(stored) => {
                     for entry in stored {
@@ -94,7 +98,7 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
         engine: core.clone(),
         core,
         sources,
-        imports: Mutex::new(()),
+        imports,
         cancel: CancelToken::new(),
     })
 }
@@ -164,6 +168,9 @@ impl Desktop {
                 };
             }
         });
+        if let Err(error) = &result {
+            cx.report(error);
+        }
         result.map(|_| ())
     }
 
