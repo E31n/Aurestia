@@ -24,11 +24,19 @@ pub(super) struct Definition {
 }
 
 impl Definition {
-    pub fn new(raw: &Value, origin: WidgetOrigin, allowed: &[Permission], main: Option<String>) -> Result<Self, CoreError> {
+    pub fn new(
+        raw: &Value,
+        origin: WidgetOrigin,
+        allowed: &[Permission],
+        main: Option<String>,
+    ) -> Result<Self, CoreError> {
         let manifest = Manifest::parse_value(raw)
             .map_err(|_| CoreError::new(ErrorCode::InvalidInput, "invalid widget manifest"))?;
         if !id_fits(origin, &manifest.id) {
-            return Err(CoreError::new(ErrorCode::InvalidInput, "widget id does not match its origin"));
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                "widget id does not match its origin",
+            ));
         }
         let mut grants = Vec::new();
         for permission in &manifest.uses {
@@ -53,7 +61,10 @@ impl Definition {
             }
         }
         let mut data = BTreeMap::new();
-        if info.grants.iter().any(|p| matches!(p, Permission::See { topic } if topic == "library"))
+        if info
+            .grants
+            .iter()
+            .any(|p| matches!(p, Permission::See { topic } if topic == "library"))
             && let Some(lists) = raw.get("data").and_then(Value::as_object)
         {
             for (name, spec) in lists.iter().take(32) {
@@ -102,7 +113,10 @@ impl Definition {
 
     pub fn values(&self, app: &dyn AppData, config: &Value, size: Size) -> Values {
         let now_ms = app.unix_ms();
-        let mut values = Values::empty().with_clock(Clock { now_ms, utc_offset_min: app.utc_offset_min(now_ms) });
+        let mut values = Values::empty().with_clock(Clock {
+            now_ms,
+            utc_offset_min: app.utc_offset_min(now_ms),
+        });
         values.set("config", config.clone());
         values.set("size", json!({"w":size.w,"h":size.h}));
         for name in &self.topics {
@@ -115,8 +129,26 @@ impl Definition {
 }
 
 fn reserved(name: &str) -> bool {
-    matches!(name, "" | "config" | "size" | "live" | "system" | "theme" | "playing" | "queue" | "lyrics"
-        | "library" | "stats" | "sources" | "downloads" | "sound" | "data" | "now" | "item" | "index")
+    matches!(
+        name,
+        "" | "config"
+            | "size"
+            | "live"
+            | "system"
+            | "theme"
+            | "playing"
+            | "queue"
+            | "lyrics"
+            | "library"
+            | "stats"
+            | "sources"
+            | "downloads"
+            | "sound"
+            | "data"
+            | "now"
+            | "item"
+            | "index"
+    )
 }
 
 type Query = BoxFut<'static, Result<Vec<Value>, CoreError>>;
@@ -168,7 +200,16 @@ impl Lists {
                 continue;
             }
             let query = Some(catalog::list(&spec, app));
-            self.entries.insert(name.clone(), List { spec, items: Vec::new(), query, failed: false, answer: None });
+            self.entries.insert(
+                name.clone(),
+                List {
+                    spec,
+                    items: Vec::new(),
+                    query,
+                    failed: false,
+                    answer: None,
+                },
+            );
         }
         self.stale = false;
     }
@@ -190,7 +231,11 @@ impl Lists {
     }
 
     pub fn failures(&self) -> impl Iterator<Item = &String> {
-        self.invalid.iter().chain(self.entries.iter().filter_map(|(name, list)| list.failed.then_some(name)))
+        self.invalid.iter().chain(
+            self.entries
+                .iter()
+                .filter_map(|(name, list)| list.failed.then_some(name)),
+        )
     }
 
     pub fn poll(&mut self, cx: &mut Context<'_>) -> Poll<()> {
@@ -220,7 +265,11 @@ impl Lists {
                     targets.0.insert(name.clone(), ("list", value));
                 }
             } else {
-                let ids: Vec<_> = list.items.iter().filter_map(|row| row.get("track").and_then(Value::as_i64)).collect();
+                let ids: Vec<_> = list
+                    .items
+                    .iter()
+                    .filter_map(|row| row.get("track").and_then(Value::as_i64))
+                    .collect();
                 targets.0.insert(name.clone(), ("track", json!(ids)));
             }
         }

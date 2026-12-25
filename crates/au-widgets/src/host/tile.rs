@@ -116,7 +116,11 @@ impl Tile {
         if self.suspended || self.redraw {
             return None;
         }
-        self.due.into_iter().chain(self.periodic).min().map(|due| due.max(self.earliest))
+        self.due
+            .into_iter()
+            .chain(self.periodic)
+            .min()
+            .map(|due| due.max(self.earliest))
     }
 
     pub fn run_due(&mut self, now: u64, ports: &Arc<Ports>) {
@@ -150,7 +154,10 @@ impl Tile {
         }
         if self.def.view.is_none() && ports.runner.is_none() {
             self.periodic = None;
-            self.publish(json!({"kind":"text","value":"scripts are not available yet"}), Vec::new());
+            self.publish(
+                json!({"kind":"text","value":"scripts are not available yet"}),
+                Vec::new(),
+            );
             return;
         }
         let config = self.def.config(self.config.clone());
@@ -172,7 +179,8 @@ impl Tile {
             policy::picture_refs(&mut tree, 1, &mut remaining);
         }
         let (mut frame, cut) = frame::finish(tree, &limits);
-        self.controls.check(&mut frame.root, &self.def.info.grants, self.preview);
+        self.controls
+            .check(&mut frame.root, &self.def.info.grants, self.preview);
         problems.extend(cut);
         for name in self.lists.failures() {
             problems.push(problem(format!("data.{name}"), "could not load this list"));
@@ -204,7 +212,13 @@ impl Tile {
 
     fn actions(&mut self, actions: Vec<Action>, ports: &Ports) -> Vec<Resolved> {
         self.problems.retain(|p| p.path != "press");
-        policy::resolve(actions, &self.def.info.grants, &self.displayed, ports.app.as_ref(), &mut self.problems)
+        policy::resolve(
+            actions,
+            &self.def.info.grants,
+            &self.displayed,
+            ports.app.as_ref(),
+            &mut self.problems,
+        )
     }
 
     fn next_press(&mut self, ports: &Arc<Ports>) {
@@ -236,13 +250,21 @@ impl Tile {
             };
             let mut script = match loaded {
                 Ok(script) => script,
-                Err(error) => return Call { script: None, result: Err(error) },
+                Err(error) => {
+                    return Call {
+                        script: None,
+                        result: Err(error),
+                    };
+                }
             };
             let result = match press {
                 Some(id) => script.press(&id, &ctx).await.map(Output::Press),
                 None => script.render(&ctx).await.map(Output::Render),
             };
-            Call { script: Some(script), result }
+            Call {
+                script: Some(script),
+                result,
+            }
         }));
     }
 
@@ -251,12 +273,17 @@ impl Tile {
     }
 
     pub fn poll(&mut self, cx: &mut Context<'_>, ports: &Arc<Ports>) -> Poll<Completion> {
-        let mut done = Completion { actions: Vec::new(), killed: false };
+        let mut done = Completion {
+            actions: Vec::new(),
+            killed: false,
+        };
         if self.lists.pending() && self.lists.poll(cx).is_ready() {
             self.schedule(ports.app.mono_ms());
             return Poll::Ready(done);
         }
-        let Some(job) = &mut self.running else { return Poll::Pending };
+        let Some(job) = &mut self.running else {
+            return Poll::Pending;
+        };
         let call = std::task::ready!(job.as_mut().poll(cx));
         self.running = None;
         self.script = call.script;
