@@ -33,7 +33,11 @@ pub struct ArtConfig {
 
 impl Default for ArtConfig {
     fn default() -> Self {
-        Self { zerochan_user: String::new(), relay: None, cache_bytes: 256 * 1024 * 1024 }
+        Self {
+            zerochan_user: String::new(),
+            relay: None,
+            cache_bytes: 256 * 1024 * 1024,
+        }
     }
 }
 
@@ -83,9 +87,15 @@ impl ArtLoader {
         config: ArtConfig,
     ) -> Self {
         Self {
-            net, files, repo, rt, network,
+            net,
+            files,
+            repo,
+            rt,
+            network,
             dir: dir.trim_end_matches(['/', '\\']).to_owned(),
-            config, pins: Arc::default(), writer: Arc::default(),
+            config,
+            pins: Arc::default(),
+            writer: Arc::default(),
         }
     }
 
@@ -100,24 +110,31 @@ impl ArtLoader {
             ArtRef::Builtin { id } => id.clone(),
             _ => "dawn-relay".to_owned(),
         };
-        let (tx, rx) = watch::channel(ArtState::Loading { fallback: fallback.clone() });
+        let (tx, rx) = watch::channel(ArtState::Loading {
+            fallback: fallback.clone(),
+        });
         let art = art.clone();
         let this = self.clone();
         let kind = Kind::Picture(display_px.saturating_mul(2).clamp(1, 8192));
-        self.rt.spawn("load-art", Box::pin(async move {
-            let result = match art {
-                ArtRef::Link { url, .. } => {
-                    this.load_link(&url, kind, &fallback, &tx).await;
-                    return;
-                }
-                ArtRef::File { path } => this.picked(&path, kind).await,
-                _ => Err(ArtProblem::NotFound),
-            };
-            let _ = tx.send(match result {
-                Ok(copy) => copy.ready(),
-                Err(reason) => ArtState::Fallback { id: fallback, reason },
-            });
-        })).detach();
+        self.rt
+            .spawn(
+                "load-art",
+                Box::pin(async move {
+                    let result = match art {
+                        ArtRef::Link { url, .. } => {
+                            this.load_link(&url, kind, &fallback, &tx).await;
+                            return;
+                        }
+                        ArtRef::File { path } => this.picked(&path, kind).await,
+                        _ => Err(ArtProblem::NotFound),
+                    };
+                    let _ = tx.send(match result {
+                        Ok(copy) => copy.ready(),
+                        Err(reason) => ArtState::Fallback { id: fallback, reason },
+                    });
+                }),
+            )
+            .detach();
         rx
     }
 
@@ -138,9 +155,14 @@ impl ArtLoader {
             if copy.stale(self.rt.unix_ms()) && *self.network.borrow() != Network::Offline {
                 let this = self.clone();
                 let old = copy.entry.clone();
-                self.rt.spawn("refresh-art", Box::pin(async move {
-                    let _ = this.download(&old.url, kind, Some(&old)).await;
-                })).detach();
+                self.rt
+                    .spawn(
+                        "refresh-art",
+                        Box::pin(async move {
+                            let _ = this.download(&old.url, kind, Some(&old)).await;
+                        }),
+                    )
+                    .detach();
             }
             return Ok(copy);
         }
@@ -171,7 +193,14 @@ impl ArtLoader {
                     return;
                 }
                 Err(reason) => {
-                    if cached.is_none() && tx.send(ArtState::Fallback { id: fallback.to_owned(), reason }).is_err() {
+                    if cached.is_none()
+                        && tx
+                            .send(ArtState::Fallback {
+                                id: fallback.to_owned(),
+                                reason,
+                            })
+                            .is_err()
+                    {
                         return;
                     }
                     if reason != ArtProblem::Offline {
@@ -180,14 +209,20 @@ impl ArtLoader {
                 }
             }
             // No polling while offline, and no orphan task if the scene has been replaced.
-            if !matches!(select(Box::pin(network.changed()), Box::pin(tx.closed())).await, Either::Left((Ok(()), _))) {
+            if !matches!(
+                select(Box::pin(network.changed()), Box::pin(tx.closed())).await,
+                Either::Left((Ok(()), _))
+            ) {
                 return;
             }
         }
     }
 
     async fn download(
-        &self, url: &str, kind: Kind, previous: Option<&au_store::media::ArtCacheEntry>,
+        &self,
+        url: &str,
+        kind: Kind,
+        previous: Option<&au_store::media::ArtCacheEntry>,
     ) -> Result<cache::Stored, ArtProblem> {
         if *self.network.borrow() == Network::Offline {
             return Err(ArtProblem::Offline);
@@ -196,7 +231,10 @@ impl ArtLoader {
             if let Some(old) = previous {
                 let image = resolve::parse(old.image_url.as_deref().unwrap_or(url))?;
                 let response = self.fetch(image, kind.limit(), old.etag.as_deref()).await?;
-                Ok(resolve::Resolved { response, page: old.page_url.clone() })
+                Ok(resolve::Resolved {
+                    response,
+                    page: old.page_url.clone(),
+                })
             } else if matches!(kind, Kind::Sound) {
                 let response = self.fetch(resolve::parse(url)?, SOUND_BYTES, None).await?;
                 Ok(resolve::Resolved { response, page: None })

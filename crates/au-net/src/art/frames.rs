@@ -24,7 +24,10 @@ fn take<'a>(input: &mut &'a [u8], len: usize) -> Result<&'a [u8]> {
 }
 
 fn read<const N: usize>(data: &[u8], start: usize) -> Result<[u8; N]> {
-    data.get(start..start + N).ok_or(NotAnImage)?.try_into().map_err(|_| NotAnImage)
+    data.get(start..start + N)
+        .ok_or(NotAnImage)?
+        .try_into()
+        .map_err(|_| NotAnImage)
 }
 
 fn be(data: &[u8], start: usize) -> Result<u32> {
@@ -41,7 +44,7 @@ fn short(data: &[u8], start: usize) -> Result<u32> {
 
 fn triple(data: &[u8], start: usize) -> Result<u32> {
     let [a, b, c] = read(data, start)?;
-    Ok(u32::from_le_bytes([a,b,c,0]))
+    Ok(u32::from_le_bytes([a, b, c, 0]))
 }
 
 fn bounds(canvas: (u32, u32), x: u32, y: u32, w: u32, h: u32) -> Result<()> {
@@ -128,7 +131,9 @@ fn gif(mut data: &[u8]) -> Result<bool> {
     loop {
         match take(&mut data, 1)?[0] {
             0x3b if frames > 0 && data.is_empty() => return Ok(frames > 1),
-            0x21 => { take(&mut data, 1)?; }
+            0x21 => {
+                take(&mut data, 1)?;
+            }
             0x2c => {
                 frames += 1;
                 if frames > FRAMES {
@@ -195,22 +200,28 @@ fn webp(mut data: &[u8]) -> Result<bool> {
                     return Err(TooLarge);
                 }
                 let (w, h) = (triple(chunk, 6)? + 1, triple(chunk, 9)? + 1);
-                bounds(canvas.ok_or(NotAnImage)?, triple(chunk, 0)? * 2, triple(chunk, 3)? * 2, w, h)?;
+                bounds(
+                    canvas.ok_or(NotAnImage)?,
+                    triple(chunk, 0)? * 2,
+                    triple(chunk, 3)? * 2,
+                    w,
+                    h,
+                )?;
                 let mut payload = chunk.get(16..).ok_or(NotAnImage)?;
                 let mut record = riff(&mut payload)?;
                 if record.0 == b"ALPH" {
                     record = riff(&mut payload)?;
                 }
-                if !payload.is_empty() || bitstream(record.0, record.1)? != (w,h) {
+                if !payload.is_empty() || bitstream(record.0, record.1)? != (w, h) {
                     return Err(NotAnImage);
                 }
             }
             b"VP8L" | b"VP8 " => {
-                let (w,h) = bitstream(kind, chunk)?;
+                let (w, h) = bitstream(kind, chunk)?;
                 if w.max(h) > 8192 {
                     return Err(TooLarge);
                 }
-                if animated || canvas.is_some_and(|c| c != (w,h)) {
+                if animated || canvas.is_some_and(|c| c != (w, h)) {
                     return Err(NotAnImage);
                 }
             }
@@ -223,14 +234,15 @@ fn webp(mut data: &[u8]) -> Result<bool> {
     Ok(animated)
 }
 
-fn bitstream(kind: &[u8], bytes: &[u8]) -> Result<(u32,u32)> {
+fn bitstream(kind: &[u8], bytes: &[u8]) -> Result<(u32, u32)> {
     match kind {
         b"VP8L" if bytes.first() == Some(&0x2f) => {
             let size = le(bytes, 1)?;
             Ok(((size & 0x3fff) + 1, ((size >> 14) & 0x3fff) + 1))
         }
-        b"VP8 " if bytes.get(3..6) == Some(&[0x9d, 1, 0x2a]) =>
-            Ok((short(bytes, 6)? & 0x3fff, short(bytes, 8)? & 0x3fff)),
+        b"VP8 " if bytes.get(3..6) == Some(&[0x9d, 1, 0x2a]) => {
+            Ok((short(bytes, 6)? & 0x3fff, short(bytes, 8)? & 0x3fff))
+        }
         _ => Err(NotAnImage),
     }
 }

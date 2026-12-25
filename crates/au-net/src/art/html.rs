@@ -20,7 +20,10 @@ pub(super) fn metadata(bytes: &[u8]) -> Result<Metadata, ArtProblem> {
         if let Some(end) = skip {
             rest = tag;
             if !tag.get(..end.len()).is_some_and(|s| s.eq_ignore_ascii_case(end))
-                || !tag.as_bytes().get(end.len()).is_some_and(|b| *b == b'>' || b.is_ascii_whitespace())
+                || !tag
+                    .as_bytes()
+                    .get(end.len())
+                    .is_some_and(|b| *b == b'>' || b.is_ascii_whitespace())
             {
                 continue;
             }
@@ -42,7 +45,9 @@ pub(super) fn metadata(bytes: &[u8]) -> Result<Metadata, ArtProblem> {
                 }
             }
             false
-        }) else { break };
+        }) else {
+            break;
+        };
         rest = &tag[i + 1..];
         let mut attrs = &tag[..i];
         let name = word(&mut attrs).to_ascii_lowercase();
@@ -84,7 +89,9 @@ pub(super) fn metadata(bytes: &[u8]) -> Result<Metadata, ArtProblem> {
 }
 
 fn word<'a>(s: &mut &'a str) -> &'a str {
-    let n = s.find(|c: char| c.is_ascii_whitespace() || c == '=' || c == '/').unwrap_or(s.len());
+    let n = s
+        .find(|c: char| c.is_ascii_whitespace() || c == '=' || c == '/')
+        .unwrap_or(s.len());
     let (word, rest) = s.split_at(n);
     *s = rest.trim_start();
     word
@@ -95,7 +102,9 @@ fn attribute<'a>(s: &mut &'a str) -> Option<(&'a str, &'a str)> {
     if name.is_empty() {
         return None;
     }
-    let Some(value) = s.strip_prefix('=') else { return Some((name, "")) };
+    let Some(value) = s.strip_prefix('=') else {
+        return Some((name, ""));
+    };
     let value = value.trim_start();
     let (part, tail) = match value.chars().next()? {
         q @ ('\'' | '"') => value[1..].split_once(q)?,
@@ -106,5 +115,9 @@ fn attribute<'a>(s: &mut &'a str) -> Option<(&'a str, &'a str)> {
 }
 
 fn unescape(value: &str) -> String {
-    value.replace("&quot;", "\"").replace("&#39;", "'").replace("&#38;", "&").replace("&amp;", "&")
+    value
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&#38;", "&")
+        .replace("&amp;", "&")
 }

@@ -62,12 +62,19 @@ fn fingerprint(key: &str, bytes: &[u8]) -> String {
 
 impl ArtLoader {
     pub(super) async fn picked(&self, path: &str, kind: Kind) -> Result<Stored, ArtProblem> {
-        let bytes = self.files.read_at(path, 0, kind.limit() as u32 + 1).await.map_err(|_| ArtProblem::NotFound)?;
+        let bytes = self
+            .files
+            .read_at(path, 0, kind.limit() as u32 + 1)
+            .await
+            .map_err(|_| ArtProblem::NotFound)?;
         let media = kind.validate(bytes)?;
         // Imports are permanent user files, separate from expendable downloads.
         let copy = self.describe("", &media, None, None);
         if copy.entry.path != path {
-            self.files.write(&copy.entry.path, media.bytes).await.map_err(|_| ArtProblem::Blocked)?;
+            self.files
+                .write(&copy.entry.path, media.bytes)
+                .await
+                .map_err(|_| ArtProblem::Blocked)?;
         }
         Ok(copy)
     }
@@ -87,7 +94,8 @@ impl ArtLoader {
         entry.last_used_at = self.rt.unix_ms();
         let _ = self.repo.art_touch(url, entry.last_used_at).await;
         if let Kind::Picture(side) = kind
-            && !moving && entry.width.max(entry.height) > side
+            && !moving
+            && entry.width.max(entry.height) > side
             && let Ok(media) = media::picture(bytes, side)
         {
             let mut smaller = self.describe(url, &media, entry.image_url.clone(), entry.page_url.clone());
@@ -126,18 +134,32 @@ impl ArtLoader {
     }
 
     pub(super) async fn store(
-        &self, url: &str, kind: Kind, response: Response, page: Option<String>, previous: Option<&ArtCacheEntry>,
+        &self,
+        url: &str,
+        kind: Kind,
+        response: Response,
+        page: Option<String>,
+        previous: Option<&ArtCacheEntry>,
     ) -> Result<Stored, ArtProblem> {
         if response.status == 304 {
             let old = previous.filter(|row| row.etag.is_some()).ok_or(ArtProblem::NotFound)?;
             let _guard = self.writer.lock().await;
-            let mut row = self.repo.art(url).await.map_err(|_| ArtProblem::Blocked)?
-                .filter(|row| row.path == old.path).ok_or(ArtProblem::NotFound)?;
+            let mut row = self
+                .repo
+                .art(url)
+                .await
+                .map_err(|_| ArtProblem::Blocked)?
+                .filter(|row| row.path == old.path)
+                .ok_or(ArtProblem::NotFound)?;
             row.fetched_at = self.rt.unix_ms();
             row.last_used_at = row.fetched_at;
             self.repo.save_art(row.clone()).await.map_err(|_| ArtProblem::Blocked)?;
             let name = row.path.rsplit('/').next().unwrap_or_default();
-            return Ok(Stored { moving: name.contains(".moving."), alpha: name.contains(".alpha."), entry: row });
+            return Ok(Stored {
+                moving: name.contains(".moving."),
+                alpha: name.contains(".alpha."),
+                entry: row,
+            });
         }
         let media = kind.validate(response.body)?;
         let mut copy = self.describe(url, &media, Some(response.url.into()), page);
@@ -155,7 +177,10 @@ impl ArtLoader {
         {
             return Err(ArtProblem::NotFound);
         }
-        self.files.write(&row.path, bytes).await.map_err(|_| ArtProblem::Blocked)?;
+        self.files
+            .write(&row.path, bytes)
+            .await
+            .map_err(|_| ArtProblem::Blocked)?;
         let replaced = old.as_ref().is_some_and(|old| old.path == row.path);
         if self.repo.save_art(row.clone()).await.is_err() {
             if !replaced {
@@ -163,10 +188,16 @@ impl ArtLoader {
             }
             return Err(ArtProblem::Blocked);
         }
-        if let Some(old) = old && !replaced {
+        if let Some(old) = old
+            && !replaced
+        {
             self.discard(&old.path).await;
         }
-        let mut pinned = self.pins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        let mut pinned = self
+            .pins
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
         pinned.insert(row.url.clone());
         if let Ok(evicted) = self.repo.art_evict_except(self.config.cache_bytes, pinned).await {
             for entry in evicted {
@@ -178,7 +209,8 @@ impl ArtLoader {
 
     async fn discard(&self, path: &str) {
         if let Some(name) = path.strip_prefix(&format!("{}/cache/", self.dir))
-            && name.len() > 64 && !name.contains(['/', '\\'])
+            && name.len() > 64
+            && !name.contains(['/', '\\'])
         {
             let _ = self.files.remove(path).await;
         }

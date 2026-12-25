@@ -59,8 +59,11 @@ fn zerochan(url: &Url) -> bool {
 }
 
 fn request(url: Url, max: u64, etag: Option<&str>, user: &str) -> Request {
-    let agent = if zerochan(&url) && url.scheme() == "https" && url.port().is_none()
-        && !user.is_empty() && user.len() <= 64
+    let agent = if zerochan(&url)
+        && url.scheme() == "https"
+        && url.port().is_none()
+        && !user.is_empty()
+        && user.len() <= 64
         && user.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
     {
         format!("{APP} - {user}")
@@ -81,8 +84,8 @@ fn request(url: Url, max: u64, etag: Option<&str>, user: &str) -> Request {
 impl ArtLoader {
     pub(super) async fn fetch(&self, url: Url, max: u64, etag: Option<&str>) -> Result<Response, ArtProblem> {
         // Fetch forbids setting the User-Agent. Only the relay can make a compliant API request.
-        let relay_only = cfg!(target_family = "wasm")
-            && (zerochan(&url) || url.host_str() == Some("arknights.wiki.gg"));
+        let relay_only =
+            cfg!(target_family = "wasm") && (zerochan(&url) || url.host_str() == Some("arknights.wiki.gg"));
         if !relay_only {
             let req = request(url.clone(), max, etag, &self.config.zerochan_user);
             match self.net.send(req).await {
@@ -133,7 +136,10 @@ impl ArtLoader {
             let target = html::metadata(&response.body)?.image.ok_or(NotAnImage)?;
             join(&response.url, &target)?
         };
-        Ok(Resolved { response: self.fetch(image, IMAGE_BYTES, None).await?, page: Some(link.to_owned()) })
+        Ok(Resolved {
+            response: self.fetch(image, IMAGE_BYTES, None).await?,
+            page: Some(link.to_owned()),
+        })
     }
 
     async fn wiki_image(&self, mut api: Url, title: &str) -> Result<Url, ArtProblem> {
@@ -146,7 +152,10 @@ impl ArtLoader {
         let response = self.fetch(api, PAGE_BYTES, None).await?;
         let data: Value = response.json().map_err(|_| NotAnImage)?;
         let pages = data["query"]["pages"].as_object().ok_or(NotFound)?;
-        let link = pages.values().find_map(|p| p["imageinfo"][0]["url"].as_str()).ok_or(NotFound)?;
+        let link = pages
+            .values()
+            .find_map(|p| p["imageinfo"][0]["url"].as_str())
+            .ok_or(NotFound)?;
         join(&response.url, link)
     }
 }
