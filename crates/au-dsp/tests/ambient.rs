@@ -229,7 +229,10 @@ fn sounds_have_their_character() {
                     .iter()
                     .filter(|&block| peak(block) > 5.0 * level)
                     .count();
-                assert!((39..=137).contains(&ticks), "{ticks} prominent 10 ms intervals in 19.5 s");
+                assert!(
+                    (39..=137).contains(&ticks),
+                    "{ticks} prominent 10 ms intervals in 19.5 s"
+                );
             }
             "fire" => {
                 assert!(crest >= 6.0, "fire crest {crest}");

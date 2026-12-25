@@ -427,10 +427,7 @@ impl Control {
                 self.output.pipeline().sounds.stop();
                 self.ambient_suspended = true;
             }
-        } else if !self.playing
-            && !busy
-            && self.pause_at.is_none_or(|at| now.saturating_sub(at) >= 10_000)
-        {
+        } else if !self.playing && !busy && self.pause_at.is_none_or(|at| now.saturating_sub(at) >= 10_000) {
             self.output.stop();
         }
     }
