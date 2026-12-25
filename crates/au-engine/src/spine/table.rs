@@ -74,7 +74,7 @@ pub(super) fn answerer(query: &Query) -> Part {
             ..
         } => Part::Discovery,
         Query::Headphones { .. } => Part::Sound,
-        Query::ArtPreview { .. } | Query::ExportPack { .. } | Query::Blob { .. } => Part::Home,
+        Query::ArtPreview { .. } | Query::Lobby { .. } | Query::ExportPack { .. } | Query::Blob { .. } => Part::Home,
         Query::WidgetCatalog | Query::WidgetManifest { .. } => Part::Widgets,
         Query::Canvas { .. } => Part::Canvas,
         _ => Part::Query,
