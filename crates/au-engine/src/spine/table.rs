@@ -69,6 +69,7 @@ pub(super) fn answerer(query: &Query) -> Part {
         Query::Queue { .. } => Part::Queue,
         Query::TestSource { .. } | Query::SearchSource { .. } | Query::RemoteCover { .. } => Part::Sources,
         Query::Mixes
+        | Query::Waveform { .. }
         | Query::Tracks {
             filter: TrackFilter::Rules(_),
             ..
