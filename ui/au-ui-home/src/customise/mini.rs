@@ -7,7 +7,7 @@ use au_contracts::home::{ArtRef, ArtState, LobbyPreview, Tile, Variant};
 use au_contracts::ids::CoverId;
 use au_ui_kit::backdrop::veil;
 use au_ui_kit::cover::cover;
-use au_ui_kit::{IconName, Tokens, picture};
+use au_ui_kit::{IconName, Tokens, small_picture};
 use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::{
     AnyElement, AvailableSpace, Bounds, IntoElement, ObjectFit, ParentElement as _, Pixels, Styled as _,
@@ -60,7 +60,7 @@ fn draw_stage(preview: &LobbyPreview, cover_id: Option<CoverId>, bounds: Bounds<
         && let ArtState::Ready { path, .. } = &preview.scene
     {
         root = root
-            .child(at(area.scene, area.bounds).child(picture(path.clone()).size_full().object_fit(ObjectFit::Cover)));
+            .child(at(area.scene, area.bounds).child(small_picture(path.clone()).size_full().object_fit(ObjectFit::Cover)));
     }
     let dim = preview.doc.scene.dim.clamp(0.0, 1.0);
     if dim > 0.0 {
@@ -101,7 +101,7 @@ fn draw_hero(path: Option<&str>, bounds: Option<Bounds<Pixels>>, parent: Bounds<
     let bounds = bounds?;
     Some(
         at(bounds, parent)
-            .child(picture(path.to_owned()).size_full().object_fit(ObjectFit::Contain))
+            .child(small_picture(path.to_owned()).size_full().object_fit(ObjectFit::Contain))
             .into_any_element(),
     )
 }

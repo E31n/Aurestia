@@ -18,6 +18,8 @@ use gpui_kit::{
 };
 
 use self::cache::CacheKey;
+#[cfg(not(target_family = "wasm"))]
+pub(crate) use self::load::format_of;
 use crate::controls::IconName;
 use crate::motion::{Preset, spring};
 use crate::registry::{Registry, UiCx};

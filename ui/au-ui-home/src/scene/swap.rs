@@ -26,10 +26,18 @@ pub(super) struct Slot {
     generation: usize,
 }
 
+/// Nobody draws it any more. The graphics card keeps its copy until it is told.
+fn retire(photo: Option<Arc<Photo>>, mut window: Option<&mut Window>, cx: &mut App) {
+    let Some(photo) = photo else { return };
+    for image in std::iter::once(photo.image.clone()).chain(photo.frost.clone()) {
+        cx.drop_image(image, window.as_deref_mut());
+    }
+}
+
 impl Slot {
     pub fn update(&mut self, request: Option<Request>, visible: bool, window: &mut Window, cx: &mut App) {
         if !visible || self.finished.as_ref().is_some_and(|done| done.get()) {
-            self.previous = None;
+            retire(self.previous.take(), Some(window), cx);
             self.finished = None;
         }
         if self.request != request {
@@ -49,11 +57,12 @@ impl Slot {
         if next.as_ref().map(|p| p.image.id) == self.photo.as_ref().map(|p| p.image.id) {
             return;
         }
-        self.previous = std::mem::replace(&mut self.photo, next);
+        let old = std::mem::replace(&mut self.photo, next);
+        retire(std::mem::replace(&mut self.previous, old), Some(window), cx);
         self.generation = self.generation.wrapping_add(1);
         self.finished = visible.then(|| Rc::new(Cell::new(false)));
         if !visible {
-            self.previous = None;
+            retire(self.previous.take(), Some(window), cx);
         }
     }
 
@@ -61,12 +70,14 @@ impl Slot {
         if let Some(key) = self.request.take() {
             cx.remove_asset::<Photo>(&key);
         }
+        retire(self.photo.take(), None, cx);
+        retire(self.previous.take(), None, cx);
         *self = Self::default();
     }
 
     /// A movie supplies its own frames. No static blend will run to retire the old photo.
-    pub fn end_blend(&mut self) {
-        self.previous = None;
+    pub fn end_blend(&mut self, window: &mut Window, cx: &mut App) {
+        retire(self.previous.take(), Some(window), cx);
         self.finished = None;
     }
 

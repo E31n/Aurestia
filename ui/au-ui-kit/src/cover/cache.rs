@@ -20,7 +20,7 @@ pub(super) struct CacheKey {
 }
 
 impl Key for CacheKey {
-    const LIMIT: usize = 96 * 1024 * 1024;
+    const LIMIT: usize = 40 * 1024 * 1024;
 }
 
 struct Entry {
@@ -58,8 +58,12 @@ pub(super) fn get<K: Key>(cx: &mut App, key: &K) -> Option<Arc<RenderImage>> {
 /// Keeps a decoded cover and gives back the covers that no longer fit. Their textures are released.
 pub(super) fn insert<K: Key>(cx: &mut App, key: K, image: Arc<RenderImage>) -> Arc<RenderImage> {
     let (stored, evicted) = cx.default_global::<ImageCache<K>>().put(key, image);
-    for old in evicted {
-        cx.drop_image(old, None);
+    if !evicted.is_empty() {
+        for old in evicted {
+            cx.drop_image(old, None);
+        }
+        // A view that is not drawn anew would go on showing the place where it was.
+        cx.refresh_windows();
     }
     stored
 }

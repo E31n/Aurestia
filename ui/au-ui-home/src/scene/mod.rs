@@ -257,12 +257,12 @@ pub fn layer(
     } else {
         state.suspend();
     }
-    let source = Request::new(&scene.art, &home.scene, ui, None, scene.blur);
+    let source = Request::new(&scene.art, &home.scene, ui, None, scene.blur, window);
     state.sky.update(source, visible, window, cx);
     let source = doc
         .hero
         .as_ref()
-        .and_then(|h| Request::new(&h.art, &home.hero, ui, Some((h.flip, h.idle)), 0.));
+        .and_then(|h| Request::new(&h.art, &home.hero, ui, Some((h.flip, h.idle)), 0., window));
     state.muse.update(source, visible, window, cx);
     // The actual aspect ratio can differ from the document, especially for
     // covers, rotated camera pictures and a previous image awaiting a swap.
@@ -305,10 +305,10 @@ pub fn layer(
         (None, None)
     };
     if sky_frame.is_some() {
-        state.sky.end_blend();
+        state.sky.end_blend(window, cx);
     }
     if hero_frame.is_some() {
-        state.muse.end_blend();
+        state.muse.end_blend(window, cx);
     }
     area.hero_image = hero_frame
         .clone()
