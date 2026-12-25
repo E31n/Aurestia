@@ -68,7 +68,8 @@ pub fn register(reg: &mut Registry) {
 fn seek(ui: &UiCx, direction: i32) {
     let seconds = ui.engine.slices().settings.borrow().playback_seek_step_s();
     let delta_ms = direction * i32::from(seconds) * 1_000;
-    ui.engine.dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms }));
+    ui.engine
+        .dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms }));
 }
 
 fn volume(ui: &UiCx, delta: f32) {
