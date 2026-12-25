@@ -99,6 +99,12 @@ impl Chain {
     }
 
     pub fn process(&mut self, block: Block<'_>) {
+        self.process_with(block, |_| {});
+    }
+
+    /// `over` adds something on top of the finished music, like a short sound. It follows the volume and the limiter of
+    /// the app, and nothing else.
+    pub fn process_with(&mut self, block: Block<'_>, over: impl FnOnce(Block<'_>)) {
         let Block {
             samples,
             channels,
@@ -124,6 +130,11 @@ impl Chain {
             sample_rate,
         });
         self.balance.process(&mut *samples, channels);
+        over(Block {
+            samples: &mut *samples,
+            channels,
+            sample_rate,
+        });
         self.volume.process(&mut *samples, channels);
         self.limiter.process(&mut *samples, channels);
         self.started = true;

@@ -3,7 +3,8 @@
 use std::sync::{Arc, Mutex};
 
 use au_contracts::audio::{
-    AmbientLayer, AudioBackend, AudioEvent, AudioEvents, DspSettings, OutputDevice, PcmTap, PlayItem, Span, TapInfo,
+    AmbientLayer, AudioBackend, AudioEvent, AudioEvents, DspSettings, OutputDevice, PcmTap, PlayItem, PlayToken, Span,
+    TapInfo,
 };
 use au_contracts::rt::Runtime;
 
@@ -22,6 +23,7 @@ pub enum AudioCall {
     Pause,
     Stop,
     Seek {
+        token: PlayToken,
         ms: u32,
         seq: u32,
     },
@@ -238,14 +240,16 @@ impl AudioBackend for FakeAudio {
         deck.next = None;
     }
 
-    fn seek(&self, ms: u32, seq: u32) {
-        self.note(AudioCall::Seek { ms, seq });
+    fn seek(&self, token: PlayToken, ms: u32, seq: u32) {
+        self.note(AudioCall::Seek { token, ms, seq });
         let position = self.deck(|playing| {
-            playing.ms = ms.min(playing.item.duration_ms);
-            playing.seq = seq;
-            playing.position()
+            (playing.item.token == token).then(|| {
+                playing.ms = ms.min(playing.item.duration_ms);
+                playing.seq = seq;
+                playing.position()
+            })
         });
-        position.into_iter().for_each(|event| self.emit(event));
+        position.flatten().into_iter().for_each(|event| self.emit(event));
     }
 
     fn set_dsp(&self, dsp: DspSettings) {
