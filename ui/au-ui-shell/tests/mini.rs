@@ -52,6 +52,34 @@ fn mini_player_remembers_its_place(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn tray_dialog_saves_the_choice(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        au_ui_kit::init(cx);
+        cx.set_reduce_motion(true);
+    });
+    let engine = FakeEngine::new();
+    let ui = cx.update(|cx| UiCx { engine: engine.clone(), nav: Nav::new(home(), cx) });
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let bar = cx.new(|cx| Mini::new(ui, false, window, cx));
+        Root::new(bar, window, cx)
+    });
+    cx.simulate_resize(size(px(800.0), px(600.0)));
+    cx.run_until_parked();
+    cx.update(|window, cx| au_ui_shell::mini::ask(engine.clone(), |_| {}, window, cx));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let at = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        window.find("mini-tray").bounds().center()
+    });
+    cx.simulate_click(at, Modifiers::none());
+    assert!(engine.intents().contains(&Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::DesktopCloseAction,
+        value: serde_json::json!("tray"),
+    })));
+}
+
+#[gpui_kit::test]
 fn tiny_transport_dispatches_playback(cx: &mut TestAppContext) {
     cx.update(au_ui_kit::init);
     let engine = FakeEngine::new();

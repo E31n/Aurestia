@@ -292,7 +292,7 @@ impl Render for KeyControl {
         let tokens = *Tokens::get(cx);
         let slice = self.ui.engine.slices().settings.borrow().clone();
         let missing_id = self.key == SettingKey::DiscordPresence
-            && !slice.ui::<String>("discord.application_id").is_some_and(|id| crate::mini::valid_id(&id));
+            && slice.ui::<String>("discord.application_id").is_none_or(|id| !crate::mini::valid_id(&id));
         let current = if missing_id { Value::Bool(false) } else { effective(&self.key, slice.as_ref()) };
         if current != self.seen {
             self.seen = current.clone();

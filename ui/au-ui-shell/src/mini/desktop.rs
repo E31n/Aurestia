@@ -134,7 +134,7 @@ impl Render for Shortcuts {
         if !status.tray {
             column = column.child(div().text_color(tokens.warning).child(text!(t!("mini.no-tray"))));
         }
-        for (chord, action) in &status.keys {
+        for (index, (chord, action)) in status.keys.iter().enumerate() {
             let name = match action.name.as_str() {
                 "app.open" => t!("mini.open"),
                 "app.command" => {
@@ -145,15 +145,16 @@ impl Render for Shortcuts {
                 _ => SharedString::from(action.name.clone()),
             };
             column = column.child(div().flex().gap_4().justify_between()
-                .child(text!(name)).child(div().text_color(tokens.ink_muted).child(text!(chord.clone()))));
+                .child(text!(id = ("mini-action", index), name))
+                .child(div().text_color(tokens.ink_muted).child(text!(id = ("mini-chord", index), chord.clone()))));
         }
-        for error in &status.errors {
+        for (index, error) in status.errors.iter().enumerate() {
             let warning = match error.code {
                 ErrorCode::Conflict => t!("mini.conflict", keys = error.message.clone()),
                 ErrorCode::InvalidInput => t!("mini.invalid", keys = error.message.clone()),
                 _ => t!("mini.no-shortcuts"),
             };
-            column = column.child(div().text_color(tokens.warning).child(text!(warning)));
+            column = column.child(div().text_color(tokens.warning).child(text!(id = ("mini-warning", index), warning)));
         }
         column
     }

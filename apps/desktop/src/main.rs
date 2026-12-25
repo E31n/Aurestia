@@ -151,7 +151,10 @@ async fn requests(
             }
         })
     });
-    let _extras = window::extras(handle, &app, cx).await;
+    // The task owns the extras until this request loop exits. Neither file opens nor media keys
+    // need to wait for the system tray to become available.
+    let host = app.clone();
+    let _extras = cx.spawn(async move |cx| window::extras(handle, &host, cx).await);
     // The native player waits for its own thread to attach. Only the Win32 handle is needed there.
     let Ok(owner) = handle.update(cx, |_, window, _| {
         match HasWindowHandle::window_handle(window).ok()?.as_raw() {
