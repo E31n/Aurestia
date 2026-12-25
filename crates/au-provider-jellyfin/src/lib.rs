@@ -1,7 +1,7 @@
 //! Music from Jellyfin.
 //!
-//! Scanning, playing and covers follow the Jellyfin 10.11 API. Likes, ratings, playlists, lyrics, reports and similar
-//! tracks live in small modules that answer `Unsupported` until SRC-08 fills them.
+//! Scanning, playing, covers, favourites, playlists, lyrics, playback reports and similar tracks follow the Jellyfin
+//! 10.11 API. Jellyfin has no star rating for music, so `set_rating` stays unsupported.
 
 mod auth;
 mod client;
@@ -50,6 +50,7 @@ pub struct JellyfinProvider {
     pub(crate) net: Arc<Net>,
     pub(crate) rt: Arc<dyn Runtime>,
     pub(crate) auth: Mutex<AuthState>,
+    pub(crate) report: Mutex<report::Sessions>,
 }
 
 impl JellyfinProvider {
@@ -81,6 +82,7 @@ impl JellyfinProvider {
                 token: None,
                 user_id,
             }),
+            report: Mutex::new(report::Sessions::default()),
         })
     }
 
@@ -107,6 +109,7 @@ impl JellyfinProvider {
                 token: Some(token),
                 user_id,
             }),
+            report: Mutex::new(report::Sessions::default()),
         })
     }
 
@@ -123,12 +126,6 @@ pub(crate) fn invalid(id: SourceId, message: &str) -> CoreError {
     CoreError::new(ErrorCode::InvalidInput, message).from_source(id)
 }
 
-pub(crate) fn unsupported<'a, T: 'a>(id: SourceId) -> BoxFut<'a, Result<T, CoreError>> {
-    Box::pin(async move {
-        Err(CoreError::new(ErrorCode::Unsupported, "this Jellyfin source does not support that yet").from_source(id))
-    })
-}
-
 impl MediaProvider for JellyfinProvider {
     fn source(&self) -> SourceId {
         self.id
@@ -139,7 +136,16 @@ impl MediaProvider for JellyfinProvider {
     }
 
     fn capabilities(&self) -> Capabilities {
-        Capabilities::INDEXABLE | Capabilities::LIVE_SEARCH | Capabilities::TRANSCODE
+        Capabilities::INDEXABLE
+            | Capabilities::LIVE_SEARCH
+            | Capabilities::LIKES
+            | Capabilities::PLAYLISTS_READ
+            | Capabilities::PLAYLISTS_WRITE
+            | Capabilities::LYRICS
+            | Capabilities::WORD_LYRICS
+            | Capabilities::SIMILAR
+            | Capabilities::REPORT
+            | Capabilities::TRANSCODE
     }
 
     fn health(&self) -> BoxFut<'_, Result<Health, CoreError>> {
@@ -166,31 +172,31 @@ impl MediaProvider for JellyfinProvider {
         Box::pin(async move { cover::cover(self, key, px).await })
     }
 
-    fn lyrics<'a>(&'a self, _item: &'a str) -> BoxFut<'a, Result<Vec<RawLyrics>, CoreError>> {
-        lyrics::lyrics(self.id)
+    fn lyrics<'a>(&'a self, item: &'a str) -> BoxFut<'a, Result<Vec<RawLyrics>, CoreError>> {
+        Box::pin(async move { lyrics::lyrics(self, item).await })
     }
 
-    fn set_liked<'a>(&'a self, _item: &'a str, _liked: bool) -> BoxFut<'a, Result<(), CoreError>> {
-        likes::set_liked(self.id)
+    fn set_liked<'a>(&'a self, item: &'a str, liked: bool) -> BoxFut<'a, Result<(), CoreError>> {
+        Box::pin(async move { likes::set_liked(self, item, liked).await })
     }
 
-    fn set_rating<'a>(&'a self, _item: &'a str, _rating: Option<u8>) -> BoxFut<'a, Result<(), CoreError>> {
-        likes::set_rating(self.id)
+    fn set_rating<'a>(&'a self, item: &'a str, rating: Option<u8>) -> BoxFut<'a, Result<(), CoreError>> {
+        Box::pin(async move { likes::set_rating(self, item, rating).await })
     }
 
     fn playlists(&self) -> BoxFut<'_, Result<Vec<RemotePlaylist>, CoreError>> {
-        playlists::playlists(self.id)
+        Box::pin(async move { playlists::playlists(self).await })
     }
 
-    fn write_playlist<'a>(&'a self, _change: &'a PlaylistWrite) -> BoxFut<'a, Result<RemotePlaylist, CoreError>> {
-        playlists::write_playlist(self.id)
+    fn write_playlist<'a>(&'a self, change: &'a PlaylistWrite) -> BoxFut<'a, Result<RemotePlaylist, CoreError>> {
+        Box::pin(async move { playlists::write_playlist(self, change).await })
     }
 
-    fn report<'a>(&'a self, _event: &'a PlaybackReport) -> BoxFut<'a, Result<(), CoreError>> {
-        report::report(self.id)
+    fn report<'a>(&'a self, event: &'a PlaybackReport) -> BoxFut<'a, Result<(), CoreError>> {
+        Box::pin(async move { report::report(self, event).await })
     }
 
-    fn similar<'a>(&'a self, _item: &'a str, _limit: u32) -> BoxFut<'a, Result<Vec<SimilarItem>, CoreError>> {
-        similar::similar(self.id)
+    fn similar<'a>(&'a self, item: &'a str, limit: u32) -> BoxFut<'a, Result<Vec<SimilarItem>, CoreError>> {
+        Box::pin(async move { similar::similar(self, item, limit).await })
     }
 }

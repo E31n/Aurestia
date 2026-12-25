@@ -1,12 +1,10 @@
-//! Streams, covers, search and the methods SRC-08 fills later.
+//! Streams, covers, search and the one method Jellyfin cannot answer.
 #![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
 use au_contracts::error::ErrorCode;
 use au_contracts::model::{AudioFormat, Codec};
-use au_contracts::provider::{
-    Capabilities, Header, MediaProvider, PlaybackReport, PlaylistWrite, ReportState, StreamRequest, StreamSource,
-};
+use au_contracts::provider::{Capabilities, Header, MediaProvider, StreamRequest, StreamSource};
 use au_net::http::Method;
 use serde_json::{Value, json};
 use url::Url;
@@ -246,36 +244,13 @@ fn covers_and_search() {
 }
 
 #[test]
-fn other_methods_are_unsupported() {
+fn ratings_are_unsupported() {
     let (rt, fake, net) = fake_net(|_| Answer::status(500, Vec::new()));
     let provider = token_provider(net, rt.clone());
-    assert_eq!(
-        provider.capabilities(),
-        Capabilities::INDEXABLE | Capabilities::LIVE_SEARCH | Capabilities::TRANSCODE
-    );
-    let errors = [
-        rt.block_on(provider.set_liked("track-1", true)).expect_err("likes"),
-        rt.block_on(provider.set_rating("track-1", Some(3)))
-            .expect_err("ratings"),
-        rt.block_on(provider.playlists()).expect_err("playlists"),
-        rt.block_on(provider.write_playlist(&PlaylistWrite::Delete {
-            key: "playlist-1".into(),
-            base: None,
-        }))
-        .expect_err("playlist write"),
-        rt.block_on(provider.lyrics("track-1")).expect_err("lyrics"),
-        rt.block_on(provider.report(&PlaybackReport {
-            item: "track-1".into(),
-            state: ReportState::Started,
-            position_ms: 0,
-            started_at: 0,
-            rate: 1.0,
-        }))
-        .expect_err("report"),
-        rt.block_on(provider.similar("track-1", 5)).expect_err("similar"),
-    ];
-    for error in errors {
+    assert!(!provider.capabilities().contains(Capabilities::RATINGS));
+    for rating in [Some(3), Some(0), None] {
+        let error = rt.block_on(provider.set_rating("track-1", rating)).expect_err("ratings");
         assert_eq!(error.code, ErrorCode::Unsupported);
     }
-    assert!(fake.seen().is_empty(), "unsupported methods make no request");
+    assert!(fake.seen().is_empty(), "ratings make no request");
 }

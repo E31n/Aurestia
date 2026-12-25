@@ -40,7 +40,7 @@ pub(crate) async fn search(
                     view: Some(view_id),
                     start: 0,
                     limit: remaining,
-                    min_date_last_saved: None,
+                    min_date: None,
                     search: Some(query),
                     detailed: true,
                 },

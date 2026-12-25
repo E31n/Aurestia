@@ -857,7 +857,9 @@ fn live_result_can_be_liked() {
     assert_eq!(page.items[0].state.rating, Some(4));
     assert!(page.items[0].state.liked);
 
-    let second = Song::new("live-b", "Live Two").album("Live Album", 2024, 1, 2).remote();
+    let mut second = Song::new("live-b", "Live Two").album("Live Album", 2024, 1, 2).remote();
+    second.added_at = None;
+    let now = kit.rt.unix_ms();
     let library = engine.cx(Part::Playback).library();
     let entries = kit
         .rt
@@ -872,6 +874,7 @@ fn live_result_can_be_liked() {
     assert_ne!(added, stored_id);
     let track = kit.rt.block_on(library.track(added)).unwrap();
     assert_eq!(track.title, "Live Two");
+    assert_eq!(track.state.added_at, now, "a song without a date is added now");
     let QueryResult::Tracks(page) = ask(
         &kit,
         &engine,

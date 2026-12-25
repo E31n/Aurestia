@@ -1373,6 +1373,7 @@ dependencies = [
 name = "aurestia-desktop"
 version = "0.1.0"
 dependencies = [
+ "au-audio",
  "au-contracts",
  "au-engine",
  "au-platform",
@@ -1386,6 +1387,7 @@ dependencies = [
  "image",
  "raw-window-handle",
  "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",
