@@ -104,6 +104,8 @@ settings! {
     /// Looks for tempo, key and mood of the songs.
     library_analysis: bool = DESKTOP, LibraryAnalysis "library.analysis", any;
     lyrics_online: bool = true, LyricsOnline "lyrics.online", any;
+    /// Finds missing album covers online.
+    covers_online: bool = true, CoversOnline "covers.online", any;
     lyrics_translate_always: bool = false, LyricsTranslateAlways "lyrics.translate_always", any;
     lyrics_layers: LyricLayers = LyricLayers::default(), LyricsLayers "lyrics.layers", any;
     lyrics_translate_to: String = "en".into(), LyricsTranslateTo "lyrics.translate_to", |tag| if tag.is_empty() { Err("must name a language".into()) } else { language(tag) };
