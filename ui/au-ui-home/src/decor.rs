@@ -12,6 +12,8 @@ use gpui_kit::{
     div, point, px, radians, size, svg,
 };
 
+use crate::card;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tempo {
     fps: Option<u8>,
@@ -84,7 +86,9 @@ impl Style for Kick {
 
 /// The layer's 100 × 100 box stretched to `w` × `h`. GPUI keeps the proportions of a drawing whatever it says, so the
 /// stretching is part of the drawing.
-fn shape(layer: &Layer, w: f32, h: f32) -> String {
+///
+/// On a leaning card the drawing falls or rises by `slope` along its width, like the edge it stands at.
+fn shape(layer: &Layer, w: f32, h: f32, slope: f32) -> String {
     let stroke = if let Some(width) = layer.line {
         let dash = layer.dash.iter().map(f32::to_string).collect::<Vec<_>>().join(" ");
         format!(r#"fill="none" stroke="currentColor" stroke-width="{width}" stroke-dasharray="{dash}""#)
@@ -101,8 +105,13 @@ fn shape(layer: &Layer, w: f32, h: f32) -> String {
     let y = 100. - layer.pivot.y;
     let (wide, high) = (w * 2., h * 2.);
     let (sx, sy) = (w / 100., h / 100.);
+    let skew = if slope == 0. {
+        String::new()
+    } else {
+        format!("matrix(1 {slope} 0 1 0 {}) ", -slope * x * sx)
+    };
     format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {wide} {high}"><path transform="scale({sx} {sy}) translate({x} {y})" d="{path}" {stroke}/></svg>"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {wide} {high}"><path transform="{skew}scale({sx} {sy}) translate({x} {y})" d="{path}" {stroke}/></svg>"#
     )
 }
 
@@ -110,6 +119,17 @@ pub(crate) fn layers(
     items: &[DrawnLayer],
     w: f32,
     h: f32,
+    tempo: Tempo,
+    accent: Hsla,
+    window: &mut Window,
+    cx: &mut gpui_kit::App,
+) -> Div {
+    leaning(items, (w, h, 0.), tempo, accent, window, cx)
+}
+
+fn leaning(
+    items: &[DrawnLayer],
+    (w, h, slope): (f32, f32, f32),
     tempo: Tempo,
     accent: Hsla,
     window: &mut Window,
@@ -124,7 +144,7 @@ pub(crate) fn layers(
             colour(item.color)
         }
         .opacity(l.opacity);
-        let markup = shape(l, w, h);
+        let markup = shape(l, w, h, slope);
         let x = (l.pivot.x / 100. - 1.) * w;
         let y = (l.pivot.y / 100. - 1.) * h;
         let slot = div().absolute().left(px(x)).top(px(y)).w(px(w * 2.)).h(px(h * 2.));
@@ -169,10 +189,14 @@ pub(crate) fn ornament(
 ) -> Div {
     let (width, height) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
     let (w, h) = (item.size.w * unit, item.size.h * unit);
-    let mut group = div().absolute().inset_0();
+    // Where the card leans out, what lies on it may follow.
+    let space = card::reach(item.lean.as_ref()) * unit;
+    let edge = px(-space);
+    let mut group = div().absolute().left(edge).right(edge).top(edge).bottom(edge);
     if !item.outside {
         group = group.overflow_hidden();
     }
+    let (rise, slope) = follow(item, width, unit);
     if w <= 0. || h <= 0. {
         return group;
     }
@@ -190,11 +214,59 @@ pub(crate) fn ornament(
     };
     // Cap work even for a malformed, sub-pixel repeat size.
     for i in 0..cols.saturating_mul(rows).min(256) {
+        let left = x + item.offset.x * unit + (i % cols) as f32 * w;
+        let top = y + item.offset.y * unit + (i / cols) as f32 * h + rise + slope * left;
         group = group.child(
-            layers(&item.layers, w, h, tempo, accent, window, cx)
-                .left(px(x + item.offset.x * unit + (i % cols) as f32 * w))
-                .top(px(y + item.offset.y * unit + (i / cols) as f32 * h)),
+            leaning(&item.layers, (w, h, slope), tempo, accent, window, cx)
+                .left(px(space + left))
+                .top(px(space + top)),
         );
     }
     group
+}
+
+/// How far the edge an ornament stands at is moved at its left end, and how steep it is.
+fn follow(item: &DrawnOrnament, width: f32, unit: f32) -> (f32, f32) {
+    let Some([a, b, c, d]) = item.lean else { return (0., 0.) };
+    let (left, right) = match item.at.y {
+        PinY::Top => (a.y, b.y),
+        PinY::Bottom => (d.y, c.y),
+        _ => ((a.y + d.y) / 2., (b.y + c.y) / 2.),
+    };
+    (left * unit, (right - left) * unit / width.max(1.))
+}
+
+#[cfg(test)]
+mod tests {
+    use au_contracts::home::{Pin, Point, Size};
+
+    use super::*;
+
+    #[test]
+    fn an_ornament_follows_the_edge_it_stands_at() {
+        let lean = [(0., -1.), (0., 1.), (0., 2.), (0., 0.)].map(|(x, y)| Point { x, y });
+        let mut item = DrawnOrnament {
+            layers: Vec::new(),
+            at: Pin {
+                x: PinX::Left,
+                y: PinY::Top,
+            },
+            offset: Point::default(),
+            size: Size { w: 1., h: 1. },
+            outside: false,
+            lean: Some(lean),
+        };
+        assert_eq!(follow(&item, 100., 10.), (-10., 0.2));
+        item.at.y = PinY::Bottom;
+        assert_eq!(follow(&item, 100., 10.), (0., 0.2));
+        item.lean = None;
+        assert_eq!(follow(&item, 100., 10.), (0., 0.));
+    }
+
+    #[test]
+    fn a_level_drawing_is_written_as_before() {
+        let layer: Layer = serde_json::from_str(r#"{"path": "M0 0H9"}"#).expect("layer");
+        assert!(shape(&layer, 20., 10., 0.).contains(r#"transform="scale("#));
+        assert!(shape(&layer, 20., 10., 0.1).contains("matrix(1 0.1 0 1 0 -1)"));
+    }
 }

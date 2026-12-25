@@ -28,7 +28,7 @@ pub struct Pin { pub x: PinX, pub y: PinY }     pub enum PinX { Left, Center, Ri
 pub struct TileActions { pub tap: Option<Action>, pub double: Option<Action>, pub hold: Option<Action>, pub scroll_up: Option<Action>, pub scroll_down: Option<Action> }
 pub struct Action { pub name: String, pub args: serde_json::Value, pub grants: Option<Vec<Permission>> }     // any app feature: 07-widgets, "Actions". `grants`: see "Theme pack"
 pub struct TileStyle { pub variant: Variant, pub fill: Option<Paint>, pub picture: Option<ArtRef>, pub ink: Option<String>, pub accent: Option<String>, pub border: Option<Stroke>, pub corner: Option<Corner>, pub corner_size: Option<f32>,
-                       pub shadow: Option<f32>, pub frosted: Option<bool>, pub opacity: Option<f32>, pub pad: Option<f32>, pub font: Option<FontRef>, pub text_scale: Option<f32> }
+                       pub shadow: Option<f32>, pub frosted: Option<bool>, pub opacity: Option<f32>, pub pad: Option<f32>, pub font: Option<FontRef>, pub text_scale: Option<f32>, pub lean: Option<[Point; 4]>, pub mirror: Option<bool> }
 pub enum Variant { Hero, Tile, Accent, Quiet, Bubble, Banner, Chip, Gauge, Bare }
 ```
 
@@ -43,6 +43,7 @@ pub enum Variant { Hero, Tile, Accent, Quiet, Bubble, Banner, Chip, Gauge, Bare 
 | `rect` = x, y, width, height | inside the canvas; at least 6 × 5 units | clamp |
 | tiles per layout | at most 60 | reject the edit |
 | `opacity` / `text_scale` / `corner_size` / `pad` | 0.1 to 1 / 0.5 to 3 / 0 to 20 / 0 to 10 | clamp |
+| `lean` | every corner moved by at most 8 units | clamp |
 | unknown `widget` | | keep it, show a "missing widget" tile |
 | unknown variant, effect, fit, corner … | | leave it out with [`read_tolerant`](01-core.md#reading-documents), say so in edit mode |
 | unknown action | | keep it, do nothing, say so in edit mode |
@@ -128,16 +129,19 @@ A skin is a folder: `skin.json` plus fonts and textures. No code.
 
 ```rust
 pub struct Skin { pub id: String, pub name: String, pub author: String, pub license: String, pub base: SkinBase, pub looks: BTreeMap<Variant, TileLook>, pub fonts: SkinFonts, pub icon: IconStyle, pub bar: AccentBar,
-                  pub badge: BadgeStyle, pub gauge: GaugeStyle, pub motion: SkinMotion, pub emblems: BTreeMap<String /* widget id */, Emblem>, pub ornaments: BTreeMap<Variant, Vec<Ornament>>, pub sfx: BTreeMap<String, String> }
+                  pub badge: BadgeStyle, pub gauge: GaugeStyle, pub motion: SkinMotion, pub emblems: BTreeMap<String /* widget id */, Emblem>, pub ornaments: BTreeMap<Variant, Vec<Ornament>>, pub cutout: Option<Cutout>, pub sfx: BTreeMap<String, String> }
 pub struct Emblem { pub layers: Vec<Layer> }     // on a square of 100 × 100, the first one at the back, at most 16
 pub struct Layer { pub path: String /* SVG path data */, pub color: String, pub line: Option<f32> /* width of a line. None: filled */, pub dash: Vec<f32>, pub opacity: f32, pub motion: LayerMotion, pub beats: f32 /* length of one round */, pub by: f32 /* how far: degrees, or parts of 100. Below 0 the other way round */, pub pivot: Point }
 pub enum LayerMotion { Still, Spin, Swing, SlideX, SlideY, Blink, Kick /* grows with the bass */ }
 pub struct Ornament { pub layers: Vec<Layer>, pub at: Pin /* Stretch: repeated along the whole edge */, pub offset: Point, pub size: Size, pub outside: bool /* may leave the tile */ }     // at most 8 per variant, with 24 layers together
 pub enum SkinBase { Light, Dark }
-pub struct TileLook { pub fill: Paint, pub ink: String, pub ink_muted: String, pub border: Option<Stroke>, pub corner: Corner, pub corner_size: f32, pub texture: Option<Texture>, pub frosted: bool, pub shadow: f32 }
-pub enum Paint { Solid(String), Linear { angle: f32, stops: Vec<Stop> } }    pub struct Stop { pub at: f32, pub color: String }    pub enum Corner { Square, Round, Cut }
+pub struct TileLook { pub fill: Paint, pub ink: String, pub ink_muted: String, pub border: Option<Stroke>, pub corner: Corner, pub corner_size: f32, pub texture: Option<Texture>, pub frosted: bool, pub shadow: f32,
+                      pub lean: Option<[Point; 4]> /* top left, top right, bottom right, bottom left */, pub glow: Option<Stroke>, pub cutout: bool, pub mirror: bool }
+pub struct Cutout { pub pieces: Vec<Piece> /* 1 to 12 */, pub scale: f32, pub thread: Option<Stroke> /* its width in parts of the letters */, pub pins: bool }
+pub struct Piece { pub font: FontRef, pub ink: String, pub fill: Option<String>, pub edge: Option<String>, pub shade: Option<String>, pub turn: f32 /* degrees, at most 30 */, pub rise: f32 /* parts of the letter, at most 0.5 */, pub scale: f32 }
+pub enum Paint { Solid(String), Linear { angle: f32, stops: Vec<Stop> } }    pub struct Stop { pub at: f32, pub color: String }    pub enum Corner { Square, Round, Cut, Torn }
 pub struct Stroke { pub color: String, pub width: f32 }                             pub struct Texture { pub file: String, pub opacity: f32, pub tile: bool }
-pub struct SkinFonts { pub display: FontRef, pub body: FontRef, pub numeral: FontRef, pub caps: bool /* labels in capitals */, pub tracking: f32 }
+pub struct SkinFonts { pub display: FontRef, pub body: FontRef, pub numeral: FontRef, pub caps: bool /* labels in capitals */, pub tracking: f32, pub label: Option<FontRef> /* None = as body */, pub label_scale: f32 /* 0.5 to 2 */ }
 pub struct FontRef { pub file: Option<String> /* None = UI face */, pub family: String, pub weight: u16 }
 pub struct IconStyle { pub folder: Option<String> /* SVGs with the names of the app's icons; None = those */, pub stroke: f32 /* only for icons of the skin that are lines */, pub watermark: f32 /* opacity; above 0 a widget without a place for its sign gets it beside its content */ }
 pub struct AccentBar { pub edge: Edge, pub thickness: f32, pub overhang: f32 }      pub enum Edge { None, Top, Right, Bottom, Left }
@@ -147,6 +151,11 @@ pub struct SkinMotion { pub entrance: Entrance, pub press: Press, pub beat: f32 
 
 - `looks` needs `tile`; every other variant falls back to it.
 - Lengths are lobby units. `sfx` maps `press`, `open`, `back` and `swap` to a file, played like the `sound` of a reaction; without a file there is silence.
+- **Leaning cards.** `lean` moves each corner of a card by some units, for the wall of a room seen at an angle. Border, material, light and shadow follow the shape; ornaments follow the edge they stand at. Words stay upright, the press area stays `rect`, and a lobby keeps the shapes apart, not only the rectangles. A leaning card is not frosted. The content gives way at a side that leans in; above and below only as far as both corners do.
+- `Corner::Torn` gives a ragged edge as rough as `cornerSize`, the same one every time. `glow` is light along the inside of the edge; its width is how far it reaches.
+- **Cut-out titles.** On looks with `cutout`, a title of one line gets a scrap for every letter: `pieces[0]` for the first letter, the others in turn, so a title never jumps. A script with joined letters or one that runs from right to left, and a title that would shrink below 72 %, is set as usual. For screen readers it stays one word. The ink of a piece needs 4.5:1 on its `fill`, or on every such look if it has none.
+- **The line under a title** can have a face of its own: `fonts.label` is for all text of the role `label`, in the look's `inkMuted`. GPUI cannot space letters, so a wide face brings its spaces along; `tracking` says how much, for measuring.
+- `mirror` lets rows run from right to left and swaps the sides of words, so signs stand right of their titles. The widget itself stays the same.
 - **Emblems.** Every widget has one, made of single-colour layers, each with one simple motion. The skin's emblem for that widget wins, else the widget's own ([manifest](07-widgets.md#manifest)) in the skin's colours. A round is counted in beats of the playing song, or in half seconds when the beat is unknown.
 - **Ornaments** decorate a variant: ticks, corner marks, a strip over an edge. They lie under the text, catch no press, and do nothing for screen readers.
 - Limits of a layer: `path` 4 KB, `beats` 0.25 to 64, `dash` up to 8 lengths above 0.

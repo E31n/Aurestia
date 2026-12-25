@@ -104,7 +104,7 @@
 {"args":{"mix":"mostPlayed"},"grants":["do:queue"],"name":"queue.play"}
 ],
 "TileStyle": [
-{"accent":"accent","border":{"color":"color","width":5.5},"corner":"square","cornerSize":6.5,"fill":"#1B1D21","font":{"family":"family","weight":10},"frosted":true,"ink":"ink","opacity":8.5,"pad":9.5,"picture":{"fallback":"fallback","kind":"link","url":"url"},"shadow":7.5,"textScale":2.5,"variant":"hero"}
+{"accent":"accent","border":{"color":"color","width":5.5},"corner":"square","cornerSize":6.5,"fill":"#1B1D21","font":{"family":"family","weight":10},"frosted":true,"ink":"ink","lean":[[0.25,-0.75],[0.5,1.25],[1.5,-1.75],[2.25,2.75]],"mirror":true,"opacity":8.5,"pad":9.5,"picture":{"fallback":"fallback","kind":"link","url":"url"},"shadow":7.5,"textScale":2.5,"variant":"hero"}
 ],
 "Variant": [
 "hero",
@@ -144,7 +144,7 @@
 {"bytes":7000,"hasAlpha":true,"height":600,"imageUrl":"imageUrl","link":"link","page":"page","path":"path","width":500}
 ],
 "Skin": [
-{"author":"author","badge":{"corner":"square","fill":"#1B1D21","ink":"ink"},"bar":{"edge":"top","overhang":8.5,"thickness":7.5},"base":"light","emblems":{"press":{"layers":[{"beats":3.5,"by":4.5,"color":"color","motion":"spin","opacity":2.5,"path":"path","pivot":[0.25,0.75]}]}},"fonts":{"body":{"family":"family","file":"file","weight":20},"caps":true,"display":{"family":"family","file":"file","weight":10},"numeral":{"family":"family","file":"file","weight":30},"tracking":4.5},"gauge":{"fill":"fill","round":false,"track":"track","width":9.5},"icon":{"folder":"folder","stroke":5.5,"watermark":6.5},"id":"id","license":"license","looks":{"hero":{"corner":"square","cornerSize":8.5,"fill":"#1B1D21","frosted":true,"ink":"ink","inkMuted":"inkMuted","shadow":9.5}},"motion":{"beat":1.5,"entrance":"fade","press":"flash"},"name":"name","ornaments":{"hero":[]},"sfx":{"press":"sfx"}}
+{"author":"author","badge":{"corner":"square","fill":"#1B1D21","ink":"ink"},"bar":{"edge":"top","overhang":8.5,"thickness":7.5},"base":"light","cutout":{"pieces":[{"ink":"ink"}]},"emblems":{"press":{"layers":[{"beats":3.5,"by":4.5,"color":"color","motion":"spin","opacity":2.5,"path":"path","pivot":[0.25,0.75]}]}},"fonts":{"body":{"family":"family","file":"file","weight":20},"caps":true,"display":{"family":"family","file":"file","weight":10},"numeral":{"family":"family","file":"file","weight":30},"tracking":4.5},"gauge":{"fill":"fill","round":false,"track":"track","width":9.5},"icon":{"folder":"folder","stroke":5.5,"watermark":6.5},"id":"id","license":"license","looks":{"hero":{"corner":"square","cornerSize":8.5,"fill":"#1B1D21","frosted":true,"ink":"ink","inkMuted":"inkMuted","shadow":9.5}},"motion":{"beat":1.5,"entrance":"fade","press":"flash"},"name":"name","ornaments":{"hero":[]},"sfx":{"press":"sfx"}}
 ],
 "SkinBase": [
 "light",
@@ -168,8 +168,14 @@
 "Ornament": [
 {"at":{"x":"left","y":"top"},"layers":[{"beats":5.5,"by":6.5,"color":"color","motion":"spin","opacity":4.5,"path":"path","pivot":[0.25,0.75]}],"offset":[0.25,0.75],"outside":true,"size":[28.0,22.0]}
 ],
+"Cutout": [
+{"pieces":[{"ink":"ink"}],"pins":true,"scale":1.5,"thread":{"color":"color","width":2.5}}
+],
+"Piece": [
+{"edge":"edge","fill":"fill","font":{"family":"family","file":"file","weight":10},"ink":"ink","rise":3.5,"scale":4.5,"shade":"shade","turn":5.5}
+],
 "TileLook": [
-{"border":{"color":"color","width":7.5},"corner":"square","cornerSize":8.5,"fill":"#1B1D21","frosted":true,"ink":"ink","inkMuted":"inkMuted","shadow":1.5,"texture":{"file":"file","opacity":9.5,"tile":true}}
+{"border":{"color":"color","width":7.5},"corner":"square","cornerSize":8.5,"cutout":true,"fill":"#1B1D21","frosted":true,"glow":{"color":"color","width":2.5},"ink":"ink","inkMuted":"inkMuted","lean":[[0.25,-0.75],[0.5,1.25],[1.5,-1.75],[2.25,2.75]],"mirror":true,"shadow":1.5,"texture":{"file":"file","opacity":9.5,"tile":true}}
 ],
 "Paint": [
 "surface",
@@ -181,7 +187,8 @@
 "Corner": [
 "square",
 "round",
-"cut"
+"cut",
+"torn"
 ],
 "Stroke": [
 {"color":"color","width":3.5}
@@ -190,7 +197,7 @@
 {"file":"file","opacity":4.5,"tile":true}
 ],
 "SkinFonts": [
-{"body":{"family":"family","file":"file","weight":60},"caps":true,"display":{"family":"family","file":"file","weight":50},"numeral":{"family":"family","file":"file","weight":70},"tracking":8.5}
+{"body":{"family":"family","file":"file","weight":60},"caps":true,"display":{"family":"family","file":"file","weight":50},"label":{"family":"family","file":"file","weight":80},"labelScale":1.5,"numeral":{"family":"family","file":"file","weight":70},"tracking":8.5}
 ],
 "FontRef": [
 {"family":"family","file":"file","weight":90}

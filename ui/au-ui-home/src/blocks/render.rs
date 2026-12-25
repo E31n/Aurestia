@@ -279,7 +279,7 @@ impl Render for Part {
                     record(area, window);
                 }
             });
-        let dx = style.offset(c.dx);
+        let dx = style.offset(if style.look.mirror { -c.dx } else { c.dx });
         let dy = style.offset(c.dy);
         let mut top = dy;
         if c.lift > 0. {
