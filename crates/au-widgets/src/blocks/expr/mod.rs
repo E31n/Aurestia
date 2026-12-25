@@ -70,6 +70,7 @@ pub(crate) enum Filter {
     Percent,
     Clock,
     Date,
+    Day,
     Ago,
     Upper,
     Round,
@@ -117,6 +118,10 @@ impl Filter {
             "date" => {
                 no_arg()?;
                 Ok(Self::Date)
+            }
+            "day" => {
+                no_arg()?;
+                Ok(Self::Day)
             }
             "ago" => {
                 no_arg()?;

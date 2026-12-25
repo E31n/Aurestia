@@ -26,6 +26,7 @@ pub(super) fn apply_filter<'v>(value: Resolved<'v>, filter: &Filter, clock: Cloc
         Filter::Round => rounded_filter(&value),
         Filter::Clock => time_text(&value, |out, ms| push_clock(out, on_the_wall(ms))),
         Filter::Date => time_text(&value, |out, ms| push_date(out, on_the_wall(ms))),
+        Filter::Day => time_text(&value, |out, ms| push_day(out, on_the_wall(ms))),
         Filter::Ago => time_text(&value, |out, ms| push_ago(out, ms, clock.now_ms)),
         Filter::Scale([from, to, low, high]) => match value.as_f64() {
             Some(n) => {
@@ -245,6 +246,21 @@ fn push_date(out: &mut String, ms: i64) {
     let days = ms.div_euclid(86_400_000);
     let (year, month, day) = civil_from_days(days);
     let _ = write!(out, "{year:04}-{month:02}-{day:02}");
+}
+
+/// `Friday, 25 December`, as somebody would say it.
+fn push_day(out: &mut String, ms: i64) {
+    const DAYS: [&str; 7] = ["Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"];
+    const MONTHS: [&str; 12] = [
+        "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+        "December",
+    ];
+    let days = ms.div_euclid(86_400_000);
+    let (_, month, day) = civil_from_days(days);
+    // The first of January 1970 was a Thursday.
+    let weekday = DAYS[days.rem_euclid(7) as usize];
+    let month = MONTHS[(month as usize).clamp(1, 12) - 1];
+    let _ = write!(out, "{weekday}, {day} {month}");
 }
 
 fn push_ago(out: &mut String, at_ms: i64, now_ms: i64) {

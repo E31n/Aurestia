@@ -23,7 +23,7 @@
         "justify": "center",
         "children": [
           { "kind": "text", "value": "{system.time|clock}", "role": "display", "lines": 1, "scale": 3.4, "h": 17 },
-          { "kind": "text", "value": "{system.date|date}", "role": "label", "lines": 1, "color": "inkMuted" }
+          { "kind": "text", "value": "{system.date|day}", "role": "label", "lines": 1, "color": "inkMuted" }
         ]
       }
     },
@@ -35,7 +35,7 @@
         "justify": "center",
         "children": [
           { "kind": "text", "value": "{system.time|clock}", "role": "display", "lines": 1, "scale": 3.4, "h": 13.4 },
-          { "kind": "text", "value": "{system.date|date}", "role": "label", "lines": 1, "color": "inkMuted" }
+          { "kind": "text", "value": "{system.date|day}", "role": "label", "lines": 1, "color": "inkMuted" }
         ]
       }
     },
@@ -47,7 +47,7 @@
         "justify": "center",
         "children": [
           { "kind": "text", "value": "{system.time|clock}", "role": "display", "lines": 1, "scale": 2 },
-          { "kind": "text", "value": "{system.date|date}", "role": "label", "lines": 1, "color": "inkMuted" }
+          { "kind": "text", "value": "{system.date|day}", "role": "label", "lines": 1, "color": "inkMuted" }
         ]
       }
     },
@@ -59,7 +59,7 @@
         "justify": "center",
         "children": [
           { "kind": "text", "value": "{system.time|clock}", "role": "display", "lines": 1, "scale": 1.4 },
-          { "kind": "text", "value": "{system.date|date}", "role": "label", "lines": 1, "color": "inkMuted" }
+          { "kind": "text", "value": "{system.date|day}", "role": "label", "lines": 1, "color": "inkMuted" }
         ]
       }
     },
@@ -70,7 +70,7 @@
         "justify": "center",
         "children": [
           { "kind": "text", "value": "{system.time|clock}", "role": "display", "lines": 1, "scale": 1 },
-          { "kind": "text", "value": "{system.date|date}", "role": "label", "lines": 1, "color": "inkMuted" }
+          { "kind": "text", "value": "{system.date|day}", "role": "label", "lines": 1, "color": "inkMuted" }
         ]
       }
     }
