@@ -40,7 +40,7 @@ requirements = ["R-HOM-11"]
 - `frames_are_exact`: every frame and its time for a small GIF, WebP and APNG with transparency, partial frames and each way of clearing the last one. A time of 0 counts as 100 ms.
 - `memory_is_bounded`: a GIF of 1 200 × 1 200 with 300 frames plays with less than 60 MB. Scene, hero and a clip of 2 048 px at the same time stay under 64 MiB of decoded frames, and nothing stutters.
 - `clips_wait_until_needed`: a lobby with 24 reactions decodes none of them before a touch.
-- `broken_clip_keeps_the_loop` and is named in the customise sheet.
+- `broken_clip_keeps_the_loop` and is named at the picture while the lobby is loose.
 - `keyboard_and_screen_reader`: the character can be focused, Enter is a tap, and `say` is read out.
 - `stops_when_nobody_looks`.
 

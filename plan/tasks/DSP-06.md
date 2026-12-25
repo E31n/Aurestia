@@ -23,14 +23,14 @@ requirements = ["R-AMB-01"]
 
 ## Tests first
 
-- `loops_are_seamless`: no step at the loop point.
+- `loops_are_seamless`: no steps, no silence and no audible period in ten minutes of any sound.
 - `works_without_music`: ambient plays while the queue is paused, if wanted.
 - `own_volume`: replay gain, EQ and crossfade do not touch it; the main volume does.
 - `three_layers_at_once`.
 
 ## Build
 
-- Noise, crackle and rain are generated; the others are recordings under CC0 with `SOURCES.md`. All together under 5 MB as Opus.
+- All eight are computed while they play (ADR-67). No recordings, no files.
 
 ## Verify
 
@@ -41,4 +41,4 @@ cargo test -p au-audio --locked --test ambient
 
 ## Done when
 
-- Every sound has a proven licence.
+- Every sound is recognised by its name, judged by ear.

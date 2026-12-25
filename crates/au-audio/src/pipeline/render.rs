@@ -59,7 +59,15 @@ impl Pipeline {
             let Some(input) = input else { return Err(Silence::Idle) };
             let token = input.track.token;
             if input.data.frames > 0 {
-                if !input.pass(&mut self.gate) {
+                let bypass = self.settings.skip_silence && (input.same_previous || input.track.same_album);
+                if self.settings.skip_silence
+                    && let Some(packet) = input.data.packets.front()
+                    && !self.gate.prepare_gate(token, packet.first + input.read as u64, bypass)
+                {
+                    continue;
+                }
+                let stage = if bypass { &mut self.stretch } else { &mut self.gate };
+                if !input.pass(stage) {
                     return Err(Silence::Waiting);
                 }
             } else if !input.data.end {

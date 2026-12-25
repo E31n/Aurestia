@@ -147,11 +147,11 @@ What could run at the same time with unlimited agents. A task sits in the first 
 | [HOM-11](tasks/HOM-11.md) | Scene, hero and effects | M | HOM-10, HOM-03 |  |
 | [HOM-12](tasks/HOM-12.md) | Built-in widgets: playing and library | M | HOM-15, WGT-05, WGT-06 |  |
 | [HOM-13](tasks/HOM-13.md) | Built-in widgets: live and small ones | M | HOM-15, WGT-05, WGT-06 |  |
-| [HOM-14](tasks/HOM-14.md) | Edit mode | M | HOM-10, HOM-02 |  |
+| [HOM-14](tasks/HOM-14.md) | Changing the lobby by hand | M | HOM-10, HOM-02 |  |
 | [HOM-15](tasks/HOM-15.md) | Block renderer | L | HOM-10, UIX-02, UIX-23, UIX-07 | deep review |
-| [HOM-16](tasks/HOM-16.md) | Customise sheet | M | HOM-03, HOM-11, HOM-18, HOM-19 |  |
+| [HOM-16](tasks/HOM-16.md) | Scene, character and all lobbies | M | HOM-03, HOM-11, HOM-18, HOM-19 |  |
 | [HOM-17](tasks/HOM-17.md) | Widget builder | L | HOM-15, HOM-18 | deep review |
-| [HOM-18](tasks/HOM-18.md) | Tile settings: content, look, actions | M | HOM-14, DSN-02 |  |
+| [HOM-18](tasks/HOM-18.md) | Changing a tile from the inside | M | HOM-14 |  |
 | [HOM-19](tasks/HOM-19.md) | Living art: pictures that move and answer | M | HOM-11 |  |
 | [WGT-01](tasks/WGT-01.md) | Widget manifests and installing | M | FND-04 | deep review |
 | [WGT-02](tasks/WGT-02.md) | Script sandbox | L | WGT-06, SPK-03 | deep review |
@@ -183,7 +183,7 @@ What could run at the same time with unlimited agents. A task sits in the first 
 | [AND-07](tasks/AND-07.md) | Android lyrics and visualisers | M | AND-03, LYR-01, DSP-07 |  |
 | [AND-08](tasks/AND-08.md) | Android lobby | M | AND-03, HOM-01, HOM-19, DSN-01 | deep review |
 | [AND-09](tasks/AND-09.md) | Block renderer on Android | M | AND-08, HOM-12, HOM-13, WGT-04, AND-07 |  |
-| [AND-10](tasks/AND-10.md) | Android lobby editing, tile settings, customise sheet | M | AND-08, HOM-02, DSN-02 |  |
+| [AND-10](tasks/AND-10.md) | Android: changing the lobby by hand | M | AND-08, HOM-02, DSN-02 |  |
 | [AND-11](tasks/AND-11.md) | Android first start, sources and settings | M | AND-03 |  |
 | [AND-12](tasks/AND-12.md) | Android downloads and network | M | AND-01, ENG-10 |  |
 | [AND-13](tasks/AND-13.md) | Android release | L | AND-02, AND-04, AND-05, AND-06, AND-07, AND-09, AND-10, AND-11, AND-12, APP-04, AND-17, AND-18 | deep review, owner approves |

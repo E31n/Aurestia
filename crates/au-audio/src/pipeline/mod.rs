@@ -11,6 +11,7 @@ use std::sync::Arc;
 use au_contracts::audio::{AmbientLayer, AudioEvent, DspSettings, PlayItem, PlayToken};
 use au_dsp::ambient::{SOUNDS, fade_frames};
 use au_dsp::chain::{Chain, LengthNode};
+use au_dsp::silence::is_quiet;
 
 use crate::output::StreamInfo;
 use crate::short::Mixer;
@@ -35,6 +36,8 @@ fn ms(n: u64, rate: u32) -> u32 {
 
 struct Input {
     track: Track,
+    // Keep the incoming side of an album join protected when the next preload changes.
+    same_previous: bool,
     data: Batch,
     read: usize,
     start_ms: u32,
@@ -52,6 +55,7 @@ impl Input {
         };
         Self {
             track,
+            same_previous: same_album,
             data: Batch::default(),
             read: 0,
             start_ms: item.trim.start_ms,
@@ -169,7 +173,13 @@ impl Pipeline {
         self.draining = false;
         self.crossfade.reset(cursor, next, self.info == info);
         self.crossfade.configure(&self.settings, self.scratch.len(), rate);
-        self.current = current.map(|item| Input::new(item, false));
+        self.current = current.map(|item| {
+            let same_previous = self
+                .current
+                .as_ref()
+                .is_some_and(|old| old.track.token == item.token && old.same_previous);
+            Input::new(item, same_previous)
+        });
         self.replace_next(current, next);
         self.clock.reset(cursor, rate, &self.tap);
         self.gate.reset();
@@ -219,8 +229,19 @@ impl Pipeline {
             .iter()
             .chain(&self.next)
             .find(|input| input.track.token == token)
-            // Keep the overlap in the packet queues in addition to the normal refill targets.
-            .map_or(0, |input| input.data.frames.saturating_sub(self.overlap_frames()))
+            .map_or(0, |input| {
+                // A cut can consume the normal two-second queue in a single render call.
+                // Read ahead through quiet packets on the control task, with a bounded reserve.
+                let mut reserve = self.overlap_frames();
+                if self.settings.skip_silence
+                    && !input.same_previous
+                    && !input.track.same_album
+                    && input.data.packets.back().is_some_and(|packet| is_quiet(&packet.stereo))
+                {
+                    reserve = reserve.max(frames(10_000, self.info.sample_rate_hz) as usize);
+                }
+                input.data.frames.saturating_sub(reserve)
+            })
     }
 
     pub fn feed(&mut self, token: PlayToken, mut batch: Batch) {

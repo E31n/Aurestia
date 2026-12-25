@@ -1,6 +1,6 @@
 +++
 id = "AND-10"
-title = "Android lobby editing, tile settings, customise sheet"
+title = "Android: changing the lobby by hand"
 milestone = "M4"
 size = "M"
 role = "developer"
@@ -11,7 +11,7 @@ resources = ["android/home-editor/", "android/home-pickers/"]
 requirements = ["R-HOM-02", "R-HOM-03", "R-HOM-04", "R-HOM-05", "R-HOM-09"]
 +++
 
-# AND-10 · Android lobby editing, tile settings, customise sheet
+# AND-10 · Android: changing the lobby by hand
 
 **Goal:** Rearrange and dress up the lobby with fingers.
 
