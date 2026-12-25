@@ -244,10 +244,7 @@ fn a_press_only_chooses_it(cx: &mut TestAppContext) {
     press(v, chest());
     assert!(v.debug_bounds("editor-character").is_some());
     press(v, p(172., 108.));
-    assert!(
-        v.debug_bounds("editor-character").is_none(),
-        "a tile is chosen instead"
-    );
+    assert!(v.debug_bounds("editor-character").is_none(), "a tile is chosen instead");
     assert!(changes(&fake).is_empty());
 }
 

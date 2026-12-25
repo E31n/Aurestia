@@ -224,11 +224,7 @@ impl Editor {
                     .text_color(t.ink)
                     .child(Icon::new(IconName::FlipHorizontal).size(px(18.))),
             );
-        let hairline = div()
-            .absolute()
-            .inset_0()
-            .border_1()
-            .border_color(t.focus.opacity(0.5));
+        let hairline = div().absolute().inset_0().border_1().border_color(t.focus.opacity(0.5));
         Some(
             div()
                 .absolute()

@@ -59,9 +59,8 @@ fn draw_stage(preview: &LobbyPreview, cover_id: Option<CoverId>, bounds: Bounds<
     if preview.doc.scene.art != ArtRef::Cover
         && let ArtState::Ready { path, .. } = &preview.scene
     {
-        root = root.child(
-            at(area.scene, area.bounds).child(picture(path.clone()).size_full().object_fit(ObjectFit::Cover)),
-        );
+        root = root
+            .child(at(area.scene, area.bounds).child(picture(path.clone()).size_full().object_fit(ObjectFit::Cover)));
     }
     let dim = preview.doc.scene.dim.clamp(0.0, 1.0);
     if dim > 0.0 {

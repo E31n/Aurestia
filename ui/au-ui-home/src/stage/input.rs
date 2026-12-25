@@ -253,7 +253,9 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
                     return;
                 }
                 let _ = drop.update(cx, |stage, cx| {
-                    let Some(files) = stage.editor.take_drop(cx) else { return };
+                    let Some(files) = stage.editor.take_drop(cx) else {
+                        return;
+                    };
                     if stage.hidden {
                         stage.set_hidden(false, cx);
                     }

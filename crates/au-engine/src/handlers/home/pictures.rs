@@ -265,8 +265,8 @@ pub(super) async fn small(cx: &EngineCx, art: Option<&ArtRef>) -> ArtState {
                     break;
                 }
             }
-            let state = events.borrow().clone();
-            state
+
+            events.borrow().clone()
         }
     }
 }

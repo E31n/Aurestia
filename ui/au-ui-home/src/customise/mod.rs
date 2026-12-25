@@ -18,10 +18,9 @@ use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::{
-    AppContext as _,
-    AnyElement, Context, Entity, FocusHandle, Focusable as _, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
-    Window, div, px, text,
+    AnyElement, AppContext as _, Context, Entity, FocusHandle, Focusable as _, FontWeight, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
+    Task, Window, div, px, text,
 };
 
 use self::card::{Card, columns_for, id_eq};
@@ -194,9 +193,7 @@ impl Lobbies {
     }
 
     pub(super) fn open(&self, preset: PresetId, cx: &mut Context<Self>) {
-        self.ui
-            .engine
-            .dispatch(Intent::Home(HomeIntent::Apply { preset }));
+        self.ui.engine.dispatch(Intent::Home(HomeIntent::Apply { preset }));
         self.go_home(cx);
     }
 
@@ -207,9 +204,7 @@ impl Lobbies {
     }
 
     pub(super) fn duplicate(&self, preset: PresetId, name: &str, _cx: &mut Context<Self>) {
-        self.ui
-            .engine
-            .dispatch(Intent::Home(HomeIntent::Apply { preset }));
+        self.ui.engine.dispatch(Intent::Home(HomeIntent::Apply { preset }));
         self.ui.engine.dispatch(Intent::Home(HomeIntent::SaveAs {
             name: format!("{name} 2"),
         }));
@@ -250,18 +245,16 @@ impl Lobbies {
 
     pub(super) fn request_delete(&mut self, preset: PresetId, name: String, cx: &mut Context<Self>) {
         if let Some(previous) = self.pending_delete.take() {
-            self.ui
-                .engine
-                .dispatch(Intent::Home(HomeIntent::Delete { preset: previous.preset }));
+            self.ui.engine.dispatch(Intent::Home(HomeIntent::Delete {
+                preset: previous.preset,
+            }));
         }
         let timer = cx.spawn(async move |view, cx| {
             cx.background_executor().timer(UNDO_WINDOW).await;
             let _ = view.update(cx, |this, cx| {
                 if this.pending_delete.as_ref().is_some_and(|p| p.preset == preset) {
                     this.pending_delete = None;
-                    this.ui
-                        .engine
-                        .dispatch(Intent::Home(HomeIntent::Delete { preset }));
+                    this.ui.engine.dispatch(Intent::Home(HomeIntent::Delete { preset }));
                     cx.notify();
                 }
             });
@@ -316,11 +309,7 @@ impl Lobbies {
             .entry(id)
             .or_insert_with(|| cx.focus_handle().tab_stop(false))
             .clone();
-        let card = self
-            .focus_cards
-            .entry(id)
-            .or_insert_with(|| cx.focus_handle())
-            .clone();
+        let card = self.focus_cards.entry(id).or_insert_with(|| cx.focus_handle()).clone();
         (group, card)
     }
 }
@@ -351,23 +340,25 @@ impl Render for Lobbies {
                     .child(text!(id = "lobbies-title", t!("customise.title"))),
             )
             .child(
-                div()
-                    .flex_shrink_0()
-                    .debug_selector(|| "lobbies-new".to_owned())
-                    .child(
-                        button("lobbies-new-btn", t!("customise.new"))
-                            .ghost()
-                            .small()
-                            .rounded(px(12.0))
-                            .border_1()
-                            .border_color(tokens.sheet_edge)
-                            .icon(Icon::new(IconName::Add))
-                            .on_click(cx.listener(|view, _, _, cx| view.create_new(cx))),
-                    ),
+                div().flex_shrink_0().debug_selector(|| "lobbies-new".to_owned()).child(
+                    button("lobbies-new-btn", t!("customise.new"))
+                        .ghost()
+                        .small()
+                        .rounded(px(12.0))
+                        .border_1()
+                        .border_color(tokens.sheet_edge)
+                        .icon(Icon::new(IconName::Add))
+                        .on_click(cx.listener(|view, _, _, cx| view.create_new(cx))),
+                ),
             );
 
         let body: AnyElement = if visible.is_empty() {
-            empty_state(IconName::Layers, t!("customise.empty-title"), t!("customise.empty-help")).into_any_element()
+            empty_state(
+                IconName::Layers,
+                t!("customise.empty-title"),
+                t!("customise.empty-help"),
+            )
+            .into_any_element()
         } else {
             let mut rows = v_flex().w_full().gap(px(24.0));
             for chunk in visible.chunks(cols) {

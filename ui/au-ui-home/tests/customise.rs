@@ -16,9 +16,7 @@ use au_testkit::FakeEngine;
 use au_ui_kit::testing::{shot, theme};
 use au_ui_kit::{UiCx, set_theme};
 use gpui_kit::component::Root;
-use gpui_kit::{
-    Bounds, Modifiers, Pixels, Point, TestAppContext, VisualTestContext, px, size,
-};
+use gpui_kit::{Bounds, Modifiers, Pixels, Point, TestAppContext, VisualTestContext, px, size};
 use serde_json::json;
 use support::{document, engine, fixture, page};
 
@@ -115,7 +113,6 @@ fn route() -> Route {
         text: None,
     }
 }
-
 
 fn paint(view: &mut VisualTestContext) {
     view.run_until_parked();

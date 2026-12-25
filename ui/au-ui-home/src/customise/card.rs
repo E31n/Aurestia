@@ -143,9 +143,11 @@ impl Lobbies {
                             )
                             .sized(px(28.0), px(15.0))
                             .text_color(tokens.ink_muted)
-                            .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
-                                view.begin_rename(id, &rename_name, window, cx);
-                            })),
+                            .on_click(cx.listener(
+                                move |view, _: &ClickEvent, window, cx| {
+                                    view.begin_rename(id, &rename_name, window, cx);
+                                },
+                            )),
                         ),
                 );
             }
