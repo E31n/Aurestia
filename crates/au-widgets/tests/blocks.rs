@@ -525,6 +525,40 @@ fn each_with_item_index_and_empty() {
 }
 
 #[test]
+fn numbers_and_colours_from_the_data() {
+    let manifest = json!({"view": {"kind": "stack", "children": [
+        {"kind": "each", "in": "{songs}", "show": {
+            "kind": "cover", "of": "{item.cover}", "size": 8, "lift": 2, "dy": -1.5, "fill": "cover",
+            "h": "{item.duration|scale:100,300,10,20}", "turn": "{index|scale:0,2,-14,14}", "opacity": "{item.none}"
+        }},
+        {"kind": "text", "value": "now", "color": "coverInk"}
+    ]}});
+    assert!(check(&manifest).is_empty(), "{:?}", check(&manifest));
+    let values = Values::new(json!({"playing": {"cover": 9}, "songs": [
+        {"cover": 4, "duration": 200}, {"cover": 5, "duration": 900}, {"duration": "soon"}
+    ]}));
+    let (frame, problems) = finish(eval_tree(&manifest, &values), &Limits::default());
+    assert!(problems.is_empty(), "{problems:?}");
+    let Block::Stack { children } = &frame.root.block else {
+        panic!("a stack")
+    };
+    let of = |i: usize| &children[i].common;
+    assert_eq!((of(0).h, of(0).turn, of(0).lift, of(0).dy), (Some(15.0), -14.0, 2.0, -1.5));
+    assert_eq!((of(1).h, of(1).turn, of(1).opacity), (Some(20.0), 0.0, 1.0));
+    assert_eq!((of(2).h, of(2).turn), (None, 14.0));
+    let fill = |i: usize| of(i).fill.clone().map(String::from);
+    assert_eq!(fill(0).as_deref(), Some("cover:4"));
+    assert_eq!(fill(2).as_deref(), Some("cover:9"), "an entry without a cover: the song that plays");
+    let Block::Text { color, .. } = &children[3].block else {
+        panic!("a text")
+    };
+    assert_eq!(String::from(color.clone()), "coverInk:9");
+
+    let wrong = json!({"view": {"kind": "text", "value": "a", "turn": 5, "h": "{index|scale:1,1,2,3}"}});
+    assert_eq!(check(&wrong).len(), 2, "{:?}", check(&wrong));
+}
+
+#[test]
 fn versions_by_size() {
     let manifest = json!({"views": [
         { "from": [40, 20], "view": { "kind": "text", "value": "big" } },

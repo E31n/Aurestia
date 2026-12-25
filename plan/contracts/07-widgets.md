@@ -68,7 +68,7 @@ Items have `id`, `title`, `name`, `artist`, `album`, `cover`, `count`, `duration
 ## Filling in values
 
 - `{path}` anywhere in a string. A string that is only `{path}` keeps its type, so `"limit": "{config.rows}"` is a number and `"in": "{songs}"` a list.
-- `{path|filter}` formats: `time`, `hours`, `number`, `percent`, `clock`, `date`, `ago`, `upper`, `round`, `or:<text>`, `plural:<one>,<many>`. Several filters run from left to right.
+- `{path|filter}` formats: `time`, `hours`, `number`, `percent`, `clock`, `date`, `ago`, `upper`, `round`, `or:<text>`, `plural:<one>,<many>`, `scale:<from>,<to>,<low>,<high>` (from one range to another, never beyond its ends). Several filters run from left to right.
 - `time` takes seconds (`2:41`), `hours` minutes (`2 h 30 min`), `percent` 0 to 1, and `clock`, `date` and `ago` milliseconds since 1970, shown as the clock on the wall has it. So `playing.position`, `duration` and `left` are in seconds. Text that is no number passes through as it is. `{{` and `}}` give braces.
 - A missing value is not equal to a number, `true` or `false`, and counts as empty text beside a text. A list shows at most 200 entries.
 - A missing value is empty text. Nothing in a widget can make a tile fail.
@@ -128,10 +128,12 @@ Any app feature can be put on a tap, a double tap, a long press or the scroll wh
 | `toggle` | `of`: `shuffle`, `repeat`, `liked`, `muted`, `eq`, `autoplay`, `ambient:<sound>`; `icon`, `color` |
 | `space` | |
 
-- Every block also takes `if`, `press`, `hold`, `grow`, `w`, `h`, `pad`, `fill`, `round`, `opacity`, `enter` (`none`, `fade`, `slide`, `type`), `pulse` (0 to 1, follows the beat) and `label` (for screen readers).
+- Every block also takes `if`, `press`, `hold`, `grow`, `w`, `h`, `dx`, `dy`, `turn`, `lift`, `pad`, `fill`, `round`, `opacity`, `enter` (`none`, `fade`, `slide`, `type`), `pulse` (0 to 1, follows the beat) and `label` (for screen readers).
+- `dx` and `dy` move the drawing without moving its neighbours, so things can overlap. `turn` lays a cover, picture or icon at an angle, in degrees. `lift` is how far a block rises under the pointer or with the focus.
+- `w`, `h`, `dx`, `dy`, `turn` and `opacity` may come from the data: `"h": "{item.duration|scale:120,360,10,18}"`, `"turn": "{index|scale:0,4,-14,14}"`.
 - Lengths are lobby units, inside a tile at least [8 px each](06-home.md#where-tiles-go). Fonts come from the skin by `role`, or from the tile's own style.
 - Text sizes in units, the same on every platform: `display` 4.0, `title` 2.65, `body` 1.65, `label` 1.5, `mono` 1.5, `numeral` 4.4, times `scale` and the tile's `text_scale`.
-- A colour is one string: `"accent"` is a token, `"#E9B44C"` a fixed colour.
+- A colour is one string: `"accent"` is a token, `"#E9B44C"` a fixed colour, `"cover"` the main colour of `item.cover` (without a list: of the song that plays) and `"coverInk"` what can be read on it. In a frame they are `cover:42` and `coverInk:42`.
 - `slider` and `toggle` talk to the app directly and need the matching `do:` permission.
 
 ## Scripts
@@ -158,7 +160,7 @@ export default {
 ```rust
 pub struct WidgetFrame { pub root: Node, pub revision: u64 }
 pub struct Node { pub block: Block, pub common: Common }         // one JSON object; `kind` names the block
-pub struct Common { pub press: Option<String>, pub hold: Option<String> /* ids for WidgetIntent::Press */, pub grow: f32, pub w: Option<f32>, pub h: Option<f32>, pub pad: f32, pub fill: Option<Color>, pub round: f32, pub opacity: f32,
+pub struct Common { pub press: Option<String>, pub hold: Option<String> /* ids for WidgetIntent::Press */, pub grow: f32, pub w: Option<f32>, pub h: Option<f32>, pub dx: f32, pub dy: f32, pub turn: f32, pub lift: f32, pub pad: f32, pub fill: Option<Color>, pub round: f32, pub opacity: f32,
                     pub enter: Enter, pub pulse: f32, pub label: Option<String> }
 pub enum Block { Column { gap: f32, align: Align, justify: Justify, children: Vec<Node> }, Row { gap: f32, align: Align, justify: Justify, children: Vec<Node> }, Stack { children: Vec<Node> }, Grid { columns: u8, gap: f32, children: Vec<Node> },
     Scroll { children: Vec<Node> }, Carousel { every_s: f32, children: Vec<Node> }, Text { value: TextValue, role: TextRole, color: Color, align: TextAlign, lines: u8, scale: f32 }, Cover { of: Option<CoverId>, size: f32 },
