@@ -14,7 +14,7 @@ use au_contracts::theme::ThemeMode;
 use au_contracts::widget::WidgetInfo;
 use au_home::edit::apply;
 use au_testkit::FakeEngine;
-use au_ui_home::editor::{fit, make_room};
+use au_ui_home::editor::{fit, make_room, snap_with_spacing};
 use au_ui_kit::{Registry, UiCx, set_theme, t, testing::shot};
 use gpui_kit::component::Root;
 use gpui_kit::{
@@ -29,36 +29,25 @@ fn lobby() -> HomeDoc {
         {"id":"one","widget":"library","rect":[10,10,20,12],"actions":{"tap":{"name":"open"}}},
         {"id":"two","widget":"clock","rect":[40,10,20,12]}
     ]}, "portrait":{"tiles":[{"id":"small","widget":"clock","rect":[12,20,8,10]}]}}}))
-    .expect("lobby")
+    .unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn sample(doc: HomeDoc, copy: bool) -> Arc<FakeEngine> {
     let mut home = fixture(doc);
     home.copy_on_edit = copy;
     let fake = engine(home);
-    let installed = [
-        "Library",
-        "Clock",
-        "Radio",
-        "Playlists",
-        "News",
-        "Sources",
-        "Bookmarks",
-        "Mixes",
-        "Stats",
-        "Picture",
-    ]
-    .into_iter()
-    .map(|name| {
-        let id = name.to_lowercase();
-        fake.set_frame(&format!("hand:{id}"), words(&format!("{name} live")));
-        serde_json::from_value::<WidgetInfo>(json!({
-            "name":name, "id":id, "version":"1", "author":"", "kind":"blocks", "origin":"builtin",
-            "grants":[], "min":[12,9], "default":[20,12], "max":[32,24], "settings":[], "state":{"kind":"ready"}
-        }))
-        .expect("installed widget")
-    })
-    .collect();
+    let installed = "Library Clock Radio Playlists News Sources Bookmarks Mixes Stats Picture"
+        .split_whitespace()
+        .map(|name| {
+            let id = name.to_lowercase();
+            fake.set_frame(&format!("hand:{id}"), words(&format!("{name} live")));
+            serde_json::from_value::<WidgetInfo>(json!({
+                "name":name, "id":id, "version":"1", "author":"", "kind":"blocks", "origin":"builtin",
+                "grants":[], "min":[12,9], "default":[20,12], "max":[32,24], "settings":[], "state":{"kind":"ready"}
+            }))
+            .unwrap_or_else(|e| panic!("{e}"))
+        })
+        .collect();
     fake.set_widgets(WidgetsSlice {
         installed,
         ..Default::default()
@@ -89,21 +78,17 @@ fn open(cx: &mut TestAppContext, fake: Arc<FakeEngine>) -> (UiCx, &mut VisualTes
     view.simulate_resize(size(px(1280.), px(720.)));
     view.simulate_accessibility_activation();
     paint(view);
-    (shared.expect("opened"), view)
+    (shared.unwrap_or_else(|| panic!("opened")), view)
 }
 
 fn labels(view: &mut VisualTestContext) -> String {
     paint(view);
-    view.update(|window, _| window.debug_a11y_tree_json()).expect("tree")
+    let tree = view.update(|window, _| window.debug_a11y_tree_json());
+    tree.into_iter().next().unwrap_or_else(|| panic!("tree"))
 }
 
 fn p(x: f32, y: f32) -> Point<Pixels> {
     point(px(x), px(y))
-}
-
-// Loose stages are 90% of the viewport, centred horizontally.
-fn loose(x: f32, y: f32) -> Point<Pixels> {
-    p(64. + 0.9 * x, 0.9 * y)
 }
 
 fn key(v: &mut VisualTestContext, keys: &str) {
@@ -115,7 +100,7 @@ fn key(v: &mut VisualTestContext, keys: &str) {
 
 fn bounds(v: &mut VisualTestContext, name: &'static str) -> Bounds<Pixels> {
     paint(v);
-    v.debug_bounds(name).expect(name)
+    v.debug_bounds(name).unwrap_or_else(|| panic!("{name}"))
 }
 
 fn click(v: &mut VisualTestContext, at: Point<Pixels>) {
@@ -147,7 +132,7 @@ fn edits(fake: &FakeEngine) -> Vec<EditOp> {
 fn replay(v: &mut VisualTestContext, fake: &FakeEngine, start: usize) -> Arc<HomeDoc> {
     let mut home = (**fake.slices().home.borrow()).clone();
     for op in &edits(fake)[start..] {
-        home.doc = Arc::new(apply(&home.doc, op).expect("valid edit"));
+        home.doc = Arc::new(apply(&home.doc, op).unwrap_or_else(|e| panic!("{e}")));
     }
     let doc = home.doc.clone();
     fake.set_home(home);
@@ -160,9 +145,13 @@ fn loose_and_fixed(cx: &mut TestAppContext) {
     let fake = sample(lobby(), false);
     let (ui, v) = open(cx, fake.clone());
     click(v, p(140., 120.));
+    let fixed = ["lobby-tile-one", "lobby-tile-two"].map(|id| bounds(v, id));
     click(v, p(24., 24.));
+    assert_eq!(fixed, ["editor-one", "editor-two"].map(|id| bounds(v, id)));
     assert!(v.debug_bounds("editor-one").is_some());
-    click(v, loose(140., 120.));
+    click(v, p(140., 120.));
+    key(v, "escape");
+    assert!(v.debug_bounds("tile-bar").is_none() && v.debug_bounds("editor-bar").is_some());
     key(v, "escape");
     assert!(v.debug_bounds("editor-one").is_none());
     key(v, "e");
@@ -177,7 +166,8 @@ fn loose_and_fixed(cx: &mut TestAppContext) {
     });
     drop_at(v, p(800., 260.));
     assert!(v.debug_bounds("editor-one").is_some());
-    key(v, "e");
+    assert!(v.debug_bounds("editor-sheet").is_some());
+    key(v, "escape e");
     assert!(v.debug_bounds("editor-one").is_none());
     assert_eq!(
         fake.intents()
@@ -215,11 +205,11 @@ fn neighbours_make_room(cx: &mut TestAppContext) {
     let (_, v) = open(cx, fake.clone());
     key(v, "e");
     let before = bounds(v, "editor-two");
-    pull(v, loose(160., 128.), loose(400., 128.));
+    pull(v, p(160., 128.), p(400., 128.));
     assert_ne!(bounds(v, "editor-two"), before);
     assert!(v.debug_bounds("editor-guide").is_some());
     v.simulate_mouse_move(
-        loose(400., 350.),
+        p(400., 350.),
         MouseButton::Left,
         Modifiers {
             alt: true,
@@ -229,7 +219,7 @@ fn neighbours_make_room(cx: &mut TestAppContext) {
     assert_eq!(bounds(v, "editor-two"), before);
     assert!(v.debug_bounds("editor-guide").is_none());
     assert!(edits(&fake).is_empty());
-    drop_at(v, loose(400., 128.));
+    drop_at(v, p(400., 128.));
     assert!(matches!(edits(&fake).as_slice(), [EditOp::MoveTiles { tiles, .. }] if tiles.len() == 2));
     let doc = replay(v, &fake, 0);
     assert_eq!(doc.layouts.landscape.tiles[0].rect.x, 40.);
@@ -241,12 +231,13 @@ fn resize_from_edges_and_corners(cx: &mut TestAppContext) {
     let fake = sample(lobby(), false);
     let (_, v) = open(cx, fake.clone());
     key(v, "e");
-    pull(v, loose(245., 130.), loose(140., 130.));
-    drop_at(v, loose(140., 130.));
+    pull(v, p(245., 130.), p(140., 130.));
+    assert!(v.debug_bounds("editor-size").is_some());
+    drop_at(v, p(140., 130.));
     let doc = replay(v, &fake, 0);
     assert_eq!(doc.layouts.landscape.tiles[0].rect.w, 12.);
-    pull(v, loose(174., 173.), loose(510., 400.));
-    drop_at(v, loose(510., 400.));
+    pull(v, p(174., 173.), p(510., 400.));
+    drop_at(v, p(510., 400.));
     let r = replay(v, &fake, 1).layouts.landscape.tiles[0].rect;
     assert_eq!((r.x, r.y, r.w, r.h), (10., 10., 32., 24.));
 }
@@ -256,10 +247,10 @@ fn several_at_once(cx: &mut TestAppContext) {
     let fake = sample(lobby(), false);
     let (_, v) = open(cx, fake.clone());
     key(v, "e");
-    pull(v, loose(60., 60.), loose(510., 200.));
-    drop_at(v, loose(510., 200.));
-    pull(v, loose(160., 120.), loose(176., 200.));
-    drop_at(v, loose(176., 200.));
+    pull(v, p(60., 60.), p(510., 200.));
+    drop_at(v, p(510., 200.));
+    pull(v, p(160., 120.), p(176., 200.));
+    drop_at(v, p(176., 200.));
     let doc = replay(v, &fake, 0);
     assert_eq!(
         doc.layouts.landscape.tiles.iter().map(|t| t.rect.y).collect::<Vec<_>>(),
@@ -269,16 +260,16 @@ fn several_at_once(cx: &mut TestAppContext) {
         shift: true,
         ..Modifiers::none()
     };
-    v.simulate_click(loose(420., 200.), shift);
+    v.simulate_click(p(420., 200.), shift);
     key(v, "right");
     assert!(matches!(&edits(&fake)[1], EditOp::MoveTiles { tiles, .. } if tiles.len()==1));
-    v.simulate_click(loose(420., 200.), shift);
+    v.simulate_click(p(420., 200.), shift);
     key(v, "delete");
     assert!(replay(v, &fake, 1).layouts.landscape.tiles.is_empty());
 }
 
 #[gpui_kit::test]
-fn the_hand(cx: &mut TestAppContext) {
+fn drag_from_sheet_and_remove(cx: &mut TestAppContext) {
     let fake = sample(lobby(), false);
     let (_, v) = open(cx, fake.clone());
     key(v, "e a");
@@ -293,23 +284,19 @@ fn the_hand(cx: &mut TestAppContext) {
     key(v, "p i c");
     let card = bounds(v, "card-picture");
     assert!(v.debug_bounds("card-library").is_none());
-    pull(v, card.center(), loose(720., 400.));
+    pull(v, card.center(), p(720., 400.));
+    assert!(v.debug_bounds("editor-sheet").is_none());
     assert!(edits(&fake).is_empty());
-    drop_at(v, loose(720., 400.));
+    drop_at(v, p(720., 400.));
     let doc = replay(v, &fake, 0);
     let tile = &doc.layouts.landscape.tiles[2];
     assert_eq!(tile.widget, "picture");
-    assert_eq!(
-        tile.rect,
-        Rect {
-            x: 80.,
-            y: 44.,
-            w: 20.,
-            h: 12.
-        }
-    );
-    pull(v, loose(720., 400.), p(640., 710.));
-    drop_at(v, p(640., 735.));
+    let r = tile.rect;
+    assert_eq!((r.x, r.y, r.w, r.h), (80., 44., 20., 12.));
+    let bin = bounds(v, "editor-bar").center();
+    pull(v, p(720., 400.), bin);
+    assert!(v.debug_bounds("tile-bar").is_none());
+    drop_at(v, bin);
     assert_eq!(replay(v, &fake, 1).layouts.landscape.tiles.len(), 2);
 }
 
@@ -356,7 +343,7 @@ fn keyboard_only(cx: &mut TestAppContext) {
             _ => {}
         }
     }
-    key(v, "ctrl-z ctrl-shift-z escape");
+    key(v, "ctrl-z ctrl-shift-z escape escape");
     assert!(fake.intents().contains(&Intent::Home(HomeIntent::Redo)));
     assert!(v.debug_bounds("editor-one").is_none());
 }
@@ -395,32 +382,97 @@ fn too_small_for_a_finger(cx: &mut TestAppContext) {
     key(v, "e");
     let reason = t!("editor.small");
     assert!(labels(v).contains(&*reason));
-    assert!((bounds(v, "editor-small").size.width - px(28.8)).abs() < px(1.));
+    assert!((bounds(v, "editor-small").size.width - px(32.)).abs() < px(1.));
 }
 
 #[gpui_kit::test]
-fn nothing_is_covered(cx: &mut TestAppContext) {
-    let mut doc = lobby();
-    doc.layouts.landscape.tiles[0].rect = Rect {
-        x: 2.,
-        y: 76.,
-        w: 70.,
-        h: 14.,
-    };
-    let fake = sample(doc, false);
-    let (_, v) = open(cx, fake);
-    key(v, "e shift-tab right a");
+fn grid_and_click_to_add(cx: &mut TestAppContext) {
+    let fake = sample(lobby(), false);
+    let (_, v) = open(cx, fake.clone());
+    key(v, "e tab right");
     let tile = bounds(v, "editor-one");
     assert!(!tile.intersects(&bounds(v, "editor-undo")));
-    for card in [
-        "card-library",
-        "card-clock",
-        "card-radio",
-        "card-playlists",
-        "card-news",
-    ] {
-        assert!(!tile.intersects(&bounds(v, card)));
+    press(v, "editor-add");
+    for (w, h) in [(1000., 640.), (1600., 900.)] {
+        v.simulate_resize(size(px(w), px(h)));
+        let panel = bounds(v, "editor-sheet");
+        let cards: Vec<_> =
+            "card-library card-clock card-radio card-playlists card-news card-sources card-bookmarks card-mixes"
+                .split_whitespace()
+                .map(|id| bounds(v, id))
+                .collect();
+        for (i, b) in cards.iter().enumerate() {
+            assert_eq!(b.intersect(&panel), *b);
+            assert!(b.size.width >= px(220.) && b.size.height == px(150.));
+            assert!(!tile.intersects(b) && !cards[..i].iter().any(|r| r.intersects(b)));
+        }
+        assert!(v.debug_bounds("card-picture").is_none());
     }
+    press(v, "card-news");
+    assert!(v.debug_bounds("editor-sheet").is_none());
+    assert_eq!(replay(v, &fake, 0).layouts.landscape.tiles[2].widget, "news");
+    assert!(v.debug_bounds("tile-bar").is_some());
+}
+
+fn press(v: &mut VisualTestContext, id: &'static str) {
+    let button = bounds(v, id);
+    click(v, button.center());
+}
+
+#[gpui_kit::test]
+fn corners_and_context_menu(cx: &mut TestAppContext) {
+    let fake = sample(lobby(), false);
+    let (_, v) = open(cx, fake.clone());
+    let mut home = (**fake.slices().home.borrow()).clone();
+    for (x, y) in [(0., 0.), (140., 0.), (140., 78.), (0., 78.)] {
+        let r = &mut Arc::make_mut(&mut home.doc).layouts.landscape.tiles[0].rect;
+        (r.x, r.y) = (x, y);
+        fake.set_home(home.clone());
+        let tile = bounds(v, "lobby-tile-one");
+        v.simulate_mouse_down(tile.center(), MouseButton::Right, Modifiers::none());
+        v.simulate_mouse_up(tile.center(), MouseButton::Right, Modifiers::none());
+        press(v, "menu-edit");
+        let bar = bounds(v, "tile-bar");
+        assert!(
+            bar.origin.x >= px(0.) && bar.origin.y >= px(0.) && bar.right() <= px(1280.) && bar.bottom() <= px(720.)
+        );
+        assert!(!bar.intersects(&tile));
+        press(v, "editor-done");
+    }
+    assert!(edits(&fake).is_empty());
+}
+
+#[gpui_kit::test]
+fn history_controls(cx: &mut TestAppContext) {
+    let fake = sample(lobby(), false);
+    let (_, v) = open(cx, fake.clone());
+    key(v, "e");
+    let mut home = (**fake.slices().home.borrow()).clone();
+    for (button, intent) in [("bar-undo", HomeIntent::Undo), ("bar-redo", HomeIntent::Redo)] {
+        press(v, button);
+        assert!(!fake.intents().contains(&Intent::Home(intent.clone())));
+        home.can_undo = button == "bar-undo";
+        home.can_redo = !home.can_undo;
+        fake.set_home(home.clone());
+        press(v, button);
+        assert!(fake.intents().contains(&Intent::Home(intent)));
+    }
+}
+
+#[test]
+fn usual_spacing() {
+    let layout = lobby().layouts.landscape;
+    let r = Rect {
+        x: 18.,
+        ..layout.tiles[0].rect
+    };
+    let snap = |r, free| snap_with_spacing(&layout, &["one"], r, free);
+    let (placed, _, bars) = snap(r, false);
+    assert!((placed.x - 18.4).abs() < 0.001 && bars.len() == 1);
+    assert_eq!((bars[0].w, bars[0].h), (1.6, 12.));
+    assert_eq!(snap(r, true), (r, vec![], vec![]));
+    assert!(snap(Rect { y: 30., ..r }, false).2.is_empty());
+    assert!(snap(Rect { x: 17., ..r }, false).2.is_empty());
 }
 
 #[gpui_kit::test]
@@ -444,9 +496,9 @@ fn touch_drag(cx: &mut TestAppContext) {
     let (_, v) = open(cx, fake.clone());
     key(v, "e");
     for (phase, position) in [
-        (TouchPhase::Started, loose(160., 128.)),
-        (TouchPhase::Moved, loose(240., 208.)),
-        (TouchPhase::Ended, loose(240., 208.)),
+        (TouchPhase::Started, p(160., 128.)),
+        (TouchPhase::Moved, p(240., 208.)),
+        (TouchPhase::Ended, p(240., 208.)),
     ] {
         v.simulate_event(TouchEvent {
             id: TouchId(1),
@@ -492,12 +544,9 @@ fn fit_keeps_order_and_fits_canvas() {
 fn pictures() {
     std::fs::create_dir_all(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/shots/editor"))
         .expect("folder");
-    for name in ["fixed", "loose", "dragging", "hand", "phone"] {
-        let dimensions = if name == "phone" {
-            size(px(360.), px(640.))
-        } else {
-            size(px(1280.), px(720.))
-        };
+    for name in ["fixed", "loose", "dragging", "sheet", "phone"] {
+        let (w, h) = if name == "phone" { (360., 640.) } else { (1280., 720.) };
+        let dimensions = size(px(w), px(h));
         shot(&format!("editor/{name}"), dimensions, ThemeMode::Dark, |window, cx| {
             let doc = if name == "dragging" {
                 lobby()
@@ -508,7 +557,7 @@ fn pictures() {
             window.defer(cx, move |window, cx| {
                 window.draw(cx).clear(cx);
                 if name != "fixed" {
-                    for key in if name == "hand" { &["e", "a"][..] } else { &["e"][..] } {
+                    for key in if name == "sheet" { &["e", "a"][..] } else { &["e"][..] } {
                         window.dispatch_event(
                             PlatformInput::KeyDown(KeyDownEvent {
                                 keystroke: Keystroke::parse(key).expect("shortcut"),
@@ -524,7 +573,7 @@ fn pictures() {
                     window.dispatch_event(
                         PlatformInput::MouseDown(MouseDownEvent {
                             button: MouseButton::Left,
-                            position: loose(160., 128.),
+                            position: p(160., 128.),
                             click_count: 1,
                             modifiers: Modifiers::none(),
                             first_mouse: false,
@@ -533,7 +582,7 @@ fn pictures() {
                     );
                     window.dispatch_event(
                         PlatformInput::MouseMove(MouseMoveEvent {
-                            position: loose(380., 128.),
+                            position: p(380., 128.),
                             pressed_button: Some(MouseButton::Left),
                             modifiers: Modifiers::none(),
                         }),
