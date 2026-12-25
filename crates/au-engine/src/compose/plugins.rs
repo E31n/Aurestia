@@ -497,16 +497,14 @@ impl Job {
             return sources::handle(&self.cx, SourceIntent::Add { config, secret }).await;
         };
         let (id, enabled) = (config.id, config.enabled);
-        if config.base_url.as_ref() != Some(&base) {
-            config.base_url = Some(base);
-            let secret = Some(token);
-            sources::handle(&self.cx, SourceIntent::Update { config, secret }).await?;
-        }
+        // Also at the same address: the token may be another one, and what the plugin can do as well.
+        config.base_url = Some(base);
+        let secret = Some(token);
+        sources::handle(&self.cx, SourceIntent::Update { config, secret }).await?;
         if enabled {
-            sources::handle(&self.cx, SourceIntent::Rescan { id, full: false }).await
-        } else {
-            sources::handle(&self.cx, SourceIntent::SetEnabled { id, on: true }).await
+            return Ok(());
         }
+        sources::handle(&self.cx, SourceIntent::SetEnabled { id, on: true }).await
     }
 }
 
