@@ -137,7 +137,7 @@ impl Builder {
             }
             (F::Source, V::Id(id)) => {
                 self.params.push((*id).into());
-                format!("EXISTS({VERSIONS}v.source_id = ?)")
+                format!("EXISTS({VERSIONS}+v.source_id = ?)")
             }
             (F::Codec, V::Text(s)) => {
                 self.params.push(fold(s).into());
@@ -145,7 +145,9 @@ impl Builder {
             }
             (F::Lossless, V::Flag(on)) => {
                 self.params.push(i64::from(*on).into());
-                format!("EXISTS({VERSIONS}v.codec IN ('flac', 'alac', 'wav', 'aiff')) = ?")
+                // No enabled version is an unknown format. SQL NULL still passes a negated rule.
+                "(SELECT max(v.codec IN ('flac', 'alac', 'wav', 'aiff')) FROM track_versions v \
+                 JOIN sources s ON s.id = v.source_id AND s.enabled WHERE v.track_id = t.id) = ?".into()
             }
             (F::InPlaylist, V::Id(id)) => {
                 let list = PlaylistId(*id);

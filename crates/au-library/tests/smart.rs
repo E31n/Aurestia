@@ -8,7 +8,7 @@ use au_contracts::engine::{Rule, RuleField as F, RuleOp as Op, RuleValue as V, S
 use au_contracts::error::ErrorCode;
 use au_contracts::ids::{SourceId, TrackId};
 use au_contracts::library::StateField;
-use au_contracts::model::{Codec, MusicalKey};
+use au_contracts::model::{Codec, MusicalKey, PlaylistKind};
 use au_contracts::provider::{SourceConfig, SourceKind};
 use au_library::matching::key_track;
 use au_library::smart::compile;
@@ -52,7 +52,7 @@ impl Kit {
             t.album_artist = None;
             t.genres.clear();
             t.play_count = Some((i % 11) as u32);
-            t.last_played_at = (i % 3 != 0).then_some(START - (i % 180) as i64 * DAY);
+            t.last_played_at = (!i.is_multiple_of(3)).then_some(START - (i % 180) as i64 * DAY);
             t.added_at = Some(START - i as i64 * DAY);
             t.year = Some(1980 + (i % 40) as u16);
         }
@@ -159,6 +159,19 @@ fn every_field_with_every_allowed_operator() {
 }
 
 #[test]
+fn the_editor_requires_one_to_thirty_two_rules_and_a_positive_limit() {
+    let row = rule(F::PlayCount, Op::Is, V::Number(0.));
+    let mut set = rules(vec![row.clone(); 32]);
+    assert!(compile(&set).is_ok());
+    set.rules.push(row);
+    assert_eq!(compile(&set).unwrap_err().code, ErrorCode::InvalidInput);
+    set.rules.truncate(1);
+    set.limit = Some(0);
+    assert_eq!(compile(&set).unwrap_err().code, ErrorCode::InvalidInput);
+    assert_eq!(compile(&rules(Vec::new())).unwrap_err().code, ErrorCode::InvalidInput);
+}
+
+#[test]
 fn text_is_never_sql() {
     let k = Kit::new(4);
     for needle in ["%", "_", "'", ";", "cafe '100%_'; --"] {
@@ -199,6 +212,20 @@ fn in_playlist_cannot_loop() {
     let err = k.rt.block_on(lists.save_smart(Some(a), "Loop", &inside(b.0), START)).unwrap_err();
     assert_eq!(err.code, ErrorCode::Conflict);
     assert_eq!(k.matches(&inside(b.0)), k.ids[2..4]);
+
+    // Simulate old data through the generic import path. Cutting the back edge leaves the other rule usable.
+    let next = b.0 + 1;
+    let mut legacy = inside(next);
+    legacy.match_all = false;
+    legacy.rules.push(rule(F::Year, Op::Is, V::Number(1981.)));
+    let list = NewPlaylist {
+        kind: PlaylistKind::Smart,
+        rules: Some(legacy),
+        ..NewPlaylist::manual("Old")
+    };
+    let old = k.rt.block_on(lists.create(list, START)).unwrap();
+    assert_eq!(old.0, next);
+    assert_eq!(k.matches(&inside(old.0)), [k.ids[1]]);
 }
 
 #[test]
@@ -228,7 +255,8 @@ fn random_rules_agree_with_plain_loop() {
                 track.state.last_played_at.is_some_and(|at| at >= START - i64::from(days) * DAY),
             ];
             let mut results = checks.into_iter().zip(&set.rules).map(|(ok, row)| ok != row.negate);
-            if if set.match_all { results.all(|ok| ok) } else { results.any(|ok| ok) } {
+            let matched = if set.match_all { results.all(|ok| ok) } else { results.any(|ok| ok) };
+            if matched {
                 expected.push(track.id);
             }
         }
