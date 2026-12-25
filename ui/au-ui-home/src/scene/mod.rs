@@ -9,24 +9,24 @@ mod strings;
 mod swap;
 
 pub use effects::{MotionState, sprite_counts};
-pub use strings::{StringLine, Strings};
-pub use swap::{FADE_MS, fade};
 use photo::{Photo, Request};
 use strings::Resonance;
+pub use strings::{StringLine, Strings};
 use swap::Slot;
+pub use swap::{FADE_MS, fade};
 
-pub use placement::{adjust_hero, adjust_scene, emblem_center, parallax, picture_point};
 pub(crate) use placement::fit;
+pub use placement::{adjust_hero, adjust_scene, emblem_center, parallax, picture_point};
 
-use std::sync::Arc;
 use au_contracts::engine::{HomeSlice, PlayStatus};
 use au_contracts::home::{ArtRef, ArtState, EffectKind, Hero, Idle};
 use au_ui_kit::cover::cover;
 use au_ui_kit::{Registry, Tokens, UiCx, picture};
 use gpui_kit::{
-    AnyElement, App, Bounds, Div, InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, Pixels,
-    Styled as _, StyledImage as _, Point, RenderImage, Window, canvas, div, img, rgb, svg,
+    AnyElement, App, Bounds, Div, InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, Pixels, Point,
+    RenderImage, Styled as _, StyledImage as _, Window, canvas, div, img, rgb, svg,
 };
+use std::sync::Arc;
 
 use crate::StageArea;
 use crate::area::at;
@@ -67,14 +67,23 @@ pub(crate) fn art(
     None
 }
 
-pub(crate) fn hero_hit(bounds: Bounds<Pixels>, at: gpui_kit::Point<Pixels>, image: Option<&gpui_kit::RenderImage>) -> bool {
-    let Some(p) = picture_point(bounds, at, false) else { return false };
+pub(crate) fn hero_hit(
+    bounds: Bounds<Pixels>,
+    at: gpui_kit::Point<Pixels>,
+    image: Option<&gpui_kit::RenderImage>,
+) -> bool {
+    let Some(p) = picture_point(bounds, at, false) else {
+        return false;
+    };
     let Some(image) = image else { return true };
     let size = image.size(0);
     let (w, h) = (size.width.0 as usize, size.height.0 as usize);
     let x = ((p.x * w as f32) as usize).min(w.saturating_sub(1));
     let y = ((p.y * h as f32) as usize).min(h.saturating_sub(1));
-    image.as_bytes(0).and_then(|data| data.get((y * w + x) * 4 + 3)).is_some_and(|a| *a > 8)
+    image
+        .as_bytes(0)
+        .and_then(|data| data.get((y * w + x) * 4 + 3))
+        .is_some_and(|a| *a > 8)
 }
 
 #[derive(Default)]
@@ -129,11 +138,22 @@ pub struct Frost {
 pub fn blurred_scene(layers: &Frost, radius: Pixels) -> Option<AnyElement> {
     let image = layers.image.clone()?;
     let scene = layers.bounds;
-    Some(canvas(|_, _, _| (), move |bounds, (), window, _| {
-        if window.paint_image(bounds, scene, radius.into(), image, 0, false).is_err() {
-            tracing::debug!("could not draw a frosted scene");
-        }
-    }).absolute().inset_0().into_any_element())
+    Some(
+        canvas(
+            |_, _, _| (),
+            move |bounds, (), window, _| {
+                if window
+                    .paint_image(bounds, scene, radius.into(), image, 0, false)
+                    .is_err()
+                {
+                    tracing::debug!("could not draw a frosted scene");
+                }
+            },
+        )
+        .absolute()
+        .inset_0()
+        .into_any_element(),
+    )
 }
 
 fn raster(photo: &Photo, id: &'static str, animate: bool) -> AnyElement {
@@ -162,13 +182,22 @@ fn character(
         bounds.origin.x += (bounds.size.width - width) * 0.5;
         bounds.size.width = width;
         let mut layer = at(bounds, area.bounds);
-        let Some(photo) = photo else { return layer.child(fallback::muse(bounds, hero, motion, tokens)) };
+        let Some(photo) = photo else {
+            return layer.child(fallback::muse(bounds, hero, motion, tokens));
+        };
         if moving && hero.idle != Idle::Still && !photo.masks.is_empty() {
             // The already-mirrored alpha planes all share a pivot at the feet.
             let (mut planes, timing) = fallback::slot(bounds, hero, false, motion);
             for mask in &photo.masks {
-                planes = planes.child(svg().absolute().inset_0().size_full().data(mask.data.as_bytes())
-                    .text_color(rgb(mask.color)).with_timed_transformation(timing));
+                planes = planes.child(
+                    svg()
+                        .absolute()
+                        .inset_0()
+                        .size_full()
+                        .data(mask.data.as_bytes())
+                        .text_color(rgb(mask.color))
+                        .with_timed_transformation(timing),
+                );
             }
             layer = layer.child(planes);
         } else {
@@ -194,7 +223,11 @@ pub fn layer(
     window: &mut Window,
     cx: &mut App,
 ) -> Layers {
-    let Presentation { visible, reduced, emblem } = presentation;
+    let Presentation {
+        visible,
+        reduced,
+        emblem,
+    } = presentation;
     let doc = &home.doc;
     let scene = &doc.scene;
     let status = ui.engine.slices().playback.borrow().status;
@@ -203,7 +236,10 @@ pub fn layer(
     state.follow = visible && !reduced && awake && doc.motion.pointer > 0.;
     let source = Request::new(&scene.art, &home.scene, ui, None, scene.blur);
     state.sky.update(source, visible, window, cx);
-    let source = doc.hero.as_ref().and_then(|h| Request::new(&h.art, &home.hero, ui, Some((h.flip, h.idle)), 0.));
+    let source = doc
+        .hero
+        .as_ref()
+        .and_then(|h| Request::new(&h.art, &home.hero, ui, Some((h.flip, h.idle)), 0.));
     state.muse.update(source, visible, window, cx);
     // The actual aspect ratio can differ from the document, especially for
     // covers, rotated camera pictures and a previous image awaiting a swap.
@@ -247,8 +283,13 @@ pub fn layer(
         background = background.child(div().absolute().inset_0().bg(rgb(0)).opacity(scene.dim.clamp(0., 1.)));
     }
     background = background.child(effects::particles(&scene.effects, area.bounds.size, motion, tokens));
-    let amount = scene.effects.iter().filter(|e| e.effect == EffectKind::Strings)
-        .map(|e| e.amount).fold(0., f32::max).clamp(0., 1.);
+    let amount = scene
+        .effects
+        .iter()
+        .filter(|e| e.effect == EffectKind::Strings)
+        .map(|e| e.amount)
+        .fold(0., f32::max)
+        .clamp(0., 1.);
     let strings = emblem.filter(|_| amount > 0.).map(|end| Strings::new(area.bounds, end));
     if status == PlayStatus::Playing && motion.active(EffectKind::Strings) && strings.is_some() {
         state.strings.strings = strings;
@@ -258,15 +299,24 @@ pub fn layer(
     }
     if let Some(strings) = strings {
         background = background.child(state.strings.draw(
-            area.bounds, strings, ui.engine.mono_ms(), doc.motion.beat, tokens.accent.opacity(amount),
+            area.bounds,
+            strings,
+            ui.engine.mono_ms(),
+            doc.motion.beat,
+            tokens.accent.opacity(amount),
         ));
     }
-    let character = doc.hero.as_ref().zip(area.character).map(|(hero, bounds)| {
-        character(&state.muse, hero, area, bounds, motion, reduced, tokens)
-    });
+    let character = doc
+        .hero
+        .as_ref()
+        .zip(area.character)
+        .map(|(hero, bounds)| character(&state.muse, hero, area, bounds, motion, reduced, tokens));
     Layers {
         background,
         character,
-        frost: Frost { image: state.sky.photo.as_ref().and_then(|p| p.frost.clone()), bounds: area.scene },
+        frost: Frost {
+            image: state.sky.photo.as_ref().and_then(|p| p.frost.clone()),
+            bounds: area.scene,
+        },
     }
 }

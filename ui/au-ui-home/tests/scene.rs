@@ -19,11 +19,20 @@ use support::{document, engine, fixture, page};
 const SIZES: [(f32, f32); 5] = [(1920., 1080.), (3440., 1440.), (800., 800.), (360., 640.), (412., 915.)];
 
 fn window(w: f32, h: f32) -> Bounds<Pixels> {
-    Bounds { origin: point(px(37.), px(23.)), size: size(px(w), px(h)) }
+    Bounds {
+        origin: point(px(37.), px(23.)),
+        size: size(px(w), px(h)),
+    }
 }
 
 fn ready(width: u32, height: u32) -> ArtState {
-    ArtState::Ready { path: String::new(), width, height, moving: false, page: None }
+    ArtState::Ready {
+        path: String::new(),
+        width,
+        height,
+        moving: false,
+        page: None,
+    }
 }
 
 #[test]
@@ -57,9 +66,17 @@ fn hero_order_round_trips() {
 #[test]
 fn never_blank() {
     for state in [
-        ArtState::Loading { fallback: "dawn-relay".into() },
-        ArtState::Fallback { id: "dawn-relay".into(), reason: ArtProblem::NotFound },
-        ArtState::Fallback { id: "dawn-relay".into(), reason: ArtProblem::Offline },
+        ArtState::Loading {
+            fallback: "dawn-relay".into(),
+        },
+        ArtState::Fallback {
+            id: "dawn-relay".into(),
+            reason: ArtProblem::NotFound,
+        },
+        ArtState::Fallback {
+            id: "dawn-relay".into(),
+            reason: ArtProblem::Offline,
+        },
     ] {
         let mut doc = document();
         doc.layouts = Default::default();
@@ -67,9 +84,12 @@ fn never_blank() {
         let mut home = fixture(doc);
         home.scene = state.clone();
         home.hero = state;
-        let picture = |slice| draw(size(px(480.), px(270.)), ThemeMode::Dark, |window, cx| {
-            page(engine(slice), window, cx).1
-        }).expect("render lobby");
+        let picture = |slice| {
+            draw(size(px(480.), px(270.)), ThemeMode::Dark, |window, cx| {
+                page(engine(slice), window, cx).1
+            })
+            .expect("render lobby")
+        };
         let both = picture(home.clone());
         Arc::make_mut(&mut home.doc).hero = None;
         let sky = picture(home);
@@ -100,7 +120,10 @@ fn swap_is_a_crossfade() {
 fn cover_fit_and_focal_point() {
     for (w, h) in SIZES {
         for (iw, ih) in [(1, 1), (32, 4096), (8000, 32), (2300, 1100)] {
-            let mut home = HomeSlice { scene: ready(iw, ih), ..HomeSlice::default() };
+            let mut home = HomeSlice {
+                scene: ready(iw, ih),
+                ..HomeSlice::default()
+            };
             for edge in [0., 0.13, 0.5, 1.] {
                 let focal = Point { x: edge, y: 1. - edge };
                 Arc::make_mut(&mut home.doc).scene.focal = focal;
@@ -168,7 +191,9 @@ fn drag_and_zoom_keep_the_grabbed_pixel() {
 #[test]
 fn effects_rest_when_paused() {
     use EffectKind::*;
-    let kinds = [Embers, Snow, Rain, Petals, Dust, Sparks, Shards, Scanlines, Grain, Strings];
+    let kinds = [
+        Embers, Snow, Rain, Petals, Dust, Sparks, Shards, Scanlines, Grain, Strings,
+    ];
     let live = MotionState::new(true, false, true, 1.);
     for kind in kinds {
         assert!(live.active(kind));
@@ -180,8 +205,12 @@ fn effects_rest_when_paused() {
             assert!(!state.active(kind));
         }
     }
-    let effects: Vec<_> = kinds.into_iter().cycle().take(100)
-        .map(|effect| au_contracts::home::Effect { effect, amount: 100. }).collect();
+    let effects: Vec<_> = kinds
+        .into_iter()
+        .cycle()
+        .take(100)
+        .map(|effect| au_contracts::home::Effect { effect, amount: 100. })
+        .collect();
     let counts = scene::sprite_counts(&effects);
     assert!(counts.iter().sum::<usize>() + 5 <= 120);
     assert!(counts[..9].iter().all(|count| *count > 0));
@@ -221,22 +250,51 @@ fn cover_is_blurred_and_tinted_and_a_flipped_hero_keeps_alpha() {
     use image::{ExtendedColorType, ImageEncoder as _, Rgba, RgbaImage, codecs::png::PngEncoder};
 
     let art = RgbaImage::from_fn(128, 128, |x, _| {
-        if x < 64 { Rgba([255, 0, 0, 255]) } else { Rgba([0, 0, 255, 0]) }
+        if x < 64 {
+            Rgba([255, 0, 0, 255])
+        } else {
+            Rgba([0, 0, 255, 0])
+        }
     });
     let mut bytes = Vec::new();
-    PngEncoder::new(&mut bytes).write_image(art.as_raw(), 128, 128, ExtendedColorType::Rgba8).expect("test art");
+    PngEncoder::new(&mut bytes)
+        .write_image(art.as_raw(), 128, 128, ExtendedColorType::Rgba8)
+        .expect("test art");
     let cover = CoverId(7);
     let track = Track {
-        id: TrackId(2), title: "Example".into(),
-        artists: vec![ArtistRef { id: ArtistId(1), name: "Artist".into() }],
-        album: None, disc_no: None, track_no: None, year: None, genres: vec![], duration_ms: 1000,
-        cover: Some(cover), versions: vec![], state: Default::default(), trim: Default::default(), bpm: None, key: None,
+        id: TrackId(2),
+        title: "Example".into(),
+        artists: vec![ArtistRef {
+            id: ArtistId(1),
+            name: "Artist".into(),
+        }],
+        album: None,
+        disc_no: None,
+        track_no: None,
+        year: None,
+        genres: vec![],
+        duration_ms: 1000,
+        cover: Some(cover),
+        versions: vec![],
+        state: Default::default(),
+        trim: Default::default(),
+        bpm: None,
+        key: None,
     };
     let picture = |doc| {
         let fake = engine(fixture(doc));
-        fake.set_playback(PlaybackSlice { track: Some(track.clone()), ..PlaybackSlice::default() });
-        fake.answer(Query::Cover { id: cover, px: 512 }, QueryResult::Cover(CoverData::Bytes(bytes.clone())));
-        draw(size(px(256.), px(256.)), ThemeMode::Dark, |window, cx| page(fake, window, cx).1).expect("cover")
+        fake.set_playback(PlaybackSlice {
+            track: Some(track.clone()),
+            ..PlaybackSlice::default()
+        });
+        fake.answer(
+            Query::Cover { id: cover, px: 512 },
+            QueryResult::Cover(CoverData::Bytes(bytes.clone())),
+        );
+        draw(size(px(256.), px(256.)), ThemeMode::Dark, |window, cx| {
+            page(fake, window, cx).1
+        })
+        .expect("cover")
     };
     let mut doc = document();
     doc.layouts = Default::default();

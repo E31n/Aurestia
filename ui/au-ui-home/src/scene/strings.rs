@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use au_contracts::audio::PcmTap;
 use gpui_kit::{
-    Bounds, Div, Easing, Hsla, ParentElement as _, Pixels, Point, Styled as _, TimedTransformation,
-    Transformation, div, point, px, radians, size, svg,
+    Bounds, Div, Easing, Hsla, ParentElement as _, Pixels, Point, Styled as _, TimedTransformation, Transformation,
+    div, point, px, radians, size, svg,
 };
 
 type At = Point<Pixels>;
@@ -51,21 +51,31 @@ impl StringLine {
         let height = 2. * half;
         let mid = length / 2.;
         let bend = half - 2. * amplitude;
-        let data = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {length} {height}"><path d="M0 {half} Q{mid} {bend} {length} {half}" stroke="black" stroke-width="1.6" fill="none"/></svg>"#);
+        let data = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {length} {height}"><path d="M0 {half} Q{mid} {bend} {length} {half}" stroke="black" stroke-width="1.6" fill="none"/></svg>"#
+        );
         let mut icon = svg().data(data.as_bytes()).size_full().text_color(ink);
         let rest = Transformation::rotate(radians(y.atan2(x)));
         icon = if amplitude > 0.1 {
             icon.with_timed_transformation(
                 TimedTransformation::new(Duration::from_millis(780 - band as u64 * 95))
                     .from(rest.with_scaling(size(1., 0.38)))
-                    .to(rest).alternate().with_easing(Easing::EaseInOut).with_max_fps(30.),
+                    .to(rest)
+                    .alternate()
+                    .with_easing(Easing::EaseInOut)
+                    .with_max_fps(30.),
             )
         } else {
             icon.with_transformation(rest)
         };
         let center = self.middle();
-        div().absolute().left(center.x - px(mid)).top(center.y - px(half))
-            .w(px(length)).h(px(height)).child(icon)
+        div()
+            .absolute()
+            .left(center.x - px(mid))
+            .top(center.y - px(half))
+            .w(px(length))
+            .h(px(height))
+            .child(icon)
     }
 }
 
@@ -133,7 +143,10 @@ impl Resonance {
         for (i, line) in strings.lines.iter().enumerate() {
             let age = self.plucked[i].map(|ms| now.saturating_sub(ms));
             let amp = line.amplitude(self.levels[i] * beat, age);
-            let local = StringLine { start: line.start - view.origin, end: line.end - view.origin };
+            let local = StringLine {
+                start: line.start - view.origin,
+                end: line.end - view.origin,
+            };
             layer = layer.child(local.draw(i, amp, ink.opacity(if i == 2 { 0.78 } else { 0.38 })));
         }
         layer
@@ -149,7 +162,8 @@ fn bands(tap: &dyn PcmTap) -> [f32; 5] {
         return [0.; 5];
     }
     let n = samples.len().min(info.written as usize);
-    let gains = [140., 500., 2000., 6500.].map(|hz| 1. - (-std::f32::consts::TAU * hz / info.sample_rate_hz as f32).exp());
+    let gains =
+        [140., 500., 2000., 6500.].map(|hz| 1. - (-std::f32::consts::TAU * hz / info.sample_rate_hz as f32).exp());
     let mut low = [0.; 4];
     let mut energy = [0.; 5];
     for &sample in &samples[..n] {

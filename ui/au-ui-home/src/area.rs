@@ -80,10 +80,18 @@ impl StageArea {
             tile.reading_order = i;
         }
         let scene = &home.doc.scene;
-        let dims = if scene.art == ArtRef::Cover { (1., 1.) } else { dimensions(&home.scene, (16., 9.)) };
+        let dims = if scene.art == ArtRef::Cover {
+            (1., 1.)
+        } else {
+            dimensions(&home.scene, (16., 9.))
+        };
         let scene = crate::scene::fit(scene, bounds, dims);
         let character = home.doc.hero.as_ref().map(|hero| {
-            let (iw, ih) = if hero.art == ArtRef::Cover { (1., 1.) } else { dimensions(&home.hero, (3., 5.)) };
+            let (iw, ih) = if hero.art == ArtRef::Cover {
+                (1., 1.)
+            } else {
+                dimensions(&home.hero, (3., 5.))
+            };
             let height = hero.height.clamp(0.05, 16.) * h;
             let width = height * iw / ih;
             Bounds {
@@ -116,7 +124,9 @@ impl StageArea {
         }
         let mut best = None;
         let mut distance = f32::INFINITY;
-        let character = self.character.is_some_and(|bounds| crate::scene::hero_hit(bounds, at, self.hero_image.as_deref()));
+        let character = self
+            .character
+            .is_some_and(|bounds| crate::scene::hero_hit(bounds, at, self.hero_image.as_deref()));
         for (index, tile) in self.tiles.iter().enumerate().rev() {
             if index < self.hero_index && character {
                 return Some(Hit::Character);
@@ -142,7 +152,11 @@ impl StageArea {
                 }
             }
         }
-        Some(if character { Hit::Character } else { best.unwrap_or(Hit::Scene) })
+        Some(if character {
+            Hit::Character
+        } else {
+            best.unwrap_or(Hit::Scene)
+        })
     }
 
     pub fn content_unit(&self) -> f32 {

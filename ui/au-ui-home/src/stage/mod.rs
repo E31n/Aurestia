@@ -72,11 +72,7 @@ struct Stage {
 
 fn playback(slice: &PlaybackSlice) -> (PlayStatus, Option<f32>, Option<au_contracts::ids::CoverId>) {
     let track = slice.track.as_ref();
-    (
-        slice.status,
-        track.and_then(|t| t.bpm),
-        track.and_then(|t| t.cover),
-    )
+    (slice.status, track.and_then(|t| t.bpm), track.and_then(|t| t.cover))
 }
 
 /// During startup the document can arrive before the engine's resolved skin and palette.
@@ -113,9 +109,16 @@ impl Stage {
             while receiver.changed().await.is_ok() {
                 let next = playback(&receiver.borrow_and_update());
                 if next == last && next.0 == PlayStatus::Playing {
-                    if stage.update(cx, |stage, cx| {
-                        if stage.scene.sample(&stage.ui) { cx.notify(); }
-                    }).is_err() { break; }
+                    if stage
+                        .update(cx, |stage, cx| {
+                            if stage.scene.sample(&stage.ui) {
+                                cx.notify();
+                            }
+                        })
+                        .is_err()
+                    {
+                        break;
+                    }
                 } else if next != last {
                     last = next;
                     if stage
@@ -150,7 +153,8 @@ impl Stage {
         cx.on_release(|stage, cx| {
             stage.unmount();
             stage.scene.release(cx);
-        }).detach();
+        })
+        .detach();
         Self {
             ui,
             area: None,
@@ -289,12 +293,26 @@ impl Stage {
             let body = self.tiles.get(&p.id)?.read(cx);
             (body.widget() == "now-playing").then(|| body.emblem_center())
         });
-        let presentation = scene::Presentation { visible: visible && active, reduced, emblem };
-        let scene::Layers { background, mut character, frost } =
-            scene::layer(&home, Rc::make_mut(&mut area), &self.ui, &mut self.scene, presentation, window, cx);
+        let presentation = scene::Presentation {
+            visible: visible && active,
+            reduced,
+            emblem,
+        };
+        let scene::Layers {
+            background,
+            mut character,
+            frost,
+        } = scene::layer(
+            &home,
+            Rc::make_mut(&mut area),
+            &self.ui,
+            &mut self.scene,
+            presentation,
+            window,
+            cx,
+        );
         self.area = Some(area.clone());
-        let mut root = input::listen(div().relative().size_full().overflow_hidden().tab_group(), cx)
-            .child(background);
+        let mut root = input::listen(div().relative().size_full().overflow_hidden().tab_group(), cx).child(background);
         if self.hidden || area.hero_index == 0 {
             root = root.children(character.take());
         }
@@ -336,7 +354,9 @@ impl Stage {
                 if let Some(body) = self.tiles.get(&placed.id) {
                     let mut tile = TileBody::at(body, placed.bounds, bounds);
                     if let Some(glass) = body.read(cx).frost(&frost) {
-                        tile = crate::area::at(placed.bounds, bounds).child(glass).child(tile.left_0().top_0());
+                        tile = crate::area::at(placed.bounds, bounds)
+                            .child(glass)
+                            .child(tile.left_0().top_0());
                     }
                     root = root.child(enter(
                         tile,

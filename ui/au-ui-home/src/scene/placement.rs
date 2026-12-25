@@ -29,7 +29,10 @@ pub fn picture_point(bounds: BoxPx, at: At, flip: bool) -> Option<Point> {
     let offset = at - bounds.origin;
     let x = offset.x / bounds.size.width;
     let y = offset.y / bounds.size.height;
-    Some(Point { x: if flip { 1. - x } else { x }, y })
+    Some(Point {
+        x: if flip { 1. - x } else { x },
+        y,
+    })
 }
 
 /// Drag and zoom in one edit. A factor of one pans only. On a perfectly fitted
@@ -42,7 +45,11 @@ pub fn adjust_scene(scene: &Scene, area: &StageArea, start: At, end: At, factor:
     let ratio = next.scale / scale;
     let offset = end - area.bounds.origin - (start - area.scene.origin) * ratio;
     let focal = |offset: Pixels, space: Pixels, old: f32| {
-        if space.abs() < px(0.001) { old } else { (offset / space).clamp(0., 1.) }
+        if space.abs() < px(0.001) {
+            old
+        } else {
+            (offset / space).clamp(0., 1.)
+        }
     };
     let free = area.bounds.size - area.scene.size.map(|v| v * ratio);
     next.focal.x = focal(offset.x, free.width, scene.focal.x);
@@ -75,7 +82,12 @@ pub fn parallax(area: &mut StageArea, doc: &HomeDoc, pointer: At) {
     let v = pointer - view.center();
     let axis = |d: Pixels, span: Pixels| (2. * (d / span)).clamp(-1., 1.);
     let reach = view.size.width.min(view.size.height) * doc.motion.pointer.clamp(0., 1.);
-    let shift = |distance: Pixels| point(distance * axis(v.x, view.size.width), distance * axis(v.y, view.size.height));
+    let shift = |distance: Pixels| {
+        point(
+            distance * axis(v.x, view.size.width),
+            distance * axis(v.y, view.size.height),
+        )
+    };
     let margin = reach * doc.scene.parallax.clamp(0., 0.25);
     let scene = &mut area.scene;
     if margin > px(0.) && !scene.is_empty() {
@@ -100,10 +112,25 @@ pub fn parallax(area: &mut StageArea, doc: &HomeDoc, pointer: At) {
             };
             let offset = scene.origin - view.origin;
             let free = view.size - scene.size;
-            scene.origin = view.origin + point(
-                move_axis(offset.x, free.width, scene.size.width, extra.width, d.x, doc.scene.focal.x),
-                move_axis(offset.y, free.height, scene.size.height, extra.height, d.y, doc.scene.focal.y),
-            );
+            scene.origin = view.origin
+                + point(
+                    move_axis(
+                        offset.x,
+                        free.width,
+                        scene.size.width,
+                        extra.width,
+                        d.x,
+                        doc.scene.focal.x,
+                    ),
+                    move_axis(
+                        offset.y,
+                        free.height,
+                        scene.size.height,
+                        extra.height,
+                        d.y,
+                        doc.scene.focal.y,
+                    ),
+                );
         }
     }
     if let (Some(hero), Some(bounds)) = (&doc.hero, &mut area.character) {

@@ -34,7 +34,10 @@ pub(super) struct Mask {
 pub(super) fn separate(input: &RgbaImage) -> Option<Vec<Mask>> {
     let (w, h) = input.dimensions();
     let ratio = (1024. / w.max(h) as f32).min(1.);
-    let (w, h) = ((w as f32 * ratio).round().max(1.) as u32, (h as f32 * ratio).round().max(1.) as u32);
+    let (w, h) = (
+        (w as f32 * ratio).round().max(1.) as u32,
+        (h as f32 * ratio).round().max(1.) as u32,
+    );
     let small;
     let source = if ratio < 1. {
         small = imageops::thumbnail(input, w, h);
@@ -54,9 +57,13 @@ pub(super) fn separate(input: &RgbaImage) -> Option<Vec<Mask>> {
             continue;
         }
         let mut bytes = Vec::new();
-        PngEncoder::new(&mut bytes).write_image(&plane, w, h, ExtendedColorType::La8).ok()?;
+        PngEncoder::new(&mut bytes)
+            .write_image(&plane, w, h, ExtendedColorType::La8)
+            .ok()?;
         let png = STANDARD.encode(bytes);
-        let data = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {w} {h}"><image width="{w}" height="{h}" xlink:href="data:image/png;base64,{png}"/></svg>"#);
+        let data = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {w} {h}"><image width="{w}" height="{h}" xlink:href="data:image/png;base64,{png}"/></svg>"#
+        );
         layers.push(Mask { color, data });
     }
     Some(layers)
@@ -68,7 +75,13 @@ mod tests {
 
     #[test]
     fn colour_and_alpha_survive_compositing() {
-        for pixel in [[39, 85, 56, 219], [1, 250, 190, 255], [200, 80, 23, 128], [0; 4], [255; 4]] {
+        for pixel in [
+            [39, 85, 56, 219],
+            [1, 250, 190, 255],
+            [200, 80, 23, 128],
+            [0; 4],
+            [255; 4],
+        ] {
             let mut result = [0_f32; 4];
             for (mask, color) in masks(pixel).into_iter().zip(COLOURS) {
                 let a = f32::from(mask) / 255.;

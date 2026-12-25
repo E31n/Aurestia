@@ -39,7 +39,9 @@ impl Slot {
             self.request = request;
         }
         let next = if let Some(key) = &self.request {
-            let Some(result) = window.use_asset::<Photo>(key, cx) else { return };
+            let Some(result) = window.use_asset::<Photo>(key, cx) else {
+                return;
+            };
             result
         } else {
             None
@@ -67,13 +69,17 @@ impl Slot {
     }
 
     pub fn blend(&self, layer: Div, name: &'static str, incoming: bool, reduced: bool) -> AnyElement {
-        let Some(finished) = self.finished.clone() else { return layer.into_any_element() };
+        let Some(finished) = self.finished.clone() else {
+            return layer.into_any_element();
+        };
         let ms = if reduced { FADE_MS / 2 } else { FADE_MS };
         let animation = Animation::new(Duration::from_millis(ms)).with_steps(12);
-        layer.with_animation((name, self.generation), animation, move |layer, t| {
-            let opacity = fade((t * ms as f32).round() as u64, reduced);
-            finished.set(t >= 1.);
-            layer.opacity(if incoming { opacity } else { 1. - opacity })
-        }).into_any_element()
+        layer
+            .with_animation((name, self.generation), animation, move |layer, t| {
+                let opacity = fade((t * ms as f32).round() as u64, reduced);
+                finished.set(t >= 1.);
+                layer.opacity(if incoming { opacity } else { 1. - opacity })
+            })
+            .into_any_element()
     }
 }
