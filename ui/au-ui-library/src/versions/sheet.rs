@@ -6,8 +6,9 @@ use au_contracts::engine::{Intent, LibraryIntent, PlaybackIntent};
 use au_contracts::ids::{SourceId, TrackId, VersionId};
 use au_contracts::model::{AudioFormat, Availability, Codec, Track, TrackVersion};
 use au_ui_kit::controls::{Disableable as _, IconName, Selectable as _, button};
-use au_ui_kit::{Tokens, UiCx, cover, t};
-use gpui_kit::component::{Icon, h_flex, v_flex};
+use au_ui_kit::cover::cover;
+use au_ui_kit::{Tokens, UiCx, t};
+use gpui_kit::component::{Sizable as _, Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce, SharedString, Styled,

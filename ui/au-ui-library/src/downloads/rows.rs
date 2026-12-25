@@ -9,12 +9,13 @@ use au_contracts::error::ErrorCode;
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::platform::Network;
 use au_ui_kit::controls::button;
-use au_ui_kit::{Tokens, cover, t};
+use au_ui_kit::cover::cover;
+use au_ui_kit::{Tokens, t};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, Context, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Role, SharedString, Styled,
+    AnyElement, Context, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled,
     TestSupportExt as _, div, px, relative, text,
 };
 
