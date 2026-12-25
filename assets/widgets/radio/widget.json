@@ -1,0 +1,229 @@
+{
+  "schema": 1,
+  "id": "radio",
+  "name": "Radio",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "MIT",
+  "size": {"min":[16,9],"default":[42,10],"max":[54,14]},
+  "uses": ["library","playing","do:queue","do:app"],
+  "emblem": {
+    "layers": [
+      {"path":"M10 63A40 40 0 0 1 90 63M18 70H82","line":4,"color":"ink"},
+      {"path":"M24 48L30 51M34 32L38 40M50 29V38M66 32L62 40M76 48L70 51","line":3,"color":"inkMuted"},
+      {"path":"M50 66V22","line":5,"color":"accent","motion":"swing","by":48,"beats":12,"pivot":[50,66]}
+    ]
+  },
+  "settings": [
+    {"key":"left","label":"Left action","kind":"choice","options":["From this song","Shuffle everything"],"default":"From this song"},
+    {"key":"right","label":"Right action","kind":"choice","options":["Shuffle everything","From this song"],"default":"Shuffle everything"}
+  ],
+  "data": {"songs":{"from":"tracks","sort":"title","limit":1}},
+  "views": [
+    {
+      "from": [42,10],
+      "view": {"kind":"stack","label":"Radio","press":{"name":"app.open","args":{"page":"mixes"}},
+        "children": [
+          {"kind":"column","if":"library.tracks","gap":0.4,"pad":0.65,"align":"stretch",
+            "children": [
+              {"kind":"stack","h":3.35,
+                "children": [
+                  {"kind":"row","align":"center","justify":"between",
+                    "children": [
+                      {"kind":"space","fill":"ink","opacity":0.16,"w":0.15,"h":2.25},
+                      {"kind":"space","fill":"ink","opacity":0.255,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.35,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.44500000000000006,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.54,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.635,"w":0.15,"h":2.25},
+                      {"kind":"space","fill":"ink","opacity":0.7300000000000001,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.15,"h":2.25},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.15,"h":2.25},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.15,"h":2.25},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.15,"h":2.25},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.15,"h":2.25},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.7300000000000001,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.635,"w":0.15,"h":2.25},
+                      {"kind":"space","fill":"ink","opacity":0.54,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.44500000000000006,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.35,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.255,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.16,"w":0.15,"h":2.25}
+                    ]
+                  },
+                  {"kind":"space","w":0.35,"h":3.25,"round":0.15,"fill":"accent","if":"playing.track","pulse":0.3,"dx":"{playing.progress|scale:0,1,-20,20}"}
+                ]
+              },
+              {"kind":"row","gap":0.55,"grow":1,"align":"stretch",
+                "children": [
+                  {"kind":"row","grow":1,"align":"stretch","if":"config.left == 'From this song'",
+                    "children": [
+                      {"kind":"row","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"playing.track","label":"From this song","press":{"name":"queue.play","args":{"mix":"songRadio:{playing.track}"}},
+                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"From this song","role":"label","lines":1}]
+                      },
+                      {"kind":"row","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"!playing.track","opacity":0.45,
+                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"From this song","role":"label","lines":1}]
+                      }
+                    ]
+                  },
+                  {"kind":"row","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"label":"Shuffle everything","press":{"name":"queue.play","args":{"list":"songs","shuffle":true}},"if":"config.left == 'Shuffle everything'",
+                    "children": [{"kind":"icon","name":"shuffle","size":2},{"kind":"text","value":"Shuffle everything","role":"label","lines":1}]
+                  },
+                  {"kind":"row","grow":1,"align":"stretch","if":"config.right == 'From this song'",
+                    "children": [
+                      {"kind":"row","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"playing.track","label":"From this song","press":{"name":"queue.play","args":{"mix":"songRadio:{playing.track}"}},
+                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"From this song","role":"label","lines":1}]
+                      },
+                      {"kind":"row","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"!playing.track","opacity":0.45,
+                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"From this song","role":"label","lines":1}]
+                      }
+                    ]
+                  },
+                  {"kind":"row","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"label":"Shuffle everything","press":{"name":"queue.play","args":{"list":"songs","shuffle":true}},"if":"config.right == 'Shuffle everything'",
+                    "children": [{"kind":"icon","name":"shuffle","size":2},{"kind":"text","value":"Shuffle everything","role":"label","lines":1}]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind":"text","value":"Add music","role":"body","lines":1,"if":"!library.tracks","align":"center","label":"Add music","press":{"name":"app.open","args":{"page":"sources"}}}
+        ]
+      }
+    },
+    {
+      "from": [32,9],
+      "view": {"kind":"stack","label":"Radio","press":{"name":"app.open","args":{"page":"mixes"}},
+        "children": [
+          {"kind":"column","if":"library.tracks","gap":0.4,"pad":0.65,"align":"stretch",
+            "children": [
+              {"kind":"stack","h":3.35,
+                "children": [
+                  {"kind":"row","align":"center","justify":"between",
+                    "children": [
+                      {"kind":"space","fill":"ink","opacity":0.16,"w":0.15,"h":2.25},
+                      {"kind":"space","fill":"ink","opacity":0.255,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.35,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.44500000000000006,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.54,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.635,"w":0.15,"h":2.25},
+                      {"kind":"space","fill":"ink","opacity":0.7300000000000001,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.15,"h":2.25},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.78,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.7300000000000001,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.635,"w":0.15,"h":2.25},
+                      {"kind":"space","fill":"ink","opacity":0.54,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.44500000000000006,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.35,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.255,"w":0.09,"h":1.15},
+                      {"kind":"space","fill":"ink","opacity":0.16,"w":0.15,"h":2.25}
+                    ]
+                  },
+                  {"kind":"space","w":0.35,"h":3.25,"round":0.15,"fill":"accent","if":"playing.track","pulse":0.3,"dx":"{playing.progress|scale:0,1,-15,15}"}
+                ]
+              },
+              {"kind":"row","gap":0.55,"grow":1,"align":"stretch",
+                "children": [
+                  {"kind":"row","grow":1,"align":"stretch","if":"config.left == 'From this song'",
+                    "children": [
+                      {"kind":"row","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"playing.track","label":"From this song","press":{"name":"queue.play","args":{"mix":"songRadio:{playing.track}"}},
+                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"From this song","role":"label","lines":1}]
+                      },
+                      {"kind":"row","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"!playing.track","opacity":0.45,
+                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"From this song","role":"label","lines":1}]
+                      }
+                    ]
+                  },
+                  {"kind":"row","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"label":"Shuffle everything","press":{"name":"queue.play","args":{"list":"songs","shuffle":true}},"if":"config.left == 'Shuffle everything'",
+                    "children": [{"kind":"icon","name":"shuffle","size":2},{"kind":"text","value":"Shuffle everything","role":"label","lines":1}]
+                  },
+                  {"kind":"row","grow":1,"align":"stretch","if":"config.right == 'From this song'",
+                    "children": [
+                      {"kind":"row","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"playing.track","label":"From this song","press":{"name":"queue.play","args":{"mix":"songRadio:{playing.track}"}},
+                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"From this song","role":"label","lines":1}]
+                      },
+                      {"kind":"row","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"!playing.track","opacity":0.45,
+                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"From this song","role":"label","lines":1}]
+                      }
+                    ]
+                  },
+                  {"kind":"row","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"label":"Shuffle everything","press":{"name":"queue.play","args":{"list":"songs","shuffle":true}},"if":"config.right == 'Shuffle everything'",
+                    "children": [{"kind":"icon","name":"shuffle","size":2},{"kind":"text","value":"Shuffle everything","role":"label","lines":1}]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind":"text","value":"Add music","role":"body","lines":1,"if":"!library.tracks","align":"center","label":"Add music","press":{"name":"app.open","args":{"page":"sources"}}}
+        ]
+      }
+    },
+    {
+      "view": {"kind":"stack","label":"Radio","press":{"name":"app.open","args":{"page":"mixes"}},
+        "children": [
+          {"kind":"column","if":"library.tracks","gap":0.4,"pad":0.65,"align":"stretch",
+            "children": [
+              {"kind":"row","gap":0.55,"grow":1,"align":"stretch",
+                "children": [
+                  {"kind":"row","grow":1,"align":"stretch","if":"config.left == 'From this song'",
+                    "children": [
+                      {"kind":"column","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"playing.track","label":"From this song","press":{"name":"queue.play","args":{"mix":"songRadio:{playing.track}"}},
+                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"Song","role":"label","lines":1}]
+                      },
+                      {"kind":"column","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"!playing.track","opacity":0.45,
+                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"Song","role":"label","lines":1}]
+                      }
+                    ]
+                  },
+                  {"kind":"column","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"label":"Shuffle everything","press":{"name":"queue.play","args":{"list":"songs","shuffle":true}},"if":"config.left == 'Shuffle everything'",
+                    "children": [{"kind":"icon","name":"shuffle","size":2},{"kind":"text","value":"Shuffle","role":"label","lines":1}]
+                  },
+                  {"kind":"row","grow":1,"align":"stretch","if":"config.right == 'From this song'",
+                    "children": [
+                      {"kind":"column","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"playing.track","label":"From this song","press":{"name":"queue.play","args":{"mix":"songRadio:{playing.track}"}},
+                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"Song","role":"label","lines":1}]
+                      },
+                      {"kind":"column","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"if":"!playing.track","opacity":0.45,
+                        "children": [{"kind":"icon","name":"soundwave","size":2},{"kind":"text","value":"Song","role":"label","lines":1}]
+                      }
+                    ]
+                  },
+                  {"kind":"column","align":"center","justify":"center","gap":0.4,"round":0.7,"fill":"hover","grow":1,"label":"Shuffle everything","press":{"name":"queue.play","args":{"list":"songs","shuffle":true}},"if":"config.right == 'Shuffle everything'",
+                    "children": [{"kind":"icon","name":"shuffle","size":2},{"kind":"text","value":"Shuffle","role":"label","lines":1}]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind":"text","value":"Add music","role":"body","lines":1,"if":"!library.tracks","align":"center","label":"Add music","press":{"name":"app.open","args":{"page":"sources"}}}
+        ]
+      }
+    }
+  ]
+}

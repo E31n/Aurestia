@@ -1,0 +1,371 @@
+{
+  "schema": 1,
+  "id": "sources",
+  "name": "Sources",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "MIT",
+  "size": {"min":[16,9],"default":[28,12],"max":[38,23]},
+  "uses": ["sources","playing","do:app"],
+  "emblem": {
+    "layers": [
+      {"path":"M37 29V12M63 29V12M29 32H71V46Q71 65 50 65Q29 65 29 46ZM50 65V84","line":5,"color":"ink"},
+      {"path":"M11 50A39 39 0 0 1 50 11M89 50A39 39 0 0 1 50 89","line":5,"color":"accent","motion":"spin","by":360,"beats":8}
+    ]
+  },
+  "settings": [{"key":"source","label":"Source","kind":"source"}],
+  "views": [
+    {
+      "from": [23,20],
+      "view": {"kind":"stack","label":"Sources","press":{"name":"app.open","args":{"page":"sources"}},
+        "children": [
+          {"kind":"text","value":"Add source","role":"body","lines":1,"if":"!sources.list","align":"center","label":"Add source","press":{"name":"app.open","args":{"page":"sources"}}},
+          {"kind":"column","if":"sources.list","align":"stretch","pad":0.65,"gap":0.25,
+            "children": [
+              {"kind":"scroll","grow":1,
+                "children": [
+                  {"kind":"column","gap":0.35,"align":"stretch",
+                    "children": [
+                      {"kind":"each","in":"{sources.list}","max":4,"if":"!config.source",
+                        "show": {"kind":"row","h":4,"pad":0.55,"gap":0.6,"align":"center","round":0.7,"fill":"hover","label":"Open {item.name}","press":{"name":"app.open","args":{"page":"sources"}},
+                          "children": [
+                            {"kind":"stack","w":2.3,"h":2.3,
+                              "children": [
+                                {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
+                                {"kind":"stack","if":"item.state == 'idle'",
+                                  "children": [
+                                    {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
+                                    {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
+                                  ]
+                                },
+                                {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
+                              ]
+                            },
+                            {"kind":"text","value":"{item.name}","role":"body","lines":1,"grow":1},
+                            {"kind":"text","value":"{item.songs|number}","role":"numeral","lines":1,"scale":0.49,"if":"item.songs"}
+                          ]
+                        }
+                      },
+                      {"kind":"each","in":"{sources.list}","max":50,"if":"config.source",
+                        "show": {"kind":"row","h":4,"pad":0.55,"gap":0.6,"align":"center","round":0.7,"fill":"hover","label":"Open {item.name}","press":{"name":"app.open","args":{"page":"sources"}},"if":"item.id == config.source",
+                          "children": [
+                            {"kind":"stack","w":2.3,"h":2.3,
+                              "children": [
+                                {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
+                                {"kind":"stack","if":"item.state == 'idle'",
+                                  "children": [
+                                    {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
+                                    {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
+                                  ]
+                                },
+                                {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
+                              ]
+                            },
+                            {"kind":"text","value":"{item.name}","role":"body","lines":1,"grow":1},
+                            {"kind":"text","value":"{item.songs|number}","role":"numeral","lines":1,"scale":0.49,"if":"item.songs"}
+                          ]
+                        }
+                      },
+                      {"kind":"each","in":"{sources.list}","max":50,"if":"config.source.id",
+                        "show": {"kind":"row","h":4,"pad":0.55,"gap":0.6,"align":"center","round":0.7,"fill":"hover","label":"Open {item.name}","press":{"name":"app.open","args":{"page":"sources"}},"if":"item.id == config.source.id",
+                          "children": [
+                            {"kind":"stack","w":2.3,"h":2.3,
+                              "children": [
+                                {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
+                                {"kind":"stack","if":"item.state == 'idle'",
+                                  "children": [
+                                    {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
+                                    {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
+                                  ]
+                                },
+                                {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
+                              ]
+                            },
+                            {"kind":"text","value":"{item.name}","role":"body","lines":1,"grow":1},
+                            {"kind":"text","value":"{item.songs|number}","role":"numeral","lines":1,"scale":0.49,"if":"item.songs"}
+                          ]
+                        }
+                      },
+                      {"kind":"column","if":"!config.source",
+                        "children": [
+                          {"kind":"column","if":"sources.list.4",
+                            "children": [{"kind":"text","value":"and 1 more","role":"label","lines":1,"if":"!sources.list.5","color":"inkMuted"}]
+                          },
+                          {"kind":"column","if":"sources.list.5",
+                            "children": [{"kind":"text","value":"and 2 more","role":"label","lines":1,"if":"!sources.list.6","color":"inkMuted"}]
+                          },
+                          {"kind":"column","if":"sources.list.6",
+                            "children": [{"kind":"text","value":"and 3 more","role":"label","lines":1,"if":"!sources.list.7","color":"inkMuted"}]
+                          },
+                          {"kind":"column","if":"sources.list.7",
+                            "children": [{"kind":"text","value":"and 4 more","role":"label","lines":1,"if":"!sources.list.8","color":"inkMuted"}]
+                          },
+                          {"kind":"text","value":"More sources","role":"label","lines":1,"if":"sources.list.8","label":"More sources","press":{"name":"app.open","args":{"page":"sources"}}}
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {"kind":"column","if":"sources.problems","align":"stretch",
+                "children": [
+                  {"kind":"each","in":"{sources.list}","max":4,"if":"!config.source",
+                    "show": {"kind":"column","align":"stretch",
+                      "children": [
+                        {"kind":"text","value":"Sign in to {item.name}","role":"label","lines":1,"if":"item.state == 'needsLogin'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                        {"kind":"text","value":"Reconnect {item.name}","role":"label","lines":1,"if":"item.state == 'offline'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                        {"kind":"text","value":"Check {item.name}","role":"label","lines":1,"if":"item.state == 'failed'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}}
+                      ]
+                    }
+                  },
+                  {"kind":"each","in":"{sources.list}","max":50,"if":"config.source",
+                    "show": {"kind":"column","align":"stretch","if":"item.id == config.source",
+                      "children": [
+                        {"kind":"text","value":"Sign in to {item.name}","role":"label","lines":1,"if":"item.state == 'needsLogin'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                        {"kind":"text","value":"Reconnect {item.name}","role":"label","lines":1,"if":"item.state == 'offline'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                        {"kind":"text","value":"Check {item.name}","role":"label","lines":1,"if":"item.state == 'failed'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}}
+                      ]
+                    }
+                  },
+                  {"kind":"each","in":"{sources.list}","max":50,"if":"config.source.id",
+                    "show": {"kind":"column","align":"stretch","if":"item.id == config.source.id",
+                      "children": [
+                        {"kind":"text","value":"Sign in to {item.name}","role":"label","lines":1,"if":"item.state == 'needsLogin'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                        {"kind":"text","value":"Reconnect {item.name}","role":"label","lines":1,"if":"item.state == 'offline'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                        {"kind":"text","value":"Check {item.name}","role":"label","lines":1,"if":"item.state == 'failed'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}}
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "from": [21,11],
+      "view": {"kind":"stack","label":"Sources","press":{"name":"app.open","args":{"page":"sources"}},
+        "children": [
+          {"kind":"text","value":"Add source","role":"body","lines":1,"if":"!sources.list","align":"center","label":"Add source","press":{"name":"app.open","args":{"page":"sources"}}},
+          {"kind":"column","if":"sources.list","align":"stretch","pad":0.65,"gap":0.25,
+            "children": [
+              {"kind":"scroll","grow":1,
+                "children": [
+                  {"kind":"column","gap":0.35,"align":"stretch",
+                    "children": [
+                      {"kind":"each","in":"{sources.list}","max":4,"if":"!config.source",
+                        "show": {"kind":"row","h":3.65,"pad":0.55,"gap":0.6,"align":"center","round":0.7,"fill":"hover","label":"Open {item.name}","press":{"name":"app.open","args":{"page":"sources"}},
+                          "children": [
+                            {"kind":"stack","w":2.3,"h":2.3,
+                              "children": [
+                                {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
+                                {"kind":"stack","if":"item.state == 'idle'",
+                                  "children": [
+                                    {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
+                                    {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
+                                  ]
+                                },
+                                {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
+                              ]
+                            },
+                            {"kind":"text","value":"{item.name}","role":"body","lines":1,"grow":1},
+                            {"kind":"text","value":"{item.songs|number}","role":"numeral","lines":1,"scale":0.49,"if":"item.songs"}
+                          ]
+                        }
+                      },
+                      {"kind":"each","in":"{sources.list}","max":50,"if":"config.source",
+                        "show": {"kind":"row","h":3.65,"pad":0.55,"gap":0.6,"align":"center","round":0.7,"fill":"hover","label":"Open {item.name}","press":{"name":"app.open","args":{"page":"sources"}},"if":"item.id == config.source",
+                          "children": [
+                            {"kind":"stack","w":2.3,"h":2.3,
+                              "children": [
+                                {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
+                                {"kind":"stack","if":"item.state == 'idle'",
+                                  "children": [
+                                    {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
+                                    {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
+                                  ]
+                                },
+                                {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
+                              ]
+                            },
+                            {"kind":"text","value":"{item.name}","role":"body","lines":1,"grow":1},
+                            {"kind":"text","value":"{item.songs|number}","role":"numeral","lines":1,"scale":0.49,"if":"item.songs"}
+                          ]
+                        }
+                      },
+                      {"kind":"each","in":"{sources.list}","max":50,"if":"config.source.id",
+                        "show": {"kind":"row","h":3.65,"pad":0.55,"gap":0.6,"align":"center","round":0.7,"fill":"hover","label":"Open {item.name}","press":{"name":"app.open","args":{"page":"sources"}},"if":"item.id == config.source.id",
+                          "children": [
+                            {"kind":"stack","w":2.3,"h":2.3,
+                              "children": [
+                                {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
+                                {"kind":"stack","if":"item.state == 'idle'",
+                                  "children": [
+                                    {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
+                                    {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
+                                  ]
+                                },
+                                {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
+                              ]
+                            },
+                            {"kind":"text","value":"{item.name}","role":"body","lines":1,"grow":1},
+                            {"kind":"text","value":"{item.songs|number}","role":"numeral","lines":1,"scale":0.49,"if":"item.songs"}
+                          ]
+                        }
+                      },
+                      {"kind":"column","if":"!config.source",
+                        "children": [
+                          {"kind":"column","if":"sources.list.4",
+                            "children": [{"kind":"text","value":"and 1 more","role":"label","lines":1,"if":"!sources.list.5","color":"inkMuted"}]
+                          },
+                          {"kind":"column","if":"sources.list.5",
+                            "children": [{"kind":"text","value":"and 2 more","role":"label","lines":1,"if":"!sources.list.6","color":"inkMuted"}]
+                          },
+                          {"kind":"column","if":"sources.list.6",
+                            "children": [{"kind":"text","value":"and 3 more","role":"label","lines":1,"if":"!sources.list.7","color":"inkMuted"}]
+                          },
+                          {"kind":"column","if":"sources.list.7",
+                            "children": [{"kind":"text","value":"and 4 more","role":"label","lines":1,"if":"!sources.list.8","color":"inkMuted"}]
+                          },
+                          {"kind":"text","value":"More sources","role":"label","lines":1,"if":"sources.list.8","label":"More sources","press":{"name":"app.open","args":{"page":"sources"}}}
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {"kind":"column","if":"sources.problems","align":"stretch",
+                "children": [
+                  {"kind":"each","in":"{sources.list}","max":4,"if":"!config.source",
+                    "show": {"kind":"column","align":"stretch",
+                      "children": [
+                        {"kind":"text","value":"Sign in to {item.name}","role":"label","lines":1,"if":"item.state == 'needsLogin'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                        {"kind":"text","value":"Reconnect {item.name}","role":"label","lines":1,"if":"item.state == 'offline'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                        {"kind":"text","value":"Check {item.name}","role":"label","lines":1,"if":"item.state == 'failed'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}}
+                      ]
+                    }
+                  },
+                  {"kind":"each","in":"{sources.list}","max":50,"if":"config.source",
+                    "show": {"kind":"column","align":"stretch","if":"item.id == config.source",
+                      "children": [
+                        {"kind":"text","value":"Sign in to {item.name}","role":"label","lines":1,"if":"item.state == 'needsLogin'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                        {"kind":"text","value":"Reconnect {item.name}","role":"label","lines":1,"if":"item.state == 'offline'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                        {"kind":"text","value":"Check {item.name}","role":"label","lines":1,"if":"item.state == 'failed'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}}
+                      ]
+                    }
+                  },
+                  {"kind":"each","in":"{sources.list}","max":50,"if":"config.source.id",
+                    "show": {"kind":"column","align":"stretch","if":"item.id == config.source.id",
+                      "children": [
+                        {"kind":"text","value":"Sign in to {item.name}","role":"label","lines":1,"if":"item.state == 'needsLogin'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                        {"kind":"text","value":"Reconnect {item.name}","role":"label","lines":1,"if":"item.state == 'offline'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                        {"kind":"text","value":"Check {item.name}","role":"label","lines":1,"if":"item.state == 'failed'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}}
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "view": {"kind":"stack","label":"Sources","press":{"name":"app.open","args":{"page":"sources"}},
+        "children": [
+          {"kind":"text","value":"Add source","role":"body","lines":1,"if":"!sources.list","align":"center","label":"Add source","press":{"name":"app.open","args":{"page":"sources"}}},
+          {"kind":"column","if":"sources.list","align":"stretch","justify":"center",
+            "children": [
+              {"kind":"row","align":"center","justify":"center","gap":0.45,
+                "children": [
+                  {"kind":"each","in":"{sources.list}","max":4,"if":"!config.source",
+                    "show": {"kind":"stack","w":2.3,"h":2.3,
+                      "children": [
+                        {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
+                        {"kind":"stack","if":"item.state == 'idle'",
+                          "children": [
+                            {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
+                            {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
+                          ]
+                        },
+                        {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
+                        {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                        {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                        {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
+                      ]
+                    }
+                  },
+                  {"kind":"each","in":"{sources.list}","max":50,"if":"config.source",
+                    "show": {"kind":"stack","w":2.3,"h":2.3,"if":"item.id == config.source",
+                      "children": [
+                        {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
+                        {"kind":"stack","if":"item.state == 'idle'",
+                          "children": [
+                            {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
+                            {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
+                          ]
+                        },
+                        {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
+                        {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                        {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                        {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
+                      ]
+                    }
+                  },
+                  {"kind":"each","in":"{sources.list}","max":50,"if":"config.source.id",
+                    "show": {"kind":"stack","w":2.3,"h":2.3,"if":"item.id == config.source.id",
+                      "children": [
+                        {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
+                        {"kind":"stack","if":"item.state == 'idle'",
+                          "children": [
+                            {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
+                            {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
+                          ]
+                        },
+                        {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
+                        {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                        {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                        {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
+                      ]
+                    }
+                  }
+                ]
+              },
+              {"kind":"row","if":"!config.source","align":"center","justify":"center","gap":0.4,
+                "children": [
+                  {"kind":"text","value":"{sources.online}","role":"numeral","lines":1,"scale":0.68},
+                  {"kind":"text","value":"online","role":"label","lines":1}
+                ]
+              },
+              {"kind":"each","in":"{sources.list}","max":50,"if":"config.source",
+                "show": {"kind":"text","value":"{item.name}","role":"body","lines":1,"if":"item.id == config.source","align":"center"}
+              },
+              {"kind":"each","in":"{sources.list}","max":50,"if":"config.source.id",
+                "show": {"kind":"text","value":"{item.name}","role":"body","lines":1,"if":"item.id == config.source.id","align":"center"}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

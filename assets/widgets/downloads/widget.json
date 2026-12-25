@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "id": "downloads",
+  "name": "Downloads",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "MIT",
+  "size": {"min":[10,9],"default":[14,14],"max":[20,20]},
+  "uses": ["downloads","playing","do:app"],
+  "emblem": {
+    "layers": [
+      {"path":"M15 46V84H85V46","line":5,"color":"ink"},
+      {"path":"M50 9V57M33 41L50 58 67 41","line":6,"color":"accent","motion":"slideY","by":7,"beats":6},
+      {"path":"M24 71H76","line":4,"color":"inkMuted"}
+    ]
+  },
+  "views": [
+    {
+      "from": [14,20],
+      "view": {"kind":"stack","label":"Downloads","press":{"name":"app.open","args":{"page":"downloads"}},
+        "children": [
+          {"kind":"stack","if":"downloads.count",
+            "children": [
+              {"kind":"column","align":"stretch","if":"!downloads.active",
+                "children": [{"kind":"space","h":0.25,"fill":"accent","pulse":0.3},{"kind":"space","fill":"accentSoft","opacity":0.35,"grow":1}]
+              },
+              {"kind":"column","if":"downloads.active","align":"stretch","justify":"end",
+                "children": [
+                  {"kind":"column","align":"stretch","h":"{downloads.progress|scale:0,1,0.25,20}","if":"downloads.active",
+                    "children": [{"kind":"space","h":0.25,"fill":"accent","pulse":0.3},{"kind":"space","fill":"accentSoft","grow":1}]
+                  }
+                ]
+              },
+              {"kind":"column","pad":0.8,"justify":"end","align":"stretch",
+                "children": [
+                  {"kind":"text","value":"{downloads.count|number}","role":"numeral","lines":1,"scale":1},
+                  {"kind":"text","value":"saved","role":"body","lines":1},
+                  {"kind":"row","if":"downloads.active","gap":0.35,"align":"center",
+                    "children": [
+                      {"kind":"text","value":"{downloads.active}","role":"numeral","lines":1,"scale":0.45},
+                      {"kind":"text","value":"on the way","role":"label","lines":1}
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind":"text","value":"Nothing saved yet","role":"label","lines":2,"if":"!downloads.count","align":"center","label":"Find songs to save","press":{"name":"app.open","args":{"page":"tracks"}}}
+        ]
+      }
+    },
+    {
+      "from": [14,14],
+      "view": {"kind":"stack","label":"Downloads","press":{"name":"app.open","args":{"page":"downloads"}},
+        "children": [
+          {"kind":"stack","if":"downloads.count",
+            "children": [
+              {"kind":"column","align":"stretch","if":"!downloads.active",
+                "children": [{"kind":"space","h":0.25,"fill":"accent","pulse":0.3},{"kind":"space","fill":"accentSoft","opacity":0.35,"grow":1}]
+              },
+              {"kind":"column","if":"downloads.active","align":"stretch","justify":"end",
+                "children": [
+                  {"kind":"column","align":"stretch","h":"{downloads.progress|scale:0,1,0.25,14}","if":"downloads.active",
+                    "children": [{"kind":"space","h":0.25,"fill":"accent","pulse":0.3},{"kind":"space","fill":"accentSoft","grow":1}]
+                  }
+                ]
+              },
+              {"kind":"column","pad":0.8,"justify":"end","align":"stretch",
+                "children": [
+                  {"kind":"text","value":"{downloads.count|number}","role":"numeral","lines":1,"scale":1},
+                  {"kind":"text","value":"saved","role":"body","lines":1},
+                  {"kind":"row","if":"downloads.active","gap":0.35,"align":"center",
+                    "children": [
+                      {"kind":"text","value":"{downloads.active}","role":"numeral","lines":1,"scale":0.45},
+                      {"kind":"text","value":"on the way","role":"label","lines":1}
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind":"text","value":"Nothing saved yet","role":"label","lines":2,"if":"!downloads.count","align":"center","label":"Find songs to save","press":{"name":"app.open","args":{"page":"tracks"}}}
+        ]
+      }
+    },
+    {
+      "view": {"kind":"stack","label":"Downloads","press":{"name":"app.open","args":{"page":"downloads"}},
+        "children": [
+          {"kind":"stack","if":"downloads.count",
+            "children": [
+              {"kind":"column","pad":0.4,"justify":"center","align":"center",
+                "children": [
+                  {"kind":"text","value":"{downloads.count|number}","role":"numeral","lines":1,"scale":0.8},
+                  {"kind":"text","value":"saved","role":"body","lines":1}
+                ]
+              }
+            ]
+          },
+          {"kind":"text","value":"Nothing saved yet","role":"label","lines":2,"if":"!downloads.count","align":"center","label":"Find songs to save","press":{"name":"app.open","args":{"page":"tracks"}}}
+        ]
+      }
+    }
+  ]
+}
