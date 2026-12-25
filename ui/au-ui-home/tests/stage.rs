@@ -54,7 +54,7 @@ fn open(cx: &mut TestAppContext, engine: Arc<FakeEngine>) -> (UiCx, &mut VisualT
     });
     let mut shared = None;
     let (_, view) = cx.add_window_view(|window, cx| {
-        let (ui, lobby) = page(engine, window, cx);
+        let (ui, lobby) = page(au_ui_kit::home(), engine, window, cx);
         shared = Some(ui);
         Root::new(lobby, window, cx)
     });
@@ -359,4 +359,37 @@ fn drag_preview_preserves_document_order() {
     assert_ne!(area.hit(old.center(), false), area.hit(center, false));
     assert_eq!(StageArea::new(&slice, bounds).tiles[1].bounds, old);
     assert_eq!(area.hit(point(px(0.), px(0.)), false), None);
+}
+
+#[test]
+fn zoomed_tiles_grow_from_their_edge_and_never_collide() {
+    let doc: HomeDoc = serde_json::from_value(json!({"id":"zoom", "layouts":{"landscape":{"tiles":[
+        {"id":"left","widget":"clock","rect":[5,5,30,14]},
+        {"id":"right","widget":"queues","rect":[95,30,30,30]},
+        {"id":"beside","widget":"mixes","rect":[127,30,28,30]}
+    ]}}}))
+    .expect("lobby");
+    let bounds = Bounds {
+        origin: point(px(56.), px(48.)),
+        size: size(px(1600.), px(900.)),
+    };
+    let area = |zoom: f32| StageArea::new(&fixture(doc.clone()), bounds).zoomed(zoom);
+    let (plain, large, small, huge) = (area(1.), area(1.25), area(0.8), area(3.));
+    for (zoom, other) in [(1.25, &large), (0.8, &small)] {
+        assert!((other.solved.unit - plain.solved.unit * zoom).abs() < 0.01);
+        assert_eq!(
+            other.tiles[0].bounds.origin, plain.tiles[0].bounds.origin,
+            "it stays at the left"
+        );
+        assert!(
+            (other.tiles[2].bounds.right() - plain.tiles[2].bounds.right()).abs() < px(0.1),
+            "and at the right"
+        );
+        assert!((other.tiles[1].bounds.size.width - plain.tiles[1].bounds.size.width * zoom).abs() < px(0.1));
+    }
+    assert!(huge.solved.unit > large.solved.unit && huge.solved.unit < plain.solved.unit * 3.);
+    for tile in &huge.tiles {
+        assert!(bounds.intersect(&tile.bounds).size.width >= tile.bounds.size.width - px(0.1));
+    }
+    assert!(!huge.tiles[0].bounds.intersects(&huge.tiles[1].bounds));
 }

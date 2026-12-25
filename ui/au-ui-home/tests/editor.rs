@@ -82,7 +82,7 @@ fn open(cx: &mut TestAppContext, fake: Arc<FakeEngine>) -> (UiCx, &mut VisualTes
     });
     let mut shared = None;
     let (_, view) = cx.add_window_view(|window, cx| {
-        let (ui, lobby) = page(fake, window, cx);
+        let (ui, lobby) = page(au_ui_kit::home(), fake, window, cx);
         shared = Some(ui);
         Root::new(lobby, window, cx)
     });
@@ -504,7 +504,7 @@ fn pictures() {
             } else {
                 support::document()
             };
-            let view = page(sample(doc, false), window, cx).1;
+            let view = page(au_ui_kit::home(), sample(doc, false), window, cx).1;
             window.defer(cx, move |window, cx| {
                 window.draw(cx).clear(cx);
                 if name != "fixed" {

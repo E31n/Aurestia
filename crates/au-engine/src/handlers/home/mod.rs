@@ -12,7 +12,8 @@ use std::sync::{Arc, OnceLock};
 
 use au_contracts::engine::{HomeIntent, HomeSlice, Query, QueryResult, SettingsSlice};
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::home::{ArtProblem, EditOp, Skin, SkinRef};
+use au_contracts::home::{ArtProblem, EditOp, LobbyPreview, Skin, SkinRef};
+use au_contracts::ids::PresetId;
 use au_contracts::rt::TaskHandle;
 use au_store::settings::SettingsRepo;
 use tokio::sync::{mpsc, oneshot};
@@ -75,8 +76,25 @@ pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, C
             };
             Ok(QueryResult::ArtPreview(result))
         }
+        Query::Lobby { preset } => Ok(QueryResult::Lobby(Box::new(lobby(cx, preset).await?))),
         _ => unfilled(),
     }
+}
+
+async fn lobby(cx: &EngineCx, preset: PresetId) -> Result<LobbyPreview, CoreError> {
+    let home = cx.slices.home.get();
+    if home.presets.iter().any(|row| row.id == preset && row.active) {
+        return Ok(LobbyPreview {
+            doc: (*home.doc).clone(),
+            scene: home.scene.clone(),
+            hero: home.hero.clone(),
+        });
+    }
+    let doc = SettingsRepo::new(cx.db()?.clone()).preset(preset).await?;
+    let hero = doc.hero.as_ref().map(|hero| &hero.art);
+    let scene = pictures::small(cx, Some(&doc.scene.art)).await;
+    let hero = pictures::small(cx, hero).await;
+    Ok(LobbyPreview { doc, scene, hero })
 }
 
 impl EngineCx {

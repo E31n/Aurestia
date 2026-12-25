@@ -117,11 +117,11 @@
                 "children": [
                   {"kind":"stack","if":"config.side == 'left'","w":"{size.h|scale:22,32,22,32}","label":"Open player","press":{"name":"app.open","args":{"page":"player"}},
                     "children": [
-                      {"kind":"cover","of":"{playing.cover}","size":24,"enter":"fade","if":"size.h <= 24"},
-                      {"kind":"stack","if":"size.h > 24",
+                      {"kind":"cover","of":"{playing.cover}","size":24,"enter":"fade","if":"size.h <= 24.5"},
+                      {"kind":"stack","if":"size.h > 24.5",
                         "children": [
-                          {"kind":"cover","of":"{playing.cover}","size":30,"enter":"fade","if":"size.h <= 30"},
-                          {"kind":"cover","of":"{playing.cover}","size":46,"enter":"fade","if":"size.h > 30"}
+                          {"kind":"cover","of":"{playing.cover}","size":30,"enter":"fade","if":"size.h <= 30.5"},
+                          {"kind":"cover","of":"{playing.cover}","size":46,"enter":"fade","if":"size.h > 30.5"}
                         ]
                       }
                     ]
@@ -163,11 +163,11 @@
                   },
                   {"kind":"stack","if":"config.side == 'right'","w":"{size.h|scale:22,32,22,32}","label":"Open player","press":{"name":"app.open","args":{"page":"player"}},
                     "children": [
-                      {"kind":"cover","of":"{playing.cover}","size":24,"enter":"fade","if":"size.h <= 24"},
-                      {"kind":"stack","if":"size.h > 24",
+                      {"kind":"cover","of":"{playing.cover}","size":24,"enter":"fade","if":"size.h <= 24.5"},
+                      {"kind":"stack","if":"size.h > 24.5",
                         "children": [
-                          {"kind":"cover","of":"{playing.cover}","size":30,"enter":"fade","if":"size.h <= 30"},
-                          {"kind":"cover","of":"{playing.cover}","size":46,"enter":"fade","if":"size.h > 30"}
+                          {"kind":"cover","of":"{playing.cover}","size":30,"enter":"fade","if":"size.h <= 30.5"},
+                          {"kind":"cover","of":"{playing.cover}","size":46,"enter":"fade","if":"size.h > 30.5"}
                         ]
                       }
                     ]
@@ -204,11 +204,11 @@
                 "children": [
                   {"kind":"stack","if":"config.side == 'left'","w":"{size.h|scale:14,18,14,18}","label":"Open player","press":{"name":"app.open","args":{"page":"player"}},
                     "children": [
-                      {"kind":"cover","of":"{playing.cover}","size":16,"enter":"fade","if":"size.h <= 16"},
-                      {"kind":"stack","if":"size.h > 16",
+                      {"kind":"cover","of":"{playing.cover}","size":16,"enter":"fade","if":"size.h <= 16.5"},
+                      {"kind":"stack","if":"size.h > 16.5",
                         "children": [
-                          {"kind":"cover","of":"{playing.cover}","size":22,"enter":"fade","if":"size.h <= 22"},
-                          {"kind":"cover","of":"{playing.cover}","size":46,"enter":"fade","if":"size.h > 22"}
+                          {"kind":"cover","of":"{playing.cover}","size":22,"enter":"fade","if":"size.h <= 22.5"},
+                          {"kind":"cover","of":"{playing.cover}","size":46,"enter":"fade","if":"size.h > 22.5"}
                         ]
                       }
                     ]
@@ -233,11 +233,11 @@
                   },
                   {"kind":"stack","if":"config.side == 'right'","w":"{size.h|scale:14,18,14,18}","label":"Open player","press":{"name":"app.open","args":{"page":"player"}},
                     "children": [
-                      {"kind":"cover","of":"{playing.cover}","size":16,"enter":"fade","if":"size.h <= 16"},
-                      {"kind":"stack","if":"size.h > 16",
+                      {"kind":"cover","of":"{playing.cover}","size":16,"enter":"fade","if":"size.h <= 16.5"},
+                      {"kind":"stack","if":"size.h > 16.5",
                         "children": [
-                          {"kind":"cover","of":"{playing.cover}","size":22,"enter":"fade","if":"size.h <= 22"},
-                          {"kind":"cover","of":"{playing.cover}","size":46,"enter":"fade","if":"size.h > 22"}
+                          {"kind":"cover","of":"{playing.cover}","size":22,"enter":"fade","if":"size.h <= 22.5"},
+                          {"kind":"cover","of":"{playing.cover}","size":46,"enter":"fade","if":"size.h > 22.5"}
                         ]
                       }
                     ]

@@ -86,7 +86,7 @@ fn never_blank() {
         home.hero = state;
         let picture = |slice| {
             draw(size(px(480.), px(270.)), ThemeMode::Dark, |window, cx| {
-                page(engine(slice), window, cx).1
+                page(au_ui_kit::home(), engine(slice), window, cx).1
             })
             .expect("render lobby")
         };
@@ -292,7 +292,7 @@ fn cover_is_blurred_and_tinted_and_a_flipped_hero_keeps_alpha() {
             QueryResult::Cover(CoverData::Bytes(bytes.clone())),
         );
         draw(size(px(256.), px(256.)), ThemeMode::Dark, |window, cx| {
-            page(fake, window, cx).1
+            page(au_ui_kit::home(), fake, window, cx).1
         })
         .expect("cover")
     };

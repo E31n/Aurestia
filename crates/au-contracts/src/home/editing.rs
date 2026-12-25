@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Action, Hero, Motion, Rect, Scene, SkinRef, Tile};
+use super::{Action, ArtState, Hero, HomeDoc, Motion, Rect, Scene, SkinRef, Tile};
 use crate::ids::PresetId;
 use crate::widget::{Permission, WidgetReview};
 
@@ -59,6 +59,15 @@ pub struct PresetSummary {
     pub builtin: bool,
     pub active: bool,
     pub skin: String,
+}
+
+/// Any saved lobby with its pictures, to show it small beside the others.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LobbyPreview {
+    pub doc: HomeDoc,
+    pub scene: ArtState,
+    pub hero: ArtState,
 }
 
 /// What a theme pack contains and wants, shown before anything of it is used.

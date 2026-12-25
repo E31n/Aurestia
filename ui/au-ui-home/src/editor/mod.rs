@@ -1,4 +1,5 @@
 //! The stage owns a single editing session. Only completed gestures reach the engine.
+mod art;
 mod chip;
 mod drag;
 mod fit;
@@ -72,6 +73,7 @@ pub(crate) struct Editor {
     selected: Vec<String>,
     drag: Option<drag::Drag>,
     hand: hand::Hand,
+    art: art::Art,
     chip: Option<chip::Chip>,
     departing: Vec<(BoxPx, Entity<TileBody>)>,
     removed_at: u64,
@@ -86,7 +88,9 @@ pub(crate) struct Editor {
 impl Editor {
     pub(crate) fn close(&mut self, ui: &UiCx) {
         self.loose = false;
-        self.drag = None;
+        self.cancel();
+        self.send_unsent(ui);
+        self.art.chosen = false;
         self.selected.clear();
         self.departing.clear();
         self.hand.clear(ui);
@@ -108,7 +112,13 @@ impl Editor {
     }
 
     pub(crate) fn cancel(&mut self) {
-        self.drag = None;
+        if self
+            .drag
+            .take()
+            .is_some_and(|d| matches!(d.source, drag::Source::Hero(_)))
+        {
+            self.art.forget();
+        }
     }
 
     pub(crate) fn lifted(&self, id: &str) -> bool {
@@ -121,11 +131,11 @@ impl Editor {
     pub(crate) fn prepare(&mut self, area: &StageArea, viewport: BoxPx) {
         self.viewport = viewport;
         if self.orientation.replace(area.kind).is_some_and(|old| old != area.kind) {
-            self.drag = None;
+            self.cancel();
             self.selected.clear();
         }
         if self.drag.as_ref().is_some_and(|d| d.area.bounds != area.bounds) {
-            self.drag = None;
+            self.cancel();
         }
     }
 
@@ -140,6 +150,7 @@ impl Editor {
 
 impl Stage {
     pub(crate) fn toggle(&mut self, cx: &mut Context<Self>) {
+        self.settle_hero(cx);
         self.scene.cancel();
         self.input = Default::default();
         if self.editor.loose {
@@ -152,15 +163,18 @@ impl Stage {
         cx.notify();
     }
 
-    fn edit(&mut self, kind: LayoutKind, op: EditOp, message: SharedString, cx: &mut Context<Self>) {
+    /// `false`: it would change nothing, so nothing was sent.
+    fn edit(&mut self, kind: LayoutKind, op: EditOp, message: SharedString, cx: &mut Context<Self>) -> bool {
         let home = self.ui.engine.slices().home.borrow().clone();
-        let Ok(next) = apply(&home.doc, &op) else { return };
+        let Ok(next) = apply(&home.doc, &op) else { return false };
         if next == *home.doc {
-            return;
+            return false;
         }
         let send = |op| self.ui.engine.dispatch(Intent::Home(HomeIntent::Edit { op }));
         let id = &home.doc.id;
-        if self.editor.seeded.as_ref() != Some(id) {
+        // The pictures belong to both layouts. The first change of a tile fills the other one.
+        let pictures = matches!(op, EditOp::SetHero { .. } | EditOp::SetScene { .. });
+        if !pictures && self.editor.seeded.as_ref() != Some(id) {
             let other = if kind == LayoutKind::Portrait {
                 LayoutKind::Landscape
             } else {
@@ -183,6 +197,7 @@ impl Stage {
             message
         };
         self.show_chip(message, cx);
+        true
     }
 
     fn move_tiles(&mut self, area: &StageArea, tiles: Vec<TileMove>, resizing: bool, cx: &mut Context<Self>) {

@@ -7,7 +7,7 @@ use super::{
     AlbumDetail, AlbumPage, ArtistDetail, ArtistPage, Bookmark, CoverData, FolderPage, HeadphoneHit, LiveHit, MixCard,
     QueuePage, RecentItem, SearchHits, StatsReport, TrackPage,
 };
-use crate::home::{ArtPreview, ArtProblem};
+use crate::home::{ArtPreview, ArtProblem, LobbyPreview};
 use crate::ids::{AlbumId, ArtistId, CoverId, PlaylistId, PresetId, QueueId, SourceId, TrackId, WidgetId};
 use crate::model::Playlist;
 use crate::platform::Secret;
@@ -106,6 +106,9 @@ pub enum Query {
     ArtPreview {
         link: String,
     },
+    Lobby {
+        preset: PresetId,
+    },
     /// Answers `Bytes`.
     ExportPack {
         preset: PresetId,
@@ -148,6 +151,7 @@ pub enum QueryResult {
     Mixes(Vec<MixCard>),
     Headphones(Vec<HeadphoneHit>),
     ArtPreview(Result<ArtPreview, ArtProblem>),
+    Lobby(Box<LobbyPreview>),
     WidgetCatalog(WidgetCatalog),
     WidgetManifest(Value),
     Canvas(Option<String>),

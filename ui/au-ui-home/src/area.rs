@@ -41,6 +41,26 @@ fn dimensions(art: &ArtState, fallback: (f32, f32)) -> (f32, f32) {
     }
 }
 
+/// `part` of `block`, when the block grows from the nearer edge of the window, or from its middle.
+fn grow(part: Bounds<Pixels>, block: Bounds<Pixels>, window: Bounds<Pixels>, zoom: f32) -> Bounds<Pixels> {
+    let fixed = |from: Pixels, to: Pixels, low: Pixels, high: Pixels| {
+        let (before, after) = (from - low, high - to);
+        if (before - after).abs() < (high - low) * 0.1 {
+            (from + to) / 2.
+        } else if before < after {
+            from
+        } else {
+            to
+        }
+    };
+    let x = fixed(block.origin.x, block.right(), window.origin.x, window.right());
+    let y = fixed(block.origin.y, block.bottom(), window.origin.y, window.bottom());
+    Bounds {
+        origin: point(x + (part.origin.x - x) * zoom, y + (part.origin.y - y) * zoom),
+        size: size(part.size.width * zoom, part.size.height * zoom),
+    }
+}
+
 impl StageArea {
     pub fn new(home: &HomeSlice, bounds: Bounds<Pixels>) -> Self {
         let w = bounds.size.width.as_f32();
@@ -109,6 +129,46 @@ impl StageArea {
             solved,
             tiles,
         }
+    }
+
+    /// The tiles follow the zoom of the app as far as there is room: every block grows from the edge it belongs to,
+    /// until it would leave the window or reach another one. The lobby is not changed, so an editor must not use this.
+    pub fn zoomed(mut self, zoom: f32) -> Self {
+        let blocks = self.blocks();
+        let touch = |a: &Bounds<Pixels>, b: &Bounds<Pixels>| a.intersects(b);
+        let fits = |zoom: f32| {
+            let grown: Vec<_> = blocks.iter().map(|(_, r)| grow(*r, *r, self.bounds, zoom)).collect();
+            grown.iter().enumerate().all(|(i, a)| {
+                let inside = a.origin.x >= self.bounds.origin.x
+                    && a.origin.y >= self.bounds.origin.y
+                    && a.right() <= self.bounds.right()
+                    && a.bottom() <= self.bounds.bottom();
+                inside && (0..i).all(|j| !touch(a, &grown[j]) || touch(&blocks[i].1, &blocks[j].1))
+            })
+        };
+        let mut zoom = zoom;
+        while zoom > 1. && !fits(zoom) {
+            zoom = (zoom - 0.02).max(1.);
+        }
+        let place = self.bounds;
+        for tile in &mut self.tiles {
+            if let Some((_, block)) = blocks.iter().find(|(id, _)| *id == tile.block) {
+                tile.bounds = grow(tile.bounds, *block, place, zoom);
+            }
+        }
+        self.solved.unit *= zoom;
+        self
+    }
+
+    fn blocks(&self) -> Vec<(u16, Bounds<Pixels>)> {
+        let mut blocks: Vec<(u16, Bounds<Pixels>)> = Vec::new();
+        for tile in &self.tiles {
+            match blocks.iter_mut().find(|(id, _)| *id == tile.block) {
+                Some((_, all)) => *all = all.union(&tile.bounds),
+                None => blocks.push((tile.block, tile.bounds)),
+            }
+        }
+        blocks
     }
 
     /// Use this for a drag preview too. Nothing in the document or the solver changes.

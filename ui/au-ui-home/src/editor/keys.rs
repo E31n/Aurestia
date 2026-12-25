@@ -2,7 +2,7 @@
 use au_contracts::home::{EditOp, TileMove};
 use gpui_kit::{Context, Keystroke, Window, point, px};
 
-use super::{Edges, drag::translate, info, layout, parts, settings, zoom_out};
+use super::{Edges, drag::translate, info, layout, parts, settings};
 use crate::{StageArea, stage::Stage};
 
 impl Stage {
@@ -10,12 +10,17 @@ impl Stage {
         let k = key.key.as_str();
         let m = key.modifiers;
         let command = m.control || m.platform;
+        self.settle_hero(cx);
         if command && k == "," {
             settings(&self.ui, cx);
             return true;
         }
         if command && k == "z" {
             self.history(m.shift, cx);
+            return true;
+        }
+        if command && k == "v" && !m.shift && !m.alt {
+            self.paste(cx);
             return true;
         }
         if !command && !m.alt && (k == "escape" && self.editor.loose || k == "e" && !self.editor.hand.raised) {
@@ -27,11 +32,10 @@ impl Stage {
         }
         let Some(area) = self.area.clone() else { return false };
         if command {
-            match k {
-                "d" => self.duplicate(&area, cx),
-                "-" => zoom_out(&area),
-                _ => return false,
+            if k != "d" {
+                return false;
             }
+            self.duplicate(&area, cx);
         } else if self.editor.hand.raised && k != "tab" {
             let widgets = self.ui.engine.slices().widgets.borrow().clone();
             if k == "enter" {
@@ -57,6 +61,7 @@ impl Stage {
                             current.map_or(0, |i| (i + 1) % n)
                         };
                         let id = &order[next].id;
+                        self.editor.art.chosen = false;
                         self.editor.selected = vec![id.clone()];
                         if let Some(body) = self.tiles.get(id) {
                             body.read(cx).focus.clone().focus(window, cx);
@@ -64,6 +69,13 @@ impl Stage {
                     }
                 }
                 "a" => self.editor.hand.raised = true,
+                "delete" | "backspace" if self.editor.art.chosen => self.remove_hero(cx),
+                "up" | "down" | "left" | "right" if self.editor.art.chosen => self.nudge_hero(k, cx),
+                "h" => {
+                    if !self.mirror_hero(cx) {
+                        return false;
+                    }
+                }
                 "delete" | "backspace" => self.remove_selected(&area, cx),
                 "f" | "enter" => {
                     if let Some(id) = self.editor.selected.first() {

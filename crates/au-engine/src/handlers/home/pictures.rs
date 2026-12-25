@@ -244,6 +244,33 @@ impl Pictures {
     }
 }
 
+/// A picture of a lobby that is not in use, small, and only as long as somebody waits for it.
+pub(super) async fn small(cx: &EngineCx, art: Option<&ArtRef>) -> ArtState {
+    let Some(art) = art else {
+        return fallback(ArtProblem::NotFound);
+    };
+    match art {
+        ArtRef::Builtin { .. } => loading(art),
+        ArtRef::Cover => match playing_cover(cx) {
+            Some(id) => cover_state(cx, id).await.unwrap_or_else(fallback),
+            None => fallback(ArtProblem::NotFound),
+        },
+        _ => {
+            let Some(loader) = cx.art_loader() else {
+                return fallback(ArtProblem::Offline);
+            };
+            let mut events = loader.load(art, 1024);
+            while matches!(*events.borrow(), ArtState::Loading { .. }) {
+                if events.changed().await.is_err() {
+                    break;
+                }
+            }
+
+            events.borrow().clone()
+        }
+    }
+}
+
 fn sources(doc: &HomeDoc) -> BTreeMap<Slot, (&ArtRef, String)> {
     let mut map = BTreeMap::from([(Slot::Scene, (&doc.scene.art, "scene.art".into()))]);
     if let Some(hero) = &doc.hero {

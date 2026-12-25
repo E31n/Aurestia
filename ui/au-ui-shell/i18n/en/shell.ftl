@@ -28,12 +28,14 @@ page-recent = Recent
 page-bookmarks = Bookmarks
 page-stats = Stats
 page-settings = Settings
-page-customise = Customise
+page-customise = Lobbies
 page-widget-builder = Widget builder
 page-onboarding = Welcome
 page-connect = Connect
 
 back = Back
+sidebar-open = Open the sidebar
+sidebar-close = Close the sidebar
 
 nothing-playing = Nothing playing
 like = Like

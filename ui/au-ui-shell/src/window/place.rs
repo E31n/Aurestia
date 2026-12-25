@@ -8,6 +8,8 @@ use gpui_kit::{
 };
 use serde::{Deserialize, Serialize};
 
+use super::frame::Zoomed;
+
 /// The size a window opens at when nothing was remembered.
 pub const DEFAULT_SIZE: Size<Pixels> = Size {
     width: px(1280.0),
@@ -30,17 +32,20 @@ pub(super) struct WindowPlace {
 
 impl WindowPlace {
     /// The window as it stands now, if its bounds make sense to remember.
+    ///
+    /// They are kept as they are without zoom, because the window opens before it is zoomed.
     pub(super) fn of(window: &Window, cx: &App) -> Option<Self> {
+        let zoom = cx.try_global::<Zoomed>().map_or(1.0, |zoomed| zoomed.0);
         let (bounds, maximized) = match window.window_bounds() {
             WindowBounds::Windowed(bounds) => (bounds, false),
             WindowBounds::Maximized(bounds) => (bounds, true),
             WindowBounds::Fullscreen(bounds) => (bounds, false),
         };
         let (x, y, width, height) = (
-            f32::from(bounds.origin.x),
-            f32::from(bounds.origin.y),
-            f32::from(bounds.size.width),
-            f32::from(bounds.size.height),
+            f32::from(bounds.origin.x) * zoom,
+            f32::from(bounds.origin.y) * zoom,
+            f32::from(bounds.size.width) * zoom,
+            f32::from(bounds.size.height) * zoom,
         );
         if ![x, y, width, height].into_iter().all(f32::is_finite) || width < MIN_SIDE || height < MIN_SIDE {
             return None;

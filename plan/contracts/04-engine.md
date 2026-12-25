@@ -134,7 +134,7 @@ pub enum Query { TestSource { config: SourceConfig, secret: Option<Secret> } /* 
     Tracks { filter: TrackFilter, sort: TrackSort, offset: u32, limit: u32 }, Albums { filter: AlbumFilter, sort: AlbumSort, offset: u32, limit: u32 }, Artists { offset: u32, limit: u32 },
     Album { id: AlbumId }, Artist { id: ArtistId }, Playlists, PlaylistItems { id: PlaylistId, offset: u32, limit: u32 }, Folder { source: SourceId, path: String, offset: u32, limit: u32 },
     Search { text: String, limit: u32 }, SearchSource { source: SourceId, text: String, limit: u32 }, Queue { queue: Option<QueueId> /* None: the active one */, offset: u32, limit: u32 }, Recent { what: RecentKind, limit: u32 }, Bookmarks { track: Option<TrackId> }, Stats { range: StatsRange }, Cover { id: CoverId, px: u32 }, RemoteCover { source: SourceId, key: String, px: u32 }, TracksByIds { ids: Vec<TrackId> },
-    Mixes, Headphones { text: String, limit: u32 }, ArtPreview { link: String }, ExportPack { preset: PresetId }, WidgetCatalog, WidgetManifest { id: WidgetId }, Canvas { track: TrackId }, Blob { path: String } }
+    Mixes, Headphones { text: String, limit: u32 }, ArtPreview { link: String }, Lobby { preset: PresetId }, ExportPack { preset: PresetId }, WidgetCatalog, WidgetManifest { id: WidgetId }, Canvas { track: TrackId }, Blob { path: String } }
 ```
 
 - `limit` is capped at 500. `Cover` returns a cached file path on native and bytes on web. `Blob` reads a `path` from any slice in the browser, where paths are only keys.
@@ -191,7 +191,7 @@ pub struct QueueEntry { pub track: TrackId, pub album: Option<AlbumId>, pub arti
 pub struct ShuffleRules { pub artist_gap: u8, pub album_gap: u8, pub recency_weight: f32 /* 0 to 1 */, pub skip_under_s: u16, pub skip_rating_at_most: u8 }
 
 pub enum QueryResult { SourceHealth(Health), Tracks(TrackPage), Albums(AlbumPage), Artists(ArtistPage), Album(AlbumDetail), Artist(ArtistDetail), Playlists(Vec<Playlist>), Folder(FolderPage), Search(SearchHits), Live(Vec<LiveHit>), Queue(QueuePage),
-    Recent(Vec<RecentItem>), Bookmarks(Vec<Bookmark>), Stats(StatsReport), Cover(CoverData), Mixes(Vec<MixCard>), Headphones(Vec<HeadphoneHit>), ArtPreview(Result<ArtPreview, ArtProblem>), WidgetCatalog(WidgetCatalog), WidgetManifest(serde_json::Value), Canvas(Option<String>), Bytes(Vec<u8>) /* ExportPack, Blob */ }
+    Recent(Vec<RecentItem>), Bookmarks(Vec<Bookmark>), Stats(StatsReport), Cover(CoverData), Mixes(Vec<MixCard>), Headphones(Vec<HeadphoneHit>), ArtPreview(Result<ArtPreview, ArtProblem>), Lobby(Box<LobbyPreview>), WidgetCatalog(WidgetCatalog), WidgetManifest(serde_json::Value), Canvas(Option<String>), Bytes(Vec<u8>) /* ExportPack, Blob */ }
 pub struct MixCard { pub kind: MixKind, pub because: Option<String> /* a song or artist name */, pub covers: Vec<CoverId>, pub count: u32 }     pub struct HeadphoneHit { pub key: String, pub name: String, pub measured_by: String }
 pub struct TrackPage { pub items: Vec<Track>, pub total: u32, pub offset: u32 }       // AlbumPage, ArtistPage alike
 pub struct QueuePage { pub items: Vec<QueueItem> /* in play order */, pub total: u32, pub offset: u32, pub revision: u64 }
@@ -237,7 +237,7 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle>;                       
 | `handlers::scrobble` | `Settings: Login, Logout` | `PlayStarted`, `PlayEnded` | SRC-12 |
 | `handlers::lyrics` | `Lyrics` | current track | ENG-12 |
 | `handlers::theme` | `Theme` | current track | THM-04 |
-| `handlers::home`, `handlers::widgets` | `Home`, `Widget`, `Query`: `ArtPreview`, `ExportPack`, `WidgetCatalog`, `WidgetManifest`, `Blob` | every slice a mounted widget uses | ENG-13 |
+| `handlers::home`, `handlers::widgets` | `Home`, `Widget`, `Query`: `ArtPreview`, `Lobby`, `ExportPack`, `WidgetCatalog`, `WidgetManifest`, `Blob` | every slice a mounted widget uses | ENG-13 |
 | `handlers::sound` | `Sound`, `Query::Headphones` | output device | ENG-15 |
 | `handlers::connect`, `handlers::together` | `Connect`; the room intents go to `together` | playback, queue | CON-03, CON-04 |
 | `query::canvas` | `Query::Canvas`. Stub: `None` | | UIX-26 |

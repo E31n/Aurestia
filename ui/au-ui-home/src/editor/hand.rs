@@ -78,6 +78,8 @@ impl Stage {
             let widgets = self.ui.engine.slices().widgets.borrow().clone();
             self.editor.hand.walk(&widgets, delta < px(0.));
             cx.notify();
+        } else {
+            self.scale_hero(pos, delta, cx);
         }
     }
 
@@ -98,6 +100,7 @@ impl Stage {
             hidden: false,
             locked: false,
         };
+        self.editor.art.chosen = false;
         self.editor.selected = vec![tile.id.clone()];
         self.edit(
             area.kind,
@@ -271,9 +274,7 @@ impl Editor {
         let t = *Tokens::get(cx);
         let v = self.viewport;
         let mut avoid = self.protected(area);
-        if let Some(chip) = self.chip.as_ref().and_then(|chip| chip.bounds) {
-            avoid.push(chip);
-        }
+        avoid.extend(self.chip.iter().flat_map(|chip| chip.boxes()));
         let hand = &mut self.hand;
         let mut result = div().absolute().inset_0();
         let choices = hand.choices(&widgets);

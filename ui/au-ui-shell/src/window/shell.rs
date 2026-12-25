@@ -6,6 +6,7 @@ use au_contracts::engine::{Intent, SettingKey, SettingsIntent, ThemeIntent};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
 use au_ui_kit::controls::{ButtonVariants, Disableable, Selectable, Sizable, icon_button};
+use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, set_theme, set_theme_paused, t};
 #[cfg(not(target_os = "macos"))]
 use gpui_kit::component::TitleBar;
@@ -17,6 +18,7 @@ use gpui_kit::{
     TestSupportExt as _, Window, WindowAppearance, WindowOptions, div, px, text,
 };
 
+use super::frame::{self, Wide};
 use super::notices::{self, Toasts};
 use super::place::{WindowPlace, window_options};
 use super::requests;
@@ -40,6 +42,7 @@ pub struct Shell {
     /// What the engine was told last.
     dark: Option<bool>,
     _keys: Option<Subscription>,
+    _rail: Option<Subscription>,
     _loops: Vec<Task<()>>,
     _save: Option<Task<()>>,
     placed: Option<WindowPlace>,
@@ -62,6 +65,7 @@ impl Shell {
             _appearance: None,
             dark: None,
             _keys: None,
+            _rail: None,
             _loops: Vec::new(),
             _save: None,
             placed: None,
@@ -99,6 +103,7 @@ impl Shell {
             shell.tell_appearance(window);
         }));
         self.tell_appearance(window);
+        self._rail = Some(cx.observe_global::<Wide>(|_, cx| cx.notify()));
         self.watch_keys(window, cx);
         self._loops.push(notices::run(self.ui.engine.clone(), window, cx));
         self._loops.push(requests::run(self.ui.engine.clone(), window, cx));
@@ -191,9 +196,20 @@ impl Shell {
         &self,
         route: &Route,
         frosted_frame: bool,
+        wide: Option<bool>,
         tokens: &Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
+        let rail = wide.map(|wide| {
+            let label = if wide {
+                t!("shell.sidebar-close")
+            } else {
+                t!("shell.sidebar-open")
+            };
+            icon_button("shell-sidebar", IconName::Sidebar, label)
+                .aria_expanded(wide)
+                .on_click(|_, _, cx| frame::toggle(cx))
+        });
         let back = icon_button("shell-back", IconName::ArrowLeft, t!("shell.back"))
             .disabled(!self.ui.nav.can_go_back(cx))
             .on_click(cx.listener(|shell, _: &ClickEvent, _, cx| {
@@ -227,6 +243,7 @@ impl Shell {
             let title_bar = TitleBar::new()
                 .h(px(48.0))
                 .border_color(edge)
+                .children(rail)
                 .child(back)
                 .child(heading)
                 .child(search);
@@ -259,19 +276,20 @@ impl Shell {
             } else {
                 bar = bar.bg(tokens.background);
             }
-            bar.child(back).child(heading).child(search)
+            bar.children(rail).child(back).child(heading).child(search)
         }
     }
 
     fn rail(
         &self,
         route: &Route,
-        icons_only: bool,
+        width: f32,
         frosted_frame: bool,
         tokens: &Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let width = if icons_only { px(56.0) } else { px(220.0) };
+        // While it opens the words come when there is room for them.
+        let icons_only = width < 150.0;
         let edge = if frosted_frame {
             tokens.sheet_edge
         } else {
@@ -285,7 +303,7 @@ impl Shell {
             .flex_col()
             .flex_shrink_0()
             .overflow_hidden()
-            .w(width)
+            .w(px(width))
             .h_full()
             .items_center()
             .gap_1()
@@ -298,30 +316,32 @@ impl Shell {
         } else {
             rail = rail.bg(tokens.surface);
         }
-        if !icons_only {
-            let brand = div()
-                .w_full()
-                .flex()
-                .items_center()
-                .gap(px(10.0))
-                .px(px(10.0))
-                .pt(px(4.0))
-                .pb(px(14.0))
-                .child(
-                    Icon::new(IconName::AurestiaStar)
-                        .with_size(px(28.0))
-                        .text_color(super::mark(tokens))
-                        .flex_shrink_0(),
-                )
-                .child(
-                    div()
-                        .text_size(px(16.0))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(tokens.ink)
-                        .child(text!(t!("shell.app-title"))),
-                );
-            rail = rail.child(brand);
-        }
+        let mut brand = div()
+            .w_full()
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .gap(px(10.0))
+            .pt(px(4.0))
+            .pb(px(14.0))
+            .child(
+                Icon::new(IconName::AurestiaStar)
+                    .with_size(px(28.0))
+                    .text_color(super::mark(tokens))
+                    .flex_shrink_0(),
+            );
+        brand = if icons_only {
+            brand.justify_center()
+        } else {
+            brand.px(px(10.0)).child(
+                div()
+                    .text_size(px(16.0))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(tokens.ink)
+                    .child(text!(t!("shell.app-title"))),
+            )
+        };
+        rail = rail.child(brand);
         for (index, (kind, icon)) in nav::RAIL.into_iter().enumerate() {
             let selected = nav::rail_place(route.kind) == kind;
             let label = nav::rail_label(kind);
@@ -451,7 +471,8 @@ impl Render for Shell {
             self.page = Some(page);
             self.shown_route = Some(route.clone());
         }
-        let frosted_frame = route.kind == RouteKind::Player;
+        // The lobby reaches to the edges of the window: its frame is glass over the same blurred cover.
+        let frosted_frame = matches!(route.kind, RouteKind::Player | RouteKind::Home);
         let shows_bar = !matches!(route.kind, RouteKind::Home | RouteKind::Player);
         if !shows_bar {
             self.player_bar = None;
@@ -461,10 +482,16 @@ impl Render for Shell {
         }
         let bar = self.player_bar.clone();
         let page = self.page.clone();
-        let top = self.top_bar(&route, frosted_frame, &tokens, cx);
-        let width = f32::from(window.viewport_size().width);
-        let phone = width < 720.0;
-        let icons_only = width < 1100.0;
+        let phone = f32::from(window.viewport_size().width) < 720.0;
+        let wide = frame::wide(cx);
+        let target = if wide { 220.0 } else { 56.0 };
+        let still = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
+        let rail_width = if still {
+            target
+        } else {
+            spring("shell-rail-width", target, Preset::Snappy, window, cx)
+        };
+        let top = self.top_bar(&route, frosted_frame, (!phone).then_some(wide), &tokens, cx);
 
         let mut page_area = div().flex_1().min_h_0().min_w_0().relative();
         if let Some(page) = page {
@@ -507,7 +534,7 @@ impl Render for Shell {
                 .flex_1()
                 .min_h_0()
                 .w_full()
-                .child(self.rail(&route, icons_only, frosted_frame, &tokens, cx))
+                .child(self.rail(&route, rail_width, frosted_frame, &tokens, cx))
                 .child(page_area);
             root = root.child(body);
             if let Some(bar) = bar {

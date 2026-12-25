@@ -119,6 +119,7 @@ impl Stage {
         follow(&slices.home, cx, |stage: &mut Self, _, _| stage.invalidate());
         follow(&slices.theme, cx, |stage: &mut Self, _, _| stage.invalidate());
         follow(&slices.widgets, cx, |stage: &mut Self, _, _| stage.invalidate());
+        follow(&slices.settings, cx, |stage: &mut Self, _, _| stage.invalidate());
         let mut receiver = slices.playback.clone();
         let signature = |slice: &PlaybackSlice| {
             let (status, bpm, cover) = playback(slice);
@@ -320,7 +321,12 @@ impl Stage {
         let mut area = if let Some(area) = self.rest.as_ref().filter(|area| area.bounds == bounds) {
             area.clone()
         } else {
-            let area = Rc::new(StageArea::new(&home, bounds));
+            let mut area = StageArea::new(&home, bounds);
+            let zoom = self.ui.engine.slices().settings.borrow().ui::<f32>("zoom");
+            if let Some(zoom) = zoom.filter(|zoom| (0.4..=3.).contains(zoom) && !self.editor.loose) {
+                area = area.zoomed(zoom);
+            }
+            let area = Rc::new(area);
             if active && !self.hidden {
                 self.sync(&home, &area, visible, cx);
             }
@@ -330,6 +336,7 @@ impl Stage {
         let reduced = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
         let animate = visible && active && !reduced;
         self.editor.prepare(&area, viewport);
+        self.editor.preview(&home.doc, Rc::make_mut(&mut area), cx);
         if active && self.editor.loose {
             self.project(Rc::make_mut(&mut area), animate, window, cx);
         }

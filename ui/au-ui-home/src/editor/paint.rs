@@ -8,12 +8,13 @@ use au_ui_kit::{
 };
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{
-    AccessibleAction, Context, CursorStyle, Div, InteractiveElement as _, ParentElement as _, Role,
+    AccessibleAction, Context, CursorStyle, Div, Hsla, InteractiveElement as _, ParentElement as _, Role,
     StatefulInteractiveElement as _, Styled as _, Window, div, point, px, size,
 };
 
 use super::{
     At, BoxPx, Editor,
+    art::drop_hint,
     drag::{Source, target},
     layout, name,
 };
@@ -238,10 +239,16 @@ impl Stage {
         if editor.loose {
             let hover = editor.pointer.and_then(|p| target(area, p, false));
             let mut cursor = hover.map_or(CursorStyle::Arrow, |(_, edges)| edges.cursor());
-            if editor.drag.as_ref().is_some_and(|d| d.moving()) {
+            if hover.is_none() && editor.over_character(area) {
+                cursor = CursorStyle::OpenHand;
+            }
+            if editor.drag.as_ref().is_some_and(|d| d.moving()) || editor.holds_character() {
                 cursor = CursorStyle::ClosedHand;
             }
-            layer = layer.cursor(cursor);
+            layer = layer
+                .cursor(cursor)
+                .children(editor.draw_character(&home.doc, area, &t, cx));
+            avoid.extend(editor.art.mirror);
             for p in &area.tiles {
                 let mut marks = at(p.bounds, view).debug_selector(|| format!("editor-{}", p.id));
                 let chosen = editor.selected.contains(&p.id);
@@ -302,6 +309,9 @@ impl Stage {
         layer = layer
             .child(editor.grip(grip, &t, cx))
             .children(editor.draw_chip(&avoid, cx));
+        if editor.awaits_files(cx) {
+            layer = layer.child(drop_hint(&t));
+        }
         if editor.loose {
             layer = layer.child(editor.draw_hand(area, &self.ui, animate, window, cx));
             let elapsed = self.ui.engine.mono_ms().saturating_sub(editor.removed_at);
@@ -329,8 +339,8 @@ impl Stage {
     }
 }
 
-fn corners(b: BoxPx, view: BoxPx, t: &Tokens, selected: bool) -> Div {
-    let ink = if selected { t.focus } else { t.ink };
+/// The four corners of a frame.
+pub(super) fn marks(b: BoxPx, ink: Hsla) -> Div {
     let mut marks = div().absolute().inset_0();
     for (x, y) in [(0., 0.), (1., 0.), (0., 1.), (1., 1.)] {
         let left = (b.size.width - px(10.)) * x;
@@ -355,6 +365,11 @@ fn corners(b: BoxPx, view: BoxPx, t: &Tokens, selected: bool) -> Div {
                     .bg(ink),
             );
     }
+    marks
+}
+
+fn corners(b: BoxPx, view: BoxPx, t: &Tokens, selected: bool) -> Div {
+    let mut marks = marks(b, if selected { t.focus } else { t.ink });
     let fold = div()
         .absolute()
         .right_0()

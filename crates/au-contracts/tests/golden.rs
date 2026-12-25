@@ -56,7 +56,7 @@ types! {
         Variant, ArtRef, SoundRef, ArtState, ArtProblem, ArtPreview, Skin, SkinBase, Emblem, Layer, LayerMotion,
         Ornament, TileLook, Paint, Stop, Corner, Stroke, Texture, SkinFonts, FontRef, IconStyle, AccentBar,
         Edge, BadgeStyle, GaugeStyle, SkinMotion, Entrance, Press, LayoutKind, EditOp, TileMove, EditError,
-        PresetSummary, PackReview;
+        PresetSummary, LobbyPreview, PackReview;
     json: Problem;
     library: KeyedName, KeyedAlbum, KeyedTrack, UpsertStats, StateField, Outgoing;
     lyrics: LyricsDoc, SyncLevel, LyricsOrigin, LyricLine, LyricWord, Ruby, Voice, RawLyrics, LyricsFormat,
