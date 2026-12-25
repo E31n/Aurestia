@@ -460,6 +460,43 @@ fn offline_only_disables_the_rest(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_language_is_chosen_from_a_list(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_settings(settings(&[(SettingKey::LyricsTranslateTo, json!("tlh"))], Vec::new()));
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-page-lyrics");
+    assert!(
+        element(cx, "input-lyrics.translate_to").is_none(),
+        "nobody types a language tag"
+    );
+    // The list has a field to search it. What is set now stays, though it has no name here.
+    click(cx, "choices-lyrics.translate_to");
+    cx.simulate_input("portuguese (b");
+    frame(cx);
+    cx.simulate_keystrokes("down enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: SettingKey::LyricsTranslateTo,
+            value: json!("pt-BR"),
+        }))
+    );
+
+    click(cx, "settings-page-appearance");
+    click(cx, "choices-app.language");
+    cx.simulate_keystrokes("down enter");
+    frame(cx);
+    assert!(matches!(
+        engine.intents().last(),
+        Some(Intent::Settings(SettingsIntent::Set { key: SettingKey::AppLanguage, value })) if value == "en"
+    ));
+
+    click(cx, "settings-page-downloads");
+    assert!(element(cx, "input-downloads.folder").is_none() && element(cx, "choose-folder").is_some());
+}
+
+#[gpui_kit::test]
 fn logins(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let cx = open(cx, engine.clone());

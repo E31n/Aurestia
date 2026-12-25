@@ -3,7 +3,7 @@
 use au_contracts::engine::{LyricsIntent, LyricsSlice};
 use au_contracts::lyrics::{LyricLayers, LyricsChoice, LyricsDoc, SyncLevel};
 use au_ui_kit::controls::{DropdownMenu as _, IconSized as _, PopupMenu, PopupMenuItem, icon_button, menu_item};
-use au_ui_kit::{IconName, Tokens, t};
+use au_ui_kit::{IconName, Tokens, strings, t};
 use gpui_kit::component::Side;
 use gpui_kit::{AnyElement, IntoElement, Styled as _, WeakEntity, px};
 
@@ -30,11 +30,10 @@ pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tok
                 && let Some(view) = weak.upgrade()
             {
                 let target = view.read(cx).ui.engine.slices().settings.borrow().lyrics_translate_to();
-                let language = target.split('-').next().unwrap_or(&target).to_ascii_lowercase();
                 let label = if translating {
                     t!("lyrics.translating")
                 } else {
-                    t!("lyrics.translate", language = language.as_str())
+                    t!("lyrics.translate", language = strings::language(&target).as_ref())
                 };
                 let request = weak.clone();
                 menu = menu.item(
