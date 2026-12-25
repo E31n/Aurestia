@@ -37,28 +37,31 @@ impl LikeSync {
     /// Start once per database. A restart also picks up durable offline changes.
     pub fn start(&self) -> TaskHandle {
         let sync = self.clone();
-        self.rt.spawn("like-sync", Box::pin(async move {
-            loop {
-                match sync.drain(true).await {
-                    Ok(report) => {
-                        for (source, error) in report.failed {
-                            tracing::warn!(source = source.0, code = ?error.code, "could not send song state");
+        self.rt.spawn(
+            "like-sync",
+            Box::pin(async move {
+                loop {
+                    match sync.drain(true).await {
+                        Ok(report) => {
+                            for (source, error) in report.failed {
+                                tracing::warn!(source = source.0, code = ?error.code, "could not send song state");
+                            }
+                        }
+                        Err(error) => tracing::warn!(code = ?error.code, "could not drain song state"),
+                    }
+                    let waiting = sync.outbox.due(STATE_LANE, UnixMs::MAX, 1).await;
+                    if matches!(waiting, Ok(rows) if rows.is_empty()) {
+                        sync.wakeup.notified().await;
+                    } else {
+                        tokio::select! {
+                            biased;
+                            _ = sync.wakeup.notified() => {}
+                            _ = sync.rt.sleep_ms(PERIOD_MS) => {}
                         }
                     }
-                    Err(error) => tracing::warn!(code = ?error.code, "could not drain song state"),
                 }
-                let waiting = sync.outbox.due(STATE_LANE, UnixMs::MAX, 1).await;
-                if matches!(waiting, Ok(rows) if rows.is_empty()) {
-                    sync.wakeup.notified().await;
-                } else {
-                    tokio::select! {
-                        biased;
-                        _ = sync.wakeup.notified() => {}
-                        _ = sync.rt.sleep_ms(PERIOD_MS) => {}
-                    }
-                }
-            }
-        }))
+            }),
+        )
     }
 
     /// Called after the change and its entries have committed, or on reconnect.
@@ -89,7 +92,9 @@ impl LikeSync {
                 refill = due.len() == limit as usize;
                 let mut busy = None;
                 for entry in due {
-                    let key = entry.dedupe_key.as_ref()
+                    let key = entry
+                        .dedupe_key
+                        .as_ref()
                         .ok_or_else(|| CoreError::new(ErrorCode::Corrupt, "song state has no outbox key"))?;
                     if let Some(rx) = flights.get(key) {
                         busy = Some(rx.clone());
@@ -166,11 +171,17 @@ impl LikeSync {
                 }
             }
         }
-        Ok(Some(Failure { source: out.source, error, dropped }))
+        Ok(Some(Failure {
+            source: out.source,
+            error,
+            dropped,
+        }))
     }
 
     async fn write(&self, out: &Outgoing) -> Result<(), CoreError> {
-        let provider = self.providers.get(out.source)
+        let provider = self
+            .providers
+            .get(out.source)
             .ok_or_else(|| CoreError::new(ErrorCode::Offline, "song source is unavailable").from_source(out.source))?;
         match out.field {
             StateField::Liked { on } => provider.set_liked(&out.item, on).await,
@@ -192,7 +203,8 @@ async fn next(jobs: &mut [Job<'_>]) -> (usize, Result<Option<Failure>, CoreError
             }
         }
         Poll::Pending
-    }).await
+    })
+    .await
 }
 
 struct Failure {

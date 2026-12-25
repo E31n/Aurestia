@@ -61,7 +61,9 @@ impl LikeSync {
             StateField::Rating { .. } => Capabilities::RATINGS,
             _ => return false,
         };
-        self.providers.get(source).is_some_and(|p| p.capabilities().contains(flag))
+        self.providers
+            .get(source)
+            .is_some_and(|p| p.capabilities().contains(flag))
     }
 
     async fn compare(&self, source: SourceId, mut items: Vec<String>, began_at: UnixMs) -> Result<bool, CoreError> {
@@ -83,7 +85,10 @@ impl LikeSync {
             for retry in 0..=3 {
                 if retry > 0 {
                     let fresh = self.state.to_compare(source, vec![row.item.clone()]).await?;
-                    let Some(current) = fresh.into_iter().find(|r| r.kind == row.kind && r.version == row.version) else {
+                    let Some(current) = fresh
+                        .into_iter()
+                        .find(|r| r.kind == row.kind && r.version == row.version)
+                    else {
                         save = false;
                         break;
                     };
@@ -118,7 +123,10 @@ impl LikeSync {
                 self.state.take(row.version, row.seen, Vec::new(), at).await?;
                 return Ok(false);
             }
-            None => matches!(row.app, StateField::Liked { on: false } | StateField::Rating { stars: None }),
+            None => matches!(
+                row.app,
+                StateField::Liked { on: false } | StateField::Rating { stars: None }
+            ),
             Some(base) => row.seen != base,
         };
         if take {

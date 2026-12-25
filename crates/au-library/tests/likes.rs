@@ -30,7 +30,9 @@ fn liked(on: bool) -> StateField {
 }
 
 fn rating(stars: u8) -> StateField {
-    StateField::Rating { stars: (stars > 0).then_some(stars) }
+    StateField::Rating {
+        stars: (stars > 0).then_some(stars),
+    }
 }
 
 fn song(item: &str) -> RemoteTrack {
@@ -47,7 +49,9 @@ fn server(rt: &Arc<FakeRuntime>, id: SourceId, items: &[&str], delay: u64) -> Ar
     Arc::new(
         FakeProvider::with(items.iter().map(|item| song(item)).collect())
             .id(id)
-            .capabilities(Capabilities::INDEXABLE | Capabilities::CHANGE_FEED | Capabilities::LIKES | Capabilities::RATINGS)
+            .capabilities(
+                Capabilities::INDEXABLE | Capabilities::CHANGE_FEED | Capabilities::LIKES | Capabilities::RATINGS,
+            )
             .latency(rt.clone(), delay),
     )
 }
@@ -61,7 +65,10 @@ struct Device {
 
 impl Device {
     fn new(rt: &Arc<FakeRuntime>, sources: &[Arc<FakeProvider>]) -> Self {
-        let cfg = DbConfig { location: DbLocation::Memory, readers: 1 };
+        let cfg = DbConfig {
+            location: DbLocation::Memory,
+            readers: 1,
+        };
         let db = rt.block_on(Db::open(cfg, rt.clone())).unwrap();
         let providers = FakeProviders::new(sources.iter().map(|p| p.clone() as Arc<dyn MediaProvider>).collect());
         let device = Self {
@@ -88,7 +95,9 @@ impl Device {
             username: None,
             options: Default::default(),
         };
-        self.rt.block_on(SourceRepo::new(self.db.clone()).add(config, START)).unwrap()
+        self.rt
+            .block_on(SourceRepo::new(self.db.clone()).add(config, START))
+            .unwrap()
     }
 
     fn write(&self, id: SourceId, rows: &[RemoteTrack]) {
@@ -117,9 +126,16 @@ impl Device {
 
     fn scan(&self, p: &FakeProvider) -> bool {
         self.rt.advance_ms(1);
-        let ingest = Ingest::new(self.db.clone(), self.rt.clone(), None, Some(Arc::new(self.sync.clone())));
-        self.rt.block_on(ingest.run(p, false, watch::channel(Default::default()).0, CancelToken::new()))
-            .unwrap().cursor_saved
+        let ingest = Ingest::new(
+            self.db.clone(),
+            self.rt.clone(),
+            None,
+            Some(Arc::new(self.sync.clone())),
+        );
+        self.rt
+            .block_on(ingest.run(p, false, watch::channel(Default::default()).0, CancelToken::new()))
+            .unwrap()
+            .cursor_saved
     }
 
     fn finish(&self, id: SourceId, began: UnixMs, rows: &[RemoteTrack]) -> bool {
@@ -129,8 +145,10 @@ impl Device {
     }
 
     fn pending(&self) -> usize {
-        self.rt.block_on(OutboxRepo::new(self.db.clone()).due(STATE_LANE, UnixMs::MAX, u32::MAX))
-            .unwrap().len()
+        self.rt
+            .block_on(OutboxRepo::new(self.db.clone()).due(STATE_LANE, UnixMs::MAX, u32::MAX))
+            .unwrap()
+            .len()
     }
 
     fn flush(&self) {
@@ -139,7 +157,14 @@ impl Device {
 
     fn send(&self) {
         let sync = self.sync.clone();
-        self.rt.spawn("send", Box::pin(async move { sync.flush().await.unwrap(); })).detach();
+        self.rt
+            .spawn(
+                "send",
+                Box::pin(async move {
+                    sync.flush().await.unwrap();
+                }),
+            )
+            .detach();
         self.rt.run_until_idle();
     }
 }
@@ -258,14 +283,19 @@ fn first_sync_unites() {
     a.put(remote);
     let d = Device::new(&rt, &[a.clone(), b.clone()]);
     let track = d.track(A, "x");
-    rt.block_on(StateRepo::new(d.db.clone()).set_state(vec![track], rating(5), vec![], START)).unwrap();
+    rt.block_on(StateRepo::new(d.db.clone()).set_state(vec![track], rating(5), vec![], START))
+        .unwrap();
     d.scan(&a);
     d.scan(&b);
     d.flush();
     assert!(d.state(track).liked);
     assert_eq!(d.state(track).rating, Some(5));
     for p in [a, b] {
-        assert!(p.tracks().iter().all(|row| row.liked == Some(true) && row.rating == Some(5)));
+        assert!(
+            p.tracks()
+                .iter()
+                .all(|row| row.liked == Some(true) && row.rating == Some(5))
+        );
         assert!(!p.calls().iter().any(|call| call.ends_with(" false")));
     }
 }
@@ -372,7 +402,8 @@ fn half_star_servers() {
         assert!(d.scan(&a));
         assert_eq!(d.pending(), 0);
         let changed = 10 - halves;
-        rt.block_on(a.set_rating("x", (changed > 0).then_some(changed / 2))).unwrap();
+        rt.block_on(a.set_rating("x", (changed > 0).then_some(changed / 2)))
+            .unwrap();
         assert!(d.scan(&a));
         d.flush();
         assert_eq!(d.state(x).rating.unwrap_or(0) * 2, changed);
