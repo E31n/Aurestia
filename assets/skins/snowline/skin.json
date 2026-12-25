@@ -1,0 +1,428 @@
+{
+ "id": "aurestia.snowline",
+ "name": "Snowline",
+ "author": "Aurestia",
+ "license": "GPL-3.0-only",
+ "base": "dark",
+ "looks": {
+  "hero": {
+   "fill": {
+    "angle": 100,
+    "stops": [
+     {
+      "at": 0,
+      "color": "#F6F9FFFA"
+     },
+     {
+      "at": 1,
+      "color": "#BFD0F4F5"
+     }
+    ]
+   },
+   "ink": "#141F5C",
+   "inkMuted": "#46538F",
+   "border": {
+    "color": "#FFFFFFB0",
+    "width": 0.09
+   },
+   "corner": "round",
+   "cornerSize": 0.45,
+   "shadow": 0.5,
+   "frosted": false
+  },
+  "tile": {
+   "fill": {
+    "angle": 160,
+    "stops": [
+     {
+      "at": 0,
+      "color": "#4256CDF2"
+     },
+     {
+      "at": 1,
+      "color": "#222E86F7"
+     }
+    ]
+   },
+   "ink": "#FFFFFF",
+   "inkMuted": "#D5DDFF",
+   "border": {
+    "color": "#FFFFFF3D",
+    "width": 0.09
+   },
+   "corner": "round",
+   "cornerSize": 0.45,
+   "shadow": 0.5,
+   "frosted": false,
+   "texture": {
+    "file": "contours.webp",
+    "opacity": 0.34
+   }
+  },
+  "banner": {
+   "fill": {
+    "angle": 200,
+    "stops": [
+     {
+      "at": 0,
+      "color": "#4C62DCF2"
+     },
+     {
+      "at": 1,
+      "color": "#2A3796F7"
+     }
+    ]
+   },
+   "ink": "#FFFFFF",
+   "inkMuted": "#D5DDFF",
+   "border": {
+    "color": "#FFFFFF3D",
+    "width": 0.09
+   },
+   "corner": "round",
+   "cornerSize": 0.45,
+   "shadow": 0.5,
+   "frosted": false,
+   "texture": {
+    "file": "contours.webp",
+    "opacity": 0.34
+   }
+  },
+  "accent": {
+   "fill": {
+    "angle": 165,
+    "stops": [
+     {
+      "at": 0,
+      "color": "#D9283FF5"
+     },
+     {
+      "at": 1,
+      "color": "#93122BFA"
+     }
+    ]
+   },
+   "ink": "#FFFFFF",
+   "inkMuted": "#FFD5DA",
+   "border": {
+    "color": "#FFFFFF3D",
+    "width": 0.09
+   },
+   "corner": "round",
+   "cornerSize": 0.45,
+   "shadow": 0.5,
+   "frosted": false,
+   "texture": {
+    "file": "contours.webp",
+    "opacity": 0.34
+   }
+  },
+  "chip": {
+   "fill": "#101A4AD9",
+   "ink": "#FFFFFF",
+   "inkMuted": "#D5DDFF",
+   "border": {
+    "color": "#FFFFFF3D",
+    "width": 0.09
+   },
+   "corner": "round",
+   "cornerSize": 0.45,
+   "shadow": 0.25,
+   "frosted": false
+  },
+  "bubble": {
+   "fill": "#101A4AE6",
+   "ink": "#FFFFFF",
+   "inkMuted": "#D5DDFF",
+   "border": {
+    "color": "#FFFFFF3D",
+    "width": 0.09
+   },
+   "corner": "round",
+   "cornerSize": 0.9,
+   "shadow": 0.5,
+   "frosted": false
+  },
+  "quiet": {
+   "fill": "#18246AE0",
+   "ink": "#FFFFFF",
+   "inkMuted": "#D5DDFF",
+   "border": {
+    "color": "#FFFFFF3D",
+    "width": 0.09
+   },
+   "corner": "round",
+   "cornerSize": 0.45,
+   "shadow": 0.3,
+   "frosted": false,
+   "texture": {
+    "file": "contours.webp",
+    "opacity": 0.2
+   }
+  },
+  "gauge": {
+   "fill": "#00000000",
+   "ink": "#FFFFFF",
+   "inkMuted": "#D5DDFF",
+   "corner": "square"
+  },
+  "bare": {
+   "fill": "#00000000",
+   "ink": "#FFFFFF",
+   "inkMuted": "#E7ECFF",
+   "corner": "square"
+  }
+ },
+ "fonts": {
+  "display": {
+   "file": "display.ttf",
+   "family": "Instrument Serif",
+   "weight": 400
+  },
+  "body": {
+   "family": "Inter",
+   "weight": 500
+  },
+  "numeral": {
+   "file": "display.ttf",
+   "family": "Instrument Serif",
+   "weight": 400
+  },
+  "caps": false,
+  "tracking": 0
+ },
+ "icon": {
+  "stroke": 2,
+  "watermark": 0
+ },
+ "bar": {
+  "edge": "none",
+  "thickness": 0.5,
+  "overhang": 0
+ },
+ "badge": {
+  "fill": "accent",
+  "ink": "#FFFFFF",
+  "corner": "round"
+ },
+ "gauge": {
+  "fill": "accent",
+  "track": "#FFFFFF3D",
+  "width": 0.8,
+  "round": true
+ },
+ "motion": {
+  "entrance": "slide",
+  "press": "sink",
+  "beat": 0.4
+ },
+ "emblems": {
+  "now-playing": {
+   "layers": []
+  },
+  "queues": {
+   "layers": []
+  },
+  "library": {
+   "layers": []
+  },
+  "mixes": {
+   "layers": []
+  },
+  "radio": {
+   "layers": []
+  },
+  "playlists": {
+   "layers": []
+  },
+  "sources": {
+   "layers": []
+  },
+  "downloads": {
+   "layers": []
+  },
+  "greeting": {
+   "layers": []
+  },
+  "news": {
+   "layers": []
+  },
+  "ring": {
+   "layers": []
+  },
+  "stats": {
+   "layers": []
+  },
+  "bookmarks": {
+   "layers": []
+  },
+  "clock": {
+   "layers": []
+  },
+  "visualizer": {
+   "layers": []
+  },
+  "picture": {
+   "layers": []
+  },
+  "shortcut": {
+   "layers": []
+  },
+  "hud-actions": {
+   "layers": []
+  },
+  "hud-status": {
+   "layers": []
+  },
+  "ambient": {
+   "layers": []
+  }
+ },
+ "ornaments": {
+  "hero": [
+   {
+    "layers": [
+     {
+      "path": "M50 50L97.0 50.0M76.0 58.0L68.0 50.0L76.0 42.0M90.0 61.0L79.0 50.0L90.0 39.0M96.0 56.0L90.0 50.0L96.0 44.0M50 50L73.5 90.7M56.1 76.5L59.0 65.6L69.9 68.5M60.5 90.1L64.5 75.1L79.5 79.1M67.8 92.8L70.0 84.6L78.2 86.8M50 50L26.5 90.7M30.1 68.5L41.0 65.6L43.9 76.5M20.5 79.1L35.5 75.1L39.5 90.1M21.8 86.8L30.0 84.6L32.2 92.8M50 50L3.0 50.0M24.0 42.0L32.0 50.0L24.0 58.0M10.0 39.0L21.0 50.0L10.0 61.0M4.0 44.0L10.0 50.0L4.0 56.0M50 50L26.5 9.3M43.9 23.5L41.0 34.4L30.1 31.5M39.5 9.9L35.5 24.9L20.5 20.9M32.2 7.2L30.0 15.4L21.8 13.2M50 50L73.5 9.3M69.9 31.5L59.0 34.4L56.1 23.5M79.5 20.9L64.5 24.9L60.5 9.9M78.2 13.2L70.0 15.4L67.8 7.2",
+      "color": "#8FA7E8",
+      "opacity": 0.32,
+      "motion": "spin",
+      "by": 60,
+      "beats": 128,
+      "line": 1.5
+     }
+    ],
+    "at": {
+     "x": "right",
+     "y": "bottom"
+    },
+    "offset": [
+     9,
+     10
+    ],
+    "size": [
+     30,
+     30
+    ]
+   }
+  ],
+  "tile": [
+   {
+    "layers": [
+     {
+      "path": "M50 50L97.0 50.0M76.0 58.0L68.0 50.0L76.0 42.0M90.0 61.0L79.0 50.0L90.0 39.0M96.0 56.0L90.0 50.0L96.0 44.0M50 50L73.5 90.7M56.1 76.5L59.0 65.6L69.9 68.5M60.5 90.1L64.5 75.1L79.5 79.1M67.8 92.8L70.0 84.6L78.2 86.8M50 50L26.5 90.7M30.1 68.5L41.0 65.6L43.9 76.5M20.5 79.1L35.5 75.1L39.5 90.1M21.8 86.8L30.0 84.6L32.2 92.8M50 50L3.0 50.0M24.0 42.0L32.0 50.0L24.0 58.0M10.0 39.0L21.0 50.0L10.0 61.0M4.0 44.0L10.0 50.0L4.0 56.0M50 50L26.5 9.3M43.9 23.5L41.0 34.4L30.1 31.5M39.5 9.9L35.5 24.9L20.5 20.9M32.2 7.2L30.0 15.4L21.8 13.2M50 50L73.5 9.3M69.9 31.5L59.0 34.4L56.1 23.5M79.5 20.9L64.5 24.9L60.5 9.9M78.2 13.2L70.0 15.4L67.8 7.2",
+      "color": "#FFFFFF",
+      "opacity": 0.2,
+      "motion": "spin",
+      "by": -60,
+      "beats": 128,
+      "line": 1.8
+     }
+    ],
+    "at": {
+     "x": "right",
+     "y": "bottom"
+    },
+    "offset": [
+     6,
+     6
+    ],
+    "size": [
+     19,
+     19
+    ]
+   },
+   {
+    "layers": [
+     {
+      "path": "M12 14L88 86M88 14L12 86",
+      "color": "#E0304A",
+      "line": 17
+     }
+    ],
+    "at": {
+     "x": "left",
+     "y": "stretch"
+    },
+    "offset": [
+     -0.38,
+     0
+    ],
+    "size": [
+     0.76,
+     1.0
+    ],
+    "outside": true
+   }
+  ],
+  "banner": [
+   {
+    "layers": [
+     {
+      "path": "M0 100L27 47 37 60 60 12 76 44 84 33 100 62V100ZM60 12L52 40 60 34 66 45 76 44Z",
+      "color": "#FFFFFF",
+      "opacity": 0.13
+     }
+    ],
+    "at": {
+     "x": "right",
+     "y": "bottom"
+    },
+    "offset": [
+     0,
+     0
+    ],
+    "size": [
+     22,
+     22
+    ]
+   },
+   {
+    "layers": [
+     {
+      "path": "M12 14L88 86M88 14L12 86",
+      "color": "#E0304A",
+      "line": 17
+     }
+    ],
+    "at": {
+     "x": "left",
+     "y": "stretch"
+    },
+    "offset": [
+     -0.38,
+     0
+    ],
+    "size": [
+     0.76,
+     1.0
+    ],
+    "outside": true
+   }
+  ],
+  "accent": [
+   {
+    "layers": [
+     {
+      "path": "M12 14L88 86M88 14L12 86",
+      "color": "#FFFFFF",
+      "line": 17
+     }
+    ],
+    "at": {
+     "x": "left",
+     "y": "stretch"
+    },
+    "offset": [
+     -0.38,
+     0
+    ],
+    "size": [
+     0.76,
+     1.0
+    ],
+    "outside": true
+   }
+  ]
+ }
+}
