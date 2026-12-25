@@ -710,7 +710,7 @@ async fn local_tags_and_sidecar_are_told_apart() {
     std::fs::write(&audio_path, b"").unwrap();
     std::fs::write(
         folder.path().join("song.lrc"),
-        "[00:01.00]<00:01.00>sidecar <00:01.50>made <00:02.00>line",
+        "[00:01.00]<00:01.00>sidecar <00:01.50>made up <00:02.00>line",
     )
     .unwrap();
     let sidecars = au_meta::sidecar::find_sidecars(&audio_path);
