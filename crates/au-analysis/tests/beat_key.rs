@@ -48,6 +48,25 @@ fn click_tracks() {
     }
 }
 
+#[test]
+fn drifting_accents() {
+    let mut pcm = vec![0.0; RATE as usize * 10];
+    let mut expected = Vec::new();
+    let mut time = 0.12_f32;
+    for i in 0..20 {
+        pcm[(time * RATE as f32).round() as usize] = if i % 4 == 2 { 1.0 } else { 0.5 };
+        expected.push((time * 1000.0).round() as u32);
+        time += 60.0 / (121.0 + i as f32 / 3.0);
+    }
+    let grid = beats(&pcm, RATE);
+    assert_eq!(grid.downbeat, 2, "{grid:?}");
+    assert!((grid.bpm - 124.0).abs() < 1.0, "{grid:?}");
+    assert_eq!(grid.beats_ms.len(), expected.len());
+    for (&actual, target) in grid.beats_ms.iter().zip(expected) {
+        assert!(actual.abs_diff(target) <= 15, "{actual} vs {target}");
+    }
+}
+
 fn triad(root: f32, minor: bool, t: f32) -> f32 {
     let third = if minor { 3.0 } else { 4.0 };
     [0.0, third, 7.0]
@@ -117,8 +136,10 @@ fn real_music_like() {
 #[test]
 fn no_beat_low_confidence() {
     let mut seed = 87;
-    let ambient: Vec<_> = (0..RATE * 8).map(|_| noise(&mut seed) * 0.03).collect();
+    let seconds = if cfg!(debug_assertions) { 8 } else { 600 };
+    let ambient: Vec<_> = (0..RATE * seconds).map(|_| noise(&mut seed) * 0.03).collect();
     assert!(beats(&ambient, RATE).confidence < 0.2);
+    assert!((0.0..=1.0).contains(&key(&ambient, RATE).1));
 }
 
 #[test]
