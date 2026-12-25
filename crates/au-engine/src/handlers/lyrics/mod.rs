@@ -43,7 +43,10 @@ pub(super) struct Shared {
 }
 
 pub(super) enum Message {
-    Translate { play: u64, track: TrackId },
+    Translate {
+        play: u64,
+        track: TrackId,
+    },
     Found {
         seq: u64,
         play: u64,

@@ -74,7 +74,15 @@ struct Kit {
 impl Kit {
     async fn new(hang: bool, always: bool) -> Self {
         let rt = FakeRuntime::new();
-        let db = rt.block_on(Db::open(DbConfig { location: DbLocation::Memory, readers: 1 }, rt.clone())).unwrap();
+        let db = rt
+            .block_on(Db::open(
+                DbConfig {
+                    location: DbLocation::Memory,
+                    readers: 1,
+                },
+                rt.clone(),
+            ))
+            .unwrap();
         let config = SourceConfig {
             id: SourceId(0),
             kind: SourceKind::Local,
@@ -86,10 +94,16 @@ impl Kit {
             options: json!({}),
         };
         let source = rt.block_on(SourceRepo::new(db.clone()).add(config, START)).unwrap();
-        let tracks = library(17, 2).iter().map(|song| au_library::matching::key_track(source, song, None)).collect();
+        let tracks = library(17, 2)
+            .iter()
+            .map(|song| au_library::matching::key_track(source, song, None))
+            .collect();
         let repo = LibraryRepo::new(db.clone());
         rt.block_on(repo.upsert(source, tracks)).unwrap();
-        let songs = rt.block_on(repo.tracks(TrackFilter::All, TrackSort::default(), 0, 2)).unwrap().items;
+        let songs = rt
+            .block_on(repo.tracks(TrackFilter::All, TrackSort::default(), 0, 2))
+            .unwrap()
+            .items;
         assert_eq!(songs.len(), 2);
         let media = MediaRepo::new(db.clone());
         for (song, text) in songs.iter().zip(["紙の観測所", "錫の雲"]) {
@@ -103,9 +117,11 @@ impl Kit {
                 chosen: true,
                 offset_ms: 35,
                 fetched_at: START,
-            })).unwrap();
+            }))
+            .unwrap();
         }
-        rt.block_on(SettingsRepo::new(db.clone()).set(SettingKey::LyricsTranslateAlways, json!(always))).unwrap();
+        rt.block_on(SettingsRepo::new(db.clone()).set(SettingKey::LyricsTranslateAlways, json!(always)))
+            .unwrap();
         let response = json!({"responseData":{"translatedText":"A paper observatory"},"responseStatus":200});
         let route = Route::new("/answer", response.to_string().into_bytes()).kind("application/json");
         let http = Arc::new(TransportFixture {
@@ -115,7 +131,13 @@ impl Kit {
             hang,
             cancelled: AtomicBool::new(false),
         });
-        let net = Net::new(NetConfig { transport: Some(http.clone()), ..Default::default() }, rt.clone());
+        let net = Net::new(
+            NetConfig {
+                transport: Some(http.clone()),
+                ..Default::default()
+            },
+            rt.clone(),
+        );
         let engine = EngineBuilder {
             rt: rt.clone(),
             platform: FakePlatform::new(),
@@ -125,9 +147,15 @@ impl Kit {
             audio: FakeAudio::new(rt.clone()),
             factories: ProviderFactories::new(),
             hooks: Hooks::default(),
-        }.build();
+        }
+        .build();
         rt.block_on(engine.ready());
-        Self { engine, rt, http, songs }
+        Self {
+            engine,
+            rt,
+            http,
+            songs,
+        }
     }
 
     fn lyrics(&self) -> LyricsSlice {
@@ -152,7 +180,8 @@ impl Kit {
             slice.status = PlayStatus::Playing;
             slice.track = Some(song.clone());
         });
-        self.until(|s| s.track == Some(song.id) && s.state == LyricsState::Ready).await;
+        self.until(|s| s.track == Some(song.id) && s.state == LyricsState::Ready)
+            .await;
     }
 
     fn press(&self) {
@@ -166,7 +195,8 @@ impl Kit {
 }
 
 fn translated(slice: &LyricsSlice) -> bool {
-    !slice.translating && slice.layers.translation
+    !slice.translating
+        && slice.layers.translation
         && slice.doc.as_ref().and_then(|doc| doc.lines[0].translation.as_deref()) == Some("A paper observatory")
 }
 
@@ -180,7 +210,8 @@ async fn button_translates_once() {
     assert_eq!(kit.lyrics().offset_ms, 35);
     kit.play(1).await;
     kit.play(0).await;
-    kit.until(|slice| slice.doc.as_ref().is_some_and(|doc| doc.lines[0].translation.is_some())).await;
+    kit.until(|slice| slice.doc.as_ref().is_some_and(|doc| doc.lines[0].translation.is_some()))
+        .await;
     kit.press();
     kit.until(translated).await;
     assert_eq!(kit.calls(), 1);
@@ -224,10 +255,14 @@ async fn translation_login_uses_the_keychain() {
     let secrets = kit.engine.cx(Part::Lyrics).platform.secrets();
     let service = LoginService::Translate;
     let secret = Some(Secret::new("fixture-key"));
-    kit.engine.dispatch(Intent::Settings(SettingsIntent::Login { service, secret: secret.clone() }));
+    kit.engine.dispatch(Intent::Settings(SettingsIntent::Login {
+        service,
+        secret: secret.clone(),
+    }));
     kit.rt.run_until_idle();
     assert_eq!(secrets.get("login:translate").await.unwrap(), secret);
-    kit.engine.dispatch(Intent::Settings(SettingsIntent::Logout { service }));
+    kit.engine
+        .dispatch(Intent::Settings(SettingsIntent::Logout { service }));
     kit.rt.run_until_idle();
     assert!(secrets.get("login:translate").await.unwrap().is_none());
 }

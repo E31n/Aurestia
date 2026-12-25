@@ -76,9 +76,12 @@ pub async fn fill(
     let slot = cache_slot(doc, to);
     let target = primary(to);
     let languages = detect(doc);
-    let sources: Vec<_> = doc.lines.iter().zip(languages).map(|(line, detected)| {
-        source(detected, doc.lang.as_deref(), &line.text)
-    }).collect();
+    let sources: Vec<_> = doc
+        .lines
+        .iter()
+        .zip(languages)
+        .map(|(line, detected)| source(detected, doc.lang.as_deref(), &line.text))
+        .collect();
 
     // A second lrclib result must already be here. Searching again would disclose song metadata.
     let mut changed = false;
@@ -87,7 +90,9 @@ pub async fn fill(
             changed |= align(doc, &row);
         }
     }
-    let known: BTreeMap<_, _> = doc.lines.iter()
+    let known: BTreeMap<_, _> = doc
+        .lines
+        .iter()
         .filter(|line| !missing(&line.translation))
         .map(|line| (line.text.trim().to_owned(), line.translation.clone()))
         .collect();
@@ -151,7 +156,11 @@ fn cache_slot(doc: &LyricsDoc, to: &str) -> String {
     // Stable FNV-1a over length-delimited UTF-8. Offsets, ruby and timing edits do not invalidate it.
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     for line in &doc.lines {
-        for byte in (line.text.len() as u64).to_le_bytes().into_iter().chain(line.text.bytes()) {
+        for byte in (line.text.len() as u64)
+            .to_le_bytes()
+            .into_iter()
+            .chain(line.text.bytes())
+        {
             hash ^= u64::from(byte);
             hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
         }
@@ -164,7 +173,12 @@ fn missing(text: &Option<String>) -> bool {
 }
 
 fn primary(tag: &str) -> String {
-    let code = tag.trim().split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
+    let code = tag
+        .trim()
+        .split(['-', '_'])
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     match code.as_str() {
         "jpn" => "ja".into(),
         "zho" | "chi" | "cmn" => "zh".into(),
@@ -181,7 +195,8 @@ fn source(detected: Lang, tag: Option<&str>, text: &str) -> Option<String> {
         Lang::Ko => Some("ko".into()),
         Lang::Other => {
             let tagged = tag.map(primary).filter(|code| {
-                (2..=3).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphabetic())
+                (2..=3).contains(&code.len())
+                    && code.bytes().all(|b| b.is_ascii_alphabetic())
                     && !matches!(code.as_str(), "ja" | "zh" | "ko" | "und")
             });
             // Untagged Latin refrains in East Asian lyrics are usually English.
@@ -216,7 +231,11 @@ fn matches_target(row: &StoredLyrics, target: &str) -> bool {
 fn align(doc: &mut LyricsDoc, row: &StoredLyrics) -> bool {
     let mut changed = false;
     let equal_count = doc.lines.len() == row.lines.len();
-    let timed: BTreeMap<_, _> = row.lines.iter().filter_map(|line| Some((line.start_ms?, line))).collect();
+    let timed: BTreeMap<_, _> = row
+        .lines
+        .iter()
+        .filter_map(|line| Some((line.start_ms?, line)))
+        .collect();
     for (i, line) in doc.lines.iter_mut().enumerate() {
         if !missing(&line.translation) || matches!(line.text.trim(), "" | "♪") {
             continue;

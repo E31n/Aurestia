@@ -37,14 +37,28 @@ pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tok
                     t!("lyrics.translate", language = language.as_str())
                 };
                 let request = weak.clone();
-                menu = menu.item(PopupMenuItem::new(label).disabled(translating).on_click(move |_, _, cx| {
-                    let _ = request.update(cx, |view, cx| {
-                        // The menu might still be open after the player moved to another song.
-                        if view.ui.engine.slices().playback.borrow().track.as_ref().map(|song| song.id) == track {
-                            view.dispatch_lyrics(LyricsIntent::Translate, cx);
-                        }
-                    });
-                }));
+                menu = menu.item(
+                    PopupMenuItem::new(label)
+                        .disabled(translating)
+                        .on_click(move |_, _, cx| {
+                            let _ = request.update(cx, |view, cx| {
+                                // The menu might still be open after the player moved to another song.
+                                if view
+                                    .ui
+                                    .engine
+                                    .slices()
+                                    .playback
+                                    .borrow()
+                                    .track
+                                    .as_ref()
+                                    .map(|song| song.id)
+                                    == track
+                                {
+                                    view.dispatch_lyrics(LyricsIntent::Translate, cx);
+                                }
+                            });
+                        }),
+                );
             }
             build_menu(menu, weak.clone(), doc.as_deref(), &choices, layers, offset_ms)
         })

@@ -334,7 +334,10 @@ impl MediaRepo {
         let db = self.db.clone();
         Box::pin(async move {
             db.write::<()>("media.clear_lyrics", move |tx| {
-                tx.execute("DELETE FROM lyrics WHERE track_id = ?1 AND origin <> 'translation'", [track.0])?;
+                tx.execute(
+                    "DELETE FROM lyrics WHERE track_id = ?1 AND origin <> 'translation'",
+                    [track.0],
+                )?;
                 refresh_fts(tx, track.0)?;
                 Ok(())
             })

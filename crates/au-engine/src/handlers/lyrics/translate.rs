@@ -47,7 +47,11 @@ pub(super) struct Outcome {
 
 impl Translation {
     pub(super) fn new(settings: &SettingsSlice) -> Self {
-        Self { options: settings.into(), original: None, pending: None }
+        Self {
+            options: settings.into(),
+            original: None,
+            pending: None,
+        }
     }
 
     pub(super) fn reset(&mut self) {
@@ -77,7 +81,9 @@ impl Translation {
 
     pub(super) fn start(&mut self, cx: &EngineCx, shared: &Arc<Shared>, button: bool) {
         let slice = cx.slices.lyrics.get();
-        let (Some(track), Some(doc)) = (slice.track, slice.doc.clone()) else { return };
+        let (Some(track), Some(doc)) = (slice.track, slice.doc.clone()) else {
+            return;
+        };
         if self.pending.is_some() && (!button || slice.translating) {
             return;
         }
@@ -94,8 +100,16 @@ impl Translation {
         self.pending = Some(Box::pin(async move {
             let mut doc = (*doc).clone();
             if !requested {
-                let error = restore(&shared.media, track, &mut doc, &target, own.rt.unix_ms()).await.err();
-                return Outcome { track, doc, error, requested, button };
+                let error = restore(&shared.media, track, &mut doc, &target, own.rt.unix_ms())
+                    .await
+                    .err();
+                return Outcome {
+                    track,
+                    doc,
+                    error,
+                    requested,
+                    button,
+                };
             }
             let translator = if online {
                 translator(&own, &service).await.map(Some)
@@ -107,13 +121,28 @@ impl Translation {
                 error = Some(problem);
                 None
             });
-            if let Err(problem) = fill(&shared.media, track, &mut doc, &target, translator.as_deref(), own.rt.unix_ms()).await {
+            if let Err(problem) = fill(
+                &shared.media,
+                track,
+                &mut doc,
+                &target,
+                translator.as_deref(),
+                own.rt.unix_ms(),
+            )
+            .await
+            {
                 error = Some(problem);
             }
             if button && !online && !has_translation(&doc) {
                 error = Some(CoreError::new(ErrorCode::Offline, "online lyrics are disabled"));
             }
-            Outcome { track, doc, error, requested, button }
+            Outcome {
+                track,
+                doc,
+                error,
+                requested,
+                button,
+            }
         }));
     }
 
@@ -156,7 +185,9 @@ impl Translation {
 }
 
 fn has_translation(doc: &LyricsDoc) -> bool {
-    doc.lines.iter().any(|line| line.translation.as_ref().is_some_and(|text| !text.trim().is_empty()))
+    doc.lines
+        .iter()
+        .any(|line| line.translation.as_ref().is_some_and(|text| !text.trim().is_empty()))
 }
 
 async fn translator(cx: &EngineCx, service: &TranslateService) -> Result<Box<dyn Translator>, CoreError> {

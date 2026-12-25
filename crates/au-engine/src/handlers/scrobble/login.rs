@@ -30,10 +30,17 @@ async fn login(cx: &EngineCx, service: LoginService, secret: Option<Secret>) -> 
         LoginService::ListenBrainz => listenbrainz(cx, secret).await,
         LoginService::LastFm => lastfm(cx, secret).await,
         LoginService::Translate => {
-            let secret = secret.filter(|value| !value.expose().trim().is_empty())
+            let secret = secret
+                .filter(|value| !value.expose().trim().is_empty())
                 .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "a LibreTranslate key is needed"))?;
             cx.platform.secrets().set(TRANSLATE_KEY, &secret).await?;
-            set_login(cx, service, LoginState::On { name: "LibreTranslate".into() });
+            set_login(
+                cx,
+                service,
+                LoginState::On {
+                    name: "LibreTranslate".into(),
+                },
+            );
             Ok(())
         }
         _ => unfilled(),
@@ -72,7 +79,13 @@ async fn logout(cx: &EngineCx, service: LoginService) -> Result<(), CoreError> {
 pub(super) async fn restore(cx: &EngineCx, state: &State) {
     let secrets = cx.platform.secrets();
     match secrets.get(TRANSLATE_KEY).await {
-        Ok(Some(_)) => set_login(cx, LoginService::Translate, LoginState::On { name: "LibreTranslate".into() }),
+        Ok(Some(_)) => set_login(
+            cx,
+            LoginService::Translate,
+            LoginState::On {
+                name: "LibreTranslate".into(),
+            },
+        ),
         Ok(None) => set_login(cx, LoginService::Translate, LoginState::Off),
         Err(error) => set_login(cx, LoginService::Translate, LoginState::Failed { error }),
     }

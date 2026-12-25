@@ -88,7 +88,10 @@ pub(super) async fn run(
 
 async fn stored_choices(shared: &Shared) -> SettingsSlice {
     match SettingsRepo::new(shared.db.clone()).all().await {
-        Ok(values) => SettingsSlice { values: Arc::new(values), ..SettingsSlice::default() },
+        Ok(values) => SettingsSlice {
+            values: Arc::new(values),
+            ..SettingsSlice::default()
+        },
         Err(error) => {
             tracing::debug!(code = ?error.code, "lyrics settings could not be read");
             SettingsSlice::default()
@@ -199,7 +202,13 @@ impl Follow {
                 }
                 return;
             }
-            Message::Found { seq, play, track, result, offset_ms } => (seq, play, track, result, offset_ms),
+            Message::Found {
+                seq,
+                play,
+                track,
+                result,
+                offset_ms,
+            } => (seq, play, track, result, offset_ms),
         };
         if !self.shared.is_latest(seq) {
             return;

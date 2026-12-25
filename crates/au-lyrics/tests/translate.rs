@@ -55,7 +55,15 @@ struct Kit {
 impl Kit {
     fn new() -> Self {
         let rt = FakeRuntime::new();
-        let db = rt.block_on(Db::open(DbConfig { location: DbLocation::Memory, readers: 1 }, rt.clone())).unwrap();
+        let db = rt
+            .block_on(Db::open(
+                DbConfig {
+                    location: DbLocation::Memory,
+                    readers: 1,
+                },
+                rt.clone(),
+            ))
+            .unwrap();
         let config = SourceConfig {
             id: SourceId(0),
             kind: SourceKind::Local,
@@ -72,13 +80,22 @@ impl Kit {
             remote: library(91, 1).remove(0),
             key: "paper-sails".into(),
             sort_title: "sails".into(),
-            artists: vec![KeyedName { name: "Invented".into(), key: "invented".into() }],
+            artists: vec![KeyedName {
+                name: "Invented".into(),
+                key: "invented".into(),
+            }],
             album: None,
             reading: String::new(),
         };
         rt.block_on(repo.upsert(source, vec![song])).unwrap();
         let track = rt.block_on(repo.find_by_match_key("paper-sails")).unwrap().unwrap().id;
-        Self { rt, media: MediaRepo::new(db.clone()), db, track, http: Arc::default() }
+        Self {
+            rt,
+            media: MediaRepo::new(db.clone()),
+            db,
+            track,
+            http: Arc::default(),
+        }
     }
 
     fn memory(&self) -> MyMemory {
@@ -93,7 +110,16 @@ impl Kit {
         let mut doc = parse_lrc(text);
         let service = self.memory();
         let translator = asked.then_some(&service as &dyn Translator);
-        self.rt.block_on(fill(&self.media, self.track, &mut doc, to, translator, self.rt.unix_ms())).unwrap();
+        self.rt
+            .block_on(fill(
+                &self.media,
+                self.track,
+                &mut doc,
+                to,
+                translator,
+                self.rt.unix_ms(),
+            ))
+            .unwrap();
         doc.lines.into_iter().map(|line| line.translation).collect()
     }
 }
@@ -103,7 +129,9 @@ fn free_sources_first() {
     let kit = Kit::new();
     let mut doc = parse_lrc("紙の舟");
     doc.lines[0].translation = Some("A paper boat".into());
-    kit.rt.block_on(fill(&kit.media, kit.track, &mut doc, "en", Some(&kit.memory()), START)).unwrap();
+    kit.rt
+        .block_on(fill(&kit.media, kit.track, &mut doc, "en", Some(&kit.memory()), START))
+        .unwrap();
     assert_eq!(doc.lines[0].translation.as_deref(), Some("A paper boat"));
 
     let row = StoredLyrics {
@@ -113,8 +141,14 @@ fn free_sources_first() {
         format: LyricsFormat::Lrc,
         body: "[00:01]A silver dock\n[00:02]The brass pier".into(),
         lines: vec![
-            WordLine { start_ms: Some(1000), text: "A silver dock".into() },
-            WordLine { start_ms: Some(2000), text: "The brass pier".into() },
+            WordLine {
+                start_ms: Some(1000),
+                text: "A silver dock".into(),
+            },
+            WordLine {
+                start_ms: Some(2000),
+                text: "The brass pier".into(),
+            },
         ],
         chosen: false,
         offset_ms: 0,
@@ -168,12 +202,18 @@ fn errors_keep_existing_translations() {
     let mut doc = parse_lrc("銀の門\n銀の門\n青い港");
     doc.lines[0].translation = Some("Silver gate".into());
     *kit.http.reply.lock().unwrap() = json!({"responseStatus":500});
-    let error = kit.rt.block_on(fill(&kit.media, kit.track, &mut doc, "en", Some(&kit.memory()), START)).unwrap_err();
+    let error = kit
+        .rt
+        .block_on(fill(&kit.media, kit.track, &mut doc, "en", Some(&kit.memory()), START))
+        .unwrap_err();
     assert_eq!(error.code, ErrorCode::Corrupt);
     assert_eq!(doc.lines[0].translation.as_deref(), Some("Silver gate"));
     assert_eq!(doc.lines[1].translation, doc.lines[0].translation);
     assert!(doc.lines[2].translation.is_none());
-    assert_eq!(kit.http.calls.lock().unwrap()[0].url.query_pairs().next().unwrap().1, "青い港");
+    assert_eq!(
+        kit.http.calls.lock().unwrap()[0].url.query_pairs().next().unwrap().1,
+        "青い港"
+    );
 }
 
 #[test]
@@ -185,9 +225,15 @@ fn cached_forever_per_language() {
     kit.rt.block_on(kit.media.clear_lyrics(kit.track)).unwrap();
     kit.answer("Sept quais de papier");
     assert_eq!(kit.run("七つの紙の港", "en", true), first);
-    assert_eq!(kit.run("七つの紙の港", "fr", true)[0].as_deref(), Some("Sept quais de papier"));
+    assert_eq!(
+        kit.run("七つの紙の港", "fr", true)[0].as_deref(),
+        Some("Sept quais de papier")
+    );
     kit.answer("Two paper docks");
-    assert_eq!(kit.run("二つの紙の港", "en", true)[0].as_deref(), Some("Two paper docks"));
+    assert_eq!(
+        kit.run("二つの紙の港", "en", true)[0].as_deref(),
+        Some("Two paper docks")
+    );
     assert_eq!(kit.run("七つの紙の港", "en", true), first);
     assert_eq!(kit.http.calls.lock().unwrap().len(), 3);
 }
@@ -198,7 +244,10 @@ fn daily_limit_is_explained() {
     *kit.http.reply.lock().unwrap() = json!({"responseStatus": "429", "quotaFinished": true});
     let lines = ["銀の波止場".to_owned()];
     for _ in 0..2 {
-        let error = kit.rt.block_on(kit.memory().translate(&lines, Some("ja"), "en")).unwrap_err();
+        let error = kit
+            .rt
+            .block_on(kit.memory().translate(&lines, Some("ja"), "en"))
+            .unwrap_err();
         assert!(matches!(error.code, ErrorCode::RateLimited { .. }));
         assert!(error.message.contains("tomorrow"));
     }
@@ -238,12 +287,23 @@ fn long_lines_split_only_at_utf8_boundaries() {
 fn libre_key_only_in_body() {
     let kit = Kit::new();
     *kit.http.reply.lock().unwrap() = json!({"translatedText":["A cobalt pier"]});
-    let libre = LibreTranslate::new(kit.http.clone(), "https://example.invalid/mine", Some(Secret::new("test-key"))).unwrap();
-    let result = kit.rt.block_on(libre.translate(&["青い桟橋".into()], Some("ja"), "en")).unwrap();
+    let libre = LibreTranslate::new(
+        kit.http.clone(),
+        "https://example.invalid/mine",
+        Some(Secret::new("test-key")),
+    )
+    .unwrap();
+    let result = kit
+        .rt
+        .block_on(libre.translate(&["青い桟橋".into()], Some("ja"), "en"))
+        .unwrap();
     assert_eq!(result, ["A cobalt pier"]);
     let calls = kit.http.calls.lock().unwrap();
     assert_eq!(calls[0].method, Method::Post);
     assert_eq!(calls[0].url.as_str(), "https://example.invalid/mine/translate");
     let body: Value = serde_json::from_slice(calls[0].body.as_bytes()).unwrap();
-    assert_eq!(body, json!({"q":["青い桟橋"],"source":"ja","target":"en","format":"text","api_key":"test-key"}));
+    assert_eq!(
+        body,
+        json!({"q":["青い桟橋"],"source":"ja","target":"en","format":"text","api_key":"test-key"})
+    );
 }

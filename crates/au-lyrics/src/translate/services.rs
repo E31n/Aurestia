@@ -41,13 +41,19 @@ pub struct MyMemory {
 
 impl MyMemory {
     pub fn new(http: Arc<dyn HttpClient>, db: Db, rt: Arc<dyn Runtime>) -> Self {
-        Self { http, media: MediaRepo::new(db), rt }
+        Self {
+            http,
+            media: MediaRepo::new(db),
+            rt,
+        }
     }
 
     async fn query(&self, text: &str, pair: &str) -> Result<String, CoreError> {
         let mut url = Url::parse("https://api.mymemory.translated.net/get")
             .map_err(|_| CoreError::new(ErrorCode::Internal, "invalid translation endpoint"))?;
-        url.query_pairs_mut().append_pair("q", text).append_pair("langpair", pair);
+        url.query_pairs_mut()
+            .append_pair("q", text)
+            .append_pair("langpair", pair);
         let response = match self.http.send(request(Method::Get, url)).await {
             Ok(response) => response,
             Err(error) if matches!(error.code, ErrorCode::RateLimited { .. }) => return Err(self.exhausted().await),
@@ -55,12 +61,19 @@ impl MyMemory {
         };
         let body: Value = response.json()?;
         let status = &body["responseStatus"];
-        let translated = body["responseData"]["translatedText"].as_str().unwrap_or_default().trim();
-        if body["quotaFinished"] == true || status == 429 || status == "429"
-            || [translated, body["responseDetails"].as_str().unwrap_or_default()].iter().any(|msg| {
-                let lower = msg.to_ascii_lowercase();
-                lower.contains("mymemory warning") || lower.contains("daily limit") || lower.contains("daily quota")
-            })
+        let translated = body["responseData"]["translatedText"]
+            .as_str()
+            .unwrap_or_default()
+            .trim();
+        if body["quotaFinished"] == true
+            || status == 429
+            || status == "429"
+            || [translated, body["responseDetails"].as_str().unwrap_or_default()]
+                .iter()
+                .any(|msg| {
+                    let lower = msg.to_ascii_lowercase();
+                    lower.contains("mymemory warning") || lower.contains("daily limit") || lower.contains("daily quota")
+                })
         {
             return Err(self.exhausted().await);
         }
@@ -106,7 +119,9 @@ impl MyMemory {
 
 fn daily_limit(wait: i64) -> CoreError {
     CoreError::new(
-        ErrorCode::RateLimited { retry_after_ms: Some(wait as u64) },
+        ErrorCode::RateLimited {
+            retry_after_ms: Some(wait as u64),
+        },
         "MyMemory has reached its daily translation limit. Try again tomorrow.",
     )
 }
@@ -167,15 +182,21 @@ impl LibreTranslate {
     pub fn new(http: Arc<dyn HttpClient>, address: &str, key: Option<Secret>) -> Result<Self, CoreError> {
         let invalid = || CoreError::new(ErrorCode::InvalidInput, "invalid LibreTranslate address");
         let mut url = Url::parse(address.trim()).map_err(|_| invalid())?;
-        if !matches!(url.scheme(), "https" | "http") || url.host().is_none()
-            || !url.username().is_empty() || url.password().is_some()
+        if !matches!(url.scheme(), "https" | "http")
+            || url.host().is_none()
+            || !url.username().is_empty()
+            || url.password().is_some()
         {
             return Err(invalid());
         }
         url.set_query(None);
         url.set_fragment(None);
         let path = url.path().trim_end_matches('/');
-        let path = if path.ends_with("/translate") { path.to_owned() } else { format!("{path}/translate") };
+        let path = if path.ends_with("/translate") {
+            path.to_owned()
+        } else {
+            format!("{path}/translate")
+        };
         url.set_path(&path);
         Ok(Self { http, url, key })
     }
@@ -195,7 +216,8 @@ impl Translator for LibreTranslate {
         Box::pin(async move {
             let mut out = Vec::with_capacity(lines.len());
             for chunk in lines.chunks(32) {
-                let mut body = json!({"q":chunk, "source":from.unwrap_or("auto"), "target":primary(to), "format":"text"});
+                let mut body =
+                    json!({"q":chunk, "source":from.unwrap_or("auto"), "target":primary(to), "format":"text"});
                 if let Some(key) = &self.key {
                     body["api_key"] = Value::String(key.expose().to_owned());
                 }
