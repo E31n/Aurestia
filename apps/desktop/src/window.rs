@@ -1,22 +1,20 @@
 //! The registered shell and the temporary folder chooser for the first release.
 
+use std::path::Path;
 use std::sync::Arc;
 
-use au_contracts::engine::{SourceState, SystemWarning};
+use au_contracts::engine::{Intent, SourceIntent, SourceState, SystemWarning};
+use au_contracts::ids::SourceId;
 use au_contracts::nav::{Route, RouteKind};
+use au_contracts::provider::{SourceConfig, SourceKind};
 use au_engine::compose::desktop::Desktop;
 use au_ui_kit::controls::{ButtonVariants as _, Disableable as _, button};
 use au_ui_kit::{Nav, Registry, Tokens, UiCx, follow, t};
 use au_ui_shell::window::Shell;
 use gpui_kit::{
-    AnyView, App, AppContext, ClickEvent, Context, Entity, FontWeight, Global, IntoElement, ParentElement,
+    AnyView, App, AppContext, ClickEvent, Context, Entity, FontWeight, IntoElement, ParentElement,
     PathPromptOptions, Render, SharedString, Styled, Window, div, px, text,
 };
-
-use crate::run_on;
-
-struct Local(Arc<Desktop>);
-impl Global for Local {}
 
 fn route(kind: RouteKind) -> Route {
     Route {
@@ -37,12 +35,11 @@ pub fn init(app: Arc<Desktop>, cx: &mut App) -> UiCx {
         engine: app.engine.clone(),
         nav: Nav::new(route(first), cx),
     };
-    cx.set_global(Local(app));
     ui.share(cx);
     ui
 }
 
-pub fn content(ui: UiCx, cx: &mut App) -> Entity<Frame> {
+pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -> Entity<Frame> {
     let mut registry = Registry::default();
     au_ui_kit::register(&mut registry);
     au_ui_shell::register(&mut registry);
@@ -63,6 +60,12 @@ pub fn content(ui: UiCx, cx: &mut App) -> Entity<Frame> {
             frame.empty = library.tracks == 0;
         });
         let empty = slices.library.borrow().tracks == 0;
+        cx.observe_window_activation(window, move |_: &mut Frame, window, _| {
+            if window.is_window_active() {
+                app.focused();
+            }
+        })
+        .detach();
         Frame { ui, shell, empty }
     })
 }
@@ -146,6 +149,23 @@ fn folders(_: Route, ui: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
     .into()
 }
 
+fn add_folder(path: &Path) -> Intent {
+    let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+    Intent::Source(SourceIntent::Add {
+        config: SourceConfig {
+            id: SourceId(0),
+            kind: SourceKind::Local,
+            name: name.into_owned(),
+            enabled: true,
+            priority: 0,
+            base_url: None,
+            username: None,
+            options: serde_json::json!({ "roots": [{ "id": "root", "path": path.to_string_lossy() }] }),
+        },
+        secret: None,
+    })
+}
+
 struct Folders {
     ui: UiCx,
     busy: bool,
@@ -163,23 +183,17 @@ impl Folders {
         let picker = cx.prompt_for_paths(PathPromptOptions {
             files: false,
             directories: true,
-            multiple: false,
+            multiple: true,
             prompt: Some(t!("desktop.choose")),
         });
-        let app = cx.global::<Local>().0.clone();
+        let engine = self.ui.engine.clone();
         cx.spawn(async move |view, cx| {
             let message = match picker.await {
                 Ok(Ok(Some(paths))) => {
-                    let Some(path) = paths.into_iter().next() else {
-                        let _ = view.update(cx, |page, cx| page.finish(None, cx));
-                        return;
-                    };
-                    let rt = app.runtime().clone();
-                    let result = run_on(rt.as_ref(), async move { app.add_folder(path).await }).await;
-                    match result {
-                        Ok(Ok(())) => Some(t!("desktop.complete")),
-                        _ => Some(t!("desktop.failed")),
+                    for path in paths {
+                        engine.dispatch(add_folder(&path));
                     }
+                    None
                 }
                 Ok(Ok(None)) => None,
                 _ => Some(t!("desktop.picker-failed")),

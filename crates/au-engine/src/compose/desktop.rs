@@ -1,4 +1,4 @@
-//! Desktop composition. APP-03 moves the temporary local source management to source intents.
+//! The engine for computers: folders of this computer, all kinds of servers, and its own files.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -7,26 +7,26 @@ use au_audio::backend::RustAudio;
 use au_audio::bytes::Files;
 use au_audio::output::{CpalSink, Sink};
 use au_contracts::engine::{
-    CoverData, EngineApi, Intent, PlayTarget, Query, QueryResult, QueueIntent, SourceState, SourceStatus, Start,
-    SystemWarning,
+    CoverData, EngineApi, Intent, PlayTarget, Query, QueryResult, QueueIntent, SourceIntent, Start, SystemWarning,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{CoverId, SourceId, TrackId};
-use au_contracts::provider::{MediaProvider, Providers, SourceConfig, SourceKind};
-use au_contracts::rt::{BoxFut, Runtime};
-use au_library::ingest::{CancelToken, Ingest, ScanProgress};
+use au_contracts::platform::Secret;
+use au_contracts::provider::{MediaProvider, SourceConfig, SourceKind};
+use au_contracts::rt::{BoxFut, Runtime, TaskHandle};
+use au_library::likes::LikeSync;
 use au_net::http::{Net, NetConfig};
 use au_platform::media_controls::{CoverPath, MediaControls, RawHandle};
 use au_platform::paths::{DesktopPlatform, DiskFiles, Paths};
 use au_provider_local::{LocalProvider, Root};
 use au_store::db::{Db, DbConfig, DbLocation};
-use au_store::library::LibraryRepo;
-use au_store::sources::{SourceRepo, StoredSource};
 use serde::Deserialize;
-use tokio::sync::{Mutex, watch};
+use tokio::sync::{Mutex, mpsc};
 
-use crate::spine::{EngineCx, Event, Part};
-use crate::{Engine, EngineBuilder};
+use super::providers::{self, Later, News};
+use crate::handlers::sources;
+use crate::spine::{EngineCx, Part};
+use crate::{Engine, EngineBuilder, Hooks, ProviderFactory};
 
 pub use au_net::http::install_crypto_provider;
 
@@ -34,8 +34,10 @@ pub struct Desktop {
     pub engine: Arc<dyn EngineApi>,
     core: Arc<Engine>,
     sources: EngineCx,
-    imports: Arc<Mutex<()>>,
-    cancel: CancelToken,
+    /// Files that are opened together become one source, not one each.
+    opening: Mutex<()>,
+    /// Sends likes to the servers as long as the app runs.
+    _likes: Option<TaskHandle>,
 }
 
 /// Call on the runtime, before opening the first window.
@@ -58,48 +60,34 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
             tracing::warn!(code = ?error.code, "cannot open the library");
         })
         .ok();
+    let net = Net::new(NetConfig::new(), rt.clone());
+    let (news, heard) = mpsc::unbounded_channel();
+    let mut factories = providers::servers(&net, &rt, &news);
+    factories.insert(SourceKind::Local, Arc::new(Folders { rt: rt.clone(), news }));
+    let open = Arc::new(Later::default());
+    let likes = db
+        .clone()
+        .map(|db| LikeSync::new(db, open.clone(), rt.clone()));
     let core = Arc::new(
         EngineBuilder {
             platform,
             files,
             db,
-            net: Some(Net::new(NetConfig::new(), rt.clone())),
+            net: Some(net),
             audio: RustAudio::new(rt.clone(), sink, Arc::new(Files)),
             rt,
-            factories: Default::default(),
-            hooks: Default::default(),
+            factories,
+            hooks: Hooks {
+                likes: likes.clone().map(|likes| Arc::new(likes) as _),
+                reading: None,
+            },
         }
         .build(),
     );
     let sources = core.cx(Part::Sources);
-    let imports = Arc::new(Mutex::new(()));
-    // Reading the source records overlaps session restoration. Never walk a music folder at startup.
-    if let Ok(db) = sources.db() {
-        let hold = sources.hold();
-        // If ready times out, a new import still must not race the old source list.
-        let restoring = imports.clone().lock_owned().await;
-        let list = SourceRepo::new(db.clone()).list();
-        let cx = sources.clone();
-        sources
-            .spawn(async move {
-                let _hold = hold;
-                let _restoring = restoring;
-                match list.await {
-                    Ok(stored) => {
-                        for entry in stored {
-                            if entry.config.enabled
-                                && entry.config.kind == SourceKind::Local
-                                && let Err(error) = mount(&cx, entry)
-                            {
-                                cx.report(&error);
-                            }
-                        }
-                    }
-                    Err(error) => cx.report(&error),
-                }
-            })
-            .detach();
-    } else {
+    open.fill(sources.providers.clone());
+    providers::follow(&sources, heard);
+    if sources.db().is_err() {
         sources.warn(SystemWarning::PartFailed {
             name: "database".into(),
         });
@@ -109,8 +97,8 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
         engine: core.clone(),
         core,
         sources,
-        imports,
-        cancel: CancelToken::new(),
+        opening: Mutex::default(),
+        _likes: likes.map(|likes| likes.start()),
     })
 }
 
@@ -129,87 +117,18 @@ impl Desktop {
     }
 
     pub async fn shutdown(&self) {
-        self.cancel.cancel();
         self.core.shutdown().await;
     }
 
-    /// Both a first import and a rescan. The provider is usable as soon as the first batch commits.
-    pub async fn add_folder(&self, path: PathBuf) -> Result<(), CoreError> {
-        let _import = self.imports.lock().await;
-        let path = absolute(&path)?;
-        if !path.is_dir() {
-            return Err(CoreError::new(ErrorCode::NotFound, "cannot open the music folder"));
-        }
-        let source = self.folder(&path).await?;
-        let cx = &self.sources;
-        let provider = cx
-            .providers
-            .get(source)
-            .ok_or_else(|| CoreError::new(ErrorCode::Offline, "no local source"))?;
-        let db = cx.db()?.clone();
-        let ingest = Ingest::new(
-            db.clone(),
-            cx.rt.clone(),
-            cx.hooks.reading.clone(),
-            cx.hooks.likes.clone(),
-        );
-        let (send, mut progress) = watch::channel(ScanProgress::default());
-        self.progress(source, ScanProgress::default());
-        let scan = ingest.run(provider.as_ref(), true, send, self.cancel.clone());
-        tokio::pin!(scan);
-        let mut next_refresh = 0;
-        let result = loop {
-            tokio::select! {
-                result = &mut scan => break result,
-                Ok(()) = progress.changed() => {
-                    let batch = *progress.borrow_and_update();
-                    self.progress(source, batch);
-                    // Keep browsing responsive without rebuilding the entire search index for every batch.
-                    if batch.done > 0 && cx.rt.mono_ms() >= next_refresh {
-                        next_refresh = cx.rt.mono_ms() + 750;
-                        if let Ok(counts) = LibraryRepo::new(db.clone()).counts().await {
-                            cx.slices.library.update(|library| {
-                                library.tracks = counts.tracks;
-                                library.revision += 1;
-                            });
-                        }
-                    }
-                }
-            }
-        };
-        // Even a failed walk may have committed whole batches.
-        cx.emit(Event::ScanFinished { source });
-        let stored = SourceRepo::new(db).get(source).await;
-        cx.slices.sources.update(|slice| {
-            if let Some(status) = slice.sources.iter_mut().find(|s| s.config.id == source) {
-                if let Ok(entry) = stored {
-                    status.tracks = entry.tracks;
-                    status.last_sync_at = entry.last_sync_at;
-                }
-                status.state = match &result {
-                    Ok(_) => SourceState::Idle,
-                    Err(error) => SourceState::Failed { error: error.clone() },
-                };
-            }
-        });
-        if let Err(error) = &result {
-            cx.report(error);
-        }
-        result.map(|_| ())
-    }
-
-    fn progress(&self, source: SourceId, ScanProgress { done, total }: ScanProgress) {
-        self.sources.slices.sources.update(|slice| {
-            if let Some(status) = slice.sources.iter_mut().find(|s| s.config.id == source) {
-                status.state = SourceState::Syncing { done, total };
-            }
-        });
+    /// The window has the focus again: servers that were not asked for a while are asked now.
+    pub fn focused(&self) {
+        self.sources.focused();
     }
 
     /// A file association must not silently import the rest of the directory. Store just the requested
     /// items through the library's live-result path, in command-line order.
     pub async fn open_files(&self, paths: Vec<PathBuf>) {
-        let _import = self.imports.lock().await;
+        let _opening = self.opening.lock().await;
         let mut ids = Vec::new();
         for path in paths {
             match self.file(&path).await {
@@ -231,7 +150,7 @@ impl Desktop {
         let mut meta = au_meta::read::read_file(&path)?;
         let parent = path.parent().ok_or_else(invalid_path)?;
         if self.root_for(&path).is_none() {
-            self.folder(parent).await?;
+            self.opened_folder(parent).await?;
         }
         let (source, root) = self.root_for(&path).ok_or_else(invalid_path)?;
         let relative = path.strip_prefix(&root.path).map_err(|_| invalid_path())?;
@@ -265,41 +184,68 @@ impl Desktop {
         })
     }
 
-    async fn folder(&self, path: &Path) -> Result<SourceId, CoreError> {
-        let cx = &self.sources;
-        for status in &cx.slices.sources.get().sources {
-            if roots(&status.config)?.iter().any(|root| root.path == path) {
-                return Ok(status.config.id);
+    /// Makes the files of this folder playable without reading the folder.
+    async fn opened_folder(&self, path: &Path) -> Result<(), CoreError> {
+        let path = path.to_str().ok_or_else(invalid_path)?;
+        let list = self.sources.slices.sources.get();
+        let intent = match list.sources.iter().find(|source| is_opened(&source.config)) {
+            Some(source) => {
+                let mut config = source.config.clone();
+                let folders = config.options["roots"].as_array_mut().ok_or_else(invalid_path)?;
+                let id = format!("opened-{}", folders.len() + 1);
+                folders.push(serde_json::json!({ "id": id, "path": path }));
+                SourceIntent::Update { config, secret: None }
             }
-        }
-        let repo = SourceRepo::new(cx.db()?.clone());
-        let path_text = path.to_str().ok_or_else(invalid_path)?;
-        let mut config = SourceConfig {
-            id: SourceId(0),
-            kind: SourceKind::Local,
-            name: path
-                .file_name()
-                .unwrap_or(path.as_os_str())
-                .to_string_lossy()
-                .into_owned(),
-            enabled: true,
-            priority: 0,
-            base_url: None,
-            username: None,
-            options: serde_json::json!({ "roots": [{ "id": "root", "path": path_text }] }),
-        };
-        config.id = repo.add(config.clone(), cx.rt.unix_ms()).await?;
-        let id = config.id;
-        mount(
-            cx,
-            StoredSource {
-                config,
-                last_sync_at: None,
-                tracks: 0,
+            None => SourceIntent::Add {
+                config: SourceConfig {
+                    id: SourceId(0),
+                    kind: SourceKind::Local,
+                    name: "Opened files".into(),
+                    enabled: true,
+                    priority: 0,
+                    base_url: None,
+                    username: None,
+                    options: serde_json::json!({ "roots": [{ "id": "opened-1", "path": path }], "opened": true }),
+                },
+                secret: None,
             },
-        )?;
-        Ok(id)
+        };
+        sources::handle(&self.sources, intent).await
     }
+}
+
+/// Folders of this computer. The provider tells when something in them changes.
+struct Folders {
+    rt: Arc<dyn Runtime>,
+    news: mpsc::UnboundedSender<News>,
+}
+
+impl ProviderFactory for Folders {
+    fn build(&self, config: SourceConfig, _: Option<Secret>) -> Result<Arc<dyn MediaProvider>, CoreError> {
+        let roots = roots(&config)?;
+        if is_opened(&config) {
+            return Ok(Arc::new(LocalProvider::opened(config.id, roots, self.rt.clone())));
+        }
+        let provider = LocalProvider::new(config.id, roots, self.rt.clone());
+        // A test of the settings has no id yet and watches nothing.
+        if config.id.0 > 0 {
+            let mut changes = provider.watch();
+            let news = self.news.clone();
+            let watching = async move {
+                while changes.recv().await.is_some() {
+                    if news.send(News::Changed(config.id)).is_err() {
+                        return;
+                    }
+                }
+            };
+            self.rt.spawn("folder changes", Box::pin(watching)).detach();
+        }
+        Ok(Arc::new(provider))
+    }
+}
+
+fn is_opened(config: &SourceConfig) -> bool {
+    config.kind == SourceKind::Local && config.options["opened"] == true
 }
 
 fn absolute(path: &Path) -> Result<PathBuf, CoreError> {
@@ -324,23 +270,6 @@ fn roots(config: &SourceConfig) -> Result<Vec<Root>, CoreError> {
         .into_iter()
         .map(|Folder { id, path }| Root { id, path })
         .collect())
-}
-
-fn mount(cx: &EngineCx, entry: StoredSource) -> Result<(), CoreError> {
-    let config = entry.config;
-    let provider = Arc::new(LocalProvider::new(config.id, roots(&config)?, cx.rt.clone()));
-    let capabilities = provider.capabilities();
-    cx.providers.put(provider);
-    cx.slices.sources.update(|slice| {
-        slice.sources.push(SourceStatus {
-            config,
-            state: SourceState::Idle,
-            tracks: entry.tracks,
-            last_sync_at: entry.last_sync_at,
-            capabilities,
-        });
-    });
-    Ok(())
 }
 
 struct Covers(Arc<dyn EngineApi>);

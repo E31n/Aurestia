@@ -171,4 +171,14 @@ impl LikeHook for LikeSync {
     fn scanned(&self, source: SourceId, items: Vec<String>, began_at: UnixMs) -> BoxFut<'_, Result<bool, CoreError>> {
         Box::pin(self.compare(source, items, began_at))
     }
+
+    fn change<'a>(&'a self, save: BoxFut<'a, Result<(), CoreError>>) -> BoxFut<'a, Result<(), CoreError>> {
+        Box::pin(async move {
+            let edit = self.edit().await;
+            save.await?;
+            drop(edit);
+            self.wake();
+            Ok(())
+        })
+    }
 }
