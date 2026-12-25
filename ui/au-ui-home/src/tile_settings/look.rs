@@ -1,14 +1,20 @@
-use au_contracts::home::{Paint, Tile, TileStyle};
+use au_contracts::home::{Corner, Paint, Tile, TileStyle, Variant};
 use au_ui_kit::{Tokens, t};
-use gpui_kit::{Hsla, rgba};
+use gpui_kit::{Hsla, SharedString, rgba};
 
-use super::{Action, draw::Pill};
+use super::{
+    Action,
+    fields::{Control, Item, Number, Row},
+};
 
 #[derive(Clone, Copy)]
 pub(super) enum Look {
     Accent(Option<&'static str>),
     Ground(Ground),
     Size(Option<f32>),
+    Variant(Variant),
+    Corner(Option<Corner>),
+    Opacity(Option<f32>),
 }
 
 #[derive(Clone, Copy)]
@@ -24,9 +30,10 @@ impl Look {
         match self {
             Self::Accent(value) => style.accent = value.map(str::to_owned),
             Self::Size(value) => style.text_scale = value,
+            Self::Variant(value) => style.variant = value,
+            Self::Corner(value) => style.corner = value,
+            Self::Opacity(value) => style.opacity = value,
             Self::Ground(ground) => {
-                // Keep the contents visible even when the ground is clear.
-                style.opacity = None;
                 style.frosted = match ground {
                     Ground::Skin => None,
                     _ => Some(matches!(ground, Ground::Glass)),
@@ -49,12 +56,12 @@ impl Look {
     }
 }
 
-pub(super) fn colours(pills: &mut Vec<Pill>, t: &Tokens, choose: impl Fn(Option<&'static str>) -> (Action, bool)) {
+pub(super) fn colours(t: &Tokens, choose: impl Fn(Option<&'static str>) -> (Action, bool)) -> Control {
     let (reset, checked) = choose(None);
-    pills.push(Pill::new("skin", t!("tile_settings.skin"), reset).checked(checked));
-    let mut drawn = Vec::new();
+    let mut items = vec![Item::new(t!("tile_settings.skin"), reset, checked)];
+    // These six values are saved literally, so they stay the same across themes.
     let fixed = |rgb: u32| Hsla::from(rgba((rgb << 8) | 255));
-    for (name, label, color) in [
+    for (name, label, colour) in [
         ("accent", t!("tile_settings.accent"), t.accent),
         ("viz1", t!("tile_settings.viz-one"), t.viz1),
         ("viz2", t!("tile_settings.viz-two"), t.viz2),
@@ -66,42 +73,85 @@ pub(super) fn colours(pills: &mut Vec<Pill>, t: &Tokens, choose: impl Fn(Option<
         ("#DA969F", t!("tile_settings.rose"), fixed(0xda969f)),
         ("#D6AF77", t!("tile_settings.sand"), fixed(0xd6af77)),
     ] {
-        // In many themes the colours of the visualizer are the accent again.
-        if drawn.contains(&color) {
-            continue;
-        }
-        drawn.push(color);
         let (action, selected) = choose(Some(name));
-        pills.push(
-            Pill::new(format!("colour-{name}"), label, action)
-                .swatch(color)
-                .checked(selected),
-        );
+        items.push(Item {
+            label,
+            action,
+            selected,
+            colour: Some(colour),
+        });
     }
+    Control::Colours(items)
 }
 
-pub(super) fn options(pills: &mut Vec<Pill>, tiles: &[Tile], t: &Tokens) {
-    colours(pills, t, |value| {
+pub(super) fn rows(rows: &mut Vec<Row>, tiles: &[Tile], t: &Tokens) {
+    let item = |label: SharedString, look: Look| Item::new(label, Action::Style(look), look.selected(tiles));
+    rows.push(Row::new("look", t!("tile_settings.look"), Control::Heading));
+    let variants = [
+        (t!("tile_settings.tile"), Variant::Tile),
+        (t!("tile_settings.hero"), Variant::Hero),
+        (t!("tile_settings.accent"), Variant::Accent),
+        (t!("tile_settings.quiet"), Variant::Quiet),
+        (t!("tile_settings.bubble"), Variant::Bubble),
+        (t!("tile_settings.banner"), Variant::Banner),
+        (t!("tile_settings.chip"), Variant::Chip),
+        (t!("tile_settings.gauge"), Variant::Gauge),
+        (t!("tile_settings.bare"), Variant::Bare),
+    ];
+    rows.push(Row::new(
+        "look-variant",
+        t!("tile_settings.variant"),
+        Control::Menu(
+            variants
+                .into_iter()
+                .map(|(name, v)| item(name, Look::Variant(v)))
+                .collect(),
+        ),
+    ));
+    let accent = colours(t, |value| {
         let look = Look::Accent(value);
         (Action::Style(look), look.selected(tiles))
     });
-    pills.push(Pill::heading("ground", t!("tile_settings.ground")));
-    for (id, title, ground) in [
-        ("skin", t!("tile_settings.skin"), Ground::Skin),
-        ("glass", t!("tile_settings.glass"), Ground::Glass),
-        ("solid", t!("tile_settings.solid"), Ground::Solid),
-        ("none", t!("tile_settings.none"), Ground::None),
-    ] {
-        let look = Look::Ground(ground);
-        pills.push(Pill::new(format!("ground-{id}"), title, Action::Style(look)).checked(look.selected(tiles)));
-    }
-    pills.push(Pill::heading("size", t!("tile_settings.text-size")));
-    for (id, title, scale) in [
-        ("smaller", t!("tile_settings.smaller"), Some(0.85)),
-        ("normal", t!("tile_settings.normal"), None),
-        ("larger", t!("tile_settings.larger"), Some(1.2)),
-    ] {
-        let look = Look::Size(scale);
-        pills.push(Pill::new(format!("size-{id}"), title, Action::Style(look)).checked(look.selected(tiles)));
-    }
+    rows.push(Row::new("look-accent", t!("tile_settings.accent"), accent));
+    rows.push(Row::new(
+        "look-ground",
+        t!("tile_settings.ground"),
+        Control::Menu(vec![
+            item(t!("tile_settings.skin"), Look::Ground(Ground::Skin)),
+            item(t!("tile_settings.glass"), Look::Ground(Ground::Glass)),
+            item(t!("tile_settings.solid"), Look::Ground(Ground::Solid)),
+            item(t!("tile_settings.none"), Look::Ground(Ground::None)),
+        ]),
+    ));
+    rows.push(Row::new(
+        "look-size",
+        t!("tile_settings.text-size"),
+        Control::Segments(vec![
+            item(t!("tile_settings.smaller"), Look::Size(Some(0.85))),
+            item(t!("tile_settings.normal"), Look::Size(None)),
+            item(t!("tile_settings.larger"), Look::Size(Some(1.2))),
+        ]),
+    ));
+    rows.push(Row::new(
+        "look-corner",
+        t!("tile_settings.corner"),
+        Control::Menu(vec![
+            item(t!("tile_settings.skin"), Look::Corner(None)),
+            item(t!("tile_settings.square"), Look::Corner(Some(Corner::Square))),
+            item(t!("tile_settings.round"), Look::Corner(Some(Corner::Round))),
+            item(t!("tile_settings.cut"), Look::Corner(Some(Corner::Cut))),
+        ]),
+    ));
+    rows.push(Row::new(
+        "look-opacity",
+        t!("tile_settings.opacity"),
+        Control::Number(Number {
+            min: 0.,
+            max: 100.,
+            step: 1.,
+            value: f64::from(tiles[0].style.opacity.unwrap_or(1.)) * 100.,
+            percent: true,
+            opacity: true,
+        }),
+    ));
 }

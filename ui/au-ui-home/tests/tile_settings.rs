@@ -18,7 +18,7 @@ use serde_json::json;
 use support::{engine, fixture, page};
 
 fn sample(locked: bool) -> Arc<FakeEngine> {
-    let mut doc: HomeDoc = serde_json::from_value(json!({
+    let Ok(mut doc) = serde_json::from_value::<HomeDoc>(json!({
         "id":"local", "layouts":{
             "landscape":{"tiles":[
                 {"id":"one","widget":"library","rect":[10,10,20,12],"locked":locked,"config":{"keep":1}},
@@ -26,11 +26,12 @@ fn sample(locked: bool) -> Arc<FakeEngine> {
             ]},
             "portrait":{"tiles":[{"id":"small","widget":"library","rect":[62,130,20,12]}]}
         }
-    }))
-    .expect("lobby");
+    })) else {
+        panic!("lobby")
+    };
     doc.skin = support::document().skin;
     let fake = engine(fixture(doc));
-    let library: WidgetInfo = serde_json::from_value(json!({
+    let Ok(library) = serde_json::from_value::<WidgetInfo>(json!({
         "name":"Library", "id":"library", "version":"1", "author":"", "kind":"blocks", "origin":"builtin",
         "grants":[], "min":[12,9], "default":[20,12], "max":[32,24], "state":{"kind":"ready"},
         "settings":[
@@ -43,8 +44,9 @@ fn sample(locked: bool) -> Arc<FakeEngine> {
             {"key":"tint","label":"Tint","kind":"color"},
             {"key":"picture","label":"Picture","kind":"picture"}
         ]
-    }))
-    .expect("installed widget");
+    })) else {
+        panic!("installed widget")
+    };
     fake.set_widgets(WidgetsSlice {
         installed: vec![library],
         ..Default::default()
@@ -61,7 +63,7 @@ fn open(cx: &mut TestAppContext, fake: Arc<FakeEngine>) -> &mut VisualTestContex
         let (_, lobby) = page(au_ui_kit::home(), fake, window, cx);
         Root::new(lobby, window, cx)
     });
-    view.simulate_resize(size(px(1280.), px(720.)));
+    view.simulate_resize(size(px(1600.), px(900.)));
     view.simulate_accessibility_activation();
     paint(view);
     view
@@ -84,7 +86,10 @@ fn key(v: &mut VisualTestContext, keys: &str) {
 }
 
 fn bounds(v: &mut VisualTestContext, selector: &'static str) -> Bounds<Pixels> {
-    v.debug_bounds(selector).expect(selector)
+    let Some(bounds) = v.debug_bounds(selector) else {
+        panic!("{selector}")
+    };
+    bounds
 }
 
 fn click(v: &mut VisualTestContext, selector: &'static str) {
@@ -114,7 +119,10 @@ fn replay(v: &mut VisualTestContext, fake: &FakeEngine, start: usize) -> Vec<Til
         else {
             panic!("unexpected edit {op:?}")
         };
-        home.doc = Arc::new(apply(&home.doc, op).expect("valid edit"));
+        let Ok(doc) = apply(&home.doc, op) else {
+            panic!("invalid edit {op:?}")
+        };
+        home.doc = Arc::new(doc);
         changed.push(tile.clone());
     }
     fake.set_home(home);
@@ -128,10 +136,12 @@ fn second_press_then_choice(cx: &mut TestAppContext) {
     let v = open(cx, fake.clone());
     key(v, "e");
     click(v, "editor-one");
-    assert!(v.debug_bounds("tile-setting-look").is_none());
+    assert!(v.debug_bounds("tile-settings").is_none());
     click(v, "editor-one");
     let tile = bounds(v, "editor-one");
-    assert!(!bounds(v, "tile-setting-sort").intersects(&tile));
+    let card = bounds(v, "tile-settings");
+    assert!(!card.intersects(&tile));
+    assert_eq!(card.origin.x, tile.right() + px(14.));
     click(v, "tile-setting-sort");
     let tiles = replay(v, &fake, 0);
     assert_eq!(tiles.len(), 1);
@@ -139,15 +149,19 @@ fn second_press_then_choice(cx: &mut TestAppContext) {
     click(v, "tile-setting-picture");
     assert_eq!(edits(&fake).len(), 1);
     click(v, "tile-setting-list");
-    click(v, "tile-setting-option-4");
+    key(v, "down down down down enter");
     assert_eq!(replay(v, &fake, 1)[0].config["list"], "e");
-    click(v, "tile-setting-option-1");
+    click(v, "tile-setting-list");
+    key(v, "up up up enter");
     assert_eq!(replay(v, &fake, 2)[0].config["list"], "b");
+    assert_eq!(bounds(v, "tile-settings"), card);
     click(v, "editor-two");
-    assert!(v.debug_bounds("tile-setting-look").is_none());
+    assert!(v.debug_bounds("tile-settings").is_none());
     key(v, "enter");
     assert!(v.debug_bounds("tile-setting-look").is_some());
     assert!(v.debug_bounds("tile-setting-sort").is_none());
+    click(v, "tile-setting-close");
+    assert!(v.debug_bounds("tile-settings").is_none());
 }
 
 #[gpui_kit::test]
@@ -156,18 +170,15 @@ fn keys_and_escape(cx: &mut TestAppContext) {
     let v = open(cx, fake.clone());
     key(v, "e tab f");
     assert_eq!(replay(v, &fake, 0)[0].config["sort"], "artist");
-    assert!(v.debug_bounds("tile-setting-look").is_none());
-    key(v, "enter tab space");
+    assert!(v.debug_bounds("tile-settings").is_none());
+    key(v, "enter tab tab space");
     assert_eq!(replay(v, &fake, 1)[0].config["controls"], true);
-    key(v, "left enter");
+    key(v, "shift-tab right");
     assert_eq!(replay(v, &fake, 2)[0].config["sort"], "year");
-    key(v, "shift-tab enter");
-    assert!(v.debug_bounds("tile-setting-skin").is_some());
+    assert!(v.debug_bounds("tile-setting-look-accent-0").is_some());
     key(v, "escape");
-    assert!(v.debug_bounds("tile-setting-skin").is_none());
-    assert!(v.debug_bounds("tile-setting-look").is_some());
-    key(v, "escape");
-    assert!(v.debug_bounds("tile-setting-look").is_none());
+    assert!(v.debug_bounds("tile-setting-look-accent-0").is_none());
+    assert!(v.debug_bounds("tile-settings").is_none());
     assert!(v.debug_bounds("editor-one").is_some());
     key(v, "tab f");
     assert_eq!(edits(&fake).len(), 3);
@@ -177,22 +188,40 @@ fn keys_and_escape(cx: &mut TestAppContext) {
 fn number_stops_at_both_ends(cx: &mut TestAppContext) {
     let fake = sample(false);
     let v = open(cx, fake.clone());
-    key(v, "e tab enter");
-    for (i, (button, expected)) in [
-        ("tile-setting-rows-plus", 5),
-        ("tile-setting-rows-minus", 3),
-        ("tile-setting-rows-minus", 1),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        click(v, button);
-        assert_eq!(replay(v, &fake, i)[0].config["rows"], expected);
+    key(v, "e tab enter tab tab tab");
+    for (i, (arrow, expected)) in [("right", 5), ("left", 3), ("left", 1)].into_iter().enumerate() {
+        key(v, arrow);
+        let changed = replay(v, &fake, i);
+        assert_eq!(changed.len(), 1);
+        assert_eq!(changed[0].config["rows"], expected);
         if expected != 3 {
-            click(v, button);
+            key(v, arrow);
             assert_eq!(edits(&fake).len(), i + 1);
         }
     }
+}
+
+#[gpui_kit::test]
+fn one_edit_per_drag(cx: &mut TestAppContext) {
+    let fake = sample(false);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    let card = bounds(v, "tile-settings");
+    let track = bounds(v, "tile-setting-rows");
+    let at = |x: f32| point(track.origin.x + track.size.width * x, track.center().y);
+    v.simulate_mouse_down(at(0.08), MouseButton::Left, Modifiers::none());
+    for fraction in [0.22, 0.48, 0.79, 0.97] {
+        v.simulate_mouse_move(at(fraction), MouseButton::Left, Modifiers::none());
+        paint(v);
+        assert!(edits(&fake).is_empty());
+        assert_eq!(bounds(v, "tile-settings"), card);
+    }
+    v.simulate_mouse_up(at(0.97), MouseButton::Left, Modifiers::none());
+    paint(v);
+    let changed = replay(v, &fake, 0);
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0].config, json!({"keep":1,"rows":5}));
+    assert_eq!(bounds(v, "tile-settings"), card);
 }
 
 #[gpui_kit::test]
@@ -206,6 +235,8 @@ fn text_cancel_accept_and_leave(cx: &mut TestAppContext) {
     click(v, "tile-setting-greeting");
     key(v, "e f escape");
     assert!(edits(&fake).is_empty());
+    assert!(v.debug_bounds("tile-settings").is_none());
+    key(v, "enter");
     click(v, "tile-setting-greeting");
     key(v, "h e y a enter");
     assert_eq!(replay(v, &fake, 0)[0].config["greeting"], "hey");
@@ -213,7 +244,26 @@ fn text_cancel_accept_and_leave(cx: &mut TestAppContext) {
     key(v, "end backspace r");
     click(v, "editor-two");
     assert_eq!(replay(v, &fake, 1)[0].config["greeting"], "her");
-    assert!(v.debug_bounds("tile-setting-input").is_none());
+    assert_eq!(edits(&fake).len(), 2);
+    assert!(v.debug_bounds("tile-setting-greeting").is_none());
+}
+
+#[gpui_kit::test]
+fn blur_saves_before_the_next_control(cx: &mut TestAppContext) {
+    let fake = sample(false);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    click(v, "tile-setting-greeting");
+    key(v, "h i tab");
+    let changed = replay(v, &fake, 0);
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0].config["greeting"], "hi");
+    click(v, "tile-setting-controls");
+    let changed = replay(v, &fake, 1);
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0].config, json!({"keep":1,"controls":true,"greeting":"hi"}));
+    click(v, "tile-setting-controls");
+    assert_eq!(replay(v, &fake, 2)[0].config["controls"], false);
 }
 
 #[gpui_kit::test]
@@ -221,21 +271,35 @@ fn styling_and_reset(cx: &mut TestAppContext) {
     let fake = sample(false);
     let v = open(cx, fake.clone());
     key(v, "e tab enter");
-    click(v, "tile-setting-look");
-    click(v, "tile-setting-colour-viz2");
+    click(v, "tile-setting-look-accent-3");
     assert_eq!(replay(v, &fake, 0)[0].style.accent.as_deref(), Some("viz2"));
-    click(v, "tile-setting-skin");
+    click(v, "tile-setting-look-accent-0");
     assert_eq!(replay(v, &fake, 1)[0].style.accent, None);
-    click(v, "tile-setting-ground-glass");
+    click(v, "tile-setting-look-ground");
+    key(v, "down enter");
     let tiles = replay(v, &fake, 2);
     assert_eq!(tiles[0].style.frosted, Some(true));
     assert!(matches!(tiles[0].style.fill, Some(Paint::Solid(_))));
-    click(v, "tile-setting-ground-skin");
+    click(v, "tile-setting-look-ground");
+    key(v, "up enter");
     assert_eq!(replay(v, &fake, 3)[0].style, Default::default());
-    click(v, "tile-setting-size-larger");
+    let size = bounds(v, "tile-setting-look-size");
+    v.simulate_click(point(size.right() - px(20.), size.center().y), Modifiers::none());
+    paint(v);
     assert_eq!(replay(v, &fake, 4)[0].style.text_scale, Some(1.2));
-    click(v, "tile-setting-size-normal");
+    click(v, "tile-setting-look-size");
     assert_eq!(replay(v, &fake, 5)[0].style.text_scale, None);
+    click(v, "tile-setting-controls");
+    assert_eq!(replay(v, &fake, 6)[0].config["controls"], true);
+    click(v, "tile-setting-look-accent-5");
+    assert_eq!(replay(v, &fake, 7)[0].style.accent.as_deref(), Some("#91B798"));
+    click(v, "tile-setting-reset");
+    let changed = replay(v, &fake, 8);
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0].config, json!({}));
+    assert_eq!(changed[0].style, Default::default());
+    click(v, "tile-setting-reset");
+    assert_eq!(edits(&fake).len(), 9);
 }
 
 #[gpui_kit::test]
@@ -255,6 +319,12 @@ fn fixed_or_locked(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn group_look(cx: &mut TestAppContext) {
     let fake = sample(false);
+    let mut widgets = (**fake.slices().widgets.borrow()).clone();
+    let mut clock = widgets.installed[0].clone();
+    clock.id.0 = "clock".into();
+    clock.settings.retain(|f| f.key == "controls");
+    widgets.installed.push(clock);
+    fake.set_widgets(widgets);
     let v = open(cx, fake.clone());
     key(v, "e tab");
     let second = bounds(v, "editor-two");
@@ -267,8 +337,9 @@ fn group_look(cx: &mut TestAppContext) {
     );
     key(v, "enter");
     assert!(v.debug_bounds("tile-setting-sort").is_none());
-    click(v, "tile-setting-look");
-    click(v, "tile-setting-colour-accent");
+    assert!(v.debug_bounds("tile-setting-reset").is_none());
+    assert!(v.debug_bounds("tile-setting-look").is_some());
+    click(v, "tile-setting-look-accent-1");
     let changed = replay(v, &fake, 0);
     assert_eq!(changed.len(), 2);
     assert_ne!(changed[0].id, changed[1].id);
@@ -277,8 +348,13 @@ fn group_look(cx: &mut TestAppContext) {
             .iter()
             .all(|tile| tile.style.accent.as_deref() == Some("accent"))
     );
-    click(v, "tile-setting-colour-accent");
+    click(v, "tile-setting-look-accent-1");
     assert_eq!(edits(&fake).len(), 2);
+    click(v, "tile-setting-controls");
+    let changed = replay(v, &fake, 2);
+    assert_eq!(changed.len(), 2);
+    assert_ne!(changed[0].id, changed[1].id);
+    assert!(changed.iter().all(|tile| tile.config["controls"] == true));
 }
 
 #[gpui_kit::test]
@@ -287,17 +363,18 @@ fn narrow_view_and_drag(cx: &mut TestAppContext) {
     v.simulate_resize(size(px(360.), px(640.)));
     key(v, "e tab enter");
     let tile = bounds(v, "editor-small");
-    let minus = bounds(v, "tile-setting-rows-minus");
-    let value = bounds(v, "tile-setting-rows");
-    let plus = bounds(v, "tile-setting-rows-plus");
-    assert_eq!(minus.origin.y, value.origin.y);
-    assert_eq!(value.origin.y, plus.origin.y);
-    assert!(minus.center().x < value.center().x && value.center().x < plus.center().x);
-    let look = bounds(v, "tile-setting-look");
-    assert!(!look.intersects(&tile));
+    let track = bounds(v, "tile-setting-rows");
+    let value = bounds(v, "tile-setting-rows-value");
+    assert!((track.center().y - value.center().y).abs() <= px(1.));
+    assert!(track.right() < value.origin.x);
+    let card = bounds(v, "tile-settings");
+    assert!(!card.intersects(&tile));
     assert!(
-        look.origin.x >= px(0.) && look.origin.y >= px(0.) && look.right() <= px(360.) && look.bottom() <= px(640.)
+        card.origin.x >= px(0.) && card.origin.y >= px(0.) && card.right() <= px(360.) && card.bottom() <= px(640.)
     );
+    assert!(card.size.height <= px(520.));
+    key(v, "shift-tab");
+    assert!(card.contains(&bounds(v, "tile-setting-look-opacity").center()));
     v.simulate_mouse_down(tile.center(), MouseButton::Left, Modifiers::none());
     v.simulate_mouse_move(
         tile.center() - point(px(40.), px(40.)),
@@ -305,7 +382,7 @@ fn narrow_view_and_drag(cx: &mut TestAppContext) {
         Modifiers::none(),
     );
     paint(v);
-    assert!(v.debug_bounds("tile-setting-look").is_none());
+    assert!(v.debug_bounds("tile-settings").is_none());
     v.simulate_mouse_up(
         tile.center() - point(px(40.), px(40.)),
         MouseButton::Left,
@@ -319,16 +396,97 @@ fn icon_search_and_colour(cx: &mut TestAppContext) {
     let v = open(cx, fake.clone());
     key(v, "e tab enter");
     click(v, "tile-setting-symbol");
-    key(v, "m u s i c tab enter");
+    key(v, "m u s i c enter");
     let first = IconName::all()
         .iter()
         .find(|icon| icon.name().contains("music"))
         .expect("music icon");
     assert_eq!(replay(v, &fake, 0)[0].config["symbol"], first.name());
-    key(v, "escape");
-    click(v, "tile-setting-tint");
-    click(v, "tile-setting-colour-viz3");
+    click(v, "tile-setting-tint-4");
     assert_eq!(replay(v, &fake, 1)[0].config["tint"], "viz3");
-    click(v, "tile-setting-skin");
+    click(v, "tile-setting-tint-0");
     assert!(replay(v, &fake, 2)[0].config.get("tint").is_none());
+}
+
+#[gpui_kit::test]
+fn card_fits_at_corners_and_centre(cx: &mut TestAppContext) {
+    let fake = sample(false);
+    let v = open(cx, fake.clone());
+    key(v, "e");
+    for (width, height) in [(1000., 640.), (1600., 900.)] {
+        v.simulate_resize(size(px(width), px(height)));
+        for (x, y) in [(0., 0.), (140., 0.), (0., 78.), (140., 78.), (70., 39.)] {
+            let mut home = (**fake.slices().home.borrow()).clone();
+            let layout = &mut Arc::make_mut(&mut home.doc).layouts.landscape;
+            layout.tiles.truncate(1);
+            layout.tiles[0].rect.x = x;
+            layout.tiles[0].rect.y = y;
+            fake.set_home(home);
+            paint(v);
+            key(v, "tab enter");
+            let tile = bounds(v, "editor-one");
+            let card = bounds(v, "tile-settings");
+            assert_eq!(card.size.width, px(340.));
+            assert!(card.size.height <= px(height - 120.));
+            assert!(card.origin.x >= px(0.) && card.origin.y >= px(0.));
+            assert!(card.right() <= px(width) && card.bottom() <= px(height));
+            assert!(!card.intersects(&tile), "{card:?} overlaps {tile:?}");
+            key(v, "escape");
+        }
+    }
+    assert!(edits(&fake).is_empty());
+}
+
+#[gpui_kit::test]
+fn visualizer_rows_follow_style_and_tips(cx: &mut TestAppContext) {
+    let fake = sample(false);
+    let mut widgets = (**fake.slices().widgets.borrow()).clone();
+    let info = &mut widgets.installed[0];
+    info.id.0 = "visualizer".into();
+    info.settings = serde_json::from_value(json!([
+        {"key":"style","label":"Style","kind":"choice","options":["bars","ring","wave"],"default":"bars"},
+        {"key":"tips","label":"Tips","kind":"toggle","default":false},
+        {"key":"tipSize","label":"Tip size %","kind":"number","min":50,"max":400,"step":10,"default":100},
+        {"key":"hole","label":"Hole %","kind":"number","min":40,"max":160,"step":5,"default":100},
+        {"key":"bars","label":"Bars","kind":"number","min":8,"max":128,"step":1,"default":32},
+        {"key":"rounding","label":"Rounding %","kind":"number","default":50},
+        {"key":"echo","label":"Echo","kind":"toggle","default":false}
+    ]))
+    .expect("visualizer fields");
+    fake.set_widgets(widgets);
+    let mut home = (**fake.slices().home.borrow()).clone();
+    let tile = &mut Arc::make_mut(&mut home.doc).layouts.landscape.tiles[0];
+    tile.widget = "visualizer".into();
+    tile.rect.h = 10.;
+    fake.set_home(home);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    let origin = bounds(v, "tile-settings").origin;
+    assert!(v.debug_bounds("tile-setting-warning").is_some());
+    assert!(v.debug_bounds("tile-setting-rounding").is_some());
+    assert!(v.debug_bounds("tile-setting-bars").is_some());
+    assert!(v.debug_bounds("tile-setting-tipSize").is_none());
+    assert!(v.debug_bounds("tile-setting-hole").is_none());
+    assert!(v.debug_bounds("tile-setting-echo").is_none());
+    click(v, "tile-setting-tips");
+    assert_eq!(replay(v, &fake, 0)[0].config["tips"], true);
+    assert!(v.debug_bounds("tile-setting-tipSize").is_some());
+    click(v, "tile-setting-style");
+    assert_eq!(replay(v, &fake, 1)[0].config["style"], "ring");
+    assert!(v.debug_bounds("tile-setting-tipSize").is_some());
+    assert!(v.debug_bounds("tile-setting-rounding").is_none());
+    assert!(v.debug_bounds("tile-setting-hole").is_some());
+    assert!(v.debug_bounds("tile-setting-echo").is_some());
+    assert_eq!(bounds(v, "tile-settings").origin, origin);
+    let style = bounds(v, "tile-setting-style");
+    v.simulate_click(point(style.right() - px(20.), style.center().y), Modifiers::none());
+    paint(v);
+    assert_eq!(replay(v, &fake, 2)[0].config["style"], "wave");
+    assert!(v.debug_bounds("tile-setting-style").is_some());
+    assert!(v.debug_bounds("tile-setting-bars").is_none());
+    assert!(v.debug_bounds("tile-setting-tips").is_none());
+    assert!(v.debug_bounds("tile-setting-tipSize").is_none());
+    assert!(v.debug_bounds("tile-setting-hole").is_none());
+    assert!(v.debug_bounds("tile-setting-echo").is_some());
+    assert_eq!(bounds(v, "tile-settings").origin, origin);
 }

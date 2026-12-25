@@ -1,16 +1,18 @@
-//! Editing stays with the selection. Only the text field holds a draft.
+//! One card per selection. Input and slider entities live as long as the card.
 mod draw;
 mod fields;
 mod look;
-mod place;
+
+use std::collections::HashMap;
 
 use au_contracts::engine::{Query, QueryResult};
 use au_contracts::home::{EditOp, Tile};
 use au_contracts::widget::{FieldKind, SettingField};
-use au_ui_kit::{Registry, controls::field_state, t};
-use gpui_kit::component::input::{InputEvent, InputState};
+use au_ui_kit::controls::{DropdownState, SliderState};
+use au_ui_kit::{Registry, t};
+use gpui_kit::component::input::InputState;
 use gpui_kit::{
-    Bounds, Context, Entity, FocusHandle, Focusable as _, Keystroke, MouseButton, MouseDownEvent, Pixels, Point,
+    Bounds, Context, Entity, FocusHandle, Focusable as _, Keystroke, MouseDownEvent, Pixels, Point, ScrollHandle,
     Subscription, Task, Window,
 };
 use serde_json::{Value, json};
@@ -19,7 +21,7 @@ use crate::{
     editor::{info, layout},
     stage::Stage,
 };
-use draw::Pill;
+use fields::{Control, Row};
 use look::Look;
 
 pub fn register(_: &mut Registry) {}
@@ -28,63 +30,85 @@ type BoxPx = Bounds<Pixels>;
 
 #[derive(Clone)]
 enum Action {
-    Look,
-    Open(String),
     Set(String, Option<Value>),
     Style(Look),
-    Page(usize),
-    Input,
-    Back,
-    Quiet,
+    Reset,
 }
 
-enum Panel {
-    Main,
-    Look,
-    Options(String),
-}
-
-struct Entry {
+struct TextEntry {
     state: Entity<InputState>,
-    text: Option<(String, usize, String)>,
+    saved: String,
+    max: usize,
+    _change: Subscription,
+}
+
+struct Menu {
+    state: Entity<DropdownState>,
+    entries: Vec<au_ui_kit::controls::Entry>,
+    _change: Subscription,
+}
+
+struct Range {
+    state: Entity<SliderState>,
     _change: Subscription,
 }
 
 pub(crate) struct Cluster {
     ids: Vec<String>,
-    panel: Panel,
-    input: Option<Entry>,
     playlists: Vec<(Value, String)>,
     loading: bool,
     _query: Option<Task<()>>,
-    visible: Vec<(BoxPx, Pill)>,
-    /// What lies behind all of them.
-    plate: Option<BoxPx>,
-    focus: FocusHandle,
-    index: usize,
-    page: usize,
-    return_to: (usize, usize),
+    card: Option<BoxPx>,
+    scroll: ScrollHandle,
+    rows: Vec<Row>,
+    focus: HashMap<String, FocusHandle>,
+    inputs: HashMap<String, TextEntry>,
+    menus: HashMap<String, Menu>,
+    sliders: HashMap<String, Range>,
+    dragging: Option<String>,
 }
 
 impl Cluster {
     pub(crate) fn boxes(&self) -> impl Iterator<Item = BoxPx> + '_ {
-        self.plate.into_iter()
+        self.card.into_iter()
     }
 
-    fn hit(&self, p: Point<Pixels>) -> Option<usize> {
-        self.visible.iter().position(|(b, _)| b.contains(&p))
+    fn focused(&self, window: &Window, cx: &Context<Stage>) -> Option<usize> {
+        self.rows.iter().position(|row| {
+            self.focus
+                .get(&row.id)
+                .is_some_and(|focus| focus.contains_focused(window, cx))
+        })
     }
 
-    fn focus_current(&self, window: &mut Window, cx: &mut Context<Stage>) {
-        if let Some(input) = &self.input
-            && self
-                .visible
-                .get(self.index)
-                .is_some_and(|(_, p)| matches!(p.action, Action::Input))
-        {
-            input.state.focus_handle(cx).focus(window, cx);
-        } else {
-            self.focus.focus(window, cx);
+    fn tab(&self, backwards: bool, window: &mut Window, cx: &mut Context<Stage>) {
+        let n = self.rows.len();
+        let mut index = self.focused(window, cx).unwrap_or_default();
+        for _ in 0..n {
+            index = (index + if backwards { n - 1 } else { 1 }) % n;
+            let row = &self.rows[index];
+            if !row.control.enabled() {
+                continue;
+            }
+            let Some(focus) = self.focus.get(&row.id) else { continue };
+            self.scroll.scroll_to_item(index);
+            focus.focus(window, cx);
+            match &row.control {
+                Control::Text { .. } => {
+                    if let Some(input) = self.inputs.get(&row.id) {
+                        input.state.focus_handle(cx).focus(window, cx);
+                    }
+                }
+                Control::Menu(_) | Control::Icon(_) => {
+                    if let Some(menu) = self.menus.get(&row.id) {
+                        menu.state.focus_handle(cx).focus(window, cx);
+                    }
+                }
+                Control::Segments(..) | Control::Colours(..) => {}
+                _ => window.focus_next(cx),
+            }
+            cx.notify();
+            break;
         }
     }
 }
@@ -102,15 +126,27 @@ impl Stage {
     }
 
     fn fields(&self, tiles: &[Tile]) -> Vec<SettingField> {
-        if self.editor.selected.len() != 1 {
-            return Vec::new();
-        }
+        let Some(first) = tiles.first() else { return Vec::new() };
         let widgets = self.ui.engine.slices().widgets.borrow().clone();
-        tiles
-            .first()
-            .and_then(|tile| info(&widgets, &tile.widget))
-            .map(|i| i.settings.clone())
-            .unwrap_or_default()
+        let Some(widget) = info(&widgets, &first.widget) else {
+            return Vec::new();
+        };
+        let mut common = widget.settings.clone();
+        for tile in tiles {
+            let Some(widget) = info(&widgets, &tile.widget) else {
+                return Vec::new();
+            };
+            let mut config = json!({});
+            if tile.widget == "visualizer" {
+                for field in &widget.settings {
+                    if matches!(field.key.as_str(), "style" | "tips") {
+                        config[field.key.as_str()] = fields::current(tile, field).clone();
+                    }
+                }
+            }
+            common.retain(|f| widget.settings.contains(f) && fields::shown(&tile.widget, &config, &f.key));
+        }
+        common
     }
 
     pub(crate) fn open_settings(&mut self, cx: &mut Context<Self>) {
@@ -143,17 +179,17 @@ impl Stage {
         });
         self.editor.settings = Some(Cluster {
             ids: self.editor.selected.clone(),
-            panel: Panel::Main,
-            input: None,
             playlists: Vec::new(),
             loading,
             _query: query,
-            visible: Vec::new(),
-            plate: None,
-            focus: cx.focus_handle(),
-            index: 0,
-            page: 0,
-            return_to: (0, 0),
+            card: None,
+            scroll: ScrollHandle::new(),
+            rows: Vec::new(),
+            focus: HashMap::new(),
+            inputs: HashMap::new(),
+            menus: HashMap::new(),
+            sliders: HashMap::new(),
+            dragging: None,
         });
         cx.notify();
     }
@@ -168,17 +204,17 @@ impl Stage {
             && let FieldKind::Choice { options } = &field.kind
             && let Some(value) = fields::next(fields::current(tile, field), options)
         {
-            self.change(&Action::Set(field.key.clone(), Some(value)), cx);
+            self.change(Action::Set(field.key.clone(), Some(value)), cx);
         }
     }
 
-    fn change(&mut self, action: &Action, cx: &mut Context<Self>) {
+    fn change(&mut self, action: Action, cx: &mut Context<Self>) {
         let Some(kind) = self.area.as_ref().map(|a| a.kind) else {
             return;
         };
         for mut tile in self.selection() {
-            match action {
-                Action::Set(key, value) if self.editor.selected.len() == 1 => {
+            match &action {
+                Action::Set(key, value) => {
                     if !tile.config.is_object() {
                         tile.config = json!({});
                     }
@@ -189,7 +225,10 @@ impl Stage {
                     }
                 }
                 Action::Style(look) => look.apply(&mut tile.style),
-                _ => return,
+                Action::Reset => {
+                    tile.style = Default::default();
+                    tile.config = json!({});
+                }
             }
             self.edit(
                 kind,
@@ -200,129 +239,40 @@ impl Stage {
         }
     }
 
-    fn open_field(&mut self, key: String, window: &mut Window, cx: &mut Context<Self>) {
-        let tiles = self.selection();
-        let Some(tile) = tiles.first() else { return };
-        let Some(field) = self.fields(&tiles).into_iter().find(|f| f.key == key) else {
+    fn save_text(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(entry) = self.editor.settings.as_mut().and_then(|s| s.inputs.get_mut(id)) else {
             return;
         };
-        let Some(s) = &mut self.editor.settings else { return };
-        s.panel = Panel::Options(key.clone());
-        let (placeholder, value, text) = match field.kind {
-            FieldKind::Text { max } => (
-                field.label.clone().into(),
-                fields::current(tile, &field).as_str().unwrap_or_default().to_owned(),
-                Some((key, usize::from(max))),
-            ),
-            FieldKind::Icon => (t!("tile_settings.search"), String::new(), None),
-            _ => return,
-        };
-        let max = text.as_ref().map(|(_, max)| *max);
-        let text = text.map(|(key, limit)| (key, limit, value.clone()));
-        let state = field_state(placeholder, window, cx);
-        state.update(cx, |state, cx| {
-            state.set_value(value, window, cx);
-            state.focus(window, cx);
-        });
-        let change = cx.subscribe_in(&state, window, move |stage, state, event: &InputEvent, window, cx| {
-            if matches!(event, InputEvent::Change) {
-                let value = state.read(cx).value();
-                if let Some(limit) = max
-                    && value.chars().count() > limit
-                {
-                    let short = value.chars().take(limit).collect::<String>();
-                    state.update(cx, |state, cx| state.set_value(short, window, cx));
-                }
-                if let Some(s) = &mut stage.editor.settings {
-                    s.page = 0;
-                    s.index = 0;
-                }
-                cx.notify();
-            }
-        });
-        s.input = Some(Entry {
-            state,
-            text,
-            _change: change,
-        });
+        let value: String = entry.state.read(cx).value().chars().take(entry.max).collect();
+        if value != entry.saved {
+            entry.saved.clone_from(&value);
+            self.change(Action::Set(id.to_owned(), Some(json!(value))), cx);
+        }
     }
 
-    pub(crate) fn finish_settings(&mut self, accept: bool, close: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(mut s) = self.editor.settings.take() else {
-            return;
-        };
-        if accept
-            && let Some(entry) = s.input.take()
-            && let Some((key, max, original)) = entry.text
-        {
-            let value: String = entry.state.read(cx).value().chars().take(max).collect();
-            if original != value {
-                self.change(&Action::Set(key, Some(json!(value))), cx);
+    pub(crate) fn finish_settings(&mut self, accept: bool, _close: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if accept && let Some(s) = &self.editor.settings {
+            for id in s.inputs.keys().cloned().collect::<Vec<_>>() {
+                self.save_text(&id, cx);
             }
         }
-        if close || matches!(s.panel, Panel::Main) {
-            if let Some(body) = s.ids.first().and_then(|id| self.tiles.get(id)) {
-                body.read(cx).focus.clone().focus(window, cx);
-            }
-        } else {
-            s.panel = Panel::Main;
-            s.input = None;
-            (s.page, s.index) = s.return_to;
-            s.focus.focus(window, cx);
-            self.editor.settings = Some(s);
+        let Some(s) = self.editor.settings.take() else { return };
+        if let Some(body) = s.ids.first().and_then(|id| self.tiles.get(id)) {
+            body.read(cx).focus.clone().focus(window, cx);
         }
         cx.notify();
     }
 
-    fn activate_setting(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(s) = &mut self.editor.settings else { return };
-        let Some((_, pill)) = s.visible.get(index) else { return };
-        let action = pill.action.clone();
-        if matches!(action, Action::Quiet) {
-            return;
-        }
-        s.index = index;
-        s.focus_current(window, cx);
-        if matches!(action, Action::Look | Action::Open(_)) {
-            s.return_to = (s.page, index);
-            s.index = 0;
-            s.page = 0;
-        }
-        match action {
-            Action::Look => s.panel = Panel::Look,
-            Action::Open(key) => self.open_field(key, window, cx),
-            Action::Page(page) => {
-                s.page = page;
-                s.index = 0;
-            }
-            Action::Back => self.finish_settings(true, false, window, cx),
-            Action::Style(_) | Action::Set(..) => self.change(&action, cx),
-            Action::Quiet | Action::Input => {}
-        }
-        cx.notify();
-    }
-
+    // The stage captures mouse and touch before the controls see them.
     pub(crate) fn in_setting_input(&self, p: Point<Pixels>) -> bool {
         self.editor
             .settings
             .as_ref()
-            .is_some_and(|s| s.hit(p).is_some_and(|i| matches!(s.visible[i].1.action, Action::Input)))
+            .is_some_and(|s| s.dragging.is_some() || s.boxes().any(|b| b.contains(&p)))
     }
 
     pub(crate) fn press_settings(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if let Some(index) = self.editor.settings.as_ref().and_then(|s| s.hit(e.position)) {
-            if e.button == MouseButton::Left {
-                self.activate_setting(index, window, cx);
-            }
-            return true;
-        }
-        if self
-            .editor
-            .settings
-            .as_ref()
-            .and_then(|s| s.plate)
-            .is_some_and(|b| b.contains(&e.position))
-        {
+        if self.in_setting_input(e.position) {
             return true;
         }
         self.finish_settings(true, true, window, cx);
@@ -335,35 +285,35 @@ impl Stage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<bool> {
-        let s = self.editor.settings.as_mut()?;
+        let s = self.editor.settings.as_ref()?;
         let k = key.key.as_str();
-        let typing = s
-            .input
-            .as_ref()
-            .is_some_and(|i| i.state.focus_handle(cx).is_focused(window));
+        let row = s.focused(window, cx).and_then(|i| s.rows.get(i));
         match k {
-            "escape" => self.finish_settings(false, false, window, cx),
-            "enter" if typing && s.input.as_ref().is_some_and(|i| i.text.is_some()) => {
-                self.finish_settings(true, false, window, cx);
+            "escape" => self.finish_settings(false, true, window, cx),
+            "tab" => s.tab(key.modifiers.shift, window, cx),
+            "enter" if row.is_some_and(|r| matches!(r.control, Control::Text { .. })) => {
+                let id = row?.id.clone();
+                self.save_text(&id, cx);
             }
-            "tab" | "up" | "down" | "left" | "right" if !typing || !matches!(k, "left" | "right") => {
-                let backwards = matches!(k, "left" | "up") || k == "tab" && key.modifiers.shift;
-                let n = s.visible.len();
-                for _ in 0..n {
-                    s.index = (s.index + if backwards { n - 1 } else { 1 }) % n;
-                    if !matches!(s.visible[s.index].1.action, Action::Quiet) {
-                        break;
+            "left" | "right" | "up" | "down" | "enter" | "space" => {
+                let Some(row) = row else { return Some(false) };
+                let backwards = matches!(k, "left" | "up");
+                match &row.control {
+                    Control::Colours(items) | Control::Segments(items) if !items.is_empty() => {
+                        let index = items.iter().position(|i| i.selected).unwrap_or_default();
+                        let next = (index + if backwards { items.len() - 1 } else { 1 }) % items.len();
+                        self.change(items[next].action.clone(), cx);
                     }
+                    _ => return Some(false),
                 }
-                s.focus_current(window, cx);
-                cx.notify();
             }
-            _ if typing => return Some(false),
-            "enter" | "space" => {
-                let index = s.index;
-                self.activate_setting(index, window, cx);
+            _ if row
+                .is_some_and(|r| matches!(r.control, Control::Text { .. } | Control::Menu(_) | Control::Icon(_))) =>
+            {
+                return Some(false);
             }
-            _ => return None,
+            "z" if key.modifiers.control || key.modifiers.platform => return None,
+            _ => return Some(false),
         }
         Some(true)
     }
