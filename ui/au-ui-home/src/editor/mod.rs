@@ -1,22 +1,191 @@
-//! One overlay for direct manipulation. A foreground element can claim a press before the stage.
+//! The stage owns a single editing session. Only completed gestures reach the engine.
+mod chip;
+mod drag;
+mod fit;
+mod hand;
+mod keys;
+mod paint;
+mod resize;
+mod room;
 
-use std::collections::HashMap;
-use std::rc::Rc;
 
-use au_ui_kit::{Registry, UiCx};
-use gpui_kit::{AnyElement, App, Entity, Window};
+use au_contracts::engine::{HomeIntent, Intent, WidgetsSlice};
+use au_contracts::home::{EditOp, HomeDoc, Layout, LayoutKind, Tile, TileMove};
+use au_contracts::nav::{Route, RouteKind};
+use au_contracts::widget::WidgetInfo;
+use au_home::edit::apply;
+use au_ui_kit::{Command, Registry, UiCx, t};
+use gpui_kit::{App, Bounds, Context, Entity, Pixels, Point, SharedString};
 
+use crate::stage::Stage;
 use crate::{StageArea, TileBody};
 
-pub fn register(_: &mut Registry) {}
+pub use fit::fit;
+pub use room::make_room;
+use resize::Edges;
 
-/// Use `StageArea::hit` to select and `TileBody::at` with the existing entity for a preview.
-pub fn overlay(
-    _: Rc<StageArea>,
-    _: &HashMap<String, Entity<TileBody>>,
-    _: &UiCx,
-    _: &mut Window,
-    _: &mut App,
-) -> Option<AnyElement> {
-    None
+type At = Point<Pixels>;
+type BoxPx = Bounds<Pixels>;
+
+pub fn register(reg: &mut Registry) {
+    reg.command(Command {
+        id:"home.settings", title:"editor.settings", section:"stage.title", keys:&["ctrl-,"], widgets:None, run:settings,
+    });
 }
+
+pub(crate) fn settings(ui:&UiCx,cx:&mut App) {
+    ui.nav.go(Route { kind:RouteKind::Settings,id:None,text:None },cx);
+}
+
+fn layout(doc:&HomeDoc,kind:LayoutKind) -> &Layout {
+    if kind==LayoutKind::Portrait { &doc.layouts.portrait } else { &doc.layouts.landscape }
+}
+
+fn info<'a>(widgets:&'a WidgetsSlice, id:&str) -> Option<&'a WidgetInfo> {
+    widgets.installed.iter().find(|i| i.id.0==id)
+}
+
+fn name(widgets:&WidgetsSlice, tile:&Tile) -> String {
+    info(widgets,&tile.widget).map_or_else(||tile.widget.clone(),|i| i.name.clone())
+}
+
+#[derive(Default)]
+pub(crate) struct Editor {
+    pub(crate) loose: bool,
+    grip: Option<BoxPx>,
+    viewport: BoxPx,
+    selected: Vec<String>,
+    drag: Option<drag::Drag>,
+    hand: hand::Hand,
+    chip: Option<chip::Chip>,
+    departing: Vec<(BoxPx,Entity<TileBody>)>,
+    removed_at: u64,
+    opened_at: u64,
+    pointer: Option<At>,
+    seeded: Option<String>,
+    copied: Option<String>,
+    orientation: Option<LayoutKind>,
+    announcement: Option<SharedString>,
+}
+
+impl Editor {
+    pub(crate) fn close(&mut self,ui:&UiCx) {
+        self.loose=false;
+        self.drag=None;
+        self.selected.clear();
+        self.departing.clear();
+        self.hand.clear(ui);
+        self.announcement=None;
+    }
+
+    pub(crate) fn inside(&self,p:At)->bool {
+        self.viewport.contains(&p)
+    }
+
+    pub(crate) fn sky_press(&self)->bool {
+        self.drag.as_ref().is_some_and(|d|matches!(d.source,drag::Source::Sky(_)))
+    }
+
+    pub(crate) fn dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    pub(crate) fn cancel(&mut self) {
+        self.drag=None;
+    }
+
+    pub(crate) fn lifted(&self,id:&str) -> bool {
+        self.drag.as_ref().is_some_and(|d|d.moving() && d.moves.iter().any(|m|m.id==id)) && self.selected.iter().any(|s| s==id)
+    }
+
+    pub(crate) fn prepare(&mut self,area:&StageArea,viewport:BoxPx) {
+        self.viewport=viewport;
+        if self.orientation.replace(area.kind).is_some_and(|old| old!=area.kind) {
+            self.drag=None;
+            self.selected.clear();
+        }
+        if self.drag.as_ref().is_some_and(|d|d.area.bounds!=area.bounds) {
+            self.drag=None;
+        }
+
+    }
+
+    fn protected(&self,area:&StageArea) -> Vec<BoxPx> {
+        area.tiles.iter().filter(|t| self.selected.contains(&t.id)).map(|t|t.bounds).collect()
+    }
+}
+
+impl Stage {
+    pub(crate) fn toggle(&mut self,cx:&mut Context<Self>) {
+        self.scene.cancel();
+        self.input=Default::default();
+        if self.editor.loose {
+            self.editor.close(&self.ui);
+        } else {
+            self.editor.loose=true;
+            self.editor.opened_at=self.ui.engine.mono_ms();
+        }
+        self.rest=None;
+        cx.notify();
+    }
+
+    fn edit(&mut self, kind:LayoutKind, op:EditOp, message:SharedString,cx:&mut Context<Self>) {
+        let home=self.ui.engine.slices().home.borrow().clone();
+        let Ok(next)=apply(&home.doc,&op) else { return };
+        if next==*home.doc { return; }
+        let send=|op|self.ui.engine.dispatch(Intent::Home(HomeIntent::Edit { op }));
+        let id=&home.doc.id;
+        if self.editor.seeded.as_ref()!=Some(id) {
+            let other=if kind==LayoutKind::Portrait { LayoutKind::Landscape } else { LayoutKind::Portrait };
+            if layout(&home.doc,other).tiles.is_empty() {
+                // AddTile is the only insertion in the wire contract. Send these first so
+                // the first Undo still undoes the gesture the person just made.
+                for tile in fit(layout(&next,kind),other).tiles {
+                    send(EditOp::AddTile { layout:other,tile });
+                }
+            }
+            self.editor.seeded=Some(id.clone());
+        }
+        send(op);
+        let message=if home.copy_on_edit && self.editor.copied.as_ref()!=Some(id) {
+            self.editor.copied=Some(id.clone());
+            t!("editor.copy")
+        } else { message };
+        self.show_chip(message,cx);
+    }
+
+    fn move_tiles(&mut self,area:&StageArea,tiles:Vec<TileMove>,resizing:bool,cx:&mut Context<Self>) {
+        if tiles.is_empty() { return; }
+        let slices=self.ui.engine.slices();
+        let home=slices.home.borrow().clone();
+        let widgets=slices.widgets.borrow().clone();
+        let Some(tile)=layout(&home.doc,area.kind).tiles.iter().find(|t|t.id==tiles[0].id) else {return};
+        let label=if self.editor.selected.len()>1 {
+            t!("editor.group", count=self.editor.selected.len().to_string()).to_string()
+        } else { name(&widgets,tile) };
+        let message=if resizing {t!("editor.resized", name=label.as_str())} else {t!("editor.moved", name=label.as_str())};
+        self.edit(area.kind,EditOp::MoveTiles { layout:area.kind,tiles },message,cx);
+    }
+
+    fn remove_selected(&mut self,area:&StageArea,cx:&mut Context<Self>) {
+        let slices=self.ui.engine.slices();
+        let home=slices.home.borrow().clone();
+        let widgets=slices.widgets.borrow().clone();
+        let selected:Vec<_>=layout(&home.doc,area.kind).tiles.iter()
+            .filter(|t| !t.locked && self.editor.selected.contains(&t.id)).collect();
+        let Some(first)=selected.first() else {return};
+        let label=if selected.len()==1 {name(&widgets,first)} else { t!("editor.group",count=selected.len().to_string()).to_string() };
+        let tiles:Vec<_>=selected.iter().map(|t|t.id.clone()).collect();
+        self.editor.departing=area.tiles.iter().filter(|p|tiles.contains(&p.id))
+            .filter_map(|p|Some((p.bounds,self.tiles.get(&p.id)?.clone()))).collect();
+        self.editor.removed_at=self.ui.engine.mono_ms();
+        self.editor.selected.clear();
+        self.edit(area.kind,EditOp::RemoveTiles {layout:area.kind,tiles},t!("editor.removed",name=label.as_str()),cx);
+    }
+}
+
+// HOM-18 owns alternatives inside a selected tile.
+fn parts(_id:&str,_key:Option<&str>,_at:Option<At>) {}
+// HOM-16 owns the two planes behind the tiles and the view of every lobby.
+fn drag_scene(_area:&StageArea,_from:At,_to:At) {}
+fn zoom_out(_area:&StageArea) {}

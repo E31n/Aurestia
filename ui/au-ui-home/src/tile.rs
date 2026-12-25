@@ -37,6 +37,7 @@ pub(crate) struct Spec {
     pub name: String,
     pub tempo: Tempo,
     pub animate: bool,
+    pub editing: bool,
 }
 
 impl Spec {
@@ -70,11 +71,14 @@ pub struct TileBody {
     cache: Frames,
     pub(crate) focus: FocusHandle,
     _watch: Task<()>,
+    selection: Option<SharedString>,
+    mounted: WidgetIntent,
 }
 
 impl TileBody {
     pub(crate) fn new(spec: Spec, ui: UiCx, cache: Frames, cx: &mut Context<Self>) -> Self {
-        ui.engine.dispatch(Intent::Widget(spec.mount()));
+        let mounted = spec.mount();
+        ui.engine.dispatch(Intent::Widget(mounted.clone()));
         let mut receiver = ui.engine.frame(&spec.tile.id);
         let mut frame = receiver.borrow_and_update().clone();
         if frame.revision == 0
@@ -107,6 +111,8 @@ impl TileBody {
             blocks: Default::default(),
             focus: cx.focus_handle(),
             _watch: watch,
+            selection: None,
+            mounted,
         };
         body.accept(frame);
         body
@@ -121,13 +127,38 @@ impl TileBody {
     }
 
     pub(crate) fn configure(&mut self, spec: Spec, cx: &mut Context<Self>) {
-        let mount = spec.mount();
-        if mount != self.spec.mount() {
-            self.ui.engine.dispatch(Intent::Widget(mount));
-        }
         self.spec = spec;
+        self.mount_size();
+        if !self.spec.editing {
+            self.selection = None;
+        }
         self.resolve();
         cx.notify();
+    }
+
+    fn mount_size(&mut self) {
+        let mount = self.spec.mount();
+        if mount != self.mounted {
+            self.mounted = mount.clone();
+            self.ui.engine.dispatch(Intent::Widget(mount));
+        }
+    }
+
+    pub(crate) fn preview(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        selection: Option<SharedString>,
+        resizing: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let redraw = self.spec.bounds.size != bounds.size || selection != self.selection;
+        self.selection = selection;
+        self.spec.bounds = bounds;
+        // A lift is only a visual change. Resizing, on the other hand, asks for a different view.
+        if resizing {
+            self.mount_size();
+        }
+        if redraw { cx.notify(); }
     }
 
     fn accept(&mut self, frame: Arc<WidgetFrame>) {
@@ -240,6 +271,7 @@ impl TileBody {
     }
 
     pub(crate) fn activate(&self, kind: PressKind, at: Option<Point<Pixels>>) -> bool {
+        if self.spec.editing { return false; }
         if matches!(kind, PressKind::Tap | PressKind::Hold)
             && let Some(node) = self.node(at, kind == PressKind::Hold)
         {
@@ -281,7 +313,8 @@ impl Render for TileBody {
             .size_full()
             .relative()
             .role(Role::Button)
-            .aria_label(label.clone())
+            .aria_label(self.selection.clone().unwrap_or_else(|| label.clone()))
+            .aria_selected(self.selection.is_some())
             // A handle of its own has to say itself that Tab stops here.
             .track_focus(&self.focus.clone().tab_index(spec.rank as isize).tab_stop(true))
             .cursor_pointer()
