@@ -138,7 +138,8 @@ impl LastFm {
         if let Some(seconds) = whole_seconds(play.duration_ms) {
             params.push(("duration".to_owned(), seconds.to_string()));
         }
-        self.call_checked(Method::Post, "track.updateNowPlaying", params).await?;
+        self.call_checked(Method::Post, "track.updateNowPlaying", params)
+            .await?;
         Ok(())
     }
 

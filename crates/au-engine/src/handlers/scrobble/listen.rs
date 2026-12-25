@@ -7,7 +7,7 @@ use au_contracts::engine::LoginService;
 use au_contracts::ids::{SourceId, TrackId, UnixMs, VersionId};
 use au_contracts::model::Track;
 use au_contracts::provider::Capabilities;
-use au_scrobble::{LastFm, ListenBrainz, Play, Queue, ScrobbleRule, ServerPlay, LASTFM_LANE, LISTENBRAINZ_LANE};
+use au_scrobble::{LASTFM_LANE, LISTENBRAINZ_LANE, LastFm, ListenBrainz, Play, Queue, ScrobbleRule, ServerPlay};
 use au_store::library::LibraryRepo;
 use tokio::sync::mpsc;
 

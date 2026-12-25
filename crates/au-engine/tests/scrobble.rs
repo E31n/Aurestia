@@ -350,7 +350,10 @@ async fn login_brainz(kit: &Kit, engine: &Engine, token: &str) {
         secret: Some(Secret::new(token)),
     }));
     until(kit, 5_000, |_| {
-        matches!(login_state(engine, LoginService::ListenBrainz), Some(LoginState::On { .. }))
+        matches!(
+            login_state(engine, LoginService::ListenBrainz),
+            Some(LoginState::On { .. })
+        )
     })
     .await;
 }
@@ -385,9 +388,7 @@ fn lb_submits_online(kit: &Kit) -> Vec<Seen> {
 fn lastfm_method(kit: &Kit, method: &str) -> Vec<Seen> {
     requests(kit)
         .into_iter()
-        .filter(|seen| {
-            seen.path() == "/2.0/" && seen.params().get("method").map(String::as_str) == Some(method)
-        })
+        .filter(|seen| seen.path() == "/2.0/" && seen.params().get("method").map(String::as_str) == Some(method))
         .collect()
 }
 
@@ -402,14 +403,7 @@ fn listen_body(seen: &Seen) -> Value {
     serde_json::from_str(&seen.body).unwrap()
 }
 
-fn emit_play(
-    engine: &Engine,
-    play: u64,
-    track: TrackId,
-    version: VersionId,
-    started_at: UnixMs,
-    heard_ms: u32,
-) {
+fn emit_play(engine: &Engine, play: u64, track: TrackId, version: VersionId, started_at: UnixMs, heard_ms: u32) {
     let cx = engine.cx(Part::Playback);
     cx.emit(Event::PlayStarted {
         play,
@@ -519,7 +513,10 @@ async fn offline_plays_are_sent_later() {
     }
     until(&kit, 2_000, |kit| {
         let all = requests(kit);
-        let offline_lb = all.iter().filter(|seen| seen.offline && seen.path() == "/1/submit-listens").count();
+        let offline_lb = all
+            .iter()
+            .filter(|seen| seen.offline && seen.path() == "/1/submit-listens")
+            .count();
         let offline_fm = all
             .iter()
             .filter(|seen| {
@@ -602,7 +599,10 @@ async fn server_track_is_not_scrobbled_twice() {
 
     emit_play(&engine, 1, track, version, START, 100_000);
     until(&kit, 5_000, |kit| {
-        provider.calls().iter().any(|call| call.as_str() == "report server-song")
+        provider
+            .calls()
+            .iter()
+            .any(|call| call.as_str() == "report server-song")
             && !lb_submits_online(kit).is_empty()
     })
     .await;
@@ -634,7 +634,10 @@ async fn lastfm_browser_login() {
         secret: None,
     }));
     until(&kit, 5_000, |_| {
-        matches!(login_state(&engine, LoginService::LastFm), Some(LoginState::Waiting { .. }))
+        matches!(
+            login_state(&engine, LoginService::LastFm),
+            Some(LoginState::Waiting { .. })
+        )
     })
     .await;
     let waiting = match login_state(&engine, LoginService::LastFm) {
@@ -769,7 +772,10 @@ async fn now_playing_after_five_seconds_is_never_queued() {
     assert_eq!(payload[0]["track_metadata"]["track_name"], "Song A");
 
     let outbox = OutboxRepo::new(kit.db.clone());
-    let queued = kit.rt.block_on(outbox.due(LISTENBRAINZ_LANE, UnixMs::MAX, 100)).unwrap();
+    let queued = kit
+        .rt
+        .block_on(outbox.due(LISTENBRAINZ_LANE, UnixMs::MAX, 100))
+        .unwrap();
     assert!(queued.is_empty(), "now playing is never queued");
     let queued_fm = kit.rt.block_on(outbox.due(LASTFM_LANE, UnixMs::MAX, 100)).unwrap();
     assert!(queued_fm.is_empty());

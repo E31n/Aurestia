@@ -82,12 +82,8 @@ impl ListenBrainz {
     }
 
     async fn post(&self, token: &Secret, submission: &Submission<'_>) -> Result<(), CoreError> {
-        let body = serde_json::to_vec(submission).map_err(|error| {
-            CoreError::new(
-                ErrorCode::Internal,
-                format!("a listen cannot be written: {error}"),
-            )
-        })?;
+        let body = serde_json::to_vec(submission)
+            .map_err(|error| CoreError::new(ErrorCode::Internal, format!("a listen cannot be written: {error}")))?;
         let url = endpoint(SUBMIT)?;
         let mut request = Request::new(Method::Post, url, Service::ListenBrainz);
         request

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use au_contracts::engine::{LoginService, LoginState, LoginStatus, NoticeLevel, SettingsIntent, UiRequest};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::platform::Secret;
-use au_scrobble::{Account, LastFm, ListenBrainz, Queue, LASTFM_LANE, LISTENBRAINZ_LANE};
+use au_scrobble::{Account, LASTFM_LANE, LISTENBRAINZ_LANE, LastFm, ListenBrainz, Queue};
 
 use super::keys;
 use super::state::State;
@@ -182,7 +182,13 @@ async fn finish(cx: &EngineCx, state: &State, service: LoginService, account: Ac
         Ok(()) => {
             state.set_account(service, Some(account.clone()));
             state.resume(service);
-            set_login(cx, service, LoginState::On { name: account.name().to_owned() });
+            set_login(
+                cx,
+                service,
+                LoginState::On {
+                    name: account.name().to_owned(),
+                },
+            );
             state.wake();
             Ok(())
         }
@@ -232,13 +238,7 @@ fn start_waiting(cx: &EngineCx, state: &Arc<State>, client: LastFm, token: Strin
                         }
                         Err(error) => {
                             watched.pause(LoginService::LastFm);
-                            set_login(
-                                &own,
-                                LoginService::LastFm,
-                                LoginState::Failed {
-                                    error: error.clone(),
-                                },
-                            );
+                            set_login(&own, LoginService::LastFm, LoginState::Failed { error: error.clone() });
                             tracing::warn!(code = ?error.code, "the Last.fm login could not be saved");
                         }
                     }
@@ -248,7 +248,8 @@ fn start_waiting(cx: &EngineCx, state: &Arc<State>, client: LastFm, token: Strin
                 Ok(None) => {
                     if own.rt.unix_ms() >= deadline {
                         if watched.generation() == generation {
-                            let error = CoreError::new(ErrorCode::Timeout, "the Last.fm login was not approved in time");
+                            let error =
+                                CoreError::new(ErrorCode::Timeout, "the Last.fm login was not approved in time");
                             watched.pause(LoginService::LastFm);
                             set_login(&own, LoginService::LastFm, LoginState::Failed { error });
                             watched.wake();
@@ -261,13 +262,7 @@ fn start_waiting(cx: &EngineCx, state: &Arc<State>, client: LastFm, token: Strin
                         return;
                     }
                     watched.pause(LoginService::LastFm);
-                    set_login(
-                        &own,
-                        LoginService::LastFm,
-                        LoginState::Failed {
-                            error: error.clone(),
-                        },
-                    );
+                    set_login(&own, LoginService::LastFm, LoginState::Failed { error: error.clone() });
                     tracing::warn!(code = ?error.code, "the Last.fm login failed");
                     watched.wake();
                     return;
@@ -313,7 +308,10 @@ pub(super) async fn refused(cx: &EngineCx, state: &State, service: LoginService,
     alert.args.insert("service".to_owned(), label(service).to_owned());
     cx.notice(alert);
     state.wake();
-    tracing::warn!(service = label(service), "scrobbling paused until the user signs in again");
+    tracing::warn!(
+        service = label(service),
+        "scrobbling paused until the user signs in again"
+    );
 }
 
 pub(super) fn set_login(cx: &EngineCx, service: LoginService, login_state: LoginState) {

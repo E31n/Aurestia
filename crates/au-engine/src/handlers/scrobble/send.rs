@@ -7,7 +7,7 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::UnixMs;
 use au_contracts::provider::{Capabilities, PlaybackReport, ReportState};
 use au_scrobble::{
-    LastFm, ListenBrainz, Pending, Play, Queue, LASTFM_BATCH, LASTFM_LANE, LISTENBRAINZ_BATCH, LISTENBRAINZ_LANE,
+    LASTFM_BATCH, LASTFM_LANE, LISTENBRAINZ_BATCH, LISTENBRAINZ_LANE, LastFm, ListenBrainz, Pending, Play, Queue,
     SERVER_LANE,
 };
 use au_store::outbox::{FailOutcome, retry_at};
@@ -127,7 +127,10 @@ async fn service(cx: EngineCx, state: Arc<State>, queue: Queue, target: Service)
             Service::ListenBrainz => ListenBrainz::new(net).submit(account.secret(), &plays).await,
             Service::LastFm => match keys::of(&cx).get() {
                 Some(app) => LastFm::new(app, net).scrobble(account.secret(), &plays).await,
-                None => Err(CoreError::new(ErrorCode::Unsupported, "Last.fm is not configured in this build")),
+                None => Err(CoreError::new(
+                    ErrorCode::Unsupported,
+                    "Last.fm is not configured in this build",
+                )),
             },
         };
         match result {
