@@ -4,7 +4,6 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use au_contracts::rt::Runtime as _;
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::rt::BoxFut;
 use au_net::cover_search::{CoverSearch, CoverService, Wanted};
@@ -35,7 +34,6 @@ fn picture(width: u32, height: u32) -> Vec<u8> {
 struct Seen {
     url: Url,
     user_agent: Option<String>,
-    at_ms: u64,
 }
 
 #[derive(Clone)]
@@ -99,7 +97,6 @@ impl Transport for Fake {
         let key = format!("{host}{}", request.url.path());
         let seen = Seen {
             user_agent: request.headers.get("user-agent").map(str::to_owned),
-            at_ms: self.rt.mono_ms(),
             url: request.url.clone(),
         };
         let query = request.url.query().unwrap_or("");

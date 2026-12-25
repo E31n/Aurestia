@@ -538,6 +538,7 @@ async fn link_is_saved_and_shown() {
     match data {
         CoverData::Path(path) => assert!(!path.is_empty()),
         CoverData::Bytes(bytes) => assert!(!bytes.is_empty()),
+        _ => panic!("a path or bytes"),
     }
     assert_eq!(seen(&kit).len(), before_cover + 1, "the first load comes from the network");
     let _ = drive(&kit, engine.query(Query::Cover { id: cover, px: 128 }))

@@ -79,11 +79,13 @@ impl CoverSearch {
         match musicbrainz::find(&self.net, wanted).await {
             Ok(Some(found)) => return Ok(Some(found)),
             Ok(None) => {}
+            Err(error) if error.code == ErrorCode::NotFound => {}
             Err(error) => first_error = Some(error),
         }
         match itunes::find(&self.net, wanted).await {
             Ok(Some(found)) => return Ok(Some(found)),
             Ok(None) => {}
+            Err(error) if error.code == ErrorCode::NotFound => {}
             Err(error) => {
                 if first_error.is_none() {
                     first_error = Some(error);
@@ -93,6 +95,7 @@ impl CoverSearch {
         match deezer::find(&self.net, wanted).await {
             Ok(Some(found)) => return Ok(Some(found)),
             Ok(None) => {}
+            Err(error) if error.code == ErrorCode::NotFound => {}
             Err(error) => {
                 if first_error.is_none() {
                     first_error = Some(error);
