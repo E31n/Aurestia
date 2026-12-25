@@ -602,7 +602,10 @@ async fn word_lyrics() {
 
     // `au-lyrics` turns the inclusive ends into exclusive ones and tests that. It needs the entry as the server sent it.
     let sent = lyrics_reply()["subsonic-response"]["lyricsList"]["structuredLyrics"].take();
-    let handed: Vec<Value> = raws.iter().map(|raw| serde_json::from_str(&raw.body).unwrap()).collect();
+    let handed: Vec<Value> = raws
+        .iter()
+        .map(|raw| serde_json::from_str(&raw.body).unwrap())
+        .collect();
     assert_eq!(Value::Array(handed), sent);
 }
 

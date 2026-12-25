@@ -184,7 +184,14 @@ fn incremental_scan_finds_user_changes() {
     let provider_first = token_provider(net_first, rt.clone());
     let mut sink = FakeSink::new();
     let cursor = rt.block_on(provider_first.scan(None, &mut sink)).expect("full scan");
-    assert_eq!(fake_first.seen().iter().filter(|request| request.path() == "/Items").count(), 1);
+    assert_eq!(
+        fake_first
+            .seen()
+            .iter()
+            .filter(|request| request.path() == "/Items")
+            .count(),
+        1
+    );
 
     rt.advance_ms(60_000);
     let mut renamed = basic_item("track-a", "Track A Renamed");
