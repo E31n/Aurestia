@@ -117,11 +117,7 @@ pub fn watch_with(runtime: Arc<dyn Runtime>, system: Arc<dyn System>) -> Watch<N
     Watch { receiver, _task: task }
 }
 
-async fn run_session(
-    sender: watch::Sender<Network>,
-    runtime: Arc<dyn Runtime>,
-    system: Arc<dyn System>,
-) {
+async fn run_session(sender: watch::Sender<Network>, runtime: Arc<dyn Runtime>, system: Arc<dyn System>) {
     let (events_tx, mut events) = mpsc::unbounded_channel();
     let _guard = match system.subscribe(Notifier(events_tx)).await {
         Ok(subscription) => subscription,
