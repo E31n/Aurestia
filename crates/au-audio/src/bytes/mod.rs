@@ -14,6 +14,7 @@ use tokio::sync::watch;
 
 use crate::decode::ByteSource;
 
+pub use fetch::Hungry;
 pub use streams::Streams;
 
 /// Turns the place of a song into its bytes.

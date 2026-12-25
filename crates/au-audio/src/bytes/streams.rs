@@ -12,7 +12,7 @@ use au_contracts::rt::{BoxFut, Runtime};
 use au_net::http::Net;
 use tokio::sync::watch;
 
-use super::fetch::{Download, Want};
+use super::fetch::{Download, Hungry, Want};
 use super::http::Remote;
 use super::storage::{Reader, Writer};
 use super::{Arrived, ByteOpener, Files, Opened};
@@ -24,6 +24,7 @@ pub struct Streams {
     spill: PathBuf,
     rt: Arc<dyn Runtime>,
     source: SourceId,
+    whole: Option<Arc<Hungry>>,
 }
 
 impl Streams {
@@ -34,7 +35,15 @@ impl Streams {
             spill,
             rt,
             source: SourceId(0),
+            whole: None,
         }
+    }
+
+    /// Load all of a song, not only the next half minute. Then a lost connection does not stop it, and it can be
+    /// kept. All streams share `hungry`: what one of them needs soon comes before what another one needs later.
+    pub fn whole(mut self, hungry: Arc<Hungry>) -> Self {
+        self.whole = Some(hungry);
+        self
     }
 
     /// Use a provider's own certificate rules when its id is known to the caller.
@@ -68,13 +77,21 @@ impl ByteOpener for Streams {
         );
         let rt = self.rt.clone();
         let spill = self.spill.clone();
+        // In the browser a stream is kept in little memory.
+        let whole = match &self.whole {
+            _ if cfg!(target_family = "wasm") => None,
+            // Its decoder can only jump when everything is here, and such files are small.
+            None if format.codec == Codec::Mp3 => Some(Arc::default()),
+            whole => whole.clone(),
+        };
         Box::pin(async move {
             let remote = remote?;
             let (reader, writer) = Writer::create(&spill)?;
             let (progress, mut arrived) = watch::channel(Arrived::default());
             let (want, wanted) = watch::channel(Want { at: 0, missing: true });
             let failed = Arc::new(OnceLock::new());
-            let download = Download::new(remote, writer, format, rt.clone(), wanted, progress, failed.clone());
+            let download = Download::new(remote, writer, format, rt.clone(), wanted, progress, failed.clone())
+                .whole(whole);
             let task = start(&*rt, Box::pin(download.run()));
             // Symphonia's probe interprets an empty initial read as an unknown format.
             // Wait asynchronously for the first publication, never inside Read.

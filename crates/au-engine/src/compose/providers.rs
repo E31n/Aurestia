@@ -4,11 +4,11 @@
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
-use au_audio::bytes::{ByteOpener, Opened, Streams};
+use au_audio::bytes::{ByteOpener, Hungry, Opened, Streams};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::SourceId;
 use au_contracts::lyrics::RawLyrics;
-use au_contracts::platform::Secret;
+use au_contracts::platform::{Network, Secret};
 use au_contracts::provider::{
     Capabilities, Health, MediaProvider, PlaybackReport, PlaylistWrite, Providers, RemotePlaylist, RemoteTrack,
     ScanSink, SimilarItem, SourceConfig, SourceKind, StreamRequest, StreamSource, SyncCursor,
@@ -18,7 +18,7 @@ use au_net::http::Net;
 use au_provider_http::HttpPluginProvider;
 use au_provider_jellyfin::JellyfinProvider;
 use au_provider_subsonic::SubsonicProvider;
-use tokio::sync::{OnceCell, mpsc};
+use tokio::sync::{OnceCell, mpsc, watch};
 use url::Url;
 
 use crate::spine::{EngineCx, ProviderSet, Publishers};
@@ -232,6 +232,9 @@ pub(super) struct Sound {
     /// Where a stream is kept while it plays.
     pub spill: PathBuf,
     pub sources: Arc<Later>,
+    /// Where data costs nothing, songs are loaded to their end.
+    pub network: watch::Receiver<Network>,
+    pub hungry: Arc<Hungry>,
 }
 
 impl ByteOpener for Sound {
@@ -241,6 +244,9 @@ impl ByteOpener for Sound {
             && let Some(owner) = self.sources.owner(url.expose())
         {
             streams = streams.with_source(owner);
+        }
+        if *self.network.borrow() != Network::Metered {
+            streams = streams.whole(self.hungry.clone());
         }
         streams.open(source)
     }
