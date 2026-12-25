@@ -5,11 +5,27 @@ use std::sync::Arc;
 
 use au_contracts::engine::{Intent, PlaybackIntent, SettingKey, SettingsIntent, SettingsSlice};
 use au_testkit::FakeEngine;
-use au_ui_kit::{Nav, UiCx, home};
+use au_ui_kit::{Control, Nav, Registry, UiCx, home, t};
 use au_ui_shell::mini::{Mini, options, remember};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext, Bounds, Modifiers, TestAppContext, WindowBounds, WindowKind, point, px, size};
+
+#[test]
+fn desktop_groups_existing_settings_once() {
+    let mut reg = Registry::default();
+    au_ui_shell::mini::desktop(&mut reg);
+    au_ui_shell::register(&mut reg);
+    let page = reg.pages().iter().find(|page| page.id == "desktop").expect("desktop page");
+    assert_eq!(t!(page.title).as_str(), "Desktop");
+    for key in [SettingKey::DesktopCloseAction, SettingKey::DiscordPresence] {
+        let pages: Vec<_> = reg.pages().iter().filter(|page| page.rows.iter().any(|row| {
+            matches!(&row.control, Control::Key(found) if *found == key)
+        })).map(|page| page.id).collect();
+        assert_eq!(pages, ["desktop"]);
+    }
+    assert!(reg.commands().iter().any(|c| c.id == "desktop-quit" && c.widgets.is_none()));
+}
 
 #[gpui_kit::test]
 fn mini_player_remembers_its_place(cx: &mut TestAppContext) {

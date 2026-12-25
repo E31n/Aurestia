@@ -12,14 +12,21 @@ mod privacy;
 mod shortcuts;
 mod view;
 
+use au_contracts::engine::SettingKey;
 use au_contracts::nav::RouteKind;
-use au_ui_kit::Registry;
+use au_ui_kit::{Control, Registry};
 
 pub fn register(reg: &mut Registry) {
     reg.view(RouteKind::Settings, |_route, ui, window, cx| {
         view::SettingsView::new(ui, window, cx).into()
     });
-    for page in pages::all() {
+    let desktop = reg.pages().iter().any(|page| page.id == "desktop");
+    for mut page in pages::all() {
+        if desktop {
+            page.rows.retain(|row| {
+                !matches!(&row.control, Control::Key(SettingKey::DesktopCloseAction | SettingKey::DiscordPresence))
+            });
+        }
         reg.settings(page);
     }
 }

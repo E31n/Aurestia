@@ -1,0 +1,109 @@
+use std::time::Duration;
+
+use au_contracts::engine::{Intent, PlayStatus, PlaybackIntent};
+use au_ui_kit::controls::{IconSized as _, icon_button};
+use au_ui_kit::cover::cover;
+use au_ui_kit::{IconName, Playhead, Tokens, UiCx, follow, t};
+use gpui_kit::{
+    Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point, Render,
+    SharedString, Styled as _, Subscription, Task, Window, WindowControlArea, div, px, relative, text,
+};
+
+use super::remember;
+
+pub struct Mini {
+    ui: UiCx,
+    tiny: bool,
+    playhead: Playhead,
+    _bounds: Subscription,
+    moved: Option<Point<Pixels>>,
+    _save: Option<Task<()>>,
+}
+
+impl Mini {
+    pub fn new(ui: UiCx, tiny: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        follow(&ui.engine.slices().playback, cx, |_, _, _| {});
+        follow(&ui.engine.slices().theme, cx, |_, _, _| {});
+        let bounds = cx.observe_window_bounds(window, |bar, window, cx| {
+            let origin = window.bounds().origin;
+            if bar.moved == Some(origin) {
+                return;
+            }
+            bar.moved = Some(origin);
+            bar._save = Some(cx.spawn(async move |bar, cx| {
+                cx.background_executor().timer(Duration::from_millis(250)).await;
+                let _ = bar.update(cx, |bar, _| bar.flush());
+            }));
+        });
+        cx.on_release(|bar, _| bar.flush()).detach();
+        Self {
+            ui,
+            tiny,
+            playhead: Playhead::default(),
+            _bounds: bounds,
+            moved: None,
+            _save: None,
+        }
+    }
+
+    fn flush(&mut self) {
+        if let Some(origin) = self.moved.take() {
+            remember(self.ui.engine.as_ref(), origin);
+        }
+    }
+
+    fn controls(&self, playing: bool) -> impl IntoElement + use<> {
+        let (play, label) = if playing {
+            (IconName::Pause, t!("shell.pause"))
+        } else {
+            (IconName::Play, t!("shell.play"))
+        };
+        let commands = [
+            ("mini-previous", IconName::SkipPrevious, t!("shell.previous"), PlaybackIntent::Previous),
+            ("mini-play", play, label, PlaybackIntent::Toggle),
+            ("mini-next", IconName::SkipNext, t!("shell.next"), PlaybackIntent::Next),
+        ];
+        let side = if self.tiny { 28.0 } else { 32.0 };
+        div().flex().flex_shrink_0().items_center().children(commands.into_iter().map(move |(id, icon, label, intent)| {
+            let engine = self.ui.engine.clone();
+            let glyph = if id == "mini-play" { 20.0 } else { 16.0 };
+            icon_button(id, icon, label).sized(px(side), px(glyph)).on_click(move |_, _, _| {
+                engine.dispatch(Intent::Playback(intent.clone()));
+            })
+        }))
+    }
+}
+
+impl Render for Mini {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tokens = *Tokens::get(cx);
+        let song = self.ui.engine.slices().playback.borrow().clone();
+        let playing = matches!(song.status, PlayStatus::Playing | PlayStatus::Buffering);
+        let track = song.track.as_ref();
+        let title = track.map(|track| SharedString::from(track.title.clone())).unwrap_or_else(|| t!("shell.nothing-playing"));
+        let artist = track.map(|track| track.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ")).unwrap_or_default();
+        let position = self.playhead.at(&song, self.ui.engine.mono_ms());
+        let progress = (position as f32 / song.duration_ms.max(1) as f32).clamp(0.0, 1.0);
+        let art = px(if self.tiny { 36.0 } else { 60.0 });
+        let padding = px(if self.tiny { 8.0 } else { 12.0 });
+        let drag = div()
+            .flex().flex_1().min_w_0().h_full().items_center().gap(padding)
+            .window_control_area(WindowControlArea::Drag)
+            .on_mouse_down(MouseButton::Left, |_, window, _| {
+                if !cfg!(windows) { window.start_window_move(); }
+            })
+            .child(div().flex_shrink_0().size(art).child(cover(track.and_then(|track| track.cover), art)))
+            .child(
+                div().flex().flex_col().flex_1().min_w_0().overflow_hidden()
+                    .child(div().w_full().truncate().font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(if self.tiny { 12.0 } else { 14.0 })).child(text!(title)))
+                    .child(div().w_full().truncate().text_color(tokens.ink_muted)
+                        .text_size(px(if self.tiny { 11.0 } else { 12.0 })).child(text!(artist))),
+            );
+        div().flex().flex_col().size_full().bg(tokens.surface).text_color(tokens.ink).overflow_hidden()
+            .child(div().flex().flex_1().items_center().min_h_0().px(padding).gap_1()
+                .child(drag).child(self.controls(playing)))
+            .child(div().w_full().h(px(2.0)).bg(tokens.border)
+                .child(div().h_full().w(relative(progress)).bg(tokens.accent)))
+    }
+}
