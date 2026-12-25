@@ -8,7 +8,7 @@ use au_ui_kit::backdrop::{self, veil};
 use au_ui_kit::controls::{IconSized as _, icon_button};
 use au_ui_kit::cover::cover;
 use au_ui_kit::visualizer::{Kind, spectrum};
-use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, t};
+use au_ui_kit::{IconName, Registry, Tokens, UiCx, t};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
     AnyElement, AppContext as _, Context, InteractiveElement as _, IntoElement, KeyDownEvent, Keystroke,
@@ -31,6 +31,7 @@ struct Visualizer {
     style: Kind,
     hidden: bool,
     timeout: Option<Task<()>>,
+    _cover: Task<()>,
     _keys: Subscription,
     _visibility: Subscription,
 }
@@ -70,13 +71,39 @@ impl Visualizer {
                 cx.stop_propagation();
             }
         });
-        let visibility = cx.observe_window_visibility(window, |view, _, _, cx| {
+        let visibility = cx.observe_window_visibility(window, |view, visibility, _, cx| {
             view.timeout = None;
             view.hidden = false;
-            cx.notify();
+            if visibility.is_visible() {
+                cx.notify();
+            }
         });
-        follow(&ui.engine.slices().playback, cx, |_, _, _| {});
-        Self { ui, style, hidden: false, timeout: None, _keys: keys, _visibility: visibility }
+        // The canvas already handles play and pause. Position ticks should not redraw the page.
+        let mut playback = ui.engine.slices().playback.clone();
+        let mut previous = playback.borrow_and_update().track.as_ref().and_then(|track| track.cover);
+        let covers = cx.spawn_in(window, async move |view, cx| {
+            while playback.changed().await.is_ok() {
+                let next = playback.borrow_and_update().track.as_ref().and_then(|track| track.cover);
+                if next == previous {
+                    continue;
+                }
+                previous = next;
+                let _ = view.update_in(cx, |view, window, cx| {
+                    if window.is_visible() && matches!(view.style, Kind::Ring | Kind::Burst) {
+                        cx.notify();
+                    }
+                });
+            }
+        });
+        Self {
+            ui,
+            style,
+            hidden: false,
+            timeout: None,
+            _cover: covers,
+            _keys: keys,
+            _visibility: visibility,
+        }
     }
 
     fn step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -118,7 +145,10 @@ impl Visualizer {
                     cx.notify();
                     true
                 });
-                if matches!(hide, Ok(true)) && !window.has_focused_input(cx) {
+                if matches!(hide, Ok(true))
+                    && !window.has_focused_input(cx)
+                    && cx.active_window().is_none_or(|active| active == window.window_handle())
+                {
                     hide_pointer(window, cx);
                 }
             });
