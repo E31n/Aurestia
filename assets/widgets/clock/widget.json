@@ -34,7 +34,7 @@
         "align": "stretch",
         "justify": "center",
         "children": [
-          { "kind": "text", "value": "{system.time|clock}", "role": "display", "lines": 1, "scale": 3.4, "h": 13.4 },
+          { "kind": "text", "value": "{system.time|clock}", "role": "display", "lines": 1, "scale": 2.7, "h": 13.4 },
           { "kind": "text", "value": "{system.date|day}", "role": "label", "lines": 1, "color": "inkMuted" }
         ]
       }
