@@ -8,7 +8,7 @@ use std::sync::Arc;
 use au_audio::backend::RustAudio;
 use au_audio::bytes::{ByteOpener, Opened};
 use au_audio::output::NullSink;
-use au_contracts::audio::{AudioBackend, AudioEvent, DspSettings, PlayItem, PlayToken};
+use au_contracts::audio::{AudioEvent, DspSettings, PlayItem, PlayToken};
 use au_contracts::error::CoreError;
 use au_contracts::ids::{AlbumId, TrackId};
 use au_contracts::model::{AudioFormat, Codec, ReplayGain, Trim};
