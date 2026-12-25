@@ -25,7 +25,7 @@ pub(super) struct Drag {
     pub to: At,
     pub source: Source,
     pub active: bool,
-    reopen: bool,
+    was_selected: bool,
     pub moves: Vec<TileMove>,
     pub guides: Vec<Guide>,
     pub gaps: Vec<Rect>,
@@ -53,7 +53,7 @@ pub(super) fn target(area: &StageArea, at: At, touch: bool) -> Option<(&TileArea
         .iter()
         .rev()
         .find(|t| t.bounds.contains(&at))
-        .or_else(|| area.tiles.iter().rev().find(|t| t.bounds.dilate(px(14.)).contains(&at)));
+        .or_else(|| area.tiles.iter().rev().find(|t| Edges::handle(t.bounds, at).is_some()));
     if let Some(tile) = tile {
         return Some((tile, Edges::hit(tile.bounds, at)));
     }
@@ -154,7 +154,7 @@ impl Stage {
         let home = self.ui.engine.slices().home.borrow().clone();
         let editor = &mut self.editor;
         editor.art.chosen = false;
-        let mut reopen = false;
+        let mut was_selected = false;
         let source = if let Some(id) = editor.sheet.at(pos) {
             Source::Card(id.to_owned())
         } else {
@@ -169,7 +169,7 @@ impl Stage {
                 if let Some(body) = self.tiles.get(&tile.id) {
                     body.read(cx).focus.clone().focus(window, cx);
                 }
-                reopen = !open && !e.modifiers.shift && editor.selected.contains(&tile.id);
+                was_selected = !open && !e.modifiers.shift && editor.selected.contains(&tile.id);
                 if e.modifiers.shift {
                     if editor.selected.contains(&tile.id) {
                         editor.selected.retain(|s| s != &tile.id);
@@ -199,6 +199,7 @@ impl Stage {
                 return true;
             } else {
                 if !e.modifiers.shift {
+                    was_selected = !editor.selected.is_empty();
                     editor.selected.clear();
                 }
                 Source::Sky(editor.selected.clone())
@@ -210,7 +211,7 @@ impl Stage {
             from: pos,
             to: pos,
             active: false,
-            reopen,
+            was_selected,
             moves: Vec::new(),
             guides: Vec::new(),
             gaps: Vec::new(),
@@ -321,7 +322,7 @@ impl Stage {
         self.editor_motion(e.position, e.modifiers, cx);
         let Some(d) = self.editor.drag.take() else { return };
         match d.source {
-            Source::Sky(_) if !d.active => self.toggle(cx),
+            Source::Sky(_) if !d.active && !d.was_selected => self.toggle(cx),
             Source::Sky(_) => {}
             Source::Hero(_) => self.settle_hero(cx),
             Source::Card(widget) => {
@@ -333,7 +334,7 @@ impl Stage {
             }
             Source::Tile(_, edges) => {
                 if !d.active {
-                    if d.reopen {
+                    if d.was_selected {
                         self.open_settings(cx);
                     }
                 } else if edges == Edges::default() && super::bar::bottom(self.editor.viewport).contains(&e.position) {

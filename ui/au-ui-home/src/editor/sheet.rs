@@ -152,6 +152,7 @@ impl Stage {
         }
         self.finish_settings(true, true, window, cx);
         self.editor.cancel();
+        self.editor.bars.blur();
         let input = field_state(t!("editor.search"), window, cx);
         let change = cx.subscribe_in(&input, window, |stage, state, event: &InputEvent, _, cx| {
             if matches!(event, InputEvent::Change) {
@@ -163,7 +164,7 @@ impl Stage {
                 cx.notify();
             }
         });
-        input.focus_handle(cx).focus(window, cx);
+        input.update(cx, |state, cx| state.focus(window, cx));
         self.editor.sheet.search = Some(Search {
             input,
             close: cx.focus_handle(),
@@ -182,6 +183,9 @@ impl Stage {
         let count = choices.len();
         let key = k.key.as_str();
         let typing = search.input.focus_handle(cx).is_focused(window);
+        if typing {
+            sheet.close = false;
+        }
         match key {
             "escape" => {
                 sheet.clear(&self.ui);

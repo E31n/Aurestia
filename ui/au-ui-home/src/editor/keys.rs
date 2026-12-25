@@ -51,6 +51,10 @@ impl Stage {
             self.toggle(cx);
             return true;
         }
+        if !command && !m.alt && k == "a" {
+            self.open_sheet(window, cx);
+            return true;
+        }
         if !self.editor.loose || m.alt {
             return false;
         }
@@ -62,7 +66,6 @@ impl Stage {
             self.duplicate(&area, cx);
         } else {
             match k {
-                "a" => self.open_sheet(window, cx),
                 "delete" | "backspace" if self.editor.art.chosen => self.remove_hero(cx),
                 "up" | "down" | "left" | "right" if self.editor.art.chosen => self.nudge_hero(k, cx),
                 "h" => {
@@ -87,6 +90,7 @@ impl Stage {
         let options = self.editor.settings.is_some();
         self.finish_settings(true, true, window, cx);
         self.editor.bars.blur();
+        self.close_sheet(cx);
         self.settle_hero(cx);
         match action {
             Done | Change => self.toggle(cx),
@@ -211,7 +215,7 @@ impl Stage {
         self.move_tiles(area, steps, resize, cx);
     }
 
-    pub(super) fn duplicate(&mut self, area: &StageArea, cx: &mut Context<Self>) {
+    fn duplicate(&mut self, area: &StageArea, cx: &mut Context<Self>) {
         let home = self.ui.engine.slices().home.borrow().clone();
         let layout = layout(&home.doc, area.kind);
         let Some(mut tile) = layout

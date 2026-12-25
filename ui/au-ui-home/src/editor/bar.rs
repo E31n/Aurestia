@@ -172,7 +172,7 @@ impl Bars {
         self.current = None;
     }
 
-    fn button(&mut self, face: Face, panel: BoxPx, old: &[Control], cx: &Context<Stage>) -> Div {
+    fn button(&mut self, face: Face, panel: BoxPx, old: &[Control], cx: &mut Context<Stage>) -> Div {
         let Face {
             action,
             bounds,
@@ -256,7 +256,7 @@ impl Bars {
         slot.child(button)
     }
 
-    fn main_bar(&mut self, b: BoxPx, home: &HomeSlice, adding: bool, old: &[Control], cx: &Context<Stage>) -> Div {
+    fn main_bar(&mut self, b: BoxPx, home: &HomeSlice, adding: bool, old: &[Control], cx: &mut Context<Stage>) -> Div {
         let compact = b.size.width < px(540.);
         let mut row = div().absolute().inset_0();
         let mut x = b.origin.x + px(6.);
@@ -298,7 +298,7 @@ impl Bars {
         options: bool,
         count: usize,
         old: &[Control],
-        cx: &Context<Stage>,
+        cx: &mut Context<Stage>,
     ) -> Div {
         let mut row = div().absolute().inset_0();
         let mut x = b.origin.x + px(4.);
@@ -332,7 +332,14 @@ impl Bars {
         row
     }
 
-    fn popup(&mut self, v: BoxPx, layout: &Layout, hero: bool, old: &[Control], cx: &Context<Stage>) -> Option<Div> {
+    fn popup(
+        &mut self,
+        v: BoxPx,
+        layout: &Layout,
+        hero: bool,
+        old: &[Control],
+        cx: &mut Context<Stage>,
+    ) -> Option<Div> {
         let mut locked = false;
         let (p, actions) = match self.menu.as_ref()? {
             Menu::Art => {
@@ -525,7 +532,7 @@ impl Stage {
         if matches!(k, "enter" | "space") {
             let action = bars
                 .current
-                .or_else(|| menu.then(|| bars.controls.first().map(|c| c.action)).flatten());
+                .or_else(|| bars.controls.first().filter(|_| menu).map(|c| c.action));
             if let Some(action) = action {
                 self.run_control(action, window, cx);
                 return true;
@@ -538,7 +545,7 @@ impl Stage {
             return false;
         }
         let Some(area) = &self.area else { return false };
-        let mut tiles: Vec<_> = area.tiles.iter().filter(|_| !menu).collect();
+        let mut tiles: Vec<_> = if menu { Vec::new() } else { area.tiles.iter().collect() };
         tiles.sort_by_key(|t| t.reading_order);
         let n = tiles.len() + bars.controls.len();
         if n == 0 {
