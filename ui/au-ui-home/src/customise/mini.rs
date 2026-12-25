@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use au_contracts::engine::HomeSlice;
-use au_contracts::home::{ArtRef, ArtState, LobbyPreview};
+use au_contracts::home::{ArtRef, ArtState, LobbyPreview, Tile, Variant};
 use au_contracts::ids::CoverId;
 use au_ui_kit::backdrop::veil;
 use au_ui_kit::cover::cover;
@@ -65,7 +65,7 @@ fn draw_stage(preview: &LobbyPreview, cover_id: Option<CoverId>, bounds: Bounds<
     }
     let dim = preview.doc.scene.dim.clamp(0.0, 1.0);
     if dim > 0.0 {
-        root = root.child(div().absolute().inset_0().bg(black().opacity(dim)));
+        root = root.child(div().absolute().inset_0().rounded(px(11.0)).bg(black().opacity(dim)));
     }
 
     let hero_path = match &preview.hero {
@@ -87,13 +87,9 @@ fn draw_stage(preview: &LobbyPreview, cover_id: Option<CoverId>, bounds: Bounds<
             root = root.children(draw_hero(hero_path.as_deref(), area.character, area.bounds));
             hero_drawn = true;
         }
-        let widget = layout
-            .tiles
-            .iter()
-            .find(|tile| tile.id == placed.id)
-            .map(|tile| tile.widget.as_str())
-            .unwrap_or_default();
-        root = root.child(draw_tile(placed.bounds, area.bounds, widget, cover_id, tokens));
+        if let Some(tile) = layout.tiles.iter().find(|tile| tile.id == placed.id) {
+            root = root.child(draw_tile(placed.bounds, area.bounds, tile, cover_id, tokens));
+        }
     }
     if !hero_drawn {
         root = root.children(draw_hero(hero_path.as_deref(), area.character, area.bounds));
@@ -114,7 +110,7 @@ fn draw_hero(path: Option<&str>, bounds: Option<Bounds<Pixels>>, parent: Bounds<
 fn draw_tile(
     bounds: Bounds<Pixels>,
     parent: Bounds<Pixels>,
-    widget: &str,
+    tile: &Tile,
     cover_id: Option<CoverId>,
     tokens: Tokens,
 ) -> AnyElement {
@@ -122,19 +118,21 @@ fn draw_tile(
     let h = bounds.size.height.as_f32();
     let min_side = w.min(h);
     let radius = px((min_side * 0.25).clamp(2.0, 12.0));
+    let widget = tile.widget.as_str();
+    // What has no box in the lobby has none here.
+    let boxed = !matches!(tile.style.variant, Variant::Bare | Variant::Gauge);
     let mut tile = at(bounds, parent)
         .rounded(radius)
         .overflow_hidden()
-        .bg(tokens.sheet)
-        .border_1()
-        .border_color(tokens.sheet_edge)
         .flex()
         .items_center()
         .justify_center();
+    if boxed {
+        tile = tile.bg(tokens.sheet).border_1().border_color(tokens.sheet_edge);
+    }
 
     if widget == "now-playing" {
-        let side = px((min_side - 6.0).max(6.0));
-        tile = tile.child(cover(cover_id, side));
+        tile = tile.justify_start().child(cover(cover_id, px(min_side.max(6.0))));
     } else if min_side >= 18.0
         && let Some(name) = widget_icon(widget)
     {

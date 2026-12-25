@@ -18,6 +18,7 @@ use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::{
+    AppContext as _,
     AnyElement, Context, Entity, FocusHandle, Focusable as _, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
     Window, div, px, text,
