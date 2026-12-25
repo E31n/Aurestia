@@ -1,0 +1,406 @@
+//! The rows of a playlist: drawing them and their drop places.
+
+use std::ops::Range;
+
+use au_contracts::engine::{Intent, PlaylistIntent, Spot};
+use au_contracts::ids::TrackId;
+use au_ui_kit::controls::{ContextMenuExt as _, IconName, PopupMenu, menu_item, skeleton};
+use au_ui_kit::cover::cover;
+use au_ui_kit::track_list::{DragTracks, track_menu};
+use au_ui_kit::{Tokens, t};
+use gpui_kit::component::{Icon, ThemeStyled as _, h_flex, v_flex};
+use gpui_kit::{
+    AnyElement, AppContext as _, ClickEvent, Context, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent,
+    ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window,
+    div, px, text,
+};
+
+use crate::tracks::ui::{artists_line, format_duration_ms};
+
+use super::detail::PlaylistView;
+use super::drag::{PlaylistDrag, PlaylistDragPreview};
+use super::logic::{PAGE_SIZE, PItem};
+
+const ROW_HEIGHT: f32 = 44.0;
+
+pub(super) fn loading_rows() -> AnyElement {
+    v_flex()
+        .w_full()
+        .gap_2()
+        .p(px(8.0))
+        .children((0..8).map(|_| {
+            h_flex()
+                .w_full()
+                .h(px(ROW_HEIGHT))
+                .items_center()
+                .gap_3()
+                .child(skeleton(px(32.0), px(32.0)))
+                .child(
+                    v_flex()
+                        .gap_1()
+                        .child(skeleton(px(180.0), px(10.0)))
+                        .child(skeleton(px(120.0), px(8.0))),
+                )
+        }))
+        .into_any_element()
+}
+
+fn skeleton_row() -> AnyElement {
+    h_flex()
+        .w_full()
+        .h(px(ROW_HEIGHT))
+        .items_center()
+        .gap_3()
+        .px(px(8.0))
+        .child(skeleton(px(32.0), px(32.0)))
+        .child(
+            v_flex()
+                .gap_1()
+                .child(skeleton(px(180.0), px(10.0)))
+                .child(skeleton(px(120.0), px(8.0))),
+        )
+        .into_any_element()
+}
+
+impl PlaylistView {
+    pub(super) fn render_order_rows(
+        &mut self,
+        range: Range<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        self.ensure_pages(&range, cx);
+        let tokens = *Tokens::get(cx);
+        let total = self.total.unwrap_or(0) as usize;
+        let mut out = Vec::with_capacity(range.len());
+        for index in range {
+            if index >= total {
+                out.push(end_drop_row(total, &tokens, cx));
+            } else if let Some(item) = self.item_at_index(index as u32).cloned() {
+                out.push(self.track_row(index, item, &tokens, window, cx));
+            } else {
+                out.push(skeleton_row());
+            }
+        }
+        out
+    }
+
+    pub(super) fn render_sorted_rows(
+        &mut self,
+        items: &[PItem],
+        range: Range<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let tokens = *Tokens::get(cx);
+        let mut out = Vec::with_capacity(range.len());
+        for index in range {
+            match items.get(index).cloned() {
+                Some(item) => out.push(self.track_row(index, item, &tokens, window, cx)),
+                None => out.push(div().h(px(ROW_HEIGHT)).w_full().into_any_element()),
+            }
+        }
+        out
+    }
+
+    fn ensure_pages(&mut self, range: &Range<usize>, cx: &mut Context<Self>) {
+        let total = self.total.unwrap_or(0) as usize;
+        if total == 0 || range.is_empty() {
+            return;
+        }
+        let end = range.end.min(total);
+        if range.start >= end {
+            return;
+        }
+        let size = PAGE_SIZE as usize;
+        let first = (range.start / size) as u32;
+        let last = ((end - 1) / size) as u32;
+        let generation = self.generation;
+        for page in first..=last {
+            self.request_page(page, generation, cx);
+        }
+    }
+
+    fn track_row(
+        &mut self,
+        row_index: usize,
+        item: PItem,
+        tokens: &Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let sorted = self.sort.is_some();
+        let total = self.total.unwrap_or(0) as usize;
+        let spot_index = item.index;
+        let track_id = item.track.id;
+        let selected = self.selected.contains(&spot_index);
+        let focus = self.focus.get(row_index).clone();
+        let click_focus = focus.clone();
+        let check_focus = focus.clone();
+        let playlist_id = self.id;
+
+        let title = item.track.title.clone();
+        let artists = artists_line(&item.track.artists);
+        let duration = format_duration_ms(u64::from(item.track.duration_ms));
+        let cover_id = item.track.cover;
+        let label = if artists.is_empty() {
+            format!("{title} — {duration}")
+        } else {
+            format!("{title} — {artists}, {duration}")
+        };
+
+        let selected_spots = if selected { self.selected_spots() } else { Vec::new() };
+        let drag_spots = if selected && !selected_spots.is_empty() {
+            selected_spots.clone()
+        } else {
+            vec![Spot {
+                index: spot_index,
+                track: track_id,
+            }]
+        };
+        let remove_spots = if drag_spots.len() > 1 {
+            drag_spots.clone()
+        } else {
+            vec![Spot {
+                index: spot_index,
+                track: track_id,
+            }]
+        };
+
+        let click = cx.listener(
+            move |view: &mut PlaylistView,
+                  event: &ClickEvent,
+                  window: &mut Window,
+                  cx: &mut Context<PlaylistView>| {
+                window.focus(&click_focus, cx);
+                if event.click_count() >= 2 {
+                    view.play_song(track_id);
+                } else {
+                    view.click_select(spot_index, window, cx);
+                }
+                cx.notify();
+            },
+        );
+        let key_remove = remove_spots.clone();
+        let key_down = cx.listener(
+            move |view: &mut PlaylistView,
+                  event: &KeyDownEvent,
+                  window: &mut Window,
+                  cx: &mut Context<PlaylistView>| {
+                let key = event.keystroke.key.as_str();
+                let mods = event.keystroke.modifiers;
+                if mods.alt && !mods.shift && !mods.control && !mods.platform {
+                    let moved = match key {
+                        "up" => {
+                            view.move_selection(true, cx);
+                            true
+                        }
+                        "down" => {
+                            view.move_selection(false, cx);
+                            true
+                        }
+                        _ => false,
+                    };
+                    if moved {
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    }
+                    return;
+                }
+                if event.is_held {
+                    return;
+                }
+                let space = key == "space" || key == " " || event.keystroke.key_char.as_deref() == Some(" ");
+                if key == "enter" {
+                    view.play_song(track_id);
+                    window.prevent_default();
+                    cx.stop_propagation();
+                } else if space {
+                    view.click_select(spot_index, window, cx);
+                    window.prevent_default();
+                    cx.stop_propagation();
+                } else if key == "delete" || key == "backspace" {
+                    view.remove_spots(key_remove.clone(), cx);
+                    window.prevent_default();
+                    cx.stop_propagation();
+                }
+            },
+        );
+
+        let menu_ui = self.ui.clone();
+        let menu_engine = self.ui.engine.clone();
+        let menu_remove = remove_spots.clone();
+        let can_up = !sorted && spot_index > 0;
+        let can_down = !sorted && (spot_index as usize + 1) < total;
+        let context_menu = move |menu: PopupMenu, window: &mut Window, cx: &mut Context<PopupMenu>| {
+            let ids: Vec<TrackId> = menu_remove.iter().map(|spot| spot.track).collect();
+            let menu = track_menu(ids, &menu_ui).apply(menu, window, cx);
+            let menu = menu.separator();
+            let engine_remove = menu_engine.clone();
+            let spots = menu_remove.clone();
+            let mut menu = menu.item(menu_item(t!("playlists.remove"), IconName::Minus, move |_, _| {
+                engine_remove.dispatch(Intent::Playlist(PlaylistIntent::Remove {
+                    id: playlist_id,
+                    spots: spots.clone(),
+                }));
+            }));
+            if can_up {
+                let engine_up = menu_engine.clone();
+                let spot = Spot {
+                    index: spot_index,
+                    track: track_id,
+                };
+                menu = menu.item(menu_item(t!("playlists.move-up"), IconName::ArrowUp, move |_, _| {
+                    engine_up.dispatch(Intent::Playlist(PlaylistIntent::Move {
+                        id: playlist_id,
+                        from: spot,
+                        to: spot_index.saturating_sub(1),
+                    }));
+                }));
+            }
+            if can_down {
+                let engine_down = menu_engine.clone();
+                let spot = Spot {
+                    index: spot_index,
+                    track: track_id,
+                };
+                menu = menu.item(menu_item(t!("playlists.move-down"), IconName::ArrowDown, move |_, _| {
+                    engine_down.dispatch(Intent::Playlist(PlaylistIntent::Move {
+                        id: playlist_id,
+                        from: spot,
+                        to: spot_index + 1,
+                    }));
+                }));
+            }
+            menu
+        };
+
+        let mut row = div()
+            .id(("playlist-row", row_index))
+            .test_support()
+            .relative()
+            .role(Role::Button)
+            .aria_label(SharedString::from(label))
+            .aria_selected(selected)
+            .track_focus(&focus)
+            .tab_index(0)
+            .h(px(ROW_HEIGHT))
+            .w_full()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px(px(8.0))
+            .rounded(px(6.0))
+            .hover(|style| style.bg(tokens.surface));
+        if selected {
+            row = row.bg(tokens.selection);
+        }
+        if !sorted {
+            row = row.child(
+                Icon::new(IconName::GripVertical)
+                    .with_size(px(16.0))
+                    .text_color(tokens.ink_subtle),
+            );
+        }
+        let mut lines = v_flex()
+            .flex_1()
+            .min_w_0()
+            .gap_1()
+            .child(
+                div().truncate().text_size(px(14.0)).child(text!(
+                    id = ElementId::NamedInteger("playlist-row-title".into(), row_index as u64),
+                    title
+                )),
+            );
+        if !artists.is_empty() {
+            lines = lines.child(
+                div().truncate().text_size(px(12.0)).text_color(tokens.ink_muted).child(text!(
+                    id = ElementId::NamedInteger("playlist-row-artists".into(), row_index as u64),
+                    SharedString::from(artists)
+                )),
+            );
+        }
+        row = row
+            .child(
+                div()
+                    .w(px(28.0))
+                    .flex()
+                    .flex_shrink_0()
+                    .justify_end()
+                    .text_size(px(12.0))
+                    .text_color(tokens.ink_subtle)
+                    .child(text!(
+                        id = ElementId::NamedInteger("playlist-row-number".into(), row_index as u64),
+                        (spot_index + 1).to_string()
+                    )),
+            )
+            .child(cover(cover_id, px(32.0)))
+            .child(lines)
+            .child(
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .justify_end()
+                    .w(px(48.0))
+                    .text_size(px(12.0))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(
+                        id = ElementId::NamedInteger("playlist-row-duration".into(), row_index as u64),
+                        duration
+                    )),
+            )
+            .on_click(click)
+            .on_key_down(key_down)
+            .on_drop(cx.listener(|view, drag: &DragTracks, _, cx| view.drop_tracks(drag, cx)));
+        if !sorted {
+            let payload = PlaylistDrag {
+                id: playlist_id,
+                spots: drag_spots,
+            };
+            row = row
+                .on_drag(payload, move |drag: &PlaylistDrag, _, _, cx| {
+                    let count = drag.spots.len();
+                    cx.new(move |_| PlaylistDragPreview { count })
+                })
+                .on_drop(cx.listener(move |view, drag: &PlaylistDrag, _, cx| {
+                    view.drop_reorder(drag, row_index, cx)
+                }));
+            let accent_soft = tokens.accent_soft;
+            let strip = div()
+                .id(("playlist-drop", row_index))
+                .test_support()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .h(px(12.0))
+                .rounded(px(2.0))
+                .drag_over::<PlaylistDrag>(move |style, _, _, _| style.bg(accent_soft))
+                .on_drop(cx.listener(move |view, drag: &PlaylistDrag, _, cx| {
+                    view.drop_reorder(drag, row_index, cx)
+                }))
+                .on_drop(cx.listener(|view, drag: &DragTracks, _, cx| view.drop_tracks(drag, cx)));
+            row = row.child(strip);
+        }
+        if check_focus.is_focused(window) && window.last_input_was_keyboard() {
+            row = row.focus_ring_style(window, cx);
+        }
+        row.context_menu(context_menu).into_any_element()
+    }
+
+}
+
+fn end_drop_row(total: usize, tokens: &Tokens, cx: &mut Context<PlaylistView>) -> AnyElement {
+    let accent_soft = tokens.accent_soft;
+    div()
+        .id(("playlist-drop", total))
+        .test_support()
+        .relative()
+        .h(px(ROW_HEIGHT))
+        .w_full()
+        .rounded(px(6.0))
+        .drag_over::<PlaylistDrag>(move |style, _, _, _| style.bg(accent_soft))
+        .on_drop(cx.listener(move |view, drag: &PlaylistDrag, _, cx| view.drop_reorder(drag, total, cx)))
+        .on_drop(cx.listener(|view, drag: &DragTracks, _, cx| view.drop_tracks(drag, cx)))
+        .into_any_element()
+}
