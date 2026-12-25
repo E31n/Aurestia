@@ -32,6 +32,7 @@ pub struct Waiting {
 pub enum Step {
     Next,
     Previous,
+    Park(tokio::sync::oneshot::Sender<bool>),
     Play {
         start: Start,
         shuffle: Option<ShuffleMode>,
@@ -117,6 +118,17 @@ impl Player {
         match step {
             Step::Next => self.next_song(),
             Step::Previous => self.previous_song(),
+            Step::Park(done) => {
+                let plays = self.is_going();
+                self.parking = true;
+                self.set_radio(None);
+                self.drop_ahead();
+                self.turn(false);
+                self.pause();
+                // Ignore late events for this load, including an end during the fade.
+                self.enter(|_| Stage::Resting);
+                let _ = done.send(plays);
+            }
             Step::Edit(intent) => self.edit(intent, wish),
             Step::Play { .. } | Step::PlayNext | Step::Append if list.is_empty() => {
                 self.say(NoticeLevel::Info, "queue.nothing-to-play");
@@ -291,6 +303,14 @@ impl Player {
         let ms = saved.position_ms;
         let seed = self.rng().u64(..);
         self.set_radio(None);
+        self.drop_ahead(); // the same ordinal in another queue can name a different song
+        if self.parking || self.entries.id() != saved.queue {
+            self.parking = false;
+            // Leaving a queue suspends the song. It must not record a play or a skip.
+            if let Some(play) = &mut self.play {
+                play.heard_since = None;
+            }
+        }
         self.entries.bring_back(saved, seed);
         self.failures = 0;
         self.not_before = 0;
