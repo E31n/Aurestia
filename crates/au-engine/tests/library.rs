@@ -1364,11 +1364,28 @@ fn a_source_that_is_off_leaves_only_what_was_kept() {
         titles.sort();
         titles
     };
+    for (at, song) in [(1, songs[0]), (2, songs[4])] {
+        let play = PlayRecord {
+            track: song,
+            source: Some(plugin),
+            started_at: at,
+            played_ms: 60_000,
+            completed: true,
+            device: "here".into(),
+        };
+        kit.rt.block_on(StateRepo::new(kit.db.clone()).record_play(play)).unwrap();
+    }
+    let heard = || {
+        let page = kit.rt.block_on(StateRepo::new(kit.db.clone()).history(0, 10)).unwrap();
+        (page.total, page.items.iter().map(|item| item.track).collect::<Vec<_>>())
+    };
+    assert_eq!(heard(), (2, vec![songs[4], songs[0]]));
     let all = ["Listed", "Loved", "Mixed", "Own", "Plain", "Theirs"];
     assert_eq!(shown(), all);
 
     kit.rt.block_on(library.set_enabled(plugin, false)).unwrap();
     assert_eq!(shown(), ["Listed", "Loved", "Own"]);
+    assert_eq!(heard(), (1, vec![songs[0]]), "nor among the songs played lately");
     assert!(kit.rt.block_on(library.track(songs[0])).unwrap().versions.is_empty(), "it is there, but faint");
     let keep = |on: bool| {
         let settings = SettingsRepo::new(kit.db.clone());

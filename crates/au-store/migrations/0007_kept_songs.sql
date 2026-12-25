@@ -12,6 +12,7 @@ SELECT t.id AS track_id,
 FROM tracks t;
 
 CREATE INDEX playlist_items_track ON playlist_items(track_id);
+CREATE INDEX tracks_hidden ON tracks(id) WHERE hidden;
 
 CREATE TRIGGER track_kept_liked AFTER INSERT ON track_state WHEN NEW.liked BEGIN
   UPDATE tracks SET hidden = (SELECT hidden FROM track_visibility WHERE track_id = NEW.track_id)
