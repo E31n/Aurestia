@@ -171,6 +171,12 @@ impl Player {
         if self.around.until.this_song {
             return None;
         }
+        // A queue timer takes one pass through the remaining entries, even with repeat on.
+        if self.around.until.this_queue {
+            return self.entries.behind()
+                .find(|(entry, _)| !self.ahead.passed.iter().any(|passed| passed.entry == *entry))
+                .map(|(entry, song)| (entry, song.track));
+        }
         let passed: Vec<u32> = self.ahead.passed.iter().map(|passed| passed.entry).collect();
         self.entries.next_but(&passed)
     }
@@ -333,7 +339,15 @@ impl Player {
             return self.rest();
         }
         let finished = self.play.as_ref().is_some_and(|play| play.over == Some(Over::Finished));
-        let goes_on = if finished {
+        let goes_on = if until.this_queue {
+            // Do not wrap to the beginning when wanted() found no more entries.
+            if let Some((entry, _)) = self.wanted() {
+                self.entries.go_to(entry);
+                true
+            } else {
+                false
+            }
+        } else if finished {
             self.entries.finish()
         } else {
             self.entries.skip()
