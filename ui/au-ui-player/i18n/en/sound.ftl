@@ -49,3 +49,4 @@ times = { $value }×
 pitch = Pitch
 semitones = { $value } semitones
 skip-silence = Skip silence
+mono = Mono, for one earphone or one speaker

@@ -181,6 +181,14 @@ impl Sound {
                     })),
                 ),
             )
+            .child(h_flex().w_full().min_h(px(44.0)).child(
+                switch("sound-mono", t!("sound.mono"), self.previous.mono).on_change(cx.listener(
+                    |view, on: &bool, _, cx| {
+                        view.previous.mono = *on;
+                        view.send(PlaybackIntent::SetMono { on: *on }, false, cx);
+                    },
+                )),
+            ))
             .into_any_element()
     }
 }

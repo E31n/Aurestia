@@ -678,9 +678,13 @@ fn populate_output_menu(
         menu = menu.item(item);
     }
     let sound_nav = nav_ui.clone();
+    let ambient_nav = nav_ui.clone();
     menu.separator()
         .item(menu_item(t!("shell.output-sound"), IconName::Settings, move |_, cx| {
             sound_nav.go(nav::route(RouteKind::Sound), cx);
+        }))
+        .item(menu_item(t!("bar.ambient"), IconName::CloudRain, move |_, cx| {
+            ambient_nav.go(nav::route(RouteKind::Ambient), cx);
         }))
 }
 
@@ -743,6 +747,7 @@ pub(super) fn sleep_button(view: &BarView<'_>) -> AnyElement {
     let mode = view.slice.sleep.map(|state| state.mode).unwrap_or(SleepMode::Off);
     let active = mode != SleepMode::Off;
     let engine = view.ui.engine.clone();
+    let nav_ui = view.ui.nav.clone();
     slot(
         "shell-sleep-slot",
         icon_button("shell-sleep", IconName::MoonSleep, t!("bar.sleep"))
@@ -753,7 +758,7 @@ pub(super) fn sleep_button(view: &BarView<'_>) -> AnyElement {
                 view.tokens.ink_muted
             })
             .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
-                populate_sleep_menu(menu, mode, &engine)
+                populate_sleep_menu(menu, mode, &engine, &nav_ui)
             }),
     )
 }
@@ -762,6 +767,7 @@ fn populate_sleep_menu(
     menu: PopupMenu,
     current: SleepMode,
     engine: &Arc<dyn au_contracts::engine::EngineApi>,
+    nav_ui: &au_ui_kit::Nav,
 ) -> PopupMenu {
     let off_engine = engine.clone();
     let mut menu = menu.check_side(Side::Right).item(
@@ -784,16 +790,25 @@ fn populate_sleep_menu(
                 }),
         );
     }
-    let end_engine = engine.clone();
-    menu.item(
-        PopupMenuItem::new(t!("bar.sleep-end-of-song"))
-            .checked(current == SleepMode::EndOfTrack)
-            .on_click(move |_, _, _| {
-                end_engine.dispatch(Intent::Playback(PlaybackIntent::Sleep {
-                    mode: SleepMode::EndOfTrack,
-                }));
-            }),
-    )
+    for (mode, label) in [
+        (SleepMode::EndOfTrack, t!("bar.sleep-end-of-song")),
+        (SleepMode::EndOfQueue, t!("bar.sleep-end-of-queue")),
+    ] {
+        let engine = engine.clone();
+        menu = menu.item(
+            PopupMenuItem::new(label)
+                .checked(current == mode)
+                .on_click(move |_, _, _| {
+                    engine.dispatch(Intent::Playback(PlaybackIntent::Sleep { mode }));
+                }),
+        );
+    }
+    // What people fall asleep to is next to when it ends.
+    let nav_ui = nav_ui.clone();
+    menu.separator()
+        .item(menu_item(t!("bar.ambient"), IconName::CloudRain, move |_, cx| {
+            nav_ui.go(nav::route(RouteKind::Ambient), cx);
+        }))
 }
 
 pub(super) fn mini_button(view: &BarView<'_>) -> AnyElement {
@@ -975,12 +990,13 @@ fn add_overflow_item(
         BarButton::Sleep => {
             let sleep = snapshot.sleep;
             let engine = snapshot.ui.engine.clone();
+            let nav_ui = snapshot.ui.nav.clone();
             menu.submenu_with_icon(
                 Some(gpui_kit::component::Icon::new(IconName::MoonSleep)),
                 t!("bar.sleep"),
                 window,
                 cx,
-                move |sub, _, _| populate_sleep_menu(sub, sleep, &engine),
+                move |sub, _, _| populate_sleep_menu(sub, sleep, &engine, &nav_ui),
             )
         }
         BarButton::Mini => {
