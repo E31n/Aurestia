@@ -343,12 +343,7 @@ impl Stage {
             reduced,
             emblem,
         };
-        let scene::Layers {
-            background,
-            mut character,
-            reply,
-            frost,
-        } = scene::layer(
+        let mut layers = scene::layer(
             &home,
             Rc::make_mut(&mut area),
             &self.ui,
@@ -360,7 +355,7 @@ impl Stage {
         if active
             && !self.hidden
             && !self.editor.loose
-            && let Some(group) = character.take()
+            && let Some(group) = layers.character.take()
         {
             let page = cx.weak_entity();
             let button = self.scene.button(
@@ -374,9 +369,46 @@ impl Stage {
                 },
                 cx,
             );
-            character = Some(group.children(button));
+            layers.character = Some(group.children(button));
         }
         self.area = Some(area.clone());
+        let welcome = !self.editor.loose && area.tiles.is_empty() && home.doc.id.is_empty() && home.doc.hero.is_none();
+        let root = self.draw_content(&area, layers, active, animate, welcome, cx);
+        let mut page = div()
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .tab_group()
+            .bg(Tokens::get(cx).background)
+            .child(root);
+        if active && !self.hidden {
+            let settings = self.draw_settings(&area, window, cx);
+            let layer = self.overlay(&area, animate, window, cx).children(settings);
+            if self.editor.loose {
+                // Keep even nested controls (sliders, buttons, scroll views) out of hit testing.
+                return page.child(input::listen(layer.occlude(), cx)).into_any_element();
+            }
+            page = page.child(layer);
+        }
+        input::listen(page, cx).into_any_element()
+    }
+
+    fn draw_content(
+        &self,
+        area: &StageArea,
+        layers: scene::Layers,
+        active: bool,
+        animate: bool,
+        welcome: bool,
+        cx: &Context<Self>,
+    ) -> gpui_kit::Div {
+        let bounds = self.editor.viewport;
+        let scene::Layers {
+            background,
+            mut character,
+            reply,
+            frost,
+        } = layers;
         let mut root = crate::area::at(bounds, bounds).child(background);
         if self.hidden || area.hero_index == 0 {
             root = root.children(character.take());
@@ -394,7 +426,7 @@ impl Stage {
                     .child(text!(t!("stage.show"))),
             );
         } else if active {
-            if !self.editor.loose && area.tiles.is_empty() && home.doc.id.is_empty() && home.doc.hero.is_none() {
+            if welcome {
                 let nav = self.ui.nav.clone();
                 root = root.child(
                     div().absolute().inset_0().flex().items_center().justify_center().child(
@@ -441,7 +473,7 @@ impl Stage {
                     root = root.child(enter(
                         tile,
                         placed,
-                        &area,
+                        area,
                         body.read(cx).entrance(),
                         self.returning,
                         animate && !self.editor.loose,
@@ -453,23 +485,7 @@ impl Stage {
                 root = root.child(shade).child(tile);
             }
         }
-        let mut page = div()
-            .relative()
-            .size_full()
-            .overflow_hidden()
-            .tab_group()
-            .bg(Tokens::get(cx).background)
-            .child(root);
-        if active && !self.hidden {
-            let settings = self.draw_settings(&area, window, cx);
-            let layer = self.overlay(&area, animate, window, cx).children(settings);
-            if self.editor.loose {
-                // Keep even nested controls (sliders, buttons, scroll views) out of hit testing.
-                return page.child(input::listen(layer.occlude(), cx)).into_any_element();
-            }
-            page = page.child(layer);
-        }
-        input::listen(page, cx).into_any_element()
+        root
     }
 }
 

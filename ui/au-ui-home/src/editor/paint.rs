@@ -8,7 +8,7 @@ use au_ui_kit::{
 };
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{
-    AccessibleAction, Context, CursorStyle, Div, Hsla, InteractiveElement as _, ParentElement as _, Role,
+    AccessibleAction, Context, CursorStyle, Div, InteractiveElement as _, ParentElement as _, Role,
     StatefulInteractiveElement as _, Styled as _, Window, div, point, px, size, text,
 };
 
@@ -169,15 +169,19 @@ impl Editor {
         layer
     }
 
-    fn grip(&mut self, show: bool, t: &Tokens, cx: &mut Context<Stage>) -> Div {
+    fn grip(&mut self, area: &StageArea, layout: &Layout, t: &Tokens, cx: &mut Context<Stage>) -> Div {
         self.grip = None;
-        if !show {
-            return div();
-        }
         let b = BoxPx {
             origin: self.viewport.origin + point(px(8.), px(8.)),
             size: size(px(44.), px(44.)),
         };
+        // Leave a tile in the corner its whole touch target.
+        if self.loose
+            || layout.tiles.iter().any(|t| !t.hidden && t.widget == "hud-actions")
+            || area.tiles.iter().any(|p| p.bounds.intersects(&b))
+        {
+            return div();
+        }
         self.grip = Some(b);
         let label = t!("editor.loosen");
         let page = cx.weak_entity();
@@ -313,7 +317,10 @@ impl Stage {
         let mut layer = div().absolute().inset_0();
         let mut avoid = editor.protected(area);
         if editor.loose {
-            let hover = editor.pointer.and_then(|p| target(area, p, false));
+            let hover = editor
+                .pointer
+                .filter(|p| !editor.sheet.open() && !editor.bars.boxes().any(|b| b.contains(p)))
+                .and_then(|p| target(area, p, false));
             let mut cursor = hover.map_or(CursorStyle::Arrow, |(_, edges)| edges.cursor());
             if hover.is_none() && editor.over_character(area) {
                 cursor = CursorStyle::OpenHand;
@@ -336,6 +343,7 @@ impl Stage {
                         div()
                             .id(format!("small-{}", p.id))
                             .absolute()
+                            .size(px(1.))
                             .role(Role::Note)
                             .aria_label(t!("editor.small")),
                     );
@@ -370,17 +378,10 @@ impl Stage {
                     .aria_label(message.clone()),
             );
         }
-        let grip = !editor.loose && !layout.tiles.iter().any(|t| !t.hidden && t.widget == "hud-actions");
-        // A tiny window can put the first widget in the corner. Leave its touch target intact.
-        let corner = BoxPx {
-            origin: view.origin + point(px(8.), px(8.)),
-            size: size(px(44.), px(44.)),
-        };
-        let grip = grip && !area.tiles.iter().any(|p| p.bounds.intersects(&corner));
         let bars = editor.draw_bars(area, &home, animate, window, cx);
         avoid.extend(editor.bars.boxes());
         layer = layer
-            .child(editor.grip(grip, &t, cx))
+            .child(editor.grip(area, layout, &t, cx))
             .children(editor.draw_chip(&avoid, cx));
         if editor.awaits_files(cx) {
             layer = layer.child(drop_hint(&t));
@@ -396,35 +397,6 @@ impl Stage {
         }
         layer
     }
-}
-
-/// The four corners of a frame.
-pub(super) fn marks(b: BoxPx, ink: Hsla) -> Div {
-    let mut marks = div().absolute().inset_0();
-    for (x, y) in [(0., 0.), (1., 0.), (0., 1.), (1., 1.)] {
-        let left = (b.size.width - px(10.)) * x;
-        let top = (b.size.height - px(10.)) * y;
-        marks = marks
-            .child(
-                div()
-                    .absolute()
-                    .left(left)
-                    .top(top + px(8. * y))
-                    .w(px(10.))
-                    .h(px(2.))
-                    .bg(ink),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .left(left + px(8. * x))
-                    .top(top)
-                    .h(px(10.))
-                    .w(px(2.))
-                    .bg(ink),
-            );
-    }
-    marks
 }
 
 fn outline(b: BoxPx, t: &Tokens, selected: bool) -> Div {
