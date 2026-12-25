@@ -1,3 +1,5 @@
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
@@ -5,8 +7,8 @@ use au_contracts::widget::{Block, Enter, TextAlign, TextRole, TextValue};
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::sung_line::is_rtl;
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, App, FontFeatures, FontWeight, IntoElement as _, ParentElement as _,
-    Styled as _, Window, div, text,
+    Animation, AnimationExt as _, AnyElement, App, Bounds, FontFeatures, FontWeight, IntoElement as _,
+    ParentElement as _, Pixels, SharedString, Styled as _, TextRun, Window, canvas, div, font, px, text,
 };
 
 use super::live;
@@ -21,6 +23,43 @@ pub(super) fn units(role: TextRole) -> f32 {
         TextRole::Numeral => 4.4,
         _ => 1.65,
     }
+}
+
+/// Smaller than this large words do not get. Then they are cut like all others.
+const SMALLEST: f32 = 0.45;
+
+/// How much smaller large words have to be for their room. A time or a number that is cut says nothing.
+fn fitting(words: &str, family: &str, weight: FontWeight, em: Pixels, room: Pixels, window: &Window) -> f32 {
+    if words.is_empty() || room <= px(0.) {
+        return 1.;
+    }
+    let mut face = font(SharedString::new(family));
+    face.weight = weight;
+    let run = TextRun {
+        len: words.len(),
+        font: face,
+        color: gpui_kit::black(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let wide = window.text_system().layout_line(words, em, &[run], None).width;
+    // Rounding must not bring the dots back.
+    ((room - px(1.)) / wide).clamp(SMALLEST, 1.)
+}
+
+/// Finds out how wide the words may be, and draws them again when that changes.
+fn measure(room: Rc<Cell<Pixels>>) -> impl gpui_kit::IntoElement {
+    canvas(
+        move |area: Bounds<Pixels>, window, _| {
+            if (room.replace(area.size.width) - area.size.width).abs() > px(0.5) {
+                window.request_animation_frame();
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .inset_0()
 }
 
 #[derive(Default)]
@@ -63,13 +102,18 @@ impl Part {
             }
         };
         let family = material::family(font, style.folder.as_deref(), cx);
-        let em = style.px(units(*role) * scale * style.look.text_scale);
+        let weight = FontWeight(f32::from(font.weight));
+        let mut em = style.px(units(*role) * scale * style.look.text_scale);
+        let large = *lines == 1 && matches!(role, TextRole::Display | TextRole::Numeral);
+        if large {
+            em *= fitting(&s, &family, weight, em, self.room.get(), window);
+        }
         let step = em * 1.25;
         let mut body = div()
             .w_full()
             .min_w_0()
             .font_family(family)
-            .font_weight(FontWeight(f32::from(font.weight)))
+            .font_weight(weight)
             .text_color(style.color(color, window, cx))
             .text_size(em)
             .line_height(step);
@@ -85,6 +129,9 @@ impl Part {
             1 => body.truncate(),
             n => body.line_clamp(usize::from(n)).text_ellipsis(),
         };
+        if large {
+            body = body.relative().child(measure(self.room.clone()));
+        }
         if matches!(role, TextRole::Mono | TextRole::Numeral) {
             static TABULAR: LazyLock<FontFeatures> =
                 LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
