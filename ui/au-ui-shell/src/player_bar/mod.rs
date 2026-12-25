@@ -6,13 +6,15 @@ use std::time::Duration;
 use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice};
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{
-    Disableable, DropdownMenu, SliderEvent, SliderState, icon, icon_button, icon_toggle, menu_item, slider,
-    slider_state,
+    ButtonVariants, Disableable, DropdownMenu, Sizable, SliderEvent, SliderState, icon, icon_button, icon_toggle,
+    menu_item, slider, slider_state,
 };
+use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{Command, IconName, Playhead, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FontFeatures, FontWeight, InteractiveElement as _, IntoElement, ParentElement,
-    Render, SharedString, Styled, Subscription, Task, TestSupportExt as _, Window, div, px, text,
+    AnyElement, App, ClickEvent, Context, Entity, FontFeatures, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement, Render, Role, SharedString, StatefulInteractiveElement as _, Styled, Subscription, Task,
+    TestSupportExt as _, Window, div, px, text,
 };
 
 use crate::nav;
@@ -307,18 +309,43 @@ impl Render for PlayerBar {
         let has_track = slice.track.is_some();
         let playing = slice.status == PlayStatus::Playing || slice.status == PlayStatus::Buffering;
 
-        let art: AnyElement = match self.cover_path.as_ref() {
+        let cover_size = if phone { 40.0 } else { 48.0 };
+        let cover_radius = if phone { 6.0 } else { 8.0 };
+        let art_inner: AnyElement = match self.cover_path.as_ref() {
             Some(path) => div()
                 .flex_shrink_0()
-                .size(px(40.0))
-                .rounded(px(6.0))
+                .size(px(cover_size))
+                .rounded(px(cover_radius))
                 .overflow_hidden()
-                .child(au_ui_kit::picture(path.clone()).size(px(40.0)))
+                .child(au_ui_kit::picture(path.clone()).size(px(cover_size)))
                 .into_any_element(),
-            None => cover_placeholder(&tokens),
+            None => cover_placeholder(&tokens, cover_size, cover_radius),
         };
+        let open_player_ui = self.ui.clone();
+        let art = div()
+            .id("shell-open-player")
+            .test_support()
+            .flex_shrink_0()
+            .cursor_pointer()
+            .role(Role::Button)
+            .aria_label(t!("shell.page-player"))
+            .rounded(px(cover_radius))
+            .on_click(move |_: &ClickEvent, _, cx| {
+                open_player_ui.nav.go(nav::route(RouteKind::Player), cx);
+            })
+            .child(art_inner);
 
-        let mut meta = div().flex().flex_col().min_w_0();
+        let open_meta_ui = self.ui.clone();
+        let mut meta = div()
+            .id("shell-open-player-meta")
+            .test_support()
+            .flex()
+            .flex_col()
+            .min_w_0()
+            .cursor_pointer()
+            .on_click(move |_: &ClickEvent, _, cx| {
+                open_meta_ui.nav.go(nav::route(RouteKind::Player), cx);
+            });
         meta = if phone {
             meta.flex_1()
         } else {
@@ -337,7 +364,7 @@ impl Render for PlayerBar {
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(12.0))
+                    .text_size(px(12.5))
                     .text_color(tokens.ink_muted)
                     .child(text!(artist)),
             );
@@ -370,6 +397,13 @@ impl Render for PlayerBar {
                     previous_engine.dispatch(Intent::Playback(PlaybackIntent::Previous));
                 }),
         );
+        let play_radius = spring(
+            "shell-play-radius",
+            if playing { 12.0_f32 } else { 20.0_f32 },
+            Preset::Smooth,
+            window,
+            cx,
+        );
         let play_engine = self.ui.engine.clone();
         let (play_icon, play_label) = if playing {
             (IconName::Pause, t!("shell.pause"))
@@ -379,6 +413,10 @@ impl Render for PlayerBar {
         let play = slot(
             "shell-play-slot",
             icon_button("shell-play", play_icon, play_label)
+                .primary()
+                .with_size(px(40.0))
+                .rounded(px(play_radius))
+                .text_color(tokens.accent_ink)
                 .disabled(!has_track)
                 .on_click(move |_, _, _| {
                     play_engine.dispatch(Intent::Playback(PlaybackIntent::Toggle));
@@ -547,14 +585,14 @@ fn slot(id: &'static str, child: impl IntoElement) -> impl IntoElement {
     div().id(id).test_support().flex().child(child)
 }
 
-fn cover_placeholder(tokens: &Tokens) -> AnyElement {
+fn cover_placeholder(tokens: &Tokens, size: f32, radius: f32) -> AnyElement {
     div()
         .flex()
         .flex_shrink_0()
-        .size(px(40.0))
+        .size(px(size))
         .items_center()
         .justify_center()
-        .rounded(px(6.0))
+        .rounded(px(radius))
         .bg(tokens.surface_raised)
         .border_1()
         .border_color(tokens.border)

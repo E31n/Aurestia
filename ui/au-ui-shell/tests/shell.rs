@@ -880,6 +880,56 @@ fn window_place_is_restored_or_centred(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui_kit::test]
+fn player_opens_from_player_bar(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        engine.set_playback(paused_slice());
+    });
+
+    let shown = tree_nodes(cx);
+    for expected in [
+        "Lobby",
+        "Library",
+        "Playlists",
+        "Search",
+        "Mixes",
+        "Downloads",
+        "Sources",
+    ] {
+        assert!(button(&shown, expected).is_some(), "rail keeps {expected}");
+    }
+
+    let cover_at = center_of(cx, "shell-open-player");
+    cx.simulate_click(cover_at, Modifiers::none());
+    frame(cx);
+    assert_eq!(current(&session, cx), route(RouteKind::Player));
+    assert!(!present(cx, "shell-player-bar"));
+
+    go(&session, cx, RouteKind::Tracks);
+    let meta_at = center_of(cx, "shell-open-player-meta");
+    cx.simulate_click(meta_at, Modifiers::none());
+    frame(cx);
+    assert_eq!(current(&session, cx), route(RouteKind::Player));
+}
+
+fn sample_backdrop() -> Vec<u8> {
+    let side = 256_u32;
+    let mut pixels = Vec::with_capacity((side * side * 4) as usize);
+    for y in 0..side {
+        for x in 0..side {
+            let colour = if x + y / 4 < 140 {
+                [214_u8, 72, 138, 255]
+            } else {
+                [76_u8, 210, 168, 255]
+            };
+            pixels.extend_from_slice(&colour);
+        }
+    }
+    pixels
+}
+
 #[test]
 fn shell_looks_right() {
     for (name, mode) in [
@@ -893,6 +943,40 @@ fn shell_looks_right() {
             let ui = UiCx {
                 engine: engine.clone(),
                 nav: Nav::new(route(RouteKind::Tracks), cx),
+            };
+            ui.share(cx);
+            let mut reg = Registry::default();
+            register_pages(&mut reg);
+            au_ui_shell::register(&mut reg);
+            cx.new(|_| Shell::new(ui, reg)).into()
+        });
+    }
+
+    for (name, size, mode) in [
+        ("player-dark", DESKTOP, ThemeMode::Dark),
+        ("player-light", DESKTOP, ThemeMode::Light),
+        (
+            "player-phone-dark",
+            Size {
+                width: px(420.0),
+                height: px(800.0),
+            },
+            ThemeMode::Dark,
+        ),
+    ] {
+        let engine = FakeEngine::new();
+        engine.set_playback(paused_slice());
+        shot(&format!("shell/{name}"), size, mode, move |_window, cx| {
+            let base = theme(mode);
+            let slice = au_contracts::engine::ThemeSlice {
+                backdrop: Some(au_contracts::ids::CoverId(41)),
+                ..base
+            };
+            set_theme(&slice, cx);
+            au_ui_kit::backdrop::set_image_rgba(au_contracts::ids::CoverId(41), 256, 256, sample_backdrop(), cx);
+            let ui = UiCx {
+                engine: engine.clone(),
+                nav: Nav::new(route(RouteKind::Player), cx),
             };
             ui.share(cx);
             let mut reg = Registry::default();
