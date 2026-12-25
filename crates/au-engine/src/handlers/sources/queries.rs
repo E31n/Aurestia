@@ -1,0 +1,99 @@
+//! Each query owns its provider future. Dropping a search or probe drops that request too.
+
+use std::sync::atomic::{AtomicI64, Ordering};
+
+use au_contracts::engine::{LiveHit, Query, QueryResult};
+use au_contracts::error::CoreError;
+use au_contracts::ids::SourceId;
+use au_contracts::platform::Secret;
+use au_contracts::provider::{Capabilities, Providers, SourceConfig};
+use au_store::library::LibraryRepo;
+use au_store::media::MediaRepo;
+
+use super::{config, work};
+use crate::query::covers;
+use crate::spine::{EngineCx, unfilled};
+
+pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, CoreError> {
+    let source = match &query {
+        Query::SearchSource { source, .. } | Query::RemoteCover { source, .. } => *source,
+        _ => return run(cx, query).await.map_err(config::safe),
+    };
+    let mut stop = cx.source_work(source)?;
+    tokio::select! {
+        biased;
+        _ = stop.changed() => Err(work::cancelled(source)),
+        result = run(cx, query) => result.map_err(|error| config::safe(error).from_source(source)),
+    }
+}
+
+async fn run(cx: &EngineCx, query: Query) -> Result<QueryResult, CoreError> {
+    match query {
+        Query::TestSource { config, secret } => probe(cx, config, secret).await,
+        Query::SearchSource { source, text, limit } => search(cx, source, &text, limit.min(500)).await,
+        Query::RemoteCover { source, key, px } => {
+            let id = MediaRepo::new(cx.db()?.clone()).ensure_cover(source, &key).await?;
+            Ok(QueryResult::Cover(covers::covers(cx)?.get(id, px).await?))
+        }
+        _ => unfilled(),
+    }
+}
+
+// Never let a test change the certificate policy of an installed source or another test.
+struct Probe<'a>(&'a EngineCx, SourceConfig);
+
+impl Drop for Probe<'_> {
+    fn drop(&mut self) {
+        config::revoke(self.0, &self.1, None);
+    }
+}
+
+async fn probe(cx: &EngineCx, mut cfg: SourceConfig, secret: Option<Secret>) -> Result<QueryResult, CoreError> {
+    static NEXT: AtomicI64 = AtomicI64::new(-1);
+    let warn = config::clean(&mut cfg)?;
+    cfg.id = SourceId(NEXT.fetch_sub(1, Ordering::Relaxed));
+    let probe = Probe(cx, cfg);
+    let provider = config::build(cx, &probe.1, secret)?;
+    let mut health = provider.health().await?;
+    if warn {
+        health.warning = Some(config::WARNING.into());
+    }
+    Ok(QueryResult::SourceHealth(health))
+}
+
+async fn search(cx: &EngineCx, source: SourceId, text: &str, limit: u32) -> Result<QueryResult, CoreError> {
+    let provider = cx.providers.get(source).ok_or_else(|| work::cancelled(source))?;
+    if !provider.capabilities().contains(Capabilities::LIVE_SEARCH) {
+        return unfilled();
+    }
+    let mut hits = provider.search(text, limit).await?;
+    hits.truncate(limit as usize);
+    let library = LibraryRepo::new(cx.db()?.clone());
+    // Live sources only store the items the user has acted on. Match by item, even for a
+    // hand-split song, and keep the provider's order including repeats and unknown items.
+    let known = library.known(source).await?;
+    let items: Vec<_> = hits
+        .iter()
+        .filter(|t| known.contains_key(&t.item))
+        .map(|t| t.item.clone())
+        .collect();
+    let mut tracks = if items.is_empty() {
+        Vec::new()
+    } else {
+        let ids = library.item_tracks(source, items).await?;
+        library.tracks_by_ids(ids).await?
+    }
+    .into_iter();
+    Ok(QueryResult::Live(
+        hits.into_iter()
+            .map(|track| {
+                let stored = if known.contains_key(&track.item) {
+                    tracks.next()
+                } else {
+                    None
+                };
+                LiveHit { track, known: stored }
+            })
+            .collect(),
+    ))
+}

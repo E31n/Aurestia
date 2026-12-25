@@ -1,6 +1,7 @@
 //! The colours of the app, and how one set of them becomes the next.
 
 use std::rc::Rc;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use au_contracts::engine::ThemeSlice;
@@ -16,6 +17,22 @@ const STEP: Duration = Duration::from_millis(16);
 
 /// The family of all text. It is part of the app, so it looks the same on every computer.
 pub const FONT: &str = "Inter Variable";
+
+/// What DirectWrite calls it: it takes the optical size for a part of the name.
+const FONT_ON_WINDOWS: &str = "Inter Variable Text";
+
+static FAMILY: OnceLock<&str> = OnceLock::new();
+
+/// The name under which this system knows our font.
+pub fn font_family() -> &'static str {
+    FAMILY.get().copied().unwrap_or(FONT)
+}
+
+/// Once the font is there.
+pub(crate) fn find_font(cx: &App) {
+    let there = |name: &str| cx.text_system().all_font_names().iter().any(|known| known == name);
+    let _ = FAMILY.set(if there(FONT_ON_WINDOWS) { FONT_ON_WINDOWS } else { FONT });
+}
 
 macro_rules! tokens {
     ($($name:ident),+ $(,)?) => {
@@ -183,8 +200,8 @@ fn dress(tokens: &Tokens, cx: &mut App) {
     let config = json!({
         "name": "Aurestia",
         "mode": if dark { "dark" } else { "light" },
-        "font.family": FONT,
-        "mono_font.family": FONT,
+        "font.family": font_family(),
+        "mono_font.family": font_family(),
         "font.size": 14.0,
         "radius": 8,
         "radius.lg": 12,

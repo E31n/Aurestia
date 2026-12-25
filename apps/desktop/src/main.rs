@@ -1,25 +1,216 @@
 //! Aurestia for Windows, Linux and macOS.
 
-use gpui_kit::{prelude::*, *};
+#[cfg(test)]
+mod cold_start;
+mod logs;
+mod options;
+mod window;
 
-struct Empty;
+use std::ffi::OsString;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-impl Render for Empty {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
+use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::rt::Runtime;
+use au_engine::compose::desktop::{Desktop, desktop, install_crypto_provider};
+use au_platform::instance::single_instance;
+use au_platform::media_controls::ShellEvent;
+use au_platform::runtime::TokioRuntime;
+use au_ui_kit::Assets;
+use au_ui_shell::window::window_options;
+use gpui_kit::{AnyWindowHandle, App, AsyncApp, QuitMode, application, open_window};
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use tokio::sync::{mpsc, oneshot, watch};
+
+use self::options::Options;
+
+enum Request {
+    Open(Vec<PathBuf>),
+    System(ShellEvent),
+    Closed,
+}
+
+fn main() -> Result<(), CoreError> {
+    let started = Instant::now();
+    install_crypto_provider();
+    let mut options = Options::parse(std::env::args_os().skip(1))?;
+    let (send, receive) = mpsc::unbounded_channel();
+    let forward = send.clone();
+    let Ok(_instance) = single_instance("aurestia", move |args| {
+        if let Ok(args) = Options::parse(args.into_iter().map(OsString::from)) {
+            let _ = forward.send(Request::Open(args.files));
+        }
+    }) else {
+        return Ok(());
+    };
+    if !options.files.is_empty() {
+        let _ = send.send(Request::Open(std::mem::take(&mut options.files)));
+    }
+
+    // Keep the runtime alive on its owning thread until the last session write has finished.
+    let rt = TokioRuntime::new()?;
+    let worker = rt.clone();
+    let (ready, opening) = oneshot::channel();
+    let (stop, mut closing) = watch::channel(false);
+    let (done, saved) = watch::channel(false);
+    let lifetime = run_on(rt.as_ref(), async move {
+        let paths = options.paths()?;
+        logs::init(worker.as_ref(), &paths.logs, options.level);
+        let app = Arc::new(desktop(paths, worker).await?);
+        if ready.send(app.clone()).is_ok() {
+            let _ = closing.wait_for(|stop| *stop).await;
+        }
+        app.shutdown().await;
+        done.send_replace(true);
+        Ok::<_, CoreError>(())
+    });
+
+    let quit = stop.clone();
+    application()
+        .with_assets(Assets)
+        .with_quit_mode(QuitMode::Explicit)
+        .run(move |cx| {
+            shutdown_hooks(cx, quit, saved);
+            cx.spawn(async move |cx| {
+                let Ok(app) = opening.await else {
+                    cx.update(|cx| cx.quit());
+                    return;
+                };
+                let opening = cx.update(|cx| {
+                    let ui = window::init(app.clone(), cx);
+                    open_window(window_options(&ui, cx), cx, move |_, cx| window::content(ui, cx))
+                });
+                let Ok((handle, _)) = opening.await else {
+                    tracing::error!("cannot open the desktop window");
+                    cx.update(|cx| cx.quit());
+                    return;
+                };
+                // GPUI has drawn and cleared the first scene before resolving the window task.
+                first_frame(started);
+                requests(handle, app, send, receive, cx).await;
+            })
+            .detach();
+        });
+
+    // GPUI gives OS quit observers only 200 ms. The engine owns its own two-second deadline.
+    stop.send_replace(true);
+    lifetime
+        .blocking_recv()
+        .map_err(|_| CoreError::new(ErrorCode::Internal, "desktop task stopped"))?
+}
+
+fn shutdown_hooks(cx: &App, stop: watch::Sender<bool>, saved: watch::Receiver<bool>) {
+    let exiting = stop.clone();
+    let finished = saved.clone();
+    cx.on_window_closed(move |cx, _| {
+        if cx.windows().is_empty() && !exiting.send_replace(true) {
+            let mut finished = finished.clone();
+            cx.spawn(async move |cx| {
+                let _ = finished.wait_for(|done| *done).await;
+                cx.update(|cx| cx.quit());
+            })
+            .detach();
+        }
+    })
+    .detach();
+    cx.on_app_quit(move |_| {
+        stop.send_replace(true);
+        let mut saved = saved.clone();
+        async move {
+            let _ = saved.wait_for(|done| *done).await;
+        }
+    })
+    .detach();
+}
+
+async fn requests(
+    handle: AnyWindowHandle,
+    app: Arc<Desktop>,
+    send: mpsc::UnboundedSender<Request>,
+    mut receive: mpsc::UnboundedReceiver<Request>,
+    cx: &mut AsyncApp,
+) {
+    let closed = send.clone();
+    let _close = cx.update(|cx| {
+        cx.on_window_closed(move |_, id| {
+            if id == handle.window_id() {
+                let _ = closed.send(Request::Closed);
+            }
+        })
+    });
+    // The native player waits for its own thread to attach. Only the Win32 handle is needed there.
+    let Ok(owner) = handle.update(cx, |_, window, _| {
+        match HasWindowHandle::window_handle(window).ok()?.as_raw() {
+            RawWindowHandle::Win32(owner) => Some(owner),
+            _ => None,
+        }
+    }) else {
+        return;
+    };
+    let player = app.clone();
+    let controls = run_on(app.runtime().as_ref(), async move {
+        player.media_controls(owner.map(RawWindowHandle::Win32))
+    })
+    .await;
+    let _controls = match controls {
+        Ok(Ok(controls)) => {
+            controls.on_shell_event(move |event| {
+                let _ = send.send(Request::System(event));
+            });
+            Some(controls)
+        }
+        _ => {
+            tracing::warn!("system media controls are unavailable");
+            None
+        }
+    };
+    while let Some(request) = receive.recv().await {
+        if matches!(request, Request::Closed) {
+            break;
+        }
+        if matches!(request, Request::System(ShellEvent::Quit)) {
+            let _ = handle.update(cx, |_, window, _| window.remove_window());
+            break;
+        }
+        if handle
+            .update(cx, |_, window, cx| {
+                cx.activate(true);
+                window.activate_window();
+            })
+            .is_err()
+        {
+            break;
+        }
+        if let Request::Open(paths) = request
+            && !paths.is_empty()
+        {
+            let player = app.clone();
+            app.runtime()
+                .spawn("open files", Box::pin(async move { player.open_files(paths).await }))
+                .detach();
+        }
     }
 }
 
-fn main() {
-    application().run(|cx: &mut App| {
-        init(cx);
-        let options = WindowOptions {
-            titlebar: Some(TitlebarOptions {
-                title: Some("Aurestia".into()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
-        open_window(options, cx, |_, cx| cx.new(|_| Empty)).detach_and_log_err(cx);
-    });
+fn first_frame(started: Instant) -> Duration {
+    let elapsed = started.elapsed();
+    tracing::info!(elapsed_ms = elapsed.as_millis() as u64, "first desktop frame painted");
+    elapsed
+}
+
+/// Only a channel crosses into GPUI. Even construction of runtime timers happens on a worker.
+fn run_on<T: Send + 'static>(
+    rt: &dyn Runtime,
+    future: impl Future<Output = T> + Send + 'static,
+) -> oneshot::Receiver<T> {
+    let (send, receive) = oneshot::channel();
+    rt.spawn(
+        "desktop",
+        Box::pin(async move {
+            let _ = send.send(future.await);
+        }),
+    )
+    .detach();
+    receive
 }
