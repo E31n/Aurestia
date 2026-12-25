@@ -467,7 +467,18 @@ fn pack_keeps_own_widgets_restricted_on_another_device() {
     );
     assert_eq!(other.engine.frame("tile").borrow().revision, 0);
     other.confirm(review.id);
-    let id = other.engine.slices().home.borrow().doc.layouts.landscape.tiles[0]
+    let id = other
+        .engine
+        .slices()
+        .home
+        .borrow()
+        .doc
+        .layouts
+        .landscape
+        .tiles
+        .iter()
+        .find(|t| t.id == "tile")
+        .unwrap()
         .widget
         .clone();
     let widgets = other.engine.slices().widgets.borrow().clone();
