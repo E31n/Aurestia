@@ -171,8 +171,14 @@ fn now_playing_grows() {
                 .any(|n| matches!(&n.block, Block::Spectrum { style: s, .. } if s == style))
         );
         assert!(content.iter().any(|n| match n.block {
-            Block::Cover { of: Some(_), size: side } if record => n.common.round == side / 2.,
-            Block::Cover { of: Some(_), size: side } => side >= size[1],
+            Block::Cover {
+                of: Some(_),
+                size: side,
+            } if record => n.common.round == side / 2.,
+            Block::Cover {
+                of: Some(_),
+                size: side,
+            } => side >= size[1],
             _ => false,
         }));
         assert!(!content.iter().any(|n| matches!(n.block, Block::Bar { .. })));
@@ -263,7 +269,11 @@ fn radio_has_two_halves() {
 
 #[test]
 fn sources_say_who_needs_help() {
-    for (state, says) in [("normal", "All online"), ("idle", "1 need you"), ("offline", "1 need you")] {
+    for (state, says) in [
+        ("normal", "All online"),
+        ("idle", "1 need you"),
+        ("offline", "1 need you"),
+    ] {
         let tile = frame("sources", [28., 12.], state, json!({}));
         assert!(words(&tile).contains(&says), "{state}: {:?}", words(&tile));
         assert!(actions(&tile, "app.open").contains(&json!({"page":"sources"})));

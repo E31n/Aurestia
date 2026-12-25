@@ -31,7 +31,10 @@ fn signal_loads_and_passes_contrast() {
     assert_eq!(skin.looks.len(), 9);
     assert!(builtin_skins().expect("packed skins").contains(&skin));
     assert!(skin.emblems.is_empty(), "widgets keep the signs they come with");
-    assert_eq!(skin.icon.watermark, 0.0, "and show them only where they planned a place");
+    assert_eq!(
+        skin.icon.watermark, 0.0,
+        "and show them only where they planned a place"
+    );
     let resolved = ResolvedSkin::new(&skin, &theme());
     for &variant in skin.looks.keys() {
         let tile = resolved.tile(&TileStyle {

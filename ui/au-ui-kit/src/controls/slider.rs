@@ -1,7 +1,7 @@
 use gpui_kit::component::slider::Slider as Inner;
 use gpui_kit::{
-    App, AppContext, Entity, Hsla, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window,
-    div, relative,
+    App, AppContext, Entity, Hsla, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
+    Window, div, relative,
 };
 
 /// `Change` comes with every movement, `Release` once at the end. A key does both at once.
