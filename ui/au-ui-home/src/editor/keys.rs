@@ -2,7 +2,7 @@
 use au_contracts::home::{EditOp, TileMove};
 use gpui_kit::{Context, Keystroke, Window, point, px};
 
-use super::{Edges, drag::translate, info, layout, parts, settings, zoom_out};
+use super::{Edges, drag::translate, info, layout, parts, settings};
 use crate::{StageArea, stage::Stage};
 
 impl Stage {
@@ -27,11 +27,10 @@ impl Stage {
         }
         let Some(area) = self.area.clone() else { return false };
         if command {
-            match k {
-                "d" => self.duplicate(&area, cx),
-                "-" => zoom_out(&area),
-                _ => return false,
+            if k != "d" {
+                return false;
             }
+            self.duplicate(&area, cx);
         } else if self.editor.hand.raised && k != "tab" {
             let widgets = self.ui.engine.slices().widgets.borrow().clone();
             if k == "enter" {
