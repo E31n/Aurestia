@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "id": "hud-actions",
+  "name": "Lobby controls",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "All rights reserved",
+  "size": { "min": [12,5], "default": [22,5], "max": [32,8] },
+  "uses": ["do:app"],
+  "emblem": { "layers": [{"path":"M12 33 H88 V67 H12 Z","color":"ink","line":6},{"path":"M25 50 H35 M45 50 H55 M65 50 H75","color":"accent","line":8,"motion":"slideX","by":4,"beats":4}] },
+  "views": [
+    {
+      "from": [22, 0],
+      "view": {
+        "kind": "row",
+        "align": "stretch",
+        "fill": "surface",
+        "round": 1.55,
+        "children": [
+          { "kind": "button", "icon": "magnifer", "look": "plain", "grow": 1, "press": {"name":"app.open","args":{"page":"search"}}, "label": "Search" },
+          { "kind": "button", "icon": "tuning", "look": "plain", "grow": 1, "press": {"name":"app.command","args":{"id":"home.loosen"}}, "label": "Change the lobby" },
+          { "kind": "button", "icon": "eye-closed", "look": "plain", "grow": 1, "press": "home.hideTiles", "label": "Hide tiles" },
+          { "kind": "button", "icon": "layers", "look": "plain", "grow": 1, "press": {"name":"app.open","args":{"page":"customise"}}, "label": "All lobbies" },
+          { "kind": "button", "icon": "settings", "look": "plain", "grow": 1, "press": {"name":"app.open","args":{"page":"settings"}}, "label": "Settings" }
+        ]
+      }
+    },
+    {
+      "from": [14, 0],
+      "view": {
+        "kind": "scroll",
+        "fill": "surface",
+        "round": 1.55,
+        "label": "More",
+        "children": [
+          {
+            "kind": "row",
+            "align": "stretch",
+            "h": "{size.h}",
+            "children": [
+              { "kind": "button", "icon": "magnifer", "look": "plain", "grow": 1, "press": {"name":"app.open","args":{"page":"search"}}, "label": "Search" },
+              { "kind": "button", "icon": "tuning", "look": "plain", "grow": 1, "press": {"name":"app.command","args":{"id":"home.loosen"}}, "label": "Change the lobby" },
+              { "kind": "button", "icon": "eye-closed", "look": "plain", "grow": 1, "press": "home.hideTiles", "label": "Hide tiles" },
+              {
+                "kind": "column",
+                "align": "center",
+                "justify": "center",
+                "gap": 0.22,
+                "w": 1.05,
+                "label": "Scroll for more",
+                "children": [
+                  { "kind": "space", "w": 0.32, "h": 0.32, "round": 0.16, "fill": "inkMuted" },
+                  { "kind": "space", "w": 0.32, "h": 0.32, "round": 0.16, "fill": "inkMuted" },
+                  { "kind": "space", "w": 0.32, "h": 0.32, "round": 0.16, "fill": "inkMuted" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "align": "stretch",
+            "h": "{size.h}",
+            "children": [
+              { "kind": "button", "icon": "layers", "look": "plain", "grow": 1, "press": {"name":"app.open","args":{"page":"customise"}}, "label": "All lobbies" },
+              { "kind": "button", "icon": "settings", "look": "plain", "grow": 1, "press": {"name":"app.open","args":{"page":"settings"}}, "label": "Settings" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "view": {
+        "kind": "scroll",
+        "fill": "surface",
+        "round": 1.55,
+        "label": "More",
+        "children": [
+          {
+            "kind": "row",
+            "align": "stretch",
+            "h": "{size.h}",
+            "children": [
+              { "kind": "button", "icon": "magnifer", "look": "plain", "grow": 1, "press": {"name":"app.open","args":{"page":"search"}}, "label": "Search" },
+              { "kind": "button", "icon": "tuning", "look": "plain", "grow": 1, "press": {"name":"app.command","args":{"id":"home.loosen"}}, "label": "Change the lobby" },
+              {
+                "kind": "column",
+                "align": "center",
+                "justify": "center",
+                "gap": 0.22,
+                "w": 1.05,
+                "label": "Scroll for more",
+                "children": [
+                  { "kind": "space", "w": 0.32, "h": 0.32, "round": 0.16, "fill": "inkMuted" },
+                  { "kind": "space", "w": 0.32, "h": 0.32, "round": 0.16, "fill": "inkMuted" },
+                  { "kind": "space", "w": 0.32, "h": 0.32, "round": 0.16, "fill": "inkMuted" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "align": "stretch",
+            "h": "{size.h}",
+            "children": [
+              { "kind": "button", "icon": "eye-closed", "look": "plain", "grow": 1, "press": "home.hideTiles", "label": "Hide tiles" },
+              { "kind": "button", "icon": "layers", "look": "plain", "grow": 1, "press": {"name":"app.open","args":{"page":"customise"}}, "label": "All lobbies" }
+            ]
+          },
+          {
+            "kind": "row",
+            "align": "stretch",
+            "h": "{size.h}",
+            "children": [
+              { "kind": "button", "icon": "settings", "look": "plain", "grow": 1, "press": {"name":"app.open","args":{"page":"settings"}}, "label": "Settings" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
