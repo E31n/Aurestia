@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::CoreError;
 use crate::ids::{SourceId, TrackId, UnixMs, VersionId};
+use crate::lyrics::LyricsDoc;
 use crate::provider::RemoteTrack;
 use crate::rt::{BoxFut, MaybeSend, MaybeSync};
 
@@ -81,4 +82,7 @@ pub trait LikeHook: MaybeSend + MaybeSync {
 pub trait Readings: MaybeSend + MaybeSync {
     /// 夜に駆ける → yoru ni kakeru
     fn for_search(&self, text: &str) -> String;
+
+    /// Fills in the readings of a song text that came without them. Leaves other languages alone.
+    fn annotate(&self, _doc: &mut LyricsDoc) {}
 }

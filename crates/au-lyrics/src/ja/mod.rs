@@ -12,7 +12,7 @@ use std::borrow::Cow;
 
 use au_contracts::error::CoreError;
 use au_contracts::library::Readings;
-use au_contracts::lyrics::Ruby;
+use au_contracts::lyrics::{LyricsDoc, Ruby};
 use lindera::mode::Mode;
 use lindera::segmenter::Segmenter;
 
@@ -106,6 +106,32 @@ impl Japanese {
 impl Readings for Japanese {
     fn for_search(&self, text: &str) -> String {
         self.reading_for_search(text)
+    }
+
+    /// A text without a single kana may be Chinese, so it needs to say that it is Japanese.
+    fn annotate(&self, doc: &mut LyricsDoc) {
+        let said = doc
+            .lang
+            .as_deref()
+            .map(|lang| lang.split(['-', '_']).next().unwrap_or(lang));
+        let japanese = match said {
+            Some(lang) if !lang.is_empty() => lang.eq_ignore_ascii_case("ja"),
+            _ => doc.lines.iter().any(|line| line.text.chars().any(is_kana)),
+        };
+        if !japanese {
+            return;
+        }
+        for line in &mut doc.lines {
+            if !line.text.chars().any(|c| is_kana(c) || is_kanji(c)) {
+                continue;
+            }
+            if line.ruby.is_empty() {
+                line.ruby = self.ruby(&line.text);
+            }
+            if line.romanized.as_deref().is_none_or(str::is_empty) {
+                line.romanized = Some(self.romaji(&line.text));
+            }
+        }
     }
 }
 
