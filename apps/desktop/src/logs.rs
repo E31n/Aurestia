@@ -30,15 +30,11 @@ pub fn init(rt: &dyn Runtime, directory: &Path, level: Level) {
     let Ok(mut file) = LogWriter::new(directory) else { return };
     let (send, mut receive) = mpsc::channel::<Vec<u8>>(512);
     let lines = Lines(send);
-    if tracing_subscriber::fmt()
+    let _ = tracing_subscriber::fmt()
         .with_max_level(level)
         .with_ansi(false)
         .with_writer(move || lines.clone())
-        .try_init()
-        .is_err()
-    {
-        return;
-    }
+        .try_init();
     rt.spawn("desktop logs", Box::pin(async move {
         while let Some(bytes) = receive.recv().await {
             if file.write_all(&bytes).is_err() {

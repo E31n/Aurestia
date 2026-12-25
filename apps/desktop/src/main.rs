@@ -20,7 +20,7 @@ use au_platform::runtime::TokioRuntime;
 use au_ui_kit::Assets;
 use au_ui_shell::window::window_options;
 use gpui_kit::{AnyWindowHandle, App, AsyncApp, QuitMode, application, open_window};
-use raw_window_handle::HasWindowHandle;
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use tokio::sync::{mpsc, oneshot, watch};
 
 use self::options::Options;
@@ -28,6 +28,7 @@ use self::options::Options;
 enum Request {
     Open(Vec<PathBuf>),
     System(ShellEvent),
+    Closed,
 }
 
 fn main() -> Result<(), CoreError> {
@@ -121,10 +122,23 @@ async fn requests(
     mut receive: mpsc::UnboundedReceiver<Request>,
     cx: &mut AsyncApp,
 ) {
-    let controls = handle.update(cx, |_, window, _| {
-        let raw = HasWindowHandle::window_handle(window).ok().map(|h| h.as_raw());
-        app.media_controls(raw)
-    });
+    let closed = send.clone();
+    let _close = cx.update(|cx| cx.on_window_closed(move |_, id| {
+        if id == handle.window_id() {
+            let _ = closed.send(Request::Closed);
+        }
+    }));
+    // The native player waits for its own thread to attach. Only the Win32 handle is needed there.
+    let Ok(owner) = handle.update(cx, |_, window, _| {
+        match HasWindowHandle::window_handle(window).ok()?.as_raw() {
+            RawWindowHandle::Win32(owner) => Some(owner),
+            _ => None,
+        }
+    }) else { return };
+    let player = app.clone();
+    let controls = run_on(app.runtime().as_ref(), async move {
+        player.media_controls(owner.map(RawWindowHandle::Win32))
+    }).await;
     let _controls = match controls {
         Ok(Ok(controls)) => {
             controls.on_shell_event(move |event| {
@@ -138,6 +152,9 @@ async fn requests(
         }
     };
     while let Some(request) = receive.recv().await {
+        if matches!(request, Request::Closed) {
+            break;
+        }
         if matches!(request, Request::System(ShellEvent::Quit)) {
             let _ = handle.update(cx, |_, window, _| window.remove_window());
             break;

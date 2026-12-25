@@ -1,5 +1,6 @@
 //! Paint the real first page with an empty profile and no display or sound device.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -29,6 +30,9 @@ fn cold_start_budget() -> Result<()> {
     let mut cx = HeadlessAppContext::with_platform(text, Arc::new(Assets), || {
         Ok(Some(Box::new(WgpuHeadlessRenderer::new()?)))
     });
+    // Use the kit's fallback for platform font names without relying on installed fonts.
+    let fallback = Cow::Borrowed(include_bytes!("../../../ui/au-ui-kit/tests/fonts/NotoSans-Regular.ttf").as_slice());
+    cx.update(|cx| cx.text_system().add_fonts(vec![fallback]))?;
     let ui = cx.update(|cx| window::init(app.clone(), cx));
     let handle = cx.open_window(DEFAULT_SIZE, |window, cx| {
         let content = window::content(ui, cx);
@@ -36,6 +40,7 @@ fn cold_start_budget() -> Result<()> {
     })?;
     // Opening a headless window draws its first scene synchronously. Read it back to verify that it painted.
     let elapsed = first_frame(started);
+    assert_eq!(au_ui_kit::t!("desktop.choose").as_str(), "Choose a music folder");
     let pixels = cx.capture_screenshot(handle.into())?;
     assert!(pixels.pixels().any(|pixel| *pixel != pixels[(0, 0)]));
     drop(cx);
