@@ -46,14 +46,16 @@ fn presets_are_valid_without_fixes() {
 }
 
 #[test]
-fn every_link_has_fallback_and_page() {
+fn every_link_is_checked_art_with_a_fallback() {
     for doc in presets() {
-        let hero = doc.hero.as_ref().map(|hero| &hero.art);
-        for art in hero.into_iter().chain([&doc.scene.art]) {
-            match art {
-                ArtRef::Builtin { .. } => {}
-                other => panic!("{}: a link needs the owner's yes first: {other:?}", doc.name),
+        assert_eq!(doc.scene.art, ArtRef::Cover, "{}", doc.name);
+        let hero = doc.hero.as_ref().expect("a character");
+        match &hero.art {
+            ArtRef::Link { url, fallback } => {
+                assert!(url.starts_with("https://assets.arkpedia.net/"), "{}: {url}", doc.name);
+                assert_eq!(fallback, "muse-01");
             }
+            other => panic!("{}: {other:?}", doc.name),
         }
     }
 }

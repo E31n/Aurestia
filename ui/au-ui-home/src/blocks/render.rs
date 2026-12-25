@@ -34,6 +34,8 @@ pub(super) struct Part {
     pub slider: Option<Slider>,
     pub pages: Pages,
     pub roll: Roll,
+    /// How wide its words may be, as of the last picture.
+    pub room: Rc<Cell<Pixels>>,
     pub level: Rc<Cell<f32>>,
     pub beat: Rc<Cell<f32>>,
     pub tick: Option<Task<()>>,
@@ -106,6 +108,7 @@ impl Part {
             slider: None,
             pages: Pages::default(),
             roll: Roll::default(),
+            room: Rc::default(),
             level: Rc::default(),
             beat: Rc::default(),
             tick: None,

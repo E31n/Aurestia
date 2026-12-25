@@ -35,7 +35,7 @@ struct Visit {
 
 type Current = Rc<RefCell<Visit>>;
 
-pub(crate) fn register(reg: &mut Registry) {
+pub fn register(reg: &mut Registry) {
     reg.view(RouteKind::Home, |_, ui, window, cx| {
         cx.new(|cx| Stage::new(ui, window, cx)).into()
     });

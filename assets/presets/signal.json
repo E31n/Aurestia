@@ -2,38 +2,29 @@
   "schema": 1,
   "id": "aurestia.signal",
   "name": "Signal",
-  "scene": {"art": {"kind": "builtin", "id": "dawn-relay"}, "fit": "cover", "focal": [0.42, 0.4], "dim": 0.08, "parallax": 0.02, "effects": [{"effect": "strings", "amount": 1.0}, {"effect": "dust", "amount": 0.6}]},
-  "hero": {"art": {"kind": "builtin", "id": "muse-01"}, "anchor": [0.37, 1.0], "height": 1.0, "parallax": 0.05, "idle": "breathe", "reactions": [{"when": "tap", "gesture": "hop", "say": "One more song?"}, {"when": "like", "gesture": "notes"}, {"when": "double", "spot": [0.3, 0.05, 0.4, 0.2], "action": {"name": "track.like"}}]},
+  "scene": {"art": {"kind": "cover"}, "fit": "cover", "focal": [0.5, 0.5], "dim": 0.3, "blur": 40, "parallax": 0.0},
+  "hero": {"art": {"kind": "link", "url": "https://assets.arkpedia.net/arkpedia/arkpedia-skin-assets/8f744a4c7c56082f1563dc5787c1c449a1d41770/five-star-skins/Amiya%20(Medic)%20-%20Solo%20Around%20The%20World.webp", "fallback": "muse-01"}, "anchor": [0.37, 0.99], "height": 0.9, "parallax": 0.03, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
   "skin": {"id": "aurestia.signal", "accent": "auto"},
-  "motion": {"pointer": 1.0, "gyro": 1.0, "beat": 0.4},
+  "motion": {"pointer": 1.0, "gyro": 1.0, "beat": 0.0},
   "layouts": {
     "landscape": { "tiles": [
-      {"id": "actions", "widget": "hud-actions", "rect": [2, 2, 22, 5], "style": {"variant": "bare"}},
-      {"id": "status", "widget": "hud-status", "rect": [132, 2, 26, 5], "style": {"variant": "bare"}},
-      {"id": "clock", "widget": "clock", "rect": [5, 10, 36, 17], "style": {"variant": "bare"}},
-      {"id": "ring", "widget": "ring", "rect": [8, 33, 16, 16], "style": {"variant": "bare"}, "config": {"shows": "minutes"}, "actions": {"tap": {"name": "app.open", "args": {"page": "stats"}}}},
-      {"id": "np", "widget": "now-playing", "rect": [71, 9, 85, 24], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
-      {"id": "mixes", "widget": "mixes", "rect": [74, 37, 42, 16], "style": {"variant": "bare"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
-      {"id": "queues", "widget": "queues", "rect": [119, 36, 37, 29], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
-      {"id": "radio", "widget": "radio", "rect": [74, 55, 42, 10], "style": {"variant": "tile"}},
-      {"id": "stats", "widget": "stats", "rect": [4, 52, 30, 12], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "stats"}}}},
-      {"id": "news", "widget": "news", "rect": [4, 67, 46, 14], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "recent"}}}},
-      {"id": "library", "widget": "library", "rect": [53, 67, 54, 14], "style": {"variant": "bare"}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}},
-      {"id": "sources", "widget": "sources", "rect": [110, 67, 29, 14], "style": {"variant": "bare"}, "actions": {"tap": {"name": "app.open", "args": {"page": "sources"}}}},
-      {"id": "downloads", "widget": "downloads", "rect": [142, 67, 14, 14], "style": {"variant": "accent"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}
+      {"id": "actions", "widget": "hud-actions", "rect": [5, 4, 22, 5], "style": {"variant": "chip"}},
+      {"id": "status", "widget": "hud-status", "rect": [129, 4, 26, 5], "style": {"variant": "chip"}},
+      {"id": "clock", "widget": "clock", "rect": [5, 11, 30, 14], "style": {"variant": "bare"}},
+      {"id": "np", "widget": "now-playing", "rect": [95, 13, 60, 24], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+      {"id": "queues", "widget": "queues", "rect": [95, 39.5, 30.5, 28], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [128, 39.5, 27, 28], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "library", "widget": "library", "rect": [95, 70, 60, 15], "style": {"variant": "tile", "pad": 1.4}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}}
     ] },
     "portrait": { "tiles": [
-      {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 40, 8], "style": {"variant": "bare"}},
-      {"id": "status", "widget": "hud-status", "rect": [47, 3, 40, 8], "style": {"variant": "bare"}},
+      {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 40, 8], "style": {"variant": "chip"}},
+      {"id": "status", "widget": "hud-status", "rect": [47, 3, 40, 8], "style": {"variant": "chip"}},
       {"id": "clock", "widget": "clock", "rect": [4, 14, 46, 18], "style": {"variant": "bare"}},
       {"id": "np", "widget": "now-playing", "rect": [3, 76, 84, 28], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
-      {"id": "queues", "widget": "queues", "rect": [3, 106, 41, 27], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
-      {"id": "mixes", "widget": "mixes", "rect": [46, 106, 41, 16], "style": {"variant": "bare"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
-      {"id": "radio", "widget": "radio", "rect": [46, 124, 41, 9], "style": {"variant": "tile"}},
-      {"id": "library", "widget": "library", "rect": [3, 135, 56, 11], "style": {"variant": "bare"}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}},
-      {"id": "sources", "widget": "sources", "rect": [61, 135, 26, 11], "style": {"variant": "bare"}, "actions": {"tap": {"name": "app.open", "args": {"page": "sources"}}}},
-      {"id": "news", "widget": "news", "rect": [3, 148, 62, 10], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "recent"}}}},
-      {"id": "downloads", "widget": "downloads", "rect": [67, 148, 20, 10], "style": {"variant": "accent"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}
+      {"id": "queues", "widget": "queues", "rect": [3, 106, 41, 28], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [46, 106, 41, 28], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "library", "widget": "library", "rect": [3, 136, 56, 19], "style": {"variant": "tile", "pad": 1.4}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}},
+      {"id": "downloads", "widget": "downloads", "rect": [61, 136, 26, 19], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}
     ] }
   }
 }

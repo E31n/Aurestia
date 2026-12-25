@@ -184,7 +184,7 @@ fn broken_saved_document_falls_back() {
     let slice = home(&engine);
     assert_eq!(slice.skin.id, "aurestia.signal");
     assert!(!slice.doc.layouts.landscape.tiles.is_empty());
-    assert!(matches!(&slice.doc.scene.art, ArtRef::Builtin { id } if id == "dawn-relay"));
+    assert_eq!(slice.doc.scene.art, ArtRef::Cover);
     assert!(
         kit.files
             .paths()
@@ -270,6 +270,7 @@ fn presets() {
     let kit = Kit::new();
     let engine = kit.start();
     let first = active(&engine);
+    let beat = home(&engine).doc.motion.beat;
     kit.send(&engine, HomeIntent::SaveAs { name: "Night".into() });
     let second = active(&engine);
     assert_ne!(first, second);
@@ -284,7 +285,7 @@ fn presets() {
     kit.send(&engine, HomeIntent::Delete { preset: second });
     assert_eq!(active(&engine), second);
     kit.send(&engine, HomeIntent::Apply { preset: first });
-    assert_eq!(home(&engine).doc.motion.beat, 0.4);
+    assert_eq!(home(&engine).doc.motion.beat, beat);
     kit.send(&engine, HomeIntent::Apply { preset: second });
     assert_eq!(home(&engine).doc.name, "Dusk");
     assert_eq!(home(&engine).doc.motion.beat, 0.2);

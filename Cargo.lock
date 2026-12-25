@@ -1398,6 +1398,7 @@ dependencies = [
  "au-ui-library",
  "au-ui-player",
  "au-ui-shell",
+ "embed-resource",
  "gpui-kit",
  "gpui_renderer_wgpu",
  "image",

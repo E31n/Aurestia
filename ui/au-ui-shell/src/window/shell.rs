@@ -308,16 +308,10 @@ impl Shell {
                 .pt(px(4.0))
                 .pb(px(14.0))
                 .child(
-                    div()
-                        .size(px(24.0))
-                        .rounded(px(8.0))
-                        .bg(tokens.accent)
-                        .text_color(tokens.accent_ink)
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .flex_shrink_0()
-                        .child(Icon::new(IconName::Soundwave).with_size(px(14.0))),
+                    Icon::new(IconName::AurestiaStar)
+                        .with_size(px(28.0))
+                        .text_color(super::mark(tokens))
+                        .flex_shrink_0(),
                 )
                 .child(
                     div()

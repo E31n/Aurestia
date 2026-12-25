@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::Path;
 
-use au_contracts::home::{ArtRef, Corner, Emblem, FontRef, LayerMotion, Paint, Stroke, TileStyle, Variant};
+use au_contracts::home::{ArtRef, Corner, Emblem, FontRef, Paint, Stroke, TileStyle, Variant};
 use au_contracts::theme::{Rgba, ThemeTokens};
 use au_theme::palette::{BRAND_SEED, Rgb};
 use au_theme::skin::{DrawnPaint, DrawnStroke, ResolvedSkin, Skin, SkinIo, builtin_skins, open};
@@ -52,11 +52,9 @@ fn signal_loads_and_passes_contrast() {
         "hud-status",
         "ambient",
     ] {
-        let layers = &skin.emblems[id].layers;
-        assert!(layers.len() >= 2, "{id}");
         assert!(
-            layers.iter().any(|l| l.motion != LayerMotion::Still && l.by != 0.0),
-            "{id}"
+            skin.emblems[id].layers.is_empty(),
+            "the calm skin has no emblem for {id}"
         );
     }
     let resolved = ResolvedSkin::new(&skin, &theme());

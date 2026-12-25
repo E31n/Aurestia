@@ -78,10 +78,11 @@ fn every_style_field_changes_the_picture() {
         tile.rect.w = 76.;
         tile.rect.h = 36.;
         let mut slice = fixture(doc);
-        let look = Arc::make_mut(&mut slice.skin)
-            .looks
-            .get_mut(&au_contracts::home::Variant::Tile)
-            .expect("tile");
+        let skin = Arc::make_mut(&mut slice.skin);
+        let emblem = json!({"layers":[{"path":"M10 10H90V90H10Z","color":"accent"}]});
+        skin.emblems
+            .insert("queues".into(), serde_json::from_value(emblem).expect("emblem"));
+        let look = skin.looks.get_mut(&au_contracts::home::Variant::Tile).expect("tile");
         look.corner_size = 3.;
         look.corner = au_contracts::home::Corner::Round;
         look.frosted = false;

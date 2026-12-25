@@ -2,21 +2,20 @@
   "schema": 1,
   "id": "aurestia.night",
   "name": "Night watch",
-  "scene": {"art": {"kind": "builtin", "id": "dawn-relay"}, "fit": "cover", "focal": [0.4, 0.35], "dim": 0.32, "parallax": 0.02, "effects": [{"effect": "strings", "amount": 0.7}], "blur": 2},
-  "hero": {"art": {"kind": "builtin", "id": "muse-01"}, "anchor": [0.7, 1.0], "height": 0.98, "parallax": 0.05, "idle": "breathe", "reactions": [{"when": "tap", "gesture": "hop", "say": "One more song?"}, {"when": "like", "gesture": "notes"}, {"when": "double", "spot": [0.3, 0.05, 0.4, 0.2], "action": {"name": "track.like"}}]},
+  "scene": {"art": {"kind": "cover"}, "fit": "cover", "focal": [0.5, 0.5], "dim": 0.35, "blur": 40, "parallax": 0.0},
+  "hero": {"art": {"kind": "link", "url": "https://assets.arkpedia.net/arkpedia/arkpedia-skin-assets/8f744a4c7c56082f1563dc5787c1c449a1d41770/six-star-skins/Phantom%20-%20Focus.webp", "fallback": "muse-01"}, "anchor": [0.72, 0.99], "height": 0.96, "parallax": 0.03, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
   "skin": {"id": "aurestia.signal", "accent": "auto"},
-  "motion": {"pointer": 1.0, "gyro": 1.0, "beat": 0.15},
+  "motion": {"pointer": 1.0, "gyro": 1.0, "beat": 0.0},
   "layouts": {
     "landscape": { "tiles": [
-      {"id": "actions", "widget": "hud-actions", "rect": [2, 2, 22, 5], "style": {"variant": "bare"}},
-      {"id": "clock", "widget": "clock", "rect": [8, 18, 60, 28], "style": {"variant": "bare"}},
-      {"id": "visualizer", "widget": "visualizer", "rect": [0, 56, 160, 14], "style": {"variant": "bare"}, "config": {"style": "wave"}},
-      {"id": "np", "widget": "now-playing", "rect": [8, 72, 84, 14], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
-      {"id": "sleep", "widget": "shortcut", "rect": [132, 74, 12, 12], "style": {"variant": "tile"}, "config": {"icon": "moon-sleep", "text": "Sleep"}, "actions": {"tap": {"name": "sound.sleep", "args": {"minutes": 30}}}},
-      {"id": "ring", "widget": "ring", "rect": [12, 49, 12, 12], "style": {"variant": "bare"}, "config": {"shows": "left"}, "actions": {"tap": {"name": "app.open", "args": {"page": "stats"}}}}
+      {"id": "actions", "widget": "hud-actions", "rect": [5, 4, 22, 5], "style": {"variant": "chip"}},
+      {"id": "clock", "widget": "clock", "rect": [5, 16, 54, 24], "style": {"variant": "bare"}},
+      {"id": "visualizer", "widget": "visualizer", "rect": [5, 52, 71, 13], "style": {"variant": "bare"}, "config": {"style": "wave"}},
+      {"id": "np", "widget": "now-playing", "rect": [5, 68.5, 54.5, 16], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+      {"id": "sleep", "widget": "shortcut", "rect": [62, 68.5, 14, 16], "style": {"variant": "tile"}, "config": {"icon": "moon-sleep", "text": "Sleep"}, "actions": {"tap": {"name": "sound.sleep", "args": {"minutes": 30}}}}
     ] },
     "portrait": { "tiles": [
-      {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 40, 8], "style": {"variant": "bare"}},
+      {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 40, 8], "style": {"variant": "chip"}},
       {"id": "clock", "widget": "clock", "rect": [6, 20, 78, 30], "style": {"variant": "bare"}},
       {"id": "visualizer", "widget": "visualizer", "rect": [0, 112, 90, 16], "style": {"variant": "bare"}, "config": {"style": "wave"}},
       {"id": "np", "widget": "now-playing", "rect": [3, 132, 68, 24], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},

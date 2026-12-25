@@ -139,7 +139,7 @@
                         "kind": "button",
                         "icon": "skip-previous",
                         "text": null,
-                        "look": "soft",
+                        "look": "plain",
                         "press": "playback.previous",
                         "label": "Previous"
                       },
@@ -168,7 +168,7 @@
                         "kind": "button",
                         "icon": "skip-next",
                         "text": null,
-                        "look": "soft",
+                        "look": "plain",
                         "press": "playback.next",
                         "label": "Next"
                       },

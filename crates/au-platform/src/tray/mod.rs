@@ -106,16 +106,11 @@ fn icon(engine: &Arc<dyn EngineApi>, labels: Labels) -> Option<TrayIcon> {
         menu.append(&MenuItem::with_id(id, label, true, None)).ok()?;
     }
 
-    // A small monochrome waveform, with a transparent margin for the taskbar.
-    let mut rgba = vec![0_u8; 32 * 32 * 4];
-    for (bar, half) in [4, 9, 14, 7, 11].into_iter().enumerate() {
-        for y in 16 - half..16 + half {
-            for x in 2 + bar * 6..6 + bar * 6 {
-                let start = (y * 32 + x) * 4;
-                rgba[start..start + 4].copy_from_slice(&[233, 180, 76, 255]);
-            }
-        }
-    }
+    // The logo, white on nothing.
+    let rgba = include_bytes!("../../../../assets/brand/star-32.mask")
+        .iter()
+        .flat_map(|&cover| [255, 255, 255, cover])
+        .collect();
     let icon = TrayIconBuilder::new()
         .with_icon(Icon::from_rgba(rgba, 32, 32).ok()?)
         .with_tooltip("Aurestia")

@@ -13,7 +13,12 @@ pub(super) fn clean(doc: &mut Value, notes: &mut Vec<SkinProblem>) {
     if let Some(emblems) = doc.get_mut("emblems").and_then(Value::as_object_mut) {
         emblems.retain(|widget, emblem| {
             let mut remaining = EMBLEM_LIMIT;
-            clean_layers(emblem, &format!("emblems.{widget}"), &mut remaining, notes)
+            // A skin says with an empty list that it wants no emblem there.
+            emblem.as_object().is_some_and(|emblem| {
+                emblem
+                    .get("layers")
+                    .is_none_or(|layers| layers.as_array().is_some_and(Vec::is_empty))
+            }) || clean_layers(emblem, &format!("emblems.{widget}"), &mut remaining, notes)
         });
     }
     if let Some(groups) = doc.get_mut("ornaments").and_then(Value::as_object_mut) {

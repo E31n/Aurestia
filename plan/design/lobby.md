@@ -119,7 +119,7 @@ Each skin restyles tiles, icons, badges, gauges and press feedback, not only col
 
 ## Default art
 
-- Aurestia brings **one** picture of its own as a backup: the scene `dawn-relay` with the character `muse-01`, for all presets. No more art is drawn; the owner replaces it (2026-12-24).
-- Built-in presets may link official character art from the Arknights wiki or art from Zerochan (owner's choice). They hold the link, a page link for credit, and that backup.
+- The app draws no figure of its own. While a picture loads, or when it cannot be had, the ground is a quiet gradient in the colours of the theme and nobody stands there (2026-12-25). `dawn-relay` and `muse-01` are only the names of that state.
+- Built-in presets may link official character art from the Arknights wiki or art from Zerochan (owner's choice). They hold the link and that backup. The three that come with the app show Amiya, Rosmontis and Phantom from arkpedia.net.
 - Transparent character art suits the hero slot. Full illustrations suit the scene slot.
 - Only links that a person checked: the right character, safe for work, correct page.

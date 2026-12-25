@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use au_contracts::engine::{EngineApi as _, HomeIntent, Intent, WidgetIntent};
-use au_contracts::home::{Entrance, HomeDoc};
+use au_contracts::home::{Entrance, HomeDoc, Variant};
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::theme::ThemeMode;
 use au_contracts::widget::{Block, WidgetFrame};
@@ -257,7 +257,18 @@ fn units_inside_a_tile(cx: &mut TestAppContext) {
 
 fn moving() -> Arc<FakeEngine> {
     let mut slice = fixture(pair());
-    Arc::make_mut(&mut slice.skin).motion.entrance = Entrance::None;
+    let skin = Arc::make_mut(&mut slice.skin);
+    skin.motion.entrance = Entrance::None;
+    // The built-in skin is calm. Others may bring drawings that move.
+    let layers = json!([{"path":"M10 10H90V90H10Z","color":"accent","motion":"spin","by":360,"beats":8}]);
+    skin.emblems.insert(
+        "queues".into(),
+        serde_json::from_value(json!({"layers":layers})).expect("emblem"),
+    );
+    skin.ornaments.insert(
+        Variant::Tile,
+        serde_json::from_value(json!([{"layers":layers,"at":{"x":"left","y":"top"},"size":[4,4]}])).expect("ornament"),
+    );
     let engine = engine(slice);
     let mut theme = au_ui_kit::testing::theme(ThemeMode::Dark);
     theme.reduce_motion = false;

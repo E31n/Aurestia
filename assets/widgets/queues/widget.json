@@ -6,7 +6,7 @@
   "author": "Aurestia",
   "license": "MIT",
   "size": {"min":[16,10],"default":[36,30],"max":[44,44]},
-  "uses": ["queue","do:queue","do:app"],
+  "uses": ["queue","library","do:queue","do:app"],
   "emblem": {
     "layers": [
       {"path":"M15 13H85V40L77 50 85 60V87H15V60L23 50 15 40Z","line":4,"color":"ink"},
@@ -14,6 +14,7 @@
       {"path":"M31 29H68M31 67H53","line":6,"color":"accent","motion":"slideX","by":5,"beats":8}
     ]
   },
+  "data": { "added": {"from":"tracks","sort":"added","limit":8} },
   "views": [
     {
       "from": [30,24],
@@ -101,7 +102,14 @@
               }
             ]
           },
-          {"kind":"text","value":"Choose a song","role":"body","lines":1,"if":"!queue.left","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":1.2}
+          {"kind":"stack","if":"!queue.left","children":[
+            {"kind":"text","value":"Add music","role":"body","lines":1,"if":"!library.tracks","align":"center","label":"Add music","press":{"name":"app.open","args":{"page":"sources"}},"pad":1.2},
+            {"kind":"column","if":"library.tracks","align":"stretch","pad":1.4,"gap":0.65,"children":[
+              {"kind":"text","value":"Recently added","role":"title","lines":1,"h":3.35},
+              {"kind":"scroll","h":"{size.h|scale:13.7,47.3,1,8|round|scale:1,8,4.8,38.4}","children":[{"kind":"each","in":"{added}","max":8,"show":{"kind":"row","align":"center","gap":0.8,"h":4.8,"pad":0.3,"label":"Play {item.title}","press":{"name":"queue.play","args":{"list":"added","start":"{index}"}},"children":[{"kind":"cover","of":"{item.cover}","size":3.9,"round":0.45},{"kind":"column","align":"stretch","grow":1,"children":[{"kind":"text","value":"{item.title}","role":"body","lines":1},{"kind":"text","value":"{item.artist}","role":"label","lines":1,"color":"inkMuted","if":"item.artist"}]}]}}]},
+              {"kind":"space","grow":1}
+            ]}
+          ]}
         ]
       }
     },
@@ -160,7 +168,14 @@
               }
             ]
           },
-          {"kind":"text","value":"Choose a song","role":"body","lines":1,"if":"!queue.left","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":1.2}
+          {"kind":"stack","if":"!queue.left","children":[
+            {"kind":"text","value":"Add music","role":"body","lines":1,"if":"!library.tracks","align":"center","label":"Add music","press":{"name":"app.open","args":{"page":"sources"}},"pad":1.2},
+            {"kind":"column","if":"library.tracks","align":"stretch","pad":1.4,"gap":0.65,"children":[
+              {"kind":"text","value":"Recently added","role":"title","lines":1,"h":3.35,"scale":0.95},
+              {"kind":"scroll","h":9.6,"children":[{"kind":"each","in":"{added}","max":2,"show":{"kind":"row","align":"center","gap":0.8,"h":4.8,"pad":0.3,"label":"Play {item.title}","press":{"name":"queue.play","args":{"list":"added","start":"{index}"}},"children":[{"kind":"cover","of":"{item.cover}","size":3.9,"round":0.45},{"kind":"column","align":"stretch","grow":1,"children":[{"kind":"text","value":"{item.title}","role":"body","lines":1},{"kind":"text","value":"{item.artist}","role":"label","lines":1,"color":"inkMuted","if":"item.artist"}]}]}}]},
+              {"kind":"space","grow":1}
+            ]}
+          ]}
         ]
       }
     },
