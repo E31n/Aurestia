@@ -1,0 +1,295 @@
+//! The settings pages this crate brings, written as plain data.
+
+use au_contracts::engine::SettingKey;
+use au_ui_kit::{Control, SettingRow, SettingsPage};
+
+use super::{about, info, login, shortcuts};
+
+fn row(label: &'static str, help: &'static str, control: Control) -> SettingRow {
+    SettingRow { label, help, control }
+}
+
+fn page(
+    id: &'static str,
+    title: &'static str,
+    icon: &'static str,
+    order: u16,
+    rows: Vec<SettingRow>,
+) -> SettingsPage {
+    SettingsPage {
+        id,
+        title,
+        icon,
+        order,
+        rows,
+    }
+}
+
+pub(super) fn all() -> Vec<SettingsPage> {
+    vec![
+        playback(),
+        lyrics(),
+        appearance(),
+        scrobbling(),
+        downloads(),
+        privacy(),
+        shortcuts_page(),
+        about_page(),
+    ]
+}
+
+fn playback() -> SettingsPage {
+    page(
+        "playback",
+        "settings.page.playback",
+        "music-note",
+        20,
+        vec![
+            row(
+                "settings.playback.quality-wifi-label",
+                "settings.playback.quality-wifi-help",
+                Control::Key(SettingKey::PlaybackQualityWifi),
+            ),
+            row(
+                "settings.playback.quality-metered-label",
+                "settings.playback.quality-metered-help",
+                Control::Key(SettingKey::PlaybackQualityMetered),
+            ),
+            row(
+                "settings.playback.autoplay-label",
+                "settings.playback.autoplay-help",
+                Control::Key(SettingKey::PlaybackAutoplay),
+            ),
+            row(
+                "settings.playback.automix-label",
+                "settings.playback.automix-help",
+                Control::Key(SettingKey::PlaybackAutomix),
+            ),
+            row(
+                "settings.playback.shuffle-label",
+                "settings.playback.shuffle-help",
+                Control::Key(SettingKey::ShuffleRules),
+            ),
+            row(
+                "settings.playback.analysis-label",
+                "settings.playback.analysis-help",
+                Control::Key(SettingKey::LibraryAnalysis),
+            ),
+            row(
+                "settings.playback.close-label",
+                "settings.playback.close-help",
+                Control::Key(SettingKey::DesktopCloseAction),
+            ),
+        ],
+    )
+}
+
+fn lyrics() -> SettingsPage {
+    page(
+        "lyrics",
+        "settings.page.lyrics",
+        "chat-square-quote",
+        40,
+        vec![
+            row(
+                "settings.lyrics.translate-always-label",
+                "settings.lyrics.translate-always-help",
+                Control::Key(SettingKey::LyricsTranslateAlways),
+            ),
+            row(
+                "settings.lyrics.translate-to-label",
+                "settings.lyrics.translate-to-help",
+                Control::Key(SettingKey::LyricsTranslateTo),
+            ),
+            row(
+                "settings.lyrics.layers-label",
+                "settings.lyrics.layers-help",
+                Control::Key(SettingKey::LyricsLayers),
+            ),
+        ],
+    )
+}
+
+fn appearance() -> SettingsPage {
+    page(
+        "appearance",
+        "settings.page.appearance",
+        "palette",
+        50,
+        vec![
+            row(
+                "settings.appearance.mode-label",
+                "settings.appearance.mode-help",
+                Control::Key(SettingKey::ThemeMode),
+            ),
+            row(
+                "settings.appearance.accent-label",
+                "settings.appearance.accent-help",
+                Control::Key(SettingKey::ThemeAccent),
+            ),
+            row(
+                "settings.appearance.contrast-label",
+                "settings.appearance.contrast-help",
+                Control::Key(SettingKey::ThemeContrast),
+            ),
+            row(
+                "settings.appearance.motion-label",
+                "settings.appearance.motion-help",
+                Control::Key(SettingKey::ThemeReduceMotion),
+            ),
+            row(
+                "settings.appearance.language-label",
+                "settings.appearance.language-help",
+                Control::Key(SettingKey::AppLanguage),
+            ),
+        ],
+    )
+}
+
+fn scrobbling() -> SettingsPage {
+    page(
+        "scrobbling",
+        "settings.page.scrobbling",
+        "star",
+        70,
+        vec![
+            row(
+                "settings.scrobble.listenbrainz-label",
+                "settings.scrobble.listenbrainz-help",
+                Control::Custom(login::listenbrainz),
+            ),
+            row(
+                "settings.scrobble.lastfm-label",
+                "settings.scrobble.lastfm-help",
+                Control::Custom(login::lastfm),
+            ),
+            row(
+                "settings.scrobble.discord-label",
+                "settings.scrobble.discord-help",
+                Control::Key(SettingKey::DiscordPresence),
+            ),
+        ],
+    )
+}
+
+fn downloads() -> SettingsPage {
+    page(
+        "downloads",
+        "settings.page.downloads",
+        "cloud-download",
+        80,
+        vec![
+            row(
+                "settings.storage.quality-label",
+                "settings.storage.quality-help",
+                Control::Key(SettingKey::DownloadsQuality),
+            ),
+            row(
+                "settings.storage.folder-label",
+                "settings.storage.folder-help",
+                Control::Key(SettingKey::DownloadsFolder),
+            ),
+            row(
+                "settings.storage.metered-label",
+                "settings.storage.metered-help",
+                Control::Key(SettingKey::DownloadsMetered),
+            ),
+            row(
+                "settings.storage.cache-label",
+                "settings.storage.cache-help",
+                Control::Key(SettingKey::CacheLimitBytes),
+            ),
+        ],
+    )
+}
+
+fn privacy() -> SettingsPage {
+    page(
+        "privacy",
+        "settings.page.privacy",
+        "shield-keyhole",
+        90,
+        vec![
+            row(
+                "settings.privacy.offline-label",
+                "settings.privacy.offline-help",
+                Control::Key(SettingKey::PrivacyOfflineOnly),
+            ),
+            row(
+                "settings.privacy.sources-label",
+                "settings.privacy.sources-help",
+                Control::Custom(info::sources),
+            ),
+            row(
+                "settings.privacy.lrclib-label",
+                "settings.privacy.lrclib-help",
+                Control::Key(SettingKey::LyricsOnline),
+            ),
+            row(
+                "settings.privacy.listenbrainz-label",
+                "settings.privacy.listenbrainz-help",
+                Control::Key(SettingKey::ScrobbleListenbrainz),
+            ),
+            row(
+                "settings.privacy.lastfm-label",
+                "settings.privacy.lastfm-help",
+                Control::Key(SettingKey::ScrobbleLastfm),
+            ),
+            row(
+                "settings.privacy.art-label",
+                "settings.privacy.art-help",
+                Control::Key(SettingKey::ArtZerochanUser),
+            ),
+            row(
+                "settings.privacy.translate-label",
+                "settings.privacy.translate-help",
+                Control::Key(SettingKey::LyricsTranslateService),
+            ),
+            row(
+                "settings.privacy.relay-label",
+                "settings.privacy.relay-help",
+                Control::Custom(info::relay),
+            ),
+            row(
+                "settings.privacy.assets-label",
+                "settings.privacy.assets-help",
+                Control::Custom(info::assets),
+            ),
+        ],
+    )
+}
+
+fn shortcuts_page() -> SettingsPage {
+    page(
+        "shortcuts",
+        "settings.page.shortcuts",
+        "keyboard",
+        100,
+        vec![row(
+            "settings.shortcuts.row-label",
+            "settings.shortcuts.row-help",
+            Control::Custom(shortcuts::view),
+        )],
+    )
+}
+
+fn about_page() -> SettingsPage {
+    page(
+        "about",
+        "settings.page.about",
+        "info-circle",
+        110,
+        vec![
+            row(
+                "settings.about.version-label",
+                "settings.about.version-help",
+                Control::Custom(about::version),
+            ),
+            row(
+                "settings.about.licences-label",
+                "settings.about.licences-help",
+                Control::Custom(about::licences),
+            ),
+        ],
+    )
+}

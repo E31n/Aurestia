@@ -1,0 +1,402 @@
+//! The control for one `SettingKey`: the right one for its type, with undo handled by the row.
+
+use au_contracts::engine::{Intent, SettingKey, SettingsIntent, ShuffleRules, TranslateService};
+use au_ui_kit::controls::{Disableable as _, SliderEvent, SliderState, field, slider};
+use au_ui_kit::{Tokens, UiCx, follow, t};
+use gpui_kit::base::A11yDisabledExt as _;
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::switch::Switch;
+use gpui_kit::{
+    AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, SharedString, Styled as _, Subscription, TestSupportExt as _, Window, div, px, text,
+};
+use serde_json::Value;
+
+use super::choices;
+use super::composites::{self, ShuffleState};
+use super::format::{
+    accent_display, accent_from_text, cache_bytes, cache_mib, effective, format_value, is_network_key, parse,
+};
+
+pub(super) struct KeyControl {
+    ui: UiCx,
+    key: SettingKey,
+    label_key: &'static str,
+    seen: Value,
+    kind: Kind,
+    _subs: Vec<Subscription>,
+}
+
+enum Kind {
+    Bool,
+    Quality,
+    CloseAction,
+    ThemeMode,
+    ReduceMotion,
+    Accent { input: Entity<InputState> },
+    Contrast { slider: Entity<SliderState> },
+    Text { input: Entity<InputState> },
+    CacheLimit { slider: Entity<SliderState> },
+    Layers,
+    TranslateService { url: Entity<InputState> },
+    Shuffle(ShuffleState),
+    Unsupported,
+}
+
+impl KeyControl {
+    pub(super) fn new(
+        key: SettingKey,
+        label_key: &'static str,
+        ui: UiCx,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Entity<Self> {
+        cx.new(|cx| {
+            follow(&ui.engine.slices().settings, cx, |_: &mut Self, _, cx| cx.notify());
+            let initial = {
+                let slice = ui.engine.slices().settings.borrow().clone();
+                effective(&key, slice.as_ref())
+            };
+            let mut subs = Vec::new();
+            let kind = match &key {
+                SettingKey::PlaybackAutoplay
+                | SettingKey::PlaybackAutomix
+                | SettingKey::DownloadsMetered
+                | SettingKey::LibraryAnalysis
+                | SettingKey::LyricsOnline
+                | SettingKey::LyricsTranslateAlways
+                | SettingKey::ScrobbleListenbrainz
+                | SettingKey::ScrobbleLastfm
+                | SettingKey::HomeShowOnStart
+                | SettingKey::DiscordPresence
+                | SettingKey::PrivacyOfflineOnly => Kind::Bool,
+                SettingKey::PlaybackQualityWifi
+                | SettingKey::PlaybackQualityMetered
+                | SettingKey::DownloadsQuality => Kind::Quality,
+                SettingKey::DesktopCloseAction => Kind::CloseAction,
+                SettingKey::ThemeMode => Kind::ThemeMode,
+                SettingKey::ThemeReduceMotion => Kind::ReduceMotion,
+                SettingKey::ThemeAccent => {
+                    let input = text_input(&accent_display(&initial), window, cx);
+                    subs.push(subscribe_text(cx, window, &input, key.clone()));
+                    Kind::Accent { input }
+                }
+                SettingKey::ThemeContrast => {
+                    let value = f32::from(parse::<u8>(&initial).unwrap_or(0));
+                    let slider = new_slider(0.0, 100.0, 1.0, value, cx);
+                    subs.push(subscribe_slider(cx, &slider, key.clone(), percent_value));
+                    Kind::Contrast { slider }
+                }
+                SettingKey::CacheLimitBytes => {
+                    let value = cache_mib(parse::<u64>(&initial).unwrap_or(0));
+                    let slider = new_slider(128.0, 16_384.0, 64.0, value, cx);
+                    subs.push(subscribe_slider(cx, &slider, key.clone(), cache_value));
+                    Kind::CacheLimit { slider }
+                }
+                SettingKey::ShuffleRules => {
+                    let rules = parse::<ShuffleRules>(&initial).unwrap_or_default();
+                    let (shuffle, shuffle_subs) =
+                        composites::make_shuffle(&key, &rules, ui.engine.clone(), cx);
+                    subs.extend(shuffle_subs);
+                    Kind::Shuffle(shuffle)
+                }
+                SettingKey::LyricsLayers => Kind::Layers,
+                SettingKey::LyricsTranslateService => {
+                    let url_text = match parse::<TranslateService>(&initial) {
+                        Some(TranslateService::LibreTranslate { url }) => url,
+                        _ => String::new(),
+                    };
+                    let url = text_input(&url_text, window, cx);
+                    subs.push(subscribe_text(cx, window, &url, key.clone()));
+                    Kind::TranslateService { url }
+                }
+                SettingKey::DownloadsFolder
+                | SettingKey::LyricsTranslateTo
+                | SettingKey::ArtZerochanUser
+                | SettingKey::ConnectRelay
+                | SettingKey::ConnectDeviceName
+                | SettingKey::AppLanguage => {
+                    let text = initial.as_str().unwrap_or_default();
+                    let input = text_input(text, window, cx);
+                    subs.push(subscribe_text(cx, window, &input, key.clone()));
+                    Kind::Text { input }
+                }
+                _ => Kind::Unsupported,
+            };
+            Self {
+                ui,
+                key,
+                label_key,
+                seen: initial,
+                kind,
+                _subs: subs,
+            }
+        })
+    }
+
+    fn dispatch_set(&self, key: SettingKey, value: Value) {
+        if key.check(&value).is_ok() {
+            self.ui
+                .engine
+                .dispatch(Intent::Settings(SettingsIntent::Set { key, value }));
+        }
+    }
+
+    fn sync(&mut self, current: &Value, window: &mut Window, cx: &mut Context<Self>) {
+        match &mut self.kind {
+            Kind::Accent { input } => sync_text(input, &accent_display(current), window, cx),
+            Kind::Text { input } => {
+                let text = current.as_str().unwrap_or_default().to_owned();
+                sync_text(input, &text, window, cx);
+            }
+            Kind::Contrast { slider } => {
+                set_slider(slider, f32::from(parse::<u8>(current).unwrap_or(0)), window, cx);
+            }
+            Kind::CacheLimit { slider } => {
+                set_slider(slider, cache_mib(parse::<u64>(current).unwrap_or(0)), window, cx);
+            }
+            Kind::TranslateService { url } => {
+                let text = match parse::<TranslateService>(current) {
+                    Some(TranslateService::LibreTranslate { url }) => url,
+                    _ => String::new(),
+                };
+                sync_text(url, &text, window, cx);
+            }
+            Kind::Shuffle(shuffle) => {
+                let rules = parse::<ShuffleRules>(current).unwrap_or_default();
+                set_slider(&shuffle.artist, f32::from(rules.artist_gap), window, cx);
+                set_slider(&shuffle.album, f32::from(rules.album_gap), window, cx);
+                set_slider(&shuffle.recency, rules.recency_weight * 100.0, window, cx);
+                set_slider(&shuffle.under, f32::from(rules.skip_under_s), window, cx);
+                set_slider(&shuffle.rating, f32::from(rules.skip_rating_at_most), window, cx);
+            }
+            Kind::Bool
+            | Kind::Quality
+            | Kind::CloseAction
+            | Kind::ThemeMode
+            | Kind::ReduceMotion
+            | Kind::Layers
+            | Kind::Unsupported => {}
+        }
+    }
+
+    fn control(
+        &self,
+        current: &Value,
+        label: &SharedString,
+        blocked: bool,
+        tokens: &Tokens,
+    ) -> AnyElement {
+        match &self.kind {
+            Kind::Bool => self.bool_control(current, label, blocked),
+            Kind::Quality => choices::quality(&self.key, self.ui.engine.clone(), current, label, blocked),
+            Kind::CloseAction => choices::close(&self.key, self.ui.engine.clone(), current, label, blocked),
+            Kind::ThemeMode => choices::mode(&self.key, self.ui.engine.clone(), current, label, blocked),
+            Kind::ReduceMotion => choices::motion(&self.key, self.ui.engine.clone(), current, label, blocked),
+            Kind::Accent { input } | Kind::Text { input } => field(input, label.clone())
+                .id(format!("input-{}", self.key))
+                .w(px(220.0))
+                .disabled(blocked)
+                .into_any_element(),
+            Kind::Contrast { slider } => self.contrast_control(slider, current, label, blocked, tokens),
+            Kind::CacheLimit { slider } => self.cache_control(slider, current, label, blocked, tokens),
+            Kind::Layers => composites::layers(&self.key, self.ui.engine.clone(), current, blocked),
+            Kind::TranslateService { url } => {
+                composites::translate(&self.key, self.ui.engine.clone(), current, url, blocked)
+            }
+            Kind::Shuffle(shuffle) => composites::shuffle(shuffle, current, blocked, tokens),
+            Kind::Unsupported => div()
+                .text_size(px(12.0))
+                .text_color(tokens.ink_muted)
+                .child(text!(t!("settings.value-edited-elsewhere")))
+                .into_any_element(),
+        }
+    }
+
+    fn bool_control(&self, current: &Value, label: &SharedString, blocked: bool) -> AnyElement {
+        let on = current.as_bool().unwrap_or(false);
+        let engine = self.ui.engine.clone();
+        let key = self.key.clone();
+        Switch::new(format!("switch-{}", self.key))
+            .checked(on)
+            .accessibility_label(label.clone())
+            .disabled(blocked)
+            .on_change(move |next: &bool, _, _| {
+                engine.dispatch(Intent::Settings(SettingsIntent::Set {
+                    key: key.clone(),
+                    value: Value::Bool(*next),
+                }));
+            })
+            .into_any_element()
+    }
+
+    fn contrast_control(
+        &self,
+        slider_state: &Entity<SliderState>,
+        current: &Value,
+        label: &SharedString,
+        blocked: bool,
+        tokens: &Tokens,
+    ) -> AnyElement {
+        let value = parse::<u8>(current).unwrap_or(0);
+        let shown = t!("settings.percent", value = value.to_string());
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .w(px(270.0))
+            .child(div().w(px(180.0)).child(slider(slider_state, label.clone()).disabled(blocked)))
+            .child(
+                div()
+                    .w(px(50.0))
+                    .text_size(px(12.0))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(shown)),
+            )
+            .into_any_element()
+    }
+
+    fn cache_control(
+        &self,
+        slider_state: &Entity<SliderState>,
+        current: &Value,
+        label: &SharedString,
+        blocked: bool,
+        tokens: &Tokens,
+    ) -> AnyElement {
+        let shown = format_value(&self.key, current);
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .w(px(300.0))
+            .child(div().w(px(190.0)).child(slider(slider_state, label.clone()).disabled(blocked)))
+            .child(
+                div()
+                    .w(px(80.0))
+                    .text_size(px(12.0))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(shown)),
+            )
+            .into_any_element()
+    }
+}
+
+impl Render for KeyControl {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tokens = *Tokens::get(cx);
+        let slice = self.ui.engine.slices().settings.borrow().clone();
+        let current = effective(&self.key, slice.as_ref());
+        if current != self.seen {
+            self.seen = current.clone();
+            self.sync(&current, window, cx);
+        }
+        let label = t!(self.label_key);
+        let blocked = slice.privacy_offline_only() && is_network_key(&self.key);
+        let inner = self.control(&current, &label, blocked, &tokens);
+        div()
+            .id(format!("control-{}", self.key))
+            .flex()
+            .items_center()
+            .gap_2()
+            .opacity(if blocked { 0.6 } else { 1.0 })
+            .child(inner)
+            .test_support()
+            .a11y_disabled(blocked)
+    }
+}
+
+fn new_slider(min: f32, max: f32, step: f32, value: f32, cx: &mut App) -> Entity<SliderState> {
+    cx.new(|_| SliderState::new().min(min).max(max).step(step).default_value(value))
+}
+
+fn text_input(value: &str, window: &mut Window, cx: &mut App) -> Entity<InputState> {
+    let state = cx.new(|cx| InputState::new(window, cx));
+    if !value.is_empty() {
+        state.update(cx, |state, cx| state.set_value(value.to_owned(), window, cx));
+    }
+    state
+}
+
+fn sync_text(input: &Entity<InputState>, text: &str, window: &mut Window, cx: &mut Context<KeyControl>) {
+    if input.read(cx).value().as_ref() != text {
+        input.update(cx, |state, cx| state.set_value(text.to_owned(), window, cx));
+    }
+}
+
+fn set_slider(slider_state: &Entity<SliderState>, value: f32, window: &mut Window, cx: &mut Context<KeyControl>) {
+    if (slider_state.read(cx).value().end() - value).abs() > 0.001 {
+        slider_state.update(cx, |state, cx| state.set_value(value, window, cx));
+    }
+}
+
+fn percent_value(value: f32) -> Value {
+    Value::from(value.round().clamp(0.0, 100.0) as u8)
+}
+
+fn cache_value(mib: f32) -> Value {
+    Value::from(cache_bytes(mib))
+}
+
+fn text_to_value(key: &SettingKey, text: &str) -> Option<Value> {
+    match key {
+        SettingKey::ThemeAccent => accent_from_text(text).and_then(|accent| serde_json::to_value(accent).ok()),
+        SettingKey::LyricsTranslateService => {
+            let url = text.trim().to_owned();
+            if url.is_empty() {
+                None
+            } else {
+                let value = serde_json::to_value(TranslateService::LibreTranslate { url }).ok()?;
+                key.check(&value).is_ok().then_some(value)
+            }
+        }
+        _ => {
+            let value = Value::String(text.to_owned());
+            key.check(&value).is_ok().then_some(value)
+        }
+    }
+}
+
+fn subscribe_text(
+    cx: &mut Context<KeyControl>,
+    window: &mut Window,
+    input: &Entity<InputState>,
+    key: SettingKey,
+) -> Subscription {
+    cx.subscribe_in(
+        input,
+        window,
+        move |ctl: &mut KeyControl,
+              input: &Entity<InputState>,
+              event: &InputEvent,
+              _window: &mut Window,
+              cx: &mut Context<KeyControl>| {
+            if !matches!(event, InputEvent::Change) {
+                return;
+            }
+            let text = input.read(cx).value().to_string();
+            if let Some(value) = text_to_value(&key, &text) {
+                ctl.dispatch_set(key.clone(), value);
+            }
+        },
+    )
+}
+
+fn subscribe_slider(
+    cx: &mut Context<KeyControl>,
+    slider_state: &Entity<SliderState>,
+    key: SettingKey,
+    to_value: fn(f32) -> Value,
+) -> Subscription {
+    cx.subscribe(
+        slider_state,
+        move |ctl: &mut KeyControl,
+              _: Entity<SliderState>,
+              event: &SliderEvent,
+              _: &mut Context<KeyControl>| {
+            if let SliderEvent::Release(value) = event {
+                ctl.dispatch_set(key.clone(), to_value(value.end()));
+            }
+        },
+    )
+}
