@@ -194,7 +194,7 @@ fn album_page(ui: &UiCx, focus: &FocusPool, detail: &AlbumDetail, narrow: bool, 
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(text!(SharedString::from(album.title.clone()))),
         )
-        .child(artist)
+        .child(div().flex().child(artist)) // else the button fills the line and centres its text
         .child(
             div()
                 .text_size(px(14.0))
