@@ -29,6 +29,10 @@ impl Appearance {
         px(self.unit * units.max(0.))
     }
 
+    pub fn offset(&self, units: f32) -> Pixels {
+        px(self.unit * units)
+    }
+
     pub fn color(&self, value: &Color, window: &mut Window, cx: &mut App) -> Hsla {
         let t = self.tokens;
         match value {
