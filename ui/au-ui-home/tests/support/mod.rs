@@ -21,16 +21,27 @@ pub fn words(label: &str) -> WidgetFrame {
     let block: Block = serde_json::from_value(json!({
         "kind":"text", "value":{"kind":"fixed","value":label}, "role":"body",
         "color":"ink", "align":"start", "lines":1, "scale":1
-    })).expect("text block");
-    let mut root = Node { block, ..Node::default() };
+    }))
+    .expect("text block");
+    let mut root = Node {
+        block,
+        ..Node::default()
+    };
     root.common.label = Some(label.into());
     WidgetFrame { root, revision: 1 }
 }
 
 pub fn fixture(doc: HomeDoc) -> HomeSlice {
-    let skin = au_theme::skin::builtin_skins().expect("bundled skins").into_iter()
-        .find(|skin| skin.id == doc.skin.id).expect("skin of the document");
-    HomeSlice { doc: Arc::new(doc), skin: Arc::new(skin), ..HomeSlice::default() }
+    let skin = au_theme::skin::builtin_skins()
+        .expect("bundled skins")
+        .into_iter()
+        .find(|skin| skin.id == doc.skin.id)
+        .expect("skin of the document");
+    HomeSlice {
+        doc: Arc::new(doc),
+        skin: Arc::new(skin),
+        ..HomeSlice::default()
+    }
 }
 
 pub fn engine(slice: HomeSlice) -> Arc<FakeEngine> {
@@ -46,7 +57,10 @@ pub fn engine(slice: HomeSlice) -> Arc<FakeEngine> {
 }
 
 pub fn page(engine: Arc<FakeEngine>, window: &mut Window, cx: &mut App) -> (UiCx, AnyView) {
-    let ui = UiCx { engine, nav: Nav::new(home(), cx) };
+    let ui = UiCx {
+        engine,
+        nav: Nav::new(home(), cx),
+    };
     ui.share(cx);
     let mut registry = Registry::default();
     au_ui_home::register(&mut registry);

@@ -25,14 +25,26 @@ pub(crate) fn art(
 ) -> Option<AnyElement> {
     if let Some(ArtState::Ready { path, moving, .. }) = state {
         let image = picture(path.clone()).size_full().object_fit(ObjectFit::Cover);
-        return Some(if *moving && animate { image.id(id).into_any_element() } else { image.into_any_element() });
+        return Some(if *moving && animate {
+            image.id(id).into_any_element()
+        } else {
+            image.into_any_element()
+        });
     }
     if matches!(source, ArtRef::Cover) {
         let track = ui.engine.slices().playback.borrow();
         let id = track.track.as_ref().and_then(|track| track.cover);
         let side = bounds.size.width.max(bounds.size.height);
-        return Some(div().size_full().flex().items_center().justify_center().overflow_hidden()
-            .child(div().flex_shrink_0().size(side).child(cover(id, side))).into_any_element());
+        return Some(
+            div()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .overflow_hidden()
+                .child(div().flex_shrink_0().size(side).child(cover(id, side)))
+                .into_any_element(),
+        );
     }
     None
 }
@@ -40,7 +52,12 @@ pub(crate) fn art(
 pub fn layer(home: &HomeSlice, area: &StageArea, ui: &UiCx, animate: bool, cx: &App) -> Div {
     let t = Tokens::get(cx);
     let scene = &home.doc.scene;
-    let mut layer = div().absolute().inset_0().overflow_hidden().bg(t.background).child(veil());
+    let mut layer = div()
+        .absolute()
+        .inset_0()
+        .overflow_hidden()
+        .bg(t.background)
+        .child(veil());
     if let Some(image) = art(Some(&home.scene), &scene.art, area.scene, ui, "scene", animate) {
         layer = layer.child(at(area.scene, area.bounds).child(image));
     }

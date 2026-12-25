@@ -44,23 +44,32 @@ impl StageArea {
         let h = bounds.size.height.as_f32();
         let kind = orientation(w, h);
         let layouts = &home.doc.layouts;
-        let layout = if kind == LayoutKind::Portrait { &layouts.portrait } else { &layouts.landscape };
+        let layout = if kind == LayoutKind::Portrait {
+            &layouts.portrait
+        } else {
+            &layouts.landscape
+        };
         let solved = solve(layout, kind, w, h);
         let mut tiles = Vec::new();
         for tile in layout.tiles.iter().filter(|tile| !tile.hidden) {
             if let Some(p) = solved.tiles.iter().find(|p| p.id == tile.id) {
                 tiles.push(TileArea {
                     id: p.id.clone(),
-                    bounds: Bounds { origin: bounds.origin + point(px(p.x), px(p.y)), size: size(px(p.w), px(p.h)) },
+                    bounds: Bounds {
+                        origin: bounds.origin + point(px(p.x), px(p.y)),
+                        size: size(px(p.w), px(p.h)),
+                    },
                     block: p.block,
                     reading_order: 0,
                 });
             }
         }
         let mut reading: Vec<_> = tiles.iter_mut().collect();
-        reading.sort_by(|a,b| {
-            let (a,b) = (a.bounds.origin, b.bounds.origin);
-            a.y.as_f32().total_cmp(&b.y.as_f32()).then_with(|| a.x.as_f32().total_cmp(&b.x.as_f32()))
+        reading.sort_by(|a, b| {
+            let (a, b) = (a.bounds.origin, b.bounds.origin);
+            a.y.as_f32()
+                .total_cmp(&b.y.as_f32())
+                .then_with(|| a.x.as_f32().total_cmp(&b.x.as_f32()))
         });
         for (i, tile) in reading.into_iter().enumerate() {
             tile.reading_order = i;
@@ -73,19 +82,26 @@ impl StageArea {
         } * scene.scale;
         let (sw, sh) = (iw * scale, ih * scale);
         let scene = Bounds {
-            origin: bounds.origin + point(px((w-sw) * scene.focal.x), px((h-sh) * scene.focal.y)),
+            origin: bounds.origin + point(px((w - sw) * scene.focal.x), px((h - sh) * scene.focal.y)),
             size: size(px(sw), px(sh)),
         };
         let character = home.doc.hero.as_ref().map(|hero| {
-            let (iw, ih) = dimensions(&home.hero, (1.,1.));
+            let (iw, ih) = dimensions(&home.hero, (1., 1.));
             let height = hero.height * h;
             let width = height * iw / ih;
             Bounds {
-                origin: bounds.origin + point(px(hero.anchor.x*w-width/2.), px(hero.anchor.y*h-height)),
-                size: size(px(width),px(height)),
+                origin: bounds.origin + point(px(hero.anchor.x * w - width / 2.), px(hero.anchor.y * h - height)),
+                size: size(px(width), px(height)),
             }
         });
-        Self { bounds, scene, character, kind, solved, tiles }
+        Self {
+            bounds,
+            scene,
+            character,
+            kind,
+            solved,
+            tiles,
+        }
     }
 
     /// Use this for a drag preview too. Nothing in the document or the solver changes.
@@ -103,16 +119,19 @@ impl StageArea {
         let mut distance = f32::INFINITY;
         for tile in self.tiles.iter().rev() {
             let r = tile.bounds;
-            let hit = Hit::Tile { id: &tile.id, block: tile.block };
+            let hit = Hit::Tile {
+                id: &tile.id,
+                block: tile.block,
+            };
             if r.contains(&at) {
                 return Some(hit);
             }
             if touch {
                 let dx = (at.x - r.center().x).as_f32().abs();
                 let dy = (at.y - r.center().y).as_f32().abs();
-                let (hw, hh) = (r.size.width.as_f32()/2., r.size.height.as_f32()/2.);
+                let (hw, hh) = (r.size.width.as_f32() / 2., r.size.height.as_f32() / 2.);
                 if dx <= hw.max(22.) && dy <= hh.max(22.) {
-                    let d = (dx-hw).max(0.).powi(2) + (dy-hh).max(0.).powi(2);
+                    let d = (dx - hw).max(0.).powi(2) + (dy - hh).max(0.).powi(2);
                     if d < distance {
                         distance = d;
                         best = Some(hit);
@@ -121,7 +140,11 @@ impl StageArea {
             }
         }
         Some(best.unwrap_or_else(|| {
-            if self.character.is_some_and(|hero| hero.contains(&at)) { Hit::Character } else { Hit::Scene }
+            if self.character.is_some_and(|hero| hero.contains(&at)) {
+                Hit::Character
+            } else {
+                Hit::Scene
+            }
         }))
     }
 
@@ -132,5 +155,10 @@ impl StageArea {
 
 pub(crate) fn at(bounds: Bounds<Pixels>, parent: Bounds<Pixels>) -> Div {
     let offset = bounds.origin - parent.origin;
-    div().absolute().left(offset.x).top(offset.y).w(bounds.size.width).h(bounds.size.height)
+    div()
+        .absolute()
+        .left(offset.x)
+        .top(offset.y)
+        .w(bounds.size.width)
+        .h(bounds.size.height)
 }

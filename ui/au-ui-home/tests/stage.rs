@@ -18,8 +18,8 @@ use au_ui_home::{Hit, StageArea, Tempo};
 use au_ui_kit::{Registry, UiCx, home, set_theme, t};
 use gpui_kit::component::Root;
 use gpui_kit::{
-    Bounds, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, ScrollDelta, ScrollEvent, TestAppContext,
-    TouchEvent, TouchId, TouchPhase, VisualTestContext, WindowVisibility, point, px, size,
+    Bounds, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, ScrollDelta, ScrollEvent, TestAppContext, TouchEvent,
+    TouchId, TouchPhase, VisualTestContext, WindowVisibility, point, px, size,
 };
 use serde_json::{Value, json};
 use support::{engine, fixture, page, words};
@@ -33,7 +33,8 @@ fn pair() -> HomeDoc {
                 "double":{"name":"twice"}, "scrollUp":{"name":"up"}, "scrollDown":{"name":"down"}
             }}
         ]}}
-    })).expect("two tiles in reverse reading order")
+    }))
+    .expect("two tiles in reverse reading order")
 }
 
 fn paint(cx: &mut VisualTestContext) -> usize {
@@ -67,15 +68,24 @@ fn nodes(view: &mut VisualTestContext) -> Vec<Value> {
     paint(view);
     let json = view.update(|window, _| window.debug_a11y_tree_json()).expect("tree");
     let tree: Value = serde_json::from_str(&json).expect("JSON");
-    tree["nodes"].as_object().expect("nodes").values().map(|n| n["aria"].clone()).collect()
+    tree["nodes"]
+        .as_object()
+        .expect("nodes")
+        .values()
+        .map(|n| n["aria"].clone())
+        .collect()
 }
 
 fn actions(engine: &FakeEngine) -> Vec<String> {
-    engine.intents().into_iter().filter_map(|intent| match intent {
-        Intent::Home(HomeIntent::Act { action }) => Some(action.name),
-        Intent::Widget(WidgetIntent::Press { node, .. }) => Some(node),
-        _ => None,
-    }).collect()
+    engine
+        .intents()
+        .into_iter()
+        .filter_map(|intent| match intent {
+            Intent::Home(HomeIntent::Act { action }) => Some(action.name),
+            Intent::Widget(WidgetIntent::Press { node, .. }) => Some(node),
+            _ => None,
+        })
+        .collect()
 }
 
 #[gpui_kit::test]
@@ -86,21 +96,35 @@ fn actions_reach_the_app(cx: &mut TestAppContext) {
     view.simulate_click(position, Modifiers::none());
     view.executor().advance_clock(Duration::from_millis(600));
     view.run_until_parked();
-    assert!(engine.intents().iter().any(|i| matches!(i, Intent::Home(HomeIntent::Act {action})
-        if action.args["key"] == 8 && action.grants.as_deref() == Some(&[]))));
+    assert!(
+        engine
+            .intents()
+            .iter()
+            .any(|i| matches!(i, Intent::Home(HomeIntent::Act {action})
+        if action.args["key"] == 8 && action.grants.as_deref() == Some(&[])))
+    );
     view.simulate_click(position, Modifiers::none());
     view.simulate_event(MouseDownEvent {
-        button: MouseButton::Left, position, click_count: 2, modifiers: Modifiers::none(), first_mouse: false,
+        button: MouseButton::Left,
+        position,
+        click_count: 2,
+        modifiers: Modifiers::none(),
+        first_mouse: false,
     });
     view.simulate_event(MouseUpEvent {
-        button: MouseButton::Left, position, click_count: 2, modifiers: Modifiers::none(),
+        button: MouseButton::Left,
+        position,
+        click_count: 2,
+        modifiers: Modifiers::none(),
     });
     view.simulate_mouse_down(position, MouseButton::Left, Modifiers::none());
     view.executor().advance_clock(Duration::from_millis(650));
     view.simulate_mouse_up(position, MouseButton::Left, Modifiers::none());
     for dy in [1., -1.] {
         view.simulate_event(ScrollEvent {
-            position, delta: ScrollDelta::Lines(point(0., dy)), ..ScrollEvent::default()
+            position,
+            delta: ScrollDelta::Lines(point(0., dy)),
+            ..ScrollEvent::default()
         });
     }
     assert_eq!(actions(&engine), ["first", "twice", "hold", "up", "down"]);
@@ -115,7 +139,10 @@ fn actions_reach_the_app(cx: &mut TestAppContext) {
     view.simulate_mouse_down(position, MouseButton::Right, Modifiers::none());
     view.executor().advance_clock(Duration::from_millis(600));
     view.run_until_parked();
-    assert_eq!(actions(&engine), ["first", "twice", "hold", "up", "down", "inner", "long"]);
+    assert_eq!(
+        actions(&engine),
+        ["first", "twice", "hold", "up", "down", "inner", "long"]
+    );
 }
 
 #[gpui_kit::test]
@@ -124,10 +151,18 @@ fn keyboard_walks_tiles(cx: &mut TestAppContext) {
     let (_, view) = open(cx, engine.clone());
     let tree = nodes(view);
     for label in ["queues", "library"] {
-        assert!(tree.iter().any(|n| n["role"] == "Button" && n["label"] == label), "{tree:?}");
+        assert!(
+            tree.iter().any(|n| n["role"] == "Button" && n["label"] == label),
+            "{tree:?}"
+        );
     }
     for key in ["tab", "enter", "shift-enter", "tab", "enter"] {
-        view.simulate_keystrokes(key);
+        if key == "tab" {
+            // What Tab does in the shell, which always has something in focus.
+            view.update(|window, cx| window.focus_next(cx));
+        } else {
+            view.simulate_keystrokes(key);
+        }
         paint(view);
     }
     assert_eq!(actions(&engine), ["first", "hold", "second"]);
@@ -155,7 +190,16 @@ fn hidden_tiles_come_back(cx: &mut TestAppContext) {
             0 => view.simulate_click(point(px(340.), px(120.)), Modifiers::none()),
             1 => view.simulate_keystrokes("x"),
             _ => {
-                view.update(|_, cx| ui.nav.go(Route { kind: RouteKind::Albums, id: None, text: None }, cx));
+                view.update(|_, cx| {
+                    ui.nav.go(
+                        Route {
+                            kind: RouteKind::Albums,
+                            id: None,
+                            text: None,
+                        },
+                        cx,
+                    )
+                });
                 paint(view);
                 view.update(|_, cx| ui.nav.back(cx));
             }
@@ -163,7 +207,12 @@ fn hidden_tiles_come_back(cx: &mut TestAppContext) {
         assert!(nodes(view).iter().any(|n| n["label"] == "library"));
     }
     assert!(actions(&engine).is_empty());
-    assert!(engine.intents().iter().any(|i| matches!(i, Intent::Widget(WidgetIntent::Unmount {instance}) if instance == "a")));
+    assert!(
+        engine
+            .intents()
+            .iter()
+            .any(|i| matches!(i, Intent::Widget(WidgetIntent::Unmount {instance}) if instance == "a"))
+    );
     view.update(|_, cx| assert_eq!(ui.nav.current(cx), home()));
 }
 
@@ -176,7 +225,10 @@ fn units_inside_a_tile(cx: &mut TestAppContext) {
         tile.rect.h = 5.;
     }
     let slice = fixture(doc);
-    let bounds = Bounds { origin: point(px(0.), px(0.)), size: size(px(320.), px(180.)) };
+    let bounds = Bounds {
+        origin: point(px(0.), px(0.)),
+        size: size(px(320.), px(180.)),
+    };
     let area = StageArea::new(&slice, bounds);
     let hit = |x, touch| area.hit(point(px(x), px(24.)), touch);
     assert!(matches!(hit(35., true), Some(Hit::Tile { id: "a", .. })));
@@ -193,7 +245,11 @@ fn units_inside_a_tile(cx: &mut TestAppContext) {
         if instance == "a" && *width == 1.5 && *height == 1.25)));
     for phase in [TouchPhase::Started, TouchPhase::Ended] {
         view.simulate_event(TouchEvent {
-            id: TouchId(1), phase, position:point(px(37.),px(24.)), predicted_position:None, force:None,
+            id: TouchId(1),
+            phase,
+            position: point(px(37.), px(24.)),
+            predicted_position: None,
+            force: None,
         });
     }
     assert_eq!(actions(&engine), ["second"]);
@@ -214,8 +270,16 @@ fn ornaments_and_emblems_move(cx: &mut TestAppContext) {
     let engine = moving();
     let skin = engine.slices().home.borrow().skin.clone();
     let tempo = Tempo::new(true, false, false, 1., 120.);
-    for layers in [&skin.emblems["queues"].layers, &skin.ornaments.values().flatten()
-        .find(|o| o.layers.iter().any(|l| tempo.animation(l, 100.).is_some())).expect("moving ornament").layers] {
+    for layers in [
+        &skin.emblems["queues"].layers,
+        &skin
+            .ornaments
+            .values()
+            .flatten()
+            .find(|o| o.layers.iter().any(|l| tempo.animation(l, 100.).is_some()))
+            .expect("moving ornament")
+            .layers,
+    ] {
         assert!(layers.iter().any(|l| tempo.animation(l, 100.).is_some()));
     }
     let (_, view) = open(cx, engine.clone());
@@ -254,9 +318,13 @@ fn reduced_motion_is_still(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn no_document_invites_browsing(cx: &mut TestAppContext) {
     let engine = engine(Default::default());
-    let (_, view) = open(cx,engine.clone());
+    let (_, view) = open(cx, engine.clone());
     let label = t!("stage.browse");
-    assert!(nodes(view).iter().any(|node| node["role"] == "Button" && node["label"].as_str() == Some(label.as_ref())));
+    assert!(
+        nodes(view)
+            .iter()
+            .any(|node| node["role"] == "Button" && node["label"].as_str() == Some(label.as_ref()))
+    );
     assert!(engine.intents().is_empty());
 }
 
@@ -265,16 +333,19 @@ fn drag_preview_preserves_document_order() {
     let mut doc = pair();
     doc.hero = support::document().hero;
     let slice = fixture(doc);
-    let bounds = Bounds { origin:point(px(40.),px(30.)), size:size(px(1280.),px(720.)) };
-    let mut area = StageArea::new(&slice,bounds);
+    let bounds = Bounds {
+        origin: point(px(40.), px(30.)),
+        size: size(px(1280.), px(720.)),
+    };
+    let mut area = StageArea::new(&slice, bounds);
     let center = bounds.center();
-    assert_eq!(area.hit(center,false),Some(Hit::Character));
+    assert_eq!(area.hit(center, false), Some(Hit::Character));
     let old = area.tiles[1].bounds;
     let preview = Bounds::centered_at(center, old.size);
-    area.place("a",preview);
-    area.place("b",preview);
-    assert!(matches!(area.hit(center,false), Some(Hit::Tile { id:"a", .. })));
-    assert_ne!(area.hit(old.center(),false),area.hit(center,false));
-    assert_eq!(StageArea::new(&slice,bounds).tiles[1].bounds,old);
-    assert_eq!(area.hit(point(px(0.),px(0.)),false),None);
+    area.place("a", preview);
+    area.place("b", preview);
+    assert!(matches!(area.hit(center, false), Some(Hit::Tile { id: "a", .. })));
+    assert_ne!(area.hit(old.center(), false), area.hit(center, false));
+    assert_eq!(StageArea::new(&slice, bounds).tiles[1].bounds, old);
+    assert_eq!(area.hit(point(px(0.), px(0.)), false), None);
 }
