@@ -70,12 +70,13 @@ fn denied() -> CoreError {
     CoreError::new(ErrorCode::PermissionDenied, "the widget cannot do that")
 }
 
+#[derive(Clone)]
 pub(super) struct Ports {
     pub app: Arc<dyn AppData>,
     pub runner: Option<Arc<dyn ScriptRunner>>,
     pub net: Option<Arc<Net>>,
-    pub storage: Storage,
-    pub next_get: Mutex<BTreeMap<String, u64>>,
+    pub storage: Arc<Storage>,
+    pub next_get: Arc<Mutex<BTreeMap<String, u64>>>,
 }
 
 /// Only values() crosses into guest code. The runner bridges the other calls as promises.

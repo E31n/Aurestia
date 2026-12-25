@@ -35,15 +35,23 @@ use crate::catalog::{AppData, Resolved};
 
 pub use self::script::{RenderCtx, Script, ScriptError, ScriptRunner, Storage};
 
+/// English messages for the review UI. Pass the exact host as the network message's host argument.
+pub const PERMISSIONS_EN: &str = include_str!("permissions.en.ftl");
+
+pub fn permission_key(permission: &Permission) -> Option<String> {
+    match permission {
+        Permission::See { topic } => Some(format!("see-{topic}")),
+        Permission::Do { area } => Some(format!("do-{area}")),
+        Permission::Net { .. } => Some("network".into()),
+        Permission::Storage => Some("storage".into()),
+        _ => None,
+    }
+}
+
+#[derive(Default)]
 struct Stream {
     owner: String,
     tx: watch::Sender<Arc<WidgetFrame>>,
-}
-
-impl Default for Stream {
-    fn default() -> Self {
-        Self { owner: String::new(), tx: watch::channel(Arc::default()).0 }
-    }
 }
 
 impl Stream {
@@ -74,22 +82,20 @@ impl WidgetHost {
                 app: source,
                 runner: None,
                 net,
-                storage,
-                next_get: Mutex::new(BTreeMap::new()),
+                storage: Arc::new(storage),
+                next_get: Arc::new(Mutex::new(BTreeMap::new())),
             }),
             installed: BTreeMap::new(),
             strikes: BTreeMap::new(),
             tiles: BTreeMap::new(),
             streams: BTreeMap::new(),
-            widgets: watch::channel(Arc::default()).0,
+            widgets: watch::Sender::default(),
         }
     }
 
     /// Supply the sandbox at construction, before mounting any scripts.
     pub fn with_runner(mut self, runner: Arc<dyn ScriptRunner>) -> Self {
-        if let Some(ports) = Arc::get_mut(&mut self.ports) {
-            ports.runner = Some(runner);
-        }
+        Arc::make_mut(&mut self.ports).runner = Some(runner);
         self
     }
 
@@ -204,6 +210,9 @@ impl WidgetHost {
         config: Value,
         preview: bool,
     ) -> Result<(), CoreError> {
+        if preview && self.streams.get(instance).is_some_and(|s| !s.owner.is_empty()) {
+            return Err(CoreError::new(ErrorCode::Conflict, "a preview cannot replace a retained tile"));
+        }
         if let Some(tile) = self.tiles.get_mut(instance) {
             if tile.preview != preview {
                 return Err(CoreError::new(ErrorCode::Conflict, "preview and tile need separate instances"));
@@ -249,10 +258,19 @@ impl WidgetHost {
         self.streams.remove(instance);
     }
 
+    /// References needed by the current frame. A reference is untrusted, even in a block
+    /// template. Resolve package files through Installer and only fetch approved art links.
+    pub fn pictures(&self, instance: &str) -> impl Iterator<Item = &str> {
+        self.tiles.get(instance).into_iter().flat_map(|tile| tile.controls.references.iter().map(String::as_str))
+    }
+
     /// Supply only references resolved by the engine from this package through Installer::read_file
     /// or the user's approved art. A picture setting uses the reference "config.<key>".
     pub fn picture(&mut self, instance: &str, reference: String, state: ArtState) {
-        if let Some(tile) = self.tiles.get_mut(instance) {
+        if let Some(tile) = self.tiles.get_mut(instance)
+            && tile.controls.references.contains(&reference)
+            && tile.controls.pictures.get(&reference) != Some(&state)
+        {
             tile.controls.pictures.insert(reference, state);
             tile.schedule(self.ports.app.mono_ms());
         }
@@ -277,7 +295,9 @@ impl WidgetHost {
     pub fn changed(&mut self, topic: &str) {
         let now = self.ports.app.mono_ms();
         for tile in self.tiles.values_mut() {
-            tile.changed(topic, now);
+            if tile.def.view.is_some() || self.ports.runner.is_some() {
+                tile.changed(topic, now);
+            }
         }
     }
 

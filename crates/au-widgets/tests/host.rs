@@ -18,7 +18,7 @@ use au_contracts::widget::{Block, Permission, TextValue, WidgetOrigin, WidgetSou
 use au_net::http::{BodyStream, Headers, Net, NetConfig, Transport, TransportRequest};
 use au_testkit::{FakeEngine, FakeFiles, FakeRuntime};
 use au_widgets::catalog::{AppData, Resolved};
-use au_widgets::host::{RenderCtx, Script, ScriptError, ScriptRunner, Storage, WidgetHost};
+use au_widgets::host::{PERMISSIONS_EN, RenderCtx, Script, ScriptError, ScriptRunner, Storage, WidgetHost, permission_key};
 use au_widgets::install::Installer;
 use serde_json::{Value, json};
 
@@ -89,7 +89,14 @@ impl Script for Guest {
                     keys.sort();
                     keys.join(",")
                 }
-                "sources" => ctx.values()["sources"].to_string(),
+                "sources" => {
+                    let all = ctx.values().to_string();
+                    for secret in ["private.example.org", "guest-user", "/private/music"] {
+                        assert!(!all.contains(secret));
+                    }
+                    ctx.values()["sources"].to_string()
+                }
+                "picture" => return Ok(json!({"kind":"picture","art":{"kind":"ready","path":"/private/music"}})),
                 "kill" if ctx.values()["config"]["kill"] == true => return Err(ScriptError::Killed),
                 "get" => {
                     let mut headers = Headers::new();
@@ -239,7 +246,7 @@ fn runs_only_on_relevant_change() {
     for (now, expected) in [(515, "1-14"), (516, "2-14"), (615, "2-14"), (616, "3-14")] {
         rig.engine.set_mono_ms(now);
         rig.host.run_due();
-        rig.drain();
+        assert!(rig.drain().is_empty());
         assert_eq!(rig.text("a"), expected);
         if now == 516 {
             rig.host.changed("queue");
@@ -257,7 +264,7 @@ fn mount_again_is_a_new_size() {
     let first = frames.borrow().revision;
     rig.host.mount("a", ID, Size { w: 20.0, h: 9.0 }, json!({})).expect("resize");
     rig.host.mount("a", ID, Size { w: 36.0, h: 9.0 }, json!({})).expect("resize again");
-    rig.drain();
+    assert!(rig.drain().is_empty());
     assert_eq!(rig.text("a"), "3-36");
     assert_eq!(frames.borrow().revision, first + 1);
 }
@@ -268,6 +275,9 @@ fn last_frame_stays() {
     rig.script(ID, "counter", &[], &[]);
     rig.mount("a", ID, json!({}));
     rig.host.unmount("a");
+    assert_eq!(rig.text("a"), "1-14");
+    let preview = manifest("user.sample", &[], json!({"kind":"space"}));
+    assert!(rig.host.preview("a", &preview, SIZE, json!({})).is_err());
     assert_eq!(rig.text("a"), "1-14");
     rig.host.forget("a");
     assert_eq!(rig.host.frame("a").borrow().revision, 0);
@@ -288,6 +298,12 @@ fn built_in_and_own_need_no_dialog() {
 
 #[test]
 fn installed_shows_a_review() {
+    let mut names = TOPICS.to_vec();
+    names.extend(["do:playback", "do:queue", "do:library", "do:sound", "do:app", "net:api.example.org", "storage"]);
+    for permission in grants(&names) {
+        let key = permission_key(&permission).expect("review label");
+        assert!(PERMISSIONS_EN.lines().any(|line| line.starts_with(&format!("{key} = "))));
+    }
     let mut rig = Rig::new(None);
     let files = FakeFiles::new();
     let mut installer = Installer::new(files.clone(), &dirs(), None);
@@ -373,7 +389,7 @@ fn storage_is_separate_and_small() {
     assert_eq!(rig.mount("c", ID, json!({"write":65537})), "StorageFull");
     assert_eq!(rig.mount("c", ID, json!({})), "1024");
     rig.script(ID, "storage", &["storage"], &[]);
-    rig.drain();
+    assert!(rig.drain().is_empty());
     assert_eq!(rig.text("c"), "PermissionDenied");
     assert_eq!(rig.mount("a", ID, json!({"write":20})), "PermissionDenied");
 }
@@ -407,7 +423,7 @@ fn restart_works() {
     rig.host.mount("a", ID, Size { w: 22.0, h: 9.0 }, json!({})).expect("resize");
     assert_eq!(rig.text("a"), "1-14");
     rig.host.restart(ID);
-    rig.drain();
+    assert!(rig.drain().is_empty());
     assert_eq!(rig.text("a"), "1-22");
     assert_eq!(rig.host.widgets().borrow().installed[0].state, WidgetState::Ready);
 }
@@ -459,7 +475,9 @@ fn named_list_uses_the_displayed_tracks() {
     raw["data"] = json!({"marks":{"from":"bookmarks","limit":"{config.rows}"}});
     rig.host.register(&raw, WidgetOrigin::Builtin, &[], None).expect("register");
     rig.host.mount("a", "list", SIZE, json!({"rows":1})).expect("mount");
-    rig.drain();
+    assert!(rig.drain().is_empty());
+    let before = rig.host.frame("a").borrow().root.common.press.clone().expect("press");
+    assert!(rig.host.press("a", &before).is_empty());
     rig.engine.set_mono_ms(100);
     rig.host.run_due();
     assert_eq!(rig.text("a"), "Here");
@@ -487,4 +505,89 @@ fn scripts_are_optional_and_mounts_are_bounded() {
     assert!(host.mount("extra", "tile", SIZE, json!({})).is_err());
     host.unmount("0");
     host.mount("extra", "tile", SIZE, json!({})).expect("vacant");
+}
+
+#[test]
+fn refresh_intervals_and_resize_bursts() {
+    for (refresh, period) in [("second", 1000), ("minute", 60_000)] {
+        let mut rig = Rig::new(None);
+        let mut raw = manifest(ID, &[], Value::Null);
+        raw["refresh"] = json!(refresh);
+        rig.host.register(&raw, WidgetOrigin::Installed, &[], Some("counter".into())).expect("script");
+        rig.mount("a", ID, json!({}));
+        assert_eq!(rig.host.deadline(), Some(period));
+        rig.engine.set_mono_ms(period);
+        rig.host.run_due();
+        assert!(rig.drain().is_empty());
+        assert_eq!(rig.text("a"), "2-14");
+        assert_eq!(rig.host.deadline(), Some(period * 2));
+        rig.host.unmount("a");
+        assert_eq!(rig.host.deadline(), None);
+    }
+    let mut rig = Rig::new(None);
+    rig.script(ID, "counter", &[], &[]);
+    for w in 1..=15 {
+        rig.host.mount("a", ID, Size { w: w as f32, h: 12.0 }, json!({})).expect("mount");
+        assert!(rig.drain().is_empty());
+    }
+    assert_eq!(rig.text("a"), "10-10");
+    rig.engine.set_mono_ms(1000);
+    rig.host.run_due();
+    assert!(rig.drain().is_empty());
+    assert_eq!(rig.text("a"), "11-15");
+}
+
+#[test]
+fn revocation_cancels_pending_presses_and_clears_retained_frames() {
+    let mut rig = Rig::new(None);
+    rig.script(ID, "actions", &["do:playback"], &["do:playback"]);
+    rig.mount("a", ID, json!({}));
+    rig.mount("b", ID, json!({}));
+    rig.host.unmount("b");
+    assert!(rig.host.press("a", "go").is_empty());
+    assert!(rig.host.busy());
+    rig.script(ID, "actions", &["do:playback"], &[]);
+    assert!(rig.drain().is_empty());
+    assert!(matches!(rig.host.frame("b").borrow().root.block, Block::Space));
+}
+
+#[test]
+fn only_the_engine_can_supply_a_picture_path() {
+    let mut rig = Rig::new(None);
+    rig.script(ID, "picture", &[], &[]);
+    rig.host.mount("a", ID, SIZE, json!({})).expect("mount");
+    assert!(rig.drain().is_empty());
+    assert!(matches!(&rig.host.frame("a").borrow().root.block, Block::Picture { art: ArtState::Loading { .. }, .. }));
+    assert_eq!(rig.host.pictures("a").count(), 0);
+    let raw = manifest("picture", &[], json!({"kind":"picture","art":"mark.png"}));
+    rig.host.register(&raw, WidgetOrigin::Builtin, &[], None).expect("register");
+    rig.host.mount("a", "picture", SIZE, json!({})).expect("blocks");
+    assert_eq!(rig.host.pictures("a").collect::<Vec<_>>(), ["mark.png"]);
+    rig.host.picture("a", "mark.png".into(), ArtState::Ready {
+        path: "approved".into(), width: 5, height: 6, moving: false, page: None,
+    });
+    rig.engine.set_mono_ms(100);
+    rig.host.run_due();
+    assert!(matches!(&rig.host.frame("a").borrow().root.block,
+        Block::Picture { art: ArtState::Ready { path, .. }, .. } if path == "approved"));
+}
+
+#[test]
+fn live_values_and_direct_controls_need_grants() {
+    let mut rig = Rig::new(None);
+    let raw = manifest(ID, &["playing","do:queue"], json!({
+        "kind":"column", "children":[{"kind":"text","value":"{live.position}"},{"kind":"toggle","of":"shuffle"}]
+    }));
+    rig.host.register(&raw, WidgetOrigin::Installed, &[], None).expect("register");
+    rig.host.mount("a", ID, SIZE, json!({})).expect("mount");
+    let frames = rig.host.frame("a");
+    let first = frames.borrow().clone();
+    let Block::Column { children, .. } = &first.root.block else { panic!("column") };
+    assert!(matches!(&children[0].block, Block::Text { value: TextValue::Fixed(value), .. } if value.is_empty()));
+    assert!(matches!(children[1].block, Block::Space));
+    rig.host.register(&raw, WidgetOrigin::Installed, &grants(&["playing","do:queue"]), None).expect("grant");
+    let second = frames.borrow().clone();
+    let Block::Column { children, .. } = &second.root.block else { panic!("column") };
+    assert!(matches!(&children[0].block, Block::Text { value: TextValue::Live(_), .. }));
+    assert!(matches!(children[1].block, Block::Toggle { .. }));
 }
