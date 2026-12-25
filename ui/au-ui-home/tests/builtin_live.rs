@@ -45,8 +45,12 @@ fn pictures_at_four_sizes() {
 #[test]
 fn every_visualizer_is_available() {
     let widget = tiles::manifest("visualizer");
-    let style = widget["settings"].as_array().expect("settings").iter()
-        .find(|field| field["key"] == "style").expect("style setting");
+    let style = widget["settings"]
+        .as_array()
+        .expect("settings")
+        .iter()
+        .find(|field| field["key"] == "style")
+        .expect("style setting");
     let options = style["options"].as_array().expect("styles");
     assert_eq!(options.len(), Kind::ALL.len());
     for kind in Kind::ALL {
@@ -66,7 +70,9 @@ impl Render for Preview {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut blocks = BlockCx::new(&self.ui, &mut self.tree, "tile", self.id, UNIT, cx);
         let [w, h] = self.dimensions.map(|n| px(n * UNIT));
-        div().size_full().child(blocks::draw(&self.frame, size(w, h), &mut blocks))
+        div()
+            .size_full()
+            .child(blocks::draw(&self.frame, size(w, h), &mut blocks))
     }
 }
 
@@ -96,7 +102,9 @@ fn open<'a>(
     let (_, view) = cx.add_window_view(|window, cx| {
         let ui = tiles::share(engine, cx);
         let body = cx.new(|_| Preview {
-            id, ui, dimensions,
+            id,
+            ui,
+            dimensions,
             frame: tiles::frame(id, dimensions),
             tree: BlockTree::default(),
         });
@@ -117,16 +125,22 @@ fn news_rotates_every_8_s(cx: &mut TestAppContext) {
             let current = preview.read(cx).tree.at(at).expect("current page").path[0];
             // The carousel paints one small dot per page along its bottom edge.
             let scale = window.scale_factor();
-            let mut dots: Vec<_> = window.rendered_scene().quads.iter().filter_map(|q| {
-                let b = q.bounds;
-                let diameter = UNIT * 0.6 * scale;
-                if (b.size.width.0 - diameter).abs() > 1. || (b.size.height.0 - diameter).abs() > 1.
-                    || (b.origin.y.0 - (PHONE[1] - 1.) * UNIT * scale).abs() > 1.
-                {
-                    return None;
-                }
-                Some((b.origin.x.0, q.background.as_solid()?))
-            }).collect();
+            let mut dots: Vec<_> = window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter_map(|q| {
+                    let b = q.bounds;
+                    let diameter = UNIT * 0.6 * scale;
+                    if (b.size.width.0 - diameter).abs() > 1.
+                        || (b.size.height.0 - diameter).abs() > 1.
+                        || (b.origin.y.0 - (PHONE[1] - 1.) * UNIT * scale).abs() > 1.
+                    {
+                        return None;
+                    }
+                    Some((b.origin.x.0, q.background.as_solid()?))
+                })
+                .collect();
             dots.sort_by(|a, b| a.0.total_cmp(&b.0));
             assert_eq!(dots.len(), 3);
             assert_eq!(dots[(current + 1) % 3].1, dots[(current + 2) % 3].1);
@@ -165,7 +179,10 @@ fn landscape_hud_fits_three_targets_then_scrolls_to_more(cx: &mut TestAppContext
             }
         });
     };
-    check(view, &[(25., "Search"), (76., "Change the lobby"), (130., "Hide tiles")]);
+    check(
+        view,
+        &[(25., "Search"), (76., "Change the lobby"), (130., "Hide tiles")],
+    );
     view.simulate_event(ScrollEvent {
         position: point(px(80.), px(40.)),
         source: ScrollSource::Pointer,
@@ -183,12 +200,15 @@ fn shortcut_runs_any_action(cx: &mut TestAppContext) {
     let sleep = json!({"name":"sound.sleep","args":{"minutes":30}});
     let stats = json!({"name":"app.open","args":{"page":"stats"}});
     let mut lobby = engine.slices().home.borrow().as_ref().clone();
-    lobby.doc = Arc::new(serde_json::from_value(json!({
-        "id":"sample","layouts":{"landscape":{"tiles":[
-            {"id":"nap","widget":"shortcut","rect":[8,8,10,10],"actions":{"tap":sleep}},
-            {"id":"week","widget":"shortcut","rect":[24,8,10,10],"actions":{"tap":stats}}
-        ]}}
-    })).expect("shortcut lobby"));
+    lobby.doc = Arc::new(
+        serde_json::from_value(json!({
+            "id":"sample","layouts":{"landscape":{"tiles":[
+                {"id":"nap","widget":"shortcut","rect":[8,8,10,10],"actions":{"tap":sleep}},
+                {"id":"week","widget":"shortcut","rect":[24,8,10,10],"actions":{"tap":stats}}
+            ]}}
+        }))
+        .expect("shortcut lobby"),
+    );
     engine.set_home(lobby);
     for instance in ["nap", "week"] {
         engine.set_frame(instance, tiles::frame("shortcut", [10., 10.]));
@@ -207,10 +227,14 @@ fn shortcut_runs_any_action(cx: &mut TestAppContext) {
         view.simulate_click(point(px(x), px(104.)), Modifiers::none());
         paint(view);
     }
-    let actual: Vec<_> = engine.intents().into_iter().filter_map(|intent| match intent {
-        Intent::Home(HomeIntent::Act { action }) => Some(action),
-        _ => None,
-    }).collect();
+    let actual: Vec<_> = engine
+        .intents()
+        .into_iter()
+        .filter_map(|intent| match intent {
+            Intent::Home(HomeIntent::Act { action }) => Some(action),
+            _ => None,
+        })
+        .collect();
     let expected: Vec<Action> = serde_json::from_value(json!([sleep, stats])).expect("user actions");
     assert_eq!(actual, expected);
 }

@@ -20,8 +20,17 @@ use serde_json::{Value, json};
 use tiles::{STATES, frame, golden, manifest};
 
 const IDS: [&str; 11] = [
-    "greeting", "news", "ring", "stats", "bookmarks", "clock", "visualizer", "picture", "shortcut",
-    "hud-actions", "hud-status",
+    "greeting",
+    "news",
+    "ring",
+    "stats",
+    "bookmarks",
+    "clock",
+    "visualizer",
+    "picture",
+    "shortcut",
+    "hud-actions",
+    "hud-status",
 ];
 const PHONE: [f32; 2] = [14., 7.5];
 
@@ -48,17 +57,26 @@ fn nodes(tile: &WidgetFrame) -> Vec<&Node> {
 }
 
 fn words(tile: &WidgetFrame) -> Vec<&str> {
-    nodes(tile).into_iter().filter_map(|n| match &n.block {
-        Block::Text { value: TextValue::Fixed(s), .. } => Some(s.as_str()),
-        _ => None,
-    }).collect()
+    nodes(tile)
+        .into_iter()
+        .filter_map(|n| match &n.block {
+            Block::Text {
+                value: TextValue::Fixed(s),
+                ..
+            } => Some(s.as_str()),
+            _ => None,
+        })
+        .collect()
 }
 
 fn actions(tile: &WidgetFrame) -> Vec<Action> {
-    nodes(tile).into_iter().filter_map(|n| {
-        let id = n.common.press.as_deref()?;
-        Some(blocks::press_action(id).expect("block action"))
-    }).collect()
+    nodes(tile)
+        .into_iter()
+        .filter_map(|n| {
+            let id = n.common.press.as_deref()?;
+            Some(blocks::press_action(id).expect("block action"))
+        })
+        .collect()
 }
 
 #[test]
@@ -68,20 +86,39 @@ fn frames_in_every_state() {
         assert!(problems.is_empty(), "{id}: {problems:?}");
         let widget = builtin::find(id).expect("built in").manifest().expect("valid manifest");
         assert_eq!(widget.kind, WidgetKind::Blocks);
-        for size in [widget.max, widget.default, widget.min, Size { w: PHONE[0], h: PHONE[1] }] {
+        for size in [
+            widget.max,
+            widget.default,
+            widget.min,
+            Size {
+                w: PHONE[0],
+                h: PHONE[1],
+            },
+        ] {
             let size = [size.w, size.h];
             golden(id, size, "normal");
             for state in STATES {
                 let tile = frame(id, size, state, json!({}));
                 let content = nodes(&tile);
-                assert!(content.iter().any(|n| matches!(n.block,
-                    Block::Text { .. } | Block::Spectrum { .. } | Block::Slider { .. } | Block::Button { .. }
-                )), "{id} {state} {size:?}");
+                assert!(
+                    content.iter().any(|n| matches!(
+                        n.block,
+                        Block::Text { .. } | Block::Spectrum { .. } | Block::Slider { .. } | Block::Button { .. }
+                    )),
+                    "{id} {state} {size:?}"
+                );
                 for n in content {
-                    if n.common.press.is_some() || n.common.hold.is_some()
-                        || matches!(n.block, Block::Toggle { .. } | Block::Slider { .. } | Block::Button { .. })
+                    if n.common.press.is_some()
+                        || n.common.hold.is_some()
+                        || matches!(
+                            n.block,
+                            Block::Toggle { .. } | Block::Slider { .. } | Block::Button { .. }
+                        )
                     {
-                        assert!(n.common.label.as_deref().is_some_and(|s| !s.is_empty()), "{id} {state}: {n:?}");
+                        assert!(
+                            n.common.label.as_deref().is_some_and(|s| !s.is_empty()),
+                            "{id} {state}: {n:?}"
+                        );
                     }
                 }
             }
@@ -94,7 +131,13 @@ fn every_widget_has_an_emblem() {
     for id in IDS {
         let info = builtin::find(id).expect("widget").manifest().expect("manifest");
         let emblem = info.emblem.expect("emblem");
-        assert!(emblem.layers.iter().any(|l| l.motion != LayerMotion::Still && l.by != 0.), "{id}");
+        assert!(
+            emblem
+                .layers
+                .iter()
+                .any(|l| l.motion != LayerMotion::Still && l.by != 0.),
+            "{id}"
+        );
     }
 }
 
@@ -114,11 +157,16 @@ impl AppData for Device {
     }
 
     fn query(&self, _: Query) -> BoxFut<'static, Result<QueryResult, CoreError>> {
-        Box::pin(std::future::ready(Err(CoreError::new(ErrorCode::Unsupported, "no library"))))
+        Box::pin(std::future::ready(Err(CoreError::new(
+            ErrorCode::Unsupported,
+            "no library",
+        ))))
     }
 
     fn art(&self, _: &ArtRef) -> ArtState {
-        ArtState::Loading { fallback: String::new() }
+        ArtState::Loading {
+            fallback: String::new(),
+        }
     }
 }
 
@@ -133,8 +181,16 @@ fn with_system(id: &str, [w, h]: [f32; 2], system: Value) -> WidgetFrame {
 
 #[test]
 fn greeting_fits_the_time_of_day() {
-    for (hour, expected) in [(7, "Good morning"), (12, "Good afternoon"), (19, "Good evening"), (23, "Good night")] {
-        let device = Device { engine: FakeEngine::new(), hour };
+    for (hour, expected) in [
+        (7, "Good morning"),
+        (12, "Good afternoon"),
+        (19, "Good evening"),
+        (23, "Good night"),
+    ] {
+        let device = Device {
+            engine: FakeEngine::new(),
+            hour,
+        };
         let system = catalog::topic("system", &device).expect("device time");
         let tile = with_system("greeting", PHONE, system);
         assert_eq!(words(&tile), [expected]);
@@ -149,17 +205,25 @@ fn greeting_fits_the_time_of_day() {
 fn news_rotates_every_8_s() {
     for size in [[46., 14.], PHONE] {
         let news = frame("news", size, "normal", json!({}));
-        let Block::Carousel { every_s, children } = &news.root.block else { panic!("carousel") };
+        let Block::Carousel { every_s, children } = &news.root.block else {
+            panic!("carousel")
+        };
         assert_eq!(*every_s, 8.);
         assert_eq!(children.len(), 3);
         for reason in ["Just added", "On this day", "Last played"] {
             assert!(words(&news).contains(&reason));
         }
-        let pages: Vec<_> = actions(&news).into_iter().map(|action| {
-            assert_eq!(action.name, "queue.play");
-            action.args
-        }).collect();
-        assert_eq!(pages, [json!({"track":1}), json!({"mix":"onThisDay"}), json!({"track":14})]);
+        let pages: Vec<_> = actions(&news)
+            .into_iter()
+            .map(|action| {
+                assert_eq!(action.name, "queue.play");
+                action.args
+            })
+            .collect();
+        assert_eq!(
+            pages,
+            [json!({"track":1}), json!({"mix":"onThisDay"}), json!({"track":14})]
+        );
     }
     let empty = frame("news", PHONE, "empty", json!({}));
     assert_eq!(words(&empty), ["Add music"]);
@@ -167,10 +231,13 @@ fn news_rotates_every_8_s() {
 }
 
 fn gauge(tile: &WidgetFrame) -> NumberValue {
-    let values: Vec<_> = nodes(tile).iter().filter_map(|n| match n.block {
-        Block::Ring { value, .. } => Some(value),
-        _ => None,
-    }).collect();
+    let values: Vec<_> = nodes(tile)
+        .iter()
+        .filter_map(|n| match n.block {
+            Block::Ring { value, .. } => Some(value),
+            _ => None,
+        })
+        .collect();
     assert_eq!(values.len(), 1);
     values[0]
 }
@@ -195,7 +262,10 @@ fn ring_modes() {
         assert!(nodes(&tile).iter().any(|n| matches!(n.block,
             Block::Text { value: TextValue::Live(v), .. } if v == live
         )));
-        assert_eq!(words(&frame("ring", PHONE, "idle", json!({"shows":mode}))), ["Play a song"]);
+        assert_eq!(
+            words(&frame("ring", PHONE, "idle", json!({"shows":mode}))),
+            ["Play a song"]
+        );
     }
 }
 
@@ -203,17 +273,26 @@ fn ring_modes() {
 fn shortcut_runs_any_action() {
     let tile = frame("shortcut", PHONE, "normal", json!({"text":"Nap","icon":"moon"}));
     assert_eq!(words(&tile), ["Nap"]);
-    assert!(nodes(&tile).iter().any(|n| matches!(&n.block, Block::Icon { name, .. } if name == "moon")));
+    assert!(
+        nodes(&tile)
+            .iter()
+            .any(|n| matches!(&n.block, Block::Icon { name, .. } if name == "moon"))
+    );
     // The stage falls through to TileActions only when no child consumes the tap.
     assert!(actions(&tile).is_empty());
-    let device = Device { engine: FakeEngine::new(), hour: 23 };
+    let device = Device {
+        engine: FakeEngine::new(),
+        hour: 23,
+    };
     let run = |tap| {
         let actions: TileActions = serde_json::from_value(json!({"tap":tap})).expect("tile tap");
         catalog::resolve(&actions.tap.expect("action"), &device).expect("resolved tap")
     };
     assert_eq!(
         run(json!({"name":"sound.sleep","args":{"minutes":30}})),
-        Resolved::Intent(Intent::Playback(PlaybackIntent::Sleep { mode: SleepMode::After { minutes: 30 } }))
+        Resolved::Intent(Intent::Playback(PlaybackIntent::Sleep {
+            mode: SleepMode::After { minutes: 30 }
+        }))
     );
     assert!(matches!(run(json!({"name":"app.open","args":{"page":"stats"}})),
         Resolved::Screen(UiRequest::Open { route }) if route.kind == RouteKind::Stats));
@@ -227,13 +306,20 @@ fn hud_battery_only_on_battery_devices() {
         assert_eq!(words(&device(json!(0))), ["0%"]);
         let charged = frame("hud-status", size, "normal", json!({}));
         assert_eq!(words(&charged), ["73%"]);
-        assert!(nodes(&charged).iter().any(|n| matches!(n.block, Block::Slider { of: Bind::Volume, .. })));
+        assert!(
+            nodes(&charged)
+                .iter()
+                .any(|n| matches!(n.block, Block::Slider { of: Bind::Volume, .. }))
+        );
     }
 }
 
 #[test]
 fn eye_button_hides_the_tiles() {
-    let device = Device { engine: FakeEngine::new(), hour: 12 };
+    let device = Device {
+        engine: FakeEngine::new(),
+        hour: 12,
+    };
     for size in [[22., 5.], PHONE, [21., 5.5]] {
         let tile = frame("hud-actions", size, "normal", json!({}));
         let buttons = actions(&tile);
@@ -265,10 +351,13 @@ fn week_hours_and_days() {
     for (size, heat) in [([30., 12.], true), ([46., 24.], true), (PHONE, false)] {
         let stats = frame("stats", size, "normal", json!({}));
         assert!(words(&stats).contains(&"3 h 52 min"));
-        let charts: Vec<_> = nodes(&stats).into_iter().filter_map(|n| match &n.block {
-            Block::Chart { values, style, .. } => Some((*style, values.len())),
-            _ => None,
-        }).collect();
+        let charts: Vec<_> = nodes(&stats)
+            .into_iter()
+            .filter_map(|n| match &n.block {
+                Block::Chart { values, style, .. } => Some((*style, values.len())),
+                _ => None,
+            })
+            .collect();
         assert_eq!(charts[0], (ChartStyle::Bars, 24));
         assert_eq!(charts.get(1).copied(), heat.then_some((ChartStyle::Heat, 28)));
     }
@@ -276,20 +365,33 @@ fn week_hours_and_days() {
 
 #[test]
 fn clock_and_spectrum_settings() {
-    assert_eq!(words(&frame("clock", PHONE, "normal", json!({}))), ["23:30", "2026-12-25"]);
+    assert_eq!(
+        words(&frame("clock", PHONE, "normal", json!({}))),
+        ["23:30", "2026-12-25"]
+    );
     for count in (8_u8..=128).step_by(4) {
         let tile = frame("visualizer", PHONE, "normal", json!({"style":"strings","bars":count}));
-        let spectra: Vec<_> = nodes(&tile).into_iter().filter_map(|n| match &n.block {
-            Block::Spectrum { style, bars, .. } => Some((style.as_str(), *bars)),
-            _ => None,
-        }).collect();
+        let spectra: Vec<_> = nodes(&tile)
+            .into_iter()
+            .filter_map(|n| match &n.block {
+                Block::Spectrum { style, bars, .. } => Some((style.as_str(), *bars)),
+                _ => None,
+            })
+            .collect();
         assert_eq!(spectra, [("strings", count)]);
     }
 }
 
 #[test]
 fn caption_belongs_to_the_picture() {
-    let picture = |caption: &str| frame("picture", [16., 20.], "normal", json!({"picture":"sample","caption":caption}));
+    let picture = |caption: &str| {
+        frame(
+            "picture",
+            [16., 20.],
+            "normal",
+            json!({"picture":"sample","caption":caption}),
+        )
+    };
     assert!(words(&picture("")).is_empty());
     let captioned = picture("Amber inlet");
     assert_eq!(words(&captioned), ["Amber inlet"]);

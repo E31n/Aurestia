@@ -25,7 +25,10 @@ pub const PHONE: [f32; 2] = [14., 7.5];
 const GAP: f32 = 24.;
 
 fn root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).expect("project")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("project")
 }
 
 pub fn manifest(id: &str) -> Value {
@@ -46,8 +49,13 @@ pub fn frame(id: &str, [w, h]: [f32; 2]) -> WidgetFrame {
 // Original, small geometric covers with different colours and a moving horizon.
 fn art(index: u32) -> image::RgbaImage {
     let colors = [
-        [219, 87, 69], [44, 158, 159], [153, 90, 171], [87, 109, 203],
-        [211, 145, 55], [94, 151, 91], [218, 90, 145],
+        [219, 87, 69],
+        [44, 158, 159],
+        [153, 90, 171],
+        [87, 109, 203],
+        [211, 145, 55],
+        [94, 151, 91],
+        [218, 90, 145],
     ];
     let [r, g, b]: [u8; 3] = colors[index as usize % colors.len()];
     image::RgbaImage::from_fn(96, 96, |x, y| {
@@ -70,9 +78,14 @@ fn covers(engine: &FakeEngine) {
     for i in 1..=14 {
         let id = CoverId(i64::from(i));
         let mut png = std::io::Cursor::new(Vec::new());
-        art(i).write_to(&mut png, image::ImageFormat::Png).expect("generated cover");
+        art(i)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .expect("generated cover");
         for px in [64, 128, 256, 512] {
-            engine.answer(Query::Cover { id, px }, QueryResult::Cover(CoverData::Bytes(png.get_ref().clone())));
+            engine.answer(
+                Query::Cover { id, px },
+                QueryResult::Cover(CoverData::Bytes(png.get_ref().clone())),
+            );
         }
     }
 }
@@ -82,7 +95,9 @@ pub fn engine(id: &str, variant: Variant, animated: bool) -> Arc<FakeEngine> {
     let mut theme = theme(ThemeMode::Dark);
     theme.reduce_motion = !animated;
     engine.set_theme(theme);
-    let mut skin = au_theme::skin::builtin_skins().expect("skins").into_iter()
+    let mut skin = au_theme::skin::builtin_skins()
+        .expect("skins")
+        .into_iter()
         .filter(|skin| skin.base == SkinBase::Dark)
         .max_by_key(|skin| (skin.id == "aurestia.afterglow", skin.looks.contains_key(&variant)))
         .expect("dark built-in skin");
@@ -96,12 +111,15 @@ pub fn engine(id: &str, variant: Variant, animated: bool) -> Arc<FakeEngine> {
     let raw = manifest(id);
     let sizes = &raw["size"];
     engine.set_widgets(WidgetsSlice {
-        installed: vec![serde_json::from_value(json!({
-            "id":id, "name":raw["name"], "version":raw["version"], "author":raw["author"],
-            "kind":"blocks", "origin":"builtin", "grants":raw["uses"], "emblem":raw["emblem"],
-            "min":sizes["min"], "default":sizes["default"], "max":sizes["max"],
-            "settings":[], "state":{"kind":"ready"}
-        })).expect("installed widget")],
+        installed: vec![
+            serde_json::from_value(json!({
+                "id":id, "name":raw["name"], "version":raw["version"], "author":raw["author"],
+                "kind":"blocks", "origin":"builtin", "grants":raw["uses"], "emblem":raw["emblem"],
+                "min":sizes["min"], "default":sizes["default"], "max":sizes["max"],
+                "settings":[], "state":{"kind":"ready"}
+            }))
+            .expect("installed widget"),
+        ],
         ..WidgetsSlice::default()
     });
     let mut play = PlaybackSlice {
@@ -113,10 +131,12 @@ pub fn engine(id: &str, variant: Variant, animated: bool) -> Arc<FakeEngine> {
     play.dsp.volume = 0.68;
     engine.set_playback(play);
     if id == "visualizer" {
-        let signal = (0..8192).map(|i| {
-            let x = i as f32;
-            0.38 * (x * 0.021).sin() + 0.23 * (x * 0.129).sin() + 0.12 * (x * x * 0.00007).sin()
-        }).collect();
+        let signal = (0..8192)
+            .map(|i| {
+                let x = i as f32;
+                0.38 * (x * 0.021).sin() + 0.23 * (x * 0.129).sin() + 0.12 * (x * x * 0.00007).sin()
+            })
+            .collect();
         engine.set_tap(Some(FakeTap::playing(signal, 48_000)));
     }
     covers(&engine);
@@ -124,7 +144,10 @@ pub fn engine(id: &str, variant: Variant, animated: bool) -> Arc<FakeEngine> {
 }
 
 pub fn share(engine: Arc<FakeEngine>, cx: &mut App) -> UiCx {
-    let ui = UiCx { engine, nav: Nav::new(home(), cx) };
+    let ui = UiCx {
+        engine,
+        nav: Nav::new(home(), cx),
+    };
     ui.share(cx);
     ui
 }
@@ -143,7 +166,11 @@ struct Strip {
 }
 
 fn surface(look: &DrawnTile) -> Div {
-    let radius = if look.corner == Corner::Round { look.corner_size * UNIT } else { 0. };
+    let radius = if look.corner == Corner::Round {
+        look.corner_size * UNIT
+    } else {
+        0.
+    };
     let mut face = div().absolute().inset_0().rounded(px(radius));
     face = match &look.fill {
         DrawnPaint::Solid(color) => face.bg(colour(*color)),
@@ -151,7 +178,9 @@ fn surface(look: &DrawnTile) -> Div {
             let first = stops.first().expect("gradient start");
             let last = stops.last().expect("gradient end");
             face.bg(linear_gradient(
-                *angle, linear_color_stop(colour(first.color), first.at), linear_color_stop(colour(last.color), last.at),
+                *angle,
+                linear_color_stop(colour(first.color), first.at),
+                linear_color_stop(colour(last.color), last.at),
             ))
         }
     };
@@ -163,16 +192,30 @@ fn surface(look: &DrawnTile) -> Div {
 
 impl Render for Strip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut strip = div().size_full().flex().items_center().p(px(GAP)).gap(px(GAP)).bg(linear_gradient(
-            145., linear_color_stop(colour(Rgba(0x23243fff)), 0.), linear_color_stop(colour(Rgba(0x754559ff)), 1.),
-        ));
+        let mut strip = div()
+            .size_full()
+            .flex()
+            .items_center()
+            .p(px(GAP))
+            .gap(px(GAP))
+            .bg(linear_gradient(
+                145.,
+                linear_color_stop(colour(Rgba(0x23243fff)), 0.),
+                linear_color_stop(colour(Rgba(0x754559ff)), 1.),
+            ));
         for (index, sample) in self.samples.iter_mut().enumerate() {
             let [w, h] = sample.dimensions.map(|units| px(units * UNIT));
             let instance = format!("{}-{index}", self.id);
             let mut ctx = BlockCx::new(&self.ui, &mut sample.tree, &instance, self.id, UNIT, cx);
             let blocks = blocks::draw(&sample.frame, size(w, h), &mut ctx);
             strip = strip.child(
-                div().relative().flex_shrink_0().w(w).h(h).child(surface(&self.look)).child(blocks)
+                div()
+                    .relative()
+                    .flex_shrink_0()
+                    .w(w)
+                    .h(h)
+                    .child(surface(&self.look))
+                    .child(blocks),
             );
         }
         strip
@@ -198,7 +241,11 @@ impl Picture {
         match &mut node.block {
             Block::Picture { art, .. } => {
                 *art = ArtState::Ready {
-                    path: self.0.to_string_lossy().into_owned(), width: 96, height: 96, moving: false, page: None,
+                    path: self.0.to_string_lossy().into_owned(),
+                    width: 96,
+                    height: 96,
+                    moving: false,
+                    page: None,
                 };
             }
             Block::Stack { children } => {
@@ -219,21 +266,39 @@ pub fn picture(suite: &str, id: &'static str, variant: Variant) {
     let width = sizes.iter().map(|s| s[0] * UNIT).sum::<f32>() + GAP * 5.;
     let height = sizes.iter().map(|s| s[1] * UNIT).fold(0., f32::max) + GAP * 2.;
     let engine = engine(id, variant, id == "visualizer");
-    let skin = ResolvedSkin::new(&engine.slices().home.borrow().skin, &engine.slices().theme.borrow().tokens);
-    let look = skin.tile(&TileStyle { variant, ..TileStyle::default() });
-    let photo = (id == "picture").then(Picture::new);
-    let samples = sizes.into_iter().map(|dimensions| {
-        let frame = if let Some(photo) = &photo {
-            let mut sample = read(id, "caption.json");
-            photo.supply(&mut sample.root);
-            sample
-        } else {
-            frame(id, dimensions)
-        };
-        Sample { dimensions, frame, tree: BlockTree::default() }
-    }).collect();
-    shot(&format!("{suite}/{id}"), size(px(width), px(height)), ThemeMode::Dark, |_, cx| {
-        let ui = share(engine, cx);
-        cx.new(|_| Strip { ui, id, look, samples }).into()
+    let skin = ResolvedSkin::new(
+        &engine.slices().home.borrow().skin,
+        &engine.slices().theme.borrow().tokens,
+    );
+    let look = skin.tile(&TileStyle {
+        variant,
+        ..TileStyle::default()
     });
+    let photo = (id == "picture").then(Picture::new);
+    let samples = sizes
+        .into_iter()
+        .map(|dimensions| {
+            let frame = if let Some(photo) = &photo {
+                let mut sample = read(id, "caption.json");
+                photo.supply(&mut sample.root);
+                sample
+            } else {
+                frame(id, dimensions)
+            };
+            Sample {
+                dimensions,
+                frame,
+                tree: BlockTree::default(),
+            }
+        })
+        .collect();
+    shot(
+        &format!("{suite}/{id}"),
+        size(px(width), px(height)),
+        ThemeMode::Dark,
+        |_, cx| {
+            let ui = share(engine, cx);
+            cx.new(|_| Strip { ui, id, look, samples }).into()
+        },
+    );
 }
