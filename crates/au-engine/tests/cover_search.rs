@@ -458,6 +458,7 @@ fn query_answer(engine: &Engine, kit: &Kit, query: Query) -> Result<QueryResult,
 #[tokio::test]
 async fn link_is_saved_and_shown() {
     let kit = Kit::new(vec![Route::new("/caa", picture(500)).kind("image/png")]).await;
+    let started = kit.rt.mono_ms();
     let engine = kit.build(&[]);
     let source = kit.add_source();
     let (first, key) = kit.seed(
@@ -492,7 +493,9 @@ async fn link_is_saved_and_shown() {
     assert_eq!(playing.status, PlayStatus::Playing);
     assert_eq!(playing.track.as_ref().and_then(|track| track.cover), None);
 
-    kit.rt.advance_ms(4_999);
+    // Setting up may have moved the clock; the five seconds count from the start.
+    let passed = kit.rt.mono_ms() - started;
+    kit.rt.advance_ms(4_999_u64.saturating_sub(passed));
     settle(&kit).await;
     assert!(seen(&kit).is_empty(), "nothing is asked before five seconds");
     until(&kit, 10_000, |kit| {
