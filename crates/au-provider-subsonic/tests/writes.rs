@@ -457,6 +457,7 @@ async fn report_uses_best_api() {
         json_route(EXTENSIONS, extension_reply(&[("playbackReport", &[1])])),
         json_route(PING, ping_reply()),
         json_route(REPORT_PLAYBACK, ok_reply(json!({}))),
+        json_route(SCROBBLE, ok_reply(json!({}))),
     ])
     .await;
     let provider = make_provider(config(&server.url(), Some("listener")), Some("s3cr3t"));
@@ -468,15 +469,15 @@ async fn report_uses_best_api() {
         (ReportState::Paused, "paused"),
         (ReportState::Stopped, "stopped"),
     ];
+    let report = |state| PlaybackReport {
+        item: "song-1".into(),
+        state,
+        position_ms: 12_000,
+        started_at: 1_767_225_600_000,
+        rate: 1.5,
+    };
     for (state, _) in states.iter().copied() {
-        let report = PlaybackReport {
-            item: "song-1".into(),
-            state,
-            position_ms: 12_000,
-            started_at: 1_767_225_600_000,
-            rate: 1.5,
-        };
-        provider.report(&report).await.unwrap();
+        provider.report(&report(state)).await.unwrap();
     }
     let calls = requests_to(&server, REPORT_PLAYBACK);
     assert_eq!(calls.len(), states.len());
@@ -487,8 +488,16 @@ async fn report_uses_best_api() {
         assert_eq!(param(&params, "positionMs").as_deref(), Some("12000"));
         assert_eq!(param(&params, "state").as_deref(), Some(expected));
         assert_eq!(param(&params, "playbackRate").as_deref(), Some("1.5"));
+        assert_eq!(param(&params, "ignoreScrobble").as_deref(), Some("true"));
     }
     assert!(requests_to(&server, SCROBBLE).is_empty());
+    provider.report(&report(ReportState::Scrobble)).await.unwrap();
+    assert_eq!(
+        requests_to(&server, REPORT_PLAYBACK).len(),
+        states.len(),
+        "a play that counts is no state"
+    );
+    assert_eq!(submissions(&server), ["true"]);
 
     let plain = FixtureServer::start(vec![
         json_route(EXTENSIONS, extension_reply(&[])),
@@ -499,25 +508,25 @@ async fn report_uses_best_api() {
     let provider = make_provider(config(&plain.url(), Some("listener")), Some("s3cr3t"));
     provider.health().await.unwrap();
     assert!(provider.capabilities().contains(Capabilities::REPORT));
-    let report = PlaybackReport {
-        item: "song-1".into(),
-        state: ReportState::Scrobble,
-        position_ms: 45_000,
-        started_at: 1_767_225_600_000,
-        rate: 1.0,
-    };
-    provider.report(&report).await.unwrap();
+    for (state, _) in states.iter().copied() {
+        provider.report(&report(state)).await.unwrap();
+    }
+    provider.report(&report(ReportState::Scrobble)).await.unwrap();
     assert!(requests_to(&plain, REPORT_PLAYBACK).is_empty());
-    let calls = requests_to(&plain, SCROBBLE);
-    assert_eq!(calls.len(), 2);
-    let first = all_params(&calls[0]);
-    let second = all_params(&calls[1]);
-    assert_eq!(param(&first, "id").as_deref(), Some("song-1"));
-    assert_eq!(param(&first, "time").as_deref(), Some("1767225600000"));
-    assert_eq!(param(&first, "submission").as_deref(), Some("false"));
-    assert_eq!(param(&second, "id").as_deref(), Some("song-1"));
-    assert_eq!(param(&second, "time").as_deref(), Some("1767225600000"));
-    assert_eq!(param(&second, "submission").as_deref(), Some("true"));
+    assert_eq!(submissions(&plain), ["false", "true"], "one listen counts once");
+}
+
+/// What each `scrobble` request said, in order.
+fn submissions(server: &FixtureServer) -> Vec<String> {
+    requests_to(server, SCROBBLE)
+        .iter()
+        .map(|call| {
+            let params = all_params(call);
+            assert_eq!(param(&params, "id").as_deref(), Some("song-1"));
+            assert_eq!(param(&params, "time").as_deref(), Some("1767225600000"));
+            param(&params, "submission").unwrap()
+        })
+        .collect()
 }
 
 fn lyrics_reply() -> Value {
