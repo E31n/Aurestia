@@ -5,11 +5,12 @@ use std::sync::Arc;
 
 use au_contracts::engine::HomeSlice;
 use au_contracts::home::HomeDoc;
+use au_contracts::nav::Route;
 use au_contracts::theme::ThemeMode;
 use au_contracts::widget::{Block, Node, WidgetFrame};
 use au_testkit::FakeEngine;
 use au_ui_kit::testing::theme;
-use au_ui_kit::{Nav, Registry, UiCx, home};
+use au_ui_kit::{Nav, Registry, UiCx};
 use gpui_kit::{AnyView, App, Window};
 use serde_json::json;
 
@@ -56,15 +57,15 @@ pub fn engine(slice: HomeSlice) -> Arc<FakeEngine> {
     engine
 }
 
-pub fn page(engine: Arc<FakeEngine>, window: &mut Window, cx: &mut App) -> (UiCx, AnyView) {
+pub fn page(route: Route, engine: Arc<FakeEngine>, window: &mut Window, cx: &mut App) -> (UiCx, AnyView) {
     let ui = UiCx {
         engine,
-        nav: Nav::new(home(), cx),
+        nav: Nav::new(route.clone(), cx),
     };
     ui.share(cx);
     let mut registry = Registry::default();
     au_ui_home::register(&mut registry);
     registry.install(cx);
-    let view = Registry::open(home(), &ui, window, cx);
+    let view = Registry::open(route, &ui, window, cx);
     (ui, view)
 }

@@ -246,6 +246,21 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
                     cx.stop_propagation();
                 });
             });
+            // Not on an element: those miss what is dropped when the last thing somebody used was a key.
+            let drop = page.clone();
+            window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
+                if phase != DispatchPhase::Capture {
+                    return;
+                }
+                let _ = drop.update(cx, |stage, cx| {
+                    let Some(files) = stage.editor.take_drop(cx) else { return };
+                    if stage.hidden {
+                        stage.set_hidden(false, cx);
+                    }
+                    stage.take_files(&files, cx);
+                    cx.stop_propagation();
+                });
+            });
             window.on_mouse_event(move |e: &LongPressEvent, phase, window, cx| {
                 if phase != DispatchPhase::Bubble || e.phase != TouchPhase::Started {
                     return;
@@ -290,15 +305,7 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
             cx.notify();
         }))
         .capture_any_mouse_up(cx.listener(|stage, e: &MouseUpEvent, window, cx| {
-            if let Some(files) = stage.editor.take_drop(cx) {
-                if stage.hidden {
-                    stage.set_hidden(false, cx);
-                }
-                stage.take_files(&files, cx);
-                cx.stop_propagation();
-                return;
-            }
-            if e.button == MouseButton::Left && stage.editor.loose {
+            if e.button == MouseButton::Left && stage.editor.loose && !stage.editor.awaits_files(cx) {
                 stage.input.cancel_hold();
                 stage.editor_up(e, cx);
                 window.prevent_default();

@@ -54,7 +54,7 @@ fn open(cx: &mut TestAppContext, engine: Arc<FakeEngine>) -> (UiCx, &mut VisualT
     });
     let mut shared = None;
     let (_, view) = cx.add_window_view(|window, cx| {
-        let (ui, lobby) = page(engine, window, cx);
+        let (ui, lobby) = page(au_ui_kit::home(), engine, window, cx);
         shared = Some(ui);
         Root::new(lobby, window, cx)
     });

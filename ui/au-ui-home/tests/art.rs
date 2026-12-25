@@ -54,7 +54,7 @@ fn open(cx: &mut TestAppContext, fake: Arc<FakeEngine>) -> &mut VisualTestContex
         set_theme(&fake.slices().theme.borrow(), cx);
     });
     let (_, view) = cx.add_window_view(|window, cx| {
-        let (_, lobby) = page(fake, window, cx);
+        let (_, lobby) = page(au_ui_kit::home(), fake, window, cx);
         Root::new(lobby, window, cx)
     });
     view.simulate_resize(size(px(1280.), px(720.)));
@@ -355,7 +355,7 @@ fn an_opaque_one_the_scene(cx: &mut TestAppContext) {
         },
     ] = changes.as_slice()
     else {
-        panic!("one change of the background");
+        panic!("one change of the background, not {changes:?}, {:?}", labels(v));
     };
     assert!(scene.art == sample.art());
     assert_eq!(scene.dim, 0.25);

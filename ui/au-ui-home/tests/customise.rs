@@ -14,13 +14,13 @@ use au_contracts::nav::{Route, RouteKind};
 use au_contracts::theme::ThemeMode;
 use au_testkit::FakeEngine;
 use au_ui_kit::testing::{shot, theme};
-use au_ui_kit::{Nav, Registry, UiCx, set_theme};
+use au_ui_kit::{UiCx, set_theme};
 use gpui_kit::component::Root;
 use gpui_kit::{
-    AnyView, App, Bounds, Modifiers, Pixels, Point, TestAppContext, VisualTestContext, px, size,
+    Bounds, Modifiers, Pixels, Point, TestAppContext, VisualTestContext, px, size,
 };
 use serde_json::json;
-use support::{document, engine, fixture};
+use support::{document, engine, fixture, page};
 
 fn presets() -> Vec<PresetSummary> {
     vec![
@@ -116,18 +116,6 @@ fn route() -> Route {
     }
 }
 
-fn open_lobbies(fake: Arc<FakeEngine>, window: &mut gpui_kit::Window, cx: &mut App) -> (UiCx, AnyView) {
-    let ui = UiCx {
-        engine: fake,
-        nav: Nav::new(route(), cx),
-    };
-    ui.share(cx);
-    let mut registry = Registry::default();
-    au_ui_home::register(&mut registry);
-    registry.install(cx);
-    let view = Registry::open(route(), &ui, window, cx);
-    (ui, view)
-}
 
 fn paint(view: &mut VisualTestContext) {
     view.run_until_parked();
@@ -145,7 +133,7 @@ fn open(cx: &mut TestAppContext, fake: Arc<FakeEngine>) -> (UiCx, &mut VisualTes
     });
     let mut shared = None;
     let (_, view) = cx.add_window_view(|window, cx| {
-        let (ui, page) = open_lobbies(fake, window, cx);
+        let (ui, page) = page(route(), fake, window, cx);
         shared = Some(ui);
         Root::new(page, window, cx)
     });
@@ -332,18 +320,18 @@ fn pictures() {
         "customise/wide",
         size(px(1280.), px(800.)),
         ThemeMode::Dark,
-        |window, cx| open_lobbies(sample(ThemeMode::Dark), window, cx).1,
+        |window, cx| page(route(), sample(ThemeMode::Dark), window, cx).1,
     );
     shot(
         "customise/phone",
         size(px(412.), px(915.)),
         ThemeMode::Dark,
-        |window, cx| open_lobbies(sample(ThemeMode::Dark), window, cx).1,
+        |window, cx| page(route(), sample(ThemeMode::Dark), window, cx).1,
     );
     shot(
         "customise/light",
         size(px(1280.), px(800.)),
         ThemeMode::Light,
-        |window, cx| open_lobbies(sample(ThemeMode::Light), window, cx).1,
+        |window, cx| page(route(), sample(ThemeMode::Light), window, cx).1,
     );
 }

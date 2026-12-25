@@ -95,7 +95,7 @@ fn open(cx: &mut TestAppContext, engine: Arc<FakeEngine>, reduced: bool) -> &mut
         au_ui_kit::init(cx);
         set_theme(&engine.slices().theme.borrow(), cx);
     });
-    let (_, view) = cx.add_window_view(|window, cx| Root::new(page(engine, window, cx).1, window, cx));
+    let (_, view) = cx.add_window_view(|window, cx| Root::new(page(au_ui_kit::home(), engine, window, cx).1, window, cx));
     view.simulate_resize(size(px(320.), px(180.)));
     paint(view);
     paint(view);
@@ -269,6 +269,6 @@ fn character_speaks() {
         "living/hello",
         size(px(640.), px(360.)),
         ThemeMode::Dark,
-        |window, cx| page(engine(slice), window, cx).1,
+        |window, cx| page(au_ui_kit::home(), engine(slice), window, cx).1,
     );
 }

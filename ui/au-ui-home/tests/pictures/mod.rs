@@ -40,7 +40,7 @@ fn rects_match_layout() {
         };
         let solved = solve(layout, kind, w, h);
         let image = draw(size(px(w), px(h)), ThemeMode::Dark, |window, cx| {
-            page(engine(slice.clone()), window, cx).1
+            page(au_ui_kit::home(), engine(slice.clone()), window, cx).1
         })
         .expect("picture");
         // The scene behind has shapes of its own, so a tile is told apart by its flat colour.
@@ -88,7 +88,7 @@ fn every_style_field_changes_the_picture() {
         look.frosted = false;
         look.fill = au_contracts::home::Paint::Solid("accentSoft".into());
         draw(size(px(640.), px(360.)), ThemeMode::Dark, |window, cx| {
-            page(engine(slice), window, cx).1
+            page(au_ui_kit::home(), engine(slice), window, cx).1
         })
         .expect("tile picture")
     };
@@ -159,7 +159,7 @@ fn default_lobby() {
             &format!("lobby-{w}x{h}"),
             size(px(w as f32), px(h as f32)),
             ThemeMode::Dark,
-            |window, cx| page(engine(slice.clone()), window, cx).1,
+            |window, cx| page(au_ui_kit::home(), engine(slice.clone()), window, cx).1,
         );
     }
 }
