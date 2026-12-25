@@ -356,7 +356,7 @@ async fn honest_user_agent() {
     let app = concat!("Aurestia/", env!("CARGO_PKG_VERSION"));
     for (name, expected) in [("", app.into()), ("sky_42", format!("{app} - sky_42")), ("mail@test", app.into())] {
         let loader = site.loader(ArtConfig { zerochan_user: name.into(), ..ArtConfig::default() });
-        loader.preview("https://zerochan.net/1").await.unwrap();
+        loader.preview(&format!("https://zerochan.net/1?case={}", name.len())).await.unwrap();
         let seen = site.local.server.requests();
         assert_eq!(seen[seen.len()-3].header("user-agent"), Some(expected.as_str()));
         for r in &seen[seen.len()-2..] {
