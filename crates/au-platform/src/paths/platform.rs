@@ -2,13 +2,13 @@
 
 use std::io::Read;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use au_contracts::engine::SystemWarning;
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::UnixMs;
 use au_contracts::platform::{Battery, Dirs, Network, Platform, SecretStore};
-use au_contracts::rt::BoxFut;
+use au_contracts::rt::{BoxFut, Runtime};
 use jiff::tz::TimeZone;
 use tokio::sync::watch;
 
@@ -24,23 +24,31 @@ pub struct DesktopPlatform {
     secrets: Arc<KeyringSecrets>,
     warnings: watch::Sender<Vec<SystemWarning>>,
     device_name: String,
+    rt: Arc<dyn Runtime>,
+    /// Both begin when somebody first asks, and end with the platform.
+    network: OnceLock<network::Watch<Network>>,
+    battery: OnceLock<battery::Watch<Option<Battery>>>,
 }
 
 impl DesktopPlatform {
     /// Uses the system keychain, or a private file when there is none.
-    pub fn new(paths: Paths) -> Result<Arc<Self>, CoreError> {
+    pub fn new(paths: Paths, rt: Arc<dyn Runtime>) -> Result<Arc<Self>, CoreError> {
         let secrets = Arc::new(KeyringSecrets::new(&paths.config));
-        Self::assemble(paths, secrets)
+        Self::assemble(paths, secrets, rt)
     }
 
     /// As [`DesktopPlatform::new`], with a keychain chosen by the caller. Tests use this so they never touch the
     /// user's real keychain.
-    pub fn with_keychain(paths: Paths, keychain: Arc<dyn Keychain>) -> Result<Arc<Self>, CoreError> {
+    pub fn with_keychain(
+        paths: Paths,
+        keychain: Arc<dyn Keychain>,
+        rt: Arc<dyn Runtime>,
+    ) -> Result<Arc<Self>, CoreError> {
         let secrets = Arc::new(KeyringSecrets::with_keychain(keychain, &paths.config));
-        Self::assemble(paths, secrets)
+        Self::assemble(paths, secrets, rt)
     }
 
-    fn assemble(paths: Paths, secrets: Arc<KeyringSecrets>) -> Result<Arc<Self>, CoreError> {
+    fn assemble(paths: Paths, secrets: Arc<KeyringSecrets>, rt: Arc<dyn Runtime>) -> Result<Arc<Self>, CoreError> {
         for dir in [&paths.config, &paths.data, &paths.cache, &paths.logs] {
             std::fs::create_dir_all(dir).map_err(|err| folder_error(&err))?;
         }
@@ -55,6 +63,9 @@ impl DesktopPlatform {
             secrets,
             warnings,
             device_name: device_name(),
+            rt,
+            network: OnceLock::new(),
+            battery: OnceLock::new(),
         }))
     }
 }
@@ -73,11 +84,13 @@ impl Platform for DesktopPlatform {
     }
 
     fn network(&self) -> watch::Receiver<Network> {
-        network::watch()
+        let watch = self.network.get_or_init(|| network::watch(self.rt.clone()));
+        watch.receiver.clone()
     }
 
     fn battery(&self) -> watch::Receiver<Option<Battery>> {
-        battery::watch()
+        let watch = self.battery.get_or_init(|| battery::watch(self.rt.clone()));
+        watch.receiver.clone()
     }
 
     fn utc_offset_min(&self, at: UnixMs) -> i32 {

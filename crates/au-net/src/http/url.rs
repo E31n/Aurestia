@@ -18,6 +18,13 @@ pub fn redact_url(url: &Url) -> String {
     safe.to_string()
 }
 
+pub(super) fn diagnostic_url(url: &Url, service: &au_contracts::platform::Service) -> String {
+    if matches!(service, au_contracts::platform::Service::Art) {
+        return "***".into();
+    }
+    redact_url(url)
+}
+
 /// The host key used for limits and certificate rules: lowercase, without brackets or a trailing dot.
 pub(super) fn host_key(url: &Url) -> Option<String> {
     match url.host()? {

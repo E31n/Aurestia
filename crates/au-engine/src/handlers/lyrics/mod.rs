@@ -1,15 +1,153 @@
 //! Lyrics of the current song.
 
-use au_contracts::engine::LyricsIntent;
+mod intents;
+mod listen;
+mod places;
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use au_contracts::engine::{LyricsIntent, SettingKey};
 use au_contracts::error::CoreError;
+use au_contracts::ids::TrackId;
+use au_contracts::library::Readings;
+use au_contracts::lyrics::LyricsDoc;
+use au_contracts::model::Track;
 use au_contracts::rt::TaskHandle;
+use au_lyrics::pipeline::{FindCtx, FindResult, Finder};
+use au_store::db::Db;
+use au_store::media::MediaRepo;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+use tokio::sync::mpsc;
 
-use crate::spine::{EngineCx, unfilled};
+use crate::spine::{EngineCx, ProviderSet};
 
-pub(crate) fn start(_cx: &EngineCx) -> Option<TaskHandle> {
-    None
+/// How far before the end of the playing song the next one is looked up.
+const PREPARE_BEFORE_END_MS: u32 = 20_000;
+
+#[derive(Default)]
+pub(super) struct State {
+    shared: Mutex<Option<Arc<Shared>>>,
 }
 
-pub(crate) async fn handle(_cx: &EngineCx, _intent: LyricsIntent) -> Result<(), CoreError> {
-    unfilled()
+pub(super) struct Shared {
+    pub(super) finder: Finder,
+    pub(super) providers: Arc<ProviderSet>,
+    pub(super) media: MediaRepo,
+    pub(super) db: Db,
+    readings: Option<Arc<dyn Readings>>,
+    pub(super) tx: mpsc::UnboundedSender<Message>,
+    seq: AtomicU64,
+}
+
+pub(super) enum Message {
+    Found {
+        seq: u64,
+        play: u64,
+        track: TrackId,
+        result: FindResult,
+        offset_ms: i32,
+    },
+}
+
+pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Shared {
+    pub(super) fn next_seq(&self) -> u64 {
+        self.seq.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
+    }
+
+    pub(super) fn is_latest(&self, seq: u64) -> bool {
+        self.seq.load(Ordering::Relaxed) == seq
+    }
+
+    pub(super) fn send(&self, message: Message) {
+        let _ = self.tx.send(message);
+    }
+
+    fn places(&self) -> places::SourcePlaces {
+        places::SourcePlaces::new(self.providers.clone())
+    }
+}
+
+pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
+    let db = cx.db().ok()?.clone();
+    let net = cx.net().ok()?.clone();
+    let (tx, rx) = mpsc::unbounded_channel();
+    let shared = Arc::new(Shared {
+        finder: Finder::new(db.clone(), net, cx.rt.clone()),
+        providers: cx.providers.clone(),
+        media: MediaRepo::new(db.clone()),
+        db,
+        readings: cx.hooks.reading.clone(),
+        tx,
+        seq: AtomicU64::new(0),
+    });
+    *lock(&cx.state::<State>().shared) = Some(shared.clone());
+    let hold = cx.hold();
+    let playback = cx.slices.playback.watch();
+    let queue = cx.slices.queue.watch();
+    let settings = cx.slices.settings.watch();
+    Some(cx.spawn(listen::run(cx.clone(), shared, playback, queue, settings, rx, hold)))
+}
+
+pub(crate) async fn handle(cx: &EngineCx, intent: LyricsIntent) -> Result<(), CoreError> {
+    intents::handle(cx, intent).await
+}
+
+pub(super) fn shared(cx: &EngineCx) -> Option<Arc<Shared>> {
+    lock(&cx.state::<State>().shared).clone()
+}
+
+pub(super) fn read_setting<T: DeserializeOwned>(values: &BTreeMap<SettingKey, Value>, key: &SettingKey) -> Option<T> {
+    serde_json::from_value(values.get(key)?.clone()).ok()
+}
+
+pub(super) fn current(cx: &EngineCx) -> Option<(u64, Track)> {
+    let playback = cx.slices.playback.get();
+    let track = playback.track.clone()?;
+    Some((playback.play, track))
+}
+
+pub(super) async fn lookup(shared: &Shared, track: &Track, play: u64, seq: u64) {
+    let places = shared.places();
+    let mut result = shared
+        .finder
+        .find(
+            track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
+        .await;
+    let offset_ms = stored_offset(shared, track.id, result.chosen.as_ref()).await;
+    if let (Some(readings), Some(doc)) = (&shared.readings, &mut result.chosen) {
+        readings.annotate(doc);
+    }
+    shared.send(Message::Found {
+        seq,
+        play,
+        track: track.id,
+        result,
+        offset_ms,
+    });
+}
+
+async fn stored_offset(shared: &Shared, track: TrackId, chosen: Option<&LyricsDoc>) -> i32 {
+    if chosen.is_none() {
+        return 0;
+    }
+    match shared.media.chosen_lyrics(track).await {
+        Ok(Some(row)) => row.offset_ms,
+        Ok(None) => 0,
+        Err(error) => {
+            tracing::debug!(track = track.0, code = ?error.code, "could not read the lyrics offset");
+            0
+        }
+    }
 }

@@ -6,7 +6,7 @@ size = "M"
 role = "developer"
 review = "standard"
 gate = "none"
-depends = ["ENG-05", "LYR-03", "LYR-04", "LYR-05", "LYR-06"]
+depends = ["ENG-05", "LYR-03"]
 resources = [
   "crates/au-engine/src/handlers/lyrics/",
   "crates/au-engine/tests/lyrics.rs",
@@ -34,7 +34,7 @@ requirements = ["R-LYR-01", "R-LYR-02", "R-LYR-05"]
 
 ## Build
 
-- Readings run in the background and are cached.
+- Readings run in the background and are cached. LYR-04 to LYR-06 are not needed first: a layer nobody can fill yet is simply absent.
 
 ## Verify
 

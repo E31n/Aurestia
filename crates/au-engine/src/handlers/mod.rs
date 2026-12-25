@@ -2,6 +2,7 @@
 
 pub mod automix;
 pub mod connect;
+pub mod covers;
 pub mod discovery;
 pub mod downloads;
 pub mod home;

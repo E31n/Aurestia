@@ -1,7 +1,8 @@
 //! What the user does with the queue.
 
-use au_contracts::engine::{NoticeLevel, PlayTarget, QueueEntry, QueueIntent, ShuffleMode, Start};
+use au_contracts::engine::{ItemOrigin, MixKind, NoticeLevel, PlayTarget, QueueEntry, QueueIntent, ShuffleMode, Start};
 use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::ids::TrackId;
 use fastrand::Rng;
 
 use super::Player;
@@ -31,9 +32,11 @@ pub struct Waiting {
 pub enum Step {
     Next,
     Previous,
+    Park(tokio::sync::oneshot::Sender<bool>),
     Play {
         start: Start,
         shuffle: Option<ShuffleMode>,
+        radio: Option<TrackId>,
     },
     PlayNext,
     Append,
@@ -46,7 +49,13 @@ pub enum Step {
 impl Player {
     pub(super) fn queue(&mut self, intent: QueueIntent) {
         match intent {
-            QueueIntent::Play { what, start, shuffle } => self.in_turn(Step::Play { start, shuffle }, Some(what)),
+            QueueIntent::Play { what, start, shuffle } => {
+                let radio = match &what {
+                    PlayTarget::Mix(MixKind::SongRadio { seed } | MixKind::VibeRadio { seed }) => Some(*seed),
+                    _ => None,
+                };
+                self.in_turn(Step::Play { start, shuffle, radio }, Some(what));
+            }
             QueueIntent::PlayNext { what } => self.in_turn(Step::PlayNext, Some(what)),
             QueueIntent::Append { what } => self.in_turn(Step::Append, Some(what)),
             intent => self.in_turn(Step::Edit(intent), None),
@@ -109,16 +118,35 @@ impl Player {
         match step {
             Step::Next => self.next_song(),
             Step::Previous => self.previous_song(),
+            Step::Park(done) => {
+                let plays = self.is_going();
+                self.parking = true;
+                self.set_radio(None);
+                self.drop_ahead();
+                self.turn(false);
+                self.pause();
+                // Ignore late events for this load, including an end during the fade.
+                self.enter(|_| Stage::Resting);
+                // Even shutdown during the fade must not count a suspended song.
+                if let Some(play) = &mut self.play {
+                    play.heard_since = None;
+                }
+                let _ = done.send(plays);
+            }
             Step::Edit(intent) => self.edit(intent, wish),
             Step::Play { .. } | Step::PlayNext | Step::Append if list.is_empty() => {
                 self.say(NoticeLevel::Info, "queue.nothing-to-play");
             }
-            Step::Play { start, shuffle } => self.play_list(list, start, shuffle, wish),
+            Step::Play { start, shuffle, radio } => {
+                self.set_radio(radio);
+                self.play_list(list, start, shuffle, wish);
+            }
             Step::PlayNext => {
                 self.entries.play_next(list);
                 self.keep_up();
             }
             Step::Append => {
+                self.discard_autoplay();
                 self.entries.append(list);
                 self.keep_up();
             }
@@ -160,6 +188,12 @@ impl Player {
         };
         self.hurry();
         self.end_play(Over::Left);
+        if !was_over
+            && let Some(play) = &self.play
+            && play.heard_ms < 20_000
+        {
+            self.radio_skip(play.track);
+        }
         if self.entries.skip() {
             self.take_up(0);
         } else if !was_over {
@@ -234,8 +268,26 @@ impl Player {
         }
     }
 
+    /// Turning autoplay off or extending the queue by hand leaves the current play and all chosen songs alone.
+    pub fn discard_autoplay(&mut self) {
+        if matches!(self.ahead.next, super::Next::Asking { .. }) {
+            self.drop_ahead();
+        }
+        let pending: Vec<_> = self
+            .entries
+            .behind()
+            .filter_map(|(ordinal, entry)| (entry.origin == ItemOrigin::Autoplay).then_some(ordinal))
+            .collect();
+        if !pending.is_empty() {
+            let _ = self.entries.remove(&pending);
+        }
+    }
+
     /// The queue has changed. When the song that played is not in it any more, the one behind it has taken its place.
     fn keep_up(&mut self) {
+        if self.entries.count() == 0 {
+            self.set_radio(None);
+        }
         let current = self.entries.current().map(|(entry, _)| entry);
         if self.play.as_ref().map(|play| play.entry) != current {
             self.take_up(0);
@@ -254,6 +306,15 @@ impl Player {
         self.out.extend(jobs.map(Effect::Forget));
         let ms = saved.position_ms;
         let seed = self.rng().u64(..);
+        self.set_radio(None);
+        self.drop_ahead(); // the same ordinal in another queue can name a different song
+        self.parking = false;
+        self.skipped_at = None;
+        if self.entries.id() != saved.queue
+            && let Some(play) = &mut self.play
+        {
+            play.heard_since = None;
+        }
         self.entries.bring_back(saved, seed);
         self.failures = 0;
         self.not_before = 0;

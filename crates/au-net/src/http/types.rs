@@ -7,7 +7,7 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::platform::Service;
 use url::Url;
 
-use super::url::redact_url;
+use super::url::diagnostic_url;
 
 /// HTTP methods the app uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -252,7 +252,7 @@ impl fmt::Debug for Request {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Request")
             .field("method", &self.method)
-            .field("url", &redact_url(&self.url))
+            .field("url", &diagnostic_url(&self.url, &self.service))
             .field("headers", &self.headers)
             .field("body", &self.body)
             .field("timeout_ms", &self.timeout_ms)
@@ -297,7 +297,6 @@ impl fmt::Debug for Response {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Response")
             .field("status", &self.status)
-            .field("url", &redact_url(&self.url))
             .field("headers", &self.headers)
             .field("body_len", &self.body.len())
             .finish()

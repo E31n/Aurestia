@@ -17,6 +17,7 @@ use au_platform::instance::{AlreadyRunning, single_instance};
 use au_platform::paths::{DesktopPlatform, DiskFiles, LogWriter, MAX_LOG_BYTES, MAX_LOG_FILES, PORTABLE_MARKER, Paths};
 use au_platform::runtime::TokioRuntime;
 use au_platform::secrets::Keychain;
+use au_testkit::FakeRuntime;
 use tempfile::tempdir;
 
 const INSTANCE_NAME: &str = "AU_PLT02_INSTANCE_NAME";
@@ -96,7 +97,8 @@ fn portable_mode() {
 async fn no_keychain_falls_back() {
     let dir = tempdir().expect("temp dir");
     let paths = Paths::portable(dir.path());
-    let platform = DesktopPlatform::with_keychain(paths.clone(), Arc::new(NoKeychain)).expect("platform");
+    let platform =
+        DesktopPlatform::with_keychain(paths.clone(), Arc::new(NoKeychain), FakeRuntime::new()).expect("platform");
     let warnings = platform.warnings();
     assert!(
         warnings.borrow().contains(&SystemWarning::SecretsInFile),
@@ -140,7 +142,8 @@ async fn no_keychain_falls_back() {
     let keychain = Arc::new(MemoryKeychain::default());
     let keyed_dir = tempdir().expect("temp dir");
     let keyed_paths = Paths::portable(keyed_dir.path());
-    let keyed = DesktopPlatform::with_keychain(keyed_paths.clone(), keychain.clone()).expect("platform");
+    let keyed =
+        DesktopPlatform::with_keychain(keyed_paths.clone(), keychain.clone(), FakeRuntime::new()).expect("platform");
     let keyed_warnings = keyed.warnings();
     assert!(keyed_warnings.borrow().is_empty(), "a keychain means no warning");
     let keyed_secrets = keyed.secrets();
@@ -178,7 +181,7 @@ async fn no_keychain_falls_back() {
 async fn chosen_file_is_read() {
     let dir = tempdir().expect("temp dir");
     let paths = Paths::portable(dir.path().join("portable").as_path());
-    let platform = DesktopPlatform::with_keychain(paths, Arc::new(NoKeychain)).expect("platform");
+    let platform = DesktopPlatform::with_keychain(paths, Arc::new(NoKeychain), FakeRuntime::new()).expect("platform");
 
     let picked = dir.path().join("picked.txt");
     std::fs::write(&picked, b"hello world").expect("write picked file");
@@ -674,4 +677,22 @@ fn acl_sddl(path: &Path) -> String {
         LocalFree(Some(HLOCAL(descriptor.0)));
     }
     result
+}
+
+#[test]
+fn runtime_can_end_in_its_own_task() {
+    let rt = TokioRuntime::new().expect("runtime");
+    let (done, ended) = std::sync::mpsc::channel();
+    let last = rt.clone();
+    let task = rt.spawn(
+        "last owner",
+        Box::pin(async move {
+            last.sleep_ms(50).await;
+            drop(last);
+            let _ = done.send(());
+        }),
+    );
+    task.detach();
+    drop(rt);
+    ended.recv().expect("the task goes on after the runtime has ended");
 }

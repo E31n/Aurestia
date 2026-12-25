@@ -66,7 +66,7 @@ pub struct Spot { pub index: u32, pub track: TrackId }      // a sync may have m
 pub enum SourceIntent { Add { config: SourceConfig, secret: Option<Secret> }, Update { config: SourceConfig, secret: Option<Secret> },
     Remove { id: SourceId }, SetEnabled { id: SourceId, on: bool }, SetPriority { id: SourceId, priority: i32 }, Rescan { id: SourceId, full: bool }, CancelScan { id: SourceId } }
 pub enum LyricsIntent { Refetch, Search { artist: String, title: String }, Select { key: String }, SetText { body: String /* the user's own, empty removes it */ }, SetOffset { ms: i32 }, SetLayers { layers: LyricLayers }, Translate }
-pub enum ThemeIntent { SetMode { mode: ThemeMode }, SetAccent { accent: Accent }, SetContrast { percent: u8 }, SetReduceMotion { on: Option<bool> } }
+pub enum ThemeIntent { SetMode { mode: ThemeMode }, SetAccent { accent: Accent }, SetContrast { percent: u8 }, SetReduceMotion { on: Option<bool> }, SystemLooks { dark: bool } }
 pub enum HomeIntent { Apply { preset: PresetId }, SaveAs { name: String }, Rename { preset: PresetId, name: String }, Delete { preset: PresetId }, Edit { op: EditOp }, Undo, Redo,
     Act { action: Action } /* somebody touched a tile or a picture */, Sound { sound: SoundRef } /* a short one, of the skin or of a reaction */, SaveSkin { skin: Skin }, DeleteSkin { id: String }, ImportPack { file: FileInput }, ConfirmImport { review: String /* PackReview.id */, grants: Vec<Permission>, allow_hosts: Vec<String> }, RetryArt }
 pub enum WidgetIntent { Inspect { source: WidgetSource }, Install { review: String /* WidgetReview.id */, grants: Vec<Permission> }, Remove { id: WidgetId }, SetGrants { id: WidgetId, grants: Vec<Permission> },
@@ -155,6 +155,7 @@ pub enum Query { TestSource { config: SourceConfig, secret: Option<Secret> } /* 
 | `downloads.quality` / `downloads.folder` / `downloads.metered` | `Quality` / string, empty = app folder / bool | `Original` / empty / false |
 | `library.analysis` | bool | true on desktop, false elsewhere |
 | `lyrics.online` / `lyrics.translate_always` | bool | true / false |
+| `covers.online` | bool | true (missing covers are looked up online) |
 | `lyrics.layers` | `LyricLayers` | readings on, the others off |
 | `lyrics.translate_to` | language tag | `en` |
 | `lyrics.translate_service` | `MyMemory` or `LibreTranslate { url }` | `MyMemory` |
