@@ -97,6 +97,11 @@ pub async fn bring_back(cx: &EngineCx, saved: Saved, plays: bool) -> Result<(), 
     shown.await.unwrap_or_else(overtaken)
 }
 
+/// Apply an edited profile to whichever device is current when the player receives it.
+pub(crate) fn refresh_sound(cx: &EngineCx) -> Result<(), CoreError> {
+    Desk::of(cx).send(Input::RefreshSound)
+}
+
 /// Something has changed that decides what comes after the current song: `stop_after_current` or `sleep` in the
 /// playback slice (`practice`), the network or the quality (`policy`), whether the music goes on by itself
 /// (`discovery`), a cut-off end of a song. What was prepared is thrown away and prepared anew. The current song notices
