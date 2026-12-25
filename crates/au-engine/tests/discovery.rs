@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use au_contracts::engine::{
-    EngineApi, Intent, ItemOrigin, MixKind, PlayStatus, PlayTarget, Query, QueryResult, QueueIntent,
+    EngineApi, Intent, ItemOrigin, MixKind, PlayStatus, PlayTarget, PlaybackIntent, Query, QueryResult, QueueIntent,
     SettingKey, SettingsIntent, Start,
 };
 use au_contracts::ids::{SourceId, TrackId};
@@ -43,7 +43,7 @@ impl Player {
         let mut tracks = library(4, 100);
         for (i, track) in tracks.iter_mut().enumerate() {
             track.title = format!("Track {i}");
-            track.artists = vec![format!("Group {}", i / 2)];
+            track.artists = vec![format!("Group {}", (i / 2).min(45))];
             track.genres.clear();
         }
         let repo = LibraryRepo::new(db.clone());
@@ -126,6 +126,28 @@ fn radio_refills() {
 }
 
 #[test]
+fn early_skip_steers_the_next_batch() {
+    for heard in [19_999, 20_000] {
+        let player = Player::new();
+        let group = &player.ids[90..];
+        player.play(PlayTarget::Mix(MixKind::SongRadio { seed: group[0] }));
+        let queue = &player.engine.slices().queue;
+        let initial = queue.borrow().count;
+        assert!(group.contains(&queue.borrow().current.as_ref().unwrap().track));
+        player.rt.advance_ms(heard);
+        player.audio.report_position();
+        player.send(Intent::Playback(PlaybackIntent::Next));
+        for _ in 0..initial - 7 {
+            player.finish();
+        }
+        let queue = queue.borrow();
+        assert!(queue.count > initial);
+        let same_artist = queue.next.iter().skip(5).any(|item| group.contains(&item.track));
+        assert_eq!(same_artist, heard >= 20_000);
+    }
+}
+
+#[test]
 fn autoplay_continues() {
     let player = Player::new();
     let queue = &player.engine.slices().queue;
@@ -143,7 +165,7 @@ fn autoplay_continues() {
     player.finish();
     let item = queue.borrow().current.clone().unwrap();
     assert_eq!(item.origin, ItemOrigin::Autoplay);
-    assert_eq!(item.track, player.ids[1], "the last song's other artist credit");
+    assert_eq!(item.track, player.ids[1], "another song by the last artist");
     assert_eq!(player.engine.slices().playback.borrow().status, PlayStatus::Playing);
     player.autoplay(false);
     assert!(queue.borrow().next.is_empty());

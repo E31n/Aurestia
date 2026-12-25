@@ -115,7 +115,8 @@ impl Player {
     }
 
     fn radio_needs_songs(&self) -> bool {
-        !self.around.until.this_song && !self.around.until.this_queue
+        !matches!(self.stage(), None | Some(Stage::Resting | Stage::Failed(_)))
+            && !self.around.until.this_song && !self.around.until.this_queue
             && self.entries.repeat() == RepeatMode::Off
             && self.entries.place().is_some_and(|place| self.entries.count() - place <= 6)
     }
@@ -336,7 +337,7 @@ impl Player {
                 self.out.push(Effect::Tell(Event::QueueEnded));
                 self.rest();
             }
-        } else if !until.this_queue && !self.ahead.asked {
+        } else if finished && !until.this_queue && !self.ahead.asked {
             self.ask_for_more();
         } else if until.this_queue || !matches!(self.ahead.next, Next::Asking { .. }) {
             self.out.push(Effect::Tell(Event::QueueEnded));
@@ -354,14 +355,17 @@ impl Player {
 
     /// Only the queue that asked can use an answer. A refill runs alongside the ordinary preload.
     pub(super) fn more(&mut self, job: u64, list: Vec<QueueEntry>) {
+        let needed = self.ahead.radio.is_some() && self.radio_needs_songs();
         if let Some(radio) = &mut self.ahead.radio
             && radio.job == Some(job)
         {
             radio.job = None;
-            if radio.revision != Some(self.entries.revision()) {
+            if !needed || radio.revision != Some(self.entries.revision()) {
+                radio.revision = None;
                 return;
             }
-            if !list.is_empty() && self.radio_needs_songs() {
+            if !list.is_empty() {
+                radio.skipped = None;
                 self.entries.append(list);
             }
             return;
@@ -370,7 +374,8 @@ impl Player {
             return;
         }
         self.ahead.next = Next::Unknown;
-        if !list.is_empty() && self.runs_out() {
+        let active = matches!(self.stage(), Some(Stage::Loaded(_) | Stage::RunningOut));
+        if active && !list.is_empty() && self.runs_out() {
             self.entries.append(list);
         }
     }
