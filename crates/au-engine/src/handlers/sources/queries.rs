@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use au_contracts::engine::{LiveHit, Query, QueryResult};
-use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::error::CoreError;
 use au_contracts::ids::SourceId;
 use au_contracts::platform::Secret;
 use au_contracts::provider::{Capabilities, Providers, SourceConfig};
