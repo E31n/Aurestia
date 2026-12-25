@@ -10,6 +10,8 @@ use au_contracts::rt::{BoxFut, Runtime};
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 use self::error::map_sqlite;
+#[cfg(target_family = "wasm")]
+use crate::db_web as backup;
 
 #[cfg(not(target_family = "wasm"))]
 mod backup;
@@ -21,8 +23,6 @@ mod native;
 pub(crate) mod setup;
 #[cfg(not(target_family = "wasm"))]
 mod threads;
-#[cfg(target_family = "wasm")]
-mod web;
 
 pub(crate) use self::executor::Executor;
 pub use self::migrate::{MIGRATIONS, Migration, apply_migrations};
@@ -77,7 +77,7 @@ impl Db {
     /// Opens the database and applies pending migrations.
     #[cfg(target_family = "wasm")]
     pub fn open(cfg: DbConfig, rt: Arc<dyn Runtime>) -> BoxFut<'static, Result<Db, CoreError>> {
-        Box::pin(async move { web::open(cfg, rt).await })
+        Box::pin(async move { crate::db_web::open(cfg, rt).await })
     }
 
     pub(crate) fn new(executor: Arc<dyn Executor>, recovered: Option<Recovered>) -> Self {
@@ -160,7 +160,6 @@ impl Db {
     }
 
     /// Writes a clean copy with `VACUUM INTO`.
-    #[cfg(not(target_family = "wasm"))]
     pub fn backup_to(&self, path: impl AsRef<Path>) -> BoxFut<'static, Result<(), CoreError>> {
         let path = path.as_ref().to_path_buf();
         let (reply, reply_rx) = tokio::sync::oneshot::channel();
@@ -174,18 +173,6 @@ impl Db {
                 Ok(result) => result,
                 Err(_) => Err(CoreError::new(ErrorCode::Internal, "the database did not answer")),
             }
-        })
-    }
-
-    /// Writes a clean copy with `VACUUM INTO`.
-    #[cfg(target_family = "wasm")]
-    pub fn backup_to(&self, path: impl AsRef<Path>) -> BoxFut<'static, Result<(), CoreError>> {
-        let _ = path.as_ref();
-        Box::pin(async {
-            Err::<(), CoreError>(CoreError::new(
-                ErrorCode::Unsupported,
-                "backups are not available in the browser",
-            ))
         })
     }
 }

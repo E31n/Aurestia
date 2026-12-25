@@ -11,6 +11,27 @@ use au_testkit::FakeRuntime;
 use rusqlite::types::Value;
 use rusqlite::{OptionalExtension, params_from_iter};
 
+#[macro_export]
+macro_rules! song_args {
+    ($item:expr, $title:expr, $key:expr, $ms:expr, $album:expr, $disc:expr, $no:expr, $artists:expr, $genres:expr, $mbid:expr, $codec:expr, $reading:expr, $at:expr $(,)?) => {
+        $crate::harness::Args {
+            item: $item,
+            title: $title,
+            key: $key,
+            ms: $ms,
+            album: $album,
+            disc: $disc,
+            no: $no,
+            artists: $artists,
+            genres: $genres,
+            mbid: $mbid,
+            codec: $codec,
+            reading: $reading,
+            at: $at,
+        }
+    };
+}
+
 pub struct Args<'a> {
     pub item: &'a str,
     pub title: &'a str,

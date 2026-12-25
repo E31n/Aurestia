@@ -1,9 +1,7 @@
 //! Searching a large generated library with the added fixtures.
 #![cfg(test)]
-#![cfg(not(target_family = "wasm"))]
 
 use std::sync::Arc;
-use std::time::Instant;
 
 use au_contracts::ids::TrackId;
 use au_contracts::rt::Runtime;
@@ -12,6 +10,7 @@ use au_store::search::SearchRepo;
 use au_testkit::FakeRuntime;
 use rusqlite::{OptionalExtension, Transaction};
 use tokio::sync::OnceCell;
+use web_time::Instant;
 
 async fn open_memory() -> Db {
     let runtime: Arc<dyn Runtime> = FakeRuntime::new();
@@ -316,8 +315,8 @@ fn seed_tx(tx: &Transaction<'_>, generated: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
-#[tokio::test]
-async fn prefix_and_any_order() {
+#[cfg_attr(not(target_family = "wasm"), tokio::test)]
+pub async fn prefix_and_any_order() {
     let repo = &fixture().await.repo;
     let hits = repo.search("kakeru yoa", 20).await.unwrap();
     let found = hits
@@ -337,8 +336,8 @@ async fn prefix_and_any_order() {
     );
 }
 
-#[tokio::test]
-async fn accents_do_not_matter() {
+#[cfg_attr(not(target_family = "wasm"), tokio::test)]
+pub async fn accents_do_not_matter() {
     let repo = &fixture().await.repo;
     let hits = repo.search("bjork joga", 20).await.unwrap();
     assert_eq!(hits.tracks.first().map(|track| track.title.as_str()), Some("Jóga"));
@@ -348,8 +347,8 @@ async fn accents_do_not_matter() {
     );
 }
 
-#[tokio::test]
-async fn typo_is_forgiven() {
+#[cfg_attr(not(target_family = "wasm"), tokio::test)]
+pub async fn typo_is_forgiven() {
     let repo = &fixture().await.repo;
     for typo in ["radiohaed", "radiohed", "radioheead", "radioheag", "ardiohead"] {
         let hits = repo.search(typo, 20).await.unwrap();
@@ -361,8 +360,8 @@ async fn typo_is_forgiven() {
     }
 }
 
-#[tokio::test]
-async fn exact_title_wins() {
+#[cfg_attr(not(target_family = "wasm"), tokio::test)]
+pub async fn exact_title_wins() {
     let repo = &fixture().await.repo;
     let hits = repo.search("one", 20).await.unwrap();
     let one = hits
@@ -382,8 +381,8 @@ async fn exact_title_wins() {
     );
 }
 
-#[tokio::test]
-async fn lyrics_line_is_found() {
+#[cfg_attr(not(target_family = "wasm"), tokio::test)]
+pub async fn lyrics_line_is_found() {
     let repo = &fixture().await.repo;
     let hits = repo.search("zephyr lantern", 20).await.unwrap();
     assert_eq!(hits.lyrics.len(), 1);
@@ -393,8 +392,8 @@ async fn lyrics_line_is_found() {
     assert_eq!(hit.start_ms, Some(12_340));
 }
 
-#[tokio::test]
-async fn odd_input_is_safe() {
+#[cfg_attr(not(target_family = "wasm"), tokio::test)]
+pub async fn odd_input_is_safe() {
     let repo = &fixture().await.repo;
     let inputs = [
         String::new(),
@@ -421,8 +420,8 @@ async fn odd_input_is_safe() {
     assert!(none.tracks.is_empty());
 }
 
-#[tokio::test]
-async fn meets_budget() {
+#[cfg_attr(not(target_family = "wasm"), tokio::test)]
+pub async fn meets_budget() {
     let fixture = build_fixture(generated_tracks()).await;
     let base = [
         "one",
@@ -467,8 +466,8 @@ async fn meets_budget() {
     assert!(p95 < 16.0, "search p95 {p95:.2} ms is over 16 ms");
 }
 
-#[tokio::test]
-async fn warm_and_reindex_keep_the_list_current() {
+#[cfg_attr(not(target_family = "wasm"), tokio::test)]
+pub async fn warm_and_reindex_keep_the_list_current() {
     let db = open_memory().await;
     seed(&db, 0).await;
     let repo = SearchRepo::new(db.clone());

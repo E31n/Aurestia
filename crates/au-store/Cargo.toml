@@ -36,6 +36,7 @@ features = [
 [dev-dependencies]
 au-testkit.workspace = true
 fastrand.workspace = true
+web-time.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 proptest.workspace = true
