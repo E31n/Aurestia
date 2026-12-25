@@ -171,12 +171,15 @@ impl Sound {
             ))
             .child(
                 h_flex().w_full().min_h(px(44.0)).child(
-                    switch("sound-skip-silence", t!("sound.skip-silence"), self.previous.skip_silence).on_change(
-                        cx.listener(|view, on: &bool, _, cx| {
-                            view.previous.skip_silence = *on;
-                            view.send(PlaybackIntent::SetSkipSilence { on: *on }, false, cx);
-                        }),
-                    ),
+                    switch(
+                        "sound-skip-silence",
+                        t!("sound.skip-silence"),
+                        self.previous.skip_silence,
+                    )
+                    .on_change(cx.listener(|view, on: &bool, _, cx| {
+                        view.previous.skip_silence = *on;
+                        view.send(PlaybackIntent::SetSkipSilence { on: *on }, false, cx);
+                    })),
                 ),
             )
             .into_any_element()
