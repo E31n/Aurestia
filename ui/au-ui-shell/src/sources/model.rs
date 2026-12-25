@@ -418,25 +418,39 @@ pub(crate) fn state_display(status: &SourceStatus) -> (SharedString, StateTone) 
             let reason = error_guidance(&error.code)
                 .map(|guide| guide.message)
                 .unwrap_or_else(|| t!("sources.error-unknown"));
-            (t!("sources.state-failed", reason = reason), StateTone::Danger)
+            (t!("sources.state-failed", reason = reason.as_ref()), StateTone::Danger)
         }
         _ => (t!("sources.state-unknown"), StateTone::Muted),
     }
 }
 
-/// Formats a UTC Unix timestamp in milliseconds as `YYYY-MM-DD HH:MM UTC`.
+/// "5 minutes ago", and the day when it is more than a month.
 pub(crate) fn format_last_sync(last_sync_at: Option<UnixMs>) -> SharedString {
-    let Some(ms) = last_sync_at else {
+    let Some(at) = last_sync_at else {
         return t!("sources.last-read-never");
     };
-    let total_secs = ms.div_euclid(1000);
-    let days = total_secs.div_euclid(86_400);
-    let secs_of_day = total_secs.rem_euclid(86_400);
-    let hour = secs_of_day / 3600;
-    let minute = (secs_of_day % 3600) / 60;
-    let (year, month, day) = civil_from_days(days);
-    let stamp = format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02} UTC");
-    t!("sources.last-read", time = stamp)
+    let minutes = (unix_ms() - at).max(0) / 60_000;
+    match (minutes, minutes / 60, minutes / 1_440) {
+        (0, ..) => t!("sources.last-read-now"),
+        (minutes, 0, _) => t!("sources.last-read-minutes", count = minutes),
+        (_, hours, 0) => t!("sources.last-read-hours", count = hours),
+        (.., days @ 1..=30) => t!("sources.last-read-days", count = days),
+        _ => {
+            let (year, month, day) = civil_from_days(at.div_euclid(86_400_000));
+            t!("sources.last-read", time = format!("{year:04}-{month:02}-{day:02}"))
+        }
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn unix_ms() -> UnixMs {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.map_or(0, |now| UnixMs::try_from(now.as_millis()).unwrap_or(UnixMs::MAX))
+}
+
+#[cfg(target_family = "wasm")]
+fn unix_ms() -> UnixMs {
+    js_sys::Date::now() as UnixMs
 }
 
 /// Howard Hinnant's Gregorian calendar conversion from Unix epoch days.

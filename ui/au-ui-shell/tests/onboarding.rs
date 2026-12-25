@@ -27,7 +27,7 @@ use au_ui_kit::{Nav, Registry, Tokens, UiCx, set_theme, t};
 use gpui_kit::component::Root;
 use gpui_kit::test::{ElementSnapshot, TestWindowExt as _};
 use gpui_kit::{
-    App, AppContext as _, Context, ElementId, IntoElement, Render, TestAppContext, VisualTestContext, Window, size,
+    AppContext as _, Context, ElementId, IntoElement, Render, TestAppContext, VisualTestContext, Window, size,
     px,
 };
 use serde_json::{Value, json};
@@ -667,6 +667,9 @@ fn toggle_and_reorder_sources(cx: &mut TestAppContext) {
     });
 
     let (_, cx) = open(cx, engine.clone(), RouteKind::Sources);
+    // Tall enough for all five cards.
+    cx.simulate_resize(size(px(1280.0), px(1600.0)));
+    frame(cx);
     let nodes = tree_nodes(cx);
     for expected in [
         "My Folders",

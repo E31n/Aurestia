@@ -66,7 +66,7 @@ impl SourcesView {
         let form = SourceForm::new_create(self.ui.clone(), kind, true, window, cx);
         let sub = cx.subscribe_in(&form, window, |view: &mut Self, _, event: &FormEvent, window, cx| {
             match event {
-                FormEvent::Saved { .. } | FormEvent::Cancelled => {
+                FormEvent::Saved | FormEvent::Cancelled => {
                     view.panel = Panel::None;
                     cx.notify();
                 }
@@ -87,7 +87,7 @@ impl SourcesView {
         self.picker_error = None;
         let form = SourceForm::new_edit(self.ui.clone(), config, window, cx);
         let sub = cx.subscribe_in(&form, window, |view: &mut Self, _, event: &FormEvent, _, cx| match event {
-            FormEvent::Saved { .. } | FormEvent::Cancelled => {
+            FormEvent::Saved | FormEvent::Cancelled => {
                 view.panel = Panel::None;
                 cx.notify();
             }

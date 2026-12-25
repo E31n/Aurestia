@@ -33,7 +33,7 @@ pub(crate) const PROBE_DEBOUNCE: Duration = Duration::from_millis(600);
 
 /// Events emitted by [`SourceForm`] to its parent page.
 pub(crate) enum FormEvent {
-    Saved { kind: SourceKind, name: String },
+    Saved,
     Cancelled,
     SwitchToServer,
 }
@@ -300,7 +300,7 @@ impl SourceForm {
             return;
         }
         self.probe_gen += 1;
-        let gen = self.probe_gen;
+        let turn = self.probe_gen;
         self.probe_task = None;
 
         let raw = self.current_address_raw(cx);
@@ -317,7 +317,7 @@ impl SourceForm {
             cx.background_executor().timer(PROBE_DEBOUNCE).await;
             let alive = this
                 .update(cx, |form, cx| {
-                    if form.probe_gen != gen {
+                    if form.probe_gen != turn {
                         return false;
                     }
                     form.probe = ProbeState::Testing;
@@ -330,7 +330,7 @@ impl SourceForm {
             }
             let result = engine.query(Query::TestSource { config, secret }).await;
             let _ = this.update(cx, |form, cx| {
-                if form.probe_gen != gen {
+                if form.probe_gen != turn {
                     return;
                 }
                 match result {
@@ -365,7 +365,7 @@ impl SourceForm {
             return;
         };
         self.probe_gen += 1;
-        let gen = self.probe_gen;
+        let turn = self.probe_gen;
         self.probe = ProbeState::Testing;
         let config = self.build_server_config(normalized.url, None, cx);
         let secret = self.read_secret(cx);
@@ -373,7 +373,7 @@ impl SourceForm {
         self.probe_task = Some(cx.spawn(async move |this, cx| {
             let result = engine.query(Query::TestSource { config, secret }).await;
             let _ = this.update(cx, |form, cx| {
-                if form.probe_gen != gen {
+                if form.probe_gen != turn {
                     return;
                 }
                 match result {
@@ -472,7 +472,7 @@ impl SourceForm {
         };
         // Cancel any pending debounce and run the connection test once more before saving.
         self.probe_gen += 1;
-        let gen = self.probe_gen;
+        let turn = self.probe_gen;
         self.probe_task = None;
         self.submitting = true;
         self.probe = ProbeState::Testing;
@@ -487,7 +487,7 @@ impl SourceForm {
                 })
                 .await;
             let _ = this.update_in(cx, |form, window, cx| {
-                if form.probe_gen != gen {
+                if form.probe_gen != turn {
                     return;
                 }
                 form.submitting = false;
@@ -499,8 +499,6 @@ impl SourceForm {
                             health.server_name.clone()
                         };
                         let config = form.build_server_config(normalized.url, Some(&fallback), cx);
-                        let saved_name = config.name.clone();
-                        let saved_kind = config.kind;
                         let secret = form.read_secret(cx);
                         let intent = if form.is_editing() {
                             SourceIntent::Update { config, secret }
@@ -510,10 +508,7 @@ impl SourceForm {
                         form.probe = ProbeState::Ready(health);
                         form.ui.engine.dispatch(Intent::Source(intent));
                         form.clear_password(window, cx);
-                        cx.emit(FormEvent::Saved {
-                            kind: saved_kind,
-                            name: saved_name,
-                        });
+                        cx.emit(FormEvent::Saved);
                     }
                     Ok(_) => {
                         form.probe = ProbeState::Failed(CoreError::new(
@@ -573,10 +568,7 @@ impl SourceForm {
             SourceIntent::Add { config, secret: None }
         };
         self.ui.engine.dispatch(Intent::Source(intent));
-        cx.emit(FormEvent::Saved {
-            kind: SourceKind::Local,
-            name,
-        });
+        cx.emit(FormEvent::Saved);
     }
 
     fn render_local(&self, tokens: Tokens, cx: &mut Context<Self>) -> AnyElement {

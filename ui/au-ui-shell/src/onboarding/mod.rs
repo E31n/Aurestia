@@ -75,7 +75,7 @@ impl OnboardingView {
         let form = SourceForm::new_create(self.ui.clone(), SourceKind::Local, false, window, cx);
         let sub = cx.subscribe_in(&form, window, move |view: &mut Self, _, event: &FormEvent, window, cx| {
             match event {
-                FormEvent::Saved { .. } => {
+                FormEvent::Saved => {
                     if way == Way::Both {
                         view.show_server(way, SourceKind::Subsonic, window, cx);
                     } else {
@@ -98,7 +98,7 @@ impl OnboardingView {
     fn show_server(&mut self, way: Way, kind: SourceKind, window: &mut Window, cx: &mut Context<Self>) {
         let form = SourceForm::new_create(self.ui.clone(), kind, false, window, cx);
         let sub = cx.subscribe_in(&form, window, move |view: &mut Self, _, event: &FormEvent, _, cx| match event {
-            FormEvent::Saved { .. } => view.show_look(cx),
+            FormEvent::Saved => view.show_look(cx),
             FormEvent::Cancelled => {
                 view.step = Step::ChooseWay;
                 cx.notify();

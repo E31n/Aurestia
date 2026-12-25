@@ -40,6 +40,19 @@ state-unknown = Unknown state
 
 last-read = Last read { $time }
 last-read-never = Never read yet
+last-read-now = Read just now
+last-read-minutes = Read { $count ->
+    [one] a minute ago
+   *[other] { $count } minutes ago
+}
+last-read-hours = Read { $count ->
+    [one] an hour ago
+   *[other] { $count } hours ago
+}
+last-read-days = Read { $count ->
+    [one] yesterday
+   *[other] { $count } days ago
+}
 
 toggle-label = Enable { $name }
 menu-label = Actions for { $name }
