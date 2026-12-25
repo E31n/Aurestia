@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "shortcut",
+  "name": "Shortcut",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "All rights reserved",
+  "size": { "min": [8,8], "default": [10,10], "max": [16,16] },
+  "uses": [],
+  "emblem": {
+    "layers": [
+      { "path": "M18 21 H82 V82 H18 Z", "color": "ink", "line": 6 },
+      { "path": "M54 29 L32 54 H47 L44 69 L68 43 H52 Z", "color": "accent", "motion": "slideY", "by": 4, "beats": 3 }
+    ]
+  },
+  "settings": [
+    { "key": "icon", "kind": "icon", "label": "Icon", "default": "music-note" },
+    { "key": "text", "kind": "text", "label": "Name", "default": "Music", "max": 40 }
+  ],
+  "view": {
+    "kind": "stack",
+    "pad": 0.42,
+    "fill": "accentSoft",
+    "round": 1.5,
+    "label": "{config.text|or:Shortcut}",
+    "children": [
+      {
+        "kind": "column",
+        "align": "center",
+        "justify": "center",
+        "gap": 0.35,
+        "dy": -0.4,
+        "lift": 0.5,
+        "fill": "surfaceRaised",
+        "round": 1.1,
+        "children": [
+          { "kind": "icon", "name": "{config.icon}", "color": "accent", "size": 2.6 },
+          { "kind": "text", "value": "{config.text}", "role": "label", "lines": 1, "align": "center", "if": "config.text" }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.35,
+        "align": "center",
+        "justify": "center",
+        "children": [
+          {
+            "kind": "icon",
+            "name": "music-note",
+            "size": 2.6,
+            "color": "accent"
+          },
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Music"
+            },
+            "role": "label",
+            "color": "ink",
+            "align": "center",
+            "lines": 1,
+            "scale": 1.0
+          }
+        ],
+        "dy": -0.4,
+        "lift": 0.5,
+        "fill": "surfaceRaised",
+        "round": 1.1
+      }
+    ],
+    "pad": 0.42,
+    "fill": "accentSoft",
+    "round": 1.5,
+    "label": "Music"
+  },
+  "revision": 1
+}

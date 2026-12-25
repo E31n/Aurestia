@@ -1,0 +1,33 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "stack",
+        "children": [
+          { "kind": "picture", "art": {"kind":"loading","fallback":""}, "fit": "cover" },
+          {
+            "kind": "column",
+            "gap": 0,
+            "align": "stretch",
+            "justify": "end",
+            "children": [
+              {
+                "kind": "text",
+                "color": "ink",
+                "align": "start",
+                "scale": 1,
+                "value": { "kind": "fixed", "value": "Amber inlet" },
+                "role": "label",
+                "lines": 1,
+                "fill": "scrim",
+                "pad": 0.55
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "revision": 1
+}

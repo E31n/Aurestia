@@ -1,0 +1,83 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.16,
+        "align": "stretch",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "column",
+            "gap": 0.0,
+            "align": "stretch",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "3 h 52 min"
+                },
+                "role": "numeral",
+                "color": "ink",
+                "align": "start",
+                "lines": 1,
+                "scale": 0.43
+              },
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "this week"
+                },
+                "role": "label",
+                "color": "inkMuted",
+                "align": "start",
+                "lines": 1,
+                "scale": 1.0
+              }
+            ]
+          },
+          {
+            "kind": "chart",
+            "values": [
+              0.0,
+              17.0,
+              3.0,
+              20.0,
+              6.0,
+              23.0,
+              9.0,
+              26.0,
+              12.0,
+              29.0,
+              15.0,
+              1.0,
+              18.0,
+              4.0,
+              21.0,
+              7.0,
+              24.0,
+              10.0,
+              27.0,
+              13.0,
+              30.0,
+              16.0,
+              2.0,
+              19.0
+            ],
+            "style": "bars",
+            "color": "accent",
+            "grow": 1.0
+          }
+        ],
+        "press": "{\"args\":{\"page\":\"stats\"},\"name\":\"app.open\"}",
+        "pad": 0.15,
+        "label": "Open statistics"
+      }
+    ]
+  },
+  "revision": 1
+}

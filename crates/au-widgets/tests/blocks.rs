@@ -392,16 +392,16 @@ fn shown(condition: &str, values: &Values) -> bool {
 
 #[test]
 fn clock_and_date_are_those_on_the_wall() {
-    let manifest = json!({"view": { "kind": "text", "value": "{at|date} {at|clock}, {at|ago}" }});
+    let manifest = json!({"view": { "kind": "text", "value": "{at|date} {at|clock}, {at|ago}, {at|day}" }});
     let at = 1_767_212_100_000_i64;
     let shown = |utc_offset_min| {
         let now_ms = at + 120_000;
         let values = Values::new(json!({ "at": at })).with_clock(Clock { now_ms, utc_offset_min });
         text_of(&eval_tree(&manifest, &values)).to_owned()
     };
-    assert_eq!(shown(0), "2025-12-31 20:15, 2 minutes ago");
-    assert_eq!(shown(330), "2026-01-01 01:45, 2 minutes ago");
-    assert_eq!(shown(-480), "2025-12-31 12:15, 2 minutes ago");
+    assert_eq!(shown(0), "2025-12-31 20:15, 2 minutes ago, Wednesday, 31 December");
+    assert_eq!(shown(330), "2026-01-01 01:45, 2 minutes ago, Thursday, 1 January");
+    assert_eq!(shown(-480), "2025-12-31 12:15, 2 minutes ago, Wednesday, 31 December");
 }
 
 #[test]

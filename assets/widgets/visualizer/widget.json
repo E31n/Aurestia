@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "id": "visualizer",
+  "name": "Visualizer",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "All rights reserved",
+  "size": { "min": [18,7], "default": [60,12], "max": [92,28] },
+  "uses": ["playing", "do:app"],
+  "emblem": {
+    "layers": [
+      { "path": "M12 42 V58 M42 19 V81 M72 27 V73", "color": "ink", "line": 7 },
+      { "path": "M27 32 V68 M57 42 V58 M87 38 V62", "color": "accent", "line": 7, "motion": "kick", "by": 0.35, "beats": 2 }
+    ]
+  },
+  "settings": [
+    {
+      "key": "style",
+      "kind": "choice",
+      "label": "Style",
+      "default": "bars",
+      "options": ["bars", "mirror", "ring", "burst", "wave", "strings", "dots", "ascii", "spectrogram"]
+    },
+    { "key": "bars", "kind": "number", "label": "Bars", "default": 48, "min": 8, "max": 128, "step": 4 }
+  ],
+  "view": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "stack",
+        "if": "playing.active",
+        "press": { "name": "app.open", "args": {"page":"visualizer"} },
+        "label": "Open visualizer",
+        "children": [
+          { "kind": "spectrum", "style": "{config.style}", "bars": 8, "color": "accent", "if": "config.bars == 8" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 12, "color": "accent", "if": "config.bars == 12" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 16, "color": "accent", "if": "config.bars == 16" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 20, "color": "accent", "if": "config.bars == 20" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 24, "color": "accent", "if": "config.bars == 24" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 28, "color": "accent", "if": "config.bars == 28" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 32, "color": "accent", "if": "config.bars == 32" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 36, "color": "accent", "if": "config.bars == 36" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 40, "color": "accent", "if": "config.bars == 40" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 44, "color": "accent", "if": "config.bars == 44" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 48, "color": "accent", "if": "config.bars == 48" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 52, "color": "accent", "if": "config.bars == 52" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 56, "color": "accent", "if": "config.bars == 56" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 60, "color": "accent", "if": "config.bars == 60" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 64, "color": "accent", "if": "config.bars == 64" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 68, "color": "accent", "if": "config.bars == 68" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 72, "color": "accent", "if": "config.bars == 72" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 76, "color": "accent", "if": "config.bars == 76" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 80, "color": "accent", "if": "config.bars == 80" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 84, "color": "accent", "if": "config.bars == 84" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 88, "color": "accent", "if": "config.bars == 88" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 92, "color": "accent", "if": "config.bars == 92" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 96, "color": "accent", "if": "config.bars == 96" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 100, "color": "accent", "if": "config.bars == 100" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 104, "color": "accent", "if": "config.bars == 104" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 108, "color": "accent", "if": "config.bars == 108" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 112, "color": "accent", "if": "config.bars == 112" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 116, "color": "accent", "if": "config.bars == 116" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 120, "color": "accent", "if": "config.bars == 120" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 124, "color": "accent", "if": "config.bars == 124" },
+          { "kind": "spectrum", "style": "{config.style}", "bars": 128, "color": "accent", "if": "config.bars == 128" }
+        ]
+      },
+      {
+        "kind": "column",
+        "align": "stretch",
+        "justify": "center",
+        "press": { "name": "app.open", "args": {"page":"tracks"} },
+        "label": "Play a song",
+        "if": "!playing.active",
+        "children": [
+          { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+        ]
+      }
+    ]
+  }
+}

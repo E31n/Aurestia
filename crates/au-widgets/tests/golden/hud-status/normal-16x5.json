@@ -1,0 +1,72 @@
+{
+  "root": {
+    "kind": "row",
+    "gap": 0.12,
+    "align": "center",
+    "justify": "start",
+    "children": [
+      {
+        "kind": "icon",
+        "name": "volume-loud",
+        "size": 1.7,
+        "color": "ink",
+        "label": "Volume"
+      },
+      {
+        "kind": "slider",
+        "of": {
+          "kind": "volume"
+        },
+        "color": "accent",
+        "grow": 1.0,
+        "label": "Volume"
+      },
+      {
+        "kind": "row",
+        "gap": 0.1,
+        "align": "center",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "73%"
+            },
+            "role": "numeral",
+            "color": "ink",
+            "align": "center",
+            "lines": 1,
+            "scale": 0.36,
+            "w": 4.6
+          }
+        ],
+        "label": "Battery 73%"
+      },
+      {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "stack",
+            "children": [
+              {
+                "kind": "icon",
+                "name": "boombox",
+                "size": 2.2,
+                "color": "ink"
+              }
+            ]
+          }
+        ],
+        "press": "{\"args\":{\"page\":\"sound\"},\"name\":\"app.open\"}",
+        "w": 2.4,
+        "h": 4.0,
+        "label": "Audio output, system"
+      }
+    ],
+    "pad": 0.2,
+    "fill": "surface",
+    "round": 1.55
+  },
+  "revision": 1
+}

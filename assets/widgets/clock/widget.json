@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "id": "clock",
+  "name": "Clock",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "All rights reserved",
+  "size": { "min": [16,8], "default": [36,16], "max": [54,24] },
+  "uses": [],
+  "emblem": {
+    "layers": [
+      { "path": "M50 9 A41 41 0 1 1 49.9 9 Z", "color": "ink", "line": 6 },
+      { "path": "M50 51 L69 62", "color": "ink", "line": 7 },
+      { "path": "M50 55 V18", "color": "accent", "line": 6, "motion": "spin", "by": 360, "beats": 32 }
+    ]
+  },
+  "views": [
+    {
+      "from": [48, 21],
+      "view": {
+        "kind": "column",
+        "align": "stretch",
+        "justify": "center",
+        "children": [
+          { "kind": "text", "value": "{system.time|clock}", "role": "display", "lines": 1, "scale": 3.4, "h": 17 },
+          { "kind": "text", "value": "{system.date|day}", "role": "label", "lines": 1, "color": "inkMuted" }
+        ]
+      }
+    },
+    {
+      "from": [36, 16],
+      "view": {
+        "kind": "column",
+        "align": "stretch",
+        "justify": "center",
+        "children": [
+          { "kind": "text", "value": "{system.time|clock}", "role": "display", "lines": 1, "scale": 2.7, "h": 13.4 },
+          { "kind": "text", "value": "{system.date|day}", "role": "label", "lines": 1, "color": "inkMuted" }
+        ]
+      }
+    },
+    {
+      "from": [25, 12],
+      "view": {
+        "kind": "column",
+        "align": "stretch",
+        "justify": "center",
+        "children": [
+          { "kind": "text", "value": "{system.time|clock}", "role": "display", "lines": 1, "scale": 2 },
+          { "kind": "text", "value": "{system.date|day}", "role": "label", "lines": 1, "color": "inkMuted" }
+        ]
+      }
+    },
+    {
+      "from": [18, 9],
+      "view": {
+        "kind": "column",
+        "align": "stretch",
+        "justify": "center",
+        "children": [
+          { "kind": "text", "value": "{system.time|clock}", "role": "display", "lines": 1, "scale": 1.4 },
+          { "kind": "text", "value": "{system.date|day}", "role": "label", "lines": 1, "color": "inkMuted" }
+        ]
+      }
+    },
+    {
+      "view": {
+        "kind": "column",
+        "align": "stretch",
+        "justify": "center",
+        "children": [
+          { "kind": "text", "value": "{system.time|clock}", "role": "display", "lines": 1, "scale": 1 },
+          { "kind": "text", "value": "{system.date|day}", "role": "label", "lines": 1, "color": "inkMuted" }
+        ]
+      }
+    }
+  ]
+}

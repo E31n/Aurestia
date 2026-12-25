@@ -1,0 +1,216 @@
+{
+  "schema": 1,
+  "id": "bookmarks",
+  "name": "Bookmarks",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "All rights reserved",
+  "size": { "min": [10,12], "default": [12,16], "max": [20,26] },
+  "uses": ["library", "playing", "do:playback", "do:queue", "do:app", "do:library"],
+  "emblem": {
+    "layers": [
+      { "path": "M27 12 H73 V86 L50 68 L27 86 Z", "color": "ink", "line": 6 },
+      { "path": "M37 36 H63", "color": "accent", "line": 7, "motion": "slideY", "by": 7, "beats": 4 }
+    ]
+  },
+  "data": { "moments": {"from":"bookmarks","sort":"added","limit":1} },
+  "view": {
+    "kind": "each",
+    "in": "{moments}",
+    "show": {
+      "kind": "stack",
+      "enter": "fade",
+      "hold": { "name": "app.open", "args": {"page":"bookmarks"} },
+      "label": "Open bookmarks",
+      "children": [
+        {
+          "kind": "column",
+          "align": "stretch",
+          "children": [
+            {
+              "kind": "stack",
+              "grow": 1,
+              "children": [
+                {
+                  "kind": "column",
+                  "align": "center",
+                  "gap": 0.3,
+                  "justify": "center",
+                  "fill": "accentSoft",
+                  "children": [
+                    {
+                      "kind": "stack",
+                      "w": 15,
+                      "h": 15,
+                      "fill": "surfaceRaised",
+                      "round": 0.7,
+                      "children": [
+                        { "kind": "cover", "if": "item.track == playing.track", "of": "{playing.cover}", "size": 15, "lift": 0.75 },
+                        { "kind": "icon", "if": "item.track != playing.track", "name": "bookmark", "color": "accent", "size": 4 }
+                      ],
+                      "if": "size.h >= 23"
+                    },
+                    {
+                      "kind": "stack",
+                      "children": [
+                        { "kind": "cover", "if": "item.track == playing.track", "of": "{playing.cover}", "size": 8.5, "lift": 0.75 },
+                        { "kind": "icon", "if": "item.track != playing.track", "name": "bookmark", "color": "accent", "size": 4 }
+                      ],
+                      "if": "size.h < 23"
+                    },
+                    {
+                      "kind": "column",
+                      "align": "stretch",
+                      "justify": "center",
+                      "children": [
+                        { "kind": "text", "value": "{item.at|time}", "role": "numeral", "lines": 1, "scale": 0.64, "align": "center" },
+                        { "kind": "text", "value": "{item.title|or:Bookmark}", "role": "label", "lines": 1, "align": "center" }
+                      ]
+                    }
+                  ],
+                  "if": "size.h >= 16"
+                },
+                {
+                  "kind": "stack",
+                  "if": "size.h < 16",
+                  "children": [
+                    {
+                      "kind": "column",
+                      "align": "center",
+                      "gap": 0.3,
+                      "justify": "center",
+                      "fill": "accentSoft",
+                      "children": [
+                        {
+                          "kind": "stack",
+                          "w": 5,
+                          "h": 5,
+                          "fill": "surfaceRaised",
+                          "round": 0.7,
+                          "children": [
+                            { "kind": "cover", "if": "item.track == playing.track", "of": "{playing.cover}", "size": 5, "lift": 0.75 },
+                            { "kind": "icon", "if": "item.track != playing.track", "name": "bookmark", "color": "accent", "size": 4 }
+                          ]
+                        },
+                        {
+                          "kind": "column",
+                          "align": "stretch",
+                          "justify": "center",
+                          "children": [
+                            { "kind": "text", "value": "{item.at|time}", "role": "numeral", "lines": 1, "scale": 0.64, "align": "center" },
+                            { "kind": "text", "value": "{item.title|or:Bookmark}", "role": "label", "lines": 1, "align": "center" }
+                          ]
+                        }
+                      ],
+                      "if": "size.h >= 12"
+                    },
+                    {
+                      "kind": "row",
+                      "align": "center",
+                      "gap": 0.4,
+                      "pad": 0.35,
+                      "fill": "accentSoft",
+                      "children": [
+                        {
+                          "kind": "stack",
+                          "w": 4.2,
+                          "h": 4.2,
+                          "fill": "surfaceRaised",
+                          "round": 0.7,
+                          "children": [
+                            { "kind": "cover", "if": "item.track == playing.track", "of": "{playing.cover}", "size": 4.2, "lift": 0.75 },
+                            { "kind": "icon", "if": "item.track != playing.track", "name": "bookmark", "color": "accent", "size": 2.6 }
+                          ]
+                        },
+                        {
+                          "kind": "column",
+                          "align": "stretch",
+                          "grow": 1,
+                          "justify": "center",
+                          "children": [
+                            { "kind": "text", "value": "{item.at|time}", "role": "numeral", "lines": 1, "scale": 0.54, "align": "center" },
+                            { "kind": "text", "value": "{item.title|or:Bookmark}", "role": "label", "lines": 1, "align": "center" }
+                          ]
+                        }
+                      ],
+                      "if": "size.h < 12"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "row",
+              "h": 0.24,
+              "align": "stretch",
+              "children": [
+                { "kind": "space", "grow": 0.29, "fill": "accentSoft" },
+                { "kind": "space", "grow": 0.42 },
+                { "kind": "space", "grow": 0.29, "fill": "accentSoft" }
+              ]
+            },
+            {
+              "kind": "row",
+              "h": 0.24,
+              "align": "stretch",
+              "children": [
+                { "kind": "space", "grow": 0.22, "fill": "accentSoft" },
+                { "kind": "space", "grow": 0.56 },
+                { "kind": "space", "grow": 0.22, "fill": "accentSoft" }
+              ]
+            },
+            {
+              "kind": "row",
+              "h": 0.24,
+              "align": "stretch",
+              "children": [
+                { "kind": "space", "grow": 0.15, "fill": "accentSoft" },
+                { "kind": "space", "grow": 0.7 },
+                { "kind": "space", "grow": 0.15, "fill": "accentSoft" }
+              ]
+            },
+            {
+              "kind": "row",
+              "h": 0.24,
+              "align": "stretch",
+              "children": [
+                { "kind": "space", "grow": 0.08, "fill": "accentSoft" },
+                { "kind": "space", "grow": 0.84 },
+                { "kind": "space", "grow": 0.08, "fill": "accentSoft" }
+              ]
+            }
+          ]
+        },
+        { "kind": "space", "if": "item.track == playing.track", "press": {"name":"playback.seek","args":{"to":"{item.at}"}}, "label": "Jump to {item.at|time}" },
+        { "kind": "space", "if": "item.track != playing.track", "press": {"name":"queue.play","args":{"track":"{item.track}"}}, "label": "Play saved song" }
+      ]
+    },
+    "empty": {
+      "kind": "stack",
+      "children": [
+        {
+          "kind": "column",
+          "if": "playing.active",
+          "press": "track.bookmark",
+          "label": "Save this moment",
+          "align": "stretch",
+          "justify": "center",
+          "children": [
+            { "kind": "text", "value": "Save moment", "role": "label", "lines": 1, "align": "center" }
+          ]
+        },
+        {
+          "kind": "column",
+          "align": "stretch",
+          "justify": "center",
+          "press": { "name": "app.open", "args": {"page":"tracks"} },
+          "label": "Play a song",
+          "if": "!playing.active",
+          "children": [
+            { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+          ]
+        }
+      ]
+    }
+  }
+}
