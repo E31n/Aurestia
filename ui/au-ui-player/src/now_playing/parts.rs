@@ -7,10 +7,10 @@ use au_contracts::engine::{
 };
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{
-    ButtonVariants, DropdownMenu, Sizable, button, icon_button, icon_toggle, menu_item, slider,
+    ButtonVariants, DropdownMenu, IconSized as _, icon_button, icon_toggle, menu_item, slider,
 };
 use au_ui_kit::{IconName, t};
-use gpui_kit::component::{Icon, Size};
+use gpui_kit::component::button::Button;
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, Styled as _, TestSupportExt as _, div, px, relative, text,
@@ -30,7 +30,7 @@ impl Page {
         let quality = self.shows_quality();
 
         let like_engine = self.ui.engine.clone();
-        let like = div().id("now-playing-like-slot").flex_shrink_0().child(
+        let like = div().id("now-playing-like-slot").test_support().flex_shrink_0().child(
             icon_toggle(
                 "now-playing-like",
                 IconName::Heart,
@@ -111,7 +111,7 @@ impl Page {
             .opacity(self.alpha)
             .text_size(px(size))
             .font_weight(FontWeight::BOLD)
-            .line_height(relative(1.12))
+            .line_height(relative(1.25))
             .text_color(self.tokens.ink);
         if !overflows || self.reduce_motion || !self.animating {
             return base
@@ -161,10 +161,14 @@ impl Page {
                 id: Some(artist.id.0),
                 text: None,
             };
-            let link = button(("now-playing-artist", index), artist.name.clone())
-                .link()
-                .with_size(Size::Medium)
+            let name = div()
+                .text_size(px(15.0))
                 .text_color(self.tokens.ink_muted)
+                .child(artist.name.clone());
+            let link = Button::new(("now-playing-artist", index))
+                .text()
+                .accessibility_label(artist.name.clone())
+                .child(name)
                 .on_click(move |_, _, cx| {
                     nav.go(target.clone(), cx);
                 });
@@ -304,7 +308,7 @@ impl Page {
             shuffle_on,
         )
         .with_size(px(44.0))
-        .icon_size(px(22.0))
+        .icon_size(px(20.0))
         .on_click(move |_, _, _| {
             shuffle_engine.dispatch(Intent::Queue(QueueIntent::SetShuffle { mode: shuffle_next }));
         });
@@ -315,24 +319,21 @@ impl Page {
             IconName::SkipPrevious,
             t!("now_playing.previous"),
         )
-        .with_size(px(44.0))
-        .icon(Icon::new(IconName::SkipPrevious).with_size(Size::Size(px(24.0))))
+        .sized(px(44.0), px(24.0))
         .text_color(self.tokens.ink)
         .on_click(move |_, _, _| previous_engine.dispatch(Intent::Playback(PlaybackIntent::Previous)));
 
         let play_engine = self.ui.engine.clone();
         let play = icon_button("now-playing-play", play_icon, play_label)
             .primary()
-            .with_size(px(play_size))
-            .icon(Icon::new(play_icon).with_size(Size::Size(px(28.0))))
+            .sized(px(play_size), px(26.0))
             .rounded(px(self.play_radius))
             .text_color(self.tokens.accent_ink)
             .on_click(move |_, _, _| play_engine.dispatch(Intent::Playback(PlaybackIntent::Toggle)));
 
         let next_engine = self.ui.engine.clone();
         let next = icon_button("now-playing-next", IconName::SkipNext, t!("now_playing.next"))
-            .with_size(px(44.0))
-            .icon(Icon::new(IconName::SkipNext).with_size(Size::Size(px(24.0))))
+            .sized(px(44.0), px(24.0))
             .text_color(self.tokens.ink)
             .on_click(move |_, _, _| next_engine.dispatch(Intent::Playback(PlaybackIntent::Next)));
 
@@ -355,7 +356,7 @@ impl Page {
             repeat_on,
         )
         .with_size(px(44.0))
-        .icon_size(px(22.0))
+        .icon_size(px(20.0))
         .on_click(move |_, _, _| {
             repeat_engine.dispatch(Intent::Queue(QueueIntent::SetRepeat { mode: repeat_next }));
         });
@@ -387,7 +388,7 @@ impl Page {
         let mute_engine = self.ui.engine.clone();
         let next_muted = !self.slice.dsp.muted;
         let mute = icon_button("now-playing-mute", volume_icon, t!("now_playing.mute"))
-            .with_size(px(36.0))
+            .sized(px(36.0), px(18.0))
             .text_color(if muted {
                 self.tokens.accent
             } else {
@@ -421,7 +422,7 @@ impl Page {
             IconName::ChatSquareQuote,
             t!("now_playing.lyrics"),
         )
-        .with_size(px(38.0))
+        .sized(px(38.0), px(20.0))
         .rounded(px(999.0))
         .text_color(if lyrics_active {
             self.tokens.accent_soft_ink
@@ -442,7 +443,7 @@ impl Page {
             IconName::Playlist,
             t!("now_playing.queue"),
         )
-        .with_size(px(38.0))
+        .sized(px(38.0), px(20.0))
         .rounded(px(999.0))
         .text_color(if queue_active {
             self.tokens.accent_soft_ink
@@ -465,7 +466,7 @@ impl Page {
                     IconName::Soundwave,
                     t!("now_playing.open-visualiser"),
                 )
-                .with_size(px(38.0))
+                .sized(px(38.0), px(20.0))
                 .rounded(px(999.0))
                 .text_color(self.tokens.ink_muted)
                 .on_click(move |_, _, cx| {
@@ -519,7 +520,7 @@ impl Page {
             .test_support()
             .child(
                 icon_button("now-playing-more", IconName::MenuDots, t!("now_playing.more"))
-                    .with_size(px(38.0))
+                    .sized(px(38.0), px(20.0))
                     .rounded(px(999.0))
                     .text_color(self.tokens.ink_muted)
                     .dropdown_menu(move |mut menu, _window, _cx| {

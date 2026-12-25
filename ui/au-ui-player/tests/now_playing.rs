@@ -457,7 +457,9 @@ fn hidden_elements_stay_hidden(cx: &mut TestAppContext) {
 
         let dialog = tree_nodes(view);
         assert!(
-            labelled(&dialog, "Customise player"),
+            dialog
+                .iter()
+                .any(|node| node["aria"]["role"] == "Dialog" && node["aria"]["label"] == "Customise player"),
             "Customise dialog should open: {dialog:#?}"
         );
         view.update(|window, cx| window.click(("customise-element-slot", 1usize), cx));

@@ -15,13 +15,26 @@ pub fn icon(name: &str) -> Icon {
     Icon::empty().path(format!("icons/{name}.svg"))
 }
 
+/// How large a button that is only an icon is, and how large its icon.
+pub trait IconSized {
+    fn sized(self, button: Pixels, icon: Pixels) -> Self;
+}
+
+impl IconSized for Button {
+    /// The button of `gpui-component` ignores the size of its icon and draws it at three quarters of its own. So it is
+    /// told a size that gives the icon we want, and gets its real one as a style.
+    fn sized(self, button: Pixels, icon: Pixels) -> Self {
+        self.with_size(Size::Size(icon / 0.75)).size(button)
+    }
+}
+
 /// Only an icon. `label` is what it does: a screen reader says it, and it appears when the mouse rests there.
 pub fn icon_button(id: impl Into<ElementId>, icon: IconName, label: impl Into<SharedString>) -> Button {
     let label = label.into();
     Button::new(id)
         .ghost()
-        .with_size(Size::Size(px(32.0)))
-        .icon(Icon::new(icon).with_size(Size::Size(px(18.0))))
+        .icon(Icon::new(icon))
+        .sized(px(32.0), px(18.0))
         .accessibility_label(label.clone())
         .tooltip(label)
 }
@@ -80,8 +93,7 @@ impl RenderOnce for IconToggle {
         let button_size = self.size.unwrap_or(px(32.0));
         let icon_px = self.icon_size.unwrap_or(px(18.0));
         let mut button = icon_button(self.id, self.icon, self.label)
-            .with_size(Size::Size(button_size))
-            .icon(Icon::new(self.icon).with_size(Size::Size(icon_px)))
+            .sized(button_size, icon_px)
             .toggled(self.on)
             .text_color(colour);
         if let Some(press) = self.press {

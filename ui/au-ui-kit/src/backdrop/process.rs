@@ -99,7 +99,7 @@ fn scaled_radius(side: u32) -> usize {
     if side <= 1 {
         return 0;
     }
-    let scaled = ((f64::from(BOX_RADIUS) * f64::from(side)) / f64::from(WORK_SIDE)).round() as usize;
+    let scaled = ((BOX_RADIUS as f64 * side as f64) / WORK_SIDE as f64).round() as usize;
     scaled.max(1)
 }
 
@@ -271,14 +271,14 @@ fn over_veil(bg: [f32; 3], fg: [f32; 3], alpha: f32) -> [f32; 3] {
 
 fn unpack_f32(colour: Rgba) -> [f32; 3] {
     [
-        f32::from((colour.0 >> 24) & 0xFF),
-        f32::from((colour.0 >> 16) & 0xFF),
-        f32::from((colour.0 >> 8) & 0xFF),
+        f32::from((colour.0 >> 24) as u8),
+        f32::from((colour.0 >> 16) as u8),
+        f32::from((colour.0 >> 8) as u8),
     ]
 }
 
 fn unpack_rgba_f32(colour: Rgba) -> ([f32; 3], f32) {
-    (unpack_f32(colour), f32::from(colour.0 & 0xFF) / 255.0)
+    (unpack_f32(colour), f32::from(colour.0 as u8) / 255.0)
 }
 
 /// WCAG 2.1 relative luminance for an sRGB triple in `0..=255`.

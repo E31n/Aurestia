@@ -37,6 +37,8 @@ pub struct Shell {
     _bounds: Option<Subscription>,
     _visibility: Option<Subscription>,
     _appearance: Option<Subscription>,
+    /// What the engine was told last.
+    dark: Option<bool>,
     _keys: Option<Subscription>,
     _loops: Vec<Task<()>>,
     _save: Option<Task<()>>,
@@ -58,6 +60,7 @@ impl Shell {
             _bounds: None,
             _visibility: None,
             _appearance: None,
+            dark: None,
             _keys: None,
             _loops: Vec::new(),
             _save: None,
@@ -101,14 +104,16 @@ impl Shell {
         self._loops.push(requests::run(self.ui.engine.clone(), window, cx));
     }
 
-    fn tell_appearance(&self, window: &Window) {
+    fn tell_appearance(&mut self, window: &Window) {
         let dark = matches!(
             window.appearance(),
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         );
-        self.ui
-            .engine
-            .dispatch(Intent::Theme(ThemeIntent::SystemLooks { dark }));
+        if self.dark.replace(dark) != Some(dark) {
+            self.ui
+                .engine
+                .dispatch(Intent::Theme(ThemeIntent::SystemLooks { dark }));
+        }
     }
 
     fn watch_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {

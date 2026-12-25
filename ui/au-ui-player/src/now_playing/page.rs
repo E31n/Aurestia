@@ -6,7 +6,7 @@ use au_contracts::engine::{Bookmark, PlayStatus, PlaybackSlice, RepeatMode, Shuf
 use au_contracts::model::Track;
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
-use au_ui_kit::controls::{ButtonVariants, SliderState, button, icon_button};
+use au_ui_kit::controls::{ButtonVariants, IconSized as _, Sizable as _, SliderState, button, icon_button};
 use au_ui_kit::cover::cover;
 use au_ui_kit::{IconName, Tokens, UiCx, t};
 use gpui_kit::{
@@ -273,7 +273,7 @@ impl Page {
             IconName::Close,
             t!("now_playing.close-panel"),
         )
-        .with_size(px(32.0))
+        .sized(px(32.0), px(16.0))
         .rounded(px(999.0))
         .text_color(self.tokens.ink_muted)
         .on_click(move |_, _, cx| {

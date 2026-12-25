@@ -6,7 +6,7 @@ use std::time::Duration;
 use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice};
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{
-    ButtonVariants, Disableable, DropdownMenu, Sizable, SliderEvent, SliderState, icon, icon_button, icon_toggle,
+    ButtonVariants, Disableable, DropdownMenu, IconSized as _, SliderEvent, SliderState, icon, icon_button, icon_toggle,
     menu_item, slider, slider_state,
 };
 use au_ui_kit::motion::{Preset, spring};
@@ -414,7 +414,7 @@ impl Render for PlayerBar {
             "shell-play-slot",
             icon_button("shell-play", play_icon, play_label)
                 .primary()
-                .with_size(px(40.0))
+                .sized(px(40.0), px(18.0))
                 .rounded(px(play_radius))
                 .text_color(tokens.accent_ink)
                 .disabled(!has_track)
