@@ -293,8 +293,8 @@ fn installed_shows_a_review() {
     let mut installer = Installer::new(files.clone(), &dirs(), None);
     let raw = manifest(ID, &["library"], json!({"kind":"text","value":"{library.tracks}"}));
     let rt = FakeRuntime::new();
-    rt.block_on(files.write("/input/widget.json", raw.to_string().into_bytes())).expect("write");
-    let review = rt.block_on(installer.review(WidgetSource::Folder("/input".into()))).expect("review");
+    rt.block_on(files.write("/data/input/widget.json", raw.to_string().into_bytes())).expect("write");
+    let review = rt.block_on(installer.review(WidgetSource::Folder("/data/input".into()))).expect("review");
     rig.host.show_review(Some(review.clone()));
     assert_eq!(rig.host.widgets().borrow().review.as_ref(), Some(&review));
     assert_eq!(review.wants, grants(&["library"]));
@@ -352,12 +352,12 @@ fn net_rules() {
     assert_eq!(rig.mount("a", ID, valid.clone()), "ok");
     assert!(rig.mount("b", ID, valid.clone()).starts_with("RateLimited"));
     rig.engine.set_mono_ms(1000);
-    assert_ne!(rig.mount("a", ID, json!({"url":"https://api.example.org/large"})), "ok");
+    assert_eq!(rig.mount("a", ID, json!({"url":"https://api.example.org/large"})), "InvalidInput");
     rig.engine.set_mono_ms(2000);
     assert_eq!(rig.mount("a", ID, json!({"url":"https://api.example.org/redirect"})), "PermissionDenied");
     rig.engine.set_mono_ms(3000);
     net.set_offline_only(true);
-    assert_eq!(rig.mount("a", ID, valid), "Offline");
+    assert_eq!(rig.mount("a", ID, valid), "PermissionDenied");
     assert_eq!(spy.0.load(Ordering::Relaxed), 3);
 }
 
@@ -465,7 +465,7 @@ fn named_list_uses_the_displayed_tracks() {
     assert_eq!(rig.text("a"), "Here");
     let press = rig.host.frame("a").borrow().root.common.press.clone().expect("press");
     assert!(matches!(rig.host.press("a", &press).as_slice(),
-        [Resolved::Intent(Intent::Queue(QueueIntent::Play { what: PlayTarget::Tracks(ids), .. }))] if ids == &[TrackId(42)]));
+        [Resolved::Intent(Intent::Queue(QueueIntent::Play { what: PlayTarget::Tracks(ids), .. }))] if ids.as_slice() == [TrackId(42)]));
 }
 
 #[test]
