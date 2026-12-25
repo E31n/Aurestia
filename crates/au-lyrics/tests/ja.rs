@@ -111,7 +111,10 @@ fn one_and_two_people() {
     assert_eq!(j.romaji("二人は"), "futari wa");
     let rubies = j.ruby("私は一人");
     assert_eq!(rubies.len(), 2);
-    assert_eq!((rubies[1].from, rubies[1].to, rubies[1].reading.as_str()), (6, 12, "ひとり"));
+    assert_eq!(
+        (rubies[1].from, rubies[1].to, rubies[1].reading.as_str()),
+        (6, 12, "ひとり")
+    );
 }
 
 #[test]
