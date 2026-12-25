@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use au_contracts::nav::RouteKind;
 use gpui_kit::{
-    Context, DispatchPhase, Div, InteractiveElement as _, LongPressEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, ParentElement as _, Pixels, Point, ScrollEvent, ScrollSource, Styled as _, Subscription, Task,
-    TouchPhase, Window, canvas, px,
+    Context, DispatchPhase, Div, InteractiveElement as _, LongPressEvent, Modifiers, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, ScrollEvent, ScrollSource, Styled as _,
+    Subscription, Task, TouchDragEvent, TouchPhase, Window, canvas, px,
 };
 
 use super::Stage;
@@ -14,15 +14,17 @@ use crate::Hit;
 use crate::tile::PressKind;
 
 #[derive(Default)]
-pub(super) struct Input {
+pub(crate) struct Input {
     down: Option<(String, Point<Pixels>)>,
     hold: Option<Task<()>>,
+    sky: Option<Point<Pixels>>,
     tap: Option<(String, Task<()>)>,
 }
 
 impl Input {
     fn cancel_hold(&mut self) {
         self.down = None;
+        self.sky = None;
         self.hold = None;
     }
 }
@@ -30,20 +32,62 @@ impl Input {
 pub(super) fn restore_key(window: &Window, cx: &mut Context<Stage>) -> Subscription {
     let handle = window.window_handle();
     let page = cx.weak_entity();
-    cx.intercept_keystrokes(move |_, window, cx| {
+    cx.intercept_keystrokes(move |event, window, cx| {
         if window.window_handle() == handle {
             let _ = page.update(cx, |stage, cx| {
-                if stage.hidden && stage.ui.nav.current(cx).kind == RouteKind::Home {
-                    stage.set_hidden(false, cx);
-                    window.prevent_default();
-                    cx.stop_propagation();
+                if stage.ui.nav.current(cx).kind != RouteKind::Home {
+                    return;
                 }
+                if stage.hidden {
+                    stage.set_hidden(false, cx);
+                } else if event.input_preference == gpui_kit::InputPreference::CharacterInput
+                    || !stage.editor_key(&event.keystroke, window, cx)
+                {
+                    return;
+                }
+                window.prevent_default();
+                cx.stop_propagation();
             });
         }
     })
 }
 
 impl Stage {
+    fn cancel_sky_on_move(&mut self, p: Point<Pixels>) {
+        if let Some(start) = self.input.sky {
+            let d = p - start;
+            if d.x.abs() > px(3.) || d.y.abs() > px(3.) {
+                self.input.cancel_hold();
+            }
+        }
+    }
+
+    fn sky_hold(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        self.input.sky = Some(at);
+        self.input.hold = Some(cx.spawn(async move |page, cx| {
+            cx.background_executor().timer(Duration::from_millis(600)).await;
+            let _ = page.update(cx, |stage, cx| {
+                stage.editor.cancel();
+                stage.scene.cancel();
+                crate::editor::settings(&stage.ui, cx);
+            });
+        }));
+    }
+
+    fn editor_press(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.hidden || !self.editor_down(e, window, cx) {
+            return false;
+        }
+        self.input.cancel_hold();
+        self.input.tap = None;
+        if self.editor.sky_press() {
+            self.sky_hold(e.position, cx);
+        }
+        window.prevent_default();
+        cx.stop_propagation();
+        true
+    }
+
     fn target(&self, at: Point<Pixels>, touch: bool) -> Option<&str> {
         match self.area.as_ref()?.hit(at, touch)? {
             Hit::Tile { id, .. } => Some(id),
@@ -58,10 +102,21 @@ impl Stage {
             cx.stop_propagation();
             return;
         }
+        if self.editor.loose {
+            return;
+        }
         let Some(id) = self
             .target(e.position, window.last_input_was_touch())
             .map(str::to_owned)
         else {
+            if e.button == MouseButton::Left
+                && self
+                    .area
+                    .as_ref()
+                    .is_some_and(|a| a.hit(e.position, false) == Some(Hit::Scene))
+            {
+                self.sky_hold(e.position, cx);
+            }
             if let Some(area) = &self.area
                 && self.scene.down(area, e, &self.ui, window, cx)
             {
@@ -96,6 +151,10 @@ impl Stage {
 
     fn up(&mut self, e: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.input.hold = None;
+        self.input.sky = None;
+        if self.editor.loose {
+            return;
+        }
         let Some((id, at)) = self.input.down.take() else {
             if self.scene.up(e.position, &self.ui) {
                 cx.notify();
@@ -126,14 +185,66 @@ impl Stage {
 
 pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
     let page = cx.weak_entity();
+    let touch = page.clone();
     let long_press = canvas(
         |_, _, _| (),
         move |_, (), window, _| {
+            window.on_mouse_event(move |e: &TouchDragEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture {
+                    return;
+                }
+                let _ = touch.update(cx, |stage, cx| {
+                    if !stage.editor.loose || !stage.editor.inside(e.start_position) {
+                        return;
+                    }
+                    match e.phase {
+                        TouchPhase::Started => {
+                            stage.editor_press(
+                                &MouseDownEvent {
+                                    position: e.start_position,
+                                    button: MouseButton::Left,
+                                    modifiers: Modifiers::none(),
+                                    click_count: 1,
+                                    first_mouse: false,
+                                },
+                                window,
+                                cx,
+                            );
+                        }
+                        TouchPhase::Moved => {
+                            stage.cancel_sky_on_move(e.position);
+                            stage.editor_motion(e.position, Modifiers::none(), cx);
+                        }
+                        TouchPhase::Ended => {
+                            stage.input.cancel_hold();
+                            stage.editor_up(
+                                &MouseUpEvent {
+                                    position: e.position,
+                                    button: MouseButton::Left,
+                                    modifiers: Modifiers::none(),
+                                    click_count: 1,
+                                },
+                                cx,
+                            );
+                        }
+                        TouchPhase::Cancelled => {
+                            stage.input.cancel_hold();
+                            stage.editor.cancel();
+                            cx.notify();
+                        }
+                    }
+                    window.prevent_default();
+                    cx.stop_propagation();
+                });
+            });
             window.on_mouse_event(move |e: &LongPressEvent, phase, window, cx| {
                 if phase != DispatchPhase::Bubble || e.phase != TouchPhase::Started {
                     return;
                 }
                 let _ = page.update(cx, |stage, cx| {
+                    if stage.editor.loose || !stage.editor.inside(e.start_position) {
+                        return;
+                    }
                     if !stage.hidden
                         && let Some(area) = &stage.area
                         && stage.scene.hold(area, e.start_position, &stage.ui)
@@ -148,6 +259,10 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
                     {
                         window.prevent_default();
                         cx.stop_propagation();
+                    } else if !stage.hidden && stage.target(e.start_position, true).is_none() {
+                        crate::editor::settings(&stage.ui, cx);
+                        window.prevent_default();
+                        cx.stop_propagation();
                     }
                 });
             });
@@ -156,17 +271,37 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
     .absolute()
     .inset_0();
     root.child(long_press)
+        .capture_any_mouse_down(cx.listener(|stage, e: &MouseDownEvent, window, cx| {
+            stage.editor_press(e, window, cx);
+        }))
+        .capture_any_mouse_up(cx.listener(|stage, e: &MouseUpEvent, window, cx| {
+            if e.button == MouseButton::Left && stage.editor.loose {
+                stage.input.cancel_hold();
+                stage.editor_up(e, cx);
+                window.prevent_default();
+                cx.stop_propagation();
+            }
+        }))
         .on_mouse_down(MouseButton::Left, cx.listener(Stage::down))
         .on_mouse_down(MouseButton::Right, cx.listener(Stage::down))
         .on_mouse_up(MouseButton::Left, cx.listener(Stage::up))
         .on_mouse_up_out(
             MouseButton::Left,
-            cx.listener(|stage, _, _, _| {
+            cx.listener(|stage, e: &MouseUpEvent, _, cx| {
                 stage.input.cancel_hold();
+                stage.editor_up(e, cx);
                 stage.scene.cancel();
             }),
         )
         .on_mouse_move(cx.listener(|stage, e: &MouseMoveEvent, _, cx| {
+            stage.cancel_sky_on_move(e.position);
+            if !stage.hidden {
+                stage.editor_motion(e.position, e.modifiers, cx);
+            }
+            if stage.editor.loose {
+                cx.stop_propagation();
+                return;
+            }
             let hover = !stage.hidden
                 && stage
                     .area
@@ -184,6 +319,11 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
         }))
         .on_scroll(cx.listener(|stage, e: &ScrollEvent, _, cx| {
             let y = e.delta.pixel_delta(px(16.)).y;
+            if stage.editor.loose {
+                stage.editor_scroll(e.position, y, e.modifiers.control, cx);
+                cx.stop_propagation();
+                return;
+            }
             let kind = if y > px(0.) { PressKind::Up } else { PressKind::Down };
             if y != px(0.)
                 && let Some(id) = stage.target(e.position, e.source == ScrollSource::Touch)

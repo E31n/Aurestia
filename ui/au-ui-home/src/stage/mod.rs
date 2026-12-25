@@ -1,6 +1,6 @@
 //! The page is sized by the shell. Solve inside that rectangle, not the window viewport.
 
-mod input;
+pub(crate) mod input;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -40,6 +40,21 @@ pub(crate) fn register(reg: &mut Registry) {
         cx.new(|cx| Stage::new(ui, window, cx)).into()
     });
     reg.command(Command {
+        id: "home.loosen",
+        title: "editor.change",
+        section: "stage.title",
+        keys: &[],
+        widgets: Some("app"),
+        run: |ui, cx| {
+            if ui.nav.current(cx).kind == RouteKind::Home {
+                let visit: Current = ui.nav.keep("stage", cx);
+                if let Some(page) = &visit.borrow().page {
+                    let _ = page.update(cx, |stage, cx| stage.toggle(cx));
+                }
+            }
+        },
+    });
+    reg.command(Command {
         id: "home.hideTiles",
         title: "stage.hide",
         section: "stage.title",
@@ -56,16 +71,17 @@ pub(crate) fn register(reg: &mut Registry) {
     });
 }
 
-struct Stage {
-    ui: UiCx,
-    area: Option<Rc<StageArea>>,
-    rest: Option<Rc<StageArea>>,
-    scene: scene::State,
-    tiles: HashMap<String, Entity<TileBody>>,
+pub(crate) struct Stage {
+    pub(crate) editor: editor::Editor,
+    pub(crate) ui: UiCx,
+    pub(crate) area: Option<Rc<StageArea>>,
+    pub(crate) rest: Option<Rc<StageArea>>,
+    pub(crate) scene: scene::State,
+    pub(crate) tiles: HashMap<String, Entity<TileBody>>,
     frames: Frames,
     hidden: bool,
     returning: bool,
-    input: input::Input,
+    pub(crate) input: input::Input,
     _events: Vec<Subscription>,
     _playback: Task<()>,
 }
@@ -167,6 +183,7 @@ impl Stage {
         .detach();
         Self {
             ui,
+            editor: editor::Editor::default(),
             area: None,
             rest: None,
             scene: scene::State::default(),
@@ -196,6 +213,7 @@ impl Stage {
     }
 
     fn unmount(&mut self) {
+        self.editor.close(&self.ui);
         for (instance, _) in self.tiles.drain() {
             self.ui
                 .engine
@@ -274,6 +292,7 @@ impl Stage {
                 broken: info.is_some_and(|i| !matches!(&i.state, WidgetState::Ready)),
                 name: info.map_or_else(|| tile.widget.clone(), |i| i.name.clone()),
                 tempo,
+                editing: self.editor.loose,
                 animate: visible && !reduced && matches!(status, PlayStatus::Playing | PlayStatus::Idle),
             };
             if let Some(body) = self.tiles.get(&tile.id) {
@@ -289,6 +308,15 @@ impl Stage {
         let home = self.ui.engine.slices().home.borrow().clone();
         let visible = window.is_visible();
         let active = self.ui.nav.current(cx).kind == RouteKind::Home;
+        let viewport = bounds;
+        let bounds = if self.editor.loose {
+            Bounds {
+                origin: bounds.origin + gpui_kit::point(bounds.size.width * 0.05, px(0.)),
+                size: gpui_kit::size(bounds.size.width * 0.9, bounds.size.height * 0.9),
+            }
+        } else {
+            bounds
+        };
         let mut area = if let Some(area) = self.rest.as_ref().filter(|area| area.bounds == bounds) {
             area.clone()
         } else {
@@ -301,6 +329,10 @@ impl Stage {
         };
         let reduced = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
         let animate = visible && active && !reduced;
+        self.editor.prepare(&area, viewport);
+        if active && self.editor.loose {
+            self.project(Rc::make_mut(&mut area), animate, window, cx);
+        }
         let emblem = area.tiles.iter().rev().find_map(|p| {
             let body = self.tiles.get(&p.id)?.read(cx);
             (body.widget() == "now-playing").then(|| body.emblem_center())
@@ -326,6 +358,7 @@ impl Stage {
         );
         if active
             && !self.hidden
+            && !self.editor.loose
             && let Some(group) = character.take()
         {
             let page = cx.weak_entity();
@@ -343,7 +376,7 @@ impl Stage {
             character = Some(group.children(button));
         }
         self.area = Some(area.clone());
-        let mut root = input::listen(div().relative().size_full().overflow_hidden().tab_group(), cx).child(background);
+        let mut root = crate::area::at(bounds, viewport).child(background);
         if self.hidden || area.hero_index == 0 {
             root = root.children(character.take());
         }
@@ -357,7 +390,7 @@ impl Stage {
                     .child(text!(t!("stage.show"))),
             );
         } else if active {
-            if area.tiles.is_empty() && home.doc.id.is_empty() && home.doc.hero.is_none() {
+            if !self.editor.loose && area.tiles.is_empty() && home.doc.id.is_empty() && home.doc.hero.is_none() {
                 let nav = self.ui.nav.clone();
                 root = root.child(
                     div().absolute().inset_0().flex().items_center().justify_center().child(
@@ -378,6 +411,7 @@ impl Stage {
                     ),
                 );
             }
+            let mut lifted = Vec::new();
             for (index, placed) in area.tiles.iter().enumerate() {
                 if index == area.hero_index {
                     root = root.children(character.take());
@@ -389,22 +423,47 @@ impl Stage {
                             .child(glass)
                             .child(tile.left_0().top_0());
                     }
+                    if self.editor.lifted(&placed.id) {
+                        let lean = self.editor.lean();
+                        let shade = crate::area::at(placed.bounds, bounds)
+                            .left(placed.bounds.origin.x - bounds.origin.x + lean.x)
+                            .top(placed.bounds.origin.y - bounds.origin.y + lean.y)
+                            .rounded(px(10.))
+                            .shadow_lg();
+                        lifted.push((shade, tile));
+                        continue;
+                    }
                     root = root.child(enter(
                         tile,
                         placed,
                         &area,
                         body.read(cx).entrance(),
                         self.returning,
-                        animate,
+                        animate && !self.editor.loose,
                     ));
                 }
             }
             root = root.children(character).child(reply);
-            if let Some(overlay) = editor::overlay(area, &self.tiles, &self.ui, window, cx) {
-                root = root.child(overlay);
+            for (shade, tile) in lifted {
+                root = root.child(shade).child(tile);
             }
         }
-        root.into_any_element()
+        let mut page = div()
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .tab_group()
+            .bg(Tokens::get(cx).background)
+            .child(root);
+        if active && !self.hidden {
+            let layer = self.overlay(&area, animate, window, cx);
+            if self.editor.loose {
+                // Keep even nested controls (sliders, buttons, scroll views) out of hit testing.
+                return page.child(input::listen(layer.occlude(), cx)).into_any_element();
+            }
+            page = page.child(layer);
+        }
+        input::listen(page, cx).into_any_element()
     }
 }
 
