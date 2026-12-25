@@ -314,7 +314,9 @@ impl Stage {
                 origin: bounds.origin + gpui_kit::point(bounds.size.width * 0.05, px(0.)),
                 size: gpui_kit::size(bounds.size.width * 0.9, bounds.size.height * 0.9),
             }
-        } else { bounds };
+        } else {
+            bounds
+        };
         let mut area = if let Some(area) = self.rest.as_ref().filter(|area| area.bounds == bounds) {
             area.clone()
         } else {
@@ -426,8 +428,9 @@ impl Stage {
                         let shade = crate::area::at(placed.bounds, bounds)
                             .left(placed.bounds.origin.x - bounds.origin.x + lean.x)
                             .top(placed.bounds.origin.y - bounds.origin.y + lean.y)
-                            .rounded(px(10.)).shadow_lg();
-                        lifted.push((shade,tile));
+                            .rounded(px(10.))
+                            .shadow_lg();
+                        lifted.push((shade, tile));
                         continue;
                     }
                     root = root.child(enter(
@@ -441,21 +444,26 @@ impl Stage {
                 }
             }
             root = root.children(character).child(reply);
-            for (shade,tile) in lifted {
+            for (shade, tile) in lifted {
                 root = root.child(shade).child(tile);
             }
         }
-        let mut page = div().relative().size_full().overflow_hidden().tab_group()
-            .bg(Tokens::get(cx).background).child(root);
+        let mut page = div()
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .tab_group()
+            .bg(Tokens::get(cx).background)
+            .child(root);
         if active && !self.hidden {
-            let layer = self.overlay(&area,animate,window,cx);
+            let layer = self.overlay(&area, animate, window, cx);
             if self.editor.loose {
                 // Keep even nested controls (sliders, buttons, scroll views) out of hit testing.
-                return page.child(input::listen(layer.occlude(),cx)).into_any_element();
+                return page.child(input::listen(layer.occlude(), cx)).into_any_element();
             }
             page = page.child(layer);
         }
-        input::listen(page,cx).into_any_element()
+        input::listen(page, cx).into_any_element()
     }
 }
 

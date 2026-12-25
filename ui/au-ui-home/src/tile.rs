@@ -158,7 +158,9 @@ impl TileBody {
         if resizing {
             self.mount_size();
         }
-        if redraw { cx.notify(); }
+        if redraw {
+            cx.notify();
+        }
     }
 
     fn accept(&mut self, frame: Arc<WidgetFrame>) {
@@ -271,7 +273,9 @@ impl TileBody {
     }
 
     pub(crate) fn activate(&self, kind: PressKind, at: Option<Point<Pixels>>) -> bool {
-        if self.spec.editing { return false; }
+        if self.spec.editing {
+            return false;
+        }
         if matches!(kind, PressKind::Tap | PressKind::Hold)
             && let Some(node) = self.node(at, kind == PressKind::Hold)
         {

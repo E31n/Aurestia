@@ -2,7 +2,11 @@
 use au_contracts::home::{Layout, LayoutKind, Rect, TileMove};
 
 pub(super) fn canvas(kind: LayoutKind) -> (f32, f32) {
-    if kind == LayoutKind::Portrait { (90., 160.) } else { (160., 90.) }
+    if kind == LayoutKind::Portrait {
+        (90., 160.)
+    } else {
+        (160., 90.)
+    }
 }
 
 fn overlap(a: Rect, b: Rect) -> f32 {
@@ -14,22 +18,26 @@ fn overlap(a: Rect, b: Rect) -> f32 {
 /// The closest free rectangle either keeps its coordinate or touches a boundary on each axis.
 pub(super) fn nearest(kind: LayoutKind, r: Rect, occupied: &[Rect]) -> Option<Rect> {
     let (w, h) = canvas(kind);
-    let mut xs = vec![r.x, 0., w-r.w];
-    let mut ys = vec![r.y, 0., h-r.h];
+    let mut xs = vec![r.x, 0., w - r.w];
+    let mut ys = vec![r.y, 0., h - r.h];
     for b in occupied {
-        xs.extend([b.x-r.w, b.x+b.w]);
-        ys.extend([b.y-r.h, b.y+b.h]);
+        xs.extend([b.x - r.w, b.x + b.w]);
+        ys.extend([b.y - r.h, b.y + b.h]);
     }
     let mut answer = None;
     let mut best = f32::INFINITY;
     for x in xs {
-        let dx = (x-r.x).powi(2);
-        if x < 0. || x+r.w > w || dx >= best { continue; }
+        let dx = (x - r.x).powi(2);
+        if x < 0. || x + r.w > w || dx >= best {
+            continue;
+        }
         for &y in &ys {
-            let d = dx + (y-r.y).powi(2);
-            if y < 0. || y+r.h > h || d >= best { continue; }
+            let d = dx + (y - r.y).powi(2);
+            if y < 0. || y + r.h > h || d >= best {
+                continue;
+            }
             let at = Rect { x, y, ..r };
-            if !occupied.iter().any(|b| overlap(*b,at) > 0.001) {
+            if !occupied.iter().any(|b| overlap(*b, at) > 0.001) {
                 answer = Some(at);
                 best = d;
             }
@@ -42,22 +50,29 @@ pub(super) fn nearest(kind: LayoutKind, r: Rect, occupied: &[Rect]) -> Option<Re
 /// and hidden tiles never get pulled apart by a passing tile.
 pub fn make_room(layout: &Layout, kind: LayoutKind, moving: &[TileMove]) -> Vec<TileMove> {
     let visible: Vec<_> = layout.tiles.iter().filter(|t| !t.hidden).collect();
-    let mut occupied: Vec<_> = visible.iter().map(|t| {
-        moving.iter().find(|m| m.id == t.id).map_or(t.rect, |m| m.rect)
-    }).collect();
+    let mut occupied: Vec<_> = visible
+        .iter()
+        .map(|t| moving.iter().find(|m| m.id == t.id).map_or(t.rect, |m| m.rect))
+        .collect();
     let mut displaced = Vec::new();
-    for (i,t) in visible.iter().enumerate() {
-        if t.locked || moving.iter().any(|m| m.id == t.id)
-            || !moving.iter().any(|m| 3. * overlap(m.rect,t.rect) > t.rect.w*t.rect.h)
-            || visible.iter().any(|b| b.id != t.id && overlap(t.rect,b.rect)>0.)
+    for (i, t) in visible.iter().enumerate() {
+        if t.locked
+            || moving.iter().any(|m| m.id == t.id)
+            || !moving
+                .iter()
+                .any(|m| 3. * overlap(m.rect, t.rect) > t.rect.w * t.rect.h)
+            || visible.iter().any(|b| b.id != t.id && overlap(t.rect, b.rect) > 0.)
         {
             continue;
         }
         let original = occupied.remove(i);
-        let next = nearest(kind,original,&occupied).unwrap_or(original);
-        occupied.insert(i,next);
+        let next = nearest(kind, original, &occupied).unwrap_or(original);
+        occupied.insert(i, next);
         if next != original {
-            displaced.push(TileMove { id:t.id.clone(), rect:next });
+            displaced.push(TileMove {
+                id: t.id.clone(),
+                rect: next,
+            });
         }
     }
     displaced
