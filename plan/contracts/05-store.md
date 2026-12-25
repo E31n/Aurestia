@@ -155,6 +155,7 @@ pub struct Outgoing { pub version: VersionId, pub source: SourceId, pub item: St
 pub trait LikeHook: MaybeSend + MaybeSync {
     fn outgoing(&self, track: TrackId, field: StateField) -> BoxFut<'_, Result<Vec<Outgoing>, CoreError>>;      // asked before a change is saved, so change and entries are one transaction. An error stops the change
     fn scanned(&self, source: SourceId, items: Vec<String>, began_at: UnixMs) -> BoxFut<'_, Result<bool, CoreError>>;     // after every finished scan, before its cursor is saved. false: do not save it
+    fn change<'a>(&'a self, save: BoxFut<'a, Result<(), CoreError>>) -> BoxFut<'a, Result<(), CoreError>> { save }      // runs a change of the user: no scan compares meanwhile, then the servers hear of it
 }
 pub trait Readings: MaybeSend + MaybeSync { fn for_search(&self, text: &str) -> String; }              // 夜に駆ける → yoru ni kakeru
 ```

@@ -2,6 +2,7 @@
 
 mod bookmarks;
 mod likes;
+pub mod mixes;
 mod plays;
 mod stats;
 

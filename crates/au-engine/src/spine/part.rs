@@ -39,6 +39,7 @@ named! {
         Scrobble "scrobble",
         Lyrics "lyrics",
         Theme "theme",
+        Covers "covers",
         Sound "sound",
         Session "session",
         Sources "sources",

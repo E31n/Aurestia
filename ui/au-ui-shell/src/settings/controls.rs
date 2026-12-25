@@ -64,6 +64,7 @@ impl KeyControl {
                 | SettingKey::DownloadsMetered
                 | SettingKey::LibraryAnalysis
                 | SettingKey::LyricsOnline
+                | SettingKey::CoversOnline
                 | SettingKey::LyricsTranslateAlways
                 | SettingKey::ScrobbleListenbrainz
                 | SettingKey::ScrobbleLastfm

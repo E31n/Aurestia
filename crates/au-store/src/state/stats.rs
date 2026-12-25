@@ -289,7 +289,7 @@ fn yyyymmdd(days: i64) -> i32 {
     year * 10_000 + month * 100 + day
 }
 
-fn civil_from_days(days: i64) -> (i32, i32, i32) {
+pub(super) fn civil_from_days(days: i64) -> (i32, i32, i32) {
     let z = days + 719_468;
     let era = (if z >= 0 { z } else { z - 146_096 }) / 146_097;
     let doe = z - era * 146_097;

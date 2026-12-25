@@ -18,7 +18,7 @@ use super::limits::HostLimiter;
 use super::redirect::{self, MAX_REDIRECTS, is_redirect};
 use super::stream::{BodyStream, Transport, TransportRequest};
 use super::types::{Body, Headers, Method, Request, Response};
-use super::url::{host_key, invalid_input, redact_url, validate_headers, validate_url};
+use super::url::{diagnostic_url, host_key, invalid_input, validate_headers, validate_url};
 
 /// Configuration of the shared client. `NetConfig::default()` uses the real network.
 #[derive(Clone, Default)]
@@ -147,10 +147,13 @@ impl Net {
                     ErrorCode::PermissionDenied,
                     "offline only: this service may not use the network",
                 );
-                tracing::warn!(url = %redact_url(&url), code = ?error.code, "request refused");
+                tracing::warn!(url = %diagnostic_url(&url, &service), code = ?error.code, "request refused");
                 return Err(error);
             }
             validate_url(&url)?;
+            if matches!(service, Service::Art) && (!url.username().is_empty() || url.password().is_some()) {
+                return Err(invalid_input("an art address may not carry credentials"));
+            }
             validate_headers(&headers)?;
             if public_only {
                 // Only a literal address, also after every redirect. A name is resolved and checked right before the
@@ -160,7 +163,7 @@ impl Net {
             let host = host_key(&url).ok_or_else(|| invalid_input("the address has no host"))?;
             tracing::debug!(
                 method = method.as_str(),
-                url = %redact_url(&url),
+                url = %diagnostic_url(&url, &service),
                 service = ?service,
                 "request started"
             );
@@ -185,7 +188,7 @@ impl Net {
                         };
                         tracing::debug!(
                             method = method.as_str(),
-                            url = %redact_url(&url),
+                            url = %diagnostic_url(&url, &service),
                             status,
                             "response received"
                         );
@@ -200,7 +203,7 @@ impl Net {
                             let delay = retry_delay_ms(u32::from(attempts), failure.retry_after_ms);
                             tracing::debug!(
                                 method = method.as_str(),
-                                url = %redact_url(&url),
+                                url = %diagnostic_url(&url, &service),
                                 delay_ms = delay,
                                 "retrying request"
                             );
@@ -210,7 +213,7 @@ impl Net {
                         }
                         tracing::warn!(
                             method = method.as_str(),
-                            url = %redact_url(&url),
+                            url = %diagnostic_url(&url, &service),
                             code = ?failure.error.code,
                             "request failed"
                         );
@@ -220,13 +223,13 @@ impl Net {
             };
             if redirects >= MAX_REDIRECTS {
                 let error = redirect::too_many();
-                tracing::warn!(url = %redact_url(&url), code = ?error.code, "too many redirects");
+                tracing::warn!(url = %diagnostic_url(&url, &service), code = ?error.code, "too many redirects");
                 return Err(error);
             }
             let Some(location) = location else {
                 let error = redirect::missing_location();
                 tracing::warn!(
-                    url = %redact_url(&url),
+                    url = %diagnostic_url(&url, &service),
                     code = ?error.code,
                     "redirect without a location"
                 );
@@ -235,6 +238,11 @@ impl Net {
             let next = redirect::follow(&url, status, &location, method, &service)?;
             if next.strip_sensitive {
                 redirect::strip_sensitive(&mut headers);
+                if matches!(service, Service::Art) {
+                    // The account name is only for the origin the user chose.
+                    headers.insert("user-agent", concat!("Aurestia/", env!("CARGO_PKG_VERSION")));
+                    headers.remove("if-none-match");
+                }
             }
             if next.drop_body {
                 body = Body::empty();
@@ -306,7 +314,7 @@ impl Net {
                 let sleep = self.rt.sleep_ms(u64::from(ms));
                 match select(Box::pin(work), sleep).await {
                     Either::Left((result, _)) => result,
-                    Either::Right(_) => Err(AttemptFailure::timeout(hop.url, ms)),
+                    Either::Right(_) => Err(AttemptFailure::timeout(hop.url, hop.service, ms)),
                 }
             }
         }
@@ -352,11 +360,14 @@ struct AttemptFailure {
 }
 
 impl AttemptFailure {
-    fn timeout(url: &Url, timeout_ms: u32) -> Self {
+    fn timeout(url: &Url, service: &Service, timeout_ms: u32) -> Self {
         Self {
             error: CoreError::new(
                 ErrorCode::Timeout,
-                format!("request timed out after {timeout_ms} ms for {}", redact_url(url)),
+                format!(
+                    "request timed out after {timeout_ms} ms for {}",
+                    diagnostic_url(url, service)
+                ),
             ),
             retryable: true,
             retry_after_ms: None,
