@@ -1,17 +1,16 @@
-//! The lyrics, queue and visualiser areas: pages that are put into a layout when somebody offers one for their route.
+//! The lyrics and queue side panel views, opened lazily from the Registry.
 
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::{Registry, UiCx};
 use gpui_kit::{AnyView, App, Context, Window};
 
 use super::NowPlaying;
-use super::layout::Layout;
+use super::layout::Panel;
 
 #[derive(Default)]
 pub(super) struct Slots {
     lyrics: Slot,
     queue: Slot,
-    stage: Slot,
 }
 
 #[derive(Default)]
@@ -21,25 +20,24 @@ struct Slot {
 }
 
 impl Slots {
-    fn for_kind(&mut self, kind: RouteKind) -> &mut Slot {
-        match kind {
-            RouteKind::Queue => &mut self.queue,
-            RouteKind::Visualizer => &mut self.stage,
-            _ => &mut self.lyrics,
+    fn for_panel(&mut self, panel: Panel) -> Option<&mut Slot> {
+        match panel {
+            Panel::Lyrics => Some(&mut self.lyrics),
+            Panel::Queue => Some(&mut self.queue),
+            Panel::None => None,
         }
     }
 }
 
 impl NowPlaying {
-    /// The view of the layout's slot, made once, if somebody offers one for its route.
-    pub(super) fn slot(&mut self, layout: Layout, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyView> {
-        let kind = match layout {
-            Layout::Lyrics => RouteKind::Lyrics,
-            Layout::Queue => RouteKind::Queue,
-            Layout::Stage => RouteKind::Visualizer,
-            _ => return None,
+    /// The view of the open side panel, created once if registered for its route.
+    pub(super) fn slot(&mut self, panel: Panel, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyView> {
+        let kind = match panel {
+            Panel::Lyrics => RouteKind::Lyrics,
+            Panel::Queue => RouteKind::Queue,
+            Panel::None => return None,
         };
-        let slot = self.slots.for_kind(kind);
+        let slot = self.slots.for_panel(panel)?;
         if !slot.looked {
             slot.looked = true;
             slot.view = open(kind, &self.ui, window, cx);

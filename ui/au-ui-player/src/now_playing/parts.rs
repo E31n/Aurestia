@@ -1,52 +1,103 @@
-//! The pieces of the Now Playing page: title, artist links, seek bar, transport, stats and the layout bar.
+//! The calm pieces of the Now Playing page: title, artist, seek bar, five transport buttons and footer utilities.
 
 use std::time::Duration;
 
-use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent};
+use au_contracts::engine::{
+    Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent, QueueIntent, RepeatMode, ShuffleMode,
+};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{
-    ButtonVariants, DropdownMenu, Sizable, button, icon_button, icon_toggle, menu_item, segmented, slider,
+    ButtonVariants, DropdownMenu, Sizable, button, icon_button, icon_toggle, menu_item, slider,
 };
 use au_ui_kit::{IconName, t};
-use gpui_kit::component::Size;
+use gpui_kit::component::{Icon, Size};
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, App, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, Styled as _, TestSupportExt as _, Window, div, px, relative, text,
+    Animation, AnimationExt as _, AnyElement, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Styled as _, TestSupportExt as _, div, px, relative, text,
 };
 
-use super::layout::{Hidden, Layout};
+use super::customise;
+use super::layout::{Hidden, Panel};
 use super::metrics::marquee_ease;
 use super::page::Page;
 use super::{format_time, tabular};
 
 impl Page {
-    pub(super) fn meta(&self, centered: bool) -> Option<AnyElement> {
+    pub(super) fn header_row(&self) -> Option<AnyElement> {
         let title = self.shows(Hidden::Title);
         let artist = self.shows(Hidden::Artist);
-        if !title && !artist {
-            return None;
+        let loading = matches!(self.slice.status, PlayStatus::Loading | PlayStatus::Buffering);
+        let quality = self.shows_quality();
+
+        let like_engine = self.ui.engine.clone();
+        let like = div().id("now-playing-like-slot").flex_shrink_0().child(
+            icon_toggle(
+                "now-playing-like",
+                IconName::Heart,
+                t!("now_playing.like"),
+                self.track.state.liked,
+            )
+            .with_size(px(38.0))
+            .icon_size(px(20.0))
+            .on_click(move |_, _, _| {
+                let change = {
+                    let slice = like_engine.slices().playback.borrow();
+                    slice.track.as_ref().map(|track| (track.id, !track.state.liked))
+                };
+                if let Some((id, on)) = change {
+                    like_engine.dispatch(Intent::Library(LibraryIntent::SetLiked {
+                        what: PlayTarget::Tracks(vec![id]),
+                        on,
+                    }));
+                }
+            }),
+        );
+
+        if !title && !artist && !loading && !quality {
+            return Some(
+                div()
+                    .w_full()
+                    .flex()
+                    .justify_end()
+                    .child(like)
+                    .into_any_element(),
+            );
         }
+
         let mut meta = div()
-            .w_full()
-            .max_w(px(self.column_width()))
+            .flex_1()
+            .min_w_0()
             .flex()
             .flex_col()
-            .gap(px(8.0));
-        meta = if centered {
-            meta.items_center()
-        } else {
-            meta.items_start()
-        };
+            .items_start()
+            .gap(px(4.0));
         if title {
-            meta = meta.child(self.title(centered));
+            meta = meta.child(self.title());
         }
         if artist {
-            meta = meta.child(self.artists(centered));
+            meta = meta.child(self.artists());
         }
-        Some(meta.into_any_element())
+        if quality {
+            meta = meta.child(self.quality_line());
+        }
+        if loading {
+            meta = meta.child(self.loading_line());
+        }
+
+        Some(
+            div()
+                .w_full()
+                .flex()
+                .items_start()
+                .justify_between()
+                .gap(px(16.0))
+                .child(meta)
+                .child(like)
+                .into_any_element(),
+        )
     }
 
-    pub(super) fn title(&self, centered: bool) -> AnyElement {
+    pub(super) fn title(&self) -> AnyElement {
         let size = self.title_size;
         let available = self.title_available;
         let text: SharedString = self.track.title.clone().into();
@@ -55,25 +106,17 @@ impl Page {
             .id("now-playing-title")
             .test_support()
             .w_full()
-            .max_w(px(available))
+            .min_w_0()
             .flex_shrink_0()
             .opacity(self.alpha)
             .text_size(px(size))
-            .font_weight(FontWeight::SEMIBOLD)
-            .line_height(relative(1.2));
-        if !overflows {
-            let mut line = div().w_full().child(text!(text));
-            if centered {
-                line = line.text_center();
-            }
-            return base.child(line).into_any_element();
-        }
-        if self.reduce_motion || !self.animating {
-            let mut line = div().w_full().truncate().child(text!(text));
-            if centered {
-                line = line.text_center();
-            }
-            return base.child(line).into_any_element();
+            .font_weight(FontWeight::BOLD)
+            .line_height(relative(1.12))
+            .text_color(self.tokens.ink);
+        if !overflows || self.reduce_motion || !self.animating {
+            return base
+                .child(div().w_full().min_w_0().truncate().child(text!(text)))
+                .into_any_element();
         }
         let overflow = (f32::from(self.title_width) - available).max(1.0);
         let moving = div().relative().whitespace_nowrap().child(text!(text)).with_animation(
@@ -94,25 +137,20 @@ impl Page {
         .into_any_element()
     }
 
-    pub(super) fn artists(&self, centered: bool) -> AnyElement {
+    pub(super) fn artists(&self) -> AnyElement {
         let mut row = div()
             .w_full()
-            .max_w(px(self.column_width()))
+            .min_w_0()
             .opacity(self.alpha)
             .flex()
             .flex_wrap()
             .items_center();
-        row = if centered {
-            row.justify_center()
-        } else {
-            row.justify_start()
-        };
         for (index, artist) in self.track.artists.iter().enumerate() {
             if index > 0 {
                 row = row.child(
                     div()
                         .id(("now-playing-artist-separator", index))
-                        .text_size(px(16.0))
+                        .text_size(px(15.0))
                         .text_color(self.tokens.ink_muted)
                         .child(text!(t!("now_playing.artist-separator"))),
                 );
@@ -125,8 +163,8 @@ impl Page {
             };
             let link = button(("now-playing-artist", index), artist.name.clone())
                 .link()
-                .with_size(Size::Large)
-                .text_color(self.tokens.accent)
+                .with_size(Size::Medium)
+                .text_color(self.tokens.ink_muted)
                 .on_click(move |_, _, cx| {
                     nav.go(target.clone(), cx);
                 });
@@ -135,8 +173,44 @@ impl Page {
         row.into_any_element()
     }
 
-    pub(super) fn seek_row(&self) -> AnyElement {
-        let width = self.seek_width();
+    fn quality_line(&self) -> AnyElement {
+        div()
+            .id("now-playing-nerds")
+            .test_support()
+            .w_full()
+            .min_w_0()
+            .truncate()
+            .pt(px(4.0))
+            .text_size(px(12.0))
+            .text_color(self.tokens.ink_muted)
+            .font_features(tabular())
+            .child(text!(self.line.clone()))
+            .into_any_element()
+    }
+
+    fn loading_line(&self) -> AnyElement {
+        div()
+            .id("now-playing-loading")
+            .test_support()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .pt(px(4.0))
+            .text_size(px(12.5))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(self.tokens.ink_muted)
+            .child(
+                div()
+                    .size(px(8.0))
+                    .rounded(px(4.0))
+                    .bg(self.tokens.accent)
+                    .flex_shrink_0(),
+            )
+            .child(text!(t!("now_playing.loading")))
+            .into_any_element()
+    }
+
+    pub(super) fn seek_block(&self) -> AnyElement {
         let duration = self.slice.duration_ms;
         let buffered: Vec<(f32, f32)> = if duration == 0 {
             Vec::new()
@@ -177,39 +251,31 @@ impl Page {
         }
         div()
             .w_full()
-            .max_w(px(width))
             .flex_shrink_0()
             .flex()
-            .items_center()
-            .gap(px(10.0))
-            .child(
-                div()
-                    .flex_shrink_0()
-                    .w(px(48.0))
-                    .flex()
-                    .justify_end()
-                    .font_features(tabular())
-                    .text_size(px(12.0))
-                    .text_color(self.tokens.ink_muted)
-                    .child(text!(format_time(self.position))),
-            )
+            .flex_col()
+            .gap(px(6.0))
             .child(
                 div()
                     .id("now-playing-track")
                     .test_support()
                     .relative()
-                    .flex_1()
+                    .w_full()
                     .min_w_0()
                     .child(slider(&self.seek, t!("now_playing.seek")).buffered(buffered))
                     .child(marks),
             )
             .child(
                 div()
-                    .flex_shrink_0()
-                    .w(px(48.0))
+                    .w_full()
+                    .flex()
+                    .items_center()
+                    .justify_between()
                     .font_features(tabular())
-                    .text_size(px(12.0))
+                    .text_size(px(12.5))
+                    .font_weight(FontWeight::MEDIUM)
                     .text_color(self.tokens.ink_muted)
+                    .child(text!(format_time(self.position)))
                     .child(text!(format_time(duration))),
             )
             .into_any_element()
@@ -222,25 +288,25 @@ impl Page {
         } else {
             (IconName::Play, t!("now_playing.play"))
         };
+        let play_size = if self.phone || self.split { 64.0 } else { 68.0 };
 
-        let like_engine = self.ui.engine.clone();
-        let like = icon_toggle(
-            "now-playing-like",
-            IconName::Heart,
-            t!("now_playing.like"),
-            self.track.state.liked,
+        let shuffle_on = self.shuffle != ShuffleMode::Off;
+        let shuffle_engine = self.ui.engine.clone();
+        let shuffle_next = if shuffle_on {
+            ShuffleMode::Off
+        } else {
+            ShuffleMode::Tracks
+        };
+        let shuffle = icon_toggle(
+            "now-playing-shuffle",
+            IconName::Shuffle,
+            t!("now_playing.shuffle"),
+            shuffle_on,
         )
+        .with_size(px(44.0))
+        .icon_size(px(22.0))
         .on_click(move |_, _, _| {
-            let change = {
-                let slice = like_engine.slices().playback.borrow();
-                slice.track.as_ref().map(|track| (track.id, !track.state.liked))
-            };
-            if let Some((id, on)) = change {
-                like_engine.dispatch(Intent::Library(LibraryIntent::SetLiked {
-                    what: PlayTarget::Tracks(vec![id]),
-                    on,
-                }));
-            }
+            shuffle_engine.dispatch(Intent::Queue(QueueIntent::SetShuffle { mode: shuffle_next }));
         });
 
         let previous_engine = self.ui.engine.clone();
@@ -250,110 +316,267 @@ impl Page {
             t!("now_playing.previous"),
         )
         .with_size(px(44.0))
+        .icon(Icon::new(IconName::SkipPrevious).with_size(Size::Size(px(24.0))))
+        .text_color(self.tokens.ink)
         .on_click(move |_, _, _| previous_engine.dispatch(Intent::Playback(PlaybackIntent::Previous)));
 
         let play_engine = self.ui.engine.clone();
         let play = icon_button("now-playing-play", play_icon, play_label)
             .primary()
-            .with_size(px(56.0))
-            .rounded(px(28.0))
+            .with_size(px(play_size))
+            .icon(Icon::new(play_icon).with_size(Size::Size(px(28.0))))
+            .rounded(px(self.play_radius))
+            .text_color(self.tokens.accent_ink)
             .on_click(move |_, _, _| play_engine.dispatch(Intent::Playback(PlaybackIntent::Toggle)));
 
         let next_engine = self.ui.engine.clone();
         let next = icon_button("now-playing-next", IconName::SkipNext, t!("now_playing.next"))
             .with_size(px(44.0))
+            .icon(Icon::new(IconName::SkipNext).with_size(Size::Size(px(24.0))))
+            .text_color(self.tokens.ink)
             .on_click(move |_, _, _| next_engine.dispatch(Intent::Playback(PlaybackIntent::Next)));
 
-        let weak = self.weak.clone();
-        let bookmark = icon_button("now-playing-bookmark", IconName::Bookmark, t!("now_playing.bookmark")).on_click(
-            move |_, _, cx| {
-                let _ = weak.update(cx, |view, cx| {
-                    view.add_bookmark(cx);
-                });
-            },
-        );
+        let repeat_on = self.repeat != RepeatMode::Off;
+        let repeat_icon = if self.repeat == RepeatMode::One {
+            IconName::RepeatOne
+        } else {
+            IconName::Repeat
+        };
+        let repeat_next = match self.repeat {
+            RepeatMode::Off => RepeatMode::All,
+            RepeatMode::All => RepeatMode::One,
+            _ => RepeatMode::Off,
+        };
+        let repeat_engine = self.ui.engine.clone();
+        let repeat = icon_toggle(
+            "now-playing-repeat",
+            repeat_icon,
+            t!("now_playing.repeat"),
+            repeat_on,
+        )
+        .with_size(px(44.0))
+        .icon_size(px(22.0))
+        .on_click(move |_, _, _| {
+            repeat_engine.dispatch(Intent::Queue(QueueIntent::SetRepeat { mode: repeat_next }));
+        });
 
         div()
             .w_full()
-            .max_w(px(self.seek_width()))
             .flex_shrink_0()
             .flex()
             .items_center()
-            .justify_center()
-            .gap(px(if self.phone { 12.0 } else { 16.0 }))
-            .child(like)
-            .child(previous)
-            .child(play)
-            .child(next)
-            .child(bookmark)
+            .justify_between()
+            .gap(px(8.0))
+            .child(div().id("now-playing-shuffle-slot").test_support().child(shuffle))
+            .child(div().id("now-playing-previous-slot").test_support().child(previous))
+            .child(div().id("now-playing-play-slot").test_support().child(play))
+            .child(div().id("now-playing-next-slot").test_support().child(next))
+            .child(div().id("now-playing-repeat-slot").test_support().child(repeat))
             .into_any_element()
     }
 
-    pub(super) fn nerd_line(&self, centered: bool) -> AnyElement {
-        let mut line = div()
-            .id("now-playing-nerds")
-            .test_support()
-            .w_full()
-            .max_w(px(self.column_width()))
-            .flex_shrink_0()
-            .opacity(self.alpha)
-            .text_size(px(if self.phone { 11.0 } else { 12.0 }))
-            .text_color(self.tokens.ink_muted)
-            .child(text!(self.line.clone()));
-        if centered {
-            line = line.text_center();
-        }
-        line.into_any_element()
-    }
-
-    pub(super) fn top_bar(&self) -> AnyElement {
-        let choices: Vec<SharedString> = Layout::ALL.iter().map(|layout| t!(layout.label())).collect();
-        let weak = self.weak.clone();
-        let choose = move |index: usize, _: &mut Window, cx: &mut App| {
-            if let Some(layout) = Layout::ALL.get(index) {
-                let _ = weak.update(cx, |view, cx| view.set_layout(*layout, cx));
-            }
+    pub(super) fn footer_row(&self) -> AnyElement {
+        let muted = self.slice.dsp.muted || self.slice.dsp.volume <= 0.0;
+        let volume_icon = if muted {
+            IconName::VolumeCross
+        } else if self.slice.dsp.volume < 0.45 {
+            IconName::VolumeSmall
+        } else {
+            IconName::VolumeLoud
         };
-        let layout = segmented(
-            "now-playing-layout",
-            t!("now_playing.layout"),
-            choices,
-            self.config.layout.index(),
+        let mute_engine = self.ui.engine.clone();
+        let next_muted = !self.slice.dsp.muted;
+        let mute = icon_button("now-playing-mute", volume_icon, t!("now_playing.mute"))
+            .with_size(px(36.0))
+            .text_color(if muted {
+                self.tokens.accent
+            } else {
+                self.tokens.ink_muted
+            })
+            .on_click(move |_, _, _| {
+                mute_engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on: next_muted }));
+            });
+
+        let volume_group = div()
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .max_w(px(if self.phone { 140.0 } else { 170.0 }))
+            .items_center()
+            .gap(px(6.0))
+            .child(mute)
+            .child(
+                div()
+                    .id("now-playing-volume")
+                    .test_support()
+                    .flex_1()
+                    .min_w(px(64.0))
+                    .child(slider(&self.volume, t!("now_playing.volume"))),
+            );
+
+        let lyrics_active = self.config.panel == Panel::Lyrics;
+        let weak_lyrics = self.weak.clone();
+        let mut lyrics_btn = icon_button(
+            "now-playing-lyrics-toggle",
+            IconName::ChatSquareQuote,
+            t!("now_playing.lyrics"),
         )
-        .on_choose(choose);
+        .with_size(px(38.0))
+        .rounded(px(999.0))
+        .text_color(if lyrics_active {
+            self.tokens.accent_soft_ink
+        } else {
+            self.tokens.ink_muted
+        })
+        .on_click(move |_, _, cx| {
+            let _ = weak_lyrics.update(cx, |view, cx| view.toggle_panel(Panel::Lyrics, cx));
+        });
+        if lyrics_active {
+            lyrics_btn = lyrics_btn.bg(self.tokens.accent_soft);
+        }
+
+        let queue_active = self.config.panel == Panel::Queue;
+        let weak_queue = self.weak.clone();
+        let mut queue_btn = icon_button(
+            "now-playing-queue-toggle",
+            IconName::Playlist,
+            t!("now_playing.queue"),
+        )
+        .with_size(px(38.0))
+        .rounded(px(999.0))
+        .text_color(if queue_active {
+            self.tokens.accent_soft_ink
+        } else {
+            self.tokens.ink_muted
+        })
+        .on_click(move |_, _, cx| {
+            let _ = weak_queue.update(cx, |view, cx| view.toggle_panel(Panel::Queue, cx));
+        });
+        if queue_active {
+            queue_btn = queue_btn.bg(self.tokens.accent_soft);
+        }
+
+        let mut actions = div().flex().items_center().gap(px(4.0)).flex_shrink_0();
+        if self.config.show_visualiser {
+            let viz_nav = self.ui.nav.clone();
+            actions = actions.child(
+                icon_button(
+                    "now-playing-visualiser",
+                    IconName::Soundwave,
+                    t!("now_playing.open-visualiser"),
+                )
+                .with_size(px(38.0))
+                .rounded(px(999.0))
+                .text_color(self.tokens.ink_muted)
+                .on_click(move |_, _, cx| {
+                    viz_nav.go(
+                        Route {
+                            kind: RouteKind::Visualizer,
+                            id: None,
+                            text: None,
+                        },
+                        cx,
+                    );
+                }),
+            );
+        }
+        actions = actions
+            .child(
+                div()
+                    .id("now-playing-lyrics-slot")
+                    .test_support()
+                    .child(lyrics_btn),
+            )
+            .child(
+                div()
+                    .id("now-playing-queue-slot")
+                    .test_support()
+                    .child(queue_btn),
+            )
+            .child(self.more_button());
+
         div()
             .w_full()
             .flex_shrink_0()
             .flex()
             .items_center()
-            .justify_end()
-            .gap(px(8.0))
-            .child(layout)
-            .child(self.more_button())
+            .justify_between()
+            .gap(px(12.0))
+            .pt(px(4.0))
+            .child(volume_group)
+            .child(actions)
             .into_any_element()
     }
 
     fn more_button(&self) -> AnyElement {
-        let weak = self.weak.clone();
-        let hidden = self.config.hidden.clone();
-        icon_button("now-playing-more", IconName::MenuDots, t!("now_playing.more"))
-            .dropdown_menu(move |mut menu, _window, _cx| {
-                for element in Hidden::ALL {
-                    let showing = !hidden.contains(&element);
-                    let label = if showing {
-                        t!(element.hide_key())
-                    } else {
-                        t!(element.show_key())
-                    };
-                    let icon = if showing { IconName::Close } else { IconName::Check };
-                    let weak = weak.clone();
-                    let item = menu_item(label, icon, move |_, cx| {
-                        let _ = weak.update(cx, |view, cx| view.toggle_hidden(element, cx));
-                    });
-                    menu = menu.item(item);
-                }
-                menu
-            })
+        let weak_bookmark = self.weak.clone();
+        let weak_customise = self.weak.clone();
+        let album_id = self.track.album.as_ref().map(|album| album.id.0);
+        let nav_album = self.ui.nav.clone();
+        let nav_viz = self.ui.nav.clone();
+        div()
+            .id("now-playing-more-slot")
+            .test_support()
+            .child(
+                icon_button("now-playing-more", IconName::MenuDots, t!("now_playing.more"))
+                    .with_size(px(38.0))
+                    .rounded(px(999.0))
+                    .text_color(self.tokens.ink_muted)
+                    .dropdown_menu(move |mut menu, _window, _cx| {
+                        let weak_bookmark = weak_bookmark.clone();
+                        menu = menu.item(menu_item(
+                            t!("now_playing.bookmark"),
+                            IconName::Bookmark,
+                            move |_, cx| {
+                                let _ = weak_bookmark.update(cx, |view, cx| {
+                                    view.add_bookmark(cx);
+                                });
+                            },
+                        ));
+                        if let Some(id) = album_id {
+                            let nav = nav_album.clone();
+                            menu = menu.item(menu_item(
+                                t!("now_playing.go-to-album"),
+                                IconName::Vinyl,
+                                move |_, cx| {
+                                    nav.go(
+                                        Route {
+                                            kind: RouteKind::Album,
+                                            id: Some(id),
+                                            text: None,
+                                        },
+                                        cx,
+                                    );
+                                },
+                            ));
+                        }
+                        let nav_viz = nav_viz.clone();
+                        menu = menu
+                            .item(menu_item(
+                                t!("now_playing.open-visualiser"),
+                                IconName::Soundwave,
+                                move |_, cx| {
+                                    nav_viz.go(
+                                        Route {
+                                            kind: RouteKind::Visualizer,
+                                            id: None,
+                                            text: None,
+                                        },
+                                        cx,
+                                    );
+                                },
+                            ))
+                            .separator();
+                        let weak_customise = weak_customise.clone();
+                        menu.item(menu_item(
+                            t!("now_playing.customise"),
+                            IconName::Tuning3,
+                            move |window, cx| {
+                                customise::open(weak_customise.clone(), window, cx);
+                            },
+                        ))
+                    }),
+            )
             .into_any_element()
     }
 }
