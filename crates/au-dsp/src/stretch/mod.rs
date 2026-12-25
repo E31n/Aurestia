@@ -37,7 +37,9 @@ impl Stretcher {
     }
 
     fn drain(&mut self, output: &mut [f32]) -> usize {
-        if self.draining && let Some(tail) = &mut self.tail {
+        if self.draining
+            && let Some(tail) = &mut self.tail
+        {
             let made = tail.finish(output);
             self.draining = made != 0;
             return made;
@@ -85,7 +87,11 @@ impl LengthNode for Stretcher {
             self.reset();
         } else if self.draining {
             // A second change while draining only replaces the still-unstarted successor.
-            self.stream = if self.bypass() { None } else { Stream::new(self.rate, channels, target, true) };
+            self.stream = if self.bypass() {
+                None
+            } else {
+                Stream::new(self.rate, channels, target, true)
+            };
         } else if self.bypass() {
             self.tail = self.stream.take();
             if let Some(tail) = &mut self.tail {
@@ -116,7 +122,10 @@ impl LengthNode for Stretcher {
         let frames = (input.len() / self.channels).min(output.len() / self.channels);
         let samples = frames * self.channels;
         output[..samples].copy_from_slice(&input[..samples]);
-        Moved { used: frames, made: frames }
+        Moved {
+            used: frames,
+            made: frames,
+        }
     }
 
     fn finish(&mut self, output: &mut [f32]) -> usize {

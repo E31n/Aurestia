@@ -50,7 +50,11 @@ impl Stream {
             anchor: 0.0,
             applied,
             dry: vec![0.0; (rate as usize).div_ceil(50) * channels],
-            intro: if fade_in { vec![0.0; (rate as usize).div_ceil(50) * channels] } else { Vec::new() },
+            intro: if fade_in {
+                vec![0.0; (rate as usize).div_ceil(50) * channels]
+            } else {
+                Vec::new()
+            },
             retiring: false,
         };
         stream.correct_pitch();
@@ -122,14 +126,18 @@ impl Stream {
         while moved.made < capacity {
             if self.session.output_ready() != 0 {
                 let samples = &mut output[moved.made * channels..capacity * channels];
-                let Ok(stamp) = self.session.read_output(samples) else { break };
+                let Ok(stamp) = self.session.read_output(samples) else {
+                    break;
+                };
                 if stamp.frames == 0 {
                     break;
                 }
                 self.blend(stamp.start_frame, &mut samples[..stamp.frames * channels]);
                 // The next stage takes ownership of these frames and their song-time span now.
                 // Only au-audio's Clock advances the listener, after the device queue drains.
-                let Ok(receipt) = stamp.consumed(stamp.frames) else { break };
+                let Ok(receipt) = stamp.consumed(stamp.frames) else {
+                    break;
+                };
                 if self.session.acknowledge(receipt).is_err() {
                     break;
                 }
@@ -152,7 +160,9 @@ impl Stream {
             }
             match report.status {
                 ProcessStatus::NeedSource => {
-                    let Some(request) = self.session.source_request() else { break };
+                    let Some(request) = self.session.source_request() else {
+                        break;
+                    };
                     let n = request.frames.min(2048).min(input.len() / channels - moved.used);
                     if n == 0 {
                         break;

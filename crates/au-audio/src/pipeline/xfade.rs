@@ -27,7 +27,11 @@ impl Join {
         let total = self.end - self.first;
         let expected = (elapsed as f64 * self.envelope_len as f64 / total as f64).round() as usize;
         let remaining = self.envelope_len.saturating_sub(self.envelope_at);
-        let aligned = if left <= run.frames { remaining == run.len } else { remaining > run.len };
+        let aligned = if left <= run.frames {
+            remaining == run.len
+        } else {
+            remaining > run.len
+        };
         if self.envelope_len != 0 && expected.abs_diff(self.envelope_at) <= 1 && aligned {
             return None;
         }
@@ -102,8 +106,12 @@ impl Crossfade {
         let Some(join) = self.active.as_mut().filter(|join| join.from == run.track.token) else {
             return (run, 0, &mut []);
         };
-        let Some(head) = &mut self.head else { return (run, 0, &mut []) };
-        let Some((pcm, mut next)) = head.front() else { return (run, 0, &mut []) };
+        let Some(head) = &mut self.head else {
+            return (run, 0, &mut []);
+        };
+        let Some((pcm, mut next)) = head.front() else {
+            return (run, 0, &mut []);
+        };
         let input = &mut self.incoming[..run.len * 2];
         input.copy_from_slice(&pcm[..run.len * 2]);
         head.consume(run.len);
@@ -168,10 +176,14 @@ impl Pipeline {
         if end.saturating_sub(run.first) < 2 {
             return limit;
         }
-        let Some(packet) = next.data.packets.front() else { return limit };
-        let resume = self.crossfade.resume.take().filter(|join| {
-            join.to == next.track.token && join.first >= first && join.end == end
-        });
+        let Some(packet) = next.data.packets.front() else {
+            return limit;
+        };
+        let resume = self
+            .crossfade
+            .resume
+            .take()
+            .filter(|join| join.to == next.track.token && join.first >= first && join.end == end);
         let first = resume.map_or(run.first, |join| join.first);
         let position = run.first.saturating_sub(first);
         let join = Join {
@@ -194,15 +206,26 @@ impl Pipeline {
         if self.crossfade.active.is_none_or(|join| join.from != run.track.token) {
             n = self.start_mix(run, limit);
         }
-        let Some(join) = self.crossfade.active.as_mut().filter(|join| join.from == run.track.token) else {
+        let Some(join) = self
+            .crossfade
+            .active
+            .as_mut()
+            .filter(|join| join.from == run.track.token)
+        else {
             return n;
         };
         if run.first < join.middle() {
             n = n.min(run.until(join.middle()));
         }
         // Promotion moves the incoming queue from next to current while the producer is still mixing.
-        let input = self.current.iter_mut().chain(&mut self.next).find(|i| i.track.token == join.to);
-        let (Some(input), Some(head)) = (input, &mut self.crossfade.head) else { return 0 };
+        let input = self
+            .current
+            .iter_mut()
+            .chain(&mut self.next)
+            .find(|i| i.track.token == join.to);
+        let (Some(input), Some(head)) = (input, &mut self.crossfade.head) else {
+            return 0;
+        };
         loop {
             if let Some((_, next)) = head.front() {
                 if let Some((length, position)) = join.envelope(run) {
@@ -223,8 +246,9 @@ impl Pipeline {
     /// Never feed the head through the outgoing delay line as well. This also covers an
     /// overlap shorter than the stretch lookahead, before its first sample has emerged.
     pub(super) fn separate_streams(&self, token: PlayToken) -> bool {
-        !self.crossfade.swapped && (self.crossfade.active.is_some_and(|join| join.from == token)
-            || (!self.joined && self.overlap_frames() > 0 && self.next.as_ref().is_some_and(|i| i.data.frames > 0)))
+        !self.crossfade.swapped
+            && (self.crossfade.active.is_some_and(|join| join.from == token)
+                || (!self.joined && self.overlap_frames() > 0 && self.next.as_ref().is_some_and(|i| i.data.frames > 0)))
     }
 
     pub(super) fn hand_over(&mut self, token: PlayToken) {

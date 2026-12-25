@@ -56,14 +56,19 @@ fn check_pitch(speed: f32, semitones: f32) {
     // PreservePitch can quantise the duration when the native hops cannot meet both targets.
     assert!(output.len().abs_diff(duration) < duration / 100);
     let steady = &output[RATE / 4..output.len() - RATE / 4];
-    let mut crossings = steady.windows(2).enumerate()
+    let mut crossings = steady
+        .windows(2)
+        .enumerate()
         .filter(|(_, pair)| pair[0] <= 0.0 && pair[1] > 0.0)
         .map(|(i, pair)| i as f64 - f64::from(pair[0] / (pair[1] - pair[0])));
     let start = crossings.next().expect("audible tone");
     let (cycles, end) = crossings.enumerate().last().expect("multiple periods");
     let hz = (cycles + 1) as f64 * RATE as f64 / (end - start);
     let cents = 1200.0 * (hz / 440.0).log2() - 100.0 * f64::from(semitones);
-    assert!(cents.abs() <= 3.0, "{speed}x {semitones} st: {hz} Hz, {cents} cents off");
+    assert!(
+        cents.abs() <= 3.0,
+        "{speed}x {semitones} st: {hz} Hz, {cents} cents off"
+    );
 }
 
 #[test]

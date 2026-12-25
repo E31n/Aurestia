@@ -131,7 +131,8 @@ impl Pipeline {
         self.gate.configure(&settings, self.info.sample_rate_hz);
         self.stretch.configure(&settings, self.info.sample_rate_hz);
         self.chain.update(&settings);
-        self.crossfade.configure(&settings, self.scratch.len(), self.info.sample_rate_hz);
+        self.crossfade
+            .configure(&settings, self.scratch.len(), self.info.sample_rate_hz);
         let monitor = monitor_settings(&settings);
         self.monitor.update(&monitor);
         self.sounds.configure(&monitor, self.info.sample_rate_hz);

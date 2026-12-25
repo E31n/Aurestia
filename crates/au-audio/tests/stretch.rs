@@ -105,7 +105,10 @@ fn position_follows_the_song() {
         {
             // Lyric cues use the absolute song position at every tick, even before the final one.
             let expected = (at_mono_ms * 3 / 4) as u32;
-            assert!(ms.abs_diff(expected) <= 20, "at {at_mono_ms} ms: {ms}, expected {expected}");
+            assert!(
+                ms.abs_diff(expected) <= 20,
+                "at {at_mono_ms} ms: {ms}, expected {expected}"
+            );
             assert!(heard_ms.abs_diff(expected) <= 20);
             last = ms;
         }

@@ -116,7 +116,8 @@ impl Stage {
             // Packet boundaries are irrelevant to the song clock. Coalescing here also keeps
             // prefill from fragmenting the queues when the decoder sends very short packets.
             if let Some(last) = self.pending.back_mut()
-                && last.track == part.track && last.first + last.frames == part.first
+                && last.track == part.track
+                && last.first + last.frames == part.first
             {
                 last.len += part.len;
                 last.frames += part.frames;
@@ -145,10 +146,15 @@ impl Stage {
         self.read = 0;
         // A fractional speed can produce another output frame before the source cursor
         // advances a whole frame. Keep the PCM without counting the source interval twice.
-        if count == 0 && made != 0
+        if count == 0
+            && made != 0
             && let Some(at) = self.last.or_else(|| self.pending.front().copied())
         {
-            self.ready.push_back(Run { len: made, frames: 0, ..at });
+            self.ready.push_back(Run {
+                len: made,
+                frames: 0,
+                ..at
+            });
         }
         let mut used = 0;
         let mut written = 0;
@@ -163,7 +169,12 @@ impl Stage {
             used += take;
             // Split on song and loop boundaries even when the node returns a delayed block.
             // No output means this part was skipped. It advances the song without adding heard time.
-            self.last = Some(Run { first: part.first + part.frames, frames: 0, len: 0, ..part });
+            self.last = Some(Run {
+                first: part.first + part.frames,
+                frames: 0,
+                len: 0,
+                ..part
+            });
             let mut end = (used as u64 * made as u64).div_ceil(count as u64) as usize;
             if used < count && made > written + 1 {
                 end = end.min(made - 1);
