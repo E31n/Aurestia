@@ -1,0 +1,13 @@
+{
+  "root": {
+    "kind": "column",
+    "gap": 0,
+    "align": "stretch",
+    "justify": "center",
+    "pad": 0.55,
+    "children": [
+      { "kind": "text", "color": "ink", "align": "start", "scale": 1, "value": {"kind":"fixed","value":"Good night"}, "role": "body", "lines": 1, "enter": "type" }
+    ]
+  },
+  "revision": 1
+}

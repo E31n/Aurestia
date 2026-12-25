@@ -1,0 +1,13 @@
+{
+  "root": {
+    "kind": "column",
+    "gap": 0,
+    "align": "stretch",
+    "justify": "center",
+    "children": [
+      { "kind": "text", "color": "ink", "align": "start", "scale": 1, "value": {"kind":"fixed","value":"23:30"}, "role": "display", "lines": 1 },
+      { "kind": "text", "color": "inkMuted", "align": "start", "scale": 1, "value": {"kind":"fixed","value":"2026-12-25"}, "role": "label", "lines": 1 }
+    ]
+  },
+  "revision": 1
+}

@@ -1,0 +1,56 @@
+{
+  "root": {
+    "kind": "scroll",
+    "fill": "surface",
+    "round": 1.55,
+    "label": "More",
+    "children": [
+      {
+        "kind": "row",
+        "gap": 0,
+        "align": "stretch",
+        "justify": "start",
+        "h": 5,
+        "children": [
+          { "kind": "button", "icon": "magnifer", "look": "plain", "grow": 1, "press": "{\"args\":{\"page\":\"search\"},\"name\":\"app.open\"}", "label": "Search" },
+          { "kind": "button", "icon": "tuning", "look": "plain", "grow": 1, "press": "{\"args\":{\"id\":\"home.loosen\"},\"name\":\"app.command\"}", "label": "Change the lobby" },
+          {
+            "kind": "column",
+            "gap": 0.22,
+            "align": "center",
+            "justify": "center",
+            "w": 1.05,
+            "label": "Scroll for more",
+            "children": [
+              { "kind": "space", "w": 0.32, "h": 0.32, "round": 0.16, "fill": "inkMuted" },
+              { "kind": "space", "w": 0.32, "h": 0.32, "round": 0.16, "fill": "inkMuted" },
+              { "kind": "space", "w": 0.32, "h": 0.32, "round": 0.16, "fill": "inkMuted" }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "row",
+        "gap": 0,
+        "align": "stretch",
+        "justify": "start",
+        "h": 5,
+        "children": [
+          { "kind": "button", "icon": "eye-closed", "look": "plain", "grow": 1, "press": "home.hideTiles", "label": "Hide tiles" },
+          { "kind": "button", "icon": "layers", "look": "plain", "grow": 1, "press": "{\"args\":{\"page\":\"customise\"},\"name\":\"app.open\"}", "label": "All lobbies" }
+        ]
+      },
+      {
+        "kind": "row",
+        "gap": 0,
+        "align": "stretch",
+        "justify": "start",
+        "h": 5,
+        "children": [
+          { "kind": "button", "icon": "settings", "look": "plain", "grow": 1, "press": "{\"args\":{\"page\":\"settings\"},\"name\":\"app.open\"}", "label": "Settings" }
+        ]
+      }
+    ]
+  },
+  "revision": 1
+}

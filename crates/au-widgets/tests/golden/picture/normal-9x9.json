@@ -1,0 +1,19 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0,
+        "align": "stretch",
+        "justify": "center",
+        "press": "{\"args\":{\"page\":\"customise\"},\"name\":\"app.open\"}",
+        "label": "Pick a picture",
+        "children": [
+          { "kind": "text", "color": "ink", "align": "center", "scale": 1, "value": {"kind":"fixed","value":"Pick a picture"}, "role": "label", "lines": 1 }
+        ]
+      }
+    ]
+  },
+  "revision": 1
+}

@@ -1,0 +1,51 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.38,
+        "align": "stretch",
+        "justify": "start",
+        "pad": 0.45,
+        "press": "{\"args\":{\"page\":\"stats\"},\"name\":\"app.open\"}",
+        "label": "Open statistics",
+        "children": [
+          {
+            "kind": "row",
+            "gap": 0.4,
+            "align": "center",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "column",
+                "gap": 0,
+                "align": "stretch",
+                "justify": "start",
+                "grow": 1,
+                "children": [
+                  { "kind": "text", "color": "ink", "align": "start", "scale": 0.85, "value": {"kind":"fixed","value":"3 h 52 min"}, "role": "numeral", "lines": 1 },
+                  { "kind": "text", "color": "inkMuted", "align": "start", "scale": 1, "value": {"kind":"fixed","value":"this week"}, "role": "label", "lines": 1 }
+                ]
+              },
+              {
+                "kind": "column",
+                "gap": 0,
+                "align": "stretch",
+                "justify": "start",
+                "w": 11,
+                "children": [
+                  { "kind": "text", "color": "ink", "align": "end", "scale": 0.85, "value": {"kind":"fixed","value":"25"}, "role": "numeral", "lines": 1 },
+                  { "kind": "text", "color": "inkMuted", "align": "end", "scale": 1, "value": {"kind":"fixed","value":"days in a row"}, "role": "label", "lines": 1 }
+                ]
+              }
+            ]
+          },
+          { "kind": "chart", "style": "bars", "values": [0,17,3,20,6,23,9,26,12,29,15,1,18,4,21,7,24,10,27,13,30,16,2,19], "grow": 1, "color": "accent" },
+          { "kind": "chart", "style": "heat", "values": [0,0,0,22,35,48,14,27,40,53,19,32,45,11,24,37,50,16,29,42,55,21,34,47,13,26,39,52], "grow": 1.35, "color": "accent" }
+        ]
+      }
+    ]
+  },
+  "revision": 1
+}
