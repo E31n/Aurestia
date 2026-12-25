@@ -255,7 +255,8 @@ fn other_methods_are_unsupported() {
     );
     let errors = [
         rt.block_on(provider.set_liked("track-1", true)).expect_err("likes"),
-        rt.block_on(provider.set_rating("track-1", Some(3))).expect_err("ratings"),
+        rt.block_on(provider.set_rating("track-1", Some(3)))
+            .expect_err("ratings"),
         rt.block_on(provider.playlists()).expect_err("playlists"),
         rt.block_on(provider.write_playlist(&PlaylistWrite::Delete {
             key: "playlist-1".into(),

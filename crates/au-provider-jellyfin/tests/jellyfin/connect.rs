@@ -10,8 +10,8 @@ use au_provider_jellyfin::JellyfinProvider;
 use serde_json::json;
 
 use crate::support::{
-    Answer, BASE, PASSWORD, Seen, TOKEN, config, fake_net, login_result, password_header, public_info,
-    token_header, user,
+    Answer, BASE, PASSWORD, Seen, TOKEN, config, fake_net, login_result, password_header, public_info, token_header,
+    user,
 };
 
 fn working_handler(seen: &Seen) -> Answer {
@@ -69,7 +69,10 @@ fn login_then_token() {
         assert!(!request.url.as_str().contains(TOKEN));
         if request.path() != "/Users/AuthenticateByName" {
             assert!(
-                !request.body.windows(PASSWORD.len()).any(|window| window == PASSWORD.as_bytes()),
+                !request
+                    .body
+                    .windows(PASSWORD.len())
+                    .any(|window| window == PASSWORD.as_bytes()),
                 "the password is sent only with the login"
             );
             assert!(
@@ -96,8 +99,8 @@ fn login_helper_returns_token() {
     assert_eq!(login.token.expose(), TOKEN);
     assert_eq!(login.user_id, "user-1");
 
-    let provider = JellyfinProvider::with_token(config(), login.token.clone(), net.clone(), rt.clone())
-        .expect("provider builds");
+    let provider =
+        JellyfinProvider::with_token(config(), login.token.clone(), net.clone(), rt.clone()).expect("provider builds");
     let health = rt.block_on(provider.health()).expect("health");
     assert_eq!(health.server_name, "Home Jellyfin");
 
@@ -145,13 +148,20 @@ fn health_names_the_problem() {
 
     let (rt, _fake, net) = fake_net(|_| {
         Answer::Error(CoreError::new(
-            ErrorCode::Certificate { sha256: "abc123".into() },
+            ErrorCode::Certificate {
+                sha256: "abc123".into(),
+            },
             "the certificate is not trusted",
         ))
     });
     let provider = provider_with_password(net, rt.clone());
     let error = rt.block_on(provider.health()).expect_err("certificate problem");
-    assert_eq!(error.code, ErrorCode::Certificate { sha256: "abc123".into() });
+    assert_eq!(
+        error.code,
+        ErrorCode::Certificate {
+            sha256: "abc123".into()
+        }
+    );
 
     let (rt, _fake, net) = fake_net(working_handler);
     let provider = provider_with_password(net, rt.clone());

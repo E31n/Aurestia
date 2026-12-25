@@ -22,7 +22,9 @@ pub(crate) async fn cover(provider: &JellyfinProvider, key: &str, px: u32) -> Re
         pairs.append_pair("maxHeight", &size);
     }
     let mut request = Request::get(url, Service::Source(provider.id));
-    request.headers.insert("authorization", provider.auth_header(Some(&auth.token)));
+    request
+        .headers
+        .insert("authorization", provider.auth_header(Some(&auth.token)));
     request.max_bytes = Some(MAX_IMAGE_BYTES);
     let response = provider.get_response(request).await?;
     Ok(response.body)

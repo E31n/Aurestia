@@ -14,7 +14,10 @@ pub(crate) fn ms_to_ticks(ms: u32) -> i64 {
 }
 
 pub(crate) fn timestamp_ms(text: &str) -> Option<UnixMs> {
-    text.trim().parse::<jiff::Timestamp>().ok().map(|at| at.as_millisecond())
+    text.trim()
+        .parse::<jiff::Timestamp>()
+        .ok()
+        .map(|at| at.as_millisecond())
 }
 
 pub(crate) fn cursor_from_ms(at: UnixMs) -> Option<String> {

@@ -45,9 +45,7 @@ pub(crate) async fn run(
     }
     cursor_from_ms(started_at)
         .map(SyncCursor)
-        .ok_or_else(|| {
-            CoreError::new(ErrorCode::Internal, "the scan time is outside the cursor range").from_source(id)
-        })
+        .ok_or_else(|| CoreError::new(ErrorCode::Internal, "the scan time is outside the cursor range").from_source(id))
 }
 
 async fn full(

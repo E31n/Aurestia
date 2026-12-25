@@ -133,7 +133,10 @@ fn incremental_scan() {
     let mut upsert_ids: Vec<&str> = upserts.iter().map(|track| track.item.as_str()).collect();
     upsert_ids.sort_unstable();
     assert_eq!(upsert_ids, vec!["track-a", "track-c"]);
-    let renamed_track = upserts.iter().find(|track| track.item == "track-a").expect("renamed track");
+    let renamed_track = upserts
+        .iter()
+        .find(|track| track.item == "track-a")
+        .expect("renamed track");
     assert_eq!(renamed_track.title, "Track A Renamed");
     let removed: Vec<&str> = later_batches
         .iter()
@@ -283,7 +286,10 @@ fn maps_everything() {
     assert_eq!(track.modified_at, None);
     assert_eq!(track.compilation, None);
 
-    let second = tracks.iter().find(|track| track.item == "track-2").expect("second track");
+    let second = tracks
+        .iter()
+        .find(|track| track.item == "track-2")
+        .expect("second track");
     assert_eq!(second.cover_key.as_deref(), Some("album-2"));
     assert_eq!(second.duration_ms, 10_000);
     assert_eq!(second.format.codec, Codec::Mp3);
