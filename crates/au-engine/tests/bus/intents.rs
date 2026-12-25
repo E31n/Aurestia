@@ -142,7 +142,7 @@ fn answerer(query: &str) -> &'static str {
         "queue" => "queue",
         // The table forgets the first of these. It belongs to those who can talk to a source.
         "testSource" | "searchSource" | "remoteCover" => "sources",
-        "mixes" => "discovery",
+        "mixes" | "waveform" => "discovery",
         "headphones" => "sound",
         "artPreview" | "exportPack" | "blob" | "lobby" => "home",
         "widgetCatalog" | "widgetManifest" => "widgets",

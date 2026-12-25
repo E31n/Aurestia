@@ -1,0 +1,102 @@
+{
+  "root": {
+    "kind": "column",
+    "gap": 0.4,
+    "align": "stretch",
+    "justify": "center",
+    "children": [
+      {
+        "kind": "row",
+        "gap": 0.0,
+        "align": "center",
+        "justify": "between",
+        "children": [
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Ambient"
+            },
+            "role": "body",
+            "color": "ink",
+            "align": "start",
+            "lines": 1,
+            "scale": 1.0
+          },
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Off"
+            },
+            "role": "label",
+            "color": "inkMuted",
+            "align": "end",
+            "lines": 1,
+            "scale": 1.0
+          }
+        ],
+        "press": "{\"args\":{\"page\":\"ambient\"},\"name\":\"app.open\"}",
+        "label": "Ambient sounds"
+      },
+      {
+        "kind": "grid",
+        "columns": 4,
+        "gap": 0.25,
+        "children": [
+          {
+            "kind": "toggle",
+            "of": {
+              "kind": "ambient",
+              "sound": "rain"
+            },
+            "icon": "cloud-rain",
+            "color": "accent",
+            "fill": "hover",
+            "round": 1.4,
+            "label": "Rain"
+          },
+          {
+            "kind": "toggle",
+            "of": {
+              "kind": "ambient",
+              "sound": "fire"
+            },
+            "icon": "bonfire",
+            "color": "accent",
+            "fill": "hover",
+            "round": 1.4,
+            "label": "Fire"
+          },
+          {
+            "kind": "toggle",
+            "of": {
+              "kind": "ambient",
+              "sound": "waves"
+            },
+            "icon": "water",
+            "color": "accent",
+            "fill": "hover",
+            "round": 1.4,
+            "label": "Waves"
+          },
+          {
+            "kind": "toggle",
+            "of": {
+              "kind": "ambient",
+              "sound": "wind"
+            },
+            "icon": "wind",
+            "color": "accent",
+            "fill": "hover",
+            "round": 1.4,
+            "label": "Wind"
+          }
+        ],
+        "h": 3.2
+      }
+    ],
+    "pad": 0.5
+  },
+  "revision": 1
+}

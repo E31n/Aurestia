@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use au_contracts::audio::{AudioEvent, PlayItem, PlayToken, Span};
 use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::model::AudioFormat;
 use au_contracts::rt::BoxFut;
 use tokio::sync::watch;
 

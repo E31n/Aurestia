@@ -1,0 +1,169 @@
+{
+  "root": {
+    "kind": "row",
+    "gap": 0.3,
+    "align": "center",
+    "justify": "start",
+    "children": [
+      {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "emblem",
+            "size": 8.2
+          }
+        ],
+        "grow": 1.0
+      },
+      {
+        "kind": "column",
+        "gap": 0.24,
+        "align": "stretch",
+        "justify": "center",
+        "children": [
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Ambient"
+            },
+            "role": "title",
+            "color": "ink",
+            "align": "end",
+            "lines": 1,
+            "scale": 0.8,
+            "press": "{\"args\":{\"page\":\"ambient\"},\"name\":\"app.open\"}",
+            "label": "Ambient sounds"
+          },
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "start",
+            "justify": "end",
+            "children": [
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Rain, fire, waves…"
+                },
+                "role": "label",
+                "color": "inkMuted",
+                "align": "end",
+                "lines": 1,
+                "scale": 0.82
+              }
+            ]
+          },
+          {
+            "kind": "grid",
+            "columns": 4,
+            "gap": 0.3,
+            "children": [
+              {
+                "kind": "toggle",
+                "of": {
+                  "kind": "ambient",
+                  "sound": "rain"
+                },
+                "icon": "cloud-rain",
+                "color": "accent",
+                "fill": "hover",
+                "round": 1.4,
+                "label": "Rain"
+              },
+              {
+                "kind": "toggle",
+                "of": {
+                  "kind": "ambient",
+                  "sound": "fire"
+                },
+                "icon": "bonfire",
+                "color": "accent",
+                "fill": "hover",
+                "round": 1.4,
+                "label": "Fire"
+              },
+              {
+                "kind": "toggle",
+                "of": {
+                  "kind": "ambient",
+                  "sound": "waves"
+                },
+                "icon": "water",
+                "color": "accent",
+                "fill": "hover",
+                "round": 1.4,
+                "label": "Waves"
+              },
+              {
+                "kind": "toggle",
+                "of": {
+                  "kind": "ambient",
+                  "sound": "wind"
+                },
+                "icon": "wind",
+                "color": "accent",
+                "fill": "hover",
+                "round": 1.4,
+                "label": "Wind"
+              },
+              {
+                "kind": "toggle",
+                "of": {
+                  "kind": "ambient",
+                  "sound": "brown-noise"
+                },
+                "icon": "soundwave",
+                "color": "accent",
+                "fill": "hover",
+                "round": 1.4,
+                "label": "Brown noise"
+              },
+              {
+                "kind": "toggle",
+                "of": {
+                  "kind": "ambient",
+                  "sound": "vinyl"
+                },
+                "icon": "vinyl",
+                "color": "accent",
+                "fill": "hover",
+                "round": 1.4,
+                "label": "Vinyl crackle"
+              },
+              {
+                "kind": "toggle",
+                "of": {
+                  "kind": "ambient",
+                  "sound": "cafe"
+                },
+                "icon": "cup-hot",
+                "color": "accent",
+                "fill": "hover",
+                "round": 1.4,
+                "label": "Café"
+              },
+              {
+                "kind": "toggle",
+                "of": {
+                  "kind": "ambient",
+                  "sound": "train"
+                },
+                "icon": "tram",
+                "color": "accent",
+                "fill": "hover",
+                "round": 1.4,
+                "label": "Train"
+              }
+            ],
+            "h": 7.7
+          }
+        ],
+        "w": 13.140625
+      }
+    ],
+    "pad": 0.6
+  },
+  "revision": 1
+}

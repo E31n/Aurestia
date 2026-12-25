@@ -25,6 +25,19 @@
         "label": "Volume"
       },
       {
+        "kind": "text",
+        "value": {
+          "kind": "live",
+          "value": "volume"
+        },
+        "role": "numeral",
+        "color": "ink",
+        "align": "center",
+        "lines": 1,
+        "scale": 0.38,
+        "w": 4.7
+      },
+      {
         "kind": "space",
         "w": 0.12,
         "h": 2.2,
@@ -37,17 +50,22 @@
         "justify": "start",
         "children": [
           {
-            "kind": "text",
-            "value": {
-              "kind": "fixed",
-              "value": "73%"
-            },
-            "role": "numeral",
-            "color": "ink",
-            "align": "center",
-            "lines": 1,
-            "scale": 0.38,
-            "w": 4.7
+            "kind": "stack",
+            "children": [
+              {
+                "kind": "stack",
+                "children": [
+                  {
+                    "kind": "icon",
+                    "name": "battery-full",
+                    "size": 2.2,
+                    "color": "ink"
+                  }
+                ]
+              }
+            ],
+            "w": 2.4,
+            "h": 2.4
           }
         ],
         "label": "Battery 73%"
