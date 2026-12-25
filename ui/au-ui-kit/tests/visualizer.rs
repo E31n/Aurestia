@@ -15,8 +15,8 @@ use au_ui_kit::visualizer::{DisplayFrame, Kind, Style, spectrum};
 use au_ui_kit::{Nav, Tokens, UiCx, home};
 use gpui_kit::component::Root;
 use gpui_kit::{
-    AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext,
-    Window, WindowVisibility, canvas, div, px, size,
+    AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext,
+    Window, WindowVisibility, canvas, div, point, px, size,
 };
 
 struct Still(Kind, Arc<DisplayFrame>);
@@ -149,6 +149,20 @@ fn many_share_one_analysis(cx: &mut TestAppContext) {
         assert_eq!(tap.0.load(Ordering::Relaxed), before + 1);
     }
     view.simulate_visibility_change(WindowVisibility::Hidden);
+    let before = tap.0.load(Ordering::Relaxed);
+    paint(view);
+    assert_eq!(paint(view), 0);
+    assert_eq!(tap.0.load(Ordering::Relaxed), before);
+}
+
+#[gpui_kit::test]
+fn outside_the_viewport_skips_the_tap(cx: &mut TestAppContext) {
+    let tap = Arc::new(Tap::default());
+    let (_, view) = open(cx, Some(tap.clone()));
+    paint(view);
+    let window = view.update(|window, _| window.window_handle());
+    let strip = Bounds { origin: point(px(300.0), px(0.0)), size: size(px(20.0), px(100.0)) };
+    view.simulate_window_visual_viewport_change(window, strip);
     let before = tap.0.load(Ordering::Relaxed);
     paint(view);
     assert_eq!(paint(view), 0);

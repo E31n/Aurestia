@@ -3,7 +3,7 @@
 mod draw;
 mod signal;
 
-use gpui_kit::{AnyElement, Bounds, ContentMask, Hsla, IntoElement as _, Pixels, Styled as _, Window, canvas, px};
+use gpui_kit::{AnyElement, Bounds, ContentMask, Hsla, IntoElement as _, Pixels, Styled as _, Window, canvas};
 
 pub use self::signal::DisplayFrame;
 use crate::{Registry, Tokens};
@@ -75,11 +75,8 @@ pub fn spectrum(style: impl Style, bars: u8, sensitivity: f32, colors: Option<[H
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
-            if bounds.size.width <= px(0.0)
-                || bounds.size.height <= px(0.0)
-                || !bounds.intersects(&window.content_mask().bounds)
-                || !bounds.intersects(&window.visual_viewport_bounds())
-            {
+            let visible = bounds.intersect(&window.content_mask().bounds).intersect(&window.visual_viewport_bounds());
+            if visible.is_empty() {
                 return;
             }
             let palette = colors.unwrap_or_else(|| {

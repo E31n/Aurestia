@@ -42,12 +42,12 @@ impl Style for Kind {
             colors,
         };
         match self {
-            Self::Bars | Self::Mirror => plot.bars(window, *self == Self::Mirror),
+            Self::Bars | Self::Mirror => window.paint_layer(|window| plot.bars(window, *self == Self::Mirror)),
             Self::Ring | Self::Burst => plot.radial(window, *self == Self::Burst),
             Self::Wave | Self::Strings => plot.traces(window, *self == Self::Strings),
             Self::Dots => plot.dots(window),
             Self::Ascii => plot.ascii(window),
-            Self::Spectrogram => plot.spectrogram(window),
+            Self::Spectrogram => window.paint_layer(|window| plot.spectrogram(window)),
         }
     }
 }

@@ -121,6 +121,7 @@ struct Shared {
     samples: Vec<f32>,
     rate: u32,
     last_ms: Option<u64>,
+    analyzed_ms: Option<u64>,
     fresh: bool,
     animate: bool,
     requested: Vec<EntityId>,
@@ -135,12 +136,11 @@ impl Shared {
             (now.saturating_sub(last) as f32 * 0.001).clamp(0.001, 0.1)
         });
         let playing = engine.slices().playback.borrow().status == PlayStatus::Playing;
-        let mut live = false;
         let sound = if playing && let Some(tap) = engine.tap() {
             self.samples.resize(SAMPLES, 0.0);
             let info = tap.latest(&mut self.samples);
             let n = (info.written as usize).min(SAMPLES);
-            live = info.playing && info.sample_rate_hz > 0 && n > 0;
+            let live = info.playing && info.sample_rate_hz > 0 && n > 0;
             // Don't let the automatic gain in the DSP promote a silent recording's noise floor.
             if live && self.samples[..n].iter().any(|s| s.is_finite() && s.abs() > 0.00003) {
                 if self.rate != info.sample_rate_hz {
@@ -151,13 +151,18 @@ impl Shared {
                 if n < SAMPLES {
                     self.samples.rotate_right(SAMPLES - n);
                 }
-                self.analyzer.as_mut().map(|analyzer| analyzer.frame(&self.samples, dt))
+                // The analyzer's reference and release must also age while the canvas is asleep.
+                let elapsed = self.analyzed_ms.replace(now).map_or(dt, |last| {
+                    (now.saturating_sub(last) as f32 * 0.001).clamp(0.001, 2.0)
+                });
+                self.analyzer.as_mut().map(|analyzer| analyzer.frame(&self.samples, elapsed))
             } else {
                 None
             }
         } else {
             None
         };
+        let live = sound.is_some();
         let tail = self.display.advance(sound, dt, reduced);
         self.animate = live || tail;
     }
