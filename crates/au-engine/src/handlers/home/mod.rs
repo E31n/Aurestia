@@ -164,7 +164,7 @@ impl Lobby {
                 if let Some(skin) = skin {
                     Arc::make_mut(&mut self.skins).push(skin);
                 }
-                self.docs.import(id, doc);
+                self.docs.import(id, doc, &snapshot.0.warnings);
                 self.pending = None;
             }
             HomeIntent::RetryArt => retry = true,

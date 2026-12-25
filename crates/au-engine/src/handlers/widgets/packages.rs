@@ -17,6 +17,20 @@ pub(super) fn installer(cx: &EngineCx) -> Installer {
     Installer::new(cx.files.clone(), &cx.platform.dirs(), cx.net().ok().cloned())
 }
 
+// Native pickers can hand over an external path. Bridges can also stage a file in app storage.
+pub(super) async fn chosen(cx: &EngineCx, path: &str, limit: u32) -> Result<Vec<u8>, CoreError> {
+    match cx.platform.read_chosen(path, u64::from(limit)).await {
+        Err(error) if error.code == ErrorCode::NotFound => {
+            let bytes = cx.files.read_at(path, 0, limit + 1).await?;
+            if bytes.len() > limit as usize {
+                return Err(CoreError::new(ErrorCode::InvalidInput, "archive too large"));
+            }
+            Ok(bytes)
+        }
+        other => other,
+    }
+}
+
 pub(super) async fn read(source: &Installer, id: &str) -> Result<Value, CoreError> {
     let bytes = source.read_file(id, "widget.json").await?;
     let raw: Value = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
@@ -61,7 +75,7 @@ pub(super) async fn change(cx: &EngineCx, intent: WidgetIntent) -> Result<(), Co
                     return Err(CoreError::new(ErrorCode::Offline, "widget downloads are disabled"));
                 }
                 WidgetSource::Zip(FileInput::Path(path)) => {
-                    let bytes = cx.platform.read_chosen(&path, 16 * 1024 * 1024).await?;
+                    let bytes = chosen(cx, &path, 16 * 1024 * 1024).await?;
                     WidgetSource::Zip(FileInput::Bytes(bytes))
                 }
                 other => other,

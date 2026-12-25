@@ -210,9 +210,14 @@ impl Documents {
         Ok(())
     }
 
-    pub(super) fn import(&mut self, id: PresetId, doc: HomeDoc) {
+    pub(super) fn import(&mut self, id: PresetId, doc: HomeDoc, warnings: &[String]) {
         self.presets.push(summary(id, &doc, false));
-        let opened = Opened { doc, notes: Vec::new(), copy_on_edit: false };
+        let copy_on_edit = doc.schema > HomeDoc::SCHEMA || !warnings.is_empty();
+        let notes = warnings.iter().map(|message| Problem {
+            path: "pack".into(),
+            message: message.clone(),
+        }).collect();
+        let opened = Opened { doc, notes, copy_on_edit };
         *self = Self::new(self.repo.clone(), std::mem::take(&mut self.presets), id, opened);
     }
 

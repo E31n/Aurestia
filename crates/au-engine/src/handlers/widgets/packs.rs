@@ -13,7 +13,7 @@ use au_widgets::install::{Installer, sha256_hex};
 use serde_json::Value;
 
 use super::Change;
-use super::packages::{Packages, installer, register};
+use super::packages::{Packages, chosen, installer, register};
 use crate::spine::{EngineCx, unfilled};
 
 fn invalid() -> CoreError {
@@ -31,7 +31,7 @@ impl EngineCx {
     pub(crate) async fn review_pack(&self, file: FileInput) -> Result<(PackReview, Vec<u8>), CoreError> {
         let bytes = match file {
             FileInput::Bytes(bytes) => bytes,
-            FileInput::Path(path) => self.platform.read_chosen(&path, 68 * 1024 * 1024).await?,
+            FileInput::Path(path) => chosen(self, &path, 68 * 1024 * 1024).await?,
             _ => return unfilled(),
         };
         let review = pack::inspect(&bytes).map_err(failure)?;
@@ -156,6 +156,12 @@ struct Staged {
 async fn prepare(cx: &EngineCx, root: &str, key: &str, pack: &mut ImportedPack) -> Result<Vec<Staged>, CoreError> {
     let catalog = cx.slices.widgets.get();
     let mut occupied: BTreeSet<_> = catalog.installed.iter().map(|w| w.id.0.clone()).collect();
+    // A damaged or unreadable local package may have no catalog entry. Reserve its folder too.
+    match cx.files.list(&format!("{}/widgets", cx.platform.dirs().data)).await {
+        Ok(entries) => occupied.extend(entries.into_iter().map(|entry| entry.name.to_ascii_lowercase())),
+        Err(error) if error.code == ErrorCode::NotFound => {}
+        Err(error) => return Err(error),
+    }
     if let Some(review) = &catalog.review {
         occupied.insert(review.info.id.0.clone());
     }
