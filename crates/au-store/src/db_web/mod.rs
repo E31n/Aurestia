@@ -1,6 +1,9 @@
 //! The engine worker owns the Web Lock, OPFS handles and one SQLite connection, in that order.
 
+mod backup;
 mod worker;
+
+pub(crate) use backup::vacuum_into;
 
 use std::sync::Arc;
 
@@ -16,7 +19,7 @@ use crate::db::error::map_sqlite;
 use crate::db::executor::DirectExecutor;
 use crate::db::{Db, DbConfig, DbLocation, setup};
 
-pub(crate) async fn open(cfg: DbConfig, _rt: Arc<dyn Runtime>) -> Result<Db, CoreError> {
+pub(crate) async fn open(cfg: DbConfig, rt: Arc<dyn Runtime>) -> Result<Db, CoreError> {
     let name = match cfg.location {
         DbLocation::Memory => {
             let conn = Connection::open_in_memory().map_err(map_sqlite)?;
@@ -32,16 +35,46 @@ pub(crate) async fn open(cfg: DbConfig, _rt: Arc<dyn Runtime>) -> Result<Db, Cor
         DbLocation::Opfs(name) => name,
     };
 
+    backup::validate(&name)?;
     let lock = worker::Lock::acquire().await?;
     let pool = Pool(install::<WasmOsCallback>(&OpfsSAHPoolCfg::default(), true).await.map_err(map_opfs)?);
     // install reuses the previous registration without reacquiring its sync access handles.
     pool.0.resume().await.map_err(map_opfs)?;
+    // Space for the new database, its journal, a snapshot and the snapshot's own journal.
     let used = pool.0.len().map_err(map_opfs)?;
     pool.0.ensure_capacity(used + 4).await.map_err(map_opfs)?;
-    let conn = Connection::open_with_flags(&name, rusqlite::OpenFlags::default() - rusqlite::OpenFlags::SQLITE_OPEN_URI)
-        .map_err(map_sqlite)?;
+
+    let now = rt.unix_ms();
+    let (conn, recovered) = if backup::interrupted(&pool.0, &name)? {
+        let recovered = backup::recover(&pool.0, &name, now)?;
+        (prepare(&name)?, Some(recovered))
+    } else {
+        match prepare(&name) {
+            Ok(conn) => (conn, None),
+            Err(err) if err.code == ErrorCode::Corrupt => {
+                let recovered = backup::recover(&pool.0, &name, now)?;
+                (prepare(&name)?, Some(recovered))
+            }
+            Err(err) => return Err(err),
+        }
+    };
+    if let Err(error) = backup::daily(&pool.0, &conn, &name, now) {
+        tracing::warn!(code = ?error.code, "daily database backup failed");
+    }
+    Ok(Db::new(worker::executor(conn, pool, lock), recovered))
+}
+
+fn prepare(name: &str) -> Result<Connection, CoreError> {
+    let flags = rusqlite::OpenFlags::default() - rusqlite::OpenFlags::SQLITE_OPEN_URI;
+    let conn = Connection::open_with_flags(name, flags).map_err(map_sqlite)?;
+    // This first read lets SQLite replay a hot rollback journal after an interrupted transaction.
+    let check: String = conn.query_row("PRAGMA quick_check", [], |row| row.get(0)).map_err(map_sqlite)?;
+    if !check.eq_ignore_ascii_case("ok") {
+        return Err(CoreError::new(ErrorCode::Corrupt, "database check failed"));
+    }
     setup::configure(&conn, Some("TRUNCATE"))?;
-    Ok(Db::new(worker::executor(conn, pool, lock), None))
+    conn.execute_batch("PRAGMA cache_size=-16000").map_err(map_sqlite)?;
+    Ok(conn)
 }
 
 struct Pool(OpfsSAHPoolUtil);
