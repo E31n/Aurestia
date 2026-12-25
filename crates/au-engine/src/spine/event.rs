@@ -3,6 +3,7 @@
 use std::sync::Mutex;
 
 use au_contracts::ids::{SourceId, TrackId, UnixMs, VersionId};
+use au_contracts::model::AudioFormat;
 use tokio::sync::mpsc;
 
 use super::lock;
@@ -27,6 +28,13 @@ pub enum Event {
         completed: bool,
     },
     QueueEnded,
+    /// All of a stream is there, maybe smaller than the original. The file goes away with the song, so whoever wants
+    /// it opens it at once.
+    StreamArrived {
+        track: TrackId,
+        format: AudioFormat,
+        path: String,
+    },
     /// A whole stream is on disk, untouched.
     StreamStored {
         version: VersionId,

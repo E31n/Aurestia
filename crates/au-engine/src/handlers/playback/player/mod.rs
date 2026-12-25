@@ -31,6 +31,7 @@ use std::sync::Arc;
 use au_contracts::audio::{OutputDevice, PlayToken};
 use au_contracts::engine::{PlayStatus, ShuffleRules};
 use au_contracts::ids::{TrackId, UnixMs, VersionId};
+use au_contracts::model::AudioFormat;
 
 use self::ahead::{Ahead, Next};
 use self::clock::Clock;
@@ -64,6 +65,15 @@ pub struct Until {
     pub this_queue: bool,
 }
 
+/// What the backend got under a token.
+struct Loaded {
+    token: PlayToken,
+    track: TrackId,
+    format: AudioFormat,
+    /// `None`: a server has made it smaller.
+    original: Option<VersionId>,
+}
+
 #[derive(Default)]
 pub struct Player {
     pub around: Around,
@@ -92,8 +102,8 @@ pub struct Player {
     last_play: u64,
     last_token: u64,
     last_job: u64,
-    /// The last loads of files as they are, the newest first. What a server has made smaller is not among them.
-    originals: VecDeque<(PlayToken, VersionId)>,
+    /// The last loads, the newest first.
+    loads: VecDeque<Loaded>,
     /// Waits until the screens show what was brought back.
     brought_back: Option<Done>,
     /// What the queue slice was made of: the versions of the entries and of the songs.

@@ -11,6 +11,7 @@ use au_contracts::ids::{SourceId, TrackId};
 use au_contracts::model::{AudioFormat, Codec};
 use au_contracts::platform::Battery;
 use au_contracts::provider::{SourceConfig, SourceKind};
+use au_contracts::rt::Runtime as _;
 use au_engine::spine::{Event, Part};
 use au_engine::{Engine, EngineBuilder};
 use au_library::matching::key_track;
@@ -247,6 +248,52 @@ fn server_path_is_never_opened_even_if_it_exists_here() {
     assert!(kit.waveform(0).is_empty());
     assert_eq!(kit.opens(), 0);
     assert!(kit.row(0).is_none());
+}
+
+#[test]
+fn a_streamed_song_gets_its_waveform_when_all_of_it_is_here() {
+    let kit = Kit::new(SourceKind::Subsonic, false, 2);
+    let cx = kit.engine.cx(Part::Discovery);
+    let songs = kit.rt.block_on(cx.library().track(kit.ids[0])).unwrap();
+    let format = songs.versions[0].format;
+    cx.slices.playback.update(|slice| slice.track = Some(songs));
+    let answer = Arc::new(std::sync::Mutex::new(None));
+    let ask = |index: usize| {
+        let (query, answer) = (kit.engine.query(kit.query(index)), answer.clone());
+        kit.rt.spawn("ask", Box::pin(async move { *answer.lock().unwrap() = Some(query.await.unwrap()) }))
+    };
+    let asked = ask(0);
+    kit.rt.advance_ms(5_000);
+    assert!(answer.lock().unwrap().is_none(), "it may still come");
+
+    let path = kit._dir.path().join("stream.part");
+    std::fs::write(&path, wav(&sine(440.0, 1.0, 8000), 8000, 1)).unwrap();
+    let arrived = |index: usize| Event::StreamArrived {
+        track: kit.ids[index],
+        format,
+        path: path.to_string_lossy().into_owned(),
+    };
+    kit.engine.cx(Part::Library).emit(arrived(0));
+    kit.rt.run_until_idle();
+    // As when the song is over: whoever has the file open keeps it.
+    std::fs::remove_file(&path).unwrap();
+    kit.rt.advance_ms(1_000);
+    let Some(QueryResult::Waveform(peaks)) = answer.lock().unwrap().take() else {
+        panic!("expected a waveform");
+    };
+    assert_eq!(peaks.len(), 400);
+    assert_eq!(kit.row(0).unwrap().peaks, Some(peaks));
+    assert_eq!(kit.opens(), 0, "nothing was asked of the server");
+    drop(asked);
+
+    // Nobody waits for a song that has been left.
+    let other = kit.rt.block_on(cx.library().track(kit.ids[1])).unwrap();
+    cx.slices.playback.update(|slice| slice.track = Some(other));
+    let _asked = ask(1);
+    kit.rt.run_until_idle();
+    cx.slices.playback.update(|slice| slice.track = None);
+    kit.rt.run_until_idle();
+    assert_eq!(answer.lock().unwrap().take(), Some(QueryResult::Waveform(Vec::new())));
 }
 
 #[test]

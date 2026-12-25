@@ -151,7 +151,8 @@ impl<A: AudioBackend + 'static> World<A> {
 
     /// What happened since the last time, in words.
     pub fn told(&self) -> Vec<String> {
-        self.events().iter().map(event_in_short).collect()
+        let short = self.events().iter().map(event_in_short).collect::<Vec<_>>();
+        short.into_iter().filter(|event| !event.is_empty()).collect()
     }
 
     /// What the user has read since the last time: the key, and the title of the song when it is about one.
@@ -283,6 +284,8 @@ fn event_in_short(event: &Event) -> String {
             format!("{play} {ends} {}, heard {heard_ms}", name(track, version))
         }
         Event::QueueEnded => "queue ends".into(),
+        // Only for the waveform, and next to every stored stream.
+        Event::StreamArrived { .. } => String::new(),
         Event::StreamStored { version, path } => format!("{} is at {path}", file(version.0 / 10, version.0 % 10)),
         other => format!("{other:?}"),
     }

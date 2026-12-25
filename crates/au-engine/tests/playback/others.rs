@@ -5,8 +5,9 @@ use au_contracts::engine::{
     ItemOrigin, PlayStatus, PlaybackIntent, QueueIntent, RepeatMode, ShuffleMode, SleepMode, SleepState, Start,
 };
 use au_contracts::error::ErrorCode;
-use au_contracts::ids::QueueId;
+use au_contracts::ids::{QueueId, TrackId};
 use au_engine::handlers::playback;
+use au_engine::spine::Event;
 use au_testkit::AudioCall;
 
 use crate::shelf::tracks;
@@ -182,6 +183,21 @@ fn sound_settings_reach_the_backend_and_the_screens() {
     world.press(PlaybackIntent::SetMono { on: true });
     assert_eq!(world.now().dsp, shown);
     assert_eq!(world.asked(), NOTHING);
+}
+
+/// The waveform also comes from a smaller copy, which nobody may keep for the original.
+#[test]
+fn every_stream_that_arrived_is_told() {
+    let world = World::new();
+    world.play([1]);
+    world.events();
+    let path = "/cache/1".to_owned();
+    world.hear(AudioEvent::Stored { token: world.token(), path: path.clone() });
+    let events = world.events();
+    assert!(
+        matches!(&events[0], Event::StreamArrived { track: TrackId(1), path: at, .. } if *at == path),
+        "{events:?}"
+    );
 }
 
 /// A stream may only be complete when the next song plays already.

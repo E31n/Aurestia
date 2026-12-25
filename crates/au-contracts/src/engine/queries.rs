@@ -117,7 +117,8 @@ pub enum Query {
     WidgetManifest {
         id: WidgetId,
     },
-    /// 400 values from 0 to 255 for equal parts of the song. Empty when unavailable.
+    /// 400 values from 0 to 255 for equal parts of the song. Empty when unavailable. For a song that plays from a
+    /// server the answer comes when all of it has arrived.
     Waveform {
         track: TrackId,
     },
