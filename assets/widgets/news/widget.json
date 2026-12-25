@@ -1,0 +1,605 @@
+{
+  "schema": 1,
+  "id": "news",
+  "name": "News",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "All rights reserved",
+  "size": { "min": [26,11], "default": [46,14], "max": [62,20] },
+  "uses": ["library", "do:queue", "do:app"],
+  "emblem": {
+    "layers": [
+      { "path": "M12 24 H76 V75 H12 Z M26 37 H47 V56 H26 Z M55 38 H65 M55 49 H65 M26 65 H65", "color": "ink", "line": 5 },
+      { "path": "M84 33 H90 V82 H25", "color": "accent", "line": 5, "motion": "slideX", "by": 4, "beats": 4 }
+    ]
+  },
+  "data": { "added": {"from":"tracks","sort":"added","limit":1}, "memories": {"from":"mixes","limit":50}, "last": {"from":"recent","sort":"lastPlayed","limit":1} },
+  "views": [
+    {
+      "from": [44, 20],
+      "view": {
+        "kind": "carousel",
+        "every": 8,
+        "children": [
+          {
+            "kind": "each",
+            "in": "{added}",
+            "show": {
+              "kind": "row",
+              "if": "item.track",
+              "align": "center",
+              "press": { "name": "queue.play", "args": {"track":"{item.track}"} },
+              "label": "Play {item.title}",
+              "enter": "fade",
+              "children": [
+                {
+                  "kind": "stack",
+                  "w": 20,
+                  "h": 20,
+                  "children": [
+                    { "kind": "cover", "of": "{item.cover}", "size": 20, "lift": 0.7 },
+                    {
+                      "kind": "column",
+                      "justify": "end",
+                      "pad": 0.55,
+                      "children": [
+                        { "kind": "text", "value": "Just added", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "column",
+                  "grow": 1,
+                  "pad": 1,
+                  "align": "stretch",
+                  "gap": 0.2,
+                  "children": [
+                    { "kind": "text", "value": "{item.title}", "role": "title", "lines": 2, "scale": 1 },
+                    { "kind": "text", "value": "{item.artist}", "role": "label", "lines": 1, "if": "item.artist", "color": "inkMuted" }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "each",
+            "in": "{memories}",
+            "show": {
+              "kind": "row",
+              "if": "item.id == 'onThisDay'",
+              "align": "center",
+              "press": { "name": "queue.play", "args": {"mix":"{item.id}"} },
+              "label": "Play {item.title}",
+              "enter": "fade",
+              "children": [
+                {
+                  "kind": "stack",
+                  "w": 20,
+                  "h": 20,
+                  "children": [
+                    { "kind": "cover", "of": "{item.cover}", "size": 20, "lift": 0.7 },
+                    {
+                      "kind": "column",
+                      "justify": "end",
+                      "pad": 0.55,
+                      "children": [
+                        { "kind": "text", "value": "On this day", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "column",
+                  "grow": 1,
+                  "pad": 1,
+                  "align": "stretch",
+                  "gap": 0.2,
+                  "children": [
+                    { "kind": "text", "value": "{item.count} {item.count|plural:song,songs}", "role": "numeral", "lines": 2, "scale": 0.7 },
+                    { "kind": "text", "value": "{item.reason}", "role": "label", "lines": 1, "if": "item.reason", "color": "inkMuted" }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "each",
+            "in": "{last}",
+            "show": {
+              "kind": "row",
+              "if": "item.track",
+              "align": "center",
+              "press": { "name": "queue.play", "args": {"track":"{item.track}"} },
+              "label": "Play {item.title}",
+              "enter": "fade",
+              "children": [
+                {
+                  "kind": "stack",
+                  "w": 20,
+                  "h": 20,
+                  "children": [
+                    { "kind": "cover", "of": "{item.cover}", "size": 20, "lift": 0.7 },
+                    {
+                      "kind": "column",
+                      "justify": "end",
+                      "pad": 0.55,
+                      "children": [
+                        { "kind": "text", "value": "Last played", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "column",
+                  "grow": 1,
+                  "pad": 1,
+                  "align": "stretch",
+                  "gap": 0.2,
+                  "children": [
+                    { "kind": "text", "value": "{item.title}", "role": "title", "lines": 2, "scale": 1 },
+                    { "kind": "text", "value": "{item.artist}", "role": "label", "lines": 1, "if": "item.artist", "color": "inkMuted" }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "column",
+            "align": "stretch",
+            "justify": "center",
+            "press": { "name": "app.open", "args": {"page":"sources"} },
+            "label": "Add music",
+            "if": "!library.tracks",
+            "children": [
+              { "kind": "text", "value": "Add music", "role": "label", "lines": 1, "align": "center" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "from": [32, 14],
+      "view": {
+        "kind": "carousel",
+        "every": 8,
+        "children": [
+          {
+            "kind": "each",
+            "in": "{added}",
+            "show": {
+              "kind": "row",
+              "if": "item.track",
+              "align": "center",
+              "press": { "name": "queue.play", "args": {"track":"{item.track}"} },
+              "label": "Play {item.title}",
+              "enter": "fade",
+              "children": [
+                {
+                  "kind": "stack",
+                  "w": 14,
+                  "h": 14,
+                  "children": [
+                    { "kind": "cover", "of": "{item.cover}", "size": 14, "lift": 0.7 },
+                    {
+                      "kind": "column",
+                      "justify": "end",
+                      "pad": 0.55,
+                      "children": [
+                        { "kind": "text", "value": "Just added", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "column",
+                  "grow": 1,
+                  "pad": 1,
+                  "align": "stretch",
+                  "gap": 0.2,
+                  "children": [
+                    { "kind": "text", "value": "{item.title}", "role": "title", "lines": 2, "scale": 1 },
+                    { "kind": "text", "value": "{item.artist}", "role": "label", "lines": 1, "if": "item.artist", "color": "inkMuted" }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "each",
+            "in": "{memories}",
+            "show": {
+              "kind": "row",
+              "if": "item.id == 'onThisDay'",
+              "align": "center",
+              "press": { "name": "queue.play", "args": {"mix":"{item.id}"} },
+              "label": "Play {item.title}",
+              "enter": "fade",
+              "children": [
+                {
+                  "kind": "stack",
+                  "w": 14,
+                  "h": 14,
+                  "children": [
+                    { "kind": "cover", "of": "{item.cover}", "size": 14, "lift": 0.7 },
+                    {
+                      "kind": "column",
+                      "justify": "end",
+                      "pad": 0.55,
+                      "children": [
+                        { "kind": "text", "value": "On this day", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "column",
+                  "grow": 1,
+                  "pad": 1,
+                  "align": "stretch",
+                  "gap": 0.2,
+                  "children": [
+                    { "kind": "text", "value": "{item.count} {item.count|plural:song,songs}", "role": "numeral", "lines": 2, "scale": 0.7 },
+                    { "kind": "text", "value": "{item.reason}", "role": "label", "lines": 1, "if": "item.reason", "color": "inkMuted" }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "each",
+            "in": "{last}",
+            "show": {
+              "kind": "row",
+              "if": "item.track",
+              "align": "center",
+              "press": { "name": "queue.play", "args": {"track":"{item.track}"} },
+              "label": "Play {item.title}",
+              "enter": "fade",
+              "children": [
+                {
+                  "kind": "stack",
+                  "w": 14,
+                  "h": 14,
+                  "children": [
+                    { "kind": "cover", "of": "{item.cover}", "size": 14, "lift": 0.7 },
+                    {
+                      "kind": "column",
+                      "justify": "end",
+                      "pad": 0.55,
+                      "children": [
+                        { "kind": "text", "value": "Last played", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "column",
+                  "grow": 1,
+                  "pad": 1,
+                  "align": "stretch",
+                  "gap": 0.2,
+                  "children": [
+                    { "kind": "text", "value": "{item.title}", "role": "title", "lines": 2, "scale": 1 },
+                    { "kind": "text", "value": "{item.artist}", "role": "label", "lines": 1, "if": "item.artist", "color": "inkMuted" }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "column",
+            "align": "stretch",
+            "justify": "center",
+            "press": { "name": "app.open", "args": {"page":"sources"} },
+            "label": "Add music",
+            "if": "!library.tracks",
+            "children": [
+              { "kind": "text", "value": "Add music", "role": "label", "lines": 1, "align": "center" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "from": [24, 11],
+      "view": {
+        "kind": "carousel",
+        "every": 8,
+        "children": [
+          {
+            "kind": "each",
+            "in": "{added}",
+            "show": {
+              "kind": "row",
+              "if": "item.track",
+              "align": "center",
+              "press": { "name": "queue.play", "args": {"track":"{item.track}"} },
+              "label": "Play {item.title}",
+              "enter": "fade",
+              "children": [
+                {
+                  "kind": "stack",
+                  "w": 11,
+                  "h": 11,
+                  "children": [
+                    { "kind": "cover", "of": "{item.cover}", "size": 11, "lift": 0.7 },
+                    {
+                      "kind": "column",
+                      "justify": "end",
+                      "pad": 0.55,
+                      "children": [
+                        { "kind": "text", "value": "Just added", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "column",
+                  "grow": 1,
+                  "pad": 0.55,
+                  "align": "stretch",
+                  "gap": 0.2,
+                  "children": [
+                    { "kind": "text", "value": "{item.title}", "role": "title", "lines": 1, "scale": 1 },
+                    { "kind": "text", "value": "{item.artist}", "role": "label", "lines": 1, "if": "item.artist", "color": "inkMuted" }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "each",
+            "in": "{memories}",
+            "show": {
+              "kind": "row",
+              "if": "item.id == 'onThisDay'",
+              "align": "center",
+              "press": { "name": "queue.play", "args": {"mix":"{item.id}"} },
+              "label": "Play {item.title}",
+              "enter": "fade",
+              "children": [
+                {
+                  "kind": "stack",
+                  "w": 11,
+                  "h": 11,
+                  "children": [
+                    { "kind": "cover", "of": "{item.cover}", "size": 11, "lift": 0.7 },
+                    {
+                      "kind": "column",
+                      "justify": "end",
+                      "pad": 0.55,
+                      "children": [
+                        { "kind": "text", "value": "On this day", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "column",
+                  "grow": 1,
+                  "pad": 0.55,
+                  "align": "stretch",
+                  "gap": 0.2,
+                  "children": [
+                    { "kind": "text", "value": "{item.count} {item.count|plural:song,songs}", "role": "numeral", "lines": 1, "scale": 0.7 },
+                    { "kind": "text", "value": "{item.reason}", "role": "label", "lines": 1, "if": "item.reason", "color": "inkMuted" }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "each",
+            "in": "{last}",
+            "show": {
+              "kind": "row",
+              "if": "item.track",
+              "align": "center",
+              "press": { "name": "queue.play", "args": {"track":"{item.track}"} },
+              "label": "Play {item.title}",
+              "enter": "fade",
+              "children": [
+                {
+                  "kind": "stack",
+                  "w": 11,
+                  "h": 11,
+                  "children": [
+                    { "kind": "cover", "of": "{item.cover}", "size": 11, "lift": 0.7 },
+                    {
+                      "kind": "column",
+                      "justify": "end",
+                      "pad": 0.55,
+                      "children": [
+                        { "kind": "text", "value": "Last played", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "column",
+                  "grow": 1,
+                  "pad": 0.55,
+                  "align": "stretch",
+                  "gap": 0.2,
+                  "children": [
+                    { "kind": "text", "value": "{item.title}", "role": "title", "lines": 1, "scale": 1 },
+                    { "kind": "text", "value": "{item.artist}", "role": "label", "lines": 1, "if": "item.artist", "color": "inkMuted" }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "column",
+            "align": "stretch",
+            "justify": "center",
+            "press": { "name": "app.open", "args": {"page":"sources"} },
+            "label": "Add music",
+            "if": "!library.tracks",
+            "children": [
+              { "kind": "text", "value": "Add music", "role": "label", "lines": 1, "align": "center" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "view": {
+        "kind": "carousel",
+        "every": 8,
+        "children": [
+          {
+            "kind": "each",
+            "in": "{added}",
+            "show": {
+              "kind": "stack",
+              "if": "item.track",
+              "enter": "fade",
+              "press": { "name": "queue.play", "args": {"track":"{item.track}"} },
+              "label": "Play {item.title}",
+              "children": [
+                {
+                  "kind": "row",
+                  "align": "center",
+                  "children": [
+                    { "kind": "cover", "of": "{item.cover}", "size": 7.5, "lift": 0.7 },
+                    { "kind": "space", "grow": 1 }
+                  ]
+                },
+                {
+                  "kind": "column",
+                  "align": "stretch",
+                  "justify": "between",
+                  "children": [
+                    {
+                      "kind": "column",
+                      "pad": 0.12,
+                      "align": "stretch",
+                      "fill": "scrim",
+                      "children": [
+                        { "kind": "text", "value": "{item.title}", "role": "title", "lines": 1, "scale": 0.65 },
+                        { "kind": "text", "value": "{item.artist}", "role": "label", "lines": 1, "if": "item.artist", "color": "ink" }
+                      ]
+                    },
+                    {
+                      "kind": "row",
+                      "pad": 0,
+                      "children": [
+                        { "kind": "text", "value": "Just added", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                      ]
+                    },
+                    { "kind": "space", "h": 1.1 }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "each",
+            "in": "{memories}",
+            "show": {
+              "kind": "stack",
+              "if": "item.id == 'onThisDay'",
+              "enter": "fade",
+              "press": { "name": "queue.play", "args": {"mix":"{item.id}"} },
+              "label": "Play {item.title}",
+              "children": [
+                {
+                  "kind": "row",
+                  "align": "center",
+                  "children": [
+                    { "kind": "cover", "of": "{item.cover}", "size": 7.5, "lift": 0.7 },
+                    { "kind": "space", "grow": 1 }
+                  ]
+                },
+                {
+                  "kind": "column",
+                  "align": "stretch",
+                  "justify": "between",
+                  "children": [
+                    {
+                      "kind": "column",
+                      "pad": 0.12,
+                      "align": "stretch",
+                      "fill": "scrim",
+                      "children": [
+                        { "kind": "text", "value": "{item.count} {item.count|plural:song,songs}", "role": "title", "lines": 1, "scale": 0.65 },
+                        { "kind": "text", "value": "{item.reason}", "role": "label", "lines": 1, "if": "item.reason", "color": "ink" }
+                      ]
+                    },
+                    {
+                      "kind": "row",
+                      "pad": 0,
+                      "children": [
+                        { "kind": "text", "value": "On this day", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                      ]
+                    },
+                    { "kind": "space", "h": 1.1 }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "each",
+            "in": "{last}",
+            "show": {
+              "kind": "stack",
+              "if": "item.track",
+              "enter": "fade",
+              "press": { "name": "queue.play", "args": {"track":"{item.track}"} },
+              "label": "Play {item.title}",
+              "children": [
+                {
+                  "kind": "row",
+                  "align": "center",
+                  "children": [
+                    { "kind": "cover", "of": "{item.cover}", "size": 7.5, "lift": 0.7 },
+                    { "kind": "space", "grow": 1 }
+                  ]
+                },
+                {
+                  "kind": "column",
+                  "align": "stretch",
+                  "justify": "between",
+                  "children": [
+                    {
+                      "kind": "column",
+                      "pad": 0.12,
+                      "align": "stretch",
+                      "fill": "scrim",
+                      "children": [
+                        { "kind": "text", "value": "{item.title}", "role": "title", "lines": 1, "scale": 0.65 },
+                        { "kind": "text", "value": "{item.artist}", "role": "label", "lines": 1, "if": "item.artist", "color": "ink" }
+                      ]
+                    },
+                    {
+                      "kind": "row",
+                      "pad": 0,
+                      "children": [
+                        { "kind": "text", "value": "Last played", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                      ]
+                    },
+                    { "kind": "space", "h": 1.1 }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "column",
+            "align": "stretch",
+            "justify": "center",
+            "press": { "name": "app.open", "args": {"page":"sources"} },
+            "label": "Add music",
+            "if": "!library.tracks",
+            "children": [
+              { "kind": "text", "value": "Add music", "role": "label", "lines": 1, "align": "center" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
