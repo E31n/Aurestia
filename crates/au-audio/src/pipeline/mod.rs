@@ -131,7 +131,7 @@ impl Pipeline {
         self.gate.configure(&settings, self.info.sample_rate_hz);
         self.stretch.configure(&settings, self.info.sample_rate_hz);
         self.chain.update(&settings);
-        self.crossfade.configure(&settings, self.scratch.len());
+        self.crossfade.configure(&settings, self.scratch.len(), self.info.sample_rate_hz);
         let monitor = monitor_settings(&settings);
         self.monitor.update(&monitor);
         self.sounds.configure(&monitor, self.info.sample_rate_hz);
@@ -160,6 +160,7 @@ impl Pipeline {
         self.joined = false;
         self.draining = false;
         self.crossfade.reset(cursor, next, self.info == info);
+        self.crossfade.configure(&self.settings, self.scratch.len(), rate);
         self.current = current.map(|item| Input::new(item, false));
         self.replace_next(current, next);
         self.clock.reset(cursor, rate, &self.tap);
@@ -197,7 +198,7 @@ impl Pipeline {
 
     pub fn promote(&mut self) {
         // Advanced can precede the last outgoing packet by several seconds.
-        if self.crossfade.uses(self.current.as_ref()) {
+        if !self.joined && self.crossfade.uses(self.current.as_ref()) {
             self.crossfade.tail = self.current.take();
         }
         self.current = self.next.take();
@@ -230,6 +231,7 @@ impl Pipeline {
     }
 
     pub fn sync(&mut self, now: u64) -> (Option<Cursor>, Vec<AudioEvent>, Option<StreamInfo>) {
+        self.crossfade.recycle();
         let events = self.clock.sync(now, self.info.sample_rate_hz, &self.tap);
         (self.clock.cursor, events, self.changed)
     }
