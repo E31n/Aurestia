@@ -1,5 +1,10 @@
 //! Bytes of a song, from a file or a stream, ready before they are needed.
 
+mod fetch;
+mod http;
+mod storage;
+mod streams;
+
 use std::ops::Range;
 
 use au_contracts::error::{CoreError, ErrorCode};
@@ -8,6 +13,8 @@ use au_contracts::rt::{BoxFut, MaybeSend, MaybeSync};
 use tokio::sync::watch;
 
 use crate::decode::ByteSource;
+
+pub use streams::Streams;
 
 /// Turns the place of a song into its bytes.
 pub trait ByteOpener: MaybeSend + MaybeSync {
