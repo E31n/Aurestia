@@ -8,18 +8,28 @@ use au_contracts::engine::{
     EngineApi, Intent, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, Query, QueryResult, QueueIntent, QueuePage,
     QueueSlice, RepeatMode, ShuffleMode, Start,
 };
-use au_contracts::error::ErrorCode;
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{QueueId, SourceId, TrackId};
 use au_contracts::provider::{SourceConfig, SourceKind};
-use au_contracts::rt::Runtime;
+use au_contracts::rt::BoxFut;
 use au_engine::spine::{Event, Part};
 use au_engine::{Engine, EngineBuilder, Hooks, ProviderFactories};
 use au_library::matching::key_track;
+use au_net::http::{BodyStream, Net, NetConfig, Transport, TransportRequest};
 use au_store::db::{Db, DbConfig, DbLocation};
 use au_store::library::LibraryRepo;
 use au_store::queues::QueueRepo;
 use au_store::sources::SourceRepo;
 use au_testkit::{AudioCall, FakeAudio, FakeFiles, FakePlatform, FakeProvider, FakeRuntime, START, library};
+
+// Start the real lyrics and download listeners without letting a request leave the test.
+struct Offline;
+
+impl Transport for Offline {
+    fn execute(&self, _: TransportRequest) -> BoxFut<'_, Result<BodyStream, CoreError>> {
+        Box::pin(async { Err(CoreError::new(ErrorCode::Offline, "test is offline")) })
+    }
+}
 
 struct Player {
     rt: Arc<FakeRuntime>,
@@ -65,12 +75,16 @@ impl Player {
 
     fn open(rt: Arc<FakeRuntime>, db: Db, ids: Vec<TrackId>, provider: Arc<FakeProvider>) -> Self {
         let audio = FakeAudio::new(rt.clone());
+        let config = NetConfig {
+            transport: Some(Arc::new(Offline)),
+            ..NetConfig::default()
+        };
         let engine = EngineBuilder {
             rt: rt.clone(),
             platform: FakePlatform::new(),
             files: FakeFiles::new(),
             db: Some(db.clone()),
-            net: None,
+            net: Some(Net::new(config, rt.clone())),
             audio: audio.clone(),
             factories: ProviderFactories::new(),
             hooks: Hooks::default(),
