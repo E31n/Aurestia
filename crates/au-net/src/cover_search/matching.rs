@@ -302,10 +302,30 @@ fn collapse(text: &str) -> String {
 }
 
 fn split_scripts(text: &str) -> Vec<&str> {
-    text.split(|ch: char| matches!(ch, '⧸' | '⁄' | '/' | '／' | '|' | '｜' | '\n' | '\r'))
-        .map(str::trim)
-        .filter(|piece| !piece.is_empty())
-        .collect()
+    let mut out = Vec::new();
+    let mut start = 0usize;
+    let mut after_space = false;
+    for (index, ch) in text.char_indices() {
+        let next_space = text[index + ch.len_utf8()..]
+            .chars()
+            .next()
+            .is_some_and(char::is_whitespace);
+        let split = matches!(ch, '⧸' | '⁄' | '／' | '｜' | '|' | '\n' | '\r')
+            || (ch == '/' && (after_space || next_space));
+        if split {
+            let piece = text[start..index].trim();
+            if !piece.is_empty() {
+                out.push(piece);
+            }
+            start = index + ch.len_utf8();
+        }
+        after_space = ch.is_whitespace();
+    }
+    let piece = text[start..].trim();
+    if !piece.is_empty() {
+        out.push(piece);
+    }
+    out
 }
 
 fn strip_topic_suffix(text: &str) -> Option<&str> {
@@ -472,11 +492,11 @@ fn keep_bracket(content: &str) -> Option<String> {
 fn strip_noise_suffixes(text: &str) -> String {
     let mut current = text.trim().to_owned();
     while let Some((left, right)) = split_last_dash(&current) {
-        if keep_bracket(right).is_none() {
-            current = left.trim_end().to_owned();
-        } else {
+        if keep_bracket(right).is_some() {
             break;
         }
+        let next = left.trim_end().to_owned();
+        current = next;
     }
     current
 }
