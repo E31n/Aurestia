@@ -32,7 +32,9 @@ impl Readings for Embedded {
         if !is_foreign(text) {
             return String::new();
         }
-        self.japanese().map(|japanese| japanese.for_search(text)).unwrap_or_default()
+        self.japanese()
+            .map(|japanese| japanese.for_search(text))
+            .unwrap_or_default()
     }
 
     fn annotate(&self, doc: &mut LyricsDoc) {

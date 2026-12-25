@@ -110,7 +110,10 @@ impl Readings for Japanese {
 
     /// A text without a single kana may be Chinese, so it needs to say that it is Japanese.
     fn annotate(&self, doc: &mut LyricsDoc) {
-        let said = doc.lang.as_deref().map(|lang| lang.split(['-', '_']).next().unwrap_or(lang));
+        let said = doc
+            .lang
+            .as_deref()
+            .map(|lang| lang.split(['-', '_']).next().unwrap_or(lang));
         let japanese = match said {
             Some(lang) if !lang.is_empty() => lang.eq_ignore_ascii_case("ja"),
             _ => doc.lines.iter().any(|line| line.text.chars().any(is_kana)),
