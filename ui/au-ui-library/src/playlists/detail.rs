@@ -251,7 +251,7 @@ impl PlaylistView {
         cx.notify();
     }
 
-    fn list_area(&mut self, total: u32, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn list_area(&mut self, total: u32, cx: &mut Context<Self>) -> AnyElement {
         if total == 0 {
             let nav = self.ui.nav.clone();
             let action = button("playlist-find-songs", t!("playlists.empty-action"))
@@ -339,7 +339,7 @@ impl Render for PlaylistView {
                         .child(text!(hint)),
                 );
             }
-            let area = self.list_area(total, &tokens, cx);
+            let area = self.list_area(total, cx);
             page = page.child(div().flex_1().min_h_0().w_full().relative().child(area));
             page.into_any_element()
         } else if matches!(&self.playlist, Load::Loading) {

@@ -7,7 +7,7 @@ use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button};
 use au_ui_kit::cover::cover;
 use au_ui_kit::{Tokens, UiCx, t};
-use gpui_kit::component::{Icon, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Role,
     SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px, text,

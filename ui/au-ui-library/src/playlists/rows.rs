@@ -8,7 +8,7 @@ use au_ui_kit::controls::{ContextMenuExt as _, IconName, PopupMenu, menu_item, s
 use au_ui_kit::cover::cover;
 use au_ui_kit::track_list::{DragTracks, track_menu};
 use au_ui_kit::{Tokens, t};
-use gpui_kit::component::{Icon, ThemeStyled as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, AppContext as _, ClickEvent, Context, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window,

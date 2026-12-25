@@ -1,13 +1,12 @@
 //! The header of one playlist: cover, facts, actions and the rename field.
 
-use au_contracts::engine::{DownloadIntent, Intent, PlayTarget, PlaylistIntent, QueueIntent, ShuffleMode, Start};
+use au_contracts::engine::{DownloadIntent, Intent, PlayTarget, QueueIntent, ShuffleMode, Start};
 use au_contracts::model::Playlist;
-use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants as _, DropdownMenu as _, IconName, button, field, icon_button, menu_item};
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    AnyElement, ClickEvent, Context, Focusable as _, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, Styled, TestSupportExt as _, div, px, text,
 };
 

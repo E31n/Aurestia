@@ -11,7 +11,7 @@ use au_ui_kit::track_list::DragTracks;
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
+    AnyElement, ClickEvent, Context, ElementId, Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
     Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px, text,
 };
 
@@ -72,6 +72,7 @@ impl PlaylistsView {
             text: None,
         };
         let nav = self.ui.nav.clone();
+        let nav_key = nav.clone();
         let focus = self.focus.get(0).clone();
         let click_focus = focus.clone();
         let check_focus = focus.clone();
@@ -104,7 +105,7 @@ impl PlaylistsView {
                 let key = event.keystroke.key.as_str();
                 let space = key == "space" || key == " " || event.keystroke.key_char.as_deref() == Some(" ");
                 if key == "enter" || space {
-                    nav.go(key_route.clone(), cx);
+                    nav_key.go(key_route.clone(), cx);
                     window.prevent_default();
                     cx.stop_propagation();
                 }
