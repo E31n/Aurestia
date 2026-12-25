@@ -9,6 +9,8 @@ use serde_json::Value;
 
 const MIN_TILE_W: f32 = 6.0;
 const MIN_TILE_H: f32 = 5.0;
+/// Feet may stand below the window, so that a character is cut off at the waist.
+pub const MAX_FEET: f32 = 1.8;
 const MAX_REACTIONS: usize = 24;
 const MAX_SAY: usize = 120;
 
@@ -138,7 +140,14 @@ fn check_scene(scene: &mut Scene, notes: &mut Vec<Problem>) {
 }
 
 fn check_hero(hero: &mut Hero, notes: &mut Vec<Problem>) {
-    clamp_unit_point(&mut hero.anchor, "hero.anchor", "the hero anchor", notes);
+    let feet = Point {
+        x: finite_or(hero.anchor.x, 0.5).clamp(0.0, 1.0),
+        y: finite_or(hero.anchor.y, 1.0).clamp(0.0, MAX_FEET),
+    };
+    if feet != hero.anchor {
+        hero.anchor = feet;
+        note(notes, "hero.anchor", "the hero anchor was moved back to the window");
+    }
     check_reactions(&mut hero.reactions, "hero.reactions", notes);
 }
 

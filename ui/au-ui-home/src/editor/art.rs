@@ -340,7 +340,7 @@ impl Stage {
             _ => (0., 0.01),
         };
         hero.anchor.x = (hero.anchor.x + dx).clamp(0., 1.);
-        hero.anchor.y = (hero.anchor.y + dy).clamp(0., 1.);
+        hero.anchor.y = (hero.anchor.y + dy).clamp(0., au_home::doc::MAX_FEET);
         let message = t!("editor.moved", name = name().as_str());
         self.change_hero(&home.doc, hero, message, cx);
     }
