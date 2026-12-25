@@ -42,7 +42,7 @@ In headless Chrome:
 ## Verify
 
 ```sh
-wasm-pack test --headless --chrome crates/au-platform -- --test web
+wasm-pack test --headless --chrome crates/au-platform --test web
 ```
 
 ## Done when

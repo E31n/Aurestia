@@ -13,6 +13,7 @@ au-meta.workspace = true
 au-net.workspace = true
 au-store.workspace = true
 fastrand.workspace = true
+futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros"] }
