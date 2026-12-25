@@ -94,6 +94,7 @@ CREATE TRIGGER tracks_gone AFTER DELETE ON tracks BEGIN DELETE FROM tracks_fts W
 - `playlist_items.rank` is a fractional index string: moving one item rewrites one row.
 - Removing a source deletes its versions. A track without versions stays when the user has touched it: liked, rated, bookmarked, trimmed, pinned, given own lyrics, played, or put in a playlist or queue. Otherwise it goes, and the trigger takes its search rows along. Its album stays with it.
 - `queue_items`: `base_order` is the order without shuffle, `play_order` the one that is played. When the song that `current_ordinal` names is removed, a trigger moves it on to the next entry in play order, at its beginning.
+- Migration 0008 adds `peaks BLOB` to `analysis`. When present it holds 400 bytes, one level from 0 to 255 per equal part of the song.
 - `Track.bpm` and `Track.key` come from `analysis`. A version without a gain tag gets `track_db = -18 - loudness_lufs` from there when it is read, so untagged files are levelled too.
 - Outbox: `push` with a key that is already waiting puts a **new row with a new id** in its place. So a late answer to the old one (`succeed`, `fail`) touches nothing, and an unlike is never lost behind a like. The change itself and its outbox entries are one transaction.
 - `Playlist.rules` is `rules_json`.

@@ -135,6 +135,7 @@ fn every_field_with_every_allowed_operator() {
     k.rt.block_on(MediaRepo::new(k.db.clone()).save_analysis(TrackAnalysis {
         track: id,
         algo_version: 1,
+        peaks: None,
         features: None,
         bpm: Some(121.5),
         beat_grid: None,

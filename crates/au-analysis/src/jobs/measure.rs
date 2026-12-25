@@ -32,6 +32,7 @@ pub(super) fn empty(track: TrackId, analysed_at: UnixMs) -> TrackAnalysis {
         silence_head_ms: None,
         silence_tail_ms: None,
         analysed_at,
+        peaks: None,
     }
 }
 
