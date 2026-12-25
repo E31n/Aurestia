@@ -277,7 +277,7 @@ async fn wait_slice(engine: &Engine, what: &str, mut check: impl FnMut(&Download
         loop {
             let current = rx.borrow_and_update().clone();
             if check(&current) {
-                return current;
+                return current.as_ref().clone();
             }
             assert!(
                 rx.changed().await.is_ok(),
