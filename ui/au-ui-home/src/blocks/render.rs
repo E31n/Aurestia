@@ -172,18 +172,13 @@ impl Render for Part {
         let style = &data.style;
         let block = &data.node.block;
         let bounds = data.bounds.clone();
-        let marker = canvas(
-            move |area, window, _| {
-                let visible = area.intersect(&window.content_mask().bounds);
-                bounds.set(visible);
-                if moving && !visible.is_empty() {
-                    window.request_animation_frame();
-                }
-            },
-            |_, (), _, _| {},
-        )
-        .absolute()
-        .inset_0();
+        let record = move |area: Bounds<Pixels>, window: &mut Window| {
+            let visible = area.intersect(&window.content_mask().bounds);
+            bounds.set(visible);
+            if moving && !visible.is_empty() {
+                window.request_animation_frame();
+            }
+        };
         let mut body = div()
             .id("block")
             .relative()
@@ -193,8 +188,7 @@ impl Render for Part {
             .justify_center()
             .p(style.px(c.pad))
             .rounded(style.px(c.round))
-            .opacity(c.opacity.clamp(0., 1.))
-            .child(marker);
+            .opacity(c.opacity.clamp(0., 1.));
         let turned = c.turn != 0. && matches!(
             block,
             Block::Cover { .. } | Block::Icon { .. }
@@ -247,9 +241,24 @@ impl Render for Part {
                 }
             }));
         }
+        let mode = c.enter;
+        let entering = style.animate && matches!(mode, Enter::Slide | Enter::Fade);
+        if c.lift <= 0. {
+            self.lift = None;
+            if c.dx == 0. && c.dy == 0. && !entering {
+                let marker = canvas(move |area, window, _| record(area, window), |_, (), _, _| {})
+                    .absolute()
+                    .inset_0();
+                return body.child(marker).child(content).into_any_element();
+            }
+        }
         // A cached Part lays out as a root. Position its child inside a stationary
-        // slot so Taffy applies the insets without changing the parent's layout.
-        let mut slot = div().relative().size_full();
+        // slot and measure the whole drawing, including the keyboard focus border.
+        let mut slot = div().relative().size_full().on_children_prepainted(move |children, window, _| {
+            if let Some(&area) = children.last() {
+                record(area, window);
+            }
+        });
         let dx = style.offset(c.dx);
         let dy = style.offset(c.dy);
         let mut top = dy;
@@ -268,8 +277,8 @@ impl Render for Part {
                 target
             };
             top -= style.offset(height);
-            // This hitbox stays put even while the spring is moving. The marker
-            // on the body still records the actual drawing for press and hold.
+            // Only the hover area stays put while the spring is moving.
+            // The last child of the slot is always the drawing.
             slot = slot.child(
                 div().id("lift-area").absolute().left(dx).w_full()
                     .top(dy - style.px(c.lift)).bottom(-dy)
@@ -280,22 +289,16 @@ impl Render for Part {
                         }
                     })),
             );
-        } else {
-            self.lift = None;
         }
-        let body = body.child(content);
-        let mode = c.enter;
-        if !style.animate || !matches!(mode, Enter::Slide | Enter::Fade) {
-            if c.dx == 0. && c.dy == 0. && c.lift <= 0. {
-                return body.into_any_element();
-            }
-            return slot.child(body.absolute().left(dx).top(top)).into_any_element();
+        let body = body.absolute().left(dx).top(top).child(content);
+        if !entering {
+            return slot.child(body).into_any_element();
         }
         let (_, ease) = sampled_easing(SpringConfig::new(420., 34., 1.), 0.005);
         let animation = Animation::new(Preset::Snappy.settles_in()).with_easing(move |t| ease(t).clamp(0., 1.));
         let travel = style.px(1.5);
         let opacity = c.opacity;
-        slot.child(body.absolute().left(dx).top(top).with_animation("enter", animation, move |body, t| {
+        slot.child(body.with_animation("enter", animation, move |body, t| {
             let body = body.opacity(opacity * t);
             if mode == Enter::Slide {
                 body.top(top + travel * (1. - t))
