@@ -459,7 +459,8 @@ fn query_answer(engine: &Engine, kit: &Kit, query: Query) -> Result<QueryResult,
 async fn link_is_saved_and_shown() {
     let kit = Kit::new(vec![Route::new("/caa", picture(500)).kind("image/png")]).await;
     let started = kit.rt.mono_ms();
-    let engine = kit.build(&[]);
+    // The lyrics of the playing song are looked for at once; here only the cover counts.
+    let engine = kit.build(&[(SettingKey::LyricsOnline, Value::Bool(false))]);
     let source = kit.add_source();
     let (first, key) = kit.seed(
         source,
