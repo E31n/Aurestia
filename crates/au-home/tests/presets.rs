@@ -98,6 +98,47 @@ fn tiles_do_not_cover_each_other() {
     }
 }
 
+/// The corners of a card, clockwise from the top left.
+fn card(tile: &Tile) -> [(f32, f32); 4] {
+    let r = tile.rect;
+    let lean = tile.style.lean.unwrap_or_default();
+    let at = [(r.x, r.y), (r.x + r.w, r.y), (r.x + r.w, r.y + r.h), (r.x, r.y + r.h)];
+    std::array::from_fn(|i| (at[i].0 + lean[i].x, at[i].1 + lean[i].y))
+}
+
+/// Convex shapes are apart exactly when all of one lies beyond an edge of the other.
+fn apart(a: &[(f32, f32); 4], b: &[(f32, f32); 4]) -> bool {
+    [(a, b), (b, a)].into_iter().any(|(a, b)| {
+        (0..4).any(|i| {
+            let (p, q) = (a[i], a[(i + 1) % 4]);
+            b.iter()
+                .all(|c| (q.0 - p.0) * (c.1 - p.1) - (q.1 - p.1) * (c.0 - p.0) <= 0.01)
+        })
+    })
+}
+
+#[test]
+fn leaning_cards_do_not_touch() {
+    let mut leaning = 0;
+    for doc in presets() {
+        for layout in [&doc.layouts.landscape, &doc.layouts.portrait] {
+            let cards: Vec<_> = layout
+                .tiles
+                .iter()
+                .filter(|tile| tile.style.lean.is_some())
+                .map(|tile| (&tile.id, card(tile)))
+                .collect();
+            leaning += cards.len();
+            for (i, (name, a)) in cards.iter().enumerate() {
+                for (other, b) in &cards[i + 1..] {
+                    assert!(apart(a, b), "{}: {name} and {other}", doc.name);
+                }
+            }
+        }
+    }
+    assert!(leaning > 0, "some lobbies are walls of leaning cards");
+}
+
 #[test]
 fn no_lobby_shows_lyrics_or_a_greeting() {
     for doc in presets() {
