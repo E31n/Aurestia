@@ -12,15 +12,14 @@ use au_contracts::engine::{EngineApi as _, HomeIntent, Intent, WidgetIntent};
 use au_contracts::home::{Entrance, HomeDoc};
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::theme::ThemeMode;
-use au_contracts::widget::WidgetFrame;
+use au_contracts::widget::{Block, WidgetFrame};
 use au_testkit::FakeEngine;
 use au_ui_home::{Hit, StageArea, Tempo};
 use au_ui_kit::{Registry, UiCx, home, set_theme, t};
 use gpui_kit::component::Root;
-use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
     Bounds, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, ScrollDelta, ScrollEvent, TestAppContext,
-    VisualTestContext, WindowVisibility, point, px, size,
+    TouchEvent, TouchId, TouchPhase, VisualTestContext, WindowVisibility, point, px, size,
 };
 use serde_json::{Value, json};
 use support::{engine, fixture, page, words};
@@ -105,9 +104,11 @@ fn actions_reach_the_app(cx: &mut TestAppContext) {
         });
     }
     assert_eq!(actions(&engine), ["first", "twice", "hold", "up", "down"]);
-    let mut frame = words("Inside");
-    frame.root.common.press = Some("inner".into());
-    frame.root.common.hold = Some("long".into());
+    let mut frame = words("Container");
+    let mut inner = words("Inside").root;
+    inner.common.press = Some("inner".into());
+    inner.common.hold = Some("long".into());
+    frame.root.block = Block::Stack { children: vec![inner] };
     engine.set_frame("a", frame);
     paint(view);
     view.simulate_click(position, Modifiers::none());
@@ -190,6 +191,12 @@ fn units_inside_a_tile(cx: &mut TestAppContext) {
     assert!(engine.intents().iter().any(|i| matches!(i,
         Intent::Widget(WidgetIntent::Mount {instance, width, height, ..})
         if instance == "a" && *width == 1.5 && *height == 1.25)));
+    for phase in [TouchPhase::Started, TouchPhase::Ended] {
+        view.simulate_event(TouchEvent {
+            id: TouchId(1), phase, position:point(px(37.),px(24.)), predicted_position:None, force:None,
+        });
+    }
+    assert_eq!(actions(&engine), ["second"]);
 }
 
 fn moving() -> Arc<FakeEngine> {
@@ -242,4 +249,32 @@ fn reduced_motion_is_still(cx: &mut TestAppContext) {
     }
     let (_, view) = open(cx, engine);
     assert_eq!(paint(view), 0);
+}
+
+#[gpui_kit::test]
+fn no_document_invites_browsing(cx: &mut TestAppContext) {
+    let engine = engine(Default::default());
+    let (_, view) = open(cx,engine.clone());
+    let label = t!("stage.browse");
+    assert!(nodes(view).iter().any(|node| node["role"] == "Button" && node["label"].as_str() == Some(label.as_ref())));
+    assert!(engine.intents().is_empty());
+}
+
+#[test]
+fn drag_preview_preserves_document_order() {
+    let mut doc = pair();
+    doc.hero = support::document().hero;
+    let slice = fixture(doc);
+    let bounds = Bounds { origin:point(px(40.),px(30.)), size:size(px(1280.),px(720.)) };
+    let mut area = StageArea::new(&slice,bounds);
+    let center = bounds.center();
+    assert_eq!(area.hit(center,false),Some(Hit::Character));
+    let old = area.tiles[1].bounds;
+    let preview = Bounds::centered_at(center, old.size);
+    area.place("a",preview);
+    area.place("b",preview);
+    assert!(matches!(area.hit(center,false), Some(Hit::Tile { id:"a", .. })));
+    assert_ne!(area.hit(old.center(),false),area.hit(center,false));
+    assert_eq!(StageArea::new(&slice,bounds).tiles[1].bounds,old);
+    assert_eq!(area.hit(point(px(0.),px(0.)),false),None);
 }

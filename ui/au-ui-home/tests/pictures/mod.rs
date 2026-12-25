@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::sync::Arc;
 
 use au_contracts::home::{ArtState, LayoutKind, TileStyle};
@@ -86,9 +88,17 @@ impl Render for TestArt {
 
 #[test]
 fn default_lobby() {
-    let path = std::env::temp_dir().join(format!("aurestia-stage-{}.png", std::process::id()));
+    struct Generated(std::path::PathBuf);
+    impl Drop for Generated {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
+        .join(format!("generated-stage-{}.png",std::process::id()));
     let image = draw(size(px(64.), px(96.)), ThemeMode::Dark, |_,cx| cx.new(|_| TestArt).into()).expect("generated art");
     image.save(&path).expect("write generated art");
+    let _cleanup = Generated(path.clone());
     let mut slice = fixture(document());
     slice.scene = ArtState::Ready {
         path: path.to_string_lossy().into_owned(), width:64, height:96, moving:false, page:None,
@@ -98,5 +108,4 @@ fn default_lobby() {
         shot(&format!("lobby-{w}x{h}"), size(px(w as f32),px(h as f32)), ThemeMode::Dark,
             |window,cx| page(engine(slice.clone()), window, cx).1);
     }
-    std::fs::remove_file(path).expect("clean up generated picture");
 }
