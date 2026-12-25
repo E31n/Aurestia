@@ -232,6 +232,7 @@ fn custom_forms(module: &str, name: &str, rows: &[Value]) -> Result<(), Box<dyn 
         }
         ("home", "Accent") => {
             require("automatic accent", |v| v == "auto")?;
+            require("neutral accent", |v| v == "neutral")?;
             require("fixed accent", |v| v.as_str().is_some_and(|s| s.starts_with('#')))?;
         }
         ("home", "Action") => {
