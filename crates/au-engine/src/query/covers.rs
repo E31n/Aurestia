@@ -4,10 +4,8 @@ use std::sync::{Arc, OnceLock};
 
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::CoverId;
-use au_contracts::provider::Providers;
 use au_contracts::rt::BoxFut;
 use au_net::images::{CoverFetch, Covers};
-use au_store::db::Db;
 use au_store::media::MediaRepo;
 
 use crate::spine::{EngineCx, ProviderSet};
@@ -19,33 +17,56 @@ const REQUEST_PX: u32 = 1024;
 struct CoversState(OnceLock<Arc<Covers>>);
 
 struct ProviderCovers {
-    db: Db,
+    cx: EngineCx,
     providers: Arc<ProviderSet>,
 }
 
 impl CoverFetch for ProviderCovers {
     fn fetch(&self, id: CoverId) -> BoxFut<'_, Result<Vec<u8>, CoreError>> {
-        let db = self.db.clone();
+        let cx = self.cx.clone();
         let providers = self.providers.clone();
         Box::pin(async move {
-            let record = MediaRepo::new(db)
+            let db = cx.db()?.clone();
+            let record = MediaRepo::new(db.clone())
                 .cover(id)
                 .await?
                 .ok_or_else(|| CoreError::new(ErrorCode::NotFound, "no such cover"))?;
-            let source = record
-                .source
-                .ok_or_else(|| CoreError::new(ErrorCode::NotFound, "the cover belongs to no source"))?;
-            let provider = providers
-                .get(source)
-                .ok_or_else(|| CoreError::new(ErrorCode::NotFound, "no source can give this cover"))?;
-            provider.cover(&record.cover_key, REQUEST_PX).await
+            if let Some(source) = record.source {
+                let provider = providers
+                    .get(source)
+                    .ok_or_else(|| CoreError::new(ErrorCode::NotFound, "no source can give this cover"))?;
+                return provider.cover(&record.cover_key, REQUEST_PX).await;
+            }
+            let settings = cx.slices.settings.get();
+            if !settings.covers_online() || settings.privacy_offline_only() {
+                return Err(CoreError::new(
+                    ErrorCode::PermissionDenied,
+                    "online covers are switched off",
+                ));
+            }
+            let net = Arc::clone(cx.net()?);
+            match au_net::cover_search::load_picture(&net, &record.cover_key).await {
+                Ok(bytes) => Ok(bytes),
+                Err(error) => {
+                    if error.code == ErrorCode::NotFound {
+                        let repo = MediaRepo::new(db);
+                        let keys = repo.found_cover_keys(id).await?;
+                        for key in &keys {
+                            repo.forget_found_cover(key).await?;
+                        }
+                        if !keys.is_empty() {
+                            cx.slices.library.update(|slice| slice.revision += 1);
+                        }
+                    }
+                    Err(error)
+                }
+            }
         })
     }
 }
 
 /// The one cover cache of the engine.
 pub(crate) fn covers(cx: &EngineCx) -> Result<Arc<Covers>, CoreError> {
-    let db = cx.db()?.clone();
     let state = cx.state::<CoversState>();
     if let Some(covers) = state.0.get() {
         return Ok(covers.clone());
@@ -53,7 +74,7 @@ pub(crate) fn covers(cx: &EngineCx) -> Result<Arc<Covers>, CoreError> {
     let cache = cx.platform.dirs().cache;
     let dir = format!("{}/covers", cache.trim_end_matches('/'));
     let fetch = Arc::new(ProviderCovers {
-        db,
+        cx: cx.clone(),
         providers: cx.providers.clone(),
     });
     let covers = Arc::new(Covers::new(cx.files.clone(), dir, fetch, cx.rt.clone()));
