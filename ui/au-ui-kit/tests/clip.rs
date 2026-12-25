@@ -82,7 +82,7 @@ fn chunk(out: &mut Vec<u8>, tag: &[u8; 4], data: &[u8]) {
     out.extend(tag);
     out.extend((data.len() as u32).to_le_bytes());
     out.extend(data);
-    if data.len() % 2 == 1 {
+    if !data.len().is_multiple_of(2) {
         out.push(0);
     }
 }
@@ -191,6 +191,44 @@ fn clips_wait_until_needed(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(clips.iter().all(Clip::ready));
     assert!(cx.read(decoded_bytes) >= 24 * 40 * 40 * 4);
+}
+
+#[gpui_kit::test]
+fn many_clips_share_the_budget(cx: &mut TestAppContext) {
+    // Eight prefetched frames per clip would take 192 MiB before the visible frames.
+    let mut clips: Vec<_> = (0..24).map(|_| Clip::from_bytes(gif_bytes(512, 16), (512, 512))).collect();
+    cx.update(|cx| {
+        for clip in &mut clips {
+            clip.start(cx);
+        }
+    });
+    let mut previous = [None; 24];
+    for step in 0..5 {
+        cx.run_until_parked();
+        assert!(cx.read(decoded_bytes) <= 64 * 1024 * 1024);
+        assert!(cx.read(decoded_bytes) >= 24 * 1024 * 1024);
+        for (clip, last) in clips.iter_mut().zip(&mut previous) {
+            assert!(clip.ready());
+            let image = clip.frame(step * 40);
+            assert_ne!(*last, Some(image.id));
+            *last = Some(image.id);
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn one_shot_finishes_after_its_last_delay(cx: &mut TestAppContext) {
+    let mut clip = Clip::from_bytes(small_gif(), (3, 1));
+    clip.set_looping(false);
+    cx.update(|cx| clip.start(cx));
+    cx.run_until_parked();
+    assert_eq!(clip.length_ms(), 190);
+    let first = clip.frame(500);
+    let last = clip.frame(689);
+    assert_ne!(first.id, last.id);
+    assert!(!clip.finished());
+    assert_eq!(last.id, clip.frame(690).id);
+    assert!(clip.finished());
 }
 
 #[gpui_kit::test]
