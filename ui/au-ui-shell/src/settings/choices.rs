@@ -228,11 +228,7 @@ fn choices_control(
         .on_click(move |index: &usize, window: &mut Window, cx: &mut App| {
             on_choose(*index, window, cx);
         })
-        .children(
-            labels
-                .into_iter()
-                .map(|text| Tab::new().label(text).disabled(disabled)),
-        );
+        .children(labels.into_iter().map(|text| Tab::new().label(text).disabled(disabled)));
     div()
         .id(id)
         .flex()

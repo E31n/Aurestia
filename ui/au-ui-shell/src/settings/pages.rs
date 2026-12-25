@@ -9,13 +9,7 @@ fn row(label: &'static str, help: &'static str, control: Control) -> SettingRow 
     SettingRow { label, help, control }
 }
 
-fn page(
-    id: &'static str,
-    title: &'static str,
-    icon: &'static str,
-    order: u16,
-    rows: Vec<SettingRow>,
-) -> SettingsPage {
+fn page(id: &'static str, title: &'static str, icon: &'static str, order: u16, rows: Vec<SettingRow>) -> SettingsPage {
     SettingsPage {
         id,
         title,

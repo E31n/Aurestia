@@ -70,9 +70,9 @@ impl KeyControl {
                 | SettingKey::HomeShowOnStart
                 | SettingKey::DiscordPresence
                 | SettingKey::PrivacyOfflineOnly => Kind::Bool,
-                SettingKey::PlaybackQualityWifi
-                | SettingKey::PlaybackQualityMetered
-                | SettingKey::DownloadsQuality => Kind::Quality,
+                SettingKey::PlaybackQualityWifi | SettingKey::PlaybackQualityMetered | SettingKey::DownloadsQuality => {
+                    Kind::Quality
+                }
                 SettingKey::DesktopCloseAction => Kind::CloseAction,
                 SettingKey::ThemeMode => Kind::ThemeMode,
                 SettingKey::ThemeReduceMotion => Kind::ReduceMotion,
@@ -95,8 +95,7 @@ impl KeyControl {
                 }
                 SettingKey::ShuffleRules => {
                     let rules = parse::<ShuffleRules>(&initial).unwrap_or_default();
-                    let (shuffle, shuffle_subs) =
-                        composites::make_shuffle(&key, &rules, ui.engine.clone(), cx);
+                    let (shuffle, shuffle_subs) = composites::make_shuffle(&key, &rules, ui.engine.clone(), cx);
                     subs.extend(shuffle_subs);
                     Kind::Shuffle(shuffle)
                 }
@@ -180,13 +179,7 @@ impl KeyControl {
         }
     }
 
-    fn control(
-        &self,
-        current: &Value,
-        label: &SharedString,
-        blocked: bool,
-        tokens: &Tokens,
-    ) -> AnyElement {
+    fn control(&self, current: &Value, label: &SharedString, blocked: bool, tokens: &Tokens) -> AnyElement {
         match &self.kind {
             Kind::Bool => self.bool_control(current, label, blocked),
             Kind::Quality => choices::quality(&self.key, self.ui.engine.clone(), current, label, blocked),
@@ -248,7 +241,11 @@ impl KeyControl {
             .items_center()
             .gap_2()
             .w(px(270.0))
-            .child(div().w(px(180.0)).child(slider(slider_state, label.clone()).disabled(blocked)))
+            .child(
+                div()
+                    .w(px(180.0))
+                    .child(slider(slider_state, label.clone()).disabled(blocked)),
+            )
             .child(
                 div()
                     .w(px(50.0))
@@ -273,7 +270,11 @@ impl KeyControl {
             .items_center()
             .gap_2()
             .w(px(300.0))
-            .child(div().w(px(190.0)).child(slider(slider_state, label.clone()).disabled(blocked)))
+            .child(
+                div()
+                    .w(px(190.0))
+                    .child(slider(slider_state, label.clone()).disabled(blocked)),
+            )
             .child(
                 div()
                     .w(px(80.0))
@@ -393,10 +394,7 @@ fn subscribe_slider(
 ) -> Subscription {
     cx.subscribe(
         slider_state,
-        move |ctl: &mut KeyControl,
-              _: Entity<SliderState>,
-              event: &SliderEvent,
-              _: &mut Context<KeyControl>| {
+        move |ctl: &mut KeyControl, _: Entity<SliderState>, event: &SliderEvent, _: &mut Context<KeyControl>| {
             if let SliderEvent::Release(value) = event {
                 ctl.dispatch_set(key.clone(), to_value(value.end()));
             }

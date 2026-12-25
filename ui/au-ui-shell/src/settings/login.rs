@@ -27,9 +27,8 @@ struct LoginView {
 
 impl LoginView {
     fn new(service: LoginService, ui: UiCx, window: &mut Window, cx: &mut App) -> Entity<Self> {
-        let token = (service == LoginService::ListenBrainz).then(|| {
-            field_state(t!("settings.login.token-placeholder"), window, cx)
-        });
+        let token = (service == LoginService::ListenBrainz)
+            .then(|| field_state(t!("settings.login.token-placeholder"), window, cx));
         cx.new(|cx| {
             follow(&ui.engine.slices().settings, cx, |_: &mut LoginView, _, cx| cx.notify());
             Self { ui, service, token }
@@ -68,20 +67,15 @@ impl LoginView {
             .into_any_element()
     }
 
-    fn login_form(
-        &self,
-        error: Option<String>,
-        blocked: bool,
-        tokens: Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn login_form(&self, error: Option<String>, blocked: bool, tokens: Tokens, cx: &mut Context<Self>) -> AnyElement {
         let suffix = self.suffix();
         let mut form = div().flex().items_center().gap_2();
         if let Some(message) = error {
             form = form.child(
-                div().text_size(px(12.0)).text_color(tokens.danger).child(
-                    text!(t!("settings.login.failed", error = message)),
-                ),
+                div()
+                    .text_size(px(12.0))
+                    .text_color(tokens.danger)
+                    .child(text!(t!("settings.login.failed", error = message))),
             );
         }
         match self.service {
@@ -123,9 +117,12 @@ impl LoginView {
                 form = form.child(login);
             }
             _ => {
-                form = form.child(div().text_size(px(12.0)).text_color(tokens.ink_muted).child(
-                    text!(t!("settings.login.unsupported")),
-                ));
+                form = form.child(
+                    div()
+                        .text_size(px(12.0))
+                        .text_color(tokens.ink_muted)
+                        .child(text!(t!("settings.login.unsupported"))),
+                );
             }
         }
         form.into_any_element()

@@ -97,12 +97,7 @@ pub(super) fn make_shuffle<V: 'static>(
     )
 }
 
-pub(super) fn shuffle(
-    shuffle: &ShuffleState,
-    current: &Value,
-    blocked: bool,
-    tokens: &Tokens,
-) -> AnyElement {
+pub(super) fn shuffle(shuffle: &ShuffleState, current: &Value, blocked: bool, tokens: &Tokens) -> AnyElement {
     let rules = parse::<ShuffleRules>(current).unwrap_or_default();
     let recency = (rules.recency_weight * 100.0).round() as u32;
     let rating = if rules.skip_rating_at_most == 0 {
@@ -110,34 +105,31 @@ pub(super) fn shuffle(
     } else {
         t!("settings.rating-value", value = rules.skip_rating_at_most.to_string())
     };
-    let line = |index: usize,
-                label_key: &'static str,
-                state: &Entity<SliderState>,
-                value: SharedString|
-     -> AnyElement {
-        let label = t!(label_key);
-        div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .w_full()
-            .child(
-                div()
-                    .w(px(150.0))
-                    .text_size(px(12.0))
-                    .text_color(tokens.ink_muted)
-                    .child(text!(id = ("shuffle-label", index), label.clone())),
-            )
-            .child(div().w(px(140.0)).child(slider(state, label).disabled(blocked)))
-            .child(
-                div()
-                    .w(px(60.0))
-                    .text_size(px(12.0))
-                    .text_color(tokens.ink_muted)
-                    .child(text!(id = ("shuffle-value", index), value)),
-            )
-            .into_any_element()
-    };
+    let line =
+        |index: usize, label_key: &'static str, state: &Entity<SliderState>, value: SharedString| -> AnyElement {
+            let label = t!(label_key);
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .w_full()
+                .child(
+                    div()
+                        .w(px(150.0))
+                        .text_size(px(12.0))
+                        .text_color(tokens.ink_muted)
+                        .child(text!(id = ("shuffle-label", index), label.clone())),
+                )
+                .child(div().w(px(140.0)).child(slider(state, label).disabled(blocked)))
+                .child(
+                    div()
+                        .w(px(60.0))
+                        .text_size(px(12.0))
+                        .text_color(tokens.ink_muted)
+                        .child(text!(id = ("shuffle-value", index), value)),
+                )
+                .into_any_element()
+        };
     let mut block = div().flex().flex_col().gap_2().w(px(370.0));
     block = block
         .child(line(
@@ -168,12 +160,7 @@ pub(super) fn shuffle(
     block.into_any_element()
 }
 
-pub(super) fn layers(
-    key: &SettingKey,
-    engine: Arc<dyn EngineApi>,
-    current: &Value,
-    blocked: bool,
-) -> AnyElement {
+pub(super) fn layers(key: &SettingKey, engine: Arc<dyn EngineApi>, current: &Value, blocked: bool) -> AnyElement {
     let layers = parse::<LyricLayers>(current).unwrap_or_default();
     div()
         .flex()
@@ -287,10 +274,7 @@ fn subscribe_shuffle<V: 'static>(
 ) -> Subscription {
     cx.subscribe(
         slider_state,
-        move |_: &mut V,
-              _: Entity<SliderState>,
-              event: &SliderEvent,
-              _: &mut Context<V>| {
+        move |_: &mut V, _: Entity<SliderState>, event: &SliderEvent, _: &mut Context<V>| {
             if let SliderEvent::Release(value) = event {
                 let slice = engine.slices().settings.borrow().clone();
                 let mut rules = parse::<ShuffleRules>(&effective(&key, slice.as_ref())).unwrap_or_default();

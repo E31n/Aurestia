@@ -167,11 +167,7 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
 }
 
 fn bool_label(on: bool) -> SharedString {
-    if on {
-        t!("settings.on")
-    } else {
-        t!("settings.off")
-    }
+    if on { t!("settings.on") } else { t!("settings.off") }
 }
 
 fn string_or(value: &Value, empty: SharedString) -> SharedString {
@@ -182,9 +178,9 @@ fn string_or(value: &Value, empty: SharedString) -> SharedString {
 }
 
 fn bytes_label(bytes: u64) -> SharedString {
-    if bytes >= GIB && bytes % GIB == 0 {
+    if bytes >= GIB && bytes.is_multiple_of(GIB) {
         t!("settings.gigabytes", value = (bytes / GIB).to_string())
-    } else if bytes >= MIB && bytes % MIB == 0 {
+    } else if bytes >= MIB && bytes.is_multiple_of(MIB) {
         t!("settings.megabytes", value = (bytes / MIB).to_string())
     } else {
         t!("settings.bytes", value = bytes.to_string())

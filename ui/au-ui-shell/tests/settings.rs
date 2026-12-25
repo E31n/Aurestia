@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use au_contracts::engine::{
-    Intent, LoginService, LoginState, LoginStatus, Quality, SettingKey, SettingsIntent, SettingsSlice, SystemSlice, WidgetsSlice};
+    Intent, LoginService, LoginState, LoginStatus, Quality, SettingKey, SettingsIntent, SettingsSlice, SystemSlice,
+    WidgetsSlice,
+};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::home::Size as LobbySize;
 use au_contracts::ids::{SourceId, WidgetId};
@@ -93,9 +95,9 @@ fn tree_nodes(cx: &mut VisualTestContext) -> Vec<Value> {
 
 fn labelled(found: &[Value], expected: impl AsRef<str>) -> bool {
     let expected = expected.as_ref();
-    found.iter().any(|node| {
-        node["aria"]["role"].as_str() == Some("Label") && node["aria"]["value"].as_str() == Some(expected)
-    })
+    found
+        .iter()
+        .any(|node| node["aria"]["role"].as_str() == Some("Label") && node["aria"]["value"].as_str() == Some(expected))
 }
 
 fn element(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Option<ElementSnapshot> {
@@ -216,7 +218,10 @@ fn reset_single_setting(cx: &mut TestAppContext) {
     ));
     assert!(labelled(
         &shown,
-        t!("settings.default-value", value = t!("settings.quality-original").to_string())
+        t!(
+            "settings.default-value",
+            value = t!("settings.quality-original").to_string()
+        )
     ));
 
     click(cx, "reset-playback.autoplay");
@@ -246,7 +251,10 @@ fn reset_single_setting(cx: &mut TestAppContext) {
     ));
     assert!(labelled(
         &shown,
-        t!("settings.default-value", value = t!("settings.quality-original").to_string())
+        t!(
+            "settings.default-value",
+            value = t!("settings.quality-original").to_string()
+        )
     ));
 }
 
@@ -279,43 +287,88 @@ fn privacy_lists_every_service(cx: &mut TestAppContext) {
     for service in services {
         match &service {
             Service::Source(_) => {
-                assert!(labelled(&shown, t!("settings.privacy.sources-label")), "{service:?} has a row");
-                assert!(labelled(&shown, t!("settings.privacy.sources-help")), "{service:?} says what it does");
+                assert!(
+                    labelled(&shown, t!("settings.privacy.sources-label")),
+                    "{service:?} has a row"
+                );
+                assert!(
+                    labelled(&shown, t!("settings.privacy.sources-help")),
+                    "{service:?} says what it does"
+                );
             }
             Service::Lrclib => {
-                assert!(labelled(&shown, t!("settings.privacy.lrclib-label")), "{service:?} has a row");
-                assert!(labelled(&shown, t!("settings.privacy.lrclib-help")), "{service:?} says what is sent");
+                assert!(
+                    labelled(&shown, t!("settings.privacy.lrclib-label")),
+                    "{service:?} has a row"
+                );
+                assert!(
+                    labelled(&shown, t!("settings.privacy.lrclib-help")),
+                    "{service:?} says what is sent"
+                );
             }
             Service::ListenBrainz => {
-                assert!(labelled(&shown, t!("settings.privacy.listenbrainz-label")), "{service:?} has a row");
+                assert!(
+                    labelled(&shown, t!("settings.privacy.listenbrainz-label")),
+                    "{service:?} has a row"
+                );
                 assert!(
                     labelled(&shown, t!("settings.privacy.listenbrainz-help")),
                     "{service:?} says what is sent"
                 );
             }
             Service::LastFm => {
-                assert!(labelled(&shown, t!("settings.privacy.lastfm-label")), "{service:?} has a row");
-                assert!(labelled(&shown, t!("settings.privacy.lastfm-help")), "{service:?} says what is sent");
+                assert!(
+                    labelled(&shown, t!("settings.privacy.lastfm-label")),
+                    "{service:?} has a row"
+                );
+                assert!(
+                    labelled(&shown, t!("settings.privacy.lastfm-help")),
+                    "{service:?} says what is sent"
+                );
             }
             Service::Art => {
-                assert!(labelled(&shown, t!("settings.privacy.art-label")), "{service:?} has a row");
-                assert!(labelled(&shown, t!("settings.privacy.art-help")), "{service:?} says what is sent");
+                assert!(
+                    labelled(&shown, t!("settings.privacy.art-label")),
+                    "{service:?} has a row"
+                );
+                assert!(
+                    labelled(&shown, t!("settings.privacy.art-help")),
+                    "{service:?} says what is sent"
+                );
             }
             Service::Translate => {
-                assert!(labelled(&shown, t!("settings.privacy.translate-label")), "{service:?} has a row");
-                assert!(labelled(&shown, t!("settings.privacy.translate-help")), "{service:?} says what is sent");
+                assert!(
+                    labelled(&shown, t!("settings.privacy.translate-label")),
+                    "{service:?} has a row"
+                );
+                assert!(
+                    labelled(&shown, t!("settings.privacy.translate-help")),
+                    "{service:?} says what is sent"
+                );
             }
             Service::Relay => {
-                assert!(labelled(&shown, t!("settings.privacy.relay-label")), "{service:?} has a row");
-                assert!(labelled(&shown, t!("settings.privacy.relay-help")), "{service:?} says what it does");
+                assert!(
+                    labelled(&shown, t!("settings.privacy.relay-label")),
+                    "{service:?} has a row"
+                );
+                assert!(
+                    labelled(&shown, t!("settings.privacy.relay-help")),
+                    "{service:?} says what it does"
+                );
             }
             Service::Widget(id) => {
                 let row = format!("service-widget-{}", id.0);
                 assert!(element(cx, row).is_some(), "{service:?} has a row of its own");
             }
             Service::Assets => {
-                assert!(labelled(&shown, t!("settings.privacy.assets-label")), "{service:?} has a row");
-                assert!(labelled(&shown, t!("settings.privacy.assets-help")), "{service:?} says what is sent");
+                assert!(
+                    labelled(&shown, t!("settings.privacy.assets-label")),
+                    "{service:?} has a row"
+                );
+                assert!(
+                    labelled(&shown, t!("settings.privacy.assets-help")),
+                    "{service:?} says what is sent"
+                );
             }
             _ => panic!("a new service variant needs a row here and a test of its own"),
         }
@@ -347,7 +400,10 @@ fn offline_only_disables_the_rest(cx: &mut TestAppContext) {
     let cx = open(cx, engine.clone());
     click(cx, "settings-page-privacy");
     assert_eq!(checked(cx, "switch-privacy.offline_only"), Some(true));
-    assert!(!disabled(cx, "switch-privacy.offline_only"), "the switch itself stays usable");
+    assert!(
+        !disabled(cx, "switch-privacy.offline_only"),
+        "the switch itself stays usable"
+    );
 
     for id in [
         "control-lyrics.online",
@@ -481,7 +537,10 @@ fn logins(cx: &mut TestAppContext) {
     frame(cx);
     let shown = tree_nodes(cx);
     assert!(labelled(&shown, t!("settings.login.failed", error = "bad session")));
-    assert!(element(cx, "lastfm-login").is_some(), "a failed sign-in can be tried again");
+    assert!(
+        element(cx, "lastfm-login").is_some(),
+        "a failed sign-in can be tried again"
+    );
 
     set_logins(
         &engine,
@@ -521,11 +580,7 @@ fn about_shows_licences(cx: &mut TestAppContext) {
     assert!(labelled(&shown, t!("settings.about.version-label")));
     assert!(labelled(&shown, "0.1.0"));
     const LICENCES: &str = include_str!("../src/settings/licences.txt");
-    for line in LICENCES
-        .lines()
-        .map(str::trim_end)
-        .filter(|line| !line.is_empty())
-    {
+    for line in LICENCES.lines().map(str::trim_end).filter(|line| !line.is_empty()) {
         assert!(labelled(&shown, line), "the licence line {line:?} is shown");
     }
     assert!(LICENCES.contains("480 Design"));
@@ -543,7 +598,11 @@ fn every_setting_appears_once() {
         assert!(t!(page.title).as_str() != page.title, "page {} has a title", page.id);
         assert!(!page.rows.is_empty(), "{} has rows", page.id);
         for row in &page.rows {
-            assert!(t!(row.label).as_str() != row.label, "row label {} has a text", row.label);
+            assert!(
+                t!(row.label).as_str() != row.label,
+                "row label {} has a text",
+                row.label
+            );
             assert!(t!(row.help).as_str() != row.help, "row help {} has a text", row.help);
             if let Control::Key(key) = &row.control {
                 *seen.entry(key.clone()).or_default() += 1;
@@ -566,7 +625,10 @@ fn every_setting_appears_once() {
     }
     for key in SettingKey::ALL {
         if !seen.contains_key(key) {
-            assert!(left_out(key).is_some(), "{key} is neither shown nor left out with a reason");
+            assert!(
+                left_out(key).is_some(),
+                "{key} is neither shown nor left out with a reason"
+            );
         }
     }
     let open = SettingKey::Ui("window".into());

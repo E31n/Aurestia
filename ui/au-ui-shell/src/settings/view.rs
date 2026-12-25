@@ -11,9 +11,9 @@ use au_ui_kit::{Control, IconName, Registry, Tokens, UiCx, ViewFactory, follow, 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, FontWeight,
-    InteractiveElement as _, IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px,
-    text,
+    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
+    px, text,
 };
 
 use super::controls::KeyControl;
@@ -96,17 +96,21 @@ impl SettingsView {
                     }
                 },
             );
-            follow(&ui.engine.slices().settings, cx, |_: &mut SettingsView, _, cx| cx.notify());
-            follow(&ui.engine.slices().widgets, cx, |_: &mut SettingsView, _, cx| cx.notify());
+            follow(&ui.engine.slices().settings, cx, |_: &mut SettingsView, _, cx| {
+                cx.notify()
+            });
+            follow(&ui.engine.slices().widgets, cx, |_: &mut SettingsView, _, cx| {
+                cx.notify()
+            });
             let mut controls = BTreeMap::new();
             let mut custom = BTreeMap::new();
             for page in &pages {
                 for row in &page.rows {
                     match &row.control {
                         RowControl::Key(key) => {
-                            controls.entry(key.clone()).or_insert_with(|| {
-                                KeyControl::new(key.clone(), row.label, ui.clone(), window, cx)
-                            });
+                            controls
+                                .entry(key.clone())
+                                .or_insert_with(|| KeyControl::new(key.clone(), row.label, ui.clone(), window, cx));
                         }
                         RowControl::Custom(factory) => {
                             let view = (*factory)(settings_route(), ui.clone(), window, cx);
@@ -193,12 +197,7 @@ impl SettingsView {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(
-                        div()
-                            .text_size(px(14.0))
-                            .text_color(tokens.ink)
-                            .child(text!(label)),
-                    )
+                    .child(div().text_size(px(14.0)).text_color(tokens.ink).child(text!(label)))
                     .child(
                         div()
                             .text_size(px(12.0))
@@ -240,11 +239,7 @@ impl Render for SettingsView {
             }
         } else {
             for page in &self.pages {
-                let rows: Vec<&RowData> = page
-                    .rows
-                    .iter()
-                    .filter(|row| row_matches(row, &query))
-                    .collect();
+                let rows: Vec<&RowData> = page.rows.iter().filter(|row| row_matches(row, &query)).collect();
                 let widgets: Vec<&PrivacyWidget> = if page.id == "privacy" {
                     widget_rows
                         .iter()
@@ -303,13 +298,11 @@ impl Render for SettingsView {
 
         let mut content = div().flex().flex_col().gap_2().w_full();
         if sections.is_empty() {
-            content = content.child(
-                div().h(px(260.0)).child(empty_state(
-                    IconName::Search,
-                    t!("settings.search-empty-title"),
-                    t!("settings.search-empty-help"),
-                )),
-            );
+            content = content.child(div().h(px(260.0)).child(empty_state(
+                IconName::Search,
+                t!("settings.search-empty-title"),
+                t!("settings.search-empty-help"),
+            )));
         } else {
             for section in &sections {
                 let mut block = div()
@@ -326,10 +319,10 @@ impl Render for SettingsView {
                             .child(text!(t!(section.page.title))),
                     );
                 for row in &section.rows {
-                    block = block.child(self.row_element(*row, settings.as_ref(), cx));
+                    block = block.child(self.row_element(row, settings.as_ref(), cx));
                 }
                 for widget in &section.widgets {
-                    block = block.child(widget_row(*widget, settings.as_ref(), tokens));
+                    block = block.child(widget_row(widget, settings.as_ref(), tokens));
                 }
                 content = content.child(block);
             }
@@ -356,23 +349,17 @@ impl Render for SettingsView {
             .text_color(tokens.ink)
             .child(search)
             .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .child(sidebar)
-                    .child(
-                        div()
-                            .id("settings-content")
-                            .flex_1()
-                            .min_w_0()
-                            .min_h_0()
-                            .overflow_y_scroll()
-                            .px_6()
-                            .py_4()
-                            .child(content),
-                    ),
+                div().flex().flex_1().min_h_0().w_full().child(sidebar).child(
+                    div()
+                        .id("settings-content")
+                        .flex_1()
+                        .min_w_0()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .px_6()
+                        .py_4()
+                        .child(content),
+                ),
             )
     }
 }
