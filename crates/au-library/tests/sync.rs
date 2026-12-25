@@ -457,7 +457,7 @@ async fn a_server_waits_from_its_stored_last_scan() {
     rt.run_until_idle();
     assert!(provider.calls().is_empty(), "the last scan was 25 minutes ago");
 
-    rt.advance_ms(25 * 60_000 - 1);
+    rt.advance_ms(5 * 60_000 - 1);
     assert!(provider.calls().is_empty());
     rt.advance_ms(1);
     assert_eq!(provider.calls().len(), 1);
