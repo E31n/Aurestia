@@ -459,7 +459,9 @@ impl Queue {
         // current song is the end of this cycle.
         if keep > 0
             && !items.iter().any(|item| shuffle::eligible(item, &self.rules))
-            && self.in_play_order().any(|slot| shuffle::eligible(&slot.entry, &self.rules))
+            && self
+                .in_play_order()
+                .any(|slot| shuffle::eligible(&slot.entry, &self.rules))
         {
             self.play.extend(self.current);
             return;

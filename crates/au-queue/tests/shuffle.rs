@@ -71,7 +71,11 @@ fn artist_gap() {
     for song in &mut items {
         song.album = Some(AlbumId(song.track.0 % 2));
     }
-    assert!(smart(&items, 0).windows(2).all(|w| items[w[0]].album != items[w[1]].album));
+    assert!(
+        smart(&items, 0)
+            .windows(2)
+            .all(|w| items[w[0]].album != items[w[1]].album)
+    );
 }
 
 #[test]
@@ -104,7 +108,10 @@ fn recent_songs_come_later() {
     for seed in 0..1_000 {
         recent += smart(&items, seed)[..25].iter().filter(|&&i| i < 50).count();
     }
-    assert!(recent > 0 && recent * 3 < 25_000 - recent, "{recent} recent songs in 25,000 places");
+    assert!(
+        recent > 0 && recent * 3 < 25_000 - recent,
+        "{recent} recent songs in 25,000 places"
+    );
 }
 
 #[test]
@@ -134,12 +141,23 @@ fn skip_rules_never_empty_the_queue() {
     let saved: Vec<_> = queue.in_play_order().map(|slot| slot.ordinal).collect();
     let base = queue.in_base_order().cloned().collect();
     let mut restored = Queue::restore(base, &saved, Some(saved[1]), queue.shuffle(), queue.repeat(), 3);
-    assert!(restored.in_play_order().map(|slot| slot.ordinal).eq(saved.iter().copied()));
+    assert!(
+        restored
+            .in_play_order()
+            .map(|slot| slot.ordinal)
+            .eq(saved.iter().copied())
+    );
     restored.set_shuffle(ShuffleMode::Off);
     assert_eq!(restored.in_play_order().len(), 4);
     queue.set_rules(ShuffleRules::default(), 1);
     assert_eq!(queue.in_play_order().len(), 4);
-    assert!(queue.in_play_order().take(2).map(|slot| slot.ordinal).eq(saved[..2].iter().copied()));
+    assert!(
+        queue
+            .in_play_order()
+            .take(2)
+            .map(|slot| slot.ordinal)
+            .eq(saved[..2].iter().copied())
+    );
 }
 
 #[test]
@@ -149,7 +167,12 @@ fn every_song_once() {
     for item in &mut items {
         item.artist = Some(ArtistId(1));
     }
-    for mode in [ShuffleMode::Off, ShuffleMode::Tracks, ShuffleMode::Smart, ShuffleMode::Albums] {
+    for mode in [
+        ShuffleMode::Off,
+        ShuffleMode::Tracks,
+        ShuffleMode::Smart,
+        ShuffleMode::Albums,
+    ] {
         let draw = || order(&items, mode, &ShuffleRules::default(), WEEK, 10);
         let mut play = draw();
         assert_eq!(play, draw());

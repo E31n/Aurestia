@@ -168,7 +168,14 @@ impl Player {
             _ => None,
         };
         self.end_play(Over::Left);
-        self.entries.replace(list, place, shuffle, seed, self.around.shuffle_rules, self.around.unix_ms);
+        self.entries.replace(
+            list,
+            place,
+            shuffle,
+            seed,
+            self.around.shuffle_rules,
+            self.around.unix_ms,
+        );
         self.choose(wish);
     }
 
@@ -244,7 +251,8 @@ impl Player {
                 Ok(())
             }
             QueueIntent::SetShuffle { mode } => {
-                self.entries.set_shuffle(mode, self.around.shuffle_rules, self.around.unix_ms);
+                self.entries
+                    .set_shuffle(mode, self.around.shuffle_rules, self.around.unix_ms);
                 Ok(())
             }
             QueueIntent::SetRepeat { mode } => {
@@ -314,7 +322,8 @@ impl Player {
         {
             play.heard_since = None;
         }
-        self.entries.bring_back(saved, seed, self.around.shuffle_rules, self.around.unix_ms);
+        self.entries
+            .bring_back(saved, seed, self.around.shuffle_rules, self.around.unix_ms);
         self.failures = 0;
         self.not_before = 0;
         self.wish = if plays { Wish::Play } else { Wish::Pause };

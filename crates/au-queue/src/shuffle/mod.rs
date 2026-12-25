@@ -49,7 +49,9 @@ pub fn order_from(
         let mut keys = vec![0.0; items.len()];
         for &i in &play {
             let u = 1.0 - rng.f64();
-            let recent = items[i].last_played_at.is_some_and(|at| (0..WEEK).contains(&now.saturating_sub(at)));
+            let recent = items[i]
+                .last_played_at
+                .is_some_and(|at| (0..WEEK).contains(&now.saturating_sub(at)));
             keys[i] = if recent { u.powf(penalty) } else { u };
         }
         play.sort_unstable_by(|&a, &b| keys[b].total_cmp(&keys[a]));

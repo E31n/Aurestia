@@ -52,12 +52,7 @@ fn clear<K: Eq>(play: &[usize], at: usize, from: usize, gap: usize, key: impl Fn
 }
 
 /// True if this gap constrains further swaps.
-fn space<K: Eq + Hash>(
-    play: &mut [usize],
-    key: impl Fn(usize) -> Option<K>,
-    gap: usize,
-    pinned: bool,
-) -> bool {
+fn space<K: Eq + Hash>(play: &mut [usize], key: impl Fn(usize) -> Option<K>, gap: usize, pinned: bool) -> bool {
     let mut ids = HashMap::new();
     let mut groups: Vec<VecDeque<(usize, usize)>> = Vec::new();
     let mut ranks = Vec::with_capacity(play.len());

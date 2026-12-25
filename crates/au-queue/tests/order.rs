@@ -87,7 +87,12 @@ impl Model {
 
     // The shuffle tests specify the pure draw. Here model how it is applied to named slots.
     fn shuffle_play(&mut self, keep: usize) {
-        let pool: Vec<_> = self.base.iter().filter(|slot| !self.play[..keep].contains(slot)).cloned().collect();
+        let pool: Vec<_> = self
+            .base
+            .iter()
+            .filter(|slot| !self.play[..keep].contains(slot))
+            .cloned()
+            .collect();
         let items: Vec<_> = pool.iter().map(|slot| slot.entry.clone()).collect();
         let first = pool.iter().position(|slot| Some(slot.ordinal) == self.current);
         let indices = order_from(&items, self.shuffle, &ShuffleRules::default(), 0, self.seed, first);
@@ -105,7 +110,11 @@ impl Model {
             self.play = self.base.clone();
         } else {
             let place = self.play.iter().position(|slot| Some(slot.ordinal) == self.current);
-            self.shuffle_play(if previous == ShuffleMode::Off { 0 } else { place.unwrap_or(0) });
+            self.shuffle_play(if previous == ShuffleMode::Off {
+                0
+            } else {
+                place.unwrap_or(0)
+            });
         }
     }
 

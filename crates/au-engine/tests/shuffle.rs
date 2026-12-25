@@ -41,7 +41,9 @@ impl Kit {
             username: None,
             options: serde_json::json!({}),
         };
-        let id = rt.block_on(SourceRepo::new(db.clone()).add(source, START)).expect("source");
+        let id = rt
+            .block_on(SourceRepo::new(db.clone()).add(source, START))
+            .expect("source");
         let mut tracks = library(17, 6);
         for (i, track) in tracks.iter_mut().enumerate() {
             track.title = format!("Song {i}");
@@ -65,7 +67,10 @@ impl Kit {
         .build();
         rt.block_on(engine.ready());
         rt.run_until_idle();
-        engine.cx(Part::Playback).providers.put(Arc::new(FakeProvider::with(tracks).id(id)));
+        engine
+            .cx(Part::Playback)
+            .providers
+            .put(Arc::new(FakeProvider::with(tracks).id(id)));
         Self { rt, engine, ids }
     }
 
@@ -113,7 +118,10 @@ fn shuffle_follows_its_rules() {
     assert_eq!(after.place, before.place);
     assert!(after.revision > before.revision);
     assert!(after.next.iter().all(|song| song.duration_ms >= 150_000));
-    assert_eq!(after.next.len(), before.next.iter().filter(|song| song.duration_ms >= 150_000).count());
+    assert_eq!(
+        after.next.len(),
+        before.next.iter().filter(|song| song.duration_ms >= 150_000).count()
+    );
 
     kit.rules(0);
     assert_eq!(kit.queue().count, 6);
