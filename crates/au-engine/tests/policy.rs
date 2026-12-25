@@ -665,8 +665,16 @@ fn settings_only_look_again_when_the_choice_can_change() {
     rig.rest();
     rig.set_quality(SettingKey::PlaybackQualityWifi, Quality::Kbps96);
     rig.rest();
-    assert_eq!(rig.audio.calls().len(), calls_before, "unrelated settings change no preload");
-    assert_eq!(rig.requests.lock().unwrap().len(), requests_before, "unrelated settings ask nobody");
+    assert_eq!(
+        rig.audio.calls().len(),
+        calls_before,
+        "unrelated settings change no preload"
+    );
+    assert_eq!(
+        rig.requests.lock().unwrap().len(),
+        requests_before,
+        "unrelated settings ask nobody"
+    );
 
     rig.set_quality(SettingKey::PlaybackQualityMetered, Quality::Kbps96);
     rig.rest();
