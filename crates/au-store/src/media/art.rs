@@ -147,6 +147,15 @@ impl MediaRepo {
     /// Evicts the least recently used art entries until their bytes are at most `limit`, and returns them so their
     /// files can be removed. Art referenced by a saved preset is never evicted.
     pub fn art_evict(&self, limit: u64) -> BoxFut<'static, Result<Vec<ArtCacheEntry>, CoreError>> {
+        self.art_evict_except(limit, Default::default())
+    }
+
+    /// Also keep art pinned by the current editor, even before the preset is committed.
+    pub fn art_evict_except(
+        &self,
+        limit: u64,
+        pinned: std::collections::BTreeSet<String>,
+    ) -> BoxFut<'static, Result<Vec<ArtCacheEntry>, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.write::<Vec<ArtCacheEntry>>("media.art_evict", move |tx| {
@@ -178,7 +187,7 @@ impl MediaRepo {
                     if total <= limit {
                         break;
                     }
-                    if used_by_preset(&entry, &docs) {
+                    if pinned.contains(&entry.url) || used_by_preset(&entry, &docs) {
                         continue;
                     }
                     delete.execute([entry.url.as_str()])?;

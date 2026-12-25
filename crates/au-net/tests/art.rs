@@ -211,17 +211,26 @@ async fn last_good_copy_survives_a_404() {
     let url = "https://cdn.test/photo";
     let loader = site.loader(ArtConfig::default());
     let before = loader.preview(url).await.unwrap();
-    let mut entry = site.repo.art(url).await.unwrap().unwrap();
-    entry.image_url = Some("https://cdn.test/gone".into());
-    site.repo.save_art(entry).await.unwrap();
-    site.local.clock.0.store(31 * 86_400_000, Ordering::Relaxed);
-    let mut rx = load(&loader, url);
-    assert!(matches!(next(&mut rx).await, ArtState::Ready { .. }));
-    assert!(rx.changed().await.is_err());
-    let seen = site.local.server.requests();
-    assert_eq!(seen.last().unwrap().header("if-none-match"), Some("\"v1\""));
-    assert!(site.files.read(&before.path).await.is_ok());
-    assert!(site.repo.art(url).await.unwrap().is_some());
+    let then = site.repo.art(url).await.unwrap().unwrap().fetched_at;
+    let bytes = site.files.read(&before.path).await.unwrap();
+    for status in [404, 304] {
+        let mut later = Site::new(vec![Route::new("/photo", "").status(status)]).await;
+        later.files = site.files.clone();
+        later.repo = site.repo.clone();
+        later.local.clock.0.store(31 * 86_400_000, Ordering::Relaxed);
+        let mut rx = later.loader(ArtConfig::default()).load(&ArtRef::Link { url: url.into(), fallback: "dawn".into() }, 16);
+        let ArtState::Ready { path, .. } = next(&mut rx).await else { panic!("lost cached picture") };
+        assert_eq!(path, before.path);
+        assert!(rx.changed().await.is_err());
+        let seen = later.local.server.requests();
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].target, "/photo");
+        assert_eq!(seen[0].header("if-none-match"), Some("\"v1\""));
+        assert_eq!(site.files.read(&before.path).await.unwrap(), bytes);
+        let saved = site.repo.art(url).await.unwrap().unwrap();
+        assert_eq!(saved.path, before.path);
+        assert_eq!(saved.fetched_at > then, status == 304);
+    }
 }
 
 fn gif(frames: usize, width: u32) -> Vec<u8> {
