@@ -478,6 +478,9 @@ impl Page {
     fn more_button(&self) -> AnyElement {
         let weak_bookmark = self.weak.clone();
         let weak_customise = self.weak.clone();
+        let trim_ui = self.ui.clone();
+        let play = self.slice.play;
+        let can_trim = self.slice.duration_ms > 0 || self.track.duration_ms > 0;
         let album_id = self.track.album.as_ref().map(|album| album.id.0);
         let nav_album = self.ui.nav.clone();
         let nav_viz = self.ui.nav.clone();
@@ -500,6 +503,14 @@ impl Page {
                                 });
                             },
                         ));
+                        if can_trim {
+                            let ui = trim_ui.clone();
+                            menu = menu.item(menu_item(t!("practice.trim"), IconName::Scissors, move |window, cx| {
+                                if ui.engine.slices().playback.borrow().play == play {
+                                    crate::practice::open_trim(ui.clone(), window, cx);
+                                }
+                            }));
+                        }
                         if let Some(id) = album_id {
                             let nav = nav_album.clone();
                             menu = menu.item(menu_item(

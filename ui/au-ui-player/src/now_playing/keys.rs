@@ -13,7 +13,7 @@ pub(super) fn handle(
     window: &mut Window,
     cx: &mut App,
 ) {
-    if window.window_handle() != window_handle || window.has_focused_input(cx) {
+    if window.window_handle() != window_handle || window.has_focused_input(cx) || window.has_active_dialog(cx) {
         return;
     }
     if stroke.modifiers.modified() {

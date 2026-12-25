@@ -1,5 +1,9 @@
 //! Temporary playback changes owned by one visit to the lyrics page.
 
+mod trim;
+
+pub use trim::open_trim;
+
 use au_contracts::audio::Span;
 use au_contracts::engine::{Intent, PlaybackIntent, PlaybackSlice};
 use au_ui_kit::UiCx;

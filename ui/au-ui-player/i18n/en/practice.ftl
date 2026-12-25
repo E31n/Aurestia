@@ -32,3 +32,14 @@ slower = Slow down ([)
 faster = Speed up (])
 lower = Lower pitch one semitone (-)
 higher = Raise pitch one semitone (=)
+
+trim = Trim start and end
+range = Keep from { $start } to { $end }
+now = Set to now
+now-start = Set start to the current position
+now-end = Set end to the current position
+listen-start = Listen to two seconds around the start
+listen-end = Listen to two seconds around the end
+remove = Remove trims
+save = Save
+cancel = Cancel
