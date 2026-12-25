@@ -1883,6 +1883,30 @@ fn action_rows() -> Vec<Row> {
 }
 
 #[test]
+fn zero_volume_removes_only_the_selected_ambient_sound() {
+    let app = full_app();
+    let stop = |sound: &str| {
+        resolve(
+            &action("sound.ambient", json!({"sound": sound, "volume": 0}), None),
+            &app,
+        )
+    };
+    assert_eq!(
+        stop("rain"),
+        Ok(playback_intent(PlaybackIntent::SetAmbient { layers: vec![] }))
+    );
+    assert_eq!(
+        stop("wind"),
+        Ok(playback_intent(PlaybackIntent::SetAmbient {
+            layers: vec![AmbientLayer {
+                sound: "rain".to_string(),
+                volume: 0.4,
+            }],
+        }))
+    );
+}
+
+#[test]
 fn every_action_becomes_the_right_intent() {
     let app = full_app();
     let rows = action_rows();

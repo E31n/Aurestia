@@ -270,6 +270,7 @@ fn core_tiles_at_four_sizes() {
         "artists",
         "favourites",
         "sleep",
+        "ambient",
     ] {
         picture(id);
     }

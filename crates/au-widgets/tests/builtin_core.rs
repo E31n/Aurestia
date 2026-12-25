@@ -3,14 +3,14 @@
 
 mod tiles;
 
-use au_contracts::home::LayerMotion;
+use au_contracts::home::{LayerMotion, Size};
 use au_contracts::theme::Rgba;
 use au_contracts::widget::{Bind, Block, Color, Node, TextValue, WidgetFrame, WidgetKind};
 use au_widgets::{blocks, builtin};
 use serde_json::{Value, json};
 use tiles::{STATES, frame, golden, manifest};
 
-const IDS: [&str; 13] = [
+const IDS: [&str; 14] = [
     "now-playing",
     "queues",
     "library",
@@ -24,6 +24,7 @@ const IDS: [&str; 13] = [
     "artists",
     "favourites",
     "sleep",
+    "ambient",
 ];
 
 fn nodes(frame: &WidgetFrame) -> Vec<&Node> {
@@ -298,6 +299,7 @@ fn posters_have_a_drawing_a_title_and_a_fact() {
         ("artists", [30.5, 16.6], "Artists", "Iris Vale"),
         ("favourites", [23., 15.6], "Loved", ""),
         ("sleep", [23., 15.6], "Sleep", "30"),
+        ("ambient", [23., 15.], "Ambient", "Rain, fire, waves…"),
     ] {
         let tile = frame(id, size, "normal", json!({}));
         let drawn = nodes(&tile)
@@ -307,6 +309,62 @@ fn posters_have_a_drawing_a_title_and_a_fact() {
         assert!(drawn, "{id} has a drawing");
         assert!(words.contains(&title), "{id}: {words:?}");
         assert!(words.iter().any(|w| w.contains(fact)), "{id}: {words:?}");
+    }
+}
+
+#[test]
+fn ambient_switches_work_with_or_without_music() {
+    let switches = [
+        ("Rain", "rain", "cloud-rain"),
+        ("Fire", "fire", "bonfire"),
+        ("Waves", "waves", "water"),
+        ("Wind", "wind", "wind"),
+        ("Brown noise", "brown-noise", "soundwave"),
+        ("Vinyl crackle", "vinyl", "vinyl"),
+        ("Café", "cafe", "cup-hot"),
+        ("Train", "train", "tram"),
+    ];
+    for (size, count, status) in [([20., 12.], 8, "Rain, fire, waves…"), ([13., 8.], 4, "Off")] {
+        for state in ["normal", "idle", "empty"] {
+            let tile = frame("ambient", size, state, json!({}));
+            assert_eq!(words(&tile), ["Ambient", status]);
+            assert_eq!(actions(&tile, "app.open"), [json!({"page":"ambient"})]);
+            let controls: Vec<_> = nodes(&tile)
+                .into_iter()
+                .filter_map(|node| match &node.block {
+                    Block::Toggle {
+                        of: Bind::Ambient { sound },
+                        icon,
+                        ..
+                    } => Some((
+                        node.common.label.as_deref().expect("spoken label"),
+                        sound.as_str(),
+                        icon.as_deref().expect("sound icon"),
+                    )),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(controls, &switches[..count]);
+        }
+    }
+}
+
+#[test]
+fn ambient_names_the_active_sounds() {
+    let values = blocks::Values::new(json!({"sound": {"ambient": [
+        {"sound": "rain", "volume": 0.4},
+        {"sound": "wind", "volume": 0.7}
+    ]}}));
+    let raw = manifest("ambient");
+    for (size, expected) in [
+        (Size { w: 23., h: 15. }, vec!["Ambient", "Rain", ",", "Wind"]),
+        (Size { w: 13., h: 8. }, vec!["Ambient", "On"]),
+    ] {
+        let (tree, problems) = blocks::evaluate(&raw, &values, size);
+        assert!(problems.is_empty(), "{problems:?}");
+        let (tile, problems) = au_widgets::frame::finish(tree, &au_widgets::frame::Limits::default());
+        assert!(problems.is_empty(), "{problems:?}");
+        assert_eq!(words(&tile), expected);
     }
 }
 
