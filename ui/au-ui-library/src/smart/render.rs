@@ -124,7 +124,10 @@ impl Editor {
         }
         h_flex().w_full().items_start().gap_1().child(parts)
             .child(icon_button(("smart-remove", i), IconName::Close, t!("smart.remove", number = i + 1))
-                .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
+                .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
+                    if window.last_input_was_keyboard() {
+                        window.focus_next(cx);
+                    }
                     view.draft.rows.remove(i);
                     view.changed(cx);
                 })))
@@ -132,8 +135,16 @@ impl Editor {
 
     fn value(&mut self, i: usize, row: &Row, upper: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let id = (if upper { "smart-upper" } else { "smart-value" }, i);
-        if let Some(choices) = self.values(row.field) {
+        if let Some(mut choices) = self.values(row.field) {
             let selected = if upper { &row.second } else { &row.first };
+            if !selected.is_empty() && !choices.iter().any(|(value, _)| value == selected) {
+                let label = if matches!(row.field, F::Source | F::InPlaylist) {
+                    t!("smart.missing")
+                } else {
+                    selected.clone().into()
+                };
+                choices.push((selected.clone(), label));
+            }
             return self.menu(id, selected.clone(), choices, move |draft, value| {
                 let row = &mut draft.rows[i];
                 if upper {
@@ -169,6 +180,9 @@ impl Editor {
             let input = self.input(Part::Limit, "100".into(), window, cx);
             limit = limit.child(field(&input, t!("smart.limit")).id("smart-limit").small().w(px(76.)))
                 .child(text!(t!("smart.songs", count = count)));
+        } else {
+            let muted = Tokens::get(cx).ink_muted;
+            limit = limit.child(div().text_color(muted).child(text!(t!("kit.songs", count = 100))));
         }
         h_flex().w_full().items_center().flex_wrap().gap_4().child(sort).child(limit)
     }

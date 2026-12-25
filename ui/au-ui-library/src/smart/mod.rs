@@ -140,6 +140,12 @@ impl Part {
     }
 }
 
+struct Binding {
+    input: Entity<InputState>,
+    hint: SharedString,
+    _events: Subscription,
+}
+
 struct Editor {
     ui: UiCx,
     initial: Draft,
@@ -148,7 +154,7 @@ struct Editor {
     revision: u64,
     focus: FocusHandle,
     menu_open: Rc<Cell<bool>>,
-    inputs: BTreeMap<Part, (Entity<InputState>, Subscription)>,
+    inputs: BTreeMap<Part, Binding>,
     playlists: Vec<(String, SharedString)>,
     preview: Preview,
     coverage: Coverage,
@@ -176,10 +182,10 @@ impl Editor {
     }
 
     fn input(&mut self, part: Part, hint: SharedString, window: &mut Window, cx: &mut Context<Self>) -> Entity<InputState> {
-        if let Some((input, _)) = self.inputs.get(&part) {
-            return input.clone();
+        if let Some(binding) = self.inputs.get(&part) && binding.hint == hint {
+            return binding.input.clone();
         }
-        let input = field_state(hint, window, cx);
+        let input = field_state(hint.clone(), window, cx);
         if let Some(value) = part.text(&mut self.draft).filter(|s| !s.is_empty()) {
             input.update(cx, |state, cx| state.set_value(value.clone(), window, cx));
         }
@@ -194,7 +200,7 @@ impl Editor {
                 }
             }
         });
-        self.inputs.insert(part, (input.clone(), events));
+        self.inputs.insert(part, Binding { input: input.clone(), hint, _events: events });
         input
     }
 
@@ -202,8 +208,8 @@ impl Editor {
         self.draft.apply(template);
         if self.draft.name.trim().is_empty() {
             self.draft.name = label.to_string();
-            if let Some((name, _)) = self.inputs.get(&Part::Name) {
-                name.update(cx, |state, cx| state.set_value(label, window, cx));
+            if let Some(name) = self.inputs.get(&Part::Name) {
+                name.input.update(cx, |state, cx| state.set_value(label, window, cx));
             }
         }
         self.changed(cx);
@@ -211,8 +217,8 @@ impl Editor {
 
     fn changed(&mut self, cx: &mut Context<Self>) {
         // Preserve cursor and undo history for unchanged inputs, even across a preview response.
-        self.inputs.retain(|part, (input, _)| {
-            part.text(&mut self.draft).is_some_and(|text| input.read(cx).value().as_ref() == text.as_str())
+        self.inputs.retain(|part, binding| {
+            part.text(&mut self.draft).is_some_and(|text| binding.input.read(cx).value().as_ref() == text.as_str())
         });
         self.memory.borrow_mut().draft = Some(self.draft.clone());
         self.refresh(true, cx);

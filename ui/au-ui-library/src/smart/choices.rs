@@ -6,7 +6,7 @@ use au_contracts::model::Codec;
 use au_ui_kit::controls::{ButtonVariants as _, DropdownMenu as _, Sizable as _, button};
 use au_ui_kit::t;
 use gpui_kit::component::menu::PopupMenuItem;
-use gpui_kit::{AnyElement, Context, ElementId, IntoElement, SharedString, px};
+use gpui_kit::{AnyElement, Context, ElementId, IntoElement, SharedString, Styled, px};
 
 use super::Editor;
 use super::rules::{Draft, Row, keys, operators};
@@ -74,15 +74,15 @@ fn comparisons(field: F) -> Choices<(Op, bool)> {
 
 fn codecs() -> Choices<String> {
     [
-        (Codec::Flac, "FLAC".into()),
-        (Codec::Alac, "ALAC".into()),
-        (Codec::Wav, "WAV".into()),
-        (Codec::Aiff, "AIFF".into()),
-        (Codec::Mp3, "MP3".into()),
-        (Codec::Aac, "AAC".into()),
-        (Codec::HeAac, "HE-AAC".into()),
-        (Codec::Opus, "Opus".into()),
-        (Codec::Vorbis, "Vorbis".into()),
+        (Codec::Flac, t!("smart.codec-flac")),
+        (Codec::Alac, t!("smart.codec-alac")),
+        (Codec::Wav, t!("smart.codec-wav")),
+        (Codec::Aiff, t!("smart.codec-aiff")),
+        (Codec::Mp3, t!("smart.codec-mp3")),
+        (Codec::Aac, t!("smart.codec-aac")),
+        (Codec::HeAac, t!("smart.codec-he-aac")),
+        (Codec::Opus, t!("smart.codec-opus")),
+        (Codec::Vorbis, t!("smart.codec-vorbis")),
         (Codec::Other, t!("smart.other")),
     ].into_iter().filter_map(|(codec, label)| {
         let value = serde_json::to_value(codec).ok()?;
@@ -146,7 +146,7 @@ impl Editor {
         let editor = cx.weak_entity();
         let change = Rc::new(change);
         let open = self.menu_open.clone();
-        button(id, label).secondary().small().dropdown_menu(move |menu, _, _| {
+        button(id, label).secondary().small().max_w(px(252.)).dropdown_menu(move |menu, _, _| {
             let mut menu = menu.scrollable(true).max_h(px(320.)).max_w(px(300.));
             if choices.is_empty() {
                 return menu.label(t!("smart.no-options"));
