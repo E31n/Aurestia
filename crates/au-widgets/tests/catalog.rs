@@ -886,7 +886,7 @@ fn is_separator(line: &str) -> bool {
     line.trim()
         .trim_matches('|')
         .chars()
-        .all(|ch| matches!(ch, '-' | ':' | ' '))
+        .all(|ch| matches!(ch, '-' | ':' | '|' | ' '))
 }
 
 fn section<'a>(doc: &'a str, heading: &str) -> Vec<&'a str> {
