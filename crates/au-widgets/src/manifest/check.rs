@@ -86,7 +86,7 @@ pub(crate) fn valid_version(version: &str) -> bool {
     {
         return false;
     }
-    let core = version.split(|c| c == '-' || c == '+').next().unwrap_or("");
+    let core = version.split(['-', '+']).next().unwrap_or("");
     let parts: Vec<&str> = core.split('.').collect();
     if parts.len() != 3 {
         return false;

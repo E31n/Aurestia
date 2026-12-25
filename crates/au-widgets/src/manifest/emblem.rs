@@ -86,13 +86,10 @@ fn check_layer(value: &Value, path: &str, problems: &mut Vec<Problem>) {
     {
         problems.push(problem(format!("{path}.line"), "line is a width of 0 or more"));
     }
-    match fields.get("opacity") {
-        None => {}
-        Some(value) => {
-            if !value.as_f64().is_some_and(|number| (0.0..=1.0).contains(&number)) {
-                problems.push(problem(format!("{path}.opacity"), "opacity is between 0 and 1"));
-            }
-        }
+    if let Some(value) = fields.get("opacity")
+        && !value.as_f64().is_some_and(|number| (0.0..=1.0).contains(&number))
+    {
+        problems.push(problem(format!("{path}.opacity"), "opacity is between 0 and 1"));
     }
     if let Some(motion) = fields.get("motion")
         && !motion.as_str().is_some_and(|text| MOTIONS.contains(&text))
@@ -102,13 +99,10 @@ fn check_layer(value: &Value, path: &str, problems: &mut Vec<Problem>) {
             "a layer motion is still, spin, swing, slideX, slideY, blink or kick",
         ));
     }
-    match fields.get("beats") {
-        None => {}
-        Some(value) => {
-            if !value.as_f64().is_some_and(|number| (0.25..=64.0).contains(&number)) {
-                problems.push(problem(format!("{path}.beats"), "beats is between 0.25 and 64"));
-            }
-        }
+    if let Some(value) = fields.get("beats")
+        && !value.as_f64().is_some_and(|number| (0.25..=64.0).contains(&number))
+    {
+        problems.push(problem(format!("{path}.beats"), "beats is between 0.25 and 64"));
     }
     if let Some(by) = fields.get("by")
         && !by.as_f64().is_some_and(|number| number.is_finite())
