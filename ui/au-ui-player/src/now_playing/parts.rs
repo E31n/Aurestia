@@ -252,13 +252,17 @@ impl Page {
                 SeekStyle::Wave => SeekLook::Wave,
                 SeekStyle::Line => SeekLook::Line,
             };
-            seek_bar(&self.seek, t!("now_playing.seek"))
+            let bar = seek_bar(&self.seek, t!("now_playing.seek"))
                 .look(look)
                 .buffered(self.slice.buffered.iter().filter_map(span_shares))
                 .span(self.slice.loop_range.as_ref().and_then(span_shares))
-                .moving(self.animating)
-                .time(move |share| format_time((share * duration as f32).round() as u32).into())
-                .into_any_element()
+                .moving(self.animating);
+            if self.trimming.is_some_and(|edit| edit.dragging) {
+                bar.into_any_element()
+            } else {
+                bar.time(move |share| format_time((share * duration as f32).round() as u32).into())
+                    .into_any_element()
+            }
         };
         div()
             .w_full()
@@ -277,7 +281,8 @@ impl Page {
                     .flex()
                     .items_center()
                     .child(track)
-                    .child(marks),
+                    .child(marks)
+                    .children(self.trim_marks()),
             )
             .child(
                 div()
@@ -297,6 +302,7 @@ impl Page {
                         format_time(duration)
                     })),
             )
+            .children(self.trim_row())
             .into_any_element()
     }
 
@@ -518,6 +524,7 @@ impl Page {
     }
 
     fn more_button(&self) -> AnyElement {
+        let trim_menu = self.trim_menu();
         let weak_bookmark = self.weak.clone();
         let weak_customise = self.weak.clone();
         let album_id = self.track.album.as_ref().map(|album| album.id.0);
@@ -577,13 +584,14 @@ impl Page {
                             ))
                             .separator();
                         let weak_customise = weak_customise.clone();
-                        menu.item(menu_item(
+                        menu = menu.item(menu_item(
                             t!("now_playing.customise"),
                             IconName::Tuning3,
                             move |window, cx| {
                                 customise::open(weak_customise.clone(), window, cx);
                             },
-                        ))
+                        ));
+                        trim_menu(menu)
                     }),
             )
             .into_any_element()

@@ -133,6 +133,8 @@ impl RenderOnce for RangeMarks {
                 .justify_center()
                 .occlude()
                 .cursor_col_resize()
+                // Keep the window's seek and volume shortcuts off these arrows.
+                .key_context("Input mode=range")
                 .track_focus(&gesture.focus[i])
                 .tab_index(0)
                 .role(Role::Slider)

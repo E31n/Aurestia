@@ -8,6 +8,7 @@ mod page;
 mod parts;
 mod seek;
 mod slots;
+mod trim;
 
 use std::sync::{Arc, LazyLock};
 
@@ -64,6 +65,9 @@ impl NowPlaying {
             let listener = cx.intercept_keystrokes(move |event, window, cx| {
                 keys::handle(&weak, &event.keystroke, handle, window, cx);
             });
+            let history = cx.observe(ui.nav.history(), |view: &mut Self, _, cx| {
+                view.cancel_trim(cx);
+            });
             let seek_sub = cx.subscribe(&seek, |view: &mut Self, _, event: &SliderEvent, cx| {
                 view.seek_event(event, cx);
             });
@@ -92,6 +96,8 @@ impl NowPlaying {
                 _volume: volume_sub,
                 last_volume,
                 playhead: Playhead::default(),
+                trimming: None,
+                _history: history,
                 holding: false,
                 scheduled_for: None,
                 _tick: None,
@@ -118,6 +124,8 @@ struct NowPlaying {
     _volume: Subscription,
     last_volume: f32,
     playhead: Playhead,
+    trimming: Option<trim::Trimming>,
+    _history: Subscription,
     holding: bool,
     scheduled_for: Option<u64>,
     _tick: Option<Task<()>>,

@@ -8,6 +8,16 @@ loading = Loading audio
 
 more = More
 bookmark = Add bookmark
+trim = Trim song
+untrim = Play the whole song again
+trim-start = Start
+trim-end = End
+trim-start-here = Start here
+trim-end-here = End here
+trim-listen = Listen
+trim-whole = Whole song
+trim-cancel = Cancel
+trim-save = Save
 go-to-album = Go to album
 open-visualiser = Visualiser
 customise = Customise

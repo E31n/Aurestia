@@ -41,6 +41,9 @@ pub(super) fn handle(
         "escape" => {
             let closed = view
                 .update(cx, |view, cx| {
+                    if view.cancel_trim(cx) {
+                        return true;
+                    }
                     if view.config.panel != Panel::None {
                         view.set_panel(Panel::None, cx);
                         true
