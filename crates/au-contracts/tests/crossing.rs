@@ -353,7 +353,7 @@ async fn engine(mut from_page: UnboundedReceiver<Bytes>, down: UnboundedSender<B
                     last_sync_at: None,
                     capabilities: Capabilities::INDEXABLE | Capabilities::LIKES,
                 };
-                send(&down, &Down::Sources(SourcesSlice { sources: vec![status] }));
+                send(&down, &Down::Sources(SourcesSlice { sources: vec![status], ..Default::default() }));
             }
             Up::Intent(Intent::Playback(PlaybackIntent::SetVolume { value })) => {
                 playback.dsp.volume = value;

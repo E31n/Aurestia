@@ -16,6 +16,8 @@ pub mod media_controls;
 pub mod network;
 #[cfg(not(target_family = "wasm"))]
 pub mod paths;
+#[cfg(not(any(target_family = "wasm", target_os = "android")))]
+pub mod plugins;
 #[cfg(not(target_family = "wasm"))]
 pub mod runtime;
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]

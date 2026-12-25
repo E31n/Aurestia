@@ -700,8 +700,7 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
             source_status(1, "Library", Capabilities::INDEXABLE, true),
             source_status(10, "Jellyfin Box", Capabilities::LIVE_SEARCH, true),
             source_status(11, "Subsonic Box", Capabilities::LIVE_SEARCH, true),
-        ],
-    });
+        ], ..Default::default() });
     engine.prepare(Query::Playlists, QueryResult::Playlists(vec![playlist(7, "Road")]));
     let (_, cx) = open(
         cx,
@@ -920,8 +919,7 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
 fn sections_and_keyboard(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_sources(SourcesSlice {
-        sources: vec![source_status(10, "Remote Box", Capabilities::LIVE_SEARCH, true)],
-    });
+        sources: vec![source_status(10, "Remote Box", Capabilities::LIVE_SEARCH, true)], ..Default::default() });
     answer_search(
         &engine,
         "night",

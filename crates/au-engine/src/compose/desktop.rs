@@ -22,6 +22,7 @@ use au_store::db::{Db, DbConfig, DbLocation};
 use serde::Deserialize;
 use tokio::sync::{Mutex, mpsc};
 
+use super::plugins::Plugins;
 use super::providers::{self, Later, News, Sound};
 use crate::handlers::sources;
 use crate::spine::{EngineCx, Part};
@@ -33,6 +34,7 @@ pub struct Desktop {
     pub engine: Arc<dyn EngineApi>,
     core: Arc<Engine>,
     sources: EngineCx,
+    plugins: Arc<Plugins>,
     /// Files that are opened together become one source, not one each.
     opening: Mutex<()>,
     /// Sends likes to the servers as long as the app runs.
@@ -53,6 +55,11 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
     };
     let files = Arc::new(DiskFiles::from_paths(&paths));
     let spill = paths.cache.join("streams");
+    let plugins = Arc::new(Plugins::new(
+        paths.config.join("plugins"),
+        paths.data.join("plugins"),
+        paths.logs.join("plugins"),
+    ));
     // What a crash left behind. A stream belongs to one run only.
     let _ = std::fs::remove_dir_all(&spill);
     let platform = DesktopPlatform::new(paths, rt.clone())?;
@@ -86,6 +93,7 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
             hooks: Hooks {
                 likes: likes.clone().map(|likes| Arc::new(likes) as _),
                 reading: Some(Arc::new(super::readings::Embedded::default())),
+                plugins: Some(plugins.clone()),
             },
         }
         .build(),
@@ -99,10 +107,12 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
         });
     }
     core.ready().await;
+    plugins.reload(&sources).await;
     Ok(Desktop {
         engine: core.clone(),
         core,
         sources,
+        plugins,
         opening: Mutex::default(),
         _likes: likes.map(|likes| likes.start()),
     })
@@ -123,6 +133,7 @@ impl Desktop {
     }
 
     pub async fn shutdown(&self) {
+        self.plugins.stop();
         self.core.shutdown().await;
     }
 

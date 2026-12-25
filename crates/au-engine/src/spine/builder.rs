@@ -4,11 +4,12 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use au_contracts::audio::AudioBackend;
+use au_contracts::engine::PluginChange;
 use au_contracts::error::CoreError;
 use au_contracts::library::{LikeHook, Readings};
 use au_contracts::platform::{Files, Platform, Secret};
 use au_contracts::provider::{MediaProvider, SourceConfig, SourceKind};
-use au_contracts::rt::{MaybeSend, MaybeSync, Runtime};
+use au_contracts::rt::{BoxFut, MaybeSend, MaybeSync, Runtime};
 use au_net::http::Net;
 use au_store::db::Db;
 
@@ -41,6 +42,12 @@ pub trait ProviderFactory: MaybeSend + MaybeSync {
 pub struct Hooks {
     pub likes: Option<Arc<dyn LikeHook>>,
     pub reading: Option<Arc<dyn Readings>>,
+    /// Starts the programs in the plugin folder, where there can be any.
+    pub plugins: Option<Arc<dyn PluginHost>>,
+}
+
+pub trait PluginHost: MaybeSend + MaybeSync {
+    fn change<'a>(&'a self, cx: &'a EngineCx, change: PluginChange) -> BoxFut<'a, Result<(), CoreError>>;
 }
 
 impl EngineBuilder {

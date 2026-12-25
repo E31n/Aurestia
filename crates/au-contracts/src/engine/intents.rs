@@ -135,6 +135,26 @@ pub enum SourceIntent {
     CancelScan {
         id: SourceId,
     },
+    Plugin {
+        change: PluginChange,
+    },
+}
+
+/// What can be done with the programs in the plugin folder.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[non_exhaustive]
+pub enum PluginChange {
+    /// On starts it, now and whenever the app starts.
+    Toggle { id: String, on: bool },
+    /// `None` forgets the value. A running plugin starts again with the new one.
+    Set {
+        id: String,
+        key: String,
+        value: Option<Secret>,
+    },
+    /// Looks into the folder again.
+    Reload,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -93,6 +93,13 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
 }
 
 pub(crate) async fn handle(cx: &EngineCx, intent: SourceIntent) -> Result<(), CoreError> {
+    // Not through the inbox: a plugin adds and switches its own source on the way.
+    if let SourceIntent::Plugin { change } = intent {
+        return match &cx.hooks.plugins {
+            Some(plugins) => plugins.change(cx, change).await,
+            None => unfilled(),
+        };
+    }
     let inbox = cx.state::<Inbox>();
     let Some(to) = inbox.0.get() else { return unfilled() };
     let stopped = || CoreError::new(ErrorCode::Cancelled, "source manager stopped");

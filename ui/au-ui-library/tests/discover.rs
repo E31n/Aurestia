@@ -404,8 +404,7 @@ fn share_picture_contains_no_server_names(cx: &mut TestAppContext) {
             tracks: 8,
             last_sync_at: None,
             capabilities: Capabilities::empty(),
-        }],
-    });
+        }], ..Default::default() });
     answer_stats(&engine, StatsRange::Week, report(1111, 2_700_000, 2, 31, "Share"));
     let (_, cx) = open(cx, engine.clone(), at(RouteKind::Stats));
     frame(cx);

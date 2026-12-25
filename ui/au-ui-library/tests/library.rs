@@ -579,8 +579,7 @@ fn empty_library_shows_a_way_to_add_music(cx: &mut TestAppContext) {
     assert!(named(&shown, "Button", &action), "{shown:?}");
 
     engine.set_sources(SourcesSlice {
-        sources: vec![source_status()],
-    });
+        sources: vec![source_status()], ..Default::default() });
     answer_tracks_page_with(&engine, &[]);
     frame(cx);
     frame(cx);
