@@ -27,8 +27,7 @@ use au_ui_kit::{Nav, Registry, Tokens, UiCx, set_theme, t};
 use gpui_kit::component::Root;
 use gpui_kit::test::{ElementSnapshot, TestWindowExt as _};
 use gpui_kit::{
-    AppContext as _, Context, ElementId, IntoElement, Render, TestAppContext, VisualTestContext, Window, size,
-    px,
+    AppContext as _, Context, ElementId, IntoElement, Render, TestAppContext, VisualTestContext, Window, px, size,
 };
 use serde_json::{Value, json};
 use tokio::sync::{oneshot, watch};
@@ -44,7 +43,9 @@ struct ScriptedEngine {
 }
 
 impl ScriptedEngine {
-    fn new(on_query: impl FnMut(&Query) -> BoxFut<'static, Result<QueryResult, CoreError>> + Send + 'static) -> Arc<Self> {
+    fn new(
+        on_query: impl FnMut(&Query) -> BoxFut<'static, Result<QueryResult, CoreError>> + Send + 'static,
+    ) -> Arc<Self> {
         Arc::new(Self {
             inner: FakeEngine::new(),
             asked: Mutex::new(Vec::new()),
@@ -62,7 +63,10 @@ impl ScriptedEngine {
         })
     }
 
-    fn set_handler(&self, on_query: impl FnMut(&Query) -> BoxFut<'static, Result<QueryResult, CoreError>> + Send + 'static) {
+    fn set_handler(
+        &self,
+        on_query: impl FnMut(&Query) -> BoxFut<'static, Result<QueryResult, CoreError>> + Send + 'static,
+    ) {
         *self.on_query.lock().expect("lock handler") = Box::new(on_query);
     }
 
@@ -252,7 +256,10 @@ fn three_ways(cx: &mut TestAppContext) {
             Intent::Source(SourceIntent::Add { config, secret }) => {
                 assert_eq!(config.kind, SourceKind::Local);
                 assert!(secret.is_none());
-                assert_eq!(config.options, json!({ "roots": [{ "id": "root", "path": "D:/Music" }] }));
+                assert_eq!(
+                    config.options,
+                    json!({ "roots": [{ "id": "root", "path": "D:/Music" }] })
+                );
             }
             other => panic!("expected SourceIntent::Add, got {other:?}"),
         }
@@ -453,7 +460,12 @@ fn connection_problems_are_named(cx: &mut TestAppContext) {
         let nodes = tree_nodes(cx);
         assert!(labelled(&nodes, expected_msg.clone()), "shows message for {code:?}");
         assert!(labelled(&nodes, expected_next.clone()), "shows next step for {code:?}");
-        if !matches!(code, ErrorCode::RateLimited { retry_after_ms: Some(_) }) {
+        if !matches!(
+            code,
+            ErrorCode::RateLimited {
+                retry_after_ms: Some(_)
+            }
+        ) {
             assert!(
                 seen_messages.insert(expected_msg.to_string()),
                 "message for {code:?} must be unique"
@@ -685,7 +697,10 @@ fn toggle_and_reorder_sources(cx: &mut TestAppContext) {
         assert!(labelled(&nodes, expected), "source field {expected:?} is visible");
     }
     assert!(labelled(&nodes, t!("sources.opened-files")));
-    assert!(labelled(&nodes, t!("sources.state-syncing-progress", done = 120u32, total = 900u32)));
+    assert!(labelled(
+        &nodes,
+        t!("sources.state-syncing-progress", done = 120u32, total = 900u32)
+    ));
     assert!(labelled(&nodes, t!("sources.state-idle")));
     assert!(labelled(&nodes, t!("sources.state-needs-login")));
     assert!(labelled(&nodes, t!("sources.state-offline")));
@@ -718,7 +733,10 @@ fn toggle_and_reorder_sources(cx: &mut TestAppContext) {
     assert!(
         intents.iter().any(|intent| matches!(
             intent,
-            Intent::Source(SourceIntent::SetPriority { id: SourceId(2), priority: 10 })
+            Intent::Source(SourceIntent::SetPriority {
+                id: SourceId(2),
+                priority: 10
+            })
         )),
         "expected SetPriority moving source 2 up, got {intents:?}"
     );
@@ -963,19 +981,24 @@ fn onboarding_and_sources_look_right() {
         ],
     };
 
-    au_ui_kit::testing::shot("onboarding/sources-dark", DESKTOP, ThemeMode::Dark, move |window, cx| {
-        let engine = FakeEngine::new();
-        engine.set_sources(sample_sources());
-        let ui = UiCx {
-            engine,
-            nav: Nav::new(route(RouteKind::Sources), cx),
-        };
-        ui.share(cx);
-        let mut registry = Registry::default();
-        au_ui_shell::register(&mut registry);
-        registry.install(cx);
-        Registry::open(route(RouteKind::Sources), &ui, window, cx)
-    });
+    au_ui_kit::testing::shot(
+        "onboarding/sources-dark",
+        DESKTOP,
+        ThemeMode::Dark,
+        move |window, cx| {
+            let engine = FakeEngine::new();
+            engine.set_sources(sample_sources());
+            let ui = UiCx {
+                engine,
+                nav: Nav::new(route(RouteKind::Sources), cx),
+            };
+            ui.share(cx);
+            let mut registry = Registry::default();
+            au_ui_shell::register(&mut registry);
+            registry.install(cx);
+            Registry::open(route(RouteKind::Sources), &ui, window, cx)
+        },
+    );
 
     au_ui_kit::testing::shot(
         "onboarding/sources-narrow-dark",

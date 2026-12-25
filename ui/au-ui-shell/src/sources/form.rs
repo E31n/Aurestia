@@ -11,22 +11,22 @@ use au_ui_kit::controls::{
     ButtonVariants as _, Disableable as _, IconSized as _, Sizable as _, field, field_state, icon_button,
 };
 use au_ui_kit::{IconName, Tokens, UiCx, t};
-use gpui_kit::component::Icon;
-use gpui_kit::component::input::{InputContentType, InputEvent, InputState};
 #[cfg(not(target_family = "wasm"))]
 use gpui_kit::PathPromptOptions;
+use gpui_kit::component::Icon;
+use gpui_kit::component::input::{InputContentType, InputEvent, InputState};
 use gpui_kit::{
-    AnyElement, App, AppContext as _, ClickEvent, Context, Entity, EventEmitter, FontWeight,
-    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString, Styled as _,
-    Subscription, Task, Window, div, px, text,
+    AnyElement, App, AppContext as _, ClickEvent, Context, Entity, EventEmitter, FontWeight, InteractiveElement as _,
+    IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString, Styled as _, Subscription, Task, Window, div,
+    px, text,
 };
 
+#[cfg(not(target_family = "wasm"))]
+use super::model::next_root_id;
 use super::model::{
     LocalRoot, UrlProblem, build_server_options, capability_labels, error_guidance, folder_display_name, kind_icon,
     kind_label, normalize_url, parse_roots, roots_options,
 };
-#[cfg(not(target_family = "wasm"))]
-use super::model::next_root_id;
 
 /// How long to wait after the last edit before running `Query::TestSource`.
 pub(crate) const PROBE_DEBOUNCE: Duration = Duration::from_millis(600);
@@ -81,7 +81,15 @@ impl SourceForm {
         window: &mut Window,
         cx: &mut App,
     ) -> Entity<Self> {
-        Self::build(ui, kind, FormMode::Create, show_cancel, cfg!(target_family = "wasm"), window, cx)
+        Self::build(
+            ui,
+            kind,
+            FormMode::Create,
+            show_cancel,
+            cfg!(target_family = "wasm"),
+            window,
+            cx,
+        )
     }
 
     pub(crate) fn new_edit(ui: UiCx, existing: SourceConfig, window: &mut Window, cx: &mut App) -> Entity<Self> {
@@ -168,7 +176,9 @@ impl SourceForm {
                 .into_iter()
                 .flatten()
             {
-                let watch_address = address.as_ref().is_some_and(|addr| addr.entity_id() == input.entity_id());
+                let watch_address = address
+                    .as_ref()
+                    .is_some_and(|addr| addr.entity_id() == input.entity_id());
                 subs.push(cx.subscribe_in(
                     input,
                     window,
@@ -338,10 +348,7 @@ impl SourceForm {
                         form.probe = ProbeState::Ready(health);
                     }
                     Ok(_) => {
-                        form.probe = ProbeState::Failed(CoreError::new(
-                            ErrorCode::Corrupt,
-                            "unexpected test response",
-                        ));
+                        form.probe = ProbeState::Failed(CoreError::new(ErrorCode::Corrupt, "unexpected test response"));
                     }
                     Err(error) if error.code == ErrorCode::Cancelled => {
                         form.probe = ProbeState::Idle;
@@ -381,10 +388,7 @@ impl SourceForm {
                         form.probe = ProbeState::Ready(health);
                     }
                     Ok(_) => {
-                        form.probe = ProbeState::Failed(CoreError::new(
-                            ErrorCode::Corrupt,
-                            "unexpected test response",
-                        ));
+                        form.probe = ProbeState::Failed(CoreError::new(ErrorCode::Corrupt, "unexpected test response"));
                     }
                     Err(error) if error.code == ErrorCode::Cancelled => {
                         form.probe = ProbeState::Idle;
@@ -511,10 +515,7 @@ impl SourceForm {
                         cx.emit(FormEvent::Saved);
                     }
                     Ok(_) => {
-                        form.probe = ProbeState::Failed(CoreError::new(
-                            ErrorCode::Corrupt,
-                            "unexpected test response",
-                        ));
+                        form.probe = ProbeState::Failed(CoreError::new(ErrorCode::Corrupt, "unexpected test response"));
                     }
                     Err(error) if error.code == ErrorCode::Cancelled => {
                         form.probe = ProbeState::Idle;
@@ -612,7 +613,11 @@ impl SourceForm {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(Icon::new(IconName::Folder).with_size(px(16.0)).text_color(tokens.ink_muted))
+                            .child(
+                                Icon::new(IconName::Folder)
+                                    .with_size(px(16.0))
+                                    .text_color(tokens.ink_muted),
+                            )
                             .child(
                                 div()
                                     .id(("source-form-root-path", index))
@@ -786,7 +791,11 @@ impl SourceForm {
                 .bg(tokens.surface_raised)
                 .border_1()
                 .border_color(tokens.border)
-                .child(Icon::new(IconName::Refresh).with_size(px(16.0)).text_color(tokens.accent))
+                .child(
+                    Icon::new(IconName::Refresh)
+                        .with_size(px(16.0))
+                        .text_color(tokens.accent),
+                )
                 .child(
                     div()
                         .text_size(px(13.0))
@@ -1069,12 +1078,7 @@ impl Render for SourceForm {
     }
 }
 
-fn labeled_field(
-    label_id: &'static str,
-    label: SharedString,
-    input: impl IntoElement,
-    tokens: Tokens,
-) -> AnyElement {
+fn labeled_field(label_id: &'static str, label: SharedString, input: impl IntoElement, tokens: Tokens) -> AnyElement {
     div()
         .flex()
         .flex_col()
@@ -1112,7 +1116,11 @@ pub fn web_local_notice(
                 .flex()
                 .items_center()
                 .gap_2()
-                .child(Icon::new(IconName::InfoCircle).with_size(px(18.0)).text_color(tokens.accent))
+                .child(
+                    Icon::new(IconName::InfoCircle)
+                        .with_size(px(18.0))
+                        .text_color(tokens.accent),
+                )
                 .child(
                     div()
                         .id("source-web-local-title")

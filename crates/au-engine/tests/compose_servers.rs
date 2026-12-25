@@ -73,7 +73,10 @@ async fn navidrome(song: &[u8]) -> FixtureServer {
     FixtureServer::start(vec![
         answer("getOpenSubsonicExtensions", json!({ "openSubsonicExtensions": [] })),
         answer("ping", json!({})),
-        answer("getScanStatus", json!({ "scanStatus": { "scanning": false, "count": 2 } })),
+        answer(
+            "getScanStatus",
+            json!({ "scanStatus": { "scanning": false, "count": 2 } }),
+        ),
         answer("getAlbumList2", json!({ "albumList2": { "album": [album] } })),
         answer("getAlbum", json!({ "album": detail })),
         answer("getStarred2", json!({ "starred2": {} })),
@@ -188,7 +191,11 @@ fn compose_servers() {
             what: PlayTarget::Tracks(vec![harbour]),
             on: true,
         }));
-        while !server.requests().iter().any(|request| request.target.contains("/rest/star")) {
+        while !server
+            .requests()
+            .iter()
+            .any(|request| request.target.contains("/rest/star"))
+        {
             rt.sleep_ms(20).await;
         }
         app.shutdown().await;
@@ -201,7 +208,11 @@ fn compose_servers() {
         assert_eq!(next.engine.slices().sources.borrow().sources.len(), 3);
         let library = songs(&next).await;
         assert_eq!(library.len(), 4);
-        assert!(library.iter().any(|track| track.title == "Harbour" && track.state.liked));
+        assert!(
+            library
+                .iter()
+                .any(|track| track.title == "Harbour" && track.state.liked)
+        );
         next.shutdown().await;
     });
 }
@@ -214,9 +225,13 @@ fn a_folder_is_added_once() {
         std::fs::create_dir(&music).expect("music folder");
         let song = wav(&sine(440.0, 1.0, 48_000), 48_000, 1);
         std::fs::write(music.join("Dusk.wav"), &song).expect("write WAV");
-        let app = with_sink(Paths::portable(dir.path()), rt.clone(), Box::new(NullSink::new(rt.clone())))
-            .await
-            .expect("open desktop");
+        let app = with_sink(
+            Paths::portable(dir.path()),
+            rt.clone(),
+            Box::new(NullSink::new(rt.clone())),
+        )
+        .await
+        .expect("open desktop");
         app.engine.dispatch(folder(&music));
         let mut library = app.engine.slices().library.clone();
         library.wait_for(|l| l.tracks == 1).await.expect("scanned");

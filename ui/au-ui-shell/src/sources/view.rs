@@ -7,11 +7,11 @@ use au_ui_kit::controls::{
     ButtonVariants as _, DropdownMenu as _, IconSized as _, Sizable as _, button, empty_state, icon_button, menu_item,
 };
 use au_ui_kit::{IconName, Tokens, UiCx, follow, t};
+#[cfg(not(target_family = "wasm"))]
+use gpui_kit::PathPromptOptions;
 use gpui_kit::component::Icon;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
-#[cfg(not(target_family = "wasm"))]
-use gpui_kit::PathPromptOptions;
 use gpui_kit::{
     Anchor, AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _,
     IntoElement, Length, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
@@ -19,12 +19,12 @@ use gpui_kit::{
 };
 
 use super::form::{FormEvent, SourceForm};
+#[cfg(not(target_family = "wasm"))]
+use super::model::{LocalRoot, next_root_id, roots_options};
 use super::model::{
     StateTone, capability_labels, display_name, format_last_sync, is_insecure_url, is_opened_files, kind_icon,
     kind_label, parse_roots, reorder_intents, sorted_indices,
 };
-#[cfg(not(target_family = "wasm"))]
-use super::model::{LocalRoot, next_root_id, roots_options};
 
 enum Panel {
     None,
@@ -64,8 +64,10 @@ impl SourcesView {
         self.confirm_remove = None;
         self.picker_error = None;
         let form = SourceForm::new_create(self.ui.clone(), kind, true, window, cx);
-        let sub = cx.subscribe_in(&form, window, |view: &mut Self, _, event: &FormEvent, window, cx| {
-            match event {
+        let sub = cx.subscribe_in(
+            &form,
+            window,
+            |view: &mut Self, _, event: &FormEvent, window, cx| match event {
                 FormEvent::Saved | FormEvent::Cancelled => {
                     view.panel = Panel::None;
                     cx.notify();
@@ -73,8 +75,8 @@ impl SourcesView {
                 FormEvent::SwitchToServer => {
                     view.open_add_form(SourceKind::Subsonic, window, cx);
                 }
-            }
-        });
+            },
+        );
         self.panel = Panel::Form { form, _sub: sub };
         cx.notify();
     }
@@ -86,13 +88,17 @@ impl SourcesView {
         self.confirm_remove = None;
         self.picker_error = None;
         let form = SourceForm::new_edit(self.ui.clone(), config, window, cx);
-        let sub = cx.subscribe_in(&form, window, |view: &mut Self, _, event: &FormEvent, _, cx| match event {
-            FormEvent::Saved | FormEvent::Cancelled => {
-                view.panel = Panel::None;
-                cx.notify();
-            }
-            FormEvent::SwitchToServer => {}
-        });
+        let sub = cx.subscribe_in(
+            &form,
+            window,
+            |view: &mut Self, _, event: &FormEvent, _, cx| match event {
+                FormEvent::Saved | FormEvent::Cancelled => {
+                    view.panel = Panel::None;
+                    cx.notify();
+                }
+                FormEvent::SwitchToServer => {}
+            },
+        );
         self.panel = Panel::Form { form, _sub: sub };
         cx.notify();
     }
@@ -249,11 +255,7 @@ impl SourcesView {
                             .flex()
                             .items_start()
                             .gap_3()
-                            .child(
-                                Icon::new(kind_icon(kind))
-                                    .with_size(px(20.0))
-                                    .text_color(tokens.accent),
-                            )
+                            .child(Icon::new(kind_icon(kind)).with_size(px(20.0)).text_color(tokens.accent))
                             .child(
                                 div()
                                     .flex_1()
@@ -269,12 +271,7 @@ impl SourcesView {
                                             .text_color(tokens.ink)
                                             .child(title),
                                     )
-                                    .child(
-                                        div()
-                                            .text_size(px(12.0))
-                                            .text_color(tokens.ink_muted)
-                                            .child(help),
-                                    ),
+                                    .child(div().text_size(px(12.0)).text_color(tokens.ink_muted).child(help)),
                             ),
                     )
                     .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
@@ -461,9 +458,13 @@ impl SourcesView {
                         .item(menu_item(t!("sources.menu-rescan"), IconName::Refresh, move |_, _| {
                             e1.dispatch(Intent::Source(SourceIntent::Rescan { id, full: false }));
                         }))
-                        .item(menu_item(t!("sources.menu-full-scan"), IconName::Refresh, move |_, _| {
-                            e2.dispatch(Intent::Source(SourceIntent::Rescan { id, full: true }));
-                        }));
+                        .item(menu_item(
+                            t!("sources.menu-full-scan"),
+                            IconName::Refresh,
+                            move |_, _| {
+                                e2.dispatch(Intent::Source(SourceIntent::Rescan { id, full: true }));
+                            },
+                        ));
                     had_items = true;
                 }
                 if !opened {
@@ -477,9 +478,13 @@ impl SourcesView {
                 }
                 if can_move_up {
                     let weak_up = weak.clone();
-                    menu = menu.item(menu_item(t!("sources.menu-move-up"), IconName::ArrowUp, move |_, cx| {
-                        let _ = weak_up.update(cx, |view, cx| view.reorder(id, true, cx));
-                    }));
+                    menu = menu.item(menu_item(
+                        t!("sources.menu-move-up"),
+                        IconName::ArrowUp,
+                        move |_, cx| {
+                            let _ = weak_up.update(cx, |view, cx| view.reorder(id, true, cx));
+                        },
+                    ));
                     had_items = true;
                 }
                 if can_move_down {
@@ -528,15 +533,13 @@ impl SourcesView {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .child(
-                                Icon::new(kind_icon(status.config.kind))
-                                    .with_size(px(18.0))
-                                    .text_color(if status.config.enabled {
-                                        tokens.accent
-                                    } else {
-                                        tokens.ink_subtle
-                                    }),
-                            ),
+                            .child(Icon::new(kind_icon(status.config.kind)).with_size(px(18.0)).text_color(
+                                if status.config.enabled {
+                                    tokens.accent
+                                } else {
+                                    tokens.ink_subtle
+                                },
+                            )),
                     )
                     .child(
                         div()
@@ -562,7 +565,15 @@ impl SourcesView {
                             ),
                     ),
             )
-            .child(div().flex().items_center().gap_2().flex_shrink_0().child(toggle).child(menu));
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .flex_shrink_0()
+                    .child(toggle)
+                    .child(menu),
+            );
 
         let details = self.render_source_details(status, opened, tokens, cx);
 
@@ -688,7 +699,11 @@ impl SourcesView {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(Icon::new(IconName::Folder).with_size(px(14.0)).text_color(tokens.ink_muted))
+                            .child(
+                                Icon::new(IconName::Folder)
+                                    .with_size(px(14.0))
+                                    .text_color(tokens.ink_muted),
+                            )
                             .child(
                                 div()
                                     .id(format!("source-{}-root-path-{idx}", id.0))
@@ -851,13 +866,7 @@ impl Render for SourcesView {
             )
             .child(add_button);
 
-        let mut body = div()
-            .w_full()
-            .max_w(px(820.0))
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(header);
+        let mut body = div().w_full().max_w(px(820.0)).flex().flex_col().gap_4().child(header);
 
         if let Some(error) = &self.picker_error {
             body = body.child(
@@ -886,12 +895,7 @@ impl Render for SourcesView {
         if order.is_empty() && matches!(self.panel, Panel::None) {
             body = body.child(
                 div().h(px(300.0)).child(
-                    empty_state(
-                        IconName::Server,
-                        t!("sources.empty-title"),
-                        t!("sources.empty-help"),
-                    )
-                    .action(
+                    empty_state(IconName::Server, t!("sources.empty-title"), t!("sources.empty-help")).action(
                         button("sources-empty-add", t!("sources.add-source"))
                             .primary()
                             .icon(Icon::new(IconName::Add))

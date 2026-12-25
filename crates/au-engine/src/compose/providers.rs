@@ -33,11 +33,7 @@ pub(super) enum News {
 }
 
 /// The servers, for every platform. Folders are added by the platforms that have them.
-pub(super) fn servers(
-    net: &Arc<Net>,
-    rt: &Arc<dyn Runtime>,
-    news: &mpsc::UnboundedSender<News>,
-) -> ProviderFactories {
+pub(super) fn servers(net: &Arc<Net>, rt: &Arc<dyn Runtime>, news: &mpsc::UnboundedSender<News>) -> ProviderFactories {
     let mut kinds = ProviderFactories::new();
     let server = |kind| -> Arc<dyn ProviderFactory> {
         Arc::new(Server {

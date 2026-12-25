@@ -73,8 +73,10 @@ impl OnboardingView {
 
     fn show_local(&mut self, way: Way, window: &mut Window, cx: &mut Context<Self>) {
         let form = SourceForm::new_create(self.ui.clone(), SourceKind::Local, false, window, cx);
-        let sub = cx.subscribe_in(&form, window, move |view: &mut Self, _, event: &FormEvent, window, cx| {
-            match event {
+        let sub = cx.subscribe_in(
+            &form,
+            window,
+            move |view: &mut Self, _, event: &FormEvent, window, cx| match event {
                 FormEvent::Saved => {
                     if way == Way::Both {
                         view.show_server(way, SourceKind::Subsonic, window, cx);
@@ -89,22 +91,26 @@ impl OnboardingView {
                     view.step = Step::ChooseWay;
                     cx.notify();
                 }
-            }
-        });
+            },
+        );
         self.step = Step::Local { way, form, _sub: sub };
         cx.notify();
     }
 
     fn show_server(&mut self, way: Way, kind: SourceKind, window: &mut Window, cx: &mut Context<Self>) {
         let form = SourceForm::new_create(self.ui.clone(), kind, false, window, cx);
-        let sub = cx.subscribe_in(&form, window, move |view: &mut Self, _, event: &FormEvent, _, cx| match event {
-            FormEvent::Saved => view.show_look(cx),
-            FormEvent::Cancelled => {
-                view.step = Step::ChooseWay;
-                cx.notify();
-            }
-            FormEvent::SwitchToServer => {}
-        });
+        let sub = cx.subscribe_in(
+            &form,
+            window,
+            move |view: &mut Self, _, event: &FormEvent, _, cx| match event {
+                FormEvent::Saved => view.show_look(cx),
+                FormEvent::Cancelled => {
+                    view.step = Step::ChooseWay;
+                    cx.notify();
+                }
+                FormEvent::SwitchToServer => {}
+            },
+        );
         self.step = Step::Server {
             way,
             kind,
@@ -199,12 +205,7 @@ impl OnboardingView {
                                             .text_color(tokens.ink)
                                             .child(title),
                                     )
-                                    .child(
-                                        div()
-                                            .text_size(px(13.0))
-                                            .text_color(tokens.ink_muted)
-                                            .child(help),
-                                    ),
+                                    .child(div().text_size(px(13.0)).text_color(tokens.ink_muted).child(help)),
                             )
                             .child(
                                 Icon::new(IconName::AltArrowRight)
@@ -246,21 +247,15 @@ impl OnboardingView {
         } else {
             t!("sources.onboarding-step-local-help")
         };
-        let header = div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .justify_between()
-            .gap_2()
-            .child(
-                button("onboarding-back", t!("sources.onboarding-back"))
-                    .ghost()
-                    .icon(Icon::new(IconName::ArrowLeft))
-                    .on_click(cx.listener(|view, _: &ClickEvent, _, cx| {
-                        view.step = Step::ChooseWay;
-                        cx.notify();
-                    })),
-            );
+        let header = div().flex().flex_wrap().items_center().justify_between().gap_2().child(
+            button("onboarding-back", t!("sources.onboarding-back"))
+                .ghost()
+                .icon(Icon::new(IconName::ArrowLeft))
+                .on_click(cx.listener(|view, _: &ClickEvent, _, cx| {
+                    view.step = Step::ChooseWay;
+                    cx.notify();
+                })),
+        );
         #[cfg(target_family = "wasm")]
         let header = if way == Way::Both {
             header.child(
@@ -316,8 +311,16 @@ impl OnboardingView {
             }));
 
         let kinds = [
-            ("onboarding-kind-subsonic", SourceKind::Subsonic, "sources.kind-subsonic"),
-            ("onboarding-kind-jellyfin", SourceKind::Jellyfin, "sources.kind-jellyfin"),
+            (
+                "onboarding-kind-subsonic",
+                SourceKind::Subsonic,
+                "sources.kind-subsonic",
+            ),
+            (
+                "onboarding-kind-jellyfin",
+                SourceKind::Jellyfin,
+                "sources.kind-jellyfin",
+            ),
             ("onboarding-kind-plugin", SourceKind::HttpPlugin, "sources.kind-plugin"),
         ];
         let mut chooser = div().flex().flex_wrap().gap_2();
@@ -387,9 +390,9 @@ impl OnboardingView {
                 let btn = button(("onboarding-skin", idx), SharedString::from(skin.name.clone()))
                     .outline()
                     .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
-                        view.ui
-                            .engine
-                            .dispatch(Intent::Home(HomeIntent::SaveSkin { skin: skin_value.clone() }));
+                        view.ui.engine.dispatch(Intent::Home(HomeIntent::SaveSkin {
+                            skin: skin_value.clone(),
+                        }));
                         if let Step::Look { selected_skin, .. } = &mut view.step {
                             *selected_skin = Some(skin_id.clone());
                         }
@@ -465,7 +468,11 @@ impl OnboardingView {
                             .text_size(px(13.0))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(tokens.ink_muted)
-                            .child(Icon::new(IconName::Palette).with_size(px(16.0)).text_color(tokens.accent))
+                            .child(
+                                Icon::new(IconName::Palette)
+                                    .with_size(px(16.0))
+                                    .text_color(tokens.accent),
+                            )
                             .child(text!(t!("sources.onboarding-skins-label"))),
                     )
                     .child(skin_row),

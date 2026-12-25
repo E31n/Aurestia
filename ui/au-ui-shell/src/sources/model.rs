@@ -274,11 +274,7 @@ pub(crate) fn error_guidance(code: &ErrorCode) -> Option<ErrorGuidance> {
             t!("sources.error-permission-denied-next"),
             None,
         ),
-        ErrorCode::NotFound => (
-            t!("sources.error-not-found"),
-            t!("sources.error-not-found-next"),
-            None,
-        ),
+        ErrorCode::NotFound => (t!("sources.error-not-found"), t!("sources.error-not-found-next"), None),
         ErrorCode::Unsupported => (
             t!("sources.error-unsupported"),
             t!("sources.error-unsupported-next"),
@@ -294,11 +290,7 @@ pub(crate) fn error_guidance(code: &ErrorCode) -> Option<ErrorGuidance> {
             };
             (t!("sources.error-rate-limited"), next, None)
         }
-        ErrorCode::Conflict => (
-            t!("sources.error-conflict"),
-            t!("sources.error-conflict-next"),
-            None,
-        ),
+        ErrorCode::Conflict => (t!("sources.error-conflict"), t!("sources.error-conflict-next"), None),
         ErrorCode::InvalidInput => (
             t!("sources.error-invalid-input"),
             t!("sources.error-invalid-input-next"),
@@ -320,11 +312,7 @@ pub(crate) fn error_guidance(code: &ErrorCode) -> Option<ErrorGuidance> {
             None,
         ),
         ErrorCode::Corrupt => (t!("sources.error-corrupt"), t!("sources.error-corrupt-next"), None),
-        ErrorCode::Internal => (
-            t!("sources.error-internal"),
-            t!("sources.error-internal-next"),
-            None,
-        ),
+        ErrorCode::Internal => (t!("sources.error-internal"), t!("sources.error-internal-next"), None),
         ErrorCode::Certificate { sha256 } => (
             t!("sources.error-certificate"),
             t!("sources.error-certificate-next"),
@@ -400,10 +388,7 @@ pub(crate) fn state_display(status: &SourceStatus) -> (SharedString, StateTone) 
     }
     match &status.state {
         SourceState::Idle => (t!("sources.state-idle"), StateTone::Positive),
-        SourceState::Syncing {
-            done: 0,
-            total: None,
-        } => (t!("sources.state-syncing"), StateTone::Accent),
+        SourceState::Syncing { done: 0, total: None } => (t!("sources.state-syncing"), StateTone::Accent),
         SourceState::Syncing {
             done,
             total: Some(total),
@@ -411,7 +396,9 @@ pub(crate) fn state_display(status: &SourceStatus) -> (SharedString, StateTone) 
             t!("sources.state-syncing-progress", done = *done, total = *total),
             StateTone::Accent,
         ),
-        SourceState::Syncing { done, total: None } => (t!("sources.state-syncing-done", done = *done), StateTone::Accent),
+        SourceState::Syncing { done, total: None } => {
+            (t!("sources.state-syncing-done", done = *done), StateTone::Accent)
+        }
         SourceState::Offline => (t!("sources.state-offline"), StateTone::Warning),
         SourceState::NeedsLogin => (t!("sources.state-needs-login"), StateTone::Warning),
         SourceState::Failed { error } => {

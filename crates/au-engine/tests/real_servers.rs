@@ -51,9 +51,13 @@ fn real_server() {
 
 async fn everything(rt: Arc<dyn Runtime>, kind: SourceKind, url: String, user: String, password: String) {
     let dir = tempfile::tempdir().expect("temporary profile");
-    let app = with_sink(Paths::portable(dir.path()), rt.clone(), Box::new(NullSink::new(rt.clone())))
-        .await
-        .expect("open desktop");
+    let app = with_sink(
+        Paths::portable(dir.path()),
+        rt.clone(),
+        Box::new(NullSink::new(rt.clone())),
+    )
+    .await
+    .expect("open desktop");
     let engine = &app.engine;
     let config = SourceConfig {
         id: SourceId(0),
@@ -69,7 +73,10 @@ async fn everything(rt: Arc<dyn Runtime>, kind: SourceKind, url: String, user: S
         config: config.clone(),
         secret: Some(Secret::new("not the password")),
     };
-    println!("wrong password: {:?}", engine.query(wrong).await.map(|_| ()).map_err(|e| e.code));
+    println!(
+        "wrong password: {:?}",
+        engine.query(wrong).await.map(|_| ()).map_err(|e| e.code)
+    );
     let right = Query::TestSource {
         config: config.clone(),
         secret: Some(Secret::new(&password)),
@@ -86,7 +93,8 @@ async fn everything(rt: Arc<dyn Runtime>, kind: SourceKind, url: String, user: S
     let source = sources
         .wait_for(|s| {
             s.sources.first().is_some_and(|s| {
-                matches!(s.state, SourceState::Failed { .. } | SourceState::NeedsLogin) || s.tracks > 0 && s.state == SourceState::Idle
+                matches!(s.state, SourceState::Failed { .. } | SourceState::NeedsLogin)
+                    || s.tracks > 0 && s.state == SourceState::Idle
             })
         })
         .await
@@ -106,7 +114,10 @@ async fn everything(rt: Arc<dyn Runtime>, kind: SourceKind, url: String, user: S
         panic!("no songs");
     };
     for track in &page.items {
-        println!("song: {} · {} ms · cover {:?} · liked {}", track.title, track.duration_ms, track.cover, track.state.liked);
+        println!(
+            "song: {} · {} ms · cover {:?} · liked {}",
+            track.title, track.duration_ms, track.cover, track.state.liked
+        );
     }
     let song = page.items[0].clone();
     if let Some(id) = song.cover {

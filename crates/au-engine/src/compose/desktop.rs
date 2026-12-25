@@ -67,9 +67,7 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
     let mut factories = providers::servers(&net, &rt, &news);
     factories.insert(SourceKind::Local, Arc::new(Folders { rt: rt.clone(), news }));
     let open = Arc::new(Later::default());
-    let likes = db
-        .clone()
-        .map(|db| LikeSync::new(db, open.clone(), rt.clone()));
+    let likes = db.clone().map(|db| LikeSync::new(db, open.clone(), rt.clone()));
     let sound = Sound {
         net: net.clone(),
         rt: rt.clone(),
