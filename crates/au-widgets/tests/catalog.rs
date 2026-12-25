@@ -38,7 +38,8 @@ use au_widgets::catalog::{
 };
 use serde_json::{Value, json};
 
-const NOW_MS: i64 = 1_798_287_300_000;
+/// UTC is still the 25th here; the local date with +120 minutes is the 26th.
+const NOW_MS: i64 = 1_798_241_400_000;
 const MONO_MS: u64 = 1_010_000;
 const OFFSET_MIN: i32 = 120;
 const POSITION_MS: u32 = 112_500;
@@ -1260,7 +1261,7 @@ fn every_value_of_the_table_exists() {
     let system = topic("system", &full).expect("system");
     assert_eq!(system["time"], json!(NOW_MS));
     assert_eq!(system["date"], json!(NOW_MS));
-    assert_eq!(system["greeting"], json!("Good afternoon"));
+    assert_eq!(system["greeting"], json!("Good night"));
     assert_eq!(system["battery"], json!(80));
     assert_eq!(system["charging"], json!(false));
     assert_eq!(system["online"], json!(true));
@@ -2374,7 +2375,7 @@ async fn daily_pick_stays_the_same_for_a_day() {
         pick: Some(DataPick::Daily),
         ..DataSpec::default()
     };
-    app.now_ms = 1_798_241_400_000;
+    app.now_ms = NOW_MS;
     app.offset_min = 120;
     let first = run_list(&app, spec.clone()).await.0;
     assert_eq!(first.len(), 1);
