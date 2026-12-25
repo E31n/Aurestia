@@ -53,6 +53,8 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
     };
     let files = Arc::new(DiskFiles::from_paths(&paths));
     let spill = paths.cache.join("streams");
+    // What a crash left behind. A stream belongs to one run only.
+    let _ = std::fs::remove_dir_all(&spill);
     let platform = DesktopPlatform::new(paths, rt.clone())?;
     let db = Db::open(cfg, rt.clone())
         .await

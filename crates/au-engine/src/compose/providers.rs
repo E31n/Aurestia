@@ -21,7 +21,7 @@ use au_provider_subsonic::SubsonicProvider;
 use tokio::sync::{OnceCell, mpsc};
 use url::Url;
 
-use crate::spine::{EngineCx, ProviderSet, Slices};
+use crate::spine::{EngineCx, ProviderSet, Publishers};
 use crate::{ProviderFactories, ProviderFactory};
 
 /// What a source noticed by itself.
@@ -209,7 +209,7 @@ impl MediaProvider for Plugin {
 
 /// The sources of an engine that is still being put together: likes and sound are needed before they exist.
 #[derive(Default)]
-pub(super) struct Later(OnceLock<(Arc<ProviderSet>, Arc<Slices>)>);
+pub(super) struct Later(OnceLock<(Arc<ProviderSet>, Arc<Publishers>)>);
 
 impl Later {
     pub(super) fn fill(&self, cx: &EngineCx) {
