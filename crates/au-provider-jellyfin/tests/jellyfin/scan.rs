@@ -17,6 +17,7 @@ use crate::support::{
 struct Library {
     current: Vec<Value>,
     changed: Vec<Value>,
+    user_changed: Vec<Value>,
 }
 
 fn scanner(rt: Arc<FakeRuntime>, library: Library) -> (Arc<FakeJellyfin>, Arc<Net>) {
@@ -28,6 +29,8 @@ fn scanner(rt: Arc<FakeRuntime>, library: Library) -> (Arc<FakeJellyfin>, Arc<Ne
             }
             if seen.query("minDateLastSaved").is_some() {
                 Answer::json(page(library.changed.clone()))
+            } else if seen.query("minDateLastSavedForUser").is_some() {
+                Answer::json(page(library.user_changed.clone()))
             } else {
                 Answer::json(page(library.current.clone()))
             }
@@ -59,6 +62,7 @@ fn incremental_scan() {
             basic_item("track-d", "Track D"),
         ],
         changed: Vec::new(),
+        user_changed: Vec::new(),
     };
     let (fake_a, net_a) = scanner(rt.clone(), initial);
     let provider_a = token_provider(net_a, rt.clone());
@@ -98,6 +102,7 @@ fn incremental_scan() {
             json!({ "Id": "track-d", "Name": "Track D" }),
         ],
         changed: vec![renamed, added],
+        user_changed: Vec::new(),
     };
     let (fake_b, net_b) = scanner(rt.clone(), later);
     let provider_b = token_provider(net_b, rt.clone());
@@ -108,7 +113,11 @@ fn incremental_scan() {
 
     let seen = fake_b.seen();
     let items: Vec<&Seen> = seen.iter().filter(|request| request.path() == "/Items").collect();
-    assert_eq!(items.len(), 2, "one request for current ids and one for changes");
+    assert_eq!(
+        items.len(),
+        3,
+        "one request for current ids, one for saved metadata and one for user data"
+    );
     for request in &items {
         assert_eq!(request.query("parentId").as_deref(), Some("view-music"));
         assert_eq!(request.query("includeItemTypes").as_deref(), Some("Audio"));
@@ -118,11 +127,19 @@ fn incremental_scan() {
         assert_eq!(request.header("authorization"), Some(expected.as_str()));
     }
     assert!(items[0].query("minDateLastSaved").is_none());
+    assert!(items[0].query("minDateLastSavedForUser").is_none());
     assert_eq!(items[0].query("enableUserData").as_deref(), Some("false"));
     assert_eq!(items[1].query("minDateLastSaved").as_deref(), Some(cursor.0.as_str()));
+    assert!(items[1].query("minDateLastSavedForUser").is_none());
     assert_eq!(items[1].query("enableUserData").as_deref(), Some("true"));
     let fields = items[1].query("fields").expect("fields for changes");
     assert!(fields.contains("MediaSources"));
+    assert!(items[2].query("minDateLastSaved").is_none());
+    assert_eq!(
+        items[2].query("minDateLastSavedForUser").as_deref(),
+        Some(cursor.0.as_str())
+    );
+    assert_eq!(items[2].query("enableUserData").as_deref(), Some("true"));
     assert!(
         seen.iter()
             .all(|request| request.query("parentId").as_deref() != Some("view-movies"))
@@ -147,6 +164,83 @@ fn incremental_scan() {
         sink.seen().iter().map(String::as_str).collect::<Vec<_>>(),
         vec!["track-d"]
     );
+}
+
+#[test]
+fn incremental_scan_finds_user_changes() {
+    let rt = FakeRuntime::new();
+    let (fake_first, net_first) = scanner(
+        rt.clone(),
+        Library {
+            current: vec![
+                basic_item("track-a", "Track A"),
+                basic_item("track-b", "Track B"),
+                basic_item("track-c", "Track C"),
+            ],
+            changed: Vec::new(),
+            user_changed: Vec::new(),
+        },
+    );
+    let provider_first = token_provider(net_first, rt.clone());
+    let mut sink = FakeSink::new();
+    let cursor = rt.block_on(provider_first.scan(None, &mut sink)).expect("full scan");
+    assert_eq!(fake_first.seen().iter().filter(|request| request.path() == "/Items").count(), 1);
+
+    rt.advance_ms(60_000);
+    let mut renamed = basic_item("track-a", "Track A Renamed");
+    renamed["UserData"] = json!({ "IsFavorite": true, "PlayCount": 3 });
+    let mut never_liked = basic_item("track-b", "Track B");
+    never_liked["UserData"] = json!({ "IsFavorite": false, "PlayCount": 0 });
+    let mut liked_later = basic_item("track-c", "Track C");
+    liked_later["UserData"] = json!({ "IsFavorite": true, "PlayCount": 1 });
+    let (fake_later, net_later) = scanner(
+        rt.clone(),
+        Library {
+            current: vec![
+                basic_item("track-a", "Track A Renamed"),
+                basic_item("track-b", "Track B"),
+                basic_item("track-c", "Track C"),
+            ],
+            changed: vec![renamed.clone(), never_liked],
+            user_changed: vec![renamed, liked_later],
+        },
+    );
+    let provider_later = token_provider(net_later, rt.clone());
+    let before = sink.batches().len();
+    let cursor2 = rt
+        .block_on(provider_later.scan(Some(cursor.clone()), &mut sink))
+        .expect("incremental scan");
+    assert_eq!(cursor2.0, "2026-01-01T00:01:00Z");
+
+    let seen = fake_later.seen();
+    let items: Vec<&Seen> = seen.iter().filter(|request| request.path() == "/Items").collect();
+    assert_eq!(items.len(), 3);
+    assert_eq!(items[1].query("minDateLastSaved").as_deref(), Some(cursor.0.as_str()));
+    assert_eq!(
+        items[2].query("minDateLastSavedForUser").as_deref(),
+        Some(cursor.0.as_str())
+    );
+    assert!(items[2].query("minDateLastSaved").is_none());
+
+    let upserts: Vec<&RemoteTrack> = sink.batches()[before..]
+        .iter()
+        .flat_map(|batch| batch.upserts.iter())
+        .collect();
+    let mut ids: Vec<&str> = upserts.iter().map(|track| track.item.as_str()).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, vec!["track-a", "track-b", "track-c"], "each changed track once");
+    let a = upserts.iter().find(|track| track.item == "track-a").expect("track-a");
+    assert_eq!(a.title, "Track A Renamed");
+    assert_eq!(a.liked, Some(true));
+    let b = upserts.iter().find(|track| track.item == "track-b").expect("track-b");
+    assert_eq!(b.liked, Some(false));
+    assert_eq!(b.play_count, Some(0));
+    assert_eq!(b.rating, None);
+    let c = upserts.iter().find(|track| track.item == "track-c").expect("track-c");
+    assert_eq!(c.liked, Some(true));
+    assert_eq!(c.play_count, Some(1));
+    assert!(sink.seen().is_empty());
+    assert!(sink.batches()[before..].iter().all(|batch| batch.removed.is_empty()));
 }
 
 #[test]

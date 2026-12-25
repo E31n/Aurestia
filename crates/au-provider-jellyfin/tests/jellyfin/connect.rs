@@ -42,7 +42,16 @@ fn login_then_token() {
     assert_eq!(first.latency_ms, 0);
     assert_eq!(
         first.capabilities,
-        Capabilities::INDEXABLE | Capabilities::LIVE_SEARCH | Capabilities::TRANSCODE
+        Capabilities::INDEXABLE
+            | Capabilities::LIVE_SEARCH
+            | Capabilities::LIKES
+            | Capabilities::PLAYLISTS_READ
+            | Capabilities::PLAYLISTS_WRITE
+            | Capabilities::LYRICS
+            | Capabilities::WORD_LYRICS
+            | Capabilities::SIMILAR
+            | Capabilities::REPORT
+            | Capabilities::TRANSCODE
     );
 
     let seen = fake.seen();
@@ -170,7 +179,16 @@ fn health_names_the_problem() {
     assert_eq!(health.server_version.as_deref(), Some("10.11.11"));
     assert_eq!(
         health.capabilities,
-        Capabilities::INDEXABLE | Capabilities::LIVE_SEARCH | Capabilities::TRANSCODE
+        Capabilities::INDEXABLE
+            | Capabilities::LIVE_SEARCH
+            | Capabilities::LIKES
+            | Capabilities::PLAYLISTS_READ
+            | Capabilities::PLAYLISTS_WRITE
+            | Capabilities::LYRICS
+            | Capabilities::WORD_LYRICS
+            | Capabilities::SIMILAR
+            | Capabilities::REPORT
+            | Capabilities::TRANSCODE
     );
     assert_eq!(health.warning, None);
     assert_eq!(health.latency_ms, 0);
