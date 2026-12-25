@@ -91,10 +91,11 @@ fn push_toast(notice: Notice, ui: &UiCx, me: WeakEntity<Shell>, window: &mut Win
         });
     if let Some(intent) = notice.action.clone() {
         let engine = ui.engine.clone();
+        let label = strings::notice_action(&notice.key).unwrap_or_else(|| t!("shell.undo"));
         toast = toast.action(move |_, _, cx| {
             let engine = engine.clone();
             let intent = intent.clone();
-            button("toast-action", t!("shell.undo")).on_click(cx.listener(
+            button("toast-action", label.clone()).on_click(cx.listener(
                 move |toast: &mut Notification, _, window, cx| {
                     engine.dispatch(intent.clone());
                     toast.dismiss(window, cx);
