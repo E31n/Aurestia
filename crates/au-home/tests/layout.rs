@@ -212,6 +212,82 @@ fn matches_golden() {
 }
 
 #[test]
+fn presets_preserve_gaps_and_stay_inside() {
+    for doc in au_home::presets::builtin_presets().expect("built-in lobbies") {
+        for (w, h) in [
+            (1000., 640.),
+            (1280., 752.),
+            (1366., 700.),
+            (1600., 900.),
+            (1658., 1000.),
+            (1920., 1000.),
+            (2560., 1300.),
+        ] {
+            check_preset(&doc, w, h);
+            check_preset(&doc, h, w);
+        }
+    }
+}
+
+fn check_preset(doc: &HomeDoc, w: f32, h: f32) {
+    let kind = orientation(w, h);
+    let layout = layout_for(doc, kind);
+    let source = visible_tiles(layout);
+    let solved = solve(layout, kind, w, h);
+    let unit = solved.unit;
+    let together = w.min(h) <= 90. * unit * 1.15;
+    assert_eq!(solved.tiles.len(), source.len());
+    for (i, a) in solved.tiles.iter().enumerate() {
+        let ra = source[a.id.as_str()].rect;
+        assert!(
+            a.x >= -PIXEL_EPS && a.y >= -PIXEL_EPS && a.x + a.w <= w + PIXEL_EPS && a.y + a.h <= h + PIXEL_EPS,
+            "{} at {w}x{h}: {a:?}",
+            doc.id
+        );
+        for b in &solved.tiles[..i] {
+            let rb = source[b.id.as_str()].rect;
+            let dx = (ra.x - rb.x - rb.w).max(rb.x - ra.x - ra.w);
+            let dy = (ra.y - rb.y - rb.h).max(rb.y - ra.y - ra.h);
+            let gap_x = (a.x - b.x - b.w).max(b.x - a.x - a.w);
+            let gap_y = (a.y - b.y - b.h).max(b.y - a.y - a.h);
+            if dx >= 0. || dy >= 0. {
+                assert!(
+                    gap_x >= -PIXEL_EPS || gap_y >= -PIXEL_EPS,
+                    "{} at {w}x{h}: {} overlaps {}",
+                    doc.id,
+                    a.id,
+                    b.id
+                );
+            }
+            if together {
+                let (gap, designed) = if w < h { (gap_x, dx) } else { (gap_y, dy) };
+                assert_close(gap, designed * unit, 0.6, "gap on the short axis");
+            }
+        }
+    }
+}
+
+#[test]
+fn only_the_room_beyond_fifteen_percent_separates_blocks() {
+    let layout = Layout {
+        hero_index: 0,
+        tiles: vec![tile("near", [5., 5., 5., 5.]), tile("far", [80., 80., 5., 5.])],
+    };
+    for short in [1034.9_f32, 1035., 1035.1, 1180.] {
+        for (w, h) in [(1600., short), (short, 1600.)] {
+            let solved = solve(&layout, orientation(w, h), w, h);
+            let position = |id| {
+                let tile = find(&solved, id);
+                if w < h { tile.x } else { tile.y }
+            };
+            let half = (short.min(1035.) - 900.) / 2.;
+            assert_close(position("near"), 50. + half, PIXEL_EPS, "near edge");
+            assert_close(position("far"), short - 100. - half, PIXEL_EPS, "far edge");
+        }
+    }
+}
+
+#[test]
 fn always_inside() {
     let doc = signal_lobby();
     let mut rng = Rng::new(0x0A11_1E57);
