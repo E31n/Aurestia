@@ -91,7 +91,7 @@
       "show": {
        "kind": "row",
        "align": "center",
-       "gap": 0.6,
+       "gap": 0.8,
        "pad": 1,
        "if": "item.id == config.source",
        "label": "Open {item.name}",
@@ -104,7 +104,7 @@
        "children": [
         {
          "kind": "stack",
-         "w": 10.5,
+         "w": 9,
          "h": 10.5,
          "children": [
           {
@@ -200,7 +200,7 @@
       "show": {
        "kind": "row",
        "align": "center",
-       "gap": 0.6,
+       "gap": 0.8,
        "pad": 1,
        "if": "item.id == config.source.id",
        "label": "Open {item.name}",
@@ -213,7 +213,7 @@
        "children": [
         {
          "kind": "stack",
-         "w": 10.5,
+         "w": 9,
          "h": 10.5,
          "children": [
           {
@@ -320,12 +320,12 @@
          {
           "kind": "row",
           "align": "center",
-          "gap": 0.6,
+          "gap": 0.8,
           "pad": 1,
           "children": [
            {
             "kind": "stack",
-            "w": 10.5,
+            "w": 9,
             "h": 10.5,
             "children": [
              {
@@ -491,7 +491,7 @@
              "kind": "row",
              "h": 5.5,
              "pad": 0,
-             "gap": 0.5,
+             "gap": 0.8,
              "align": "center",
              "round": 1,
              "fill": "surface",
@@ -506,7 +506,7 @@
              "children": [
               {
                "kind": "space",
-               "w": "{size.w|scale:14,28,0.05,0.7}"
+               "w": 0.3
               },
               {
                "kind": "stack",
@@ -643,7 +643,7 @@
               },
               {
                "kind": "space",
-               "w": "{size.w|scale:14,28,0.05,0.7}"
+               "w": 0.3
               }
              ]
             }
@@ -657,7 +657,7 @@
              "kind": "row",
              "h": 5.5,
              "pad": 0,
-             "gap": 0.5,
+             "gap": 0.8,
              "align": "center",
              "round": 1,
              "fill": "surface",
@@ -673,7 +673,7 @@
              "children": [
               {
                "kind": "space",
-               "w": "{size.w|scale:14,28,0.05,0.7}"
+               "w": 0.3
               },
               {
                "kind": "stack",
@@ -810,7 +810,7 @@
               },
               {
                "kind": "space",
-               "w": "{size.w|scale:14,28,0.05,0.7}"
+               "w": 0.3
               }
              ]
             }
@@ -824,7 +824,7 @@
              "kind": "row",
              "h": 5.5,
              "pad": 0,
-             "gap": 0.5,
+             "gap": 0.8,
              "align": "center",
              "round": 1,
              "fill": "surface",
@@ -840,7 +840,7 @@
              "children": [
               {
                "kind": "space",
-               "w": "{size.w|scale:14,28,0.05,0.7}"
+               "w": 0.3
               },
               {
                "kind": "stack",
@@ -977,7 +977,7 @@
               },
               {
                "kind": "space",
-               "w": "{size.w|scale:14,28,0.05,0.7}"
+               "w": 0.3
               }
              ]
             }
