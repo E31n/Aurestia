@@ -8,8 +8,9 @@ use crate::chain::{LengthNode, Moved};
 
 const THRESHOLD: f32 = 0.001; // -60 dBFS
 
-fn quiet(frame: &[f32]) -> bool {
-    frame.iter().all(|x| x.abs() < THRESHOLD)
+/// A frame or a whole interleaved packet is quiet only if every channel stays below -60 dBFS.
+pub fn is_quiet(samples: &[f32]) -> bool {
+    samples.iter().all(|x| x.abs() < THRESHOLD)
 }
 
 /// Lengths of the quiet edges of mono PCM, in whole milliseconds. An entirely silent
@@ -67,7 +68,7 @@ impl SilenceGate {
         let mut frames = input.len().min(output.len()) / self.channels;
         if self.enabled {
             for (i, frame) in input[..frames * self.channels].chunks_exact(self.channels).enumerate() {
-                if !quiet(frame) {
+                if !is_quiet(frame) {
                     self.quiet_frames = 0;
                 } else if self.quiet_frames == self.prefix {
                     frames = i;
@@ -117,7 +118,7 @@ impl SilenceGate {
     // A skip releases only the oldest frames. Retaining the most recent quarter second
     // keeps the start of the next note and its position intact, even at EOF.
     fn skip(&mut self, input: &[f32]) -> Moved {
-        let used = input.chunks_exact(self.channels).take_while(|frame| quiet(frame)).count();
+        let used = input.chunks_exact(self.channels).take_while(|frame| is_quiet(frame)).count();
         let keep = self.tail.saturating_sub(used) * self.channels;
         self.pending.drain(..self.pending.len() - keep);
         self.pending.extend(&input[used.saturating_sub(self.tail) * self.channels..used * self.channels]);
@@ -152,10 +153,11 @@ impl LengthNode for SilenceGate {
         self.fade = rate.div_ceil(50);
         self.prefix = rate / 4 - self.fade;
         self.tail = rate / 2 - rate / 4;
-        self.limit = rate + self.tail + self.fade;
-        // Only configuration may allocate. A skip never retains more than this candidate.
-        let capacity = self.limit * channels;
-        self.pending.reserve(capacity - self.pending.len());
+        // The prefix already played counts towards the 1.5 s decision point.
+        self.limit = rate.saturating_add(rate / 2) - self.prefix;
+        // Only configuration may allocate. Bypass if this format cannot fit in memory.
+        let capacity = self.limit.saturating_mul(channels);
+        self.enabled = self.pending.try_reserve_exact(capacity - self.pending.len()).is_ok();
     }
 
     fn process(&mut self, input: &[f32], output: &mut [f32]) -> Moved {
@@ -185,7 +187,7 @@ impl LengthNode for SilenceGate {
             let used = input
                 .chunks_exact(self.channels)
                 .take(room)
-                .take_while(|frame| quiet(frame))
+                .take_while(|frame| is_quiet(frame))
                 .count();
             if used > 0 {
                 self.pending.extend(&input[..used * self.channels]);
@@ -193,7 +195,7 @@ impl LengthNode for SilenceGate {
             }
             // Peek at the first frame beyond 1.5 s. Leave it to the skip call so that
             // even a one-frame input ending here cannot mix a skip into finish().
-            if quiet(&input[..self.channels]) {
+            if is_quiet(&input[..self.channels]) {
                 self.fade_edge(false);
                 self.phase = Phase::FadeOut(self.fade);
             }
@@ -203,7 +205,7 @@ impl LengthNode for SilenceGate {
             self.phase = if made == left { Phase::Skip } else { Phase::FadeOut(left - made) };
             return Moved { used: 0, made };
         }
-        if matches!(self.phase, Phase::Skip) && quiet(&input[..self.channels]) {
+        if matches!(self.phase, Phase::Skip) && is_quiet(&input[..self.channels]) {
             return self.skip(input);
         }
         Moved {

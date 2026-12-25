@@ -84,11 +84,12 @@ fn check_join(events: &[AudioEvent], first_ms: u32, second_ms: u32) {
 #[test]
 fn position_and_lyrics_stay_right() {
     let mut input = vec![0.25; 500 * 48];
-    input.extend(vec![0.0; 1_800 * 48]);
+    input.extend(vec![0.0; 10_000 * 48]);
     input.extend(vec![-0.25; 1_000 * 48]);
-    let (events, pcm) = play(&input, song(1, 3_300), None, 2_020);
-    let cues = [0, 500, 2_300, 2_790, 3_000];
-    for (at, position, cue) in [(250, 250, 0), (1_000, 2_300, 2), (1_500, 2_800, 3)] {
+    let (events, pcm) = play(&input, song(1, 11_500), None, 2_020);
+    assert!(!events.iter().any(|e| matches!(e, AudioEvent::Waiting { on: true, .. })));
+    let cues = [0, 500, 10_500, 10_990, 11_200];
+    for (at, position, cue) in [(250, 250, 0), (1_000, 10_500, 2), (1_500, 11_000, 3)] {
         let (ms, heard) = events
             .iter()
             .find_map(|event| match event {
@@ -133,6 +134,16 @@ fn trim_markers_win() {
     assert!(pcm[..734 * 48].iter().all(|&x| (x - 0.25).abs() < 1e-4));
     assert!(pcm[734 * 48..1_350 * 48].iter().all(|&x| (x + 0.25).abs() < 1e-4));
     assert!(pcm[1_350 * 48..].iter().all(|&x| x == 0.0));
+}
+
+#[test]
+fn two_short_pauses_do_not_merge_across_tracks() {
+    let mut input = vec![0.0; 2_400 * 48];
+    input[1_000 * 48..1_400 * 48].fill(0.25);
+    let (events, pcm) = play(&input, song(1, 2_400), Some(song(2, 2_400)), 4_820);
+    check_join(&events, 2_400, 2_400);
+    assert!(pcm[1_400 * 48..3_400 * 48].iter().all(|&x| x == 0.0));
+    assert!(pcm[3_400 * 48..3_800 * 48].iter().all(|&x| x > 0.24));
 }
 
 #[test]
