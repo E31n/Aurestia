@@ -127,7 +127,7 @@ fn draw(look: &TileLook, t: &ThemeTokens, font: &FontRef) -> DrawnTile {
         shadow: look.shadow,
         frosted: look.frosted,
         opacity: 1.0,
-        pad: 1.0,
+        pad: 0.0,
         font: font.clone(),
         text_scale: 1.0,
         ornaments: Vec::new(),
