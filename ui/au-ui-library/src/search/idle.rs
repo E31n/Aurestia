@@ -2,9 +2,7 @@
 
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::provider::SourceKind;
-use au_ui_kit::controls::{
-    ButtonVariants as _, IconSized as _, Sizable as _, button, chip, empty_state, icon_button,
-};
+use au_ui_kit::controls::{ButtonVariants as _, IconSized as _, Sizable as _, button, chip, empty_state, icon_button};
 use au_ui_kit::{IconName, Tokens, UiCx, t};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Icon, Size, h_flex, v_flex};
