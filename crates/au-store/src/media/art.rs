@@ -8,7 +8,7 @@ use rusqlite::{OptionalExtension, params};
 use super::MediaRepo;
 
 /// One cached picture or sound.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ArtCacheEntry {
     pub url: String,
     pub image_url: Option<String>,
@@ -20,6 +20,12 @@ pub struct ArtCacheEntry {
     pub bytes: u64,
     pub fetched_at: UnixMs,
     pub last_used_at: UnixMs,
+}
+
+impl std::fmt::Debug for ArtCacheEntry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ArtCacheEntry").field("bytes", &self.bytes).finish_non_exhaustive()
+    }
 }
 
 fn raw_art(row: &rusqlite::Row<'_>) -> rusqlite::Result<ArtCacheEntry> {
@@ -141,6 +147,15 @@ impl MediaRepo {
     /// Evicts the least recently used art entries until their bytes are at most `limit`, and returns them so their
     /// files can be removed. Art referenced by a saved preset is never evicted.
     pub fn art_evict(&self, limit: u64) -> BoxFut<'static, Result<Vec<ArtCacheEntry>, CoreError>> {
+        self.art_evict_except(limit, Default::default())
+    }
+
+    /// Also keep art pinned by the current editor, even before the preset is committed.
+    pub fn art_evict_except(
+        &self,
+        limit: u64,
+        pinned: std::collections::BTreeSet<String>,
+    ) -> BoxFut<'static, Result<Vec<ArtCacheEntry>, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.write::<Vec<ArtCacheEntry>>("media.art_evict", move |tx| {
@@ -172,7 +187,7 @@ impl MediaRepo {
                     if total <= limit {
                         break;
                     }
-                    if used_by_preset(&entry, &docs) {
+                    if pinned.contains(&entry.url) || used_by_preset(&entry, &docs) {
                         continue;
                     }
                     delete.execute([entry.url.as_str()])?;
