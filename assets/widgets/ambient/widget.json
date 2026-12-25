@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "id": "ambient",
+  "name": "Ambient sounds",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "MIT",
+  "size": { "min": [13, 8], "default": [23, 15], "max": [36, 22] },
+  "uses": ["sound", "do:sound", "do:app"],
+  "emblem": {
+    "layers": [
+      { "path": "M26 48A15 15 0 0 1 26 18A25 25 0 0 1 73 23A13 13 0 1 1 76 48Z", "color": "accent", "motion": "slideX", "by": 2, "beats": 16 },
+      { "path": "M35 56L30 65M53 56L47 69M71 56L66 65", "color": "ink", "line": 4.5, "motion": "slideY", "by": 3, "beats": 8 },
+      { "path": "M9 78Q19 71 29 78Q39 85 49 78Q59 71 69 78Q79 85 89 78", "color": "accent", "line": 4, "motion": "slideX", "by": 4, "beats": 12 },
+      { "path": "M22 90Q32 83 42 90Q52 97 62 90Q72 83 82 90", "color": "ink", "line": 3.5, "opacity": 0.6, "motion": "slideX", "by": 3, "beats": 16 }
+    ]
+  },
+  "views": [
+    {
+      "from": [20, 12],
+      "view": {
+        "kind": "row",
+        "align": "center",
+        "pad": 0.6,
+        "gap": 0.3,
+        "children": [
+          {
+            "kind": "stack",
+            "grow": 1,
+            "children": [
+              { "kind": "emblem", "size": 6, "if": "size.w < 23" },
+              { "kind": "emblem", "size": 8.2, "if": "size.w >= 23" }
+            ]
+          },
+          {
+            "kind": "column",
+            "align": "stretch",
+            "justify": "center",
+            "w": "{size.w|scale:20,36,12.25,17}",
+            "gap": 0.24,
+            "children": [
+              {
+                "kind": "text",
+                "value": "Ambient",
+                "role": "title",
+                "scale": 0.8,
+                "lines": 1,
+                "align": "end",
+                "label": "Ambient sounds",
+                "press": { "name": "app.open", "args": { "page": "ambient" } }
+              },
+              {
+                "kind": "row",
+                "justify": "end",
+                "children": [
+                  {
+                    "kind": "each",
+                    "in": "{sound.ambient}",
+                    "max": 2,
+                    "empty": { "kind": "text", "value": "Rain, fire, waves…", "role": "label", "scale": 0.82, "lines": 1, "align": "end", "color": "inkMuted" },
+                    "show": {
+                      "kind": "row",
+                      "justify": "end",
+                      "children": [
+                        { "kind": "text", "if": "index", "value": ",", "role": "label", "scale": 0.82, "lines": 1, "w": 0.7 },
+                        { "kind": "text", "if": "item.sound == 'rain'", "value": "Rain", "role": "label", "scale": 0.82, "lines": 1, "align": "end" },
+                        { "kind": "text", "if": "item.sound == 'fire'", "value": "Fire", "role": "label", "scale": 0.82, "lines": 1, "align": "end" },
+                        { "kind": "text", "if": "item.sound == 'waves'", "value": "Waves", "role": "label", "scale": 0.82, "lines": 1, "align": "end" },
+                        { "kind": "text", "if": "item.sound == 'wind'", "value": "Wind", "role": "label", "scale": 0.82, "lines": 1, "align": "end" },
+                        { "kind": "text", "if": "item.sound == 'brown-noise'", "value": "Brown noise", "role": "label", "scale": 0.82, "lines": 1, "align": "end" },
+                        { "kind": "text", "if": "item.sound == 'vinyl'", "value": "Vinyl", "role": "label", "scale": 0.82, "lines": 1, "align": "end" },
+                        { "kind": "text", "if": "item.sound == 'cafe'", "value": "Café", "role": "label", "scale": 0.82, "lines": 1, "align": "end" },
+                        { "kind": "text", "if": "item.sound == 'train'", "value": "Train", "role": "label", "scale": 0.82, "lines": 1, "align": "end" }
+                      ]
+                    }
+                  },
+                  { "kind": "text", "if": "sound.ambient.2", "value": "…", "role": "label", "scale": 0.82, "lines": 1 }
+                ]
+              },
+              {
+                "kind": "grid",
+                "columns": 4,
+                "gap": 0.3,
+                "h": "{size.h|scale:12,16,5.9,8.3}",
+                "children": [
+                  { "kind": "toggle", "of": "ambient:rain", "icon": "cloud-rain", "label": "Rain", "color": "accent", "fill": "hover", "round": 1.4 },
+                  { "kind": "toggle", "of": "ambient:fire", "icon": "bonfire", "label": "Fire", "color": "accent", "fill": "hover", "round": 1.4 },
+                  { "kind": "toggle", "of": "ambient:waves", "icon": "water", "label": "Waves", "color": "accent", "fill": "hover", "round": 1.4 },
+                  { "kind": "toggle", "of": "ambient:wind", "icon": "wind", "label": "Wind", "color": "accent", "fill": "hover", "round": 1.4 },
+                  { "kind": "toggle", "of": "ambient:brown-noise", "icon": "soundwave", "label": "Brown noise", "color": "accent", "fill": "hover", "round": 1.4 },
+                  { "kind": "toggle", "of": "ambient:vinyl", "icon": "vinyl", "label": "Vinyl crackle", "color": "accent", "fill": "hover", "round": 1.4 },
+                  { "kind": "toggle", "of": "ambient:cafe", "icon": "cup-hot", "label": "Café", "color": "accent", "fill": "hover", "round": 1.4 },
+                  { "kind": "toggle", "of": "ambient:train", "icon": "tram", "label": "Train", "color": "accent", "fill": "hover", "round": 1.4 }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "view": {
+        "kind": "column",
+        "align": "stretch",
+        "justify": "center",
+        "gap": 0.4,
+        "pad": 0.5,
+        "children": [
+          {
+            "kind": "row",
+            "align": "center",
+            "justify": "between",
+            "label": "Ambient sounds",
+            "press": { "name": "app.open", "args": { "page": "ambient" } },
+            "children": [
+              { "kind": "text", "value": "Ambient", "role": "body", "lines": 1 },
+              { "kind": "text", "if": "!sound.ambient", "value": "Off", "role": "label", "lines": 1, "align": "end", "color": "inkMuted" },
+              { "kind": "text", "if": "sound.ambient", "value": "On", "role": "label", "lines": 1, "align": "end", "color": "accent" }
+            ]
+          },
+          {
+            "kind": "grid",
+            "columns": 4,
+            "gap": 0.25,
+            "h": "{size.h|scale:8,11,3.2,4}",
+            "children": [
+              { "kind": "toggle", "of": "ambient:rain", "icon": "cloud-rain", "label": "Rain", "color": "accent", "fill": "hover", "round": 1.4 },
+              { "kind": "toggle", "of": "ambient:fire", "icon": "bonfire", "label": "Fire", "color": "accent", "fill": "hover", "round": 1.4 },
+              { "kind": "toggle", "of": "ambient:waves", "icon": "water", "label": "Waves", "color": "accent", "fill": "hover", "round": 1.4 },
+              { "kind": "toggle", "of": "ambient:wind", "icon": "wind", "label": "Wind", "color": "accent", "fill": "hover", "round": 1.4 }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
