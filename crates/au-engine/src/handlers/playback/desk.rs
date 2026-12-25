@@ -5,7 +5,7 @@ use std::pin::pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use au_contracts::audio::{AudioEvent, AudioEvents};
-use au_contracts::engine::{ItemOrigin, PlayTarget, QueueEntry, SleepMode};
+use au_contracts::engine::{ItemOrigin, PlayTarget, PlaybackIntent, QueueEntry, SleepMode};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId};
 use au_contracts::model::Track;
@@ -16,6 +16,7 @@ use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use super::find::find;
 use super::message::{Answer, Effect, Input, Question};
 use super::player::{Around, Player, Until};
+use crate::handlers::practice::Output;
 use crate::handlers::queue::songs;
 use crate::spine::EngineCx;
 
@@ -83,6 +84,7 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
         cx: cx.clone(),
         desk: desk.clone(),
         jobs: BTreeMap::new(),
+        output: Output::default(),
     };
     let profiles = crate::handlers::sound::for_player(&cx).await;
     let outputs = cx.audio.outputs();
@@ -111,6 +113,7 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
             }
         };
         let news = worker.take_in(Some(first), &mut inbox);
+        let due = worker.output.tick(&cx);
         let enabled = cx.slices.settings.get().autoplay();
         let disabled = std::mem::replace(&mut autoplay, enabled) && !enabled;
         worker.turn(|player| {
@@ -118,9 +121,15 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
                 player.discard_autoplay();
             }
             news.into_iter().for_each(|input| player.step(input));
+            if due {
+                player.step(Input::Playback(PlaybackIntent::Pause));
+            }
             player.settle();
         });
-        let at = desk.look(Player::alarm);
+        if due {
+            worker.output.restore(&cx);
+        }
+        let at = desk.look(Player::alarm).into_iter().chain(worker.output.next).min();
         if alarm.as_ref().map(|alarm| alarm.at) != at {
             alarm = at.map(|at| Alarm::at(&cx, at));
         }
@@ -158,6 +167,7 @@ struct Worker {
     desk: Arc<Desk>,
     /// What the player waits for. A task ends when it is taken out of here.
     jobs: BTreeMap<u64, TaskHandle>,
+    output: Output,
 }
 
 impl Worker {
@@ -184,6 +194,7 @@ impl Worker {
         player.show(&self.cx.slices);
         let effects = player.effects();
         drop(player);
+        self.output.sync_loop(&self.cx);
         for effect in effects {
             self.perform(effect);
         }
@@ -202,7 +213,7 @@ impl Worker {
             Effect::Pause => cx.audio.pause(),
             Effect::Stop => cx.audio.stop(),
             Effect::Seek { token, ms, seq } => cx.audio.seek(token, ms, seq),
-            Effect::Dsp(dsp) => cx.audio.set_dsp(dsp),
+            Effect::Dsp(dsp) => cx.audio.set_dsp(self.output.adjust(dsp)),
             Effect::Ambient(layers) => cx.audio.set_ambient(layers),
             Effect::Output(device) => cx.audio.set_output(device),
             Effect::Tell(event) => cx.emit(event),

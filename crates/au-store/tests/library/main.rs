@@ -118,3 +118,39 @@ async fn main_lists_read_from_indexes() {
 async fn every_list_is_quick_at_once() {
     perf::every_list_is_quick_at_once().await;
 }
+
+#[tokio::test]
+async fn trim_round_trip() {
+    use au_contracts::error::ErrorCode;
+    use au_contracts::ids::TrackId;
+    use au_contracts::model::Trim;
+
+    let (db, repo) = harness::open().await;
+    let source = harness::add_source(&db, "Local", "local").await;
+    let song = song_args!(
+        "cut",
+        "Cut",
+        "cut|x",
+        60_000,
+        None,
+        None,
+        None,
+        &[("X", "x")],
+        &[],
+        None,
+        "flac",
+        "cut",
+        0
+    );
+    let id = harness::upsert(&db, &repo, source, song).await;
+    let trim = Trim {
+        start_ms: 2_000,
+        end_ms: Some(40_000),
+    };
+    for value in [trim, Trim::default()] {
+        repo.set_trim(id, value).await.unwrap();
+        assert_eq!(repo.track(id).await.unwrap().trim, value);
+    }
+    let missing = repo.set_trim(TrackId(-1), trim).await.unwrap_err();
+    assert_eq!(missing.code, ErrorCode::NotFound);
+}
