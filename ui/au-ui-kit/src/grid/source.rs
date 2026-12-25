@@ -25,6 +25,10 @@ pub struct GridPage {
 /// A paged list of covers. `name` names the saved tile size, under `ui.<name>`.
 pub trait GridSource: 'static {
     fn name(&self) -> &str;
+    /// Identifies the query parameters so a grid reloads from the top when they change.
+    fn key(&self) -> String {
+        self.name().to_owned()
+    }
     fn query(&self, offset: u32, limit: u32) -> Query;
     fn page(&self, answer: QueryResult) -> Option<GridPage>;
 }
@@ -60,6 +64,10 @@ impl AlbumSource {
 impl GridSource for AlbumSource {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn key(&self) -> String {
+        format!("{:?}|{:?}", self.filter, self.sort)
     }
 
     fn query(&self, offset: u32, limit: u32) -> Query {
