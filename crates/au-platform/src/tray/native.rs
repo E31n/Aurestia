@@ -20,7 +20,7 @@ pub(super) struct Native {
 impl Native {
     fn new(engine: Arc<dyn EngineApi>, labels: Labels, ready: oneshot::Sender<Report>) -> Self {
         let icon = icon(&engine, labels);
-        let (keys, errors) = Registered::new(&engine);
+        let (keys, errors) = Registered::register(&engine);
         let _ = ready.send(Report { tray: icon.is_some(), errors });
         Self { _icon: icon, _keys: keys }
     }
@@ -51,7 +51,7 @@ pub(super) fn start(
     #[cfg(not(target_os = "macos"))]
     {
         let (stop, guard) = oneshot::channel();
-        std::thread::Builder::new()
+        let _thread = std::thread::Builder::new()
             .name("aurestia-tray".into())
             .spawn(move || {
                 let _native = Native::new(engine, labels, ready);
