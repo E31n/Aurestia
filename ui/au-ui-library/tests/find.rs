@@ -2,14 +2,16 @@
 #![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use au_contracts::audio::PcmTap;
 use au_contracts::engine::{
-    DownloadIntent, EngineApi, FolderEntry, FolderPage, Intent, LibraryIntent, LiveHit, LyricHit, Notice, PlayStatus,
-    PlayTarget, PlaybackIntent, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent, SearchHits,
-    Slices, SourceState, SourceStatus, SourcesSlice, Start, TrackPage, UiRequest,
+    DownloadIntent, EngineApi, FolderEntry, FolderPage, Intent, LibraryIntent, LibrarySlice, LiveHit, LyricHit, Notice,
+    PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent,
+    SearchHits, SettingKey, SettingsIntent, SettingsSlice, Slices, SourceState, SourceStatus, SourcesSlice, Start,
+    TrackPage, UiRequest,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{AlbumId, ArtistId, PlaylistId, SourceId, TrackId};
@@ -31,9 +33,9 @@ use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
     AnyView, AppContext as _, Context, ElementId, Entity, IntoElement, ParentElement as _, Render, Styled,
-    TestAppContext, VisualTestContext, Window, div,
+    TestAppContext, VisualTestContext, Window, div, px, size,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::sync::{oneshot, watch};
 
 struct Host {
@@ -329,6 +331,36 @@ fn answer_live(engine: &FakeEngine, source: SourceId, text: &str, hits: Vec<Live
         },
         QueryResult::Live(hits),
     );
+}
+
+fn search_route(text: Option<&str>) -> Route {
+    Route {
+        kind: RouteKind::Search,
+        id: None,
+        text: text.map(str::to_owned),
+    }
+}
+
+fn search_setting(value: Value) -> SettingsSlice {
+    SettingsSlice {
+        values: Arc::new(BTreeMap::from([(SettingKey::Ui("search".into()), value)])),
+        logins: Vec::new(),
+    }
+}
+
+fn recent_intent(recent: &[&str]) -> Intent {
+    Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::Ui("search".into()),
+        value: json!({ "recent": recent }),
+    })
+}
+
+fn settings_intents(engine: &FakeEngine) -> Vec<Intent> {
+    engine
+        .intents()
+        .into_iter()
+        .filter(|intent| matches!(intent, Intent::Settings(_)))
+        .collect()
 }
 
 type PendingAnswer = oneshot::Sender<Result<QueryResult, CoreError>>;
@@ -712,6 +744,9 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
             text: None,
         },
     );
+    // All sections with everything in them are higher than a usual window.
+    cx.simulate_resize(size(px(1280.0), px(1600.0)));
+    frame(cx);
     click(cx, "search-input");
     cx.simulate_input("night");
     frame(cx);
@@ -1079,12 +1114,15 @@ fn lyric_hit_seeks(cx: &mut TestAppContext) {
     key(cx, "enter");
     assert_eq!(
         engine.intents(),
-        vec![Intent::Queue(QueueIntent::Play {
-            what: PlayTarget::Tracks(vec![TrackId(5)]),
-            start: Start::Song { id: TrackId(5) },
-            shuffle: None,
-        })],
-        "choosing a lyric line starts its song"
+        vec![
+            recent_intent(&["night"]),
+            Intent::Queue(QueueIntent::Play {
+                what: PlayTarget::Tracks(vec![TrackId(5)]),
+                start: Start::Song { id: TrackId(5) },
+                shuffle: None,
+            })
+        ],
+        "choosing a lyric line remembers the search and starts its song"
     );
 
     engine.set_playback(PlaybackSlice {
@@ -1118,7 +1156,323 @@ fn lyric_hit_seeks(cx: &mut TestAppContext) {
     frame(cx);
     assert_eq!(
         engine.intents().len(),
-        2,
+        3,
         "a later slice of the same play seeks once, not again"
+    );
+}
+
+#[gpui_kit::test]
+fn recent_searches_are_kept_and_repeat(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 3,
+        ..LibrarySlice::default()
+    });
+    engine.set_settings(search_setting(json!({ "recent": ["Beta", "alpha"] })));
+    answer_search(
+        &engine,
+        "alpha",
+        SearchHits {
+            tracks: vec![track(1, "Alpha Song")],
+            ..SearchHits::default()
+        },
+    );
+    let (_, cx) = open(cx, engine.clone(), search_route(None));
+    let shown = tree(cx);
+    assert!(named(&shown, "Button", "Beta"));
+    assert!(named(&shown, "Button", "alpha"));
+    assert!(present(cx, ("search-browse", 0usize)), "there are ways to browse");
+    assert!(has_text(&shown, t!("find.your-library").as_ref()));
+    assert!(present(cx, "search-add-source"));
+
+    click(cx, ("search-recent", 1usize));
+    wait(cx, 41);
+    assert!(present(cx, ("search-track", 1u64)), "a recent search is made again");
+    click(cx, ("search-track", 1u64));
+    assert!(
+        settings_intents(&engine).is_empty(),
+        "to look at a result is not yet to use it"
+    );
+    cx.update(|window, cx| window.double_click(("search-track", 1u64), cx));
+    frame(cx);
+    assert_eq!(
+        settings_intents(&engine),
+        vec![recent_intent(&["alpha", "Beta"])],
+        "a search whose result was played comes to the front"
+    );
+
+    click(cx, "search-input");
+    key(cx, "escape");
+    cx.simulate_input("BETA");
+    frame(cx);
+    wait(cx, 41);
+    assert_eq!(settings_intents(&engine).len(), 1, "letters alone are not remembered");
+    key(cx, "enter");
+    assert_eq!(
+        settings_intents(&engine).last(),
+        Some(&recent_intent(&["BETA", "alpha"])),
+        "Enter remembers a text, and the same one in other letters goes"
+    );
+
+    key(cx, "escape");
+    let shown = tree(cx);
+    assert!(named(&shown, "Button", "BETA"));
+    assert!(!named(&shown, "Button", "Beta"));
+    click(cx, "search-recent-clear");
+    assert_eq!(settings_intents(&engine).last(), Some(&recent_intent(&[])));
+    assert!(!present(cx, ("search-recent", 0usize)));
+    assert!(!present(cx, "search-recent-clear"), "without any, the part is gone");
+
+    let many: Vec<String> = (0..12).map(|number| format!("text {number}")).collect();
+    engine.set_settings(search_setting(json!({ "recent": many })));
+    frame(cx);
+    assert!(present(cx, ("search-recent", 9usize)));
+    assert!(!present(cx, ("search-recent", 10usize)), "ten are enough");
+
+    engine.set_settings(search_setting(json!({ "recent": 5 })));
+    frame(cx);
+    assert!(
+        !present(cx, ("search-recent", 0usize)),
+        "what cannot be read counts as nothing"
+    );
+    assert!(present(cx, ("search-browse", 0usize)));
+}
+
+#[gpui_kit::test]
+fn filters_narrow_the_results(cx: &mut TestAppContext) {
+    /// The song, the album and the result of the source.
+    fn shown(cx: &mut VisualTestContext) -> [bool; 3] {
+        [
+            present(cx, ("search-track", 1u64)),
+            present(cx, ("search-album", 2u64)),
+            present(cx, ("search-live", pack(10, 0))),
+        ]
+    }
+
+    let engine = FakeEngine::new();
+    engine.set_sources(SourcesSlice {
+        sources: vec![source_status(10, "Remote Box", Capabilities::LIVE_SEARCH, true)],
+    });
+    for text in ["night", "nights"] {
+        answer_search(
+            &engine,
+            text,
+            SearchHits {
+                tracks: vec![track(1, "Night Drive")],
+                albums: vec![album(2, "Night Album")],
+                ..SearchHits::default()
+            },
+        );
+        answer_live(
+            &engine,
+            SourceId(10),
+            text,
+            vec![LiveHit {
+                track: remote("item-1", "Night Remote", None),
+                known: None,
+            }],
+        );
+    }
+    let (_, cx) = open(cx, engine.clone(), search_route(Some("night")));
+    wait(cx, 41);
+    assert_eq!(shown(cx), [true, true, true]);
+    assert!(present(cx, ("search-filter", 0usize)));
+    assert!(present(cx, ("search-filter", 1usize)));
+    assert!(present(cx, ("search-filter", 2usize)));
+    for empty in [3usize, 4, 5] {
+        assert!(
+            !present(cx, ("search-filter", empty)),
+            "a part without results has no chip: {empty}"
+        );
+    }
+    let all = t!("find.filter-count", name = "All", count = 3).to_string();
+    let songs = t!("find.filter-count", name = "Songs", count = 1).to_string();
+    let chips = tree(cx);
+    assert_eq!(toggled(&chips, &all).as_deref(), Some("True"));
+    assert_eq!(toggled(&chips, &songs).as_deref(), Some("False"));
+
+    click(cx, ("search-filter", 1usize));
+    assert_eq!(shown(cx), [true, false, false]);
+    assert_eq!(toggled(&tree(cx), &songs).as_deref(), Some("True"));
+
+    click(cx, "search-input");
+    key(cx, "end");
+    cx.simulate_input("s");
+    frame(cx);
+    wait(cx, 41);
+    assert_eq!(shown(cx), [true, false, false], "a new text keeps the filter");
+
+    click(cx, ("search-filter-source", 10u64));
+    assert_eq!(shown(cx), [false, false, true]);
+
+    engine.set_sources(SourcesSlice::default());
+    frame(cx);
+    assert!(!present(cx, ("search-filter-source", 10u64)));
+    assert_eq!(
+        shown(cx),
+        [true, true, false],
+        "without its source the filter goes back to all"
+    );
+}
+
+#[gpui_kit::test]
+fn long_sections_are_cut_and_open_up(cx: &mut TestAppContext) {
+    fn songs(cx: &mut VisualTestContext) -> usize {
+        (1..=12u64).filter(|id| present(cx, ("search-track", *id))).count()
+    }
+
+    let engine = FakeEngine::new();
+    answer_search(
+        &engine,
+        "night",
+        SearchHits {
+            tracks: (1..=12).map(|id| track(id, &format!("Night {id}"))).collect(),
+            albums: vec![album(2, "Night Album")],
+            ..SearchHits::default()
+        },
+    );
+    let (_, cx) = open(cx, engine.clone(), search_route(Some("night")));
+    cx.simulate_resize(size(px(1280.0), px(1600.0)));
+    wait(cx, 41);
+    assert_eq!(songs(cx), 5);
+    assert!(
+        present(cx, ("search-album", 2u64)),
+        "the next part is right after the cut one"
+    );
+    let shown = tree(cx);
+    assert!(has_text(&shown, "Songs (12)"), "the header still says how many there are");
+    assert!(named(&shown, "Button", &t!("find.show-all", count = 12)));
+
+    key(cx, "down down down down down down");
+    assert_eq!(selected(cx, ("search-show-all", 1usize)), Some(true));
+    key(cx, "enter");
+    assert_eq!(songs(cx), 12);
+    assert!(!present(cx, ("search-show-all", 1usize)));
+    assert!(!present(cx, ("search-album", 2u64)), "it chose the songs");
+
+    click(cx, ("search-filter", 0usize));
+    assert_eq!(songs(cx), 5);
+    click(cx, ("search-show-all", 1usize));
+    assert_eq!(songs(cx), 12, "one click is enough");
+}
+
+#[gpui_kit::test]
+fn nothing_found_says_so_once(cx: &mut TestAppContext) {
+    let engine = SlowEngine::new();
+    engine.set_sources(SourcesSlice {
+        sources: vec![
+            source_status(10, "First Box", Capabilities::LIVE_SEARCH, true),
+            source_status(11, "Second Box", Capabilities::LIVE_SEARCH, true),
+        ],
+    });
+    let (_, cx) = open(cx, engine.clone(), search_route(Some("zzz")));
+    wait(cx, 41);
+    let nothing = t!("find.nothing-title", text = "zzz");
+    engine.answer_search("zzz", SearchHits::default());
+    engine.answer_live(SourceId(10), "zzz", Ok(Vec::new()));
+    frame(cx);
+    frame(cx);
+    assert!(
+        !has_text(&tree(cx), nothing.as_ref()),
+        "one source has not answered yet"
+    );
+
+    engine.answer_live(
+        SourceId(11),
+        "zzz",
+        Err(CoreError::new(ErrorCode::Offline, "the test is offline")),
+    );
+    frame(cx);
+    frame(cx);
+    let shown = tree(cx);
+    assert!(has_text(&shown, nothing.as_ref()));
+    assert!(!has_text(&shown, t!("find.library-no-matches").as_ref()));
+    assert!(!has_text(
+        &shown,
+        t!("find.source-no-matches", source = "First Box").as_ref()
+    ));
+    assert!(
+        has_text(&shown, t!("find.error-offline").as_ref()),
+        "what went wrong is still said"
+    );
+    assert!(present(cx, "search-add-source"));
+}
+
+#[gpui_kit::test]
+fn escape_clears_the_text(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    answer_search(
+        &engine,
+        "night",
+        SearchHits {
+            tracks: vec![track(1, "Night Drive")],
+            ..SearchHits::default()
+        },
+    );
+    let (_, cx) = open(cx, engine.clone(), search_route(Some("night")));
+    wait(cx, 41);
+    assert!(present(cx, ("search-track", 1u64)));
+
+    // Nobody has clicked into the field: it has the focus from the start.
+    key(cx, "escape");
+    assert!(!present(cx, ("search-track", 1u64)));
+    assert!(!present(cx, ("search-filter", 0usize)));
+    assert!(has_text(&tree(cx), t!("find.search-empty-title").as_ref()));
+
+    cx.simulate_input("night");
+    frame(cx);
+    wait(cx, 41);
+    assert!(present(cx, ("search-track", 1u64)), "the field keeps the focus");
+
+    click(cx, ("search-track", 1u64));
+    key(cx, "escape");
+    assert!(
+        present(cx, ("search-track", 1u64)),
+        "in the list Escape does not touch the text"
+    );
+    key(cx, "ctrl-f");
+    cx.simulate_input("x");
+    frame(cx);
+    let asked = engine.asked().len();
+    wait(cx, 41);
+    assert_eq!(
+        engine.asked().get(asked),
+        Some(&Query::Search {
+            text: "x".into(),
+            limit: SEARCH_LIMIT,
+        }),
+        "Ctrl+F goes to the field and selects its text"
+    );
+}
+
+#[gpui_kit::test]
+fn the_cover_plays_at_once(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    answer_search(
+        &engine,
+        "night",
+        SearchHits {
+            tracks: vec![track(1, "Night Drive")],
+            albums: vec![album(2, "Night Album")],
+            ..SearchHits::default()
+        },
+    );
+    let (host, cx) = open(cx, engine.clone(), search_route(Some("night")));
+    wait(cx, 41);
+    cx.update(|window, cx| window.hover(("search-album", 2u64), cx));
+    frame(cx);
+    click(cx, ("search-play-album", 2u64));
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Album(AlbumId(2)),
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+    assert_eq!(
+        cx.read(|cx| host.read(cx).ui.nav.current(cx)),
+        home(),
+        "it plays without opening the album"
     );
 }
