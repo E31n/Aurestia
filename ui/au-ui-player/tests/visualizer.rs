@@ -229,6 +229,43 @@ fn remembers_style_and_switches_and_route_wins(cx: &mut TestAppContext) {
     );
 }
 
+/// Every style has a setup of its own. The arrows belong to the sliders while somebody is in the panel.
+#[gpui_kit::test]
+fn a_style_is_set_up_in_the_panel(cx: &mut TestAppContext) {
+    let (engine, view) = open_with(cx, None, FakeEngine::new());
+    let saved = |engine: &FakeEngine| {
+        engine
+            .intents()
+            .into_iter()
+            .filter_map(|intent| match intent {
+                Intent::Settings(SettingsIntent::Set { value, .. }) => Some(value["setups"].clone()),
+                _ => None,
+            })
+            .next_back()
+    };
+    view.simulate_keystrokes("o");
+    draw(view);
+    assert!(shown(view, "visualizer-options-panel"));
+    assert!(saved(&engine).is_none(), "looking writes nothing");
+    view.update(|window, cx| window.click("visualizer-tips", cx));
+    draw(view);
+    assert_eq!(saved(&engine).expect("saved")["bars"]["look"], json!({ "tips": false }));
+
+    view.simulate_keystrokes("right");
+    draw(view);
+    assert!(shown(view, "visualizer.bars"), "the style stays");
+    view.update(|window, cx| window.click("visualizer-reset", cx));
+    draw(view);
+    assert_eq!(saved(&engine).expect("saved"), json!(null), "nothing is left of it");
+
+    view.simulate_keystrokes("escape");
+    draw(view);
+    assert!(!shown(view, "visualizer-options-panel"));
+    view.simulate_keystrokes("right");
+    draw(view);
+    assert!(shown(view, "visualizer.mirror"));
+}
+
 #[gpui_kit::test]
 fn overlays_toggle_and_stay_in_fullscreen(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
