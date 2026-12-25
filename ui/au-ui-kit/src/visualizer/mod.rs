@@ -38,7 +38,9 @@ impl Kind {
     ];
 
     pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|style| style.name().eq_ignore_ascii_case(name))
+        Self::ALL
+            .into_iter()
+            .find(|style| style.name().eq_ignore_ascii_case(name))
     }
 
     pub fn name(self) -> &'static str {
@@ -75,7 +77,9 @@ pub fn spectrum(style: impl Style, bars: u8, sensitivity: f32, colors: Option<[H
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
-            let visible = bounds.intersect(&window.content_mask().bounds).intersect(&window.visual_viewport_bounds());
+            let visible = bounds
+                .intersect(&window.content_mask().bounds)
+                .intersect(&window.visual_viewport_bounds());
             if visible.is_empty() {
                 return;
             }

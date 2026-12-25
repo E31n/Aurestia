@@ -70,7 +70,11 @@ impl DisplayFrame {
             } else {
                 *bar = (*bar - release).max(target);
             }
-            self.peaks[i] = if reduced { *bar } else { (self.peaks[i] - dt * 1.16).max(*bar) };
+            self.peaks[i] = if reduced {
+                *bar
+            } else {
+                (self.peaks[i] - dt * 1.16).max(*bar)
+            };
 
             let wave = &mut self.wave[i];
             let target = sound.map_or(0.0, |f| sample(&f.wave, i, 0.5) * 2.0 - 1.0);
@@ -152,10 +156,13 @@ impl Shared {
                     self.samples.rotate_right(SAMPLES - n);
                 }
                 // The analyzer's reference and release must also age while the canvas is asleep.
-                let elapsed = self.analyzed_ms.replace(now).map_or(dt, |last| {
-                    (now.saturating_sub(last) as f32 * 0.001).clamp(0.001, 2.0)
-                });
-                self.analyzer.as_mut().map(|analyzer| analyzer.frame(&self.samples, elapsed))
+                let elapsed = self
+                    .analyzed_ms
+                    .replace(now)
+                    .map_or(dt, |last| (now.saturating_sub(last) as f32 * 0.001).clamp(0.001, 2.0));
+                self.analyzer
+                    .as_mut()
+                    .map(|analyzer| analyzer.frame(&self.samples, elapsed))
             } else {
                 None
             }
@@ -186,7 +193,10 @@ fn sleep(window: &mut Window, cx: &mut App) {
             }
         });
         if !visible {
-            return Wake { _visibility: visibility, _playback: None };
+            return Wake {
+                _visibility: visibility,
+                _playback: None,
+            };
         }
         let mut receiver = engine.slices().playback.clone();
         drop(receiver.borrow_and_update());
@@ -199,7 +209,10 @@ fn sleep(window: &mut Window, cx: &mut App) {
                 }
             }
         });
-        Wake { _visibility: visibility, _playback: Some(playback) }
+        Wake {
+            _visibility: visibility,
+            _playback: Some(playback),
+        }
     });
 }
 

@@ -15,8 +15,8 @@ use au_ui_kit::visualizer::{DisplayFrame, Kind, Style, spectrum};
 use au_ui_kit::{Nav, Tokens, UiCx, home};
 use gpui_kit::component::Root;
 use gpui_kit::{
-    AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext,
-    Window, WindowVisibility, canvas, div, point, px, size,
+    AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext,
+    VisualTestContext, Window, WindowVisibility, canvas, div, point, px, size,
 };
 
 struct Still(Kind, Arc<DisplayFrame>);
@@ -63,22 +63,32 @@ fn each_style_with_a_fixed_frame() {
         let mut seen = std::collections::HashSet::new();
         for style in Kind::ALL {
             let frame = frame.clone();
-            let picture = draw(size(px(width as f32), px(height as f32)), ThemeMode::Dark, move |_, cx| {
-                cx.new(|_| Still(style, frame)).into()
-            })
+            let picture = draw(
+                size(px(width as f32), px(height as f32)),
+                ThemeMode::Dark,
+                move |_, cx| cx.new(|_| Still(style, frame)).into(),
+            )
             .expect("draw the visualiser");
             assert_eq!(picture.dimensions(), (width, height));
             let background = picture.get_pixel(0, 0);
             let ink = picture.pixels().filter(|pixel| *pixel != background).count();
             assert!(ink > (width * height / 1000) as usize, "{style:?} is empty");
-            assert!(ink < (width * height * 9 / 10) as usize, "{style:?} fills the entire tile");
+            assert!(
+                ink < (width * height * 9 / 10) as usize,
+                "{style:?} fills the entire tile"
+            );
             let mut hash = std::collections::hash_map::DefaultHasher::new();
             std::hash::Hasher::write(&mut hash, picture.as_raw());
-            assert!(seen.insert(std::hash::Hasher::finish(&hash)), "{style:?} repeats another style");
+            assert!(
+                seen.insert(std::hash::Hasher::finish(&hash)),
+                "{style:?} repeats another style"
+            );
             if std::env::var_os("UPDATE_SHOTS").is_some() {
                 let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/shots/visualizer");
                 std::fs::create_dir_all(&folder).expect("picture folder");
-                picture.save(folder.join(format!("{style:?}-{width}.png"))).expect("save picture");
+                picture
+                    .save(folder.join(format!("{style:?}-{width}.png")))
+                    .expect("save picture");
             }
         }
     }
@@ -93,7 +103,11 @@ impl PcmTap for Tap {
         for (i, sample) in out.iter_mut().enumerate() {
             *sample = (i as f32 * 0.068).sin() * 0.35;
         }
-        TapInfo { sample_rate_hz: 48_000, written: out.len() as u32, playing: true }
+        TapInfo {
+            sample_rate_hz: 48_000,
+            written: out.len() as u32,
+            playing: true,
+        }
     }
 }
 
@@ -109,7 +123,10 @@ impl Render for Tiles {
 }
 
 fn playback(status: PlayStatus) -> PlaybackSlice {
-    PlaybackSlice { status, ..PlaybackSlice::default() }
+    PlaybackSlice {
+        status,
+        ..PlaybackSlice::default()
+    }
 }
 
 fn open(cx: &mut TestAppContext, tap: Option<Arc<dyn PcmTap>>) -> (Arc<FakeEngine>, &mut VisualTestContext) {
@@ -118,7 +135,11 @@ fn open(cx: &mut TestAppContext, tap: Option<Arc<dyn PcmTap>>) -> (Arc<FakeEngin
     engine.set_tap(tap);
     cx.update(|cx| {
         au_ui_kit::init(cx);
-        UiCx { engine: engine.clone(), nav: Nav::new(home(), cx) }.share(cx);
+        UiCx {
+            engine: engine.clone(),
+            nav: Nav::new(home(), cx),
+        }
+        .share(cx);
     });
     let (_, view) = cx.add_window_view(|window, cx| {
         let tiles = cx.new(|_| Tiles);
@@ -161,7 +182,10 @@ fn outside_the_viewport_skips_the_tap(cx: &mut TestAppContext) {
     let (_, view) = open(cx, Some(tap.clone()));
     paint(view);
     let window = view.update(|window, _| window.window_handle());
-    let strip = Bounds { origin: point(px(300.0), px(0.0)), size: size(px(20.0), px(100.0)) };
+    let strip = Bounds {
+        origin: point(px(300.0), px(0.0)),
+        size: size(px(20.0), px(100.0)),
+    };
     view.simulate_window_visual_viewport_change(window, strip);
     let before = tap.0.load(Ordering::Relaxed);
     paint(view);
@@ -199,7 +223,11 @@ fn no_samples_available(cx: &mut TestAppContext) {
 
 #[test]
 fn reduced_motion_follows_slowly_and_returns_to_rest() {
-    let sound = Frame { bars: vec![1.0; 128], wave: vec![1.0; 128], ..Frame::default() };
+    let sound = Frame {
+        bars: vec![1.0; 128],
+        wave: vec![1.0; 128],
+        ..Frame::default()
+    };
     let mut normal = DisplayFrame::default();
     let mut calm = DisplayFrame::default();
     normal.advance(Some(&sound), 0.02, false);

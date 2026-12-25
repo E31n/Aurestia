@@ -21,13 +21,20 @@ fn draw(view: &mut VisualTestContext) {
 }
 
 fn open(cx: &mut TestAppContext) -> &mut VisualTestContext {
-    let route = Route { kind: RouteKind::Visualizer, id: None, text: None };
+    let route = Route {
+        kind: RouteKind::Visualizer,
+        id: None,
+        text: None,
+    };
     let ui = cx.update(|cx| {
         au_ui_kit::init(cx);
         let mut registry = Registry::default();
         au_ui_player::visualizer::register(&mut registry);
         registry.install(cx);
-        let ui = UiCx { engine: FakeEngine::new(), nav: Nav::new(route.clone(), cx) };
+        let ui = UiCx {
+            engine: FakeEngine::new(),
+            nav: Nav::new(route.clone(), cx),
+        };
         ui.share(cx);
         ui
     });

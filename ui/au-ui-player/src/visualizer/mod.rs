@@ -80,10 +80,18 @@ impl Visualizer {
         });
         // The canvas already handles play and pause. Position ticks should not redraw the page.
         let mut playback = ui.engine.slices().playback.clone();
-        let mut previous = playback.borrow_and_update().track.as_ref().and_then(|track| track.cover);
+        let mut previous = playback
+            .borrow_and_update()
+            .track
+            .as_ref()
+            .and_then(|track| track.cover);
         let covers = cx.spawn_in(window, async move |view, cx| {
             while playback.changed().await.is_ok() {
-                let next = playback.borrow_and_update().track.as_ref().and_then(|track| track.cover);
+                let next = playback
+                    .borrow_and_update()
+                    .track
+                    .as_ref()
+                    .and_then(|track| track.cover);
                 if next == previous {
                     continue;
                 }
@@ -231,10 +239,7 @@ impl Render for Visualizer {
             .on_any_mouse_down(cx.listener(|view, _, window, cx| view.reveal(window, cx)))
             .child(veil());
 
-        let mut picture = div()
-            .relative()
-            .size_full()
-            .child(spectrum(self.style, 80, 1.0, None));
+        let mut picture = div().relative().size_full().child(spectrum(self.style, 80, 1.0, None));
         if matches!(self.style, Kind::Ring | Kind::Burst) {
             let playback = self.ui.engine.slices().playback.borrow();
             picture = picture.child(center_art(playback.track.as_ref().and_then(|t| t.cover)));

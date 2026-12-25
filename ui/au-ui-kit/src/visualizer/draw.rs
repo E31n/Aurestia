@@ -38,7 +38,11 @@ impl Style for Kind {
             w,
             h,
             count: usize::from(bars.clamp(1, 128)).min(((w / 3.0) as usize).max(1)),
-            gain: if sensitivity.is_finite() { sensitivity.clamp(0.0, 8.0) } else { 1.0 },
+            gain: if sensitivity.is_finite() {
+                sensitivity.clamp(0.0, 8.0)
+            } else {
+                1.0
+            },
             colors,
         };
         match self {
@@ -68,7 +72,10 @@ impl Plot<'_> {
     }
 
     fn rect(&self, x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> {
-        Bounds { origin: self.at(x, y), size: size(px(w), px(h)) }
+        Bounds {
+            origin: self.at(x, y),
+            size: size(px(w), px(h)),
+        }
     }
 
     fn level(&self, values: &[f32], index: usize, count: usize) -> f32 {
@@ -275,7 +282,12 @@ impl Plot<'_> {
                 }
                 if color != 0 || start == 0 {
                     let top = if color == 0 { 1 } else { end };
-                    let rect = self.rect(x as f32 * dx, self.h * 0.93 - top as f32 * dy, dx, (top - start) as f32 * dy);
+                    let rect = self.rect(
+                        x as f32 * dx,
+                        self.h * 0.93 - top as f32 * dy,
+                        dx,
+                        (top - start) as f32 * dy,
+                    );
                     window.paint_quad(fill(rect, scale[color]));
                 }
                 start = end;
