@@ -305,11 +305,7 @@ async fn health_names_the_problem() {
     assert_eq!(provider.health().await.unwrap_err().code, ErrorCode::Unauthorized);
 
     let server = FixtureServer::start(vec![
-        Route::new(
-            EXTENSIONS,
-            b"<!DOCTYPE html><html><body>hello</body></html>".to_vec(),
-        )
-        .kind("text/html"),
+        Route::new(EXTENSIONS, b"<!DOCTYPE html><html><body>hello</body></html>".to_vec()).kind("text/html"),
     ])
     .await;
     let provider = make_provider(config(&server.url(), Some("listener")), Some(secret));
@@ -342,11 +338,10 @@ async fn health_names_the_problem() {
     let mut cfg = config("https://music.example.invalid/", Some("listener"));
     cfg.options = json!({ "certificateSha256": "aabbcc" });
     let provider = SubsonicProvider::new(cfg, Some(Secret::new(secret)), net.clone(), rt);
-    assert!(net.certificates().accepts(
-        &Service::Source(SourceId(7)),
-        "music.example.invalid",
-        "aabbcc"
-    ));
+    assert!(
+        net.certificates()
+            .accepts(&Service::Source(SourceId(7)), "music.example.invalid", "aabbcc")
+    );
     let error = provider.health().await.unwrap_err();
     assert_eq!(
         error.code,
@@ -370,9 +365,10 @@ async fn reads_extensions_not_names() {
     assert_eq!(health.server_version.as_deref(), Some("0.65.0 (test)"));
     let capabilities = provider.capabilities();
     assert!(capabilities.contains(Capabilities::INDEXABLE | Capabilities::LIVE_SEARCH | Capabilities::TRANSCODE));
-    assert!(!capabilities.contains(
-        Capabilities::LYRICS | Capabilities::WORD_LYRICS | Capabilities::LIKES | Capabilities::RATINGS
-    ));
+    assert!(
+        !capabilities
+            .contains(Capabilities::LYRICS | Capabilities::WORD_LYRICS | Capabilities::LIKES | Capabilities::RATINGS)
+    );
     let ping = request_to(&navidrome, PING);
     assert_eq!(ping.method, "GET");
     assert!(param(&all_params(&ping), "u").is_some());
@@ -535,10 +531,7 @@ async fn incremental_scan() {
     );
     assert_eq!(requests_to(&server, ALBUM_LIST2).len(), 2);
     assert!(second.batches().is_empty());
-    assert_eq!(
-        second.seen().to_vec(),
-        vec!["s1".to_owned(), "s2".to_owned()]
-    );
+    assert_eq!(second.seen().to_vec(), vec!["s1".to_owned(), "s2".to_owned()]);
 
     let scanning = FixtureServer::start(vec![
         json_route(EXTENSIONS, extensions_reply(&[])),
@@ -553,10 +546,7 @@ async fn incremental_scan() {
     let provider_scanning = make_provider(config(&scanning.url(), Some("listener")), Some("s3cr3t"));
     let mut idle = FakeSink::new();
     assert_eq!(
-        provider_scanning
-            .scan(Some(cursor.clone()), &mut idle)
-            .await
-            .unwrap(),
+        provider_scanning.scan(Some(cursor.clone()), &mut idle).await.unwrap(),
         cursor
     );
     assert!(requests_to(&scanning, ALBUM_LIST2).is_empty());
@@ -573,10 +563,7 @@ async fn incremental_scan() {
         json_route(EXTENSIONS, extensions_reply(&[])),
         json_route(SCAN_STATUS, scan_status_reply(false)),
         json_route(ALBUM_LIST2, album_list_reply(vec![changed_list.clone()])),
-        json_route(
-            ALBUM,
-            album_detail_reply(changed_list, vec![simple_song("s2", "Two")]),
-        ),
+        json_route(ALBUM, album_detail_reply(changed_list, vec![simple_song("s2", "Two")])),
     ])
     .await;
     let provider_changed = make_provider(config(&changed_server.url(), Some("listener")), Some("s3cr3t"));
@@ -699,10 +686,7 @@ async fn maps_everything() {
     assert_eq!(tracks.len(), 2);
     let first = tracks.iter().find(|track| track.item == "song-1").unwrap();
     assert_eq!(first.title, "Night Drive");
-    assert_eq!(
-        first.artists,
-        vec!["A Singer".to_owned(), "Second Voice".to_owned()]
-    );
+    assert_eq!(first.artists, vec!["A Singer".to_owned(), "Second Voice".to_owned()]);
     assert_eq!(first.album.as_deref(), Some("Signals in the Dark"));
     assert_eq!(first.album_artist.as_deref(), Some("Album Artist"));
     assert_eq!(first.disc_no, Some(2));

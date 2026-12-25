@@ -44,11 +44,7 @@ fn looks_like_html(response: &Response) -> bool {
     if content_type.contains("html") {
         return true;
     }
-    let first = response
-        .body
-        .iter()
-        .copied()
-        .find(|byte| !byte.is_ascii_whitespace());
+    let first = response.body.iter().copied().find(|byte| !byte.is_ascii_whitespace());
     if !first.is_some_and(|byte| byte == b'<') {
         return false;
     }
@@ -72,7 +68,10 @@ fn subsonic_error(code: i32, id: SourceId) -> CoreError {
         20 | 30 => (ErrorCode::Unsupported, "the server's Subsonic API version is too old"),
         50 | 60 => (ErrorCode::PermissionDenied, "the user may not do that on this server"),
         70 => (ErrorCode::NotFound, "the server does not have that item"),
-        10 => (ErrorCode::InvalidInput, "the server says a required parameter is missing"),
+        10 => (
+            ErrorCode::InvalidInput,
+            "the server says a required parameter is missing",
+        ),
         _ => (ErrorCode::Internal, "the server reported an error"),
     };
     CoreError::new(error_code, message).from_source(id)

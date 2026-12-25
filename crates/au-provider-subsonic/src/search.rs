@@ -28,10 +28,7 @@ pub(crate) async fn search(
             ],
         )
         .await?;
-    let songs = reply
-        .search_result3
-        .map(|result| result.song)
-        .unwrap_or_default();
+    let songs = reply.search_result3.map(|result| result.song).unwrap_or_default();
     let take = usize::try_from(limit).unwrap_or(usize::MAX);
     let mut tracks = Vec::new();
     for song in songs.iter().take(take) {

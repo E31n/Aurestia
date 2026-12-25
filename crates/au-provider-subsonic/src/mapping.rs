@@ -27,18 +27,30 @@ pub(crate) fn track_info(song: &Song) -> TrackInfo {
 }
 
 pub(crate) fn map_track(album: Option<&Album>, song: &Song) -> RemoteTrack {
-    let album_title = non_empty(song.album.as_deref())
-        .map(str::to_owned)
-        .or_else(|| album.and_then(|value| non_empty(Some(value.name.as_str()))).map(str::to_owned));
+    let album_title = non_empty(song.album.as_deref()).map(str::to_owned).or_else(|| {
+        album
+            .and_then(|value| non_empty(Some(value.name.as_str())))
+            .map(str::to_owned)
+    });
     let album_artist = non_empty(song.display_album_artist.as_deref())
         .map(str::to_owned)
         .or_else(|| join_artists(&song.album_artists))
-        .or_else(|| album.and_then(|value| non_empty(value.display_artist.as_deref())).map(str::to_owned))
+        .or_else(|| {
+            album
+                .and_then(|value| non_empty(value.display_artist.as_deref()))
+                .map(str::to_owned)
+        })
         .or_else(|| album.and_then(|value| join_artists(&value.artists)))
-        .or_else(|| album.and_then(|value| non_empty(value.artist.as_deref())).map(str::to_owned));
-    let cover_key = non_empty(song.cover_art.as_deref())
-        .map(str::to_owned)
-        .or_else(|| album.and_then(|value| non_empty(value.cover_art.as_deref())).map(str::to_owned));
+        .or_else(|| {
+            album
+                .and_then(|value| non_empty(value.artist.as_deref()))
+                .map(str::to_owned)
+        });
+    let cover_key = non_empty(song.cover_art.as_deref()).map(str::to_owned).or_else(|| {
+        album
+            .and_then(|value| non_empty(value.cover_art.as_deref()))
+            .map(str::to_owned)
+    });
     let recording_mbid = match song.media_type.as_deref().map(str::trim) {
         Some(kind) if !kind.is_empty() && !kind.eq_ignore_ascii_case("song") => None,
         _ => non_empty(song.music_brainz_id.as_deref()).map(str::to_owned),
@@ -131,11 +143,7 @@ fn audio_format(song: &Song) -> AudioFormat {
 }
 
 fn codec_of(suffix: Option<&str>, content_type: Option<&str>) -> Codec {
-    let suffix = suffix
-        .unwrap_or("")
-        .trim()
-        .trim_start_matches('.')
-        .to_ascii_lowercase();
+    let suffix = suffix.unwrap_or("").trim().trim_start_matches('.').to_ascii_lowercase();
     let mapped = match suffix.as_str() {
         "flac" => Some(Codec::Flac),
         "alac" => Some(Codec::Alac),
@@ -204,11 +212,7 @@ fn artist_names(artists: &[Artist]) -> Vec<String> {
 
 fn join_artists(artists: &[Artist]) -> Option<String> {
     let names = artist_names(artists);
-    if names.is_empty() {
-        None
-    } else {
-        Some(names.join(", "))
-    }
+    if names.is_empty() { None } else { Some(names.join(", ")) }
 }
 
 fn song_genres(song: &Song, album: Option<&Album>) -> Vec<String> {

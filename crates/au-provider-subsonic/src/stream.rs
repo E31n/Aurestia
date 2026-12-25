@@ -8,8 +8,8 @@ use au_contracts::provider::{StreamRequest, StreamSource};
 
 use crate::SubsonicProvider;
 use crate::mapping::{TrackInfo, track_info};
-use crate::reply::parse_reply;
 use crate::model::{Song, TranscodeDecision};
+use crate::reply::parse_reply;
 
 const DECISION_TTL_MS: UnixMs = 48 * 60 * 60 * 1_000;
 
@@ -51,7 +51,14 @@ pub(crate) async fn resolve(
             .map(|bps| bps / 1_000)
             .filter(|kbps| *kbps > 0)
             .unwrap_or(max_kbps);
-        let url = capped_url(provider, item, max_kbps, &format, request.start_ms, extensions.transcode_offset)?;
+        let url = capped_url(
+            provider,
+            item,
+            max_kbps,
+            &format,
+            request.start_ms,
+            extensions.transcode_offset,
+        )?;
         let expires_at = Some(provider.rt.unix_ms().saturating_add(DECISION_TTL_MS));
         return Ok(http_source(
             url,
@@ -205,11 +212,7 @@ fn target_container(codec: Codec) -> String {
 
 fn client_info_json(max_kbps: u32, info: &TrackInfo, target_codec: Codec) -> Result<String, CoreError> {
     let bitrate = max_kbps.saturating_mul(1_000);
-    let platform = if cfg!(target_family = "wasm") {
-        "Web"
-    } else {
-        "Desktop"
-    };
+    let platform = if cfg!(target_family = "wasm") { "Web" } else { "Desktop" };
     let client_info = serde_json::json!({
         "name": "Aurestia",
         "platform": platform,

@@ -182,8 +182,9 @@ pub(crate) async fn run(
     if status.scanning {
         return match since {
             Some(cursor) => Ok(cursor),
-            None => Err(CoreError::new(ErrorCode::Conflict, "the server is scanning its library")
-                .from_source(provider.id)),
+            None => {
+                Err(CoreError::new(ErrorCode::Conflict, "the server is scanning its library").from_source(provider.id))
+            }
         };
     }
     let albums = provider.list_albums().await?;

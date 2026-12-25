@@ -58,7 +58,10 @@ impl SubsonicProvider {
         {
             net.accept_certificate(au_contracts::platform::Service::Source(cfg.id), host, fingerprint);
         }
-        let username = cfg.username.map(|value| value.trim().to_owned()).filter(|value| !value.is_empty());
+        let username = cfg
+            .username
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
         let api_key_mode = cfg
             .options
             .get("apiKey")
@@ -129,11 +132,7 @@ impl MediaProvider for SubsonicProvider {
         Box::pin(async move { scan::run(self, since, sink).await })
     }
 
-    fn resolve<'a>(
-        &'a self,
-        item: &'a str,
-        request: &'a StreamRequest,
-    ) -> BoxFut<'a, Result<StreamSource, CoreError>> {
+    fn resolve<'a>(&'a self, item: &'a str, request: &'a StreamRequest) -> BoxFut<'a, Result<StreamSource, CoreError>> {
         Box::pin(async move { stream::resolve(self, item, request).await })
     }
 

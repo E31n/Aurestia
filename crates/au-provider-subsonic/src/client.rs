@@ -154,9 +154,7 @@ impl SubsonicProvider {
         state.counter = state.counter.wrapping_add(1);
         let time = self.rt.unix_ms() as u64;
         let mono = self.rt.mono_ms();
-        time.rotate_left(17)
-            ^ mono.rotate_left(41)
-            ^ state.counter.wrapping_mul(0x9e37_79b9_7f4a_7c15)
+        time.rotate_left(17) ^ mono.rotate_left(41) ^ state.counter.wrapping_mul(0x9e37_79b9_7f4a_7c15)
     }
 
     pub(crate) fn endpoint(&self, method: &str) -> Result<Url, CoreError> {
@@ -171,10 +169,11 @@ impl SubsonicProvider {
         } else if self.username.is_some() {
             Ok(auth::AuthStyle::Token)
         } else {
-            Err(
-                CoreError::new(ErrorCode::Unauthorized, "the server does not offer API key authentication")
-                    .from_source(self.id),
+            Err(CoreError::new(
+                ErrorCode::Unauthorized,
+                "the server does not offer API key authentication",
             )
+            .from_source(self.id))
         }
     }
 
@@ -185,8 +184,11 @@ impl SubsonicProvider {
         known: bool,
     ) -> Result<(), CoreError> {
         let secret = self.secret.as_ref().ok_or_else(|| {
-            CoreError::new(ErrorCode::Unauthorized, "no password or API key is saved for this source")
-                .from_source(self.id)
+            CoreError::new(
+                ErrorCode::Unauthorized,
+                "no password or API key is saved for this source",
+            )
+            .from_source(self.id)
         })?;
         match self.auth_style(extensions, known)? {
             auth::AuthStyle::ApiKey => {
@@ -194,8 +196,11 @@ impl SubsonicProvider {
             }
             auth::AuthStyle::Token => {
                 let username = self.username.as_deref().ok_or_else(|| {
-                    CoreError::new(ErrorCode::Unauthorized, "the server does not offer API key authentication")
-                        .from_source(self.id)
+                    CoreError::new(
+                        ErrorCode::Unauthorized,
+                        "the server does not offer API key authentication",
+                    )
+                    .from_source(self.id)
                 })?;
                 let seed = self.next_seed();
                 let salt = auth::salt(seed);
@@ -258,7 +263,9 @@ impl SubsonicProvider {
         let mut request = Request::new(http_method, url, Service::Source(self.id));
         request.max_bytes = Some(MAX_RESPONSE_BYTES);
         if let Some(encoded) = body {
-            request.headers.insert("content-type", "application/x-www-form-urlencoded");
+            request
+                .headers
+                .insert("content-type", "application/x-www-form-urlencoded");
             request.body = Body::text(encoded);
             request.retry = Retry::default().idempotent();
         }
@@ -284,20 +291,12 @@ impl SubsonicProvider {
         self.net.send(request).await.map_err(|error| error.from_source(self.id))
     }
 
-    pub(crate) async fn call_json(
-        &self,
-        method: &str,
-        extra: &[(&str, &str)],
-    ) -> Result<Reply, CoreError> {
+    pub(crate) async fn call_json(&self, method: &str, extra: &[(&str, &str)]) -> Result<Reply, CoreError> {
         let response = self.send(method, extra, true).await?;
         parse_reply(&response, self.id)
     }
 
-    pub(crate) async fn api_json(
-        &self,
-        method: &str,
-        extra: &[(&str, &str)],
-    ) -> Result<Reply, CoreError> {
+    pub(crate) async fn api_json(&self, method: &str, extra: &[(&str, &str)]) -> Result<Reply, CoreError> {
         self.ensure_extensions().await;
         self.call_json(method, extra).await
     }

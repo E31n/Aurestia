@@ -16,16 +16,8 @@ pub(crate) async fn cover(provider: &SubsonicProvider, key: &str, px: u32) -> Re
         extra.push(("size", size.as_str()));
     }
     let response = provider.send("getCoverArt", &extra, true).await?;
-    let content_type = response
-        .headers
-        .get("content-type")
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let first = response
-        .body
-        .iter()
-        .copied()
-        .find(|byte| !byte.is_ascii_whitespace());
+    let content_type = response.headers.get("content-type").unwrap_or("").to_ascii_lowercase();
+    let first = response.body.iter().copied().find(|byte| !byte.is_ascii_whitespace());
     let textual = content_type.contains("json")
         || content_type.contains("xml")
         || content_type.contains("html")
