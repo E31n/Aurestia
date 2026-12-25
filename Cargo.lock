@@ -1259,6 +1259,7 @@ dependencies = [
  "au-dsp",
  "au-lyrics",
  "au-testkit",
+ "au-theme",
  "au-ui-kit",
  "fluent-bundle",
  "gif",

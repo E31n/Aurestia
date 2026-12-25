@@ -13,6 +13,7 @@ testing = ["dep:gpui_renderer_wgpu", "gpui-kit/test-support"]
 
 [dependencies]
 au-contracts.workspace = true
+au-theme.workspace = true
 au-dsp.workspace = true
 au-lyrics.workspace = true
 fluent-bundle.workspace = true
