@@ -326,12 +326,12 @@ impl Sheet {
         id: &str,
         b: BoxPx,
         dimensions: Size,
-        unit: f32,
         ui: &UiCx,
         window: &mut Window,
         cx: &mut Context<Stage>,
     ) -> Div {
         // As it will look in this lobby. Its inks are made for its own paper, not for the sheet.
+        let unit = b.size.width.as_f32() / dimensions.w;
         let slices = ui.engine.slices();
         let (skin, folder) = {
             let home = slices.home.borrow();
@@ -421,7 +421,6 @@ impl Sheet {
         &mut self,
         i: &WidgetInfo,
         b: BoxPx,
-        panel: BoxPx,
         active: bool,
         ui: &UiCx,
         window: &mut Window,
@@ -441,7 +440,7 @@ impl Sheet {
             point(b.center().x, b.origin.y + height / 2.),
             size(px(unit * dimensions.w), px(unit * dimensions.h)),
         );
-        let miniature = self.miniature(id, face, dimensions, unit, ui, window, cx);
+        let miniature = self.miniature(id, face, dimensions, ui, window, cx);
         let description = self
             .live
             .get(id)
@@ -449,7 +448,9 @@ impl Sheet {
             .unwrap_or_default();
         let widget = id.clone();
         let page = cx.weak_entity();
-        let mut card = at(b, panel)
+        let mut card = div()
+            .relative()
+            .size_full()
             .id(format!("sheet-{id}"))
             .debug_selector(|| format!("card-{id}"))
             .role(Role::Button)
@@ -556,7 +557,7 @@ impl Editor {
         {
             let u = area.solved.unit;
             let b = BoxPx::centered_at(d.to, size(px(r.w * u), px(r.h * u)));
-            let preview = sheet.miniature(id, b, Size { w: r.w, h: r.h }, u, ui, window, cx);
+            let preview = sheet.miniature(id, b, Size { w: r.w, h: r.h }, ui, window, cx);
             sheet.visible.push((id.clone(), b));
             layer = layer.child(
                 at(b, v).child(preview),
@@ -579,7 +580,7 @@ impl Editor {
                 let b = grid.card(j);
                 sheet.visible.push((i.id.0.clone(), b));
                 let active = !sheet.close && start + j == sheet.index;
-                panel = panel.child(sheet.card(i, b, grid.panel, active, ui, window, cx));
+                panel = panel.child(at(b, grid.panel).child(sheet.card(i, b, active, ui, window, cx)));
             }
             if choices.is_empty() {
                 panel = panel.child(
