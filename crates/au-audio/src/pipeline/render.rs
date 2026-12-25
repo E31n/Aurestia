@@ -99,6 +99,11 @@ impl Pipeline {
         let jump = std::mem::take(&mut self.jump);
         let (jump, ahead) = self.sounds.begin(jump, ahead);
         self.clock.anchor(now, ahead);
+        if self.ambient_tail > 0 {
+            // Finishing the fade in the producer still leaves unheard samples in the device queue.
+            let left = ahead.saturating_add(self.ambient_tail) as u64;
+            self.ambient_until = now.saturating_add(super::scale(left, 1_000, info.sample_rate_hz));
+        }
         let channels = info.channels.max(1);
         let mut out = samples;
         while out.len() >= channels {
@@ -124,7 +129,7 @@ impl Pipeline {
                     n = self.prepare_mix(run, n);
                     if n == 0 {
                         // Incoming lookahead may still be waiting for a network packet.
-                        self.sounds.silence(&mut self.scratch[..limit * 2]);
+                        self.without_music(limit);
                         self.clock.silence(Silence::Waiting, limit);
                         limit
                     } else {
@@ -137,11 +142,14 @@ impl Pipeline {
                     if matches!(self.mode, Mode::Fade) {
                         self.mode = Mode::Idle;
                     }
-                    self.sounds.silence(&mut self.scratch[..limit * 2]);
+                    self.without_music(limit);
                     self.clock.silence(why, limit);
                     limit
                 }
             };
+            if replay == 0 {
+                self.ambient_tail = self.ambient_tail.saturating_sub(n);
+            }
             let (block, rest) = out.split_at_mut(n * channels);
             for (frame, &[l, r]) in block
                 .chunks_exact_mut(channels)
@@ -159,6 +167,24 @@ impl Pipeline {
         if jump { Place::Now } else { Place::Next }
     }
 
+    fn without_music(&mut self, n: usize) {
+        let samples = &mut self.scratch[..2 * n];
+        if self.ambient.is_empty() && self.ambient_tail == 0 {
+            self.sounds.silence(samples);
+            return;
+        }
+        // The device and the layers keep running, but neither the song nor its clock advances.
+        samples.fill(0.0);
+        self.chain.process_with(
+            Block {
+                samples,
+                channels: 2,
+                sample_rate: self.info.sample_rate_hz,
+            },
+            |block| self.sounds.mix(block),
+        );
+    }
+
     fn mix(&mut self, n: usize, run: Run) {
         if self.track != Some(run.track) {
             self.track = Some(run.track);
@@ -170,6 +196,17 @@ impl Pipeline {
         let total = frames(30, sample_rate).max(1) as f32;
         let start = self.clock.given;
         let (audible, lead_in, incoming) = self.crossfade.block(run);
+        // Fade both song inputs before adding ambience, including a pause during a crossfade.
+        if fade {
+            for input in [&mut *samples, &mut *incoming] {
+                for (i, frame) in input.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+                    let gain = (self.fade_left - i) as f32 / total;
+                    frame[0] *= gain;
+                    frame[1] *= gain;
+                }
+            }
+            self.fade_left -= n;
+        }
         self.chain.process_pair(
             Block {
                 samples,
@@ -178,14 +215,6 @@ impl Pipeline {
             },
             incoming,
             |block| {
-                if fade {
-                    for frame in block.samples.as_chunks_mut::<2>().0 {
-                        let gain = self.fade_left as f32 / total;
-                        frame[0] *= gain;
-                        frame[1] *= gain;
-                        self.fade_left -= 1;
-                    }
-                }
                 // Keep the volume ramp and limiter history of the music independent of short sounds.
                 // Even the release of a loud effect must not change what the visualiser sees.
                 let dry = &mut self.dry[..2 * n];
