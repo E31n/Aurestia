@@ -10,7 +10,7 @@
         "children": [
           {
             "kind": "button",
-            "icon": "magnifer",
+            "icon": "search",
             "text": null,
             "look": "plain",
             "press": "{\"args\":{\"page\":\"search\"},\"name\":\"app.open\"}",
