@@ -85,7 +85,13 @@ impl HeadphoneIndex {
                     name: name.to_owned(),
                     measured_by: measured_by.to_owned(),
                 },
-                searchable: format!("{} {}", normalise(name), normalise(measured_by)),
+                searchable: format!(
+                    "{} {} {} {}",
+                    normalise(name),
+                    normalise(measured_by),
+                    name.to_lowercase(),
+                    measured_by.to_lowercase()
+                ),
                 curve: report.curve,
             };
             entries.insert(key.to_owned(), entry);
@@ -95,9 +101,10 @@ impl HeadphoneIndex {
 
     /// Match model and measurement author, ignoring case, punctuation and spacing in model numbers.
     pub fn search(&self, text: &str) -> Vec<Headphone> {
-        let terms: Vec<_> = text.split_whitespace().map(normalise).collect();
-        self.entries.values()
-            .filter(|entry| terms.iter().all(|term| entry.searchable.contains(term.as_str())))
+        let terms: Vec<_> = text.split_whitespace().map(normalise).filter(|s| !s.is_empty()).collect();
+        self.entries
+            .values()
+            .filter(|entry| terms.iter().all(|term| matches_term(&entry.searchable, term)))
             .map(|entry| entry.hit.clone())
             .collect()
     }
@@ -107,6 +114,20 @@ impl HeadphoneIndex {
     }
 }
 
+fn matches_term(searchable: &str, term: &str) -> bool {
+    // A single initial distinguishes measurement authors, e.g. "Lab B" from "Lab A".
+    if term.chars().count() == 1 {
+        searchable
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| word.starts_with(term))
+    } else {
+        searchable.contains(term)
+    }
+}
+
 fn normalise(text: &str) -> String {
-    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+    text.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
 }
