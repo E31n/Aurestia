@@ -114,12 +114,7 @@ async fn fetch_entries(provider: &JellyfinProvider, auth: &AuthInfo, key: &str) 
         let page: ItemsResult = provider.get_json(url, Some(&auth.token)).await?;
         let returned = page.items.len();
         for item in &page.items {
-            let Some(item_id) = item
-                .id
-                .as_deref()
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-            else {
+            let Some(item_id) = item.id.as_deref().map(str::trim).filter(|value| !value.is_empty()) else {
                 continue;
             };
             let entry_id = item
@@ -365,9 +360,7 @@ fn checked_key<'a>(provider: &JellyfinProvider, key: &'a str) -> Result<&'a str,
 
 fn check_revision(provider: &JellyfinProvider, details: &Details, base: Option<&str>) -> Result<(), CoreError> {
     if base.map(str::trim) != details.revision.as_deref() {
-        return Err(
-            CoreError::new(ErrorCode::Conflict, "the playlist changed on the server").from_source(provider.id)
-        );
+        return Err(CoreError::new(ErrorCode::Conflict, "the playlist changed on the server").from_source(provider.id));
     }
     Ok(())
 }
@@ -384,16 +377,11 @@ fn share_can_edit(shares: &[PlaylistShare], user_id: &str) -> bool {
 }
 
 fn id_of(item: &ItemDto) -> Option<&str> {
-    item.id
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+    item.id.as_deref().map(str::trim).filter(|value| !value.is_empty())
 }
 
 fn clean_etag(etag: Option<&str>) -> Option<String> {
-    etag.map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_owned)
+    etag.map(str::trim).filter(|value| !value.is_empty()).map(str::to_owned)
 }
 
 fn has_more(next: u32, returned: usize, total: Option<u32>) -> bool {

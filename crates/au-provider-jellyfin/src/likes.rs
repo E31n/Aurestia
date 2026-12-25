@@ -19,10 +19,6 @@ pub(crate) async fn set_liked(provider: &JellyfinProvider, item: &str, liked: bo
     provider.send_no_body(method, url, &auth.token).await
 }
 
-pub(crate) async fn set_rating(
-    provider: &JellyfinProvider,
-    _item: &str,
-    _rating: Option<u8>,
-) -> Result<(), CoreError> {
+pub(crate) async fn set_rating(provider: &JellyfinProvider, _item: &str, _rating: Option<u8>) -> Result<(), CoreError> {
     Err(CoreError::new(ErrorCode::Unsupported, "Jellyfin has no star rating for music").from_source(provider.id))
 }

@@ -6,7 +6,7 @@ size = "M"
 role = "developer"
 review = "deep"
 gate = "none"
-depends = ["HOM-19", "UIX-20", "ENG-07"]
+depends = ["HOM-19", "UIX-20", "ENG-07", "UIX-27"]
 resources = [
   "ui/au-ui-kit/src/clip/",
   "ui/au-ui-kit/src/video/",

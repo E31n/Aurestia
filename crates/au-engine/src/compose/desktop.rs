@@ -51,7 +51,7 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
         readers: 4,
     };
     let files = Arc::new(DiskFiles::from_paths(&paths));
-    let platform = DesktopPlatform::new(paths)?;
+    let platform = DesktopPlatform::new(paths, rt.clone())?;
     let db = Db::open(cfg, rt.clone())
         .await
         .inspect_err(|error| {

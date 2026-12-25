@@ -1,8 +1,8 @@
-//! Time and seeking on the Now Playing page: the playhead, the marks of the bookmarks, and the once-a-second frame.
+//! Time, seeking, volume and bookmarks on the Now Playing page.
 
 use std::time::Duration;
 
-use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlaybackSlice, Query, QueryResult};
+use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlaybackIntent, PlaybackSlice, Query, QueryResult};
 use au_contracts::ids::TrackId;
 use au_ui_kit::controls::SliderEvent;
 use gpui_kit::{Context, Window};
@@ -31,6 +31,17 @@ impl NowPlaying {
         cx.notify();
     }
 
+    pub(super) fn volume_event(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
+        let value = match event {
+            SliderEvent::Change(value) | SliderEvent::Release(value) => (value.end() / 100.0).clamp(0.0, 1.0),
+        };
+        self.last_volume = value;
+        self.ui
+            .engine
+            .dispatch(Intent::Playback(PlaybackIntent::SetVolume { value }));
+        cx.notify();
+    }
+
     pub(super) fn sync_seek(
         &mut self,
         slice: &PlaybackSlice,
@@ -46,6 +57,17 @@ impl NowPlaying {
             let target = position.min(slice.duration_ms) as f32;
             if (self.seek.read(cx).value().end() - target).abs() >= 0.5 {
                 self.seek.update(cx, |state, cx| state.set_value(target, window, cx));
+            }
+        }
+    }
+
+    pub(super) fn sync_volume(&mut self, slice: &PlaybackSlice, window: &mut Window, cx: &mut Context<Self>) {
+        let shown = if slice.dsp.muted { 0.0 } else { slice.dsp.volume };
+        if (self.last_volume - shown).abs() > f32::EPSILON {
+            self.last_volume = shown;
+            let target = (shown * 100.0).clamp(0.0, 100.0);
+            if (self.volume.read(cx).value().end() - target).abs() >= 0.5 {
+                self.volume.update(cx, |state, cx| state.set_value(target, window, cx));
             }
         }
     }

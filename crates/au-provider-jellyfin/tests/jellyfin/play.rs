@@ -249,7 +249,9 @@ fn ratings_are_unsupported() {
     let provider = token_provider(net, rt.clone());
     assert!(!provider.capabilities().contains(Capabilities::RATINGS));
     for rating in [Some(3), Some(0), None] {
-        let error = rt.block_on(provider.set_rating("track-1", rating)).expect_err("ratings");
+        let error = rt
+            .block_on(provider.set_rating("track-1", rating))
+            .expect_err("ratings");
         assert_eq!(error.code, ErrorCode::Unsupported);
     }
     assert!(fake.seen().is_empty(), "ratings make no request");

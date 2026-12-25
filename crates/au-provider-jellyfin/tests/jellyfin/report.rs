@@ -29,13 +29,16 @@ fn playback_session() {
         rate: 1.0,
     };
 
-    rt.block_on(provider.report(&report(ReportState::Started, 0))).expect("start");
+    rt.block_on(provider.report(&report(ReportState::Started, 0)))
+        .expect("start");
     for position in [10_000, 20_000, 30_000] {
         rt.block_on(provider.report(&report(ReportState::Progress, position)))
             .expect("progress");
     }
-    rt.block_on(provider.report(&report(ReportState::Paused, 35_000))).expect("pause");
-    rt.block_on(provider.report(&report(ReportState::Stopped, 36_000))).expect("stop");
+    rt.block_on(provider.report(&report(ReportState::Paused, 35_000)))
+        .expect("pause");
+    rt.block_on(provider.report(&report(ReportState::Stopped, 36_000)))
+        .expect("stop");
     rt.block_on(provider.report(&report(ReportState::Scrobble, 36_000)))
         .expect("scrobble");
 

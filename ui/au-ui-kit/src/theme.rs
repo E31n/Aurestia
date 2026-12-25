@@ -5,6 +5,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use au_contracts::engine::ThemeSlice;
+use au_contracts::ids::CoverId;
 use au_contracts::theme::{Rgba, ThemeTokens};
 use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
 use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
@@ -12,7 +13,7 @@ use gpui_kit::{App, Global, Hsla, Task};
 use serde_json::json;
 
 /// How long the colours of one album take to become those of the next.
-pub const BLEND: Duration = Duration::from_millis(240);
+pub const BLEND: Duration = Duration::from_millis(400);
 const STEP: Duration = Duration::from_millis(16);
 
 /// The family of all text. It is part of the app, so it looks the same on every computer.
@@ -59,7 +60,8 @@ macro_rules! tokens {
 
 tokens! {
     background, surface, surface_raised, overlay, scrim, border, border_strong, ink, ink_muted, ink_subtle, accent,
-    accent_ink, accent_soft, positive, warning, danger, focus, selection, lyric_active, lyric_idle, viz1, viz2, viz3,
+    accent_ink, accent_soft, accent_soft_ink, positive, warning, danger, focus, selection, lyric_active, lyric_idle,
+    viz1, viz2, viz3, veil, sheet, sheet_strong, sheet_edge, hover, press,
 }
 
 impl Tokens {
@@ -89,14 +91,31 @@ fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {
     .into()
 }
 
+fn ease_out_cubic(share: f32) -> f32 {
+    let left = 1.0 - share.clamp(0.0, 1.0);
+    1.0 - left * left * left
+}
+
 struct Colours {
     shown: Tokens,
     goal: Tokens,
+    backdrop: Option<CoverId>,
+    paused: bool,
     /// Runs while they change. Dropping it stops the change.
     blend: Option<Task<()>>,
 }
 
 impl Global for Colours {}
+
+/// The target tokens of the current theme, independent of any ongoing colour transition.
+pub(crate) fn goal(cx: &App) -> &Tokens {
+    &cx.global::<Colours>().goal
+}
+
+/// The cover requested for the shared blurred backdrop by the latest [`ThemeSlice`].
+pub(crate) fn backdrop_cover(cx: &App) -> Option<CoverId> {
+    cx.global::<Colours>().backdrop
+}
 
 /// Before the engine has sent the first colours: the gold of the app on its near black.
 pub(crate) fn brand() -> ThemeTokens {
@@ -114,6 +133,7 @@ pub(crate) fn brand() -> ThemeTokens {
         accent: Rgba(0xE9B44CFF),
         accent_ink: Rgba(0x1D1503FF),
         accent_soft: Rgba(0xE9B44C2E),
+        accent_soft_ink: Rgba(0xF4DCA8FF),
         positive: Rgba(0x5DC98AFF),
         warning: Rgba(0xF0A63CFF),
         danger: Rgba(0xF0716AFF),
@@ -124,6 +144,12 @@ pub(crate) fn brand() -> ThemeTokens {
         viz1: Rgba(0xE9B44CFF),
         viz2: Rgba(0xD9775FFF),
         viz3: Rgba(0x7FA6E8FF),
+        veil: Rgba(0x0F111799),
+        sheet: Rgba(0x171A21C7),
+        sheet_strong: Rgba(0x171A21E0),
+        sheet_edge: Rgba(0xF2F3F51F),
+        hover: Rgba(0xF2F3F514),
+        press: Rgba(0xF2F3F521),
     }
 }
 
@@ -132,9 +158,31 @@ pub(crate) fn init(cx: &mut App) {
     cx.set_global(Colours {
         shown,
         goal: shown,
+        backdrop: None,
+        paused: false,
         blend: None,
     });
     dress(&shown, cx);
+}
+
+/// Stops colour animations while the window is hidden. When paused, pending changes jump straight to their goal.
+pub fn set_theme_paused(paused: bool, cx: &mut App) {
+    let (changed, jump) = {
+        let colours = cx.global_mut::<Colours>();
+        if colours.paused == paused {
+            return;
+        }
+        colours.paused = paused;
+        if paused && colours.blend.take().is_some() {
+            colours.shown = colours.goal;
+            (true, Some(colours.shown))
+        } else {
+            (true, None)
+        }
+    };
+    if changed && let Some(goal) = jump {
+        dress(&goal, cx);
+    }
 }
 
 /// Shows these colours from now on. They blend into each other, unless the user wants less motion.
@@ -150,20 +198,35 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
         cx,
     );
     let goal = Tokens::from(&*theme.tokens);
-    let colours = cx.global::<Colours>();
-    if colours.goal == goal {
+    let backdrop = theme.backdrop;
+    let (same_goal, same_backdrop, paused, from) = {
+        let colours = cx.global::<Colours>();
+        (
+            colours.goal == goal,
+            colours.backdrop == backdrop,
+            colours.paused,
+            colours.shown,
+        )
+    };
+    if same_goal && same_backdrop {
         return;
     }
-    if cx.reduce_motion() {
+    if same_goal {
+        cx.global_mut::<Colours>().backdrop = backdrop;
+        cx.refresh_windows();
+        return;
+    }
+    if cx.reduce_motion() || paused {
         cx.set_global(Colours {
             shown: goal,
             goal,
+            backdrop,
+            paused,
             blend: None,
         });
         dress(&goal, cx);
         return;
     }
-    let from = colours.shown;
     let began = cx.background_executor().now();
     let blend = cx.spawn(async move |cx| {
         loop {
@@ -171,7 +234,11 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
             let arrived = cx.update(|cx| {
                 let since = cx.background_executor().now().saturating_duration_since(began);
                 let share = (since.as_secs_f32() / BLEND.as_secs_f32()).min(1.0);
-                let shown = if share < 1.0 { from.blend(&goal, share) } else { goal };
+                let shown = if share < 1.0 {
+                    from.blend(&goal, ease_out_cubic(share))
+                } else {
+                    goal
+                };
                 cx.global_mut::<Colours>().shown = shown;
                 dress(&shown, cx);
                 share >= 1.0
@@ -183,6 +250,7 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
     });
     let colours = cx.global_mut::<Colours>();
     colours.goal = goal;
+    colours.backdrop = backdrop;
     colours.blend = Some(blend);
 }
 
@@ -239,11 +307,11 @@ fn dress(tokens: &Tokens, cx: &mut App) {
             "info.foreground": hex(tokens.background),
             "link": hex(tokens.accent),
             "list.background": hex(tokens.background),
-            "list.hover.background": over(0.06),
+            "list.hover.background": hex(tokens.hover),
             "list.active.background": hex(tokens.accent_soft),
             "list.active.border": hex(tokens.accent),
             "slider.background": hex(tokens.accent),
-            "slider.thumb.background": hex(tokens.ink),
+            "slider.thumb.background": hex(tokens.accent),
             "switch.background": hex(tokens.border_strong),
             "skeleton.background": over(0.10),
             "progress.bar.background": hex(tokens.accent),
