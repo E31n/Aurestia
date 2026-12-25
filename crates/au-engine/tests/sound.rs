@@ -211,8 +211,11 @@ fn holds_eq_gain_quality_volume() {
     assert_eq!(profile.gain_mode, Some(GainMode::Track));
     assert_eq!(profile.quality, Some(Quality::Kbps128));
     assert_eq!(profile.volume, Some(0.26));
+    assert_eq!(k.engine.slices().settings.borrow().quality_wifi(), Quality::Original);
     assert_eq!(k.dsp().eq, None);
     k.select("desk");
+    assert_eq!(k.engine.slices().settings.borrow().quality_wifi(), Quality::Kbps128);
+    assert_eq!(k.engine.slices().settings.borrow().quality_metered(), Quality::Kbps128);
     assert_eq!(k.dsp().eq, Some(curve()));
     assert_eq!(k.dsp().gain_mode, GainMode::Track);
     assert_eq!(k.dsp().volume, 0.26);
@@ -314,4 +317,50 @@ fn optional_headphone_index() {
     k.sound(SoundIntent::UseHeadphones { key: hits[0].key.clone() });
     assert_eq!(k.dsp().eq.unwrap().preamp_db, -3.0);
     assert!(k.slice().eq_profiles.iter().any(|p| p.origin == EqOrigin::Headphones));
+}
+
+#[test]
+fn unsaved_curve_stays_on_its_device() {
+    let k = Kit::new();
+    k.remember("desk");
+    k.play(PlaybackIntent::SetEq { curve: Some(curve()) });
+    assert_eq!(k.slice().active_eq, None);
+    k.remember("desk");
+    k.select("phones");
+    assert_eq!(k.dsp().eq, None);
+    let k = k.restart("desk");
+    assert_eq!(k.dsp().eq, Some(curve()));
+    k.play(PlaybackIntent::SetEq { curve: None });
+    let k = k.restart("desk");
+    assert_eq!(k.dsp().eq, None);
+}
+
+#[test]
+fn deleting_a_copy_does_not_delete_the_default() {
+    let k = Kit::new();
+    let original = k.save_curve();
+    k.remember("desk");
+    k.sound(SoundIntent::SaveEq { id: None, name: "Copy".into(), curve: curve() });
+    let copy = k.slice().active_eq.unwrap();
+    assert_ne!(original, copy);
+    k.sound(SoundIntent::DeleteEq { id: copy });
+    assert_eq!(k.dsp().eq, None);
+    k.select("phones");
+    assert_eq!(k.slice().active_eq, Some(original));
+    assert_eq!(k.dsp().eq, Some(curve()));
+}
+
+#[test]
+fn failed_save_keeps_the_last_sound() {
+    let k = Kit::new();
+    let original = k.save_curve();
+    let from = k.audio.calls().len();
+    k.notices();
+    k.sound(SoundIntent::SaveEq { id: None, name: "Early".into(), curve: EqCurve::flat() });
+    assert!(k.notices().iter().any(|n| n.key == "spine.conflict"));
+    assert_eq!(k.audio.calls().len(), from);
+    assert_eq!(k.slice().active_eq, Some(original));
+    assert_eq!(k.dsp().eq, Some(curve()));
+    k.play(PlaybackIntent::SetVolume { value: 0.39 });
+    assert_eq!(k.dsp().volume, 0.39);
 }
