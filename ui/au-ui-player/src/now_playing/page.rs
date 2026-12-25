@@ -10,8 +10,8 @@ use au_ui_kit::controls::{ButtonVariants, IconSized as _, Sizable as _, SliderSt
 use au_ui_kit::cover::cover;
 use au_ui_kit::{IconName, Tokens, UiCx, t};
 use gpui_kit::{
-    AnyElement, AnyView, Context, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    Pixels, Render, Styled as _, TestSupportExt as _, WeakEntity, Window, div, px, text,
+    AnyElement, AnyView, Context, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
+    Render, Styled as _, TestSupportExt as _, WeakEntity, Window, div, px, text,
 };
 
 use super::NowPlaying;
@@ -175,13 +175,7 @@ impl Page {
     }
 
     fn cover_size(&self) -> f32 {
-        cover_px(
-            self.split,
-            self.config.cover_small,
-            self.phone,
-            self.width,
-            self.height,
-        )
+        cover_px(self.split, self.config.cover_small, self.phone, self.width, self.height)
     }
 
     fn cover_element(&self, size: f32) -> AnyElement {
@@ -301,7 +295,12 @@ impl Page {
             .child(close);
 
         let body: AnyElement = match &self.slot {
-            Some(view) => div().size_full().min_h_0().min_w_0().child(view.clone()).into_any_element(),
+            Some(view) => div()
+                .size_full()
+                .min_h_0()
+                .min_w_0()
+                .child(view.clone())
+                .into_any_element(),
             None => div()
                 .size_full()
                 .flex()

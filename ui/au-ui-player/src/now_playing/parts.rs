@@ -6,9 +6,7 @@ use au_contracts::engine::{
     Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent, QueueIntent, RepeatMode, ShuffleMode,
 };
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::controls::{
-    ButtonVariants, DropdownMenu, IconSized as _, icon_button, icon_toggle, menu_item, slider,
-};
+use au_ui_kit::controls::{ButtonVariants, DropdownMenu, IconSized as _, icon_button, icon_toggle, menu_item, slider};
 use au_ui_kit::{IconName, t};
 use gpui_kit::component::button::Button;
 use gpui_kit::{
@@ -54,23 +52,10 @@ impl Page {
         );
 
         if !title && !artist && !loading && !quality {
-            return Some(
-                div()
-                    .w_full()
-                    .flex()
-                    .justify_end()
-                    .child(like)
-                    .into_any_element(),
-            );
+            return Some(div().w_full().flex().justify_end().child(like).into_any_element());
         }
 
-        let mut meta = div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(px(4.0));
+        let mut meta = div().flex_1().min_w_0().flex().flex_col().items_start().gap(px(4.0));
         if title {
             meta = meta.child(self.title());
         }
@@ -349,17 +334,12 @@ impl Page {
             _ => RepeatMode::Off,
         };
         let repeat_engine = self.ui.engine.clone();
-        let repeat = icon_toggle(
-            "now-playing-repeat",
-            repeat_icon,
-            t!("now_playing.repeat"),
-            repeat_on,
-        )
-        .with_size(px(44.0))
-        .icon_size(px(20.0))
-        .on_click(move |_, _, _| {
-            repeat_engine.dispatch(Intent::Queue(QueueIntent::SetRepeat { mode: repeat_next }));
-        });
+        let repeat = icon_toggle("now-playing-repeat", repeat_icon, t!("now_playing.repeat"), repeat_on)
+            .with_size(px(44.0))
+            .icon_size(px(20.0))
+            .on_click(move |_, _, _| {
+                repeat_engine.dispatch(Intent::Queue(QueueIntent::SetRepeat { mode: repeat_next }));
+            });
 
         div()
             .w_full()
@@ -438,21 +418,17 @@ impl Page {
 
         let queue_active = self.config.panel == Panel::Queue;
         let weak_queue = self.weak.clone();
-        let mut queue_btn = icon_button(
-            "now-playing-queue-toggle",
-            IconName::Playlist,
-            t!("now_playing.queue"),
-        )
-        .sized(px(38.0), px(20.0))
-        .rounded(px(999.0))
-        .text_color(if queue_active {
-            self.tokens.accent_soft_ink
-        } else {
-            self.tokens.ink_muted
-        })
-        .on_click(move |_, _, cx| {
-            let _ = weak_queue.update(cx, |view, cx| view.toggle_panel(Panel::Queue, cx));
-        });
+        let mut queue_btn = icon_button("now-playing-queue-toggle", IconName::Playlist, t!("now_playing.queue"))
+            .sized(px(38.0), px(20.0))
+            .rounded(px(999.0))
+            .text_color(if queue_active {
+                self.tokens.accent_soft_ink
+            } else {
+                self.tokens.ink_muted
+            })
+            .on_click(move |_, _, cx| {
+                let _ = weak_queue.update(cx, |view, cx| view.toggle_panel(Panel::Queue, cx));
+            });
         if queue_active {
             queue_btn = queue_btn.bg(self.tokens.accent_soft);
         }
@@ -482,18 +458,8 @@ impl Page {
             );
         }
         actions = actions
-            .child(
-                div()
-                    .id("now-playing-lyrics-slot")
-                    .test_support()
-                    .child(lyrics_btn),
-            )
-            .child(
-                div()
-                    .id("now-playing-queue-slot")
-                    .test_support()
-                    .child(queue_btn),
-            )
+            .child(div().id("now-playing-lyrics-slot").test_support().child(lyrics_btn))
+            .child(div().id("now-playing-queue-slot").test_support().child(queue_btn))
             .child(self.more_button());
 
         div()

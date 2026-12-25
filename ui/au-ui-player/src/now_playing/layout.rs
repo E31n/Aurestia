@@ -129,11 +129,7 @@ impl NowPlaying {
     }
 
     pub(super) fn toggle_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
-        let next = if self.config.panel == panel {
-            Panel::None
-        } else {
-            panel
-        };
+        let next = if self.config.panel == panel { Panel::None } else { panel };
         self.set_panel(next, cx);
     }
 

@@ -82,13 +82,16 @@ fn blur_is_smooth_and_wide() {
 #[test]
 fn text_reads_on_the_worst_spot() {
     let cases = [
-        ("white", RgbaImage::from_pixel(128, 128, image::Rgba([255, 255, 255, 255]))),
-        ("black", RgbaImage::from_pixel(128, 128, image::Rgba([0, 0, 0, 255]))),
         (
-            "red-green",
-            hard_halves(128, [255, 0, 0, 255], [0, 255, 0, 255]),
+            "white",
+            RgbaImage::from_pixel(128, 128, image::Rgba([255, 255, 255, 255])),
         ),
-        ("grey", RgbaImage::from_pixel(128, 128, image::Rgba([128, 128, 128, 255]))),
+        ("black", RgbaImage::from_pixel(128, 128, image::Rgba([0, 0, 0, 255]))),
+        ("red-green", hard_halves(128, [255, 0, 0, 255], [0, 255, 0, 255])),
+        (
+            "grey",
+            RgbaImage::from_pixel(128, 128, image::Rgba([128, 128, 128, 255])),
+        ),
     ];
 
     for mode in [ThemeMode::Dark, ThemeMode::Light] {

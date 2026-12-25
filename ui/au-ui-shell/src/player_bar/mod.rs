@@ -6,8 +6,8 @@ use std::time::Duration;
 use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice};
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{
-    ButtonVariants, Disableable, DropdownMenu, IconSized as _, SliderEvent, SliderState, icon, icon_button, icon_toggle,
-    menu_item, slider, slider_state,
+    ButtonVariants, Disableable, DropdownMenu, IconSized as _, SliderEvent, SliderState, icon, icon_button,
+    icon_toggle, menu_item, slider, slider_state,
 };
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{Command, IconName, Playhead, Registry, Tokens, UiCx, follow, t};

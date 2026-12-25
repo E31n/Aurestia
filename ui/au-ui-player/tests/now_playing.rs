@@ -795,7 +795,10 @@ fn empty_state_when_nothing_plays(cx: &mut TestAppContext) {
         assert!(present(view, "now-playing-empty"), "{panel} shows the empty state");
         let shown = tree_nodes(view);
         assert!(labelled(&shown, "Nothing playing"));
-        assert!(labelled(&shown, "Choose something from your library to start the music."));
+        assert!(labelled(
+            &shown,
+            "Choose something from your library to start the music."
+        ));
         assert!(!labelled(&shown, "0:00"));
         assert!(shown.iter().all(|node| node["aria"]["role"].as_str() != Some("Slider")));
         assert!(button(&shown, "Open library").is_some());
@@ -879,19 +882,103 @@ const PHONE: Size<Pixels> = Size {
 #[test]
 fn pictures_of_the_calm_player() {
     let cases = [
-        ("paused-album-dark", DESKTOP, ThemeMode::Dark, "none", Some(PlayStatus::Paused), true),
-        ("playing-album-dark", DESKTOP, ThemeMode::Dark, "none", Some(PlayStatus::Playing), true),
-        ("loading-album-dark", DESKTOP, ThemeMode::Dark, "none", Some(PlayStatus::Loading), true),
+        (
+            "paused-album-dark",
+            DESKTOP,
+            ThemeMode::Dark,
+            "none",
+            Some(PlayStatus::Paused),
+            true,
+        ),
+        (
+            "playing-album-dark",
+            DESKTOP,
+            ThemeMode::Dark,
+            "none",
+            Some(PlayStatus::Playing),
+            true,
+        ),
+        (
+            "loading-album-dark",
+            DESKTOP,
+            ThemeMode::Dark,
+            "none",
+            Some(PlayStatus::Loading),
+            true,
+        ),
         ("empty-dark", DESKTOP, ThemeMode::Dark, "none", None, true),
-        ("paused-album-light", DESKTOP, ThemeMode::Light, "none", Some(PlayStatus::Paused), true),
-        ("playing-album-light", DESKTOP, ThemeMode::Light, "none", Some(PlayStatus::Playing), true),
-        ("paused-neutral-dark", DESKTOP, ThemeMode::Dark, "none", Some(PlayStatus::Paused), false),
-        ("paused-neutral-light", DESKTOP, ThemeMode::Light, "none", Some(PlayStatus::Paused), false),
-        ("lyrics-album-dark", DESKTOP, ThemeMode::Dark, "lyrics", Some(PlayStatus::Paused), true),
-        ("queue-album-dark", DESKTOP, ThemeMode::Dark, "queue", Some(PlayStatus::Paused), true),
-        ("phone-paused-album-dark", PHONE, ThemeMode::Dark, "none", Some(PlayStatus::Paused), true),
-        ("phone-playing-album-light", PHONE, ThemeMode::Light, "none", Some(PlayStatus::Playing), true),
-        ("phone-loading-neutral-dark", PHONE, ThemeMode::Dark, "none", Some(PlayStatus::Loading), false),
+        (
+            "paused-album-light",
+            DESKTOP,
+            ThemeMode::Light,
+            "none",
+            Some(PlayStatus::Paused),
+            true,
+        ),
+        (
+            "playing-album-light",
+            DESKTOP,
+            ThemeMode::Light,
+            "none",
+            Some(PlayStatus::Playing),
+            true,
+        ),
+        (
+            "paused-neutral-dark",
+            DESKTOP,
+            ThemeMode::Dark,
+            "none",
+            Some(PlayStatus::Paused),
+            false,
+        ),
+        (
+            "paused-neutral-light",
+            DESKTOP,
+            ThemeMode::Light,
+            "none",
+            Some(PlayStatus::Paused),
+            false,
+        ),
+        (
+            "lyrics-album-dark",
+            DESKTOP,
+            ThemeMode::Dark,
+            "lyrics",
+            Some(PlayStatus::Paused),
+            true,
+        ),
+        (
+            "queue-album-dark",
+            DESKTOP,
+            ThemeMode::Dark,
+            "queue",
+            Some(PlayStatus::Paused),
+            true,
+        ),
+        (
+            "phone-paused-album-dark",
+            PHONE,
+            ThemeMode::Dark,
+            "none",
+            Some(PlayStatus::Paused),
+            true,
+        ),
+        (
+            "phone-playing-album-light",
+            PHONE,
+            ThemeMode::Light,
+            "none",
+            Some(PlayStatus::Playing),
+            true,
+        ),
+        (
+            "phone-loading-neutral-dark",
+            PHONE,
+            ThemeMode::Dark,
+            "none",
+            Some(PlayStatus::Loading),
+            false,
+        ),
         ("phone-empty-dark", PHONE, ThemeMode::Dark, "none", None, true),
     ];
 

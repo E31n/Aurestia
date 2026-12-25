@@ -266,7 +266,11 @@ fn adjust_pixel(px: [f32; 3], keep: f32, is_dark: bool) -> [f32; 3] {
 
 fn over_veil(bg: [f32; 3], fg: [f32; 3], alpha: f32) -> [f32; 3] {
     let inv = 1.0 - alpha;
-    [fg[0] * alpha + bg[0] * inv, fg[1] * alpha + bg[1] * inv, fg[2] * alpha + bg[2] * inv]
+    [
+        fg[0] * alpha + bg[0] * inv,
+        fg[1] * alpha + bg[1] * inv,
+        fg[2] * alpha + bg[2] * inv,
+    ]
 }
 
 fn unpack_f32(colour: Rgba) -> [f32; 3] {

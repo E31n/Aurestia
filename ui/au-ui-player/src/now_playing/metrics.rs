@@ -83,11 +83,7 @@ pub(super) fn song_reveal(play: u64, window: &mut Window, cx: &mut Context<NowPl
 
 /// Corner radius of the play button: circle when paused, rounded square when playing.
 pub(super) fn play_radius(playing: bool, size: f32, window: &mut Window, cx: &mut Context<NowPlaying>) -> f32 {
-    let target = if playing {
-        (size * 0.29).round()
-    } else {
-        size * 0.5
-    };
+    let target = if playing { (size * 0.29).round() } else { size * 0.5 };
     spring("now-playing-play-radius", target, Preset::Smooth, window, cx)
 }
 
