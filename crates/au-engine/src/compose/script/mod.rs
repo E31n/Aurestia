@@ -183,7 +183,7 @@ impl Plugin {
             .path()
             .split('/')
             .filter(|part| !part.is_empty())
-            .map(|part| decode(part))
+            .map(decode)
             .collect();
         let query: BTreeMap<String, String> = head
             .uri
