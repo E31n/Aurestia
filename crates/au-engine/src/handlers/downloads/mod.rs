@@ -293,16 +293,8 @@ async fn run(
                     let current = *cx.platform.network().borrow();
                     let _ = network_tx.send(current);
                 }
-                let result = serve::serve_intent(
-                    &cx,
-                    &offline,
-                    &repo,
-                    &mut saved,
-                    &shared.tracks,
-                    &items_rx,
-                    intent,
-                )
-                .await;
+                let result =
+                    serve::serve_intent(&cx, &offline, &repo, &mut saved, &shared.tracks, &items_rx, intent).await;
                 let _ = reply.send(result);
                 dirty = true;
             }

@@ -78,9 +78,7 @@ pub(super) async fn serve_intent(
                     Ok(covered) => {
                         if covered.contains(&track) {
                             changed |= wish.left_out.insert(track);
-                            if !covered.is_empty()
-                                && covered.iter().all(|song| wish.left_out.contains(song))
-                            {
+                            if !covered.is_empty() && covered.iter().all(|song| wish.left_out.contains(song)) {
                                 changed = true;
                                 continue;
                             }
@@ -185,11 +183,7 @@ pub(super) async fn sync_wishes(
     for wish in wishes {
         match songs::choose_for(cx, &wish.what, &wish.left_out).await {
             Ok(selection) => {
-                if !selection.covered.is_empty()
-                    && selection
-                        .covered
-                        .iter()
-                        .all(|track| wish.left_out.contains(track))
+                if !selection.covered.is_empty() && selection.covered.iter().all(|track| wish.left_out.contains(track))
                 {
                     dropped = true;
                     continue;
@@ -214,7 +208,10 @@ pub(super) async fn sync_wishes(
 }
 
 fn is_wish(what: &PlayTarget) -> bool {
-    matches!(what, PlayTarget::Album(_) | PlayTarget::Artist(_) | PlayTarget::Playlist(_))
+    matches!(
+        what,
+        PlayTarget::Album(_) | PlayTarget::Artist(_) | PlayTarget::Playlist(_)
+    )
 }
 
 pub(super) fn remember_items(tracks: &Mutex<BTreeMap<VersionId, TrackId>>, items: &[DownloadItem]) {

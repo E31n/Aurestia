@@ -40,18 +40,15 @@ impl TagHook for Hook {
         let path = path.to_owned();
         Box::pin(async move {
             let spawner = cx.rt.clone();
-            spawner.spawn("download-tags", Box::pin(write(cx, tracks, version, path))).detach();
+            spawner
+                .spawn("download-tags", Box::pin(write(cx, tracks, version, path)))
+                .detach();
             Ok(())
         })
     }
 }
 
-async fn write(
-    cx: EngineCx,
-    tracks: Arc<Mutex<BTreeMap<VersionId, TrackId>>>,
-    version: VersionId,
-    path: String,
-) {
+async fn write(cx: EngineCx, tracks: Arc<Mutex<BTreeMap<VersionId, TrackId>>>, version: VersionId, path: String) {
     let Some(track_id) = lock(&tracks).get(&version).copied() else {
         tracing::debug!(version = version.0, "no track is known for a finished download");
         return;
@@ -69,7 +66,10 @@ async fn write(
         }
     };
     let Some(version_info) = track.versions.iter().find(|candidate| candidate.id == version).cloned() else {
-        tracing::debug!(version = version.0, "a finished download's version is no longer in its song");
+        tracing::debug!(
+            version = version.0,
+            "a finished download's version is no longer in its song"
+        );
         return;
     };
     match SourceRepo::new(db.clone()).get(version_info.source).await {

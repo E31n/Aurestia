@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use au_contracts::audio::{AudioEvent, PlayItem};
 use au_contracts::engine::{
-    AlbumFilter, AlbumSort, AlbumSortKey, DownloadIntent, DownloadState, DownloadsSlice, EngineApi, Intent,
-    PlayStatus, PlayTarget, PlaylistIntent, Quality, QueueIntent, SettingKey, SettingsIntent, Start,
+    AlbumFilter, AlbumSort, AlbumSortKey, DownloadIntent, DownloadState, DownloadsSlice, EngineApi, Intent, PlayStatus,
+    PlayTarget, PlaylistIntent, Quality, QueueIntent, SettingKey, SettingsIntent, Start,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId, VersionId};
@@ -17,8 +17,8 @@ use au_contracts::lyrics::{LyricsFormat, LyricsOrigin};
 use au_contracts::model::{AudioFormat, Codec, ReplayGain};
 use au_contracts::platform::{Battery, Dirs, Files, Network, Platform, Private, SecretStore};
 use au_contracts::provider::{
-    Capabilities, Health, MediaProvider, RemoteTrack, ScanSink, SourceConfig, SourceKind, StreamRequest,
-    StreamSource, SyncCursor,
+    Capabilities, Health, MediaProvider, RemoteTrack, ScanSink, SourceConfig, SourceKind, StreamRequest, StreamSource,
+    SyncCursor,
 };
 use au_contracts::rt::{BoxFut, Runtime};
 use au_engine::spine::{Event, Part};
@@ -36,10 +36,10 @@ use au_testkit::audio_files::fixture;
 use au_testkit::{AudioCall, FakeAudio, FakeFiles, FakePlatform, FixtureServer, Route, START};
 
 const COVER_PNG: &[u8] = &[
-    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01,
-    0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41,
-    0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0x00, 0x00,
-    0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0d, 0x49,
+    0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99, 0x3d,
+    0x1d, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
 ];
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -226,9 +226,7 @@ impl MediaProvider for Provider {
 
     fn cover<'a>(&'a self, _: &'a str, _: u32) -> BoxFut<'a, Result<Vec<u8>, CoreError>> {
         let cover = self.cover.clone();
-        Box::pin(async move {
-            cover.ok_or_else(|| CoreError::new(ErrorCode::Unsupported, "no cover"))
-        })
+        Box::pin(async move { cover.ok_or_else(|| CoreError::new(ErrorCode::Unsupported, "no cover")) })
     }
 }
 
@@ -273,11 +271,7 @@ impl Kit {
     }
 }
 
-async fn wait_slice(
-    engine: &Engine,
-    what: &str,
-    mut check: impl FnMut(&DownloadsSlice) -> bool,
-) -> DownloadsSlice {
+async fn wait_slice(engine: &Engine, what: &str, mut check: impl FnMut(&DownloadsSlice) -> bool) -> DownloadsSlice {
     let mut rx = engine.slices().downloads.clone();
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
@@ -297,15 +291,17 @@ async fn wait_slice(
 
 async fn wait_state(engine: &Engine, version: VersionId, want: DownloadState) -> DownloadsSlice {
     let what = format!("version {} to be {want:?}", version.0);
-    wait_slice(engine, &what, |slice| match slice.items.iter().find(|item| item.version == version) {
-        Some(item) if item.state == want => true,
-        Some(item) if item.state == DownloadState::Failed && want != DownloadState::Failed => {
-            panic!("download {} failed: {:?}", version.0, item.error);
+    wait_slice(engine, &what, |slice| {
+        match slice.items.iter().find(|item| item.version == version) {
+            Some(item) if item.state == want => true,
+            Some(item) if item.state == DownloadState::Failed && want != DownloadState::Failed => {
+                panic!("download {} failed: {:?}", version.0, item.error);
+            }
+            Some(item) if item.state == DownloadState::Paused && want != DownloadState::Paused => {
+                panic!("download {} paused: {:?}", version.0, item.error);
+            }
+            _ => false,
         }
-        Some(item) if item.state == DownloadState::Paused && want != DownloadState::Paused => {
-            panic!("download {} paused: {:?}", version.0, item.error);
-        }
-        _ => false,
     })
     .await
 }
@@ -403,12 +399,21 @@ async fn album_expands_and_skips_present() {
     }));
     wait_state(&engine, seeded[1].1, DownloadState::Done).await;
     wait_state(&engine, seeded[2].1, DownloadState::Done).await;
-    assert_eq!(provider.calls_for("a"), vec![None::<u32>], "the present song was fetched again");
+    assert_eq!(
+        provider.calls_for("a"),
+        vec![None::<u32>],
+        "the present song was fetched again"
+    );
     assert_eq!(provider.calls_for("b"), vec![Some(128)]);
     assert_eq!(provider.calls_for("c"), vec![Some(128)]);
 
     // The wish stays: a song that appears on the album after a scan is downloaded too.
-    let added = seed(&kit.db, source, vec![song("d", "Delta", "Test Artist", "Made Up Album", 4)]).await;
+    let added = seed(
+        &kit.db,
+        source,
+        vec![song("d", "Delta", "Test Artist", "Made Up Album", 4)],
+    )
+    .await;
     engine.cx(Part::Downloads).emit(Event::ScanFinished { source });
     wait_state(&engine, added[0].1, DownloadState::Done).await;
     assert_eq!(provider.calls_for("d"), vec![Some(128)]);
@@ -481,7 +486,12 @@ async fn deleted_album_song_stays_deleted() {
         slice.items.iter().all(|item| item.version != seeded[1].1)
     })
     .await;
-    let added = seed(&kit.db, source, vec![song("d", "Delta", "Test Artist", "Made Up Album", 4)]).await;
+    let added = seed(
+        &kit.db,
+        source,
+        vec![song("d", "Delta", "Test Artist", "Made Up Album", 4)],
+    )
+    .await;
     engine.cx(Part::Downloads).emit(Event::ScanFinished { source });
     let slice = wait_state(&engine, added[0].1, DownloadState::Done).await;
     assert_eq!(provider.calls_for("d"), vec![Some(128)]);
@@ -497,7 +507,12 @@ async fn deleted_album_song_stays_deleted() {
     let media: Arc<dyn MediaProvider> = provider.clone();
     let engine = kit.engine(vec![media]);
     engine.ready().await;
-    let added = seed(&kit.db, source, vec![song("e", "Epsilon", "Test Artist", "Made Up Album", 5)]).await;
+    let added = seed(
+        &kit.db,
+        source,
+        vec![song("e", "Epsilon", "Test Artist", "Made Up Album", 5)],
+    )
+    .await;
     engine.cx(Part::Downloads).emit(Event::ScanFinished { source });
     let slice = wait_state(&engine, added[0].1, DownloadState::Done).await;
     assert_eq!(provider.calls_for("e"), vec![Some(128)]);
@@ -590,8 +605,13 @@ async fn cancel_names_the_version() {
         "cancelling one version must not cancel the other"
     );
 
-    engine.dispatch(Intent::Download(DownloadIntent::Cancel { version: version_paused }));
-    wait_slice(&engine, "the other version to be cancelled", |slice| slice.items.is_empty()).await;
+    engine.dispatch(Intent::Download(DownloadIntent::Cancel {
+        version: version_paused,
+    }));
+    wait_slice(&engine, "the other version to be cancelled", |slice| {
+        slice.items.is_empty()
+    })
+    .await;
     assert!(media.download(version_paused).await.expect("download row").is_none());
     engine.shutdown().await;
 }
@@ -908,7 +928,10 @@ async fn downloaded_or_cached_plays_without_a_request() {
     assert_eq!(provider.total_resolves(), before_b + 1);
     assert_eq!(engine.slices().playback.borrow().version, Some(seeded[1].1));
     let stream = vec![7u8; 900];
-    kit.files.write("/data/stream-b", stream.clone()).await.expect("stream file");
+    kit.files
+        .write("/data/stream-b", stream.clone())
+        .await
+        .expect("stream file");
     kit.audio.emit(AudioEvent::Stored {
         token: played.token,
         path: "/data/stream-b".to_owned(),
@@ -971,7 +994,10 @@ async fn played_streams_are_kept() {
     let played = wait_playing_after(&engine, before, &kit.audio, seeded[0].1).await;
     assert!(!engine.slices().playback.borrow().transcoded);
     let stream = vec![5u8; 1_100];
-    kit.files.write("/data/stream-a", stream.clone()).await.expect("stream file");
+    kit.files
+        .write("/data/stream-a", stream.clone())
+        .await
+        .expect("stream file");
     kit.audio.emit(AudioEvent::Stored {
         token: played.token,
         path: "/data/stream-a".to_owned(),
@@ -1050,12 +1076,7 @@ async fn played_streams_are_kept() {
 async fn pause_and_resume_survive_restart() {
     let kit = Kit::new().await;
     let source = add_source(&kit.db, SourceKind::Subsonic, "Server").await;
-    let seeded = seed(
-        &kit.db,
-        source,
-        vec![song("a", "Alpha", "Test Artist", "Album One", 1)],
-    )
-    .await;
+    let seeded = seed(&kit.db, source, vec![song("a", "Alpha", "Test Artist", "Album One", 1)]).await;
     let server = FixtureServer::start(vec![Route::new("/a", bytes(1)).delay_ms(1_000)]).await;
     let provider = Arc::new(Provider::new(source, &server.url(), flac()));
     let media: Arc<dyn MediaProvider> = provider.clone();
