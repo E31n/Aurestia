@@ -205,7 +205,12 @@ fn music_stays_the_same() {
         rig.rt.advance_ms(450);
     }
     assert_eq!(with.ears.take(), plain.ears.take());
-    assert_eq!(&with.sink.recorded()[900 * 48..], &plain.sink.recorded()[900 * 48..]);
+    // Mixing a sound into what was already handed over may fetch one block of 10 ms earlier.
+    let (with, plain) = (with.sink.recorded(), plain.sink.recorded());
+    assert!(with.len().abs_diff(plain.len()) <= 480);
+    let both = with.len().min(plain.len());
+    assert!(both > 990 * 48);
+    assert_eq!(&with[900 * 48..both], &plain[900 * 48..both]);
 }
 
 #[test]
