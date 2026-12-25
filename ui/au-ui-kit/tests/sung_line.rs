@@ -310,10 +310,10 @@ fn word_fills_as_it_is_sung() {
             let fill = shares(&lyric, cursor, false);
             let expected = (ms - 1000) as f32 / 1000.0;
             assert_eq!(fill.words.len(), 1);
+            let share = fill.words[0];
             assert!(
-                (fill.words[0] - expected).abs() < 1e-4,
-                "{text} at {ms} ms: share {} is not {expected}",
-                fill.words[0]
+                (share - expected).abs() < 1e-4,
+                "{text} at {ms} ms: share {share} is not {expected}"
             );
             cursors.push(cursor);
         }
