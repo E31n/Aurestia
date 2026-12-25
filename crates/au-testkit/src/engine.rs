@@ -157,7 +157,8 @@ impl EngineApi for FakeEngine {
         let prepared = lock(&self.answers)
             .iter()
             .find(|(of, _)| *of == query)
-            .map(|(_, answer)| answer.clone());
+            .map(|(_, answer)| answer.clone())
+            .or_else(|| matches!(query, Query::Waveform { .. }).then(|| Ok(QueryResult::Waveform(Vec::new()))));
         lock(&self.asked).push(query);
         now(prepared.unwrap_or_else(|| Err(CoreError::new(ErrorCode::Unsupported, "no test prepared an answer"))))
     }

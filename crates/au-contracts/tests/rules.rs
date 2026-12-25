@@ -13,6 +13,17 @@ use au_contracts::theme::Rgba;
 use serde_json::json;
 
 #[test]
+fn waveform_bytes_round_trip() {
+    use au_contracts::engine::QueryResult;
+
+    let levels: Vec<u8> = (0..=255).cycle().take(400).collect();
+    let answer = QueryResult::Waveform(levels.clone());
+    let wire = json!({"kind": "waveform", "value": levels});
+    assert_eq!(serde_json::to_value(&answer).unwrap(), wire);
+    assert_eq!(serde_json::from_value::<QueryResult>(wire).unwrap(), answer);
+}
+
+#[test]
 fn dsp_defaults_match_table() {
     let expected = DspSettings {
         volume: 0.8,
