@@ -18,8 +18,8 @@ use super::cx::EngineCx;
 use super::part::{Domain, Part};
 use super::{system, unfilled};
 use crate::handlers::{
-    automix, connect, discovery, downloads, home, library, lyrics, playback, playlists, practice, queue, queues,
-    scrobble, settings, sound, sources, theme, together, widgets,
+    automix, connect, covers, discovery, downloads, home, library, lyrics, playback, playlists, practice, queue,
+    queues, scrobble, settings, sound, sources, theme, together, widgets,
 };
 use crate::{policy, query, session};
 
@@ -151,6 +151,7 @@ fn start(cx: &EngineCx) -> Option<TaskHandle> {
         Part::Scrobble => scrobble::start(cx),
         Part::Lyrics => lyrics::start(cx),
         Part::Theme => theme::start(cx),
+        Part::Covers => covers::start(cx),
         Part::Sound => sound::start(cx),
         Part::Session => session::start(cx),
         Part::Sources => sources::start(cx),

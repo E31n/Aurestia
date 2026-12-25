@@ -4,6 +4,8 @@ use au_contracts::library::KeyedName;
 use rusqlite::{OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 
+use super::LibraryRepo;
+
 /// The part of a version's `KeyedTrack` that does not have a column of its own.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -78,6 +80,10 @@ pub(super) fn renew(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()>
         return refresh_credits(tx, track_id);
     };
     let meta = parse_meta(&meta_json)?;
+    let cover_id = match cover_id {
+        Some(id) => Some(id),
+        None => found_cover_id(tx, album_id, &meta)?,
+    };
     let (album_title, album_sort) = match album_id {
         Some(id) => tx
             .prepare_cached("SELECT title, sort_title FROM albums WHERE id = ?1")?
@@ -154,6 +160,25 @@ pub(super) fn renew(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()>
     refresh_credits(tx, track_id)
 }
 
+/// The cover found online for this album or albumless song, used when the best version has none.
+fn found_cover_id(tx: &Transaction<'_>, album_id: Option<i64>, meta: &VersionMeta) -> rusqlite::Result<Option<i64>> {
+    let key = match album_id {
+        Some(id) => tx
+            .prepare_cached("SELECT match_key FROM albums WHERE id = ?1")?
+            .query_row([id], |row| row.get::<_, String>(0))
+            .optional()?,
+        None => Some(crate::media::song_cover_key(&meta.key)),
+    };
+    let Some(key) = key else {
+        return Ok(None);
+    };
+    let cover: Option<Option<i64>> = tx
+        .prepare_cached("SELECT cover_id FROM found_covers WHERE match_key = ?1")?
+        .query_row([key.as_str()], |row| row.get(0))
+        .optional()?;
+    Ok(cover.flatten())
+}
+
 /// Runs in the same transaction as every change to a song's versions and displayed credits.
 fn refresh_credits(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()> {
     tx.prepare_cached("DELETE FROM artist_credits WHERE track_id = ?1")?
@@ -184,6 +209,13 @@ pub(super) fn tidy(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()> 
     )?
     .execute([track_id])?;
     refresh_credits(tx, track_id)
+}
+
+impl LibraryRepo {
+    /// Renews one song inside a transaction owned by another repository.
+    pub(crate) fn renew_track(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()> {
+        renew(tx, track_id)
+    }
 }
 
 /// Finds or makes the artist named by `key`.

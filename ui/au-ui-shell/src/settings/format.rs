@@ -35,6 +35,7 @@ pub(super) fn is_network_key(key: &SettingKey) -> bool {
     matches!(
         key,
         SettingKey::LyricsOnline
+            | SettingKey::CoversOnline
             | SettingKey::LyricsTranslateService
             | SettingKey::ScrobbleListenbrainz
             | SettingKey::ScrobbleLastfm
@@ -116,6 +117,7 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
         | SettingKey::DownloadsMetered
         | SettingKey::LibraryAnalysis
         | SettingKey::LyricsOnline
+        | SettingKey::CoversOnline
         | SettingKey::LyricsTranslateAlways
         | SettingKey::ScrobbleListenbrainz
         | SettingKey::ScrobbleLastfm
