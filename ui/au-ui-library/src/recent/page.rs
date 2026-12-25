@@ -212,10 +212,7 @@ impl Render for RecentView {
             .bg(tokens.background)
             .text_color(tokens.ink)
             .child(discover_tabs(DiscoverTab::Recent, &self.ui, &tokens))
-            .child(page_header(
-                t!("discover.recent-title"),
-                t!("discover.recent-subtitle"),
-            ))
+            .child(page_header(t!("discover.recent-title"), t!("discover.recent-subtitle")))
             .child(div().flex_1().min_h_0().w_full().child(body))
     }
 }
@@ -262,15 +259,10 @@ impl RecentView {
             .test_support()
             .w_full()
             .gap_2()
-            .child(
-                div()
-                    .text_size(px(18.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(text!(
-                        id = ElementId::Name(format!("recent-heading-{key}").into()),
-                        spec.title
-                    )),
-            )
+            .child(div().text_size(px(18.0)).font_weight(FontWeight::SEMIBOLD).child(text!(
+                id = ElementId::Name(format!("recent-heading-{key}").into()),
+                spec.title
+            )))
             .child(content)
             .into_any_element()
     }
@@ -336,7 +328,10 @@ impl RecentView {
         let key_action = action;
 
         let mut row = h_flex()
-            .id(ElementId::NamedInteger(format!("recent-item-{section}").into(), index as u64))
+            .id(ElementId::NamedInteger(
+                format!("recent-item-{section}").into(),
+                index as u64,
+            ))
             .test_support()
             .relative()
             .role(Role::Button)
@@ -372,16 +367,10 @@ impl RecentView {
                     .flex_1()
                     .min_w_0()
                     .gap(px(2.0))
-                    .child(
-                        div()
-                            .w_full()
-                            .truncate()
-                            .text_size(px(14.0))
-                            .child(text!(
-                                id = ElementId::NamedInteger(format!("recent-title-{section}").into(), index as u64),
-                                title
-                            )),
-                    )
+                    .child(div().w_full().truncate().text_size(px(14.0)).child(text!(
+                        id = ElementId::NamedInteger(format!("recent-title-{section}").into(), index as u64),
+                        title
+                    )))
                     .child(
                         div()
                             .w_full()

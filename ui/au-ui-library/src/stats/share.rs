@@ -136,12 +136,10 @@ fn share_list(title: SharedString, items: &[Ranked], prefix: &'static str, token
             .child(text!(id = ElementId::Name(format!("{prefix}-heading").into()), title)),
     );
     if items.is_empty() {
-        list = list.child(
-            div()
-                .text_size(px(11.0))
-                .text_color(tokens.ink_muted)
-                .child(text!(id = ElementId::Name(format!("{prefix}-empty").into()), t!("discover.top-empty"))),
-        );
+        list = list.child(div().text_size(px(11.0)).text_color(tokens.ink_muted).child(text!(
+            id = ElementId::Name(format!("{prefix}-empty").into()),
+            t!("discover.top-empty")
+        )));
     } else {
         for (index, item) in items.iter().take(SHARE_ROWS).enumerate() {
             let plays = t!("discover.play-count", count = item.plays).to_string();
@@ -151,17 +149,10 @@ fn share_list(title: SharedString, items: &[Ranked], prefix: &'static str, token
                     .items_center()
                     .justify_between()
                     .gap_2()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(px(12.0))
-                            .child(text!(
-                                id = ElementId::NamedInteger(format!("{prefix}-name").into(), index as u64),
-                                item.name.clone()
-                            )),
-                    )
+                    .child(div().flex_1().min_w_0().truncate().text_size(px(12.0)).child(text!(
+                        id = ElementId::NamedInteger(format!("{prefix}-name").into(), index as u64),
+                        item.name.clone()
+                    )))
                     .child(
                         div()
                             .flex_shrink_0()

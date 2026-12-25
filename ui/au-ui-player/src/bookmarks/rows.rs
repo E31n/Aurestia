@@ -232,18 +232,23 @@ impl BookmarksView {
             );
         }
 
-        let edit = icon_button(("bookmark-edit", key), IconName::Pen, t!("bookmarks.edit"))
-            .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
+        let edit = icon_button(("bookmark-edit", key), IconName::Pen, t!("bookmarks.edit")).on_click(cx.listener(
+            move |view, _: &ClickEvent, window, cx| {
                 view.begin_edit(&edit_mark, window, cx);
-            }));
+            },
+        ));
         let edit_wrap = div()
             .id(("bookmark-edit-wrap", key))
             .test_support()
             .flex_shrink_0()
             .on_click(|_: &ClickEvent, _, cx| cx.stop_propagation())
             .child(edit);
-        let delete = icon_button(("bookmark-delete", key), IconName::TrashBinTrash, t!("bookmarks.delete"))
-            .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| view.remove(&delete_mark, cx)));
+        let delete = icon_button(
+            ("bookmark-delete", key),
+            IconName::TrashBinTrash,
+            t!("bookmarks.delete"),
+        )
+        .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| view.remove(&delete_mark, cx)));
         let delete_wrap = div()
             .id(("bookmark-delete-wrap", key))
             .test_support()

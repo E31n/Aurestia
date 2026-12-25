@@ -126,16 +126,10 @@ impl RankCard<'_> {
                             .flex_1()
                             .min_w_0()
                             .gap(px(2.0))
-                            .child(
-                                div()
-                                    .w_full()
-                                    .truncate()
-                                    .text_size(px(13.0))
-                                    .child(text!(
-                                        id = ElementId::NamedInteger(format!("{prefix}-name").into(), index as u64),
-                                        item.name.clone()
-                                    )),
-                            )
+                            .child(div().w_full().truncate().text_size(px(13.0)).child(text!(
+                                id = ElementId::NamedInteger(format!("{prefix}-name").into(), index as u64),
+                                item.name.clone()
+                            )))
                             .child(
                                 div()
                                     .w_full()

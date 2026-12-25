@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use au_contracts::engine::{
-    Bookmark, Intent, LibraryIntent, LibrarySlice, PlayTarget, PlaybackIntent, PlaybackSlice, PlayStatus, Query,
+    Bookmark, Intent, LibraryIntent, LibrarySlice, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, Query,
     QueryResult, QueueIntent, Start, TrackPage,
 };
 use au_contracts::error::{CoreError, ErrorCode};
@@ -141,14 +141,7 @@ fn playback(track: Option<Track>, play: u64, position_ms: u32) -> PlaybackSlice 
     }
 }
 
-fn mark(
-    id: i64,
-    track: TrackId,
-    start_ms: u32,
-    end_ms: Option<u32>,
-    label: &str,
-    note: &str,
-) -> Bookmark {
+fn mark(id: i64, track: TrackId, start_ms: u32, end_ms: Option<u32>, label: &str, note: &str) -> Bookmark {
     Bookmark {
         id: BookmarkId(id),
         track,
@@ -207,7 +200,10 @@ fn bookmark_list_and_edit(cx: &mut TestAppContext) {
     frame(cx);
     frame(cx);
     let shown = tree_nodes(cx);
-    assert!(contains_text(&shown, "Verse"), "old bookmarks stay while a reload fails");
+    assert!(
+        contains_text(&shown, "Verse"),
+        "old bookmarks stay while a reload fails"
+    );
 
     click(cx, "bookmarks-add");
     frame(cx);

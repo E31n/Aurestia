@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use au_contracts::engine::{
-    DayTotal, Intent, LibrarySlice, MixCard, MixKind, PlayTarget, Query, QueryResult, QueueIntent, Ranked,
-    RecentItem, RecentKind, SourceState, SourceStatus, SourcesSlice, Start, StatsRange, StatsReport,
+    DayTotal, Intent, LibrarySlice, MixCard, MixKind, PlayTarget, Query, QueryResult, QueueIntent, Ranked, RecentItem,
+    RecentKind, SourceState, SourceStatus, SourcesSlice, Start, StatsRange, StatsReport,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{AlbumId, ArtistId, CoverId, SourceId, TrackId};
@@ -184,10 +184,7 @@ fn answer_stats(engine: &FakeEngine, range: StatsRange, report: StatsReport) {
 }
 
 fn answer_recent(engine: &FakeEngine, what: RecentKind, items: Vec<RecentItem>) {
-    engine.answer(
-        Query::Recent { what, limit: 24 },
-        QueryResult::Recent(items),
-    );
+    engine.answer(Query::Recent { what, limit: 24 }, QueryResult::Recent(items));
 }
 
 #[gpui_kit::test]
@@ -269,26 +266,10 @@ fn mix_cards_say_why(cx: &mut TestAppContext) {
 fn stats_ranges(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_library(library(1, 8));
-    answer_stats(
-        &engine,
-        StatsRange::Week,
-        report(1111, 2_700_000, 2, 31, "Week"),
-    );
-    answer_stats(
-        &engine,
-        StatsRange::Month,
-        report(2222, 9_000_000, 5, 62, "Month"),
-    );
-    answer_stats(
-        &engine,
-        StatsRange::Year,
-        report(3333, 10_800_000, 10, 93, "Year"),
-    );
-    answer_stats(
-        &engine,
-        StatsRange::All,
-        report(4444, 720_000, 30, 124, "All"),
-    );
+    answer_stats(&engine, StatsRange::Week, report(1111, 2_700_000, 2, 31, "Week"));
+    answer_stats(&engine, StatsRange::Month, report(2222, 9_000_000, 5, 62, "Month"));
+    answer_stats(&engine, StatsRange::Year, report(3333, 10_800_000, 10, 93, "Year"));
+    answer_stats(&engine, StatsRange::All, report(4444, 720_000, 30, 124, "All"));
     let (_, cx) = open(cx, engine.clone(), at(RouteKind::Stats));
     frame(cx);
 
@@ -297,7 +278,10 @@ fn stats_ranges(cx: &mut TestAppContext) {
     assert!(contains_text(&shown, "Week Song"));
     assert!(contains_text(&shown, "Week Artist"));
     assert!(contains_text(&shown, "Week Album"));
-    assert!(contains_text(&shown, t!("discover.time-minutes", minutes = 45).as_ref()));
+    assert!(contains_text(
+        &shown,
+        t!("discover.time-minutes", minutes = 45).as_ref()
+    ));
     assert!(contains_text(&shown, t!("discover.streak-days", count = 2).as_ref()));
     assert!(contains_text(&shown, "1111"));
     assert!(contains_text(&shown, "31"));
@@ -325,13 +309,14 @@ fn stats_ranges(cx: &mut TestAppContext) {
     }
 
     let shown = tree_nodes(cx);
-    assert!(contains_text(&shown, t!("discover.time-minutes", minutes = 12).as_ref()));
+    assert!(contains_text(
+        &shown,
+        t!("discover.time-minutes", minutes = 12).as_ref()
+    ));
     assert!(contains_text(&shown, t!("discover.streak-days", count = 30).as_ref()));
 
     engine.answer(
-        Query::Stats {
-            range: StatsRange::All,
-        },
+        Query::Stats { range: StatsRange::All },
         QueryResult::Stats(StatsReport::default()),
     );
     engine.set_library(library(2, 8));
@@ -421,11 +406,7 @@ fn share_picture_contains_no_server_names(cx: &mut TestAppContext) {
             capabilities: Capabilities::empty(),
         }],
     });
-    answer_stats(
-        &engine,
-        StatsRange::Week,
-        report(1111, 2_700_000, 2, 31, "Share"),
-    );
+    answer_stats(&engine, StatsRange::Week, report(1111, 2_700_000, 2, 31, "Share"));
     let (_, cx) = open(cx, engine.clone(), at(RouteKind::Stats));
     frame(cx);
 
@@ -511,7 +492,11 @@ fn recent_has_three_parts(cx: &mut TestAppContext) {
             text: None,
         }
     );
-    assert_eq!(engine.intents().len(), before, "opening an album sends one press to the page");
+    assert_eq!(
+        engine.intents().len(),
+        before,
+        "opening an album sends one press to the page"
+    );
 
     click(cx, "discover-tab-stats-button");
     assert_eq!(cx.update(|_, cx| ui.nav.current(cx)).kind, RouteKind::Stats);

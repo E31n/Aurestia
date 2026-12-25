@@ -4,8 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use au_contracts::engine::{
-    Bookmark, Intent, LibraryIntent, PlayTarget, PlaybackIntent, PlaybackSlice, Query, QueryResult, QueueIntent,
-    Start,
+    Bookmark, Intent, LibraryIntent, PlayTarget, PlaybackIntent, PlaybackSlice, Query, QueryResult, QueueIntent, Start,
 };
 use au_contracts::ids::{BookmarkId, TrackId};
 use au_contracts::nav::Route;
@@ -15,8 +14,8 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, Focusable as _, FontWeight,
-    InteractiveElement as _, IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
-    TestSupportExt as _, Window, div, px, text,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _,
+    Subscription, Task, TestSupportExt as _, Window, div, px, text,
 };
 
 use super::rows::{FocusPool, format_time, loading_rows};
@@ -72,12 +71,7 @@ pub(super) struct BookmarksView {
 }
 
 impl BookmarksView {
-    fn new(
-        ui: UiCx,
-        label_input: Entity<InputState>,
-        note_input: Entity<InputState>,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    fn new(ui: UiCx, label_input: Entity<InputState>, note_input: Entity<InputState>, cx: &mut Context<Self>) -> Self {
         let revision = ui.engine.slices().library.borrow().revision;
         let playback = ui.engine.slices().playback.borrow().clone();
         let current_track = playback.track.as_ref().map(|track| track.id);
@@ -231,8 +225,7 @@ impl BookmarksView {
         let label = t!("bookmarks.default-label", time = format_time(position)).to_string();
         self.label_input
             .update(cx, |state, cx| state.set_value(label, window, cx));
-        self.note_input
-            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.note_input.update(cx, |state, cx| state.set_value("", window, cx));
         let handle = self.label_input.read(cx).focus_handle(cx);
         window.focus(&handle, cx);
         self.form = Some(Form {
@@ -277,10 +270,11 @@ impl BookmarksView {
                 label,
                 note,
             })),
-            FormMode::Edit(id) => self
-                .ui
-                .engine
-                .dispatch(Intent::Library(LibraryIntent::EditBookmark { id, label, note })),
+            FormMode::Edit(id) => {
+                self.ui
+                    .engine
+                    .dispatch(Intent::Library(LibraryIntent::EditBookmark { id, label, note }))
+            }
         }
         cx.notify();
     }
@@ -336,15 +330,13 @@ impl BookmarksView {
         let Some(mark) = self.last_removed.take() else {
             return;
         };
-        self.ui
-            .engine
-            .dispatch(Intent::Library(LibraryIntent::AddBookmark {
-                track: mark.track,
-                start_ms: mark.start_ms,
-                end_ms: mark.end_ms,
-                label: mark.label,
-                note: mark.note,
-            }));
+        self.ui.engine.dispatch(Intent::Library(LibraryIntent::AddBookmark {
+            track: mark.track,
+            start_ms: mark.start_ms,
+            end_ms: mark.end_ms,
+            label: mark.label,
+            note: mark.note,
+        }));
         cx.notify();
     }
 }
@@ -434,4 +426,3 @@ impl BookmarksView {
         }
     }
 }
-

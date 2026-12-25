@@ -32,7 +32,9 @@ pub(crate) fn heatmap(report: &StatsReport, tokens: &Tokens) -> AnyElement {
         .filter(|(_, ms)| **ms > 0)
         .map(|(day, ms)| (*day, *ms))
         .collect();
-    let hours: Vec<u64> = (0..24).map(|hour| report.by_hour.get(hour).copied().unwrap_or(0)).collect();
+    let hours: Vec<u64> = (0..24)
+        .map(|hour| report.by_hour.get(hour).copied().unwrap_or(0))
+        .collect();
     let hour_total: u64 = hours.iter().sum();
 
     let heading = div()
@@ -266,12 +268,7 @@ fn legend(tokens: &Tokens) -> AnyElement {
             .child(text!(id = "heatmap-legend-low", t!("discover.heatmap-legend-low"))),
     );
     for level in 0..=4_u8 {
-        row = row.child(
-            div()
-                .size(px(10.0))
-                .rounded(px(2.0))
-                .bg(heat_colour(level, tokens)),
-        );
+        row = row.child(div().size(px(10.0)).rounded(px(2.0)).bg(heat_colour(level, tokens)));
     }
     row.child(
         div()
