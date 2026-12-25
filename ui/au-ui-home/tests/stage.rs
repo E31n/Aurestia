@@ -1,0 +1,245 @@
+//! Stage geometry, lifecycle, input, motion and rendering through the public Home route.
+#![cfg(test)]
+#![cfg(not(target_family = "wasm"))]
+
+mod pictures;
+mod support;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use au_contracts::engine::{EngineApi as _, HomeIntent, Intent, WidgetIntent};
+use au_contracts::home::{Entrance, HomeDoc};
+use au_contracts::nav::{Route, RouteKind};
+use au_contracts::theme::ThemeMode;
+use au_contracts::widget::WidgetFrame;
+use au_testkit::FakeEngine;
+use au_ui_home::{Hit, StageArea, Tempo};
+use au_ui_kit::{Registry, UiCx, home, set_theme, t};
+use gpui_kit::component::Root;
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{
+    Bounds, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, ScrollDelta, ScrollEvent, TestAppContext,
+    VisualTestContext, WindowVisibility, point, px, size,
+};
+use serde_json::{Value, json};
+use support::{engine, fixture, page, words};
+
+fn pair() -> HomeDoc {
+    serde_json::from_value(json!({
+        "id":"two", "layouts":{"landscape":{"tiles":[
+            {"id":"b", "widget":"library", "rect":[40,10,24,16], "actions":{"tap":{"name":"second"}}},
+            {"id":"a", "widget":"queues", "rect":[10,10,24,16], "actions":{
+                "tap":{"name":"first","args":{"key":8},"grants":[]}, "hold":{"name":"hold"},
+                "double":{"name":"twice"}, "scrollUp":{"name":"up"}, "scrollDown":{"name":"down"}
+            }}
+        ]}}
+    })).expect("two tiles in reverse reading order")
+}
+
+fn paint(cx: &mut VisualTestContext) -> usize {
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        let count = window.simulate_next_frame(cx);
+        window.refresh();
+        window.draw(cx).clear(cx);
+        count
+    })
+}
+
+fn open(cx: &mut TestAppContext, engine: Arc<FakeEngine>) -> (UiCx, &mut VisualTestContext) {
+    cx.update(|cx| {
+        au_ui_kit::init(cx);
+        set_theme(&engine.slices().theme.borrow(), cx);
+    });
+    let mut shared = None;
+    let (_, view) = cx.add_window_view(|window, cx| {
+        let (ui, lobby) = page(engine, window, cx);
+        shared = Some(ui);
+        Root::new(lobby, window, cx)
+    });
+    view.simulate_resize(size(px(1280.), px(720.)));
+    paint(view);
+    (shared.expect("Home opened"), view)
+}
+
+fn nodes(view: &mut VisualTestContext) -> Vec<Value> {
+    view.simulate_accessibility_activation();
+    paint(view);
+    let json = view.update(|window, _| window.debug_a11y_tree_json()).expect("tree");
+    let tree: Value = serde_json::from_str(&json).expect("JSON");
+    tree["nodes"].as_object().expect("nodes").values().map(|n| n["aria"].clone()).collect()
+}
+
+fn actions(engine: &FakeEngine) -> Vec<String> {
+    engine.intents().into_iter().filter_map(|intent| match intent {
+        Intent::Home(HomeIntent::Act { action }) => Some(action.name),
+        Intent::Widget(WidgetIntent::Press { node, .. }) => Some(node),
+        _ => None,
+    }).collect()
+}
+
+#[gpui_kit::test]
+fn actions_reach_the_app(cx: &mut TestAppContext) {
+    let engine = engine(fixture(pair()));
+    let (_, view) = open(cx, engine.clone());
+    let position = point(px(160.), px(140.));
+    view.simulate_click(position, Modifiers::none());
+    view.executor().advance_clock(Duration::from_millis(600));
+    view.run_until_parked();
+    assert!(engine.intents().iter().any(|i| matches!(i, Intent::Home(HomeIntent::Act {action})
+        if action.args["key"] == 8 && action.grants.as_deref() == Some(&[]))));
+    view.simulate_click(position, Modifiers::none());
+    view.simulate_event(MouseDownEvent {
+        button: MouseButton::Left, position, click_count: 2, modifiers: Modifiers::none(), first_mouse: false,
+    });
+    view.simulate_event(MouseUpEvent {
+        button: MouseButton::Left, position, click_count: 2, modifiers: Modifiers::none(),
+    });
+    view.simulate_mouse_down(position, MouseButton::Left, Modifiers::none());
+    view.executor().advance_clock(Duration::from_millis(650));
+    view.simulate_mouse_up(position, MouseButton::Left, Modifiers::none());
+    for dy in [1., -1.] {
+        view.simulate_event(ScrollEvent {
+            position, delta: ScrollDelta::Lines(point(0., dy)), ..ScrollEvent::default()
+        });
+    }
+    assert_eq!(actions(&engine), ["first", "twice", "hold", "up", "down"]);
+    let mut frame = words("Inside");
+    frame.root.common.press = Some("inner".into());
+    frame.root.common.hold = Some("long".into());
+    engine.set_frame("a", frame);
+    paint(view);
+    view.simulate_click(position, Modifiers::none());
+    view.simulate_mouse_down(position, MouseButton::Right, Modifiers::none());
+    view.executor().advance_clock(Duration::from_millis(600));
+    view.run_until_parked();
+    assert_eq!(actions(&engine), ["first", "twice", "hold", "up", "down", "inner", "long"]);
+}
+
+#[gpui_kit::test]
+fn keyboard_walks_tiles(cx: &mut TestAppContext) {
+    let engine = engine(fixture(pair()));
+    let (_, view) = open(cx, engine.clone());
+    let tree = nodes(view);
+    for label in ["queues", "library"] {
+        assert!(tree.iter().any(|n| n["role"] == "Button" && n["label"] == label), "{tree:?}");
+    }
+    for key in ["tab", "enter", "shift-enter", "tab", "enter"] {
+        view.simulate_keystrokes(key);
+        paint(view);
+    }
+    assert_eq!(actions(&engine), ["first", "hold", "second"]);
+}
+
+#[gpui_kit::test]
+fn missing_widget_is_a_quiet_tile(cx: &mut TestAppContext) {
+    let engine = engine(fixture(pair()));
+    engine.set_frame("a", WidgetFrame::default());
+    let (_, view) = open(cx, engine.clone());
+    let label = t!("stage.missing", name = "queues");
+    assert!(nodes(view).iter().any(|n| n["label"].as_str() == Some(label.as_ref())));
+    engine.set_frame("a", words("Back again"));
+    assert!(nodes(view).iter().any(|n| n["label"] == "Back again"));
+}
+
+#[gpui_kit::test]
+fn hidden_tiles_come_back(cx: &mut TestAppContext) {
+    let engine = engine(fixture(pair()));
+    let (ui, view) = open(cx, engine.clone());
+    for restore in 0..3 {
+        view.update(|_, cx| Registry::run("home.hideTiles", None, &ui, cx).expect("command"));
+        assert!(!nodes(view).iter().any(|n| n["label"] == "library"));
+        match restore {
+            0 => view.simulate_click(point(px(340.), px(120.)), Modifiers::none()),
+            1 => view.simulate_keystrokes("x"),
+            _ => {
+                view.update(|_, cx| ui.nav.go(Route { kind: RouteKind::Albums, id: None, text: None }, cx));
+                paint(view);
+                view.update(|_, cx| ui.nav.back(cx));
+            }
+        }
+        assert!(nodes(view).iter().any(|n| n["label"] == "library"));
+    }
+    assert!(actions(&engine).is_empty());
+    assert!(engine.intents().iter().any(|i| matches!(i, Intent::Widget(WidgetIntent::Unmount {instance}) if instance == "a")));
+    view.update(|_, cx| assert_eq!(ui.nav.current(cx), home()));
+}
+
+#[gpui_kit::test]
+fn units_inside_a_tile(cx: &mut TestAppContext) {
+    let mut doc = pair();
+    for (tile, x) in doc.layouts.landscape.tiles.iter_mut().zip([20., 10.]) {
+        tile.rect.x = x;
+        tile.rect.w = 6.;
+        tile.rect.h = 5.;
+    }
+    let slice = fixture(doc);
+    let bounds = Bounds { origin: point(px(0.), px(0.)), size: size(px(320.), px(180.)) };
+    let area = StageArea::new(&slice, bounds);
+    let hit = |x, touch| area.hit(point(px(x), px(24.)), touch);
+    assert!(matches!(hit(35., true), Some(Hit::Tile { id: "a", .. })));
+    assert!(matches!(hit(37., true), Some(Hit::Tile { id: "b", .. })));
+    assert_eq!(hit(37., false), Some(Hit::Scene));
+    assert!(matches!(hit(5., true), Some(Hit::Tile { id: "a", .. })));
+    assert!(matches!(hit(40., true), Some(Hit::Tile { id: "b", .. })));
+    let engine = engine(slice);
+    let (_, view) = open(cx, engine.clone());
+    view.simulate_resize(bounds.size);
+    paint(view);
+    assert!(engine.intents().iter().any(|i| matches!(i,
+        Intent::Widget(WidgetIntent::Mount {instance, width, height, ..})
+        if instance == "a" && *width == 1.5 && *height == 1.25)));
+}
+
+fn moving() -> Arc<FakeEngine> {
+    let mut slice = fixture(pair());
+    Arc::make_mut(&mut slice.skin).motion.entrance = Entrance::None;
+    let engine = engine(slice);
+    let mut theme = au_ui_kit::testing::theme(ThemeMode::Dark);
+    theme.reduce_motion = false;
+    engine.set_theme(theme);
+    engine
+}
+
+#[gpui_kit::test]
+fn ornaments_and_emblems_move(cx: &mut TestAppContext) {
+    let engine = moving();
+    let skin = engine.slices().home.borrow().skin.clone();
+    let tempo = Tempo::new(true, false, false, 1., 120.);
+    for layers in [&skin.emblems["queues"].layers, &skin.ornaments.values().flatten()
+        .find(|o| o.layers.iter().any(|l| tempo.animation(l, 100.).is_some())).expect("moving ornament").layers] {
+        assert!(layers.iter().any(|l| tempo.animation(l, 100.).is_some()));
+    }
+    let (_, view) = open(cx, engine.clone());
+    let tree = nodes(view);
+    assert_eq!(tree.iter().filter(|n| n["role"] == "Button").count(), 2);
+    assert!(!tree.iter().any(|n| n["role"] == "Image"));
+    // A timed sprite is presented by the compositor. No next-frame view callback is needed.
+    assert_eq!(paint(view), 0);
+    view.simulate_click(point(px(324.), px(84.)), Modifiers::none());
+    assert_eq!(actions(&engine), ["second"]);
+}
+
+#[gpui_kit::test]
+fn quiet_when_nobody_looks(cx: &mut TestAppContext) {
+    assert_eq!(Tempo::new(true, false, false, 1., 120.).fps(), Some(30));
+    assert_eq!(Tempo::new(true, false, false, 0., 120.).fps(), None);
+    assert_eq!(Tempo::new(false, false, true, 1., 120.).fps(), None);
+    let (_, view) = open(cx, moving());
+    view.simulate_visibility_change(WindowVisibility::Hidden);
+    paint(view);
+    assert_eq!(paint(view), 0);
+}
+
+#[gpui_kit::test]
+fn reduced_motion_is_still(cx: &mut TestAppContext) {
+    let tempo = Tempo::new(true, true, true, 1., 120.);
+    assert_eq!(tempo.fps(), None);
+    let engine = engine(fixture(pair()));
+    for layer in &engine.slices().home.borrow().skin.emblems["queues"].layers {
+        assert!(tempo.animation(layer, 100.).is_none());
+    }
+    let (_, view) = open(cx, engine);
+    assert_eq!(paint(view), 0);
+}
