@@ -77,6 +77,16 @@ pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, C
     }
 }
 
+impl EngineCx {
+    pub(crate) fn art_loader(&self) -> Option<au_net::art::ArtLoader> {
+        self.state::<Loader>().0.borrow().clone()
+    }
+
+    pub(crate) async fn widget_cover(&self, id: au_contracts::ids::CoverId) -> Result<au_contracts::home::ArtState, ArtProblem> {
+        pictures::cover_state(self, id).await
+    }
+}
+
 struct Lobby {
     docs: Documents,
     skins: Arc<Vec<Skin>>,
@@ -160,6 +170,7 @@ async fn run(cx: &EngineCx, mut commands: mpsc::UnboundedReceiver<Command>, hold
         pictures: Pictures::new(cx, Choices::from(&saved), tx),
     };
     lobby.pictures.sync(cx, lobby.docs.current(), false, false);
+    cx.first_frames(lobby.docs.current()).await;
     lobby.publish(cx);
     drop(hold);
 

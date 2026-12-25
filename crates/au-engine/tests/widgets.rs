@@ -210,7 +210,8 @@ fn sounds_play() {
     assert_eq!(sounds().len(), 1);
     let mut skin = (*k.engine.slices().home.borrow().skin).clone();
     skin.id = "user.sound".into();
-    skin.sfx.insert("press".into(), "/data/press.wav".into());
+    k.rt.block_on(k.files.write("/data/skins/user.sound/press.wav", wav.clone())).unwrap();
+    skin.sfx.insert("press".into(), "press.wav".into());
     k.home(HomeIntent::SaveSkin { skin });
     k.home(HomeIntent::Sound { sound: SoundRef::Skin { name: "press".into() } });
     assert_eq!(sounds().len(), 2);
