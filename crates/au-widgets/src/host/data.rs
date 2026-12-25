@@ -126,6 +126,7 @@ struct List {
     items: Vec<Value>,
     query: Option<Query>,
     failed: bool,
+    answer: Option<Result<Vec<Value>, CoreError>>,
 }
 
 #[derive(Default)]
@@ -155,13 +156,19 @@ impl Lists {
             if let Some(old) = self.entries.get_mut(name)
                 && old.spec == spec
             {
+                if let Some(answer) = old.answer.take() {
+                    old.failed = answer.is_err();
+                    if let Ok(rows) = answer {
+                        old.items = rows;
+                    }
+                }
                 if self.stale {
                     old.query = Some(catalog::list(&spec, app));
                 }
                 continue;
             }
             let query = Some(catalog::list(&spec, app));
-            self.entries.insert(name.clone(), List { spec, items: Vec::new(), query, failed: false });
+            self.entries.insert(name.clone(), List { spec, items: Vec::new(), query, failed: false, answer: None });
         }
         self.stale = false;
     }
@@ -187,45 +194,57 @@ impl Lists {
     }
 
     pub fn poll(&mut self, cx: &mut Context<'_>) -> Poll<()> {
-        let mut pending = false;
+        let mut ready = false;
         for list in self.entries.values_mut() {
-            if let Some(query) = &mut list.query {
-                match query.as_mut().poll(cx) {
-                    Poll::Pending => pending = true,
-                    Poll::Ready(answer) => {
-                        list.query = None;
-                        list.failed = answer.is_err();
-                        if let Ok(rows) = answer {
-                            list.items = rows;
-                        }
-                    }
-                }
+            if let Some(query) = &mut list.query
+                && let Poll::Ready(answer) = query.as_mut().poll(cx)
+            {
+                list.query = None;
+                // Stage rows until the next render. Presses still refer to the visible frame.
+                list.answer = Some(answer);
+                ready = true;
             }
         }
-        if pending { Poll::Pending } else { Poll::Ready(()) }
+        if ready { Poll::Ready(()) } else { Poll::Pending }
     }
 
     pub fn pending(&self) -> bool {
         self.entries.values().any(|list| list.query.is_some())
     }
 
+    pub fn targets(&self) -> Targets {
+        let mut targets = Targets::default();
+        for (name, list) in &self.entries {
+            if list.spec.play_target().is_some() {
+                if let Ok(value) = serde_json::to_value(&list.spec) {
+                    targets.0.insert(name.clone(), ("list", value));
+                }
+            } else {
+                let ids: Vec<_> = list.items.iter().filter_map(|row| row.get("track").and_then(Value::as_i64)).collect();
+                targets.0.insert(name.clone(), ("track", json!(ids)));
+            }
+        }
+        targets
+    }
+}
+
+// Only targets from a published frame can be pressed, even while a script is awaiting its next tree.
+#[derive(Default)]
+pub(super) struct Targets(BTreeMap<String, (&'static str, Value)>);
+
+impl Targets {
     pub fn resolve(&self, action: &mut Action) -> Option<()> {
         let Some(raw) = action.args.get("list") else {
             return Some(());
         };
         // A guest cannot supply an arbitrary serialized PlayTarget.
-        let list = self.entries.get(raw.as_str()?)?;
+        let (key, value) = self.0.get(raw.as_str()?)?;
         let args = action.args.as_object_mut()?;
-        if list.spec.play_target().is_some() {
-            args.insert("list".into(), serde_json::to_value(&list.spec).ok()?);
-        } else {
-            if args.contains_key("track") {
-                return None;
-            }
-            let ids: Vec<_> = list.items.iter().filter_map(|row| row.get("track").and_then(Value::as_i64)).collect();
-            args.remove("list");
-            args.insert("track".into(), json!(ids));
+        if args.contains_key("track") {
+            return None;
         }
+        args.remove("list");
+        args.insert((*key).into(), value.clone());
         Some(())
     }
 }

@@ -11,7 +11,7 @@ use au_contracts::widget::WidgetFrame;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
-use super::data::{Definition, Lists};
+use super::data::{Definition, Lists, Targets};
 use super::policy::{self, Controls};
 use super::script::{Ports, RenderCtx, Script, ScriptError};
 use crate::blocks;
@@ -29,6 +29,8 @@ pub(super) struct Tile {
     pub suspended: bool,
     frames: watch::Sender<Arc<WidgetFrame>>,
     lists: Lists,
+    displayed: Targets,
+    runs: VecDeque<u64>,
     due: Option<u64>,
     periodic: Option<u64>,
     earliest: u64,
@@ -65,6 +67,8 @@ impl Tile {
             problems: Vec::new(),
             controls: Controls::default(),
             lists: Lists::default(),
+            displayed: Targets::default(),
+            runs: VecDeque::new(),
             due: None,
             periodic: None,
             earliest: 0,
@@ -130,6 +134,16 @@ impl Tile {
         }
         self.redraw = false;
         let now = ports.app.mono_ms();
+        // Mounts normally render immediately. A resize storm must still respect the rolling cap.
+        self.runs.retain(|at| now.saturating_sub(*at) < 1000);
+        if self.runs.len() >= 10
+            && let Some(first) = self.runs.front()
+        {
+            self.earliest = first.saturating_add(1000);
+            self.due = Some(self.earliest);
+            return;
+        }
+        self.runs.push_back(now);
         self.earliest = now.saturating_add(100);
         if self.periodic.is_some_and(|due| due <= now) {
             self.periodic = self.def.interval.map(|ms| now.saturating_add(ms));
@@ -164,6 +178,7 @@ impl Tile {
             problems.push(problem(format!("data.{name}"), "could not load this list"));
         }
         self.problems = problems;
+        self.displayed = self.lists.targets();
         self.frames.send_if_modified(|previous| {
             if previous.revision != 0 && previous.root == frame.root {
                 return false;
@@ -189,7 +204,7 @@ impl Tile {
 
     fn actions(&mut self, actions: Vec<Action>, ports: &Ports) -> Vec<Resolved> {
         self.problems.retain(|p| p.path != "press");
-        policy::resolve(actions, &self.def.info.grants, &self.lists, ports.app.as_ref(), &mut self.problems)
+        policy::resolve(actions, &self.def.info.grants, &self.displayed, ports.app.as_ref(), &mut self.problems)
     }
 
     fn next_press(&mut self, ports: &Arc<Ports>) {
@@ -246,11 +261,8 @@ impl Tile {
         self.running = None;
         self.script = call.script;
         match call.result {
-            Ok(Output::Render(tree)) => {
-                if !self.redraw {
-                    self.publish(tree, Vec::new());
-                }
-            }
+            Ok(Output::Render(tree)) if !self.redraw => self.publish(tree, Vec::new()),
+            Ok(Output::Render(_)) => {}
             Ok(Output::Press(actions)) => done.actions = self.actions(actions, ports),
             Err(error) => {
                 self.problems.retain(|p| p.path != "main");

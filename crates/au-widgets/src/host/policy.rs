@@ -7,13 +7,14 @@ use au_contracts::json::Problem;
 use au_contracts::widget::{Bind, Block, Live, Node, NumberValue, Permission, TextValue};
 use serde_json::Value;
 
-use super::data::Lists;
+use super::data::Targets;
 use crate::catalog::{self, AppData, Resolved};
 use crate::manifest::problem;
 
 #[derive(Default)]
 pub(super) struct Controls {
     ids: BTreeSet<String>,
+    pub references: BTreeSet<String>,
     pub pictures: BTreeMap<String, ArtState>,
 }
 
@@ -24,7 +25,9 @@ impl Controls {
 
     pub fn check(&mut self, root: &mut Node, grants: &[Permission], preview: bool) {
         self.ids.clear();
+        self.references.clear();
         self.visit(root, grants, preview);
+        self.pictures.retain(|key, _| self.references.contains(key));
     }
 
     fn visit(&mut self, node: &mut Node, grants: &[Permission], preview: bool) {
@@ -49,7 +52,10 @@ impl Controls {
             Block::Picture { art, .. } => {
                 // Only the engine can supply a Ready path. Guest-created ArtState objects are untrusted.
                 let trusted = match art {
-                    ArtState::Loading { fallback } => self.pictures.get(fallback.as_str()),
+                    ArtState::Loading { fallback } if !fallback.is_empty() => {
+                        self.references.insert(fallback.clone());
+                        self.pictures.get(fallback.as_str())
+                    }
                     _ => None,
                 };
                 *art = trusted.cloned().unwrap_or_else(|| ArtState::Loading { fallback: String::new() });
@@ -117,7 +123,7 @@ pub(super) fn picture_refs(tree: &mut Value, depth: usize, remaining: &mut usize
 pub(super) fn resolve(
     actions: Vec<Action>,
     grants: &[Permission],
-    lists: &Lists,
+    lists: &Targets,
     app: &dyn AppData,
     problems: &mut Vec<Problem>,
 ) -> Vec<Resolved> {
