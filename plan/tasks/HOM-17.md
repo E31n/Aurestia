@@ -25,7 +25,7 @@ requirements = ["R-HOM-10", "R-HOM-08"]
 
 ## Interfaces
 
-View for `WidgetBuilder`: block tree, live preview, fields of the selected block, "Code" tab. Reached from the shelf, from "Make a copy" on any tile, and from the customise sheet. The route's `text` names the widget to open; without it the templates are shown.
+View for `WidgetBuilder`: block tree, live preview, fields of the selected block, "Code" tab. Reached from the hand, from "Make a copy" on any tile, and from the customise sheet. The route's `text` names the widget to open; without it the templates are shown.
 
 ## Tests first
 

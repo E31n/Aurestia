@@ -86,6 +86,7 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
         jobs: BTreeMap::new(),
         output: Output::default(),
     };
+    let mut settings = cx.slices.settings.watch();
     let profiles = crate::handlers::sound::for_player(&cx).await;
     let outputs = cx.audio.outputs();
     worker.turn(|player| player.open(outputs, profiles));
@@ -100,6 +101,13 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
             biased;
             () = &mut stopping => break,
             Some(input) = inbox.recv() => input,
+            Ok(()) = settings.changed() => {
+                let rules = settings.borrow_and_update().shuffle_rules();
+                if desk.look(|player| player.around.shuffle_rules) == rules {
+                    continue;
+                }
+                Input::LookAgain
+            }
             Ok(()) = library.changed() => {
                 let old = std::mem::replace(&mut revision, library.borrow_and_update().revision);
                 if old == revision {
@@ -188,7 +196,7 @@ impl Worker {
     fn turn(&mut self, think: impl FnOnce(&mut Player)) {
         let around = around(&self.cx);
         let mut player = lock(&self.desk.player);
-        player.around = around;
+        player.update_around(around);
         think(&mut player);
         player.keep_time();
         player.show(&self.cx.slices);
@@ -254,6 +262,7 @@ fn around(cx: &EngineCx) -> Around {
     Around {
         mono_ms: cx.rt.mono_ms(),
         unix_ms: cx.rt.unix_ms(),
+        shuffle_rules: cx.slices.settings.get().shuffle_rules(),
         loops: now.loop_range.is_some(),
         until: Until {
             this_song: now.stop_after_current || sleep == Some(SleepMode::EndOfTrack),

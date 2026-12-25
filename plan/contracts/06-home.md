@@ -103,7 +103,7 @@ A `path` is a file on desktop and Android. In the browser it is a key; `Query::B
 - Cache for good. Revalidate with the ETag after 30 days, in the background. Evict least recently used above 256 MiB; art used by a saved preset is never evicted.
 - User agent: `Aurestia/<version>`. Zerochan's API rules ask for the project name **and the user's Zerochan username** and may ban anonymous clients, so append ` - <art.zerochan_user>` when set. At most 1 request per second per host.
 - Never fake a browser user agent: the wiki's API answered an honest one and rejected a bare `Mozilla/5.0`.
-- Keep the page URL and show "Art source" in the customise sheet, so artists get credit.
+- Keep the page URL and show "Art source" at the picture on the loose lobby, so artists get credit.
 - The repository and the installers contain **links, never the artwork itself**. Every bundled image is original or openly licensed.
 
 Browser limits (checked 2026-12-24): `static.zerochan.net` images allow cross-origin reads, so they work directly. `arknights.wiki.gg` sends no CORS header, and Zerochan's JSON is unconfirmed, so on the web both go through the relay's art proxy (CON-01). Without a relay, web shows the fallback and says why.

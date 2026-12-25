@@ -382,6 +382,30 @@ fn saved_curves(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui_kit::test]
+fn speed_pitch_and_silence(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut play = playback(EqCurve::flat());
+    play.dsp.speed = 1.25;
+    play.dsp.pitch_semitones = -2.0;
+    engine.set_playback(play);
+    let cx = open(cx, engine.clone());
+    let page = shown(cx);
+    assert!(page.contains("1.25×") && page.contains("-2 semitones"), "{page}");
+    assert!(
+        !engine.intents().iter().any(|i| matches!(
+            i,
+            Intent::Playback(PlaybackIntent::SetSpeed { .. } | PlaybackIntent::SetPitch { .. })
+        )),
+        "opening the page changes nothing"
+    );
+    click(cx, "sound-skip-silence");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Playback(PlaybackIntent::SetSkipSilence { on: true }))
+    );
+}
+
 #[test]
 fn sound_pictures() {
     std::fs::create_dir_all(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/shots/sound")).expect("picture folder");

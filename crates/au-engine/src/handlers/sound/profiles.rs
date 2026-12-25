@@ -40,6 +40,7 @@ pub(super) struct Pending {
     pub curves: BTreeSet<String>,
     pub default: bool,
     pub offers: Vec<OutputDevice>,
+    pub offered: bool,
     pub quality: bool,
 }
 
@@ -69,11 +70,16 @@ impl Profiles {
                 book.read_quality();
             }
             book.output = output.cloned();
+            // The first device has nothing to be different from, so only later ones are asked about.
+            let others = !book.offered.is_empty() || !book.sound.devices.is_empty();
             if let Some(device) = output
                 && book.current().is_none()
                 && book.offered.insert(device.key.clone())
             {
-                book.pending.offers.push(device.clone());
+                book.pending.offered = true;
+                if others {
+                    book.pending.offers.push(device.clone());
+                }
             }
             book.show_quality();
         }

@@ -29,7 +29,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
 use au_contracts::audio::{OutputDevice, PlayToken};
-use au_contracts::engine::PlayStatus;
+use au_contracts::engine::{PlayStatus, ShuffleRules};
 use au_contracts::ids::{TrackId, UnixMs, VersionId};
 
 use self::ahead::{Ahead, Next};
@@ -49,6 +49,7 @@ use crate::handlers::sound::Profiles;
 pub struct Around {
     pub mono_ms: u64,
     pub unix_ms: UnixMs,
+    pub shuffle_rules: ShuffleRules,
     /// A part of the song is repeated, so its time goes back by itself.
     pub loops: bool,
     pub until: Until,
@@ -102,6 +103,13 @@ pub struct Player {
 }
 
 impl Player {
+    pub fn update_around(&mut self, around: Around) {
+        if self.around.shuffle_rules != around.shuffle_rules {
+            self.entries.set_rules(around.shuffle_rules, around.unix_ms);
+        }
+        self.around = around;
+    }
+
     /// Before anything else.
     pub fn open(&mut self, outputs: Vec<OutputDevice>, profiles: Arc<Profiles>) {
         self.profiles = profiles;

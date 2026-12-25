@@ -156,7 +156,6 @@ pub(super) async fn flush(cx: &EngineCx, profiles: &Profiles) {
         };
         (pending, devices, default, book.quality, book.offered.clone())
     };
-    let asked = !pending.offers.is_empty();
     for device in pending.offers {
         let mut offer = notice(NoticeLevel::Info, "sound.offer");
         offer.args.insert("name".into(), device.name);
@@ -165,7 +164,7 @@ pub(super) async fn flush(cx: &EngineCx, profiles: &Profiles) {
     }
     let Ok(db) = cx.db() else { return };
     let repo = SettingsRepo::new(db.clone());
-    if asked {
+    if pending.offered {
         fallback(cx, repo.set(offered_key(), serde_json::json!(offered)).await);
     }
     if pending.default {

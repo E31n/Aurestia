@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use au_contracts::engine::{QueueEntry, RepeatMode, ShuffleMode};
-use au_contracts::ids::{QueueId, TrackId};
+use au_contracts::engine::{QueueEntry, RepeatMode, ShuffleMode, ShuffleRules};
+use au_contracts::ids::{QueueId, TrackId, UnixMs};
 use au_queue::order::{Advance, Queue, Slot};
 
 use crate::handlers::playback::Saved;
@@ -176,14 +176,27 @@ impl Entries {
 impl Entries {
     /// The song came to its end. `false`: nothing follows, and it stays the current one.
     pub fn finish(&mut self) -> bool {
-        self.version += 1;
-        self.queue.advance(Advance::Ended).is_some()
+        self.advance(Advance::Ended)
     }
 
     /// Somebody wants the next song although this one is not over. `false` as in `finish`.
     pub fn skip(&mut self) -> bool {
+        self.advance(Advance::Skipped)
+    }
+
+    fn advance(&mut self, why: Advance) -> bool {
+        if self.shuffle() != ShuffleMode::Off
+            && self.repeat() == RepeatMode::All
+            && self.place().is_some_and(|place| place + 1 == self.count())
+        {
+            // At the end of a shuffled queue, moving on can also change the order.
+            self.change(|queue| {
+                queue.advance(why);
+            });
+            return self.queue.current().is_some();
+        }
         self.version += 1;
-        self.queue.advance(Advance::Skipped).is_some()
+        self.queue.advance(why).is_some()
     }
 
     /// `false`: there is nothing before it.
@@ -195,10 +208,10 @@ impl Entries {
     /// The song came to its end, and this is what [`next_but`](Self::next_but) has named.
     pub fn go_to(&mut self, name: u32) {
         let ordinal = self.ordinal(name);
-        self.version += 1;
         if self.queue.peek_next().is_some_and(|next| next.ordinal == ordinal) {
-            self.queue.advance(Advance::Ended);
+            self.finish();
         } else {
+            self.version += 1;
             self.queue.jump(ordinal);
         }
     }
@@ -232,16 +245,24 @@ impl Entries {
     }
 
     /// A new list, from the entry at `start` on.
-    pub fn replace(&mut self, list: Vec<QueueEntry>, start: usize, shuffle: ShuffleMode, seed: u64) {
+    pub fn replace(
+        &mut self,
+        list: Vec<QueueEntry>,
+        start: Option<usize>,
+        shuffle: ShuffleMode,
+        seed: u64,
+        rules: ShuffleRules,
+        now: UnixMs,
+    ) {
         self.first = self.first.wrapping_add(self.names);
         self.names = list.len() as u32;
-        self.queue = Queue::new(list, start, shuffle, self.queue.repeat(), seed);
+        self.queue = Queue::with_rules(list, start, shuffle, self.queue.repeat(), seed, rules, now);
         self.version += 1;
         self.revision += 1;
     }
 
     /// Another queue, or the one from last time. Its entries keep their names.
-    pub fn bring_back(&mut self, saved: Saved, seed: u64) {
+    pub fn bring_back(&mut self, saved: Saved, seed: u64, rules: ShuffleRules, now: UnixMs) {
         let first = saved.entries.iter().map(|slot| slot.ordinal).min().unwrap_or(0);
         let ordinal = |name: u32| name.wrapping_sub(first);
         let slots: Vec<Slot> = saved
@@ -260,6 +281,7 @@ impl Entries {
         self.first = first;
         self.names = last.map_or(0, |last| last.wrapping_add(1));
         self.queue = Queue::restore(slots, &play, current, saved.shuffle, saved.repeat, seed);
+        self.queue.restore_rules(rules, now);
         self.version += 1;
         self.revision += 1;
     }
@@ -293,14 +315,21 @@ impl Entries {
         Ok(())
     }
 
-    pub fn clear(&mut self) {
+    pub fn clear(&mut self, rules: ShuffleRules, now: UnixMs) {
         if self.count() > 0 {
-            self.replace(Vec::new(), 0, self.queue.shuffle(), 0);
+            self.replace(Vec::new(), None, self.queue.shuffle(), 0, rules, now);
         }
     }
 
-    pub fn set_shuffle(&mut self, mode: ShuffleMode) {
-        self.change(|queue| queue.set_shuffle(mode));
+    pub fn set_shuffle(&mut self, mode: ShuffleMode, rules: ShuffleRules, now: UnixMs) {
+        self.change(|queue| {
+            queue.restore_rules(rules, now);
+            queue.set_shuffle(mode);
+        });
+    }
+
+    pub fn set_rules(&mut self, rules: ShuffleRules, now: UnixMs) {
+        self.change(|queue| queue.set_rules(rules, now));
     }
 
     pub fn set_repeat(&mut self, mode: RepeatMode) {
