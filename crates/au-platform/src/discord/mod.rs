@@ -13,7 +13,7 @@ const INTERVAL: u64 = 15_000;
 
 /// The application id is used only for the handshake. Never serialize a Track into a Discord message.
 pub fn activity(settings: &SettingsSlice, playback: &PlaybackSlice) -> Option<(String, Value)> {
-    if !settings.discord_presence() || settings.offline_only() || playback.status != PlayStatus::Playing {
+    if !settings.discord_presence() || settings.privacy_offline_only() || playback.status != PlayStatus::Playing {
         return None;
     }
     let id = settings.ui::<String>("discord.application_id")?;
