@@ -429,7 +429,8 @@
 "lastPlayed",
 "playCount",
 "duration",
-"rating"
+"rating",
+"random"
 ],
 "AlbumSort": [
 {"by":"artist","descending":true}

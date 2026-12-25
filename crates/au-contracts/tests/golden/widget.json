@@ -25,9 +25,6 @@
 {"color":"accent","icon":"icon","kind":"toggle","of":{"kind":"volume"}},
 {"kind":"space"}
 ],
-"Common": [
-{"enter":"fade","fill":"accent","grow":6.5,"h":8.5,"hold":"hold","label":"label","opacity":2.5,"pad":9.5,"press":"press","pulse":3.5,"round":1.5,"w":7.5}
-],
 "Block": [
 {"align":"center","children":[{"kind":"space"}],"gap":4.5,"justify":"center","kind":"column"},
 {"align":"center","children":[{"kind":"space"}],"gap":5.5,"justify":"center","kind":"row"},
