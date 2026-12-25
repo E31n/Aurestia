@@ -214,6 +214,7 @@ fn switching_while_playing() {
     let mut events = p.engine.cx(Part::Queues).listen();
     let before = p.audio.calls().len();
     p.change(QueueIntent::Switch { queue: album });
+    p.audio.finish_current(); // a late end during the fade belongs to the old load
     p.rt.advance_ms(29);
     let calls = p.audio.calls();
     assert!(calls[before..].contains(&AudioCall::Pause));
@@ -231,6 +232,9 @@ fn switching_while_playing() {
         assert!(!matches!(event, Event::PlayEnded { .. } | Event::QueueEnded));
     }
     assert_eq!(p.engine.slices().lyrics.borrow().track, Some(p.ids[1]));
+    let paused = p.queue().queues.iter().find(|q| q.id != album).unwrap().clone();
+    assert_eq!(paused.current_title.as_deref(), Some("Song 4"));
+    assert_eq!(paused.count, 3);
 }
 
 #[test]
@@ -279,6 +283,25 @@ fn delete_active_switches_first() {
     p.change(QueueIntent::Delete { queue: first });
     assert_eq!(p.queue().queues.len(), 1);
     assert_eq!(p.restart().queue().active, first);
+}
+
+#[test]
+fn switch_waits_for_the_edits_before_it() {
+    let p = Player::new();
+    let first = p.queue().active;
+    let second = p.create("Gym");
+    p.play(&p.ids[3..5]);
+    p.engine.dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms: 32_000 }));
+    p.engine.dispatch(Intent::Queue(QueueIntent::Append {
+        what: PlayTarget::Tracks(vec![p.ids[7]]),
+    }));
+    p.switch(first);
+    let p = p.restart();
+    let page = p.page(second, 0, 3);
+    assert_eq!(page.total, 3);
+    assert_eq!(page.items[2].track, p.ids[7]);
+    p.switch(second);
+    assert_eq!(p.now().position_ms, 32_000);
 }
 
 #[test]

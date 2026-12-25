@@ -68,8 +68,8 @@ async fn restore(cx: &EngineCx, db: &Db) -> Result<(u64, bool), CoreError> {
     if let Some(queue) = queues.iter().find(|queue| queue.active).or(queues.last()) {
         let seed = queue.seed;
         let saved = saved_of(queue, dsp);
-        let applied = bring_back(cx, saved).await;
         queues::restore(cx, &queues, queue.id).await?;
+        let applied = bring_back(cx, saved).await;
         return Ok((seed, applied));
     }
     let id = repo.create(FIRST_NAME.to_owned(), FIRST_ICON.to_owned(), now).await?;

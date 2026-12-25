@@ -19,10 +19,9 @@ pub(super) async fn apply(cx: &EngineCx, intent: QueueIntent, keeping: &mut Keep
     let repo = QueueRepo::new(cx.db()?.clone());
     let active = state.lock()?.active();
     match intent {
+        QueueIntent::Switch { queue } if queue == active => {}
         QueueIntent::Switch { queue } => {
-            if queue != active {
-                switch(cx, &state, &repo, Destination::Existing(queue), keeping).await?;
-            }
+            switch(cx, &state, &repo, Destination::Existing(queue), keeping).await?;
         }
         QueueIntent::Create { name, icon } => {
             switch(cx, &state, &repo, Destination::New { name, icon }, keeping).await?;

@@ -127,6 +127,10 @@ impl Player {
                 self.pause();
                 // Ignore late events for this load, including an end during the fade.
                 self.enter(|_| Stage::Resting);
+                // Even shutdown during the fade must not count a suspended song.
+                if let Some(play) = &mut self.play {
+                    play.heard_since = None;
+                }
                 let _ = done.send(plays);
             }
             Step::Edit(intent) => self.edit(intent, wish),
@@ -304,12 +308,10 @@ impl Player {
         let seed = self.rng().u64(..);
         self.set_radio(None);
         self.drop_ahead(); // the same ordinal in another queue can name a different song
-        if self.parking || self.entries.id() != saved.queue {
-            self.parking = false;
-            // Leaving a queue suspends the song. It must not record a play or a skip.
-            if let Some(play) = &mut self.play {
-                play.heard_since = None;
-            }
+        self.parking = false;
+        self.skipped_at = None;
+        if self.entries.id() != saved.queue && let Some(play) = &mut self.play {
+            play.heard_since = None;
         }
         self.entries.bring_back(saved, seed);
         self.failures = 0;
