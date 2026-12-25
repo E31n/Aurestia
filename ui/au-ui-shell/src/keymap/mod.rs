@@ -1,5 +1,113 @@
-//! Keyboard shortcuts.
+//! Window shortcuts. The registry, the palette and Settings use the same effective keys.
 
-use au_ui_kit::Registry;
+mod bindings;
 
-pub fn register(_: &mut Registry) {}
+use au_contracts::engine::{Intent, PlaybackIntent};
+use au_contracts::nav::RouteKind;
+use au_ui_kit::{Command, Registry, UiCx};
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::{App, InputPreference, KeystrokeEvent, Window};
+
+use crate::{nav, palette};
+pub(crate) use bindings::{Bindings, HELP, PALETTE, shortcuts};
+
+pub fn register(reg: &mut Registry) {
+    let command =
+        |id: &'static str, title: &'static str, keys: &'static [&'static str], run: fn(&UiCx, &mut App)| Command {
+            id,
+            title,
+            keys,
+            run,
+            section: "player",
+            widgets: None,
+        };
+    reg.command(command("mute", "palette.mute", &["m"], |ui, _| {
+        let on = !ui.engine.slices().playback.borrow().dsp.muted;
+        ui.engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on }));
+    }));
+    reg.command(command("seek-back", "palette.seek-back", &["left"], |ui, _| {
+        ui.engine
+            .dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms: -5000 }));
+    }));
+    reg.command(command("seek-forward", "palette.seek-forward", &["right"], |ui, _| {
+        ui.engine
+            .dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms: 5000 }));
+    }));
+    reg.command(command(
+        "volume-down",
+        "palette.volume-down",
+        &["shift-left", "shift-down"],
+        |ui, _| {
+            volume(ui, -0.05);
+        },
+    ));
+    reg.command(command(
+        "volume-up",
+        "palette.volume-up",
+        &["shift-right", "shift-up"],
+        |ui, _| {
+            volume(ui, 0.05);
+        },
+    ));
+    reg.command(Command {
+        id: "search",
+        title: "palette.search",
+        section: "navigation",
+        keys: &["ctrl-f"],
+        widgets: None,
+        run: |ui, cx| ui.nav.go(nav::route(RouteKind::Search), cx),
+    });
+    reg.command(Command {
+        id: "lobby",
+        title: "palette.lobby",
+        section: "navigation",
+        keys: &["ctrl-l"],
+        widgets: None,
+        run: |ui, cx| ui.nav.go(nav::route(RouteKind::Home), cx),
+    });
+}
+
+fn volume(ui: &UiCx, delta: f32) {
+    let value = (ui.engine.slices().playback.borrow().dsp.volume + delta).clamp(0.0, 1.0);
+    ui.engine
+        .dispatch(Intent::Playback(PlaybackIntent::SetVolume { value }));
+}
+
+pub(crate) fn handle(
+    event: &KeystrokeEvent,
+    ui: &UiCx,
+    recent: &palette::Recent,
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
+    let stroke = &event.keystroke;
+    if matches!(event.input_preference, InputPreference::CharacterInput) || stroke.is_modifier_key() {
+        return false;
+    }
+    let modifiers = stroke.modifiers;
+    if !modifiers.control
+        && !modifiers.platform
+        && !modifiers.alt
+        && (event.context_stack.iter().any(|context| context.contains("Input")) || window.has_focused_input(cx))
+    {
+        return false;
+    }
+
+    let key = bindings::chord(stroke, cx);
+    let bindings = Bindings::load(ui);
+    let registry = Registry::get(cx);
+    let id = shortcuts(registry)
+        .find(|entry| bindings.keys(*entry).any(|bound| bound == key))
+        .map(|entry| entry.id);
+    match id {
+        Some(PALETTE) => palette::open(ui, recent.clone(), false, window, cx),
+        Some(HELP) => palette::open(ui, recent.clone(), true, window, cx),
+        Some(id) => return Registry::run(id, None, ui, cx).is_ok(),
+        // A shell embedded with only a page registry still has its original transport key.
+        None if key == "space" && !registry.commands().iter().any(|command| command.id == "play-pause") => {
+            ui.engine.dispatch(Intent::Playback(PlaybackIntent::Toggle));
+        }
+        None => return false,
+    }
+    true
+}
