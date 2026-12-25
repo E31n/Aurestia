@@ -155,18 +155,19 @@
     "DOC-SONGS": {
       "id": "DOC-SONGS",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_2-vSrRPS5sFyC2osbO9VNKiu",
       "runId": "run_5cd412a5cfd57ac5",
       "resources": [
         "plan/tools/songs.py",
         "plan/contracts/05-store.md"
       ],
       "claimedAt": "2026-12-24T12:59:10Z",
-      "updatedAt": "2026-12-24T12:59:10Z",
-      "featureId": "F-FND"
+      "updatedAt": "2026-12-25T05:44:24Z",
+      "featureId": "F-FND",
+      "releasedAt": "2026-12-25T05:44:24Z",
+      "releaseReason": "merged"
     }
   },
   "events": [
@@ -344,6 +345,15 @@
       "type": "release",
       "kind": "task",
       "id": "ENV-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "merged"
+    },
+    {
+      "at": "2026-12-25T05:44:24Z",
+      "type": "release",
+      "kind": "task",
+      "id": "DOC-SONGS",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "merged"
