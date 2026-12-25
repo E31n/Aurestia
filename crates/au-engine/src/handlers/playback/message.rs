@@ -87,6 +87,11 @@ pub enum Question {
     Expand(PlayTarget),
     /// Songs that go on after these.
     More(Vec<TrackId>),
+    Refill {
+        seed: TrackId,
+        heard: Vec<TrackId>,
+        skipped: Option<TrackId>,
+    },
     Songs {
         round: u64,
         ids: BTreeSet<TrackId>,

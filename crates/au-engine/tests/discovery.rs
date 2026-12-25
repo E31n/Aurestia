@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use au_contracts::engine::{
-    EngineApi, Intent, ItemOrigin, MixKind, PlayStatus, PlayTarget, PlaybackIntent, Query, QueryResult, QueueIntent,
+    EngineApi, Intent, ItemOrigin, MixKind, PlayStatus, PlayTarget, Query, QueryResult, QueueIntent,
     SettingKey, SettingsIntent, Start,
 };
 use au_contracts::ids::{SourceId, TrackId};
@@ -146,6 +146,9 @@ fn autoplay_continues() {
     assert_eq!(item.track, player.ids[1], "the last song's other artist credit");
     assert_eq!(player.engine.slices().playback.borrow().status, PlayStatus::Playing);
     player.autoplay(false);
+    assert!(queue.borrow().next.is_empty());
+    player.finish();
+    assert_eq!(player.engine.slices().playback.borrow().status, PlayStatus::Idle);
     player.play(PlayTarget::Tracks(vec![player.ids[5]]));
     player.finish();
     assert_eq!(queue.borrow().count, 1);
@@ -156,7 +159,9 @@ fn autoplay_continues() {
 fn stop_after_current_prevents_autoplay() {
     let player = Player::new();
     player.play(PlayTarget::Tracks(vec![player.ids[0]]));
-    player.send(Intent::Playback(PlaybackIntent::StopAfterCurrent { on: true }));
+    let cx = player.engine.cx(Part::Playback);
+    cx.slices.playback.update(|slice| slice.stop_after_current = true);
+    au_engine::handlers::playback::look_again(&cx);
     player.autoplay(true);
     player.finish();
     assert_eq!(player.engine.slices().queue.borrow().count, 1);

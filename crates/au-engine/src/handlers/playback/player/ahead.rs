@@ -1,7 +1,7 @@
 //! What comes after the current song. It is prepared while this one plays, so that nobody hears a gap.
 
 use au_contracts::audio::PlayToken;
-use au_contracts::engine::{Notice, QueueEntry};
+use au_contracts::engine::{Notice, QueueEntry, RepeatMode};
 use au_contracts::error::CoreError;
 use au_contracts::ids::{TrackId, VersionId};
 use au_contracts::model::AudioFormat;
@@ -23,6 +23,15 @@ pub struct Ahead {
     pub passed: Vec<Passed>,
     /// Somebody was asked already what goes on after this song.
     pub asked: bool,
+    radio: Option<Radio>,
+}
+
+struct Radio {
+    seed: TrackId,
+    skipped: Option<TrackId>,
+    /// Ask once per queue revision, including when the library has no fresh songs.
+    revision: Option<u64>,
+    job: Option<u64>,
 }
 
 pub struct Passed {
@@ -70,6 +79,47 @@ impl Ahead {
 // ---- preparing ----------------------------------------------------------------------------------------------
 
 impl Player {
+    pub(super) fn set_radio(&mut self, seed: Option<TrackId>) {
+        if let Some(job) = self.ahead.radio.take().and_then(|radio| radio.job) {
+            self.out.push(Effect::Forget(job));
+        }
+        if matches!(self.ahead.next, Next::Asking { .. }) {
+            self.drop_ahead();
+        }
+        self.ahead.radio = seed.map(|seed| Radio { seed, skipped: None, revision: None, job: None });
+    }
+
+    pub(super) fn radio_skip(&mut self, track: TrackId) {
+        if let Some(radio) = &mut self.ahead.radio {
+            radio.skipped = Some(track);
+            radio.revision = None;
+        }
+    }
+
+    fn refill_radio(&mut self) {
+        let Some(radio) = &self.ahead.radio else { return };
+        let revision = self.entries.revision();
+        if radio.job.is_some() || radio.revision == Some(revision) || !self.radio_needs_songs() {
+            return;
+        }
+        let request = Question::Refill {
+            seed: radio.seed,
+            heard: self.entries.tracks(),
+            skipped: radio.skipped,
+        };
+        let job = self.ask(request);
+        if let Some(radio) = &mut self.ahead.radio {
+            radio.job = Some(job);
+            radio.revision = Some(revision);
+        }
+    }
+
+    fn radio_needs_songs(&self) -> bool {
+        !self.around.until.this_song && !self.around.until.this_queue
+            && self.entries.repeat() == RepeatMode::Off
+            && self.entries.place().is_some_and(|place| self.entries.count() - place <= 6)
+    }
+
     /// Prepares what comes after the current song as soon as that one is open, and anew when something else shall come.
     pub(super) fn look_ahead(&mut self) {
         let (under_way, open) = match self.stage() {
@@ -94,6 +144,7 @@ impl Player {
         if !open {
             return;
         }
+        self.refill_radio();
         if matches!(&self.ahead.next, Next::Ready(ready) if ready.token.is_none()) {
             self.hand_over();
         } else if matches!(self.ahead.next, Next::Unknown) {
@@ -117,7 +168,7 @@ impl Player {
     /// Nothing stands behind the current entry, but the music may go on.
     fn runs_out(&self) -> bool {
         let until = self.around.until;
-        !until.this_song && !until.this_queue && self.entries.next_but(&[]).is_none()
+        self.ahead.radio.is_none() && !until.this_song && !until.this_queue && self.entries.next_but(&[]).is_none()
     }
 
     fn prepare(&mut self, entry: u32, track: TrackId, tried: Vec<VersionId>) {
@@ -279,6 +330,12 @@ impl Player {
         };
         if goes_on {
             self.take_up(0);
+        } else if !until.this_queue && self.ahead.radio.is_some() {
+            self.refill_radio();
+            if self.ahead.radio.as_ref().is_some_and(|radio| radio.job.is_none()) {
+                self.out.push(Effect::Tell(Event::QueueEnded));
+                self.rest();
+            }
         } else if !until.this_queue && !self.ahead.asked {
             self.ask_for_more();
         } else if until.this_queue || !matches!(self.ahead.next, Next::Asking { .. }) {
@@ -295,13 +352,25 @@ impl Player {
         self.ahead.asked = true;
     }
 
-    /// The answer to `ask_for_more`. Nothing: it ends here.
+    /// Only the queue that asked can use an answer. A refill runs alongside the ordinary preload.
     pub(super) fn more(&mut self, job: u64, list: Vec<QueueEntry>) {
+        if let Some(radio) = &mut self.ahead.radio
+            && radio.job == Some(job)
+        {
+            radio.job = None;
+            if radio.revision != Some(self.entries.revision()) {
+                return;
+            }
+            if !list.is_empty() && self.radio_needs_songs() {
+                self.entries.append(list);
+            }
+            return;
+        }
         if !matches!(self.ahead.next, Next::Asking { job: asked } if asked == job) {
             return;
         }
         self.ahead.next = Next::Unknown;
-        if !list.is_empty() {
+        if !list.is_empty() && self.runs_out() {
             self.entries.append(list);
         }
     }
