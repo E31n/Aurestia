@@ -28,6 +28,17 @@ impl Run {
         (u128::from(self.frames) * u128::from(count) / self.len.max(1) as u128) as u64
     }
 
+    /// First device frame at or beyond a song-time boundary.
+    pub fn until(self, frame: u64) -> usize {
+        if frame <= self.first {
+            return 0;
+        }
+        if frame >= self.first + self.frames {
+            return self.len;
+        }
+        (u128::from(frame - self.first) * self.len as u128).div_ceil(u128::from(self.frames)) as usize
+    }
+
     pub fn take(&mut self, count: usize) -> Self {
         let frames = self.offset(count as u64);
         let part = Self {
@@ -50,18 +61,21 @@ pub(super) struct Stage {
     samples: Vec<f32>,
     read: usize,
     finished: bool,
+    last: Option<Run>,
 }
 
 impl Stage {
     pub fn new(node: Box<dyn LengthNode>) -> Self {
         Self {
             node,
-            pending: VecDeque::with_capacity(32),
+            // At the minimum 1 ms loop, lookahead spans many discontinuous runs.
+            pending: VecDeque::with_capacity(512),
             held: 0,
-            ready: VecDeque::with_capacity(32),
+            ready: VecDeque::with_capacity(256),
             samples: vec![0.0; 4_096],
             read: 0,
             finished: false,
+            last: None,
         }
     }
 
@@ -76,6 +90,7 @@ impl Stage {
         self.ready.clear();
         self.read = 0;
         self.finished = false;
+        self.last = None;
     }
 
     pub fn front(&self) -> Option<(&[f32], Run)> {
@@ -97,7 +112,18 @@ impl Stage {
         let moved = self.node.process(input, &mut self.samples);
         let used = moved.used.min(run.len);
         if used > 0 {
-            self.pending.push_back(run.take(used));
+            let part = run.take(used);
+            // Packet boundaries are irrelevant to the song clock. Coalescing here also keeps
+            // prefill from fragmenting the queues when the decoder sends very short packets.
+            if let Some(last) = self.pending.back_mut()
+                && last.track == part.track
+                && last.first + last.frames == part.first
+            {
+                last.len += part.len;
+                last.frames += part.frames;
+            } else {
+                self.pending.push_back(part);
+            }
             self.held += used;
         }
         let released = self.held.saturating_sub(self.node.delay_frames());
@@ -105,7 +131,7 @@ impl Stage {
         used
     }
 
-    /// Called repeatedly at the final end only. Across a join both nodes keep their delay lines.
+    /// Drain at the end of a stream. A gapless join keeps both delay lines.
     pub fn finish(&mut self) -> bool {
         if !self.finished {
             let made = self.node.finish(&mut self.samples).min(self.samples.len() / 2);
@@ -118,6 +144,18 @@ impl Stage {
 
     fn release(&mut self, count: usize, made: usize) {
         self.read = 0;
+        // A fractional speed can produce another output frame before the source cursor
+        // advances a whole frame. Keep the PCM without counting the source interval twice.
+        if count == 0
+            && made != 0
+            && let Some(at) = self.last.or_else(|| self.pending.front().copied())
+        {
+            self.ready.push_back(Run {
+                len: made,
+                frames: 0,
+                ..at
+            });
+        }
         let mut used = 0;
         let mut written = 0;
         while used < count {
@@ -131,7 +169,16 @@ impl Stage {
             used += take;
             // Split on song and loop boundaries even when the node returns a delayed block.
             // No output means this part was skipped. It advances the song without adding heard time.
-            let end = used * made / count;
+            self.last = Some(Run {
+                first: part.first + part.frames,
+                frames: 0,
+                len: 0,
+                ..part
+            });
+            let mut end = (used as u64 * made as u64).div_ceil(count as u64) as usize;
+            if used < count && made > written + 1 {
+                end = end.min(made - 1);
+            }
             if end > written {
                 part.len = end - written;
                 self.ready.push_back(part);

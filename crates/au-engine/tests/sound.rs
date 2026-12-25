@@ -189,6 +189,11 @@ fn unknown_device_uses_default() {
         Some(Intent::Sound(SoundIntent::SaveDevice { device })) if device == "phones"
     ));
     assert_eq!(offers[0].args["name"], "My phones");
+
+    // Asked once is enough, also after a restart.
+    let k = k.restart("desk");
+    k.select("phones");
+    assert!(k.notices().iter().all(|n| n.key != "sound.offer"));
 }
 
 #[test]

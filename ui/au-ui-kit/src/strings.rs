@@ -64,6 +64,11 @@ pub fn notice(key: &str, args: &BTreeMap<String, String>) -> SharedString {
     })
 }
 
+/// The button of a notice: the message `<name>-action` beside its text. `None` when it has no word of its own.
+pub fn notice_action(key: &str) -> Option<SharedString> {
+    HERE.with_borrow_mut(|texts| texts.look_up(&format!("{key}-action"), &[]))
+}
+
 impl Texts {
     fn look_up(&mut self, key: &str, args: &[(&str, Value<'_>)]) -> Option<SharedString> {
         let (module, message) = key.split_once('.')?;

@@ -8,7 +8,7 @@ use super::{Input, Mode, Pipeline, frames};
 use crate::output::{Ask, Place};
 
 impl Input {
-    fn pass(&mut self, gate: &mut Stage) -> bool {
+    pub(super) fn pass(&mut self, gate: &mut Stage) -> bool {
         let Some(packet) = self.data.packets.front() else {
             return false;
         };
@@ -54,15 +54,20 @@ impl Pipeline {
                 .crossfade
                 .tail
                 .as_mut()
-                .filter(|i| i.data.frames > 0)
+                .filter(|_| !self.crossfade.swapped)
                 .or(input.as_mut());
             let Some(input) = input else { return Err(Silence::Idle) };
+            let token = input.track.token;
             if input.data.frames > 0 {
                 if !input.pass(&mut self.gate) {
                     return Err(Silence::Waiting);
                 }
             } else if !input.data.end {
                 return Err(Silence::Waiting);
+            } else if self.separate_streams(token) {
+                if self.gate.finish() && self.stretch.finish() {
+                    self.hand_over(token);
+                }
             } else if !self.joined && self.next.is_some() {
                 self.joined = true;
             } else {
@@ -109,9 +114,16 @@ impl Pipeline {
                     }
                     self.scratch[..n * 2].copy_from_slice(&input[..n * 2]);
                     n = self.prepare_mix(run, n);
-                    self.stretch.consume(n);
-                    self.mix(n, run.take(n));
-                    n
+                    if n == 0 {
+                        // Incoming lookahead may still be waiting for a network packet.
+                        self.sounds.silence(&mut self.scratch[..limit * 2]);
+                        self.clock.silence(Silence::Waiting, limit);
+                        limit
+                    } else {
+                        self.stretch.consume(n);
+                        self.mix(n, run.take(n));
+                        n
+                    }
                 }
                 Err(why) => {
                     if matches!(self.mode, Mode::Fade) {

@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId, UnixMs, VersionId};
 use au_contracts::library::{KeyedTrack, UpsertStats};
+use au_contracts::model::Trim;
 use au_contracts::provider::Stamp;
 use au_contracts::rt::BoxFut;
 
@@ -165,6 +166,25 @@ impl LibraryRepo {
         Box::pin(async move {
             db.write("library-remove-source", move |tx| mutate::remove_source(tx, source.0))
                 .await
+        })
+    }
+
+    /// Save the cut for subsequent loads. The caller validates it against the song's length.
+    pub fn set_trim(&self, track: TrackId, trim: Trim) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            let changed = db
+                .write("library-trim", move |tx| {
+                    tx.execute(
+                        "UPDATE tracks SET trim_start_ms = ?1, trim_end_ms = ?2 WHERE id = ?3",
+                        rusqlite::params![trim.start_ms, trim.end_ms, track.0],
+                    )
+                })
+                .await?;
+            if changed == 0 {
+                return Err(not_found("track"));
+            }
+            Ok(())
         })
     }
 

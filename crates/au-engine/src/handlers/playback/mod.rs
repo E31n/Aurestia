@@ -18,7 +18,7 @@ mod message;
 mod player;
 mod saved;
 
-use au_contracts::engine::{PlaybackIntent, QueueEntry, QueueIntent};
+use au_contracts::engine::{PlayStatus, PlaybackIntent, QueueEntry, QueueIntent};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{TrackId, VersionId};
 use au_contracts::rt::TaskHandle;
@@ -37,6 +37,15 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
 /// Ready as soon as the player knows about it. What it takes to carry it out, for example a slow server, keeps nobody
 /// waiting.
 pub(crate) async fn handle(cx: &EngineCx, intent: PlaybackIntent) -> Result<(), CoreError> {
+    if matches!(intent, PlaybackIntent::Play)
+        || (matches!(intent, PlaybackIntent::Toggle)
+            && matches!(
+                cx.slices.playback.get().status,
+                PlayStatus::Paused | PlayStatus::Idle | PlayStatus::Failed
+            ))
+    {
+        super::practice::resume(cx);
+    }
     Desk::of(cx).send(Input::Playback(intent))
 }
 
