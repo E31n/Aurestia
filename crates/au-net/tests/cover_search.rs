@@ -87,7 +87,6 @@ impl Routes {
 }
 
 struct Fake {
-    rt: Arc<FakeRuntime>,
     routes: Arc<Mutex<Routes>>,
 }
 
@@ -132,7 +131,6 @@ fn setup(build: impl FnOnce(&mut Routes)) -> (Arc<FakeRuntime>, Arc<Mutex<Routes
     build(&mut routes);
     let routes = Arc::new(Mutex::new(routes));
     let fake = Fake {
-        rt: rt.clone(),
         routes: routes.clone(),
     };
     let transport: Arc<dyn Transport> = Arc::new(fake);
