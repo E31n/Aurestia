@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use au_contracts::audio::PcmTap;
 use au_contracts::engine::{
-    EngineApi, Intent, Notice, PlaylistIntent, Query, QueryResult, Rule, RuleField as F, RuleOp as Op,
-    RuleValue as V, Slices, SmartRules, TrackFilter, TrackPage, TrackSort, TrackSortKey, UiRequest,
+    EngineApi, Intent, Notice, PlaylistIntent, Query, QueryResult, Rule, RuleField as F, RuleOp as Op, RuleValue as V,
+    Slices, SmartRules, TrackFilter, TrackPage, TrackSort, TrackSortKey, UiRequest,
 };
 use au_contracts::error::CoreError;
 use au_contracts::ids::{ArtistId, PlaylistId, TrackId};
@@ -31,14 +31,22 @@ use serde_json::Value;
 use tokio::sync::{oneshot, watch};
 
 fn rule(field: F, op: Op, value: V, negate: bool) -> Rule {
-    Rule { field, op, value, negate }
+    Rule {
+        field,
+        op,
+        value,
+        negate,
+    }
 }
 
 fn rules(rows: Vec<Rule>) -> SmartRules {
     SmartRules {
         match_all: true,
         rules: rows,
-        sort: TrackSort { by: TrackSortKey::Added, descending: true },
+        sort: TrackSort {
+            by: TrackSortKey::Added,
+            descending: true,
+        },
         limit: None,
     }
 }
@@ -72,7 +80,10 @@ fn answer(title: &str) -> QueryResult {
         items: vec![Track {
             id: TrackId(1),
             title: title.into(),
-            artists: vec![ArtistRef { id: ArtistId(4), name: "The Terraces".into() }],
+            artists: vec![ArtistRef {
+                id: ArtistId(4),
+                name: "The Terraces".into(),
+            }],
             album: None,
             disc_no: None,
             track_no: None,
@@ -90,13 +101,25 @@ fn answer(title: &str) -> QueryResult {
 }
 
 fn preview(rules: SmartRules) -> Query {
-    Query::Tracks { sort: rules.sort, filter: TrackFilter::Rules(rules), offset: 0, limit: 10 }
+    Query::Tracks {
+        sort: rules.sort,
+        filter: TrackFilter::Rules(rules),
+        offset: 0,
+        limit: 10,
+    }
 }
 
 fn build(engine: Arc<dyn EngineApi>, existing: Option<Playlist>, window: &mut Window, cx: &mut App) -> (UiCx, AnyView) {
     let ui = UiCx {
         engine,
-        nav: Nav::new(Route { kind: RouteKind::Playlists, id: None, text: None }, cx),
+        nav: Nav::new(
+            Route {
+                kind: RouteKind::Playlists,
+                id: None,
+                text: None,
+            },
+            cx,
+        ),
     };
     ui.share(cx);
     let mut registry = Registry::default();
@@ -149,12 +172,14 @@ fn key(cx: &mut VisualTestContext, stroke: &str) {
 fn shown(cx: &mut VisualTestContext, text: &str) -> bool {
     cx.simulate_accessibility_activation();
     frame(cx);
-    let json = cx.update(|window, _| window.debug_a11y_tree_json()).expect("accessibility tree");
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility tree");
     let tree: Value = serde_json::from_str(&json).expect("JSON");
     tree["nodes"].as_object().expect("nodes").values().any(|node| {
-        ["label", "value", "description"].iter().any(|&attr| {
-            node["aria"][attr].as_str().is_some_and(|value| value.contains(text))
-        })
+        ["label", "value", "description"]
+            .iter()
+            .any(|&attr| node["aria"][attr].as_str().is_some_and(|value| value.contains(text)))
     })
 }
 
@@ -182,15 +207,28 @@ fn edit_existing(cx: &mut TestAppContext) {
     saved.match_all = false;
     saved.sort = TrackSort::default();
     saved.limit = Some(37);
-    saved.rules.push(rule(F::DurationMs, Op::Between, V::Range { from: 63_000., to: 208_500. }, false));
+    saved.rules.push(rule(
+        F::DurationMs,
+        Op::Between,
+        V::Range {
+            from: 63_000.,
+            to: 208_500.,
+        },
+        false,
+    ));
     let cx = open(cx, engine.clone(), Some(playlist(saved.clone())));
     for word in ["Sunday morning", "any", "37", "1:03", "3:28.5"] {
         assert!(shown(cx, word), "{word}");
     }
     click(cx, "smart-save");
-    assert_eq!(engine.intents(), vec![Intent::Playlist(PlaylistIntent::SaveSmart {
-        id: Some(PlaylistId(27)), name: "Sunday morning".into(), rules: saved
-    })]);
+    assert_eq!(
+        engine.intents(),
+        vec![Intent::Playlist(PlaylistIntent::SaveSmart {
+            id: Some(PlaylistId(27)),
+            name: "Sunday morning".into(),
+            rules: saved
+        })]
+    );
 }
 
 #[gpui_kit::test]
@@ -204,14 +242,17 @@ fn save_sends_the_rules(cx: &mut TestAppContext) {
     assert!(shown(cx, "Complete every rule"));
     click(cx, "smart-gems");
     click(cx, "smart-save");
-    assert_eq!(engine.intents(), vec![Intent::Playlist(PlaylistIntent::SaveSmart {
-        id: None,
-        name: "Still waiting".into(),
-        rules: rules(vec![
-            rule(F::Rating, Op::GreaterThan, V::Number(3.), false),
-            rule(F::LastPlayed, Op::WithinDays, V::Days(365), true),
-        ]),
-    })]);
+    assert_eq!(
+        engine.intents(),
+        vec![Intent::Playlist(PlaylistIntent::SaveSmart {
+            id: None,
+            name: "Still waiting".into(),
+            rules: rules(vec![
+                rule(F::Rating, Op::GreaterThan, V::Number(3.), false),
+                rule(F::LastPlayed, Op::WithinDays, V::Days(365), true),
+            ]),
+        })]
+    );
 }
 
 #[gpui_kit::test]
@@ -236,9 +277,15 @@ fn keyboard_only(cx: &mut TestAppContext) {
 fn not_analysed_yet(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let mut tempo = rules(vec![rule(F::Bpm, Op::GreaterThan, V::Number(0.), false)]);
-    engine.answer(Query::Tracks {
-        sort: tempo.sort, filter: TrackFilter::Rules(tempo.clone()), offset: 0, limit: 1,
-    }, answer("Known"));
+    engine.answer(
+        Query::Tracks {
+            sort: tempo.sort,
+            filter: TrackFilter::Rules(tempo.clone()),
+            offset: 0,
+            limit: 1,
+        },
+        answer("Known"),
+    );
     tempo.rules[0].value = V::Number(120.);
     tempo.rules.push(rule(F::Key, Op::Is, V::Text("8A".into()), false));
     let cx = open(cx, engine, Some(playlist(tempo)));
@@ -256,17 +303,39 @@ struct Delayed {
 }
 
 impl EngineApi for Delayed {
-    fn dispatch(&self, intent: Intent) { self.inner.dispatch(intent); }
-    fn slices(&self) -> &Slices { self.inner.slices() }
-    fn frame(&self, instance: &str) -> watch::Receiver<Arc<WidgetFrame>> { self.inner.frame(instance) }
-    fn next_notice(&self) -> BoxFut<'static, Notice> { self.inner.next_notice() }
-    fn next_request(&self) -> BoxFut<'static, UiRequest> { self.inner.next_request() }
-    fn tap(&self) -> Option<Arc<dyn PcmTap>> { self.inner.tap() }
-    fn mono_ms(&self) -> u64 { self.inner.mono_ms() }
-    fn next_seek_sequence(&self) -> u64 { self.inner.next_seek_sequence() }
+    fn dispatch(&self, intent: Intent) {
+        self.inner.dispatch(intent);
+    }
+    fn slices(&self) -> &Slices {
+        self.inner.slices()
+    }
+    fn frame(&self, instance: &str) -> watch::Receiver<Arc<WidgetFrame>> {
+        self.inner.frame(instance)
+    }
+    fn next_notice(&self) -> BoxFut<'static, Notice> {
+        self.inner.next_notice()
+    }
+    fn next_request(&self) -> BoxFut<'static, UiRequest> {
+        self.inner.next_request()
+    }
+    fn tap(&self) -> Option<Arc<dyn PcmTap>> {
+        self.inner.tap()
+    }
+    fn mono_ms(&self) -> u64 {
+        self.inner.mono_ms()
+    }
+    fn next_seek_sequence(&self) -> u64 {
+        self.inner.next_seek_sequence()
+    }
 
     fn query(&self, query: Query) -> BoxFut<'static, Result<QueryResult, CoreError>> {
-        if matches!(query, Query::Tracks { filter: TrackFilter::Rules(_), .. }) {
+        if matches!(
+            query,
+            Query::Tracks {
+                filter: TrackFilter::Rules(_),
+                ..
+            }
+        ) {
             let (tx, rx) = oneshot::channel();
             self.pending.lock().expect("pending").push((query, tx));
             Box::pin(async move { Ok(rx.await.expect("reply")) })
@@ -278,7 +347,10 @@ impl EngineApi for Delayed {
 
 #[gpui_kit::test]
 fn live_preview(cx: &mut TestAppContext) {
-    let engine = Arc::new(Delayed { inner: FakeEngine::new(), pending: Mutex::default() });
+    let engine = Arc::new(Delayed {
+        inner: FakeEngine::new(),
+        pending: Mutex::default(),
+    });
     let cx = open(cx, engine.clone(), None);
     click(cx, ("smart-value", 0usize));
     cx.simulate_input("J");
@@ -290,7 +362,10 @@ fn live_preview(cx: &mut TestAppContext) {
     assert!(engine.pending.lock().unwrap().is_empty());
     wait(cx, 1);
     let (query, first) = engine.pending.lock().unwrap().remove(0);
-    assert_eq!(query, preview(rules(vec![rule(F::Genre, Op::Is, V::Text("Jazz".into()), false)])));
+    assert_eq!(
+        query,
+        preview(rules(vec![rule(F::Genre, Op::Is, V::Text("Jazz".into()), false)]))
+    );
     first.send(answer("The first result")).unwrap();
     frame(cx);
     assert!(shown(cx, t!("kit.songs", count = 17).as_ref()));
@@ -330,7 +405,14 @@ fn playlist_entries_and_back(cx: &mut TestAppContext) {
         set_theme(&theme(ThemeMode::Dark), cx);
         let ui = UiCx {
             engine: engine.clone(),
-            nav: Nav::new(Route { kind: RouteKind::Playlists, id: None, text: None }, cx),
+            nav: Nav::new(
+                Route {
+                    kind: RouteKind::Playlists,
+                    id: None,
+                    text: None,
+                },
+                cx,
+            ),
         };
         ui.share(cx);
         let mut registry = Registry::default();
@@ -371,7 +453,16 @@ fn playlist_entries_and_back(cx: &mut TestAppContext) {
     visit(cx);
     assert!(shown(cx, "Jazz"));
     click(cx, ("smart-remove", 0usize));
-    cx.update(|_, cx| ui.nav.go(Route { kind: RouteKind::Playlists, id: None, text: None }, cx));
+    cx.update(|_, cx| {
+        ui.nav.go(
+            Route {
+                kind: RouteKind::Playlists,
+                id: None,
+                text: None,
+            },
+            cx,
+        )
+    });
     visit(cx);
     cx.update(|_, cx| ui.nav.back(cx));
     visit(cx);

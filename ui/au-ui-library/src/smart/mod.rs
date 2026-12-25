@@ -17,8 +17,8 @@ use au_ui_kit::{Command, Registry, UiCx, follow, t};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
-    AnyView, App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, ScrollHandle, SharedString, Subscription,
-    Task, Window,
+    AnyView, App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, ScrollHandle, SharedString,
+    Subscription, Task, Window,
 };
 
 use self::preview::{Coverage, Preview};
@@ -117,7 +117,8 @@ pub fn smart_editor(playlist: Option<Playlist>, ui: UiCx, window: &mut Window, c
         });
         editor.reload(cx);
         editor
-    }).into()
+    })
+    .into()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -169,7 +170,8 @@ impl Editor {
             if let Ok(QueryResult::Playlists(lists)) = engine.query(Query::Playlists).await {
                 let _ = view.update(cx, |view, cx| {
                     let id = view.memory.borrow().original.as_ref().map(|p| p.id);
-                    view.playlists = lists.into_iter()
+                    view.playlists = lists
+                        .into_iter()
                         .filter(|p| Some(p.id) != id)
                         .map(|p| (p.id.0.to_string(), p.name.into()))
                         .collect();
@@ -181,8 +183,16 @@ impl Editor {
         self.refresh(false, cx);
     }
 
-    fn input(&mut self, part: Part, hint: SharedString, window: &mut Window, cx: &mut Context<Self>) -> Entity<InputState> {
-        if let Some(binding) = self.inputs.get(&part) && binding.hint == hint {
+    fn input(
+        &mut self,
+        part: Part,
+        hint: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<InputState> {
+        if let Some(binding) = self.inputs.get(&part)
+            && binding.hint == hint
+        {
             return binding.input.clone();
         }
         let input = field_state(hint.clone(), window, cx);
@@ -200,7 +210,14 @@ impl Editor {
                 }
             }
         });
-        self.inputs.insert(part, Binding { input: input.clone(), hint, _events: events });
+        self.inputs.insert(
+            part,
+            Binding {
+                input: input.clone(),
+                hint,
+                _events: events,
+            },
+        );
         input
     }
 
@@ -218,7 +235,8 @@ impl Editor {
     fn changed(&mut self, cx: &mut Context<Self>) {
         // Preserve cursor and undo history for unchanged inputs, even across a preview response.
         self.inputs.retain(|part, binding| {
-            part.text(&mut self.draft).is_some_and(|text| binding.input.read(cx).value().as_ref() == text.as_str())
+            part.text(&mut self.draft)
+                .is_some_and(|text| binding.input.read(cx).value().as_ref() == text.as_str())
         });
         self.memory.borrow_mut().draft = Some(self.draft.clone());
         self.refresh(true, cx);
@@ -227,9 +245,15 @@ impl Editor {
 
     fn save(&self, cx: &mut App) {
         let name = self.draft.name.trim();
-        if !name.is_empty() && let Some(rules) = self.draft.rules() {
+        if !name.is_empty()
+            && let Some(rules) = self.draft.rules()
+        {
             let id = self.memory.borrow().original.as_ref().map(|p| p.id);
-            self.ui.engine.dispatch(Intent::Playlist(PlaylistIntent::SaveSmart { id, name: name.into(), rules }));
+            self.ui.engine.dispatch(Intent::Playlist(PlaylistIntent::SaveSmart {
+                id,
+                name: name.into(),
+                rules,
+            }));
             leave(&self.ui, cx);
         }
     }
@@ -242,7 +266,8 @@ impl Editor {
         let ui = self.ui.clone();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let ui = ui.clone();
-            alert.title(t!("smart.discard-title"))
+            alert
+                .title(t!("smart.discard-title"))
                 .description(t!("smart.discard-help"))
                 .confirm()
                 .ok_text(t!("smart.discard"))
@@ -259,6 +284,13 @@ fn leave(ui: &UiCx, cx: &mut App) {
     if ui.nav.can_go_back(cx) {
         ui.nav.back(cx);
     } else {
-        ui.nav.go(Route { kind: RouteKind::Playlists, id: None, text: None }, cx);
+        ui.nav.go(
+            Route {
+                kind: RouteKind::Playlists,
+                id: None,
+                text: None,
+            },
+            cx,
+        );
     }
 }

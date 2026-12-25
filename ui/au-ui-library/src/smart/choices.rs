@@ -45,12 +45,21 @@ pub(super) fn sorts() -> Choices<TrackSort> {
         (Sort::Artist, t!("smart.sort-artist-desc"), t!("smart.sort-artist-asc")),
         (Sort::Album, t!("smart.sort-album-desc"), t!("smart.sort-album-asc")),
         (Sort::PlayCount, t!("smart.sort-plays-desc"), t!("smart.sort-plays-asc")),
-        (Sort::Duration, t!("smart.sort-duration-desc"), t!("smart.sort-duration-asc")),
+        (
+            Sort::Duration,
+            t!("smart.sort-duration-desc"),
+            t!("smart.sort-duration-asc"),
+        ),
         (Sort::Rating, t!("smart.sort-rating-desc"), t!("smart.sort-rating-asc")),
-    ].into_iter().flat_map(|(by, desc, asc)| [
-        (TrackSort { by, descending: true }, desc),
-        (TrackSort { by, descending: false }, asc),
-    ]).collect()
+    ]
+    .into_iter()
+    .flat_map(|(by, desc, asc)| {
+        [
+            (TrackSort { by, descending: true }, desc),
+            (TrackSort { by, descending: false }, asc),
+        ]
+    })
+    .collect()
 }
 
 fn comparisons(field: F) -> Choices<(Op, bool)> {
@@ -84,22 +93,34 @@ fn codecs() -> Choices<String> {
         (Codec::Opus, t!("smart.codec-opus")),
         (Codec::Vorbis, t!("smart.codec-vorbis")),
         (Codec::Other, t!("smart.other")),
-    ].into_iter().filter_map(|(codec, label)| {
+    ]
+    .into_iter()
+    .filter_map(|(codec, label)| {
         let value = serde_json::to_value(codec).ok()?;
         Some((value.as_str()?.to_owned(), label))
-    }).collect()
+    })
+    .collect()
 }
 
 impl Editor {
     pub(super) fn values(&self, field: F) -> Option<Choices<String>> {
         Some(match field {
-            F::Source => self.ui.engine.slices().sources.borrow().sources.iter()
+            F::Source => self
+                .ui
+                .engine
+                .slices()
+                .sources
+                .borrow()
+                .sources
+                .iter()
                 .map(|source| (source.config.id.0.to_string(), source.config.name.clone().into()))
                 .collect(),
             F::InPlaylist => self.playlists.clone(),
             F::Key => keys().map(|code| (code.clone(), code.into())).collect(),
             F::Codec => codecs(),
-            F::Rating => (1..=5).map(|n| (n.to_string(), t!("smart.rating-value", count = n))).collect(),
+            F::Rating => (1..=5)
+                .map(|n| (n.to_string(), t!("smart.rating-value", count = n)))
+                .collect(),
             _ => return None,
         })
     }
@@ -141,28 +162,39 @@ impl Editor {
         change: impl Fn(&mut Draft, T) + 'static,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let label = choices.iter().find(|(value, _)| *value == current)
-            .map(|(_, label)| label.clone()).unwrap_or_else(|| t!("smart.choose"));
+        let label = choices
+            .iter()
+            .find(|(value, _)| *value == current)
+            .map(|(_, label)| label.clone())
+            .unwrap_or_else(|| t!("smart.choose"));
         let editor = cx.weak_entity();
         let change = Rc::new(change);
         let open = self.menu_open.clone();
-        button(id, label).secondary().small().max_w(px(252.)).dropdown_menu(move |menu, _, _| {
-            let mut menu = menu.scrollable(true).max_h(px(320.)).max_w(px(300.));
-            if choices.is_empty() {
-                return menu.label(t!("smart.no-options"));
-            }
-            for (value, label) in &choices {
-                let editor = editor.clone();
-                let change = change.clone();
-                let selected = value.clone();
-                menu = menu.item(PopupMenuItem::new(label.clone()).checked(value == &current).on_click(move |_, _, cx| {
-                    let _ = editor.update(cx, |view, cx| {
-                        change(&mut view.draft, selected.clone());
-                        view.changed(cx);
-                    });
-                }));
-            }
-            menu
-        }).on_open_change(move |shown, _, _| open.set(*shown)).into_any_element()
+        button(id, label)
+            .secondary()
+            .small()
+            .max_w(px(252.))
+            .dropdown_menu(move |menu, _, _| {
+                let mut menu = menu.scrollable(true).max_h(px(320.)).max_w(px(300.));
+                if choices.is_empty() {
+                    return menu.label(t!("smart.no-options"));
+                }
+                for (value, label) in &choices {
+                    let editor = editor.clone();
+                    let change = change.clone();
+                    let selected = value.clone();
+                    menu = menu.item(PopupMenuItem::new(label.clone()).checked(value == &current).on_click(
+                        move |_, _, cx| {
+                            let _ = editor.update(cx, |view, cx| {
+                                change(&mut view.draft, selected.clone());
+                                view.changed(cx);
+                            });
+                        },
+                    ));
+                }
+                menu
+            })
+            .on_open_change(move |shown, _, _| open.set(*shown))
+            .into_any_element()
     }
 }

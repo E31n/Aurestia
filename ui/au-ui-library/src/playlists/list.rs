@@ -167,8 +167,8 @@ impl Render for PlaylistsView {
             .icon(IconName::Add)
             .on_click(cx.listener(|view, _: &ClickEvent, window, cx| view.begin_create(window, cx)));
         let ui = self.ui.clone();
-        let smart = button("playlist-new-smart", t!("smart.new"))
-            .on_click(move |_, _, cx| crate::smart::show(&ui, None, cx));
+        let smart =
+            button("playlist-new-smart", t!("smart.new")).on_click(move |_, _, cx| crate::smart::show(&ui, None, cx));
         let actions = h_flex().flex_wrap().gap_2().child(new_button).child(smart);
         let heading = if window.viewport_size().width < px(640.) {
             v_flex().items_start()

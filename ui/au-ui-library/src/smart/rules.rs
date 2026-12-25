@@ -30,7 +30,10 @@ pub(super) enum Template {
 }
 
 pub(super) fn newest() -> TrackSort {
-    TrackSort { by: TrackSortKey::Added, descending: true }
+    TrackSort {
+        by: TrackSortKey::Added,
+        descending: true,
+    }
 }
 
 impl Draft {
@@ -49,11 +52,25 @@ impl Draft {
         self.all = true;
         self.rows = match template {
             Template::Gems => vec![
-                Row { op: Op::GreaterThan, first: "3".into(), ..Row::new(F::Rating) },
-                Row { negate: true, first: "365".into(), ..Row::new(F::LastPlayed) },
+                Row {
+                    op: Op::GreaterThan,
+                    first: "3".into(),
+                    ..Row::new(F::Rating)
+                },
+                Row {
+                    negate: true,
+                    first: "365".into(),
+                    ..Row::new(F::LastPlayed)
+                },
             ],
-            Template::Fresh => vec![Row { first: "30".into(), ..Row::new(F::Added) }],
-            Template::Stars => vec![Row { first: "5".into(), ..Row::new(F::Rating) }],
+            Template::Fresh => vec![Row {
+                first: "30".into(),
+                ..Row::new(F::Added)
+            }],
+            Template::Stars => vec![Row {
+                first: "5".into(),
+                ..Row::new(F::Rating)
+            }],
         };
     }
 
@@ -90,18 +107,34 @@ pub(super) fn operators(field: F) -> &'static [Op] {
 }
 
 pub(super) fn keys() -> impl Iterator<Item = String> {
-    (0..24).map(|i| MusicalKey { pitch_class: i % 12, minor: i >= 12 }.camelot())
+    (0..24).map(|i| {
+        MusicalKey {
+            pitch_class: i % 12,
+            minor: i >= 12,
+        }
+        .camelot()
+    })
 }
 
 impl Row {
     pub fn new(field: F) -> Self {
-        let op = if matches!(field, F::Added | F::LastPlayed) { Op::WithinDays } else { Op::Is };
+        let op = if matches!(field, F::Added | F::LastPlayed) {
+            Op::WithinDays
+        } else {
+            Op::Is
+        };
         let first = match field {
             F::Liked | F::Lossless => "true",
             F::Rating => "5",
             _ => "",
         };
-        Self { field, op, negate: false, first: first.into(), second: String::new() }
+        Self {
+            field,
+            op,
+            negate: false,
+            first: first.into(),
+            second: String::new(),
+        }
     }
 
     pub fn rule(&self) -> Option<Rule> {
@@ -132,7 +165,12 @@ impl Row {
                 }
             }
         };
-        Some(Rule { field: self.field, op: self.op, negate: self.negate, value })
+        Some(Rule {
+            field: self.field,
+            op: self.op,
+            negate: self.negate,
+            value,
+        })
     }
 
     fn number(&self, input: &str) -> Option<f64> {
@@ -170,7 +208,13 @@ impl From<&Rule> for Row {
             V::Id(id) => id.to_string(),
             _ => String::new(),
         };
-        Self { field: rule.field, op: rule.op, negate: rule.negate, first, second }
+        Self {
+            field: rule.field,
+            op: rule.op,
+            negate: rule.negate,
+            first,
+            second,
+        }
     }
 }
 
@@ -183,7 +227,11 @@ fn duration(input: &str) -> Option<u32> {
     }
     let seconds = whole.parse::<u32>().ok().filter(|s| *s < 60)?;
     let millis = format!("{fraction:0<3}").parse::<u32>().ok()?;
-    minutes.parse::<u32>().ok()?.checked_mul(60_000)?.checked_add(seconds * 1000 + millis)
+    minutes
+        .parse::<u32>()
+        .ok()?
+        .checked_mul(60_000)?
+        .checked_add(seconds * 1000 + millis)
 }
 
 #[cfg(test)]
@@ -193,10 +241,21 @@ mod tests {
     #[test]
     fn valid_endpoints_and_limit() {
         let mut draft = Draft::new(None);
-        let row = Row { op: Op::Between, first: "63:20.04".into(), second: "63:30".into(), ..Row::new(F::DurationMs) };
+        let row = Row {
+            op: Op::Between,
+            first: "63:20.04".into(),
+            second: "63:30".into(),
+            ..Row::new(F::DurationMs)
+        };
         draft.rows = vec![row.clone(); MAX_RULES];
         let rules = draft.rules().expect("32 complete rules");
-        assert_eq!(rules.rules[0].value, V::Range { from: 3_800_040., to: 3_810_000. });
+        assert_eq!(
+            rules.rules[0].value,
+            V::Range {
+                from: 3_800_040.,
+                to: 3_810_000.
+            }
+        );
         draft.rows.push(row);
         assert!(draft.rules().is_none());
         draft.rows.truncate(1);
