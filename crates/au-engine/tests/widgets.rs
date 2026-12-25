@@ -3,14 +3,17 @@
 
 use std::sync::Arc;
 
-use au_contracts::engine::{EngineApi, FileInput, HomeIntent, Intent, Query, QueryResult, UiRequest, WidgetIntent};
+use au_contracts::engine::{
+    Bookmark, EngineApi, FileInput, HomeIntent, Intent, Query, QueryResult, StatsReport, UiRequest, WidgetIntent,
+};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::home::{Action, EditOp, HomeDoc, LayoutKind, SoundRef, Tile};
-use au_contracts::ids::WidgetId;
+use au_contracts::ids::{BookmarkId, TrackId, WidgetId};
 use au_contracts::platform::Files;
 use au_contracts::rt::BoxFut;
 use au_contracts::widget::{Block, Permission, TextValue, WidgetOrigin, WidgetSource};
 use au_engine::{Engine, EngineBuilder};
+use au_engine::spine::{EngineCx, Filled, Modules, Part};
 use au_home::pack;
 use au_net::http::{BodyStream, Net, NetConfig, Transport, TransportRequest};
 use au_store::db::{Db, DbConfig, DbLocation};
@@ -49,7 +52,12 @@ fn tile(id: &str) -> Tile {
 
 impl Kit {
     fn new() -> Self {
+        Self::with(Filled, 0)
+    }
+
+    fn with(modules: impl Modules, elapsed: u64) -> Self {
         let rt = FakeRuntime::new();
+        rt.advance_ms(elapsed);
         let db = rt.block_on(Db::open(DbConfig { location: DbLocation::Memory, readers: 1 }, rt.clone())).unwrap();
         let files = FakeFiles::new();
         let audio = FakeAudio::new(rt.clone());
@@ -65,7 +73,7 @@ impl Kit {
             }, rt.clone())),
             factories: Default::default(),
             hooks: Default::default(),
-        }.build();
+        }.build_with(modules);
         rt.block_on(engine.ready());
         Self { rt, files, audio, db, engine }
     }
@@ -189,7 +197,21 @@ fn imported_action_is_limited() {
             name: "app.command".into(), args: json!({"id":"sentinel"}), grants: grants.clone(),
         } });
         assert_eq!(k.rt.block_on(k.engine.next_request()), UiRequest::Command { id: "sentinel".into(), grants });
-        k.home(HomeIntent::Act { action: Action::new("app.open") });
+    }
+
+    let mut button = loaded.layouts.landscape.tiles[0].clone();
+    button.actions.tap = Some(Action::new("app.open"));
+    k.home(HomeIntent::Edit { op: EditOp::SetTile { layout: LayoutKind::Landscape, tile: button } });
+    let mut scene = loaded.scene.clone();
+    scene.reactions[0].action = Some(Action::new("app.open"));
+    k.home(HomeIntent::Edit { op: EditOp::SetScene { scene } });
+    let edited = k.engine.slices().home.borrow().doc.clone();
+    for action in [
+        edited.layouts.landscape.tiles[0].actions.tap.clone().unwrap(),
+        edited.scene.reactions[0].action.clone().unwrap(),
+    ] {
+        assert!(action.grants.is_none());
+        k.home(HomeIntent::Act { action });
         assert_eq!(k.rt.block_on(k.engine.next_request()), UiRequest::Raise);
     }
 }
@@ -281,6 +303,8 @@ fn pack_keeps_own_widgets_restricted_on_another_device() {
     other.home(HomeIntent::ImportPack { file: FileInput::Bytes(bytes) });
     let review = other.engine.slices().home.borrow().pending_import.clone().unwrap();
     assert_eq!(review.widgets.len(), 1);
+    assert!(other.engine.slices().widgets.borrow().installed.iter().all(|w| w.origin == WidgetOrigin::Builtin));
+    assert_eq!(other.engine.frame("tile").borrow().revision, 0);
     other.confirm(review.id);
     let id = other.engine.slices().home.borrow().doc.layouts.landscape.tiles[0].widget.clone();
     let widgets = other.engine.slices().widgets.borrow().clone();
@@ -289,4 +313,54 @@ fn pack_keeps_own_widgets_restricted_on_another_device() {
     assert!(imported.grants.is_empty());
     other.mount("tile", &id);
     assert_eq!(other.text("tile"), "from pack");
+    let node = other.engine.frame("tile").borrow().root.common.press.clone().unwrap();
+    other.widget(WidgetIntent::Press { instance: "tile".into(), node });
+    assert!(other.engine.slices().widgets.borrow().problems["tile"].iter().any(|p| p.path == "press"));
+}
+
+struct SlowLists;
+
+const MIDNIGHT: u64 = 18 * 3_600_000 + 30 * 60_000;
+
+impl Modules for SlowLists {
+    fn answer(&self, cx: EngineCx, query: Query) -> BoxFut<'static, Result<QueryResult, CoreError>> {
+        let revision = cx.slices.library.get().revision;
+        match query {
+            Query::Bookmarks { .. } => Box::pin(async move {
+                cx.rt.sleep_ms(200).await;
+                Ok(QueryResult::Bookmarks(vec![Bookmark {
+                    id: BookmarkId(1), track: TrackId(1), label: format!("row{revision}"),
+                    start_ms: 0, end_ms: None, note: String::new(), created_at: START,
+                }]))
+            }),
+            Query::Stats { .. } => Box::pin(async move {
+                Ok(QueryResult::Stats(StatsReport {
+                    plays: revision as u32 + u32::from(cx.rt.mono_ms() >= MIDNIGHT),
+                    ..StatsReport::default()
+                }))
+            }),
+            _ => Filled.answer(cx, query),
+        }
+    }
+}
+
+#[test]
+fn list_refresh_keeps_the_frame_and_stats_follow_local_midnight() {
+    // FakePlatform is UTC+05:30. Give the clock two seconds before local midnight.
+    let k = Kit::with(SlowLists, MIDNIGHT - 2_000);
+    let mut raw = manifest("user.test", "{system.time|clock} {stats.plays} [{marks.0.title}]");
+    raw["uses"] = json!(["stats", "library"]);
+    raw["data"] = json!({"marks":{"from":"bookmarks","limit":1}});
+    k.widget(WidgetIntent::SaveOwn { id: None, manifest: raw });
+    k.mount("tile", "user.test");
+    assert_eq!(k.text("tile"), "23:59 0 []");
+    k.rt.advance_ms(350);
+    assert_eq!(k.text("tile"), "23:59 0 [row0]");
+    k.engine.cx(Part::Library).slices.library.update(|library| library.revision += 1);
+    k.rt.advance_ms(150);
+    assert_eq!(k.text("tile"), "23:59 1 [row0]");
+    k.rt.advance_ms(350);
+    assert_eq!(k.text("tile"), "23:59 1 [row1]");
+    k.rt.advance_ms(1500);
+    assert_eq!(k.text("tile"), "00:00 2 [row1]");
 }
