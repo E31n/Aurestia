@@ -8,6 +8,7 @@ const LANDSCAPE: (f64, f64) = (160.0, 90.0);
 const PORTRAIT: (f64, f64) = (90.0, 160.0);
 /// Tiles at most this many canvas units apart belong to one block.
 const GAP: f64 = 3.0;
+const SHARED: f64 = 0.15;
 
 /// Which canvas fits the window: portrait only when it is taller than wide.
 pub fn orientation(w: f32, h: f32) -> LayoutKind {
@@ -164,8 +165,18 @@ pub fn solve(layout: &Layout, kind: LayoutKind, w: f32, h: f32) -> Solved {
         .enumerate()
     {
         let (pin_x, pin_y) = block_pin(&block, cw, ch);
-        let offset_x = extra_x * shift_x(pin_x);
-        let offset_y = extra_y * shift_y(pin_y);
+        // Split the first part of the spare room evenly to preserve gaps between blocks.
+        let loose = block.first().is_some_and(|tile| tile.pin.is_none());
+        let offset = |room: f64, tight: bool, shift: f64| {
+            let shared = if loose && tight {
+                room.min(SHARED * cw.min(ch) * u)
+            } else {
+                0.0
+            };
+            shared / 2.0 + (room - shared) * shift
+        };
+        let offset_x = offset(extra_x, cw < ch, shift_x(pin_x));
+        let offset_y = offset(extra_y, ch < cw, shift_y(pin_y));
         let grow_x = if matches!(pin_x, PinX::Stretch) { extra_x } else { 0.0 };
         let grow_y = if matches!(pin_y, PinY::Stretch) { extra_y } else { 0.0 };
         let block_id = u16::try_from(index).unwrap_or(u16::MAX);

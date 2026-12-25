@@ -206,8 +206,9 @@
          "children": [
           {
            "kind": "column",
+           "pad": 1,
            "align": "center",
-           "gap": 0.3,
+           "gap": 0.8,
            "justify": "center",
            "fill": "accentSoft",
            "children": [
@@ -265,11 +266,12 @@
                "value": "{item.at|time}",
                "role": "numeral",
                "lines": 1,
-               "scale": 0.64,
+               "scale": 0.5,
                "align": "center"
               },
               {
                "kind": "text",
+               "scale": 0.88,
                "value": "{item.title|or:Bookmark}",
                "role": "label",
                "lines": 1,
@@ -286,8 +288,9 @@
            "children": [
             {
              "kind": "column",
+             "pad": 1,
              "align": "center",
-             "gap": 0.3,
+             "gap": 0.8,
              "justify": "center",
              "fill": "accentSoft",
              "children": [
@@ -324,11 +327,12 @@
                  "value": "{item.at|time}",
                  "role": "numeral",
                  "lines": 1,
-                 "scale": 0.64,
+                 "scale": 0.5,
                  "align": "center"
                 },
                 {
                  "kind": "text",
+                 "scale": 0.88,
                  "value": "{item.title|or:Bookmark}",
                  "role": "label",
                  "lines": 1,
@@ -342,8 +346,8 @@
             {
              "kind": "row",
              "align": "center",
-             "gap": 0.4,
-             "pad": 0.35,
+             "gap": 0.8,
+             "pad": 1,
              "fill": "accentSoft",
              "children": [
               {
@@ -380,11 +384,12 @@
                  "value": "{item.at|time}",
                  "role": "numeral",
                  "lines": 1,
-                 "scale": 0.54,
+                 "scale": 0.5,
                  "align": "center"
                 },
                 {
                  "kind": "text",
+                 "scale": 0.88,
                  "value": "{item.title|or:Bookmark}",
                  "role": "label",
                  "lines": 1,

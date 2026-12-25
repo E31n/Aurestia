@@ -204,7 +204,7 @@
                     "align": "stretch",
                     "children": [
                       { "kind": "text", "value": "{stats.today|round}", "role": "numeral", "lines": 1, "scale": 1, "align": "center" },
-                      { "kind": "text", "value": "minutes today", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                      { "kind": "text", "value": "minutes today", "role": "label", "scale": 0.9, "lines": 1, "color": "inkMuted", "align": "center" }
                     ]
                   }
                 ]
@@ -239,7 +239,7 @@
                     "align": "stretch",
                     "children": [
                       { "kind": "text", "value": "{stats.streak}", "role": "numeral", "lines": 1, "scale": 1, "align": "center" },
-                      { "kind": "text", "value": "days in a row", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                      { "kind": "text", "value": "days in a row", "role": "label", "scale": 0.9, "lines": 1, "color": "inkMuted", "align": "center" }
                     ]
                   }
                 ]
@@ -274,7 +274,7 @@
                     "align": "stretch",
                     "children": [
                       { "kind": "text", "value": "{live.progress}", "role": "numeral", "lines": 1, "scale": 0.77, "align": "center" },
-                      { "kind": "text", "value": "played", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                      { "kind": "text", "value": "played", "role": "label", "scale": 0.9, "lines": 1, "color": "inkMuted", "align": "center" }
                     ]
                   }
                 ],
@@ -310,7 +310,7 @@
                     "align": "stretch",
                     "children": [
                       { "kind": "text", "value": "{live.left}", "role": "numeral", "lines": 1, "scale": 0.68, "align": "center" },
-                      { "kind": "text", "value": "left", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                      { "kind": "text", "value": "left", "role": "label", "scale": 0.9, "lines": 1, "color": "inkMuted", "align": "center" }
                     ]
                   }
                 ],
@@ -361,7 +361,7 @@
                     "align": "stretch",
                     "children": [
                       { "kind": "text", "value": "{stats.today|round}", "role": "numeral", "lines": 1, "scale": 0.74, "align": "center" },
-                      { "kind": "text", "value": "minutes", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                      { "kind": "text", "value": "minutes", "role": "label", "scale": 0.88, "lines": 1, "color": "inkMuted", "align": "center" }
                     ]
                   }
                 ]
@@ -396,7 +396,7 @@
                     "align": "stretch",
                     "children": [
                       { "kind": "text", "value": "{stats.streak}", "role": "numeral", "lines": 1, "scale": 0.74, "align": "center" },
-                      { "kind": "text", "value": "days", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                      { "kind": "text", "value": "days", "role": "label", "scale": 0.88, "lines": 1, "color": "inkMuted", "align": "center" }
                     ]
                   }
                 ]
@@ -431,7 +431,7 @@
                     "align": "stretch",
                     "children": [
                       { "kind": "text", "value": "{live.progress}", "role": "numeral", "lines": 1, "scale": 0.57, "align": "center" },
-                      { "kind": "text", "value": "played", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                      { "kind": "text", "value": "played", "role": "label", "scale": 0.88, "lines": 1, "color": "inkMuted", "align": "center" }
                     ]
                   }
                 ],
@@ -467,7 +467,7 @@
                     "align": "stretch",
                     "children": [
                       { "kind": "text", "value": "{live.left}", "role": "numeral", "lines": 1, "scale": 0.5, "align": "center" },
-                      { "kind": "text", "value": "left", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                      { "kind": "text", "value": "left", "role": "label", "scale": 0.88, "lines": 1, "color": "inkMuted", "align": "center" }
                     ]
                   }
                 ],
@@ -517,7 +517,7 @@
                     "align": "stretch",
                     "children": [
                       { "kind": "text", "value": "{stats.today|round}", "role": "numeral", "lines": 1, "scale": 0.53, "align": "center" },
-                      { "kind": "text", "value": "min", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                      { "kind": "text", "value": "min", "role": "label", "scale": 0.72, "lines": 1, "color": "inkMuted", "align": "center" }
                     ]
                   }
                 ]
@@ -552,7 +552,7 @@
                     "align": "stretch",
                     "children": [
                       { "kind": "text", "value": "{stats.streak}", "role": "numeral", "lines": 1, "scale": 0.53, "align": "center" },
-                      { "kind": "text", "value": "days", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                      { "kind": "text", "value": "days", "role": "label", "scale": 0.72, "lines": 1, "color": "inkMuted", "align": "center" }
                     ]
                   }
                 ]
@@ -587,7 +587,7 @@
                     "align": "stretch",
                     "children": [
                       { "kind": "text", "value": "{live.progress}", "role": "numeral", "lines": 1, "scale": 0.41, "align": "center" },
-                      { "kind": "text", "value": "played", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                      { "kind": "text", "value": "played", "role": "label", "scale": 0.72, "lines": 1, "color": "inkMuted", "align": "center" }
                     ]
                   }
                 ],
@@ -623,7 +623,7 @@
                     "align": "stretch",
                     "children": [
                       { "kind": "text", "value": "{live.left}", "role": "numeral", "lines": 1, "scale": 0.36, "align": "center" },
-                      { "kind": "text", "value": "left", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                      { "kind": "text", "value": "left", "role": "label", "scale": 0.72, "lines": 1, "color": "inkMuted", "align": "center" }
                     ]
                   }
                 ],

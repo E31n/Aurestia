@@ -321,12 +321,18 @@ impl Stage {
         } else {
             bounds
         };
-        let mut area = if let Some(area) = self.rest.as_ref().filter(|area| area.bounds == bounds) {
+        let zoom = Zoomed::now(cx);
+        let mut area = if let Some(area) = self
+            .rest
+            .as_ref()
+            .filter(|area| area.bounds == bounds && area.window_zoom == zoom)
+        {
             area.clone()
         } else {
             let mut area = StageArea::new(&home, bounds);
-            let zoom = Zoomed::now(cx);
-            if zoom != 1. && !self.editor.loose {
+            if self.editor.loose {
+                area.window_zoom = zoom;
+            } else {
                 area = area.zoomed(zoom);
             }
             let area = Rc::new(area);
