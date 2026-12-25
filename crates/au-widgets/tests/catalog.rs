@@ -62,8 +62,8 @@ struct TrackSeed<'a> {
     source: i64,
 }
 
-impl From<TrackSeed<'_>> for Track {
-    fn from(seed: TrackSeed<'_>) -> Self {
+impl<'a> From<TrackSeed<'a>> for Track {
+    fn from(seed: TrackSeed<'a>) -> Self {
         let album = seed
             .album
             .map(|(title, id)| AlbumRef { id: AlbumId(id), title: title.to_string() });

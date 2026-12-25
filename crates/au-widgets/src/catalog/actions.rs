@@ -72,6 +72,8 @@ impl fmt::Display for ActionError {
 impl std::error::Error for ActionError {}
 
 /// Where an action goes: the engine, or a screen through a [`UiRequest`].
+// The intent carries a saved skin, like the engine's own `Intent`, so it is the larger variant.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum Resolved {
     Intent(Intent),
