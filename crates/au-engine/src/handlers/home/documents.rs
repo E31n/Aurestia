@@ -19,7 +19,7 @@ pub(super) struct Documents {
     repo: SettingsRepo,
     history: History,
     active: PresetId,
-    pub(super) presets: Vec<PresetSummary>,
+    presets: Vec<PresetSummary>,
     notes: Vec<Problem>,
     protected: bool,
     drag: Option<(LayoutKind, Vec<String>)>,
@@ -138,14 +138,7 @@ impl Documents {
         }
 
         // EditOp has no pointer-up marker. A different selection, operation or pause ends a drag.
-        let drag = match &op {
-            EditOp::MoveTiles { layout, tiles } => {
-                let mut ids: Vec<_> = tiles.iter().map(|item| item.id.clone()).collect();
-                ids.sort_unstable();
-                Some((*layout, ids))
-            }
-            _ => None,
-        };
+        let drag = drag_target(self.current(), &op);
         if drag != self.drag {
             self.end_drag();
             if drag.is_some() {
@@ -250,6 +243,29 @@ impl Documents {
         self.repo.delete_preset(id).await?;
         self.presets.retain(|row| row.id != id);
         Ok(())
+    }
+}
+
+fn drag_target(doc: &HomeDoc, op: &EditOp) -> Option<(LayoutKind, Vec<String>)> {
+    match op {
+        EditOp::MoveTiles { layout, tiles } => {
+            let mut ids: Vec<_> = tiles.iter().map(|item| item.id.clone()).collect();
+            ids.sort_unstable();
+            Some((*layout, ids))
+        }
+        EditOp::SetTile { layout, tile } => {
+            // A resize can also arrive as a replacement tile. Style, actions and widget
+            // settings are separate edits even when the same tile is still selected.
+            let target = match layout {
+                LayoutKind::Landscape => &doc.layouts.landscape,
+                LayoutKind::Portrait => &doc.layouts.portrait,
+                _ => return None,
+            };
+            let mut old = target.tiles.iter().find(|old| old.id == tile.id)?.clone();
+            old.rect = tile.rect;
+            (old == *tile).then(|| (*layout, vec![tile.id.clone()]))
+        }
+        _ => None,
     }
 }
 

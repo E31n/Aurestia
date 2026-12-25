@@ -170,13 +170,27 @@ fn undo_and_redo_after_a_restart() {
         assert_eq!(home(&engine).doc.layouts.landscape.tiles[0].rect, rect);
         kit.rt.advance_ms(16);
     }
+    let mut resized = home(&engine).doc.layouts.landscape.tiles[0].clone();
+    resized.rect.h = 20.0;
+    kit.edit(&engine, EditOp::SetTile { layout, tile: resized });
     kit.send(&engine, HomeIntent::Undo);
     assert_eq!(home(&engine).doc.layouts.landscape.tiles[0].rect.x, 1.0);
     assert!(!home(&engine).can_undo && home(&engine).can_redo);
     kit.send(&engine, HomeIntent::Redo);
     assert_eq!(home(&engine).doc.layouts.landscape.tiles[0].rect.x, 40.0);
-    kit.edit(&engine, motion(0.9));
+    assert_eq!(home(&engine).doc.layouts.landscape.tiles[0].rect.h, 20.0);
+    kit.rt.advance_ms(800);
+    let mut second = home(&engine).doc.layouts.landscape.tiles[0].clone();
+    second.rect.h = 30.0;
+    kit.edit(&engine, EditOp::SetTile { layout, tile: second });
     kit.send(&engine, HomeIntent::Undo);
+    assert_eq!(home(&engine).doc.layouts.landscape.tiles[0].rect.h, 20.0);
+    kit.edit(&engine, motion(0.9));
+    assert!(!home(&engine).can_redo);
+    kit.send(&engine, HomeIntent::Undo);
+    kit.send(&engine, HomeIntent::Redo);
+    assert_eq!(home(&engine).doc.motion.beat, 0.9);
+    assert_eq!(kit.saved(id).motion.beat, 1.0);
     let seen = home(&engine).doc.clone();
     kit.rt.block_on(engine.shutdown());
     assert_eq!(&kit.saved(id), seen.as_ref());
