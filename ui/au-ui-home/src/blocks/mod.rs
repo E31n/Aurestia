@@ -1,59 +1,219 @@
-//! The temporary text renderer and its hit map. Replace both together when blocks get their full layout.
+//! Retained GPUI views and the hit map for one widget instance.
 
+mod bindings;
+mod button;
+mod chart;
+mod gauge;
+mod layout;
+mod live;
+mod lyric;
+mod media;
+mod pages;
+mod render;
+mod style;
+mod typography;
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use au_contracts::home::TileStyle;
 use au_contracts::widget::{Block, Node, TextValue, WidgetFrame};
-use au_ui_kit::Registry;
-use gpui_kit::{App, Bounds, Div, ParentElement as _, Pixels, Point, Styled as _, div, text};
+use au_theme::skin::{DrawnTile, ResolvedSkin};
+use au_ui_kit::{Registry, Tokens, UiCx};
+use gpui_kit::{AnyElement, App, AppContext as _, Bounds, IntoElement as _, Pixels, Point, Size, StyleRefinement, Styled as _};
+
+use crate::Tempo;
+use crate::tile::Spec;
+use layout::Child;
+pub use live::live_number;
+use render::Part;
+use style::Appearance;
 
 pub fn register(_: &mut Registry) {}
 
-#[derive(Clone, Debug)]
-pub struct Line {
-    pub text: String,
-    pub press: Option<String>,
-    pub hold: Option<String>,
+/// Keep this with the view, one per tile or preview. Dropping it drops its interactive state.
+#[derive(Default)]
+pub struct BlockTree {
+    root: Option<Entry>,
+    appearance: Option<Rc<Appearance>>,
+    builds: usize,
 }
 
-fn collect(node: &Node, press: Option<&String>, hold: Option<&String>, lines: &mut Vec<Line>) {
-    let press = node.common.press.as_ref().or(press);
-    let hold = node.common.hold.as_ref().or(hold);
-    let value = match &node.block {
+/// An address in the finished frame. The node includes the displayed value, Live or Bind.
+/// Fixed values carry no template expression. The editor must look that up in the manifest.
+#[derive(Debug)]
+pub struct BlockHit<'a> {
+    pub path: &'a [usize],
+    pub node: &'a Node,
+    pub bounds: Bounds<Pixels>,
+}
+
+impl BlockTree {
+    pub fn at(&self, at: Point<Pixels>) -> Option<BlockHit<'_>> {
+        let entry = self.root.as_ref()?.target(at)?;
+        Some(BlockHit { path: &entry.path, node: &entry.node, bounds: entry.bounds.get() })
+    }
+
+    pub fn action(&self, at: Point<Pixels>, hold: bool) -> Option<&str> {
+        let mut entry = self.root.as_ref()?;
+        let path = &entry.target(at)?.path;
+        let mut action = entry.action(hold);
+        for &i in path {
+            entry = &entry.children[i];
+            action = entry.action(hold).or(action);
+        }
+        action
+    }
+
+    /// Cumulative number of new or changed block descriptions, excluding animation ticks.
+    pub fn builds(&self) -> usize {
+        self.builds
+    }
+}
+
+pub struct BlockCx<'a> {
+    tree: &'a mut BlockTree,
+    ui: &'a UiCx,
+    style: Rc<Appearance>,
+    cx: &'a mut App,
+}
+
+impl<'a> BlockCx<'a> {
+    /// A standalone preview uses the current skin and the widget's own sign.
+    pub fn new(ui: &'a UiCx, tree: &'a mut BlockTree, instance: &str, widget: &str, unit: f32, cx: &'a mut App) -> Self {
+        let slices = ui.engine.slices();
+        let theme = slices.theme.borrow();
+        let home = slices.home.borrow();
+        let skin = ResolvedSkin::new(&home.skin, &theme.tokens);
+        let widgets = slices.widgets.borrow();
+        let own = widgets.installed.iter().find(|w| w.id.0 == widget).and_then(|w| w.emblem.as_ref());
+        let animate = !theme.reduce_motion && !cx.reduce_motion();
+        let play = slices.playback.borrow();
+        let mut tempo = Tempo::new(true, !animate, play.status == au_contracts::engine::PlayStatus::Playing,
+            home.doc.motion.idle, play.track.as_ref().and_then(|t| t.bpm).unwrap_or(120.));
+        tempo.pulse = home.doc.motion.beat * skin.motion.beat;
+        let style = Appearance {
+            instance: instance.into(), widget: widget.into(), unit: unit.max(8.),
+            look: skin.tile(&TileStyle::default()), fonts: skin.fonts.clone(), override_font: false,
+            folder: home.skin.id.strip_prefix("aurestia.").map(str::to_owned),
+            emblem: skin.emblem(widget, own), gauge: skin.gauge.clone(), tokens: *Tokens::get(cx), tempo, animate,
+        };
+        Self { ui, tree, style: Rc::new(style), cx }
+    }
+
+    /// The builder may be editing a sign which isn't installed yet.
+    pub fn with_emblem(mut self, layers: Vec<au_theme::skin::DrawnLayer>) -> Self {
+        Rc::make_mut(&mut self.style).emblem = layers;
+        self
+    }
+
+    pub(crate) fn tile(ui: &'a UiCx, tree: &'a mut BlockTree, spec: &Spec, look: &DrawnTile, cx: &'a mut App) -> Self {
+        let style = Appearance {
+            instance: spec.tile.id.clone(), widget: spec.tile.widget.clone(), unit: spec.content_unit.max(8.),
+            look: look.clone(), fonts: spec.skin.fonts.clone(), override_font: spec.tile.style.font.is_some(),
+            folder: spec.folder.clone(), emblem: spec.emblem.clone(), gauge: spec.skin.gauge.clone(),
+            tokens: *Tokens::get(cx), tempo: spec.tempo, animate: spec.animate,
+        };
+        Self { ui, tree, style: Rc::new(style), cx }
+    }
+}
+
+pub fn draw(frame: &WidgetFrame, area: Size<Pixels>, cx: &mut BlockCx<'_>) -> AnyElement {
+    let restyle = cx.tree.appearance.as_ref() != Some(&cx.style);
+    let old = cx.tree.root.take();
+    let root = reconcile(old, &frame.root, &mut Vec::new(), restyle, cx);
+    let mut style = StyleRefinement::default().w(area.width).h(area.height);
+    if let Some(w) = frame.root.common.w {
+        style = style.w(cx.style.px(w));
+    }
+    if let Some(h) = frame.root.common.h {
+        style = style.h(cx.style.px(h));
+    }
+    let element = root.child.view.clone().cached(style).into_any_element();
+    cx.tree.root = Some(root);
+    cx.tree.appearance = Some(cx.style.clone());
+    element
+}
+
+pub(crate) fn children(block: &Block) -> &[Node] {
+    match block {
         Block::Column { children, .. } | Block::Row { children, .. } | Block::Stack { children }
         | Block::Grid { children, .. } | Block::Scroll { children } | Block::Carousel { children, .. }
-        | Block::Ring { children, .. } => {
-            for child in children {
-                collect(child, press, hold, lines);
-            }
-            return;
+        | Block::Ring { children, .. } => children,
+        _ => &[],
+    }
+}
+
+pub(crate) fn has_emblem(node: &Node) -> bool {
+    matches!(node.block, Block::Emblem { .. }) || children(&node.block).iter().any(has_emblem)
+}
+
+pub(crate) fn label(node: &Node) -> Option<&str> {
+    node.common.label.as_deref().filter(|s| !s.is_empty()).or_else(|| match &node.block {
+        Block::Text { value: TextValue::Fixed(s), .. } | Block::Button { text: Some(s), .. } if !s.is_empty() => Some(s),
+        _ => children(&node.block).iter().find_map(label),
+    })
+}
+
+struct Entry {
+    node: Rc<Node>,
+    path: Vec<usize>,
+    bounds: Rc<Cell<Bounds<Pixels>>>,
+    page: Rc<Cell<usize>>,
+    child: Child,
+    children: Vec<Entry>,
+}
+
+impl Entry {
+    fn target(&self, at: Point<Pixels>) -> Option<&Self> {
+        let bounds = self.bounds.get();
+        if bounds.is_empty() || !bounds.contains(&at) {
+            return None;
         }
-        Block::Text { value: TextValue::Fixed(value), .. } => Some(value),
-        Block::Button { text: Some(value), .. } => Some(value),
-        _ => node.common.label.as_ref(),
+        // A retained off-screen carousel page still knows where it used to be.
+        let inner = if matches!(self.node.block, Block::Carousel { .. }) {
+            self.children.get(self.page.get()).and_then(|child| child.target(at))
+        } else {
+            self.children.iter().rev().find_map(|child| child.target(at))
+        };
+        Some(inner.unwrap_or(self))
+    }
+
+    fn action(&self, hold: bool) -> Option<&str> {
+        let common = &self.node.common;
+        if hold { common.hold.as_deref() } else { common.press.as_deref() }
+    }
+}
+
+fn reconcile(mut old: Option<Entry>, node: &Node, path: &mut Vec<usize>, restyle: bool, cx: &mut BlockCx) -> Entry {
+    if !restyle && let Some(entry) = old.take_if(|e| e.node.as_ref() == node) {
+        return entry;
+    }
+    cx.tree.builds += 1;
+    let mut previous = old.as_mut().map(|e| std::mem::take(&mut e.children)).unwrap_or_default().into_iter();
+    let children: Vec<_> = children(&node.block).iter().enumerate().map(|(index, child)| {
+        path.push(index);
+        let next = reconcile(previous.next(), child, path, restyle, cx);
+        path.pop();
+        next
+    }).collect();
+    let parts: Vec<_> = children.iter().map(|child| child.child.clone()).collect();
+    let natural = layout::measure(node, &parts, &cx.style);
+    let node = Rc::new(node.clone());
+    let bounds = Rc::default();
+    let page = old.as_ref().map(|e| e.page.clone()).unwrap_or_default();
+    let data = render::Data {
+        node: node.clone(), children: parts, bounds: Rc::clone(&bounds), page: Rc::clone(&page), style: cx.style.clone(),
     };
-    if let Some(value) = value {
-        lines.push(Line { text: value.clone(), press: press.cloned(), hold: hold.cloned() });
-    }
-}
-
-pub fn lines(frame: &WidgetFrame) -> Vec<Line> {
-    let mut lines = Vec::new();
-    collect(&frame.root, None, None, &mut lines);
-    lines
-}
-
-pub fn hit(lines: &[Line], area: Bounds<Pixels>, at: Point<Pixels>, hold: bool) -> Option<&str> {
-    if lines.is_empty() || !area.contains(&at) || area.size.height.as_f32() <= 0. {
-        return None;
-    }
-    let y = (at.y-area.origin.y).as_f32() / area.size.height.as_f32();
-    let line = lines.get((y * lines.len() as f32) as usize)?;
-    if hold { line.hold.as_deref() } else { line.press.as_deref() }
-}
-
-pub fn draw(frame: &[Line], area: Bounds<Pixels>, _: &App) -> Div {
-    let mut body = div().size_full().flex().flex_col().overflow_hidden();
-    for (index,line) in frame.iter().enumerate() {
-        body = body.child(div().w_full().h(area.size.height / frame.len() as f32).flex_shrink_0()
-            .flex().items_center().overflow_hidden().whitespace_nowrap().child(text!(id = ("line", index), line.text.clone())));
-    }
-    body
+    let view = if let Some(old) = old.filter(|e| render::compatible(&e.node.block, &node.block)) {
+        old.child.view.update(cx.cx, |part,cx| {
+            part.data = data;
+            cx.notify();
+        });
+        old.child.view
+    } else {
+        cx.cx.new(|app| Part::new(cx.ui.clone(), data, app))
+    };
+    let child = Child { view, natural, node: node.clone() };
+    Entry { node, path: path.clone(), bounds, page, child, children }
 }
