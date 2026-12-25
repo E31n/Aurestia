@@ -15,8 +15,8 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, Context, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled,
-    TestSupportExt as _, div, px, relative, text,
+    AnyElement, Context, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Role, SharedString,
+    StatefulInteractiveElement as _, Styled, TestSupportExt as _, div, px, relative, text,
 };
 
 use super::DownloadsView;
@@ -53,13 +53,7 @@ impl DownloadsView {
         rows
     }
 
-    fn render_row(
-        &self,
-        item: &DownloadItem,
-        metered_blocked: bool,
-        quality: Quality,
-        tokens: &Tokens,
-    ) -> AnyElement {
+    fn render_row(&self, item: &DownloadItem, metered_blocked: bool, quality: Quality, tokens: &Tokens) -> AnyElement {
         let state_word = state_word(item.state);
         let state_colour = state_colour(item, tokens);
         let reason = reason(item, metered_blocked);
@@ -254,11 +248,7 @@ fn detail_text(item: &DownloadItem) -> Option<SharedString> {
         Some(total) => {
             let done = format_bytes(item.bytes_done);
             let total = format_bytes(total);
-            Some(t!(
-                "downloads.bytes-of",
-                done = done.as_str(),
-                total = total.as_str()
-            ))
+            Some(t!("downloads.bytes-of", done = done.as_str(), total = total.as_str()))
         }
         None if item.bytes_done > 0 => Some(SharedString::from(format_bytes(item.bytes_done))),
         None => None,

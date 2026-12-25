@@ -92,14 +92,16 @@ struct VersionHost {
 impl Render for VersionHost {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let track = self.track.clone();
-        div().size_full().child(
-            button("open-versions", t!("downloads.version-title")).on_click(move |_, window, cx| {
-                let track = track.clone();
-                sheet(t!("downloads.version-title"), window, cx, move |sheet, _, _| {
-                    sheet.child(version_sheet(track.clone()))
-                });
-            }),
-        )
+        div()
+            .size_full()
+            .child(
+                button("open-versions", t!("downloads.version-title")).on_click(move |_, window, cx| {
+                    let track = track.clone();
+                    sheet(t!("downloads.version-title"), window, cx, move |sheet, _, _| {
+                        sheet.child(version_sheet(track.clone()))
+                    });
+                }),
+            )
     }
 }
 
@@ -199,7 +201,15 @@ fn item(
 
 fn sample_items() -> Vec<DownloadItem> {
     vec![
-        item(1, 11, "Slow Motion", DownloadState::Running, 5 * MIB, Some(40 * MIB), None),
+        item(
+            1,
+            11,
+            "Slow Motion",
+            DownloadState::Running,
+            5 * MIB,
+            Some(40 * MIB),
+            None,
+        ),
         item(2, 12, "First Light", DownloadState::Queued, 0, Some(20 * MIB), None),
         item(3, 13, "Afterglow", DownloadState::Done, 8 * MIB, Some(8 * MIB), None),
         item(
@@ -216,7 +226,7 @@ fn sample_items() -> Vec<DownloadItem> {
             15,
             "Amber Rooms",
             DownloadState::Paused,
-            1 * MIB,
+            MIB,
             Some(9 * MIB),
             Some(CoreError::new(ErrorCode::StorageFull, "full")),
         ),
@@ -351,7 +361,10 @@ fn space_adds_up(cx: &mut TestAppContext) {
         !contains_text(&shown, t!("downloads.free-label").as_str()),
         "free space is unknown: {shown:?}"
     );
-    assert!(named(&shown, "Button", t!("downloads.resume-all").as_str()), "{shown:?}");
+    assert!(
+        named(&shown, "Button", t!("downloads.resume-all").as_str()),
+        "{shown:?}"
+    );
     cx.update(|window, cx| window.click("downloads-pause-all", cx));
     frame(cx);
     assert_eq!(
@@ -439,16 +452,12 @@ fn failed_items_say_why(cx: &mut TestAppContext) {
     click_action(cx, 11);
     assert_eq!(
         engine.intents().last(),
-        Some(&Intent::Download(DownloadIntent::Cancel {
-            version: VersionId(11),
-        }))
+        Some(&Intent::Download(DownloadIntent::Cancel { version: VersionId(11) }))
     );
     click_action(cx, 13);
     assert_eq!(
         engine.intents().last(),
-        Some(&Intent::Download(DownloadIntent::Cancel {
-            version: VersionId(13),
-        }))
+        Some(&Intent::Download(DownloadIntent::Cancel { version: VersionId(13) }))
     );
     // A full disk opens the storage settings.
     click_action(cx, 15);
@@ -496,7 +505,12 @@ fn pick_version(cx: &mut TestAppContext) {
         named(
             &shown,
             "Button",
-            t!("downloads.version-current-version", title = "Slow Motion", source = "Home server").as_str()
+            t!(
+                "downloads.version-current-version",
+                title = "Slow Motion",
+                source = "Home server"
+            )
+            .as_str()
         ),
         "{shown:?}"
     );
@@ -504,7 +518,12 @@ fn pick_version(cx: &mut TestAppContext) {
         named(
             &shown,
             "Button",
-            t!("downloads.version-choose", title = "Slow Motion", source = "This computer").as_str()
+            t!(
+                "downloads.version-choose",
+                title = "Slow Motion",
+                source = "This computer"
+            )
+            .as_str()
         ),
         "{shown:?}"
     );
@@ -532,7 +551,12 @@ fn split_version(cx: &mut TestAppContext) {
         named(
             &shown,
             "Button",
-            t!("downloads.version-split-version", title = "Slow Motion", source = "Home server").as_str()
+            t!(
+                "downloads.version-split-version",
+                title = "Slow Motion",
+                source = "Home server"
+            )
+            .as_str()
         ),
         "{shown:?}"
     );
@@ -540,9 +564,7 @@ fn split_version(cx: &mut TestAppContext) {
     frame(cx);
     assert_eq!(
         engine.intents().last(),
-        Some(&Intent::Library(LibraryIntent::SplitVersion {
-            version: VersionId(22),
-        }))
+        Some(&Intent::Library(LibraryIntent::SplitVersion { version: VersionId(22) }))
     );
 }
 

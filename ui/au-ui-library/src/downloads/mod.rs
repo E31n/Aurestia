@@ -184,12 +184,7 @@ fn stat(id: &'static str, label: SharedString, value: SharedString, tokens: &Tok
                 .text_color(tokens.ink_muted)
                 .child(text!(label)),
         )
-        .child(
-            div()
-                .text_size(px(16.0))
-                .text_color(tokens.ink)
-                .child(text!(value)),
-        )
+        .child(div().text_size(px(16.0)).text_color(tokens.ink).child(text!(value)))
 }
 
 impl Render for DownloadsView {

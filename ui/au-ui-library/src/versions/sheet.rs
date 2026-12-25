@@ -8,7 +8,7 @@ use au_contracts::model::{AudioFormat, Availability, Codec, Track, TrackVersion}
 use au_ui_kit::controls::{Disableable as _, IconName, Selectable as _, button};
 use au_ui_kit::cover::cover;
 use au_ui_kit::{Tokens, UiCx, t};
-use gpui_kit::component::{Sizable as _, Icon, h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce, SharedString, Styled,
@@ -113,18 +113,14 @@ fn current_version(track: &Track, played: Option<(TrackId, Option<VersionId>)>) 
 fn header(track: &Track, tokens: &Tokens) -> impl IntoElement {
     let artists = crate::tracks::ui::artists_line(&track.artists);
     let title = SharedString::from(track.title.clone());
-    let mut info = v_flex()
-        .flex_1()
-        .min_w_0()
-        .gap_0p5()
-        .child(
-            div()
-                .truncate()
-                .text_size(px(16.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(tokens.ink)
-                .child(text!(title)),
-        );
+    let mut info = v_flex().flex_1().min_w_0().gap_0p5().child(
+        div()
+            .truncate()
+            .text_size(px(16.0))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(tokens.ink)
+            .child(text!(title)),
+    );
     if !artists.is_empty() {
         let artists = SharedString::from(artists);
         info = info.child(
@@ -280,14 +276,7 @@ fn version_row(
                     )
                 }),
         )
-        .child(
-            h_flex()
-                .flex_shrink_0()
-                .gap_2()
-                .items_center()
-                .child(pick)
-                .child(split),
-        )
+        .child(h_flex().flex_shrink_0().gap_2().items_center().child(pick).child(split))
 }
 
 fn format_text(format: &AudioFormat) -> String {
