@@ -32,7 +32,8 @@ In headless Chrome:
 
 ## Build
 
-- Use the backend, thread model and flags chosen in `plan/spikes/SPK-02.md`.
+- Use the thread model and flags of [SPK-02](../spikes/SPK-02.md) and ADR-60: `RustAudio` runs in a worker of its own, the engine worker holds an `AudioBackend` that sends each call as a message and gets the events back in order. 400 ms wait in front of the worklet.
+- Measure pause and seek while a library is imported: under 100 ms in Chrome and Firefox. The spike reached 50 and 112 ms for 19 of 20.
 - Output devices through `setSinkId` where it exists; otherwise only the default.
 
 ## Verify

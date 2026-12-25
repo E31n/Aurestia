@@ -36,6 +36,7 @@ requirements = ["R-QUE-01"]
 
 ## Build
 
+- Switch with `playback::saved` and `playback::bring_back(.., true)`. `Query::Queue` for a queue that does not play answers `NotFound` in `handlers/queue/mod.rs` until this card routes it here.
 - ENG-05 routes these four intents here; nothing else in the playback handler changes.
 
 ## Verify

@@ -32,7 +32,8 @@ With `wasm-pack test --headless --chrome` inside a worker, the one the engine ru
 
 ## Build
 
-- Follow the thread model and flags in `plan/spikes/SPK-02.md`.
+- Follow [SPK-02](../spikes/SPK-02.md): `rusqlite` 0.44, `sqlite-wasm-rs` 0.7.1 with `wasm-bindgen`, `sqlite-wasm-vfs` 0.3.1 with `sahpool`. No WAL there.
+- Firefox answered the spike's search in 14 ms for 19 of 20, the target is 10: measure the real one.
 - `sahpool` allows one open connection per database; hold a Web Lock named `aurestia-db`.
 - Only the page may ask for `navigator.storage.persist()`: PLT-06 does it and reports the answer.
 - A long write gives way between its batches, so an intent waits 100 ms at most during a scan.
