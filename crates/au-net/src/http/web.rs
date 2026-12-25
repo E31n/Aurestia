@@ -65,8 +65,8 @@ async fn send(request: TransportRequest) -> Result<BodyStream, CoreError> {
     init.set_headers_headers(&headers);
     init.set_credentials(RequestCredentials::Omit);
     init.set_mode(RequestMode::Cors);
-    if matches!(&request.service, Service::Widget(_)) {
-        // A widget cannot see a redirect before the browser has already followed it.
+    if matches!(&request.service, Service::Widget(_) | Service::Art) {
+        // The client cannot check a redirect before the browser has already followed it.
         init.set_redirect(RequestRedirect::Error);
     } else {
         // Fetch hides intermediate redirects; the browser still strips credentials across origins and blocks

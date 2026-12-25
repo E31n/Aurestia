@@ -12,7 +12,7 @@ use tokio::sync::OwnedSemaphorePermit;
 use url::Url;
 
 use super::types::{Body, Headers, Method, Response};
-use super::url::redact_url;
+use super::url::diagnostic_url;
 #[cfg(target_family = "wasm")]
 use super::web::AbortOnDrop;
 
@@ -204,7 +204,6 @@ impl fmt::Debug for BodyStream {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("BodyStream")
             .field("status", &self.status)
-            .field("url", &redact_url(&self.url))
             .field("headers", &self.headers)
             .field("content_length", &self.content_length)
             .field("read", &self.read)
@@ -227,7 +226,7 @@ impl fmt::Debug for TransportRequest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("TransportRequest")
             .field("method", &self.method)
-            .field("url", &redact_url(&self.url))
+            .field("url", &diagnostic_url(&self.url, &self.service))
             .field("headers", &self.headers)
             .field("body", &self.body)
             .field("service", &self.service)
