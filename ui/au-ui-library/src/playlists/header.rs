@@ -13,7 +13,7 @@ use gpui_kit::{
 
 use crate::tracks::ui::format_duration_ms;
 
-use super::common::{cover_and_info, playlist_cover, sync_badge};
+use super::common::{ask_delete, cover_and_info, playlist_cover, sync_badge};
 use super::detail::PlaylistView;
 use super::logic::PlaylistSort;
 
@@ -82,7 +82,7 @@ impl PlaylistView {
         let entity = cx.entity();
         let input = self.input.clone();
         let engine = self.ui.engine.clone();
-        let nav = self.ui.nav.clone();
+        let ui = self.ui.clone();
         let quality = self.ui.engine.slices().settings.borrow().downloads_quality();
         let name = playlist.name.clone();
         let more = icon_button("playlist-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(
@@ -90,8 +90,8 @@ impl PlaylistView {
                 let engine_next = engine.clone();
                 let engine_append = engine.clone();
                 let engine_download = engine.clone();
-                let engine_delete = engine.clone();
-                let nav_delete = nav.clone();
+                let ui_delete = ui.clone();
+                let name_delete = name.clone();
                 let entity_rename = entity.clone();
                 let input_rename = input.clone();
                 let name_rename = name.clone();
@@ -133,17 +133,7 @@ impl PlaylistView {
                 .item(menu_item(
                     t!("playlists.delete"),
                     IconName::TrashBinTrash,
-                    move |_, cx| {
-                        engine_delete.dispatch(Intent::Playlist(PlaylistIntent::Delete { id }));
-                        nav_delete.go(
-                            Route {
-                                kind: RouteKind::Playlists,
-                                id: None,
-                                text: None,
-                            },
-                            cx,
-                        );
-                    },
+                    move |window, cx| ask_delete(&ui_delete, id, &name_delete, window, cx),
                 ))
             },
         );

@@ -35,6 +35,8 @@ pub(super) struct PlaylistView {
     pub(super) generation: u64,
     pub(super) total: Option<u32>,
     pub(super) pages: BTreeMap<u32, Vec<PItem>>,
+    /// Pages of the current library state; the others are shown until their new ones arrive.
+    fresh: BTreeSet<u32>,
     pub(super) in_flight: BTreeSet<u32>,
     pub(super) _tasks: BTreeMap<u32, Task<()>>,
     pub(super) _meta_task: Option<Task<()>>,
@@ -64,6 +66,7 @@ impl PlaylistView {
             generation: 0,
             total: None,
             pages: BTreeMap::new(),
+            fresh: BTreeSet::new(),
             in_flight: BTreeSet::new(),
             _tasks: BTreeMap::new(),
             _meta_task: None,
@@ -93,7 +96,7 @@ impl PlaylistView {
         self._tasks.clear();
         self._meta_task = None;
         self.in_flight.clear();
-        self.pages.clear();
+        self.fresh.clear();
         self.selected.clear();
         self.anchor = None;
         let id = self.id;
@@ -132,7 +135,7 @@ impl PlaylistView {
     }
 
     pub(super) fn request_page(&mut self, page: u32, generation: u64, cx: &mut Context<Self>) {
-        if self.pages.contains_key(&page) || self.in_flight.contains(&page) {
+        if self.fresh.contains(&page) || self.in_flight.contains(&page) {
             return;
         }
         self.in_flight.insert(page);
@@ -163,6 +166,8 @@ impl PlaylistView {
                         })
                         .collect();
                     view.pages.insert(page, items);
+                    view.fresh.insert(page);
+                    view.pages.retain(|page, _| page * PAGE_SIZE < data.total.max(1));
                     if view.sort.is_some() {
                         view.request_all_pages(generation, cx);
                     }

@@ -1,18 +1,46 @@
 //! Parts shared by the playlist pages: sync badges, covers and the conflict banner.
 
 use au_contracts::engine::{Intent, PlaylistIntent};
-use au_contracts::ids::CoverId;
+use au_contracts::ids::{CoverId, PlaylistId};
 use au_contracts::model::{Playlist, SyncState};
+use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button};
 use au_ui_kit::cover::cover;
 use au_ui_kit::{Tokens, UiCx, t};
-use gpui_kit::component::{Icon, h_flex, v_flex};
+use gpui_kit::component::{Icon, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Role,
-    SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, div, px, text,
+    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Role,
+    SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px, text,
 };
 
 use crate::tracks::ui::format_duration_ms;
+
+/// Deleting cannot be undone, so it asks first.
+pub(super) fn ask_delete(ui: &UiCx, id: PlaylistId, name: &str, window: &mut Window, cx: &mut App) {
+    let ui = ui.clone();
+    let name = name.to_owned();
+    window.open_alert_dialog(cx, move |alert, _, _| {
+        let ui = ui.clone();
+        alert
+            .title(t!("playlists.delete-title", name = name.clone()))
+            .description(t!("playlists.delete-help"))
+            .confirm()
+            .ok_text(t!("playlists.delete"))
+            .cancel_text(t!("playlists.cancel"))
+            .on_ok(move |_, _, cx| {
+                ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Delete { id }));
+                ui.nav.go(
+                    Route {
+                        kind: RouteKind::Playlists,
+                        id: None,
+                        text: None,
+                    },
+                    cx,
+                );
+                true
+            })
+    });
+}
 
 pub(super) fn sync_label(sync: SyncState) -> SharedString {
     match sync {

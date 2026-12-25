@@ -17,7 +17,7 @@ use gpui_kit::{
 
 use crate::tracks::ui::{Load, format_duration_ms};
 
-use super::common::{heart_tile, sync_badge, sync_label};
+use super::common::{ask_delete, heart_tile, sync_badge, sync_label};
 use super::list::{Editor, PlaylistsView};
 
 impl PlaylistsView {
@@ -173,7 +173,7 @@ impl PlaylistsView {
         let entity = cx.entity();
         let input = self.input.clone();
         let engine = self.ui.engine.clone();
-        let nav_more = self.ui.nav.clone();
+        let ui = self.ui.clone();
         let quality = self.ui.engine.slices().settings.borrow().downloads_quality();
         let name = playlist.name.clone();
         let more_button = icon_button(
@@ -186,8 +186,8 @@ impl PlaylistsView {
             let engine_next = engine.clone();
             let engine_append = engine.clone();
             let engine_download = engine.clone();
-            let engine_delete = engine.clone();
-            let nav_delete = nav_more.clone();
+            let ui_delete = ui.clone();
+            let name_delete = name.clone();
             let entity_rename = entity.clone();
             let input_rename = input.clone();
             let name_rename = name.clone();
@@ -236,17 +236,7 @@ impl PlaylistsView {
             .item(menu_item(
                 t!("playlists.delete"),
                 IconName::TrashBinTrash,
-                move |_, cx| {
-                    engine_delete.dispatch(Intent::Playlist(PlaylistIntent::Delete { id }));
-                    nav_delete.go(
-                        Route {
-                            kind: RouteKind::Playlists,
-                            id: None,
-                            text: None,
-                        },
-                        cx,
-                    );
-                },
+                move |window, cx| ask_delete(&ui_delete, id, &name_delete, window, cx),
             ))
         });
         let more = div()

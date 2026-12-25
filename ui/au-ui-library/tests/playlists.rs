@@ -601,3 +601,25 @@ fn playlist_page_in_dark() {
         screenshot(window, cx, engine, at(RouteKind::Playlist, Some(member.id.0)))
     });
 }
+
+#[gpui_kit::test]
+fn deleting_asks_first(cx: &mut TestAppContext) {
+    let fix = fixture(SyncState::LocalOnly);
+    let engine = fix.engine.clone();
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Playlist, Some(1)));
+    frame(cx);
+    let delete = Intent::Playlist(PlaylistIntent::Delete { id: PlaylistId(1) });
+
+    click(cx, "playlist-more");
+    key(cx, "up");
+    key(cx, "enter");
+    let question = t!("playlists.delete-title", name = "Road Trip").to_string();
+    assert!(contains_text(&tree_nodes(cx), &question), "the question is on screen");
+    assert!(!engine.intents().contains(&delete), "nothing is deleted before the answer");
+
+    cx.update(|window, cx| window.press("tab", cx));
+    frame(cx);
+    cx.update(|window, cx| window.press("enter", cx));
+    frame(cx);
+    assert_eq!(engine.intents().last(), Some(&delete));
+}
