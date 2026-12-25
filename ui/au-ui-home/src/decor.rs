@@ -82,7 +82,9 @@ impl Style for Kick {
     }
 }
 
-fn shape(layer: &Layer) -> String {
+/// The layer's 100 × 100 box stretched to `w` × `h`. GPUI keeps the proportions of a drawing whatever it says, so the
+/// stretching is part of the drawing.
+fn shape(layer: &Layer, w: f32, h: f32) -> String {
     let stroke = if let Some(width) = layer.line {
         let dash = layer.dash.iter().map(f32::to_string).collect::<Vec<_>>().join(" ");
         format!(r#"fill="none" stroke="currentColor" stroke-width="{width}" stroke-dasharray="{dash}""#)
@@ -95,10 +97,12 @@ fn shape(layer: &Layer) -> String {
         .replace('"', "&quot;")
         .replace('<', "&lt;");
     // Centre the padded view box on the layer's own pivot, since GPUI rotates about the sprite centre.
-    let x = layer.pivot.x - 100.;
-    let y = layer.pivot.y - 100.;
+    let x = 100. - layer.pivot.x;
+    let y = 100. - layer.pivot.y;
+    let (wide, high) = (w * 2., h * 2.);
+    let (sx, sy) = (w / 100., h / 100.);
     format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} 200 200" preserveAspectRatio="none"><path d="{path}" {stroke}/></svg>"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {wide} {high}"><path transform="scale({sx} {sy}) translate({x} {y})" d="{path}" {stroke}/></svg>"#
     )
 }
 
@@ -120,7 +124,7 @@ pub(crate) fn layers(
             colour(item.color)
         }
         .opacity(l.opacity);
-        let markup = shape(l);
+        let markup = shape(l, w, h);
         let x = (l.pivot.x / 100. - 1.) * w;
         let y = (l.pivot.y / 100. - 1.) * h;
         let slot = div().absolute().left(px(x)).top(px(y)).w(px(w * 2.)).h(px(h * 2.));
