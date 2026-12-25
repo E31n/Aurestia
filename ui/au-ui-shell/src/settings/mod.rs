@@ -1,5 +1,25 @@
 //! Settings.
 
+mod about;
+mod choices;
+mod composites;
+mod controls;
+mod format;
+mod info;
+mod login;
+mod pages;
+mod privacy;
+mod shortcuts;
+mod view;
+
+use au_contracts::nav::RouteKind;
 use au_ui_kit::Registry;
 
-pub fn register(_: &mut Registry) {}
+pub fn register(reg: &mut Registry) {
+    reg.view(RouteKind::Settings, |_route, ui, window, cx| {
+        view::SettingsView::new(ui, window, cx).into()
+    });
+    for page in pages::all() {
+        reg.settings(page);
+    }
+}
