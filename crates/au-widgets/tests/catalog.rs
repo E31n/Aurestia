@@ -984,7 +984,10 @@ fn table_strings(table: &[Vec<&str>]) -> Vec<Vec<String>> {
         .collect()
 }
 
-fn topic_table() -> (Vec<(String, String)>, Vec<(String, String)>, String) {
+/// The first two cells of each row.
+type Rows = Vec<(String, String)>;
+
+fn topic_table() -> (Rows, Rows, String) {
     let doc = contract_text();
     let lines = section(&doc, "## App data");
     let all = tables(&lines);
