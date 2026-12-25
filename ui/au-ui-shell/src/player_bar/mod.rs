@@ -563,8 +563,7 @@ impl Render for PlayerBar {
                 .child(art)
                 .child(meta)
                 .child(like)
-                .child(transport)
-                .child(output);
+                .child(transport);
             bar = bar
                 .flex_col()
                 .items_stretch()
@@ -588,7 +587,7 @@ impl Render for PlayerBar {
             if roomy {
                 row = row.child(volume).child(output).child(queue).child(lyrics);
             } else {
-                row = row.child(volume).child(output).child(queue);
+                row = row.child(volume).child(queue);
             }
             bar = bar.px_4().child(row);
         }

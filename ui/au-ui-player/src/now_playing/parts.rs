@@ -503,14 +503,6 @@ impl Page {
                                 });
                             },
                         ));
-                        if can_trim {
-                            let ui = trim_ui.clone();
-                            menu = menu.item(menu_item(t!("practice.trim"), IconName::Scissors, move |window, cx| {
-                                if ui.engine.slices().playback.borrow().play == play {
-                                    crate::practice::open_trim(ui.clone(), window, cx);
-                                }
-                            }));
-                        }
                         if let Some(id) = album_id {
                             let nav = nav_album.clone();
                             menu = menu.item(menu_item(
@@ -546,13 +538,22 @@ impl Page {
                             ))
                             .separator();
                         let weak_customise = weak_customise.clone();
-                        menu.item(menu_item(
+                        menu = menu.item(menu_item(
                             t!("now_playing.customise"),
                             IconName::Tuning3,
                             move |window, cx| {
                                 customise::open(weak_customise.clone(), window, cx);
                             },
-                        ))
+                        ));
+                        if can_trim {
+                            let ui = trim_ui.clone();
+                            menu = menu.item(menu_item(t!("practice.trim"), IconName::Scissors, move |window, cx| {
+                                if ui.engine.slices().playback.borrow().play == play {
+                                    crate::practice::open_trim(ui.clone(), window, cx);
+                                }
+                            }));
+                        }
+                        menu
                     }),
             )
             .into_any_element()

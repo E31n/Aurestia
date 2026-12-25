@@ -89,6 +89,7 @@ enum Page {
     Ambient,
     Lyrics,
     Trim,
+    Player,
     Speaker,
 }
 
@@ -118,10 +119,10 @@ fn build(page: Page, engine: Arc<FakeEngine>, window: &mut Window, cx: &mut App)
         }
         Page::Trim => {
             let view = Registry::open(route, &ui, window, cx);
-            window.on_next_frame(move |window, cx| practice::open_trim(ui, window, cx));
+            window.defer(cx, move |window, cx| practice::open_trim(ui, window, cx));
             view
         }
-        Page::Ambient => Registry::open(route, &ui, window, cx),
+        Page::Ambient | Page::Player => Registry::open(route, &ui, window, cx),
     }
 }
 
@@ -242,9 +243,11 @@ fn ambient_mix(cx: &mut TestAppContext) {
         cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
         frame(cx);
     }
+    assert_eq!(engine.intents().len(), 3, "two switches and one leading volume change");
     cx.executor().advance_clock(Duration::from_millis(35));
     frame(cx);
     let intents = engine.intents();
+    assert_eq!(intents.len(), 4, "one trailing change for the entire mix");
     let Some(Intent::Playback(PlaybackIntent::SetAmbient { layers })) = intents.last() else {
         panic!("expected a mix")
     };
@@ -262,7 +265,13 @@ fn ambient_mix(cx: &mut TestAppContext) {
 fn trim_preview(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_playback(song());
-    let cx = open(cx, Page::Trim, engine.clone());
+    let cx = open(cx, Page::Player, engine.clone());
+    click(cx, "now-playing-more");
+    assert!(shown(cx).contains("Trim start and end"));
+    cx.simulate_keystrokes("down down down down");
+    frame(cx);
+    cx.simulate_keystrokes("enter");
+    frame(cx);
     for (id, expected) in [("trim-listen-start", 3_000), ("trim-listen-end", 169_000)] {
         let before = engine.intents().len();
         click(cx, id);
