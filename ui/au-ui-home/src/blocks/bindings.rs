@@ -251,7 +251,7 @@ impl Part {
             .bottom_0()
             .w_full()
             .h(px(1.))
-            .bg(self.data.style.color(color));
+            .bg(self.data.style.color(color, window, cx));
         div()
             .w_full()
             .relative()
