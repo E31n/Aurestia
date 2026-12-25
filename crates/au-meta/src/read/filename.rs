@@ -82,13 +82,38 @@ fn without_noise(name: &str) -> String {
     }
     kept.push_str(rest);
     let kept = kept.trim();
-    if kept.is_empty() { name.to_string() } else { kept.to_string() }
+    if kept.is_empty() {
+        name.to_string()
+    } else {
+        kept.to_string()
+    }
 }
 
 fn is_noise(text: &str) -> bool {
-    const ALONE: [&str; 9] = ["mv", "m/v", "pv", "hd", "hq", "4k", "lyrics", "visualizer", "visualiser"];
+    const ALONE: [&str; 9] = [
+        "mv",
+        "m/v",
+        "pv",
+        "hd",
+        "hq",
+        "4k",
+        "lyrics",
+        "visualizer",
+        "visualiser",
+    ];
     const WORDS: [&str; 13] = [
-        "official", "music", "video", "audio", "lyric", "lyrics", "mv", "m/v", "hd", "4k", "visualizer", "visualiser",
+        "official",
+        "music",
+        "video",
+        "audio",
+        "lyric",
+        "lyrics",
+        "mv",
+        "m/v",
+        "hd",
+        "4k",
+        "visualizer",
+        "visualiser",
         "clip",
     ];
     let text = text.trim().to_lowercase();
@@ -141,8 +166,16 @@ mod tests {
     fn names_from_video_sites() {
         let cases = [
             ("03 - Harbor Trio - Paper Boats.mp3", Some("Harbor Trio"), "Paper Boats"),
-            ("Paper Boats - Harbor Trio - Topic.m4a", Some("Harbor Trio"), "Paper Boats"),
-            ("Paper - Boats - Harbor Trio - Topic.m4a", Some("Harbor Trio"), "Paper - Boats"),
+            (
+                "Paper Boats - Harbor Trio - Topic.m4a",
+                Some("Harbor Trio"),
+                "Paper Boats",
+            ),
+            (
+                "Paper - Boats - Harbor Trio - Topic.m4a",
+                Some("Harbor Trio"),
+                "Paper - Boats",
+            ),
             (
                 "Harbor Trio - Paper Boats [Official Video] - harbor trio.m4a",
                 Some("Harbor Trio"),
@@ -153,14 +186,26 @@ mod tests {
                 Some("Harbor Trio"),
                 "Paper Boats (for Some Game)",
             ),
-            ("BOATS - 港三重奏 \u{29F8} HarborTrio[x].m4a", Some("港三重奏 / HarborTrio[x]"), "BOATS"),
-            ("Harbor Trio - Paper Boats (Live).flac", Some("Harbor Trio"), "Paper Boats (Live)"),
+            (
+                "BOATS - 港三重奏 \u{29F8} HarborTrio[x].m4a",
+                Some("港三重奏 / HarborTrio[x]"),
+                "BOATS",
+            ),
+            (
+                "Harbor Trio - Paper Boats (Live).flac",
+                Some("Harbor Trio"),
+                "Paper Boats (Live)",
+            ),
             ("Harbor Trio - Video.flac", Some("Harbor Trio"), "Video"),
             ("[Official Video].mp4", None, "[Official Video]"),
         ];
         for (name, artist, title) in cases {
             let found = parse_file_name(name);
-            assert_eq!((found.artist.as_deref(), found.title.as_str()), (artist, title), "{name}");
+            assert_eq!(
+                (found.artist.as_deref(), found.title.as_str()),
+                (artist, title),
+                "{name}"
+            );
         }
     }
 }
