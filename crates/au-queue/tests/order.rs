@@ -3,10 +3,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use au_contracts::engine::{ItemOrigin, QueueEntry, RepeatMode, ShuffleMode};
+use au_contracts::engine::{ItemOrigin, QueueEntry, RepeatMode, ShuffleMode, ShuffleRules};
 use au_contracts::ids::{AlbumId, ArtistId, TrackId};
 use au_queue::order::{Advance, Queue, Slot};
-use fastrand::Rng as FastRng;
+use au_queue::shuffle::{order, order_from};
+use fastrand::Rng;
 use proptest::prelude::*;
 
 fn row(id: i64) -> QueueEntry {
@@ -40,10 +41,10 @@ struct Model {
     play: Vec<Slot>,
     current: Option<u32>,
     repeat: RepeatMode,
-    shuffle_on: bool,
+    shuffle: ShuffleMode,
     history: Vec<u32>,
     next_ordinal: u32,
-    rng: FastRng,
+    seed: u64,
 }
 
 impl Model {
@@ -61,17 +62,17 @@ impl Model {
             play,
             current: None,
             repeat,
-            shuffle_on: !matches!(shuffle, ShuffleMode::Off),
+            shuffle,
             history: Vec::new(),
             next_ordinal,
-            rng: FastRng::with_seed(seed),
+            seed,
         };
         if !model.base.is_empty() {
             let start = start.min(model.base.len() - 1);
             model.current = Some(model.base[start].ordinal);
         }
-        if model.shuffle_on {
-            model.shuffle_play();
+        if shuffle != ShuffleMode::Off {
+            model.shuffle_play(0);
         }
         model
     }
@@ -84,35 +85,27 @@ impl Model {
         self.current.and_then(|ordinal| self.slot(ordinal)).cloned()
     }
 
-    fn shuffle_play(&mut self) {
-        if let Some(current) = self.current.and_then(|ordinal| self.slot(ordinal).cloned()) {
-            let mut rest: Vec<Slot> = self
-                .base
-                .iter()
-                .filter(|slot| slot.ordinal != current.ordinal)
-                .cloned()
-                .collect();
-            self.rng.shuffle(&mut rest);
-            let mut play = vec![current];
-            play.extend(rest);
-            self.play = play;
-        } else {
-            let mut play = self.base.clone();
-            self.rng.shuffle(&mut play);
-            self.play = play;
-        }
+    // The shuffle tests specify the pure draw. Here model how it is applied to named slots.
+    fn shuffle_play(&mut self, keep: usize) {
+        let pool: Vec<_> = self.base.iter().filter(|slot| !self.play[..keep].contains(slot)).cloned().collect();
+        let items: Vec<_> = pool.iter().map(|slot| slot.entry.clone()).collect();
+        let first = pool.iter().position(|slot| Some(slot.ordinal) == self.current);
+        let indices = order_from(&items, self.shuffle, &ShuffleRules::default(), 0, self.seed, first);
+        self.play.truncate(keep);
+        self.play.extend(indices.into_iter().map(|i| pool[i].clone()));
+        self.seed = Rng::with_seed(self.seed).u64(..);
     }
 
     fn set_shuffle(&mut self, mode: ShuffleMode) {
-        let now_on = !matches!(mode, ShuffleMode::Off);
-        if self.shuffle_on == now_on {
+        if self.shuffle == mode {
             return;
         }
-        self.shuffle_on = now_on;
-        if now_on {
-            self.shuffle_play();
-        } else {
+        let previous = std::mem::replace(&mut self.shuffle, mode);
+        if mode == ShuffleMode::Off {
             self.play = self.base.clone();
+        } else {
+            let place = self.play.iter().position(|slot| Some(slot.ordinal) == self.current);
+            self.shuffle_play(if previous == ShuffleMode::Off { 0 } else { place.unwrap_or(0) });
         }
     }
 
@@ -120,7 +113,7 @@ impl Model {
         self.repeat = mode;
     }
 
-    fn next_for(&self, why: Advance) -> Option<u32> {
+    fn next_for(&mut self, why: Advance) -> Option<u32> {
         let current = self.current?;
         if why == Advance::Ended && self.repeat == RepeatMode::One {
             return Some(current);
@@ -129,15 +122,32 @@ impl Model {
         if let Some(slot) = self.play.get(position + 1) {
             return Some(slot.ordinal);
         }
-        if self.repeat == RepeatMode::All {
-            return self.play.first().map(|slot| slot.ordinal);
+        if self.repeat != RepeatMode::All {
+            return None;
         }
-        None
+        if self.shuffle != ShuffleMode::Off {
+            let items: Vec<_> = self.base.iter().map(|slot| slot.entry.clone()).collect();
+            let draw = order(&items, self.shuffle, &ShuffleRules::default(), 0, self.seed);
+            self.seed = Rng::with_seed(self.seed).u64(..);
+            let mut cycle: Vec<_> = draw.into_iter().map(|i| self.base[i].clone()).collect();
+            let last = self.play.last()?.entry.track;
+            if cycle == self.play || cycle.first()?.entry.track == last {
+                for i in 1..cycle.len() {
+                    let song = &cycle[i].entry;
+                    let same_album = song.album.is_some() && song.album == cycle[i - 1].entry.album;
+                    if song.track != last && !(self.shuffle == ShuffleMode::Albums && same_album) {
+                        cycle.rotate_left(i);
+                        break;
+                    }
+                }
+            }
+            self.play = cycle;
+        }
+        self.play.first().map(|slot| slot.ordinal)
     }
 
     fn peek(&self) -> Option<(u32, QueueEntry)> {
-        let ordinal = self.next_for(Advance::Ended)?;
-        self.slot(ordinal).map(|slot| (slot.ordinal, slot.entry.clone()))
+        self.clone().advance(Advance::Ended)
     }
 
     fn advance(&mut self, why: Advance) -> Option<(u32, QueueEntry)> {
@@ -251,7 +261,7 @@ impl Model {
         {
             return;
         }
-        if self.shuffle_on {
+        if self.shuffle != ShuffleMode::Off {
             move_in(&mut self.play, ordinal, before);
         } else {
             move_in(&mut self.base, ordinal, before);
@@ -424,6 +434,7 @@ proptest! {
 
         let mut again = back_again(&queue, seed);
         model.history.clear();
+        model.seed = seed;
         assert_same(&again, &model);
         assert_eq!((again.shuffle(), again.repeat()), (queue.shuffle(), queue.repeat()));
         let known = again.in_base_order().map(|slot| slot.ordinal).max();

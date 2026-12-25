@@ -1,10 +1,11 @@
 //! The queue itself: slots, the order without shuffle and the order that is played.
 
-use au_contracts::engine::{ItemOrigin, QueueEntry, RepeatMode, ShuffleMode};
-use au_contracts::ids::TrackId;
+use au_contracts::engine::{ItemOrigin, QueueEntry, RepeatMode, ShuffleMode, ShuffleRules};
+use au_contracts::ids::{TrackId, UnixMs};
 use fastrand::Rng;
 
 use crate::history::History;
+use crate::shuffle;
 
 /// One entry of the queue with the name it keeps while it lives there.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,7 +33,9 @@ pub struct Queue {
     current: Option<u32>,
     shuffle: ShuffleMode,
     repeat: RepeatMode,
-    rng: Rng,
+    seed: u64,
+    rules: ShuffleRules,
+    now: UnixMs,
     history: History,
 }
 
@@ -41,6 +44,19 @@ impl Queue {
     ///
     /// With shuffle on, the starting entry plays first and every other entry follows in an order drawn from `seed`.
     pub fn new(items: Vec<QueueEntry>, start: usize, shuffle: ShuffleMode, repeat: RepeatMode, seed: u64) -> Self {
+        Self::with_rules(items, Some(start), shuffle, repeat, seed, ShuffleRules::default(), 0)
+    }
+
+    /// When nobody chose a starting song, the draw decides which one plays first.
+    pub fn with_rules(
+        items: Vec<QueueEntry>,
+        start: Option<usize>,
+        shuffle: ShuffleMode,
+        repeat: RepeatMode,
+        seed: u64,
+        rules: ShuffleRules,
+        now: UnixMs,
+    ) -> Self {
         let capacity = items.len();
         let mut slots = Vec::with_capacity(capacity);
         let mut base = Vec::with_capacity(capacity);
@@ -60,24 +76,28 @@ impl Queue {
             current: None,
             shuffle,
             repeat,
-            rng: Rng::with_seed(seed),
+            seed,
+            rules,
+            now,
             history: History::new(),
         };
-        if !queue.base.is_empty() {
-            let start = start.min(queue.base.len() - 1);
-            queue.current = Some(queue.base[start]);
+        if let Some(start) = start
+            && !queue.base.is_empty()
+        {
+            queue.current = Some(queue.base[start.min(queue.base.len() - 1)]);
         }
         if queue.shuffle_on() {
-            queue.shuffle_play();
+            queue.shuffle_play(0);
         }
+        queue.current = queue.current.or_else(|| queue.play.first().copied());
         queue
     }
 
     /// The queue that was there before: `base` is [`in_base_order`](Self::in_base_order) and `play` the ordinals of
     /// [`in_play_order`](Self::in_play_order), as they were saved. Every entry keeps its ordinal.
     ///
-    /// Whatever does not fit together is put right: an entry that `play` does not name comes last, a name without an
-    /// entry goes, and the first entry stands in for a `current` that is gone. What was heard is forgotten.
+    /// A shuffled order may omit skipped entries. A damaged order is repaired by dropping
+    /// unknown names and appending missing entries. What was heard is forgotten.
     pub fn restore(
         base: Vec<Slot>,
         play: &[u32],
@@ -102,12 +122,15 @@ impl Queue {
         }
         let mut waits: Vec<bool> = slots.iter().map(Option::is_some).collect();
         let mut play_order = Vec::with_capacity(base_order.len());
-        for &ordinal in play.iter().chain(&base_order) {
+        for &ordinal in play {
             if let Some(waits) = waits.get_mut(ordinal as usize)
                 && std::mem::take(waits)
             {
                 play_order.push(ordinal);
             }
+        }
+        if shuffle == ShuffleMode::Off || play_order.is_empty() || play_order.len() != play.len() {
+            play_order.extend(base_order.iter().copied().filter(|&o| waits[o as usize]));
         }
         let gone = current.is_some_and(|current| !play_order.contains(&current));
         let current = if gone { play_order.first().copied() } else { current };
@@ -119,7 +142,9 @@ impl Queue {
             current,
             shuffle,
             repeat,
-            rng: Rng::with_seed(seed),
+            seed,
+            rules: ShuffleRules::default(),
+            now: 0,
             history: History::new(),
         }
     }
@@ -154,13 +179,17 @@ impl Queue {
 
     /// What `advance(Advance::Ended)` would move to.
     pub fn peek_next(&self) -> Option<&Slot> {
-        let next = self.next_for(Advance::Ended)?;
+        let (next, _) = self.next_for(Advance::Ended)?;
         self.slot(next)
     }
 
     /// Moves past the current entry. Returns the new current entry, or `None` when the queue stops.
     pub fn advance(&mut self, why: Advance) -> Option<&Slot> {
-        let next = self.next_for(why)?;
+        let (next, cycle) = self.next_for(why)?;
+        if let Some(play) = cycle {
+            self.play = play;
+            self.next_seed();
+        }
         if self.current != Some(next) {
             if let Some(old) = self.current {
                 self.history.record(old);
@@ -173,7 +202,7 @@ impl Queue {
     /// Goes back to what was heard before, else to the previous entry in play order.
     pub fn previous(&mut self) -> Option<&Slot> {
         while let Some(ordinal) = self.history.pop() {
-            if self.is_active(ordinal) {
+            if self.play.contains(&ordinal) {
                 self.current = Some(ordinal);
                 return self.slot(ordinal);
             }
@@ -282,7 +311,7 @@ impl Queue {
 
     /// Makes `ordinal` current. Unknown names change nothing.
     pub fn jump(&mut self, ordinal: u32) {
-        if !self.is_active(ordinal) || self.current == Some(ordinal) {
+        if !self.play.contains(&ordinal) || self.current == Some(ordinal) {
             return;
         }
         if let Some(old) = self.current {
@@ -297,13 +326,28 @@ impl Queue {
             return;
         }
         let was_on = self.shuffle_on();
-        let now_on = !matches!(mode, ShuffleMode::Off);
         self.shuffle = mode;
-        match (was_on, now_on) {
-            (false, true) => self.shuffle_play(),
-            (true, false) => self.play.clone_from(&self.base),
-            _ => {}
+        if self.shuffle_on() {
+            let keep = if was_on { self.place().unwrap_or(0) as usize } else { 0 };
+            self.shuffle_play(keep);
+        } else {
+            self.play.clone_from(&self.base);
         }
+    }
+
+    /// Change only the part still to come. Draw from the base so relaxing a rule brings songs back.
+    pub fn set_rules(&mut self, rules: ShuffleRules, now: UnixMs) {
+        let changed = rules != self.rules;
+        self.restore_rules(rules, now);
+        if changed && self.shuffle_on() {
+            self.shuffle_play(self.place().unwrap_or(0) as usize);
+        }
+    }
+
+    /// Supply the settings for the next draw without changing a saved play order.
+    pub fn restore_rules(&mut self, rules: ShuffleRules, now: UnixMs) {
+        self.rules = rules;
+        self.now = now;
     }
 
     /// Changes repeat.
@@ -343,41 +387,81 @@ impl Queue {
         self.slot(ordinal).is_some()
     }
 
-    fn next_for(&self, why: Advance) -> Option<u32> {
+    // A preview computes the same cycle without consuming the seed. Only advance installs it.
+    fn next_for(&self, why: Advance) -> Option<(u32, Option<Vec<u32>>)> {
         let current = self.current?;
-        if matches!(why, Advance::Ended) && matches!(self.repeat, RepeatMode::One) {
-            return Some(current);
+        if why == Advance::Ended && self.repeat == RepeatMode::One {
+            return Some((current, None));
         }
         let position = self.play.iter().position(|&ordinal| ordinal == current)?;
         if let Some(&next) = self.play.get(position + 1) {
-            return Some(next);
+            return Some((next, None));
         }
-        if matches!(self.repeat, RepeatMode::All) {
-            return self.play.first().copied();
+        if self.repeat != RepeatMode::All {
+            return None;
         }
-        None
+        if !self.shuffle_on() {
+            return Some((*self.play.first()?, None));
+        }
+        let items: Vec<_> = self.in_base_order().map(|slot| slot.entry.clone()).collect();
+        let mut draw = shuffle::order(&items, self.shuffle, &self.rules, self.now, self.seed);
+        let last = self.slot(current)?.entry.track;
+        if items[*draw.first()?].track == last || draw.iter().map(|&i| self.base[i]).eq(self.play.iter().copied()) {
+            // Rotate whole albums only. With just one album there may be no other legal start.
+            let alternative = (1..draw.len()).find(|&at| {
+                let song = &items[draw[at]];
+                song.track != last
+                    && (self.shuffle != ShuffleMode::Albums
+                        || song.album.is_none()
+                        || song.album != items[draw[at - 1]].album)
+            });
+            if let Some(at) = alternative {
+                draw.rotate_left(at);
+            }
+        }
+        let play: Vec<_> = draw.into_iter().map(|i| self.base[i]).collect();
+        Some((*play.first()?, Some(play)))
     }
 
     fn shuffle_on(&self) -> bool {
-        !matches!(self.shuffle, ShuffleMode::Off)
+        self.shuffle != ShuffleMode::Off
     }
 
-    fn shuffle_play(&mut self) {
-        match self.current {
-            Some(current) => {
-                let mut rest: Vec<u32> = self.base.iter().copied().filter(|&o| o != current).collect();
-                self.rng.shuffle(&mut rest);
-                let mut play = Vec::with_capacity(rest.len() + 1);
-                play.push(current);
-                play.extend(rest);
-                self.play = play;
-            }
-            None => {
-                let mut play = self.base.clone();
-                self.rng.shuffle(&mut play);
-                self.play = play;
-            }
+    fn next_seed(&mut self) {
+        self.seed = Rng::with_seed(self.seed).u64(..);
+    }
+
+    fn shuffle_play(&mut self, keep: usize) {
+        let mut heard = vec![false; self.slots.len()];
+        for &ordinal in &self.play[..keep] {
+            heard[ordinal as usize] = true;
         }
+        let mut ordinals = Vec::with_capacity(self.base.len() - keep);
+        let mut items = Vec::with_capacity(ordinals.capacity());
+        let mut first = None;
+        for slot in self.in_base_order() {
+            if heard[slot.ordinal as usize] {
+                continue;
+            }
+            if Some(slot.ordinal) == self.current {
+                first = Some(items.len());
+            }
+            ordinals.push(slot.ordinal);
+            items.push(slot.entry.clone());
+        }
+        self.play.truncate(keep);
+        // The fallback belongs to the whole queue. If only earlier songs qualify, the
+        // current song is the end of this cycle.
+        if keep > 0
+            && !items.iter().any(|item| shuffle::eligible(item, &self.rules))
+            && self.in_play_order().any(|slot| shuffle::eligible(&slot.entry, &self.rules))
+        {
+            self.play.extend(self.current);
+            return;
+        }
+        let draw = shuffle::order_from(&items, self.shuffle, &self.rules, self.now, self.seed, first);
+        self.play.extend(draw.into_iter().map(|i| ordinals[i]));
+        self.next_seed();
     }
 
     fn add_entries(&mut self, entries: Vec<QueueEntry>, user_next: bool) -> Vec<u32> {
