@@ -19,6 +19,7 @@ url.workspace = true
 
 [dev-dependencies]
 au-testkit.workspace = true
+futures-util.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 tokio = { workspace = true, features = ["rt-multi-thread"] }
