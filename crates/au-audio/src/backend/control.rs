@@ -189,7 +189,10 @@ impl Control {
                     self.begin();
                 }
             }
-            Command::Pause if self.playing => self.pause(now, Mode::Fade),
+            Command::Pause if self.playing => {
+                let mode = self.output.pipeline().pause_mode();
+                self.pause(now, mode);
+            }
             Command::Play | Command::Pause => {}
             Command::Stop => self.clear(),
             Command::Seek(token, ms, seq) => {

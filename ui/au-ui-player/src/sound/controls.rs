@@ -144,6 +144,19 @@ impl Sound {
                 window,
                 cx,
             ))
+            .child(
+                h_flex().w_full().min_h(px(44.0)).child(
+                    switch(
+                        "sound-fade-on-pause",
+                        t!("sound.fade-on-pause"),
+                        self.previous.fade_on_pause,
+                    )
+                    .on_change(cx.listener(|view, on: &bool, _, cx| {
+                        view.previous.fade_on_pause = *on;
+                        view.send(PlaybackIntent::SetFadeOnPause { on: *on }, false, cx);
+                    })),
+                ),
+            )
             .child(slider_row(
                 &self.balance,
                 self.pan,

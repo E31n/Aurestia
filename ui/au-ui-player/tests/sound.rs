@@ -399,6 +399,11 @@ fn speed_pitch_and_silence(cx: &mut TestAppContext) {
         )),
         "opening the page changes nothing"
     );
+    click(cx, "sound-fade-on-pause");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Playback(PlaybackIntent::SetFadeOnPause { on: false }))
+    );
     click(cx, "sound-skip-silence");
     assert_eq!(
         engine.intents().last(),

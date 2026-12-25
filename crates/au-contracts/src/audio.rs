@@ -217,6 +217,7 @@ pub struct DspSettings {
     pub balance: f32,
     pub mono: bool,
     pub skip_silence: bool,
+    pub fade_on_pause: bool,
 }
 
 impl Default for DspSettings {
@@ -233,6 +234,7 @@ impl Default for DspSettings {
             balance: 0.0,
             mono: false,
             skip_silence: false,
+            fade_on_pause: true,
         }
     }
 }

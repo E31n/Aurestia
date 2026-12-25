@@ -26,6 +26,7 @@ fn dsp_defaults_match_table() {
         balance: 0.0,
         mono: false,
         skip_silence: false,
+        fade_on_pause: true,
     };
     assert_eq!(DspSettings::default(), expected);
     let centres: Vec<f32> = EqCurve::flat().bands.iter().map(|band| band.freq_hz).collect();

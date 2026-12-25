@@ -148,6 +148,14 @@ impl Pipeline {
         self.settings = settings;
     }
 
+    pub fn pause_mode(&self) -> Mode {
+        if self.settings.fade_on_pause {
+            Mode::Fade
+        } else {
+            Mode::Idle
+        }
+    }
+
     pub fn has_ambient(&self) -> bool {
         !self.ambient.is_empty()
     }

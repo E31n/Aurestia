@@ -38,6 +38,7 @@ reduce = Lower the boosted bands to leave more headroom.
 gain = EQ gain
 db = { $value } dB
 crossfade = Crossfade
+fade-on-pause = Fade when pausing
 off = Off
 seconds = { $value } s
 balance = Balance

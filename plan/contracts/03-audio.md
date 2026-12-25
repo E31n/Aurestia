@@ -56,7 +56,8 @@ pub struct TapInfo { pub sample_rate_hz: u32, pub written: u32, pub playing: boo
 
 ```rust
 pub struct DspSettings { pub volume: f32, pub muted: bool, pub gain_mode: GainMode, pub preamp_db: f32, pub eq: Option<EqCurve>,
-    pub crossfade_ms: u32, pub speed: f32, pub pitch_semitones: f32, pub balance: f32, pub mono: bool, pub skip_silence: bool }
+    pub crossfade_ms: u32, pub speed: f32, pub pitch_semitones: f32, pub balance: f32, pub mono: bool, pub skip_silence: bool,
+    pub fade_on_pause: bool }
 pub enum GainMode { Off, Track, Album, Auto }     // Auto = Album when the neighbour is from the same album, else Track
 pub struct EqCurve { pub preamp_db: f32, pub bands: Vec<EqBand> }   // exactly 10
 pub struct EqBand { pub shape: EqShape, pub freq_hz: f32, pub gain_db: f32, pub q: f32, pub on: bool }
@@ -73,6 +74,7 @@ pub enum EqShape { Peak, LowShelf, HighShelf }
 | `balance` | -1 to +1 | 0 |
 
 - Default band centres: 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 Hz, Q 1.41.
+- With `fade_on_pause` (on by default), pausing fades the song out over 30 ms, otherwise it stops at once.
 - Crossfade is skipped between two consecutive tracks of the same album (it would break gapless albums).
 - Processing order: decode → trim → skip silence → stretch (speed, pitch) → replay gain → EQ → crossfade mix → ambient mix → balance and mono → volume → limiter (-1 dBFS) → output.
 

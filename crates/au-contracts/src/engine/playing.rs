@@ -60,6 +60,9 @@ pub enum PlaybackIntent {
     SetSkipSilence {
         on: bool,
     },
+    SetFadeOnPause {
+        on: bool,
+    },
     SetAmbient {
         layers: Vec<AmbientLayer>,
     },
