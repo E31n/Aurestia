@@ -4,8 +4,11 @@
 
 use std::sync::Arc;
 
-use au_contracts::engine::{Intent, PlaybackIntent, Query, QueryResult, SearchHits, SettingKey, SettingsIntent, SettingsSlice};
-use au_contracts::ids::{ArtistId, PlaylistId};
+use au_contracts::engine::{
+    HomeIntent, HomeSlice, Intent, PlaybackIntent, Query, QueryResult, SearchHits, SettingKey, SettingsIntent, SettingsSlice,
+};
+use au_contracts::home::PresetSummary;
+use au_contracts::ids::{ArtistId, PlaylistId, PresetId};
 use au_contracts::model::{Artist, Playlist, PlaylistKind, SyncState};
 use au_contracts::nav::RouteKind;
 use au_contracts::theme::ThemeMode;
@@ -14,6 +17,8 @@ use au_ui_kit::controls::{field, field_state};
 use au_ui_kit::testing::{DESKTOP, theme};
 use au_ui_kit::{Command, Nav, Registry, UiCx, home, set_theme, t};
 use au_ui_shell::window::Shell;
+use gpui_kit::component::dialog::DialogEntrance;
+use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::{Root, WindowExt as _};
 use gpui_kit::{AppContext as _, Focusable as _, Keystroke, ParentElement as _, TestAppContext, VisualTestContext};
 use serde_json::json;
@@ -153,6 +158,28 @@ fn prefixes(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn presets_and_navigation(cx: &mut TestAppContext) {
+    let (engine, nav, cx) = open(cx);
+    engine.set_home(HomeSlice {
+        presets: vec![PresetSummary {
+            id: PresetId(5),
+            name: "Sunlit terrace".into(),
+            builtin: false,
+            active: false,
+            skin: "sunlit".into(),
+        }],
+        ..HomeSlice::default()
+    });
+    assert!(search(cx, "sunlit").contains("Sunlit terrace"));
+    keys(cx, "enter");
+    assert!(engine.intents().contains(&Intent::Home(HomeIntent::Apply { preset: PresetId(5) })));
+    keys(cx, "ctrl-f");
+    assert_eq!(cx.update(|_, cx| nav.current(cx).kind), RouteKind::Search);
+    keys(cx, "ctrl-l");
+    assert_eq!(cx.update(|_, cx| nav.current(cx).kind), RouteKind::Home);
+}
+
+#[gpui_kit::test]
 fn recent_first_when_empty(cx: &mut TestAppContext) {
     let (engine, _, cx) = open(cx);
     search(cx, ">previous");
@@ -170,7 +197,10 @@ fn recent_first_when_empty(cx: &mut TestAppContext) {
 
 fn edits(engine: &FakeEngine) -> Vec<SettingsIntent> {
     engine.intents().into_iter().filter_map(|intent| match intent {
-        Intent::Settings(change) => Some(change),
+        Intent::Settings(change) if matches!(&change,
+            SettingsIntent::Set { key: SettingKey::Ui(name), .. }
+            | SettingsIntent::Reset { key: SettingKey::Ui(name) } if name == "shortcuts"
+        ) => Some(change),
         _ => None,
     }).collect()
 }
@@ -229,7 +259,9 @@ fn text_fields_win(cx: &mut TestAppContext) {
     let input = cx.update(|window, cx| {
         let input = field_state("Type here", window, cx);
         let view = input.clone();
-        window.open_dialog(cx, move |dialog, _, _| dialog.child(field(&view, "Type here")));
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog.entrance(DialogEntrance::None).child(field(&view, "Type here"))
+        });
         input.focus_handle(cx).focus(window, cx);
         input
     });
@@ -238,7 +270,22 @@ fn text_fields_win(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|_, cx| input.read(cx).value().to_string()), "jklm ");
     assert!(playback(&engine).is_empty());
     cx.update(|window, cx| window.close_dialog(cx));
-    cx.run_until_parked();
+    draw(cx);
+    let lyrics = cx.update(|window, cx| {
+        let state = cx.new(|cx| TextareaState::new(window, cx).rows(3));
+        let view = state.clone();
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog.entrance(DialogEntrance::None).child(Textarea::new(&view).aria_label("Lyrics"))
+        });
+        state.update(cx, |state, cx| state.focus(window, cx));
+        state
+    });
+    draw(cx);
+    keys(cx, "j space m");
+    assert_eq!(cx.update(|_, cx| lyrics.read(cx).value().to_string()), "j m");
+    assert!(playback(&engine).is_empty());
+    cx.update(|window, cx| window.close_dialog(cx));
+    draw(cx);
     let before = cx.update(|window, cx| {
         window.focus_next(cx);
         window.focused(cx).expect("focusable shell control")
