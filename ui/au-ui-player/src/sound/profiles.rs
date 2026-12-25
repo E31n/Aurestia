@@ -2,7 +2,9 @@
 
 use au_contracts::audio::GainMode;
 use au_contracts::engine::{EqOrigin, EqProfile, HeadphoneHit, Intent, Query, QueryResult, SoundIntent};
-use au_ui_kit::controls::{ButtonVariants as _, Disableable as _, IconName, Sizable as _, button, chip, field, icon_button};
+use au_ui_kit::controls::{
+    ButtonVariants as _, Disableable as _, IconName, Sizable as _, button, chip, field, icon_button,
+};
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
@@ -44,7 +46,10 @@ impl Sound {
         let play = self.ui.engine.slices().playback.borrow();
         let sound = self.ui.engine.slices().sound.borrow();
         let Some(device) = &play.output else {
-            return div().text_color(t.ink_muted).child(t!("sound.default")).into_any_element();
+            return div()
+                .text_color(t.ink_muted)
+                .child(t!("sound.default"))
+                .into_any_element();
         };
         let saved = sound.devices.iter().find(|p| p.device == device.key);
         let summary = if let Some(profile) = saved {
@@ -53,12 +58,15 @@ impl Sound {
                 parts.push(title(eq).to_string());
             }
             if let Some(mode) = &profile.gain_mode {
-                parts.push(match mode {
-                    GainMode::Album => t!("sound.album"),
-                    GainMode::Track => t!("sound.track"),
-                    GainMode::Auto => t!("sound.auto"),
-                    _ => t!("sound.gain-off"),
-                }.to_string());
+                parts.push(
+                    match mode {
+                        GainMode::Album => t!("sound.album"),
+                        GainMode::Track => t!("sound.track"),
+                        GainMode::Auto => t!("sound.auto"),
+                        _ => t!("sound.gain-off"),
+                    }
+                    .to_string(),
+                );
             }
             if let Some(volume) = profile.volume {
                 parts.push(t!("sound.volume", value = format!("{:.0}", volume * 100.0)).to_string());
@@ -72,40 +80,75 @@ impl Sound {
             t!("sound.unsaved")
         };
         let key = device.key.clone();
-        let mut actions = h_flex().gap_1().flex_wrap()
-            .child(button("sound-keep", t!("sound.keep", device = device.name.clone()))
-                .small().ghost().text_color(t.ink_muted)
+        let mut actions = h_flex().gap_1().flex_wrap().child(
+            button("sound-keep", t!("sound.keep", device = device.name.clone()))
+                .small()
+                .ghost()
+                .text_color(t.ink_muted)
                 .on_click(cx.listener(move |view, _, _, cx| {
                     view.dispatch(SoundIntent::SaveDevice { device: key.clone() }, cx);
-                })));
+                })),
+        );
         if saved.is_some() {
             let key = device.key.clone();
-            actions = actions.child(button("sound-forget", t!("sound.forget")).small().ghost()
-                .text_color(t.ink_muted).on_click(cx.listener(move |view, _, _, cx| {
-                    view.dispatch(SoundIntent::ForgetDevice { device: key.clone() }, cx);
-                })));
+            actions = actions.child(
+                button("sound-forget", t!("sound.forget"))
+                    .small()
+                    .ghost()
+                    .text_color(t.ink_muted)
+                    .on_click(cx.listener(move |view, _, _, cx| {
+                        view.dispatch(SoundIntent::ForgetDevice { device: key.clone() }, cx);
+                    })),
+            );
         }
-        h_flex().w_full().flex_wrap().justify_between().gap_2()
-            .child(v_flex().min_w_0().gap_1()
-                .child(div().text_size(px(20.0)).font_weight(FontWeight::SEMIBOLD)
-                    .child(text!(id = "sound-output", device.name.clone())))
-                .child(div().text_size(px(13.0)).text_color(t.ink_muted)
-                    .child(text!(id = "sound-saved", summary))))
-            .child(actions).into_any_element()
+        h_flex()
+            .w_full()
+            .flex_wrap()
+            .justify_between()
+            .gap_2()
+            .child(
+                v_flex()
+                    .min_w_0()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_size(px(20.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(text!(id = "sound-output", device.name.clone())),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(13.0))
+                            .text_color(t.ink_muted)
+                            .child(text!(id = "sound-saved", summary)),
+                    ),
+            )
+            .child(actions)
+            .into_any_element()
     }
 
     pub(super) fn presets(&self, cx: &Context<Self>) -> AnyElement {
         let sound = self.ui.engine.slices().sound.borrow();
-        let mut row = h_flex().id("sound-presets").flex_1().min_w_0().overflow_x_scroll()
-            .gap_2().py(px(6.0));
+        let mut row = h_flex()
+            .id("sound-presets")
+            .flex_1()
+            .min_w_0()
+            .overflow_x_scroll()
+            .gap_2()
+            .py(px(6.0));
         for (i, profile) in sound.eq_profiles.iter().enumerate() {
             let curve = profile.curve.clone();
             let chosen = self.enabled && self.curve == curve;
-            row = row.child(div().flex_shrink_0().child(chip(("sound-preset", i), title(profile), chosen)
-                .on_click(cx.listener(move |view, _, _, cx| {
-                    view.curve = curve.clone();
-                    view.edit(false, cx);
-                }))));
+            row = row.child(
+                div()
+                    .flex_shrink_0()
+                    .child(chip(("sound-preset", i), title(profile), chosen).on_click(cx.listener(
+                        move |view, _, _, cx| {
+                            view.curve = curve.clone();
+                            view.edit(false, cx);
+                        },
+                    ))),
+            );
         }
         row.into_any_element()
     }
@@ -125,11 +168,20 @@ impl Sound {
     }
 
     pub(super) fn actions(&self, cx: &Context<Self>) -> AnyElement {
-        h_flex().gap_1()
-            .child(icon_button("sound-save", IconName::Diskette, t!("sound.save"))
-                .on_click(cx.listener(|view, _, window, cx| view.show(Form::Save, window, cx))))
-            .child(icon_button("sound-headphones", IconName::HeadphonesRoundSound, t!("sound.headphones"))
-                .on_click(cx.listener(|view, _, window, cx| view.show(Form::Search(Vec::new(), None), window, cx))))
+        h_flex()
+            .gap_1()
+            .child(
+                icon_button("sound-save", IconName::Diskette, t!("sound.save"))
+                    .on_click(cx.listener(|view, _, window, cx| view.show(Form::Save, window, cx))),
+            )
+            .child(
+                icon_button(
+                    "sound-headphones",
+                    IconName::HeadphonesRoundSound,
+                    t!("sound.headphones"),
+                )
+                .on_click(cx.listener(|view, _, window, cx| view.show(Form::Search(Vec::new(), None), window, cx))),
+            )
             .into_any_element()
     }
 
@@ -144,7 +196,10 @@ impl Sound {
         if text.is_empty() {
             return;
         }
-        let request = self.ui.engine.query(Query::Headphones { text: text.clone(), limit: 8 });
+        let request = self.ui.engine.query(Query::Headphones {
+            text: text.clone(),
+            limit: 8,
+        });
         self.search = Some(cx.spawn(async move |view, cx| {
             let answer = request.await;
             let _ = view.update(cx, |view, cx| {
@@ -170,9 +225,15 @@ impl Sound {
                 if name.is_empty() {
                     return;
                 }
-                SoundIntent::SaveEq { id: None, name, curve: self.curve.clone() }
+                SoundIntent::SaveEq {
+                    id: None,
+                    name,
+                    curve: self.curve.clone(),
+                }
             }
-            Some(Form::Search(hits, _)) if !hits.is_empty() => SoundIntent::UseHeadphones { key: hits[0].key.clone() },
+            Some(Form::Search(hits, _)) if !hits.is_empty() => SoundIntent::UseHeadphones {
+                key: hits[0].key.clone(),
+            },
             _ => return,
         };
         self.dispatch(intent, cx);
@@ -184,15 +245,25 @@ impl Sound {
             Form::Save => ("sound-name", t!("sound.name")),
             Form::Search(..) => ("sound-search", t!("sound.headphones")),
         };
-        let mut bar = h_flex().w_full().gap_2()
-            .child(div().flex_1().min_w_0().child(field(&self.input, label.clone()).id(id).w_full()));
+        let mut bar = h_flex().w_full().gap_2().child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(field(&self.input, label.clone()).id(id).w_full()),
+        );
         if matches!(form, Form::Save) {
-            bar = bar.child(button("sound-save-as", t!("sound.save-as")).primary()
-                .disabled(self.input.read(cx).value().trim().is_empty())
-                .on_click(cx.listener(|view, _, _, cx| view.submit(cx))));
+            bar = bar.child(
+                button("sound-save-as", t!("sound.save-as"))
+                    .primary()
+                    .disabled(self.input.read(cx).value().trim().is_empty())
+                    .on_click(cx.listener(|view, _, _, cx| view.submit(cx))),
+            );
         }
-        bar = bar.child(button("sound-cancel", t!("sound.cancel")).ghost()
-            .on_click(cx.listener(|view, _, _, cx| view.close_form(cx))));
+        bar = bar.child(
+            button("sound-cancel", t!("sound.cancel"))
+                .ghost()
+                .on_click(cx.listener(|view, _, _, cx| view.close_form(cx))),
+        );
         let mut body = v_flex().gap_2().w_full().child(label).child(bar);
         if let Form::Search(hits, status) = form {
             body = body.children(status.clone());
@@ -203,10 +274,11 @@ impl Sound {
                 } else {
                     t!("sound.measured", name = hit.name.clone(), by = hit.measured_by.clone())
                 };
-                body = body.child(button(("sound-hit", i), name).ghost()
-                    .on_click(cx.listener(move |view, _, _, cx| {
+                body = body.child(button(("sound-hit", i), name).ghost().on_click(cx.listener(
+                    move |view, _, _, cx| {
                         view.dispatch(SoundIntent::UseHeadphones { key: key.clone() }, cx);
-                    })));
+                    },
+                )));
             }
         }
         Some(body.into_any_element())

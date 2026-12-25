@@ -22,22 +22,36 @@ fn slider_row(
     if (state.read(cx).value().end() - target).abs() > f32::EPSILON {
         state.update(cx, |state, cx| state.set_value(target, window, cx));
     }
-    h_flex().w_full().h(px(44.0)).gap_3()
+    h_flex()
+        .w_full()
+        .h(px(44.0))
+        .gap_3()
         .child(div().w(px(88.0)).child(label.clone()))
         .child(div().flex_1().min_w_0().child(slider(state, label)))
-        .child(div().w(px(76.0)).text_right().text_color(Tokens::get(cx).ink_muted).child(value))
+        .child(
+            div()
+                .w(px(76.0))
+                .text_right()
+                .text_color(Tokens::get(cx).ink_muted)
+                .child(value),
+        )
         .into_any_element()
 }
 
 impl Sound {
     fn compare_button(&self, cx: &Context<Self>) -> AnyElement {
         button("sound-compare", t!("sound.compare"))
-            .ghost().small().track_focus(&self.compare)
+            .ghost()
+            .small()
+            .track_focus(&self.compare)
             .toggled(self.original_volume.is_some())
-            .on_mouse_down(MouseButton::Left, cx.listener(|view, _, window, cx| {
-                view.compare.focus(window, cx);
-                view.begin_comparing(cx);
-            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|view, _, window, cx| {
+                    view.compare.focus(window, cx);
+                    view.begin_comparing(cx);
+                }),
+            )
             .on_mouse_up(MouseButton::Left, cx.listener(|view, _, _, cx| view.stop_comparing(cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|view, _, _, cx| view.stop_comparing(cx)))
             .on_key_down(cx.listener(|view, event: &KeyDownEvent, window, cx| {
@@ -63,14 +77,22 @@ impl Sound {
             return None;
         }
         let gain = ((self.curve.preamp_db - peak) * 10.0).floor() / 10.0;
-        let mut row = h_flex().w_full().flex_wrap().gap_2().text_color(Tokens::get(cx).warning)
+        let mut row = h_flex()
+            .w_full()
+            .flex_wrap()
+            .gap_2()
+            .text_color(Tokens::get(cx).warning)
             .child(text!(id = "sound-warning", t!("sound.clipping")));
         if gain >= -15.0 {
-            row = row.child(button("sound-headroom", t!("sound.suggest", db = format!("{gain:.1}")))
-                .small().outline().on_click(cx.listener(move |view, _, _, cx| {
-                    view.curve.preamp_db = gain;
-                    view.edit(false, cx);
-                })));
+            row = row.child(
+                button("sound-headroom", t!("sound.suggest", db = format!("{gain:.1}")))
+                    .small()
+                    .outline()
+                    .on_click(cx.listener(move |view, _, _, cx| {
+                        view.curve.preamp_db = gain;
+                        view.edit(false, cx);
+                    })),
+            );
         } else {
             row = row.child(t!("sound.reduce"));
         }
@@ -82,7 +104,10 @@ impl Sound {
         let fade = if self.crossfade_ms == 0 {
             t!("sound.off")
         } else {
-            t!("sound.seconds", value = format!("{:.1}", self.crossfade_ms as f32 / 1000.0))
+            t!(
+                "sound.seconds",
+                value = format!("{:.1}", self.crossfade_ms as f32 / 1000.0)
+            )
         };
         let percent = format!("{:.0}", self.pan.abs() * 100.0);
         let pan = if self.pan.abs() < 0.005 {
@@ -92,10 +117,33 @@ impl Sound {
         } else {
             t!("sound.right", value = percent)
         };
-        v_flex().w_full().gap_1()
-            .child(slider_row(&self.gain, gain, t!("sound.gain"), t!("sound.db", value = format!("{gain:+.1}")), window, cx))
-            .child(slider_row(&self.crossfade, self.crossfade_ms as f32, t!("sound.crossfade"), fade, window, cx))
-            .child(slider_row(&self.balance, self.pan, t!("sound.balance"), pan, window, cx))
+        v_flex()
+            .w_full()
+            .gap_1()
+            .child(slider_row(
+                &self.gain,
+                gain,
+                t!("sound.gain"),
+                t!("sound.db", value = format!("{gain:+.1}")),
+                window,
+                cx,
+            ))
+            .child(slider_row(
+                &self.crossfade,
+                self.crossfade_ms as f32,
+                t!("sound.crossfade"),
+                fade,
+                window,
+                cx,
+            ))
+            .child(slider_row(
+                &self.balance,
+                self.pan,
+                t!("sound.balance"),
+                pan,
+                window,
+                cx,
+            ))
             .into_any_element()
     }
 }
@@ -105,27 +153,47 @@ impl Render for Sound {
         let t = *Tokens::get(cx);
         let plot = response_plot(&self.curve, self.rate());
         let warning = self.warning(&plot, cx);
-        let switch = switch("sound-enabled", t!("sound.eq"), self.enabled)
-            .on_change(cx.listener(|view, enabled: &bool, _, cx| {
+        let switch = switch("sound-enabled", t!("sound.eq"), self.enabled).on_change(cx.listener(
+            |view, enabled: &bool, _, cx| {
                 view.enabled = *enabled;
                 let curve = enabled.then(|| view.curve.clone());
                 view.send(PlaybackIntent::SetEq { curve }, false, cx);
-            }));
-        let mut tools = h_flex().w_full().gap_3().child(switch).child(self.presets(cx)).child(self.actions(cx));
+            },
+        ));
+        let mut tools = h_flex()
+            .w_full()
+            .gap_3()
+            .child(switch)
+            .child(self.presets(cx))
+            .child(self.actions(cx));
         let mut extra = h_flex().w_full().gap_2().flex_wrap().justify_between();
         if self.enabled {
             extra = extra.child(self.compare_button(cx));
         }
         extra = extra.children(warning);
         tools = tools.flex_shrink_0();
-        let page = v_flex().w_full().max_w(px(860.0)).gap_3().py(px(24.0)).flex_shrink_0()
+        let page = v_flex()
+            .w_full()
+            .max_w(px(860.0))
+            .gap_3()
+            .py(px(24.0))
+            .flex_shrink_0()
             .child(self.profile_bar(cx))
             .child(self.graph(plot, window, cx))
             .child(tools)
             .children(self.form_view(cx))
             .child(extra)
             .child(self.rows(window, cx));
-        v_flex().id("sound-page").size_full().min_h_0().overflow_y_scroll().items_center()
-            .bg(t.background).text_color(t.ink).text_size(px(14.0)).px(px(16.0)).child(page)
+        v_flex()
+            .id("sound-page")
+            .size_full()
+            .min_h_0()
+            .overflow_y_scroll()
+            .items_center()
+            .bg(t.background)
+            .text_color(t.ink)
+            .text_size(px(14.0))
+            .px(px(16.0))
+            .child(page)
     }
 }

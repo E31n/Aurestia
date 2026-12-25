@@ -10,7 +10,7 @@ use au_contracts::audio::{DspSettings, EqCurve};
 use au_contracts::engine::{Intent, PlaybackIntent, PlaybackSlice};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{SliderEvent, SliderState, field_state, slider_state};
-use au_ui_kit::{Control, Registry, SettingRow, SettingsPage, UiCx, follow, t};
+use au_ui_kit::{Control, Registry, SettingRow, SettingsPage, UiCx, follow};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{AnyView, App, AppContext as _, Context, Entity, FocusHandle, Subscription, Task, Window};
 
@@ -154,18 +154,27 @@ impl Sound {
             self.tick = None;
             self.curve = EqCurve::flat();
         }
-        if switched || (self.previous.eq != dsp.eq && self.drag.is_none() && self.original_volume.is_none()
-            && !matches!(self.pending, Some(PlaybackIntent::SetEq { .. }))) {
+        if switched
+            || (self.previous.eq != dsp.eq
+                && self.drag.is_none()
+                && self.original_volume.is_none()
+                && !matches!(self.pending, Some(PlaybackIntent::SetEq { .. })))
+        {
             self.enabled = dsp.eq.is_some();
             if let Some(curve) = &dsp.eq {
                 self.curve = curve.clone();
             }
         }
-        if switched || (self.previous.crossfade_ms != dsp.crossfade_ms
-            && !matches!(self.pending, Some(PlaybackIntent::SetCrossfade { .. }))) {
+        if switched
+            || (self.previous.crossfade_ms != dsp.crossfade_ms
+                && !matches!(self.pending, Some(PlaybackIntent::SetCrossfade { .. })))
+        {
             self.crossfade_ms = dsp.crossfade_ms;
         }
-        if switched || (self.previous.balance != dsp.balance && !matches!(self.pending, Some(PlaybackIntent::SetBalance { .. }))) {
+        if switched
+            || (self.previous.balance != dsp.balance
+                && !matches!(self.pending, Some(PlaybackIntent::SetBalance { .. })))
+        {
             self.pan = dsp.balance;
         }
         self.previous = dsp.clone();
@@ -173,7 +182,9 @@ impl Sound {
 
     fn rate(&self) -> u32 {
         let play = self.ui.engine.slices().playback.borrow();
-        play.output.as_ref().and_then(|d| d.sample_rate_hz)
+        play.output
+            .as_ref()
+            .and_then(|d| d.sample_rate_hz)
             .or_else(|| play.format.and_then(|f| f.sample_rate_hz))
             .filter(|hz| *hz > 0)
             .unwrap_or(48_000)
@@ -185,7 +196,13 @@ impl Sound {
 
     fn edit(&mut self, dragging: bool, cx: &mut Context<Self>) {
         self.enabled = true;
-        self.send(PlaybackIntent::SetEq { curve: Some(self.curve.clone()) }, dragging, cx);
+        self.send(
+            PlaybackIntent::SetEq {
+                curve: Some(self.curve.clone()),
+            },
+            dragging,
+            cx,
+        );
     }
 
     fn flush(&mut self) {
@@ -198,7 +215,11 @@ impl Sound {
     // still sends the final value without exceeding 30 updates per second.
     fn send(&mut self, intent: PlaybackIntent, dragging: bool, cx: &mut Context<Self>) {
         self.restore();
-        if self.pending.as_ref().is_some_and(|old| std::mem::discriminant(old) != std::mem::discriminant(&intent)) {
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|old| std::mem::discriminant(old) != std::mem::discriminant(&intent))
+        {
             self.flush();
         }
         if dragging {
@@ -250,7 +271,9 @@ impl Sound {
 
     fn restore(&mut self) {
         if let Some(value) = self.original_volume.take() {
-            self.play(PlaybackIntent::SetEq { curve: Some(self.curve.clone()) });
+            self.play(PlaybackIntent::SetEq {
+                curve: Some(self.curve.clone()),
+            });
             self.play(PlaybackIntent::SetVolume { value });
         }
     }
