@@ -19,16 +19,14 @@ const SERVER_MS: u64 = 30;
 
 async fn similar(repo: &StateRepo, session: &Session<'_>) -> Option<(SourceId, Vec<String>)> {
     let cx = session.cx;
-    let capable = |provider: &Arc<dyn MediaProvider>| {
-        provider.capabilities().contains(Capabilities::SIMILAR)
-    };
+    let capable = |provider: &Arc<dyn MediaProvider>| provider.capabilities().contains(Capabilities::SIMILAR);
     if !cx.providers.enabled().iter().any(capable) {
         return None;
     }
     let versions = repo.radio_sources(session.seed).await.ok()?;
-    let (provider, item) = versions.into_iter().find_map(|(source, item)| {
-        cx.providers.get(source).filter(capable).map(|p| (p, item))
-    })?;
+    let (provider, item) = versions
+        .into_iter()
+        .find_map(|(source, item)| cx.providers.get(source).filter(capable).map(|p| (p, item)))?;
     let mut items = tokio::select! {
         biased;
         result = provider.similar(&item, 50) => result.ok()?,
@@ -106,5 +104,11 @@ pub(super) async fn select(
 }
 
 fn fits(recent: &VecDeque<&[ArtistId]>, artists: &[ArtistId]) -> bool {
-    artists.iter().all(|artist| recent.iter().filter(|credits| credits.contains(artist)).nth(1).is_none())
+    artists.iter().all(|artist| {
+        recent
+            .iter()
+            .filter(|credits| credits.contains(artist))
+            .nth(1)
+            .is_none()
+    })
 }

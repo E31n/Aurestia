@@ -86,7 +86,12 @@ impl Player {
         if matches!(self.ahead.next, Next::Asking { .. }) {
             self.drop_ahead();
         }
-        self.ahead.radio = seed.map(|seed| Radio { seed, skipped: None, revision: None, job: None });
+        self.ahead.radio = seed.map(|seed| Radio {
+            seed,
+            skipped: None,
+            revision: None,
+            job: None,
+        });
     }
 
     pub(super) fn radio_skip(&mut self, track: TrackId) {
@@ -116,9 +121,13 @@ impl Player {
 
     fn radio_needs_songs(&self) -> bool {
         !matches!(self.stage(), None | Some(Stage::Resting | Stage::Failed(_)))
-            && !self.around.until.this_song && !self.around.until.this_queue
+            && !self.around.until.this_song
+            && !self.around.until.this_queue
             && self.entries.repeat() == RepeatMode::Off
-            && self.entries.place().is_some_and(|place| self.entries.count() - place <= 6)
+            && self
+                .entries
+                .place()
+                .is_some_and(|place| self.entries.count() - place <= 6)
     }
 
     /// Prepares what comes after the current song as soon as that one is open, and anew when something else shall come.

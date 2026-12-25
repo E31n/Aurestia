@@ -86,19 +86,23 @@ impl StateRepo {
             }
             _ => return Err(CoreError::new(ErrorCode::Unsupported, "unknown daily mix")),
         };
-        self.db.read(move |conn| {
-            conn.prepare(&sql)?.query_map(params_from_iter(args), song)?.collect()
-        }).await
+        self.db
+            .read(move |conn| conn.prepare(&sql)?.query_map(params_from_iter(args), song)?.collect())
+            .await
     }
 
     /// Only needed when an enabled provider offers similarity. Ask it about its own item.
     pub async fn radio_sources(&self, seed: TrackId) -> Result<Vec<(SourceId, String)>, CoreError> {
-        self.db.read(move |conn| {
-            conn.prepare(
-                "SELECT v.source_id, v.item FROM track_versions v JOIN sources s ON s.id = v.source_id
-                 WHERE v.track_id = ?1 AND s.enabled AND v.missing_since IS NULL ORDER BY s.priority DESC, v.id"
-            )?.query_map([seed.0], |row| Ok((SourceId(row.get(0)?), row.get(1)?)))?.collect()
-        }).await
+        self.db
+            .read(move |conn| {
+                conn.prepare(
+                    "SELECT v.source_id, v.item FROM track_versions v JOIN sources s ON s.id = v.source_id
+                 WHERE v.track_id = ?1 AND s.enabled AND v.missing_since IS NULL ORDER BY s.priority DESC, v.id",
+                )?
+                .query_map([seed.0], |row| Ok((SourceId(row.get(0)?), row.get(1)?)))?
+                .collect()
+            })
+            .await
     }
 }
 
@@ -174,31 +178,37 @@ impl StateRepo {
              WHERE +t.hidden = 0 AND (c.pool = 6 OR {PLAYABLE})
              ORDER BY c.pool, c.rank, t.id, a.position"
         );
-        self.db.read(move |conn| {
-            let mut statement = conn.prepare(&sql)?;
-            let mut rows = statement.query(params![seed.0, items, source, history, pivot])?;
-            let mut result: Vec<Candidate> = Vec::new();
-            while let Some(row) = rows.next()? {
-                let id = TrackId(row.get(0)?);
-                if result.last().is_none_or(|c| c.song.id != id) {
-                    let pool = match row.get::<_, i32>(3)? {
-                        0 => Pool::Seed,
-                        1 => Pool::Server,
-                        2 => Pool::Artist,
-                        3 => Pool::Genre,
-                        4 => Pool::Together,
-                        5 => Pool::Other,
-                        _ => Pool::History,
-                    };
-                    result.push(Candidate { song: song(row)?, artists: Vec::new(), pool });
+        self.db
+            .read(move |conn| {
+                let mut statement = conn.prepare(&sql)?;
+                let mut rows = statement.query(params![seed.0, items, source, history, pivot])?;
+                let mut result: Vec<Candidate> = Vec::new();
+                while let Some(row) = rows.next()? {
+                    let id = TrackId(row.get(0)?);
+                    if result.last().is_none_or(|c| c.song.id != id) {
+                        let pool = match row.get::<_, i32>(3)? {
+                            0 => Pool::Seed,
+                            1 => Pool::Server,
+                            2 => Pool::Artist,
+                            3 => Pool::Genre,
+                            4 => Pool::Together,
+                            5 => Pool::Other,
+                            _ => Pool::History,
+                        };
+                        result.push(Candidate {
+                            song: song(row)?,
+                            artists: Vec::new(),
+                            pool,
+                        });
+                    }
+                    if let Some(artist) = row.get::<_, Option<i64>>(4)?
+                        && let Some(entry) = result.last_mut()
+                    {
+                        entry.artists.push(ArtistId(artist));
+                    }
                 }
-                if let Some(artist) = row.get::<_, Option<i64>>(4)?
-                    && let Some(entry) = result.last_mut()
-                {
-                    entry.artists.push(ArtistId(artist));
-                }
-            }
-            Ok(result)
-        }).await
+                Ok(result)
+            })
+            .await
     }
 }

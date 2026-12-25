@@ -37,17 +37,30 @@ struct Kit {
 impl Kit {
     fn new(n: usize) -> Self {
         let rt = FakeRuntime::new();
-        let db = rt.block_on(Db::open(DbConfig { location: DbLocation::Memory, readers: 1 }, rt.clone())).unwrap();
-        let source = rt.block_on(SourceRepo::new(db.clone()).add(SourceConfig {
-            id: SourceId(0),
-            kind: SourceKind::Subsonic,
-            name: "Collection".into(),
-            enabled: true,
-            priority: 0,
-            base_url: None,
-            username: None,
-            options: serde_json::json!({}),
-        }, START)).unwrap();
+        let db = rt
+            .block_on(Db::open(
+                DbConfig {
+                    location: DbLocation::Memory,
+                    readers: 1,
+                },
+                rt.clone(),
+            ))
+            .unwrap();
+        let source = rt
+            .block_on(SourceRepo::new(db.clone()).add(
+                SourceConfig {
+                    id: SourceId(0),
+                    kind: SourceKind::Subsonic,
+                    name: "Collection".into(),
+                    enabled: true,
+                    priority: 0,
+                    base_url: None,
+                    username: None,
+                    options: serde_json::json!({}),
+                },
+                START,
+            ))
+            .unwrap();
         let mut tracks = library(74, n);
         for (i, t) in tracks.iter_mut().enumerate() {
             t.title = format!("Song {i}");
@@ -68,7 +81,14 @@ impl Kit {
         rt.block_on(repo.upsert(source, keyed)).unwrap();
         let items = tracks.into_iter().map(|t| t.item).collect();
         let ids = rt.block_on(repo.item_tracks(source, items)).unwrap();
-        Self { rt, db, source, ids, providers: FakeProviders::new(vec![]), platform: FakePlatform::new() }
+        Self {
+            rt,
+            db,
+            source,
+            ids,
+            providers: FakeProviders::new(vec![]),
+            platform: FakePlatform::new(),
+        }
     }
 
     fn cx(&self) -> Context<'_> {
@@ -89,7 +109,9 @@ impl Kit {
             completed: true,
             device: "desk".into(),
         };
-        self.rt.block_on(StateRepo::new(self.db.clone()).record_play(record)).unwrap();
+        self.rt
+            .block_on(StateRepo::new(self.db.clone()).record_play(record))
+            .unwrap();
     }
 
     fn build(&self, kind: MixKind) -> Vec<TrackId> {
@@ -119,7 +141,11 @@ impl MediaProvider for Server {
     fn health(&self) -> BoxFut<'_, Result<Health, CoreError>> {
         self.fake.health()
     }
-    fn scan<'a>(&'a self, since: Option<SyncCursor>, sink: &'a mut dyn ScanSink) -> BoxFut<'a, Result<SyncCursor, CoreError>> {
+    fn scan<'a>(
+        &'a self,
+        since: Option<SyncCursor>,
+        sink: &'a mut dyn ScanSink,
+    ) -> BoxFut<'a, Result<SyncCursor, CoreError>> {
         self.fake.scan(since, sink)
     }
     fn resolve<'a>(&'a self, item: &'a str, req: &'a StreamRequest) -> BoxFut<'a, Result<StreamSource, CoreError>> {
@@ -132,8 +158,14 @@ impl MediaProvider for Server {
         }
         Box::pin(async {
             Ok(vec![
-                SimilarItem { item: "absent".into(), score: 1.0 },
-                SimilarItem { item: "item-00000119".into(), score: 0.9 },
+                SimilarItem {
+                    item: "absent".into(),
+                    score: 1.0,
+                },
+                SimilarItem {
+                    item: "item-00000119".into(),
+                    score: 0.9,
+                },
             ])
         })
     }
@@ -152,10 +184,18 @@ fn song_radio() {
     assert_eq!(ids[0], kit.ids[119]);
     assert!(ids[..10].contains(&kit.ids[2]), "genre");
     assert!(ids[..10].contains(&kit.ids[3]), "played together");
-    assert!(ids[..10].iter().any(|id| kit.ids.iter().step_by(24).skip(1).any(|other| other == id)));
+    assert!(
+        ids[..10]
+            .iter()
+            .any(|id| kit.ids.iter().step_by(24).skip(1).any(|other| other == id))
+    );
     assert!(!ids.contains(&kit.ids[0]));
     let cx = kit.cx();
-    let session = Session { cx: &cx, seed: kit.ids[0], skipped: None };
+    let session = Session {
+        cx: &cx,
+        seed: kit.ids[0],
+        skipped: None,
+    };
     while ids.len() < 130 {
         let more = kit.rt.block_on(mixes::extend(&session, &ids)).unwrap();
         assert!(!more.is_empty());
@@ -164,18 +204,35 @@ fn song_radio() {
     for (i, id) in ids.iter().enumerate() {
         assert!(!ids[i.saturating_sub(100)..i].contains(id));
         let artist = |track: &TrackId| kit.ids.iter().position(|song| song == track).unwrap() % 24;
-        assert!(ids[i.saturating_sub(19)..i].iter().filter(|song| artist(song) == artist(id)).count() < 2);
+        assert!(
+            ids[i.saturating_sub(19)..i]
+                .iter()
+                .filter(|song| artist(song) == artist(id))
+                .count()
+                < 2
+        );
     }
-    let avoid = Session { skipped: Some(kit.ids[119]), ..session };
+    let avoid = Session {
+        skipped: Some(kit.ids[119]),
+        ..session
+    };
     let after_skip = kit.rt.block_on(mixes::extend(&avoid, &[])).unwrap();
-    assert!(!after_skip.iter().any(|id| kit.ids.iter().skip(23).step_by(24).any(|other| other == id)));
+    assert!(
+        !after_skip
+            .iter()
+            .any(|id| kit.ids.iter().skip(23).step_by(24).any(|other| other == id))
+    );
 }
 
 #[test]
 fn silent_server_and_missing_capability() {
     let mut kit = Kit::new(30);
     let local = kit.build(kit.radio());
-    let fake = Arc::new(FakeProvider::with(vec![]).id(kit.source).capabilities(Capabilities::empty()));
+    let fake = Arc::new(
+        FakeProvider::with(vec![])
+            .id(kit.source)
+            .capabilities(Capabilities::empty()),
+    );
     kit.providers = FakeProviders::new(vec![fake.clone()]);
     assert_eq!(kit.build(kit.radio()), local);
     assert!(fake.calls().is_empty());
@@ -184,15 +241,24 @@ fn silent_server_and_missing_capability() {
         silent: true,
     })]);
     assert_eq!(kit.build(kit.radio()), local);
-    assert_eq!(kit.rt.mono_ms(), 0, "the local mix never waits out the provider timeout");
+    assert_eq!(
+        kit.rt.mono_ms(),
+        0,
+        "the local mix never waits out the provider timeout"
+    );
 }
 
 #[test]
 fn forgotten_favourites() {
     let kit = Kit::new(8);
-    kit.rt.block_on(StateRepo::new(kit.db.clone()).set_state(
-        kit.ids[..2].to_vec(), StateField::Liked { on: true }, vec![], START,
-    )).unwrap();
+    kit.rt
+        .block_on(StateRepo::new(kit.db.clone()).set_state(
+            kit.ids[..2].to_vec(),
+            StateField::Liked { on: true },
+            vec![],
+            START,
+        ))
+        .unwrap();
     kit.play(0, START - 90 * DAY);
     kit.play(1, START - 89 * DAY);
     for i in 0..5 {
@@ -219,7 +285,10 @@ fn on_this_day() {
 #[test]
 fn recently_added() {
     let kit = Kit::new(8);
-    assert_eq!(kit.build(MixKind::RecentlyAdded), kit.ids.iter().rev().copied().collect::<Vec<_>>());
+    assert_eq!(
+        kit.build(MixKind::RecentlyAdded),
+        kit.ids.iter().rev().copied().collect::<Vec<_>>()
+    );
 }
 
 #[test]
@@ -253,7 +322,10 @@ fn mixes_stay_the_same_for_a_day() {
 #[test]
 fn vibe_radio_is_song_radio() {
     let kit = Kit::new(30);
-    assert_eq!(kit.build(MixKind::VibeRadio { seed: kit.ids[0] }), kit.build(kit.radio()));
+    assert_eq!(
+        kit.build(MixKind::VibeRadio { seed: kit.ids[0] }),
+        kit.build(kit.radio())
+    );
 }
 
 #[test]
@@ -277,7 +349,9 @@ fn small_library() {
                 assert!(common * 5 < 4 * (ids.len() + earlier.len() - common));
             }
         }
-        kit.rt.block_on(LibraryRepo::new(kit.db.clone()).set_enabled(kit.source, false)).unwrap();
+        kit.rt
+            .block_on(LibraryRepo::new(kit.db.clone()).set_enabled(kit.source, false))
+            .unwrap();
         assert!(kit.rt.block_on(mixes::list(&kit.cx())).unwrap().is_empty());
     }
 }
@@ -287,7 +361,13 @@ fn bounded_mix_queries() {
     let kit = Kit::new(if cfg!(debug_assertions) { 5_000 } else { 50_000 });
     kit.play(3, START - 365 * DAY);
     let limit = Duration::from_millis(if cfg!(debug_assertions) { 300 } else { 100 });
-    for kind in [kit.radio(), MixKind::RecentlyAdded, MixKind::MostPlayed, MixKind::ForgottenFavorites, MixKind::OnThisDay] {
+    for kind in [
+        kit.radio(),
+        MixKind::RecentlyAdded,
+        MixKind::MostPlayed,
+        MixKind::ForgottenFavorites,
+        MixKind::OnThisDay,
+    ] {
         let start = Instant::now();
         let ids = kit.build(kind);
         let elapsed = start.elapsed();

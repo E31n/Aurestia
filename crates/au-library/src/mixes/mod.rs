@@ -58,7 +58,11 @@ pub async fn list(cx: &Context<'_>) -> Result<Vec<MixCard>, CoreError> {
         }
     }
     if let Some(seed) = seed {
-        let session = Session { cx, seed, skipped: None };
+        let session = Session {
+            cx,
+            seed,
+            skipped: None,
+        };
         let (title, songs) = radio::select(&session, &[], today).await?;
         add_card(&mut cards, &mut sets, MixKind::SongRadio { seed }, &title, &songs);
     }
@@ -74,14 +78,21 @@ fn add_card(
 ) {
     let ids: BTreeSet<_> = songs.iter().map(|song| song.id).collect();
     // Compare with the union so that a small, focused selection can still live beside a long one.
-    if ids.is_empty() || sets.iter().any(|other| {
-        let common = other.intersection(&ids).count();
-        common * 5 >= 4 * (ids.len() + other.len() - common)
-    }) {
+    if ids.is_empty()
+        || sets.iter().any(|other| {
+            let common = other.intersection(&ids).count();
+            common * 5 >= 4 * (ids.len() + other.len() - common)
+        })
+    {
         return;
     }
     let mut seen = BTreeSet::new();
-    let covers = songs.iter().filter_map(|song| song.cover).filter(|cover| seen.insert(*cover)).take(4).collect();
+    let covers = songs
+        .iter()
+        .filter_map(|song| song.cover)
+        .filter(|cover| seen.insert(*cover))
+        .take(4)
+        .collect();
     cards.push(MixCard {
         kind,
         because: (!because.is_empty()).then(|| because.to_owned()),
@@ -105,9 +116,21 @@ async fn daily(cx: &Context<'_>, kind: MixKind, today: i64) -> Result<Vec<MixSon
 pub async fn build(kind: MixKind, cx: &Context<'_>) -> Result<Vec<TrackId>, CoreError> {
     match kind {
         MixKind::SongRadio { seed } | MixKind::VibeRadio { seed } => {
-            extend(&Session { cx, seed, skipped: None }, &[]).await
+            extend(
+                &Session {
+                    cx,
+                    seed,
+                    skipped: None,
+                },
+                &[],
+            )
+            .await
         }
-        _ => Ok(daily(cx, kind, cx.today()).await?.into_iter().map(|song| song.id).collect()),
+        _ => Ok(daily(cx, kind, cx.today())
+            .await?
+            .into_iter()
+            .map(|song| song.id)
+            .collect()),
     }
 }
 

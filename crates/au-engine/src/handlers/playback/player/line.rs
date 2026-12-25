@@ -172,7 +172,10 @@ impl Player {
         };
         self.hurry();
         self.end_play(Over::Left);
-        if !was_over && let Some(play) = &self.play && play.heard_ms < 20_000 {
+        if !was_over
+            && let Some(play) = &self.play
+            && play.heard_ms < 20_000
+        {
             self.radio_skip(play.track);
         }
         if self.entries.skip() {
@@ -254,7 +257,9 @@ impl Player {
         if matches!(self.ahead.next, super::Next::Asking { .. }) {
             self.drop_ahead();
         }
-        let pending: Vec<_> = self.entries.behind()
+        let pending: Vec<_> = self
+            .entries
+            .behind()
             .filter_map(|(ordinal, entry)| (entry.origin == ItemOrigin::Autoplay).then_some(ordinal))
             .collect();
         if !pending.is_empty() {

@@ -28,7 +28,15 @@ struct Player {
 impl Player {
     fn new() -> Self {
         let rt = FakeRuntime::new();
-        let db = rt.block_on(Db::open(DbConfig { location: DbLocation::Memory, readers: 1 }, rt.clone())).unwrap();
+        let db = rt
+            .block_on(Db::open(
+                DbConfig {
+                    location: DbLocation::Memory,
+                    readers: 1,
+                },
+                rt.clone(),
+            ))
+            .unwrap();
         let config = SourceConfig {
             id: SourceId(0),
             kind: SourceKind::Local,
@@ -61,10 +69,14 @@ impl Player {
             audio: audio.clone(),
             factories: ProviderFactories::new(),
             hooks: Hooks::default(),
-        }.build();
+        }
+        .build();
         rt.block_on(engine.ready());
         rt.run_until_idle();
-        engine.cx(Part::Playback).providers.put(Arc::new(FakeProvider::with(tracks).id(source)));
+        engine
+            .cx(Part::Playback)
+            .providers
+            .put(Arc::new(FakeProvider::with(tracks).id(source)));
         Self { rt, audio, engine, ids }
     }
 
@@ -74,7 +86,11 @@ impl Player {
     }
 
     fn play(&self, what: PlayTarget) {
-        self.send(Intent::Queue(QueueIntent::Play { what, start: Start::First, shuffle: None }));
+        self.send(Intent::Queue(QueueIntent::Play {
+            what,
+            start: Start::First,
+            shuffle: None,
+        }));
         assert_eq!(self.engine.slices().playback.borrow().status, PlayStatus::Playing);
     }
 
@@ -97,7 +113,10 @@ fn radio_refills() {
     let QueryResult::Mixes(cards) = player.rt.block_on(player.engine.query(Query::Mixes)).unwrap() else {
         panic!("expected mixes");
     };
-    let radio = cards.iter().find(|c| matches!(c.kind, MixKind::SongRadio { .. })).unwrap();
+    let radio = cards
+        .iter()
+        .find(|c| matches!(c.kind, MixKind::SongRadio { .. }))
+        .unwrap();
     player.play(PlayTarget::Mix(radio.kind));
     let queue = &player.engine.slices().queue;
     let first = queue.borrow().count;
@@ -110,17 +129,31 @@ fn radio_refills() {
     assert_eq!(queue.borrow().next.len(), 6);
     player.finish();
     assert!(queue.borrow().count > first);
-    assert!(queue.borrow().next.iter().all(|song| song.origin == ItemOrigin::Context));
-    let QueryResult::Queue(page) = player.rt.block_on(player.engine.query(Query::Queue {
-        queue: None, offset: 0, limit: 100,
-    })).unwrap() else {
+    assert!(
+        queue
+            .borrow()
+            .next
+            .iter()
+            .all(|song| song.origin == ItemOrigin::Context)
+    );
+    let QueryResult::Queue(page) = player
+        .rt
+        .block_on(player.engine.query(Query::Queue {
+            queue: None,
+            offset: 0,
+            limit: 100,
+        }))
+        .unwrap()
+    else {
         panic!("expected queue");
     };
     let unique: BTreeSet<_> = page.items.iter().map(|song| song.track).collect();
     assert_eq!(unique.len(), page.items.len());
 
     // Starting ordinary playback of the exact same songs must end the radio session.
-    player.play(PlayTarget::Tracks(page.items.iter().take(6).map(|song| song.track).collect()));
+    player.play(PlayTarget::Tracks(
+        page.items.iter().take(6).map(|song| song.track).collect(),
+    ));
     player.finish();
     assert_eq!(queue.borrow().count, 6);
 }
