@@ -402,7 +402,9 @@ impl Control {
             if self.output.start(self.rt.clone(), None).is_ok() {
                 self.cursor = self.cursor.map(|c| c.at_rate(old, self.output.info.sample_rate_hz));
                 // Starting an effect must not open or seek a paused track.
-                self.output.pipeline().reset(self.output.info, self.cursor, Mode::Idle, None, None);
+                self.output
+                    .pipeline()
+                    .reset(self.output.info, self.cursor, Mode::Idle, None, None);
             } else {
                 self.output.pipeline().sounds.stop();
             }

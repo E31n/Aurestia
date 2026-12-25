@@ -78,8 +78,12 @@ struct Rig {
 impl Rig {
     fn new(extra: impl IntoIterator<Item = (String, Vec<u8>)>) -> Self {
         let mut library = Library::default();
-        library.files.insert("song".into(), wav(&sine(440.0, 0.5, 48_000), 48_000, 1).into());
-        library.files.insert("click".into(), wav(&[0.75; 240], 24_000, 1).into());
+        library
+            .files
+            .insert("song".into(), wav(&sine(440.0, 0.5, 48_000), 48_000, 1).into());
+        library
+            .files
+            .insert("click".into(), wav(&[0.75; 240], 24_000, 1).into());
         for (path, bytes) in extra {
             library.files.insert(path, bytes.into());
         }
@@ -93,7 +97,13 @@ impl Rig {
             volume: 1.0,
             ..Default::default()
         });
-        Self { rt, audio, sink, ears, library }
+        Self {
+            rt,
+            audio,
+            sink,
+            ears,
+            library,
+        }
     }
 
     fn play(&self, name: &str) {
@@ -137,7 +147,11 @@ fn starts_within_30_ms() {
                 rig.rt.advance_ms(if state == "paused" { 100 } else { 10_100 });
             }
         }
-        let before = if rig.sink.device().is_some() { rig.sink.recorded().len() } else { 0 };
+        let before = if rig.sink.device().is_some() {
+            rig.sink.recorded().len()
+        } else {
+            0
+        };
         rig.ears.take();
         rig.play("click");
         rig.rt.advance_ms(30);
@@ -169,8 +183,15 @@ fn music_stays_the_same() {
     }
     let events = with.ears.take();
     assert_eq!(events, plain.ears.take());
-    assert!(events.iter().any(|e| matches!(e, AudioEvent::Position { ms: 500, .. } | AudioEvent::Position { ms: 250, .. })));
-    assert!(events.contains(&AudioEvent::Advanced { from: PlayToken(1), to: PlayToken(2), heard_ms: 500 }));
+    assert!(events.iter().any(|e| matches!(
+        e,
+        AudioEvent::Position { ms: 500, .. } | AudioEvent::Position { ms: 250, .. }
+    )));
+    assert!(events.contains(&AudioEvent::Advanced {
+        from: PlayToken(1),
+        to: PlayToken(2),
+        heard_ms: 500
+    }));
     let mut a = [0.0; 2_048];
     let mut b = [0.0; 2_048];
     let info = plain.audio.tap().expect("tap").latest(&mut a);
@@ -238,7 +259,11 @@ fn bad_file_is_silence() {
 fn follows_volume_and_mute() {
     for (volume, muted, expected) in [(1.0, false, 0.375), (0.5, false, 0.046875), (1.0, true, 0.0)] {
         let rig = Rig::new([]);
-        rig.audio.set_dsp(DspSettings { volume, muted, ..Default::default() });
+        rig.audio.set_dsp(DspSettings {
+            volume,
+            muted,
+            ..Default::default()
+        });
         rig.audio.sound("click".into(), 0.5);
         rig.rt.advance_ms(30);
         let samples = rig.sink.recorded();
