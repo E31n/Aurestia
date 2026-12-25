@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use au_ui_kit::controls::{SeekLook, SliderEvent, SliderState, seek_bar, slider_state};
+use au_ui_kit::controls::{SeekLook, SliderEvent, SliderState, seek_bar, slider_state, waveform_shape};
 use gpui_kit::{
     Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement as _, Render, Styled as _, Subscription,
     TestAppContext, VisualTestContext, Window, WindowVisibility, div, point, px, size,
@@ -193,4 +193,16 @@ fn motion_stops_when_paused_hidden_or_reduced(cx: &mut TestAppContext) {
     });
     paint(view);
     assert_eq!(paint(view), 0);
+}
+
+#[test]
+fn a_loud_song_still_shows_its_parts() {
+    // As in most new songs: the verse is only a little quieter than the chorus.
+    let song: Vec<u8> = (0..400).map(|i| if i % 200 < 100 { 218 } else { 250 }).collect();
+    let shape = waveform_shape(&song);
+    assert!(shape[0] < 110 && shape[150] == 255);
+    // Nothing to stretch, and nothing to divide by.
+    assert_eq!(&*waveform_shape(&[]), &[] as &[u8]);
+    assert!(waveform_shape(&[0; 400]).iter().all(|&s| s == 0));
+    assert!(waveform_shape(&[200; 400]).iter().all(|&s| s == 255));
 }

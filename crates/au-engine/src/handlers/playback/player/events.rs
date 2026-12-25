@@ -65,9 +65,16 @@ impl Player {
                 }
             }
             AudioEvent::Stored { token, path } => {
+                let Some(load) = self.loads.iter().find(|load| load.token == token) else {
+                    return;
+                };
+                self.out.push(Effect::Tell(Event::StreamArrived {
+                    track: load.track,
+                    format: load.format,
+                    path: path.clone(),
+                }));
                 // Whoever keeps it takes it for the file of this version. A smaller copy must never pass for that.
-                let original = self.originals.iter().find(|(of, _)| *of == token);
-                if let Some(&(_, version)) = original {
+                if let Some(version) = load.original {
                     self.out.push(Effect::Tell(Event::StreamStored { version, path }));
                 }
             }

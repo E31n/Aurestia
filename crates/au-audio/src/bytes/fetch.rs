@@ -21,6 +21,10 @@ pub(super) struct Want {
     pub missing: bool,
 }
 
+/// How many streams have less than their half minute.
+#[derive(Default)]
+pub struct Hungry(watch::Sender<usize>);
+
 pub(super) struct Download {
     remote: Remote,
     writer: Writer,
@@ -32,6 +36,14 @@ pub(super) struct Download {
     wanted: watch::Receiver<Want>,
     progress: watch::Sender<Arrived>,
     failed: Arc<OnceLock<CoreError>>,
+    whole: Option<(Arc<Hungry>, watch::Receiver<usize>)>,
+    hungry: bool,
+}
+
+impl Drop for Download {
+    fn drop(&mut self) {
+        self.set_hungry(false);
+    }
 }
 
 fn read_ahead(format: AudioFormat) -> u64 {
@@ -84,6 +96,31 @@ impl Download {
             wanted,
             progress,
             failed,
+            whole: None,
+            hungry: false,
+        }
+    }
+
+    pub fn whole(mut self, others: Option<Arc<Hungry>>) -> Self {
+        self.whole = others.map(|hungry| {
+            let changes = hungry.0.subscribe();
+            (hungry, changes)
+        });
+        self
+    }
+
+    fn set_hungry(&mut self, now: bool) {
+        if let Some((all, _)) = &self.whole
+            && self.hungry != now
+        {
+            self.hungry = now;
+            all.0.send_modify(|count| {
+                if now {
+                    *count += 1
+                } else {
+                    *count = count.saturating_sub(1)
+                }
+            });
         }
     }
 
@@ -108,14 +145,30 @@ impl Download {
                 }
                 *current
             };
-            let gap = self.parts.available_to(want.at);
-            let missing = want.missing && gap == want.at;
-            let active = connection.as_ref().map(|c: &Connection| c.at);
+            let reached = self.parts.available_to(want.at);
+            let missing = want.missing && reached == want.at;
             let idle = published && self.rt.mono_ms() >= deadline && !missing;
+            let to_the_end = self.parts.len.is_some_and(|len| reached >= len);
+            let enough = published && (to_the_end || reached - want.at >= self.ahead);
+            self.set_hungry(!enough && !idle);
+            // The rest of the song can wait until every stream has its half minute.
+            let calm = match &mut self.whole {
+                Some((_, count)) => *count.borrow_and_update() == 0,
+                None => false,
+            };
+            let mut gap = reached;
+            if enough && to_the_end && calm && self.remote.ranges {
+                // After a jump forward: what was left out.
+                gap = self.parts.available_to(0);
+                if connection.as_ref().is_some_and(|c: &Connection| c.at != gap) {
+                    connection = None;
+                }
+            }
+            let active = connection.as_ref().map(|c: &Connection| c.at);
             // A local rewind does not start a new request. Retain the outstanding body until
             // the reader needs another extent or the inactivity deadline passes.
             let elsewhere = self.remote.ranges && active.is_some_and(|at| at != gap) && !missing;
-            let buffered = published && (gap - want.at >= self.ahead || self.parts.len.is_some_and(|len| gap >= len));
+            let buffered = enough && (!calm || self.parts.len.is_some_and(|len| gap >= len));
             if idle {
                 connection = None;
             }
@@ -127,6 +180,7 @@ impl Download {
             // Reads are the only activity signal ByteOpener receives. An outstanding miss
             // must keep making progress even when no new read comes in during a stall.
             let pulling = !idle && !elsewhere && !buffered;
+            let others = &mut self.whole;
             let pulled = {
                 let mut next = std::pin::pin!(pull(&mut self.remote, &mut connection, offset, &*self.rt));
                 loop {
@@ -141,10 +195,18 @@ impl Download {
                             let new = *self.wanted.borrow_and_update();
                             // During a reconnect, reads from the same extent must not keep
                             // cancelling the request before its headers can arrive.
-                            if !pulling || self.parts.available_to(new.at) != gap || new.missing != missing {
+                            if !pulling || self.parts.available_to(new.at) != reached || new.missing != missing {
                                 continue 'fetch;
                             }
                         }
+                        () = async {
+                            match others {
+                                Some((_, count)) if enough => {
+                                    let _ = count.changed().await;
+                                }
+                                _ => std::future::pending().await,
+                            }
+                        } => continue 'fetch,
                         () = self.rt.sleep_ms(until_idle), if published && !idle && !missing => continue 'fetch,
                         result = &mut next, if pulling => break result,
                     }

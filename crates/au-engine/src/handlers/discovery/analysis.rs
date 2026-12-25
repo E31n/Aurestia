@@ -1,6 +1,6 @@
 //! Background library passes and waveform requests for the current song.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::future::pending;
 use std::sync::{Mutex, PoisonError};
 
@@ -11,6 +11,7 @@ use au_contracts::error::CoreError;
 use au_contracts::ids::{TrackId, VersionId};
 use au_contracts::model::Availability;
 use au_contracts::provider::{Providers, SourceKind, StreamRequest, StreamSource};
+use au_contracts::rt::BoxFut;
 use au_store::media::MediaRepo;
 use tokio::sync::{mpsc, watch};
 
@@ -18,9 +19,12 @@ use crate::spine::{EngineCx, Event};
 
 const START_MS: u64 = 20_000;
 const QUIET_MS: u64 = 4_000;
+/// Finished streams that wait for their turn. Each holds a file open.
+const STREAMS: usize = 4;
 
 pub(super) fn start(cx: &EngineCx) {
     cx.spawn(run(cx.clone(), cx.listen())).detach();
+    cx.spawn(streams(cx.clone(), cx.listen())).detach();
 }
 
 fn finished(downloads: &DownloadsSlice) -> BTreeSet<VersionId> {
@@ -128,6 +132,86 @@ async fn run(cx: EngineCx, mut events: mpsc::UnboundedReceiver<Event>) {
     }
 }
 
+/// Counts the streams that were measured.
+#[derive(Default)]
+struct Measured(watch::Sender<u64>);
+
+/// Measures what was played from a server once all of it is here. Nothing is loaded for this alone.
+async fn streams(cx: EngineCx, mut events: mpsc::UnboundedReceiver<Event>) {
+    let Ok(db) = cx.db() else { return };
+    let repo = MediaRepo::new(db.clone());
+    let measured = cx.state::<Measured>();
+    let mut waiting: VecDeque<(TrackId, Input)> = VecDeque::new();
+    let mut job: Option<BoxFut<'static, Result<(), CoreError>>> = None;
+    loop {
+        if job.is_none()
+            && let Some((track, input)) = waiting.pop_front()
+        {
+            job = Some(Box::pin(keep(cx.clone(), repo.clone(), track, input)));
+        }
+        tokio::select! {
+            biased;
+            () = cx.stopping() => return,
+            Some(event) = events.recv() => {
+                let Event::StreamArrived { track, format, path } = event else { continue };
+                // The file is gone when the song is, but not for whoever has it open.
+                match Files.open(StreamSource::File { path }).await {
+                    Ok(opened) => {
+                        if waiting.len() == STREAMS {
+                            waiting.pop_front();
+                        }
+                        waiting.push_back((track, (opened.bytes, format)));
+                    }
+                    Err(error) => tracing::debug!(code = ?error.code, "could not open a finished stream"),
+                }
+            }
+            result = async {
+                match &mut job {
+                    Some(job) => job.await,
+                    None => pending().await,
+                }
+            } => {
+                job = None;
+                match result {
+                    Ok(()) => measured.0.send_modify(|count| *count += 1),
+                    Err(error) => tracing::debug!(code = ?error.code, "could not measure a finished stream"),
+                }
+            }
+        }
+    }
+}
+
+async fn keep(cx: EngineCx, repo: MediaRepo, track: TrackId, input: Input) -> Result<(), CoreError> {
+    if stored(&repo, track).await.is_none() {
+        let row = measure_one(track, input, cx.rt.as_ref()).await?;
+        repo.save_analysis(row).await?;
+        cx.emit(Event::TrackAnalysed { track });
+    }
+    Ok(())
+}
+
+/// The song plays, but its file is not here. Its waveform comes when the stream has arrived, or never.
+async fn streamed(cx: &EngineCx, repo: &MediaRepo, track: TrackId) -> Vec<u8> {
+    let mut measured = cx.state::<Measured>().0.subscribe();
+    let mut playback = cx.slices.playback.watch();
+    let mut look = true;
+    loop {
+        if look && let Some(peaks) = stored(repo, track).await {
+            return peaks;
+        }
+        if playback.borrow_and_update().track.as_ref().map(|t| t.id) != Some(track) {
+            return Vec::new();
+        }
+        tokio::select! {
+            biased;
+            () = cx.stopping() => return Vec::new(),
+            Ok(()) = measured.changed() => look = true,
+            Ok(()) = playback.changed() => look = false,
+            else => return Vec::new(),
+        }
+    }
+}
+
 fn publish(cx: &EngineCx, last: &mut Option<TrackId>) {
     if let Some(track) = last.take() {
         cx.emit(Event::TrackAnalysed { track });
@@ -214,7 +298,11 @@ pub(super) async fn waveform(cx: &EngineCx, track: TrackId) -> Vec<u8> {
         }
     };
     let _ = reply.changed().await;
-    reply.borrow().clone()
+    let peaks = reply.borrow().clone();
+    if peaks.is_empty() {
+        return streamed(cx, &MediaRepo::new(db.clone()), track).await;
+    }
+    peaks
 }
 
 async fn serve(cx: EngineCx, repo: MediaRepo, mut request: Request) {

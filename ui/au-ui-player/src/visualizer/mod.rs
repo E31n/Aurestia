@@ -314,6 +314,14 @@ impl Render for Visualizer {
             .on_any_mouse_down(cx.listener(|view, _, window, cx| view.reveal(window, cx)))
             .child(veil());
 
+        // The lyric line keeps its place between two lines too, so that the picture does not jump.
+        let bottom = if self.prefs.lyrics && overlay::has_synced_lyrics(&self.ui) {
+            if full { 184.0 } else { 168.0 }
+        } else if full {
+            16.0
+        } else {
+            70.0
+        };
         let mut picture = div().relative().size_full().child(spectrum(
             self.style,
             self.prefs.density.bars(),
@@ -329,7 +337,8 @@ impl Render for Visualizer {
                 .absolute()
                 .inset_0()
                 .px(px(24.0))
-                .py(px(if full { 16.0 } else { 70.0 }))
+                .pt(px(if full { 16.0 } else { 70.0 }))
+                .pb(px(bottom))
                 .child(picture),
         );
 

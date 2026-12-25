@@ -52,6 +52,7 @@ impl Look {
 pub(super) fn colours(pills: &mut Vec<Pill>, t: &Tokens, choose: impl Fn(Option<&'static str>) -> (Action, bool)) {
     let (reset, checked) = choose(None);
     pills.push(Pill::new("skin", t!("tile_settings.skin"), reset).checked(checked));
+    let mut drawn = Vec::new();
     let fixed = |rgb: u32| Hsla::from(rgba((rgb << 8) | 255));
     for (name, label, color) in [
         ("accent", t!("tile_settings.accent"), t.accent),
@@ -65,6 +66,11 @@ pub(super) fn colours(pills: &mut Vec<Pill>, t: &Tokens, choose: impl Fn(Option<
         ("#DA969F", t!("tile_settings.rose"), fixed(0xda969f)),
         ("#D6AF77", t!("tile_settings.sand"), fixed(0xd6af77)),
     ] {
+        // In many themes the colours of the visualizer are the accent again.
+        if drawn.contains(&color) {
+            continue;
+        }
+        drawn.push(color);
         let (action, selected) = choose(Some(name));
         pills.push(
             Pill::new(format!("colour-{name}"), label, action)
@@ -79,6 +85,7 @@ pub(super) fn options(pills: &mut Vec<Pill>, tiles: &[Tile], t: &Tokens) {
         let look = Look::Accent(value);
         (Action::Style(look), look.selected(tiles))
     });
+    pills.push(Pill::heading("ground", t!("tile_settings.ground")));
     for (id, title, ground) in [
         ("skin", t!("tile_settings.skin"), Ground::Skin),
         ("glass", t!("tile_settings.glass"), Ground::Glass),
@@ -86,24 +93,15 @@ pub(super) fn options(pills: &mut Vec<Pill>, tiles: &[Tile], t: &Tokens) {
         ("none", t!("tile_settings.none"), Ground::None),
     ] {
         let look = Look::Ground(ground);
-        let mut pill = Pill::new(format!("ground-{id}"), title, Action::Style(look)).checked(look.selected(tiles));
-        if matches!(ground, Ground::Skin) {
-            pill = pill.label(&t!("tile_settings.ground"));
-            pill.new_row = true;
-        }
-        pills.push(pill);
+        pills.push(Pill::new(format!("ground-{id}"), title, Action::Style(look)).checked(look.selected(tiles)));
     }
+    pills.push(Pill::heading("size", t!("tile_settings.text-size")));
     for (id, title, scale) in [
         ("smaller", t!("tile_settings.smaller"), Some(0.85)),
         ("normal", t!("tile_settings.normal"), None),
         ("larger", t!("tile_settings.larger"), Some(1.2)),
     ] {
         let look = Look::Size(scale);
-        let mut pill = Pill::new(format!("size-{id}"), title, Action::Style(look)).checked(look.selected(tiles));
-        if id == "smaller" {
-            pill = pill.label(&t!("tile_settings.text-size"));
-            pill.new_row = true;
-        }
-        pills.push(pill);
+        pills.push(Pill::new(format!("size-{id}"), title, Action::Style(look)).checked(look.selected(tiles)));
     }
 }

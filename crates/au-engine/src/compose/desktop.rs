@@ -10,7 +10,7 @@ use au_contracts::engine::{
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{CoverId, SourceId, TrackId};
-use au_contracts::platform::Secret;
+use au_contracts::platform::{Platform as _, Secret};
 use au_contracts::provider::{MediaProvider, SourceConfig, SourceKind};
 use au_contracts::rt::{BoxFut, Runtime, TaskHandle};
 use au_library::likes::LikeSync;
@@ -101,6 +101,8 @@ async fn compose(
         rt: rt.clone(),
         spill,
         sources: open.clone(),
+        network: platform.network(),
+        hungry: Arc::default(),
     };
     let core = Arc::new(
         EngineBuilder {

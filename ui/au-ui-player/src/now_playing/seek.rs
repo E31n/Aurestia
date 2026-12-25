@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlaybackIntent, PlaybackSlice, Query, QueryResult};
 use au_contracts::ids::TrackId;
-use au_ui_kit::controls::SliderEvent;
+use au_ui_kit::controls::{SliderEvent, waveform_shape};
 use gpui_kit::{Context, Window};
 
 use super::NowPlaying;
@@ -142,7 +142,7 @@ impl NowPlaying {
             }
             let _ = view.update(cx, |view, cx| {
                 if view.waveform_for == Some(id) {
-                    view.waveform = Some(samples.into());
+                    view.waveform = Some(waveform_shape(&samples));
                     cx.notify();
                 }
             });

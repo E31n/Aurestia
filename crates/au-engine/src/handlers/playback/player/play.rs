@@ -3,9 +3,9 @@
 use au_contracts::audio::PlayToken;
 use au_contracts::engine::PlayStatus;
 
-use super::Player;
 use super::ahead::Next;
 use super::stage::{Load, Over, Play, Stage, Wish};
+use super::{Loaded, Player};
 use crate::handlers::playback::find::{Found, Search};
 use crate::handlers::playback::message::{Effect, Question};
 use crate::spine::Event;
@@ -230,10 +230,13 @@ impl Player {
     pub(super) fn new_token(&mut self, found: &Found) -> PlayToken {
         self.last_token += 1;
         let token = PlayToken(self.last_token);
-        if !found.transcoded {
-            self.originals.truncate(REMEMBERED - 1);
-            self.originals.push_front((token, found.version.id));
-        }
+        self.loads.truncate(REMEMBERED - 1);
+        self.loads.push_front(Loaded {
+            token,
+            track: found.track.id,
+            format: found.format(),
+            original: (!found.transcoded).then_some(found.version.id),
+        });
         token
     }
 }

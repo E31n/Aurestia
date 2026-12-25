@@ -22,6 +22,26 @@ pub enum SeekLook {
     Waveform(Arc<[u8]>),
 }
 
+/// The loudness of a song as it is drawn. Most songs are nearly equally loud all the way, and their true shape is a
+/// plain block. So the range between the quiet and the loud parts of this song fills the bar.
+pub fn waveform_shape(samples: &[u8]) -> Arc<[u8]> {
+    // The engine saves square roots.
+    let power = |s: u8| (f32::from(s) / 255.0).powi(2);
+    let mut sorted = samples.to_vec();
+    sorted.sort_unstable();
+    let at = |percent: usize| sorted.get(sorted.len() * percent / 100).copied().map_or(0.0, power);
+    let (quiet, loud) = (at(10), at(98));
+    // A song without quiet parts keeps most of its height.
+    let floor = (quiet - 0.18 * (loud - quiet)).clamp(0.0, 0.75 * loud);
+    if loud <= floor {
+        return samples.into();
+    }
+    samples
+        .iter()
+        .map(|&s| (255.0 * ((power(s) - floor) / (loud - floor)).clamp(0.0, 1.0)).round() as u8)
+        .collect()
+}
+
 #[derive(IntoElement)]
 pub struct SeekBar {
     state: Entity<SliderState>,
@@ -286,8 +306,9 @@ impl Plot<'_> {
             for i in 0..count {
                 let start = i * samples.len() / count;
                 let end = ((i + 1) * samples.len() / count).max(start + 1);
-                let peak = samples[start..end].iter().copied().max().unwrap_or_default();
-                let height = 3.0 + 41.0 * growth * f32::from(peak) / 255.0;
+                let part = &samples[start..end];
+                let level = part.iter().map(|&s| f32::from(s)).sum::<f32>() / part.len() as f32 / 255.0;
+                let height = 3.0 + 41.0 * growth * level;
                 let x = margin + 5.0 * i as f32;
                 let bar = self.rect(x, 3.0, height);
                 let share = (x + 1.5) / self.width;

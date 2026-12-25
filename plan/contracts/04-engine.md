@@ -237,7 +237,7 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle>;                       
 | `session` | | playback, queue, `playback.dsp` | ENG-06 |
 | `handlers::library`, `handlers::settings`, `query` | `Library`, `Settings: Set, Reset`, every query without its own row | | ENG-07 |
 | `handlers::playlists` | `Playlist`, except `SaveSmart` | finished scans | ENG-11 |
-| `handlers::discovery` | `Playlist: SaveSmart`, `TrackFilter::Rules`, `PlayTarget::Mix`, `Query::Mixes`, `Query::Waveform`; what plays when the queue ends and autoplay is on | queue end, analysis | DIS-07, then DIS-05 |
+| `handlers::discovery` | `Playlist: SaveSmart`, `TrackFilter::Rules`, `PlayTarget::Mix`, `Query::Mixes`, `Query::Waveform`; what plays when the queue ends and autoplay is on | queue end, analysis, `StreamArrived` | DIS-07, then DIS-05 |
 | `handlers::sources` | `Source`, `Query`: `TestSource`, `SearchSource`, `RemoteCover` | network | ENG-08 |
 | `handlers::downloads` | `Download`; function `local(version) -> Option<StreamSource>`, asked before a provider's `resolve`. Stub: `None` | network, `StreamStored` | ENG-10 |
 | `handlers::scrobble` | `Settings: Login, Logout` | `PlayStarted`, `PlayEnded` | SRC-12 |
@@ -258,7 +258,7 @@ impl Engine { pub fn shutdown(&self) -> BoxFut<'static, ()>; }                  
 pub(crate) enum Event {                         // EngineCx::listen() -> mpsc::UnboundedReceiver<Event>
     PlayStarted { play: u64, track: TrackId, version: VersionId, at: UnixMs },
     PlayEnded { play: u64, track: TrackId, version: VersionId, started_at: UnixMs, heard_ms: u32 /* from the player (03-audio), added up when a play needed several loads */, completed: bool },
-    QueueEnded, StreamStored { version: VersionId, path: String }, ScanFinished { source: SourceId }, TrackAnalysed { track: TrackId },
+    QueueEnded, StreamArrived { track: TrackId, format: AudioFormat, path: String } /* also a smaller copy; open the file at once */, StreamStored { version: VersionId, path: String }, ScanFinished { source: SourceId }, TrackAnalysed { track: TrackId },
 }
 ```
 

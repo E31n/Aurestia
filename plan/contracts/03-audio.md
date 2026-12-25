@@ -36,7 +36,7 @@ pub struct OutputDevice { pub key: String, pub name: String, pub kind: OutputKin
 pub enum OutputKind { Speakers, Headphones, Bluetooth, Usb, Hdmi, Cast, Unknown }
 pub struct Span { pub start_ms: u32, pub end_ms: u32 }
 pub struct AmbientLayer { pub sound: String, pub volume: f32 }
-pub trait PcmTap: MaybeSend + MaybeSync { fn latest(&self, out: &mut [f32]) -> TapInfo; }   // newest mono samples, lock-free
+pub trait PcmTap: MaybeSend + MaybeSync { fn latest(&self, out: &mut [f32]) -> TapInfo; }   // newest mono samples before the volume, lock-free
 pub struct TapInfo { pub sample_rate_hz: u32, pub written: u32, pub playing: bool }
 ```
 
@@ -44,6 +44,7 @@ pub struct TapInfo { pub sample_rate_hz: u32, pub written: u32, pub playing: boo
 - The engine ignores a `Position` whose `seq` is older than its last seek, so the time never jumps back.
 - `Failed` with the token of the preloaded song means: it will not follow. The engine resolves it again or takes another version while the current one plays on. It changes nothing about the playing song and is none of the three failures that stop playback.
 - A stream that fails after its `expires_at` is resolved anew and loaded at the same position. That is no failure either. The backend itself never asks for a new address.
+- A stream is loaded half a minute ahead. On a network that is not metered it is loaded to its end, after every other stream has its half minute, so that `Stored` comes early.
 - `heard_ms` is how much of the song has reached the output since `load`, in song time: at half speed 60 s of listening are 30 s. The backend counts it, because only it sees every turn of a loop. Seeks, pauses and skipped silence add nothing.
 - `Advanced` is the only way the engine learns that the preloaded track started: its first frame has reached the output, after every delay in the chain. The engine then moves the queue and preloads again.
 - `OutputLost` pauses playback. It never jumps to loudspeakers on its own. The next `play` opens the wished output again, or the default one when that is not there.

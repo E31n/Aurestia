@@ -27,10 +27,14 @@ pub(super) fn io_corrupt(err: io::Error) -> CoreError {
 
 const NOT_YET: &str = "the bytes are still on their way";
 
+pub(crate) fn not_yet() -> CoreError {
+    CoreError::new(ErrorCode::Timeout, NOT_YET)
+}
+
 /// A stream says itself what is wrong with it: that a part has not arrived yet, or an error of ours.
 fn read_error(error: io::Error, otherwise: ErrorCode) -> CoreError {
     if error.kind() == io::ErrorKind::WouldBlock {
-        return CoreError::new(ErrorCode::Timeout, NOT_YET);
+        return not_yet();
     }
     match error.get_ref().and_then(|inner| inner.downcast_ref::<CoreError>()) {
         Some(own) => own.clone(),
