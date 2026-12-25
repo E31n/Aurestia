@@ -63,6 +63,9 @@ pub enum PlaybackIntent {
     SetFadeOnPause {
         on: bool,
     },
+    SetCrossfadeOnSkip {
+        on: bool,
+    },
     SetAmbient {
         layers: Vec<AmbientLayer>,
     },

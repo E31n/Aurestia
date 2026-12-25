@@ -55,7 +55,7 @@ pub(super) struct Clock {
     marks: VecDeque<(u64, What)>,
     pub cursor: Option<Cursor>,
     pub given: u64,
-    seen: u64,
+    pub(super) seen: u64,
     anchor: u64,
     ahead: u64,
     at: u64,

@@ -39,7 +39,7 @@ impl Input {
 impl Pipeline {
     /// Pull from the last stage first. A node may consume many packets without making any frames,
     /// or make more than one block from a single packet.
-    fn pump(&mut self) -> Result<(), Silence> {
+    pub(super) fn pump(&mut self) -> Result<(), Silence> {
         while self.stretch.front().is_none() {
             if let Some((samples, run)) = self.gate.front() {
                 let used = self.stretch.process(samples, run);
@@ -169,7 +169,8 @@ impl Pipeline {
 
     fn without_music(&mut self, n: usize) {
         let samples = &mut self.scratch[..2 * n];
-        if self.ambient.is_empty() && self.ambient_tail == 0 {
+        let start = self.clock.given;
+        if self.ambient.is_empty() && self.ambient_tail == 0 && !self.farewell.audible(start) {
             self.sounds.silence(samples);
             return;
         }
@@ -181,7 +182,10 @@ impl Pipeline {
                 channels: 2,
                 sample_rate: self.info.sample_rate_hz,
             },
-            |block| self.sounds.mix(block),
+            |block| {
+                self.farewell.add(start, block.samples);
+                self.sounds.mix(block);
+            },
         );
     }
 
@@ -196,6 +200,8 @@ impl Pipeline {
         let total = frames(30, sample_rate).max(1) as f32;
         let start = self.clock.given;
         let (audible, lead_in, incoming) = self.crossfade.block(run);
+        self.history.remember(run.track.token, start, samples);
+        self.farewell.fade_in(samples, incoming);
         // Fade both song inputs before adding ambience, including a pause during a crossfade.
         if fade {
             for input in [&mut *samples, &mut *incoming] {
@@ -215,6 +221,7 @@ impl Pipeline {
             },
             incoming,
             |block| {
+                self.farewell.add(start, block.samples);
                 // Keep the volume ramp and limiter history of the music independent of short sounds.
                 // Even the release of a loud effect must not change what the visualiser sees.
                 let dry = &mut self.dry[..2 * n];

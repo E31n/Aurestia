@@ -144,6 +144,19 @@ impl Sound {
                 window,
                 cx,
             ))
+            .children((self.crossfade_ms > 0).then(|| {
+                h_flex().w_full().min_h(px(44.0)).child(
+                    switch(
+                        "sound-crossfade-on-skip",
+                        t!("sound.crossfade-on-skip"),
+                        self.previous.crossfade_on_skip,
+                    )
+                    .on_change(cx.listener(|view, on: &bool, _, cx| {
+                        view.previous.crossfade_on_skip = *on;
+                        view.send(PlaybackIntent::SetCrossfadeOnSkip { on: *on }, false, cx);
+                    })),
+                )
+            }))
             .child(
                 h_flex().w_full().min_h(px(44.0)).child(
                     switch(

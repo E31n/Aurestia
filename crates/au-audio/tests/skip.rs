@@ -13,7 +13,7 @@ use au_contracts::ids::TrackId;
 use au_contracts::model::{AudioFormat, Codec, ReplayGain, Trim};
 use au_contracts::provider::StreamSource;
 use au_contracts::rt::{BoxFut, Runtime};
-use au_testkit::audio_files::fixture;
+use au_testkit::audio_files::{fixture, sine};
 use au_testkit::{FakeEars, FakeRuntime};
 
 fn song(id: u64) -> PlayItem {
@@ -106,4 +106,106 @@ fn immediate_pause_is_silent_from_the_next_block() {
     let out = rig.device.recorded();
     assert!(out.len() > before.len() + 240);
     assert!(out[before.len()..].iter().all(|&s| s == 0.0));
+}
+
+fn skipping(ms: u32, delay: u64) -> Rig {
+    Rig::new(
+        DspSettings {
+            crossfade_on_skip: true,
+            crossfade_ms: ms,
+            ..Default::default()
+        },
+        delay,
+    )
+}
+
+fn skip(rig: &Rig) -> usize {
+    rig.audio.load(song(1), 0, true);
+    rig.after(250);
+    let at = rig.device.recorded().len();
+    rig.audio.load(song(2), 0, true);
+    at
+}
+
+#[test]
+fn off_is_bit_identical_to_plain_load() {
+    let plain = Rig::new(DspSettings::default(), 0);
+    let off = Rig::new(
+        DspSettings {
+            crossfade_ms: 500,
+            ..Default::default()
+        },
+        0,
+    );
+    let zero = skipping(0, 0);
+    for rig in [&plain, &off, &zero] {
+        skip(rig);
+        rig.after(750);
+    }
+    assert_eq!(plain.device.recorded(), off.device.recorded());
+    assert_eq!(plain.device.recorded(), zero.device.recorded());
+}
+
+#[test]
+fn equal_power_overlap_keeps_the_new_clock() {
+    let rig = skipping(500, 0);
+    let at = skip(&rig);
+    let events = rig.after(1_550);
+    assert!(events.contains(&AudioEvent::Started { token: PlayToken(2) }));
+    assert!(!events.iter().any(|e| matches!(e, AudioEvent::Advanced { .. })));
+    assert!(events.contains(&AudioEvent::Ended {
+        token: PlayToken(2),
+        heard_ms: 1_500,
+    }));
+    let out = rig.device.recorded();
+    // Both fixtures are in phase at 250 ms.
+    let source = sine(440.0, 1.5, 48_000);
+    for (i, (&sample, &original)) in out[at..].iter().zip(&source).enumerate().skip(240) {
+        let (rise, fall) = (std::f32::consts::FRAC_PI_2 * i.min(23_999) as f32 / 23_999.0).sin_cos();
+        assert!(sample.abs() <= 1.0);
+        assert!((sample - original * (rise + fall)).abs() < 1e-3, "frame {i}");
+    }
+}
+
+#[test]
+fn late_song_rises_from_silence_after_the_old_song_runs_out() {
+    for (ms, tail) in [(300, 300), (4_000, 1_250)] {
+        let rig = skipping(ms, 1_500);
+        let at = skip(&rig);
+        let waiting = rig.after(1_450);
+        assert!(!waiting.iter().any(|event| matches!(
+            event,
+            AudioEvent::Advanced { .. } | AudioEvent::Started { .. } | AudioEvent::Ended { .. }
+        )));
+        let out = rig.device.recorded();
+        let end = at + tail * 48;
+        assert!(out[end - 2_400..end].iter().any(|s| s.abs() > 0.005));
+        assert!(out[end..].iter().all(|&s| s == 0.0));
+        let events = rig.after(250);
+        assert!(events.contains(&AudioEvent::Started { token: PlayToken(2) }));
+        let out = rig.device.recorded();
+        let start = at + 1_500 * 48;
+        assert!(out[start..start + 480].iter().all(|s| s.abs() < 0.06));
+        assert!(out[start + 4_800..].iter().any(|s| s.abs() > 0.04));
+    }
+}
+
+#[test]
+fn a_second_skip_replaces_the_first_farewell() {
+    let rig = skipping(500, 0);
+    skip(&rig);
+    rig.after(100);
+    let at = rig.device.recorded().len();
+    rig.audio.load(song(3), 0, true);
+    let events = rig.after(1_550);
+    assert!(!events.iter().any(|e| matches!(e, AudioEvent::Advanced { .. })));
+    assert!(events.contains(&AudioEvent::Ended {
+        token: PlayToken(3),
+        heard_ms: 1_500,
+    }));
+    let out = rig.device.recorded();
+    let source = sine(440.0, 1.5, 48_000);
+    for (i, (&sample, &original)) in out[at..].iter().zip(&source).enumerate().skip(240) {
+        assert!(sample.abs() <= original.abs() * std::f32::consts::SQRT_2 + 1e-3, "frame {i}");
+    }
 }

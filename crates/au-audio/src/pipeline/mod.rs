@@ -1,6 +1,7 @@
 //! Device-rate buffers shared by the control task and the sink's producer. No decoder crosses this boundary.
 
 mod clock;
+mod farewell;
 mod length;
 mod render;
 mod source;
@@ -82,6 +83,8 @@ pub(crate) struct Pipeline {
     current: Option<Input>,
     next: Option<Input>,
     crossfade: xfade::Crossfade,
+    history: farewell::History,
+    farewell: farewell::Farewell,
     // The producer may already be working on the next song while the listener hears the previous one.
     joined: bool,
     draining: bool,
@@ -117,6 +120,8 @@ impl Pipeline {
             current: None,
             next: None,
             crossfade: xfade::Crossfade::default(),
+            history: farewell::History::default(),
+            farewell: farewell::Farewell::default(),
             joined: false,
             draining: false,
             gate: Stage::new(gate),
@@ -145,6 +150,7 @@ impl Pipeline {
         let monitor = monitor_settings(&settings);
         self.monitor.update(&monitor);
         self.sounds.configure(&monitor, self.info.sample_rate_hz);
+        self.history.configure(&settings, self.info.sample_rate_hz);
         self.settings = settings;
     }
 
@@ -182,6 +188,14 @@ impl Pipeline {
         next: Option<&PlayItem>,
     ) {
         let rate = info.sample_rate_hz;
+        self.history.clear();
+        self.history.configure(&self.settings, rate);
+        if self.info != info {
+            self.discard_farewell();
+        } else {
+            let opening = self.current.is_none() && current.is_some() && matches!(mode, Mode::Play);
+            self.farewell.reset(self.clock.seen, rate, opening);
+        }
         self.jump = true;
         self.changed = None;
         self.mode = mode;
@@ -281,6 +295,7 @@ impl Pipeline {
     pub fn sync(&mut self, now: u64) -> (Option<Cursor>, Vec<AudioEvent>, Option<StreamInfo>) {
         self.crossfade.recycle();
         let events = self.clock.sync(now, self.info.sample_rate_hz, &self.tap);
+        self.farewell.recycle(self.clock.seen);
         (self.clock.cursor, events, self.changed)
     }
 }

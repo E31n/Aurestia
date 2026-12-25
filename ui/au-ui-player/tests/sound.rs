@@ -411,6 +411,25 @@ fn speed_pitch_and_silence(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui_kit::test]
+fn skip_crossfade_needs_a_duration(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut play = playback(EqCurve::flat());
+    engine.set_playback(play.clone());
+    let cx = open(cx, engine.clone());
+    let label = t!("sound.crossfade-on-skip");
+    assert!(!shown(cx).contains(label.as_ref()));
+    play.dsp.crossfade_ms = 500;
+    engine.set_playback(play);
+    frame(cx);
+    assert!(shown(cx).contains(label.as_ref()));
+    click(cx, "sound-crossfade-on-skip");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Playback(PlaybackIntent::SetCrossfadeOnSkip { on: true }))
+    );
+}
+
 #[test]
 fn sound_pictures() {
     std::fs::create_dir_all(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/shots/sound")).expect("picture folder");

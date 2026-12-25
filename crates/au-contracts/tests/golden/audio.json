@@ -44,7 +44,7 @@
 {"playing":true,"sampleRateHz":300,"written":400}
 ],
 "DspSettings": [
-{"balance":2.5,"crossfadeMs":800,"eq":{"bands":[],"preampDb":7.5},"fadeOnPause":true,"gainMode":"off","mono":true,"muted":true,"pitchSemitones":1.5,"preampDb":6.5,"skipSilence":true,"speed":9.5,"volume":5.5}
+{"balance":2.5,"crossfadeMs":800,"crossfadeOnSkip":true,"eq":{"bands":[],"preampDb":7.5},"fadeOnPause":true,"gainMode":"off","mono":true,"muted":true,"pitchSemitones":1.5,"preampDb":6.5,"skipSilence":true,"speed":9.5,"volume":5.5}
 ],
 "GainMode": [
 "off",
