@@ -914,10 +914,10 @@ fn tables<'a>(lines: &[&'a str]) -> Vec<Vec<Vec<&'a str>>> {
                 continue;
             }
             current.get_or_insert_with(Vec::new).push(cells(trimmed));
-        } else if let Some(table) = current.take() {
-            if table.len() > 1 {
-                tables.push(table);
-            }
+        } else if let Some(table) = current.take()
+            && table.len() > 1
+        {
+            tables.push(table);
         }
     }
     if let Some(table) = current
