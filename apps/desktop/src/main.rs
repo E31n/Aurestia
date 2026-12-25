@@ -79,7 +79,10 @@ fn main() -> Result<(), CoreError> {
                 };
                 let opening = cx.update(|cx| {
                     let ui = window::init(app.clone(), cx);
-                    open_window(window_options(&ui, cx), cx, move |_, cx| window::content(ui, cx))
+                    let owner = app.clone();
+                    open_window(window_options(&ui, cx), cx, move |window, cx| {
+                        window::content(ui, owner, window, cx)
+                    })
                 });
                 let Ok((handle, _)) = opening.await else {
                     tracing::error!("cannot open the desktop window");

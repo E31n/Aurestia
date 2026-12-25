@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Aurestia lobby skin",
+  "description": "Save as skin.json. Lengths are lobby units. All variants fall back to tile. Ink on every fill must reach 4.5:1 contrast with the default theme.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","name","looks"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Use user.<name> for a personal skin. The aurestia. prefix is reserved for built-ins."
+    },
+    "name": {"type":"string","minLength":1},
+    "author": {"type":"string"},
+    "license": {"type":"string"},
+    "base": {"enum":["light","dark"]},
+    "looks": {
+      "type": "object",
+      "propertyNames": {"enum":["hero","tile","accent","quiet","bubble","banner","chip","gauge","bare"]},
+      "required": ["tile"],
+      "additionalProperties": {"$ref":"#/$defs/look"}
+    },
+    "fonts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display": {"$ref":"#/$defs/font"},
+        "body": {"$ref":"#/$defs/font"},
+        "numeral": {"$ref":"#/$defs/font"},
+        "caps": {"type":"boolean"},
+        "tracking": {"type":"number"}
+      }
+    },
+    "icon": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "folder": {"$ref":"#/$defs/file"},
+        "stroke": {"type":"number","exclusiveMinimum":0},
+        "watermark": {"type":"number","minimum":0,"maximum":1}
+      }
+    },
+    "bar": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "edge": {"enum":["none","top","right","bottom","left"]},
+        "thickness": {"type":"number","minimum":0},
+        "overhang": {"type":"number"}
+      }
+    },
+    "badge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"fill":{"$ref":"#/$defs/paint"},"ink":{"$ref":"#/$defs/color"},"corner":{"$ref":"#/$defs/corner"}}
+    },
+    "gauge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fill": {"$ref":"#/$defs/color"},
+        "track": {"$ref":"#/$defs/color"},
+        "width": {"type":"number","exclusiveMinimum":0},
+        "round": {"type":"boolean"}
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entrance": {"enum":["slide","fade","none"]},
+        "press": {"enum":["sink","flash","invert"]},
+        "beat": {"type":"number","minimum":0}
+      }
+    },
+    "emblems": {
+      "type": "object",
+      "description": "Widget id to emblem. First layer is at the back. A skin emblem replaces the widget's own.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["layers"],
+        "properties": {"layers":{"type":"array","minItems":1,"maxItems":16,"items":{"$ref":"#/$defs/layer"}}}
+      }
+    },
+    "ornaments": {
+      "type": "object",
+      "propertyNames": {"enum":["hero","tile","accent","quiet","bubble","banner","chip","gauge","bare"]},
+      "description": "Up to 8 ornaments per variant sharing a total of 24 layers. Stretch repeats along that axis.",
+      "additionalProperties": {"type":"array","maxItems":8,"items":{"$ref":"#/$defs/ornament"}}
+    },
+    "sfx": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "press": {"$ref":"#/$defs/file"},
+        "open": {"$ref":"#/$defs/file"},
+        "back": {"$ref":"#/$defs/file"},
+        "swap": {"$ref":"#/$defs/file"}
+      }
+    }
+  },
+  "$defs": {
+    "file": {
+      "type": "string",
+      "pattern": "^(?!.*[:\\u0000])(?:[^/\\\\]*[^/\\\\. ][/\\\\])*[^/\\\\]*[^/\\\\. ]$",
+      "description": "Relative path inside this folder. No parent components, drive letters or symbolic links."
+    },
+    "color": {
+      "oneOf": [
+        {"type":"string","pattern":"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"},
+        {"enum":["background","surface","surfaceRaised","overlay","scrim","border","borderStrong","ink","inkMuted","inkSubtle","accent","accentInk","accentSoft","accentSoftInk","positive","warning","danger","focus","selection","lyricActive","lyricIdle","viz1","viz2","viz3","veil","sheet","sheetStrong","sheetEdge","hover","press"]}
+      ]
+    },
+    "paint": {
+      "oneOf": [
+        {"$ref":"#/$defs/color"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["angle","stops"],
+          "properties": {
+            "angle": {"type":"number"},
+            "stops": {
+              "type": "array",
+              "minItems": 2,
+              "description": "Stops in ascending order.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["at","color"],
+                "properties": {"at":{"type":"number","minimum":0,"maximum":1},"color":{"$ref":"#/$defs/color"}}
+              }
+            }
+          }
+        }
+      ]
+    },
+    "corner": {"enum":["round","square","cut"]},
+    "font": {
+      "description": "Omit file for the UI face. Ship a TTF with its licence beside it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {"$ref":"#/$defs/file"},
+        "family": {"type":"string"},
+        "weight": {"type":"integer","minimum":1,"maximum":1000}
+      }
+    },
+    "look": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fill","ink","inkMuted"],
+      "properties": {
+        "fill": {"$ref":"#/$defs/paint"},
+        "ink": {"$ref":"#/$defs/color"},
+        "inkMuted": {"$ref":"#/$defs/color"},
+        "border": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["color","width"],
+          "properties": {"color":{"$ref":"#/$defs/color"},"width":{"type":"number","minimum":0}}
+        },
+        "corner": {"$ref":"#/$defs/corner"},
+        "cornerSize": {"type":"number","minimum":0},
+        "texture": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file"],
+          "properties": {"file":{"$ref":"#/$defs/file"},"opacity":{"type":"number","minimum":0,"maximum":1},"tile":{"type":"boolean"}}
+        },
+        "frosted": {"type":"boolean"},
+        "shadow": {"type":"number","minimum":0}
+      }
+    },
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": {
+          "description": "SVG path data only, on a 100 × 100 square. The loader checks command arguments and the 4096-byte limit.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^\\s*[Mm][MmLlHhVvCcSsQqTtAaZz0-9.eE,+\\s-]+$"
+        },
+        "color": {"$ref":"#/$defs/color"},
+        "line": {"type":"number","exclusiveMinimum":0},
+        "dash": {"type":"array","maxItems":8,"items":{"type":"number","exclusiveMinimum":0}},
+        "opacity": {"type":"number","minimum":0,"maximum":1},
+        "motion": {"enum":["still","spin","swing","slideX","slideY","blink","kick"]},
+        "beats": {"type":"number","minimum":0.25,"maximum":64,"default":4},
+        "by": {"type":"number","description":"Degrees or parts of 100. Use negative values to reverse direction."},
+        "pivot": {"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}
+      }
+    },
+    "ornament": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["layers","at","size"],
+      "properties": {
+        "layers": {"type":"array","minItems":1,"maxItems":24,"items":{"$ref":"#/$defs/layer"}},
+        "at": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x","y"],
+          "properties": {"x":{"enum":["left","center","right","stretch"]},"y":{"enum":["top","middle","bottom","stretch"]}}
+        },
+        "offset": {"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}},
+        "size": {"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","exclusiveMinimum":0}},
+        "outside": {"type":"boolean"}
+      }
+    }
+  }
+}

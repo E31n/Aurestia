@@ -34,6 +34,7 @@ pub(super) fn clean(config: &mut SourceConfig) -> Result<bool, CoreError> {
                             && root["path"].as_str().is_some_and(|path| !path.is_empty())
                     })
                 }),
+                "opened" if config.kind == SourceKind::Local => value.is_boolean(),
                 "apiKey" if config.kind == SourceKind::Subsonic => value.is_boolean(),
                 "userId" if config.kind == SourceKind::Jellyfin => value.is_string(),
                 "certificateSha256" if config.kind != SourceKind::Local => value.is_string(),

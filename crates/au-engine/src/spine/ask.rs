@@ -47,6 +47,14 @@ impl EngineCx {
         cx.guarded(cx.shared.modules.more(&cx, heard)).await.unwrap_or_default()
     }
 
+    /// Continue an explicit radio independently of the autoplay setting.
+    pub(crate) async fn refill(&self, seed: TrackId, heard: &[TrackId], skipped: Option<TrackId>) -> Vec<TrackId> {
+        let cx = self.of(Part::Discovery);
+        cx.guarded(crate::handlers::discovery::refill(&cx, seed, heard, skipped))
+            .await
+            .unwrap_or_default()
+    }
+
     /// The songs of a `PlayTarget::Mix`.
     pub async fn mix(&self, kind: MixKind) -> Result<Vec<TrackId>, CoreError> {
         let cx = self.of(Part::Discovery);

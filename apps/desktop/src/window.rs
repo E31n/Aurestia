@@ -1,22 +1,15 @@
-//! The registered shell and the temporary folder chooser for the first release.
+//! The window: the shell with every page, and a line for what the library is busy with.
 
 use std::sync::Arc;
 
 use au_contracts::engine::{SourceState, SystemWarning};
 use au_contracts::nav::{Route, RouteKind};
 use au_engine::compose::desktop::Desktop;
-use au_ui_kit::controls::{ButtonVariants as _, Disableable as _, button};
 use au_ui_kit::{Nav, Registry, Tokens, UiCx, follow, t};
 use au_ui_shell::window::Shell;
 use gpui_kit::{
-    AnyView, App, AppContext, ClickEvent, Context, Entity, FontWeight, Global, IntoElement, ParentElement,
-    PathPromptOptions, Render, SharedString, Styled, Window, div, px, text,
+    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px, text,
 };
-
-use crate::run_on;
-
-struct Local(Arc<Desktop>);
-impl Global for Local {}
 
 fn route(kind: RouteKind) -> Route {
     Route {
@@ -37,50 +30,36 @@ pub fn init(app: Arc<Desktop>, cx: &mut App) -> UiCx {
         engine: app.engine.clone(),
         nav: Nav::new(route(first), cx),
     };
-    cx.set_global(Local(app));
     ui.share(cx);
     ui
 }
 
-pub fn content(ui: UiCx, cx: &mut App) -> Entity<Frame> {
+pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -> Entity<Frame> {
     let mut registry = Registry::default();
     au_ui_kit::register(&mut registry);
     au_ui_shell::register(&mut registry);
     au_ui_library::register(&mut registry);
     au_ui_player::register(&mut registry);
     au_ui_home::register(&mut registry);
-    registry.view(RouteKind::Sources, folders);
 
     let shell = cx.new(|_| Shell::new(ui.clone(), registry));
     cx.new(|cx| {
         let slices = ui.engine.slices();
         follow(&slices.system, cx, |_: &mut Frame, _, _| {});
         follow(&slices.sources, cx, |_: &mut Frame, _, _| {});
-        follow(&slices.library, cx, |frame: &mut Frame, library, cx| {
-            if frame.empty && library.tracks > 0 && frame.ui.nav.current(cx).kind == RouteKind::Sources {
-                frame.ui.nav.go(route(RouteKind::Tracks), cx);
+        cx.observe_window_activation(window, move |_: &mut Frame, window, _| {
+            if window.is_window_active() {
+                app.focused();
             }
-            frame.empty = library.tracks == 0;
-        });
-        let empty = slices.library.borrow().tracks == 0;
-        Frame { ui, shell, empty }
+        })
+        .detach();
+        Frame { ui, shell }
     })
 }
 
 pub struct Frame {
     ui: UiCx,
     shell: Entity<Shell>,
-    empty: bool,
-}
-
-fn database_unavailable(ui: &UiCx) -> bool {
-    ui.engine
-        .slices()
-        .system
-        .borrow()
-        .warnings
-        .iter()
-        .any(|warning| matches!(warning, SystemWarning::PartFailed { name } if name == "database"))
 }
 
 fn progress(ui: &UiCx) -> Option<SharedString> {
@@ -131,100 +110,5 @@ impl Render for Frame {
             );
         }
         frame
-    }
-}
-
-fn folders(_: Route, ui: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|cx| {
-        follow(&ui.engine.slices().sources, cx, |_: &mut Folders, _, _| {});
-        Folders {
-            ui,
-            busy: false,
-            message: None,
-        }
-    })
-    .into()
-}
-
-struct Folders {
-    ui: UiCx,
-    busy: bool,
-    message: Option<SharedString>,
-}
-
-impl Folders {
-    fn choose(&mut self, _: &ClickEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.busy {
-            return;
-        }
-        self.busy = true;
-        self.message = None;
-        cx.notify();
-        let picker = cx.prompt_for_paths(PathPromptOptions {
-            files: false,
-            directories: true,
-            multiple: false,
-            prompt: Some(t!("desktop.choose")),
-        });
-        let app = cx.global::<Local>().0.clone();
-        cx.spawn(async move |view, cx| {
-            let message = match picker.await {
-                Ok(Ok(Some(paths))) => {
-                    let Some(path) = paths.into_iter().next() else {
-                        let _ = view.update(cx, |page, cx| page.finish(None, cx));
-                        return;
-                    };
-                    let rt = app.runtime().clone();
-                    let result = run_on(rt.as_ref(), async move { app.add_folder(path).await }).await;
-                    match result {
-                        Ok(Ok(())) => Some(t!("desktop.complete")),
-                        _ => Some(t!("desktop.failed")),
-                    }
-                }
-                Ok(Ok(None)) => None,
-                _ => Some(t!("desktop.picker-failed")),
-            };
-            let _ = view.update(cx, |page, cx| page.finish(message, cx));
-        })
-        .detach();
-    }
-
-    fn finish(&mut self, message: Option<SharedString>, cx: &mut Context<Self>) {
-        self.busy = false;
-        self.message = message;
-        cx.notify();
-    }
-}
-
-impl Render for Folders {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let tokens = *Tokens::get(cx);
-        let mut page = div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap_4()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
-            .child(
-                div()
-                    .text_size(px(28.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(text!(t!("desktop.title"))),
-            )
-            .child(div().text_color(tokens.ink_muted).child(text!(t!("desktop.help"))))
-            .child(
-                button("choose-folder", t!("desktop.choose"))
-                    .primary()
-                    .disabled(self.busy || database_unavailable(&self.ui) || progress(&self.ui).is_some())
-                    .on_click(cx.listener(Self::choose)),
-            );
-        if let Some(message) = &self.message {
-            page = page.child(div().text_color(tokens.ink_muted).child(text!(message.clone())));
-        }
-        page
     }
 }
