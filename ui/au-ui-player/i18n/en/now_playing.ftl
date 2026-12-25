@@ -1,17 +1,36 @@
-# The Now Playing page, its layouts and its stats for nerds.
+# The Now Playing page, its side panels, customise options and stats for nerds.
 
 empty-title = Nothing playing
 empty-help = Choose something from your library to start the music.
 open-library = Open library
 
-layout = Layout
-layout-focus = Focus
-layout-lyrics = Lyrics
-layout-queue = Queue
-layout-stage = Stage
-layout-poster = Poster
+loading = Loading audio
 
 more = More
+bookmark = Add bookmark
+go-to-album = Go to album
+open-visualiser = Visualiser
+customise = Customise
+customise-title = Customise player
+customise-done = Done
+customise-elements = Elements
+
+opt-quality = Show quality line
+opt-visualiser = Show visualiser button
+opt-cover-size = Cover size
+cover-large = Large
+cover-small = Small
+opt-background = Background
+bg-blurred = Blurred
+bg-plain = Plain
+
+element-cover = Cover
+element-title = Title
+element-artist = Artist
+element-seek = Seek bar
+element-transport = Controls
+element-nerds = Stats for nerds
+
 hide-cover = Hide cover
 show-cover = Show cover
 hide-title = Hide title
@@ -29,11 +48,18 @@ artist-separator = { ", " }
 
 seek = Seek
 like = Like
+shuffle = Shuffle
 previous = Previous song
 play = Play
 pause = Pause
 next = Next song
-bookmark = Add bookmark
+repeat = Repeat
+volume = Volume
+mute = Mute
+lyrics = Lyrics
+queue = Queue
+close-panel = Close
+panel-missing = Not available right now.
 
 nerds-bit = { $value } bit
 nerds-bitrate = { $value } kbps

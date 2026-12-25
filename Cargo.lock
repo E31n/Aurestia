@@ -1003,6 +1003,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+ "url",
 ]
 
 [[package]]
@@ -1302,6 +1303,7 @@ dependencies = [
  "au-testkit",
  "au-ui-kit",
  "gpui-kit",
+ "js-sys",
  "serde",
  "serde_json",
  "tokio",

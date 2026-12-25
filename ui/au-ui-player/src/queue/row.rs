@@ -63,7 +63,7 @@ impl QueueView {
                     .child(
                         div()
                             .text_size(px(12.0))
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(FontWeight::SEMIBOLD)
                             .text_color(tokens.ink_muted)
                             .child(text!(id = ("queue-header-text", row_ix), label)),
                     )
@@ -110,6 +110,7 @@ impl QueueView {
             .w_full()
             .h(px(ROW_HEIGHT))
             .px(px(16.0))
+            .rounded(px(10.0))
             .flex()
             .items_center()
             .gap_3()
@@ -122,18 +123,23 @@ impl QueueView {
         if selected {
             row = row.bg(tokens.selection);
         }
+        if active && !current && !selected {
+            let hover = tokens.hover;
+            row = row.hover(move |style| style.bg(hover));
+        }
         if current {
             row = row.child(
                 div()
                     .absolute()
-                    .left_0()
-                    .top(px(8.0))
-                    .bottom(px(8.0))
+                    .left(px(4.0))
+                    .top(px(10.0))
+                    .bottom(px(10.0))
                     .w(px(3.0))
                     .rounded(px(2.0))
                     .bg(tokens.accent),
             );
         }
+        let title_colour = if current { tokens.accent_soft_ink } else { tokens.ink };
         row = row
             .child(cover::cover(item.cover, px(32.0)))
             .child(
@@ -146,14 +152,19 @@ impl QueueView {
                             .min_w_0()
                             .truncate()
                             .text_size(px(14.0))
-                            .text_color(tokens.ink)
+                            .font_weight(if current {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::MEDIUM
+                            })
+                            .text_color(title_colour)
                             .child(text!(id = ("queue-title", ordinal), item.title.clone())),
                     )
                     .child(
                         div()
                             .min_w_0()
                             .truncate()
-                            .text_size(px(12.0))
+                            .text_size(px(12.5))
                             .text_color(tokens.ink_muted)
                             .child(text!(id = ("queue-artist", ordinal), item.artist.clone())),
                     ),
