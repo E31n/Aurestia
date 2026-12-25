@@ -1,14 +1,22 @@
 //! Sound for the lobby and the player. All visible canvases share one analysis of the tap.
 
+mod curve;
 mod draw;
 mod signal;
+mod wave;
 
-use gpui_kit::{AnyElement, Bounds, ContentMask, Hsla, IntoElement as _, Pixels, Styled as _, Window, canvas};
+use gpui_kit::{AnyElement, App, Bounds, ContentMask, Hsla, IntoElement as _, Pixels, Styled as _, Window, canvas};
 
 pub use self::signal::DisplayFrame;
+pub use self::wave::steady_wave;
 use crate::{Registry, Tokens};
 
 pub fn register(_: &mut Registry) {}
+
+/// The bass level (0..1) of the most recently read frame.
+pub fn bass(cx: &App) -> f32 {
+    signal::bass(cx)
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Kind {
@@ -22,10 +30,13 @@ pub enum Kind {
     Dots,
     Ascii,
     Spectrogram,
+    Line,
+    Fill,
+    TextWave,
 }
 
 impl Kind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 12] = [
         Self::Bars,
         Self::Mirror,
         Self::Ring,
@@ -35,6 +46,9 @@ impl Kind {
         Self::Dots,
         Self::Ascii,
         Self::Spectrogram,
+        Self::Line,
+        Self::Fill,
+        Self::TextWave,
     ];
 
     pub fn named(name: &str) -> Option<Self> {
@@ -54,6 +68,9 @@ impl Kind {
             Self::Dots => "dots",
             Self::Ascii => "ascii",
             Self::Spectrogram => "spectrogram",
+            Self::Line => "line",
+            Self::Fill => "fill",
+            Self::TextWave => "text-wave",
         }
     }
 }
