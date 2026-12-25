@@ -168,3 +168,30 @@ impl MediaRepo {
         })
     }
 }
+
+impl MediaRepo {
+    /// Snapshot the work as ids only. A server's path may refer to a file on
+    /// the server, so only a completed download makes that version eligible.
+    pub fn analysis_queue(&self, algo_version: u32) -> BoxFut<'static, Result<Vec<TrackId>, CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            db.read(move |conn| {
+                let mut stmt = conn.prepare(
+                    "SELECT t.id FROM tracks t \
+                     LEFT JOIN track_state st ON st.track_id = t.id \
+                     LEFT JOIN analysis an ON an.track_id = t.id \
+                     WHERE t.hidden = 0 AND an.algo_version IS NOT ?1 AND EXISTS (\
+                         SELECT 1 FROM track_versions v \
+                         JOIN sources s ON s.id = v.source_id AND s.enabled \
+                         LEFT JOIN downloads d ON d.version_id = v.id AND d.state = 'done' \
+                         WHERE v.track_id = t.id AND v.missing_since IS NULL \
+                           AND (s.kind = 'local' OR d.path IS NOT NULL)\
+                     ) ORDER BY st.last_played_at DESC, t.added_at DESC, t.id",
+                )?;
+                let rows = stmt.query_map([i64::from(algo_version)], |row| row.get(0).map(TrackId))?;
+                rows.collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .await
+        })
+    }
+}
