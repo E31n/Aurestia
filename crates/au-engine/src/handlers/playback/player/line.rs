@@ -159,17 +159,16 @@ impl Player {
 impl Player {
     fn play_list(&mut self, list: Vec<QueueEntry>, start: Start, shuffle: Option<ShuffleMode>, wish: Option<Wish>) {
         let shuffle = shuffle.unwrap_or(self.entries.shuffle());
-        let mut rng = self.rng();
+        let seed = self.rng().u64(..);
         let place = match start {
-            Start::Place { index } => index as usize,
+            Start::Place { index } => Some(index as usize),
             // The list may have changed since the user has seen it, but the song is still the one they meant.
-            Start::Song { id } => list.iter().position(|entry| entry.track == id).unwrap_or(0),
-            // Nobody has chosen a song. Shuffled, it can begin with any of them.
-            _ if shuffle != ShuffleMode::Off => rng.usize(..list.len()),
-            _ => 0,
+            Start::Song { id } => Some(list.iter().position(|entry| entry.track == id).unwrap_or(0)),
+            // Let the draw choose the first song too, so skip and recency rules apply.
+            _ => None,
         };
         self.end_play(Over::Left);
-        self.entries.replace(list, place, shuffle, rng.u64(..));
+        self.entries.replace(list, place, shuffle, seed, self.around.shuffle_rules, self.around.unix_ms);
         self.choose(wish);
     }
 
@@ -241,11 +240,11 @@ impl Player {
                 done
             }
             QueueIntent::Clear { queue } if queue == active => {
-                self.entries.clear();
+                self.entries.clear(self.around.shuffle_rules, self.around.unix_ms);
                 Ok(())
             }
             QueueIntent::SetShuffle { mode } => {
-                self.entries.set_shuffle(mode);
+                self.entries.set_shuffle(mode, self.around.shuffle_rules, self.around.unix_ms);
                 Ok(())
             }
             QueueIntent::SetRepeat { mode } => {
@@ -315,7 +314,7 @@ impl Player {
         {
             play.heard_since = None;
         }
-        self.entries.bring_back(saved, seed);
+        self.entries.bring_back(saved, seed, self.around.shuffle_rules, self.around.unix_ms);
         self.failures = 0;
         self.not_before = 0;
         self.wish = if plays { Wish::Play } else { Wish::Pause };
