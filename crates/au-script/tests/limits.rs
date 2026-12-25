@@ -1,4 +1,5 @@
 //! What a script can do, and everything it cannot.
+#![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
 use std::sync::{Arc, Mutex};
