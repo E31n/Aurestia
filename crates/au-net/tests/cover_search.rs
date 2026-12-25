@@ -765,13 +765,22 @@ fn names_abroad_and_shared_credits() {
 
     // A name in other letters cannot be compared: then title and length decide.
     for (length, expected) in [(206_500, true), (215_000, false)] {
-        let (found, _) = run(song("歌手", "Song Name", 206_000), vec![("Song Name", itunes("Singer", length))]);
+        let (found, _) = run(
+            song("歌手", "Song Name", 206_000),
+            vec![("Song Name", itunes("Singer", length))],
+        );
         assert_eq!(found, expected, "{length}");
     }
 
     // One of several credited names is enough, a part of a name is not.
-    for (artist, expected) in [("Label Records, First Person & Third", true), ("Label Records Band", false)] {
-        let (found, _) = run(song("Label Records", "Song Name", 200_000), vec![("Song Name", itunes(artist, 200_000))]);
+    for (artist, expected) in [
+        ("Label Records, First Person & Third", true),
+        ("Label Records Band", false),
+    ] {
+        let (found, _) = run(
+            song("Label Records", "Song Name", 200_000),
+            vec![("Song Name", itunes(artist, 200_000))],
+        );
         assert_eq!(found, expected, "{artist}");
     }
 }
