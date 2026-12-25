@@ -21,7 +21,7 @@ use super::time::local_day;
 pub const MAX_LIST_LIMIT: u32 = 50;
 /// The keys of an item of a list, as far as they make sense for it.
 pub const ITEM_FIELDS: &[&str] = &[
-    "id", "title", "name", "artist", "album", "cover", "count", "duration", "track",
+    "id", "title", "name", "artist", "album", "cover", "count", "duration", "track", "reason", "covers", "at",
 ];
 /// The filters a list accepts.
 pub const LIST_FILTERS: &[&str] = &[
@@ -785,24 +785,29 @@ fn item_from_mix(mix: &MixCard) -> Item {
         MixKind::MostPlayed => ("mostPlayed".to_string(), "Most played".to_string(), None),
         _ => ("mix".to_string(), "Mix".to_string(), None),
     };
-    let cover = mix.covers.first().copied().map(|cover| cover.0);
-    let value = match track {
-        Some(track) => json!({
-            "id": key,
-            "title": name,
-            "name": name,
-            "cover": cover,
-            "count": mix.count,
-            "track": track,
-        }),
-        None => json!({
-            "id": key,
-            "title": name,
-            "name": name,
-            "cover": cover,
-            "count": mix.count,
-        }),
+    let because = mix.because.as_deref().unwrap_or_default();
+    let reason = match mix.kind {
+        MixKind::SongRadio { .. } | MixKind::VibeRadio { .. } if !because.is_empty() => {
+            format!("Because you like {because}")
+        }
+        MixKind::ForgottenFavorites => "Loved once, not heard for a while".to_string(),
+        MixKind::RecentlyAdded => "New in your library".to_string(),
+        MixKind::OnThisDay => "What you played around this day".to_string(),
+        MixKind::MostPlayed => "What you come back to".to_string(),
+        _ => String::new(),
     };
+    let mut value = json!({
+        "id": key,
+        "title": name,
+        "name": name,
+        "reason": reason,
+        "cover": mix.covers.first().map(|cover| cover.0),
+        "covers": mix.covers.iter().map(|cover| cover.0).collect::<Vec<_>>(),
+        "count": mix.count,
+    });
+    if let Some(track) = track {
+        value["track"] = json!(track);
+    }
     Item {
         value,
         order: 0,
@@ -829,6 +834,7 @@ fn item_from_bookmark(bookmark: &Bookmark) -> Item {
         "title": title,
         "name": title,
         "track": bookmark.track.0,
+        "at": f64::from(bookmark.start_ms) / 1000.0,
         "duration": bookmark
             .end_ms
             .map(|end_ms| f64::from(end_ms.saturating_sub(bookmark.start_ms)) / 1000.0),
