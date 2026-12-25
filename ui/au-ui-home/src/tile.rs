@@ -10,7 +10,7 @@ use au_contracts::home::{ArtState, Press, Tile, TileStyle, Variant};
 use au_contracts::ids::WidgetId;
 use au_contracts::widget::WidgetFrame;
 use au_theme::skin::{DrawnLayer, DrawnTile, ResolvedSkin};
-use au_ui_kit::{Tokens, UiCx, colour, font_family, t};
+use au_ui_kit::{Tokens, UiCx, colour, t};
 use gpui_kit::{
     AccessibleAction, Bounds, Context, Div, Entity, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
     KeyDownEvent, ParentElement as _, Pixels, Point, Render, Role, SharedString, StatefulInteractiveElement as _,
@@ -204,9 +204,7 @@ impl Render for TileBody {
         let label = self.label();
         let tokens = *Tokens::get(cx);
         let (area, sign) = self.content();
-        let family = if look.font.file.is_none() || look.font.family.is_empty() {
-            font_family().to_owned()
-        } else { look.font.family.clone() };
+        let family = material::family(&look.font, spec.folder.as_deref(), cx);
         let weak = cx.weak_entity();
         let mut body = div().id(spec.tile.id.clone()).size_full().relative()
             .role(Role::Button).aria_label(label.clone())
@@ -223,7 +221,7 @@ impl Render for TileBody {
                     cx.stop_propagation();
                 }
             }))
-            .child(material::surface(look,spec.bounds,spec.unit,spec.folder.as_deref(),cx));
+            .child(material::surface(look,spec.bounds,spec.unit,spec.folder.as_deref(),window,cx));
         if let Some(source) = &look.picture
             && let Some(image) = scene::art(spec.picture.as_ref(), source, spec.bounds, &self.ui, "tile-picture", spec.animate)
         {

@@ -1,17 +1,36 @@
 //! Resolved skin material. The extra SVG is needed only for a bevel or more than two colour stops.
 
+use std::borrow::Cow;
+use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use au_contracts::home::{Corner, Edge};
+use au_contracts::home::{Corner, Edge, FontRef};
 use au_contracts::theme::Rgba;
 use au_theme::skin::{DrawnPaint, DrawnTile, ResolvedSkin, packed_skins};
 use au_ui_kit::backdrop::{FrostLevel, frosted};
-use au_ui_kit::{Tokens, colour};
+use au_ui_kit::{Tokens, colour, font_family};
 use gpui_kit::{
-    App, Bounds, BoxShadow, Div, Image, ImageFormat, ObjectFit, ParentElement as _, Pixels, Styled as _,
-    StyledImage as _, div, img, linear_color_stop, linear_gradient, px,
+    App, Bounds, BoxShadow, Div, Global, Image, ImageFormat, ObjectFit, ParentElement as _, Pixels, Styled as _,
+    StyledImage as _, Window, canvas, div, img, linear_color_stop, linear_gradient, point, px, size,
 };
+
+#[derive(Default)]
+struct Fonts(HashSet<(&'static str, String)>);
+
+impl Global for Fonts {}
+
+pub(crate) fn family(font: &FontRef, folder: Option<&str>, cx: &mut App) -> String {
+    let Some(file) = &font.file else { return font_family().into() };
+    if let Some(skin) = packed_skins().iter().find(|s| Some(s.folder) == folder)
+        && let Some(bytes) = skin.file(file)
+        && cx.default_global::<Fonts>().0.insert((skin.folder, file.clone()))
+        && let Err(error) = cx.text_system().add_fonts(vec![Cow::Borrowed(bytes)])
+    {
+        tracing::warn!(%error, "could not load lobby font");
+    }
+    if font.family.is_empty() { font_family().into() } else { font.family.clone() }
+}
 
 fn paint(color: Rgba) -> (String, f32) {
     (format!("#{:06x}", color.0 >> 8), (color.0 & 255) as f32 / 255.)
@@ -53,7 +72,7 @@ fn vector(look: &DrawnTile, bounds: Bounds<Pixels>, unit: f32) -> Arc<Image> {
     Arc::new(Image::from_bytes(ImageFormat::Svg, data.into_bytes()))
 }
 
-pub(crate) fn surface(look: &DrawnTile, bounds: Bounds<Pixels>, unit: f32, folder: Option<&str>, cx: &App) -> Div {
+pub(crate) fn surface(look: &DrawnTile, bounds: Bounds<Pixels>, unit: f32, folder: Option<&str>, window: &mut Window, cx: &mut App) -> Div {
     let radius = px(if look.corner == Corner::Round { look.corner_size*unit } else { 0. });
     let mut base = div().absolute().inset_0().rounded(radius);
     if look.shadow > 0. {
@@ -91,8 +110,23 @@ pub(crate) fn surface(look: &DrawnTile, bounds: Bounds<Pixels>, unit: f32, folde
             _ => ImageFormat::Png,
         };
         let picture = Arc::new(Image::from_bytes(format,bytes.to_vec()));
-        base = base.child(img(picture).absolute().inset_0().size_full().object_fit(ObjectFit::Cover)
-            .rounded(radius).opacity(texture.opacity));
+        let layer = div().absolute().inset_0().overflow_hidden().opacity(texture.opacity);
+        if !texture.tile {
+            base = base.child(layer.child(img(picture).size_full().object_fit(ObjectFit::Cover).rounded(radius)));
+        } else if let Some(texture) = picture.use_render_image(window, cx) {
+            base = base.child(layer.child(canvas(|_,_,_| (), move |bounds,(),window,_| {
+                let native = texture.size(0);
+                let (w,h) = (native.width.0.max(1) as f32, native.height.0.max(1) as f32);
+                let cols = (bounds.size.width.as_f32()/w).ceil() as usize;
+                let rows = (bounds.size.height.as_f32()/h).ceil() as usize;
+                // Bound the cost of very small textures in a user skin.
+                for index in 0..cols.saturating_mul(rows).min(4096) {
+                    let offset = point(px((index%cols) as f32*w),px((index/cols) as f32*h));
+                    let image = Bounds { origin: bounds.origin + offset, size: size(px(w),px(h)) };
+                    if window.paint_image(bounds,image,radius.into(),texture.clone(),0,false).is_err() { break; }
+                }
+            }).size_full()));
+        }
     }
     base
 }
