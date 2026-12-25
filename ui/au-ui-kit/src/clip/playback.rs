@@ -32,8 +32,8 @@ pub(super) fn delay_ns(frame: &RenderImage) -> u64 {
 }
 
 impl Playback {
-    pub fn wants_frame(&self, options: Options) -> bool {
-        !self.busy && !self.ended && self.problem.is_none() && self.frames.len() < options.capacity()
+    pub fn wants_frame(&self, capacity: usize) -> bool {
+        !self.busy && !self.ended && self.problem.is_none() && self.frames.len() < capacity
     }
 }
 
@@ -78,7 +78,7 @@ async fn decode(
         }
     };
     let executor = cx.background_executor();
-    while state.borrow().frames.len() < options.capacity() {
+    while state.borrow().frames.len() < options.capacity(budget) {
         let saved = state.borrow_mut().decoder.take();
         let mut decoder = match saved {
             Some(decoder) => decoder,

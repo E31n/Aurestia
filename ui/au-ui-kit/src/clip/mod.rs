@@ -43,9 +43,13 @@ impl Options {
         (self.size.0 * self.size.1 * 4) as usize
     }
 
-    fn capacity(self) -> usize {
+    fn capacity(self, budget: &Budget) -> usize {
         // Leave room for other pictures even when one starts first.
-        if self.still { 1 } else { (8 * 1024 * 1024 / self.frame_bytes()).clamp(2, 9) }
+        if self.still {
+            1
+        } else {
+            (8 * 1024 * 1024 / self.frame_bytes()).clamp(2, budget.capacity())
+        }
     }
 }
 
@@ -90,14 +94,16 @@ impl Clip {
     /// Attach to the app's shared memory budget and start loading. Safe to repeat.
     pub fn start(&mut self, cx: &mut App) {
         if self.app.is_none() {
-            self.app = Some((cx.to_async(), cx.default_global::<Budget>().clone()));
+            let budget = cx.default_global::<Budget>().clone();
+            budget.resize(0, self.options.frame_bytes());
+            self.app = Some((cx.to_async(), budget));
         }
         self.fill();
     }
 
     fn fill(&mut self) {
         let Some((cx, budget)) = &self.app else { return };
-        if !self.state.borrow().wants_frame(self.options) {
+        if !self.state.borrow().wants_frame(self.options.capacity(budget)) {
             return;
         }
         self.state.borrow_mut().busy = true;
@@ -111,7 +117,9 @@ impl Clip {
     /// Cancel work and return the current texture, including when the view is removed.
     pub fn stop(&mut self) {
         self.reset();
-        self.app = None;
+        if let Some((_, budget)) = self.app.take() {
+            budget.resize(self.options.frame_bytes(), 0);
+        }
     }
 
     fn reset(&mut self) {
@@ -133,7 +141,11 @@ impl Clip {
     pub fn resize(&mut self, size: Size) {
         let size = target(size);
         if size != self.options.size {
+            let old = self.options.frame_bytes();
             self.options.size = size;
+            if let Some((_, budget)) = &self.app {
+                budget.resize(old, self.options.frame_bytes());
+            }
             self.reset();
             self.fill();
         }

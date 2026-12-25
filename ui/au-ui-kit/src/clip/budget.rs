@@ -1,6 +1,6 @@
 //! One ledger per app, including work in flight and frames still referenced by a renderer.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Weak};
@@ -17,6 +17,7 @@ impl Global for Budget {}
 #[derive(Default)]
 struct Ledger {
     used: Arc<AtomicUsize>,
+    demand: Cell<u64>,
     frames: RefCell<Vec<(Weak<RenderImage>, Permit)>>,
     retired: RefCell<Vec<Arc<RenderImage>>>,
 }
@@ -34,6 +35,17 @@ impl Drop for Permit {
 }
 
 impl Budget {
+    /// Sum the sizes of one frame from every visible clip. A fast decoder must
+    /// leave space for slower ones that have yet to deliver their first frame.
+    pub fn resize(&self, old: usize, new: usize) {
+        let demand = &self.0.demand;
+        demand.set(demand.get() - old as u64 + new as u64);
+    }
+
+    pub fn capacity(&self) -> usize {
+        (LIMIT as u64 / self.0.demand.get().max(1)).clamp(2, 9) as usize
+    }
+
     fn used(&self) -> usize {
         self.0.frames.borrow_mut().retain(|(image, _)| image.strong_count() > 0);
         self.0.used.load(Ordering::Relaxed)
