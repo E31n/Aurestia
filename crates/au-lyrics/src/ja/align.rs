@@ -76,7 +76,7 @@ pub fn align_reading(surface: &str, reading: &str) -> Vec<RubySpan> {
             .copied()
             .unwrap_or(reading_chars.len());
         if reading_start < reading_end {
-            let text: String = reading_chars[reading_start..reading_end].iter().collect();
+            let text: String = reading_chars[reading_start..reading_end].iter().copied().collect();
             spans.push(RubySpan {
                 from: surface_chars[start].1,
                 to: surface_chars[end - 1].2,

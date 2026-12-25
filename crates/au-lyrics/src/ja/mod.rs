@@ -60,7 +60,7 @@ impl Japanese {
             if token.byte_start > cursor {
                 let gap = &line[cursor..token.byte_start];
                 out.push_str(gap);
-                last_word_like = gap.chars().last().is_some_and(is_word_like);
+                last_word_like = gap.chars().next_back().is_some_and(is_word_like);
             }
             let surface = token.surface.as_str();
             let word_like = surface.chars().any(is_word_like);

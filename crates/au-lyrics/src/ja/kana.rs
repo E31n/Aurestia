@@ -384,7 +384,7 @@ fn append_n(out: &mut String, next: Option<&str>) {
 }
 
 fn extend_vowel(out: &mut String) {
-    let Some(last) = out.chars().last() else {
+    let Some(last) = out.chars().next_back() else {
         return;
     };
     let replacement = match last {
