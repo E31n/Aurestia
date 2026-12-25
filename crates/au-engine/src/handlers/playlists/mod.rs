@@ -86,14 +86,11 @@ pub(super) fn push_later(cx: &EngineCx, sync: PlaylistSync, id: PlaylistId) {
     owner
         .spawn(async move {
             match sync.push(id).await {
-                Ok(report) => {
-                    tell_report(&cx, &report);
-                    if touched(&report) {
-                        bump(&cx);
-                    }
-                }
+                Ok(report) => tell_report(&cx, &report),
                 Err(error) => cx.report(&error),
             }
+            // Either way the list no longer says what it said when it was drawn.
+            bump(&cx);
         })
         .detach();
 }
@@ -112,15 +109,6 @@ fn tell_report(cx: &EngineCx, report: &SyncReport) {
     for key in &report.deferred {
         tracing::debug!(%key, "a server playlist waits for its songs to be scanned");
     }
-}
-
-/// Whether the report says anything happened to the lists on screen.
-fn touched(report: &SyncReport) -> bool {
-    !report.local_only.is_empty()
-        || !report.conflicts.is_empty()
-        || !report.failed.is_empty()
-        || !report.deferred.is_empty()
-        || !report.dropped.is_empty()
 }
 
 /// Lists and playlist contents are queried again after this.

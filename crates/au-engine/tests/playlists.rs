@@ -521,13 +521,21 @@ fn edit_shows_at_once_and_syncs_later() {
     assert!(server.writes().is_empty(), "the server has not been asked yet");
     assert_eq!(server.row("list").unwrap().items, keys(&["a", "b"]));
 
-    // It reaches the server once the server answers.
+    // It reaches the server once the server answers, and the screens hear that nothing waits any more.
+    let revision = || engine.slices().library.borrow().revision;
+    let shown = revision();
     kit.rt.advance_ms(5_000);
+    assert!(revision() > shown);
     assert_eq!(server.row("list").unwrap().items, keys(&["a", "b", "c"]));
     let writes = server.writes();
     assert_eq!(writes.len(), 1);
     assert!(matches!(&writes[0], PlaylistWrite::Replace { key, .. } if key == "list"));
     assert_eq!(named_playlist(&kit, &engine, "Server list").sync, SyncState::Synced);
+
+    // Looking for waiting changes from time to time makes no screen read its list again.
+    let shown = revision();
+    kit.rt.advance_ms(120_000);
+    assert_eq!(revision(), shown);
 }
 
 #[test]

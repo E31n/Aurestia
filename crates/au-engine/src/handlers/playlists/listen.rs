@@ -6,13 +6,14 @@ use std::pin::pin;
 use au_contracts::ids::SourceId;
 use au_contracts::platform::Network;
 use au_library::playlist_sync::PlaylistSync;
+use au_store::playlists::PlaylistRepo;
 use tokio::sync::{mpsc::UnboundedReceiver, watch};
 
-use super::{bump, syncer, tell_report, touched};
+use super::{bump, syncer, tell_report};
 use crate::spine::{EngineCx, Event};
 
 /// How often changes that still wait for a server are tried again.
-const RETRY_EVERY_MS: u64 = 5_000;
+const RETRY_EVERY_MS: u64 = 30_000;
 
 enum Wake {
     Stop,
@@ -76,14 +77,13 @@ async fn pull(cx: &EngineCx, sync: &PlaylistSync, source: SourceId) {
     }
 }
 
+/// The lists are only read again when one of them changed: this runs all day, also while a server is away.
 async fn flush(cx: &EngineCx, sync: &PlaylistSync) {
+    let Ok(db) = cx.db() else { return };
+    let repo = PlaylistRepo::new(db.clone());
+    let before = repo.list().await.ok();
     match sync.flush().await {
-        Ok(report) => {
-            tell_report(cx, &report);
-            if touched(&report) {
-                bump(cx);
-            }
-        }
+        Ok(report) => tell_report(cx, &report),
         Err(error) => {
             tracing::warn!(
                 code = ?error.code,
@@ -91,5 +91,8 @@ async fn flush(cx: &EngineCx, sync: &PlaylistSync) {
                 error.message
             );
         }
+    }
+    if before != repo.list().await.ok() {
+        bump(cx);
     }
 }
