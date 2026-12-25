@@ -28,6 +28,12 @@ impl Sound {
 }
 
 impl Player {
+    pub(super) fn apply_profile(&mut self) {
+        let mut dsp = self.sound.dsp.clone();
+        self.profiles.apply(self.sound.output(), &mut dsp);
+        self.set_dsp(dsp);
+    }
+
     /// All intents that are neither about the song nor about its place.
     pub(super) fn change_sound(&mut self, intent: PlaybackIntent) {
         let mut dsp = self.sound.dsp.clone();
@@ -36,6 +42,7 @@ impl Player {
             PlaybackIntent::SetMuted { on } => dsp.muted = on,
             PlaybackIntent::SetSpeed { value } => dsp.speed = value.clamp(0.5, 2.0),
             PlaybackIntent::SetPitch { semitones } => dsp.pitch_semitones = semitones.clamp(-12.0, 12.0),
+            PlaybackIntent::SetEq { .. } if self.sound.output().is_some_and(crate::handlers::sound::cast) => return,
             PlaybackIntent::SetEq { curve } => dsp.eq = curve,
             PlaybackIntent::SetGainMode { mode } => dsp.gain_mode = mode,
             PlaybackIntent::SetCrossfade { ms } => dsp.crossfade_ms = ms.min(12_000),
@@ -45,11 +52,16 @@ impl Player {
             PlaybackIntent::SetAmbient { layers } => return self.set_ambient(layers),
             PlaybackIntent::SelectOutput { device } => {
                 self.sound.chosen.clone_from(&device);
+                self.apply_profile();
                 return self.out.push(Effect::Output(device));
             }
             _ => return self.not_here_yet(),
         }
+        let before = self.sound.dsp.clone();
         self.set_dsp(dsp);
+        if before != self.sound.dsp {
+            self.profiles.edited(&before, &self.sound.dsp);
+        }
     }
 
     /// The shown time does not jump with a new speed: it is counted anew from this moment on.

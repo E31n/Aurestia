@@ -26,6 +26,7 @@ mod stage;
 mod trouble;
 
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
 
 use au_contracts::audio::{OutputDevice, PlayToken};
 use au_contracts::engine::PlayStatus;
@@ -41,6 +42,7 @@ use super::message::{Answer, Done, Effect, Input, Question};
 use super::saved::Saved;
 use crate::handlers::queue::entries::{Entries, Page};
 use crate::handlers::queue::songs::Songs;
+use crate::handlers::sound::Profiles;
 
 /// What the player has to know from outside. It is the same during one turn.
 #[derive(Clone, Copy, Default)]
@@ -73,6 +75,7 @@ pub struct Player {
     ahead: Ahead,
     line: VecDeque<Waiting>,
     sound: Sound,
+    profiles: Arc<Profiles>,
     /// What the backend has loaded, as far as it was told.
     deck: Option<PlayToken>,
     /// Keep the old deck until its pause fade has finished.
@@ -100,8 +103,12 @@ pub struct Player {
 
 impl Player {
     /// Before anything else.
-    pub fn open(&mut self, outputs: Vec<OutputDevice>) {
+    pub fn open(&mut self, outputs: Vec<OutputDevice>, profiles: Arc<Profiles>) {
+        self.profiles = profiles;
         self.sound.outputs = outputs;
+        let mut dsp = self.sound.dsp.clone();
+        self.profiles.apply(self.sound.output(), &mut dsp);
+        self.sound.dsp = dsp;
         self.out.push(Effect::Dsp(self.sound.dsp.clone()));
     }
 
@@ -120,7 +127,11 @@ impl Player {
                 self.drop_ahead();
                 self.ahead.forget_song();
             }
-            Input::BringBack { saved, plays, done } => self.bring_back(*saved, plays, done),
+            Input::RefreshSound => self.apply_profile(),
+            Input::BringBack { mut saved, plays, done } => {
+                self.profiles.apply(self.sound.output(), &mut saved.dsp);
+                self.bring_back(*saved, plays, done);
+            }
         }
     }
 

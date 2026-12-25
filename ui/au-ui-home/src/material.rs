@@ -8,7 +8,6 @@ use std::sync::Arc;
 use au_contracts::home::{Corner, Edge, FontRef};
 use au_contracts::theme::Rgba;
 use au_theme::skin::{DrawnPaint, DrawnTile, ResolvedSkin, packed_skins};
-use au_ui_kit::backdrop::{FrostLevel, frosted};
 use au_ui_kit::visualizer::{DisplayFrame, Style, spectrum};
 use au_ui_kit::{Tokens, colour, font_family};
 use gpui_kit::{
@@ -117,7 +116,7 @@ pub(crate) fn surface(
         base = base.shadow(vec![shadow]);
     }
     if look.frosted {
-        base = base.child(frosted(FrostLevel::Sheet).rounded(radius));
+        base = base.child(div().absolute().inset_0().rounded(radius).bg(Tokens::get(cx).sheet));
     }
     let mut face = div().absolute().inset_0().rounded(radius);
     let native =

@@ -1,7 +1,7 @@
 //! A single coordinate system for drawing, editing and input. Bounds are window pixels.
 
 use au_contracts::engine::HomeSlice;
-use au_contracts::home::{ArtState, Fit, LayoutKind};
+use au_contracts::home::{ArtRef, ArtState, LayoutKind};
 use au_home::layout::{Solved, orientation, solve};
 use gpui_kit::{Bounds, Div, Pixels, Point, Styled as _, div, point, px, size};
 
@@ -25,6 +25,9 @@ pub struct StageArea {
     pub bounds: Bounds<Pixels>,
     pub scene: Bounds<Pixels>,
     pub character: Option<Bounds<Pixels>>,
+    /// Count in the visible, solved list. Hidden entries have already been accounted for.
+    pub hero_index: usize,
+    pub(crate) hero_image: Option<std::sync::Arc<gpui_kit::RenderImage>>,
     pub kind: LayoutKind,
     pub solved: Solved,
     /// Back to front. The solver groups neighbours, so its output order isn't the paint order.
@@ -51,8 +54,10 @@ impl StageArea {
         };
         let solved = solve(layout, kind, w, h);
         let mut tiles = Vec::new();
-        for tile in layout.tiles.iter().filter(|tile| !tile.hidden) {
+        let mut hero_index = 0;
+        for (i, tile) in layout.tiles.iter().enumerate().filter(|(_, tile)| !tile.hidden) {
             if let Some(p) = solved.tiles.iter().find(|p| p.id == tile.id) {
+                hero_index += usize::from(i < usize::from(layout.hero_index));
                 tiles.push(TileArea {
                     id: p.id.clone(),
                     bounds: Bounds {
@@ -75,19 +80,19 @@ impl StageArea {
             tile.reading_order = i;
         }
         let scene = &home.doc.scene;
-        let (iw, ih) = dimensions(&home.scene, (w.max(1.), h.max(1.)));
-        let scale = match scene.fit {
-            Fit::Contain => (w / iw).min(h / ih),
-            _ => (w / iw).max(h / ih),
-        } * scene.scale;
-        let (sw, sh) = (iw * scale, ih * scale);
-        let scene = Bounds {
-            origin: bounds.origin + point(px((w - sw) * scene.focal.x), px((h - sh) * scene.focal.y)),
-            size: size(px(sw), px(sh)),
+        let dims = if scene.art == ArtRef::Cover {
+            (1., 1.)
+        } else {
+            dimensions(&home.scene, (16., 9.))
         };
+        let scene = crate::scene::fit(scene, bounds, dims);
         let character = home.doc.hero.as_ref().map(|hero| {
-            let (iw, ih) = dimensions(&home.hero, (1., 1.));
-            let height = hero.height * h;
+            let (iw, ih) = if hero.art == ArtRef::Cover {
+                (1., 1.)
+            } else {
+                dimensions(&home.hero, (3., 5.))
+            };
+            let height = hero.height.clamp(0.05, 16.) * h;
             let width = height * iw / ih;
             Bounds {
                 origin: bounds.origin + point(px(hero.anchor.x * w - width / 2.), px(hero.anchor.y * h - height)),
@@ -98,6 +103,8 @@ impl StageArea {
             bounds,
             scene,
             character,
+            hero_index,
+            hero_image: None,
             kind,
             solved,
             tiles,
@@ -117,7 +124,13 @@ impl StageArea {
         }
         let mut best = None;
         let mut distance = f32::INFINITY;
-        for tile in self.tiles.iter().rev() {
+        let character = self
+            .character
+            .is_some_and(|bounds| crate::scene::hero_hit(bounds, at, self.hero_image.as_deref()));
+        for (index, tile) in self.tiles.iter().enumerate().rev() {
+            if index < self.hero_index && character {
+                return Some(Hit::Character);
+            }
             let r = tile.bounds;
             let hit = Hit::Tile {
                 id: &tile.id,
@@ -139,13 +152,11 @@ impl StageArea {
                 }
             }
         }
-        Some(best.unwrap_or_else(|| {
-            if self.character.is_some_and(|hero| hero.contains(&at)) {
-                Hit::Character
-            } else {
-                Hit::Scene
-            }
-        }))
+        Some(if character {
+            Hit::Character
+        } else {
+            best.unwrap_or(Hit::Scene)
+        })
     }
 
     pub fn content_unit(&self) -> f32 {
