@@ -71,7 +71,12 @@ pub(super) fn sync_badge(sync: SyncState, tokens: &Tokens, prefix: &'static str,
         .items_center()
         .gap_1()
         .child(Icon::new(icon).with_size(px(14.0)).text_color(colour))
-        .child(div().text_size(px(12.0)).text_color(colour).child(text!(id = text_id, label)))
+        .child(
+            div()
+                .text_size(px(12.0))
+                .text_color(colour)
+                .child(text!(id = text_id, label)),
+        )
         .into_any_element()
 }
 
@@ -102,7 +107,10 @@ pub(super) fn playlist_cover(playlist: &Playlist, covers: &[Option<CoverId>], si
 }
 
 fn collage_row(first: Option<CoverId>, second: Option<CoverId>, tile: Pixels) -> impl IntoElement {
-    h_flex().gap(px(2.0)).child(cover(first, tile)).child(cover(second, tile))
+    h_flex()
+        .gap(px(2.0))
+        .child(cover(first, tile))
+        .child(cover(second, tile))
 }
 
 pub(super) fn heart_tile(size: Pixels, tokens: &Tokens) -> AnyElement {

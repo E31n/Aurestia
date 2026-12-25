@@ -4,7 +4,9 @@ use au_contracts::engine::{
     DownloadIntent, Intent, PlayTarget, Query, QueryResult, QueueIntent, ShuffleMode, Start, TrackFilter, TrackSort,
 };
 use au_contracts::nav::Route;
-use au_ui_kit::controls::{ButtonVariants as _, DropdownMenu as _, IconName, button, empty_state, icon_button, menu_item};
+use au_ui_kit::controls::{
+    ButtonVariants as _, DropdownMenu as _, IconName, button, empty_state, icon_button, menu_item,
+};
 use au_ui_kit::track_list::{Column, TrackList, TrackSource};
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::{h_flex, v_flex};
@@ -117,36 +119,41 @@ impl LikedView {
             });
         let engine = self.ui.engine.clone();
         let quality = self.ui.engine.slices().settings.borrow().downloads_quality();
-        let more = icon_button("liked-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(move |menu, _, _| {
-            let engine_next = engine.clone();
-            let engine_append = engine.clone();
-            let engine_download = engine.clone();
-            menu.item(menu_item(
-                t!("kit.menu-play-next"),
-                IconName::ListArrowUp,
-                move |_, _| {
-                    engine_next.dispatch(Intent::Queue(QueueIntent::PlayNext {
-                        what: PlayTarget::Liked,
-                    }));
-                },
-            ))
-            .item(menu_item(
-                t!("kit.menu-add-to-queue"),
-                IconName::ListArrowDown,
-                move |_, _| {
-                    engine_append.dispatch(Intent::Queue(QueueIntent::Append {
-                        what: PlayTarget::Liked,
-                    }));
-                },
-            ))
-            .separator()
-            .item(menu_item(t!("kit.menu-download"), IconName::CloudDownload, move |_, _| {
-                engine_download.dispatch(Intent::Download(DownloadIntent::Add {
-                    what: PlayTarget::Liked,
-                    quality,
-                }));
-            }))
-        });
+        let more =
+            icon_button("liked-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(move |menu, _, _| {
+                let engine_next = engine.clone();
+                let engine_append = engine.clone();
+                let engine_download = engine.clone();
+                menu.item(menu_item(
+                    t!("kit.menu-play-next"),
+                    IconName::ListArrowUp,
+                    move |_, _| {
+                        engine_next.dispatch(Intent::Queue(QueueIntent::PlayNext {
+                            what: PlayTarget::Liked,
+                        }));
+                    },
+                ))
+                .item(menu_item(
+                    t!("kit.menu-add-to-queue"),
+                    IconName::ListArrowDown,
+                    move |_, _| {
+                        engine_append.dispatch(Intent::Queue(QueueIntent::Append {
+                            what: PlayTarget::Liked,
+                        }));
+                    },
+                ))
+                .separator()
+                .item(menu_item(
+                    t!("kit.menu-download"),
+                    IconName::CloudDownload,
+                    move |_, _| {
+                        engine_download.dispatch(Intent::Download(DownloadIntent::Add {
+                            what: PlayTarget::Liked,
+                            quality,
+                        }));
+                    },
+                ))
+            });
 
         let mut info = v_flex().min_w_0().gap_2();
         if narrow {

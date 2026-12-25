@@ -11,8 +11,8 @@ use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{Icon, Sizable as _, ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, AppContext as _, ClickEvent, Context, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window,
-    div, px, text,
+    ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div,
+    px, text,
 };
 
 use crate::tracks::ui::{artists_line, format_duration_ms};
@@ -168,10 +168,7 @@ impl PlaylistView {
         };
 
         let click = cx.listener(
-            move |view: &mut PlaylistView,
-                  event: &ClickEvent,
-                  window: &mut Window,
-                  cx: &mut Context<PlaylistView>| {
+            move |view: &mut PlaylistView, event: &ClickEvent, window: &mut Window, cx: &mut Context<PlaylistView>| {
                 window.focus(&click_focus, cx);
                 if event.click_count() >= 2 {
                     view.play_song(track_id);
@@ -264,13 +261,17 @@ impl PlaylistView {
                     index: spot_index,
                     track: track_id,
                 };
-                menu = menu.item(menu_item(t!("playlists.move-down"), IconName::ArrowDown, move |_, _| {
-                    engine_down.dispatch(Intent::Playlist(PlaylistIntent::Move {
-                        id: playlist_id,
-                        from: spot,
-                        to: spot_index + 1,
-                    }));
-                }));
+                menu = menu.item(menu_item(
+                    t!("playlists.move-down"),
+                    IconName::ArrowDown,
+                    move |_, _| {
+                        engine_down.dispatch(Intent::Playlist(PlaylistIntent::Move {
+                            id: playlist_id,
+                            from: spot,
+                            to: spot_index + 1,
+                        }));
+                    },
+                ));
             }
             menu
         };
@@ -306,18 +307,20 @@ impl PlaylistView {
             .flex_1()
             .min_w_0()
             .gap_1()
-            .child(
-                div().truncate().text_size(px(14.0)).child(text!(
-                    id = ElementId::NamedInteger("playlist-row-title".into(), row_index as u64),
-                    title
-                )),
-            );
+            .child(div().truncate().text_size(px(14.0)).child(text!(
+                id = ElementId::NamedInteger("playlist-row-title".into(), row_index as u64),
+                title
+            )));
         if !artists.is_empty() {
             lines = lines.child(
-                div().truncate().text_size(px(12.0)).text_color(tokens.ink_muted).child(text!(
-                    id = ElementId::NamedInteger("playlist-row-artists".into(), row_index as u64),
-                    SharedString::from(artists)
-                )),
+                div()
+                    .truncate()
+                    .text_size(px(12.0))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(
+                        id = ElementId::NamedInteger("playlist-row-artists".into(), row_index as u64),
+                        SharedString::from(artists)
+                    )),
             );
         }
         row = row
@@ -362,9 +365,7 @@ impl PlaylistView {
                     let count = drag.spots.len();
                     cx.new(move |_| PlaylistDragPreview { count })
                 })
-                .on_drop(cx.listener(move |view, drag: &PlaylistDrag, _, cx| {
-                    view.drop_reorder(drag, row_index, cx)
-                }));
+                .on_drop(cx.listener(move |view, drag: &PlaylistDrag, _, cx| view.drop_reorder(drag, row_index, cx)));
             let accent_soft = tokens.accent_soft;
             let strip = div()
                 .id(("playlist-drop", row_index))
@@ -376,9 +377,7 @@ impl PlaylistView {
                 .h(px(12.0))
                 .rounded(px(2.0))
                 .drag_over::<PlaylistDrag>(move |style, _, _, _| style.bg(accent_soft))
-                .on_drop(cx.listener(move |view, drag: &PlaylistDrag, _, cx| {
-                    view.drop_reorder(drag, row_index, cx)
-                }))
+                .on_drop(cx.listener(move |view, drag: &PlaylistDrag, _, cx| view.drop_reorder(drag, row_index, cx)))
                 .on_drop(cx.listener(|view, drag: &DragTracks, _, cx| view.drop_tracks(drag, cx)));
             row = row.child(strip);
         }
@@ -387,7 +386,6 @@ impl PlaylistView {
         }
         row.context_menu(context_menu).into_any_element()
     }
-
 }
 
 fn end_drop_row(total: usize, tokens: &Tokens, cx: &mut Context<PlaylistView>) -> AnyElement {

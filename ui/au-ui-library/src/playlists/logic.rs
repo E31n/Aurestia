@@ -51,10 +51,7 @@ pub(super) fn plan_moves(selected: &[Placed], gap: usize, total: usize) -> Vec<M
         return Vec::new();
     }
     let gap = gap.min(total);
-    let before = selected
-        .iter()
-        .filter(|item| (item.index as usize) < gap)
-        .count();
+    let before = selected.iter().filter(|item| (item.index as usize) < gap).count();
     let start = gap.saturating_sub(before);
     let mut steps = Vec::new();
     // Songs that move up go first, in their order: the ones moving down are all

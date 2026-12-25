@@ -16,9 +16,7 @@ use au_ui_kit::testing::{DESKTOP, shot, theme};
 use au_ui_kit::{Nav, Registry, UiCx, set_theme, t};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{
-    AnyView, App, ElementId, Modifiers, Pixels, Point, TestAppContext, VisualTestContext, Window,
-};
+use gpui_kit::{AnyView, App, ElementId, Modifiers, Pixels, Point, TestAppContext, VisualTestContext, Window};
 use serde_json::Value;
 
 fn at(kind: RouteKind, id: Option<i64>) -> Route {
@@ -281,7 +279,10 @@ fn drop_position(cx: &mut TestAppContext) {
     let engine = fix.engine.clone();
     let (_, cx) = open(cx, engine.clone(), at(RouteKind::Playlist, Some(1)));
     frame(cx);
-    assert!(label_of(cx, ("playlist-row", 0usize)).is_some(), "the first song is shown");
+    assert!(
+        label_of(cx, ("playlist-row", 0usize)).is_some(),
+        "the first song is shown"
+    );
 
     let before = engine.intents().len();
     drag_between(cx, ("playlist-row", 2usize), ("playlist-drop", 0usize));
@@ -376,7 +377,10 @@ fn drop_position(cx: &mut TestAppContext) {
 
     let before = engine.intents().len();
     drag_between(cx, ("playlist-row", 1usize), ("playlist-drop", 1usize));
-    assert!(moves_since(&engine, before).is_empty(), "dropping where it was sends nothing");
+    assert!(
+        moves_since(&engine, before).is_empty(),
+        "dropping where it was sends nothing"
+    );
 }
 
 #[gpui_kit::test]
@@ -405,18 +409,12 @@ fn conflict_banner(cx: &mut TestAppContext) {
     click(cx, "playlist-take-theirs");
     assert_eq!(
         engine.intents().last(),
-        Some(&Intent::Playlist(PlaylistIntent::TakeTheirs {
-            id: PlaylistId(1)
-        }))
+        Some(&Intent::Playlist(PlaylistIntent::TakeTheirs { id: PlaylistId(1) }))
     );
 }
 
 fn au_ui_library_length(tracks: &[Track]) -> String {
-    let total = tracks
-        .iter()
-        .map(|track| u64::from(track.duration_ms))
-        .sum::<u64>()
-        / 1000;
+    let total = tracks.iter().map(|track| u64::from(track.duration_ms)).sum::<u64>() / 1000;
     let minutes = total / 60;
     let seconds = total % 60;
     format!("{minutes}:{seconds:02}")
@@ -466,8 +464,7 @@ fn sorting_is_only_a_view(cx: &mut TestAppContext) {
     let (_, cx) = open(cx, engine.clone(), at(RouteKind::Playlist, Some(1)));
     frame(cx);
     assert!(
-        label_of(cx, ("playlist-row", 0usize))
-            .is_some_and(|label| label.contains("Zulu")),
+        label_of(cx, ("playlist-row", 0usize)).is_some_and(|label| label.contains("Zulu")),
         "playlist order is shown first"
     );
 
@@ -506,7 +503,10 @@ fn sorting_is_only_a_view(cx: &mut TestAppContext) {
     key(cx, "enter");
     frame(cx);
     let shown = tree_nodes(cx);
-    assert!(!contains_text(&shown, &hint), "the hint goes when sorted by playlist order");
+    assert!(
+        !contains_text(&shown, &hint),
+        "the hint goes when sorted by playlist order"
+    );
     assert!(
         label_of(cx, ("playlist-row", 0usize)).is_some_and(|label| label.contains("Zulu")),
         "playlist order is back"
@@ -530,11 +530,7 @@ fn sorting_is_only_a_view(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn liked_songs_entry_opens(cx: &mut TestAppContext) {
     let tracks = sample_tracks();
-    let liked: Vec<Track> = tracks
-        .iter()
-        .filter(|track| track.state.liked)
-        .cloned()
-        .collect();
+    let liked: Vec<Track> = tracks.iter().filter(|track| track.state.liked).cloned().collect();
     let member = playlist(1, "Road Trip", SyncState::LocalOnly, &tracks);
     let engine = FakeEngine::new();
     engine.set_library(library(1));
@@ -615,7 +611,10 @@ fn deleting_asks_first(cx: &mut TestAppContext) {
     key(cx, "enter");
     let question = t!("playlists.delete-title", name = "Road Trip").to_string();
     assert!(contains_text(&tree_nodes(cx), &question), "the question is on screen");
-    assert!(!engine.intents().contains(&delete), "nothing is deleted before the answer");
+    assert!(
+        !engine.intents().contains(&delete),
+        "nothing is deleted before the answer"
+    );
 
     cx.update(|window, cx| window.press("tab", cx));
     frame(cx);

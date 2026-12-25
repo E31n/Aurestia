@@ -1,8 +1,6 @@
 //! The rows of the playlists page: liked songs and each playlist.
 
-use au_contracts::engine::{
-    DownloadIntent, Intent, LibraryIntent, PlayTarget, PlaylistIntent, QueueIntent, Start,
-};
+use au_contracts::engine::{DownloadIntent, Intent, LibraryIntent, PlayTarget, PlaylistIntent, QueueIntent, Start};
 use au_contracts::model::Playlist;
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{DropdownMenu as _, IconName, icon_button, menu_item};
@@ -11,8 +9,9 @@ use au_ui_kit::track_list::DragTracks;
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, ElementId, Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
-    Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px, text,
+    AnyElement, ClickEvent, Context, ElementId, Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent,
+    ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div,
+    px, text,
 };
 
 use crate::tracks::ui::{Load, format_duration_ms};
@@ -21,7 +20,12 @@ use super::common::{ask_delete, heart_tile, sync_badge, sync_label};
 use super::list::{Editor, PlaylistsView};
 
 impl PlaylistsView {
-    pub(super) fn render_rows(&mut self, range: std::ops::Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn render_rows(
+        &mut self,
+        range: std::ops::Range<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let tokens = *Tokens::get(cx);
         let mut out = Vec::with_capacity(range.len());
         for index in range {
@@ -46,7 +50,11 @@ impl PlaylistsView {
                         .child(
                             v_flex()
                                 .gap_1()
-                                .child(div().text_size(px(14.0)).child(text!(t!("playlists.no-playlists-title"))))
+                                .child(
+                                    div()
+                                        .text_size(px(14.0))
+                                        .child(text!(t!("playlists.no-playlists-title"))),
+                                )
                                 .child(
                                     div()
                                         .text_size(px(12.0))
@@ -218,12 +226,16 @@ impl PlaylistsView {
                 },
             ))
             .separator()
-            .item(menu_item(t!("kit.menu-download"), IconName::CloudDownload, move |_, _| {
-                engine_download.dispatch(Intent::Download(DownloadIntent::Add {
-                    what: PlayTarget::Playlist(id),
-                    quality,
-                }));
-            }))
+            .item(menu_item(
+                t!("kit.menu-download"),
+                IconName::CloudDownload,
+                move |_, _| {
+                    engine_download.dispatch(Intent::Download(DownloadIntent::Add {
+                        what: PlayTarget::Playlist(id),
+                        quality,
+                    }));
+                },
+            ))
             .separator()
             .item(menu_item(t!("playlists.rename"), IconName::Pen, move |window, cx| {
                 input_rename.update(cx, |state, cx| state.set_value(name_rename.clone(), window, cx));
@@ -303,12 +315,10 @@ impl PlaylistsView {
                     .flex_1()
                     .min_w_0()
                     .gap_1()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(15.0))
-                            .child(text!(id = ElementId::NamedInteger("playlist-row-name".into(), id.0 as u64), SharedString::from(playlist.name.clone()))),
-                    )
+                    .child(div().truncate().text_size(px(15.0)).child(text!(
+                        id = ElementId::NamedInteger("playlist-row-name".into(), id.0 as u64),
+                        SharedString::from(playlist.name.clone())
+                    )))
                     .child(meta),
             )
             .child(more);

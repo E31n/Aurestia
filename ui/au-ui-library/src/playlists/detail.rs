@@ -12,14 +12,14 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::v_flex;
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled, Subscription, Task, TestSupportExt as _, UniformListScrollHandle, Window,
-    div, px, text, uniform_list,
+    ParentElement as _, Render, Styled, Subscription, Task, TestSupportExt as _, UniformListScrollHandle, Window, div,
+    px, text, uniform_list,
 };
 
 use crate::tracks::ui::{FocusPool, Load, detail_loading};
 
 use super::common::conflict_banner;
-use super::logic::{PItem, PAGE_SIZE, PlaylistSort};
+use super::logic::{PAGE_SIZE, PItem, PlaylistSort};
 use super::rows;
 
 pub(super) fn open(id: PlaylistId, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
@@ -212,10 +212,7 @@ impl PlaylistView {
             .filter_map(|index| self.item_at_index(index).cloned())
             .collect();
         if let Some(sort) = self.sort {
-            items.sort_by(|a, b| {
-                sort.compare(&a.track, &b.track)
-                    .then_with(|| a.index.cmp(&b.index))
-            });
+            items.sort_by(|a, b| sort.compare(&a.track, &b.track).then_with(|| a.index.cmp(&b.index)));
         }
         items
     }
@@ -287,7 +284,9 @@ impl PlaylistView {
                     move |view: &mut PlaylistView,
                           range: std::ops::Range<usize>,
                           window: &mut Window,
-                          cx: &mut Context<PlaylistView>| view.render_sorted_rows(&items, range, window, cx),
+                          cx: &mut Context<PlaylistView>| {
+                        view.render_sorted_rows(&items, range, window, cx)
+                    },
                 ),
             )
             .size_full()

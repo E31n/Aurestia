@@ -6,8 +6,8 @@ use au_ui_kit::controls::{ButtonVariants as _, DropdownMenu as _, IconName, butt
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, Focusable as _, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Styled, TestSupportExt as _, div, px, text,
+    AnyElement, ClickEvent, Context, Focusable as _, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, SharedString, Styled, TestSupportExt as _, div, px, text,
 };
 
 use crate::tracks::ui::format_duration_ms;
@@ -17,7 +17,13 @@ use super::detail::PlaylistView;
 use super::logic::PlaylistSort;
 
 impl PlaylistView {
-    pub(super) fn header(&mut self, playlist: &Playlist, narrow: bool, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn header(
+        &mut self,
+        playlist: &Playlist,
+        narrow: bool,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let id = playlist.id;
         let songs = t!("kit.songs", count = playlist.track_count).to_string();
         let length = format_duration_ms(playlist.duration_ms);
@@ -84,8 +90,8 @@ impl PlaylistView {
         let ui = self.ui.clone();
         let quality = self.ui.engine.slices().settings.borrow().downloads_quality();
         let name = playlist.name.clone();
-        let more = icon_button("playlist-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(
-            move |menu, _, _| {
+        let more =
+            icon_button("playlist-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(move |menu, _, _| {
                 let engine_next = engine.clone();
                 let engine_append = engine.clone();
                 let engine_download = engine.clone();
@@ -113,12 +119,16 @@ impl PlaylistView {
                     },
                 ))
                 .separator()
-                .item(menu_item(t!("kit.menu-download"), IconName::CloudDownload, move |_, _| {
-                    engine_download.dispatch(Intent::Download(DownloadIntent::Add {
-                        what: PlayTarget::Playlist(id),
-                        quality,
-                    }));
-                }))
+                .item(menu_item(
+                    t!("kit.menu-download"),
+                    IconName::CloudDownload,
+                    move |_, _| {
+                        engine_download.dispatch(Intent::Download(DownloadIntent::Add {
+                            what: PlayTarget::Playlist(id),
+                            quality,
+                        }));
+                    },
+                ))
                 .separator()
                 .item(menu_item(t!("playlists.rename"), IconName::Pen, move |window, cx| {
                     input_rename.update(cx, |state, cx| state.set_value(name_rename.clone(), window, cx));
@@ -134,8 +144,7 @@ impl PlaylistView {
                     IconName::TrashBinTrash,
                     move |window, cx| ask_delete(&ui_delete, id, &name_delete, window, cx),
                 ))
-            },
-        );
+            });
 
         let mut info = v_flex().min_w_0().gap_2();
         if narrow {
@@ -160,12 +169,7 @@ impl PlaylistView {
                             .text_color(tokens.ink_muted)
                             .child(text!(SharedString::from(meta))),
                     )
-                    .child(sync_badge(
-                        playlist.sync,
-                        tokens,
-                        "playlist-sync",
-                        id.0 as u64,
-                    )),
+                    .child(sync_badge(playlist.sync, tokens, "playlist-sync", id.0 as u64)),
             )
             .child(
                 h_flex()
@@ -195,12 +199,14 @@ impl PlaylistView {
                         .primary()
                         .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.save_rename(cx))),
                 )
-                .child(button("playlist-rename-cancel", t!("playlists.cancel")).on_click(
-                    cx.listener(|view, _: &ClickEvent, _, cx| {
-                        view.renaming = false;
-                        cx.notify();
-                    }),
-                ));
+                .child(
+                    button("playlist-rename-cancel", t!("playlists.cancel")).on_click(cx.listener(
+                        |view, _: &ClickEvent, _, cx| {
+                            view.renaming = false;
+                            cx.notify();
+                        },
+                    )),
+                );
             info = info.child(form);
         }
         cover_and_info(art, info.into_any_element(), narrow)

@@ -9,9 +9,9 @@ use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled, Subscription, Task, TestSupportExt as _, UniformListScrollHandle, Window,
-    div, px, uniform_list,
+    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, Focusable as _, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, Styled, Subscription, Task, TestSupportExt as _, UniformListScrollHandle,
+    Window, div, px, uniform_list,
 };
 
 use crate::tracks::ui::{FocusPool, Load, page_header};
@@ -180,10 +180,7 @@ impl Render for PlaylistsView {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(page_header(
-                                t!("playlists.title"),
-                                t!("playlists.count", count = count),
-                            )),
+                            .child(page_header(t!("playlists.title"), t!("playlists.count", count = count))),
                     )
                     .child(new_button),
             );
@@ -200,7 +197,9 @@ impl Render for PlaylistsView {
                         move |view: &mut PlaylistsView,
                               range: std::ops::Range<usize>,
                               window: &mut Window,
-                              cx: &mut Context<PlaylistsView>| view.render_rows(range, window, cx),
+                              cx: &mut Context<PlaylistsView>| {
+                            view.render_rows(range, window, cx)
+                        },
                     ),
                 )
                 .size_full()

@@ -104,10 +104,9 @@ impl PlaylistView {
         if spots.is_empty() {
             return;
         }
-        self.ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Remove {
-            id: self.id,
-            spots,
-        }));
+        self.ui
+            .engine
+            .dispatch(Intent::Playlist(PlaylistIntent::Remove { id: self.id, spots }));
         self.selected.clear();
         self.anchor = None;
         cx.notify();
