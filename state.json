@@ -135,10 +135,9 @@
     "ENV-01": {
       "id": "ENV-01",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_0p3RsACQpqA0KJvuvJ5qjXTy",
       "runId": "run_e107dc1f11e441d9",
       "resources": [
         "AGENTS.md",
@@ -148,8 +147,10 @@
         "tools/tests/enter.test.ps1"
       ],
       "claimedAt": "2026-12-24T12:54:39Z",
-      "updatedAt": "2026-12-24T12:54:39Z",
-      "featureId": "F-FND"
+      "updatedAt": "2026-12-25T05:44:17Z",
+      "featureId": "F-FND",
+      "releasedAt": "2026-12-25T05:44:17Z",
+      "releaseReason": "merged"
     },
     "DOC-SONGS": {
       "id": "DOC-SONGS",
@@ -334,6 +335,15 @@
       "type": "release",
       "kind": "task",
       "id": "SPK-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "merged"
+    },
+    {
+      "at": "2026-12-25T05:44:17Z",
+      "type": "release",
+      "kind": "task",
+      "id": "ENV-01",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "merged"
