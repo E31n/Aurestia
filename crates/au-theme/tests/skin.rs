@@ -192,7 +192,7 @@ fn unreadable_skin_is_refused() {
     }
     let mut doc = plain();
     doc["looks"]["tile"]["ink"] = json!("#FFFFFF10");
-    assert!(open(doc).is_err());
+    assert!(open(doc.clone()).is_err());
     doc["looks"] = json!({});
     assert!(
         open(doc)
