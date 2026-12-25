@@ -674,8 +674,11 @@ fn a_notice_names_its_button(cx: &mut TestAppContext) {
     cx.run_until_parked();
     frame(cx);
     let shown = tree_nodes(cx);
-    assert!(labelled(&shown, "Keep"), "{shown:#?}");
-    assert!(labelled(&shown, "Undo"), "the word for everything without one of its own");
+    assert!(button(&shown, "Keep").is_some(), "{shown:#?}");
+    assert!(
+        button(&shown, "Undo").is_some(),
+        "the word for everything without one of its own"
+    );
 }
 
 fn go_playlists(ui: &UiCx, cx: &mut App) {

@@ -1,4 +1,4 @@
-//! The handles edit individual bands. The line is the combined filter, including the preamp.
+//! The handles edit individual bands. The line is the combined filter without the preamp, which has a slider of its own.
 
 use au_contracts::audio::{EqBand, EqCurve};
 use au_ui_kit::visualizer::{Kind, spectrum};
@@ -345,9 +345,9 @@ impl Sound {
             .child(
                 div()
                     .absolute()
-                    .left_0()
+                    .right_0()
                     .top(relative(0.5))
-                    .mt(px(12.0))
+                    .mt(px(-18.0))
                     .child(t!("sound.zero")),
             )
             .child(

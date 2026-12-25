@@ -153,6 +153,8 @@ impl Render for Sound {
         let t = *Tokens::get(cx);
         let plot = response_plot(&self.curve, self.rate());
         let warning = self.warning(&plot, cx);
+        // Drawn without the overall gain, so the line runs through its handles.
+        let shape = plot.iter().map(|&(hz, db)| (hz, db - self.curve.preamp_db)).collect();
         let switch = switch("sound-enabled", t!("sound.eq"), self.enabled).on_change(cx.listener(
             |view, enabled: &bool, _, cx| {
                 view.enabled = *enabled;
@@ -164,14 +166,11 @@ impl Render for Sound {
             .w_full()
             .gap_3()
             .child(switch)
-            .child(self.presets(cx))
-            .child(self.actions(cx));
-        let mut extra = h_flex().w_full().gap_2().flex_wrap().justify_between();
+            .child(self.presets(cx));
         if self.enabled {
-            extra = extra.child(self.compare_button(cx));
+            tools = tools.child(self.compare_button(cx));
         }
-        extra = extra.children(warning);
-        tools = tools.flex_shrink_0();
+        tools = tools.child(self.actions(cx)).flex_shrink_0();
         let page = v_flex()
             .w_full()
             .max_w(px(860.0))
@@ -179,10 +178,10 @@ impl Render for Sound {
             .py(px(24.0))
             .flex_shrink_0()
             .child(self.profile_bar(cx))
-            .child(self.graph(plot, window, cx))
+            .child(self.graph(shape, window, cx))
             .child(tools)
             .children(self.form_view(cx))
-            .child(extra)
+            .children(warning)
             .child(self.rows(window, cx));
         v_flex()
             .id("sound-page")
