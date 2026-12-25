@@ -1,5 +1,5 @@
-use super::synthesis::{Band, Random, Ring, Strike};
 use super::Sound;
+use super::synthesis::{Band, Random, Ring, Strike};
 
 pub(super) struct Rain {
     spray: Band,
@@ -125,7 +125,10 @@ impl Sound for Waves {
             surf: Band::new(rate, 42.0, 440.0, 1.0),
             hiss: Band::new(rate, 760.0, 4_500.0, 1.0),
             near: Swell { age: 0, length: 0 },
-            far: Swell { age: (4.0 * rate) as u32, length: (9.0 * rate) as u32 },
+            far: Swell {
+                age: (4.0 * rate) as u32,
+                length: (9.0 * rate) as u32,
+            },
         }
     }
 

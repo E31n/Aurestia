@@ -26,7 +26,9 @@ fn works_without_music() {
         PlayItem {
             token,
             track: TrackId(1),
-            source: StreamSource::File { path: fixture("sine-1.flac").to_string_lossy().into_owned() },
+            source: StreamSource::File {
+                path: fixture("sine-1.flac").to_string_lossy().into_owned(),
+            },
             format: AudioFormat {
                 codec: Codec::Flac,
                 sample_rate_hz: None,
@@ -43,7 +45,10 @@ fn works_without_music() {
         0,
         false,
     );
-    audio.set_ambient(vec![AmbientLayer { sound: "rain".into(), volume: 1.0 }]);
+    audio.set_ambient(vec![AmbientLayer {
+        sound: "rain".into(),
+        volume: 1.0,
+    }]);
     clock.advance_ms(2_000);
     let events = ears.take();
     assert!(events.iter().any(|e| matches!(e, AudioEvent::Loaded { .. })));

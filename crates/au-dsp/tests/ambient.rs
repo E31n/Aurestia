@@ -10,7 +10,10 @@ const RATE: u32 = 8_000;
 const SOUNDS: [&str; 8] = ["rain", "brown-noise", "vinyl", "cafe", "fire", "wind", "train", "waves"];
 
 fn layer(sound: &str, volume: f32) -> AmbientLayer {
-    AmbientLayer { sound: sound.into(), volume }
+    AmbientLayer {
+        sound: sound.into(),
+        volume,
+    }
 }
 
 fn mixer(rate: u32, channels: usize, layers: &[AmbientLayer]) -> AmbientMixer {
@@ -22,7 +25,11 @@ fn mixer(rate: u32, channels: usize, layers: &[AmbientLayer]) -> AmbientMixer {
 
 fn render(node: &mut AmbientMixer, frames: usize) -> Vec<f32> {
     let mut samples = vec![0.0; frames * 2];
-    node.process(Block { samples: &mut samples, channels: 2, sample_rate: RATE });
+    node.process(Block {
+        samples: &mut samples,
+        channels: 2,
+        sample_rate: RATE,
+    });
     samples
 }
 
@@ -62,7 +69,11 @@ fn loops_are_seamless() {
         };
         for _ in 0..6_000 {
             block.fill(0.0);
-            node.process(Block { samples: &mut block, channels: 2, sample_rate: RATE });
+            node.process(Block {
+                samples: &mut block,
+                channels: 2,
+                sample_rate: RATE,
+            });
             let mut energy = 0.0;
             for &[l, r] in block.as_chunks::<2>().0 {
                 largest = largest.max((l - previous[0]).abs()).max((r - previous[1]).abs());
@@ -95,7 +106,11 @@ fn every_sound_has_its_loudness() {
     for name in SOUNDS {
         let mut node = mixer(48_000, 2, &[layer(name, 1.0)]);
         let mut samples = vec![0.0; 2 * 48_000 * 15];
-        node.process(Block { samples: &mut samples, channels: 2, sample_rate: 48_000 });
+        node.process(Block {
+            samples: &mut samples,
+            channels: 2,
+            sample_rate: 48_000,
+        });
         let db = 20.0 * rms(&samples).log10();
         assert!((-32.0..=-28.0).contains(&db), "{name} level {db}");
         let width: f32 = samples.as_chunks::<2>().0.iter().map(|[l, r]| (l - r).abs()).sum();
@@ -151,13 +166,20 @@ fn own_volume() {
         ..Default::default()
     };
     let mut chain = Chain::new(&settings, RATE, 2);
-    let tags = ReplayGain { track_db: Some(-12.0), ..Default::default() };
+    let tags = ReplayGain {
+        track_db: Some(-12.0),
+        ..Default::default()
+    };
     chain.set_track(tags, false);
     chain.begin_crossfade(tags, 4096, 0);
     chain.set_ambient(&[layer("rain", 0.5)]);
     let mut samples = [0.0; 8192];
     chain.process_pair(
-        Block { samples: &mut samples, channels: 2, sample_rate: RATE },
+        Block {
+            samples: &mut samples,
+            channels: 2,
+            sample_rate: RATE,
+        },
         &mut [0.0; 8192],
         |_| {},
     );
@@ -173,7 +195,12 @@ fn three_layers_at_once() {
     let layers = [layer("wind", 1.0), layer("cafe", 0.8), layer("fire", 0.9)];
     let mut mix = mixer(RATE, 2, &layers);
     let mut got = render(&mut mix, 731);
-    mix.set_layers(&[layers[2].clone(), layer("missing", 1.0), layers[0].clone(), layers[1].clone()]);
+    mix.set_layers(&[
+        layers[2].clone(),
+        layer("missing", 1.0),
+        layers[0].clone(),
+        layers[1].clone(),
+    ]);
     got.extend(render(&mut mix, 4_000));
     let mut sum = vec![0.0; got.len()];
     for item in layers {
@@ -222,7 +249,11 @@ fn any_rate_and_channels() {
         for channels in 1..=8 {
             let mut node = mixer(rate, channels, &layers);
             let mut block = vec![0.0; channels * 2053];
-            node.process(Block { samples: &mut block, channels, sample_rate: rate });
+            node.process(Block {
+                samples: &mut block,
+                channels,
+                sample_rate: rate,
+            });
             assert!(rms(&block) > 0.0001);
             for frame in block.chunks_exact(channels) {
                 for (i, &sample) in frame.iter().enumerate() {

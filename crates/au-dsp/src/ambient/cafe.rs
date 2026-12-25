@@ -1,5 +1,5 @@
-use super::synthesis::{Band, Random, Ring, Strike, pan};
 use super::Sound;
+use super::synthesis::{Band, Random, Ring, Strike, pan};
 
 #[derive(Clone, Copy, Default)]
 struct Voice {

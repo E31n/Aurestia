@@ -30,14 +30,21 @@ fn write_wav(mut out: impl Write, sound: &str) -> io::Result<()> {
 
     let mut mixer = AmbientMixer::new();
     mixer.configure(&DspSettings::default(), RATE, 2);
-    mixer.set_layers(&[AmbientLayer { sound: sound.into(), volume: 1.0 }]);
+    mixer.set_layers(&[AmbientLayer {
+        sound: sound.into(),
+        volume: 1.0,
+    }]);
     let mut samples = [0.0; 960];
     for block in 0..SECONDS * 100 {
         if block == SECONDS * 100 - 30 {
             mixer.set_layers(&[]);
         }
         samples.fill(0.0);
-        mixer.process(Block { samples: &mut samples, channels: 2, sample_rate: RATE });
+        mixer.process(Block {
+            samples: &mut samples,
+            channels: 2,
+            sample_rate: RATE,
+        });
         for sample in samples {
             let pcm = (sample.clamp(-1.0, 1.0) * 32767.0).round() as i16;
             out.write_all(&pcm.to_le_bytes())?;

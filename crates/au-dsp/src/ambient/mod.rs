@@ -28,7 +28,10 @@ trait Sound {
 }
 
 // Retiring a sound in the audio callback must never free a heap allocation.
-#[allow(clippy::large_enum_variant, reason = "all generator state stays inline through retirement")]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "all generator state stays inline through retirement"
+)]
 enum Generator {
     Rain(Rain),
     Brown(Brown),
@@ -178,7 +181,10 @@ impl fmt::Debug for AmbientMixer {
 
 impl Default for AmbientMixer {
     fn default() -> Self {
-        Self { rate: 48_000, layers: Vec::new() }
+        Self {
+            rate: 48_000,
+            layers: Vec::new(),
+        }
     }
 }
 
@@ -193,13 +199,19 @@ impl AmbientMixer {
         for (index, name) in SOUNDS.into_iter().enumerate() {
             let request = layers.iter().rfind(|l| l.sound == name);
             let volume = request.map_or(0.0, |l| {
-                if l.volume.is_finite() { l.volume.clamp(0.0, 1.0) } else { 0.0 }
+                if l.volume.is_finite() {
+                    l.volume.clamp(0.0, 1.0)
+                } else {
+                    0.0
+                }
             });
             let target = volume * volume * volume;
             if let Some(layer) = self.layers.iter_mut().find(|l| l.name == name) {
                 layer.removing = request.is_none();
                 layer.fade.to(target, frames);
-            } else if request.is_some() && let Some(source) = Generator::new(name, self.rate as f32) {
+            } else if request.is_some()
+                && let Some(source) = Generator::new(name, self.rate as f32)
+            {
                 let mut fade = Fade::default();
                 fade.to(target, frames);
                 self.layers.push(Layer {
@@ -234,7 +246,8 @@ impl Node for AmbientMixer {
 
     fn process(&mut self, block: Block<'_>) {
         if (1..=8).contains(&block.channels) {
-            self.layers.retain_mut(|layer| layer.mix(block.samples, block.channels, self.rate));
+            self.layers
+                .retain_mut(|layer| layer.mix(block.samples, block.channels, self.rate));
         }
     }
 

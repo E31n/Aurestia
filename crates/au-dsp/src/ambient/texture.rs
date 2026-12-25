@@ -1,7 +1,7 @@
 use std::f32::consts::TAU;
 
-use super::synthesis::{Band, Random, Strike, pan};
 use super::Sound;
+use super::synthesis::{Band, Random, Strike, pan};
 
 pub(super) struct Brown {
     walk: Band,
@@ -198,8 +198,10 @@ impl Sound for Train {
         if self.wait == 0 {
             let force = random.between(0.82, 1.12) * if self.second { 0.8 } else { 1.0 };
             let position = if self.second { 0.19 } else { -0.19 };
-            self.thump.start(rate, random.between(83.0, 98.0), 0.060, 0.108 * force, position);
-            self.clack.start(rate, random.between(530.0, 690.0), 0.017, 0.066 * force, position);
+            self.thump
+                .start(rate, random.between(83.0, 98.0), 0.060, 0.108 * force, position);
+            self.clack
+                .start(rate, random.between(530.0, 690.0), 0.017, 0.066 * force, position);
             if !self.second {
                 self.interval = 0.9 * self.interval + 0.1 * random.between(0.59, 0.85);
             }
