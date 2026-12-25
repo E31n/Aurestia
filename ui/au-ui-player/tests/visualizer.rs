@@ -2,8 +2,14 @@
 #![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
+use au_contracts::engine::{Intent, LyricsSlice, PlayStatus, PlaybackSlice, SettingKey, SettingsIntent, SettingsSlice};
+use au_contracts::ids::{ArtistId, TrackId};
+use au_contracts::lyrics::{LyricLine, LyricsDoc, LyricsOrigin, LyricsState, SyncLevel, Voice};
+use au_contracts::model::{ArtistRef, AudioFormat, Codec, Track, TrackState, Trim};
 use au_contracts::nav::{Route, RouteKind};
 use au_testkit::FakeEngine;
 use au_ui_kit::testing::DESKTOP;
@@ -11,6 +17,7 @@ use au_ui_kit::{Nav, Registry, UiCx};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext, point, px};
+use serde_json::json;
 
 fn draw(view: &mut VisualTestContext) {
     view.run_until_parked();
@@ -21,10 +28,18 @@ fn draw(view: &mut VisualTestContext) {
 }
 
 fn open(cx: &mut TestAppContext) -> &mut VisualTestContext {
+    open_with(cx, None, FakeEngine::new()).1
+}
+
+fn open_with(
+    cx: &mut TestAppContext,
+    style: Option<&str>,
+    engine: Arc<FakeEngine>,
+) -> (Arc<FakeEngine>, &mut VisualTestContext) {
     let route = Route {
         kind: RouteKind::Visualizer,
         id: None,
-        text: None,
+        text: style.map(str::to_owned),
     };
     let ui = cx.update(|cx| {
         au_ui_kit::init(cx);
@@ -32,7 +47,7 @@ fn open(cx: &mut TestAppContext) -> &mut VisualTestContext {
         au_ui_player::visualizer::register(&mut registry);
         registry.install(cx);
         let ui = UiCx {
-            engine: FakeEngine::new(),
+            engine: engine.clone(),
             nav: Nav::new(route.clone(), cx),
         };
         ui.share(cx);
@@ -44,7 +59,71 @@ fn open(cx: &mut TestAppContext) -> &mut VisualTestContext {
     });
     view.simulate_resize(DESKTOP);
     draw(view);
-    view
+    (engine, view)
+}
+
+fn sample_track() -> Track {
+    Track {
+        id: TrackId(7),
+        title: "Night Train".into(),
+        artists: vec![ArtistRef {
+            id: ArtistId(1),
+            name: "Kuro".into(),
+        }],
+        album: None,
+        disc_no: None,
+        track_no: None,
+        year: None,
+        genres: Vec::new(),
+        duration_ms: 180_000,
+        cover: None,
+        versions: Vec::new(),
+        state: TrackState::default(),
+        trim: Trim::default(),
+        bpm: None,
+        key: None,
+    }
+}
+
+fn sample_lyrics(sync: SyncLevel) -> LyricsSlice {
+    LyricsSlice {
+        track: Some(TrackId(7)),
+        state: LyricsState::Ready,
+        doc: Some(Arc::new(LyricsDoc {
+            origin: LyricsOrigin::Embedded,
+            sync,
+            lang: Some("en".into()),
+            lines: vec![LyricLine {
+                start_ms: 0,
+                end_ms: 10_000,
+                text: "Lights along the bay".into(),
+                words: Vec::new(),
+                voice: Voice::Main,
+                ruby: Vec::new(),
+                romanized: None,
+                translation: Some("Luces en la bahia".into()),
+            }],
+            credits: Vec::new(),
+        })),
+        ..LyricsSlice::default()
+    }
+}
+
+fn sample_playback() -> PlaybackSlice {
+    PlaybackSlice {
+        status: PlayStatus::Paused,
+        track: Some(sample_track()),
+        format: Some(AudioFormat {
+            codec: Codec::Flac,
+            sample_rate_hz: Some(48_000),
+            bit_depth: Some(24),
+            channels: Some(2),
+            bitrate_kbps: None,
+        }),
+        position_ms: 1_000,
+        duration_ms: 180_000,
+        ..PlaybackSlice::default()
+    }
 }
 
 fn shown(view: &mut VisualTestContext, id: &'static str) -> bool {
@@ -89,11 +168,105 @@ fn style_switch_with_arrows(cx: &mut TestAppContext) {
         ("right", "visualizer.ring"),
         ("left", "visualizer.mirror"),
         ("left", "visualizer.bars"),
-        ("left", "visualizer.spectrogram"),
+        ("left", "visualizer.text-wave"),
         ("right", "visualizer.bars"),
     ] {
         view.simulate_keystrokes(key);
         draw(view);
         assert!(shown(view, id), "{key} should show {id}");
     }
+}
+
+#[gpui_kit::test]
+fn remembers_style_and_switches_and_route_wins(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let (engine, view) = open_with(cx, None, engine);
+    assert!(engine.intents().is_empty(), "opening must not write settings");
+
+    view.simulate_keystrokes("right");
+    draw(view);
+    view.simulate_keystrokes("i");
+    draw(view);
+    let saved = engine
+        .intents()
+        .into_iter()
+        .filter_map(|intent| match intent {
+            Intent::Settings(SettingsIntent::Set { key, value }) if key == SettingKey::Ui("visualizer".into()) => {
+                Some(value)
+            }
+            _ => None,
+        })
+        .last()
+        .expect("saved visualizer settings");
+    assert_eq!(saved["style"], "mirror");
+    assert_eq!(saved["info"], false);
+    assert_eq!(saved["lyrics"], true);
+
+    let mut values = BTreeMap::new();
+    values.insert(
+        SettingKey::Ui("visualizer".into()),
+        json!({ "style": "wave", "info": false, "lyrics": true, "sensitivity": "strong", "density": "many" }),
+    );
+    let restored = FakeEngine::new();
+    restored.set_settings(SettingsSlice {
+        values: Arc::new(values.clone()),
+        logins: Vec::new(),
+    });
+    let (restored, view) = open_with(cx, None, restored);
+    assert!(shown(view, "visualizer.wave"));
+    assert!(restored.intents().is_empty());
+
+    let routed = FakeEngine::new();
+    routed.set_settings(SettingsSlice {
+        values: Arc::new(values),
+        logins: Vec::new(),
+    });
+    let (routed, view) = open_with(cx, Some("ring"), routed);
+    assert!(shown(view, "visualizer.ring"));
+    assert!(routed.intents().is_empty(), "route override must not overwrite saved prefs");
+}
+
+#[gpui_kit::test]
+fn overlays_toggle_and_stay_in_fullscreen(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(sample_playback());
+    engine.set_lyrics(sample_lyrics(SyncLevel::Line));
+    let (_, view) = open_with(cx, None, engine);
+    assert!(shown(view, "visualizer-info"));
+    assert!(shown(view, "visualizer-lyric"));
+
+    view.simulate_keystrokes("i");
+    draw(view);
+    assert!(!shown(view, "visualizer-info"));
+    assert!(shown(view, "visualizer-lyric"));
+    view.simulate_keystrokes("i");
+    draw(view);
+    assert!(shown(view, "visualizer-info"));
+
+    view.simulate_keystrokes("l");
+    draw(view);
+    assert!(shown(view, "visualizer-info"));
+    assert!(!shown(view, "visualizer-lyric"));
+    view.simulate_keystrokes("l");
+    draw(view);
+    assert!(shown(view, "visualizer-lyric"));
+
+    // Overlays remain visible when fullscreen hides the control pill.
+    view.simulate_keystrokes("f");
+    draw(view);
+    view.executor().advance_clock(Duration::from_secs(2));
+    draw(view);
+    assert!(!shown(view, "visualizer-controls"));
+    assert!(shown(view, "visualizer-info"));
+    assert!(shown(view, "visualizer-lyric"));
+}
+
+#[gpui_kit::test]
+fn unsynced_lyrics_show_no_lyric_overlay(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(sample_playback());
+    engine.set_lyrics(sample_lyrics(SyncLevel::None));
+    let (_, view) = open_with(cx, None, engine);
+    assert!(shown(view, "visualizer-info"));
+    assert!(!shown(view, "visualizer-lyric"));
 }
