@@ -36,7 +36,7 @@ impl Japanese {
     pub fn ruby(&self, line: &str) -> Vec<Ruby> {
         let mut rubies = Vec::new();
         for token in self.tokens(line) {
-            let surface = token.surface.as_str();
+            let surface: &str = token.surface.as_ref();
             if !surface.chars().any(is_kanji) || !is_known_reading(surface, &token.reading) {
                 continue;
             }
@@ -62,7 +62,7 @@ impl Japanese {
                 out.push_str(gap);
                 last_word_like = gap.chars().next_back().is_some_and(is_word_like);
             }
-            let surface = token.surface.as_str();
+            let surface: &str = token.surface.as_ref();
             let word_like = surface.chars().any(is_word_like);
             if word_like && last_word_like && token.byte_start == cursor {
                 out.push(' ');
@@ -90,8 +90,9 @@ impl Japanese {
         for mut token in tokens {
             let pos = token.get_detail(0).unwrap_or("").to_owned();
             let reading = token.get_detail(7).unwrap_or("").to_owned();
+            let surface: &str = token.surface.as_ref();
             out.push(TokenInfo {
-                surface: token.surface.to_string(),
+                surface: surface.to_owned(),
                 reading,
                 pos,
                 byte_start: token.byte_start,
