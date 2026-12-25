@@ -6,7 +6,7 @@ use gpui_kit::App;
 use gpui_kit::SharedString;
 
 /// The places of the rail, in their order.
-pub(crate) const RAIL: [(RouteKind, IconName); 7] = [
+pub(crate) const RAIL: [(RouteKind, IconName); 8] = [
     (RouteKind::Home, IconName::HomeSmile),
     (RouteKind::Tracks, IconName::MusicLibrary2),
     (RouteKind::Playlists, IconName::Playlist2),
@@ -14,6 +14,7 @@ pub(crate) const RAIL: [(RouteKind, IconName); 7] = [
     (RouteKind::Mixes, IconName::StarsMinimalistic),
     (RouteKind::Downloads, IconName::CloudDownload),
     (RouteKind::Sources, IconName::Server),
+    (RouteKind::Settings, IconName::Settings),
 ];
 
 /// A route without an album, artist, playlist or text behind it.

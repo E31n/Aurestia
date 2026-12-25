@@ -25,11 +25,17 @@ pub struct LocalProvider {
     id: SourceId,
     roots: Vec<PreparedRoot>,
     rt: Arc<dyn Runtime>,
+    /// Only gives single files, and is never read as a whole.
+    opened: bool,
     watch_state: Mutex<watch::WatchState>,
 }
 
 impl LocalProvider {
     pub fn new(id: SourceId, roots: Vec<Root>, rt: Arc<dyn Runtime>) -> Self {
+        Self::build(id, roots, rt, false)
+    }
+
+    fn build(id: SourceId, roots: Vec<Root>, rt: Arc<dyn Runtime>, opened: bool) -> Self {
         let roots = roots
             .iter()
             .map(|root| paths::prepare_root(&root.id, &root.path))
@@ -38,8 +44,14 @@ impl LocalProvider {
             id,
             roots,
             rt,
+            opened,
             watch_state: Mutex::new(watch::WatchState::new()),
         }
+    }
+
+    /// For files that were opened one by one. Nobody asked for the rest of their folders.
+    pub fn opened(id: SourceId, roots: Vec<Root>, rt: Arc<dyn Runtime>) -> Self {
+        Self::build(id, roots, rt, true)
     }
 
     /// Batches of changed paths, collected for two seconds after the last change.
@@ -65,6 +77,9 @@ impl MediaProvider for LocalProvider {
     }
 
     fn capabilities(&self) -> Capabilities {
+        if self.opened {
+            return Capabilities::LYRICS;
+        }
         Capabilities::INDEXABLE | Capabilities::CHANGE_FEED | Capabilities::LYRICS
     }
 

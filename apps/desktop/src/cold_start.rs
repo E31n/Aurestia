@@ -35,12 +35,12 @@ fn cold_start_budget() -> Result<()> {
     cx.update(|cx| cx.text_system().add_fonts(vec![fallback]))?;
     let ui = cx.update(|cx| window::init(app.clone(), cx));
     let handle = cx.open_window(DEFAULT_SIZE, |window, cx| {
-        let content = window::content(ui, cx);
+        let content = window::content(ui, app.clone(), window, cx);
         cx.new(|cx| Root::new(content, window, cx))
     })?;
     // Opening a headless window draws its first scene synchronously. Read it back to verify that it painted.
     let elapsed = first_frame(started);
-    assert_eq!(au_ui_kit::t!("desktop.choose").as_str(), "Choose a music folder");
+    assert_eq!(au_ui_kit::t!("sources.add-source").as_str(), "Add source");
     let pixels = cx.capture_screenshot(handle.into())?;
     assert!(pixels.pixels().any(|pixel| *pixel != pixels[(0, 0)]));
     drop(cx);
