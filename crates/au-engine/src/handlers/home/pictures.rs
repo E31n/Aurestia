@@ -299,7 +299,7 @@ fn playing_cover(cx: &EngineCx) -> Option<CoverId> {
     cx.slices.playback.get().track.as_ref()?.cover
 }
 
-async fn cover_state(cx: &EngineCx, id: CoverId) -> Result<ArtState, ArtProblem> {
+pub(super) async fn cover_state(cx: &EngineCx, id: CoverId) -> Result<ArtState, ArtProblem> {
     let cache = covers::covers(cx).map_err(|_| ArtProblem::NotFound)?;
     let data = cache.get(id, 1024).await.map_err(|error| match error.code {
         ErrorCode::Offline => ArtProblem::Offline,
