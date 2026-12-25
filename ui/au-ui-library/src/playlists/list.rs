@@ -16,7 +16,10 @@ use gpui_kit::{
 
 use crate::tracks::ui::{FocusPool, Load, page_header};
 
-pub(super) fn open(_route: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
+pub(super) fn open(route: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
+    if route.text.as_deref() == Some(crate::smart::PAGE) {
+        return crate::smart::open(ui, window, cx);
+    }
     let input = field_state(t!("playlists.name-placeholder"), window, cx);
     cx.new(|cx| PlaylistsView::new(ui, input, cx)).into()
 }
@@ -146,7 +149,7 @@ impl PlaylistsView {
 }
 
 impl Render for PlaylistsView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let count = match &self.playlists {
             Load::Ready(list) => list.len(),
@@ -163,6 +166,15 @@ impl Render for PlaylistsView {
             .primary()
             .icon(IconName::Add)
             .on_click(cx.listener(|view, _: &ClickEvent, window, cx| view.begin_create(window, cx)));
+        let ui = self.ui.clone();
+        let smart =
+            button("playlist-new-smart", t!("smart.new")).on_click(move |_, _, cx| crate::smart::show(&ui, None, cx));
+        let actions = h_flex().flex_wrap().gap_2().child(new_button).child(smart);
+        let heading = if window.viewport_size().width < px(640.) {
+            v_flex().items_start()
+        } else {
+            h_flex().items_end().justify_between()
+        };
         let mut page = v_flex()
             .size_full()
             .gap_4()
@@ -170,19 +182,16 @@ impl Render for PlaylistsView {
             .bg(tokens.background)
             .text_color(tokens.ink)
             .child(
-                h_flex()
+                heading
                     .w_full()
                     .flex_shrink_0()
-                    .items_end()
-                    .justify_between()
                     .gap_4()
                     .child(
                         div()
-                            .flex_1()
                             .min_w_0()
                             .child(page_header(t!("playlists.title"), t!("playlists.count", count = count))),
                     )
-                    .child(new_button),
+                    .child(actions),
             );
         if self.editor.is_some() {
             page = page.child(self.name_form(cx));
