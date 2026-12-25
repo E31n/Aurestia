@@ -1,12 +1,13 @@
 //! One history per active document. Only an explicit save or a quiet interval writes edits.
 
-use au_contracts::engine::{HomeSlice, NoticeLevel};
+use au_contracts::engine::{HomeSlice, NoticeLevel, SettingKey};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::home::{EditOp, HomeDoc, LayoutKind, PresetSummary};
 use au_contracts::ids::PresetId;
 use au_contracts::json::Problem;
 use au_home::doc::{self, Opened};
 use au_home::edit::{History, apply};
+use au_home::presets;
 use au_store::settings::SettingsRepo;
 
 use crate::spine::{EngineCx, notice};
@@ -30,6 +31,7 @@ pub(super) struct Documents {
 impl Documents {
     pub(super) async fn restore(cx: &EngineCx) -> Result<Self, CoreError> {
         let repo = SettingsRepo::new(cx.db()?.clone());
+        install(cx, &repo).await?;
         let mut presets = repo.presets().await?;
         let selected = presets.iter().find(|row| row.active).map(|row| row.id);
         if let Some(id) = selected
@@ -48,7 +50,7 @@ impl Documents {
             }
         }
 
-        // HOM-03 supplies the bundled documents. Never upsert over a damaged built-in.
+        // No built-in lobby could be read. Never upsert over a damaged one.
         let mut key = "aurestia.signal".to_owned();
         if presets.iter().any(|row| row.builtin) {
             key = format!("aurestia.recovery.{}", presets.last().map_or(0, |row| row.id.0));
@@ -289,6 +291,29 @@ impl Documents {
         self.presets.retain(|row| row.id != id);
         Ok(())
     }
+}
+
+/// Puts the lobbies of this version of the app into the store, once per version. A built-in one never holds changes of
+/// the user, since the first change makes a copy.
+async fn install(cx: &EngineCx, repo: &SettingsRepo) -> Result<(), CoreError> {
+    let key = || SettingKey::Ui("engine.home.presets".into());
+    let edition = serde_json::json!(presets::edition());
+    if repo.get(key()).await? == edition {
+        return Ok(());
+    }
+    let docs = match presets::builtin_presets() {
+        Ok(docs) => docs,
+        Err(problems) => {
+            tracing::error!(?problems, "the built-in lobbies could not be read");
+            return Ok(());
+        }
+    };
+    for doc in docs {
+        let id = doc.id.clone();
+        repo.save_preset(None, doc.name.clone(), doc, Some(id), cx.rt.unix_ms())
+            .await?;
+    }
+    repo.set(key(), edition).await
 }
 
 fn drag_target(doc: &HomeDoc, op: &EditOp) -> Option<(LayoutKind, Vec<String>)> {
