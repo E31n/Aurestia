@@ -1,0 +1,32 @@
+# The player strip at the bottom and its quick menu.
+
+more = More options
+style = Style
+style-classic = Classic
+style-line = Line
+style-compact = Compact
+floating = Floating
+tint = Cover colour
+reset = Back to the original
+failed = Could not play
+
+shuffle = Shuffle
+repeat = Repeat
+repeat-all = Repeat all
+repeat-one = Repeat one
+like = Like
+volume = Volume
+mute = Mute
+unmute = Unmute
+output = Output device
+queue = Queue
+lyrics = Lyrics
+speed = Speed
+sleep = Sleep timer
+sleep-off = Off
+sleep-minutes = { $minutes } min
+sleep-end-of-song = End of song
+mini = Mini player
+
+time-remaining = Time remaining
+time-duration = Duration
