@@ -133,25 +133,33 @@ async fn one_scan_per_source_two_at_once() {
     let p1 = Arc::new(FakeProvider::with(few(2)).id(a).latency(rt.clone(), 10));
     let p2 = Arc::new(FakeProvider::with(few(2)).id(b).latency(rt.clone(), 20));
     let p3 = Arc::new(FakeProvider::with(few(2)).id(c).latency(rt.clone(), 40));
-    let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![
-        erased(&p1),
-        erased(&p2),
-        erased(&p3),
-    ]));
+    let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![erased(&p1), erased(&p2), erased(&p3)]));
     let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
 
     rt.run_until_idle();
     assert_eq!(p1.calls(), vec!["scan".to_owned()]);
     assert_eq!(p2.calls(), vec!["scan".to_owned()]);
     assert!(p3.calls().is_empty(), "a third source waits for a free slot");
-    assert_eq!(state_of(&worker, a), Some(SourceState::Syncing { done: 0, total: None }));
-    assert_eq!(state_of(&worker, b), Some(SourceState::Syncing { done: 0, total: None }));
+    assert_eq!(
+        state_of(&worker, a),
+        Some(SourceState::Syncing { done: 0, total: None })
+    );
+    assert_eq!(
+        state_of(&worker, b),
+        Some(SourceState::Syncing { done: 0, total: None })
+    );
     assert_eq!(state_of(&worker, c), Some(SourceState::Idle));
 
     rt.advance_ms(10);
     assert_eq!(state_of(&worker, a), Some(SourceState::Idle));
-    assert_eq!(state_of(&worker, b), Some(SourceState::Syncing { done: 0, total: None }));
-    assert_eq!(state_of(&worker, c), Some(SourceState::Syncing { done: 0, total: None }));
+    assert_eq!(
+        state_of(&worker, b),
+        Some(SourceState::Syncing { done: 0, total: None })
+    );
+    assert_eq!(
+        state_of(&worker, c),
+        Some(SourceState::Syncing { done: 0, total: None })
+    );
     assert_eq!(p1.calls(), vec!["scan".to_owned()]);
     assert_eq!(p2.calls(), vec!["scan".to_owned()]);
     assert_eq!(p3.calls(), vec!["scan".to_owned()]);
@@ -250,7 +258,10 @@ async fn playback_has_priority() {
     assert_eq!(known_count(&db, source).await, 500);
     assert_eq!(
         state_of(&worker, source),
-        Some(SourceState::Syncing { done: 500, total: Some(600) })
+        Some(SourceState::Syncing {
+            done: 500,
+            total: Some(600)
+        })
     );
 
     worker.audio_loading(true);
@@ -259,13 +270,19 @@ async fn playback_has_priority() {
     assert_eq!(known_count(&db, source).await, 500);
     assert_eq!(
         state_of(&worker, source),
-        Some(SourceState::Syncing { done: 500, total: Some(600) })
+        Some(SourceState::Syncing {
+            done: 500,
+            total: Some(600)
+        })
     );
     rt.advance_ms(60_000);
     assert_eq!(known_count(&db, source).await, 500, "nothing passes while audio loads");
     assert_eq!(
         state_of(&worker, source),
-        Some(SourceState::Syncing { done: 500, total: Some(600) })
+        Some(SourceState::Syncing {
+            done: 500,
+            total: Some(600)
+        })
     );
 
     worker.audio_loading(false);
@@ -317,7 +334,10 @@ async fn a_request_during_a_scan_runs_after_it() {
     let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![erased(&provider)]));
     let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
     rt.run_until_idle();
-    assert!(provider.seen().is_empty(), "a server scanned just now waits for its slot");
+    assert!(
+        provider.seen().is_empty(),
+        "a server scanned just now waits for its slot"
+    );
 
     worker.request(source, false);
     rt.run_until_idle();
@@ -388,7 +408,11 @@ async fn folder_changes_wait_for_quiet_and_at_most_thirty_seconds() {
         worker.folder_changed(source);
         rt.run_until_idle();
     }
-    assert_eq!(provider.calls().len(), 2, "changes keep coming before two quiet seconds");
+    assert_eq!(
+        provider.calls().len(),
+        2,
+        "changes keep coming before two quiet seconds"
+    );
     rt.advance_ms(1_000);
     assert_eq!(
         provider.calls().len(),

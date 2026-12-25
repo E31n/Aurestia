@@ -179,7 +179,9 @@ impl Planner {
             }
             let mut fire = false;
             if let (Some(first), Some(last)) = (entry.burst_first, entry.burst_last) {
-                let at = last.saturating_add(BURST_QUIET_MS).min(first.saturating_add(BURST_MAX_MS));
+                let at = last
+                    .saturating_add(BURST_QUIET_MS)
+                    .min(first.saturating_add(BURST_MAX_MS));
                 if now >= at {
                     entry.burst_first = None;
                     entry.burst_last = None;
@@ -276,7 +278,11 @@ impl Planner {
                     break scan.as_mut().await;
                 }
             };
-            let _ = events.send(Event::Finished { source, scan_id, result });
+            let _ = events.send(Event::Finished {
+                source,
+                scan_id,
+                result,
+            });
         };
         let handle = rt.spawn("library-sync-scan", Box::pin(task));
         self.running.insert(
@@ -333,7 +339,11 @@ impl Planner {
             Event::Removed { source } => self.removed(source),
             Event::Switched { source } => self.switched(source).await,
             Event::Enabled { source, on } => self.enabled(source, on).await,
-            Event::Progress { source, scan_id, progress } => {
+            Event::Progress {
+                source,
+                scan_id,
+                progress,
+            } => {
                 if self.running.get(&source).is_some_and(|run| run.id == scan_id)
                     && let Some(entry) = self.sources.get_mut(&source)
                 {
@@ -343,7 +353,11 @@ impl Planner {
                     };
                 }
             }
-            Event::Finished { source, scan_id, result } => self.finished(source, scan_id, result),
+            Event::Finished {
+                source,
+                scan_id,
+                result,
+            } => self.finished(source, scan_id, result),
         }
     }
 
@@ -647,7 +661,8 @@ impl Planner {
             if let (Some(first), Some(last)) = (entry.burst_first, entry.burst_last) {
                 sooner(
                     &mut next,
-                    last.saturating_add(BURST_QUIET_MS).min(first.saturating_add(BURST_MAX_MS)),
+                    last.saturating_add(BURST_QUIET_MS)
+                        .min(first.saturating_add(BURST_MAX_MS)),
                 );
             }
             if let Some(at) = entry.retry_at {
