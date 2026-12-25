@@ -660,6 +660,24 @@ fn notices_become_toasts(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|window, cx| window.notifications(cx).len()), 0);
 }
 
+#[gpui_kit::test]
+fn a_notice_names_its_button(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |_| {});
+    for key in ["sound.offer", "one"] {
+        session.engine.notice(Notice {
+            action: Some(Intent::Playback(PlaybackIntent::Pause)),
+            ..notice(key, NoticeLevel::Info)
+        });
+    }
+    cx.run_until_parked();
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, "Keep"), "{shown:#?}");
+    assert!(labelled(&shown, "Undo"), "the word for everything without one of its own");
+}
+
 fn go_playlists(ui: &UiCx, cx: &mut App) {
     ui.nav.go(route(RouteKind::Playlists), cx);
 }
