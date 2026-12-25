@@ -43,7 +43,7 @@ fn playing(app: &dyn AppData) -> Value {
     let position_ms = slice.position_at(app.mono_ms());
     let track = slice.track.as_ref();
     let title = track.map(|track| track.title.clone()).unwrap_or_default();
-    let artist = track.map(|track| join_artists(track)).unwrap_or_default();
+    let artist = track.map(join_artists).unwrap_or_default();
     let album = track
         .and_then(|track| track.album.as_ref())
         .map(|album| album.title.clone())

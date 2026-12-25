@@ -31,8 +31,17 @@ impl Controls {
     }
 
     fn visit(&mut self, node: &mut Node, grants: &[Permission], preview: bool) {
-        let see = |name: &str| grants.iter().any(|p| matches!(p, Permission::See { topic } if topic == name));
-        let act = |name: &str| !preview && grants.iter().any(|p| matches!(p, Permission::Do { area } if area == name));
+        let see = |name: &str| {
+            grants
+                .iter()
+                .any(|p| matches!(p, Permission::See { topic } if topic == name))
+        };
+        let act = |name: &str| {
+            !preview
+                && grants
+                    .iter()
+                    .any(|p| matches!(p, Permission::Do { area } if area == name))
+        };
         if !see("playing") {
             node.common.pulse = 0.0;
         }
@@ -58,7 +67,9 @@ impl Controls {
                     }
                     _ => None,
                 };
-                *art = trusted.cloned().unwrap_or_else(|| ArtState::Loading { fallback: String::new() });
+                *art = trusted.cloned().unwrap_or_else(|| ArtState::Loading {
+                    fallback: String::new(),
+                });
                 true
             }
             Block::Slider { of, .. } | Block::Toggle { of, .. } => match of {
@@ -86,7 +97,8 @@ impl Controls {
             Block::Text { value, .. } if matches!(&*value, TextValue::Live(v) if !live(*v)) => {
                 *value = TextValue::Fixed(String::new());
             }
-            Block::Ring { value, .. } | Block::Bar { value, .. } if matches!(&*value, NumberValue::Live(v) if !live(*v)) => {
+            Block::Ring { value, .. } | Block::Bar { value, .. } if matches!(&*value, NumberValue::Live(v) if !live(*v)) =>
+            {
                 *value = NumberValue::Fixed(0.0);
             }
             _ => {}

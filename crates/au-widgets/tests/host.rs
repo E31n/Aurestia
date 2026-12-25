@@ -18,13 +18,24 @@ use au_contracts::widget::{Block, Permission, TextValue, WidgetOrigin, WidgetSou
 use au_net::http::{BodyStream, Headers, Net, NetConfig, Transport, TransportRequest};
 use au_testkit::{FakeEngine, FakeFiles, FakeRuntime};
 use au_widgets::catalog::{AppData, Resolved};
-use au_widgets::host::{PERMISSIONS_EN, RenderCtx, Script, ScriptError, ScriptRunner, Storage, WidgetHost, permission_key};
+use au_widgets::host::{
+    PERMISSIONS_EN, RenderCtx, Script, ScriptError, ScriptRunner, Storage, WidgetHost, permission_key,
+};
 use au_widgets::install::Installer;
 use serde_json::{Value, json};
 
 const SIZE: Size = Size { w: 14.0, h: 10.0 };
 const ID: &str = "dev.example.tile";
-const TOPICS: [&str; 8] = ["playing", "queue", "lyrics", "library", "stats", "sources", "downloads", "sound"];
+const TOPICS: [&str; 8] = [
+    "playing",
+    "queue",
+    "lyrics",
+    "library",
+    "stats",
+    "sources",
+    "downloads",
+    "sound",
+];
 
 struct Source(Arc<FakeEngine>);
 
@@ -38,7 +49,9 @@ impl AppData for Source {
     }
 
     fn art(&self, _: &ArtRef) -> ArtState {
-        ArtState::Loading { fallback: "test".into() }
+        ArtState::Loading {
+            fallback: "test".into(),
+        }
     }
 
     fn mono_ms(&self) -> u64 {
@@ -47,7 +60,11 @@ impl AppData for Source {
 }
 
 fn dirs() -> Dirs {
-    Dirs { data: "/data".into(), cache: "/cache".into(), logs: "/logs".into() }
+    Dirs {
+        data: "/data".into(),
+        cache: "/cache".into(),
+        logs: "/logs".into(),
+    }
 }
 
 fn manifest(id: &str, uses: &[&str], view: Value) -> Value {
@@ -75,7 +92,10 @@ struct Guest {
 
 impl ScriptRunner for Runner {
     fn load(&self, main: &str) -> Result<Box<dyn Script>, ScriptError> {
-        Ok(Box::new(Guest { program: main.into(), count: 0 }))
+        Ok(Box::new(Guest {
+            program: main.into(),
+            count: 0,
+        }))
     }
 }
 
@@ -104,7 +124,10 @@ impl Script for Guest {
                     headers.insert("Cookie2", "private");
                     headers.insert("Host", "other.example");
                     headers.insert("Accept", "application/json");
-                    match ctx.get(ctx.values()["config"]["url"].as_str().expect("url"), headers).await {
+                    match ctx
+                        .get(ctx.values()["config"]["url"].as_str().expect("url"), headers)
+                        .await
+                    {
                         Ok(_) => "ok".into(),
                         Err(e) => format!("{:?}", e.code),
                     }
@@ -157,7 +180,13 @@ impl Rig {
     }
 
     fn script(&mut self, id: &str, program: &str, uses: &[&str], allowed: &[&str]) {
-        self.host.register(&manifest(id, uses, Value::Null), WidgetOrigin::Installed, &grants(allowed), Some(program.into()))
+        self.host
+            .register(
+                &manifest(id, uses, Value::Null),
+                WidgetOrigin::Installed,
+                &grants(allowed),
+                Some(program.into()),
+            )
             .expect("register");
     }
 
@@ -179,7 +208,10 @@ impl Rig {
     fn text(&mut self, instance: &str) -> String {
         let frame = self.host.frame(instance).borrow().clone();
         match &frame.root.block {
-            Block::Text { value: TextValue::Fixed(text), .. } => text.clone(),
+            Block::Text {
+                value: TextValue::Fixed(text),
+                ..
+            } => text.clone(),
             block => panic!("expected text, got {block:?}"),
         }
     }
@@ -188,9 +220,17 @@ impl Rig {
 #[test]
 fn missing_permission_is_empty() {
     let mut rig = Rig::new(None);
-    for (topic, field) in TOPICS.iter().zip(["active", "count", "state", "tracks", "plays", "online", "count", "volume"]) {
-        let raw = manifest(ID, &[*topic], json!({"kind":"text","value":format!("{{{topic}.{field}}}")}));
-        rig.host.register(&raw, WidgetOrigin::Installed, &[], None).expect("blocks");
+    for (topic, field) in TOPICS.iter().zip([
+        "active", "count", "state", "tracks", "plays", "online", "count", "volume",
+    ]) {
+        let raw = manifest(
+            ID,
+            &[*topic],
+            json!({"kind":"text","value":format!("{{{topic}.{field}}}")}),
+        );
+        rig.host
+            .register(&raw, WidgetOrigin::Installed, &[], None)
+            .expect("blocks");
         assert_eq!(rig.mount("a", ID, json!({})), "");
         rig.host.unmount("a");
     }
@@ -203,11 +243,17 @@ fn missing_permission_is_empty() {
 #[test]
 fn actions_need_their_permission() {
     let mut rig = Rig::new(None);
-    let raw = manifest(ID, &["do:app", "do:playback"], json!({
-        "kind":"text","value":"act","press":"playback.toggle","hold":{"name":"app.command","args":{"id":"demo"}}
-    }));
+    let raw = manifest(
+        ID,
+        &["do:app", "do:playback"],
+        json!({
+            "kind":"text","value":"act","press":"playback.toggle","hold":{"name":"app.command","args":{"id":"demo"}}
+        }),
+    );
     let allowed = grants(&["do:app"]);
-    rig.host.register(&raw, WidgetOrigin::Installed, &allowed, None).expect("blocks");
+    rig.host
+        .register(&raw, WidgetOrigin::Installed, &allowed, None)
+        .expect("blocks");
     rig.mount("a", ID, json!({}));
     assert!(rig.host.press("a", "playback.toggle").is_empty());
     let hold = rig.host.frame("a").borrow().root.common.hold.clone().expect("command");
@@ -226,7 +272,10 @@ fn actions_need_their_permission() {
     assert!(rig.host.press("a", "go").is_empty());
     assert_eq!(rig.drain().len(), 4);
     assert!(rig.host.press("a", "links").is_empty());
-    assert!(matches!(rig.drain().as_slice(), [Resolved::Screen(UiRequest::Browse { ask: true, .. })]));
+    assert!(matches!(
+        rig.drain().as_slice(),
+        [Resolved::Screen(UiRequest::Browse { ask: true, .. })]
+    ));
     assert!(!rig.host.widgets().borrow().problems["a"].is_empty());
 }
 
@@ -262,8 +311,12 @@ fn mount_again_is_a_new_size() {
     assert_eq!(frames.borrow().revision, 0);
     assert_eq!(rig.mount("a", ID, json!({})), "1-14");
     let first = frames.borrow().revision;
-    rig.host.mount("a", ID, Size { w: 20.0, h: 9.0 }, json!({})).expect("resize");
-    rig.host.mount("a", ID, Size { w: 36.0, h: 9.0 }, json!({})).expect("resize again");
+    rig.host
+        .mount("a", ID, Size { w: 20.0, h: 9.0 }, json!({}))
+        .expect("resize");
+    rig.host
+        .mount("a", ID, Size { w: 36.0, h: 9.0 }, json!({}))
+        .expect("resize again");
     assert!(rig.drain().is_empty());
     assert_eq!(rig.text("a"), "3-36");
     assert_eq!(frames.borrow().revision, first + 1);
@@ -286,9 +339,16 @@ fn last_frame_stays() {
 #[test]
 fn built_in_and_own_need_no_dialog() {
     let mut rig = Rig::new(None);
-    rig.engine.set_library(LibrarySlice { tracks: 14, ..LibrarySlice::default() });
+    rig.engine.set_library(LibrarySlice {
+        tracks: 14,
+        ..LibrarySlice::default()
+    });
     for (origin, id) in [(WidgetOrigin::Builtin, "tile"), (WidgetOrigin::Own, "user.tile")] {
-        let raw = manifest(id, &["library"], json!({"kind":"text","value":"{config.name} {library.tracks} {size.w}"}));
+        let raw = manifest(
+            id,
+            &["library"],
+            json!({"kind":"text","value":"{config.name} {library.tracks} {size.w}"}),
+        );
         rig.host.register(&raw, origin, &[], None).expect("register");
         rig.host.mount("a", id, SIZE, json!({"name":"Now"})).expect("mount");
         assert_eq!(rig.text("a"), "Now 14 14");
@@ -299,24 +359,41 @@ fn built_in_and_own_need_no_dialog() {
 #[test]
 fn installed_shows_a_review() {
     let mut names = TOPICS.to_vec();
-    names.extend(["do:playback", "do:queue", "do:library", "do:sound", "do:app", "net:api.example.org", "storage"]);
+    names.extend([
+        "do:playback",
+        "do:queue",
+        "do:library",
+        "do:sound",
+        "do:app",
+        "net:api.example.org",
+        "storage",
+    ]);
     for permission in grants(&names) {
         let key = permission_key(&permission).expect("review label");
-        assert!(PERMISSIONS_EN.lines().any(|line| line.starts_with(&format!("{key} = "))));
+        assert!(
+            PERMISSIONS_EN
+                .lines()
+                .any(|line| line.starts_with(&format!("{key} = ")))
+        );
     }
     let mut rig = Rig::new(None);
     let files = FakeFiles::new();
     let mut installer = Installer::new(files.clone(), &dirs(), None);
     let raw = manifest(ID, &["library"], json!({"kind":"text","value":"{library.tracks}"}));
     let rt = FakeRuntime::new();
-    rt.block_on(files.write("/data/input/widget.json", raw.to_string().into_bytes())).expect("write");
-    let review = rt.block_on(installer.review(WidgetSource::Folder("/data/input".into()))).expect("review");
+    rt.block_on(files.write("/data/input/widget.json", raw.to_string().into_bytes()))
+        .expect("write");
+    let review = rt
+        .block_on(installer.review(WidgetSource::Folder("/data/input".into())))
+        .expect("review");
     rig.host.show_review(Some(review.clone()));
     assert_eq!(rig.host.widgets().borrow().review.as_ref(), Some(&review));
     assert_eq!(review.wants, grants(&["library"]));
     assert!(rig.host.mount("a", ID, SIZE, json!({})).is_err());
     let info = rt.block_on(installer.install(&review.id, &[])).expect("install");
-    rig.host.register(&raw, info.origin, &info.grants, None).expect("confirmed");
+    rig.host
+        .register(&raw, info.origin, &info.grants, None)
+        .expect("confirmed");
     rig.host.show_review(None);
     assert_eq!(rig.mount("a", ID, json!({})), "");
 }
@@ -350,27 +427,48 @@ impl Transport for TransportSpy {
 #[test]
 fn net_rules() {
     let spy = Arc::new(TransportSpy(AtomicUsize::new(0)));
-    let net = Net::new(NetConfig { transport: Some(spy.clone()), ..NetConfig::default() }, FakeRuntime::new());
+    let net = Net::new(
+        NetConfig {
+            transport: Some(spy.clone()),
+            ..NetConfig::default()
+        },
+        FakeRuntime::new(),
+    );
     let mut rig = Rig::new(Some(net.clone()));
     let uses = ["net:api.example.org"];
     let blocks = manifest(ID, &uses, json!({"kind":"space"}));
-    assert!(rig.host.register(&blocks, WidgetOrigin::Installed, &grants(&uses), None).is_err());
+    assert!(
+        rig.host
+            .register(&blocks, WidgetOrigin::Installed, &grants(&uses), None)
+            .is_err()
+    );
     let valid = json!({"url":"https://api.example.org/"});
     rig.script(ID, "get", &uses, &[]);
     assert_eq!(rig.mount("a", ID, valid.clone()), "PermissionDenied");
     rig.host.unmount("a");
     rig.script(ID, "get", &uses, &uses);
-    for url in ["http://api.example.org/", "https://sub.api.example.org/", "https://api.example.org.evil.example/",
-        "https://other@api.example.org/", "https://127.0.0.1/"] {
+    for url in [
+        "http://api.example.org/",
+        "https://sub.api.example.org/",
+        "https://api.example.org.evil.example/",
+        "https://other@api.example.org/",
+        "https://127.0.0.1/",
+    ] {
         assert_eq!(rig.mount("a", ID, json!({"url":url})), "PermissionDenied");
     }
     assert_eq!(spy.0.load(Ordering::Relaxed), 0);
     assert_eq!(rig.mount("a", ID, valid.clone()), "ok");
     assert!(rig.mount("b", ID, valid.clone()).starts_with("RateLimited"));
     rig.engine.set_mono_ms(1000);
-    assert_eq!(rig.mount("a", ID, json!({"url":"https://api.example.org/large"})), "InvalidInput");
+    assert_eq!(
+        rig.mount("a", ID, json!({"url":"https://api.example.org/large"})),
+        "InvalidInput"
+    );
     rig.engine.set_mono_ms(2000);
-    assert_eq!(rig.mount("a", ID, json!({"url":"https://api.example.org/redirect"})), "PermissionDenied");
+    assert_eq!(
+        rig.mount("a", ID, json!({"url":"https://api.example.org/redirect"})),
+        "PermissionDenied"
+    );
     rig.engine.set_mono_ms(3000);
     net.set_offline_only(true);
     assert_eq!(rig.mount("a", ID, valid), "PermissionDenied");
@@ -411,7 +509,9 @@ fn suspend() -> Rig {
 #[test]
 fn three_strikes_suspend() {
     let mut rig = suspend();
-    assert!(matches!(&rig.host.widgets().borrow().installed[0].state, WidgetState::Suspended { reason } if !reason.is_empty()));
+    assert!(
+        matches!(&rig.host.widgets().borrow().installed[0].state, WidgetState::Suspended { reason } if !reason.is_empty())
+    );
     assert!(!rig.host.widgets().borrow().problems["a"].is_empty());
     assert!(rig.host.press("a", "go").is_empty());
     assert!(rig.drain().is_empty());
@@ -420,7 +520,9 @@ fn three_strikes_suspend() {
 #[test]
 fn restart_works() {
     let mut rig = suspend();
-    rig.host.mount("a", ID, Size { w: 22.0, h: 9.0 }, json!({})).expect("resize");
+    rig.host
+        .mount("a", ID, Size { w: 22.0, h: 9.0 }, json!({}))
+        .expect("resize");
     assert_eq!(rig.text("a"), "1-14");
     rig.host.restart(ID);
     assert!(rig.drain().is_empty());
@@ -431,15 +533,26 @@ fn restart_works() {
 #[test]
 fn no_source_addresses() {
     let mut rig = Rig::new(None);
-    rig.engine.set_sources(SourcesSlice { sources: vec![SourceStatus {
-        config: SourceConfig {
-            id: SourceId(1), name: "Studio".into(), kind: SourceKind::Local, enabled: true, priority: 0,
-            base_url: Some("https://private.example.org/".into()), username: Some("guest-user".into()),
-            options: json!({"path":"/private/music"}),
-        },
-        state: SourceState::Failed { error: CoreError::new(ErrorCode::Offline, "private.example.org") },
-        tracks: 12, last_sync_at: None, capabilities: Capabilities::all(),
-    }] });
+    rig.engine.set_sources(SourcesSlice {
+        sources: vec![SourceStatus {
+            config: SourceConfig {
+                id: SourceId(1),
+                name: "Studio".into(),
+                kind: SourceKind::Local,
+                enabled: true,
+                priority: 0,
+                base_url: Some("https://private.example.org/".into()),
+                username: Some("guest-user".into()),
+                options: json!({"path":"/private/music"}),
+            },
+            state: SourceState::Failed {
+                error: CoreError::new(ErrorCode::Offline, "private.example.org"),
+            },
+            tracks: 12,
+            last_sync_at: None,
+            capabilities: Capabilities::all(),
+        }],
+    });
     rig.script(ID, "sources", &TOPICS, &TOPICS);
     let text = rig.mount("a", ID, json!({}));
     assert!(text.contains("Studio"));
@@ -451,8 +564,11 @@ fn no_source_addresses() {
 #[test]
 fn preview_never_acts() {
     let mut rig = Rig::new(None);
-    let raw = manifest("user.example", &["library", "do:playback"],
-        json!({"kind":"text","value":"{library.tracks}","press":"playback.toggle"}));
+    let raw = manifest(
+        "user.example",
+        &["library", "do:playback"],
+        json!({"kind":"text","value":"{library.tracks}","press":"playback.toggle"}),
+    );
     rig.host.preview("p", &raw, SIZE, json!({})).expect("preview");
     assert_eq!(rig.text("p"), "0");
     assert!(rig.host.press("p", "playback.toggle").is_empty());
@@ -465,15 +581,29 @@ fn preview_never_acts() {
 #[test]
 fn named_list_uses_the_displayed_tracks() {
     let mut rig = Rig::new(None);
-    rig.engine.answer(Query::Bookmarks { track: None }, QueryResult::Bookmarks(vec![Bookmark {
-        id: BookmarkId(8), track: TrackId(42), start_ms: 0, end_ms: None, label: "Here".into(),
-        note: String::new(), created_at: 1,
-    }]));
-    let mut raw = manifest("list", &["library", "do:queue"], json!({
-        "kind":"text","value":"{marks.0.title}","press":{"name":"queue.play","args":{"list":"marks"}}
-    }));
+    rig.engine.answer(
+        Query::Bookmarks { track: None },
+        QueryResult::Bookmarks(vec![Bookmark {
+            id: BookmarkId(8),
+            track: TrackId(42),
+            start_ms: 0,
+            end_ms: None,
+            label: "Here".into(),
+            note: String::new(),
+            created_at: 1,
+        }]),
+    );
+    let mut raw = manifest(
+        "list",
+        &["library", "do:queue"],
+        json!({
+            "kind":"text","value":"{marks.0.title}","press":{"name":"queue.play","args":{"list":"marks"}}
+        }),
+    );
     raw["data"] = json!({"marks":{"from":"bookmarks","limit":"{config.rows}"}});
-    rig.host.register(&raw, WidgetOrigin::Builtin, &[], None).expect("register");
+    rig.host
+        .register(&raw, WidgetOrigin::Builtin, &[], None)
+        .expect("register");
     rig.host.mount("a", "list", SIZE, json!({"rows":1})).expect("mount");
     assert!(rig.drain().is_empty());
     let before = rig.host.frame("a").borrow().root.common.press.clone().expect("press");
@@ -490,7 +620,8 @@ fn named_list_uses_the_displayed_tracks() {
 fn scripts_are_optional_and_mounts_are_bounded() {
     let source = Arc::new(Source(FakeEngine::new()));
     let mut host = WidgetHost::new(source, None, Storage::new(FakeFiles::new(), dirs()));
-    host.register(&manifest(ID, &[], Value::Null), WidgetOrigin::Installed, &[], None).expect("register");
+    host.register(&manifest(ID, &[], Value::Null), WidgetOrigin::Installed, &[], None)
+        .expect("register");
     for i in 0..12 {
         host.mount(&i.to_string(), ID, SIZE, json!({})).expect("script");
     }
@@ -513,7 +644,9 @@ fn refresh_intervals_and_resize_bursts() {
         let mut rig = Rig::new(None);
         let mut raw = manifest(ID, &[], Value::Null);
         raw["refresh"] = json!(refresh);
-        rig.host.register(&raw, WidgetOrigin::Installed, &[], Some("counter".into())).expect("script");
+        rig.host
+            .register(&raw, WidgetOrigin::Installed, &[], Some("counter".into()))
+            .expect("script");
         rig.mount("a", ID, json!({}));
         assert_eq!(rig.host.deadline(), Some(period));
         rig.engine.set_mono_ms(period);
@@ -527,7 +660,9 @@ fn refresh_intervals_and_resize_bursts() {
     let mut rig = Rig::new(None);
     rig.script(ID, "counter", &[], &[]);
     for w in 1..=15 {
-        rig.host.mount("a", ID, Size { w: w as f32, h: 12.0 }, json!({})).expect("mount");
+        rig.host
+            .mount("a", ID, Size { w: w as f32, h: 12.0 }, json!({}))
+            .expect("mount");
         assert!(rig.drain().is_empty());
     }
     assert_eq!(rig.text("a"), "10-10");
@@ -557,15 +692,31 @@ fn only_the_engine_can_supply_a_picture_path() {
     rig.script(ID, "picture", &[], &[]);
     rig.host.mount("a", ID, SIZE, json!({})).expect("mount");
     assert!(rig.drain().is_empty());
-    assert!(matches!(&rig.host.frame("a").borrow().root.block, Block::Picture { art: ArtState::Loading { .. }, .. }));
+    assert!(matches!(
+        &rig.host.frame("a").borrow().root.block,
+        Block::Picture {
+            art: ArtState::Loading { .. },
+            ..
+        }
+    ));
     assert_eq!(rig.host.pictures("a").count(), 0);
     let raw = manifest("picture", &[], json!({"kind":"picture","art":"mark.png"}));
-    rig.host.register(&raw, WidgetOrigin::Builtin, &[], None).expect("register");
+    rig.host
+        .register(&raw, WidgetOrigin::Builtin, &[], None)
+        .expect("register");
     rig.host.mount("a", "picture", SIZE, json!({})).expect("blocks");
     assert_eq!(rig.host.pictures("a").collect::<Vec<_>>(), ["mark.png"]);
-    rig.host.picture("a", "mark.png".into(), ArtState::Ready {
-        path: "approved".into(), width: 5, height: 6, moving: false, page: None,
-    });
+    rig.host.picture(
+        "a",
+        "mark.png".into(),
+        ArtState::Ready {
+            path: "approved".into(),
+            width: 5,
+            height: 6,
+            moving: false,
+            page: None,
+        },
+    );
     rig.engine.set_mono_ms(100);
     rig.host.run_due();
     assert!(matches!(&rig.host.frame("a").borrow().root.block,
@@ -575,19 +726,37 @@ fn only_the_engine_can_supply_a_picture_path() {
 #[test]
 fn live_values_and_direct_controls_need_grants() {
     let mut rig = Rig::new(None);
-    let raw = manifest(ID, &["playing","do:queue"], json!({
-        "kind":"column", "children":[{"kind":"text","value":"{live.position}"},{"kind":"toggle","of":"shuffle"}]
-    }));
-    rig.host.register(&raw, WidgetOrigin::Installed, &[], None).expect("register");
+    let raw = manifest(
+        ID,
+        &["playing", "do:queue"],
+        json!({
+            "kind":"column", "children":[{"kind":"text","value":"{live.position}"},{"kind":"toggle","of":"shuffle"}]
+        }),
+    );
+    rig.host
+        .register(&raw, WidgetOrigin::Installed, &[], None)
+        .expect("register");
     rig.host.mount("a", ID, SIZE, json!({})).expect("mount");
     let frames = rig.host.frame("a");
     let first = frames.borrow().clone();
-    let Block::Column { children, .. } = &first.root.block else { panic!("column") };
+    let Block::Column { children, .. } = &first.root.block else {
+        panic!("column")
+    };
     assert!(matches!(&children[0].block, Block::Text { value: TextValue::Fixed(value), .. } if value.is_empty()));
     assert!(matches!(children[1].block, Block::Space));
-    rig.host.register(&raw, WidgetOrigin::Installed, &grants(&["playing","do:queue"]), None).expect("grant");
+    rig.host
+        .register(&raw, WidgetOrigin::Installed, &grants(&["playing", "do:queue"]), None)
+        .expect("grant");
     let second = frames.borrow().clone();
-    let Block::Column { children, .. } = &second.root.block else { panic!("column") };
-    assert!(matches!(&children[0].block, Block::Text { value: TextValue::Live(_), .. }));
+    let Block::Column { children, .. } = &second.root.block else {
+        panic!("column")
+    };
+    assert!(matches!(
+        &children[0].block,
+        Block::Text {
+            value: TextValue::Live(_),
+            ..
+        }
+    ));
     assert!(matches!(children[1].block, Block::Toggle { .. }));
 }

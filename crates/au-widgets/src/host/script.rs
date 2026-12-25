@@ -48,13 +48,18 @@ pub struct Storage {
 
 impl Storage {
     pub fn new(files: Arc<dyn Files>, dirs: Dirs) -> Self {
-        Self { files, dirs, write: Mutex::new(()) }
+        Self {
+            files,
+            dirs,
+            write: Mutex::new(()),
+        }
     }
 
     async fn load(&self, path: &str) -> Result<BTreeMap<String, Value>, CoreError> {
         match self.files.read(path).await {
-            Ok(bytes) if bytes.len() <= MAX_STORAGE => serde_json::from_slice(&bytes)
-                .map_err(|_| CoreError::new(ErrorCode::Corrupt, "invalid widget storage")),
+            Ok(bytes) if bytes.len() <= MAX_STORAGE => {
+                serde_json::from_slice(&bytes).map_err(|_| CoreError::new(ErrorCode::Corrupt, "invalid widget storage"))
+            }
             Ok(_) => Err(full()),
             Err(error) if error.code == ErrorCode::NotFound => Ok(BTreeMap::new()),
             Err(error) => Err(CoreError::new(error.code, "cannot read widget storage")),
@@ -99,7 +104,10 @@ impl RenderCtx {
         if url.scheme() != "https"
             || !url.username().is_empty()
             || url.password().is_some()
-            || !self.grants.iter().any(|p| matches!(p, Permission::Net { host: allowed } if allowed == host))
+            || !self
+                .grants
+                .iter()
+                .any(|p| matches!(p, Permission::Net { host: allowed } if allowed == host))
         {
             return Err(denied());
         }
@@ -113,7 +121,9 @@ impl RenderCtx {
             let next = times.entry(self.id.0.clone()).or_default();
             if *next > now {
                 return Err(CoreError::new(
-                    ErrorCode::RateLimited { retry_after_ms: Some(*next - now) },
+                    ErrorCode::RateLimited {
+                        retry_after_ms: Some(*next - now),
+                    },
                     "a widget may make one request a second",
                 ));
             }
@@ -125,14 +135,19 @@ impl RenderCtx {
         request.max_bytes = Some(MAX_RESPONSE);
         request.public_only = true;
         for (name, value) in headers.iter() {
-            if !matches!(name, "cookie" | "cookie2" | "host" | "connection" | "transfer-encoding" | "content-length")
-                && !name.starts_with("proxy-")
+            if !matches!(
+                name,
+                "cookie" | "cookie2" | "host" | "connection" | "transfer-encoding" | "content-length"
+            ) && !name.starts_with("proxy-")
                 && !name.starts_with("sec-")
             {
                 request.headers.append(name, value);
             }
         }
-        let response = net.send(request).await.map_err(|e| CoreError::new(e.code, "widget request failed"))?;
+        let response = net
+            .send(request)
+            .await
+            .map_err(|e| CoreError::new(e.code, "widget request failed"))?;
         Ok(response.body)
     }
 
@@ -140,7 +155,10 @@ impl RenderCtx {
         if !self.grants.contains(&Permission::Storage) {
             return Err(denied());
         }
-        Ok(format!("{}/values.json", storage_dir(&self.ports.storage.dirs, &self.id.0)))
+        Ok(format!(
+            "{}/values.json",
+            storage_dir(&self.ports.storage.dirs, &self.id.0)
+        ))
     }
 
     pub async fn read(&self, key: &str) -> Result<Option<Value>, CoreError> {
@@ -159,6 +177,10 @@ impl RenderCtx {
         if bytes.len() > MAX_STORAGE {
             return Err(full());
         }
-        storage.files.write(&path, bytes).await.map_err(|e| CoreError::new(e.code, "cannot write widget storage"))
+        storage
+            .files
+            .write(&path, bytes)
+            .await
+            .map_err(|e| CoreError::new(e.code, "cannot write widget storage"))
     }
 }

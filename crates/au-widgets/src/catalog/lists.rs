@@ -7,7 +7,7 @@ use au_contracts::engine::{
     RecentItem, RecentKind, SearchHits, SmartRules, TrackFilter, TrackPage, TrackSort, TrackSortKey,
 };
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::ids::{AlbumId, ArtistId, PlaylistId, SourceId, TrackId};
+use au_contracts::ids::{AlbumId, ArtistId, PlaylistId, SourceId};
 use au_contracts::model::{Album, Artist, Playlist, Track};
 use au_contracts::rt::BoxFut;
 use serde::de::Error as _;

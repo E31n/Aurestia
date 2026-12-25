@@ -60,7 +60,10 @@ impl Stream {
             if current.revision == 0 {
                 return false;
             }
-            *current = Arc::new(WidgetFrame { revision: current.revision.saturating_add(1), ..WidgetFrame::default() });
+            *current = Arc::new(WidgetFrame {
+                revision: current.revision.saturating_add(1),
+                ..WidgetFrame::default()
+            });
             true
         });
     }
@@ -131,9 +134,11 @@ impl WidgetHost {
         let def = Arc::new(Definition::new(raw, origin, grants, main)?);
         let id = def.info.id.0.clone();
         if def.info.kind == WidgetKind::Script {
-            let count = self.tiles.values().filter(|tile| {
-                tile.def.info.kind == WidgetKind::Script || (!tile.preview && tile.def.info.id.0 == id)
-            }).count();
+            let count = self
+                .tiles
+                .values()
+                .filter(|tile| tile.def.info.kind == WidgetKind::Script || (!tile.preview && tile.def.info.id.0 == id))
+                .count();
             if count > 12 {
                 return Err(limit());
             }
@@ -185,7 +190,10 @@ impl WidgetHost {
     }
 
     pub fn mount(&mut self, instance: &str, id: &str, size: Size, config: Value) -> Result<(), CoreError> {
-        let def = self.installed.get(id).cloned()
+        let def = self
+            .installed
+            .get(id)
+            .cloned()
             .ok_or_else(|| CoreError::new(ErrorCode::NotFound, "widget is not installed"))?;
         self.attach(instance, def, size, config, false)
     }
@@ -193,7 +201,9 @@ impl WidgetHost {
     /// The builder edits blocks only. A preview never loads a package, runs a script or changes grants.
     pub fn preview(&mut self, instance: &str, raw: &Value, size: Size, config: Value) -> Result<(), CoreError> {
         let mut own = raw.clone();
-        let fields = own.as_object_mut().ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "invalid preview"))?;
+        let fields = own
+            .as_object_mut()
+            .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "invalid preview"))?;
         fields.insert("id".into(), Value::from("user.preview"));
         let def = Arc::new(Definition::new(&own, WidgetOrigin::Own, &[], None)?);
         if def.view.is_none() {
@@ -211,11 +221,17 @@ impl WidgetHost {
         preview: bool,
     ) -> Result<(), CoreError> {
         if preview && self.streams.get(instance).is_some_and(|s| !s.owner.is_empty()) {
-            return Err(CoreError::new(ErrorCode::Conflict, "a preview cannot replace a retained tile"));
+            return Err(CoreError::new(
+                ErrorCode::Conflict,
+                "a preview cannot replace a retained tile",
+            ));
         }
         if let Some(tile) = self.tiles.get_mut(instance) {
             if tile.preview != preview {
-                return Err(CoreError::new(ErrorCode::Conflict, "preview and tile need separate instances"));
+                return Err(CoreError::new(
+                    ErrorCode::Conflict,
+                    "preview and tile need separate instances",
+                ));
             }
             if Arc::ptr_eq(&tile.def, &def) {
                 tile.mount(size, config, &self.ports);
@@ -226,7 +242,12 @@ impl WidgetHost {
             return Err(limit());
         }
         if def.info.kind == WidgetKind::Script
-            && self.tiles.iter().filter(|(key, t)| key.as_str() != instance && t.def.info.kind == WidgetKind::Script).count() >= 12
+            && self
+                .tiles
+                .iter()
+                .filter(|(key, t)| key.as_str() != instance && t.def.info.kind == WidgetKind::Script)
+                .count()
+                >= 12
         {
             return Err(limit());
         }
@@ -261,7 +282,10 @@ impl WidgetHost {
     /// References needed by the current frame. A reference is untrusted, even in a block
     /// template. Resolve package files through Installer and only fetch approved art links.
     pub fn pictures(&self, instance: &str) -> impl Iterator<Item = &str> {
-        self.tiles.get(instance).into_iter().flat_map(|tile| tile.controls.references.iter().map(String::as_str))
+        self.tiles
+            .get(instance)
+            .into_iter()
+            .flat_map(|tile| tile.controls.references.iter().map(String::as_str))
     }
 
     /// Supply only references resolved by the engine from this package through Installer::read_file
@@ -286,7 +310,9 @@ impl WidgetHost {
     }
 
     fn act(&mut self, instance: &str, node: &str, trying: bool) -> Vec<Resolved> {
-        let Some(tile) = self.tiles.get_mut(instance) else { return Vec::new() };
+        let Some(tile) = self.tiles.get_mut(instance) else {
+            return Vec::new();
+        };
         let effects = tile.press(node, trying, &self.ports);
         self.publish_problems();
         effects
@@ -330,14 +356,19 @@ impl WidgetHost {
                 }
             }
             Poll::Pending
-        }).await;
+        })
+        .await;
         if done.killed {
             let now = self.ports.app.mono_ms();
             let strikes = self.strikes.entry(id.clone()).or_default();
             strikes.retain(|at| now.saturating_sub(*at) < 60_000);
             strikes.push(now);
             if strikes.len() >= 3 {
-                for tile in self.tiles.values_mut().filter(|tile| tile.def.info.id.0 == id && !tile.preview) {
+                for tile in self
+                    .tiles
+                    .values_mut()
+                    .filter(|tile| tile.def.info.id.0 == id && !tile.preview)
+                {
                     tile.stop();
                 }
                 self.publish_catalog();
@@ -348,13 +379,19 @@ impl WidgetHost {
     }
 
     fn publish_catalog(&self) {
-        let installed: Vec<_> = self.installed.iter().map(|(id, def)| {
-            let mut info = def.info.clone();
-            if suspended(&self.strikes, id) {
-                info.state = WidgetState::Suspended { reason: "the script exceeded its limits three times in a minute".into() };
-            }
-            info
-        }).collect();
+        let installed: Vec<_> = self
+            .installed
+            .iter()
+            .map(|(id, def)| {
+                let mut info = def.info.clone();
+                if suspended(&self.strikes, id) {
+                    info.state = WidgetState::Suspended {
+                        reason: "the script exceeded its limits three times in a minute".into(),
+                    };
+                }
+                info
+            })
+            .collect();
         self.widgets.send_if_modified(|slice| {
             if slice.installed == installed {
                 return false;
@@ -366,8 +403,12 @@ impl WidgetHost {
     }
 
     fn publish_problems(&self) {
-        let problems: BTreeMap<_, _> = self.tiles.iter().filter(|(_, tile)| !tile.problems.is_empty())
-            .map(|(id, tile)| (id.clone(), tile.problems.clone())).collect();
+        let problems: BTreeMap<_, _> = self
+            .tiles
+            .iter()
+            .filter(|(_, tile)| !tile.problems.is_empty())
+            .map(|(id, tile)| (id.clone(), tile.problems.clone()))
+            .collect();
         self.widgets.send_if_modified(|slice| {
             if slice.problems == problems {
                 return false;
@@ -383,5 +424,8 @@ fn suspended(strikes: &BTreeMap<String, Vec<u64>>, id: &str) -> bool {
 }
 
 fn limit() -> CoreError {
-    CoreError::new(ErrorCode::InvalidInput, "at most 60 widgets and 12 scripts can be mounted")
+    CoreError::new(
+        ErrorCode::InvalidInput,
+        "at most 60 widgets and 12 scripts can be mounted",
+    )
 }
