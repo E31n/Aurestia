@@ -64,9 +64,7 @@
         "label": "Audio output, system"
       }
     ],
-    "pad": 0.2,
-    "fill": "surface",
-    "round": 1.55
+    "pad": 0.2
   },
   "revision": 1
 }

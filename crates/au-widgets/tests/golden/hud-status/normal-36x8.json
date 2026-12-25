@@ -47,17 +47,7 @@
             "align": "center",
             "lines": 1,
             "scale": 0.38,
-            "w": 4.7,
-            "pad": 0.16,
-            "fill": "surfaceRaised",
-            "round": 0.45
-          },
-          {
-            "kind": "space",
-            "w": 0.24,
-            "h": 0.86,
-            "fill": "inkMuted",
-            "round": 0.1
+            "w": 4.7
           }
         ],
         "label": "Battery 73%"
@@ -82,9 +72,7 @@
         "h": 4.0,
         "label": "Audio output, system"
       }
-    ],
-    "fill": "surface",
-    "round": 1.55
+    ]
   },
   "revision": 1
 }

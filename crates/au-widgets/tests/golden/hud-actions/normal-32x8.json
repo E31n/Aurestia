@@ -50,9 +50,7 @@
         "grow": 1.0,
         "label": "Settings"
       }
-    ],
-    "fill": "surface",
-    "round": 1.55
+    ]
   },
   "revision": 1
 }

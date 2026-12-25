@@ -115,15 +115,12 @@ pub(crate) fn surface(
         shadow.blur_radius = depth * 2.;
         base = base.shadow(vec![shadow]);
     }
-    if look.frosted {
-        base = base.child(div().absolute().inset_0().rounded(radius).bg(Tokens::get(cx).sheet));
-    }
     let mut face = div().absolute().inset_0().rounded(radius);
     let native =
         look.corner != Corner::Cut && !matches!(&look.fill, DrawnPaint::Linear { stops,.. } if stops.len() != 2);
     if native {
         face = match &look.fill {
-            DrawnPaint::Solid(color) => face.bg(colour(*color)),
+            DrawnPaint::Solid(color) => face.bg(colour(*color).opacity(if look.frosted { GLASS } else { 1. })),
             DrawnPaint::Linear { angle, stops } => face.bg(linear_gradient(
                 *angle,
                 linear_color_stop(colour(stops[0].color), stops[0].at),
@@ -184,6 +181,9 @@ pub(crate) fn surface(
     }
     base
 }
+
+/// Glass is thinner than a sheet over text: here only a blurred picture lies behind it.
+const GLASS: f32 = 0.8;
 
 struct Pulse;
 

@@ -29,8 +29,8 @@ use au_contracts::home::{ArtRef, ArtState, EffectKind, Hero, Idle};
 use au_ui_kit::cover::cover;
 use au_ui_kit::{Registry, Tokens, UiCx, picture};
 use gpui_kit::{
-    AnyElement, App, Bounds, Div, InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, Pixels, Point,
-    RenderImage, Styled as _, StyledImage as _, Window, canvas, div, img, rgb, svg,
+    AnyElement, App, Bounds, Div, Hsla, InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, Pixels,
+    Point, RenderImage, Styled as _, StyledImage as _, Window, black, canvas, div, fill, img, rgb, svg,
 };
 use std::rc::Rc;
 use std::sync::Arc;
@@ -143,12 +143,14 @@ pub struct Layers {
 pub struct Frost {
     image: Option<Arc<RenderImage>>,
     bounds: Bounds<Pixels>,
+    /// What lies over the scene lies over its blurred copy as well.
+    shades: [Hsla; 2],
 }
 
 /// One shared, pre-blurred image. Clip to the tile's actual position during entrance too.
 pub fn blurred_scene(layers: &Frost, radius: Pixels) -> Option<AnyElement> {
     let image = layers.image.clone()?;
-    let scene = layers.bounds;
+    let (scene, shades) = (layers.bounds, layers.shades);
     Some(
         canvas(
             |_, _, _| (),
@@ -158,6 +160,9 @@ pub fn blurred_scene(layers: &Frost, radius: Pixels) -> Option<AnyElement> {
                     .is_err()
                 {
                     tracing::debug!("could not draw a frosted scene");
+                }
+                for shade in shades {
+                    window.paint_quad(fill(bounds, shade).corner_radii(radius));
                 }
             },
         )
@@ -181,7 +186,6 @@ fn character(
     bounds: Bounds<Pixels>,
     motion: MotionState,
     reduced: bool,
-    tokens: &Tokens,
 ) -> Div {
     let mut group = div().absolute().inset_0();
     let draw = |photo: Option<&Photo>, previous: bool| {
@@ -194,7 +198,8 @@ fn character(
         }
         let mut layer = at(bounds, area.bounds);
         let Some(photo) = photo else {
-            return layer.child(fallback::muse(bounds, hero, motion, tokens));
+            // Nobody stands there until the picture is here.
+            return layer;
         };
         if !previous && motion.idle_active() && hero.idle != Idle::Still && !photo.masks.is_empty() {
             // The already-mirrored alpha planes all share a pivot at the feet.
@@ -324,7 +329,7 @@ pub fn layer(
         let mut sky = area.bounds;
         sky.origin += area.scene.origin - rest_scene.origin;
         sky.size.height += area.scene.size.height - rest_scene.size.height;
-        background = background.child(at(sky, area.bounds).child(fallback::sky(sky, tokens)));
+        background = background.child(at(sky, area.bounds).child(fallback::sky(tokens)));
     }
     if sky_frame.is_none()
         && let Some(old) = &state.sky.previous
@@ -343,11 +348,10 @@ pub fn layer(
         let layer = at(area.scene, area.bounds).child(raster(&photo.image));
         background = background.child(state.sky.blend(layer, "sky-in", true, reduced));
     }
-    if scene.art == ArtRef::Cover {
-        background = background.child(div().absolute().inset_0().bg(tokens.veil));
-    }
-    if scene.dim > 0. {
-        background = background.child(div().absolute().inset_0().bg(rgb(0)).opacity(scene.dim.clamp(0., 1.)));
+    let veil = tokens.veil.opacity(if scene.art == ArtRef::Cover { 1. } else { 0. });
+    let shades = [veil, black().opacity(scene.dim.clamp(0., 1.))];
+    for shade in shades.into_iter().filter(|shade| shade.a > 0.) {
+        background = background.child(div().absolute().inset_0().bg(shade));
     }
     background = background.child(effects::particles(&scene.effects, area.bounds.size, motion, tokens));
     let amount = scene
@@ -380,7 +384,7 @@ pub fn layer(
                 .inset_0()
                 .child(at(bounds, area.bounds).child(raster(&frame)))
         } else {
-            character(&state.muse, hero, area, bounds, motion, reduced, tokens)
+            character(&state.muse, hero, area, bounds, motion, reduced)
         }
     });
     Layers {
@@ -390,6 +394,7 @@ pub fn layer(
         frost: Frost {
             image: frost,
             bounds: area.scene,
+            shades,
         },
     }
 }

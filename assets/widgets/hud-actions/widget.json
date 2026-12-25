@@ -14,8 +14,6 @@
       "view": {
         "kind": "row",
         "align": "stretch",
-        "fill": "surface",
-        "round": 1.55,
         "children": [
           { "kind": "button", "icon": "search", "look": "plain", "grow": 1, "press": {"name":"app.open","args":{"page":"search"}}, "label": "Search" },
           { "kind": "button", "icon": "tuning", "look": "plain", "grow": 1, "press": {"name":"app.command","args":{"id":"home.loosen"}}, "label": "Change the lobby" },
@@ -29,8 +27,6 @@
       "from": [14, 0],
       "view": {
         "kind": "scroll",
-        "fill": "surface",
-        "round": 1.55,
         "label": "More",
         "children": [
           {
@@ -71,8 +67,6 @@
     {
       "view": {
         "kind": "scroll",
-        "fill": "surface",
-        "round": 1.55,
         "label": "More",
         "children": [
           {

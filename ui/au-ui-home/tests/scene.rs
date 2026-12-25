@@ -95,7 +95,7 @@ fn never_blank() {
         let sky = picture(home);
         assert!(sky.pixels().all(|p| p[3] == 255));
         assert!(sky.pixels().any(|p| p != sky.get_pixel(0, 0)));
-        assert!(both != sky);
+        assert!(both == sky, "nobody stands there until the picture is here");
     }
 }
 

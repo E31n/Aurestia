@@ -10,7 +10,7 @@ use au_contracts::ids::TrackId;
 use au_contracts::widget::{Bind, Block, Permission, WidgetState};
 use au_ui_kit::controls::{SliderEvent, SliderState, slider, slider_state};
 use au_ui_kit::{Playhead, t};
-use gpui_kit::{Context, Div, Entity, ParentElement as _, SharedString, Styled as _, Subscription, Window, div, px};
+use gpui_kit::{Context, Div, Entity, ParentElement as _, SharedString, Styled as _, Subscription, Window, div};
 
 use super::render::Part;
 
@@ -213,7 +213,7 @@ impl Part {
     }
 
     pub fn slider(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let Block::Slider { of, color } = &self.data.node.block else {
+        let Block::Slider { of, .. } = &self.data.node.block else {
             return div();
         };
         let engine = self.ui.engine.as_ref();
@@ -244,18 +244,8 @@ impl Part {
             .clone()
             .map(SharedString::from)
             .unwrap_or_else(|| label(of));
-        // The component owns the track, drag and focus ring. A thin scale underneath
-        // carries the widget's colour without changing the application's slider theme.
-        let scale = div()
-            .absolute()
-            .bottom_0()
-            .w_full()
-            .h(px(1.))
-            .bg(self.data.style.color(color, window, cx));
         div()
             .w_full()
-            .relative()
             .child(slider(&slider_state.state, label).disabled(!allowed))
-            .child(scale)
     }
 }
