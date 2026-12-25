@@ -34,3 +34,27 @@ appears-on = Appears on
 no-top-songs = No top songs yet
 no-albums = No albums yet
 no-appearances = No appearances yet
+
+sort-albums-label = Sort albums
+albums-sort-title = Title
+albums-sort-artist = Artist
+albums-sort-year = Year
+albums-sort-added-newest = Newest first
+albums-sort-added-oldest = Oldest first
+albums-sort-reverse = Reverse
+
+filter-albums-label = Filter albums
+albums-filter-all = All albums
+albums-filter-compilations = Compilations
+albums-filter-source = One source
+albums-filter-empty-title = No matching albums
+albums-filter-empty-help = No albums match this filter.
+albums-show-all = Show all albums
+
+albums-layout-grid = Grid view
+albums-layout-list = List view
+
+filter-songs-label = Filter songs
+songs-filter-all = All songs
+songs-filter-liked = Liked songs
+songs-filter-source = One source

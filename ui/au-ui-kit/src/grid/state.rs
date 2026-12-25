@@ -9,9 +9,9 @@ use au_contracts::engine::{Intent, SettingKey, SettingsIntent};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role,
+    App, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role,
     ScrollDelta, ScrollEvent, ScrollStrategy, StatefulInteractiveElement, Styled, Task, TestSupportExt,
-    UniformListScrollHandle, Window, canvas, div, px, uniform_list,
+    UniformListScrollHandle, Window, canvas, div, point, px, uniform_list,
 };
 use serde::{Deserialize, Serialize};
 
@@ -44,10 +44,14 @@ impl Default for GridConfig {
     }
 }
 
+pub(super) type OnTotal = Rc<dyn Fn(u32, &mut App)>;
+
 pub(super) struct GridState {
     ui: UiCx,
     source: Rc<dyn GridSource>,
+    source_key: String,
     name: String,
+    on_total: Option<OnTotal>,
     pager: Pager<GridItem>,
     tile_width: f32,
     cols: usize,
@@ -63,11 +67,14 @@ pub(super) struct GridState {
 }
 
 impl GridState {
+    #[expect(clippy::too_many_arguments)]
     pub fn new(
         ui: UiCx,
         source: Rc<dyn GridSource>,
+        source_key: String,
         name: String,
         initial_tile: f32,
+        on_total: Option<OnTotal>,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -83,7 +90,9 @@ impl GridState {
         let grid = Self {
             ui,
             source,
+            source_key,
             name,
+            on_total,
             pager: Pager::new(revision),
             tile_width,
             cols: 1,
@@ -118,6 +127,30 @@ impl GridState {
             },
         );
         grid
+    }
+
+    pub fn source_key(&self) -> &str {
+        &self.source_key
+    }
+
+    pub fn set_on_total(&mut self, on_total: Option<OnTotal>) {
+        self.on_total = on_total;
+    }
+
+    /// Drops old pages and scrolls back to the top when the source query changes, keeping the saved tile size.
+    pub fn set_source(&mut self, source: Rc<dyn GridSource>, source_key: String, cx: &mut Context<Self>) {
+        self.source = source;
+        self.source_key = source_key;
+        self.rest = None;
+        self.visible = 0..0;
+        self.selected = None;
+        self.scroll.0.borrow().base_handle.set_offset(point(px(0.0), px(0.0)));
+        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        let revision = self.ui.engine.slices().library.borrow().revision;
+        self.pager = Pager::new(revision);
+        for page in self.pager.begin() {
+            self.request_page(page, cx);
+        }
     }
 
     fn set_width(&mut self, width: f32, cx: &mut Context<Self>) {
@@ -177,7 +210,10 @@ impl GridState {
     }
 
     fn on_revision(&mut self, revision: u64, cx: &mut Context<Self>) {
-        if let Some(plan) = self.pager.set_revision(revision) {
+        if let Some(mut plan) = self.pager.set_revision(revision) {
+            if plan.pages.is_empty() && self.pager.total() == Some(0) {
+                plan.pages.push(0);
+            }
             self.apply_plan(plan, cx);
         }
     }
@@ -207,6 +243,7 @@ impl GridState {
         let generation = self.pager.next_generation(page, revision);
         let ui = self.ui.clone();
         let source = self.source.clone();
+        let source_key = self.source_key.clone();
         let task = cx.spawn(async move |grid, cx| {
             let answer = ui.engine.query(query).await;
             let Ok(answer) = answer else {
@@ -219,8 +256,14 @@ impl GridState {
             let total = page_data.total;
             let items = page_data.items;
             let _ = grid.update(cx, |grid, cx| {
+                if grid.source_key != source_key {
+                    return;
+                }
                 if grid.pager.on_page_answer(page, generation, revision, items, total) {
                     grid.clamp_selection();
+                    if let Some(on_total) = grid.on_total.clone() {
+                        on_total(total, cx);
+                    }
                     cx.notify();
                 }
             });
