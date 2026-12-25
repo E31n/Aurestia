@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 use web_sys::MessagePort;
 
+use super::effects::Effects;
 use super::sink::Output;
 use super::{Listener, WebSink, amplitude};
 use crate::backend::RustAudio;
@@ -252,10 +253,11 @@ impl AudioWorker {
         feed: MessagePort,
         sample_rate_hz: u32,
     ) -> Self {
-        let sink = WebSink::connected(feed, sample_rate_hz, Some(page.clone()));
-        let output = sink.output.clone();
         // Short effects cannot sit behind the 400 ms music queue or advance its clock.
-        output.set_effects(ShortSounds::new(rt.clone(), opener.clone()));
+        let sounds = ShortSounds::new(rt.clone(), opener.clone());
+        let effects = Effects::new(rt.as_ref(), sounds, feed.clone(), sample_rate_hz);
+        let sink = WebSink::connected(feed, sample_rate_hz, Some(page.clone()), Some(effects));
+        let output = sink.output.clone();
         let audio = RustAudio::new(rt, Box::new(sink), opener);
         output.tap.replace(audio.tap());
         let player = Rc::new(Player {

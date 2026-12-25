@@ -6,6 +6,7 @@
 //! The two workers exchange commands and events directly. Only the page needs a user gesture.
 
 mod bridge;
+mod effects;
 mod sink;
 
 use au_contracts::audio::{PcmTap, TapInfo};

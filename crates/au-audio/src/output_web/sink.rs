@@ -6,15 +6,14 @@ use std::sync::Arc;
 
 use au_contracts::audio::{OutputDevice, OutputKind, PcmTap};
 use au_contracts::error::CoreError;
-use au_dsp::chain::Block;
 use js_sys::{Array, Float32Array};
 use tokio::sync::broadcast;
 use wasm_bindgen::prelude::*;
 use web_sys::MessagePort;
 
+use super::effects::Effects;
 use super::{Listener, unavailable};
 use crate::output::{Ask, DeviceChange, Place, Render, Sink, StreamInfo, device_key, device_kind, diff_devices};
-use crate::short::ShortSounds;
 
 const DEFAULT: &str = "default";
 
@@ -115,8 +114,7 @@ pub(super) struct Output {
     pub tap: RefCell<Option<Arc<dyn PcmTap>>>,
     pub pending_tap: Cell<bool>,
     mono: RefCell<Vec<f32>>,
-    effects: RefCell<Option<ShortSounds>>,
-    outstanding: Cell<u8>,
+    effects: Option<Effects>,
 }
 
 impl Output {
@@ -150,39 +148,9 @@ impl Output {
         }
     }
 
-    pub fn set_effects(&self, sounds: ShortSounds) {
-        self.effects.replace(Some(sounds));
-    }
-
     pub fn sound(&self, path: String, volume: f32) {
-        if let Some(sounds) = self.effects.borrow().as_ref() {
-            sounds.play(path, volume);
-        }
-        self.fill_effects();
-    }
-
-    // Two 10 ms blocks. The worklet returns a credit for each consumed block, even without music.
-    // In particular the last block can finish after the mixer has gone idle.
-    fn fill_effects(&self) {
-        let effects = self.effects.borrow();
-        let Some(sounds) = effects.as_ref() else { return };
-        while self.outstanding.get() < 2 && sounds.busy() {
-            let mut samples = vec![0.0; (self.rate as usize / 100).max(1) * 2];
-            sounds.mix(Block {
-                samples: &mut samples,
-                channels: 2,
-                sample_rate: self.rate,
-            });
-            let pcm = Float32Array::from(samples.as_slice());
-            let message = Array::of2(&"effect".into(), &pcm);
-            if self
-                .feed
-                .post_message_with_transferable(&message, &Array::of1(&pcm.buffer()))
-                .is_err()
-            {
-                break;
-            }
-            self.outstanding.set(self.outstanding.get() + 1);
+        if let Some(effects) = &self.effects {
+            effects.play(path, volume);
         }
     }
 
@@ -218,8 +186,9 @@ impl Output {
     fn receipt(&self, data: JsValue) {
         let report = Array::from(&data);
         if report.get(0).as_string().as_deref() == Some("effect") {
-            self.outstanding.set(self.outstanding.get().saturating_sub(1));
-            self.fill_effects();
+            if let Some(effects) = &self.effects {
+                effects.consumed();
+            }
             return;
         }
         if report.get(0).as_f64() != Some(f64::from(self.generation.get())) {
@@ -270,10 +239,10 @@ pub struct WebSink {
 impl WebSink {
     /// A standalone producer on the system output. Use AudioWorker to connect a page and device selection too.
     pub fn new(feed: MessagePort, sample_rate_hz: u32) -> Self {
-        Self::connected(feed, sample_rate_hz, None)
+        Self::connected(feed, sample_rate_hz, None, None)
     }
 
-    pub(super) fn connected(feed: MessagePort, rate: u32, page: Option<MessagePort>) -> Self {
+    pub(super) fn connected(feed: MessagePort, rate: u32, page: Option<MessagePort>, effects: Option<Effects>) -> Self {
         let output = Rc::new(Output {
             feed: feed.clone(),
             page,
@@ -286,8 +255,7 @@ impl WebSink {
             tap: RefCell::default(),
             pending_tap: Cell::new(false),
             mono: RefCell::new(vec![0.0; 4_096]),
-            effects: RefCell::default(),
-            outstanding: Cell::new(0),
+            effects,
         });
         let state = output.clone();
         Self {
