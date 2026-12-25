@@ -111,6 +111,23 @@ async fn other_songs_cost_no_more_requests() {
     assert_eq!(net.asked().len(), 2);
 }
 
+/// The service refuses to be asked for a song of 0 seconds.
+#[tokio::test]
+async fn a_song_of_unknown_length_is_searched() {
+    let versions = json!([
+        entry("Paper Lanterns (Live)", 260.0, 20.0),
+        entry("Paper Lanterns", 200.0, 20.0)
+    ]);
+    let net = Net::new(vec![("/api/search", versions)]);
+    let payload = found(net.look("Paper Lanterns", 0, true).await);
+    assert_eq!(payload.doc.sync, SyncLevel::Line);
+    assert_eq!(net.asked().len(), 1);
+    assert!(net.asked()[0].contains("/api/search"));
+
+    let net = Net::new(vec![("/api/search", json!([entry("Other Song", 200.0, 20.0)]))]);
+    assert!(matches!(net.look("Paper Lanterns", 0, false).await, Lookup::NotFound));
+}
+
 #[tokio::test]
 async fn a_translated_title_is_looked_up_at_home() {
     let song = |title: &str, artist: &str, genre: &str| json!({"results":[{"trackId":4,"trackName":title,"artistName":artist,"trackTimeMillis":200_400,"primaryGenreName":genre}]});

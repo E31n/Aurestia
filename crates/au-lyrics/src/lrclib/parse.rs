@@ -100,7 +100,7 @@ pub(super) fn parse_entry(entry: Entry) -> Lookup {
 }
 
 /// Whether a search hit is the song that was asked for: same title and artist after normalisation, and a duration
-/// within two seconds.
+/// within two seconds where the length is known.
 pub(super) fn matches(entry: &Entry, query: &Query) -> bool {
     let Some(title) = entry.track_name.as_deref() else {
         return false;
@@ -110,6 +110,9 @@ pub(super) fn matches(entry: &Entry, query: &Query) -> bool {
     };
     if normalize(title) != normalize(&query.title) || normalize(artist) != normalize(&query.artist) {
         return false;
+    }
+    if query.duration_ms == 0 {
+        return true;
     }
     let Some(duration) = entry.duration else {
         return false;

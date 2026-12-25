@@ -13,7 +13,7 @@ use au_store::settings::SettingsRepo;
 use tokio::sync::{mpsc, watch};
 
 use super::translate::Translation;
-use super::{Message, PREPARE_BEFORE_END_MS, Shared, lookup};
+use super::{LENGTH_WAIT_MS, Message, PREPARE_BEFORE_END_MS, Shared, lookup};
 use crate::spine::{EngineCx, Hold};
 
 pub(super) async fn run(
@@ -99,6 +99,31 @@ async fn stored_choices(shared: &Shared) -> SettingsSlice {
     }
 }
 
+/// Some sources do not say how long a song is. The player knows it once the song is open, and with it the right version
+/// of the lyrics is found. A song that stays closed is looked up without.
+async fn with_length(cx: &EngineCx, mut song: Track, play: u64) -> Track {
+    if song.duration_ms > 0 {
+        return song;
+    }
+    let mut playback = cx.slices.playback.watch();
+    let known = async {
+        loop {
+            let now = playback.borrow_and_update().clone();
+            if now.play != play || now.duration_ms > 0 {
+                return if now.play == play { now.duration_ms } else { 0 };
+            }
+            if playback.changed().await.is_err() {
+                return 0;
+            }
+        }
+    };
+    tokio::select! {
+        length = known => song.duration_ms = length,
+        () = cx.rt.sleep_ms(LENGTH_WAIT_MS) => {}
+    }
+    song
+}
+
 struct Follow {
     shared: Arc<Shared>,
     layers: LyricLayers,
@@ -147,7 +172,9 @@ impl Follow {
         let shared = self.shared.clone();
         let song = track.clone();
         let play = slice.play;
+        let own = cx.clone();
         cx.spawn(async move {
+            let song = with_length(&own, song, play).await;
             lookup(&shared, &song, play, seq).await;
         })
         .detach();
@@ -177,9 +204,12 @@ impl Follow {
     }
 
     fn retry_if_waiting(&mut self, cx: &EngineCx) {
-        let Some(track) = self.playback.track.clone() else {
+        let Some(mut track) = self.playback.track.clone() else {
             return;
         };
+        if track.duration_ms == 0 {
+            track.duration_ms = self.playback.duration_ms;
+        }
         let slice = cx.slices.lyrics.get();
         if slice.state != LyricsState::None || slice.track != Some(track.id) {
             return;
