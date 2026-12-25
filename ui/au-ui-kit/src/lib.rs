@@ -35,7 +35,7 @@ pub use self::nav::{History, LONGEST, Nav, home};
 pub use self::picture::picture;
 pub use self::playhead::Playhead;
 pub use self::registry::{Command, Control, Refused, Registry, SettingRow, SettingsPage, UiCx, ViewFactory};
-pub use self::theme::{BLEND, FONT, Tokens, colour, set_theme};
+pub use self::theme::{BLEND, FONT, Tokens, colour, font_family, set_theme};
 
 /// Once, before the first window: controls, fonts and the first colours.
 pub fn init(cx: &mut App) {
@@ -44,6 +44,7 @@ pub fn init(cx: &mut App) {
     if let Err(error) = cx.text_system().add_fonts(vec![font]) {
         tracing::error!(%error, "the font of the app cannot be used");
     }
+    theme::find_font(cx);
     theme::init(cx);
 }
 

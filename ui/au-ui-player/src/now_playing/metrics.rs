@@ -40,7 +40,7 @@ pub(super) fn measure_title(window: &Window, title: &str, size: f32) -> Pixels {
     }
     let font = gpui_kit::Font {
         weight: FontWeight::SEMIBOLD,
-        ..gpui_kit::font(au_ui_kit::FONT)
+        ..gpui_kit::font(au_ui_kit::font_family())
     };
     let run = TextRun {
         len: title.len(),
