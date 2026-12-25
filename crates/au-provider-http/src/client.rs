@@ -104,6 +104,14 @@ impl Client {
         response.json().map_err(|_| self.corrupt())
     }
 
+    pub async fn acknowledge(&self, req: Request) -> Result<(), CoreError> {
+        let response = self.send(req).await?;
+        if !response.body.is_empty() {
+            self.decode::<serde::de::IgnoredAny>(&response)?;
+        }
+        Ok(())
+    }
+
     pub async fn send(&self, req: Request) -> Result<Response, CoreError> {
         let response = self.exchange(req).await?;
         // Net strips credentials across origins, but only exposes the final address to a source.
@@ -160,7 +168,7 @@ impl Client {
         req.public_only = req.url.host() != self.base.host();
         let response = self.exchange(req).await?;
         self.check_media(&response.url)?;
-        let first = response.body.iter().find(|b| !b.is_ascii_whitespace());
+        let first = response.body.iter().copied().find(|b| !b.is_ascii_whitespace());
         if matches!(first, None | Some(b'<' | b'{')) {
             return Err(self.error(ErrorCode::NotFound, "no cover"));
         }

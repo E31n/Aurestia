@@ -3,6 +3,8 @@
 mod catalog;
 mod client;
 mod limits;
+mod playlists;
+mod provider;
 mod scan;
 mod stream;
 
