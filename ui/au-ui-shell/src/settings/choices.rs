@@ -5,7 +5,7 @@ use std::sync::Arc;
 use au_contracts::engine::{CloseAction, EngineApi, Intent, Quality, SettingKey, SettingsIntent};
 use au_contracts::home::Accent;
 use au_contracts::theme::{Rgba, ThemeMode};
-use au_ui_kit::controls::{Sizable as _, field};
+use au_ui_kit::controls::{Disableable as _, Sizable as _, field};
 use au_ui_kit::t;
 use gpui_kit::base::A11yDisabledExt as _;
 use gpui_kit::component::input::InputState;

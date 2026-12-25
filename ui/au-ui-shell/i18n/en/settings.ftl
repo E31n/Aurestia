@@ -174,6 +174,8 @@ login-failed = Sign-in failed: { $error }
 login-unsupported = This sign-in is not available here.
 
 plugins-list-label = Plugins
+plugins-keep-label = Keep favourites and playlist songs
+plugins-keep-help = When a plugin or source is off, its songs disappear. Songs you liked or put in a playlist of your own stay in view. Turn this off to hide those too; they come back with the plugin.
 plugins-help = Plugins bring music from more places. Each one is a program that runs beside Aurestia and may do on this computer what you may do, so only add plugins you trust.
 plugins-folder = Open the plugin folder
 plugins-reload = Look again

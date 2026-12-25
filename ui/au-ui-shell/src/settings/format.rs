@@ -116,6 +116,7 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
         | SettingKey::PlaybackAutomix
         | SettingKey::DownloadsMetered
         | SettingKey::LibraryAnalysis
+        | SettingKey::LibraryKeepWhenOff
         | SettingKey::LyricsOnline
         | SettingKey::CoversOnline
         | SettingKey::LyricsTranslateAlways
