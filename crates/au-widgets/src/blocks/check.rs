@@ -351,9 +351,14 @@ impl Checker {
             }
             "spectrum" => {
                 self.template(fields, path, "style");
-                self.integer_field(fields, path, "bars", 1, 255);
+                if fields.get("bars").is_some_and(Value::is_string) {
+                    self.template(fields, path, "bars");
+                } else {
+                    self.integer_field(fields, path, "bars", 1, 255);
+                }
                 self.color_field(fields, path, "color");
-                self.known_fields(fields, path, &["style", "bars", "color"]);
+                self.spectrum_look(fields, path);
+                self.known_fields(fields, path, &["style", "bars", "color", "look"]);
             }
             "lyric" => {
                 self.integer_field(fields, path, "lines", 1, 5);
@@ -648,6 +653,46 @@ impl Checker {
             return;
         };
         self.template_value(value, &self.at(path, key));
+    }
+
+    fn spectrum_look(&mut self, fields: &Map<String, Value>, path: &str) {
+        let at = self.at(path, "look");
+        let look = match fields.get("look") {
+            Some(Value::Object(look)) => look,
+            Some(_) => return self.problem(&at, "look is an object"),
+            None => return,
+        };
+        let numbers = [("thickness", 10, 200), ("length", 20, 150), ("rounding", 0, 100)];
+        for (key, low, high) in numbers.into_iter().chain([("tipSize", 50, 400), ("hole", 40, 160)]) {
+            if look.get(key).is_some_and(Value::is_string) {
+                self.template(look, &at, key);
+            } else {
+                self.integer_field(look, &at, key, low, high);
+            }
+        }
+        for key in ["segments", "tips", "echo", "flip", "centred", "fade"] {
+            match look.get(key) {
+                Some(Value::String(_)) => self.template(look, &at, key),
+                Some(Value::Bool(_)) | None => {}
+                Some(_) => self.problem(&self.at(&at, key), format!("{key} must be true or false")),
+            }
+        }
+        let known = [
+            "thickness",
+            "length",
+            "rounding",
+            "tipSize",
+            "hole",
+            "segments",
+            "tips",
+            "echo",
+            "flip",
+            "centred",
+            "fade",
+        ];
+        for key in look.keys().filter(|key| !known.contains(&key.as_str())) {
+            self.problem(&self.at(&at, key), "a visualiser has no such option");
+        }
     }
 
     fn color_field(&mut self, fields: &Map<String, Value>, path: &str, key: &str) {

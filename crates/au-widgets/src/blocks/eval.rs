@@ -268,13 +268,21 @@ impl<'a> Evaluate<'a> {
                     track.map_or(Value::Null, |track| Value::Number(track.into())),
                 );
             }
-            BlockKind::Spectrum { style, bars, color } => {
+            BlockKind::Spectrum {
+                style,
+                bars,
+                color,
+                look,
+            } => {
                 map.insert("kind".to_string(), Value::String("spectrum".to_string()));
                 map.insert(
                     "style".to_string(),
                     Value::String(style.eval(&scope).display_limited(self.limits.max_text)),
                 );
-                map.insert("bars".to_string(), Value::from(*bars));
+                map.insert("bars".to_string(), bars.eval(&scope));
+                if let Some(look) = look {
+                    map.insert("look".to_string(), look.eval(&scope));
+                }
                 map.insert("color".to_string(), tint(color, &scope));
             }
             BlockKind::Lyric {

@@ -408,6 +408,23 @@ fn clock_and_spectrum_settings() {
             .collect();
         assert_eq!(spectra, [("strings", count)]);
     }
+    let look = |config: Value| {
+        let tile = frame("visualizer", [40., 12.], "normal", config);
+        nodes(&tile)
+            .into_iter()
+            .find_map(|n| match &n.block {
+                Block::Spectrum { look, .. } => Some(look.clone()),
+                _ => None,
+            })
+            .expect("a spectrum")
+    };
+    assert!(look(json!({})).is_usual());
+    let own = look(json!({"thickness":60,"tips":false,"segments":true,"tipSize":9_000}));
+    assert_eq!(
+        (own.thickness, own.tips, own.segments, own.tip_size),
+        (60, false, true, 400)
+    );
+    assert!(own.echo && own.length == 100, "the rest stays as it was");
 }
 
 #[test]

@@ -15,6 +15,53 @@ pub struct WidgetFrame {
     pub revision: u64,
 }
 
+document! {
+    /// How a visualiser is drawn. The sizes are in percent of what the style does by itself. What a style does not have,
+    /// it ignores.
+    pub struct SpectrumLook: Default {
+        /// Of the bars, dots and lines: 10 to 200.
+        pub thickness: u16 = 100,
+        /// How far it moves: 20 to 150.
+        pub length: u16 = 100,
+        /// The corners of the bars, from 0 (square) to 100 (half circles).
+        pub rounding: u16 = 0,
+        /// Splits the bars into blocks.
+        pub segments: bool = false,
+        /// The marks above the bars and dots, and the outline of the ring.
+        pub tips: bool = true,
+        /// 50 to 400.
+        pub tip_size: u16 = 100,
+        /// The fainter second layer.
+        pub echo: bool = true,
+        /// The hole of the ring and the burst: 40 to 160.
+        pub hole: u16 = 100,
+        /// Hangs from the top.
+        pub flip: bool = false,
+        /// The bass in the middle, and both sides the same.
+        pub centred: bool = false,
+        /// The colour gets weaker towards the end of a bar.
+        pub fade: bool = true,
+    }
+}
+
+impl SpectrumLook {
+    pub fn is_usual(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Whatever somebody has written, it can be drawn.
+    pub fn clamped(self) -> Self {
+        Self {
+            thickness: self.thickness.clamp(10, 200),
+            length: self.length.clamp(20, 150),
+            rounding: self.rounding.min(100),
+            tip_size: self.tip_size.clamp(50, 400),
+            hole: self.hole.clamp(40, 160),
+            ..self
+        }
+    }
+}
+
 /// One JSON object, `kind` names the block.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Node {
@@ -141,6 +188,8 @@ pub enum Block {
         style: String,
         bars: u8,
         color: Color,
+        #[serde(default, skip_serializing_if = "SpectrumLook::is_usual")]
+        look: SpectrumLook,
     },
     /// The line being sung.
     Lyric {
