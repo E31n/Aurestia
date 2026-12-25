@@ -2,11 +2,11 @@
 
 Two moods share one set of tokens: the **lobby** is a stage, the **app** is a tool.
 
-| | Lobby, page of the current song | App (library, settings, search) |
+| | Lobby | App (library, page of the current song, settings, search) |
 |---|---|---|
 | Feels like | A game's home screen: bold, dense, alive | T3 Code: quiet, dense, quick |
 | Type | Condensed display from the skin | One neutral UI face |
-| Colour | Skin plus album accent | Neutral surfaces, accent only for state |
+| Colour | Skin plus album accent | Neutral surfaces with one accent, or Material You from the cover (ADR-63); frosted sheets over the blurred cover |
 | Motion | Something always moves a little | Under 180 ms, or none |
 
 ## What makes the lobby alive
