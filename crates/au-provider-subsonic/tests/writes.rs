@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use au_contracts::error::ErrorCode;
 use au_contracts::ids::{SourceId, UnixMs};
-use au_contracts::lyrics::{LyricsFormat, LyricsLayer, SyncLevel};
+use au_contracts::lyrics::{LyricsFormat, LyricsLayer};
 use au_contracts::platform::Secret;
 use au_contracts::provider::{
     Capabilities, MediaProvider, PlaybackReport, PlaylistWrite, ReportState, SourceConfig, SourceKind,
@@ -600,19 +600,10 @@ async fn word_lyrics() {
     assert_eq!(raws[1].layer, LyricsLayer::Translation);
     assert_eq!(raws[1].lang.as_deref(), Some("en"));
 
-    let doc = au_lyrics::structured::from_structured(&raws).unwrap();
-    assert_eq!(doc.sync, SyncLevel::Word);
-    assert_eq!(doc.lines.len(), 1);
-    let line = &doc.lines[0];
-    assert_eq!(line.text, "さくら");
-    let ranges: Vec<(u32, u32)> = line.words.iter().map(|word| (word.from, word.to)).collect();
-    assert_eq!(ranges, vec![(0, 3), (3, 6), (6, 9)]);
-    for (word, expected) in line.words.iter().zip(["さ", "く", "ら"]) {
-        let from = usize::try_from(word.from).unwrap();
-        let to = usize::try_from(word.to).unwrap();
-        assert_eq!(line.text.get(from..to), Some(expected));
-    }
-    assert_eq!(line.translation.as_deref(), Some("made up cherry blossom"));
+    // `au-lyrics` turns the inclusive ends into exclusive ones and tests that. It needs the entry as the server sent it.
+    let sent = lyrics_reply()["subsonic-response"]["lyricsList"]["structuredLyrics"].take();
+    let handed: Vec<Value> = raws.iter().map(|raw| serde_json::from_str(&raw.body).unwrap()).collect();
+    assert_eq!(Value::Array(handed), sent);
 }
 
 #[tokio::test]

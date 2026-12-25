@@ -1128,7 +1128,6 @@ name = "au-provider-subsonic"
 version = "0.1.0"
 dependencies = [
  "au-contracts",
- "au-lyrics",
  "au-net",
  "au-testkit",
  "fastrand",
