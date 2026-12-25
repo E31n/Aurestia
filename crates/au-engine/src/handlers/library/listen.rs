@@ -25,6 +25,7 @@ pub(super) async fn run(cx: EngineCx, mut events: UnboundedReceiver<Event>, hold
                 refresh_counts(&cx, true).await;
                 warm_search(&cx);
             }
+            Event::LengthLearned { version, duration_ms } => learn_length(&cx, version, duration_ms).await,
             Event::TrackAnalysed { .. } => refresh_counts(&cx, true).await,
             _ => {}
         }
@@ -62,6 +63,17 @@ pub(super) async fn refresh_counts(cx: &EngineCx, bump: bool) {
             }
         }),
         Err(error) => tracing::warn!(%error, "the library counts could not be read"),
+    }
+}
+
+async fn learn_length(cx: &EngineCx, version: VersionId, duration_ms: u32) {
+    let Ok(db) = cx.db() else {
+        return;
+    };
+    match LibraryRepo::new(db.clone()).learn_length(version, duration_ms).await {
+        Ok(true) => refresh_counts(cx, true).await,
+        Ok(false) => {}
+        Err(error) => tracing::warn!(code = ?error.code, "the length of a song was not stored"),
     }
 }
 

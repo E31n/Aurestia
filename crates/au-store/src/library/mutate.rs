@@ -24,6 +24,19 @@ pub(crate) fn renew_source_tracks(tx: &Transaction<'_>, source_id: i64) -> rusql
     Ok(())
 }
 
+pub(super) fn learn_length(tx: &Transaction<'_>, version_id: i64, duration_ms: u32) -> rusqlite::Result<bool> {
+    let track: Option<i64> = tx
+        .prepare_cached(
+            "UPDATE track_versions SET duration_ms = ?1 WHERE id = ?2 AND duration_ms = 0 RETURNING track_id",
+        )?
+        .query_row(params![duration_ms, version_id], |row| row.get(0))
+        .optional()?;
+    if let Some(track) = track {
+        renew(tx, track)?;
+    }
+    Ok(track.is_some())
+}
+
 fn tidy_tracks(tx: &Transaction<'_>, tracks: &[i64]) -> rusqlite::Result<()> {
     for track in tracks {
         tidy(tx, *track)?;

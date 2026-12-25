@@ -88,6 +88,13 @@ impl Player {
     }
 
     fn opened(&mut self, token: PlayToken, format: AudioFormat, duration_ms: u32) {
+        if duration_ms > 0
+            && let Some(load) = self.loads.iter_mut().find(|load| load.token == token)
+            && let Some(version) = load.unmeasured.take()
+        {
+            self.out
+                .push(Effect::Tell(Event::LengthLearned { version, duration_ms }));
+        }
         if let Some(load) = self.load_of(token) {
             load.open = true;
             load.format = format;

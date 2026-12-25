@@ -10,7 +10,7 @@ use au_engine::handlers::playback;
 use au_engine::spine::Event;
 use au_testkit::AudioCall;
 
-use crate::shelf::tracks;
+use crate::shelf::{song, tracks};
 use crate::world::{NOTHING, World};
 
 #[test]
@@ -201,6 +201,35 @@ fn every_stream_that_arrived_is_told() {
         matches!(&events[0], Event::StreamArrived { track: TrackId(1), path: at, .. } if *at == path),
         "{events:?}"
     );
+}
+
+/// The library keeps it, so that the lists and the lyrics know it from now on.
+#[test]
+fn a_length_nobody_knew_is_told_once() {
+    let world = World::new();
+    world.shelf.edit(1, |song| song.duration_ms = 0);
+    world.play([1, 2]);
+    world.events();
+    let opened = |token| AudioEvent::Loaded {
+        token,
+        format: song(1).versions[0].format,
+        duration_ms: 215_000,
+    };
+    world.hear(opened(world.token()));
+    world.hear(opened(world.token()));
+    let learned: Vec<_> = world
+        .events()
+        .into_iter()
+        .filter(|event| matches!(event, Event::LengthLearned { .. }))
+        .collect();
+    assert_eq!(learned.len(), 1, "{learned:?}");
+    assert!(matches!(
+        learned[0],
+        Event::LengthLearned {
+            duration_ms: 215_000,
+            ..
+        }
+    ));
 }
 
 /// A stream may only be complete when the next song plays already.

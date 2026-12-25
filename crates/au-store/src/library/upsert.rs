@@ -197,6 +197,11 @@ fn upsert_one(
             return Ok(());
         }
     }
+    // A source that does not say how long a song is takes nothing away from what was learned by playing it.
+    let duration_ms = match &stored {
+        Some(stored) if remote.duration_ms == 0 => u32::try_from(stored.duration_ms).unwrap_or(0),
+        _ => remote.duration_ms,
+    };
     let old_track = stored.as_ref().map(|stored| stored.track_id);
     let (chosen, pin) = choose(
         tx,
@@ -206,7 +211,7 @@ fn upsert_one(
             item: remote.item.as_str(),
             key: &keyed.key,
             mbid: remote.mbid_recording.as_deref(),
-            duration_ms: remote.duration_ms,
+            duration_ms,
             album_id,
             disc_no: remote.disc_no,
             track_no: remote.track_no,
@@ -226,7 +231,7 @@ fn upsert_one(
             .execute(params![
                 remote.title,
                 keyed.sort_title,
-                remote.duration_ms,
+                duration_ms,
                 match_key,
                 remote.added_at.unwrap_or(0),
                 pin,
@@ -260,7 +265,7 @@ fn upsert_one(
         remote.disc_no,
         remote.track_no,
         remote.year,
-        remote.duration_ms,
+        duration_ms,
         cover_id,
         remote.gain.track_db,
         remote.gain.track_peak,
@@ -298,7 +303,7 @@ fn upsert_one(
             album_id,
             &keyed.key,
             remote.mbid_recording.as_deref(),
-            remote.duration_ms,
+            duration_ms,
             stats,
         )?;
     }

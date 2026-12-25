@@ -40,6 +40,11 @@ pub enum Event {
         version: VersionId,
         path: String,
     },
+    /// The source does not say how long this one is, and now it was opened.
+    LengthLearned {
+        version: VersionId,
+        duration_ms: u32,
+    },
     ScanFinished {
         source: SourceId,
     },

@@ -86,6 +86,45 @@ pub async fn same_song_from_two_sources_is_one_track() {
     );
 }
 
+/// Some sources do not say how long their songs are. Playing one tells, and the next scan takes it away from nobody.
+pub async fn a_learned_length_stays() {
+    let (db, repo) = harness::open().await;
+    let source = harness::add_source(&db, "Radio", "plugin").await;
+    let song = |title: &'static str, ms| harness::Args {
+        item: "a1",
+        title,
+        key: "song|x",
+        ms,
+        album: Some("Album"),
+        disc: Some(1),
+        no: Some(1),
+        artists: &[("Artist", "artist")],
+        genres: &[],
+        mbid: None,
+        codec: "mp3",
+        reading: "",
+        at: 0,
+    };
+    let track = harness::upsert(&db, &repo, source, song("Song", 0)).await;
+    let version = harness::version_of(&db, source, "a1").await;
+    assert!(repo.learn_length(version, 215_000).await.unwrap());
+    assert_eq!(repo.track(track).await.unwrap().duration_ms, 215_000);
+    assert!(!repo.learn_length(version, 9_000).await.unwrap(), "it is known already");
+
+    for title in ["Song", "Song, corrected"] {
+        let again = harness::upsert(&db, &repo, source, song(title, 0)).await;
+        assert_eq!(again, track);
+        let stored = repo.track(track).await.unwrap();
+        assert_eq!((stored.title.as_str(), stored.duration_ms), (title, 215_000));
+    }
+    harness::upsert(&db, &repo, source, song("Song", 214_000)).await;
+    assert_eq!(
+        repo.track(track).await.unwrap().duration_ms,
+        214_000,
+        "the source says it now"
+    );
+}
+
 pub async fn different_length_stays_apart() {
     let (db, repo) = harness::open().await;
     let local = harness::add_source(&db, "Local", "local").await;
