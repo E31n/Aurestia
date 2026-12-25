@@ -13,7 +13,7 @@ use au_store::media::StoredLyrics;
 use super::candidates::{self, Candidate};
 use super::keys;
 use super::places::{FindCtx, ServerLyrics, join_all};
-use super::{Finder, FindResult, Gated, first_artist, has_key, lock};
+use super::{FindResult, Finder, Gated, first_artist, has_key, lock};
 use crate::lrclib::{Lookup, Query};
 
 enum Fetched {
@@ -238,9 +238,7 @@ impl Finder {
             }
         }
 
-        let has_word = candidates
-            .iter()
-            .any(|candidate| candidate.doc.sync == SyncLevel::Word);
+        let has_word = candidates.iter().any(|candidate| candidate.doc.sync == SyncLevel::Word);
         let want_lrclib = online && !has_word && !cached_lrclib && !instrumental_known && !lrclib_missed;
         let mut new_instrumental = false;
         if want_lrclib {

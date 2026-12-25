@@ -136,9 +136,7 @@ impl Lrclib {
             }
             match parse_entry(entry) {
                 Lookup::Found(payload) => {
-                    let better = best
-                        .as_ref()
-                        .is_none_or(|current| payload.doc.sync > current.doc.sync);
+                    let better = best.as_ref().is_none_or(|current| payload.doc.sync > current.doc.sync);
                     if better {
                         best = Some(payload);
                     }

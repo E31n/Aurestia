@@ -167,12 +167,7 @@ impl Kit {
             .await
             .expect("source");
         let net = Net::new(NetConfig::new(), rt.clone());
-        Self {
-            rt,
-            db,
-            source,
-            net,
-        }
+        Self { rt, db, source, net }
     }
 
     fn finder(&self, server: &FixtureServer) -> Finder {
@@ -348,7 +343,13 @@ async fn better_sync_wins() {
     let finder = kit.finder(&fail);
     finder.set_online(false);
     let first = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     assert_eq!(first.state, LyricsState::Ready);
     let chosen = first.chosen.expect("embedded chosen");
@@ -363,7 +364,13 @@ async fn better_sync_wins() {
         "[00:01.00]server line one\n[00:03.00]server line two",
     ));
     let second = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     let chosen = second.chosen.expect("server chosen");
     assert_eq!(chosen.origin, LyricsOrigin::Server { source: kit.source });
@@ -382,7 +389,13 @@ async fn better_sync_wins() {
     let word = FixtureServer::start(vec![json_route("/api/get", &word_lrclib())]).await;
     let finder = kit.finder(&word);
     let third = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     let chosen = third.chosen.expect("lrclib chosen");
     assert_eq!(chosen.origin, LyricsOrigin::Lrclib);
@@ -413,11 +426,16 @@ async fn server_word_sync_skips_lrclib() {
     let track = kit.track("Made Up Title", "Test Artist", 180_000).await;
     let places = FakePlaces::new();
     places.set_server(server_words(&track));
-    let server =
-        FixtureServer::start(vec![json_route("/api/get", &word_lrclib()), empty_search()]).await;
+    let server = FixtureServer::start(vec![json_route("/api/get", &word_lrclib()), empty_search()]).await;
     let finder = kit.finder(&server);
     let result = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     let chosen = result.chosen.expect("server word chosen");
     assert_eq!(chosen.origin, LyricsOrigin::Server { source: kit.source });
@@ -449,7 +467,13 @@ async fn choice_is_by_key() {
     let server = FixtureServer::start(vec![not_found_get(), json_route("/api/search", &search)]).await;
     let finder = kit.finder(&server);
     let first = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     let embedded_key = first
         .choices
@@ -469,7 +493,13 @@ async fn choice_is_by_key() {
     let hit_two_key = found[1].key.clone();
 
     let second = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     assert!(second.choices.len() >= 4);
     assert!(second.choices.iter().any(|choice| choice.key == embedded_key));
@@ -477,7 +507,13 @@ async fn choice_is_by_key() {
 
     finder.choose(&track, &embedded_key).await.expect("choose embedded");
     let third = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     assert_eq!(third.choices[0].key, embedded_key);
     let chosen = third.chosen.expect("embedded chosen");
@@ -486,7 +522,13 @@ async fn choice_is_by_key() {
 
     finder.choose(&track, &hit_two_key).await.expect("choose hit two");
     let fourth = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     assert_eq!(fourth.choices[0].key, hit_two_key);
     let chosen = fourth.chosen.expect("hit two chosen");
@@ -504,7 +546,13 @@ async fn user_choice_is_kept() {
     let word = FixtureServer::start(vec![json_route("/api/get", &word_lrclib())]).await;
     let finder = kit.finder(&word);
     let first = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     assert_eq!(first.chosen.expect("word").origin, LyricsOrigin::Lrclib);
     let server_key = first
@@ -517,7 +565,13 @@ async fn user_choice_is_kept() {
 
     finder.choose(&track, &server_key).await.expect("choose server");
     let second = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     let chosen = second.chosen.expect("server chosen");
     assert_eq!(chosen.origin, LyricsOrigin::Server { source: kit.source });
@@ -525,7 +579,13 @@ async fn user_choice_is_kept() {
 
     let fresh = kit.finder(&word);
     let third = fresh
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     let chosen = third.chosen.expect("remembered choice");
     assert_eq!(chosen.origin, LyricsOrigin::Server { source: kit.source });
@@ -540,14 +600,26 @@ async fn own_text_wins() {
     let word = FixtureServer::start(vec![json_route("/api/get", &word_lrclib())]).await;
     let finder = kit.finder(&word);
     let first = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     assert_eq!(first.chosen.expect("word").sync, SyncLevel::Word);
 
     let lrc = "[00:05.00]my own first line\n[00:08.00]my own second line";
     finder.set_text(&track, Some(lrc)).await.expect("set lrc");
     let second = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     let chosen = second.chosen.expect("own lrc");
     assert_eq!(chosen.origin, LyricsOrigin::User);
@@ -564,7 +636,13 @@ async fn own_text_wins() {
     let plain = "plain own line\nother own line";
     finder.set_text(&track, Some(plain)).await.expect("set plain");
     let third = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     let chosen = third.chosen.expect("own plain");
     assert_eq!(chosen.origin, LyricsOrigin::User);
@@ -580,7 +658,13 @@ async fn own_text_wins() {
 
     finder.set_text(&track, None).await.expect("remove own");
     let fourth = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     let chosen = fourth.chosen.expect("word again");
     assert_eq!(chosen.origin, LyricsOrigin::Lrclib);
@@ -615,7 +699,13 @@ async fn lrclib_match_rules() {
     let server = FixtureServer::start(vec![not_found_get(), json_route("/api/search", &search)]).await;
     let finder = kit.finder(&server);
     let result = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     let chosen = result.chosen.expect("matched hit");
     assert_eq!(chosen.origin, LyricsOrigin::Lrclib);
@@ -645,7 +735,13 @@ async fn online_off_means_no_request() {
     let finder = kit.finder(&server);
     finder.set_online(false);
     let result = finder
-        .find(&track, &FindCtx { places: &places, background: false })
+        .find(
+            &track,
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     let chosen = result.chosen.expect("embedded");
     assert_eq!(chosen.origin, LyricsOrigin::Embedded);
@@ -722,13 +818,8 @@ async fn server_down_uses_the_rest() {
     let track = kit.track("Made Up Title", "Test Artist", 180_000).await;
     let places = FakePlaces::new();
     places.set_embedded(vec![raw_plain("embedded words")]);
-    places.set_sidecar(vec![raw_lrc(
-        "[00:02.00]sidecar line one\n[00:04.00]sidecar line two",
-    )]);
-    places.set_server(ServerReply::Fail(CoreError::new(
-        ErrorCode::Offline,
-        "server is down",
-    )));
+    places.set_sidecar(vec![raw_lrc("[00:02.00]sidecar line one\n[00:04.00]sidecar line two")]);
+    places.set_server(ServerReply::Fail(CoreError::new(ErrorCode::Offline, "server is down")));
     let server = FixtureServer::start(vec![not_found_get(), empty_search()]).await;
     let finder = kit.finder(&server);
     let ctx = FindCtx {
@@ -765,7 +856,13 @@ async fn background_requests_are_limited() {
     }
     for track in &tracks {
         finder
-            .find(track, &FindCtx { places: &places, background: true })
+            .find(
+                track,
+                &FindCtx {
+                    places: &places,
+                    background: true,
+                },
+            )
             .await;
     }
     assert_eq!(server.requests().len(), 5);
@@ -777,7 +874,13 @@ async fn background_requests_are_limited() {
 
     // Neither is the song that is playing.
     let foreground = finder
-        .find(&tracks[3], &FindCtx { places: &places, background: false })
+        .find(
+            &tracks[3],
+            &FindCtx {
+                places: &places,
+                background: false,
+            },
+        )
         .await;
     assert_eq!(foreground.state, LyricsState::NotFound);
     assert_eq!(server.requests().len(), 8);
@@ -785,13 +888,25 @@ async fn background_requests_are_limited() {
     // A song whose lookup already reached lrclib is not asked again in the background.
     kit.rt.advance_ms(60_000);
     let claimed = finder
-        .find(&tracks[2], &FindCtx { places: &places, background: true })
+        .find(
+            &tracks[2],
+            &FindCtx {
+                places: &places,
+                background: true,
+            },
+        )
         .await;
     assert_eq!(claimed.state, LyricsState::None);
     assert_eq!(server.requests().len(), 8);
 
     let after_window = finder
-        .find(&tracks[5], &FindCtx { places: &places, background: true })
+        .find(
+            &tracks[5],
+            &FindCtx {
+                places: &places,
+                background: true,
+            },
+        )
         .await;
     assert_eq!(after_window.state, LyricsState::NotFound);
     assert_eq!(server.requests().len(), 10);

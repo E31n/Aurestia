@@ -7,8 +7,8 @@ use au_contracts::ids::{TrackId, UnixMs};
 use au_contracts::lyrics::{LyricsDoc, LyricsFormat, LyricsLayer, LyricsOrigin, RawLyrics, SyncLevel};
 use au_store::media::{StoredLyrics, WordLine};
 
-use crate::lrclib::LyricsPayload;
 use crate::lrc::parse_lrc;
+use crate::lrclib::LyricsPayload;
 use crate::lyricsfile::parse_lyricsfile;
 use crate::structured::from_structured;
 use crate::ttml::parse_ttml;
@@ -75,12 +75,7 @@ pub(super) fn best_auto(candidates: &[Candidate]) -> Option<&Candidate> {
 pub(super) fn dedupe(mut candidates: Vec<Candidate>) -> Vec<Candidate> {
     candidates.sort_by(better);
     let mut seen: BTreeSet<(String, Option<String>)> = BTreeSet::new();
-    candidates.retain(|candidate| {
-        seen.insert((
-            origin_tag(&candidate.doc.origin),
-            candidate.doc.lang.clone(),
-        ))
-    });
+    candidates.retain(|candidate| seen.insert((origin_tag(&candidate.doc.origin), candidate.doc.lang.clone())));
     candidates
 }
 

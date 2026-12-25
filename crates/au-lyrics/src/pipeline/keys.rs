@@ -38,12 +38,7 @@ pub(super) fn choice_key(origin: &LyricsOrigin, lang: Option<&str>, format: Lyri
     hash.write(lang.unwrap_or("").as_bytes());
     hash.write(&[0]);
     hash.write(body.as_bytes());
-    format!(
-        "{}:{}:{:016x}",
-        origin_tag(origin),
-        lang.unwrap_or("-"),
-        hash.finish()
-    )
+    format!("{}:{}:{:016x}", origin_tag(origin), lang.unwrap_or("-"), hash.finish())
 }
 
 /// Embedded, then sidecar, then server, then lrclib.
