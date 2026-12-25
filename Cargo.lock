@@ -976,6 +976,7 @@ dependencies = [
  "au-store",
  "au-testkit",
  "fastrand",
+ "futures-util",
  "proptest",
  "serde",
  "serde_json",
