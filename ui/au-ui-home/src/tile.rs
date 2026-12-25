@@ -96,6 +96,10 @@ impl TileBody {
         body
     }
 
+    pub(crate) fn entrance(&self) -> au_contracts::home::Entrance {
+        self.spec.skin.motion.entrance
+    }
+
     pub(crate) fn widget(&self) -> &str {
         &self.spec.tile.widget
     }
@@ -231,7 +235,7 @@ impl Render for TileBody {
         for item in &look.ornaments {
             body = body.child(decor::ornament(item,spec.bounds,spec.unit,spec.tempo,accent,window,cx));
         }
-        if let Some(bar) = material::bar(&spec.skin,look,spec.unit) {
+        if let Some(bar) = material::bar(&spec.skin,look,spec.unit,spec.tempo) {
             body = body.child(bar);
         }
         if sign > 0. {

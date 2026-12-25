@@ -9,6 +9,7 @@ use au_contracts::home::{Corner, Edge, FontRef};
 use au_contracts::theme::Rgba;
 use au_theme::skin::{DrawnPaint, DrawnTile, ResolvedSkin, packed_skins};
 use au_ui_kit::backdrop::{FrostLevel, frosted};
+use au_ui_kit::visualizer::{DisplayFrame, Style, spectrum};
 use au_ui_kit::{Tokens, colour, font_family};
 use gpui_kit::{
     App, Bounds, BoxShadow, Div, Global, Image, ImageFormat, ObjectFit, ParentElement as _, Pixels, Styled as _,
@@ -131,10 +132,25 @@ pub(crate) fn surface(look: &DrawnTile, bounds: Bounds<Pixels>, unit: f32, folde
     base
 }
 
-pub(crate) fn bar(skin: &ResolvedSkin, look: &DrawnTile, unit: f32) -> Option<Div> {
+struct Pulse;
+
+impl Style for Pulse {
+    fn paint(&self, frame: &DisplayFrame, bounds: Bounds<Pixels>, _: u8, sensitivity: f32, colors: [gpui_kit::Hsla;3], window: &mut Window) {
+        let bass = frame.bars().iter().take(8).copied().fold(0.,f32::max);
+        let mut ink = colors[0];
+        ink.l = (ink.l * (1. + 0.12 * (bass * sensitivity).clamp(0.,1.))).min(1.);
+        window.paint_quad(gpui_kit::fill(bounds, ink));
+    }
+}
+
+pub(crate) fn bar(skin: &ResolvedSkin, look: &DrawnTile, unit: f32, tempo: crate::Tempo) -> Option<Div> {
     let over = px(-skin.bar.overhang * unit);
     let thickness = px(skin.bar.thickness * unit);
-    let line = div().absolute().bg(colour(look.accent));
+    let ink = colour(look.accent);
+    let mut line = div().absolute().bg(ink);
+    if tempo.playing && tempo.pulse > 0. {
+        line = line.child(spectrum(Pulse,1,tempo.pulse,Some([ink;3])));
+    }
     Some(match skin.bar.edge {
         Edge::Top => line.left(over).right(over).top_0().h(thickness),
         Edge::Bottom => line.left(over).right(over).bottom_0().h(thickness),

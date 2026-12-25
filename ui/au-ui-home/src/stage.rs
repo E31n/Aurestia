@@ -5,13 +5,17 @@ mod input;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use au_contracts::engine::{HomeSlice, Intent, PlayStatus, PlaybackSlice, WidgetIntent};
 use au_contracts::home::{Accent, Entrance, LayoutKind};
 use au_contracts::nav::{Route, RouteKind};
+use au_contracts::theme::{ThemeMode, ThemeTokens};
 use au_contracts::widget::WidgetState;
-use au_theme::skin::ResolvedSkin;
+use au_theme::palette::BRAND_SEED;
+use au_theme::skin::{ResolvedSkin, Skin, builtin_skins};
+use au_theme::tokens::{NEUTRAL_SEED, ResolvedMode, tokens as palette};
 use au_ui_kit::controls::{ButtonVariants as _, button, empty_state};
 use au_ui_kit::{Command, IconName, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::{
@@ -63,6 +67,19 @@ struct Stage {
 fn playback(slice: &PlaybackSlice) -> (bool, Option<f32>, Option<au_contracts::ids::CoverId>) {
     let track = slice.track.as_ref();
     (slice.status == PlayStatus::Playing, track.and_then(|t| t.bpm), track.and_then(|t| t.cover))
+}
+
+/// During startup the document can arrive before the engine's resolved skin and palette.
+fn selected(home: &HomeSlice) -> &Skin {
+    if home.skin.id == home.doc.skin.id || home.skin.id != Skin::default().id {
+        return &home.skin;
+    }
+    static BUNDLED: OnceLock<Vec<Skin>> = OnceLock::new();
+    let bundled = BUNDLED.get_or_init(|| builtin_skins().unwrap_or_else(|issues| {
+        tracing::warn!(count = issues.len(), "could not load bundled lobby skins");
+        Vec::new()
+    }));
+    home.skins.iter().chain(bundled).find(|skin| skin.id == home.doc.skin.id).unwrap_or(&home.skin)
 }
 
 impl Stage {
@@ -134,13 +151,22 @@ impl Stage {
         let slices = self.ui.engine.slices();
         let theme = slices.theme.borrow().clone();
         let widgets = slices.widgets.borrow().clone();
+        let mode = match theme.mode {
+            ThemeMode::Light => ResolvedMode::Light,
+            ThemeMode::Amoled => ResolvedMode::Amoled,
+            _ => ResolvedMode::Dark,
+        };
         let mut tokens = *theme.tokens;
+        if tokens == ThemeTokens::default() {
+            tokens = palette(BRAND_SEED, mode, theme.contrast);
+        }
         match home.doc.skin.accent {
             Accent::Fixed { color } => tokens.accent = color,
-            Accent::Neutral => tokens.accent = tokens.ink_muted,
+            Accent::Neutral => tokens.accent = palette(NEUTRAL_SEED,mode,theme.contrast).accent,
             _ => {}
         }
-        let skin = Rc::new(ResolvedSkin::new(&home.skin, &tokens));
+        let source = selected(home);
+        let skin = Rc::new(ResolvedSkin::new(source, &tokens));
         let (playing,bpm,_) = playback(&slices.playback.borrow());
         let motion = &home.doc.motion;
         let reduced = theme.reduce_motion || cx.reduce_motion();
@@ -164,7 +190,7 @@ impl Stage {
             let info = widgets.installed.iter().find(|item| item.id.0 == tile.widget);
             let spec = Spec {
                 tile: tile.clone(), bounds: placed.bounds, unit: area.solved.unit, content_unit: area.content_unit(), rank: placed.reading_order,
-                skin: skin.clone(), folder: home.skin.id.strip_prefix("aurestia.").map(str::to_owned),
+                skin: skin.clone(), folder: source.id.strip_prefix("aurestia.").map(str::to_owned),
                 picture: home.pictures.get(&tile.id).cloned(),
                 emblem: skin.emblem(&tile.widget,info.and_then(|i| i.emblem.as_ref())),
                 broken: info.is_some_and(|i| !matches!(&i.state, WidgetState::Ready)),
@@ -213,7 +239,7 @@ impl Stage {
             for placed in &area.tiles {
                 if let Some(body) = self.tiles.get(&placed.id) {
                     let tile = TileBody::at(body,placed.bounds,bounds);
-                    root = root.child(enter(tile,placed,&area,home.skin.motion.entrance,self.returning,animate));
+                    root = root.child(enter(tile,placed,&area,body.read(cx).entrance(),self.returning,animate));
                 }
             }
             if let Some(overlay) = editor::overlay(area,&self.tiles,&self.ui,window,cx) {
