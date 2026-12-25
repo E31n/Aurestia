@@ -445,31 +445,19 @@ fn check_presses(host: &mut WidgetHost, node: &Node) {
 }
 
 pub fn golden(id: &str, size: [f32; 2], state: &str) {
-<<<<<<< HEAD
-    let [w, h] = size;
-=======
     snapshot(id, size, state, &frame(id, size, state, json!({})));
 }
 
 pub fn snapshot(id: &str, [w, h]: [f32; 2], state: &str, actual: &WidgetFrame) {
->>>>>>> develop
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/golden")
         .join(id)
         .join(format!("{state}-{w}x{h}.json"));
-<<<<<<< HEAD
-    let actual = frame(id, size, state, json!({}));
-=======
->>>>>>> develop
     if std::env::var("UPDATE_GOLDEN").as_deref() == Ok("1") {
         std::fs::create_dir_all(path.parent().expect("widget folder")).expect("golden folder");
         std::fs::write(
             &path,
-<<<<<<< HEAD
-            format!("{}\n", serde_json::to_string_pretty(&actual).expect("frame")),
-=======
             format!("{}\n", serde_json::to_string_pretty(actual).expect("frame")),
->>>>>>> develop
         )
         .expect("golden");
         return;

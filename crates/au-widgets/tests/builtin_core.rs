@@ -102,8 +102,6 @@ fn frames_in_every_state() {
                     .any(|n| matches!(n.block, Block::Text { .. } | Block::Button { .. })),
                 "{id} {state}"
             );
-<<<<<<< HEAD
-=======
             if state == "normal" {
                 let lines: u16 = content
                     .iter()
@@ -114,7 +112,6 @@ fn frames_in_every_state() {
                     .sum();
                 assert!(lines >= 2, "{id} needs a second line or a number with its label");
             }
->>>>>>> develop
             for n in content {
                 if n.common.press.is_some() || matches!(n.block, Block::Slider { .. } | Block::Toggle { .. }) {
                     assert!(
@@ -232,8 +229,6 @@ fn radio_has_two_halves() {
                     .is_some_and(|s| matches!(s, "From this song" | "Shuffle everything"))
             })
             .collect();
-<<<<<<< HEAD
-=======
         let labels = words(&tuner);
         if size[0] >= 32. {
             assert!(labels.contains(&"Copper rain"));
@@ -243,7 +238,6 @@ fn radio_has_two_halves() {
         } else {
             assert!(labels.contains(&"Radio") && labels.contains(&"Shuffle"));
         }
->>>>>>> develop
         assert_eq!(buttons.len(), 2);
         assert_eq!(buttons[0].common.grow, buttons[1].common.grow);
         assert!(buttons[0].common.grow > 0.);
@@ -259,14 +253,11 @@ fn sources_badge() {
         ("offline", Some("Reconnect Moon pier")),
     ] {
         let tile = frame("sources", [28., 12.], state, json!({}));
-<<<<<<< HEAD
-=======
         let pills = nodes(&tile)
             .into_iter()
             .filter(|n| n.common.fill == Some(Color::Token("surface".into())) && n.common.h == Some(5.5))
             .count();
         assert_eq!(pills, 2);
->>>>>>> develop
         let warnings: Vec<_> = nodes(&tile)
             .into_iter()
             .filter(|n| n.common.label.as_deref() == Some("Open source settings"))
@@ -330,13 +321,6 @@ fn settings_change_the_content() {
     for count in ["songs", "albums", "artists", "hours"] {
         assert!(words(&frame("library", [54., 14.], "normal", json!({"count":count}))).contains(&count));
     }
-<<<<<<< HEAD
-    for (sort, first) in [("added", 1), ("lastPlayed", 14), ("playCount", 12)] {
-        assert_eq!(
-            covers(&frame("library", [54., 14.], "normal", json!({"sort":sort})))[0],
-            first
-        );
-=======
     for (sort, first) in [
         ("added", "Play Copper rain"),
         ("lastPlayed", "Play Linen signal"),
@@ -354,7 +338,6 @@ fn settings_change_the_content() {
             .find(|n| n.common.w == Some(5.) && n.common.press.is_some())
             .and_then(|n| n.common.label.as_deref());
         assert_eq!(label, Some(first));
->>>>>>> develop
     }
     let mix = frame("mixes", [42., 18.], "normal", json!({"lead":"Second"}));
     assert!(words(&mix).contains(&"Recently added"));
