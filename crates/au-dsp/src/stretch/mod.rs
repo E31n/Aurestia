@@ -46,6 +46,17 @@ impl Stretcher {
     }
 }
 
+impl std::fmt::Debug for Stretcher {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Stretcher")
+            .field("channels", &self.channels)
+            .field("rate", &self.rate)
+            .field("target", &self.target)
+            .field("delay_frames", &self.delay_frames())
+            .finish_non_exhaustive()
+    }
+}
+
 impl Default for Stretcher {
     fn default() -> Self {
         Self::new()
@@ -62,6 +73,9 @@ impl LengthNode for Stretcher {
             self.target = target;
             self.reset();
             return;
+        }
+        if !self.draining {
+            self.tail = None;
         }
         if self.target == target {
             return;
