@@ -19,6 +19,7 @@
       {"id": "playlists", "widget": "playlists", "rect": [88.5, 70.3, 23, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "playlists"}}}},
       {"id": "sources", "widget": "sources", "rect": [113.1, 70.3, 23, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "sources"}}}},
       {"id": "downloads", "widget": "downloads", "rect": [137.7, 70.3, 14.3, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}},
+      {"id": "ambient", "widget": "ambient", "rect": [8, 48.3, 23, 15], "style": {"variant": "tile"}},
       {"id": "top", "widget": "top", "rect": [5, 64.9, 30.5, 21], "style": {"variant": "tile"}},
       {"id": "sleep", "widget": "sleep", "rect": [37.1, 66.9, 18, 8.7], "style": {"variant": "tile"}},
       {"id": "bookmarks", "widget": "bookmarks", "rect": [39.9, 77.2, 18, 8.7], "style": {"variant": "tile"}}
