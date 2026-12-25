@@ -64,7 +64,10 @@ impl Session {
     }
 
     fn update_loop(&self) {
-        let range = self.start.zip(self.end).map(|(start_ms, end_ms)| Span { start_ms, end_ms });
+        let range = self
+            .start
+            .zip(self.end)
+            .map(|(start_ms, end_ms)| Span { start_ms, end_ms });
         self.send(PlaybackIntent::SetLoop { range });
     }
 
@@ -72,7 +75,9 @@ impl Session {
         if let Some((first, last)) = self.lines {
             return (first..=last).contains(&index);
         }
-        self.start.zip(self.end).is_some_and(|(start, end)| line.start_ms < end && line.end_ms > start)
+        self.start
+            .zip(self.end)
+            .is_some_and(|(start, end)| line.start_ms < end && line.end_ms > start)
     }
 
     pub fn select(&mut self, index: usize, line: Span, extend: bool) -> Option<u32> {
@@ -127,7 +132,9 @@ impl Session {
                 self.send(PlaybackIntent::SetPitch { semitones: self.pitch });
             }
             Control::Start | Control::End => {
-                let Some((start, end)) = self.start.zip(self.end) else { return };
+                let Some((start, end)) = self.start.zip(self.end) else {
+                    return;
+                };
                 let duration = self.ui.engine.slices().playback.borrow().duration_ms;
                 if matches!(control, Control::Start) {
                     let next = start.saturating_add_signed(direction * 10);
@@ -150,9 +157,15 @@ impl Drop for Session {
     fn drop(&mut self) {
         // A previous song's loop must never be installed on its successor.
         if self.ui.engine.slices().playback.borrow().play == self.play {
-            self.send(PlaybackIntent::SetLoop { range: self.original.range });
+            self.send(PlaybackIntent::SetLoop {
+                range: self.original.range,
+            });
         }
-        self.send(PlaybackIntent::SetSpeed { value: self.original.speed });
-        self.send(PlaybackIntent::SetPitch { semitones: self.original.pitch });
+        self.send(PlaybackIntent::SetSpeed {
+            value: self.original.speed,
+        });
+        self.send(PlaybackIntent::SetPitch {
+            semitones: self.original.pitch,
+        });
     }
 }

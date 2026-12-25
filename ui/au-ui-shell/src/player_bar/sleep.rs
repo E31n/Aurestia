@@ -18,14 +18,18 @@ fn set(ui: &UiCx, mode: SleepMode) {
 fn choices() -> [(SleepMode, &'static str, Command); 7] {
     macro_rules! choice {
         ($mode:expr, $name:literal) => {
-            ($mode, concat!("shell.timer-", $name), Command {
-                id: concat!("sleep-", $name),
-                title: concat!("shell.sleep-", $name),
-                section: "player",
-                keys: &[],
-                widgets: None,
-                run: |ui, _| set(ui, $mode),
-            })
+            (
+                $mode,
+                concat!("shell.timer-", $name),
+                Command {
+                    id: concat!("sleep-", $name),
+                    title: concat!("shell.sleep-", $name),
+                    section: "player",
+                    keys: &[],
+                    widgets: None,
+                    run: |ui, _| set(ui, $mode),
+                },
+            )
         };
     }
     [
@@ -50,7 +54,10 @@ pub(super) fn item(ui: UiCx, cx: &mut App) -> PopupMenuItem {
     let view = cx.new(|cx| {
         follow(&ui.engine.slices().playback, cx, |_: &mut Countdown, _, _| {});
         follow(&ui.engine.slices().queue, cx, |_, _, _| {});
-        Countdown { ui: ui.clone(), tick: None }
+        Countdown {
+            ui: ui.clone(),
+            tick: None,
+        }
     });
     PopupMenuItem::element(move |_, _| view.clone())
         .icon(Icon::new(IconName::MoonSleep))
@@ -59,18 +66,31 @@ pub(super) fn item(ui: UiCx, cx: &mut App) -> PopupMenuItem {
             let ui = ui.clone();
             window.open_dialog(cx, move |dialog, _, _| {
                 let ui = ui.clone();
-                dialog.title(t!("shell.sleep")).centered().w(px(300.0))
+                dialog
+                    .title(t!("shell.sleep"))
+                    .centered()
+                    .w(px(300.0))
                     .content(move |content, _, _| {
-                        let current = ui.engine.slices().playback.borrow().sleep.map_or(SleepMode::Off, |s| s.mode);
+                        let current = ui
+                            .engine
+                            .slices()
+                            .playback
+                            .borrow()
+                            .sleep
+                            .map_or(SleepMode::Off, |s| s.mode);
                         let mut list = content.flex().flex_col().gap_1();
                         for (index, (mode, label, _)) in choices().into_iter().enumerate() {
                             let ui = ui.clone();
-                            list = list.child(button(("sleep-mode", index), t!(label))
-                                .ghost().w_full().toggled(mode == current)
-                                .on_click(move |_, window, cx| {
-                                    set(&ui, mode);
-                                    window.close_dialog(cx);
-                                }));
+                            list = list.child(
+                                button(("sleep-mode", index), t!(label))
+                                    .ghost()
+                                    .w_full()
+                                    .toggled(mode == current)
+                                    .on_click(move |_, window, cx| {
+                                        set(&ui, mode);
+                                        window.close_dialog(cx);
+                                    }),
+                            );
                         }
                         list
                     })
@@ -92,13 +112,20 @@ fn countdown(ui: &UiCx) -> (SharedString, Option<u64>) {
     let (left, ticking) = if let Some(end) = sleep.ends_at_mono_ms {
         (end.saturating_sub(now), true)
     } else if matches!(sleep.mode, SleepMode::EndOfTrack | SleepMode::EndOfQueue) {
-        let end = play.track.as_ref().and_then(|t| t.trim.end_ms).unwrap_or(play.duration_ms);
+        let end = play
+            .track
+            .as_ref()
+            .and_then(|t| t.trim.end_ms)
+            .unwrap_or(play.duration_ms);
         let mut remaining = u64::from(end.saturating_sub(play.position_at(now)));
         if sleep.mode == SleepMode::EndOfQueue {
             remaining = remaining.saturating_add(ui.engine.slices().queue.borrow().after_current_ms);
         }
         let speed = f64::from(play.dsp.speed).max(0.5);
-        ((remaining as f64 / speed).ceil() as u64, play.status == PlayStatus::Playing)
+        (
+            (remaining as f64 / speed).ceil() as u64,
+            play.status == PlayStatus::Playing,
+        )
     } else {
         return (t!("shell.sleep"), None);
     };

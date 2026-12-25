@@ -520,9 +520,13 @@ impl Render for PlayerBar {
                 let ambient_nav = sound_nav.clone();
                 menu.separator()
                     .item(sleep::item(ui.clone(), cx))
-                    .item(menu_item(t!("shell.output-ambient"), IconName::CloudRain, move |_, cx| {
-                        ambient_nav.go(nav::route(RouteKind::Ambient), cx);
-                    }))
+                    .item(menu_item(
+                        t!("shell.output-ambient"),
+                        IconName::CloudRain,
+                        move |_, cx| {
+                            ambient_nav.go(nav::route(RouteKind::Ambient), cx);
+                        },
+                    ))
                     .item(menu_item(t!("shell.output-sound"), IconName::Settings, move |_, cx| {
                         nav.go(nav::route(RouteKind::Sound), cx);
                     }))

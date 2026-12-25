@@ -68,7 +68,11 @@ impl LyricsView {
                 view.sync_slice(&slice, cx);
             });
             follow(&playback_rx, cx, |view: &mut Self, play, _| {
-                if view.practice.as_ref().is_some_and(|p| p.play != play.play || play.track.is_none()) {
+                if view
+                    .practice
+                    .as_ref()
+                    .is_some_and(|p| p.play != play.play || play.track.is_none())
+                {
                     view.practice = None;
                 }
             });

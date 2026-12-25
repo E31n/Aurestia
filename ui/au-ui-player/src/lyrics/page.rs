@@ -117,7 +117,13 @@ impl LyricsView {
         width: f32,
     ) -> AnyElement {
         let pad_x = horizontal_pad(standalone, width);
-        let menu_btn = menu::menu_button(self.weak.clone(), slice, tokens, playback.track.is_some(), self.practice.is_some());
+        let menu_btn = menu::menu_button(
+            self.weak.clone(),
+            slice,
+            tokens,
+            playback.track.is_some(),
+            self.practice.is_some(),
+        );
 
         if !standalone {
             return div()
@@ -503,9 +509,16 @@ impl LyricsView {
         row = row.child(sung_line(line, line_cursor, &look));
 
         if synced {
-            let marked = self.practice.as_ref().is_some_and(|p| p.marked(index, self.line_span(line)));
+            let marked = self
+                .practice
+                .as_ref()
+                .is_some_and(|p| p.marked(index, self.line_span(line)));
             let label = if marked {
-                row = row.border_l_2().border_color(tokens.accent).bg(tokens.accent_soft).opacity(1.0);
+                row = row
+                    .border_l_2()
+                    .border_color(tokens.accent)
+                    .bg(tokens.accent_soft)
+                    .opacity(1.0);
                 t!("practice.selected", line = line.text.as_str()).to_string()
             } else {
                 line.text.clone()
@@ -523,11 +536,15 @@ impl LyricsView {
                 .hover(move |style| style.bg(hover_bg).opacity(1.0_f32.min(opacity + 0.25)))
                 .focus_visible(move |style| style.border_color(focus_border))
                 .on_click(move |event, _, cx| {
-                    let _ = weak_click.update(cx, |view, cx| view.activate_line(index, start_ms, event.modifiers().shift, cx));
+                    let _ = weak_click.update(cx, |view, cx| {
+                        view.activate_line(index, start_ms, event.modifiers().shift, cx)
+                    });
                 })
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
                     if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                        let _ = weak_key.update(cx, |view, cx| view.activate_line(index, start_ms, event.keystroke.modifiers.shift, cx));
+                        let _ = weak_key.update(cx, |view, cx| {
+                            view.activate_line(index, start_ms, event.keystroke.modifiers.shift, cx)
+                        });
                         window.prevent_default();
                         cx.stop_propagation();
                     }
