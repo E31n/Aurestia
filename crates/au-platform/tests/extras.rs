@@ -84,9 +84,60 @@ fn discord_off_by_default() {
     Arc::make_mut(&mut settings.values).insert(key, json!("1"));
     let (_, activity) = discord::activity(&settings, &song).expect("enabled for the test");
     assert_eq!(activity, json!({"details": "Seabirds", "state": "Haze"}));
+    struct Session;
+    static ATTEMPTS: AtomicUsize = AtomicUsize::new(0);
+    static UPDATES: AtomicUsize = AtomicUsize::new(0);
+    static CLEARS: AtomicUsize = AtomicUsize::new(0);
+    impl discord::Connection for Session {
+        async fn open(_: &str) -> std::io::Result<Self> {
+            if ATTEMPTS.fetch_add(1, Ordering::Relaxed) == 0 {
+                return Err(std::io::ErrorKind::NotConnected.into());
+            }
+            Ok(Self)
+        }
+        async fn publish(&mut self, _: &serde_json::Value) -> std::io::Result<()> {
+            UPDATES.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        }
+        async fn disconnected(&mut self) {
+            std::future::pending().await
+        }
+    }
+    impl Drop for Session {
+        fn drop(&mut self) {
+            CLEARS.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+    let engine = FakeEngine::new();
+    let rt = FakeRuntime::new();
+    engine.set_playback(song.clone());
+    let task = discord::start_with::<Session>(engine.as_ref(), rt.clone());
+    rt.run_until_idle();
+    assert_eq!(ATTEMPTS.load(Ordering::Relaxed), 0);
+    engine.set_settings(settings.clone());
+    rt.advance_ms(14_999);
+    assert_eq!(ATTEMPTS.load(Ordering::Relaxed), 1);
+    assert_eq!(UPDATES.load(Ordering::Relaxed), 0);
+    rt.advance_ms(1);
+    assert_eq!(UPDATES.load(Ordering::Relaxed), 1);
+    song.track.as_mut().expect("track").title = "Fog".into();
+    engine.set_playback(song.clone());
+    rt.advance_ms(14_999);
+    assert_eq!(UPDATES.load(Ordering::Relaxed), 1);
+    rt.advance_ms(1);
+    assert_eq!(UPDATES.load(Ordering::Relaxed), 2);
     song.status = PlayStatus::Paused;
+    engine.set_playback(song.clone());
+    rt.run_until_idle();
+    assert_eq!(CLEARS.load(Ordering::Relaxed), 1);
     assert!(discord::activity(&settings, &song).is_none());
     song.status = PlayStatus::Playing;
+    engine.set_playback(song.clone());
+    rt.advance_ms(15_000);
+    assert_eq!(UPDATES.load(Ordering::Relaxed), 3);
+    drop(task);
+    assert_eq!(CLEARS.load(Ordering::Relaxed), 2);
+    assert!(rt.tasks().is_empty());
     Arc::make_mut(&mut settings.values).insert(SettingKey::PrivacyOfflineOnly, json!(true));
     assert!(discord::activity(&settings, &song).is_none());
 }
