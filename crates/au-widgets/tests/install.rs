@@ -753,14 +753,12 @@ impl TokioRt {
 
 impl Runtime for TokioRt {
     fn spawn(&self, _name: &'static str, task: BoxFut<'static, ()>) -> TaskHandle {
-        drop(task);
-        TaskHandle::new(|| {})
+        let handle = tokio::spawn(task).abort_handle();
+        TaskHandle::new(move || handle.abort())
     }
 
     fn sleep_ms(&self, ms: u64) -> BoxFut<'static, ()> {
-        Box::pin(async move {
-            std::thread::sleep(Duration::from_millis(ms));
-        })
+        Box::pin(tokio::time::sleep(Duration::from_millis(ms)))
     }
 
     fn unix_ms(&self) -> i64 {
