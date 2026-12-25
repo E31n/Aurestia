@@ -6,7 +6,7 @@
   "author": "Aurestia",
   "license": "MIT",
   "size": {"min":[16,10],"default":[36,30],"max":[44,44]},
-  "uses": ["playing","queue","do:queue","do:app"],
+  "uses": ["queue","do:queue","do:app"],
   "emblem": {
     "layers": [
       {"path":"M15 13H85V40L77 50 85 60V87H15V60L23 50 15 40Z","line":4,"color":"ink"},
@@ -19,17 +19,15 @@
       "from": [30,24],
       "view": {"kind":"stack","label":"Queues","press":{"name":"app.open","args":{"page":"queue"}},
         "children": [
-          {"kind":"column","if":"queue.left","align":"stretch",
+          {"kind":"column","if":"queue.left","align":"stretch","pad":1.2,
             "children": [
-              {"kind":"row","fill":"cover","align":"center","pad":0.3,"h":5,"gap":0.5,"label":"{queue.name} queue. {playing.title}",
+              {"kind":"row","align":"center","h":3.35,
                 "children": [
-                  {"kind":"text","value":"{queue.left}","role":"numeral","lines":1,"scale":0.83,"color":"coverInk"},
-                  {"kind":"text","value":"to go","role":"body","lines":1,"color":"coverInk"},
-                  {"kind":"space","grow":1},
-                  {"kind":"text","value":"{queue.leftTime|time}","role":"label","lines":1,"color":"coverInk","if":"queue.leftTime"}
+                  {"kind":"text","value":"{queue.left} next","role":"title","lines":1,"grow":1},
+                  {"kind":"text","value":"{queue.leftTime|time}","role":"label","lines":1,"if":"queue.leftTime","align":"end","color":"accent"}
                 ]
               },
-              {"kind":"row","h":0.4,"align":"center","gap":0.65,
+              {"kind":"row","h":0.65,"align":"center","gap":0.65,
                 "children": [
                   {"kind":"space","fill":"border","h":0.16,"grow":1},
                   {"kind":"space","fill":"border","h":0.16,"grow":1},
@@ -52,10 +50,10 @@
                   {"kind":"space","fill":"border","h":0.16,"grow":1}
                 ]
               },
-              {"kind":"scroll","grow":1,
+              {"kind":"scroll","h":"{size.h|scale:13.7,47.3,1,8|round|scale:1,8,4.8,38.4}","if":"!queue.all.1",
                 "children": [
                   {"kind":"each","in":"{queue.next}","max":40,
-                    "show": {"kind":"row","align":"center","gap":0.8,"h":5,"pad":0.4,"label":"Play {item.title}","press":{"name":"queue.jump","args":{"item":"{item.id}"}},
+                    "show": {"kind":"row","align":"center","gap":0.8,"h":4.8,"pad":0.3,"label":"Play {item.title}","press":{"name":"queue.jump","args":{"item":"{item.id}"}},
                       "children": [
                         {"kind":"cover","of":"{item.cover}","size":4,"round":0.35,"lift":0.7},
                         {"kind":"column","align":"stretch","grow":1,
@@ -70,13 +68,32 @@
                   }
                 ]
               },
-              {"kind":"row","if":"queue.all.1","pad":0.3,"h":4.6,"gap":0.4,"align":"stretch",
+              {"kind":"scroll","h":"{size.h|scale:17.2,50.8,1,8|round|scale:1,8,4.8,38.4}","if":"queue.all.1",
+                "children": [
+                  {"kind":"each","in":"{queue.next}","max":40,
+                    "show": {"kind":"row","align":"center","gap":0.8,"h":4.8,"pad":0.3,"label":"Play {item.title}","press":{"name":"queue.jump","args":{"item":"{item.id}"}},
+                      "children": [
+                        {"kind":"cover","of":"{item.cover}","size":4,"round":0.35,"lift":0.7},
+                        {"kind":"column","align":"stretch","grow":1,
+                          "children": [
+                            {"kind":"text","value":"{item.title}","role":"body","lines":1},
+                            {"kind":"text","value":"{item.artist}","role":"label","lines":1,"color":"inkMuted","if":"item.artist"}
+                          ]
+                        },
+                        {"kind":"text","value":"{item.duration|time}","role":"label","lines":1,"color":"inkMuted","if":"item.duration"}
+                      ]
+                    }
+                  }
+                ]
+              },
+              {"kind":"space","grow":1},
+              {"kind":"row","if":"queue.all.1","pad":0,"h":3.5,"gap":0.6,"align":"center",
                 "children": [
                   {"kind":"each","in":"{queue.all}","max":5,
-                    "show": {"kind":"stack","grow":1,
+                    "show": {"kind":"stack",
                       "children": [
-                        {"kind":"button","look":"filled","text":"{item.name}","if":"item.name == queue.name","label":"Switch to {item.name}","press":{"name":"queue.switch","args":{"to":"{item.id}"}}},
-                        {"kind":"button","look":"soft","text":"{item.name}","if":"item.name != queue.name","label":"Switch to {item.name}","press":{"name":"queue.switch","args":{"to":"{item.id}"}}}
+                        {"kind":"text","value":"{item.name}","role":"label","lines":1,"if":"item.name == queue.name","round":0.6,"pad":0.55,"fill":"accent","color":"accentInk","press":{"name":"queue.switch","args":{"to":"{item.id}"}},"label":"Switch to {item.name}"},
+                        {"kind":"text","value":"{item.name}","role":"label","lines":1,"if":"item.name != queue.name","round":0.6,"pad":0.55,"fill":"hover","color":"ink","press":{"name":"queue.switch","args":{"to":"{item.id}"}},"label":"Switch to {item.name}"}
                       ]
                     }
                   }
@@ -84,7 +101,7 @@
               }
             ]
           },
-          {"kind":"text","value":"Choose a song","role":"body","lines":1,"if":"!queue.left","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}}}
+          {"kind":"text","value":"Choose a song","role":"body","lines":1,"if":"!queue.left","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":1.2}
         ]
       }
     },
@@ -92,17 +109,15 @@
       "from": [20,16],
       "view": {"kind":"stack","label":"Queues","press":{"name":"app.open","args":{"page":"queue"}},
         "children": [
-          {"kind":"column","if":"queue.left","align":"stretch",
+          {"kind":"column","if":"queue.left","align":"stretch","pad":1.2,
             "children": [
-              {"kind":"row","fill":"cover","align":"center","pad":0.3,"h":5,"gap":0.5,"label":"{queue.name} queue. {playing.title}",
+              {"kind":"row","align":"center","h":3.25,
                 "children": [
-                  {"kind":"text","value":"{queue.left}","role":"numeral","lines":1,"scale":0.83,"color":"coverInk"},
-                  {"kind":"text","value":"to go","role":"body","lines":1,"color":"coverInk"},
-                  {"kind":"space","grow":1},
-                  {"kind":"text","value":"{queue.leftTime|time}","role":"label","lines":1,"color":"coverInk","if":"queue.leftTime"}
+                  {"kind":"text","value":"{queue.left} next","role":"title","lines":1,"grow":1,"scale":0.95},
+                  {"kind":"text","value":"{queue.leftTime|time}","role":"label","lines":1,"if":"queue.leftTime","align":"end","color":"accent"}
                 ]
               },
-              {"kind":"row","h":0.4,"align":"center","gap":0.65,
+              {"kind":"row","h":0.65,"align":"center","gap":0.65,
                 "children": [
                   {"kind":"space","fill":"border","h":0.16,"grow":1},
                   {"kind":"space","fill":"border","h":0.16,"grow":1},
@@ -125,10 +140,10 @@
                   {"kind":"space","fill":"border","h":0.16,"grow":1}
                 ]
               },
-              {"kind":"scroll","grow":1,
+              {"kind":"scroll","h":9.6,
                 "children": [
                   {"kind":"each","in":"{queue.next}","max":2,
-                    "show": {"kind":"row","align":"center","gap":0.8,"h":5,"pad":0.4,"label":"Play {item.title}","press":{"name":"queue.jump","args":{"item":"{item.id}"}},
+                    "show": {"kind":"row","align":"center","gap":0.8,"h":4.8,"pad":0.3,"label":"Play {item.title}","press":{"name":"queue.jump","args":{"item":"{item.id}"}},
                       "children": [
                         {"kind":"cover","of":"{item.cover}","size":4,"round":0.35,"lift":0.7},
                         {"kind":"column","align":"stretch","grow":1,
@@ -145,25 +160,20 @@
               }
             ]
           },
-          {"kind":"text","value":"Choose a song","role":"body","lines":1,"if":"!queue.left","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}}}
+          {"kind":"text","value":"Choose a song","role":"body","lines":1,"if":"!queue.left","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":1.2}
         ]
       }
     },
     {
       "view": {"kind":"stack","label":"Queues","press":{"name":"app.open","args":{"page":"queue"}},
         "children": [
-          {"kind":"column","if":"queue.left","pad":0.4,"align":"stretch","justify":"center",
+          {"kind":"column","if":"queue.left","pad":1.2,"align":"stretch","justify":"center",
             "children": [
-              {"kind":"row","gap":0.6,"align":"center",
-                "children": [
-                  {"kind":"text","value":"{queue.left}","role":"numeral","lines":1,"scale":0.8},
-                  {"kind":"text","value":"to go","role":"label","lines":1}
-                ]
-              },
+              {"kind":"text","value":"{queue.left} next","role":"title","lines":1,"scale":0.88},
               {"kind":"text","value":"{queue.next.0.title}","role":"body","lines":1,"if":"queue.next.0.title","label":"Play {queue.next.0.title}","press":{"name":"queue.jump","args":{"item":"{queue.next.0.id}"}}}
             ]
           },
-          {"kind":"text","value":"Choose a song","role":"body","lines":1,"if":"!queue.left","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}}}
+          {"kind":"text","value":"Choose a song","role":"body","lines":1,"if":"!queue.left","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":1.2}
         ]
       }
     }
