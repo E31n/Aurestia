@@ -1,0 +1,36 @@
+{
+  "root": {
+    "kind": "column",
+    "gap": 0.0,
+    "align": "stretch",
+    "justify": "center",
+    "children": [
+      {
+        "kind": "text",
+        "value": {
+          "kind": "fixed",
+          "value": "23:30"
+        },
+        "role": "display",
+        "color": "ink",
+        "align": "start",
+        "lines": 1,
+        "scale": 2.7,
+        "h": 13.4
+      },
+      {
+        "kind": "text",
+        "value": {
+          "kind": "fixed",
+          "value": "Friday, 25 December"
+        },
+        "role": "label",
+        "color": "inkMuted",
+        "align": "start",
+        "lines": 1,
+        "scale": 1.0
+      }
+    ]
+  },
+  "revision": 1
+}

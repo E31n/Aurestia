@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "id": "hud-status",
+  "name": "Volume and output",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "All rights reserved",
+  "size": { "min": [16,5], "default": [26,5], "max": [36,8] },
+  "uses": ["sound", "do:playback", "do:app"],
+  "emblem": {
+    "layers": [
+      { "path": "M14 42 H27 L45 27 V73 L27 58 H14 Z", "color": "ink", "line": 5 },
+      { "path": "M55 37 Q70 50 55 63 M66 27 Q91 50 66 73", "color": "accent", "line": 5, "motion": "slideX", "by": 4, "beats": 3 }
+    ]
+  },
+  "views": [
+    {
+      "from": [19, 0],
+      "view": {
+        "kind": "row",
+        "fill": "surface",
+        "round": 1.55,
+        "align": "center",
+        "gap": 0.45,
+        "children": [
+          { "kind": "toggle", "of": "muted", "icon": "volume-loud", "color": "accent", "label": "Mute or unmute", "w": 4 },
+          { "kind": "slider", "of": "volume", "grow": 1, "color": "accent", "label": "Volume" },
+          { "kind": "space", "fill": "borderStrong", "w": 0.12, "h": 2.2 },
+          {
+            "kind": "row",
+            "if": "system.battery >= 0",
+            "align": "center",
+            "gap": 0.1,
+            "label": "Battery {system.battery}%",
+            "children": [
+              {
+                "kind": "text",
+                "value": "{system.battery}%",
+                "role": "numeral",
+                "lines": 1,
+                "align": "center",
+                "scale": 0.38,
+                "w": 4.7,
+                "fill": "surfaceRaised",
+                "round": 0.45,
+                "pad": 0.16
+              },
+              { "kind": "space", "h": 0.86, "w": 0.24, "fill": "inkMuted", "round": 0.1 }
+            ]
+          },
+          {
+            "kind": "stack",
+            "press": { "name": "app.open", "args": {"page":"sound"} },
+            "label": "Audio output, {sound.output}",
+            "w": 3.7,
+            "h": 4,
+            "children": [
+              { "kind": "icon", "name": "headphones-round", "size": 2.2, "if": "sound.output == 'headphones'" },
+              { "kind": "icon", "name": "bluetooth", "size": 2.2, "if": "sound.output == 'bluetooth'" },
+              {
+                "kind": "stack",
+                "if": "sound.output != 'headphones'",
+                "children": [
+                  { "kind": "icon", "name": "boombox", "size": 2.2, "if": "sound.output != 'bluetooth'" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "view": {
+        "kind": "row",
+        "fill": "surface",
+        "round": 1.55,
+        "align": "center",
+        "gap": 0.12,
+        "pad": 0.2,
+        "children": [
+          { "kind": "icon", "name": "volume-loud", "size": 1.7, "label": "Volume" },
+          { "kind": "slider", "of": "volume", "grow": 1, "color": "accent", "label": "Volume" },
+          {
+            "kind": "row",
+            "if": "system.battery >= 0",
+            "align": "center",
+            "gap": 0.1,
+            "label": "Battery {system.battery}%",
+            "children": [
+              { "kind": "text", "value": "{system.battery}%", "role": "numeral", "lines": 1, "scale": 0.36, "align": "center", "w": 4.6 }
+            ]
+          },
+          {
+            "kind": "stack",
+            "press": { "name": "app.open", "args": {"page":"sound"} },
+            "label": "Audio output, {sound.output}",
+            "w": 2.4,
+            "h": 4,
+            "children": [
+              { "kind": "icon", "name": "headphones-round", "size": 2.2, "if": "sound.output == 'headphones'" },
+              { "kind": "icon", "name": "bluetooth", "size": 2.2, "if": "sound.output == 'bluetooth'" },
+              {
+                "kind": "stack",
+                "if": "sound.output != 'headphones'",
+                "children": [
+                  { "kind": "icon", "name": "boombox", "size": 2.2, "if": "sound.output != 'bluetooth'" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

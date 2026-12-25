@@ -1,0 +1,185 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.0,
+        "align": "stretch",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "stack",
+            "children": [
+              {
+                "kind": "stack",
+                "children": [
+                  {
+                    "kind": "row",
+                    "gap": 0.4,
+                    "align": "center",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "stack",
+                        "children": [
+                          {
+                            "kind": "cover",
+                            "of": 1,
+                            "size": 4.2,
+                            "lift": 0.75
+                          }
+                        ],
+                        "w": 4.2,
+                        "h": 4.2,
+                        "fill": "surfaceRaised",
+                        "round": 0.7
+                      },
+                      {
+                        "kind": "column",
+                        "gap": 0.0,
+                        "align": "stretch",
+                        "justify": "center",
+                        "children": [
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "0:47"
+                            },
+                            "role": "numeral",
+                            "color": "ink",
+                            "align": "center",
+                            "lines": 1,
+                            "scale": 0.54
+                          },
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "Brass entrance"
+                            },
+                            "role": "label",
+                            "color": "ink",
+                            "align": "center",
+                            "lines": 1,
+                            "scale": 1.0
+                          }
+                        ],
+                        "grow": 1.0
+                      }
+                    ],
+                    "pad": 0.35,
+                    "fill": "accentSoft"
+                  }
+                ]
+              }
+            ],
+            "grow": 1.0
+          },
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "stretch",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "space",
+                "grow": 0.29,
+                "fill": "accentSoft"
+              },
+              {
+                "kind": "space",
+                "grow": 0.42
+              },
+              {
+                "kind": "space",
+                "grow": 0.29,
+                "fill": "accentSoft"
+              }
+            ],
+            "h": 0.24
+          },
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "stretch",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "space",
+                "grow": 0.22,
+                "fill": "accentSoft"
+              },
+              {
+                "kind": "space",
+                "grow": 0.56
+              },
+              {
+                "kind": "space",
+                "grow": 0.22,
+                "fill": "accentSoft"
+              }
+            ],
+            "h": 0.24
+          },
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "stretch",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "space",
+                "grow": 0.15,
+                "fill": "accentSoft"
+              },
+              {
+                "kind": "space",
+                "grow": 0.7
+              },
+              {
+                "kind": "space",
+                "grow": 0.15,
+                "fill": "accentSoft"
+              }
+            ],
+            "h": 0.24
+          },
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "stretch",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "space",
+                "grow": 0.08,
+                "fill": "accentSoft"
+              },
+              {
+                "kind": "space",
+                "grow": 0.84
+              },
+              {
+                "kind": "space",
+                "grow": 0.08,
+                "fill": "accentSoft"
+              }
+            ],
+            "h": 0.24
+          }
+        ]
+      },
+      {
+        "kind": "space",
+        "press": "{\"args\":{\"to\":47.0},\"name\":\"playback.seek\"}",
+        "label": "Jump to 0:47"
+      }
+    ],
+    "hold": "{\"args\":{\"page\":\"bookmarks\"},\"name\":\"app.open\"}",
+    "enter": "fade",
+    "label": "Open bookmarks"
+  },
+  "revision": 2
+}

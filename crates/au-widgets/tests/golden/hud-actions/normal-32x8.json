@@ -1,0 +1,58 @@
+{
+  "root": {
+    "kind": "row",
+    "gap": 0.0,
+    "align": "stretch",
+    "justify": "start",
+    "children": [
+      {
+        "kind": "button",
+        "icon": "search",
+        "text": null,
+        "look": "plain",
+        "press": "{\"args\":{\"page\":\"search\"},\"name\":\"app.open\"}",
+        "grow": 1.0,
+        "label": "Search"
+      },
+      {
+        "kind": "button",
+        "icon": "tuning",
+        "text": null,
+        "look": "plain",
+        "press": "{\"args\":{\"id\":\"home.loosen\"},\"name\":\"app.command\"}",
+        "grow": 1.0,
+        "label": "Change the lobby"
+      },
+      {
+        "kind": "button",
+        "icon": "eye-closed",
+        "text": null,
+        "look": "plain",
+        "press": "home.hideTiles",
+        "grow": 1.0,
+        "label": "Hide tiles"
+      },
+      {
+        "kind": "button",
+        "icon": "layers",
+        "text": null,
+        "look": "plain",
+        "press": "{\"args\":{\"page\":\"customise\"},\"name\":\"app.open\"}",
+        "grow": 1.0,
+        "label": "All lobbies"
+      },
+      {
+        "kind": "button",
+        "icon": "settings",
+        "text": null,
+        "look": "plain",
+        "press": "{\"args\":{\"page\":\"settings\"},\"name\":\"app.open\"}",
+        "grow": 1.0,
+        "label": "Settings"
+      }
+    ],
+    "fill": "surface",
+    "round": 1.55
+  },
+  "revision": 1
+}

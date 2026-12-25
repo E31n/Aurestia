@@ -1,0 +1,64 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "stack",
+            "children": [
+              {
+                "kind": "ring",
+                "value": {
+                  "kind": "fixed",
+                  "value": 0.8666667
+                },
+                "size": 7.4,
+                "width": 0.48,
+                "color": "accent",
+                "track": "borderStrong",
+                "children": []
+              },
+              {
+                "kind": "column",
+                "gap": 0.0,
+                "align": "stretch",
+                "justify": "center",
+                "children": [
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "52"
+                    },
+                    "role": "numeral",
+                    "color": "ink",
+                    "align": "center",
+                    "lines": 1,
+                    "scale": 0.53
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "min"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "center",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ]
+              }
+            ],
+            "press": "{\"args\":{\"page\":\"stats\"},\"name\":\"app.open\"}",
+            "label": "Open statistics"
+          }
+        ]
+      }
+    ]
+  },
+  "revision": 1
+}

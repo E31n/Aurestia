@@ -1,0 +1,649 @@
+{
+  "schema": 1,
+  "id": "ring",
+  "name": "Listening ring",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "All rights reserved",
+  "size": { "min": [12,12], "default": [16,16], "max": [26,26] },
+  "uses": ["playing", "stats", "do:app"],
+  "emblem": {
+    "layers": [
+      { "path": "M50 14 A36 36 0 1 1 49.9 14 Z", "color": "borderStrong", "line": 9 },
+      { "path": "M50 14 A36 36 0 0 1 86 50", "color": "accent", "line": 10, "motion": "spin", "by": 360, "beats": 8 }
+    ]
+  },
+  "settings": [
+    { "key": "shows", "kind": "choice", "label": "Show", "default": "minutes", "options": ["minutes","progress","left","streak"] },
+    { "key": "goal", "kind": "number", "label": "Daily goal in minutes", "default": 60, "min": 15, "max": 120, "step": 15 }
+  ],
+  "views": [
+    {
+      "from": [23, 23],
+      "view": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "stack",
+            "if": "config.shows == 'minutes'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "stats.today",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 22.5, "width": 1.6, "value": "{stats.today|scale:0,15,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 15" },
+                  { "kind": "ring", "size": 22.5, "width": 1.6, "value": "{stats.today|scale:0,30,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 30" },
+                  { "kind": "ring", "size": 22.5, "width": 1.6, "value": "{stats.today|scale:0,45,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 45" },
+                  { "kind": "ring", "size": 22.5, "width": 1.6, "value": "{stats.today|scale:0,60,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 60" },
+                  { "kind": "ring", "size": 22.5, "width": 1.6, "value": "{stats.today|scale:0,75,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 75" },
+                  { "kind": "ring", "size": 22.5, "width": 1.6, "value": "{stats.today|scale:0,90,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 90" },
+                  { "kind": "ring", "size": 22.5, "width": 1.6, "value": "{stats.today|scale:0,105,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 105" },
+                  { "kind": "ring", "size": 22.5, "width": 1.6, "value": "{stats.today|scale:0,120,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 120" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{stats.today|round}", "role": "numeral", "lines": 1, "scale": 1.42, "align": "center" },
+                      { "kind": "text", "value": "minutes today", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!stats.today",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "stack",
+            "if": "config.shows == 'streak'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "stats.streak",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 22.5, "width": 1.6, "value": "{stats.streak|scale:0,28,0,1}", "track": "borderStrong", "color": "accent" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{stats.streak}", "role": "numeral", "lines": 1, "scale": 1.42, "align": "center" },
+                      { "kind": "text", "value": "days in a row", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!stats.streak",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "stack",
+            "if": "config.shows == 'progress'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "playing.track",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 22.5, "width": 1.6, "value": "{live.progress}", "track": "borderStrong", "color": "accent" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{live.progress}", "role": "numeral", "lines": 1, "scale": 1.09, "align": "center" },
+                      { "kind": "text", "value": "played", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ],
+                "enter": "fade"
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!playing.track",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "stack",
+            "if": "config.shows == 'left'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "playing.track",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 22.5, "width": 1.6, "value": "{live.progress}", "track": "borderStrong", "color": "accent" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{live.left}", "role": "numeral", "lines": 1, "scale": 0.97, "align": "center" },
+                      { "kind": "text", "value": "left", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ],
+                "enter": "fade"
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!playing.track",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "from": [16, 16],
+      "view": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "stack",
+            "if": "config.shows == 'minutes'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "stats.today",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 15.4, "width": 1.1, "value": "{stats.today|scale:0,15,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 15" },
+                  { "kind": "ring", "size": 15.4, "width": 1.1, "value": "{stats.today|scale:0,30,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 30" },
+                  { "kind": "ring", "size": 15.4, "width": 1.1, "value": "{stats.today|scale:0,45,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 45" },
+                  { "kind": "ring", "size": 15.4, "width": 1.1, "value": "{stats.today|scale:0,60,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 60" },
+                  { "kind": "ring", "size": 15.4, "width": 1.1, "value": "{stats.today|scale:0,75,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 75" },
+                  { "kind": "ring", "size": 15.4, "width": 1.1, "value": "{stats.today|scale:0,90,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 90" },
+                  { "kind": "ring", "size": 15.4, "width": 1.1, "value": "{stats.today|scale:0,105,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 105" },
+                  { "kind": "ring", "size": 15.4, "width": 1.1, "value": "{stats.today|scale:0,120,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 120" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{stats.today|round}", "role": "numeral", "lines": 1, "scale": 1, "align": "center" },
+                      { "kind": "text", "value": "minutes today", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!stats.today",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "stack",
+            "if": "config.shows == 'streak'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "stats.streak",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 15.4, "width": 1.1, "value": "{stats.streak|scale:0,28,0,1}", "track": "borderStrong", "color": "accent" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{stats.streak}", "role": "numeral", "lines": 1, "scale": 1, "align": "center" },
+                      { "kind": "text", "value": "days in a row", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!stats.streak",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "stack",
+            "if": "config.shows == 'progress'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "playing.track",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 15.4, "width": 1.1, "value": "{live.progress}", "track": "borderStrong", "color": "accent" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{live.progress}", "role": "numeral", "lines": 1, "scale": 0.77, "align": "center" },
+                      { "kind": "text", "value": "played", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ],
+                "enter": "fade"
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!playing.track",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "stack",
+            "if": "config.shows == 'left'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "playing.track",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 15.4, "width": 1.1, "value": "{live.progress}", "track": "borderStrong", "color": "accent" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{live.left}", "role": "numeral", "lines": 1, "scale": 0.68, "align": "center" },
+                      { "kind": "text", "value": "left", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ],
+                "enter": "fade"
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!playing.track",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "from": [12, 12],
+      "view": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "stack",
+            "if": "config.shows == 'minutes'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "stats.today",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 11.8, "width": 0.8, "value": "{stats.today|scale:0,15,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 15" },
+                  { "kind": "ring", "size": 11.8, "width": 0.8, "value": "{stats.today|scale:0,30,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 30" },
+                  { "kind": "ring", "size": 11.8, "width": 0.8, "value": "{stats.today|scale:0,45,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 45" },
+                  { "kind": "ring", "size": 11.8, "width": 0.8, "value": "{stats.today|scale:0,60,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 60" },
+                  { "kind": "ring", "size": 11.8, "width": 0.8, "value": "{stats.today|scale:0,75,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 75" },
+                  { "kind": "ring", "size": 11.8, "width": 0.8, "value": "{stats.today|scale:0,90,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 90" },
+                  { "kind": "ring", "size": 11.8, "width": 0.8, "value": "{stats.today|scale:0,105,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 105" },
+                  { "kind": "ring", "size": 11.8, "width": 0.8, "value": "{stats.today|scale:0,120,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 120" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{stats.today|round}", "role": "numeral", "lines": 1, "scale": 0.74, "align": "center" },
+                      { "kind": "text", "value": "minutes", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!stats.today",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "stack",
+            "if": "config.shows == 'streak'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "stats.streak",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 11.8, "width": 0.8, "value": "{stats.streak|scale:0,28,0,1}", "track": "borderStrong", "color": "accent" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{stats.streak}", "role": "numeral", "lines": 1, "scale": 0.74, "align": "center" },
+                      { "kind": "text", "value": "days", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!stats.streak",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "stack",
+            "if": "config.shows == 'progress'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "playing.track",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 11.8, "width": 0.8, "value": "{live.progress}", "track": "borderStrong", "color": "accent" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{live.progress}", "role": "numeral", "lines": 1, "scale": 0.57, "align": "center" },
+                      { "kind": "text", "value": "played", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ],
+                "enter": "fade"
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!playing.track",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "stack",
+            "if": "config.shows == 'left'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "playing.track",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 11.8, "width": 0.8, "value": "{live.progress}", "track": "borderStrong", "color": "accent" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{live.left}", "role": "numeral", "lines": 1, "scale": 0.5, "align": "center" },
+                      { "kind": "text", "value": "left", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ],
+                "enter": "fade"
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!playing.track",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "view": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "stack",
+            "if": "config.shows == 'minutes'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "stats.today",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 7.4, "width": 0.48, "value": "{stats.today|scale:0,15,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 15" },
+                  { "kind": "ring", "size": 7.4, "width": 0.48, "value": "{stats.today|scale:0,30,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 30" },
+                  { "kind": "ring", "size": 7.4, "width": 0.48, "value": "{stats.today|scale:0,45,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 45" },
+                  { "kind": "ring", "size": 7.4, "width": 0.48, "value": "{stats.today|scale:0,60,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 60" },
+                  { "kind": "ring", "size": 7.4, "width": 0.48, "value": "{stats.today|scale:0,75,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 75" },
+                  { "kind": "ring", "size": 7.4, "width": 0.48, "value": "{stats.today|scale:0,90,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 90" },
+                  { "kind": "ring", "size": 7.4, "width": 0.48, "value": "{stats.today|scale:0,105,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 105" },
+                  { "kind": "ring", "size": 7.4, "width": 0.48, "value": "{stats.today|scale:0,120,0,1}", "track": "borderStrong", "color": "accent", "if": "config.goal == 120" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{stats.today|round}", "role": "numeral", "lines": 1, "scale": 0.53, "align": "center" },
+                      { "kind": "text", "value": "min", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!stats.today",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "stack",
+            "if": "config.shows == 'streak'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "stats.streak",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 7.4, "width": 0.48, "value": "{stats.streak|scale:0,28,0,1}", "track": "borderStrong", "color": "accent" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{stats.streak}", "role": "numeral", "lines": 1, "scale": 0.53, "align": "center" },
+                      { "kind": "text", "value": "days", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!stats.streak",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "stack",
+            "if": "config.shows == 'progress'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "playing.track",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 7.4, "width": 0.48, "value": "{live.progress}", "track": "borderStrong", "color": "accent" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{live.progress}", "role": "numeral", "lines": 1, "scale": 0.41, "align": "center" },
+                      { "kind": "text", "value": "played", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ],
+                "enter": "fade"
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!playing.track",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "stack",
+            "if": "config.shows == 'left'",
+            "children": [
+              {
+                "kind": "stack",
+                "if": "playing.track",
+                "press": { "name": "app.open", "args": {"page":"stats"} },
+                "label": "Open statistics",
+                "children": [
+                  { "kind": "ring", "size": 7.4, "width": 0.48, "value": "{live.progress}", "track": "borderStrong", "color": "accent" },
+                  {
+                    "kind": "column",
+                    "justify": "center",
+                    "align": "stretch",
+                    "children": [
+                      { "kind": "text", "value": "{live.left}", "role": "numeral", "lines": 1, "scale": 0.36, "align": "center" },
+                      { "kind": "text", "value": "left", "role": "label", "lines": 1, "color": "inkMuted", "align": "center" }
+                    ]
+                  }
+                ],
+                "enter": "fade"
+              },
+              {
+                "kind": "column",
+                "align": "stretch",
+                "justify": "center",
+                "press": { "name": "app.open", "args": {"page":"tracks"} },
+                "label": "Play a song",
+                "if": "!playing.track",
+                "children": [
+                  { "kind": "text", "value": "Play a song", "role": "label", "lines": 1, "align": "center" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "id": "picture",
+  "name": "Picture",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "All rights reserved",
+  "size": { "min": [9,9], "default": [16,20], "max": [36,36] },
+  "uses": ["do:app"],
+  "emblem": {
+    "layers": [
+      { "path": "M12 17 H88 V83 H12 Z M14 70 L37 43 L55 63 L69 51 L87 72", "color": "ink", "line": 6 },
+      { "path": "M64 29 H76 V41 H64 Z", "color": "accent", "motion": "slideY", "by": 4, "beats": 6 }
+    ]
+  },
+  "settings": [
+    { "key": "picture", "kind": "picture", "label": "Picture" },
+    { "key": "caption", "kind": "text", "label": "Caption", "default": "", "max": 100 }
+  ],
+  "view": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "stack",
+        "if": "config.picture",
+        "children": [
+          { "kind": "picture", "art": "{config.picture}", "fit": "cover" },
+          {
+            "kind": "column",
+            "if": "config.caption",
+            "align": "stretch",
+            "justify": "end",
+            "children": [
+              { "kind": "text", "value": "{config.caption}", "role": "label", "lines": 1, "fill": "scrim", "pad": 0.55 }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "column",
+        "align": "stretch",
+        "justify": "center",
+        "press": { "name": "app.open", "args": {"page":"customise"} },
+        "label": "Pick a picture",
+        "if": "!config.picture",
+        "children": [
+          { "kind": "text", "value": "Pick a picture", "role": "label", "lines": 1, "align": "center" }
+        ]
+      }
+    ]
+  }
+}
