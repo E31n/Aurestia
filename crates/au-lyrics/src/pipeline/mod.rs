@@ -6,6 +6,7 @@ mod keys;
 mod places;
 mod rate;
 
+use std::sync::Arc;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};

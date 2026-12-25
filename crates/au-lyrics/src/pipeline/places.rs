@@ -1,6 +1,5 @@
 //! The ports a finder asks for lyrics that are already near the song.
 
-use std::future::Future;
 use std::task::{Context, Poll};
 
 use au_contracts::error::CoreError;
