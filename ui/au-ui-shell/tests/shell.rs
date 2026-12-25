@@ -8,7 +8,7 @@ use std::time::Duration;
 use au_contracts::audio::Span;
 use au_contracts::engine::{
     Intent, LibraryIntent, Notice, NoticeLevel, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, SettingKey,
-    SettingsSlice, UiRequest,
+    SettingsSlice, ThemeIntent, UiRequest,
 };
 use au_contracts::ids::{ArtistId, TrackId};
 use au_contracts::model::{ArtistRef, Track, TrackState, Trim};
@@ -283,6 +283,14 @@ fn width_of(bounds: Bounds<Pixels>) -> f32 {
     f32::from(bounds.size.width)
 }
 
+fn action_intents(engine: &FakeEngine) -> Vec<Intent> {
+    engine
+        .intents()
+        .into_iter()
+        .filter(|intent| !matches!(intent, Intent::Theme(ThemeIntent::SystemLooks { .. })))
+        .collect()
+}
+
 fn height_of(bounds: Bounds<Pixels>) -> f32 {
     f32::from(bounds.size.height)
 }
@@ -381,7 +389,7 @@ fn player_bar_reflects_slice(cx: &mut TestAppContext) {
     cx.simulate_mouse_up(volume_at, MouseButton::Left, Modifiers::default());
     cx.run_until_parked();
 
-    let intents = session.engine.intents();
+    let intents = action_intents(&session.engine);
     assert_eq!(intents.len(), 6, "{intents:?}");
     let Intent::Library(LibraryIntent::SetLiked { what, on }) = &intents[0] else {
         panic!("expected a like, got {:?}", intents[0]);
@@ -744,7 +752,7 @@ fn widget_commands_need_their_permission(cx: &mut TestAppContext) {
     cx.run_until_parked();
     frame(cx);
     assert!(
-        session.engine.intents().is_empty(),
+        action_intents(&session.engine).is_empty(),
         "with do:app alone, liking a song does nothing"
     );
     let refused = t!("shell.command-refused").to_string();
@@ -758,7 +766,7 @@ fn widget_commands_need_their_permission(cx: &mut TestAppContext) {
     cx.run_until_parked();
     frame(cx);
     assert_eq!(
-        session.engine.intents(),
+        action_intents(&session.engine),
         vec![Intent::Library(LibraryIntent::SetLiked {
             what: PlayTarget::Tracks(vec![TrackId(7)]),
             on: true,
@@ -794,7 +802,7 @@ fn space_toggles_playback_unless_typing(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("space");
     cx.run_until_parked();
     assert!(
-        session.engine.intents().is_empty(),
+        action_intents(&session.engine).is_empty(),
         "a space in a text field types a space"
     );
 
@@ -802,7 +810,10 @@ fn space_toggles_playback_unless_typing(cx: &mut TestAppContext) {
     frame(cx);
     cx.simulate_keystrokes("space");
     cx.run_until_parked();
-    assert_eq!(session.engine.intents(), vec![Intent::Playback(PlaybackIntent::Toggle)]);
+    assert_eq!(
+        action_intents(&session.engine),
+        vec![Intent::Playback(PlaybackIntent::Toggle)]
+    );
 }
 
 #[gpui_kit::test]
@@ -880,6 +891,68 @@ fn window_place_is_restored_or_centred(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui_kit::test]
+fn shell_sends_system_appearance(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, _cx) = open(cx, reg, route(RouteKind::Tracks), |_| {});
+    assert_eq!(
+        session.engine.intents(),
+        vec![Intent::Theme(ThemeIntent::SystemLooks { dark: false })],
+        "a new window reports the system light/dark appearance once"
+    );
+}
+
+#[gpui_kit::test]
+fn player_opens_from_player_bar(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        engine.set_playback(paused_slice());
+    });
+
+    let shown = tree_nodes(cx);
+    for expected in [
+        "Lobby",
+        "Library",
+        "Playlists",
+        "Search",
+        "Mixes",
+        "Downloads",
+        "Sources",
+    ] {
+        assert!(button(&shown, expected).is_some(), "rail keeps {expected}");
+    }
+
+    let cover_at = center_of(cx, "shell-open-player");
+    cx.simulate_click(cover_at, Modifiers::none());
+    frame(cx);
+    assert_eq!(current(&session, cx), route(RouteKind::Player));
+    assert!(!present(cx, "shell-player-bar"));
+
+    go(&session, cx, RouteKind::Tracks);
+    let meta_at = center_of(cx, "shell-open-player-meta");
+    cx.simulate_click(meta_at, Modifiers::none());
+    frame(cx);
+    assert_eq!(current(&session, cx), route(RouteKind::Player));
+}
+
+fn sample_backdrop() -> Vec<u8> {
+    let side = 256_u32;
+    let mut pixels = Vec::with_capacity((side * side * 4) as usize);
+    for y in 0..side {
+        for x in 0..side {
+            let colour = if x + y / 4 < 140 {
+                [214_u8, 72, 138, 255]
+            } else {
+                [76_u8, 210, 168, 255]
+            };
+            pixels.extend_from_slice(&colour);
+        }
+    }
+    pixels
+}
+
 #[test]
 fn shell_looks_right() {
     for (name, mode) in [
@@ -893,6 +966,40 @@ fn shell_looks_right() {
             let ui = UiCx {
                 engine: engine.clone(),
                 nav: Nav::new(route(RouteKind::Tracks), cx),
+            };
+            ui.share(cx);
+            let mut reg = Registry::default();
+            register_pages(&mut reg);
+            au_ui_shell::register(&mut reg);
+            cx.new(|_| Shell::new(ui, reg)).into()
+        });
+    }
+
+    for (name, size, mode) in [
+        ("player-dark", DESKTOP, ThemeMode::Dark),
+        ("player-light", DESKTOP, ThemeMode::Light),
+        (
+            "player-phone-dark",
+            Size {
+                width: px(420.0),
+                height: px(800.0),
+            },
+            ThemeMode::Dark,
+        ),
+    ] {
+        let engine = FakeEngine::new();
+        engine.set_playback(paused_slice());
+        shot(&format!("shell/{name}"), size, mode, move |_window, cx| {
+            let base = theme(mode);
+            let slice = au_contracts::engine::ThemeSlice {
+                backdrop: Some(au_contracts::ids::CoverId(41)),
+                ..base
+            };
+            set_theme(&slice, cx);
+            au_ui_kit::backdrop::set_image_rgba(au_contracts::ids::CoverId(41), 256, 256, sample_backdrop(), cx);
+            let ui = UiCx {
+                engine: engine.clone(),
+                nav: Nav::new(route(RouteKind::Player), cx),
             };
             ui.share(cx);
             let mut reg = Registry::default();

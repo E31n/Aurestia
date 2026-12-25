@@ -1,6 +1,6 @@
-//! Now Playing: the song big, its controls under it, remembered in one of five layouts.
+//! Now Playing: the calm song screen with Lyrics and Queue opening in a frosted panel beside the cover.
 
-mod background;
+mod customise;
 mod keys;
 mod layout;
 mod metrics;
@@ -45,12 +45,18 @@ impl NowPlaying {
     pub(super) fn new(ui: UiCx, window: &mut Window, cx: &mut App) -> Entity<Self> {
         let slice = ui.engine.slices().playback.borrow().clone();
         let position = slice.position_at(ui.engine.mono_ms()).min(slice.duration_ms) as f32;
+        let last_volume = if slice.dsp.muted { 0.0 } else { slice.dsp.volume };
         let seek = slider_state(0.0, slice.duration_ms.max(1) as f32, position, cx);
+        let volume = slider_state(0.0, 100.0, (last_volume * 100.0).clamp(0.0, 100.0), cx);
         let config = {
             let settings = ui.engine.slices().settings.borrow();
-            settings.ui::<layout::Config>(layout::SETTING).unwrap_or_default()
+            settings
+                .ui::<layout::Config>(layout::SETTING)
+                .map(layout::Config::normalised)
+                .unwrap_or_default()
         };
         let playback = ui.engine.slices().playback.clone();
+        let queue = ui.engine.slices().queue.clone();
         let settings = ui.engine.slices().settings.clone();
         let handle = window.window_handle();
         cx.new(|cx| {
@@ -58,24 +64,33 @@ impl NowPlaying {
             let listener = cx.intercept_keystrokes(move |event, window, cx| {
                 keys::handle(&weak, &event.keystroke, handle, window, cx);
             });
-            let listen = cx.subscribe(&seek, |view: &mut Self, _, event: &SliderEvent, cx| {
+            let seek_sub = cx.subscribe(&seek, |view: &mut Self, _, event: &SliderEvent, cx| {
                 view.seek_event(event, cx);
             });
+            let volume_sub = cx.subscribe(&volume, |view: &mut Self, _, event: &SliderEvent, cx| {
+                view.volume_event(event, cx);
+            });
             follow(&settings, cx, |view: &mut Self, slice, cx| {
-                let next = slice.ui::<layout::Config>(layout::SETTING).unwrap_or_default();
+                let next = slice
+                    .ui::<layout::Config>(layout::SETTING)
+                    .map(layout::Config::normalised)
+                    .unwrap_or_default();
                 if next != view.config {
                     view.config = next;
                     cx.notify();
                 }
             });
             follow(&playback, cx, |_: &mut Self, _, cx| cx.notify());
+            follow(&queue, cx, |_: &mut Self, _, cx| cx.notify());
             Self {
                 ui,
                 config,
                 slots: slots::Slots::default(),
-                backdrop: background::Backdrop::default(),
                 seek,
-                _seek: listen,
+                _seek: seek_sub,
+                volume,
+                _volume: volume_sub,
+                last_volume,
                 playhead: Playhead::default(),
                 holding: false,
                 scheduled_for: None,
@@ -94,9 +109,11 @@ struct NowPlaying {
     ui: UiCx,
     config: layout::Config,
     slots: slots::Slots,
-    backdrop: background::Backdrop,
     seek: Entity<SliderState>,
     _seek: Subscription,
+    volume: Entity<SliderState>,
+    _volume: Subscription,
+    last_volume: f32,
     playhead: Playhead,
     holding: bool,
     scheduled_for: Option<u64>,

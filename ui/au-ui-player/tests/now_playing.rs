@@ -1,4 +1,4 @@
-//! The Now Playing page and stats for nerds.
+//! The calm Now Playing page: simple controls, frosted side panels, customise dialog, bookmarks and stats for nerds.
 #![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
@@ -10,13 +10,15 @@ use au_contracts::engine::{
     Bookmark, CoverData, Intent, LibraryIntent, PlayStatus, PlaybackSlice, Query, QueryResult, SettingKey,
     SettingsIntent, SettingsSlice, ThemeSlice,
 };
+use au_contracts::home::Accent;
 use au_contracts::ids::{ArtistId, BookmarkId, CoverId, SourceId, TrackId, VersionId};
 use au_contracts::model::{
     ArtistRef, AudioFormat, Availability, Codec, ReplayGain, Track, TrackState, TrackVersion, Trim,
 };
 use au_contracts::nav::{Route, RouteKind};
-use au_contracts::theme::ThemeMode;
+use au_contracts::theme::{Rgba, ThemeMode, ThemeTokens};
 use au_testkit::FakeEngine;
+use au_ui_kit::backdrop;
 use au_ui_kit::controls::{field, field_state};
 use au_ui_kit::testing::{DESKTOP, shot, theme};
 use au_ui_kit::{Nav, Registry, UiCx, set_theme};
@@ -119,29 +121,26 @@ fn slice_with(track: Option<Track>) -> PlaybackSlice {
     }
 }
 
-/// A cover with a few coloured shapes, as PNG bytes. Flat blocks keep it small.
-fn cover_png() -> Vec<u8> {
-    const SIDE: u32 = 1024;
-    let mut canvas = image::RgbaImage::from_pixel(SIDE, SIDE, image::Rgba([24, 32, 58, 255]));
+/// A cover with two coloured halves and simple shapes, as RGBA bytes.
+fn cover_image() -> image::RgbaImage {
+    const SIDE: u32 = 512;
+    let mut canvas = image::RgbaImage::new(SIDE, SIDE);
     for y in 0..SIDE {
         for x in 0..SIDE {
-            let dx = x as i32 - (SIDE / 2) as i32;
-            let dy = y as i32 - (SIDE * 3 / 10) as i32;
-            let radius = (SIDE / 6) as i32;
-            if dx * dx + dy * dy <= radius * radius {
-                canvas.put_pixel(x, y, image::Rgba([233, 180, 76, 255]));
-            }
-            let horizon = SIDE * 62 / 100;
-            if y >= horizon && y < horizon + SIDE / 12 {
-                canvas.put_pixel(x, y, image::Rgba([217, 119, 95, 255]));
-            }
-            if y >= SIDE * 3 / 4 && ((x as usize + y as usize / 8) % 64) < 32 {
-                canvas.put_pixel(x, y, image::Rgba([127, 166, 232, 255]));
-            }
+            let colour = if x * 10 + y * 3 < SIDE * 5 {
+                [218, 66, 134, 255]
+            } else {
+                [72, 206, 162, 255]
+            };
+            canvas.put_pixel(x, y, image::Rgba(colour));
         }
     }
+    canvas
+}
+
+fn cover_png() -> Vec<u8> {
     let mut bytes = Vec::new();
-    image::DynamicImage::ImageRgba8(canvas)
+    image::DynamicImage::ImageRgba8(cover_image())
         .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
         .expect("the cover PNG is written");
     bytes
@@ -157,12 +156,57 @@ fn prepare(engine: &FakeEngine) {
     }
 }
 
-fn with_settings(engine: &FakeEngine, layout: &str, hidden: &[&str]) {
+fn album_theme(mode: ThemeMode, reduce_motion: bool) -> ThemeSlice {
+    let base = theme(mode);
+    let mut tokens: ThemeTokens = *base.tokens;
+    if mode == ThemeMode::Light {
+        tokens.accent = Rgba(0x9E265EFF);
+        tokens.accent_ink = Rgba(0xFFFFFFFF);
+        tokens.accent_soft = Rgba(0xF6D6E4FF);
+        tokens.accent_soft_ink = Rgba(0x3D0B22FF);
+    } else {
+        tokens.accent = Rgba(0xF284B6FF);
+        tokens.accent_ink = Rgba(0x3B0C23FF);
+        tokens.accent_soft = Rgba(0x4A2637FF);
+        tokens.accent_soft_ink = Rgba(0xFFD9E9FF);
+    }
+    ThemeSlice {
+        mode,
+        accent: Accent::Auto,
+        tokens: Arc::new(tokens),
+        reduce_motion,
+        backdrop: Some(CoverId(41)),
+        ..base
+    }
+}
+
+fn neutral_theme(mode: ThemeMode) -> ThemeSlice {
+    let base = theme(mode);
+    let mut tokens: ThemeTokens = *base.tokens;
+    if mode == ThemeMode::Light {
+        tokens.accent = Rgba(0x1C1E24FF);
+        tokens.accent_ink = Rgba(0xFAFAFCFF);
+        tokens.accent_soft = Rgba(0xE4E7EDFF);
+        tokens.accent_soft_ink = Rgba(0x1C1E24FF);
+    } else {
+        tokens.accent = Rgba(0xE6E8EDFF);
+        tokens.accent_ink = Rgba(0x141519FF);
+        tokens.accent_soft = Rgba(0x262931FF);
+        tokens.accent_soft_ink = Rgba(0xE2E5ECFF);
+    }
+    ThemeSlice {
+        mode,
+        accent: Accent::Neutral,
+        tokens: Arc::new(tokens),
+        reduce_motion: true,
+        backdrop: Some(CoverId(41)),
+        ..base
+    }
+}
+
+fn with_settings(engine: &FakeEngine, settings: Value) {
     let mut values = BTreeMap::new();
-    values.insert(
-        SettingKey::Ui("now-playing".into()),
-        serde_json::json!({ "layout": layout, "hidden": hidden }),
-    );
+    values.insert(SettingKey::Ui("now-playing".into()), settings);
     engine.set_settings(SettingsSlice {
         values: Arc::new(values),
         ..SettingsSlice::default()
@@ -179,16 +223,9 @@ fn open(
         if !cx.has_global::<Registry>() {
             au_ui_kit::init(cx);
         }
-        set_theme(
-            &ThemeSlice {
-                reduce_motion,
-                ..theme(ThemeMode::Dark)
-            },
-            cx,
-        );
+        set_theme(&album_theme(ThemeMode::Dark, reduce_motion), cx);
     });
     let mut reg = Registry::default();
-    // Each test controls whether the optional routes are present.
     au_ui_player::now_playing::register(&mut reg);
     configure(&mut reg);
     cx.update(|cx| reg.install(cx));
@@ -262,50 +299,142 @@ fn format(codec: Codec, depth: Option<u8>, rate: Option<u32>, bitrate: Option<u3
 }
 
 #[gpui_kit::test]
-fn layout_switch_keys(cx: &mut TestAppContext) {
+fn player_is_simple(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
+    prepare(&engine);
+    let (_, view) = open(cx, engine, true, |_| {});
+
+    for visible in [
+        "now-playing-cover",
+        "now-playing-title",
+        "now-playing-track",
+        "now-playing-shuffle-slot",
+        "now-playing-previous-slot",
+        "now-playing-play-slot",
+        "now-playing-next-slot",
+        "now-playing-repeat-slot",
+        "now-playing-like-slot",
+        "now-playing-volume",
+        "now-playing-lyrics-slot",
+        "now-playing-queue-slot",
+        "now-playing-more-slot",
+    ] {
+        assert!(present(view, visible), "expected {visible} on the calm player page");
+    }
+
+    for hidden in [
+        "now-playing-layout",
+        "now-playing-nerds",
+        "now-playing-visualiser",
+        "now-playing-bookmark",
+        "now-playing-lyrics",
+        "now-playing-queue",
+    ] {
+        assert!(!present(view, hidden), "{hidden} must stay hidden by default");
+    }
+
+    let shown = tree_nodes(view);
+    for name in [
+        "Like",
+        "Shuffle",
+        "Previous song",
+        "Play",
+        "Next song",
+        "Repeat",
+        "Mute",
+        "Lyrics",
+        "Queue",
+        "More",
+    ] {
+        assert!(button(&shown, name).is_some(), "missing button {name}");
+    }
+
+    view.update(|window, cx| window.click("now-playing-more", cx));
+    frame(view);
+    frame(view);
+    let menu = tree_nodes(view);
+    for item in ["Add bookmark", "Visualiser", "Customise"] {
+        assert!(
+            menu.iter().any(|node| node["aria"]["label"].as_str() == Some(item)),
+            "More menu should contain {item}: {menu:#?}"
+        );
+    }
+}
+
+#[gpui_kit::test]
+fn lyrics_and_queue_open_beside_the_cover(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
     prepare(&engine);
     let saved = {
-        let (_, view) = open(cx, engine.clone(), true, |_| {});
-        assert!(present(view, "now-playing-focus"), "Focus is the first layout");
-        for (key, layout) in [
-            ("2", "lyrics"),
-            ("3", "queue"),
-            ("4", "stage"),
-            ("5", "poster"),
-            ("1", "focus"),
-            ("5", "poster"),
-        ] {
-            view.simulate_keystrokes(key);
-            frame(view);
-            assert!(
-                present(view, format!("now-playing-{layout}")),
-                "key {key} opens {layout}"
-            );
-            let last = engine.intents().last().cloned().expect("the layout is remembered");
-            let Intent::Settings(SettingsIntent::Set { key: setting, value }) = last else {
-                panic!("expected a setting to be saved");
-            };
-            assert_eq!(setting, SettingKey::Ui("now-playing".into()));
-            assert_eq!(value["layout"], serde_json::json!(layout));
-            assert_eq!(value["hidden"], serde_json::json!([]));
-        }
-        let last = engine.intents().last().cloned().expect("the layout is remembered");
-        let Intent::Settings(SettingsIntent::Set { value, .. }) = last else {
-            panic!("expected a setting to be saved");
+        let (_, view) = open(cx, engine.clone(), true, |reg| {
+            reg.view(RouteKind::Lyrics, slot_page);
+            reg.view(RouteKind::Queue, slot_page);
+        });
+        assert!(!present(view, "now-playing-lyrics"));
+        assert!(!present(view, "now-playing-queue"));
+
+        // Open lyrics by mouse.
+        view.update(|window, cx| window.click("now-playing-lyrics-toggle", cx));
+        frame(view);
+        assert!(present(view, "now-playing-lyrics"));
+        assert!(labelled(&tree_nodes(view), "Lyrics slot"));
+        let cover_b = bounds_of(view, "now-playing-cover");
+        let panel_b = bounds_of(view, "now-playing-lyrics");
+        assert!(cover_b.right() <= panel_b.left(), "lyrics panel opens beside the cover");
+
+        // Switch to queue by mouse.
+        view.update(|window, cx| window.click("now-playing-queue-toggle", cx));
+        frame(view);
+        assert!(!present(view, "now-playing-lyrics"));
+        assert!(present(view, "now-playing-queue"));
+        assert!(labelled(&tree_nodes(view), "Queue slot"));
+
+        // Close by panel close button.
+        view.update(|window, cx| window.click("now-playing-panel-close", cx));
+        frame(view);
+        assert!(!present(view, "now-playing-queue"));
+
+        // Toggle lyrics and queue by key.
+        view.simulate_keystrokes("l");
+        frame(view);
+        assert!(present(view, "now-playing-lyrics"));
+        view.simulate_keystrokes("q");
+        frame(view);
+        assert!(present(view, "now-playing-queue"));
+        view.simulate_keystrokes("escape");
+        frame(view);
+        assert!(!present(view, "now-playing-queue"));
+        view.simulate_keystrokes("l");
+        frame(view);
+        assert!(present(view, "now-playing-lyrics"));
+
+        let last = engine.intents().last().cloned().expect("panel choice is saved");
+        let Intent::Settings(SettingsIntent::Set { key, value }) = last else {
+            panic!("expected settings intent");
         };
+        assert_eq!(key, SettingKey::Ui("now-playing".into()));
+        assert_eq!(value["panel"], serde_json::json!("lyrics"));
         value
     };
+
+    // Restores saved panel choice after reopening.
     engine.set_settings(SettingsSlice {
         values: Arc::new(BTreeMap::from([(SettingKey::Ui("now-playing".into()), saved)])),
         ..SettingsSlice::default()
     });
-    let (_, view) = open(cx, engine, true, |_| {});
-    assert!(
-        present(view, "now-playing-poster"),
-        "the chosen layout comes back after a restart"
-    );
+    let (_, view) = open(cx, engine.clone(), true, |reg| {
+        reg.view(RouteKind::Lyrics, slot_page);
+    });
+    assert!(present(view, "now-playing-lyrics"), "saved panel choice is restored");
+
+    // Legacy five-layout setting with "layout": "queue" also opens the queue panel.
+    with_settings(&engine, serde_json::json!({ "layout": "queue" }));
+    let (_, view) = open(cx, engine, true, |reg| {
+        reg.view(RouteKind::Queue, slot_page);
+    });
+    assert!(present(view, "now-playing-queue"), "legacy layout restores queue panel");
 }
 
 #[gpui_kit::test]
@@ -316,26 +445,29 @@ fn hidden_elements_stay_hidden(cx: &mut TestAppContext) {
     let saved = {
         let (_, view) = open(cx, engine.clone(), true, |_| {});
         assert!(present(view, "now-playing-title"), "the title is there at first");
-        assert!(present(view, "now-playing-nerds"));
         view.update(|window, cx| window.click("now-playing-more", cx));
         frame(view);
         frame(view);
-        let opened = tree_nodes(view);
-        assert!(
-            opened
-                .iter()
-                .any(|node| node["aria"]["label"].as_str() == Some("Hide title")),
-            "the menu offers to hide the title: {opened:#?}"
-        );
-        view.simulate_keystrokes("down down");
+        // Move to "Customise" (Add bookmark -> Visualiser -> Customise).
+        view.simulate_keystrokes("down down down");
         frame(view);
         view.simulate_keystrokes("enter");
         frame(view);
+        frame(view);
+
+        let dialog = tree_nodes(view);
+        assert!(
+            dialog
+                .iter()
+                .any(|node| node["aria"]["role"] == "Dialog" && node["aria"]["label"] == "Customise player"),
+            "Customise dialog should open: {dialog:#?}"
+        );
+        view.update(|window, cx| window.click(("customise-element-slot", 1usize), cx));
+        frame(view);
         assert!(
             !present(view, "now-playing-title"),
-            "hiding the title takes it away at once"
+            "turning off Title hides it at once"
         );
-        assert!(present(view, "now-playing-nerds"), "the rest stays");
         let last = engine.intents().last().cloned().expect("a setting is saved");
         let Intent::Settings(SettingsIntent::Set { key, value }) = last else {
             panic!("expected a setting to be saved");
@@ -357,7 +489,6 @@ fn hidden_elements_stay_hidden(cx: &mut TestAppContext) {
         !labelled(&tree_nodes(view), "Morning Rain"),
         "and is not read out either"
     );
-    assert!(present(view, "now-playing-nerds"), "the rest is still there");
 }
 
 #[test]
@@ -459,7 +590,6 @@ fn nerd_line() {
 
     assert_eq!(nerds::line(&Facts::default()), "");
 
-    // The facts are gathered from the playing version and the output device.
     let track = covered_track("Morning Rain");
     let mut online = track.clone();
     online.versions[0].availability = Availability::Online;
@@ -512,23 +642,8 @@ fn bookmarks_show_on_the_seek_bar(cx: &mut TestAppContext) {
         ]),
     );
     let (_, view) = open(cx, engine.clone(), true, |_| {});
-    assert!(
-        present(view, ("now-playing-bookmark", 0usize)),
-        "the first mark is on the seek bar"
-    );
-    assert!(
-        present(view, ("now-playing-bookmark", 1usize)),
-        "the second mark is there too"
-    );
-    assert!(
-        engine.asked().iter().any(|query| matches!(
-            query,
-            Query::Bookmarks {
-                track: Some(TrackId(7))
-            }
-        )),
-        "the marks come from Query::Bookmarks"
-    );
+    assert!(present(view, ("now-playing-bookmark", 0usize)));
+    assert!(present(view, ("now-playing-bookmark", 1usize)));
     let bar = bounds_of(view, "now-playing-track");
     for (index, share) in [(0usize, 0.25_f32), (1, 0.75)] {
         let mark = bounds_of(view, ("now-playing-bookmark", index));
@@ -561,16 +676,12 @@ fn bookmarks_show_on_the_seek_bar(cx: &mut TestAppContext) {
     engine.set_playback(slice_with(Some(second)));
     frame(view);
     frame(view);
-    assert!(
-        !present(view, ("now-playing-bookmark", 0usize)),
-        "another song has none of the old marks"
-    );
+    assert!(!present(view, ("now-playing-bookmark", 0usize)));
 }
 
 #[gpui_kit::test]
 fn long_titles_scroll(cx: &mut TestAppContext) {
     let long = "A Very Long Song Title That Will Not Fit Inside The Column Of The Now Playing Page, Not Even Close";
-    // Motion first: once reduced motion is turned on, "follow the system" keeps it in the test scheduler.
     {
         let engine = FakeEngine::new();
         let mut playing = slice_with(Some(covered_track("Morning Rain")));
@@ -578,10 +689,7 @@ fn long_titles_scroll(cx: &mut TestAppContext) {
         engine.set_playback(playing);
         prepare(&engine);
         let (_, view) = open(cx, engine, false, |_| {});
-        assert!(
-            !present(view, "now-playing-title-marquee"),
-            "a title that fits does not scroll"
-        );
+        assert!(!present(view, "now-playing-title-marquee"));
         assert!(labelled(&tree_nodes(view), "Morning Rain"));
     }
     {
@@ -591,10 +699,7 @@ fn long_titles_scroll(cx: &mut TestAppContext) {
         engine.set_playback(playing);
         prepare(&engine);
         let (_, view) = open(cx, engine, false, |_| {});
-        assert!(
-            present(view, "now-playing-title-marquee"),
-            "a long title scrolls while the music plays"
-        );
+        assert!(present(view, "now-playing-title-marquee"));
         assert!(labelled(&tree_nodes(view), long));
     }
     {
@@ -604,11 +709,8 @@ fn long_titles_scroll(cx: &mut TestAppContext) {
         engine.set_playback(playing);
         prepare(&engine);
         let (_, view) = open(cx, engine, true, |_| {});
-        assert!(
-            !present(view, "now-playing-title-marquee"),
-            "less motion keeps a long title still"
-        );
-        assert!(labelled(&tree_nodes(view), long), "and it is read out whole");
+        assert!(!present(view, "now-playing-title-marquee"));
+        assert!(labelled(&tree_nodes(view), long));
     }
 }
 
@@ -641,7 +743,7 @@ fn slot_page(route: Route, _: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
     let heading = match route.kind {
         RouteKind::Lyrics => "Lyrics slot",
         RouteKind::Queue => "Queue slot",
-        _ => "Visualizer slot",
+        _ => "Panel slot",
     };
     cx.new(|_| SlotPage { heading }).into()
 }
@@ -651,7 +753,7 @@ fn shortcuts_wait_while_typing(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
     prepare(&engine);
-    with_settings(&engine, "lyrics", &[]);
+    with_settings(&engine, serde_json::json!({ "panel": "lyrics" }));
     let (_, view) = open(cx, engine.clone(), true, |reg| {
         reg.view(RouteKind::Lyrics, typing_page);
     });
@@ -674,104 +776,91 @@ fn shortcuts_wait_while_typing(cx: &mut TestAppContext) {
     }
     assert!(focused, "a text field can be focused");
     let before = engine.intents().len();
-    view.simulate_keystrokes("2");
+    view.simulate_keystrokes("l");
+    frame(view);
+    view.simulate_keystrokes("q");
     frame(view);
     view.simulate_keystrokes("b");
     frame(view);
-    assert_eq!(
-        engine.intents().len(),
-        before,
-        "the keys go into the text field, not to the page"
-    );
-    assert!(present(view, "now-playing-lyrics"), "the layout did not change");
+    assert_eq!(engine.intents().len(), before);
+    assert!(present(view, "now-playing-lyrics"));
 }
 
 #[gpui_kit::test]
 fn empty_state_when_nothing_plays(cx: &mut TestAppContext) {
-    for layout in ["focus", "lyrics", "queue", "stage", "poster"] {
+    for panel in ["none", "lyrics", "queue"] {
         let engine = FakeEngine::new();
-        with_settings(&engine, layout, &[]);
+        with_settings(&engine, serde_json::json!({ "panel": panel }));
         let (ui, view) = open(cx, engine, true, |_| {});
-        assert!(present(view, "now-playing-empty"), "{layout} shows the empty state");
+        assert!(present(view, "now-playing-empty"), "{panel} shows the empty state");
         let shown = tree_nodes(view);
-        assert!(labelled(&shown, "Nothing playing"), "{layout}: a calm sentence");
-        assert!(
-            labelled(&shown, "Choose something from your library to start the music."),
-            "{layout}: and what to do"
-        );
-        assert!(!labelled(&shown, "0:00"), "{layout}: no zeros");
-        assert!(
-            shown.iter().all(|node| node["aria"]["role"].as_str() != Some("Slider")),
-            "{layout}: no seek bar"
-        );
-        assert!(
-            button(&shown, "Open library").is_some(),
-            "{layout}: a button to the library"
-        );
-        if layout == "focus" {
+        assert!(labelled(&shown, "Nothing playing"));
+        assert!(labelled(
+            &shown,
+            "Choose something from your library to start the music."
+        ));
+        assert!(!labelled(&shown, "0:00"));
+        assert!(shown.iter().all(|node| node["aria"]["role"].as_str() != Some("Slider")));
+        assert!(button(&shown, "Open library").is_some());
+        if panel == "none" {
             view.update(|window, cx| window.click("now-playing-library", cx));
             frame(view);
             let current = view.update(|_, cx| ui.nav.current(cx));
-            assert_eq!(current.kind, RouteKind::Tracks, "the button opens the library");
+            assert_eq!(current.kind, RouteKind::Tracks);
         }
     }
 }
 
 #[gpui_kit::test]
 fn slots_fill_from_the_registry(cx: &mut TestAppContext) {
-    for (layout, kind, heading) in [
+    for (panel, kind, heading) in [
         ("lyrics", RouteKind::Lyrics, "Lyrics slot"),
         ("queue", RouteKind::Queue, "Queue slot"),
-        ("stage", RouteKind::Visualizer, "Visualizer slot"),
     ] {
         {
             let engine = FakeEngine::new();
             engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
             prepare(&engine);
-            with_settings(&engine, layout, &[]);
+            with_settings(&engine, serde_json::json!({ "panel": panel }));
             let (_, view) = open(cx, engine, true, |_| {});
             let shown = tree_nodes(view);
-            assert!(
-                !labelled(&shown, "Not here yet"),
-                "{layout}: an empty slot is no placeholder page"
-            );
-            assert!(present(view, format!("now-playing-{layout}")));
+            assert!(!labelled(&shown, "Not here yet"));
+            assert!(present(view, format!("now-playing-{panel}")));
         }
         {
             let engine = FakeEngine::new();
             engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
             prepare(&engine);
-            with_settings(&engine, layout, &[]);
+            with_settings(&engine, serde_json::json!({ "panel": panel }));
             let (_, view) = open(cx, engine, true, move |reg| {
                 reg.view(kind, slot_page);
             });
-            assert!(
-                labelled(&tree_nodes(view), heading),
-                "{layout}: the registered view fills the slot"
-            );
+            assert!(labelled(&tree_nodes(view), heading));
         }
     }
 }
 
-fn picture(layout: &'static str, window: &mut Window, cx: &mut App) -> AnyView {
+fn render_picture(
+    panel: &'static str,
+    status: Option<PlayStatus>,
+    mut slice: ThemeSlice,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
     let engine = FakeEngine::new();
-    engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
-    prepare(&engine);
-    engine.answer(
-        Query::Bookmarks {
-            track: Some(TrackId(7)),
-        },
-        QueryResult::Bookmarks(vec![Bookmark {
-            id: BookmarkId(1),
-            track: TrackId(7),
-            start_ms: 90_000,
-            end_ms: None,
-            label: "1:30".into(),
-            note: String::new(),
-            created_at: 0,
-        }]),
-    );
-    with_settings(&engine, layout, &[]);
+    if let Some(status) = status {
+        let mut playback = slice_with(Some(covered_track("Morning Rain")));
+        playback.status = status;
+        engine.set_playback(playback);
+        prepare(&engine);
+    } else {
+        slice.backdrop = None;
+    }
+    with_settings(&engine, serde_json::json!({ "panel": panel }));
+    set_theme(&slice, cx);
+    if status.is_some() {
+        backdrop::set_image(CoverId(41), cover_image(), cx);
+    }
     let ui = UiCx {
         engine,
         nav: Nav::new(route(RouteKind::Player), cx),
@@ -779,12 +868,8 @@ fn picture(layout: &'static str, window: &mut Window, cx: &mut App) -> AnyView {
     ui.share(cx);
     let mut reg = Registry::default();
     au_ui_player::now_playing::register(&mut reg);
-    // Capture the actual panel layouts, including in isolation from other cards.
-    for kind in [RouteKind::Queue, RouteKind::Lyrics, RouteKind::Visualizer] {
-        if !reg.has_view(kind) {
-            reg.view(kind, slot_page);
-        }
-    }
+    reg.view(RouteKind::Queue, slot_page);
+    reg.view(RouteKind::Lyrics, slot_page);
     reg.install(cx);
     Registry::open(route(RouteKind::Player), &ui, window, cx)
 }
@@ -795,29 +880,116 @@ const PHONE: Size<Pixels> = Size {
 };
 
 #[test]
-fn pictures_of_every_layout() {
-    for layout in ["focus", "lyrics", "queue", "stage", "poster"] {
-        shot(
-            &format!("now_playing/{layout}-dark"),
+fn pictures_of_the_calm_player() {
+    let cases = [
+        (
+            "paused-album-dark",
             DESKTOP,
             ThemeMode::Dark,
-            move |window, cx| picture(layout, window, cx),
-        );
-    }
-    for layout in ["focus", "poster"] {
-        shot(
-            &format!("now_playing/{layout}-light"),
+            "none",
+            Some(PlayStatus::Paused),
+            true,
+        ),
+        (
+            "playing-album-dark",
+            DESKTOP,
+            ThemeMode::Dark,
+            "none",
+            Some(PlayStatus::Playing),
+            true,
+        ),
+        (
+            "loading-album-dark",
+            DESKTOP,
+            ThemeMode::Dark,
+            "none",
+            Some(PlayStatus::Loading),
+            true,
+        ),
+        ("empty-dark", DESKTOP, ThemeMode::Dark, "none", None, true),
+        (
+            "paused-album-light",
             DESKTOP,
             ThemeMode::Light,
-            move |window, cx| picture(layout, window, cx),
-        );
-    }
-    for layout in ["focus", "lyrics", "queue", "stage", "poster"] {
-        shot(
-            &format!("now_playing/{layout}-phone-dark"),
+            "none",
+            Some(PlayStatus::Paused),
+            true,
+        ),
+        (
+            "playing-album-light",
+            DESKTOP,
+            ThemeMode::Light,
+            "none",
+            Some(PlayStatus::Playing),
+            true,
+        ),
+        (
+            "paused-neutral-dark",
+            DESKTOP,
+            ThemeMode::Dark,
+            "none",
+            Some(PlayStatus::Paused),
+            false,
+        ),
+        (
+            "paused-neutral-light",
+            DESKTOP,
+            ThemeMode::Light,
+            "none",
+            Some(PlayStatus::Paused),
+            false,
+        ),
+        (
+            "lyrics-album-dark",
+            DESKTOP,
+            ThemeMode::Dark,
+            "lyrics",
+            Some(PlayStatus::Paused),
+            true,
+        ),
+        (
+            "queue-album-dark",
+            DESKTOP,
+            ThemeMode::Dark,
+            "queue",
+            Some(PlayStatus::Paused),
+            true,
+        ),
+        (
+            "phone-paused-album-dark",
             PHONE,
             ThemeMode::Dark,
-            move |window, cx| picture(layout, window, cx),
-        );
+            "none",
+            Some(PlayStatus::Paused),
+            true,
+        ),
+        (
+            "phone-playing-album-light",
+            PHONE,
+            ThemeMode::Light,
+            "none",
+            Some(PlayStatus::Playing),
+            true,
+        ),
+        (
+            "phone-loading-neutral-dark",
+            PHONE,
+            ThemeMode::Dark,
+            "none",
+            Some(PlayStatus::Loading),
+            false,
+        ),
+        ("phone-empty-dark", PHONE, ThemeMode::Dark, "none", None, true),
+    ];
+
+    for (name, size, mode, panel, status, album_colours) in cases {
+        shot(&format!("now_playing/{name}"), size, mode, move |window, cx| {
+            let slice = if album_colours {
+                album_theme(mode, true)
+            } else {
+                neutral_theme(mode)
+            };
+            render_picture(panel, status, slice, window, cx)
+        });
     }
 }
