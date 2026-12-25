@@ -1,6 +1,8 @@
 //! Everything that differs between systems and browsers.
 
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+pub mod awake;
+#[cfg(not(any(target_family = "wasm", target_os = "android")))]
 pub mod battery;
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 pub mod discord;
