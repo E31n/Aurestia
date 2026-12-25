@@ -58,7 +58,9 @@ pub(super) async fn run(
                             continue;
                         }
                         last_ended = Some(play);
-                        ended(&cx, &state, &queue, play, track, version, started_at, heard_ms).await;
+                        if ended(&cx, &queue, play, track, version, started_at, heard_ms).await {
+                            state.wake();
+                        }
                     }
                     _ => {}
                 }
@@ -104,30 +106,30 @@ async fn started(
     *now_playing = Some((play, song.play));
 }
 
+/// Whether something waits to be sent now.
 async fn ended(
     cx: &EngineCx,
-    state: &Arc<State>,
     queue: &Queue,
     play: u64,
     track: TrackId,
     version: VersionId,
     started_at: UnixMs,
     heard_ms: u32,
-) {
-    let Ok(db) = cx.db() else { return };
+) -> bool {
+    let Ok(db) = cx.db() else { return false };
     let full = match LibraryRepo::new(db.clone()).track(track).await {
         Ok(track) => track,
         Err(error) => {
             tracing::debug!(track = track.0, code = ?error.code, "a played song is no longer in the library");
-            return;
+            return false;
         }
     };
     if !ScrobbleRule::new(full.duration_ms).counts(heard_ms) {
         tracing::debug!(track = track.0, heard_ms, "a play did not count");
-        return;
+        return false;
     }
     let Some(song) = song_of(&full, version, started_at, play) else {
-        return;
+        return false;
     };
     let settings = cx.slices.settings.get();
     let offline = settings.privacy_offline_only();
@@ -161,9 +163,7 @@ async fn ended(
             Err(error) => tracing::warn!(code = ?error.code, "a server scrobble could not be queued"),
         }
     }
-    if queued {
-        state.wake();
-    }
+    queued
 }
 
 async fn load_song(cx: &EngineCx, track: TrackId, version: VersionId, at: UnixMs, play: u64) -> Option<Song> {
