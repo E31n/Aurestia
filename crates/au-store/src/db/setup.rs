@@ -10,6 +10,7 @@ use super::migrate::{MIGRATIONS, apply_migrations};
 /// migrations, then turns foreign keys on for the rest of its life.
 pub(crate) fn configure(conn: &Connection, journal: Option<&str>) -> Result<(), CoreError> {
     check_version(conn)?;
+    crate::smart::register(conn).map_err(map_sqlite)?;
     conn.execute_batch("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = OFF; PRAGMA temp_store = MEMORY;")
         .map_err(map_sqlite)?;
     if let Some(expected) = journal {
@@ -38,6 +39,7 @@ pub(crate) fn configure(conn: &Connection, journal: Option<&str>) -> Result<(), 
 /// Prepares a read-only connection from the pool.
 #[cfg(not(target_family = "wasm"))]
 pub(crate) fn configure_reader(conn: &Connection) -> Result<(), CoreError> {
+    crate::smart::register(conn).map_err(map_sqlite)?;
     conn.execute_batch(
         "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY; PRAGMA synchronous = NORMAL; PRAGMA query_only = ON;",
     )
