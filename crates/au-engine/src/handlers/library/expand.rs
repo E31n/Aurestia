@@ -53,7 +53,15 @@ async fn remote_entries(
         return Ok(Vec::new());
     }
     let readings = cx.hooks.reading.as_deref();
-    let keyed: Vec<KeyedTrack> = items.iter().map(|item| key_track(source, item, readings)).collect();
+    let now = cx.rt.unix_ms();
+    let keyed: Vec<KeyedTrack> = items
+        .iter()
+        .map(|item| {
+            let mut keyed = key_track(source, item, readings);
+            keyed.remote.added_at.get_or_insert(now);
+            keyed
+        })
+        .collect();
     let stats = library.upsert(source, keyed).await?;
     let ids = library
         .item_tracks(source, items.iter().map(|item| item.item.clone()).collect())
