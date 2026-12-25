@@ -165,7 +165,7 @@ impl DataSpec {
         {
             return None;
         }
-        let playlist = self.playlist.as_ref().map(IdRef::id);
+        let playlist = self.playlist.as_ref().and_then(IdRef::id);
         if let Some(id) = playlist
             && self.album.is_none()
             && self.artist.is_none()

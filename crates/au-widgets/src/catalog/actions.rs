@@ -224,6 +224,7 @@ pub fn resolve(action: &Action, app: &dyn AppData) -> Result<Resolved, ActionErr
             let playback = app.slices().playback.borrow().clone();
             let current = playback.track.as_ref().map(|track| track.id);
             let track = optional_id(args, "track")?
+                .map(TrackId)
                 .or(current)
                 .ok_or(ActionError::NoPlayingTrack)?;
             let on = match optional_bool(args, "on")? {
@@ -240,6 +241,7 @@ pub fn resolve(action: &Action, app: &dyn AppData) -> Result<Resolved, ActionErr
             check_unknown(args, &["track", "stars"])?;
             let current = app.slices().playback.borrow().track.as_ref().map(|track| track.id);
             let track = optional_id(args, "track")?
+                .map(TrackId)
                 .or(current)
                 .ok_or(ActionError::NoPlayingTrack)?;
             let stars = required_u32(args, "stars")?;
@@ -257,6 +259,7 @@ pub fn resolve(action: &Action, app: &dyn AppData) -> Result<Resolved, ActionErr
             let playback = app.slices().playback.borrow().clone();
             let current = playback.track.as_ref().map(|track| track.id);
             let track = optional_id(args, "track")?
+                .map(TrackId)
                 .or(current)
                 .ok_or(ActionError::NoPlayingTrack)?;
             let start_ms = if Some(track) == current {
@@ -276,6 +279,7 @@ pub fn resolve(action: &Action, app: &dyn AppData) -> Result<Resolved, ActionErr
             check_unknown(args, &["track", "playlist"])?;
             let current = app.slices().playback.borrow().track.as_ref().map(|track| track.id);
             let track = optional_id(args, "track")?
+                .map(TrackId)
                 .or(current)
                 .ok_or(ActionError::NoPlayingTrack)?;
             let playlist = required_id(args, "playlist")?;
