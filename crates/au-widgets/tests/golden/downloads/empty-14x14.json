@@ -1,0 +1,25 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "text",
+        "value": {
+          "kind": "fixed",
+          "value": "Nothing saved yet"
+        },
+        "role": "label",
+        "color": "accentInk",
+        "align": "center",
+        "lines": 2,
+        "scale": 1.0,
+        "press": "{\"args\":{\"page\":\"tracks\"},\"name\":\"app.open\"}",
+        "pad": 1.2,
+        "label": "Find songs to save"
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"downloads\"},\"name\":\"app.open\"}",
+    "label": "Downloads"
+  },
+  "revision": 1
+}

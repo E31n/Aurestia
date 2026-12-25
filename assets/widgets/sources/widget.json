@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "id": "sources",
+  "name": "Sources",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "MIT",
+  "size": {"min":[16,9],"default":[28,12],"max":[38,23]},
+  "uses": ["sources","playing","do:app"],
+  "emblem": {
+    "layers": [
+      {"path":"M37 29V12M63 29V12M29 32H71V46Q71 65 50 65Q29 65 29 46ZM50 65V84","line":5,"color":"ink"},
+      {"path":"M11 50A39 39 0 0 1 50 11M89 50A39 39 0 0 1 50 89","line":5,"color":"accent","motion":"spin","by":360,"beats":8}
+    ]
+  },
+  "settings": [{"key":"source","label":"Source","kind":"source"}],
+  "views": [
+    {
+      "view": {"kind":"stack","label":"Sources","press":{"name":"app.open","args":{"page":"sources"}},
+        "children": [
+          {"kind":"text","value":"Add source","role":"body","lines":1,"if":"!sources.list","align":"center","label":"Add source","press":{"name":"app.open","args":{"page":"sources"}},"pad":1.2},
+          {"kind":"column","align":"stretch",
+            "children": [
+              {"kind":"scroll","if":"sources.list","h":"{size.h|scale:8.74,28.24,1,4|round|scale:1,4,5.5,25}",
+                "children": [
+                  {"kind":"column","gap":1,"align":"stretch",
+                    "children": [
+                      {"kind":"each","in":"{sources.list}","max":24,"if":"!config.source",
+                        "show": {"kind":"row","h":5.5,"pad":0,"gap":0.5,"align":"center","round":1,"fill":"surface","label":"Open {item.name}","press":{"name":"app.open","args":{"page":"sources"}},"opacity":1,
+                          "children": [
+                            {"kind":"space","w":"{size.w|scale:14,28,0.05,0.7}"},
+                            {"kind":"stack","w":2.3,"h":2.3,
+                              "children": [
+                                {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
+                                {"kind":"stack","if":"item.state == 'idle'",
+                                  "children": [
+                                    {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
+                                    {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
+                                  ]
+                                },
+                                {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
+                              ]
+                            },
+                            {"kind":"column","align":"stretch","justify":"center","grow":1,
+                              "children": [
+                                {"kind":"text","value":"{item.name}","role":"body","lines":1},
+                                {"kind":"text","value":"Sign in to {item.name}","role":"label","lines":1,"if":"item.state == 'needsLogin'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                                {"kind":"text","value":"Reconnect {item.name}","role":"label","lines":1,"if":"item.state == 'offline'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                                {"kind":"text","value":"Check {item.name}","role":"label","lines":1,"if":"item.state == 'failed'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}}
+                              ]
+                            },
+                            {"kind":"text","value":"{item.songs|number}","role":"numeral","lines":1,"scale":0.42,"if":"item.songs"},
+                            {"kind":"space","w":"{size.w|scale:14,28,0.05,0.7}"}
+                          ]
+                        }
+                      },
+                      {"kind":"each","in":"{sources.list}","max":50,"if":"config.source",
+                        "show": {"kind":"row","h":5.5,"pad":0,"gap":0.5,"align":"center","round":1,"fill":"surface","label":"Open {item.name}","press":{"name":"app.open","args":{"page":"sources"}},"if":"item.id == config.source","opacity":1,
+                          "children": [
+                            {"kind":"space","w":"{size.w|scale:14,28,0.05,0.7}"},
+                            {"kind":"stack","w":2.3,"h":2.3,
+                              "children": [
+                                {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
+                                {"kind":"stack","if":"item.state == 'idle'",
+                                  "children": [
+                                    {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
+                                    {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
+                                  ]
+                                },
+                                {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
+                              ]
+                            },
+                            {"kind":"column","align":"stretch","justify":"center","grow":1,
+                              "children": [
+                                {"kind":"text","value":"{item.name}","role":"body","lines":1},
+                                {"kind":"text","value":"Sign in to {item.name}","role":"label","lines":1,"if":"item.state == 'needsLogin'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                                {"kind":"text","value":"Reconnect {item.name}","role":"label","lines":1,"if":"item.state == 'offline'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                                {"kind":"text","value":"Check {item.name}","role":"label","lines":1,"if":"item.state == 'failed'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}}
+                              ]
+                            },
+                            {"kind":"text","value":"{item.songs|number}","role":"numeral","lines":1,"scale":0.42,"if":"item.songs"},
+                            {"kind":"space","w":"{size.w|scale:14,28,0.05,0.7}"}
+                          ]
+                        }
+                      },
+                      {"kind":"each","in":"{sources.list}","max":50,"if":"config.source.id",
+                        "show": {"kind":"row","h":5.5,"pad":0,"gap":0.5,"align":"center","round":1,"fill":"surface","label":"Open {item.name}","press":{"name":"app.open","args":{"page":"sources"}},"if":"item.id == config.source.id","opacity":1,
+                          "children": [
+                            {"kind":"space","w":"{size.w|scale:14,28,0.05,0.7}"},
+                            {"kind":"stack","w":2.3,"h":2.3,
+                              "children": [
+                                {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
+                                {"kind":"stack","if":"item.state == 'idle'",
+                                  "children": [
+                                    {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
+                                    {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
+                                  ]
+                                },
+                                {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
+                                {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
+                              ]
+                            },
+                            {"kind":"column","align":"stretch","justify":"center","grow":1,
+                              "children": [
+                                {"kind":"text","value":"{item.name}","role":"body","lines":1},
+                                {"kind":"text","value":"Sign in to {item.name}","role":"label","lines":1,"if":"item.state == 'needsLogin'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                                {"kind":"text","value":"Reconnect {item.name}","role":"label","lines":1,"if":"item.state == 'offline'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
+                                {"kind":"text","value":"Check {item.name}","role":"label","lines":1,"if":"item.state == 'failed'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}}
+                              ]
+                            },
+                            {"kind":"text","value":"{item.songs|number}","role":"numeral","lines":1,"scale":0.42,"if":"item.songs"},
+                            {"kind":"space","w":"{size.w|scale:14,28,0.05,0.7}"}
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

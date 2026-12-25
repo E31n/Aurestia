@@ -1,0 +1,98 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.0,
+        "align": "start",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Roof garden"
+            },
+            "role": "title",
+            "color": "coverInk:1",
+            "align": "start",
+            "lines": 1,
+            "scale": 1.0,
+            "h": 4.0,
+            "pad": 0.45,
+            "fill": "cover:1",
+            "round": 0.7
+          },
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "stretch",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "column",
+                "gap": 0.0,
+                "align": "stretch",
+                "justify": "center",
+                "children": [
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "8"
+                    },
+                    "role": "numeral",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "songs"
+                    },
+                    "role": "label",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "29:56"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "grow": 1.0,
+                "pad": 1.2
+              },
+              {
+                "kind": "cover",
+                "of": 1,
+                "size": 14.0,
+                "lift": 0.7
+              }
+            ],
+            "h": 14.0,
+            "fill": "hover"
+          }
+        ],
+        "press": "{\"args\":{\"id\":1,\"page\":\"playlist\"},\"name\":\"app.open\"}",
+        "label": "Open Roof garden"
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"playlists\"},\"name\":\"app.open\"}",
+    "label": "Playlists"
+  },
+  "revision": 2
+}

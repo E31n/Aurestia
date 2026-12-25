@@ -104,7 +104,7 @@ pub struct LibrarySlice { pub tracks: u32, pub albums: u32, pub artists: u32, pu
 pub struct SourcesSlice { pub sources: Vec<SourceStatus> }
 pub struct SourceStatus { pub config: SourceConfig, pub state: SourceState, pub tracks: u32, pub last_sync_at: Option<UnixMs>, pub capabilities: Capabilities }
 pub enum SourceState { Idle, Syncing { done: u32, total: Option<u32> }, Offline, NeedsLogin, Failed { error: CoreError } }
-pub struct LyricsSlice { pub track: Option<TrackId>, pub state: LyricsState, pub doc: Option<Arc<LyricsDoc>>, pub choices: Vec<LyricsChoice>, pub offset_ms: i32, pub layers: LyricLayers }
+pub struct LyricsSlice { pub track: Option<TrackId>, pub state: LyricsState, pub doc: Option<Arc<LyricsDoc>>, pub choices: Vec<LyricsChoice>, pub offset_ms: i32, pub layers: LyricLayers, pub translating: bool }
 pub struct ThemeSlice { pub mode: ThemeMode, pub accent: Accent, pub tokens: Arc<ThemeTokens>, pub contrast: u8, pub reduce_motion: bool, pub backdrop: Option<CoverId> }
 pub struct HomeSlice { pub doc: Arc<HomeDoc>, pub problems: Vec<Problem> /* what this app could not read in it */, pub copy_on_edit: bool /* built in, newer, or with such parts: the first change makes a copy */, pub skin: Arc<Skin>, pub skins: Arc<Vec<Skin>> /* all to choose from */, pub scene: ArtState, pub hero: ArtState, pub pictures: BTreeMap<String, ArtState> /* tile backgrounds by tile id, clips of reactions as `hero/<index>` and `scene/<index>` */, pub presets: Vec<PresetSummary>, pub can_undo: bool, pub can_redo: bool, pub pending_import: Option<PackReview> }
 pub struct WidgetsSlice { pub installed: Vec<WidgetInfo> /* built-in, installed, own */, pub problems: BTreeMap<String, Vec<Problem>> /* by instance */, pub review: Option<WidgetReview> }
@@ -177,7 +177,7 @@ pub enum Query { TestSource { config: SourceConfig, secret: Option<Secret> } /* 
 ```rust
 pub enum TrackFilter { All, Liked, Album(AlbumId), Artist(ArtistId), Genre(String), Source(SourceId), Rules(SmartRules) }
 pub enum AlbumFilter { All, Artist(ArtistId), Genre(String), Compilations, Source(SourceId) }
-pub struct TrackSort { pub by: TrackSortKey, pub descending: bool }     pub enum TrackSortKey { Title, Artist, Album, Added, LastPlayed, PlayCount, Duration, Rating }
+pub struct TrackSort { pub by: TrackSortKey, pub descending: bool }     pub enum TrackSortKey { Title, Artist, Album, Added, LastPlayed, PlayCount, Duration, Rating, Random /* daily, per playlist */ }
 pub struct AlbumSort { pub by: AlbumSortKey, pub descending: bool }     pub enum AlbumSortKey { Title, Artist, Year, Added }
 pub enum RecentKind { Added, Played, OnThisDay }                        pub enum StatsRange { Week, Month, Year, All }
 

@@ -30,7 +30,7 @@ fn repo(cx: &EngineCx) -> Result<PlaylistRepo, CoreError> {
     Ok(PlaylistRepo::new(cx.db()?.clone()))
 }
 
-fn checked_name(name: String) -> Result<String, CoreError> {
+pub(in crate::handlers) fn checked_name(name: String) -> Result<String, CoreError> {
     if name.trim().is_empty() {
         return Err(CoreError::new(ErrorCode::InvalidInput, "a playlist needs a name"));
     }

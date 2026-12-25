@@ -200,6 +200,8 @@ pub enum TrackSortKey {
     PlayCount,
     Duration,
     Rating,
+    /// Stable for one day, and specific to the playlist when saved.
+    Random,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
