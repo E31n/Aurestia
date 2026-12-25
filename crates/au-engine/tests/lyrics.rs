@@ -6,12 +6,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use au_contracts::engine::{
-    EngineApi, Intent, ItemOrigin, LyricLayers, LyricsIntent, LyricsSlice, LyricsState, PlayStatus, QueueItem,
-    SettingKey, SettingsIntent, TrackFilter, TrackSort,
+    EngineApi, Intent, ItemOrigin, LyricsIntent, LyricsSlice, PlayStatus, QueueItem, SettingKey, SettingsIntent,
+    TrackFilter, TrackSort,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::SourceId;
-use au_contracts::lyrics::{LyricsFormat, LyricsLayer, LyricsOrigin, RawLyrics, SyncLevel};
+use au_contracts::lyrics::{LyricLayers, LyricsFormat, LyricsLayer, LyricsOrigin, LyricsState, RawLyrics, SyncLevel};
 use au_contracts::model::{AudioFormat, Codec, ReplayGain, Track};
 use au_contracts::provider::{
     Capabilities, Health, MediaProvider, RemoteTrack, ScanSink, SourceConfig, SourceKind, StreamRequest,
@@ -62,13 +62,6 @@ impl Reply {
         Self {
             delay_ms,
             lyrics: Ok(lyrics),
-        }
-    }
-
-    fn fail(error: CoreError) -> Self {
-        Self {
-            delay_ms: 0,
-            lyrics: Err(error),
         }
     }
 }
@@ -442,7 +435,7 @@ async fn next_song_is_prepared() {
     until(&kit, || provider.calls_for("second") == 1).await;
     assert_eq!(provider.calls_for("second"), 1, "the next song was looked up 20 s before the end");
 
-    play(&kit, &engine, Some(second.clone())).await;
+    play(&kit, &engine, Some(second)).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
     assert_eq!(lyrics(&engine).doc.as_ref().expect("second lyrics").lines[0].text, "made up second");
     assert_eq!(provider.calls_for("second"), 1, "the next song needed no second lookup");
@@ -462,7 +455,7 @@ async fn late_answer_is_dropped() {
     assert_eq!(lyrics(&engine).track, Some(song.id));
 
     // The same song starts again: a new `play`, not only a new track id.
-    play(&kit, &engine, Some(song.clone())).await;
+    play(&kit, &engine, Some(song)).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
     assert_eq!(lyrics(&engine).doc.as_ref().expect("fresh lyrics").lines[0].text, "made up fresh");
 
@@ -484,7 +477,7 @@ async fn readings_only_when_shown() {
     let song = kit.seed(kit.source, "song", "Plain Song", 200_000, 1);
     let engine = kit.engine(&[provider.clone()]);
 
-    play(&kit, &engine, Some(song.clone())).await;
+    play(&kit, &engine, Some(song)).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
     assert_eq!(lyrics(&engine).layers, LyricLayers::default());
     let doc = lyrics(&engine).doc.expect("lyrics");
@@ -686,7 +679,7 @@ async fn local_tags_and_sidecar_are_told_apart() {
     let kit = Kit::new().await;
     let folder = tempfile::tempdir().unwrap();
     let audio_path = folder.path().join("song.flac");
-    std::fs::write(&audio_path, []).unwrap();
+    std::fs::write(&audio_path, b"").unwrap();
     std::fs::write(
         folder.path().join("song.lrc"),
         "[00:01.00]<00:01.00>sidecar <00:01.50>made <00:02.00>line",
@@ -698,7 +691,8 @@ async fn local_tags_and_sidecar_are_told_apart() {
     let mut both = plain_lyrics("tag made up line");
     both.extend(sidecars);
     provider.reply("root/song.flac", Reply::lyrics(0, both));
-    provider.path("root/song.flac", &audio_path.to_string_lossy());
+    let audio_text = audio_path.to_string_lossy().into_owned();
+    provider.path("root/song.flac", &audio_text);
     let song = kit.seed(kit.source, "root/song.flac", "Local Song", 200_000, 1);
     let engine = kit.engine(&[provider.clone()]);
 

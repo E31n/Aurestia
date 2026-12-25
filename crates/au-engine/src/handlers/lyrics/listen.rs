@@ -1,0 +1,310 @@
+//! Follows the playing song, prepares the next one and keeps the slice in step.
+
+use std::collections::BTreeSet;
+use std::pin::pin;
+use std::sync::Arc;
+
+use au_contracts::engine::{
+    LyricsSlice, PlaybackSlice, PlayStatus, QueueItem, QueueSlice, SettingKey, SettingsSlice,
+};
+use au_contracts::ids::TrackId;
+use au_contracts::lyrics::{LyricLayers, LyricsState};
+use au_contracts::model::Track;
+use au_lyrics::pipeline::FindCtx;
+use au_store::settings::SettingsRepo;
+use tokio::sync::{mpsc, watch};
+
+use super::{Message, PREPARE_BEFORE_END_MS, Shared, lookup, read_setting};
+use crate::spine::{EngineCx, Hold};
+
+pub(super) async fn run(
+    cx: EngineCx,
+    shared: Arc<Shared>,
+    mut playback: watch::Receiver<Arc<PlaybackSlice>>,
+    mut queue: watch::Receiver<Arc<QueueSlice>>,
+    mut settings: watch::Receiver<Arc<SettingsSlice>>,
+    mut results: mpsc::UnboundedReceiver<Message>,
+    hold: Hold,
+) {
+    let (layers, online) = stored_choices(&shared).await;
+    shared.finder.set_online(online);
+    let mut follow = Follow {
+        shared,
+        layers,
+        online,
+        playback: PlaybackSlice::default(),
+        next: None,
+        current_play: 0,
+        current_track: None,
+        prepared: BTreeSet::new(),
+    };
+    follow.publish_idle(&cx);
+    let current_settings = settings.borrow_and_update().clone();
+    if !current_settings.values.is_empty() {
+        follow.on_settings(&cx, &current_settings);
+    }
+    let current_queue = queue.borrow_and_update().clone();
+    follow.on_queue(&cx, &current_queue);
+    let current_playback = playback.borrow_and_update().clone();
+    follow.on_playback(&cx, &current_playback);
+    drop(hold);
+
+    let mut stopping = pin!(cx.stopping());
+    loop {
+        let wait_ms = follow.wait_ms(&cx);
+        let timer = cx.rt.sleep_ms(wait_ms.unwrap_or(1));
+        tokio::select! {
+            biased;
+            () = &mut stopping => break,
+            changed = playback.changed() => {
+                if changed.is_err() {
+                    break;
+                }
+                let slice = playback.borrow_and_update().clone();
+                follow.on_playback(&cx, &slice);
+            }
+            changed = queue.changed() => {
+                if changed.is_err() {
+                    break;
+                }
+                let slice = queue.borrow_and_update().clone();
+                follow.on_queue(&cx, &slice);
+            }
+            changed = settings.changed() => {
+                if changed.is_err() {
+                    break;
+                }
+                let slice = settings.borrow_and_update().clone();
+                follow.on_settings(&cx, &slice);
+            }
+            Some(message) = results.recv() => follow.on_message(&cx, message),
+            _ = timer, if wait_ms.is_some() => follow.on_tick(&cx),
+        }
+    }
+}
+
+async fn stored_choices(shared: &Shared) -> (LyricLayers, bool) {
+    match SettingsRepo::new(shared.db.clone()).all().await {
+        Ok(values) => {
+            let layers: LyricLayers = read_setting(&values, &SettingKey::LyricsLayers).unwrap_or_default();
+            let lyrics_online: bool = read_setting(&values, &SettingKey::LyricsOnline).unwrap_or(true);
+            let offline_only: bool = read_setting(&values, &SettingKey::PrivacyOfflineOnly).unwrap_or(false);
+            (layers, lyrics_online && !offline_only)
+        }
+        Err(error) => {
+            tracing::debug!(code = ?error.code, "lyrics settings could not be read");
+            (LyricLayers::default(), true)
+        }
+    }
+}
+
+struct Follow {
+    shared: Arc<Shared>,
+    layers: LyricLayers,
+    online: bool,
+    playback: PlaybackSlice,
+    next: Option<QueueItem>,
+    current_play: u64,
+    current_track: Option<TrackId>,
+    /// `(play, track)` of every next song already looked up ahead of time.
+    prepared: BTreeSet<(u64, TrackId)>,
+}
+
+impl Follow {
+    fn on_playback(&mut self, cx: &EngineCx, slice: &PlaybackSlice) {
+        self.playback = slice.clone();
+        let Some(track) = slice.track.as_ref() else {
+            let changed = self.current_track.is_some() || self.current_play != slice.play;
+            self.current_play = slice.play;
+            self.current_track = None;
+            self.prepared.clear();
+            if changed {
+                self.publish_idle(cx);
+            }
+            return;
+        };
+        if slice.play == self.current_play && Some(track.id) == self.current_track {
+            self.maybe_prepare(cx);
+            return;
+        }
+        self.current_play = slice.play;
+        self.current_track = Some(track.id);
+        self.prepared.retain(|(play, _)| *play == slice.play);
+        let seq = self.shared.next_seq();
+        cx.slices.lyrics.set(LyricsSlice {
+            track: Some(track.id),
+            state: LyricsState::Loading,
+            doc: None,
+            choices: Vec::new(),
+            offset_ms: 0,
+            layers: self.layers,
+        });
+        let shared = self.shared.clone();
+        let song = track.clone();
+        let play = slice.play;
+        cx.spawn(async move {
+            lookup(&shared, &song, play, seq).await;
+        })
+        .detach();
+        self.maybe_prepare(cx);
+    }
+
+    fn on_queue(&mut self, cx: &EngineCx, slice: &QueueSlice) {
+        self.next = slice.next.first().cloned();
+        self.maybe_prepare(cx);
+    }
+
+    fn on_settings(&mut self, cx: &EngineCx, slice: &SettingsSlice) {
+        let layers = slice.lyrics_layers();
+        if layers != self.layers {
+            self.layers = layers;
+            cx.slices.lyrics.update(|value| value.layers = layers);
+        }
+        let online = slice.lyrics_online() && !slice.privacy_offline_only();
+        if online != self.online {
+            self.online = online;
+            self.shared.finder.set_online(online);
+            if online {
+                self.retry_if_waiting(cx);
+            }
+        }
+    }
+
+    fn retry_if_waiting(&mut self, cx: &EngineCx) {
+        let Some(track) = self.playback.track.clone() else {
+            return;
+        };
+        let slice = cx.slices.lyrics.get();
+        if slice.state != LyricsState::None || slice.track != Some(track.id) {
+            return;
+        }
+        let seq = self.shared.next_seq();
+        cx.slices.lyrics.update(|value| value.state = LyricsState::Loading);
+        let shared = self.shared.clone();
+        let play = self.playback.play;
+        cx.spawn(async move {
+            lookup(&shared, &track, play, seq).await;
+        })
+        .detach();
+    }
+
+    fn on_message(&mut self, cx: &EngineCx, message: Message) {
+        let Message::Found {
+            seq,
+            play,
+            track,
+            result,
+            offset_ms,
+        } = message;
+        if !self.shared.is_latest(seq) {
+            return;
+        }
+        if play != self.playback.play || self.playback.track.as_ref().map(|song| song.id) != Some(track) {
+            return;
+        }
+        cx.slices.lyrics.set(LyricsSlice {
+            track: Some(track),
+            state: result.state,
+            doc: result.chosen.map(Arc::new),
+            choices: result.choices,
+            offset_ms,
+            layers: self.layers,
+        });
+    }
+
+    fn on_tick(&mut self, cx: &EngineCx) {
+        self.maybe_prepare(cx);
+    }
+
+    fn threshold(&self) -> Option<u32> {
+        let duration = if self.playback.duration_ms > 0 {
+            self.playback.duration_ms
+        } else {
+            self.playback.track.as_ref()?.duration_ms
+        };
+        if duration == 0 {
+            return None;
+        }
+        Some(duration.saturating_sub(PREPARE_BEFORE_END_MS))
+    }
+
+    fn wait_ms(&self, cx: &EngineCx) -> Option<u64> {
+        if self.playback.status != PlayStatus::Playing {
+            return None;
+        }
+        let next = self.next.as_ref()?;
+        if self.prepared.contains(&(self.playback.play, next.track)) {
+            return None;
+        }
+        let threshold = self.threshold()?;
+        let position = self.playback.position_at(cx.rt.mono_ms());
+        if position >= threshold {
+            return Some(0);
+        }
+        let speed = f64::from(self.playback.dsp.speed);
+        if speed <= 0.0 {
+            return None;
+        }
+        let remaining = threshold - position;
+        Some(((f64::from(remaining) / speed).ceil() as u64).max(1))
+    }
+
+    fn maybe_prepare(&mut self, cx: &EngineCx) {
+        if self.playback.status != PlayStatus::Playing {
+            return;
+        }
+        let Some(next) = self.next.clone() else {
+            return;
+        };
+        let Some(threshold) = self.threshold() else {
+            return;
+        };
+        if self.playback.position_at(cx.rt.mono_ms()) < threshold {
+            return;
+        }
+        let key = (self.playback.play, next.track);
+        if !self.prepared.insert(key) {
+            return;
+        }
+        let shared = self.shared.clone();
+        let own = cx.clone();
+        cx.spawn(async move {
+            let library = own.library();
+            let track: Track = match library.track(next.track).await {
+                Ok(track) => track,
+                Err(error) => {
+                    tracing::debug!(
+                        track = next.track.0,
+                        code = ?error.code,
+                        "could not load the next song for its lyrics"
+                    );
+                    return;
+                }
+            };
+            let places = shared.places();
+            let result = shared
+                .finder
+                .find(
+                    &track,
+                    &FindCtx {
+                        places: &places,
+                        background: true,
+                    },
+                )
+                .await;
+            tracing::debug!(track = next.track.0, state = ?result.state, "prepared the next lyrics");
+        })
+        .detach();
+    }
+
+    fn publish_idle(&self, cx: &EngineCx) {
+        cx.slices.lyrics.set(LyricsSlice {
+            track: None,
+            state: LyricsState::None,
+            doc: None,
+            choices: Vec::new(),
+            offset_ms: 0,
+            layers: self.layers,
+        });
+    }
+}
