@@ -154,6 +154,21 @@ fn widget(id: &str, name: &str, host: Option<&str>) -> WidgetInfo {
 }
 
 #[gpui_kit::test]
+fn playback_seek_step_choices(cx: &mut TestAppContext) {
+    let key = SettingKey::PlaybackSeekStep;
+    assert_eq!(key.default_value(), json!(5));
+    for seconds in 0..=u8::MAX {
+        assert_eq!(key.check(&json!(seconds)).is_ok(), matches!(seconds, 5 | 10 | 30));
+    }
+    let engine = FakeEngine::new();
+    engine.set_settings(settings(&[(key, json!(30))], Vec::new()));
+    let cx = open(cx, engine);
+    assert!(labelled(&tree_nodes(cx), t!("settings.playback.seek-step-label")));
+    assert!(element(cx, "choices-playback.seek_step").is_some());
+    assert!(element(cx, "reset-playback.seek_step").is_some());
+}
+
+#[gpui_kit::test]
 fn search_finds_by_label_and_help_text(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let cx = open(cx, engine);

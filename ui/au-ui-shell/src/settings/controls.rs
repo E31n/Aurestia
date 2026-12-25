@@ -35,6 +35,7 @@ pub(super) struct KeyControl {
 enum Kind {
     Bool,
     Quality,
+    SeekStep,
     CloseAction,
     ThemeMode,
     ReduceMotion,
@@ -82,6 +83,7 @@ impl KeyControl {
                 SettingKey::PlaybackQualityWifi | SettingKey::PlaybackQualityMetered | SettingKey::DownloadsQuality => {
                     Kind::Quality
                 }
+                SettingKey::PlaybackSeekStep => Kind::SeekStep,
                 SettingKey::DesktopCloseAction => Kind::CloseAction,
                 SettingKey::ThemeMode => Kind::ThemeMode,
                 SettingKey::ThemeReduceMotion => Kind::ReduceMotion,
@@ -193,6 +195,7 @@ impl KeyControl {
             }
             Kind::Bool
             | Kind::Quality
+            | Kind::SeekStep
             | Kind::CloseAction
             | Kind::ThemeMode
             | Kind::ReduceMotion
@@ -213,6 +216,7 @@ impl KeyControl {
         match &self.kind {
             Kind::Bool => self.bool_control(current, label, blocked),
             Kind::Quality => choices::quality(&self.key, self.ui.engine.clone(), current, label, blocked),
+            Kind::SeekStep => choices::seek_step(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::CloseAction => choices::close(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::ThemeMode => choices::mode(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::ReduceMotion => choices::motion(&self.key, self.ui.engine.clone(), current, label, blocked),

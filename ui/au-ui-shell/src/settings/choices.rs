@@ -16,7 +16,7 @@ use gpui_kit::{
 };
 use serde_json::Value;
 
-use super::format::{close_label, mode_label, parse, quality_label};
+use super::format::{close_label, mode_label, parse, quality_label, seek_label};
 
 /// What an own colour begins with: the gold of the app.
 const OWN_COLOUR: Rgba = Rgba(0xE9B4_4CFF);
@@ -52,6 +52,35 @@ pub(super) fn quality(
                 engine.dispatch(Intent::Settings(SettingsIntent::Set {
                     key: key.clone(),
                     value,
+                }));
+            }
+        },
+    )
+}
+
+pub(super) fn seek_step(
+    key: &SettingKey,
+    engine: Arc<dyn EngineApi>,
+    current: &Value,
+    label: &SharedString,
+    blocked: bool,
+) -> AnyElement {
+    const CHOICES: [u8; 3] = [5, 10, 30];
+    let key = key.clone();
+    let selected = parse::<u8>(current).unwrap_or(5);
+    let chosen = CHOICES.iter().position(|step| *step == selected).unwrap_or(0);
+    let labels = CHOICES.into_iter().map(seek_label).collect();
+    choices_control(
+        format!("choices-{key}"),
+        label.clone(),
+        labels,
+        chosen,
+        blocked,
+        move |index, _, _| {
+            if let Some(&seconds) = CHOICES.get(index) {
+                engine.dispatch(Intent::Settings(SettingsIntent::Set {
+                    key: key.clone(),
+                    value: Value::from(seconds),
                 }));
             }
         },

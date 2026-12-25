@@ -623,6 +623,7 @@
 "playback.dsp",
 "playback.autoplay",
 "playback.automix",
+"playback.seek_step",
 "shuffle.rules",
 "cache.limit_bytes",
 "downloads.quality",

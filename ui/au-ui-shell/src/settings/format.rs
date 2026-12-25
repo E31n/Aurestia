@@ -65,6 +65,10 @@ pub(super) fn quality_label(quality: Quality) -> SharedString {
     }
 }
 
+pub(super) fn seek_label(seconds: u8) -> SharedString {
+    t!("settings.seconds", value = seconds.to_string())
+}
+
 pub(super) fn close_label(action: CloseAction) -> SharedString {
     match action {
         CloseAction::Ask => t!("settings.close-ask"),
@@ -112,6 +116,7 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
                 None => t!("settings.quality-unknown"),
             }
         }
+        SettingKey::PlaybackSeekStep => seek_label(parse::<u8>(value).unwrap_or(5)),
         SettingKey::PlaybackAutoplay
         | SettingKey::PlaybackAutomix
         | SettingKey::DownloadsMetered
