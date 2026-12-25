@@ -1,3 +1,6 @@
+#![cfg(test)]
+#![cfg(not(target_family = "wasm"))]
+
 use au_contracts::error::ErrorCode;
 use au_contracts::provider::{MediaProvider, PlaybackReport, PlaylistWrite, ReportState};
 use au_testkit::{Route, START};

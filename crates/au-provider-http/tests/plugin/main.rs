@@ -3,6 +3,7 @@
 
 mod catalog;
 mod changes;
+mod network;
 mod writes;
 
 use std::sync::Arc;

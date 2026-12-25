@@ -1,3 +1,6 @@
+#![cfg(test)]
+#![cfg(not(target_family = "wasm"))]
+
 use au_contracts::error::ErrorCode;
 use au_contracts::lyrics::{LyricsFormat, LyricsLayer};
 use au_contracts::model::Codec;
@@ -31,8 +34,8 @@ async fn catalog_maps_tracks_and_caps_results() {
     assert_eq!(song.rating, Some(0));
     assert_eq!(song.play_count, Some(0));
     assert_eq!(song.compilation, None);
-    assert_eq!(plugin.album("album").await.expect("album"), [song.clone()]);
-    assert_eq!(plugin.artist("artist").await.expect("artist"), [song.clone()]);
+    assert_eq!(plugin.album("album").await.expect("album"), std::slice::from_ref(&song));
+    assert_eq!(plugin.artist("artist").await.expect("artist"), std::slice::from_ref(&song));
     assert_eq!(plugin.search("a&b", 1).await.expect("search"), [song]);
     assert!(plugin.search("unused", 0).await.expect("zero").is_empty());
     let similar = plugin.similar("a/b", 1).await.expect("similar");
