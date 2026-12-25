@@ -36,7 +36,7 @@ In headless Chrome:
 ## Verify
 
 ```sh
-wasm-pack test --headless --chrome crates/au-provider-local -- --test web
+wasm-pack test --headless --chrome crates/au-provider-local --test web
 ```
 
 ## Done when
