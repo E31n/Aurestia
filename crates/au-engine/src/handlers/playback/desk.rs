@@ -91,6 +91,7 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
     let mut library = cx.slices.library.watch();
     let mut revision = library.borrow_and_update().revision;
     let mut alarm: Option<Alarm> = None;
+    let mut autoplay = cx.slices.settings.get().autoplay();
     loop {
         let first = tokio::select! {
             biased;
@@ -109,7 +110,12 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
             }
         };
         let news = worker.take_in(Some(first), &mut inbox);
+        let enabled = cx.slices.settings.get().autoplay();
+        let disabled = std::mem::replace(&mut autoplay, enabled) && !enabled;
         worker.turn(|player| {
+            if disabled {
+                player.discard_autoplay();
+            }
             news.into_iter().for_each(|input| player.step(input));
             player.settle();
         });
@@ -250,7 +256,10 @@ async fn answer(cx: &EngineCx, question: Question, known: impl Fn(&Track)) -> An
     match question {
         Question::Find(search) => Answer::Found(find(cx, search, known).await.map(Box::new)),
         Question::Expand(what) => Answer::Expanded(cx.library().expand(&what).await),
-        Question::More(heard) => Answer::More(more(cx, &heard).await),
+        Question::More(heard) => Answer::More(more(cx, cx.more(&heard).await, ItemOrigin::Autoplay).await),
+        Question::Refill { seed, heard, skipped } => {
+            Answer::More(more(cx, cx.refill(seed, &heard, skipped).await, ItemOrigin::Context).await)
+        }
         Question::Songs { round, ids } => Answer::Songs {
             round,
             songs: songs::read(cx, ids).await,
@@ -260,8 +269,7 @@ async fn answer(cx: &EngineCx, question: Question, known: impl Fn(&Track)) -> An
 }
 
 /// The library makes entries of these songs, as of everything else that is played.
-async fn more(cx: &EngineCx, heard: &[TrackId]) -> Vec<QueueEntry> {
-    let songs = cx.more(heard).await;
+async fn more(cx: &EngineCx, songs: Vec<TrackId>, origin: ItemOrigin) -> Vec<QueueEntry> {
     if songs.is_empty() {
         return Vec::new();
     }
@@ -271,7 +279,7 @@ async fn more(cx: &EngineCx, heard: &[TrackId]) -> Vec<QueueEntry> {
         Vec::new()
     });
     for entry in &mut list {
-        entry.origin = ItemOrigin::Autoplay;
+        entry.origin = origin;
     }
     list
 }
