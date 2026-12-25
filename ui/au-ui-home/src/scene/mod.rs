@@ -22,7 +22,7 @@ use swap::Slot;
 pub use swap::{FADE_MS, fade};
 
 pub(crate) use placement::fit;
-pub use placement::{adjust_hero, adjust_scene, emblem_center, parallax, picture_point};
+pub use placement::{Lean, adjust_hero, adjust_scene, emblem_center, parallax, picture_point};
 
 use au_contracts::engine::{HomeSlice, PlayStatus};
 use au_contracts::home::{ArtRef, ArtState, EffectKind, Hero, Idle};
@@ -101,6 +101,7 @@ pub struct State {
     muse: Slot,
     strings: Resonance,
     pointer: Option<Point<Pixels>>,
+    lean: Lean,
     follow: bool,
 }
 
@@ -275,9 +276,13 @@ pub fn layer(
         bounds.origin.x += (bounds.size.width - width) * 0.5;
         bounds.size.width = width;
     }
-    if state.follow {
-        let pointer = state.pointer.unwrap_or_else(|| area.bounds.center());
-        parallax(area, doc, pointer);
+    // Also while paused: leaving the pose out would change the size of the picture from one frame to the next.
+    if visible && !reduced && doc.motion.pointer > 0. {
+        let pointer = state.pointer.filter(|_| state.follow);
+        if state.lean.glide(area.bounds, pointer, now) {
+            window.request_animation_frame();
+        }
+        parallax(area, doc, state.lean.point(area.bounds));
     }
     // Size decoders before the transient gesture so a nod never restarts a clip.
     let (sky_frame, hero_frame) = if visible {

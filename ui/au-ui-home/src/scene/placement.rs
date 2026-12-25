@@ -76,6 +76,46 @@ pub fn adjust_hero(hero: &Hero, area: &StageArea, start: At, end: At, factor: f3
     next
 }
 
+/// How long the picture takes to come most of the way to the pointer.
+const GLIDE_MS: f32 = 130.;
+
+/// How far the scene leans towards the pointer: 0 is straight on, 1 the edge of the stage. It glides there, so
+/// neither the first touch of the mouse nor a pause makes the picture jump.
+#[derive(Default)]
+pub struct Lean {
+    now: (f32, f32),
+    last_ms: Option<u64>,
+}
+
+impl Lean {
+    /// One step towards the pointer, or back to the middle without one. Says whether it is still on its way.
+    pub fn glide(&mut self, view: BoxPx, pointer: Option<At>, now_ms: u64) -> bool {
+        let axis = |d: Pixels, span: Pixels| if span > px(0.) { (2. * (d / span)).clamp(-1., 1.) } else { 0. };
+        let to = pointer.map_or((0., 0.), |at| {
+            let v = at - view.center();
+            (axis(v.x, view.size.width), axis(v.y, view.size.height))
+        });
+        let left = (to.0 - self.now.0, to.1 - self.now.1);
+        if left.0.abs().max(left.1.abs()) < 0.002 {
+            self.now = to;
+            self.last_ms = None;
+            return false;
+        }
+        // The first step after a rest counts as one frame, however long the rest was.
+        let passed = self.last_ms.map_or(16, |last| now_ms.saturating_sub(last).min(50)) as f32;
+        self.last_ms = Some(now_ms);
+        let share = 1. - (-passed / GLIDE_MS).exp();
+        self.now.0 += left.0 * share;
+        self.now.1 += left.1 * share;
+        true
+    }
+
+    /// The point of the stage the scene looks at now.
+    pub fn point(&self, view: BoxPx) -> At {
+        view.center() + point(view.size.width * 0.5 * self.now.0, view.size.height * 0.5 * self.now.1)
+    }
+}
+
 /// Apply once to the rest pose. Keep the document, tile placements and the solver untouched.
 pub fn parallax(area: &mut StageArea, doc: &HomeDoc, pointer: At) {
     let view = area.bounds;

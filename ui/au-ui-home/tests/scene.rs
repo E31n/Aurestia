@@ -162,6 +162,24 @@ fn parallax_order() {
 }
 
 #[test]
+fn the_scene_glides_to_the_pointer_and_back() {
+    let view = window(1600., 900.);
+    let mut lean = scene::Lean::default();
+    assert_eq!(lean.point(view), view.center(), "straight on before the mouse moves");
+    assert!(lean.glide(view, Some(view.bottom_right()), 90_000));
+    let first = lean.point(view).x - view.center().x;
+    assert!(first > px(0.) && first < px(160.), "no jump at the first move: {first:?}");
+    let mut steps = 0;
+    while lean.glide(view, Some(view.bottom_right()), 90_000 + steps * 16) {
+        steps += 1;
+        assert!(steps < 120, "it arrives");
+    }
+    assert_eq!(lean.point(view), view.bottom_right());
+    assert!(lean.glide(view, None, 200_000), "back to the middle, also gliding");
+    assert!(lean.point(view).x > px(1_300.));
+}
+
+#[test]
 fn drag_and_zoom_keep_the_grabbed_pixel() {
     let mut home = fixture(document());
     home.scene = ready(1200, 900);
