@@ -89,14 +89,21 @@ impl Item {
     fn detail(title: String, kind: RouteKind, id: i64) -> Self {
         Self {
             title: title.into(),
-            action: Action::Open(Route { kind, id: Some(id), text: None }),
+            action: Action::Open(Route {
+                kind,
+                id: Some(id),
+                text: None,
+            }),
         }
     }
 
     fn setting(title: &'static str, target: &'static str) -> Self {
         let mut route = nav::route(RouteKind::Settings);
         route.text = Some(target.into());
-        Self { title: t!(title), action: Action::Open(route) }
+        Self {
+            title: t!(title),
+            action: Action::Open(route),
+        }
     }
 }
 
@@ -136,16 +143,27 @@ impl<'a> Filter<'a> {
     pub fn new(input: &'a str, help: bool) -> Self {
         let input = input.trim();
         if help {
-            return Self { group: Some(Group::Commands), text: input };
+            return Self {
+                group: Some(Group::Commands),
+                text: input,
+            };
         }
         let group = match input.chars().next() {
             Some('>') => Group::Commands,
             Some(':') => Group::Settings,
             Some('@') => Group::Artists,
             Some('#') => Group::Playlists,
-            _ => return Self { group: None, text: input },
+            _ => {
+                return Self {
+                    group: None,
+                    text: input,
+                };
+            }
         };
-        Self { group: Some(group), text: input[1..].trim_start() }
+        Self {
+            group: Some(group),
+            text: input[1..].trim_start(),
+        }
     }
 
     fn includes(&self, group: Group) -> bool {
@@ -163,16 +181,28 @@ impl<'a> Filter<'a> {
             }
         };
         for track in hits.tracks {
-            add(Group::Tracks, Item { title: track.title.into(), action: Action::Play(track.id) });
+            add(
+                Group::Tracks,
+                Item {
+                    title: track.title.into(),
+                    action: Action::Play(track.id),
+                },
+            );
         }
         for album in hits.albums {
             add(Group::Albums, Item::detail(album.title, RouteKind::Album, album.id.0));
         }
         for artist in hits.artists {
-            add(Group::Artists, Item::detail(artist.name, RouteKind::Artist, artist.id.0));
+            add(
+                Group::Artists,
+                Item::detail(artist.name, RouteKind::Artist, artist.id.0),
+            );
         }
         for list in hits.playlists {
-            add(Group::Playlists, Item::detail(list.name, RouteKind::Playlist, list.id.0));
+            add(
+                Group::Playlists,
+                Item::detail(list.name, RouteKind::Playlist, list.id.0),
+            );
         }
     }
 }
@@ -194,7 +224,10 @@ impl Catalog {
         let reg = Registry::get(cx);
         let commands = keymap::shortcuts(reg)
             .filter(|entry| help || entry.id != keymap::PALETTE)
-            .map(|entry| Item { title: t!(entry.title), action: Action::Command(entry.id) })
+            .map(|entry| Item {
+                title: t!(entry.title),
+                action: Action::Command(entry.id),
+            })
             .collect();
         let mut groups = vec![(Group::Commands, commands)];
         if !help {
@@ -204,13 +237,24 @@ impl Catalog {
                 settings.extend(page.rows.iter().map(|row| Item::setting(row.label, row.label)));
             }
             groups.push((Group::Settings, settings));
-            let presets = ui.engine.slices().home.borrow().presets.iter().map(|preset| Item {
-                title: preset.name.clone().into(),
-                action: Action::Preset(preset.id),
-            }).collect();
+            let presets = ui
+                .engine
+                .slices()
+                .home
+                .borrow()
+                .presets
+                .iter()
+                .map(|preset| Item {
+                    title: preset.name.clone().into(),
+                    action: Action::Preset(preset.id),
+                })
+                .collect();
             groups.push((Group::Presets, presets));
         }
-        Self { groups, matcher: Matcher::new(Config::DEFAULT) }
+        Self {
+            groups,
+            matcher: Matcher::new(Config::DEFAULT),
+        }
     }
 
     pub fn local(&mut self, filter: Filter<'_>, recent: &Recent) -> Vec<Row> {

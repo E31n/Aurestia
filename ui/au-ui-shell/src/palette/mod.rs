@@ -10,18 +10,22 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, Focusable as _, Keystroke, ParentElement as _, ScrollStrategy,
-    SharedString, Styled as _, Subscription, Task, UniformListScrollHandle, Window, px,
+    App, AppContext as _, Context, Entity, Focusable as _, Keystroke, ParentElement as _, ScrollStrategy, SharedString,
+    Styled as _, Subscription, Task, UniformListScrollHandle, Window, px,
 };
 
 use crate::keymap::{Bindings, HELP};
-use results::{Action, Catalog, Filter, Row};
 pub(crate) use results::Recent;
+use results::{Action, Catalog, Filter, Row};
 
 pub fn register(_: &mut Registry) {}
 
 pub(crate) fn open(ui: &UiCx, recent: Recent, help: bool, window: &mut Window, cx: &mut App) {
-    let placeholder = if help { t!("palette.filter") } else { t!("palette.placeholder") };
+    let placeholder = if help {
+        t!("palette.filter")
+    } else {
+        t!("palette.placeholder")
+    };
     let input = field_state(placeholder, window, cx);
     let focus = input.focus_handle(cx);
     let handle = window.window_handle();
@@ -70,7 +74,11 @@ pub(crate) fn open(ui: &UiCx, recent: Recent, help: bool, window: &mut Window, c
     // Root manages the modal focus stack, including restoration on backdrop dismissal.
     window.open_dialog(cx, move |dialog, _, cx| {
         let tokens = *Tokens::get(cx);
-        dialog.centered().w(px(560.0)).p_3().close_button(false)
+        dialog
+            .centered()
+            .w(px(560.0))
+            .p_3()
+            .close_button(false)
             .entrance(DialogEntrance::None)
             .bg(tokens.surface)
             .border_color(tokens.border)
@@ -190,7 +198,9 @@ impl Palette {
     }
 
     fn choose(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(item) = self.rows.get(index).and_then(Row::item).cloned() else { return };
+        let Some(item) = self.rows.get(index).and_then(Row::item).cloned() else {
+            return;
+        };
         if self.help {
             if let Action::Command(id) = item.action {
                 self.recording = Some(id);

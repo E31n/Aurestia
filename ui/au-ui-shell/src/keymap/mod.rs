@@ -8,29 +8,47 @@ use au_ui_kit::{Command, Registry, UiCx};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, InputPreference, KeystrokeEvent, Window};
 
-pub(crate) use bindings::{Bindings, HELP, PALETTE, shortcuts};
 use crate::{nav, palette};
+pub(crate) use bindings::{Bindings, HELP, PALETTE, shortcuts};
 
 pub fn register(reg: &mut Registry) {
-    let command = |id: &'static str, title: &'static str, keys: &'static [&'static str], run: fn(&UiCx, &mut App)| Command {
-        id, title, keys, run, section: "player", widgets: None,
-    };
+    let command =
+        |id: &'static str, title: &'static str, keys: &'static [&'static str], run: fn(&UiCx, &mut App)| Command {
+            id,
+            title,
+            keys,
+            run,
+            section: "player",
+            widgets: None,
+        };
     reg.command(command("mute", "palette.mute", &["m"], |ui, _| {
         let on = !ui.engine.slices().playback.borrow().dsp.muted;
         ui.engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on }));
     }));
     reg.command(command("seek-back", "palette.seek-back", &["left"], |ui, _| {
-        ui.engine.dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms: -5000 }));
+        ui.engine
+            .dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms: -5000 }));
     }));
     reg.command(command("seek-forward", "palette.seek-forward", &["right"], |ui, _| {
-        ui.engine.dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms: 5000 }));
+        ui.engine
+            .dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms: 5000 }));
     }));
-    reg.command(command("volume-down", "palette.volume-down", &["shift-left", "shift-down"], |ui, _| {
-        volume(ui, -0.05);
-    }));
-    reg.command(command("volume-up", "palette.volume-up", &["shift-right", "shift-up"], |ui, _| {
-        volume(ui, 0.05);
-    }));
+    reg.command(command(
+        "volume-down",
+        "palette.volume-down",
+        &["shift-left", "shift-down"],
+        |ui, _| {
+            volume(ui, -0.05);
+        },
+    ));
+    reg.command(command(
+        "volume-up",
+        "palette.volume-up",
+        &["shift-right", "shift-up"],
+        |ui, _| {
+            volume(ui, 0.05);
+        },
+    ));
     reg.command(Command {
         id: "search",
         title: "palette.search",
@@ -51,7 +69,8 @@ pub fn register(reg: &mut Registry) {
 
 fn volume(ui: &UiCx, delta: f32) {
     let value = (ui.engine.slices().playback.borrow().dsp.volume + delta).clamp(0.0, 1.0);
-    ui.engine.dispatch(Intent::Playback(PlaybackIntent::SetVolume { value }));
+    ui.engine
+        .dispatch(Intent::Playback(PlaybackIntent::SetVolume { value }));
 }
 
 pub(crate) fn handle(
@@ -66,7 +85,9 @@ pub(crate) fn handle(
         return false;
     }
     let modifiers = stroke.modifiers;
-    if !modifiers.control && !modifiers.platform && !modifiers.alt
+    if !modifiers.control
+        && !modifiers.platform
+        && !modifiers.alt
         && (event.context_stack.iter().any(|context| context.contains("Input")) || window.has_focused_input(cx))
     {
         return false;
@@ -75,7 +96,9 @@ pub(crate) fn handle(
     let key = bindings::chord(stroke, cx);
     let bindings = Bindings::load(ui);
     let registry = Registry::get(cx);
-    let id = shortcuts(registry).find(|entry| bindings.keys(*entry).any(|bound| bound == key)).map(|entry| entry.id);
+    let id = shortcuts(registry)
+        .find(|entry| bindings.keys(*entry).any(|bound| bound == key))
+        .map(|entry| entry.id);
     match id {
         Some(PALETTE) => palette::open(ui, recent.clone(), false, window, cx),
         Some(HELP) => palette::open(ui, recent.clone(), true, window, cx),

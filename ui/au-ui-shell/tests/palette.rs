@@ -5,7 +5,8 @@
 use std::sync::Arc;
 
 use au_contracts::engine::{
-    HomeIntent, HomeSlice, Intent, PlaybackIntent, Query, QueryResult, SearchHits, SettingKey, SettingsIntent, SettingsSlice,
+    HomeIntent, HomeSlice, Intent, PlaybackIntent, Query, QueryResult, SearchHits, SettingKey, SettingsIntent,
+    SettingsSlice,
 };
 use au_contracts::home::PresetSummary;
 use au_contracts::ids::{ArtistId, PlaylistId, PresetId};
@@ -30,7 +31,10 @@ fn open(cx: &mut TestAppContext) -> (Arc<FakeEngine>, Nav, &mut VisualTestContex
         set_theme(&theme(ThemeMode::Dark), cx);
         Nav::new(home(), cx)
     });
-    let ui = UiCx { engine: engine.clone(), nav: nav.clone() };
+    let ui = UiCx {
+        engine: engine.clone(),
+        nav: nav.clone(),
+    };
     let (_, cx) = cx.add_window_view(move |window, cx| {
         ui.share(cx);
         let mut reg = Registry::default();
@@ -75,7 +79,10 @@ fn search(cx: &mut VisualTestContext, text: &str) -> String {
 
 fn answer(engine: &FakeEngine, text: &str, name: &str) {
     engine.answer(
-        Query::Search { text: text.into(), limit: 8 },
+        Query::Search {
+            text: text.into(),
+            limit: 8,
+        },
         QueryResult::Search(SearchHits {
             artists: vec![Artist {
                 id: ArtistId(7),
@@ -102,10 +109,14 @@ fn answer(engine: &FakeEngine, text: &str, name: &str) {
 }
 
 fn playback(engine: &FakeEngine) -> Vec<PlaybackIntent> {
-    engine.intents().into_iter().filter_map(|intent| match intent {
-        Intent::Playback(action) => Some(action),
-        _ => None,
-    }).collect()
+    engine
+        .intents()
+        .into_iter()
+        .filter_map(|intent| match intent {
+            Intent::Playback(action) => Some(action),
+            _ => None,
+        })
+        .collect()
 }
 
 #[gpui_kit::test]
@@ -172,7 +183,11 @@ fn presets_and_navigation(cx: &mut TestAppContext) {
     });
     assert!(search(cx, "sunlit").contains("Sunlit terrace"));
     keys(cx, "enter");
-    assert!(engine.intents().contains(&Intent::Home(HomeIntent::Apply { preset: PresetId(5) })));
+    assert!(
+        engine
+            .intents()
+            .contains(&Intent::Home(HomeIntent::Apply { preset: PresetId(5) }))
+    );
     keys(cx, "ctrl-f");
     assert_eq!(cx.update(|_, cx| nav.current(cx).kind), RouteKind::Search);
     keys(cx, "ctrl-l");
@@ -190,19 +205,33 @@ fn recent_first_when_empty(cx: &mut TestAppContext) {
     keys(cx, "enter");
     keys(cx, "ctrl-k");
     keys(cx, "down enter");
-    assert_eq!(playback(&engine), vec![
-        PlaybackIntent::Previous, PlaybackIntent::Next, PlaybackIntent::Next, PlaybackIntent::Previous,
-    ]);
+    assert_eq!(
+        playback(&engine),
+        vec![
+            PlaybackIntent::Previous,
+            PlaybackIntent::Next,
+            PlaybackIntent::Next,
+            PlaybackIntent::Previous,
+        ]
+    );
 }
 
 fn edits(engine: &FakeEngine) -> Vec<SettingsIntent> {
-    engine.intents().into_iter().filter_map(|intent| match intent {
-        Intent::Settings(change) if matches!(&change,
-            SettingsIntent::Set { key: SettingKey::Ui(name), .. }
-            | SettingsIntent::Reset { key: SettingKey::Ui(name) } if name == "shortcuts"
-        ) => Some(change),
-        _ => None,
-    }).collect()
+    engine
+        .intents()
+        .into_iter()
+        .filter_map(|intent| match intent {
+            Intent::Settings(change)
+                if matches!(&change,
+                    SettingsIntent::Set { key: SettingKey::Ui(name), .. }
+                    | SettingsIntent::Reset { key: SettingKey::Ui(name) } if name == "shortcuts"
+                ) =>
+            {
+                Some(change)
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 #[gpui_kit::test]
@@ -216,7 +245,13 @@ fn shortcuts_can_be_changed(cx: &mut TestAppContext) {
     keys(cx, "n");
     let key = SettingKey::Ui("shortcuts".into());
     let value = json!({"next": "n"});
-    assert_eq!(edits(&engine), vec![SettingsIntent::Set { key: key.clone(), value: value.clone() }]);
+    assert_eq!(
+        edits(&engine),
+        vec![SettingsIntent::Set {
+            key: key.clone(),
+            value: value.clone()
+        }]
+    );
     engine.set_settings(SettingsSlice {
         values: Arc::new([(key.clone(), value)].into()),
         ..SettingsSlice::default()
@@ -237,8 +272,13 @@ fn shortcuts_can_be_changed(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn help_lists_all_shortcuts(cx: &mut TestAppContext) {
     let (engine, _, cx) = open(cx);
-    let titles = cx.update(|_, cx| Registry::get(cx).commands().iter()
-        .map(|command| t!(command.title).to_string()).collect::<Vec<_>>());
+    let titles = cx.update(|_, cx| {
+        Registry::get(cx)
+            .commands()
+            .iter()
+            .map(|command| t!(command.title).to_string())
+            .collect::<Vec<_>>()
+    });
     for title in titles {
         keys(cx, "ctrl-/");
         cx.simulate_input(&title.to_lowercase());
@@ -275,7 +315,9 @@ fn text_fields_win(cx: &mut TestAppContext) {
         let state = cx.new(|cx| TextareaState::new(window, cx).rows(3));
         let view = state.clone();
         window.open_dialog(cx, move |dialog, _, _| {
-            dialog.entrance(DialogEntrance::None).child(Textarea::new(&view).aria_label("Lyrics"))
+            dialog
+                .entrance(DialogEntrance::None)
+                .child(Textarea::new(&view).aria_label("Lyrics"))
         });
         state.update(cx, |state, cx| state.focus(window, cx));
         state
@@ -296,9 +338,15 @@ fn text_fields_win(cx: &mut TestAppContext) {
     assert!(cx.update(|window, _| before.is_focused(window)));
     assert!(playback(&engine).is_empty());
     keys(cx, "j k space left right m");
-    assert_eq!(playback(&engine), vec![
-        PlaybackIntent::Next, PlaybackIntent::Previous, PlaybackIntent::Toggle,
-        PlaybackIntent::SeekBy { delta_ms: -5000 }, PlaybackIntent::SeekBy { delta_ms: 5000 },
-        PlaybackIntent::SetMuted { on: true },
-    ]);
+    assert_eq!(
+        playback(&engine),
+        vec![
+            PlaybackIntent::Next,
+            PlaybackIntent::Previous,
+            PlaybackIntent::Toggle,
+            PlaybackIntent::SeekBy { delta_ms: -5000 },
+            PlaybackIntent::SeekBy { delta_ms: 5000 },
+            PlaybackIntent::SetMuted { on: true },
+        ]
+    );
 }

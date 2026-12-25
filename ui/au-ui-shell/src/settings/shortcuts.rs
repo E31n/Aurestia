@@ -12,9 +12,12 @@ use crate::{keymap, palette};
 
 pub(super) fn view(_: Route, ui: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
-        follow(&ui.engine.slices().settings, cx, |_: &mut ShortcutsView, _, cx| cx.notify());
+        follow(&ui.engine.slices().settings, cx, |_: &mut ShortcutsView, _, cx| {
+            cx.notify()
+        });
         ShortcutsView(ui)
-    }).into()
+    })
+    .into()
 }
 
 struct ShortcutsView(UiCx);

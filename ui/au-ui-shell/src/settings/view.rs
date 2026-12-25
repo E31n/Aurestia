@@ -80,10 +80,18 @@ impl SettingsView {
             .collect();
         // Palette routes carry a stable page id or row label key, never translated text.
         let target = ui.nav.current(cx).text.unwrap_or_default();
-        let active = pages.iter().find(|page| page.id == target).or_else(|| pages.first())
-            .map(|page| page.id.to_owned()).unwrap_or_default();
-        let query = pages.iter().flat_map(|page| &page.rows).find(|row| row.label == target)
-            .map(|row| t!(row.label).to_string()).unwrap_or_default();
+        let active = pages
+            .iter()
+            .find(|page| page.id == target)
+            .or_else(|| pages.first())
+            .map(|page| page.id.to_owned())
+            .unwrap_or_default();
+        let query = pages
+            .iter()
+            .flat_map(|page| &page.rows)
+            .find(|row| row.label == target)
+            .map(|row| t!(row.label).to_string())
+            .unwrap_or_default();
         let placeholder = t!("settings.search-placeholder");
         cx.new(|cx| {
             let search = field_state(placeholder, window, cx);

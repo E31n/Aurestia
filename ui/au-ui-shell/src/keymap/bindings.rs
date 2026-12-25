@@ -20,9 +20,19 @@ pub(crate) struct Shortcut {
 // These two actions need the window that received the keystroke. Registry commands only get App.
 pub(crate) fn shortcuts(reg: &Registry) -> impl Iterator<Item = Shortcut> {
     [
-        Shortcut { id: PALETTE, title: "palette.title", defaults: &["ctrl-k"] },
-        Shortcut { id: HELP, title: "palette.help", defaults: &["ctrl-/"] },
-    ].into_iter().chain(reg.commands().iter().map(|command| Shortcut {
+        Shortcut {
+            id: PALETTE,
+            title: "palette.title",
+            defaults: &["ctrl-k"],
+        },
+        Shortcut {
+            id: HELP,
+            title: "palette.help",
+            defaults: &["ctrl-/"],
+        },
+    ]
+    .into_iter()
+    .chain(reg.commands().iter().map(|command| Shortcut {
         id: command.id,
         title: command.title,
         defaults: command.keys,
@@ -70,11 +80,15 @@ impl Bindings {
     pub(super) fn keys(&self, entry: Shortcut) -> impl Iterator<Item = &str> {
         let saved = self.0.get(entry.id);
         let defaults: &[&str] = if saved.is_some() { &[] } else { entry.defaults };
-        defaults.iter().copied().chain(saved.map(String::as_str).filter(|key| !key.is_empty()))
+        defaults
+            .iter()
+            .copied()
+            .chain(saved.map(String::as_str).filter(|key| !key.is_empty()))
     }
 
     pub fn label(&self, id: &str, reg: &Registry) -> String {
-        shortcuts(reg).find(|entry| entry.id == id)
+        shortcuts(reg)
+            .find(|entry| entry.id == id)
             .map(|entry| self.keys(entry).map(display).collect::<Vec<_>>().join(", "))
             .unwrap_or_default()
     }
@@ -91,7 +105,10 @@ impl Bindings {
         let key = stroke.map(|stroke| chord(stroke, cx));
         let reset = key.is_none() || key.as_deref() == Some("delete");
         let replacement = key.as_deref().filter(|key| *key != "backspace");
-        if matches!(replacement, Some("alt-left" | "alt-right" | "tab" | "shift-tab" | "enter")) {
+        if matches!(
+            replacement,
+            Some("alt-left" | "alt-right" | "tab" | "shift-tab" | "enter")
+        ) {
             return Err(t!("palette.reserved"));
         }
         for other in shortcuts(reg).filter(|other| other.id != id) {
