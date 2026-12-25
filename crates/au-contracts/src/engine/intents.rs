@@ -180,6 +180,10 @@ pub enum ThemeIntent {
     SetReduceMotion {
         on: Option<bool>,
     },
+    /// The window tells it at the start and after every change. Nothing is saved.
+    SystemLooks {
+        dark: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
