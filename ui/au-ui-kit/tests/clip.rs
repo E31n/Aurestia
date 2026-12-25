@@ -23,9 +23,12 @@ fn gif_bytes(side: u16, count: usize) -> Vec<u8> {
     let mut bytes = Vec::new();
     {
         let mut encoder = gif::Encoder::new(&mut bytes, side, side, PALETTE).expect("gif");
-        // A full logical canvas, then tiny changes like a blinking eye.
+        // Exercise full frames and a small patch like a blinking eye. Reuse the
+        // encoded bytes across loops, as the player would with cached art.
         for i in 0..count {
-            let mut frame = Frame::from_indexed_pixels(1, 1, vec![1 + (i % 3) as u8], None);
+            let width = if i < 2 { side } else { 1 };
+            let pixels = vec![1 + (i % 3) as u8; usize::from(width).pow(2)];
+            let mut frame = Frame::from_indexed_pixels(width, width, pixels, None);
             frame.delay = 4;
             frame.dispose = DisposalMethod::Keep;
             encoder.write_frame(&frame).expect("frame");
@@ -144,7 +147,10 @@ fn memory_is_bounded(cx: &mut TestAppContext) {
     for index in 0..300 {
         cx.run_until_parked();
         let image = hero.frame(index * 40);
-        assert_eq!(image.as_bytes(0).expect("hero").len(), 1200 * 1200 * 4);
+        let pixels = image.as_bytes(0).expect("hero");
+        assert_eq!(pixels.len(), 1200 * 1200 * 4);
+        assert_eq!(&pixels[..4], &[B, G, R][index as usize % 3]);
+        assert_eq!(&pixels[pixels.len() - 4..], if index == 0 { &B } else { &G });
         assert_ne!(last, Some(image.id));
         last = Some(image.id);
         assert!(cx.read(decoded_bytes) < 60_000_000);
@@ -196,7 +202,8 @@ fn clips_wait_until_needed(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn many_clips_share_the_budget(cx: &mut TestAppContext) {
     // Eight prefetched frames per clip would take 192 MiB before the visible frames.
-    let mut clips: Vec<_> = (0..24).map(|_| Clip::from_bytes(gif_bytes(512, 16), (512, 512))).collect();
+    let bytes = gif_bytes(512, 16);
+    let mut clips: Vec<_> = (0..24).map(|_| Clip::from_bytes(bytes.clone(), (512, 512))).collect();
     cx.update(|cx| {
         for clip in &mut clips {
             clip.start(cx);
