@@ -109,6 +109,18 @@ impl PluginsView {
                 tokens.ink_muted,
             ));
         }
+        // One whose files cannot be read is neither.
+        if readable {
+            let (label, ink) = match &plugin.reaches {
+                Some(hosts) if hosts.is_empty() => (t!("settings.plugins.reaches-nothing"), tokens.ink_subtle),
+                Some(hosts) => (
+                    t!("settings.plugins.reaches", hosts = hosts.join(", ")),
+                    tokens.ink_subtle,
+                ),
+                None => (t!("settings.plugins.program"), tokens.warning),
+            };
+            words = words.child(line("plugin-reaches", index, label, ink));
+        }
         words = match &plugin.state {
             PluginState::Starting => words.child(line(
                 "plugin-state",

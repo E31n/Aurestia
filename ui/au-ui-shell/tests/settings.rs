@@ -588,6 +588,7 @@ fn plugins_are_switched_and_set_up(cx: &mut TestAppContext) {
         on,
         state,
         page: None,
+        reaches: None,
         options,
     };
     let engine = FakeEngine::new();
@@ -598,7 +599,10 @@ fn plugins_are_switched_and_set_up(cx: &mut TestAppContext) {
     let message = "it has no wire".to_owned();
     engine.set_sources(SourcesSlice {
         plugins: vec![
-            plugin("one", false, PluginState::Off, options),
+            PluginStatus {
+                reaches: Some(vec!["api.example.com".into(), "*.example.net".into()]),
+                ..plugin("one", false, PluginState::Off, options)
+            },
             plugin("two", true, PluginState::Failed { message }, Vec::new()),
         ],
         plugin_folder: Some("plugins".into()),
@@ -608,6 +612,9 @@ fn plugins_are_switched_and_set_up(cx: &mut TestAppContext) {
     click(cx, "settings-page-plugins");
     let shown = tree_nodes(cx);
     assert!(labelled(&shown, "Radio one") && labelled(&shown, "Songs for a test"));
+    let hosts = "api.example.com, *.example.net";
+    assert!(labelled(&shown, t!("settings.plugins.reaches", hosts = hosts)));
+    assert!(labelled(&shown, t!("settings.plugins.program")), "the other one is a program");
     assert!(labelled(
         &shown,
         t!("settings.plugins.failed", message = "it has no wire")
