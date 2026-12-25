@@ -165,5 +165,10 @@ impl HttpPluginProvider {
 }
 
 fn valid_revision(value: &str) -> bool {
-    !value.is_empty() && value.len() <= 4096 && value.trim() == value && !value.chars().any(char::is_control)
+    // A wildcard would match any revision, including an edit that the user has never seen.
+    !value.is_empty()
+        && value != "*"
+        && value.len() <= 4096
+        && value.trim() == value
+        && !value.chars().any(char::is_control)
 }

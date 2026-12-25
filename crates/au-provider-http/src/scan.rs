@@ -73,23 +73,30 @@ impl HttpPluginProvider {
                     }
                 }
             }
+            // A later page can restore items. Reconcile before announcing the final total.
+            for track in &page.upserts {
+                if removed.remove(&track.id) {
+                    removal_bytes -= track.id.len();
+                }
+            }
+            let count = page.upserts.len();
+            let total = (!page.more).then_some(done + count as u32 + removed.len() as u32);
             let mut tracks = page.upserts.into_iter();
-            while tracks.len() > 0 {
+            for _ in (0..count).step_by(BATCH) {
                 self.check_scan(sink)?;
-                let mut batch = ScanBatch::default();
-                for track in tracks.by_ref().take(BATCH) {
-                    // An item can come back on a later page.
-                    if removed.remove(&track.id) {
-                        removal_bytes -= track.id.len();
-                    }
-                    batch.upserts.push(track.into_remote(&self.client)?);
-                }
-                done += batch.upserts.len() as u32;
-                batch.done = done;
-                if !page.more {
-                    batch.total = Some(done + tracks.len() as u32 + removed.len() as u32);
-                }
-                sink.batch(batch).await?;
+                let upserts = tracks
+                    .by_ref()
+                    .take(BATCH)
+                    .map(|track| track.into_remote(&self.client))
+                    .collect::<Result<Vec<_>, _>>()?;
+                done += upserts.len() as u32;
+                sink.batch(ScanBatch {
+                    upserts,
+                    removed: Vec::new(),
+                    done,
+                    total,
+                })
+                .await?;
             }
             self.check_scan(sink)?;
             if !page.more {

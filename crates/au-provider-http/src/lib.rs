@@ -39,8 +39,7 @@ struct Manifest {
     version: Option<String>,
     auth: Option<String>,
     capabilities: Vec<String>,
-    #[serde(default)]
-    indexable: bool,
+    indexable: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -74,13 +73,15 @@ impl HttpPluginProvider {
         match info.auth.as_deref() {
             None | Some("none") => {}
             Some("bearer") => {
-                let token = secret.filter(|s| !s.expose().is_empty() && s.expose().bytes().all(|b| b.is_ascii_graphic()));
-                client.token = Some(token.ok_or_else(|| client.error(ErrorCode::Unauthorized, "a plugin token is required"))?);
+                let token = secret
+                    .filter(|s| !s.expose().is_empty() && s.expose().bytes().all(|b| b.is_ascii_graphic()))
+                    .ok_or_else(|| client.error(ErrorCode::Unauthorized, "a plugin token is required"))?;
+                client.token = Some(token);
             }
             _ => return Err(client.error(ErrorCode::Unsupported, "unsupported plugin authentication method")),
         }
         let mut caps = Capabilities::empty();
-        if info.indexable {
+        if info.indexable == Some(true) {
             caps |= Capabilities::INDEXABLE | Capabilities::CHANGE_FEED;
         }
         let mut stream = false;

@@ -67,7 +67,7 @@ impl HttpPluginProvider {
         for (name, value) in values {
             let lower = name.to_ascii_lowercase();
             if name.is_empty() || name.len() > 128
-                || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_|~".contains(&b))
+                || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
                 || value.len() > 8192 || value.chars().any(char::is_control)
                 || forbidden(&lower) || !names.insert(lower)
             {
