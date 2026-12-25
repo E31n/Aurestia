@@ -4,6 +4,7 @@
 mod load;
 mod mixer;
 
+use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -11,7 +12,22 @@ use au_contracts::rt::{Runtime, TaskHandle};
 use tokio::sync::mpsc;
 
 use crate::bytes::ByteOpener;
+use crate::output::{Ask, Place, Render};
 pub(crate) use mixer::Mixer;
+
+// Ask::ahead is an ear clock. Only the frames still in the ring can be
+// replaced. Scope this extra count to one synchronous producer call so that
+// other sinks (including the browser) can keep the same Render interface.
+thread_local! {
+    static QUEUED: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+pub(crate) fn render_queued(render: &mut Render, queued: usize, ask: Ask<'_>) -> Place {
+    let previous = QUEUED.replace(Some(queued));
+    let place = render(ask);
+    QUEUED.set(previous);
+    place
+}
 
 struct Clip {
     path: String,

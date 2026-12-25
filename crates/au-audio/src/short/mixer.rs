@@ -108,11 +108,18 @@ impl Mixer {
     pub fn begin(&mut self, jump: bool, ahead: usize) -> (bool, usize) {
         let rate = self.rate;
         let replace = !self.pending.is_empty();
-        let rewind = if jump { ahead } else { ahead.min(self.dry.len().saturating_sub(self.replay)) };
+        let queued = super::QUEUED.get().unwrap_or(ahead);
+        let rewind = if jump {
+            queued
+        } else {
+            queued.min(self.dry.len().saturating_sub(self.replay))
+        };
+        let clock_ahead = if jump { 0 } else { ahead.saturating_add(self.replay) };
         self.voices.retain_mut(|voice| {
-            let heard = voice.position - rewind as f64 * voice.step(rate);
+            let step = voice.step(rate);
+            let heard = voice.position - ahead as f64 * step;
             if jump || replace {
-                voice.position = heard;
+                voice.position -= rewind as f64 * step;
             }
             heard < voice.sound.clip.frames.len() as f64
         });
@@ -126,7 +133,7 @@ impl Mixer {
                 self.voices.pop_front();
             }
             let mut voice = Voice { sound, position: 0.0 };
-            if ahead > 0 {
+            if queued > 0 {
                 voice.position = -(rate as f64 / 200.0).ceil() * voice.step(rate);
             }
             self.voices.push_back(voice);
@@ -136,7 +143,7 @@ impl Mixer {
             self.busy.store(false, Ordering::Release);
         }
         let splice = jump || (replace && rewind > 0);
-        (splice, self.replay + if splice { 0 } else { ahead })
+        (splice, clock_ahead)
     }
 
     fn remember(&mut self, samples: &[f32]) {
@@ -187,5 +194,40 @@ impl Mixer {
             channels: 2,
             sample_rate: self.rate,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::output::{Ask, Place, Render, StreamInfo};
+    use crate::short::{Clip, render_queued};
+
+    #[test]
+    fn only_frames_still_in_the_ring_are_replaced() {
+        let mut mixer = Mixer::new(Arc::default());
+        mixer.remember(&[0.1; 20]);
+        mixer.start(Sound {
+            clip: Arc::new(Clip {
+                path: "click".into(),
+                rate: 48_000,
+                frames: vec![[0.2; 2]],
+            }),
+            volume: 1.0,
+        });
+        let mut render: Render = Box::new(move |ask| {
+            assert_eq!(mixer.begin(false, ask.ahead), (true, 10));
+            assert_eq!(mixer.replay(ask.samples), 8);
+            Place::Now
+        });
+        let ask = Ask {
+            samples: &mut [0.0; 20],
+            info: StreamInfo {
+                sample_rate_hz: 48_000,
+                channels: 2,
+            },
+            ahead: 10,
+        };
+        assert_eq!(render_queued(&mut render, 8, ask), Place::Now);
     }
 }
