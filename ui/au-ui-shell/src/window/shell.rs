@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use au_contracts::engine::{Intent, PlaybackIntent, SettingKey, SettingsIntent};
+use au_contracts::engine::{Intent, PlaybackIntent, SettingKey, SettingsIntent, ThemeIntent};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
 use au_ui_kit::controls::{ButtonVariants, Disableable, Selectable, Sizable, icon_button};
@@ -14,7 +14,7 @@ use gpui_kit::component::{Icon, WindowExt as _};
 use gpui_kit::{
     AnyView, App, AppContext, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
     MouseButton, MouseDownEvent, NavigationDirection, ParentElement, Render, Styled, Subscription, Task,
-    TestSupportExt as _, Window, WindowOptions, div, px, text,
+    TestSupportExt as _, Window, WindowAppearance, WindowOptions, div, px, text,
 };
 
 use super::notices::{self, Toasts};
@@ -36,6 +36,7 @@ pub struct Shell {
     _history: Option<Subscription>,
     _bounds: Option<Subscription>,
     _visibility: Option<Subscription>,
+    _appearance: Option<Subscription>,
     _keys: Option<Subscription>,
     _loops: Vec<Task<()>>,
     _save: Option<Task<()>>,
@@ -56,6 +57,7 @@ impl Shell {
             _history: None,
             _bounds: None,
             _visibility: None,
+            _appearance: None,
             _keys: None,
             _loops: Vec::new(),
             _save: None,
@@ -90,9 +92,23 @@ impl Shell {
             set_theme_paused(!visibility.is_visible(), cx);
         }));
         set_theme_paused(!window.is_visible(), cx);
+        self._appearance = Some(cx.observe_window_appearance(window, |shell, window, _cx| {
+            shell.tell_appearance(window);
+        }));
+        self.tell_appearance(window);
         self.watch_keys(window, cx);
         self._loops.push(notices::run(self.ui.engine.clone(), window, cx));
         self._loops.push(requests::run(self.ui.engine.clone(), window, cx));
+    }
+
+    fn tell_appearance(&self, window: &Window) {
+        let dark = matches!(
+            window.appearance(),
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
+        );
+        self.ui
+            .engine
+            .dispatch(Intent::Theme(ThemeIntent::SystemLooks { dark }));
     }
 
     fn watch_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
