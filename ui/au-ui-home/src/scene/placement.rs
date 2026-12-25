@@ -23,16 +23,19 @@ pub(crate) fn fit(scene: &Scene, bounds: BoxPx, (iw, ih): (f32, f32)) -> BoxPx {
 
 /// Map a touch to the original art, including the mirroring of a flipped character.
 pub fn picture_point(bounds: BoxPx, at: At, flip: bool) -> Option<Point> {
-    if bounds.is_empty() || !bounds.contains(&at) {
-        return None;
-    }
-    let offset = at - bounds.origin;
-    let x = offset.x / bounds.size.width;
-    let y = offset.y / bounds.size.height;
-    Some(Point {
-        x: if flip { 1. - x } else { x },
-        y,
-    })
+    au_home::react::picture_point(
+        au_contracts::home::Rect {
+            x: bounds.origin.x.as_f32(),
+            y: bounds.origin.y.as_f32(),
+            w: bounds.size.width.as_f32(),
+            h: bounds.size.height.as_f32(),
+        },
+        flip,
+        Point {
+            x: at.x.as_f32(),
+            y: at.y.as_f32(),
+        },
+    )
 }
 
 /// Drag and zoom in one edit. A factor of one pans only. On a perfectly fitted

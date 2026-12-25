@@ -64,6 +64,12 @@ impl Slot {
         *self = Self::default();
     }
 
+    /// A movie supplies its own frames. No static blend will run to retire the old photo.
+    pub fn end_blend(&mut self) {
+        self.previous = None;
+        self.finished = None;
+    }
+
     pub fn changing(&self) -> bool {
         self.finished.is_some()
     }
