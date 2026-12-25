@@ -367,7 +367,7 @@ fn week_hours_and_days() {
 fn clock_and_spectrum_settings() {
     assert_eq!(
         words(&frame("clock", PHONE, "normal", json!({}))),
-        ["23:30", "2026-12-25"]
+        ["23:30", "Friday, 25 December"]
     );
     for count in (8_u8..=128).step_by(4) {
         let tile = frame("visualizer", PHONE, "normal", json!({"style":"strings","bars":count}));
