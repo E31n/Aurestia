@@ -29,6 +29,8 @@ pub struct Cursor { pub line: Option<u32>, pub word: Option<u32>, pub word_progr
 
 - `GET /api/get?artist_name=&track_name=&album_name=&duration=`. Fields: `plainLyrics`, `syncedLyrics` (LRC), `hasWordSync`, `lyricsfile` (YAML 1.0: `lines[].{text,start_ms,end_ms,words[]}`), `instrumental`.
 - Prefer `lyricsfile` when `hasWordSync` is true.
+- Lines of another version: when a title says slowed, sped up, nightcore or the like, the plain title is searched too. Lines with the times of a version of another length keep only their words, and so do lines that go on after the song has ended.
+- A song somebody listens to and that has no lyrics is looked up once in Apple's catalogue (`itunes.apple.com`): the same recording may have another title in Japan, Korea, Taiwan or Hong Kong, and lyrics are filed under that one. Only for these genres, never while the library is read in the background, and off together with `lyrics.online`.
 - It asks clients to name themselves: `User-Agent: Aurestia/<version>`, in the browser, where that is not possible, the header `Lrclib-Client` with the same text. A homepage is added once the project has a public one.
 - On 404, one `GET /api/search` and accept a hit only when title and artist match after normalisation and duration differs by at most 2 s.
 
