@@ -74,17 +74,21 @@ impl Pipeline {
             return if first { Place::Now } else { Place::Next };
         }
         let jump = std::mem::take(&mut self.jump);
-        self.clock.anchor(now, if jump { 0 } else { ahead });
+        let (jump, ahead) = self.sounds.begin(jump, ahead);
+        self.clock.anchor(now, ahead);
         let channels = info.channels.max(1);
         let mut out = samples;
         while out.len() >= channels {
             let limit = (out.len() / channels).min(self.scratch.len() / 2);
+            let replay = self.sounds.replay(&mut self.scratch[..limit * 2]);
             let result = match self.mode {
+                _ if replay > 0 => Ok(()),
                 Mode::Idle => Err(Silence::Idle),
                 Mode::Fade => self.pump().map_err(|_| Silence::Idle),
                 Mode::Play => self.pump(),
             };
             let n = match result {
+                Ok(()) if replay > 0 => replay,
                 Ok(()) => {
                     let Some((input, mut run)) = self.stretch.front() else {
                         break;
@@ -95,17 +99,14 @@ impl Pipeline {
                     }
                     self.scratch[..n * 2].copy_from_slice(&input[..n * 2]);
                     self.stretch.consume(n);
-                    self.mix(n, Some(run.take(n)));
+                    self.mix(n, run.take(n));
                     n
                 }
                 Err(why) => {
                     if matches!(self.mode, Mode::Fade) {
                         self.mode = Mode::Idle;
                     }
-                    self.scratch[..limit * 2].fill(0.0);
-                    if self.sounds.busy() {
-                        self.mix(limit, None);
-                    }
+                    self.sounds.silence(&mut self.scratch[..limit * 2]);
                     self.clock.silence(why, limit);
                     limit
                 }
@@ -127,10 +128,8 @@ impl Pipeline {
         if jump { Place::Now } else { Place::Next }
     }
 
-    fn mix(&mut self, n: usize, run: Option<Run>) {
-        if let Some(run) = run
-            && self.track != Some(run.track)
-        {
+    fn mix(&mut self, n: usize, run: Run) {
+        if self.track != Some(run.track) {
             self.track = Some(run.track);
             self.chain.set_track(run.track.gain, run.track.same_album);
         }
@@ -163,17 +162,13 @@ impl Pipeline {
                     channels: 2,
                     sample_rate,
                 });
-                if run.is_some() {
-                    self.tap.write(start, dry);
-                }
+                self.tap.write(start, dry);
                 self.sounds.mix(block);
             },
         );
         if fade && self.fade_left == 0 {
             self.mode = Mode::Idle;
         }
-        if let Some(run) = run {
-            self.clock.music(run);
-        }
+        self.clock.music(run);
     }
 }
