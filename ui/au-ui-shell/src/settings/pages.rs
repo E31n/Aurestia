@@ -220,6 +220,11 @@ fn privacy() -> SettingsPage {
                 Control::Key(SettingKey::LyricsOnline),
             ),
             row(
+                "settings.privacy.covers-label",
+                "settings.privacy.covers-help",
+                Control::Key(SettingKey::CoversOnline),
+            ),
+            row(
                 "settings.privacy.listenbrainz-label",
                 "settings.privacy.listenbrainz-help",
                 Control::Key(SettingKey::ScrobbleListenbrainz),
