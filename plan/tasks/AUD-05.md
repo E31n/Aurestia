@@ -39,7 +39,7 @@ In headless Chrome:
 ## Verify
 
 ```sh
-wasm-pack test --headless --chrome crates/au-audio -- --test web_output
+wasm-pack test --headless --chrome crates/au-audio --test web_output
 ```
 
 ## Done when
