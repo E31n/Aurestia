@@ -1235,10 +1235,12 @@ version = "0.1.0"
 dependencies = [
  "au-contracts",
  "au-home",
+ "au-lyrics",
  "au-testkit",
  "au-theme",
  "au-ui-kit",
  "gpui-kit",
+ "jiff 1.1.1",
  "serde",
  "serde_json",
  "tokio",
