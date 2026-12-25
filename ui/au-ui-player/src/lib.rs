@@ -19,7 +19,6 @@ pub fn register(reg: &mut Registry) {
     lyrics::register(reg);
     nerds::register(reg);
     now_playing::register(reg);
-    practice::register(reg);
     queue::register(reg);
     sound::register(reg);
     visualizer::register(reg);

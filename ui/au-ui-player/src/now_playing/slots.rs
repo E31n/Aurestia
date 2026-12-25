@@ -20,6 +20,11 @@ struct Slot {
 }
 
 impl Slots {
+    // A hidden lyrics view would otherwise retain a practice loop and its shortcuts.
+    pub(super) fn close_lyrics(&mut self) {
+        self.lyrics = Slot::default();
+    }
+
     fn for_panel(&mut self, panel: Panel) -> Option<&mut Slot> {
         match panel {
             Panel::Lyrics => Some(&mut self.lyrics),

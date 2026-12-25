@@ -76,6 +76,9 @@ impl NowPlaying {
                     .map(layout::Config::normalised)
                     .unwrap_or_default();
                 if next != view.config {
+                    if view.config.panel == layout::Panel::Lyrics && next.panel != layout::Panel::Lyrics {
+                        view.slots.close_lyrics();
+                    }
                     view.config = next;
                     cx.notify();
                 }

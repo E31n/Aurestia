@@ -12,3 +12,23 @@ playing = Playing · { $names }
 all-off = Turn all off
 percent = { $value }%
 level = { $name } volume, { $value }
+
+enable = Practice
+stop = Stop practising
+select = Select a line, then Shift+click another to loop.
+extend = Shift+click or press Shift+Enter on the last line.
+selected = In loop · { $line }
+start-here = Start here
+end-here = End here
+start = Start { $time }
+end = End { $time }
+start-earlier = Move start 10 ms earlier
+start-later = Move start 10 ms later
+end-earlier = Move end 10 ms earlier
+end-later = Move end 10 ms later
+speed = Speed { $value }×
+pitch = Pitch { $value }
+slower = Slow down ([)
+faster = Speed up (])
+lower = Lower pitch one semitone (-)
+higher = Raise pitch one semitone (=)

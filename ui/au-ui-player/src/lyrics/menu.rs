@@ -14,7 +14,7 @@ use super::metrics::{AvailableLayers, active_choice_key, format_offset_s, origin
 const OFFSET_STEP_MS: i32 = 100;
 
 /// Small quiet menu button that opens the lyrics options dropdown.
-pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tokens: &Tokens) -> AnyElement {
+pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tokens: &Tokens, has_song: bool, practising: bool) -> AnyElement {
     let doc = slice.doc.clone();
     let choices = slice.choices.clone();
     let layers = slice.layers;
@@ -24,7 +24,14 @@ pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tok
         .rounded(px(999.0))
         .text_color(tokens.ink_muted)
         .dropdown_menu(move |menu, _window, _cx| {
-            build_menu(menu, weak.clone(), doc.as_deref(), &choices, layers, offset_ms)
+            let menu = build_menu(menu, weak.clone(), doc.as_deref(), &choices, layers, offset_ms);
+            if !has_song || practising {
+                return menu;
+            }
+            let weak = weak.clone();
+            menu.separator().item(menu_item(t!("practice.enable"), IconName::Repeat, move |_, cx| {
+                let _ = weak.update(cx, |view, cx| view.start_practice(cx));
+            }))
         })
         .into_any_element()
 }

@@ -122,6 +122,9 @@ impl NowPlaying {
         if self.config.panel == panel {
             return;
         }
+        if self.config.panel == Panel::Lyrics {
+            self.slots.close_lyrics();
+        }
         self.config.panel = panel;
         self.config.layout = None;
         self.save_config();

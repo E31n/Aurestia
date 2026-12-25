@@ -1,5 +1,6 @@
 //! Lyrics view: calm, synced or plain lyrics usable as a page (`RouteKind::Lyrics`) and inside Now Playing.
 
+mod bar;
 mod dialogs;
 mod menu;
 pub mod metrics;
@@ -33,6 +34,8 @@ pub struct LyricsView {
     pub(super) weak: WeakEntity<Self>,
     pub(super) scroll: ScrollHandle,
     pub(super) playhead: Playhead,
+    practice: Option<crate::practice::Session>,
+    _practice_keys: Subscription,
     pub(super) timing: Option<Timing>,
     doc_ptr: Option<Arc<LyricsDoc>>,
     track: Option<TrackId>,
@@ -50,7 +53,7 @@ pub struct LyricsView {
 }
 
 impl LyricsView {
-    pub fn new(ui: UiCx, _window: &mut Window, cx: &mut App) -> Entity<Self> {
+    pub fn new(ui: UiCx, window: &mut Window, cx: &mut App) -> Entity<Self> {
         let initial_lyrics = ui.engine.slices().lyrics.borrow().clone();
         let lyrics_rx = ui.engine.slices().lyrics.clone();
         let playback_rx = ui.engine.slices().playback.clone();
@@ -64,12 +67,18 @@ impl LyricsView {
             follow(&lyrics_rx, cx, |view: &mut Self, slice, cx| {
                 view.sync_slice(&slice, cx);
             });
-            follow(&playback_rx, cx, |_: &mut Self, _, _| {});
+            follow(&playback_rx, cx, |view: &mut Self, play, _| {
+                if view.practice.as_ref().is_some_and(|p| p.play != play.play || play.track.is_none()) {
+                    view.practice = None;
+                }
+            });
             Self {
                 ui,
                 weak,
                 scroll,
                 playhead: Playhead::default(),
+                practice: None,
+                _practice_keys: bar::shortcuts(window, cx),
                 timing,
                 doc_ptr: initial_lyrics.doc.clone(),
                 track: initial_lyrics.track,
