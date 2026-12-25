@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use au_contracts::engine::{CloseAction, SourceState, SystemWarning};
+use au_contracts::engine::{CloseAction, PlayStatus, SourceState, SystemWarning};
 use au_contracts::nav::{Route, RouteKind};
 use au_engine::compose::desktop::Desktop;
 use au_platform::zoom::Zoom;
-use au_platform::{hotkeys, tray};
+use au_platform::{awake, hotkeys, tray};
 use au_ui_kit::{Nav, Registry, Tokens, UiCx, follow, t};
 use au_ui_shell::mini;
 use au_ui_shell::window::{Shell, Splash, Zoomed, zoom};
@@ -69,7 +69,25 @@ pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -
             }
         })
         .detach();
+        cx.observe(ui.nav.history(), |frame: &mut Frame, _, cx| frame.keep_awake(cx))
+            .detach();
+        // Only when it starts or stops: the position comes four times a second.
+        let mut playback = slices.playback.clone();
+        cx.spawn(async move |frame, cx| {
+            let mut before = playback.borrow_and_update().status;
+            while playback.changed().await.is_ok() {
+                let status = playback.borrow_and_update().status;
+                if status != before {
+                    before = status;
+                    if frame.update(cx, |frame: &mut Frame, cx| frame.keep_awake(cx)).is_err() {
+                        break;
+                    }
+                }
+            }
+        })
+        .detach();
         Frame {
+            awake: false,
             ui,
             shell,
             splash: Some(splash),
@@ -119,6 +137,8 @@ fn hide(window: &Window) {
 }
 
 pub struct Frame {
+    /// Whether the display was asked to stay on.
+    awake: bool,
     ui: UiCx,
     shell: Entity<Shell>,
     /// Over everything until the first page is there.
@@ -146,6 +166,19 @@ fn progress(ui: &UiCx) -> Option<SharedString> {
 }
 
 impl Frame {
+    /// Nobody touches the mouse while watching the visualiser, or reading along.
+    fn keep_awake(&mut self, cx: &App) {
+        let watched = matches!(
+            self.ui.nav.current(cx).kind,
+            RouteKind::Visualizer | RouteKind::Lyrics | RouteKind::Player
+        );
+        let on = watched && self.ui.engine.slices().playback.borrow().status == PlayStatus::Playing;
+        if on != self.awake {
+            self.awake = on;
+            awake::display(on);
+        }
+    }
+
     fn scale(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(handle) = Zoom::of(window) else { return };
         let zoom = zoom(&self.ui);
