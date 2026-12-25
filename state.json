@@ -69,21 +69,22 @@
     "SPK-04": {
       "id": "SPK-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_eq8yUfUsjo1AIrLLUoa2KhV8",
       "runId": "run_ba1758ca9955249a",
       "resources": [
         "spikes/SPK-04/",
         "plan/spikes/SPK-04.md"
       ],
       "claimedAt": "2026-12-24T09:41:38Z",
-      "updatedAt": "2026-12-24T09:41:38Z",
+      "updatedAt": "2026-12-25T05:44:10Z",
       "featureId": "F-SPK",
       "dependsOn": [
         "FND-01"
-      ]
+      ],
+      "releasedAt": "2026-12-25T05:44:10Z",
+      "releaseReason": "merged"
     },
     "FND-06": {
       "id": "FND-06",
@@ -324,6 +325,15 @@
       "type": "release",
       "kind": "task",
       "id": "SPK-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "merged"
+    },
+    {
+      "at": "2026-12-25T05:44:10Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SPK-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "merged"
