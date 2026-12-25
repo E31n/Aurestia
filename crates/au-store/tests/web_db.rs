@@ -58,13 +58,16 @@ async fn all_repository_tests_run_here_too() {
     cases_lists::compilation_is_one_album().await;
     cases_lists::folder_listing_matches_disk().await;
     perf::paging_is_stable().await;
+    perf::pages_meet_the_budget().await;
     perf::main_lists_read_from_indexes().await;
+    perf::every_list_is_quick_at_once().await;
     search::prefix_and_any_order().await;
     search::accents_do_not_matter().await;
     search::typo_is_forgiven().await;
     search::exact_title_wins().await;
     search::lyrics_line_is_found().await;
     search::odd_input_is_safe().await;
+    search::meets_budget().await;
     search::warm_and_reindex_keep_the_list_current().await;
 }
 
@@ -132,9 +135,9 @@ async fn data_survives_reload() {
     let write = db.write("committed", |tx| {
         tx.execute("INSERT INTO settings VALUES ('value', '42')", [])
     });
-    let read = harness::scalar(&db, "SELECT count(*) FROM settings", vec![]);
-    assert_eq!(read.await, 1);
+    let read = db.read(|conn| conn.query_row("SELECT count(*) FROM settings", [], |row| row.get::<_, i64>(0)));
     drop(db);
+    assert_eq!(read.await.unwrap(), 1);
     assert_eq!(write.await.unwrap(), 1);
 
     // The child uses this same test module. Killing it must free both the lock and the sync access handles.
@@ -158,6 +161,20 @@ pub async fn dirty_pages() -> Result<(), JsValue> {
     })
     .await
     .map_err(|e| e.to_string().into())
+}
+
+#[wasm_bindgen_test]
+async fn manual_backup_is_a_separate_database() {
+    let db = open("original.db", FakeRuntime::new()).await.unwrap();
+    db.write("save", |tx| tx.execute("INSERT INTO settings VALUES ('before', '1')", []))
+        .await
+        .unwrap();
+    db.backup_to("snapshot.db").await.unwrap();
+    db.write("change", |tx| tx.execute("DELETE FROM settings", [])).await.unwrap();
+    drop(db);
+    let snapshot = open("snapshot.db", FakeRuntime::new()).await.unwrap();
+    snapshot.integrity().await.unwrap();
+    assert_eq!(harness::scalar(&snapshot, "SELECT count(*) FROM settings", vec![]).await, 1);
 }
 
 #[wasm_bindgen_test]
@@ -225,15 +242,18 @@ export function lock_available() {
     return navigator.locks.request("aurestia-db", {ifAvailable: true}, lock => !!lock);
 }
 export function dirty() {
+    self.addEventListener("error", event => event.preventDefault(), {once: true});
     self.postMessage("dirty");
 }
 export async function interrupt_writer(module) {
     const bindings = new URL("./wasm-bindgen-test", self.location.href);
     const code = 'import init, {dirty_pages} from ' + JSON.stringify(bindings.href) + ';' +
         'self.onmessage = async event => {' +
-        '  await init({module_or_path: event.data});' +
-        '  await dirty_pages();' +
-        '  self.postMessage("unexpected commit");' +
+        '  try {' +
+        '    await init({module_or_path: event.data});' +
+        '    await dirty_pages();' +
+        '    self.postMessage("unexpected commit");' +
+        '  } catch (error) { self.postMessage(String(error)); }' +
         '};';
     const url = URL.createObjectURL(new Blob([code], {type: "text/javascript"}));
     const writer = new Worker(url, {type: "module"});
