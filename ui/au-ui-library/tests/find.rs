@@ -1249,8 +1249,7 @@ fn filters_narrow_the_results(cx: &mut TestAppContext) {
 
     let engine = FakeEngine::new();
     engine.set_sources(SourcesSlice {
-        sources: vec![source_status(10, "Remote Box", Capabilities::LIVE_SEARCH, true)],
-    });
+        sources: vec![source_status(10, "Remote Box", Capabilities::LIVE_SEARCH, true)], ..Default::default() });
     for text in ["night", "nights"] {
         answer_search(
             &engine,
@@ -1361,8 +1360,7 @@ fn nothing_found_says_so_once(cx: &mut TestAppContext) {
         sources: vec![
             source_status(10, "First Box", Capabilities::LIVE_SEARCH, true),
             source_status(11, "Second Box", Capabilities::LIVE_SEARCH, true),
-        ],
-    });
+        ], ..Default::default() });
     let (_, cx) = open(cx, engine.clone(), search_route(Some("zzz")));
     wait(cx, 41);
     let nothing = t!("find.nothing-title", text = "zzz");

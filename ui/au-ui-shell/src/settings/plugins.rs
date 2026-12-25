@@ -10,10 +10,10 @@ use au_contracts::nav::Route;
 use au_contracts::platform::Secret;
 use au_ui_kit::controls::{
     ButtonVariants as _, Sizable as _, button, card, empty_state, field, field_state, icon, icon_button, segmented,
-    switch,
 };
 use au_ui_kit::{IconName, Tokens, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::switch::Switch;
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, SharedString, Styled as _, Subscription, TestSupportExt as _, Window, div,
@@ -136,7 +136,7 @@ impl PluginsView {
             let engine = self.ui.engine.clone();
             let label = t!("settings.plugins.switch", name = plugin.name.clone());
             actions = actions.child(div().id(("plugin-switch-slot", index)).test_support().child(
-                switch(("plugin-switch", index), label, plugin.on).only_switch().on_change(move |on, _, _| {
+                only_switch(("plugin-switch", index), label, plugin.on).on_change(move |on, _, _| {
                     engine.dispatch(Intent::Source(SourceIntent::Plugin {
                         change: PluginChange::Toggle { id: of.clone(), on: *on },
                     }));
@@ -192,8 +192,7 @@ impl PluginsView {
         match &option.kind {
             PluginOptionKind::Switch => {
                 let weak = cx.weak_entity();
-                switch(("plugin-option", index), label, option.value == "true")
-                    .only_switch()
+                only_switch(("plugin-option", index), label, option.value == "true")
                     .on_change(move |on, _, cx| {
                         let value = if *on { "true" } else { "false" };
                         let _ = weak.update(cx, |view, _| view.set(&id, &key, value));
@@ -273,6 +272,11 @@ impl PluginsView {
         let option = plugin.options.iter().find(|option| option.key == key)?;
         (option.kind != PluginOptionKind::Secret).then(|| option.value.clone())
     }
+}
+
+/// Its words stand beside it already.
+fn only_switch(id: (&'static str, usize), label: SharedString, on: bool) -> Switch {
+    Switch::new(id).accessibility_label(label).checked(on)
 }
 
 impl Render for PluginsView {

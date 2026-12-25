@@ -2,8 +2,8 @@
 //! library is doing. Closed it keeps the pictures and drops the words.
 
 use au_contracts::engine::{PlaybackSlice, Query, QueryResult, RecentKind, SourceState};
-use au_contracts::ids::CoverId;
-use au_contracts::model::{Album, Playlist};
+use au_contracts::ids::{AlbumId, CoverId};
+use au_contracts::model::{Playlist, Track};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{FrostLevel, frosted};
 use au_ui_kit::controls::{ButtonVariants as _, Selectable as _, icon_button};
@@ -185,11 +185,31 @@ fn status(ui: &UiCx, tokens: &Tokens) -> Option<AnyElement> {
     )
 }
 
+/// The album a song was played from.
+struct Played {
+    album: AlbumId,
+    title: SharedString,
+    artist: SharedString,
+    cover: Option<CoverId>,
+}
+
+impl Played {
+    fn of(track: Track) -> Option<Self> {
+        let album = track.album?;
+        Some(Self {
+            album: album.id,
+            title: album.title.into(),
+            artist: track.artists.first().map(|artist| artist.name.clone()).unwrap_or_default().into(),
+            cover: track.cover,
+        })
+    }
+}
+
 /// The playlists changed last and the albums played last.
 pub(super) struct Shelf {
     ui: UiCx,
     playlists: Vec<Playlist>,
-    albums: Vec<Album>,
+    played: Vec<Played>,
     revision: Option<u64>,
     play: u64,
     _load: Option<Task<()>>,
@@ -214,7 +234,7 @@ impl Shelf {
         let mut shelf = Self {
             ui,
             playlists: Vec::new(),
-            albums: Vec::new(),
+            played: Vec::new(),
             revision: Some(revision),
             play,
             _load: None,
@@ -241,13 +261,13 @@ impl Shelf {
                     shelf.playlists = lists;
                 }
                 if let Ok(QueryResult::Recent(items)) = played {
-                    let mut albums: Vec<Album> = Vec::new();
-                    for album in items.into_iter().filter_map(|item| item.album) {
-                        if albums.len() < ALBUMS && albums.iter().all(|known| known.id != album.id) {
-                            albums.push(album);
+                    let mut played: Vec<Played> = Vec::new();
+                    for one in items.into_iter().filter_map(|item| Played::of(item.track?)) {
+                        if played.len() < ALBUMS && played.iter().all(|known| known.album != one.album) {
+                            played.push(one);
                         }
                     }
-                    shelf.albums = albums;
+                    shelf.played = played;
                 }
                 cx.notify();
             });
@@ -341,10 +361,9 @@ impl Picture {
 }
 
 impl Render for Shelf {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let icons_only = !super::frame::wide(cx);
-        let _ = window;
         let heading = |words: SharedString| {
             (!icons_only).then(|| {
                 div()
@@ -388,20 +407,19 @@ impl Render for Shelf {
                 ));
             }
         }
-        if !self.albums.is_empty() {
+        if !self.played.is_empty() {
             shelf = shelf.children(heading(t!("shell.rail-played")));
-            for album in &self.albums {
+            for one in &self.played {
                 let to = Route {
                     kind: RouteKind::Album,
-                    id: Some(album.id.0),
+                    id: Some(one.album.0),
                     text: None,
                 };
-                let artist = album.artist.as_ref().map(|artist| artist.name.clone()).unwrap_or_default();
                 shelf = shelf.child(self.row(
-                    ("shell-album", album.id.0 as u64),
+                    ("shell-album", one.album.0 as u64),
                     to,
-                    Picture::of(album.cover, IconName::MusicNote),
-                    (album.title.clone().into(), artist.into()),
+                    Picture::of(one.cover, IconName::MusicNote),
+                    (one.title.clone(), one.artist.clone()),
                     icons_only,
                     cx,
                 ));

@@ -62,6 +62,50 @@ pub(crate) fn library_is_empty(ui: &UiCx) -> bool {
         .any(|source| matches!(&source.state, SourceState::Syncing { .. }))
 }
 
+/// The songs are on their way: the first source is being read and has brought nothing yet.
+pub(crate) fn library_is_arriving(ui: &UiCx) -> bool {
+    ui.engine.slices().library.borrow().tracks == 0 && !library_is_empty(ui)
+}
+
+/// Rows without words, and which source is being read.
+pub(crate) fn arriving_library_state(ui: &UiCx, cx: &App) -> impl IntoElement + use<> {
+    let tokens = *Tokens::get(cx);
+    let sources = ui.engine.slices().sources.borrow().clone();
+    let reading = sources.sources.iter().find_map(|source| match source.state {
+        SourceState::Syncing { done, total } => Some((source.config.name.clone(), done, total)),
+        _ => None,
+    });
+    let words = match reading {
+        Some((name, done, Some(total))) if total > 0 => t!(
+            "library.arriving-of",
+            source = name,
+            done = done,
+            total = total
+        ),
+        Some((name, ..)) => t!("library.arriving", source = name),
+        None => SharedString::default(),
+    };
+    v_flex()
+        .id("library-arriving")
+        .test_support()
+        .size_full()
+        .overflow_hidden()
+        .gap_4()
+        .child(div().text_size(px(13.0)).text_color(tokens.ink_muted).child(text!(words)))
+        .children((0..12).map(|row| {
+            h_flex()
+                .gap_3()
+                .flex_shrink_0()
+                .child(skeleton(px(40.0), px(40.0)))
+                .child(
+                    v_flex()
+                        .gap_2()
+                        .child(skeleton(px(150.0 + (row * 53 % 110) as f32), px(12.0)))
+                        .child(skeleton(px(80.0 + (row * 31 % 70) as f32), px(10.0))),
+                )
+        }))
+}
+
 /// One sentence and the way to add music.
 pub(crate) fn empty_library_state(ui: &UiCx) -> impl IntoElement {
     let nav = ui.nav.clone();

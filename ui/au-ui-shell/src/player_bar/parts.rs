@@ -610,6 +610,7 @@ fn loading_band(height: f32, radius: f32, tokens: &Tokens, reduce_motion: bool) 
     let band_color = tokens.accent;
     let track = div()
         .id("shell-seek-loading")
+        .test_support()
         .relative()
         .w_full()
         .h(px(height))

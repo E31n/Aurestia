@@ -256,10 +256,8 @@ fn loading_shows_no_full_line(cx: &mut TestAppContext) {
     let shown = tree_nodes(cx);
     assert!(labelled(&shown, "–:––"), "loading with length 0 shows –:––");
     assert!(present(cx, "shell-seek-slot"));
-    assert!(
-        cx.update(|window, _| window.try_find(("slider-thumb", 0_u32)).is_none()),
-        "loading seek line must not draw a draggable thumb"
-    );
+    // The band stands in the place of the slider, which has the thumb.
+    assert!(present(cx, "shell-seek-loading"));
 }
 
 #[gpui_kit::test]

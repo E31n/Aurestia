@@ -592,7 +592,7 @@ fn every_setting_appears_once() {
     let mut registry = Registry::default();
     au_ui_shell::register(&mut registry);
     let pages = registry.pages();
-    assert_eq!(pages.len(), 8, "this card brings eight pages");
+    assert_eq!(pages.len(), 9, "one more or less is a decision");
     let mut seen: BTreeMap<SettingKey, usize> = BTreeMap::new();
     for page in pages {
         assert!(t!(page.title).as_str() != page.title, "page {} has a title", page.id);
@@ -603,7 +603,13 @@ fn every_setting_appears_once() {
                 "row label {} has a text",
                 row.label
             );
-            assert!(t!(row.help).as_str() != row.help, "row help {} has a text", row.help);
+            // Without one, a view of its own gets the whole width.
+            let explained = if row.help.is_empty() {
+                matches!(row.control, Control::Custom(_))
+            } else {
+                t!(row.help).as_str() != row.help
+            };
+            assert!(explained, "row help {} has a text", row.help);
             if let Control::Key(key) = &row.control {
                 *seen.entry(key.clone()).or_default() += 1;
             }
