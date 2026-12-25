@@ -63,10 +63,22 @@ fn frames_in_every_state() {
         for size in [[widget.max.w, widget.max.h], [widget.min.w, widget.min.h], [14., 7.5]] {
             golden(id, size, "normal");
         }
+        if id == "playlists" {
+            let size = [widget.max.w, widget.max.h];
+            let selected = frame(id, size, "normal", json!({"playlist":2,"rows":4}));
+            tiles::snapshot(id, size, "selected", &selected);
+        }
         for state in STATES {
             let phone = frame(id, [14., 7.5], state, json!({}));
             let content = nodes(&phone);
             assert!(content.iter().any(|n| matches!(n.block, Block::Text { .. } | Block::Button { .. })), "{id} {state}");
+            if state == "normal" {
+                let lines: u16 = content.iter().map(|n| match n.block {
+                    Block::Text { lines, .. } => u16::from(lines),
+                    _ => 0,
+                }).sum();
+                assert!(lines >= 2, "{id} needs a second line or a number with its label");
+            }
             for n in content {
                 if n.common.press.is_some() || matches!(n.block, Block::Slider { .. } | Block::Toggle { .. }) {
                     assert!(n.common.label.as_deref().is_some_and(|s| !s.is_empty()), "{id} {state}: {n:?}");
@@ -112,7 +124,7 @@ fn now_playing_grows() {
 
 #[test]
 fn radio_has_two_halves() {
-    for size in [[42., 10.], [24., 9.], [14., 7.5]] {
+    for size in [[42., 10.], [32., 9.], [14., 7.5]] {
         let tuner = frame("radio", size, "normal", json!({}));
         assert_eq!(actions(&tuner, "queue.play"), [json!({"mix":"songRadio:1"}), json!({"list":"songs","shuffle":true})]);
         let buttons: Vec<_> = nodes(&tuner).into_iter().filter(|n| n.common.label.as_deref()
@@ -164,9 +176,13 @@ fn settings_change_the_content() {
     let playlist = |config| frame("playlists", [44., 38.], "normal", config);
     assert!(words(&playlist(json!({}))).contains(&"Roof garden"));
     let selected = playlist(json!({"playlist":2,"rows":2}));
+    assert_eq!(covers(&selected), [9, 10, 11, 12, 9, 10]);
+    let named = playlist(json!({"playlist":{"id":2,"name":"Tram lights"},"rows":2}));
+    assert_eq!(named.root, selected.root);
     assert!(words(&selected).contains(&"Tram lights"));
     assert!(words(&selected).contains(&"Apricot night"));
     assert_eq!(actions(&selected, "queue.play").iter().filter(|a| a.get("start").is_some()).count(), 2);
     let one = frame("sources", [28., 12.], "normal", json!({"source":2}));
     assert!(words(&one).contains(&"Moon pier") && !words(&one).contains(&"On device"));
+    assert_eq!(one.root, frame("sources", [28., 12.], "normal", json!({"source":{"id":2}})).root);
 }

@@ -16,7 +16,7 @@ use au_contracts::model::{AlbumRef, ArtistRef, AudioFormat, Codec, Playlist, Pla
 use au_contracts::platform::{Battery, Dirs, Network};
 use au_contracts::provider::{Capabilities, SourceConfig, SourceKind};
 use au_contracts::rt::BoxFut;
-use au_contracts::widget::{WidgetFrame, WidgetOrigin};
+use au_contracts::widget::{Block, Node, WidgetFrame, WidgetOrigin};
 use au_testkit::{FakeEngine, FakeFiles, FakeRuntime};
 use au_widgets::builtin;
 use au_widgets::catalog::AppData;
@@ -237,16 +237,38 @@ pub fn frame(id: &str, [w, h]: [f32; 2], state: &str, config: Value) -> WidgetFr
     assert!(widgets.problems.is_empty(), "{id} {state} {w}x{h}: {:?}", widgets.problems);
     let frame = host.frame("sample").borrow().clone();
     assert!(frame.revision > 0, "{id} did not publish");
+    check_presses(&mut host, &frame.root);
     frame.as_ref().clone()
 }
 
+// Resolve actions through the same grants and named lists as an actual tap.
+// The fake app receives no intents, so each press sees exactly the captured data.
+fn check_presses(host: &mut WidgetHost, node: &Node) {
+    if let Some(press) = &node.common.press {
+        assert!(node.common.label.as_deref().is_some_and(|s| !s.is_empty()), "{press}");
+        assert_eq!(host.press("sample", press).len(), 1, "{press}: {:?}", host.widgets().borrow().problems);
+    }
+    match &node.block {
+        Block::Row { children, .. } | Block::Column { children, .. } | Block::Stack { children }
+        | Block::Grid { children, .. } | Block::Scroll { children } | Block::Carousel { children, .. }
+        | Block::Ring { children, .. } => {
+            for child in children {
+                check_presses(host, child);
+            }
+        }
+        _ => {}
+    }
+}
+
 pub fn golden(id: &str, size: [f32; 2], state: &str) {
-    let [w, h] = size;
+    snapshot(id, size, state, &frame(id, size, state, json!({})));
+}
+
+pub fn snapshot(id: &str, [w, h]: [f32; 2], state: &str, actual: &WidgetFrame) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(id).join(format!("{state}-{w}x{h}.json"));
-    let actual = frame(id, size, state, json!({}));
     if std::env::var("UPDATE_GOLDEN").as_deref() == Ok("1") {
         std::fs::create_dir_all(path.parent().expect("widget folder")).expect("golden folder");
-        std::fs::write(&path, format!("{}\n", serde_json::to_string_pretty(&actual).expect("frame"))).expect("golden");
+        std::fs::write(&path, format!("{}\n", serde_json::to_string_pretty(actual).expect("frame"))).expect("golden");
         return;
     }
     let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
