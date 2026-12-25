@@ -7,7 +7,7 @@ use au_contracts::engine::{
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId};
 use au_contracts::nav::{Route, RouteKind};
-use au_contracts::provider::Capabilities;
+use au_contracts::provider::{Capabilities, SourceKind};
 use au_ui_kit::UiCx;
 use gpui_kit::{App, Context, ScrollStrategy};
 
@@ -161,7 +161,7 @@ impl super::SearchView {
     }
 
     pub(super) fn sync_sources(&mut self, sources: &SourcesSlice, cx: &mut Context<Self>) {
-        let live: Vec<(SourceId, String)> = sources
+        let live: Vec<(SourceId, String, SourceKind)> = sources
             .sources
             .iter()
             .filter(|status| {
@@ -169,9 +169,9 @@ impl super::SearchView {
                     && status.capabilities.contains(Capabilities::LIVE_SEARCH)
                     && !status.capabilities.contains(Capabilities::INDEXABLE)
             })
-            .map(|status| (status.config.id, status.config.name.clone()))
+            .map(|status| (status.config.id, status.config.name.clone(), status.config.kind))
             .collect();
-        let ids: Vec<SourceId> = live.iter().map(|(source, _)| *source).collect();
+        let ids: Vec<SourceId> = live.iter().map(|(source, ..)| *source).collect();
         self.live.retain(|section| ids.contains(&section.source));
         if let Filter::Source(source) = self.filter
             && !ids.contains(&source)
@@ -179,13 +179,15 @@ impl super::SearchView {
             self.filter = Filter::All;
         }
         let mut added = Vec::new();
-        for (source, name) in live {
+        for (source, name, kind) in live {
             if let Some(section) = self.live.iter_mut().find(|section| section.source == source) {
                 section.name = name;
+                section.kind = kind;
             } else {
                 self.live.push(LiveSection {
                     source,
                     name,
+                    kind,
                     hits: None,
                     error: None,
                     loading: false,
@@ -256,6 +258,7 @@ impl super::SearchView {
         let Some(item) = find_item(self.rows.as_slice(), key).cloned() else {
             return;
         };
+        self.remember(cx);
         match item.kind {
             ItemKind::Track(track) => play_tracks(&self.ui, track.id),
             ItemKind::Album(album) => open(&self.ui, RouteKind::Album, album.id.0, cx),
@@ -289,6 +292,7 @@ impl super::SearchView {
             ItemKind::Playlist(playlist) => PlayTarget::Playlist(playlist.id),
             _ => return self.activate(key, cx),
         };
+        self.remember(cx);
         self.ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
             what,
             start: Start::First,

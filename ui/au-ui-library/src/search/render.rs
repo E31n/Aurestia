@@ -13,6 +13,7 @@ use gpui_kit::{
 };
 
 use super::SearchView;
+use super::idle::add_source;
 use super::model::{ItemKey, Row};
 
 /// Of every row, whatever is in it: the list is a uniform one.
@@ -140,7 +141,8 @@ impl SearchView {
             IconName::Search,
             t!("find.nothing-title", text = self.requested.clone()),
             t!("find.nothing-help"),
-        );
+        )
+        .action(add_source(&self.ui).outline());
         v_flex()
             .size_full()
             .children(notes)
@@ -152,7 +154,13 @@ impl SearchView {
 impl Render for SearchView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let search_field = field(&self.input, t!("find.search-label")).id("search-input").w_full();
+        let glass = Icon::new(IconName::Search)
+            .with_size(Size::Size(px(16.0)))
+            .text_color(tokens.ink_subtle);
+        let search_field = field(&self.input, t!("find.search-label"))
+            .id("search-input")
+            .prefix(glass)
+            .w_full();
         let empty = self.text.trim().is_empty();
         let header = v_flex()
             .flex_shrink_0()
@@ -165,17 +173,7 @@ impl Render for SearchView {
             .child(search_field)
             .when(!empty, |this| this.child(self.filter_bar(cx)));
         let body = if empty {
-            div()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(empty_state(
-                    IconName::Search,
-                    t!("find.search-empty-title"),
-                    t!("find.search-empty-help"),
-                ))
-                .into_any_element()
+            self.idle(cx)
         } else if self.nothing_found() {
             self.nothing(cx)
         } else {

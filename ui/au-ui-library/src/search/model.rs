@@ -4,6 +4,7 @@ use au_contracts::engine::{LiveHit, LyricHit, SearchHits};
 use au_contracts::error::CoreError;
 use au_contracts::ids::{AlbumId, ArtistId, PlaylistId, SourceId, TrackId};
 use au_contracts::model::{Album, Artist, Playlist, Track};
+use au_contracts::provider::SourceKind;
 use gpui_kit::{ElementId, SharedString};
 
 use super::filter::Filter;
@@ -166,6 +167,7 @@ pub(super) struct Hits {
 pub(super) struct LiveSection {
     pub(super) source: SourceId,
     pub(super) name: String,
+    pub(super) kind: SourceKind,
     /// The last answer, with the text it answered.
     pub(super) hits: Option<LiveHits>,
     pub(super) error: Option<CoreError>,

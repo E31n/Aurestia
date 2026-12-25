@@ -4,10 +4,12 @@ mod cover;
 mod error;
 mod filter;
 mod highlight;
+mod idle;
 mod item;
 mod logic;
 mod menu;
 mod model;
+mod recent;
 mod render;
 mod rows;
 
@@ -18,8 +20,8 @@ use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::{Registry, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, Subscription, Task, UniformListScrollHandle,
-    Window,
+    App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, Modifiers, Subscription, Task,
+    UniformListScrollHandle, Window,
 };
 
 pub(crate) use self::error::error_text;
@@ -47,6 +49,8 @@ struct SearchView {
     library: LibraryState,
     live: Vec<LiveSection>,
     filter: Filter,
+    /// Texts searched for lately, newest first.
+    recent: Vec<String>,
     rows: Rc<Vec<Row>>,
     selectable: Vec<ItemKey>,
     selected: Option<ItemKey>,
@@ -64,11 +68,18 @@ impl SearchView {
         cx.new(|cx| {
             let input_text = initial.clone();
             let input = cx.new(|cx| {
-                let mut state = InputState::new(window, cx).placeholder(t!("find.search-placeholder"));
+                let mut state = InputState::new(window, cx)
+                    .placeholder(t!("find.search-placeholder"))
+                    .clean_on_escape();
                 if !input_text.is_empty() {
                     state.set_value(input_text, window, cx);
                 }
                 state
+            });
+            // Later, because what opened this page may still move the focus.
+            let field = input.clone();
+            window.defer(cx, move |window, cx| {
+                field.update(cx, |field, cx| field.focus(window, cx));
             });
             let input_focus = input.focus_handle(cx);
             let results_focus = cx.focus_handle().tab_stop(true);
@@ -93,22 +104,24 @@ impl SearchView {
                 if window.window_handle() != handle {
                     return;
                 }
-                if !(keys_input.is_focused(window) || keys_results.is_focused(window)) {
-                    return;
-                }
+                let here = keys_input.is_focused(window) || keys_results.is_focused(window);
                 let stroke = &event.keystroke;
-                if stroke.modifiers.modified() {
-                    return;
-                }
-                let key = stroke.key.as_str();
-                if !matches!(key, "down" | "up" | "enter") {
-                    return;
-                }
                 let handled = keys_weak
-                    .update(cx, |view, cx| match key {
+                    .update(cx, |view, cx| match stroke.key.as_str() {
+                        "f" if is_command(&stroke.modifiers) => {
+                            let open = here || view.ui.nav.current(cx).kind == RouteKind::Search;
+                            if open {
+                                view.focus_field(window, cx);
+                            }
+                            open
+                        }
+                        _ if !here || stroke.modifiers.modified() => false,
                         "down" => view.move_selection(1, cx),
                         "up" => view.move_selection(-1, cx),
-                        "enter" => view.activate_selected(cx),
+                        "enter" => {
+                            view.remember(cx);
+                            view.activate_selected(cx)
+                        }
                         _ => false,
                     })
                     .unwrap_or(false);
@@ -117,6 +130,7 @@ impl SearchView {
                     cx.stop_propagation();
                 }
             });
+            let recent = recent::read(&ui.engine.slices().settings.borrow());
             let mut view = Self {
                 ui,
                 input,
@@ -128,6 +142,7 @@ impl SearchView {
                 library: LibraryState::default(),
                 live: Vec::new(),
                 filter: Filter::default(),
+                recent,
                 rows: Rc::new(Vec::new()),
                 selectable: Vec::new(),
                 selected: None,
@@ -147,6 +162,13 @@ impl SearchView {
                 cx,
                 |view: &mut SearchView, slice, cx| view.playback_changed(slice.as_ref(), cx),
             );
+            follow(
+                &view.ui.engine.slices().settings,
+                cx,
+                |view: &mut SearchView, slice, _| view.recent = recent::read(slice.as_ref()),
+            );
+            // Only to be drawn again: the empty page says whether there is a library.
+            follow(&view.ui.engine.slices().library, cx, |_: &mut SearchView, _, _| {});
             let sources = view.ui.engine.slices().sources.borrow().clone();
             view.sync_sources(sources.as_ref(), cx);
             if !view.text.trim().is_empty() {
@@ -155,4 +177,17 @@ impl SearchView {
             view
         })
     }
+
+    /// Whatever is typed next replaces the text.
+    fn focus_field(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.input.update(cx, |input, cx| {
+            input.focus(window, cx);
+            input.select_all(window, cx);
+        });
+    }
+}
+
+/// Ctrl or Cmd, and nothing else. A browser on a Mac has both.
+fn is_command(modifiers: &Modifiers) -> bool {
+    modifiers.number_of_modifiers() == 1 && (modifiers.control || modifiers.platform)
 }
