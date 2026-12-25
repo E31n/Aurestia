@@ -159,7 +159,7 @@ impl DataSpec {
             return None;
         }
         let playlist = self.playlist.as_ref().map(IdRef::id);
-        if let Some(playlist) = playlist
+        if let Some(id) = playlist
             && self.album.is_none()
             && self.artist.is_none()
             && self.genre.is_none()
@@ -167,7 +167,7 @@ impl DataSpec {
             && self.liked != Some(true)
             && self.rules.is_none()
         {
-            return playlist.map(|id| PlayTarget::Playlist(PlaylistId(id)));
+            return Some(PlayTarget::Playlist(PlaylistId(id)));
         }
         if self.playlist.is_some() {
             return None;

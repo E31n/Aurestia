@@ -10,14 +10,14 @@ use au_contracts::engine::{
     AlbumPage, ArtistPage, Bookmark, ConnectSlice, DayTotal, DeviceKind, DeviceProfile, DownloadIntent, DownloadItem,
     DownloadState, DownloadsSlice, EngineApi as _, EqOrigin, EqProfile, HomeIntent, HomeSlice, Intent, ItemOrigin,
     LibraryIntent, LibrarySlice, LyricsIntent, LyricsSlice, MixCard, MixKind, PeerDevice, Person, PlayStatus,
-    PlayTarget, PlaybackIntent, PlaybackSlice, PlaylistIntent, PresetSummary, Quality, Query, QueryResult, QueueIntent,
+    PlayTarget, PlaybackIntent, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent,
     QueueItem, QueueSlice, QueueSummary, Ranked, RecentItem, RepeatMode, RoomState, SearchHits, ShuffleMode, SleepMode,
     SleepState, Slices, SmartRules, SoundSlice, SourceIntent, SourceState, SourcesSlice, SourceStatus, Start,
     StatsReport, SystemSlice, SystemWarning, ThemeIntent, ThemeSlice, TrackFilter, TrackPage, TrackSort, TrackSortKey,
     UiRequest,
 };
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::home::{Accent, Action, ArtRef, ArtState};
+use au_contracts::home::{Accent, Action, ArtRef, ArtState, PresetSummary};
 use au_contracts::ids::{
     AlbumId, ArtistId, BookmarkId, CoverId, EqProfileId, PlaylistId, PresetId, QueueId, SourceId, TrackId, VersionId,
 };
@@ -1017,7 +1017,7 @@ fn contract_tables_match_the_catalogue() {
     for (topic_name, values) in &topics {
         let name = strip_ticks(topic_name);
         if name == "config" {
-            assert!(catalogue.data.iter().any(|entry| entry.path == "config"));
+            assert!(catalogue.data.iter().any(|entry| entry.path.as_str() == "config"));
             continue;
         }
         if name == "theme" {
@@ -1144,7 +1144,9 @@ fn every_value_of_the_table_exists() {
             backticks_outside_parens(values)
         };
         if name == "library" {
-            expected.retain(|field| field == "tracks" || field == "albums" || field == "artists" || field == "hours");
+            expected.retain(|field| {
+                matches!(field.as_str(), "tracks" | "albums" | "artists" | "hours")
+            });
         }
         expected.sort();
         let mut full_keys: Vec<String> = full_fields.keys().cloned().collect();

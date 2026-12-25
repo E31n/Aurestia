@@ -348,8 +348,9 @@ pub fn resolve(action: &Action, app: &dyn AppData) -> Result<Resolved, ActionErr
             }
             let mut layers = app.slices().playback.borrow().ambient.clone();
             let volume = volume as f32;
-            if let Some(layer) = layers.iter_mut().find(|layer| layer.sound == sound) {
-                layer.volume = volume;
+            let existing = layers.iter().position(|layer| layer.sound == sound);
+            if let Some(index) = existing {
+                layers[index].volume = volume;
             } else {
                 layers.push(AmbientLayer { sound, volume });
             }
