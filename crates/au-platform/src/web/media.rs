@@ -43,7 +43,7 @@ export function attach(send) {
     const session = navigator.mediaSession;
     if (!session || !globalThis.MediaMetadata) throw new DOMException("", "NotSupportedError");
     const actions = [];
-    let live = true, audio, cover, song, state = "none";
+    let live = true, audio, cover, song, state;
     for (const name of ["play","pause","stop","nexttrack","previoustrack","seekto","seekforward","seekbackward"]) {
         try {
             session.setActionHandler(name, details => {
@@ -68,7 +68,7 @@ export function attach(send) {
             if (!live) return;
             const [title,artist,album] = fields;
             if (resetCover) clearCover();
-            if (resetCover || title !== song?.title || artist !== song?.artist || album !== song?.album) {
+            if (!state || resetCover || title !== song?.title || artist !== song?.artist || album !== song?.album) {
                 song = fields.length ? {title,artist,album} : undefined;
                 metadata();
             }
@@ -147,7 +147,7 @@ struct Display {
     session: Session,
     play: Rc<Cell<u64>>,
     cover: Option<CoverId>,
-    loading: Option<TaskHandle>,
+    _loading: Option<TaskHandle>,
 }
 
 impl Display {
@@ -177,7 +177,7 @@ impl Display {
         if changed {
             self.cover = cover;
             // Cancelling a previous cover query keeps late artwork off the next song.
-            self.loading = cover.map(|id| {
+            self._loading = cover.map(|id| {
                 let session = self.session.clone();
                 let answer = engine.query(Query::Cover { id, px: 512 });
                 WebRuntime.spawn("media cover", Box::pin(async move {
@@ -210,7 +210,7 @@ impl WebMediaSession {
             }
         });
         let session = attach(button.as_ref()).map_err(browser_error)?;
-        let mut display = Display { session: session.clone(), play, cover: None, loading: None };
+        let mut display = Display { session: session.clone(), play, cover: None, _loading: None };
         let initial = playback.borrow_and_update().clone();
         if let Err(error) = display.update(engine.as_ref(), &initial) {
             let _ = session.dispose();

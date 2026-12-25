@@ -56,7 +56,7 @@ async function write(handle, bytes, append, prefix) {
         else if (prefix) await stream.write(new Uint8Array([1]));
         await stream.write(bytes);
         await stream.close();
-        return Math.max(0, size - 1) + bytes.byteLength;
+        return prefix ? Math.max(0, size - 1) + bytes.byteLength : bytes.size - 1;
     } catch (error) {
         try { await stream.abort(); } catch {}
         throw error;
@@ -65,7 +65,13 @@ async function write(handle, bytes, append, prefix) {
 export async function store_bytes(path, bytes, append) {
     return locked("exclusive", async root => {
         const [dir, name] = await parent(root, path, true);
-        return write(await dir.getFileHandle(name, {create:true}), bytes, append, true);
+        const handle = await dir.getFileHandle(name, {create:true});
+        try { return await write(handle, bytes, append, true); }
+        catch (error) {
+            // A refused first write must not block making a directory with this name later.
+            try { if (!(await handle.getFile()).size) await dir.removeEntry(name); } catch {}
+            throw error;
+        }
     });
 }
 async function entry(dir, name) {
