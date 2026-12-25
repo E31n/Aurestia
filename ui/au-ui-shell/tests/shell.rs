@@ -8,7 +8,7 @@ use std::time::Duration;
 use au_contracts::audio::Span;
 use au_contracts::engine::{
     Intent, LibraryIntent, Notice, NoticeLevel, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, SettingKey,
-    SettingsSlice, ThemeIntent, UiRequest,
+    SettingsIntent, SettingsSlice, ThemeIntent, UiRequest,
 };
 use au_contracts::ids::{ArtistId, TrackId};
 use au_contracts::model::{ArtistRef, Track, TrackState, Trim};
@@ -30,7 +30,7 @@ use gpui_kit::{
     MouseButton, NavigationDirection, ParentElement, Pixels, PlatformDisplay, Point, Render, Size, Styled,
     TestAppContext, VisualTestContext, Window, WindowBounds, div, point, px, text,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 fn route(kind: RouteKind) -> Route {
     Route {
@@ -490,7 +490,10 @@ fn narrow_window_switches_layout(cx: &mut TestAppContext) {
     });
 
     let rail = bounds_of(cx, "shell-rail");
-    assert!((width_of(rail) - 220.0).abs() < 0.5, "{rail:?}");
+    assert!(
+        (width_of(rail) - 56.0).abs() < 0.5,
+        "it opens with icons only: {rail:?}"
+    );
     assert!(!present(cx, "shell-bottom-nav"));
     assert!(present(cx, "shell-player-bar"));
     assert!(present(cx, "shell-output-slot"));
@@ -504,21 +507,7 @@ fn narrow_window_switches_layout(cx: &mut TestAppContext) {
         frame(cx);
     };
 
-    resize(cx, 1_100.0);
-    let rail = bounds_of(cx, "shell-rail");
-    assert!(
-        (width_of(rail) - 220.0).abs() < 0.5,
-        "at 1100 px the rail still has words: {rail:?}"
-    );
-    assert!(!present(cx, "shell-bottom-nav"));
-    assert!(present(cx, "shell-output-slot"));
-
     resize(cx, 1_099.0);
-    let rail = bounds_of(cx, "shell-rail");
-    assert!(
-        (width_of(rail) - 56.0).abs() < 0.5,
-        "below 1100 px only icons: {rail:?}"
-    );
     assert!(!present(cx, "shell-output-slot"));
 
     resize(cx, 720.0);
@@ -1029,4 +1018,59 @@ fn shell_looks_right() {
             cx.new(|_| Shell::new(ui, reg)).into()
         });
     }
+}
+
+#[gpui_kit::test]
+fn the_sidebar_opens_and_closes(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    au_ui_shell::register(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        engine.set_playback(paused_slice());
+    });
+    let settled = |cx: &mut VisualTestContext| {
+        for _ in 0..60 {
+            cx.executor().advance_clock(Duration::from_millis(16));
+            frame(cx);
+        }
+        width_of(bounds_of(cx, "shell-rail"))
+    };
+    let press = |cx: &mut VisualTestContext, name: &str| {
+        let found = tree_nodes(cx);
+        assert!(button(&found, name).is_some(), "{name}");
+        cx.update(|_, cx| assert!(Registry::run("sidebar", None, &session.ui, cx).is_ok()));
+    };
+    press(cx, "Open the sidebar");
+    assert!((settled(cx) - 220.0).abs() < 1.0);
+    press(cx, "Close the sidebar");
+    assert!((settled(cx) - 56.0).abs() < 1.0);
+}
+
+#[gpui_kit::test]
+fn zoom_goes_in_steps(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    au_ui_shell::register(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |_| {});
+    let run = |cx: &mut VisualTestContext, id: &str, now: f32| {
+        session.engine.set_settings(SettingsSlice {
+            values: Arc::new(BTreeMap::from([(SettingKey::Ui("zoom".into()), json!(now))])),
+            ..SettingsSlice::default()
+        });
+        cx.update(|_, cx| assert!(Registry::run(id, None, &session.ui, cx).is_ok()));
+        session.engine.intents().pop()
+    };
+    let key = || SettingKey::Ui("zoom".into());
+    let set = |value: f32| {
+        Some(Intent::Settings(SettingsIntent::Set {
+            key: key(),
+            value: json!(value),
+        }))
+    };
+    assert_eq!(run(cx, "zoom-in", 1.0), set(1.1));
+    assert_eq!(run(cx, "zoom-in", 2.5), set(2.5));
+    assert_eq!(run(cx, "zoom-out", 1.0), set(0.9));
+    let reset = Some(Intent::Settings(SettingsIntent::Reset { key: key() }));
+    assert_eq!(run(cx, "zoom-out", 1.1), reset);
+    assert_eq!(run(cx, "zoom-reset", 1.5), reset);
 }

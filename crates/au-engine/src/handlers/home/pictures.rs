@@ -246,7 +246,9 @@ impl Pictures {
 
 /// A picture of a lobby that is not in use, small, and only as long as somebody waits for it.
 pub(super) async fn small(cx: &EngineCx, art: Option<&ArtRef>) -> ArtState {
-    let Some(art) = art else { return fallback(ArtProblem::NotFound) };
+    let Some(art) = art else {
+        return fallback(ArtProblem::NotFound);
+    };
     match art {
         ArtRef::Builtin { .. } => loading(art),
         ArtRef::Cover => match playing_cover(cx) {
@@ -254,7 +256,9 @@ pub(super) async fn small(cx: &EngineCx, art: Option<&ArtRef>) -> ArtState {
             None => fallback(ArtProblem::NotFound),
         },
         _ => {
-            let Some(loader) = cx.art_loader() else { return fallback(ArtProblem::Offline) };
+            let Some(loader) = cx.art_loader() else {
+                return fallback(ArtProblem::Offline);
+            };
             let mut events = loader.load(art, 1024);
             while matches!(*events.borrow(), ArtState::Loading { .. }) {
                 if events.changed().await.is_err() {

@@ -255,6 +255,9 @@
 "PresetSummary": [
 {"active":true,"builtin":true,"id":6,"name":"name","skin":"skin"}
 ],
+"LobbyPreview": [
+{"doc":{"hero":{"anchor":[0.25,0.75],"art":{"fallback":"fallback","kind":"link","url":"url"},"flip":true,"height":7.5,"idle":"breathe","parallax":8.5},"id":"id","layouts":{"landscape":{"tiles":[{"actions":{"tap":{"name":"playback.toggle"}},"config":{"rows":4},"hidden":true,"id":"id","locked":true,"rect":[4.0,8.0,40.0,20.0],"style":{"variant":"hero"},"widget":"widget"}]},"portrait":{"tiles":[{"actions":{"tap":{"name":"playback.toggle"}},"config":{"rows":4},"hidden":true,"id":"id","locked":true,"rect":[4.0,8.0,40.0,20.0],"style":{"variant":"hero"},"widget":"widget"}]}},"motion":{"beat":2.5,"gyro":1.5,"idle":3.5,"pointer":9.5},"name":"name","scene":{"art":{"fallback":"fallback","kind":"link","url":"url"},"blur":4.5,"dim":3.5,"effects":[{"amount":6.5,"effect":"embers"}],"fit":"contain","focal":[0.25,0.75],"parallax":5.5,"reactions":[{"when":"tap"}],"scale":2.5},"schema":100,"skin":{"accent":"#E9B44C","id":"id"}},"hero":{"height":400,"kind":"ready","moving":true,"page":"page","path":"path","width":300},"scene":{"fallback":"fallback","kind":"loading"}}
+],
 "PackReview": [
 {"actions":[{"name":"playback.toggle"}],"artHosts":["artHosts"],"author":"author","hasSkin":true,"id":"id","license":"license","name":"name","wants":["do:queue"],"warnings":["warnings"],"widgets":[{"addedSinceLast":[],"artHosts":[],"id":"id","info":{"author":"author","default":[28.0,22.0],"emblem":null,"grants":[],"id":"now-playing","kind":"blocks","max":[28.0,22.0],"min":[28.0,22.0],"name":"name","origin":"builtin","settings":[],"state":{"kind":"ready"},"version":"version"},"problems":[],"wants":[]}]}
 ]

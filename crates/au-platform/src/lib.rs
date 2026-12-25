@@ -24,3 +24,5 @@ pub mod secrets;
 pub mod tray;
 #[cfg(target_family = "wasm")]
 pub mod web;
+#[cfg(not(any(target_family = "wasm", target_os = "android")))]
+pub mod zoom;
