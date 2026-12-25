@@ -109,10 +109,15 @@ pub(super) fn validate(mut files: Vec<StagedFile>) -> Result<(Manifest, Value, V
 
 fn picture_or_unsupported(file: &StagedFile) -> Result<(), CoreError> {
     let name = file.path.rsplit('/').next().unwrap_or(&file.path);
-    let extension = name.rsplit_once('.').map(|(_, extension)| extension.to_ascii_lowercase());
+    let extension = name
+        .rsplit_once('.')
+        .map(|(_, extension)| extension.to_ascii_lowercase());
     match extension.as_deref() {
         Some("png") => {
-            if file.bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) {
+            if file
+                .bytes
+                .starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a])
+            {
                 Ok(())
             } else {
                 Err(invalid(format!("the picture {} is not a PNG", file.path)))
@@ -132,10 +137,9 @@ fn picture_or_unsupported(file: &StagedFile) -> Result<(), CoreError> {
                 Err(invalid(format!("the picture {} is not a WebP", file.path)))
             }
         }
-        Some("gif" | "svg" | "bmp" | "ico" | "tif" | "tiff" | "avif") => Err(invalid(format!(
-            "the picture {} must be PNG, JPEG or WebP",
-            file.path
-        ))),
+        Some("gif" | "svg" | "bmp" | "ico" | "tif" | "tiff" | "avif") => {
+            Err(invalid(format!("the picture {} must be PNG, JPEG or WebP", file.path)))
+        }
         Some("js") => Err(invalid(format!("the widget has an extra script file {}", file.path))),
         _ => Err(invalid(format!("the widget has an unsupported file {}", file.path))),
     }

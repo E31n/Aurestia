@@ -241,8 +241,8 @@ impl Installer {
         if matches!(parsed.kind, WidgetKind::Script) {
             return Err(invalid("a widget saved in the app cannot run a script file"));
         }
-        let text = serde_json::to_vec_pretty(&raw)
-            .map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
+        let text =
+            serde_json::to_vec_pretty(&raw).map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
         let staged = vec![StagedFile {
             path: "widget.json".into(),
             bytes: text,
@@ -325,12 +325,7 @@ impl Installer {
         let stored = store::read(self.files.as_ref(), &self.data, id)
             .await?
             .ok_or_else(|| CoreError::new(ErrorCode::NotFound, "there is no such widget"))?;
-        let full = format!(
-            "{}/{}/{}",
-            store::widget_dir(&self.data, id),
-            stored.meta.active,
-            path
-        );
+        let full = format!("{}/{}/{}", store::widget_dir(&self.data, id), stored.meta.active, path);
         self.files.read(&full).await
     }
 

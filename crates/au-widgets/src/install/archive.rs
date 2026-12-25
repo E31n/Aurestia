@@ -103,11 +103,10 @@ pub(super) fn safe_path(raw: &str) -> Result<String, CoreError> {
         if part.starts_with(' ') || part.ends_with(' ') || part.ends_with('.') {
             return Err(invalid("the widget has a file name that Windows cannot keep"));
         }
-        if part
-            .chars()
-            .any(|c| matches!(c, '<' | '>' | '"' | '|' | '?' | '*'))
-        {
-            return Err(invalid("the widget has a file name with a character Windows cannot use"));
+        if part.chars().any(|c| matches!(c, '<' | '>' | '"' | '|' | '?' | '*')) {
+            return Err(invalid(
+                "the widget has a file name with a character Windows cannot use",
+            ));
         }
         if crate::manifest::is_device_name(part) {
             return Err(invalid(format!("the widget has a device name in a file name: {part}")));
@@ -134,7 +133,9 @@ impl PathGuard {
     pub(super) fn add_dir(&mut self, path: &str) -> Result<(), CoreError> {
         let key = key(path);
         if self.files.contains(&key) {
-            return Err(invalid(format!("the widget has two entries with the same name: {path}")));
+            return Err(invalid(format!(
+                "the widget has two entries with the same name: {path}"
+            )));
         }
         self.add_parents(path)?;
         self.dirs.insert(key);
@@ -144,7 +145,9 @@ impl PathGuard {
     pub(super) fn add_file(&mut self, path: &str) -> Result<(), CoreError> {
         let key = key(path);
         if self.files.contains(&key) || self.dirs.contains(&key) {
-            return Err(invalid(format!("the widget has two entries with the same name: {path}")));
+            return Err(invalid(format!(
+                "the widget has two entries with the same name: {path}"
+            )));
         }
         self.add_parents(path)?;
         self.files.insert(key);
@@ -156,7 +159,9 @@ impl PathGuard {
         while let Some((upper, _)) = parent.rsplit_once('/') {
             let parent_key = key(upper);
             if self.files.contains(&parent_key) {
-                return Err(invalid(format!("the widget has two entries with the same name: {path}")));
+                return Err(invalid(format!(
+                    "the widget has two entries with the same name: {path}"
+                )));
             }
             self.dirs.insert(parent_key);
             parent = upper;

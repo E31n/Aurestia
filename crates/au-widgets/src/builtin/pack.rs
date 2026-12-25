@@ -68,9 +68,7 @@ fn collect(root: &Path, folder: &Path, out: &mut Vec<ScannedFile>) -> io::Result
                 };
                 parts.push(text);
             }
-            out.push(ScannedFile {
-                path: parts.join("/"),
-            });
+            out.push(ScannedFile { path: parts.join("/") });
         }
     }
     Ok(())

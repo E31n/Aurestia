@@ -99,17 +99,11 @@ impl Manifest {
         let has_main = fields.contains_key("main");
         let forms = (has_view as usize) + (has_views as usize) + (has_main as usize);
         if forms == 0 {
-            problems.push(problem(
-                "",
-                "a widget needs exactly one of `view`, `views` or `main`",
-            ));
+            problems.push(problem("", "a widget needs exactly one of `view`, `views` or `main`"));
         } else if forms > 1 {
             for key in ["view", "views", "main"] {
                 if fields.contains_key(key) {
-                    problems.push(problem(
-                        key,
-                        "a widget has exactly one of `view`, `views` and `main`",
-                    ));
+                    problems.push(problem(key, "a widget has exactly one of `view`, `views` and `main`"));
                 }
             }
         }

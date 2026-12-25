@@ -124,7 +124,10 @@ pub(super) fn join_problems(problems: &[Problem]) -> String {
 }
 
 pub(super) fn problems_error(problems: Vec<Problem>) -> CoreError {
-    invalid(format!("the widget manifest has problems: {}", join_problems(&problems)))
+    invalid(format!(
+        "the widget manifest has problems: {}",
+        join_problems(&problems)
+    ))
 }
 
 pub(super) fn invalid(message: impl Into<String>) -> CoreError {

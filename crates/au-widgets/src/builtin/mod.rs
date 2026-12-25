@@ -21,10 +21,7 @@ pub struct Builtin {
 
 impl Builtin {
     pub fn file(&self, path: &str) -> Option<&'static [u8]> {
-        self.files
-            .iter()
-            .find(|file| file.path == path)
-            .map(|file| file.bytes)
+        self.files.iter().find(|file| file.path == path).map(|file| file.bytes)
     }
 
     pub fn manifest(&self) -> Result<Manifest, Vec<Problem>> {

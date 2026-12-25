@@ -165,8 +165,7 @@ fn valid_key(key: &str) -> bool {
     if !first.is_ascii_alphabetic() {
         return false;
     }
-    key.len() <= 32
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    key.len() <= 32 && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
 fn check_text(
@@ -213,13 +212,7 @@ fn check_number(
     DefaultKind::Number { min, max }
 }
 
-fn number_field(
-    fields: &Map<String, Value>,
-    key: &str,
-    usual: f64,
-    base: &str,
-    problems: &mut Vec<Problem>,
-) -> f64 {
+fn number_field(fields: &Map<String, Value>, key: &str, usual: f64, base: &str, problems: &mut Vec<Problem>) -> f64 {
     match fields.get(key) {
         None => usual,
         Some(value) => match value.as_f64() {
@@ -318,9 +311,6 @@ fn fallback_default(expected: &DefaultKind) -> Value {
         DefaultKind::Choice { options } => options
             .first()
             .map_or(Value::Null, |option| Value::String(option.clone())),
-        DefaultKind::Color
-        | DefaultKind::TextLike
-        | DefaultKind::PickOne
-        | DefaultKind::Action => Value::Null,
+        DefaultKind::Color | DefaultKind::TextLike | DefaultKind::PickOne | DefaultKind::Action => Value::Null,
     }
 }

@@ -126,10 +126,7 @@ fn check_layer(value: &Value, path: &str, problems: &mut Vec<Problem>) {
             }
             for length in dashes {
                 if !length.as_f64().is_some_and(|number| number.is_finite() && number > 0.0) {
-                    problems.push(problem(
-                        format!("{path}.dash"),
-                        "every dash length must be above 0",
-                    ));
+                    problems.push(problem(format!("{path}.dash"), "every dash length must be above 0"));
                 }
             }
         }
@@ -142,10 +139,7 @@ fn check_layer(value: &Value, path: &str, problems: &mut Vec<Problem>) {
                     && items
                         .iter()
                         .all(|item| item.as_f64().is_some_and(|n| (0.0..=100.0).contains(&n))) => {}
-            _ => problems.push(problem(
-                format!("{path}.pivot"),
-                "pivot is two numbers from 0 to 100",
-            )),
+            _ => problems.push(problem(format!("{path}.pivot"), "pivot is two numbers from 0 to 100")),
         }
     }
 }

@@ -53,11 +53,7 @@ impl Rig {
         let dirs = dirs();
         let files_port: Arc<dyn Files> = files.clone();
         let installer = Installer::new(files_port, &dirs, None);
-        Self {
-            files,
-            dirs,
-            installer,
-        }
+        Self { files, dirs, installer }
     }
 }
 
@@ -447,10 +443,7 @@ fn settings_are_checked() {
         (json!([{ "key": "rows", "kind": "toggle" }]), "settings[0].label"),
     ] {
         let paths = settings_error(settings);
-        assert!(
-            paths.contains(&path.to_string()),
-            "missing `{path}` in {paths:?}"
-        );
+        assert!(paths.contains(&path.to_string()), "missing `{path}` in {paths:?}");
     }
 }
 
@@ -478,7 +471,11 @@ fn permissions_are_exact() {
         "net:93.184.216.34"
     ]);
     let parsed = Manifest::parse_value(&manifest).expect("valid permissions");
-    assert!(parsed.uses.contains(&Permission::from("net:api.example.com".to_string())));
+    assert!(
+        parsed
+            .uses
+            .contains(&Permission::from("net:api.example.com".to_string()))
+    );
     assert!(parsed.uses.contains(&Permission::from("do:queue".to_string())));
 
     for bad in [
@@ -609,17 +606,16 @@ fn hostile_archives() {
     message_has(&error, "drive");
     let error = reject_zip(&mut rig, zip_bytes(&[("widget.json", manifest), ("pic\\x.png", PNG)]));
     message_has(&error, "backslash");
-    let error = reject_zip(&mut rig, zip_bytes(&[("widget.json", manifest), ("/etc/evil.png", PNG)]));
+    let error = reject_zip(
+        &mut rig,
+        zip_bytes(&[("widget.json", manifest), ("/etc/evil.png", PNG)]),
+    );
     message_has(&error, "absolute");
     let error = reject_zip(&mut rig, zip_bytes(&[("widget.json", manifest), ("CON.png", PNG)]));
     message_has(&error, "device");
     let error = reject_zip(
         &mut rig,
-        zip_bytes(&[
-            ("widget.json", manifest),
-            ("pic.png", PNG),
-            ("PIC.PNG", PNG),
-        ]),
+        zip_bytes(&[("widget.json", manifest), ("pic.png", PNG), ("PIC.PNG", PNG)]),
     );
     message_has(&error, "same name");
 
@@ -639,10 +635,7 @@ fn hostile_archives() {
     big.resize(2_200_000, 0);
     let error = reject_zip(
         &mut rig,
-        zip_entries(vec![
-            ("widget.json".into(), manifest.to_vec()),
-            ("big.png".into(), big),
-        ]),
+        zip_entries(vec![("widget.json".into(), manifest.to_vec()), ("big.png".into(), big)]),
     );
     message_has(&error, "2 MB");
 
@@ -669,15 +662,18 @@ fn hostile_archives() {
 
     let error = reject_zip(
         &mut rig,
-        zip_bytes(&[
-            ("widget.json", manifest),
-            ("pic.png", b"\xff\xd8\xff\xe0"),
-        ]),
+        zip_bytes(&[("widget.json", manifest), ("pic.png", b"\xff\xd8\xff\xe0")]),
     );
     message_has(&error, "not a PNG");
-    let error = reject_zip(&mut rig, zip_bytes(&[("widget.json", manifest), ("anim.gif", b"GIF89a")]));
+    let error = reject_zip(
+        &mut rig,
+        zip_bytes(&[("widget.json", manifest), ("anim.gif", b"GIF89a")]),
+    );
     message_has(&error, "PNG, JPEG or WebP");
-    let error = reject_zip(&mut rig, zip_bytes(&[("widget.json", manifest), ("notes.txt", b"hello")]));
+    let error = reject_zip(
+        &mut rig,
+        zip_bytes(&[("widget.json", manifest), ("notes.txt", b"hello")]),
+    );
     message_has(&error, "unsupported file");
     let error = reject_zip(&mut rig, zip_bytes(&[("pic.png", PNG)]));
     message_has(&error, "widget.json");
@@ -712,7 +708,8 @@ fn update_with_more_permissions_waits() {
     assert_eq!(review.info.grants, vec![library.clone()]);
     assert_eq!(review.added_since_last, vec![queue.clone()]);
 
-    let waited = block(rig.installer.update(&review.id, &[library.clone()])).expect("waiting is not an error");
+    let waited =
+        block(rig.installer.update(&review.id, std::slice::from_ref(&library))).expect("waiting is not an error");
     assert_eq!(waited.version, "1.0.0");
     let listed = block(rig.installer.list()).expect("list");
     let listed = listed
@@ -745,9 +742,7 @@ struct TokioRt {
 
 impl TokioRt {
     fn new() -> Self {
-        Self {
-            start: Instant::now(),
-        }
+        Self { start: Instant::now() }
     }
 }
 
@@ -885,9 +880,16 @@ async fn installs_what_was_reviewed() {
         .await
         .expect_err("an id that is not the last review is refused");
     assert_eq!(refused.code, ErrorCode::InvalidInput);
-    let installed = installer.install(&again.id, &again.wants).await.expect("install second");
+    let installed = installer
+        .install(&again.id, &again.wants)
+        .await
+        .expect("install second");
     assert_eq!(installed.name, "Second");
-    assert_eq!(server.requests(), 2, "installing the second review does not fetch again");
+    assert_eq!(
+        server.requests(),
+        2,
+        "installing the second review does not fetch again"
+    );
 }
 
 #[test]
@@ -963,10 +965,7 @@ fn saving_is_all_or_nothing() {
     rig.files.fill_up(false);
 
     let listed = block(rig.installer.list()).expect("list after crash");
-    let listed = listed
-        .iter()
-        .find(|widget| widget.id.0 == "user.mine")
-        .expect("listed");
+    let listed = listed.iter().find(|widget| widget.id.0 == "user.mine").expect("listed");
     assert_eq!(listed.name, "Old version");
     assert_eq!(listed.origin, WidgetOrigin::Own);
     let after = block(rig.files.read(path)).expect("old file after crash");
@@ -975,10 +974,7 @@ fn saving_is_all_or_nothing() {
     let saved = block(rig.installer.save_own(None, manifest)).expect("save second");
     assert_eq!(saved.name, "New version");
     let listed = block(rig.installer.list()).expect("list after save");
-    let listed = listed
-        .iter()
-        .find(|widget| widget.id.0 == "user.mine")
-        .expect("listed");
+    let listed = listed.iter().find(|widget| widget.id.0 == "user.mine").expect("listed");
     assert_eq!(listed.name, "New version");
 }
 
