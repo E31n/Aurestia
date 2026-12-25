@@ -63,7 +63,12 @@ impl HttpPluginProvider {
         match client.decode::<Protocol>(&response)?.asp {
             1 => {}
             0 => return Err(client.error(ErrorCode::Unsupported, "the plugin protocol is too old")),
-            _ => return Err(client.error(ErrorCode::Unsupported, "update Aurestia to use this newer plugin protocol")),
+            _ => {
+                return Err(client.error(
+                    ErrorCode::Unsupported,
+                    "update Aurestia to use this newer plugin protocol",
+                ));
+            }
         }
         let info: Manifest = client.decode(&response)?;
         let name = text(&info.name);
@@ -103,7 +108,13 @@ impl HttpPluginProvider {
                 _ => continue,
             };
         }
-        Ok(Self { client, name, version: info.version.as_deref().map(text), caps, stream })
+        Ok(Self {
+            client,
+            name,
+            version: info.version.as_deref().map(text),
+            caps,
+            stream,
+        })
     }
 
     fn require(&self, capability: Capabilities) -> Result<(), CoreError> {

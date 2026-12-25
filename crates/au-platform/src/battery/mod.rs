@@ -90,9 +90,7 @@ fn read(system: &dyn System) -> Option<Option<Battery>> {
 /// report for a percentage-only change.
 fn allowed(published: Option<Battery>, next: Option<Battery>, now: u64, last_sent: u64) -> bool {
     match (published, next) {
-        (Some(old), Some(new)) if old.charging == new.charging => {
-            now.saturating_sub(last_sent) >= MINOR_STEP_MS
-        }
+        (Some(old), Some(new)) if old.charging == new.charging => now.saturating_sub(last_sent) >= MINOR_STEP_MS,
         _ => true,
     }
 }

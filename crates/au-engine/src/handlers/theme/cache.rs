@@ -45,6 +45,12 @@ impl PaletteCache {
         {
             self.entries.remove(&oldest);
         }
-        self.entries.insert(id, Entry { palette, used: self.stamp });
+        self.entries.insert(
+            id,
+            Entry {
+                palette,
+                used: self.stamp,
+            },
+        );
     }
 }

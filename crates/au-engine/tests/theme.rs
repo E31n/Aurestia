@@ -73,7 +73,11 @@ fn theme(engine: &Engine) -> ThemeSlice {
 fn play(kit: &Kit, engine: &Engine, song: Option<Track>) {
     engine.cx(Part::Playback).slices.playback.update(|slice| {
         slice.play += 1;
-        slice.status = if song.is_some() { PlayStatus::Playing } else { PlayStatus::Idle };
+        slice.status = if song.is_some() {
+            PlayStatus::Playing
+        } else {
+            PlayStatus::Idle
+        };
         slice.track = song;
     });
     kit.rt.run_until_idle();
@@ -298,7 +302,10 @@ fn theme_changes_once_per_album() {
     let second = watch.borrow_and_update().clone();
     assert_eq!(second.backdrop, Some(blue));
     assert_ne!(*second.tokens, *first.tokens);
-    assert!(!watch.has_changed().unwrap(), "the theme went out in more than one update");
+    assert!(
+        !watch.has_changed().unwrap(),
+        "the theme went out in more than one update"
+    );
 }
 
 #[test]
@@ -315,8 +322,16 @@ fn next_song_is_prepared() {
         queue.next = vec![item(2, Some(next))];
     });
     kit.rt.run_until_idle();
-    assert_eq!(kit.calls("next"), 1, "the next cover is worked out as soon as it is known");
-    assert_eq!(theme(&engine).backdrop, Some(first), "the playing colours stay meanwhile");
+    assert_eq!(
+        kit.calls("next"),
+        1,
+        "the next cover is worked out as soon as it is known"
+    );
+    assert_eq!(
+        theme(&engine).backdrop,
+        Some(first),
+        "the playing colours stay meanwhile"
+    );
 
     kit.rt.advance_ms(600);
     let calls = kit.calls("next");
@@ -341,7 +356,11 @@ fn late_answer_is_dropped() {
 
     play(&kit, &engine, Some(track(2, Some(slow))));
     assert_eq!(kit.calls("slow"), 1);
-    assert_eq!(theme(&engine).backdrop, Some(fast), "the old colours stay until the answer is there");
+    assert_eq!(
+        theme(&engine).backdrop,
+        Some(fast),
+        "the old colours stay until the answer is there"
+    );
 
     // The song is no longer playing when its colours are ready.
     play(&kit, &engine, Some(track(3, Some(fast))));
@@ -363,7 +382,13 @@ fn neutral_stays_neutral() {
     let first = kit.cover("one", [220, 40, 40, 255], 0);
     let second = kit.cover("two", [40, 80, 220, 255], 0);
     let engine = kit.engine();
-    dispatch(&kit, &engine, Intent::Theme(ThemeIntent::SetAccent { accent: Accent::Neutral }));
+    dispatch(
+        &kit,
+        &engine,
+        Intent::Theme(ThemeIntent::SetAccent {
+            accent: Accent::Neutral,
+        }),
+    );
     let neutral = tokens(NEUTRAL_SEED, ResolvedMode::Dark, 0);
     let slice = theme(&engine);
     assert_eq!(slice.accent, Accent::Neutral);
@@ -415,7 +440,11 @@ fn system_mode_follows_the_system() {
     assert_eq!(*theme(&engine).tokens, brand_tokens(ResolvedMode::Dark, 0));
 
     // A choice of the user wins while the app runs.
-    dispatch(&kit, &engine, Intent::Theme(ThemeIntent::SetMode { mode: ThemeMode::Light }));
+    dispatch(
+        &kit,
+        &engine,
+        Intent::Theme(ThemeIntent::SetMode { mode: ThemeMode::Light }),
+    );
     let light = theme(&engine);
     assert_eq!(light.mode, ThemeMode::Light);
     assert_eq!(*light.tokens, brand_tokens(ResolvedMode::Light, 0));
@@ -433,7 +462,13 @@ fn system_mode_follows_the_system() {
     assert_eq!(amoled.mode, ThemeMode::Amoled);
     assert_eq!(*amoled.tokens, brand_tokens(ResolvedMode::Amoled, 0));
 
-    dispatch(&kit, &engine, Intent::Theme(ThemeIntent::SetMode { mode: ThemeMode::System }));
+    dispatch(
+        &kit,
+        &engine,
+        Intent::Theme(ThemeIntent::SetMode {
+            mode: ThemeMode::System,
+        }),
+    );
     let back = theme(&engine);
     assert_eq!(back.mode, ThemeMode::System);
     assert_eq!(*back.tokens, brand_tokens(ResolvedMode::Dark, 0));
@@ -480,9 +515,7 @@ fn choices_survive_a_restart() {
     let engine = kit.engine();
     let fixed = Rgba(0x44_88_cc_ff);
     for intent in [
-        ThemeIntent::SetMode {
-            mode: ThemeMode::Light,
-        },
+        ThemeIntent::SetMode { mode: ThemeMode::Light },
         ThemeIntent::SetAccent {
             accent: Accent::Fixed { color: fixed },
         },

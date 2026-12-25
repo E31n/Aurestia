@@ -247,7 +247,11 @@ impl Follow {
         let next = ThemeSlice {
             mode: self.choices.mode,
             accent: self.choices.accent,
-            tokens: Arc::new(tokens(seed, resolve_mode(self.choices.mode, self.system_dark), self.choices.contrast)),
+            tokens: Arc::new(tokens(
+                seed,
+                resolve_mode(self.choices.mode, self.system_dark),
+                self.choices.contrast,
+            )),
             contrast: self.choices.contrast,
             reduce_motion: self.choices.reduce_motion,
             backdrop: self.backdrop,
