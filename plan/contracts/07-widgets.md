@@ -63,7 +63,7 @@ Lists from the library are asked for in `data`, each under a name of its own:
 | `pick` | `daily`: the same random choice all day |
 | `limit` | at most 50 |
 
-Items have `id`, `title`, `name`, `artist`, `album`, `cover`, `count`, `duration`, `track`, as far as they make sense.
+Items have `id`, `title`, `name`, `artist`, `album`, `cover`, `count`, `duration`, `track`, as far as they make sense. A mix also has `reason` and `covers`, a bookmark `at`, its place in the song in seconds.
 
 ## Filling in values
 
