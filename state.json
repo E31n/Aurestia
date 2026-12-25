@@ -106,10 +106,9 @@
     "FND-02": {
       "id": "FND-02",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_5S5d41KVat3gWrvXDsIrppgq",
       "runId": "run_340b79f95a5e7b4e",
       "resources": [
         "Cargo.toml",
@@ -123,11 +122,13 @@
         "tools/README.md"
       ],
       "claimedAt": "2026-12-24T10:24:05Z",
-      "updatedAt": "2026-12-24T10:24:05Z",
+      "updatedAt": "2026-12-25T05:43:56Z",
       "featureId": "F-FND",
       "dependsOn": [
         "FND-01"
-      ]
+      ],
+      "releasedAt": "2026-12-25T05:43:56Z",
+      "releaseReason": "merged"
     },
     "ENV-01": {
       "id": "ENV-01",
@@ -307,6 +308,15 @@
         "plan/tools/songs.py",
         "plan/contracts/05-store.md"
       ]
+    },
+    {
+      "at": "2026-12-25T05:43:56Z",
+      "type": "release",
+      "kind": "task",
+      "id": "FND-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "merged"
     }
   ]
 }
