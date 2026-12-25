@@ -196,7 +196,7 @@ fn remembers_style_and_switches_and_route_wins(cx: &mut TestAppContext) {
             }
             _ => None,
         })
-        .last()
+        .next_back()
         .expect("saved visualizer settings");
     assert_eq!(saved["style"], "mirror");
     assert_eq!(saved["info"], false);
