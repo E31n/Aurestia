@@ -92,14 +92,17 @@ impl SourcePlaces {
 
 impl Places for SourcePlaces {
     fn embedded(&self, track: &Track) -> BoxFut<'_, Result<Vec<RawLyrics>, CoreError>> {
-        Box::pin(async move { Ok(self.local_split(track).await?.embedded) })
+        let track = track.clone();
+        Box::pin(async move { Ok(self.local_split(&track).await?.embedded) })
     }
 
     fn sidecar(&self, track: &Track) -> BoxFut<'_, Result<Vec<RawLyrics>, CoreError>> {
-        Box::pin(async move { Ok(self.local_split(track).await?.sidecar) })
+        let track = track.clone();
+        Box::pin(async move { Ok(self.local_split(&track).await?.sidecar) })
     }
 
     fn server(&self, track: &Track) -> BoxFut<'_, Result<Vec<ServerLyrics>, CoreError>> {
+        let track = track.clone();
         Box::pin(async move {
             let mut found = Vec::new();
             let mut failed: Option<CoreError> = None;
