@@ -1,8 +1,8 @@
 use au_contracts::home::SkinFonts;
 use au_contracts::ids::CoverId;
 use au_contracts::widget::Color;
-use au_ui_kit::cover::tint;
 use au_theme::skin::{DrawnGauge, DrawnLayer, DrawnTile};
+use au_ui_kit::cover::tint;
 use au_ui_kit::{Tokens, colour};
 use gpui_kit::{App, Hsla, Pixels, Window, px};
 

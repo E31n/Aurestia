@@ -77,7 +77,8 @@ const BLOCK_KINDS: &[&str] = &[
     "bar", "ring", "chart", "stars", "spectrum", "lyric", "button", "slider", "toggle", "space",
 ];
 const COMMON_FIELDS: &[&str] = &[
-    "kind", "if", "press", "hold", "grow", "w", "h", "dx", "dy", "turn", "lift", "pad", "fill", "round", "opacity", "enter", "pulse", "label",
+    "kind", "if", "press", "hold", "grow", "w", "h", "dx", "dy", "turn", "lift", "pad", "fill", "round", "opacity",
+    "enter", "pulse", "label",
 ];
 
 pub(crate) fn check(manifest: &Value) -> Vec<Problem> {
@@ -406,7 +407,7 @@ impl Checker {
             self.problem(&self.at(path, "grow"), "grow must be a number that is not negative");
         }
         for key in ["w", "h"] {
-            if self.from_data(fields, path, key) {
+            if self.filled_in(fields, path, key) {
                 continue;
             }
             if let Some(size) = fields.get(key)
@@ -416,7 +417,7 @@ impl Checker {
             }
         }
         for key in ["dx", "dy", "turn"] {
-            if !self.from_data(fields, path, key) {
+            if !self.filled_in(fields, path, key) {
                 self.maybe_number(fields, path, key, 0.0);
             }
         }
@@ -426,7 +427,10 @@ impl Checker {
                 .and_then(Value::as_str)
                 .is_some_and(|kind| !matches!(kind, "cover" | "picture" | "icon"))
         {
-            self.problem(&self.at(path, "turn"), "only a cover, a picture or an icon can be turned");
+            self.problem(
+                &self.at(path, "turn"),
+                "only a cover, a picture or an icon can be turned",
+            );
         }
         self.maybe_number(fields, path, "lift", 0.0);
         self.maybe_number(fields, path, "pad", 0.0);
@@ -446,7 +450,7 @@ impl Checker {
                 self.problem(&self.at(path, key), message);
             }
         }
-        if !self.from_data(fields, path, "opacity")
+        if !self.filled_in(fields, path, "opacity")
             && let Some(opacity) = fields.get("opacity")
             && !opacity
                 .as_f64()
@@ -628,8 +632,11 @@ impl Checker {
     }
 
     /// A number may also be a text with braces, which the data fills in.
-    fn from_data(&mut self, fields: &Map<String, Value>, path: &str, key: &str) -> bool {
-        let from_data = fields.get(key).and_then(Value::as_str).is_some_and(|text| text.contains('{'));
+    fn filled_in(&mut self, fields: &Map<String, Value>, path: &str, key: &str) -> bool {
+        let from_data = fields
+            .get(key)
+            .and_then(Value::as_str)
+            .is_some_and(|text| text.contains('{'));
         if from_data {
             self.template(fields, path, key);
         }
