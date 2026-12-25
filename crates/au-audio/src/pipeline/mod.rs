@@ -128,7 +128,7 @@ impl Pipeline {
             gate: Stage::new(gate),
             stretch: Stage::new(stretch),
             chain: Chain::new(&settings, info.sample_rate_hz, 2),
-            monitor: Chain::new(&DspSettings::default(), info.sample_rate_hz, 2),
+            monitor: monitor(info.sample_rate_hz),
             dry: vec![0.0; 4_096],
             settings,
             ambient: Vec::new(),
@@ -220,7 +220,7 @@ impl Pipeline {
         if self.info.sample_rate_hz != rate {
             self.ambient_tail = 0;
             self.chain = Chain::new(&self.settings, rate, 2);
-            self.monitor = Chain::new(&DspSettings::default(), rate, 2);
+            self.monitor = monitor(rate);
         } else {
             self.chain.reset();
             self.monitor.reset();
@@ -306,4 +306,12 @@ fn volume_only(settings: &DspSettings) -> DspSettings {
         volume: settings.volume,
         ..Default::default()
     }
+}
+
+fn monitor(rate: u32) -> Chain {
+    let full = DspSettings {
+        volume: 1.0,
+        ..Default::default()
+    };
+    Chain::new(&full, rate, 2)
 }
