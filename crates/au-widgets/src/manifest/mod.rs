@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub use self::check::id_fits;
-pub(crate) use self::check::{is_device_name, valid_color, valid_id};
+pub(crate) use self::check::{is_device_name, valid_id};
 
 /// When a script widget runs again.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
