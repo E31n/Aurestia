@@ -1,5 +1,7 @@
 //! The bar at the bottom.
 
+mod sleep;
+
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
@@ -27,6 +29,7 @@ fn tabular() -> FontFeatures {
 
 /// Commands of the player that the palette and widgets can ask for.
 pub fn register(reg: &mut Registry) {
+    sleep::register(reg);
     reg.command(Command {
         id: "like-song",
         title: "shell.like-song",
@@ -488,10 +491,11 @@ impl Render for PlayerBar {
         let current_output = slice.output.as_ref().map(|device| device.key.clone());
         let output_engine = self.ui.engine.clone();
         let sound_nav = self.ui.nav.clone();
+        let ui = self.ui.clone();
         let output_button = icon_button("shell-output", IconName::Speaker, t!("shell.output"));
         let output = slot(
             "shell-output-slot",
-            output_button.dropdown_menu(move |menu, _window, _cx| {
+            output_button.dropdown_menu(move |menu, _window, cx| {
                 let engine = output_engine.clone();
                 let item = menu_item(t!("shell.output-system"), IconName::Monitor, move |_, _| {
                     engine.dispatch(Intent::Playback(PlaybackIntent::SelectOutput { device: None }));
@@ -513,7 +517,12 @@ impl Render for PlayerBar {
                     menu = menu.item(item);
                 }
                 let nav = sound_nav.clone();
+                let ambient_nav = sound_nav.clone();
                 menu.separator()
+                    .item(sleep::item(ui.clone(), cx))
+                    .item(menu_item(t!("shell.output-ambient"), IconName::CloudRain, move |_, cx| {
+                        ambient_nav.go(nav::route(RouteKind::Ambient), cx);
+                    }))
                     .item(menu_item(t!("shell.output-sound"), IconName::Settings, move |_, cx| {
                         nav.go(nav::route(RouteKind::Sound), cx);
                     }))
@@ -554,7 +563,8 @@ impl Render for PlayerBar {
                 .child(art)
                 .child(meta)
                 .child(like)
-                .child(transport);
+                .child(transport)
+                .child(output);
             bar = bar
                 .flex_col()
                 .items_stretch()
@@ -578,7 +588,7 @@ impl Render for PlayerBar {
             if roomy {
                 row = row.child(volume).child(output).child(queue).child(lyrics);
             } else {
-                row = row.child(volume).child(queue);
+                row = row.child(volume).child(output).child(queue);
             }
             bar = bar.px_4().child(row);
         }
