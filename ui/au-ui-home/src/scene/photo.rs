@@ -9,10 +9,7 @@ use au_contracts::home::{ArtRef, ArtState, Idle};
 use au_contracts::ids::CoverId;
 use au_ui_kit::UiCx;
 use gpui_kit::{App, Asset, RenderImage};
-use image::codecs::{gif::GifDecoder, png::PngDecoder, webp::WebPDecoder};
-use image::{
-    AnimationDecoder as _, DynamicImage, Frame, ImageDecoder as _, ImageFormat, ImageReader, RgbaImage, imageops,
-};
+use image::{DynamicImage, Frame, ImageDecoder as _, ImageFormat, ImageReader, RgbaImage, imageops};
 use tokio::sync::oneshot;
 
 use super::masks::{Mask, separate};
@@ -27,7 +24,6 @@ enum Source {
 pub(super) struct Request {
     source: Source,
     hero: bool,
-    animated: bool,
     flip: bool,
     masks: bool,
     blur: u8,
@@ -35,11 +31,11 @@ pub(super) struct Request {
 
 impl Request {
     pub fn new(art: &ArtRef, state: &ArtState, ui: &UiCx, hero: Option<(bool, Idle)>, blur: f32) -> Option<Self> {
-        let (source, animated) = if *art == ArtRef::Cover {
+        let source = if *art == ArtRef::Cover {
             let id = ui.engine.slices().playback.borrow().track.as_ref()?.cover?;
-            (Source::Cover(id), false)
-        } else if let ArtState::Ready { path, moving, .. } = state {
-            (Source::Path(path.clone()), *moving)
+            Source::Cover(id)
+        } else if let ArtState::Ready { path, moving: false, .. } = state {
+            Source::Path(path.clone())
         } else {
             return None;
         };
@@ -51,7 +47,6 @@ impl Request {
         Some(Self {
             source,
             hero: hero.is_some(),
-            animated,
             flip: hero.is_some_and(|(flip, _)| flip),
             masks: hero.is_some_and(|(_, idle)| idle != Idle::Still),
             blur: blur.ceil().clamp(0., 64.) as u8,
@@ -118,7 +113,7 @@ impl Asset for Photo {
     }
 }
 
-fn frames(bytes: &[u8], moving: bool) -> Option<Vec<Frame>> {
+fn decode(bytes: &[u8], request: &Request) -> Option<Photo> {
     if bytes.len() > 32 << 20 {
         return None;
     }
@@ -134,66 +129,31 @@ fn frames(bytes: &[u8], moving: bool) -> Option<Vec<Frame>> {
     if w == 0 || h == 0 || w.max(h) > 8192 {
         return None;
     }
-    let mut result = Vec::new();
-    if moving && w.max(h) <= 2048 {
-        let source = Cursor::new(bytes);
-        let frames = match format {
-            ImageFormat::Png => Some(PngDecoder::new(source).ok()?.apng().ok()?.into_frames()),
-            ImageFormat::WebP => Some(WebPDecoder::new(source).ok()?.into_frames()),
-            ImageFormat::Gif => Some(GifDecoder::new(source).ok()?.into_frames()),
-            _ => None,
-        };
-        if let Some(frames) = frames {
-            // Reserve half the lobby frame budget for each moving picture.
-            let limit = ((32 << 20) / (w * h * 4)).min(600) as usize;
-            for frame in frames.take(limit + 1) {
-                if result.len() == limit {
-                    result.truncate(1);
-                    break;
-                }
-                result.push(frame.ok()?);
-            }
-        }
+    let mut decoder = ImageReader::with_format(Cursor::new(bytes), format)
+        .into_decoder()
+        .ok()?;
+    let orientation = decoder.orientation().ok()?;
+    let mut image = DynamicImage::from_decoder(decoder).ok()?;
+    image.apply_orientation(orientation);
+    let mut pixels = image.into_rgba8();
+    let (w, h) = pixels.dimensions();
+    let opaque = pixels.pixels().all(|p| p[3] == 255);
+    if request.flip {
+        imageops::flip_horizontal_in_place(&mut pixels);
     }
-    if result.is_empty() {
-        let mut decoder = ImageReader::with_format(Cursor::new(bytes), format)
-            .into_decoder()
-            .ok()?;
-        let orientation = decoder.orientation().ok()?;
-        let mut image = DynamicImage::from_decoder(decoder).ok()?;
-        image.apply_orientation(orientation);
-        result.push(Frame::new(image.into_rgba8()));
+    let masks = if request.masks { separate(&pixels).unwrap_or_default() } else { Vec::new() };
+    for p in pixels.pixels_mut() {
+        p.0.swap(0, 2);
     }
-    Some(result)
-}
-
-fn decode(bytes: &[u8], request: &Request) -> Option<Photo> {
-    let mut frames = frames(bytes, request.animated)?;
-    let mut masks = Vec::new();
-    let still = frames.len() == 1;
-    let (w, h) = frames.first()?.buffer().dimensions();
-    let opaque = still && frames[0].buffer().pixels().all(|p| p[3] == 255);
-    for frame in &mut frames {
-        let pixels = frame.buffer_mut();
-        if request.flip {
-            imageops::flip_horizontal_in_place(pixels);
-        }
-        if request.masks && still {
-            masks = separate(pixels).unwrap_or_default();
-        }
-        for p in pixels.pixels_mut() {
-            p.0.swap(0, 2);
-        }
-        if request.blur > 0 {
-            *pixels = blurred(pixels, f32::from(request.blur), 1024);
-        }
+    if request.blur > 0 {
+        pixels = blurred(&pixels, f32::from(request.blur), 1024);
     }
     let frost = (!request.hero).then(|| {
-        let soft = blurred(frames[0].buffer(), 16., 384);
+        let soft = blurred(&pixels, 16., 384);
         Arc::new(RenderImage::new([Frame::new(soft)]))
     });
     Some(Photo {
-        image: Arc::new(RenderImage::new(frames)),
+        image: Arc::new(RenderImage::new([Frame::new(pixels)])),
         dimensions: (w as f32, h as f32),
         opaque,
         frost,
@@ -201,7 +161,7 @@ fn decode(bytes: &[u8], request: &Request) -> Option<Photo> {
     })
 }
 
-fn blurred(input: &RgbaImage, sigma: f32, limit: u32) -> RgbaImage {
+pub(super) fn blurred(input: &RgbaImage, sigma: f32, limit: u32) -> RgbaImage {
     let (w, h) = input.dimensions();
     let ratio = (limit as f32 / w.max(h) as f32).min(1.);
     let mut pixels = input.clone();
