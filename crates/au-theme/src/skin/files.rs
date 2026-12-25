@@ -103,12 +103,26 @@ impl SkinIo for Skin {
     }
 }
 
+fn redirects(info: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        // Directory junctions can redirect a lookup without being symbolic links.
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        info.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    }
+    #[cfg(not(windows))]
+    {
+        info.is_symlink()
+    }
+}
+
 fn available(root: &Path, name: &str) -> io::Result<bool> {
     let mut path = root.to_path_buf();
     for part in name.split('/') {
         path.push(part);
         match fs::symlink_metadata(&path) {
-            Ok(info) if info.is_symlink() => return Err(io::Error::other("unexpected link")),
+            Ok(info) if redirects(&info) => return Err(io::Error::other("unexpected link")),
             Ok(_) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
             Err(error) => return Err(error),
