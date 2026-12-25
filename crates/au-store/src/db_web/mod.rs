@@ -37,7 +37,11 @@ pub(crate) async fn open(cfg: DbConfig, rt: Arc<dyn Runtime>) -> Result<Db, Core
 
     backup::validate(&name)?;
     let lock = worker::Lock::acquire().await?;
-    let pool = Pool(install::<WasmOsCallback>(&OpfsSAHPoolCfg::default(), true).await.map_err(map_opfs)?);
+    let pool = Pool(
+        install::<WasmOsCallback>(&OpfsSAHPoolCfg::default(), true)
+            .await
+            .map_err(map_opfs)?,
+    );
     // install reuses the previous registration without reacquiring its sync access handles.
     pool.0.resume().await.map_err(map_opfs)?;
     // The main database and its journal, today's snapshot, then a manual backup and its journal.
@@ -71,7 +75,9 @@ fn prepare(name: &str) -> Result<Connection, CoreError> {
     let flags = rusqlite::OpenFlags::default() - rusqlite::OpenFlags::SQLITE_OPEN_URI;
     let conn = Connection::open_with_flags(name, flags).map_err(map_sqlite)?;
     // This first read lets SQLite replay a hot rollback journal after an interrupted transaction.
-    let check: String = conn.query_row("PRAGMA quick_check", [], |row| row.get(0)).map_err(map_sqlite)?;
+    let check: String = conn
+        .query_row("PRAGMA quick_check", [], |row| row.get(0))
+        .map_err(map_sqlite)?;
     if !check.eq_ignore_ascii_case("ok") {
         return Err(CoreError::new(ErrorCode::Corrupt, "database check failed"));
     }
@@ -106,7 +112,9 @@ fn map_opfs(error: OpfsSAHError) -> CoreError {
         OpfsSAHError::Backend(error) if error.code() == VfsErrorCode::Full => ErrorCode::StorageFull,
         OpfsSAHError::Cleanup { error, .. } => return map_opfs(*error),
         OpfsSAHError::Opfs { value, .. } => {
-            let name = Reflect::get(&value, &"name".into()).ok().and_then(|name| name.as_string());
+            let name = Reflect::get(&value, &"name".into())
+                .ok()
+                .and_then(|name| name.as_string());
             match name.as_deref() {
                 Some("QuotaExceededError") => ErrorCode::StorageFull,
                 Some("NoModificationAllowedError" | "InvalidStateError") => ErrorCode::Conflict,

@@ -35,14 +35,20 @@ pub(super) fn validate(name: &str) -> Result<(), CoreError> {
 
 pub(crate) fn vacuum_into(conn: &Connection, to: &Path) -> Result<(), CoreError> {
     if conn.path().is_none_or(str::is_empty) {
-        return Err(CoreError::new(ErrorCode::Unsupported, "backup requires an OPFS database"));
+        return Err(CoreError::new(
+            ErrorCode::Unsupported,
+            "backup requires an OPFS database",
+        ));
     }
     let name = to
         .to_str()
         .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "invalid browser backup name"))?;
     validate(name)?;
     if conn.path() == Some(name) {
-        return Err(CoreError::new(ErrorCode::Conflict, "backup would overwrite the open database"));
+        return Err(CoreError::new(
+            ErrorCode::Conflict,
+            "backup would overwrite the open database",
+        ));
     }
     copy(conn, name)
 }
@@ -141,5 +147,9 @@ pub(super) fn interrupted(pool: &OpfsSAHPoolUtil, name: &str) -> Result<bool, Co
         return Ok(false);
     }
     let prefix = format!("{name}.corrupt.");
-    Ok(pool.names().map_err(map_opfs)?.iter().any(|file| file.starts_with(&prefix)))
+    Ok(pool
+        .names()
+        .map_err(map_opfs)?
+        .iter()
+        .any(|file| file.starts_with(&prefix)))
 }

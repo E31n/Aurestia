@@ -166,15 +166,22 @@ pub async fn dirty_pages() -> Result<(), JsValue> {
 #[wasm_bindgen_test]
 async fn manual_backup_is_a_separate_database() {
     let db = open("original.db", FakeRuntime::new()).await.unwrap();
-    db.write("save", |tx| tx.execute("INSERT INTO settings VALUES ('before', '1')", []))
+    db.write("save", |tx| {
+        tx.execute("INSERT INTO settings VALUES ('before', '1')", [])
+    })
+    .await
+    .unwrap();
+    db.backup_to("snapshot.db").await.unwrap();
+    db.write("change", |tx| tx.execute("DELETE FROM settings", []))
         .await
         .unwrap();
-    db.backup_to("snapshot.db").await.unwrap();
-    db.write("change", |tx| tx.execute("DELETE FROM settings", [])).await.unwrap();
     drop(db);
     let snapshot = open("snapshot.db", FakeRuntime::new()).await.unwrap();
     snapshot.integrity().await.unwrap();
-    assert_eq!(harness::scalar(&snapshot, "SELECT count(*) FROM settings", vec![]).await, 1);
+    assert_eq!(
+        harness::scalar(&snapshot, "SELECT count(*) FROM settings", vec![]).await,
+        1
+    );
 }
 
 #[wasm_bindgen_test]
@@ -198,7 +205,12 @@ async fn restores_daily_snapshot_after_corruption() {
     .unwrap();
     drop(db);
     let db = open("restore.db", clock).await.unwrap();
-    assert_eq!(db.recovered(), Some(Recovered::Backup { from: au_testkit::START + 86_400_000 }));
+    assert_eq!(
+        db.recovered(),
+        Some(Recovered::Backup {
+            from: au_testkit::START + 86_400_000
+        })
+    );
     assert_eq!(harness::scalar(&db, "SELECT count(*) FROM settings", vec![]).await, 1);
     db.integrity().await.unwrap();
 }
@@ -226,7 +238,18 @@ async fn import_and_search_fifty_thousand_tracks() {
     search.warm().await.unwrap();
     let mut times = Vec::new();
     for turn in 0..400 {
-        let query = ["g", "co", "glass", "hidden", "quiet sky", "copper", "lunar", "silver", "paper", "月"][turn % 10];
+        let query = [
+            "g",
+            "co",
+            "glass",
+            "hidden",
+            "quiet sky",
+            "copper",
+            "lunar",
+            "silver",
+            "paper",
+            "月",
+        ][turn % 10];
         let start = now();
         let hits = search.search(query, 20).await.unwrap();
         times.push(now() - start);

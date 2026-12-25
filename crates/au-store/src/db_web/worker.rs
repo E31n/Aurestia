@@ -55,7 +55,10 @@ impl Lock {
     pub(super) async fn acquire() -> Result<Self, CoreError> {
         let lock = Self(request());
         let granted = lock.0.granted().await.map_err(|_| {
-            CoreError::new(ErrorCode::Unsupported, "browser database requires Web Locks in a secure worker")
+            CoreError::new(
+                ErrorCode::Unsupported,
+                "browser database requires Web Locks in a secure worker",
+            )
         })?;
         if granted.as_bool() != Some(true) {
             return Err(CoreError::new(
