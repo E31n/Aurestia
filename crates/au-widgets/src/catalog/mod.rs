@@ -19,9 +19,7 @@ use serde_json::Value;
 
 pub use self::actions::{ActionError, Resolved, needs, resolve};
 pub use self::entries::catalog;
-pub use self::lists::{
-    DataFrom, DataPick, DataSort, DataSpec, ITEM_FIELDS, IdRef, LIST_FILTERS, MAX_LIST_LIMIT, list,
-};
+pub use self::lists::{DataFrom, DataPick, DataSort, DataSpec, ITEM_FIELDS, IdRef, LIST_FILTERS, MAX_LIST_LIMIT, list};
 pub use self::topics::topic;
 
 /// What the widget layer asks of the app.

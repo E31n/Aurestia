@@ -10,9 +10,9 @@ use au_contracts::engine::{
     AlbumPage, ArtistPage, Bookmark, ConnectSlice, DayTotal, DeviceKind, DeviceProfile, DownloadIntent, DownloadItem,
     DownloadState, DownloadsSlice, EngineApi as _, EqOrigin, EqProfile, HomeIntent, HomeSlice, Intent, ItemOrigin,
     LibraryIntent, LibrarySlice, LyricsIntent, LyricsSlice, MixCard, MixKind, PeerDevice, Person, PlayStatus,
-    PlayTarget, PlaybackIntent, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent,
-    QueueItem, QueueSlice, QueueSummary, Ranked, RecentItem, RepeatMode, RoomState, SearchHits, ShuffleMode, SleepMode,
-    SleepState, Slices, SmartRules, SoundSlice, SourceIntent, SourceState, SourcesSlice, SourceStatus, Start,
+    PlayTarget, PlaybackIntent, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent, QueueItem,
+    QueueSlice, QueueSummary, Ranked, RecentItem, RepeatMode, RoomState, SearchHits, ShuffleMode, SleepMode,
+    SleepState, Slices, SmartRules, SoundSlice, SourceIntent, SourceState, SourceStatus, SourcesSlice, Start,
     StatsReport, SystemSlice, SystemWarning, ThemeIntent, ThemeSlice, TrackFilter, TrackPage, TrackSort, TrackSortKey,
     UiRequest,
 };
@@ -64,9 +64,10 @@ struct TrackSeed<'a> {
 
 impl<'a> From<TrackSeed<'a>> for Track {
     fn from(seed: TrackSeed<'a>) -> Self {
-        let album = seed
-            .album
-            .map(|(title, id)| AlbumRef { id: AlbumId(id), title: title.to_string() });
+        let album = seed.album.map(|(title, id)| AlbumRef {
+            id: AlbumId(id),
+            title: title.to_string(),
+        });
         let format = AudioFormat {
             codec: Codec::Flac,
             sample_rate_hz: Some(44_100),
@@ -526,12 +527,7 @@ impl TestApp {
                 })
                 .cloned()
                 .collect(),
-            albums: self
-                .albums
-                .iter()
-                .filter(|album| has(&album.title))
-                .cloned()
-                .collect(),
+            albums: self.albums.iter().filter(|album| has(&album.title)).cloned().collect(),
             artists: self
                 .artists
                 .iter()
@@ -966,7 +962,9 @@ fn action_names_of(cell: &str) -> Vec<String> {
     for token in backticks_outside_parens(cell) {
         if let Some(rest) = token.strip_prefix('.') {
             let base = names.last().expect("a shorthand follows a full name");
-            let prefix = base.rsplit_once('.').map_or(String::new(), |(prefix, _)| format!("{prefix}."));
+            let prefix = base
+                .rsplit_once('.')
+                .map_or(String::new(), |(prefix, _)| format!("{prefix}."));
             names.push(format!("{prefix}{rest}"));
         } else {
             names.push(token);
@@ -998,8 +996,14 @@ fn topic_table() -> (Vec<(String, String)>, Vec<(String, String)>, String) {
         .map(|line| backticks_outside_parens(line))
         .unwrap_or_default();
     (
-        rows_of(&app_table).into_iter().map(|row| (row[0].clone(), row[1].clone())).collect(),
-        rows_of(&list_table).into_iter().map(|row| (row[0].clone(), row[1].clone())).collect(),
+        rows_of(&app_table)
+            .into_iter()
+            .map(|row| (row[0].clone(), row[1].clone()))
+            .collect(),
+        rows_of(&list_table)
+            .into_iter()
+            .map(|row| (row[0].clone(), row[1].clone()))
+            .collect(),
         item_fields.join(" "),
     )
 }
@@ -1056,15 +1060,30 @@ fn contract_tables_match_the_catalogue() {
     let from_values = backticks_outside_parens(&list_rows["`from`"]);
     let our_from: Vec<String> = DataFrom::ALL
         .iter()
-        .map(|from| serde_json::to_value(from).expect("serializable").as_str().expect("text").to_string())
+        .map(|from| {
+            serde_json::to_value(from)
+                .expect("serializable")
+                .as_str()
+                .expect("text")
+                .to_string()
+        })
         .collect();
     assert_eq!(from_values, our_from);
     let filter_values = backticks_outside_parens(&list_rows["filters"]);
-    assert_eq!(filter_values, LIST_FILTERS.iter().map(|key| (*key).to_string()).collect::<Vec<_>>());
+    assert_eq!(
+        filter_values,
+        LIST_FILTERS.iter().map(|key| (*key).to_string()).collect::<Vec<_>>()
+    );
     let sort_values = backticks_outside_parens(&list_rows["`sort`"]);
     let our_sort: Vec<String> = DataSort::ALL
         .iter()
-        .map(|sort| serde_json::to_value(sort).expect("serializable").as_str().expect("text").to_string())
+        .map(|sort| {
+            serde_json::to_value(sort)
+                .expect("serializable")
+                .as_str()
+                .expect("text")
+                .to_string()
+        })
         .collect();
     assert_eq!(sort_values, our_sort);
     let pick_values = backticks_outside_parens(&list_rows["`pick`"]);
@@ -1072,7 +1091,10 @@ fn contract_tables_match_the_catalogue() {
     let limit_row = &list_rows["`limit`"];
     assert!(limit_row.contains(&MAX_LIST_LIMIT.to_string()));
     let fields: Vec<String> = item_fields.split(' ').map(str::to_string).collect();
-    assert_eq!(fields, ITEM_FIELDS.iter().map(|field| (*field).to_string()).collect::<Vec<_>>());
+    assert_eq!(
+        fields,
+        ITEM_FIELDS.iter().map(|field| (*field).to_string()).collect::<Vec<_>>()
+    );
 
     let contract = contract_text();
     let actions_lines = section(&contract, "## Actions");
@@ -1102,10 +1124,18 @@ fn contract_tables_match_the_catalogue() {
                 assert!(permission.is_empty(), "the table says the command names the permission");
                 assert_eq!(needs, "do:app", "the catalogue still needs one permission");
             } else {
-                assert_eq!(Some(needs.to_string()), permission.first().cloned(), "permission of {name}");
+                assert_eq!(
+                    Some(needs.to_string()),
+                    permission.first().cloned(),
+                    "permission of {name}"
+                );
             }
             for arg in &entry.args {
-                assert!(args.contains(&arg.key), "argument {} of {name} is in the table", arg.key);
+                assert!(
+                    args.contains(&arg.key),
+                    "argument {} of {name} is in the table",
+                    arg.key
+                );
             }
             action_names.push(name);
         }
@@ -1122,11 +1152,7 @@ fn every_value_of_the_table_exists() {
     let full = full_app();
     let empty = empty_app();
     let (topics, _, _) = topic_table();
-    let nullable = [
-        ("playing", "cover"),
-        ("playing", "track"),
-        ("system", "battery"),
-    ];
+    let nullable = [("playing", "cover"), ("playing", "track"), ("system", "battery")];
     for (topic_name, values) in &topics {
         let name = strip_ticks(topic_name);
         if name == "config" || name == "size" {
@@ -1144,9 +1170,7 @@ fn every_value_of_the_table_exists() {
             backticks_outside_parens(values)
         };
         if name == "library" {
-            expected.retain(|field| {
-                matches!(field.as_str(), "tracks" | "albums" | "artists" | "hours")
-            });
+            expected.retain(|field| matches!(field.as_str(), "tracks" | "albums" | "artists" | "hours"));
         }
         expected.sort();
         let mut full_keys: Vec<String> = full_fields.keys().cloned().collect();
@@ -1372,7 +1396,16 @@ fn assert_no_private(text: &str) {
 async fn nothing_private() {
     let app = full_app();
     for name in [
-        "playing", "queue", "lyrics", "library", "stats", "sources", "downloads", "sound", "system", "theme",
+        "playing",
+        "queue",
+        "lyrics",
+        "library",
+        "stats",
+        "sources",
+        "downloads",
+        "sound",
+        "system",
+        "theme",
     ] {
         let value = topic(name, &app).unwrap_or_else(|| panic!("topic {name}"));
         assert_no_private(&value.to_string());
@@ -1492,13 +1525,7 @@ struct Row {
     wrong_args: Value,
 }
 
-fn row(
-    name: &'static str,
-    good_args: Value,
-    good: Resolved,
-    empty: Option<Resolved>,
-    wrong_args: Value,
-) -> Row {
+fn row(name: &'static str, good_args: Value, good: Resolved, empty: Option<Resolved>, wrong_args: Value) -> Row {
     Row {
         name,
         good_args,
@@ -1803,9 +1830,7 @@ fn action_rows() -> Vec<Row> {
         row(
             "theme.mode",
             json!({"to": "light"}),
-            theme_intent(ThemeIntent::SetMode {
-                mode: ThemeMode::Light,
-            }),
+            theme_intent(ThemeIntent::SetMode { mode: ThemeMode::Light }),
             None,
             json!({"to": "sepia"}),
         ),
@@ -1871,7 +1896,12 @@ fn every_action_becomes_the_right_intent() {
             .expect("catalogue action");
         let good = action(row.name, row.good_args.clone(), row.grants.clone());
         assert_eq!(needs(&good), entry.needs, "needs of {}", row.name);
-        assert_eq!(resolve(&good, &app), Ok(row.good.clone()), "good arguments of {}", row.name);
+        assert_eq!(
+            resolve(&good, &app),
+            Ok(row.good.clone()),
+            "good arguments of {}",
+            row.name
+        );
         let empty = resolve(&action(row.name, json!({}), row.grants.clone()), &app);
         match &row.empty {
             Some(expected) => assert_eq!(empty, Ok(expected.clone()), "empty arguments of {}", row.name),
@@ -1879,11 +1909,13 @@ fn every_action_becomes_the_right_intent() {
         }
         let wrong = resolve(&action(row.name, row.wrong_args.clone(), row.grants.clone()), &app);
         assert!(wrong.is_err(), "wrong arguments of {} are refused: {wrong:?}", row.name);
-        let unknown = resolve(
-            &action(row.name, json!({"notAnArgument": 1}), row.grants.clone()),
-            &app,
+        let unknown = resolve(&action(row.name, json!({"notAnArgument": 1}), row.grants.clone()), &app);
+        assert_eq!(
+            unknown,
+            Err(ActionError::UnknownArgument),
+            "unknown argument of {}",
+            row.name
         );
-        assert_eq!(unknown, Err(ActionError::UnknownArgument), "unknown argument of {}", row.name);
     }
 
     assert_eq!(
@@ -1959,10 +1991,7 @@ fn every_action_becomes_the_right_intent() {
         Err(ActionError::UnresolvedList)
     );
     assert_eq!(
-        resolve(
-            &action("track.rate", json!({"track": 11, "stars": 0}), None),
-            &app
-        ),
+        resolve(&action("track.rate", json!({"track": 11, "stars": 0}), None), &app),
         Ok(library_intent(LibraryIntent::SetRating {
             what: PlayTarget::Tracks(vec![TrackId(11)]),
             rating: None,
@@ -1970,9 +1999,7 @@ fn every_action_becomes_the_right_intent() {
     );
     assert_eq!(
         resolve(&action("sound.sleep", json!({"minutes": 0}), None), &app),
-        Ok(playback_intent(PlaybackIntent::Sleep {
-            mode: SleepMode::Off,
-        }))
+        Ok(playback_intent(PlaybackIntent::Sleep { mode: SleepMode::Off }))
     );
     assert_eq!(
         resolve(&action("home.preset", json!({"to": "next"}), None), &app),
@@ -2042,10 +2069,16 @@ fn every_playback_queue_and_sound_intent_is_reachable() {
         ("playback.setCrossfade", None),
         ("playback.setBalance", Some("balance belongs to the sound page")),
         ("playback.setMono", Some("mono belongs to the sound page")),
-        ("playback.setSkipSilence", Some("skip silence belongs to the sound page")),
+        (
+            "playback.setSkipSilence",
+            Some("skip silence belongs to the sound page"),
+        ),
         ("playback.setAmbient", None),
         ("playback.sleep", None),
-        ("playback.stopAfterCurrent", Some("stop after this song belongs to the practice controls")),
+        (
+            "playback.stopAfterCurrent",
+            Some("stop after this song belongs to the practice controls"),
+        ),
         ("playback.selectVersion", Some("versions are chosen on the player page")),
         ("playback.selectOutput", None),
         ("queue.play", None),
@@ -2062,18 +2095,36 @@ fn every_playback_queue_and_sound_intent_is_reachable() {
         ("queue.rename", Some("renaming a queue belongs to the queue page")),
         ("queue.delete", Some("deleting a queue belongs to the queue page")),
         ("sound.saveEq", Some("equaliser profiles are managed on the sound page")),
-        ("sound.deleteEq", Some("equaliser profiles are managed on the sound page")),
-        ("sound.importEq", Some("equaliser profiles are managed on the sound page")),
-        ("sound.useHeadphones", Some("headphone curves are managed on the sound page")),
-        ("sound.saveDevice", Some("device profiles are managed on the sound page")),
-        ("sound.forgetDevice", Some("device profiles are managed on the sound page")),
+        (
+            "sound.deleteEq",
+            Some("equaliser profiles are managed on the sound page"),
+        ),
+        (
+            "sound.importEq",
+            Some("equaliser profiles are managed on the sound page"),
+        ),
+        (
+            "sound.useHeadphones",
+            Some("headphone curves are managed on the sound page"),
+        ),
+        (
+            "sound.saveDevice",
+            Some("device profiles are managed on the sound page"),
+        ),
+        (
+            "sound.forgetDevice",
+            Some("device profiles are managed on the sound page"),
+        ),
     ];
     let mut all_known = BTreeSet::new();
     for (key, left_out) in known {
         all_known.insert((*key).to_string());
         if let Some(reason) = left_out {
             assert!(!reason.is_empty(), "{key} says why it is left out");
-            assert!(!reached.contains(*key), "{key} is listed as left out, so no action reaches it");
+            assert!(
+                !reached.contains(*key),
+                "{key} is listed as left out, so no action reaches it"
+            );
         } else {
             assert!(reached.contains(*key), "{key} has an action");
         }
@@ -2095,7 +2146,10 @@ fn assert_item_shape(items: &[Value]) {
     for item in items {
         let object = item.as_object().expect("an item is an object");
         for key in object.keys() {
-            assert!(ITEM_FIELDS.contains(&key.as_str()), "item key {key} is part of a list item");
+            assert!(
+                ITEM_FIELDS.contains(&key.as_str()),
+                "item key {key} is part of a list item"
+            );
         }
         assert!(object.contains_key("id"), "an item has an id");
         assert!(
@@ -2106,7 +2160,10 @@ fn assert_item_shape(items: &[Value]) {
 }
 
 fn ids(items: &[Value]) -> Vec<i64> {
-    items.iter().map(|item| item["id"].as_i64().expect("a numeric id")).collect()
+    items
+        .iter()
+        .map(|item| item["id"].as_i64().expect("a numeric id"))
+        .collect()
 }
 
 #[tokio::test]

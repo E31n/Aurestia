@@ -8,7 +8,7 @@ use au_contracts::engine::{
     PlaylistIntent, QueueIntent, RepeatMode, ShuffleMode, SleepMode, SourceIntent, Start, ThemeIntent, UiRequest,
 };
 use au_contracts::home::Action;
-use au_contracts::ids::{PresetId, PlaylistId, QueueId, TrackId};
+use au_contracts::ids::{PlaylistId, PresetId, QueueId, TrackId};
 use au_contracts::lyrics::LyricLayers;
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::platform::Private;
@@ -173,11 +173,7 @@ pub fn resolve(action: &Action, app: &dyn AppData) -> Result<Resolved, ActionErr
             let what = parse_target(args, app)?;
             let start = parse_start(args)?;
             let shuffle = parse_shuffle(args)?;
-            intent(Intent::Queue(QueueIntent::Play {
-                what,
-                start,
-                shuffle,
-            }))
+            intent(Intent::Queue(QueueIntent::Play { what, start, shuffle }))
         }
         "queue.playNext" => {
             check_unknown(args, TARGET_KEYS)?;
@@ -193,10 +189,7 @@ pub fn resolve(action: &Action, app: &dyn AppData) -> Result<Resolved, ActionErr
             check_unknown(args, &["item"])?;
             let item = required_u32(args, "item")?;
             let queue = app.slices().queue.borrow().active;
-            intent(Intent::Queue(QueueIntent::JumpTo {
-                queue,
-                ordinal: item,
-            }))
+            intent(Intent::Queue(QueueIntent::JumpTo { queue, ordinal: item }))
         }
         "queue.switch" => {
             check_unknown(args, &["to"])?;
@@ -230,7 +223,9 @@ pub fn resolve(action: &Action, app: &dyn AppData) -> Result<Resolved, ActionErr
             check_unknown(args, &["track", "on"])?;
             let playback = app.slices().playback.borrow().clone();
             let current = playback.track.as_ref().map(|track| track.id);
-            let track = optional_id(args, "track")?.or(current).ok_or(ActionError::NoPlayingTrack)?;
+            let track = optional_id(args, "track")?
+                .or(current)
+                .ok_or(ActionError::NoPlayingTrack)?;
             let on = match optional_bool(args, "on")? {
                 Some(on) => on,
                 None if Some(track) == current => !playback.track.as_ref().is_some_and(|track| track.state.liked),
@@ -244,7 +239,9 @@ pub fn resolve(action: &Action, app: &dyn AppData) -> Result<Resolved, ActionErr
         "track.rate" => {
             check_unknown(args, &["track", "stars"])?;
             let current = app.slices().playback.borrow().track.as_ref().map(|track| track.id);
-            let track = optional_id(args, "track")?.or(current).ok_or(ActionError::NoPlayingTrack)?;
+            let track = optional_id(args, "track")?
+                .or(current)
+                .ok_or(ActionError::NoPlayingTrack)?;
             let stars = required_u32(args, "stars")?;
             if stars > 5 {
                 return Err(ActionError::InvalidArgument("stars"));
@@ -259,7 +256,9 @@ pub fn resolve(action: &Action, app: &dyn AppData) -> Result<Resolved, ActionErr
             check_unknown(args, &["track"])?;
             let playback = app.slices().playback.borrow().clone();
             let current = playback.track.as_ref().map(|track| track.id);
-            let track = optional_id(args, "track")?.or(current).ok_or(ActionError::NoPlayingTrack)?;
+            let track = optional_id(args, "track")?
+                .or(current)
+                .ok_or(ActionError::NoPlayingTrack)?;
             let start_ms = if Some(track) == current {
                 playback.position_at(app.mono_ms())
             } else {
@@ -276,7 +275,9 @@ pub fn resolve(action: &Action, app: &dyn AppData) -> Result<Resolved, ActionErr
         "playlist.add" => {
             check_unknown(args, &["track", "playlist"])?;
             let current = app.slices().playback.borrow().track.as_ref().map(|track| track.id);
-            let track = optional_id(args, "track")?.or(current).ok_or(ActionError::NoPlayingTrack)?;
+            let track = optional_id(args, "track")?
+                .or(current)
+                .ok_or(ActionError::NoPlayingTrack)?;
             let playlist = required_id(args, "playlist")?;
             intent(Intent::Playlist(PlaylistIntent::Add {
                 id: PlaylistId(playlist),
@@ -521,10 +522,7 @@ fn as_u32(value: &Value, key: &'static str) -> Result<u32, ActionError> {
     let number = value
         .as_f64()
         .filter(|number| {
-            number.is_finite()
-                && number.fract() == 0.0
-                && *number >= 0.0
-                && *number <= f64::from(u32::MAX)
+            number.is_finite() && number.fract() == 0.0 && *number >= 0.0 && *number <= f64::from(u32::MAX)
         })
         .ok_or(ActionError::InvalidArgument(key))?;
     Ok(number as u32)
@@ -537,9 +535,7 @@ fn required_u32(args: &Map<String, Value>, key: &'static str) -> Result<u32, Act
 fn optional_id(args: &Map<String, Value>, key: &'static str) -> Result<Option<i64>, ActionError> {
     match value(args, key) {
         None => Ok(None),
-        Some(raw) => json_id(raw)
-            .map(Some)
-            .ok_or(ActionError::InvalidArgument(key)),
+        Some(raw) => json_id(raw).map(Some).ok_or(ActionError::InvalidArgument(key)),
     }
 }
 
@@ -605,9 +601,7 @@ fn parse_target(args: &Map<String, Value>, app: &dyn AppData) -> Result<PlayTarg
                     ids.push(TrackId(json_id(item).ok_or(ActionError::InvalidArgument("track"))?));
                 }
             }
-            _ => ids.push(TrackId(
-                json_id(raw).ok_or(ActionError::InvalidArgument("track"))?,
-            )),
+            _ => ids.push(TrackId(json_id(raw).ok_or(ActionError::InvalidArgument("track"))?)),
         }
         if ids.is_empty() {
             return Err(ActionError::InvalidArgument("track"));
@@ -644,9 +638,7 @@ fn parse_target(args: &Map<String, Value>, app: &dyn AppData) -> Result<PlayTarg
 fn folder_target(raw: &Value, app: &dyn AppData) -> Result<PlayTarget, ActionError> {
     match raw {
         Value::Object(fields) => {
-            let source_value = fields
-                .get("source")
-                .ok_or(ActionError::InvalidArgument("folder"))?;
+            let source_value = fields.get("source").ok_or(ActionError::InvalidArgument("folder"))?;
             let source = source_id(source_value, app).ok_or(ActionError::InvalidArgument("folder"))?;
             let path = fields
                 .get("path")
@@ -697,8 +689,9 @@ fn mix_target(raw: &Value) -> Result<PlayTarget, ActionError> {
                 }
             }
         },
-        Value::Object(_) => serde_json::from_value::<MixKind>(raw.clone())
-            .map_err(|_| ActionError::InvalidArgument("mix"))?,
+        Value::Object(_) => {
+            serde_json::from_value::<MixKind>(raw.clone()).map_err(|_| ActionError::InvalidArgument("mix"))?
+        }
         _ => return Err(ActionError::InvalidArgument("mix")),
     };
     Ok(PlayTarget::Mix(kind))
@@ -758,10 +751,7 @@ fn preset_arg(raw: &Value, app: &dyn AppData) -> Result<PresetId, ActionError> {
                 .iter()
                 .position(|preset| preset.active)
                 .map_or(0, |index| (index + 1) % presets.len());
-            return presets
-                .get(next)
-                .map(|preset| preset.id)
-                .ok_or(ActionError::NoPreset);
+            return presets.get(next).map(|preset| preset.id).ok_or(ActionError::NoPreset);
         }
         if let Ok(id) = text.trim().parse::<i64>() {
             return Ok(PresetId(id));

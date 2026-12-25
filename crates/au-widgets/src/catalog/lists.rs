@@ -14,15 +14,19 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 
-use super::time::local_day;
 use super::AppData;
+use super::time::local_day;
 
 /// A list never shows more entries than this, whatever `limit` says.
 pub const MAX_LIST_LIMIT: u32 = 50;
 /// The keys of an item of a list, as far as they make sense for it.
-pub const ITEM_FIELDS: &[&str] = &["id", "title", "name", "artist", "album", "cover", "count", "duration", "track"];
+pub const ITEM_FIELDS: &[&str] = &[
+    "id", "title", "name", "artist", "album", "cover", "count", "duration", "track",
+];
 /// The filters a list accepts.
-pub const LIST_FILTERS: &[&str] = &["playlist", "album", "artist", "genre", "source", "liked", "text", "rules"];
+pub const LIST_FILTERS: &[&str] = &[
+    "playlist", "album", "artist", "genre", "source", "liked", "text", "rules",
+];
 
 const MAX_QUERY_LIMIT: u32 = 500;
 
@@ -85,7 +89,10 @@ impl DataSort {
     ];
 
     fn descending(self) -> bool {
-        !matches!(self, DataSort::Title | DataSort::Artist | DataSort::Album | DataSort::Random)
+        !matches!(
+            self,
+            DataSort::Title | DataSort::Artist | DataSort::Album | DataSort::Random
+        )
     }
 }
 
@@ -270,7 +277,13 @@ fn build_query(spec: &DataSpec, app: &dyn AppData, fetch: u32) -> Result<(Query,
                 return Err(invalid("a search list takes no other filters"));
             }
             let text = search.ok_or_else(|| invalid("a search list needs text"))?;
-            Ok((Query::Search { text: text.to_string(), limit: fetch }, Answer::SearchTracks))
+            Ok((
+                Query::Search {
+                    text: text.to_string(),
+                    limit: fetch,
+                },
+                Answer::SearchTracks,
+            ))
         }
         DataFrom::Recent => {
             if any_filter(spec) {
@@ -441,7 +454,13 @@ fn artists_query(spec: &DataSpec, fetch: u32, search: Option<&str>) -> Result<(Q
             Answer::SearchArtists,
         ));
     }
-    Ok((Query::Artists { offset: 0, limit: fetch }, Answer::Artists))
+    Ok((
+        Query::Artists {
+            offset: 0,
+            limit: fetch,
+        },
+        Answer::Artists,
+    ))
 }
 
 fn playlists_query(spec: &DataSpec, fetch: u32, search: Option<&str>) -> Result<(Query, Answer), CoreError> {
@@ -756,7 +775,11 @@ fn item_from_mix(mix: &MixCard) -> Item {
     let (key, name, track) = match mix.kind {
         MixKind::SongRadio { seed } => (format!("songRadio:{}", seed.0), "Song radio".to_string(), Some(seed.0)),
         MixKind::VibeRadio { seed } => (format!("vibeRadio:{}", seed.0), "Vibe radio".to_string(), Some(seed.0)),
-        MixKind::ForgottenFavorites => ("forgottenFavorites".to_string(), "Forgotten favorites".to_string(), None),
+        MixKind::ForgottenFavorites => (
+            "forgottenFavorites".to_string(),
+            "Forgotten favorites".to_string(),
+            None,
+        ),
         MixKind::RecentlyAdded => ("recentlyAdded".to_string(), "Recently added".to_string(), None),
         MixKind::OnThisDay => ("onThisDay".to_string(), "On this day".to_string(), None),
         MixKind::MostPlayed => ("mostPlayed".to_string(), "Most played".to_string(), None),

@@ -10,8 +10,8 @@ use au_contracts::platform::Network;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::time::{local_day, local_hour, yyyymmdd};
 use super::AppData;
+use super::time::{local_day, local_hour, yyyymmdd};
 
 /// One topic by name, or `None` when it is not a topic of the app. `config` and `size` belong to a tile and are
 /// filled in by the host beside the topics.
@@ -235,9 +235,7 @@ fn lyrics(app: &dyn AppData) -> Value {
                 current_line
                     .and_then(|line| line.translation.clone())
                     .unwrap_or_default(),
-                current_line
-                    .and_then(|line| line.romanized.clone())
-                    .unwrap_or_default(),
+                current_line.and_then(|line| line.romanized.clone()).unwrap_or_default(),
                 window,
             )
         }
