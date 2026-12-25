@@ -1,1 +1,173 @@
-//! Tray icon.
+//! Desktop extras. The icon and shortcuts belong to one event loop for the lifetime of the app.
+
+mod listener;
+mod native;
+
+use std::sync::Arc;
+
+use au_contracts::engine::{CloseAction, EngineApi, HomeIntent, Intent, SettingsSlice};
+use au_contracts::error::CoreError;
+use au_contracts::home::Action;
+use au_contracts::rt::{Runtime, TaskHandle};
+use raw_window_handle::HasWindowHandle;
+use serde_json::json;
+use tokio::sync::oneshot;
+use tray_icon::menu::{Menu, MenuEvent, MenuItem};
+use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+
+pub use self::listener::listening;
+use crate::discord;
+use crate::runtime::TokioRuntime;
+
+pub struct Labels {
+    pub open: String,
+    pub previous: String,
+    pub toggle: String,
+    pub next: String,
+    pub mini: String,
+    pub quit: String,
+}
+
+pub struct Report {
+    pub tray: bool,
+    pub errors: Vec<CoreError>,
+}
+
+pub struct Extras {
+    _guard: native::Guard,
+    _presence: TaskHandle,
+    _engine: Arc<dyn EngineApi>,
+    ready: oneshot::Receiver<Report>,
+}
+
+impl Extras {
+    /// For hosts without a shared runtime or a localised menu.
+    pub fn start(engine: Arc<dyn EngineApi>) -> Result<Self, CoreError> {
+        Self::start_on(
+            engine,
+            TokioRuntime::new()?,
+            Labels {
+                open: "Aurestia".into(),
+                previous: "⏮".into(),
+                toggle: "⏯".into(),
+                next: "⏭".into(),
+                mini: "▣".into(),
+                quit: "⏻".into(),
+            },
+        )
+    }
+
+    pub fn start_on(engine: Arc<dyn EngineApi>, rt: Arc<dyn Runtime>, labels: Labels) -> Result<Self, CoreError> {
+        let (send, ready) = oneshot::channel();
+        let guard = native::start(engine.clone(), labels, send)?;
+        Ok(Self {
+            _guard: guard,
+            _presence: discord::start(engine.as_ref(), rt),
+            _engine: engine,
+            ready,
+        })
+    }
+
+    /// Await once after startup. A failed binding must not disable the other desktop features.
+    pub async fn ready(&mut self) -> Option<Report> {
+        (&mut self.ready).await.ok()
+    }
+}
+
+pub fn on_close(settings: &SettingsSlice, available: bool) -> CloseAction {
+    if available {
+        settings.desktop_close_action()
+    } else {
+        CloseAction::Quit
+    }
+}
+
+pub fn dispatch(engine: &dyn EngineApi, action: Action) {
+    engine.dispatch(Intent::Home(HomeIntent::Act { action }));
+}
+
+pub(crate) fn command(id: &str) -> Action {
+    Action {
+        args: json!({"id": id}),
+        ..Action::new("app.command")
+    }
+}
+
+fn icon(engine: &Arc<dyn EngineApi>, labels: Labels) -> Option<TrayIcon> {
+    let menu = Menu::new();
+    for (id, label) in [
+        ("app.open", labels.open),
+        ("previous", labels.previous),
+        ("play-pause", labels.toggle),
+        ("next", labels.next),
+        ("mini-player", labels.mini),
+        ("desktop-quit", labels.quit),
+    ] {
+        menu.append(&MenuItem::with_id(id, label, true, None)).ok()?;
+    }
+
+    // A small monochrome waveform, with a transparent margin for the taskbar.
+    let mut rgba = vec![0_u8; 32 * 32 * 4];
+    for (bar, half) in [4, 9, 14, 7, 11].into_iter().enumerate() {
+        for y in 16 - half..16 + half {
+            for x in 2 + bar * 6..6 + bar * 6 {
+                let start = (y * 32 + x) * 4;
+                rgba[start..start + 4].copy_from_slice(&[233, 180, 76, 255]);
+            }
+        }
+    }
+    let icon = TrayIconBuilder::new()
+        .with_icon(Icon::from_rgba(rgba, 32, 32).ok()?)
+        .with_tooltip("Aurestia")
+        .with_menu(Box::new(menu))
+        .with_menu_on_left_click(false)
+        .build()
+        .ok()?;
+    let player = Arc::downgrade(engine);
+    let _ = MenuEvent::set_event_handler(Some(Arc::new(move |event| {
+        let Some(engine) = player.upgrade() else { return };
+        let action = match event.id.0.as_str() {
+            "app.open" => Action::new("app.open"),
+            id @ ("previous" | "play-pause" | "next" | "mini-player" | "desktop-quit") => command(id),
+            _ => return,
+        };
+        dispatch(engine.as_ref(), action);
+    })));
+    let player = Arc::downgrade(engine);
+    TrayIconEvent::set_event_handler(Some(move |event| {
+        if matches!(
+            event,
+            TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            }
+        ) && let Some(engine) = player.upgrade()
+        {
+            dispatch(engine.as_ref(), Action::new("app.open"));
+        }
+    }));
+    Some(icon)
+}
+
+/// Hide only the main window, leaving the mini player and the shell's request loop running.
+/// Returns false on platforms where the host should use its own window manager.
+pub fn visible(window: &impl HasWindowHandle, show: bool) -> bool {
+    #[cfg(windows)]
+    {
+        use raw_window_handle::RawWindowHandle;
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOW, ShowWindowAsync};
+
+        if let Ok(handle) = window.window_handle()
+            && let RawWindowHandle::Win32(raw) = handle.as_raw()
+        {
+            let hwnd = HWND(raw.hwnd.get() as *mut _);
+            // SAFETY: the borrowed handle is live throughout this call. Only a show command is posted.
+            return unsafe { ShowWindowAsync(hwnd, if show { SW_SHOW } else { SW_HIDE }).as_bool() };
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (window, show);
+    false
+}
