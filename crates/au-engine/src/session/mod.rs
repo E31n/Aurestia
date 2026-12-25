@@ -159,7 +159,11 @@ pub(crate) struct Keeping {
 impl Keeping {
     /// An earlier play or edit can reach the player before its slice reaches this listener.
     pub(crate) async fn flush_order(&self, cx: &EngineCx, saved: &Saved, revision: u64) -> Result<(), CoreError> {
-        if self.queue != saved.queue || self.revision != revision || self.shuffle != saved.shuffle || self.repeat != saved.repeat {
+        if self.queue != saved.queue
+            || self.revision != revision
+            || self.shuffle != saved.shuffle
+            || self.repeat != saved.repeat
+        {
             write_items(cx, cx.db()?, saved, self.seed).await?;
         }
         Ok(())

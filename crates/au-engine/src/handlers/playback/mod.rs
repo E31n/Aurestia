@@ -51,7 +51,9 @@ pub(crate) fn change_queue(cx: &EngineCx, intent: QueueIntent) -> Result<(), Cor
 pub(crate) async fn park(cx: &EngineCx) -> Result<bool, CoreError> {
     let (done, parked) = oneshot::channel();
     Desk::of(cx).send(Input::Park(done))?;
-    parked.await.map_err(|_| CoreError::new(ErrorCode::Cancelled, "the player stopped"))
+    parked
+        .await
+        .map_err(|_| CoreError::new(ErrorCode::Cancelled, "the player stopped"))
 }
 
 /// A part of the queue that plays, as it is now.

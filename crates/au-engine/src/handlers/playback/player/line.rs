@@ -310,7 +310,9 @@ impl Player {
         self.drop_ahead(); // the same ordinal in another queue can name a different song
         self.parking = false;
         self.skipped_at = None;
-        if self.entries.id() != saved.queue && let Some(play) = &mut self.play {
+        if self.entries.id() != saved.queue
+            && let Some(play) = &mut self.play
+        {
             play.heard_since = None;
         }
         self.entries.bring_back(saved, seed);

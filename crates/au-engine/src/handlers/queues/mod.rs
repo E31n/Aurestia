@@ -99,14 +99,20 @@ fn empty(id: QueueId, name: String, icon: String) -> (QueueSummary, Record) {
 
 pub(crate) fn first(cx: &EngineCx, id: QueueId, name: String, icon: String) {
     let (summary, record) = empty(id, name, icon);
-    let _ = cx.state::<Shared>().queues.set(Mutex::new(Contexts::new(summary, record)));
+    let _ = cx
+        .state::<Shared>()
+        .queues
+        .set(Mutex::new(Contexts::new(summary, record)));
 }
 
 /// Reuse the session's one read. Only the current titles of the other queues need looking up.
 pub(crate) async fn restore(cx: &EngineCx, rows: &[LoadedQueue], active: QueueId) -> Result<(), CoreError> {
     let current = |row: &LoadedQueue| {
         let ordinal = row.current?;
-        row.base.iter().find(|slot| slot.ordinal == ordinal).map(|slot| slot.entry.track)
+        row.base
+            .iter()
+            .find(|slot| slot.ordinal == ordinal)
+            .map(|slot| slot.entry.track)
     };
     let ids = rows.iter().filter(|row| row.id != active).filter_map(current).collect();
     let titles: HashMap<_, _> = songs::read(cx, ids)

@@ -123,7 +123,9 @@ async fn prepare(
             Ok((record.saved.clone().ok_or_else(missing)?, record.seed))
         }
         Destination::New { name, icon } => {
-            let id = repo.create_after(name.clone(), icon.clone(), cx.rt.unix_ms(), Some(resume)).await?;
+            let id = repo
+                .create_after(name.clone(), icon.clone(), cx.rt.unix_ms(), Some(resume))
+                .await?;
             let (summary, record) = empty(id, name, icon);
             state.lock()?.create(summary, record)?;
             let saved = Saved {

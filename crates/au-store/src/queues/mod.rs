@@ -114,15 +114,17 @@ impl QueueRepo {
         let db = self.db.clone();
         Box::pin(async move {
             db.write::<Result<(), CoreError>>("activate queue", move |tx| {
-                let exists: bool = tx.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM queues WHERE id = ?1)",
-                    [queue.0],
-                    |row| row.get(0),
-                )?;
+                let exists: bool =
+                    tx.query_row("SELECT EXISTS(SELECT 1 FROM queues WHERE id = ?1)", [queue.0], |row| {
+                        row.get(0)
+                    })?;
                 if !exists || !save_resume(tx, leaving)? {
                     return Ok(Err(not_found("queue")));
                 }
-                tx.execute("UPDATE queues SET active = (id = ?1) WHERE active <> 0 OR id = ?1", [queue.0])?;
+                tx.execute(
+                    "UPDATE queues SET active = (id = ?1) WHERE active <> 0 OR id = ?1",
+                    [queue.0],
+                )?;
                 Ok(Ok(()))
             })
             .await?
@@ -134,7 +136,10 @@ impl QueueRepo {
         let db = self.db.clone();
         Box::pin(async move {
             db.write::<Result<(), CoreError>>("save queue speed", move |tx| {
-                let changed = tx.execute("UPDATE queues SET speed = ?1 WHERE id = ?2", params![f64::from(speed), queue.0])?;
+                let changed = tx.execute(
+                    "UPDATE queues SET speed = ?1 WHERE id = ?2",
+                    params![f64::from(speed), queue.0],
+                )?;
                 if changed == 0 {
                     return Ok(Err(not_found("queue")));
                 }
@@ -311,7 +316,12 @@ impl QueueRepo {
 fn save_resume(tx: &rusqlite::Transaction<'_>, resume: QueueResume) -> rusqlite::Result<bool> {
     let changed = tx.execute(
         "UPDATE queues SET current_ordinal = ?1, position_ms = ?2, speed = ?3 WHERE id = ?4",
-        params![resume.current, resume.position_ms, f64::from(resume.speed), resume.queue.0],
+        params![
+            resume.current,
+            resume.position_ms,
+            f64::from(resume.speed),
+            resume.queue.0
+        ],
     )?;
     Ok(changed != 0)
 }

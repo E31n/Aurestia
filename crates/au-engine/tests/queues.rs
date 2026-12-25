@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use au_contracts::engine::{
-    EngineApi, Intent, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, Query, QueryResult, QueueIntent, QueuePage,
-    QueueSlice, RepeatMode, ShuffleMode, Start,
+    EngineApi, Intent, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, Query, QueryResult, QueueIntent,
+    QueuePage, QueueSlice, RepeatMode, ShuffleMode, Start,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{QueueId, SourceId, TrackId};
@@ -93,7 +93,14 @@ impl Player {
         rt.block_on(engine.ready());
         rt.run_until_idle();
         engine.cx(Part::Playback).providers.put(provider.clone());
-        Self { rt, db, audio, engine, ids, provider }
+        Self {
+            rt,
+            db,
+            audio,
+            engine,
+            ids,
+            provider,
+        }
     }
 
     fn restart(self) -> Self {
@@ -131,7 +138,10 @@ impl Player {
 
     fn create(&self, name: &str) -> QueueId {
         let old = self.queue().active;
-        self.change(QueueIntent::Create { name: name.into(), icon: "run".into() });
+        self.change(QueueIntent::Create {
+            name: name.into(),
+            icon: "run".into(),
+        });
         self.rt.advance_ms(30);
         assert_ne!(self.queue().active, old);
         self.queue().active
@@ -144,7 +154,11 @@ impl Player {
     }
 
     fn page(&self, queue: QueueId, offset: u32, limit: u32) -> QueuePage {
-        let query = Query::Queue { queue: Some(queue), offset, limit };
+        let query = Query::Queue {
+            queue: Some(queue),
+            offset,
+            limit,
+        };
         let QueryResult::Queue(page) = self.rt.block_on(self.engine.query(query)).unwrap() else {
             panic!("expected queue");
         };
@@ -185,10 +199,16 @@ fn each_queue_keeps_everything() {
     assert_eq!(p.now().track.as_ref().unwrap().id, p.ids[3]);
     assert!(p.now().position_ms.abs_diff(19_250) <= 1_000);
     assert_eq!(p.now().dsp.speed, 1.5);
-    assert_eq!((p.queue().shuffle, p.queue().repeat), (ShuffleMode::Tracks, RepeatMode::All));
+    assert_eq!(
+        (p.queue().shuffle, p.queue().repeat),
+        (ShuffleMode::Tracks, RepeatMode::All)
+    );
     assert_eq!(p.page(album, 0, 8).items, order);
     let summary = p.queue().queues.iter().find(|q| q.id == gym).unwrap().clone();
-    assert_eq!((summary.name.as_str(), summary.icon.as_str(), summary.count), ("Gym", "run", 4));
+    assert_eq!(
+        (summary.name.as_str(), summary.icon.as_str(), summary.count),
+        ("Gym", "run", 4)
+    );
     assert_eq!(summary.current_title.as_deref(), Some("Song 9"));
     assert!(summary.position_ms.abs_diff(5_250) <= 1_000);
     assert_eq!(summary.speed, 0.75);
@@ -197,7 +217,10 @@ fn each_queue_keeps_everything() {
     assert_eq!(p.now().track.as_ref().unwrap().id, p.ids[9]);
     assert!(p.now().position_ms.abs_diff(5_250) <= 1_000);
     assert_eq!(p.now().dsp.speed, 0.75);
-    assert_eq!((p.queue().shuffle, p.queue().repeat), (ShuffleMode::Off, RepeatMode::One));
+    assert_eq!(
+        (p.queue().shuffle, p.queue().repeat),
+        (ShuffleMode::Off, RepeatMode::One)
+    );
     assert_eq!(p.page(album, 2, 3).items, order[2..5]);
     assert_eq!(p.queue().active, gym);
 }
@@ -218,7 +241,11 @@ fn switching_while_playing() {
     p.rt.advance_ms(29);
     let calls = p.audio.calls();
     assert!(calls[before..].contains(&AudioCall::Pause));
-    assert!(!calls[before..].iter().any(|call| matches!(call, AudioCall::Stop | AudioCall::Load { .. })));
+    assert!(
+        !calls[before..]
+            .iter()
+            .any(|call| matches!(call, AudioCall::Stop | AudioCall::Load { .. }))
+    );
     p.rt.advance_ms(1);
     assert_eq!(p.queue().active, album);
     assert_eq!(p.now().status, PlayStatus::Playing);
@@ -243,7 +270,10 @@ fn play_something_new_uses_the_active_queue() {
     let first = p.queue().active;
     p.play(&p.ids[..2]);
     // The menu can dispatch Create and Play together.
-    p.engine.dispatch(Intent::Queue(QueueIntent::Create { name: "Gym".into(), icon: "run".into() }));
+    p.engine.dispatch(Intent::Queue(QueueIntent::Create {
+        name: "Gym".into(),
+        icon: "run".into(),
+    }));
     p.engine.dispatch(Intent::Queue(QueueIntent::Play {
         what: PlayTarget::Tracks(p.ids[2..5].to_vec()),
         start: Start::First,
@@ -254,7 +284,10 @@ fn play_something_new_uses_the_active_queue() {
     assert_ne!(first, second);
     assert_eq!(p.queue().count, 3);
     p.play(&p.ids[5..9]);
-    p.change(QueueIntent::Rename { queue: first, name: "Album".into() });
+    p.change(QueueIntent::Rename {
+        queue: first,
+        name: "Album".into(),
+    });
     assert_eq!(p.queue().queues[0].name, "Album");
     assert_eq!(p.queue().active, second);
     assert_eq!(p.queue().count, 4);
@@ -278,8 +311,15 @@ fn delete_active_switches_first() {
     assert_eq!(p.queue().active, first);
     assert_eq!(p.queue().queues.len(), 1);
     assert_eq!(p.now().track.as_ref().unwrap().id, p.ids[0]);
-    let query = Query::Queue { queue: Some(second), offset: 0, limit: 1 };
-    assert_eq!(p.rt.block_on(p.engine.query(query)).unwrap_err().code, ErrorCode::NotFound);
+    let query = Query::Queue {
+        queue: Some(second),
+        offset: 0,
+        limit: 1,
+    };
+    assert_eq!(
+        p.rt.block_on(p.engine.query(query)).unwrap_err().code,
+        ErrorCode::NotFound
+    );
     p.change(QueueIntent::Delete { queue: first });
     assert_eq!(p.queue().queues.len(), 1);
     assert_eq!(p.restart().queue().active, first);
@@ -291,7 +331,8 @@ fn switch_waits_for_the_edits_before_it() {
     let first = p.queue().active;
     let second = p.create("Gym");
     p.play(&p.ids[3..5]);
-    p.engine.dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms: 32_000 }));
+    p.engine
+        .dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms: 32_000 }));
     p.engine.dispatch(Intent::Queue(QueueIntent::Append {
         what: PlayTarget::Tracks(vec![p.ids[7]]),
     }));
