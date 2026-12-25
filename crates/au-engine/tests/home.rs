@@ -129,7 +129,7 @@ fn edits_are_saved_after_a_pause() {
     let id = kit.seed("{}", false);
     let engine = kit.start();
     kit.edit(&engine, motion(0.4));
-    assert_eq!(home(&engine).doc.motion.beat, beat);
+    assert_eq!(home(&engine).doc.motion.beat, 0.4);
     kit.rt.advance_ms(700);
     kit.edit(&engine, motion(0.6));
     kit.rt.advance_ms(799);
@@ -285,7 +285,7 @@ fn presets() {
     kit.send(&engine, HomeIntent::Delete { preset: second });
     assert_eq!(active(&engine), second);
     kit.send(&engine, HomeIntent::Apply { preset: first });
-    assert_eq!(home(&engine).doc.motion.beat, 0.4);
+    assert_eq!(home(&engine).doc.motion.beat, beat);
     kit.send(&engine, HomeIntent::Apply { preset: second });
     assert_eq!(home(&engine).doc.name, "Dusk");
     assert_eq!(home(&engine).doc.motion.beat, 0.2);
