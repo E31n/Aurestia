@@ -1,0 +1,16 @@
+title = Lobbies
+new = New lobby
+default-name = My lobby
+in-use = In use
+open-active = { $name }, In use
+rename = Rename { $name }
+rename-label = Lobby name
+duplicate = Duplicate { $name }
+share = Share { $name }
+delete = Delete { $name }
+deleted = Deleted { $name }
+undo = Undo
+empty-title = No lobbies yet
+empty-help = Save your current lobby to see it here.
+load-failed = Could not load preview: { $reason }
+share-failed = Could not save lobby: { $reason }
