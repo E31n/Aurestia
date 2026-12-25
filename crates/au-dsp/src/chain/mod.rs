@@ -1,4 +1,4 @@
-//! The in-place processing chain: replay gain, EQ, crossfade, ambient mix, balance and mono, volume and limiter.
+//! The in-place processing chain: replay gain, crossfade, EQ, ambient mix, balance and mono, volume and limiter.
 //! Length-changing stages such as `SilenceGate` and `Stretcher` run before it, since this chain cannot change a block's
 //! frame count.
 
@@ -12,7 +12,7 @@ use crate::balance::BalanceStage;
 use crate::eq::EqNode;
 use crate::gain::{GainStage, VolumeStage};
 use crate::limiter::Limiter;
-use crate::xfade::XfadeMixer;
+use crate::xfade::{Curve, XfadeMixer};
 
 pub struct Block<'a> {
     pub samples: &'a mut [f32],
@@ -46,6 +46,7 @@ pub struct Chain {
     ramp_frames: u32,
     started: bool,
     gain: GainStage,
+    incoming: GainStage,
     eq: EqNode,
     xfade: XfadeMixer,
     ambient: AmbientMixer,
@@ -60,8 +61,6 @@ impl Chain {
         let ramp_frames = ramp_frames(sample_rate);
         let mut eq = EqNode::new();
         eq.configure(dsp, sample_rate, channels);
-        let mut xfade = XfadeMixer::new();
-        xfade.configure(dsp, sample_rate, channels);
         let mut ambient = AmbientMixer::new();
         ambient.configure(dsp, sample_rate, channels);
         Self {
@@ -71,7 +70,8 @@ impl Chain {
             started: false,
             gain: GainStage::new(dsp, ramp_frames),
             eq,
-            xfade,
+            incoming: GainStage::new(dsp, ramp_frames),
+            xfade: XfadeMixer::new(),
             ambient,
             balance: BalanceStage::new(dsp),
             volume: VolumeStage::new(dsp),
@@ -85,7 +85,7 @@ impl Chain {
         self.balance.update(dsp, snap, self.ramp_frames);
         self.volume.update(dsp, snap, self.ramp_frames);
         self.eq.configure(dsp, self.sample_rate, self.channels);
-        self.xfade.configure(dsp, self.sample_rate, self.channels);
+        self.incoming.update(dsp, snap, self.ramp_frames);
         self.ambient.configure(dsp, self.sample_rate, self.channels);
     }
 
@@ -105,6 +105,17 @@ impl Chain {
     /// `over` adds something on top of the finished music, like a short sound. It follows the volume and the limiter of
     /// the app, and nothing else.
     pub fn process_with(&mut self, block: Block<'_>, over: impl FnOnce(Block<'_>)) {
+        self.process_pair(block, &mut [], over);
+    }
+
+    /// Both gain stages run until the last mixed frame. Keep the incoming ramp at the join.
+    pub fn begin_crossfade(&mut self, gain: ReplayGain, length: usize, offset: usize) {
+        self.incoming.set_track(gain, false, true);
+        self.xfade.start(length, Curve::EqualPower);
+        self.xfade.seek(offset);
+    }
+
+    pub fn process_pair(&mut self, block: Block<'_>, incoming: &mut [f32], over: impl FnOnce(Block<'_>)) {
         let Block {
             samples,
             channels,
@@ -114,12 +125,14 @@ impl Chain {
             return;
         }
         self.gain.process(&mut *samples, channels);
+        if self.xfade.remaining() > 0 && !incoming.is_empty() {
+            self.incoming.process(incoming, channels);
+            self.xfade.mix(samples, incoming, channels);
+            if self.xfade.remaining() == 0 {
+                std::mem::swap(&mut self.gain, &mut self.incoming);
+            }
+        }
         self.eq.process(Block {
-            samples: &mut *samples,
-            channels,
-            sample_rate,
-        });
-        self.xfade.process(Block {
             samples: &mut *samples,
             channels,
             sample_rate,
@@ -143,6 +156,7 @@ impl Chain {
     pub fn reset(&mut self) {
         self.started = false;
         self.gain.reset();
+        self.incoming.reset();
         self.eq.reset();
         self.xfade.reset();
         self.ambient.reset();

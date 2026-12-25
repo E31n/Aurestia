@@ -78,7 +78,10 @@ impl Profiles {
             book.show_quality();
         }
         let profile = book.current();
-        dsp.volume = profile.and_then(|p| p.volume).unwrap_or(book.default.volume).clamp(0.0, 1.0);
+        dsp.volume = profile
+            .and_then(|p| p.volume)
+            .unwrap_or(book.default.volume)
+            .clamp(0.0, 1.0);
         dsp.gain_mode = profile.and_then(|p| p.gain_mode).unwrap_or(book.default.gain_mode);
         dsp.eq = book.curve();
         book.publish();
@@ -143,8 +146,10 @@ impl Book {
             return None;
         }
         match self.current() {
-            Some(p) => p.eq.and_then(|id| self.preset(id).map(|eq| eq.curve.clone()))
-                .or_else(|| self.custom.get(&p.device).cloned()),
+            Some(p) => {
+                p.eq.and_then(|id| self.preset(id).map(|eq| eq.curve.clone()))
+                    .or_else(|| self.custom.get(&p.device).cloned())
+            }
             None => self.default.eq.clone(),
         }
     }
@@ -191,7 +196,10 @@ impl Book {
         let eq = self.sound.active_eq.filter(|_| local);
         let curve = self.curve();
         self.custom.remove(&device);
-        if local && eq.is_none() && let Some(curve) = curve {
+        if local
+            && eq.is_none()
+            && let Some(curve) = curve
+        {
             self.custom.insert(device.clone(), curve);
         }
         let slot = usize::from(slices.system.get().network == Network::Metered);
@@ -234,7 +242,8 @@ impl Book {
             return;
         }
         // Settings can finish its initial load after the player has opened.
-        if next == self.quality && self.current().is_some()
+        if next == self.quality
+            && self.current().is_some()
             && ((next[0] != self.shown[0] && next[1] != self.shown[1])
                 || !settings.values.contains_key(&SettingKey::PlaybackQualityWifi)
                 || !settings.values.contains_key(&SettingKey::PlaybackQualityMetered))
