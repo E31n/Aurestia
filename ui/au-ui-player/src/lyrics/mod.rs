@@ -71,7 +71,7 @@ impl LyricsView {
                 scroll,
                 playhead: Playhead::default(),
                 timing,
-                doc_ptr: initial_lyrics.doc,
+                doc_ptr: initial_lyrics.doc.clone(),
                 track: initial_lyrics.track,
                 offset_ms: initial_lyrics.offset_ms,
                 following: true,
