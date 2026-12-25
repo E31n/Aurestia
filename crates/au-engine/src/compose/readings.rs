@@ -1,18 +1,25 @@
-//! The Japanese dictionary inside the app.
+//! Desktop readings. Only Japanese needs a dictionary.
 
+#[cfg(feature = "ja-embedded")]
 use std::sync::OnceLock;
 
 use au_contracts::library::Readings;
 use au_contracts::lyrics::LyricsDoc;
+use au_lyrics::detect::{self, Lang};
+#[cfg(feature = "ja-embedded")]
 use au_lyrics::ja::{DictSource, Japanese};
+use au_lyrics::{ko, zh};
 
-/// Unpacked when the first text needs it, so nobody waits for it at the start.
 #[derive(Default)]
-pub(super) struct Embedded(OnceLock<Option<Japanese>>);
+pub(super) struct Embedded {
+    #[cfg(feature = "ja-embedded")]
+    dictionary: OnceLock<Option<Japanese>>,
+}
 
+#[cfg(feature = "ja-embedded")]
 impl Embedded {
     fn japanese(&self) -> Option<&Japanese> {
-        self.0
+        self.dictionary
             .get_or_init(|| {
                 Japanese::load(DictSource::Embedded)
                     .inspect_err(|error| tracing::warn!(code = ?error.code, "no Japanese readings"))
@@ -22,26 +29,46 @@ impl Embedded {
     }
 }
 
-/// Everything else reads the same with and without a dictionary.
-fn is_foreign(text: &str) -> bool {
-    text.chars().any(|c| ('\u{3040}'..='\u{9fff}').contains(&c))
-}
-
 impl Readings for Embedded {
     fn for_search(&self, text: &str) -> String {
-        if !is_foreign(text) {
-            return String::new();
+        match detect::language(text) {
+            Lang::Zh => zh::for_search(text),
+            Lang::Ko => ko::for_search(text),
+            #[cfg(feature = "ja-embedded")]
+            Lang::Ja => self.japanese().map(|japanese| japanese.for_search(text)).unwrap_or_default(),
+            _ => String::new(),
         }
-        self.japanese()
-            .map(|japanese| japanese.for_search(text))
-            .unwrap_or_default()
     }
 
     fn annotate(&self, doc: &mut LyricsDoc) {
-        if doc.lines.iter().any(|line| is_foreign(&line.text))
-            && let Some(japanese) = self.japanese()
-        {
-            japanese.annotate(doc);
-        }
+        #[cfg(feature = "ja-embedded")]
+        detect::annotate(doc, |line| {
+            if let Some(japanese) = self.japanese() {
+                japanese.annotate_line(line);
+            }
+        });
+        #[cfg(not(feature = "ja-embedded"))]
+        detect::annotate(doc, |_| {});
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use au_lyrics::lrc::parse_lrc;
+
+    use super::*;
+
+    #[test]
+    fn desktop_reads_chinese_and_korean_without_loading_japanese() {
+        let readings = Embedded::default();
+        assert_eq!(readings.for_search("快乐"), "kuaile");
+        assert_eq!(readings.for_search("신라"), "silla");
+        assert_eq!(readings.for_search("plain"), "");
+        let mut doc = parse_lrc("[lang:zh]\n银行\n독립");
+        readings.annotate(&mut doc);
+        assert_eq!(doc.lines[0].romanized.as_deref(), Some("yínháng"));
+        assert_eq!(doc.lines[1].romanized.as_deref(), Some("dongnip"));
+        #[cfg(feature = "ja-embedded")]
+        assert!(readings.dictionary.get().is_none());
     }
 }
