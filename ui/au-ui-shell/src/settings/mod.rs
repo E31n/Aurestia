@@ -8,6 +8,7 @@ mod format;
 mod info;
 mod login;
 mod pages;
+mod plugins;
 mod privacy;
 mod shortcuts;
 mod view;

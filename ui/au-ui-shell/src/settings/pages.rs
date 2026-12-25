@@ -3,7 +3,7 @@
 use au_contracts::engine::SettingKey;
 use au_ui_kit::{Control, SettingRow, SettingsPage};
 
-use super::{about, info, login, shortcuts};
+use super::{about, info, login, plugins, shortcuts};
 
 fn row(label: &'static str, help: &'static str, control: Control) -> SettingRow {
     SettingRow { label, help, control }
@@ -26,10 +26,22 @@ pub(super) fn all() -> Vec<SettingsPage> {
         appearance(),
         scrobbling(),
         downloads(),
+        plugins_page(),
         privacy(),
         shortcuts_page(),
         about_page(),
     ]
+}
+
+fn plugins_page() -> SettingsPage {
+    page(
+        "plugins",
+        "settings.page.plugins",
+        "widget",
+        75,
+        // Without an explanation it gets the whole width and brings its own.
+        vec![row("settings.plugins.list-label", "", Control::Custom(plugins::list))],
+    )
 }
 
 fn playback() -> SettingsPage {
