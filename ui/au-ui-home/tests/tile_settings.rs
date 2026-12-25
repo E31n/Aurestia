@@ -13,7 +13,9 @@ use au_home::edit::apply;
 use au_testkit::FakeEngine;
 use au_ui_kit::{IconName, set_theme};
 use gpui_kit::component::Root;
-use gpui_kit::{Bounds, Modifiers, MouseButton, Pixels, TestAppContext, VisualTestContext, point, px, size};
+use gpui_kit::{
+    Bounds, KeyUpEvent, Keystroke, Modifiers, MouseButton, Pixels, TestAppContext, VisualTestContext, point, px, size,
+};
 use serde_json::json;
 use support::{engine, fixture, page};
 
@@ -64,6 +66,8 @@ fn open(cx: &mut TestAppContext, fake: Arc<FakeEngine>) -> &mut VisualTestContex
         Root::new(lobby, window, cx)
     });
     view.simulate_resize(size(px(1600.), px(900.)));
+    // Only a window in front tells its fields that they were left.
+    view.update(|window, _| window.activate_window());
     view.simulate_accessibility_activation();
     paint(view);
     view
@@ -172,6 +176,10 @@ fn keys_and_escape(cx: &mut TestAppContext) {
     assert_eq!(replay(v, &fake, 0)[0].config["sort"], "artist");
     assert!(v.debug_bounds("tile-settings").is_none());
     key(v, "enter tab tab space");
+    v.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("space").expect("a key"),
+    });
+    paint(v);
     assert_eq!(replay(v, &fake, 1)[0].config["controls"], true);
     key(v, "shift-tab right");
     assert_eq!(replay(v, &fake, 2)[0].config["sort"], "year");
@@ -431,7 +439,7 @@ fn card_fits_at_corners_and_centre(cx: &mut TestAppContext) {
             assert!(card.origin.x >= px(0.) && card.origin.y >= px(0.));
             assert!(card.right() <= px(width) && card.bottom() <= px(height));
             assert!(!card.intersects(&tile), "{card:?} overlaps {tile:?}");
-            key(v, "escape");
+            key(v, "escape escape");
         }
     }
     assert!(edits(&fake).is_empty());

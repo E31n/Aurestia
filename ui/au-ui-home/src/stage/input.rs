@@ -140,25 +140,21 @@ impl Stage {
         };
         let Some(body) = self.tiles.get(&id) else { return };
         body.read(cx).focus.clone().focus(window, cx);
-        if e.button == MouseButton::Right {
-            body.read(cx).activate(PressKind::Hold, Some(e.position));
-        } else {
-            let at = e.position;
-            if e.click_count == 2 && self.input.tap.as_ref().is_some_and(|(first, _)| first == &id) {
-                self.input.tap = None;
-            }
-            self.input.down = Some((id.clone(), at));
-            self.input.hold = Some(cx.spawn(async move |page, cx| {
-                cx.background_executor().timer(Duration::from_millis(500)).await;
-                let _ = page.update(cx, |stage, cx| {
-                    if let Some(body) = stage.tiles.get(&id)
-                        && body.read(cx).activate(PressKind::Hold, Some(at))
-                    {
-                        stage.input.down = None;
-                    }
-                });
-            }));
+        let at = e.position;
+        if e.click_count == 2 && self.input.tap.as_ref().is_some_and(|(first, _)| first == &id) {
+            self.input.tap = None;
         }
+        self.input.down = Some((id.clone(), at));
+        self.input.hold = Some(cx.spawn(async move |page, cx| {
+            cx.background_executor().timer(Duration::from_millis(500)).await;
+            let _ = page.update(cx, |stage, cx| {
+                if let Some(body) = stage.tiles.get(&id)
+                    && body.read(cx).activate(PressKind::Hold, Some(at))
+                {
+                    stage.input.down = None;
+                }
+            });
+        }));
         cx.stop_propagation();
     }
 
