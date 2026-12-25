@@ -157,7 +157,10 @@ pub trait LikeHook: MaybeSend + MaybeSync {
     fn scanned(&self, source: SourceId, items: Vec<String>, began_at: UnixMs) -> BoxFut<'_, Result<bool, CoreError>>;     // after every finished scan, before its cursor is saved. false: do not save it
     fn change<'a>(&'a self, save: BoxFut<'a, Result<(), CoreError>>) -> BoxFut<'a, Result<(), CoreError>> { save }      // runs a change of the user: no scan compares meanwhile, then the servers hear of it
 }
-pub trait Readings: MaybeSend + MaybeSync { fn for_search(&self, text: &str) -> String; }              // 夜に駆ける → yoru ni kakeru
+pub trait Readings: MaybeSend + MaybeSync {
+    fn for_search(&self, text: &str) -> String;    // 夜に駆ける → yoru ni kakeru
+    fn annotate(&self, doc: &mut LyricsDoc) {}     // `ruby` and `romanized` of a song text that came without them
+}
 ```
 
 | Type | Main methods |
