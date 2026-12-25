@@ -69,7 +69,9 @@ impl Clock {
         let waiting = self.waiting && self.cursor.map(|c| c.token) == cursor.map(|c| c.token);
         let mut marks = std::mem::take(&mut self.marks);
         marks.clear();
-        marks.reserve(128);
+        // A 200 ms output queue can straddle 400 one-millisecond loops at double speed,
+        // with additional splits where a device block or stretch quantum ends.
+        marks.reserve(1_024);
         *self = Self {
             cursor,
             waiting,
