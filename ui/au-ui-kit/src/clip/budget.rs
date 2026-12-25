@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Weak};
 
-use gpui_kit::{App, Global, RenderImage};
+use gpui_kit::{App, AsyncApp, Global, RenderImage};
 
 const LIMIT: usize = 64 * 1024 * 1024;
 
@@ -18,6 +18,7 @@ impl Global for Budget {}
 struct Ledger {
     used: Arc<AtomicUsize>,
     frames: RefCell<Vec<(Weak<RenderImage>, Permit)>>,
+    retired: RefCell<Vec<Arc<RenderImage>>>,
 }
 
 /// A cancelled task can still be finishing a decode off the UI thread.
@@ -38,7 +39,29 @@ impl Budget {
         self.0.used.load(Ordering::Relaxed)
     }
 
-    pub fn reserve(&self, bytes: usize) -> Option<Permit> {
+    pub fn retire(&self, image: Arc<RenderImage>, cx: &AsyncApp) {
+        self.0.retired.borrow_mut().push(image);
+        // The app may already be borrowed during paint or view teardown.
+        if self.0.retired.borrow().len() == 1 {
+            let budget = self.clone();
+            cx.spawn(async move |cx| budget.drain(cx)).detach();
+        }
+    }
+
+    fn drain(&self, cx: &AsyncApp) {
+        let images = std::mem::take(&mut *self.0.retired.borrow_mut());
+        if !images.is_empty() {
+            cx.update(|cx| {
+                for image in images {
+                    cx.drop_image(image, None);
+                }
+            });
+        }
+    }
+
+    pub fn reserve(&self, bytes: usize, cx: &AsyncApp) -> Option<Permit> {
+        // A refill can run before the scheduled texture return.
+        self.drain(cx);
         // Only the foreground makes reservations. Background tasks may release them.
         if self.used() + bytes > LIMIT {
             return None;

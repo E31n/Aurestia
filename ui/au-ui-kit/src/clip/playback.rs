@@ -89,13 +89,13 @@ async fn decode(
         };
         let canvas = decoder.canvas_bytes();
         if canvas != 0 {
-            let Some(permit) = budget.reserve(canvas) else {
+            let Some(permit) = budget.reserve(canvas, cx) else {
                 state.borrow_mut().decoder = Some(decoder);
                 break;
             };
             decoder.canvas = Some(permit);
         }
-        let Some(permit) = budget.reserve(options.frame_bytes()) else {
+        let Some(permit) = budget.reserve(options.frame_bytes(), cx) else {
             state.borrow_mut().decoder = Some(decoder);
             break;
         };
@@ -141,7 +141,7 @@ async fn load(path: String, cx: &AsyncApp) -> Result<Bytes, ArtProblem> {
         let file = std::fs::File::open(path).map_err(|_| NotFound)?;
         let mut data = Vec::new();
         file.take(MAX_BYTES as u64 + 1).read_to_end(&mut data).map_err(|_| NotFound)?;
-        Ok(Arc::new(data))
+        Ok(data.into())
     }).await
 }
 
@@ -151,7 +151,7 @@ async fn load(path: String, cx: &AsyncApp) -> Result<Bytes, ArtProblem> {
 
     let engine = cx.update(|cx| crate::UiCx::shared(cx).map(|ui| ui.engine.clone())).ok_or(NotFound)?;
     match engine.query(Query::Blob { path }).await {
-        Ok(QueryResult::Bytes(bytes)) => Ok(Arc::new(bytes)),
+        Ok(QueryResult::Bytes(bytes)) => Ok(bytes.into()),
         _ => Err(NotFound),
     }
 }

@@ -154,6 +154,20 @@ struct Part {
 
 impl Part {
     fn draw(self, source: Size, size: Size, base: Option<&RenderImage>, clear: Option<Region>) -> Result<RgbaImage> {
+        // Full RGBA frames can become the output buffer directly. In particular,
+        // avoid copying an entire WebP canvas just to swap its colour channels.
+        if self.channels == 4 && source == size && (self.region.w, self.region.h) == size
+            && (self.blend == BlendOp::Source || base.is_none())
+        {
+            let mut pixels = self.pixels;
+            for pixel in pixels.as_chunks_mut::<4>().0 {
+                pixel.swap(0, 2);
+                if self.blend == BlendOp::Over && pixel[3] == 0 {
+                    *pixel = [0; 4];
+                }
+            }
+            return RgbaImage::from_raw(size.0, size.1, pixels).ok_or(NotAnImage);
+        }
         let area = self.region.scale(source, size);
         let (w, h) = size;
         let mut out = if let Some(data) = base.and_then(|image| image.as_bytes(0)) {
@@ -171,11 +185,11 @@ impl Part {
             let row = (y * source.1 / h - self.region.y) as usize * self.stride;
             for x in area.x..area.x + area.w {
                 let i = row + (x * source.0 / w - self.region.x) as usize * self.channels;
-                let pixel = match self.pixels.get(i..i + self.channels).ok_or(NotAnImage)? {
-                    &[v] => Rgba([v, v, v, 255]),
-                    &[v, a] => Rgba([v, v, v, a]),
-                    &[r, g, b] => Rgba([b, g, r, 255]),
-                    &[r, g, b, a] => Rgba([b, g, r, a]),
+                let pixel = match *self.pixels.get(i..i + self.channels).ok_or(NotAnImage)? {
+                    [v] => Rgba([v, v, v, 255]),
+                    [v, a] => Rgba([v, v, v, a]),
+                    [r, g, b] => Rgba([b, g, r, 255]),
+                    [r, g, b, a] => Rgba([b, g, r, a]),
                     _ => return Err(NotAnImage),
                 };
                 if self.blend == BlendOp::Source {

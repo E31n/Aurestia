@@ -23,7 +23,7 @@ use crate::Registry;
 pub fn register(_: &mut Registry) {}
 
 type Size = (u32, u32);
-type Bytes = Arc<Vec<u8>>;
+type Bytes = Arc<[u8]>;
 
 #[derive(Clone)]
 enum Source {
@@ -72,7 +72,7 @@ impl Clip {
     }
 
     pub fn from_bytes(bytes: Vec<u8>, size: Size) -> Self {
-        Self::new(Source::Bytes(Arc::new(bytes)), size)
+        Self::new(Source::Bytes(bytes.into()), size)
     }
 
     fn new(source: Source, size: Size) -> Self {
@@ -125,9 +125,8 @@ impl Clip {
     }
 
     fn retire(&self, image: Arc<RenderImage>) {
-        if let Some((cx, _)) = &self.app {
-            // Allow frame() and Drop during an App update without re-entering its borrow.
-            cx.spawn(async move |cx| cx.update(|cx| cx.drop_image(image, None))).detach();
+        if let Some((cx, budget)) = &self.app {
+            budget.retire(image, cx);
         }
     }
 
