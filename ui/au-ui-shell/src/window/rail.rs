@@ -364,7 +364,7 @@ impl Render for Shelf {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let icons_only = !super::frame::wide(cx);
-        let heading = |words: SharedString| {
+        let heading = |id: &'static str, words: SharedString| {
             (!icons_only).then(|| {
                 div()
                     .w_full()
@@ -374,7 +374,7 @@ impl Render for Shelf {
                     .text_size(px(12.0))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(tokens.ink_subtle)
-                    .child(text!(words))
+                    .child(text!(id = id, words))
             })
         };
         let mut shelf = div()
@@ -387,7 +387,7 @@ impl Render for Shelf {
             .items_center()
             .gap(px(2.0));
         if !self.playlists.is_empty() {
-            shelf = shelf.children(heading(t!("shell.rail-playlists")));
+            shelf = shelf.children(heading("shell-shelf-playlists", t!("shell.rail-playlists")));
             for list in &self.playlists {
                 let to = Route {
                     kind: RouteKind::Playlist,
@@ -408,7 +408,7 @@ impl Render for Shelf {
             }
         }
         if !self.played.is_empty() {
-            shelf = shelf.children(heading(t!("shell.rail-played")));
+            shelf = shelf.children(heading("shell-shelf-played", t!("shell.rail-played")));
             for one in &self.played {
                 let to = Route {
                     kind: RouteKind::Album,

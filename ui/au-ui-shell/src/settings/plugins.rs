@@ -70,7 +70,12 @@ impl PluginsView {
         if !plugin.author.is_empty() {
             about.push(t!("settings.plugins.by", name = plugin.author.clone()).to_string());
         }
-        let line = |words: SharedString, ink| div().text_size(px(12.5)).text_color(ink).child(text!(words));
+        let line = |id: &'static str, place: usize, words: SharedString, ink| {
+            div()
+                .text_size(px(12.5))
+                .text_color(ink)
+                .child(text!(id = (id, place), words))
+        };
         let mut words = div().flex().flex_1().min_w_0().flex_col().gap(px(3.0)).child(
             div()
                 .flex()
@@ -90,12 +95,14 @@ impl PluginsView {
                 ),
         );
         if !plugin.description.is_empty() {
-            words = words.child(line(plugin.description.clone().into(), tokens.ink_muted));
+            words = words.child(line("plugin-about", index, plugin.description.clone().into(), tokens.ink_muted));
         }
         words = match &plugin.state {
-            PluginState::Starting => words.child(line(t!("settings.plugins.starting"), tokens.ink_muted)),
-            PluginState::Running => words.child(line(t!("settings.plugins.running"), tokens.positive)),
+            PluginState::Starting => words.child(line("plugin-state", index, t!("settings.plugins.starting"), tokens.ink_muted)),
+            PluginState::Running => words.child(line("plugin-state", index, t!("settings.plugins.running"), tokens.positive)),
             PluginState::Failed { message } => words.child(line(
+                "plugin-state",
+                index,
                 t!("settings.plugins.failed", message = message.clone()),
                 tokens.danger,
             )),
@@ -167,10 +174,13 @@ impl PluginsView {
             for (place, option) in plugin.options.iter().enumerate() {
                 let control = self.option(&id, index * 100 + place, option, window, cx);
                 let mut said = div().flex().flex_1().min_w_0().flex_col().gap(px(2.0)).child(
-                    div().text_size(px(13.5)).child(text!(SharedString::from(option.label.clone()))),
+                    div().text_size(px(13.5)).child(text!(
+                        id = ("plugin-option-label", place),
+                        SharedString::from(option.label.clone())
+                    )),
                 );
                 if !option.help.is_empty() {
-                    said = said.child(line(option.help.clone().into(), tokens.ink_muted));
+                    said = said.child(line("plugin-option-help", place, option.help.clone().into(), tokens.ink_muted));
                 }
                 options = options.child(div().flex().items_center().gap_4().child(said).child(control));
             }

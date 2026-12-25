@@ -142,7 +142,8 @@
 {"id":3,"kind":"setEnabled","on":true},
 {"id":4,"kind":"setPriority","priority":-50},
 {"full":true,"id":6,"kind":"rescan"},
-{"id":7,"kind":"cancelScan"}
+{"id":7,"kind":"cancelScan"},
+{"change":{"kind":"reload"},"kind":"plugin"}
 ],
 "LyricsIntent": [
 {"kind":"refetch"},
@@ -262,7 +263,7 @@
 {"albums":200,"analysed":500,"artists":300,"revision":6000,"totalMs":4000,"tracks":100}
 ],
 "SourcesSlice": [
-{"sources":[{"capabilities":41,"config":{"baseUrl":null,"enabled":true,"id":7,"kind":"local","name":"name","options":{"rows":4},"priority":-80,"username":null},"lastSyncAt":null,"state":{"kind":"idle"},"tracks":900}]}
+{"pluginFolder":"plugins","plugins":[{"author":"Somebody","description":"Songs","icon":"music-note","id":"radio","name":"Radio","on":true,"options":[{"help":"","kept":true,"key":"quality","kind":{"kind":"choice","options":["low","high"]},"label":"Quality","value":"high"},{"help":"From your account","kept":false,"key":"key","kind":{"kind":"secret"},"label":"Key","value":""}],"page":"http://127.0.0.1:4711/setup","state":{"kind":"running"},"version":"1.0"}],"sources":[{"capabilities":41,"config":{"baseUrl":null,"enabled":true,"id":7,"kind":"local","name":"name","options":{"rows":4},"priority":-80,"username":null},"lastSyncAt":null,"state":{"kind":"idle"},"tracks":900}]}
 ],
 "SourceStatus": [
 {"capabilities":41,"config":{"baseUrl":"baseUrl","enabled":true,"id":2,"kind":"local","name":"name","options":{"rows":4},"priority":-30,"username":"username"},"lastSyncAt":1766500000005,"state":{"kind":"idle"},"tracks":400}
@@ -273,6 +274,31 @@
 {"kind":"offline"},
 {"kind":"needsLogin"},
 {"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":8},"kind":"failed"}
+],
+"PluginChange": [
+{"id":"radio","kind":"toggle","on":true},
+{"id":"radio","key":"quality","kind":"set","value":null},
+{"id":"radio","key":"key","kind":"set","value":"s3cret"},
+{"kind":"reload"}
+],
+"PluginStatus": [
+{"author":"Somebody","description":"Songs","icon":"music-note","id":"radio","name":"Radio","on":true,"options":[{"help":"","kept":true,"key":"quality","kind":{"kind":"choice","options":["low","high"]},"label":"Quality","value":"high"},{"help":"From your account","kept":false,"key":"key","kind":{"kind":"secret"},"label":"Key","value":""}],"page":"http://127.0.0.1:4711/setup","state":{"kind":"running"},"version":"1.0"}
+],
+"PluginState": [
+{"kind":"off"},
+{"kind":"starting"},
+{"kind":"running"},
+{"kind":"failed","message":"uv is not installed"}
+],
+"PluginOption": [
+{"help":"","kept":true,"key":"quality","kind":{"kind":"choice","options":["low","high"]},"label":"Quality","value":"high"},
+{"help":"From your account","kept":false,"key":"key","kind":{"kind":"secret"},"label":"Key","value":""}
+],
+"PluginOptionKind": [
+{"kind":"text"},
+{"kind":"secret"},
+{"kind":"switch"},
+{"kind":"choice","options":["low","high"]}
 ],
 "LyricsSlice": [
 {"choices":[{"foundAs":null,"key":"key","lang":null,"origin":{"kind":"embedded"},"sync":"none"}],"doc":{"credits":[],"lang":null,"lines":[],"origin":{"kind":"embedded"},"sync":"none"},"layers":{"reading":true,"romanized":true,"translation":true},"offsetMs":-10,"state":"loading","track":9,"translating":false}
