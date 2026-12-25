@@ -36,7 +36,7 @@ pub struct OutputDevice { pub key: String, pub name: String, pub kind: OutputKin
 pub enum OutputKind { Speakers, Headphones, Bluetooth, Usb, Hdmi, Cast, Unknown }
 pub struct Span { pub start_ms: u32, pub end_ms: u32 }
 pub struct AmbientLayer { pub sound: String, pub volume: f32 }
-pub trait PcmTap: MaybeSend + MaybeSync { fn latest(&self, out: &mut [f32]) -> TapInfo; }   // newest mono samples, lock-free
+pub trait PcmTap: MaybeSend + MaybeSync { fn latest(&self, out: &mut [f32]) -> TapInfo; }   // newest mono samples before the volume, lock-free
 pub struct TapInfo { pub sample_rate_hz: u32, pub written: u32, pub playing: bool }
 ```
 

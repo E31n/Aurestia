@@ -605,6 +605,31 @@ fn tap_returns_what_is_heard() {
 }
 
 #[test]
+fn tap_does_not_care_about_the_volume() {
+    let heard = |settings: DspSettings| {
+        let rig = Rig::new();
+        rig.audio.set_dsp(settings);
+        rig.audio.load(song(1), 0, true);
+        rig.clock.advance_ms(500);
+        let mut recent = [0.0; 1_024];
+        assert!(rig.audio.tap().expect("desktop tap").latest(&mut recent).playing);
+        recent
+    };
+    let full = heard(DspSettings::default());
+    assert!(full.iter().any(|s| s.abs() > 0.1));
+    let muted = DspSettings {
+        muted: true,
+        ..Default::default()
+    };
+    let quiet = DspSettings {
+        volume: 0.1,
+        ..Default::default()
+    };
+    assert_eq!(full, heard(muted));
+    assert_eq!(full, heard(quiet));
+}
+
+#[test]
 fn pause_fades() {
     let rig = Rig::new();
     rig.audio.load(song(1), 0, true);

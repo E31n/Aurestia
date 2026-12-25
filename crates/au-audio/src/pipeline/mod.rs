@@ -91,6 +91,7 @@ pub(crate) struct Pipeline {
     gate: Stage,
     stretch: Stage,
     chain: Chain,
+    /// Only the limiter, at full volume: a muted visualiser still moves with the music.
     monitor: Chain,
     dry: Vec<f32>,
     settings: DspSettings,
@@ -147,9 +148,7 @@ impl Pipeline {
         self.chain.update(&settings);
         self.crossfade
             .configure(&settings, self.scratch.len(), self.info.sample_rate_hz);
-        let monitor = monitor_settings(&settings);
-        self.monitor.update(&monitor);
-        self.sounds.configure(&monitor, self.info.sample_rate_hz);
+        self.sounds.configure(&volume_only(&settings), self.info.sample_rate_hz);
         self.history.configure(&settings, self.info.sample_rate_hz);
         self.settings = settings;
     }
@@ -221,12 +220,12 @@ impl Pipeline {
         if self.info.sample_rate_hz != rate {
             self.ambient_tail = 0;
             self.chain = Chain::new(&self.settings, rate, 2);
-            self.monitor = Chain::new(&monitor_settings(&self.settings), rate, 2);
+            self.monitor = Chain::new(&DspSettings::default(), rate, 2);
         } else {
             self.chain.reset();
             self.monitor.reset();
         }
-        self.sounds.configure(&monitor_settings(&self.settings), rate);
+        self.sounds.configure(&volume_only(&self.settings), rate);
         self.sounds.reset();
         self.chain.set_ambient(&self.ambient);
         self.info = info;
@@ -300,8 +299,8 @@ impl Pipeline {
     }
 }
 
-// The music reaching process_with already contains every effect except volume and limiting.
-fn monitor_settings(settings: &DspSettings) -> DspSettings {
+/// Of the music only the volume counts for the short sounds.
+fn volume_only(settings: &DspSettings) -> DspSettings {
     DspSettings {
         muted: settings.muted,
         volume: settings.volume,

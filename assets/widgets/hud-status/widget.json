@@ -21,7 +21,8 @@
         "align": "center",
         "gap": 0.45,
         "children": [
-          { "kind": "toggle", "of": "muted", "icon": "volume-loud", "color": "accent", "label": "Mute or unmute", "w": 4 },
+          { "kind": "toggle", "if": "!sound.muted", "of": "muted", "icon": "volume-loud", "color": "accent", "label": "Mute or unmute", "w": 4 },
+          { "kind": "toggle", "if": "sound.muted", "of": "muted", "icon": "volume-cross", "color": "accent", "label": "Mute or unmute", "w": 4 },
           { "kind": "slider", "of": "volume", "grow": 1, "color": "accent", "label": "Volume" },
           { "kind": "space", "fill": "borderStrong", "w": 0.12, "h": 2.2 },
           {
@@ -70,7 +71,8 @@
         "gap": 0.12,
         "pad": 0.2,
         "children": [
-          { "kind": "icon", "name": "volume-loud", "size": 1.7, "label": "Volume" },
+          { "kind": "icon", "if": "!sound.muted", "name": "volume-loud", "size": 1.7, "label": "Volume" },
+          { "kind": "icon", "if": "sound.muted", "name": "volume-cross", "size": 1.7, "label": "Muted" },
           { "kind": "slider", "of": "volume", "grow": 1, "color": "accent", "label": "Volume" },
           {
             "kind": "row",
