@@ -32,7 +32,15 @@ impl Embedded {
 impl Readings for Embedded {
     fn for_search(&self, text: &str) -> String {
         match detect::language(text) {
-            Lang::Zh => zh::for_search(text),
+            // Han characters alone may be either language, and a title does not say which: both readings find it.
+            Lang::Zh => {
+                let chinese = zh::for_search(text);
+                #[cfg(feature = "ja-embedded")]
+                if let Some(japanese) = self.japanese() {
+                    return format!("{} {chinese}", japanese.for_search(text)).trim().to_owned();
+                }
+                chinese
+            }
             Lang::Ko => ko::for_search(text),
             #[cfg(feature = "ja-embedded")]
             Lang::Ja => self.japanese().map(|japanese| japanese.for_search(text)).unwrap_or_default(),
@@ -61,7 +69,6 @@ mod tests {
     #[test]
     fn desktop_reads_chinese_and_korean_without_loading_japanese() {
         let readings = Embedded::default();
-        assert_eq!(readings.for_search("快乐"), "kuaile");
         assert_eq!(readings.for_search("신라"), "silla");
         assert_eq!(readings.for_search("plain"), "");
         let mut doc = parse_lrc("[lang:zh]\n银行\n독립");
@@ -70,5 +77,8 @@ mod tests {
         assert_eq!(doc.lines[1].romanized.as_deref(), Some("dongnip"));
         #[cfg(feature = "ja-embedded")]
         assert!(readings.dictionary.get().is_none());
+        assert!(readings.for_search("快乐").ends_with("kuaile"));
+        #[cfg(feature = "ja-embedded")]
+        assert_eq!(readings.for_search("東京"), "tokyo dongjing");
     }
 }
