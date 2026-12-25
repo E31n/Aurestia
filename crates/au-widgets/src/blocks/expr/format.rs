@@ -27,6 +27,13 @@ pub(super) fn apply_filter<'v>(value: Resolved<'v>, filter: &Filter, clock: Cloc
         Filter::Clock => time_text(&value, |out, ms| push_clock(out, on_the_wall(ms))),
         Filter::Date => time_text(&value, |out, ms| push_date(out, on_the_wall(ms))),
         Filter::Ago => time_text(&value, |out, ms| push_ago(out, ms, clock.now_ms)),
+        Filter::Scale([from, to, low, high]) => match value.as_f64() {
+            Some(n) => {
+                let part = ((n - from) / (to - from)).clamp(0.0, 1.0);
+                Resolved::Owned(Value::from(low + part * (high - low)))
+            }
+            None => Resolved::Missing,
+        },
         Filter::Plural(one, many) => match value.as_f64() {
             Some(n) if (n.abs() - 1.0).abs() < f64::EPSILON => Resolved::Owned(Value::String(one.to_string())),
             Some(_) => Resolved::Owned(Value::String(many.to_string())),

@@ -70,7 +70,7 @@ impl Part {
             .min_w_0()
             .font_family(family)
             .font_weight(FontWeight(f32::from(font.weight)))
-            .text_color(style.color(color))
+            .text_color(style.color(color, window, cx))
             .text_size(em)
             .line_height(step);
         body = if *align == TextAlign::Center {

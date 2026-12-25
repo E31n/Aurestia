@@ -7,7 +7,7 @@ use au_contracts::widget::{Align, Bind, ButtonLook, ChartStyle, Enter, Justify, 
 use serde_json::{Map, Value};
 
 use super::check::KNOWN_ACTIONS;
-use super::expr::{Condition, Template};
+use super::expr::{Condition, Scope, Template};
 use super::values::Values;
 use crate::frame::Limits;
 
@@ -69,15 +69,50 @@ pub(crate) struct CommonDef {
     pub(crate) press: Option<ActionDef>,
     pub(crate) hold: Option<ActionDef>,
     pub(crate) grow: f32,
-    pub(crate) w: Option<f32>,
-    pub(crate) h: Option<f32>,
+    pub(crate) w: Option<Amount>,
+    pub(crate) h: Option<Amount>,
+    pub(crate) dx: Option<Amount>,
+    pub(crate) dy: Option<Amount>,
+    pub(crate) turn: Option<Amount>,
+    pub(crate) lift: f32,
     pub(crate) pad: f32,
     pub(crate) fill: Option<String>,
     pub(crate) round: f32,
-    pub(crate) opacity: f32,
+    pub(crate) opacity: Option<Amount>,
     pub(crate) enter: Enter,
     pub(crate) pulse: f32,
     pub(crate) label: Option<Template>,
+}
+
+/// A number that is written down, or one that comes from the data.
+#[derive(Clone, Debug)]
+pub(crate) enum Amount {
+    Fixed(f32),
+    From(Template),
+}
+
+impl Amount {
+    fn read(fields: &Map<String, Value>, key: &str) -> Option<Self> {
+        match fields.get(key)? {
+            Value::String(text) => Template::parse(text).ok().map(Self::From),
+            value => value
+                .as_f64()
+                .map(|n| n as f32)
+                .filter(|n| n.is_finite())
+                .map(Self::Fixed),
+        }
+    }
+
+    pub(crate) fn eval(&self, scope: &Scope<'_, '_>) -> Option<f32> {
+        match self {
+            Self::Fixed(number) => Some(*number),
+            Self::From(template) => template
+                .eval(scope)
+                .as_f64()
+                .map(|n| n as f32)
+                .filter(|n| n.is_finite()),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -485,27 +520,21 @@ fn compile_common(fields: &Map<String, Value>) -> CommonDef {
         .and_then(|text| Condition::parse(text).ok());
     let press = fields.get("press").and_then(compile_action);
     let hold = fields.get("hold").and_then(compile_action);
-    let w = fields
-        .get("w")
-        .and_then(Value::as_f64)
-        .map(|n| n as f32)
-        .filter(|n| n.is_finite() && *n > 0.0);
-    let h = fields
-        .get("h")
-        .and_then(Value::as_f64)
-        .map(|n| n as f32)
-        .filter(|n| n.is_finite() && *n > 0.0);
     CommonDef {
         condition,
         press,
         hold,
         grow: number(fields, "grow", 0.0).max(0.0),
-        w,
-        h,
+        w: Amount::read(fields, "w"),
+        h: Amount::read(fields, "h"),
+        dx: Amount::read(fields, "dx"),
+        dy: Amount::read(fields, "dy"),
+        turn: Amount::read(fields, "turn"),
+        lift: number(fields, "lift", 0.0).max(0.0),
         pad: number(fields, "pad", 0.0),
         fill: text(fields, "fill").map(|value| color(Some(value), "ink")),
         round: number(fields, "round", 0.0).max(0.0),
-        opacity: number(fields, "opacity", 1.0).clamp(0.0, 1.0),
+        opacity: Amount::read(fields, "opacity"),
         enter: enter(text(fields, "enter")),
         pulse: number(fields, "pulse", 0.0).clamp(0.0, 1.0),
         label: fields.get("label").map(template_value),

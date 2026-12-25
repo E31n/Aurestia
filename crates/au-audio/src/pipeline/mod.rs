@@ -9,6 +9,7 @@ mod xfade;
 use std::sync::Arc;
 
 use au_contracts::audio::{AmbientLayer, AudioEvent, DspSettings, PlayItem, PlayToken};
+use au_dsp::ambient::{SOUNDS, fade_frames};
 use au_dsp::chain::{Chain, LengthNode};
 use au_dsp::silence::is_quiet;
 
@@ -91,6 +92,8 @@ pub(crate) struct Pipeline {
     dry: Vec<f32>,
     settings: DspSettings,
     ambient: Vec<AmbientLayer>,
+    ambient_tail: usize,
+    ambient_until: u64,
     track: Option<Track>,
     scratch: Vec<f32>,
     pub(crate) sounds: Mixer,
@@ -123,6 +126,8 @@ impl Pipeline {
             dry: vec![0.0; 4_096],
             settings,
             ambient: Vec::new(),
+            ambient_tail: 0,
+            ambient_until: 0,
             track: None,
             scratch: vec![0.0; 4_096],
             sounds,
@@ -143,7 +148,19 @@ impl Pipeline {
         self.settings = settings;
     }
 
-    pub fn ambient(&mut self, layers: Vec<AmbientLayer>) {
+    pub fn has_ambient(&self) -> bool {
+        !self.ambient.is_empty()
+    }
+
+    pub fn ambient_busy(&self, now: u64, running: bool) -> bool {
+        self.has_ambient() || (running && (self.ambient_tail > 0 || now < self.ambient_until))
+    }
+
+    pub fn ambient(&mut self, mut layers: Vec<AmbientLayer>) {
+        layers.retain(|l| SOUNDS.contains(&l.sound.as_str()));
+        if layers.is_empty() && !self.ambient.is_empty() {
+            self.ambient_tail = fade_frames(self.info.sample_rate_hz) as usize;
+        }
         self.chain.set_ambient(&layers);
         self.ambient = layers;
     }
@@ -180,6 +197,7 @@ impl Pipeline {
         self.gate.configure(&self.settings, rate);
         self.stretch.configure(&self.settings, rate);
         if self.info.sample_rate_hz != rate {
+            self.ambient_tail = 0;
             self.chain = Chain::new(&self.settings, rate, 2);
             self.monitor = Chain::new(&monitor_settings(&self.settings), rate, 2);
         } else {

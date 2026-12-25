@@ -77,7 +77,8 @@ const BLOCK_KINDS: &[&str] = &[
     "bar", "ring", "chart", "stars", "spectrum", "lyric", "button", "slider", "toggle", "space",
 ];
 const COMMON_FIELDS: &[&str] = &[
-    "kind", "if", "press", "hold", "grow", "w", "h", "pad", "fill", "round", "opacity", "enter", "pulse", "label",
+    "kind", "if", "press", "hold", "grow", "w", "h", "dx", "dy", "turn", "lift", "pad", "fill", "round", "opacity",
+    "enter", "pulse", "label",
 ];
 
 pub(crate) fn check(manifest: &Value) -> Vec<Problem> {
@@ -406,12 +407,32 @@ impl Checker {
             self.problem(&self.at(path, "grow"), "grow must be a number that is not negative");
         }
         for key in ["w", "h"] {
+            if self.filled_in(fields, path, key) {
+                continue;
+            }
             if let Some(size) = fields.get(key)
                 && !size.as_f64().is_some_and(|n| n.is_finite() && n > 0.0)
             {
                 self.problem(&self.at(path, key), format!("{key} must be a positive number of units"));
             }
         }
+        for key in ["dx", "dy", "turn"] {
+            if !self.filled_in(fields, path, key) {
+                self.maybe_number(fields, path, key, 0.0);
+            }
+        }
+        if fields.contains_key("turn")
+            && fields
+                .get("kind")
+                .and_then(Value::as_str)
+                .is_some_and(|kind| !matches!(kind, "cover" | "picture" | "icon"))
+        {
+            self.problem(
+                &self.at(path, "turn"),
+                "only a cover, a picture or an icon can be turned",
+            );
+        }
+        self.maybe_number(fields, path, "lift", 0.0);
         self.maybe_number(fields, path, "pad", 0.0);
         self.color_field(fields, path, "fill");
         for key in ["round", "pulse"] {
@@ -429,7 +450,8 @@ impl Checker {
                 self.problem(&self.at(path, key), message);
             }
         }
-        if let Some(opacity) = fields.get("opacity")
+        if !self.filled_in(fields, path, "opacity")
+            && let Some(opacity) = fields.get("opacity")
             && !opacity
                 .as_f64()
                 .is_some_and(|n| n.is_finite() && (0.0..=1.0).contains(&n))
@@ -607,6 +629,18 @@ impl Checker {
                 }
             }
         }
+    }
+
+    /// A number may also be a text with braces, which the data fills in.
+    fn filled_in(&mut self, fields: &Map<String, Value>, path: &str, key: &str) -> bool {
+        let from_data = fields
+            .get(key)
+            .and_then(Value::as_str)
+            .is_some_and(|text| text.contains('{'));
+        if from_data {
+            self.template(fields, path, key);
+        }
+        from_data
     }
 
     fn template(&mut self, fields: &Map<String, Value>, path: &str, key: &str) {
