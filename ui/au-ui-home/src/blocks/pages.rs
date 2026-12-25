@@ -5,9 +5,9 @@ use std::time::Duration;
 use au_contracts::widget::Block;
 use au_ui_kit::{colour, t};
 use gpui_kit::{
-    AnyElement, Context, FocusHandle, HoverListenerMode, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton,
-    ParentElement as _, ScrollEvent, ScrollHandle, ScrollSource, StatefulInteractiveElement as _, Styled as _,
-    Task, TouchPhase, Window, div, point, px,
+    AnyElement, Context, FocusHandle, HoverListenerMode, InteractiveElement as _, IntoElement as _, KeyDownEvent,
+    MouseButton, ParentElement as _, ScrollEvent, ScrollHandle, ScrollSource, StatefulInteractiveElement as _,
+    Styled as _, Task, TouchPhase, Window, div, point, px,
 };
 
 use super::render::Part;
@@ -41,11 +41,14 @@ impl Part {
         };
         if matches!(self.data.node.block, Block::Carousel { .. }) {
             let page = self.data.page.get() as isize;
-            self.move_page(match key {
-                "home" => -page,
-                "end" => self.data.children.len() as isize - 1 - page,
-                _ => direction,
-            },cx);
+            self.move_page(
+                match key {
+                    "home" => -page,
+                    "end" => self.data.children.len() as isize - 1 - page,
+                    _ => direction,
+                },
+                cx,
+            );
         } else if let Some(handle) = &self.pages.scroll {
             let bottom = -handle.max_offset().y;
             let dy = match key {
@@ -54,7 +57,7 @@ impl Part {
                 "pageup" | "pagedown" => handle.offset().y - handle.bounds().size.height * direction as f32,
                 _ => handle.offset().y - self.data.style.px(4.) * direction as f32,
             };
-            handle.set_offset(point(px(0.),dy.max(bottom).min(px(0.))));
+            handle.set_offset(point(px(0.), dy.max(bottom).min(px(0.))));
             cx.notify();
         }
         window.prevent_default();
@@ -66,10 +69,14 @@ impl Part {
             self.pages.moved = false;
         }
         let delta = e.delta.pixel_delta(px(16.));
-        let d = if delta.x.abs() > delta.y.abs() { delta.x } else { delta.y };
+        let d = if delta.x.abs() > delta.y.abs() {
+            delta.x
+        } else {
+            delta.y
+        };
         if d != px(0.) && (e.source != ScrollSource::Touch || !self.pages.moved) {
             self.pages.moved = true;
-            self.move_page(if d < px(0.) { 1 } else { -1 },cx);
+            self.move_page(if d < px(0.) { 1 } else { -1 }, cx);
         }
         cx.stop_propagation();
     }
@@ -77,39 +84,55 @@ impl Part {
     pub fn pages(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let data = &self.data;
         let focus = self.pages.focus.get_or_insert_with(|| cx.focus_handle()).clone();
-        let base = div().id("pages").size_full().relative().track_focus(&focus).tab_index(0)
+        let base = div()
+            .id("pages")
+            .size_full()
+            .relative()
+            .track_focus(&focus)
+            .tab_index(0)
             .focus_visible(|s| s.border_1().border_color(data.style.tokens.focus))
             .on_key_down(cx.listener(Self::key))
-            .on_mouse_down(MouseButton::Left,move |_,window,cx| {
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 // Let the stage route a tap/hold to the child, then keep arrow keys here.
                 let focus = focus.clone();
-                window.defer(cx,move |window,cx| focus.focus(window,cx));
+                window.defer(cx, move |window, cx| focus.focus(window, cx));
             });
-        let Block::Carousel { every_s,.. } = data.node.block else {
-            return base.aria_label(t!("blocks.scroll")).flex().flex_col().items_stretch().overflow_y_scroll()
+        let Block::Carousel { every_s, .. } = data.node.block else {
+            return base
+                .aria_label(t!("blocks.scroll"))
+                .flex()
+                .flex_col()
+                .items_stretch()
+                .overflow_y_scroll()
                 .track_scroll(self.pages.scroll.get_or_insert_default())
-                .on_scroll(|_,_,cx| cx.stop_propagation())
-                .children(data.children.iter().map(|child| child.flow(false,true,true))).into_any_element();
+                .on_scroll(|_, _, cx| cx.stop_propagation())
+                .children(data.children.iter().map(|child| child.flow(false, true, true)))
+                .into_any_element();
         };
         let count = data.children.len();
         let index = data.page.get().min(count.saturating_sub(1));
         data.page.set(index);
         if count > 1 && every_s > 0. && !self.pages.hovered && data.style.animate && window.is_visible() {
             if self.pages.timer.is_none() {
-                let delay = Duration::from_secs_f32(every_s.clamp(0.1,3600.));
-                self.pages.timer = Some(cx.spawn(async move |part,cx| {
+                let delay = Duration::from_secs_f32(every_s.clamp(0.1, 3600.));
+                self.pages.timer = Some(cx.spawn(async move |part, cx| {
                     cx.background_executor().timer(delay).await;
-                    let _ = part.update(cx, |part,cx| part.move_page(1,cx));
+                    let _ = part.update(cx, |part, cx| part.move_page(1, cx));
                 }));
             }
         } else {
             self.pages.timer = None;
         }
-        let mut base = base.aria_label(t!("blocks.carousel")).overflow_hidden().on_scroll(cx.listener(Self::wheel))
+        let mut base = base
+            .aria_label(t!("blocks.carousel"))
+            .overflow_hidden()
+            .on_scroll(cx.listener(Self::wheel))
             .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
-            .on_hover(cx.listener(|part,hovered: &bool,_,cx| {
+            .on_hover(cx.listener(|part, hovered: &bool, _, cx| {
                 part.pages.hovered = *hovered;
-                if *hovered { part.pages.timer = None; }
+                if *hovered {
+                    part.pages.timer = None;
+                }
                 cx.notify();
             }));
         if let Some(child) = data.children.get(index) {
@@ -118,11 +141,23 @@ impl Part {
         if count > 1 {
             let u = data.style.unit;
             let dots = (0..count).map(|i| {
-                let ink = if i == index { data.style.look.accent } else { data.style.look.ink_muted };
-                div().size(px(u*0.6)).rounded_full().bg(colour(ink))
+                let ink = if i == index {
+                    data.style.look.accent
+                } else {
+                    data.style.look.ink_muted
+                };
+                div().size(px(u * 0.6)).rounded_full().bg(colour(ink))
             });
-            base = base.child(div().absolute().bottom(px(u*0.4)).w_full().flex().justify_center()
-                .gap(px(u*0.4)).children(dots));
+            base = base.child(
+                div()
+                    .absolute()
+                    .bottom(px(u * 0.4))
+                    .w_full()
+                    .flex()
+                    .justify_center()
+                    .gap(px(u * 0.4))
+                    .children(dots),
+            );
         }
         base.into_any_element()
     }

@@ -12,20 +12,35 @@ impl Part {
         let lyrics = slices.lyrics.borrow();
         let Some(doc) = &lyrics.doc else { return base };
         let playback = slices.playback.borrow();
-        if lyrics.track != playback.track.as_ref().map(|t| t.id) { return base; }
+        if lyrics.track != playback.track.as_ref().map(|t| t.id) {
+            return base;
+        }
         let at = playback.position_at(self.ui.engine.mono_ms());
-        let now = Timing::new(doc.clone(),lyrics.offset_ms).at(at);
-        let count = usize::from(lines.clamp(1,5));
+        let now = Timing::new(doc.clone(), lyrics.offset_ms).at(at);
+        let count = usize::from(lines.clamp(1, 5));
         let center = now.line.unwrap_or_default() as usize;
-        let start = center.saturating_sub(count/2).min(doc.lines.len().saturating_sub(count));
+        let start = center
+            .saturating_sub(count / 2)
+            .min(doc.lines.len().saturating_sub(count));
         let look = SungLook {
-            size: self.data.style.px(1.65*self.data.style.look.text_scale),
-            active, idle: self.data.style.tokens.lyric_idle, reading: lyrics.layers.reading,
-            romanized: lyrics.layers.romanized, translation, max_lines: Some(1),
+            size: self.data.style.px(1.65 * self.data.style.look.text_scale),
+            active,
+            idle: self.data.style.tokens.lyric_idle,
+            reading: lyrics.layers.reading,
+            romanized: lyrics.layers.romanized,
+            translation,
+            max_lines: Some(1),
         };
-        base.children(doc.lines.iter().enumerate().skip(start).take(count).map(|(index,line)| {
-            let cursor = if index == center { now } else { Cursor::default() };
-            sung_line(line,cursor,&look)
-        }))
+        base.children(
+            doc.lines
+                .iter()
+                .enumerate()
+                .skip(start)
+                .take(count)
+                .map(|(index, line)| {
+                    let cursor = if index == center { now } else { Cursor::default() };
+                    sung_line(line, cursor, &look)
+                }),
+        )
     }
 }

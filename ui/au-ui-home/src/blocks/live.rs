@@ -17,7 +17,13 @@ pub fn live_number(value: Live, play: &PlaybackSlice, now: u64) -> f32 {
         Live::Left => play.duration_ms.saturating_sub(position) as f32 / 1000.,
         Live::Progress => position as f32 / play.duration_ms.max(1) as f32,
         Live::Volume => play.dsp.volume,
-        Live::Sleep => play.sleep.and_then(|s| s.ends_at_mono_ms).unwrap_or(now).saturating_sub(now) as f32 / 1000.,
+        Live::Sleep => {
+            play.sleep
+                .and_then(|s| s.ends_at_mono_ms)
+                .unwrap_or(now)
+                .saturating_sub(now) as f32
+                / 1000.
+        }
         Live::Clock => {
             let time = jiff::ZonedDateTime::now();
             f32::from(time.hour()) * 3600. + f32::from(time.minute()) * 60. + f32::from(time.second())
@@ -28,9 +34,18 @@ pub fn live_number(value: Live, play: &PlaybackSlice, now: u64) -> f32 {
 
 pub(super) fn source(block: &Block) -> Option<Live> {
     match block {
-        Block::Text { value: TextValue::Live(live), .. }
-        | Block::Ring { value: NumberValue::Live(live), .. }
-        | Block::Bar { value: NumberValue::Live(live), .. } => Some(*live),
+        Block::Text {
+            value: TextValue::Live(live),
+            ..
+        }
+        | Block::Ring {
+            value: NumberValue::Live(live),
+            ..
+        }
+        | Block::Bar {
+            value: NumberValue::Live(live),
+            ..
+        } => Some(*live),
         _ => None,
     }
 }
@@ -51,22 +66,36 @@ struct Meter {
 }
 
 impl Style for Meter {
-    fn paint(&self, frame: &DisplayFrame, _: Bounds<Pixels>, _: u8, _: f32, _: [Hsla;3], _: &mut Window) {
-        self.level.set(frame.bars().iter().copied().fold(0.,f32::max).clamp(0.,1.));
-        self.beat.set(frame.bars().iter().take(8).copied().fold(0.,f32::max).clamp(0.,1.));
+    fn paint(&self, frame: &DisplayFrame, _: Bounds<Pixels>, _: u8, _: f32, _: [Hsla; 3], _: &mut Window) {
+        self.level
+            .set(frame.bars().iter().copied().fold(0., f32::max).clamp(0., 1.));
+        self.beat
+            .set(frame.bars().iter().take(8).copied().fold(0., f32::max).clamp(0., 1.));
     }
 }
 
 impl Part {
     pub fn meter(&self) -> AnyElement {
-        spectrum(Meter { level: self.level.clone(), beat: self.beat.clone() },1,1.,None)
+        spectrum(
+            Meter {
+                level: self.level.clone(),
+                beat: self.beat.clone(),
+            },
+            1,
+            1.,
+            None,
+        )
     }
 
     pub fn number(&self, value: Live) -> f32 {
         let number = match value {
             Live::Level => self.level.get(),
             Live::Beat => self.beat.get(),
-            _ => live_number(value,&self.ui.engine.slices().playback.borrow(),self.ui.engine.mono_ms()),
+            _ => live_number(
+                value,
+                &self.ui.engine.slices().playback.borrow(),
+                self.ui.engine.mono_ms(),
+            ),
         };
         self.data.sample.set(number);
         number
@@ -75,7 +104,16 @@ impl Part {
     pub fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let block = &self.data.node.block;
         let live = source(block);
-        if live.is_none() && !matches!(block, Block::Lyric { .. } | Block::Slider { of: au_contracts::widget::Bind::Position,.. }) {
+        if live.is_none()
+            && !matches!(
+                block,
+                Block::Lyric { .. }
+                    | Block::Slider {
+                        of: au_contracts::widget::Bind::Position,
+                        ..
+                    }
+            )
+        {
             return false;
         }
         if !window.is_visible() {
@@ -90,9 +128,9 @@ impl Part {
         };
         if let Some(delay) = delay_ms {
             if self.tick.is_none() {
-                self.tick = Some(cx.spawn(async move |part,cx| {
+                self.tick = Some(cx.spawn(async move |part, cx| {
                     cx.background_executor().timer(Duration::from_millis(delay)).await;
-                    let _ = part.update(cx, |part,cx| {
+                    let _ = part.update(cx, |part, cx| {
                         part.tick = None;
                         cx.notify();
                     });
@@ -101,7 +139,8 @@ impl Part {
         } else {
             self.tick = None;
         }
-        play.status == PlayStatus::Playing && self.data.style.animate
-            && matches!(live,None | Some(Live::Position | Live::Left | Live::Progress))
+        play.status == PlayStatus::Playing
+            && self.data.style.animate
+            && matches!(live, None | Some(Live::Position | Live::Left | Live::Progress))
     }
 }

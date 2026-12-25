@@ -27,7 +27,12 @@ impl Child {
         if self.node.common.h.is_some() || square(&self.node.block) {
             style = style.h(px(h));
         }
-        div().absolute().inset_0().flex().items_center().justify_center()
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
             .child(self.view.clone().cached(style))
     }
 
@@ -35,9 +40,20 @@ impl Child {
         let c = &self.node.common;
         let (w, h) = self.natural;
         let mut style = StyleRefinement::default().min_w_0().min_h_0().max_w_full();
-        let stretch_w = !row && c.w.is_none() && !square(&self.node.block)
-            && (stretch || matches!(self.node.block, Block::Bar { .. } | Block::Slider { .. } | Block::Row { .. }
-                | Block::Chart { .. } | Block::Spectrum { .. } | Block::Picture { .. } | Block::Scroll { .. }));
+        let stretch_w = !row
+            && c.w.is_none()
+            && !square(&self.node.block)
+            && (stretch
+                || matches!(
+                    self.node.block,
+                    Block::Bar { .. }
+                        | Block::Slider { .. }
+                        | Block::Row { .. }
+                        | Block::Chart { .. }
+                        | Block::Spectrum { .. }
+                        | Block::Picture { .. }
+                        | Block::Scroll { .. }
+                ));
         style = if stretch_w { style.w_full() } else { style.w(px(w)) };
         if !row || !stretch || c.h.is_some() || square(&self.node.block) {
             style = style.h(px(h));
@@ -59,14 +75,17 @@ impl Child {
 }
 
 fn square(block: &Block) -> bool {
-    matches!(block, Block::Cover { .. } | Block::Emblem { .. } | Block::Icon { .. } | Block::Ring { .. })
+    matches!(
+        block,
+        Block::Cover { .. } | Block::Emblem { .. } | Block::Icon { .. } | Block::Ring { .. }
+    )
 }
 
 pub(super) fn measure(node: &Node, children: &[Child], skin: &Appearance) -> (f32, f32) {
     let u = skin.unit;
     let (mut width, mut height, mut total_w, mut total_h) = (0_f32, 0_f32, 0., 0.);
     for child in children {
-        let (w,h) = child.natural;
+        let (w, h) = child.natural;
         width = width.max(w);
         height = height.max(h);
         total_w += w;
@@ -74,41 +93,62 @@ pub(super) fn measure(node: &Node, children: &[Child], skin: &Appearance) -> (f3
     }
     let gaps = children.len().saturating_sub(1) as f32 * u;
     let (w, h) = match &node.block {
-        Block::Column { gap,.. } => (width, total_h + gap*gaps),
-        Block::Row { gap,.. } => (total_w + gap*gaps, height),
+        Block::Column { gap, .. } => (width, total_h + gap * gaps),
+        Block::Row { gap, .. } => (total_w + gap * gaps, height),
         Block::Grid { columns, gap, .. } => {
             let cols = usize::from((*columns).max(1));
             let rows = children.len().div_ceil(cols);
-            (width * cols as f32 + gap*u*(cols-1) as f32, height * rows as f32 + gap*u*rows.saturating_sub(1) as f32)
+            (
+                width * cols as f32 + gap * u * (cols - 1) as f32,
+                height * rows as f32 + gap * u * rows.saturating_sub(1) as f32,
+            )
         }
-        Block::Cover { size,.. } | Block::Icon { size,.. } | Block::Emblem { size }
-        | Block::Ring { size,.. } => (size*u,size*u),
-        Block::Text { role, value, lines, scale,.. } => {
+        Block::Cover { size, .. } | Block::Icon { size, .. } | Block::Emblem { size } | Block::Ring { size, .. } => {
+            (size * u, size * u)
+        }
+        Block::Text {
+            role,
+            value,
+            lines,
+            scale,
+            ..
+        } => {
             let em = typography::units(*role) * scale * u * skin.look.text_scale;
             let count = match value {
                 TextValue::Fixed(s) => s.chars().map(|ch| if ch.is_ascii() { 0.62 } else { 1. }).sum::<f32>(),
                 _ => 6.,
             };
-            (em*count.ceil(), em * 1.25 * f32::from((*lines).max(1)))
+            (em * count.ceil(), em * 1.25 * f32::from((*lines).max(1)))
         }
-        Block::Bar { .. } => (8.*u, skin.gauge.width.max(0.25)*u),
-        Block::Button { text,.. } => (text.as_ref().map_or(4., |t| t.chars().count() as f32 + 6.) * u, 4.*u),
-        Block::Toggle { .. } => (4.*u,4.*u),
-        Block::Slider { .. } => (12.*u,4.*u),
-        Block::Stars { .. } => (15.*u,3.*u),
-        Block::Lyric { lines, translation,.. } => (16.*u, (2.5 + if *translation { 2. } else { 0. })*u*f32::from(*lines)),
-        Block::Spectrum { .. } | Block::Chart { .. } | Block::Picture { .. } => (10.*u,6.*u),
+        Block::Bar { .. } => (8. * u, skin.gauge.width.max(0.25) * u),
+        Block::Button { text, .. } => (text.as_ref().map_or(4., |t| t.chars().count() as f32 + 6.) * u, 4. * u),
+        Block::Toggle { .. } => (4. * u, 4. * u),
+        Block::Slider { .. } => (12. * u, 4. * u),
+        Block::Stars { .. } => (15. * u, 3. * u),
+        Block::Lyric { lines, translation, .. } => (
+            16. * u,
+            (2.5 + if *translation { 2. } else { 0. }) * u * f32::from(*lines),
+        ),
+        Block::Spectrum { .. } | Block::Chart { .. } | Block::Picture { .. } => (10. * u, 6. * u),
         _ => (width, height),
     };
     let c = &node.common;
     let pad = c.pad * u * 2.;
-    (c.w.map_or(w+pad, |v| v*u).max(0.), c.h.map_or(h+pad, |v| v*u).max(0.))
+    (
+        c.w.map_or(w + pad, |v| v * u).max(0.),
+        c.h.map_or(h + pad, |v| v * u).max(0.),
+    )
 }
 
 pub(super) fn container(block: &Block, items: &[Child], skin: &Appearance) -> Div {
     let base = div().relative().size_full();
     match block {
-        Block::Row { gap, align, justify, .. } | Block::Column { gap, align, justify, .. } => {
+        Block::Row {
+            gap, align, justify, ..
+        }
+        | Block::Column {
+            gap, align, justify, ..
+        } => {
             let row = matches!(block, Block::Row { .. });
             let base = base.flex().gap(skin.px(*gap));
             let base = if row { base.flex_row() } else { base.flex_col() };
@@ -126,11 +166,14 @@ pub(super) fn container(block: &Block, items: &[Child], skin: &Appearance) -> Di
             };
             base.children(items.iter().map(|item| item.flow(row, *align == Align::Stretch, false)))
         }
-        Block::Grid { columns, gap,.. } => {
+        Block::Grid { columns, gap, .. } => {
             let cols = u16::from((*columns).max(1));
             let rows = items.len().div_ceil(usize::from(cols)).max(1) as u16;
-            base.grid().grid_cols(cols).grid_rows(rows).gap(skin.px(*gap))
-                .children(items.iter().map(|item| div().relative().min_w_0().min_h_0().child(item.overlay())))
+            base.grid().grid_cols(cols).grid_rows(rows).gap(skin.px(*gap)).children(
+                items
+                    .iter()
+                    .map(|item| div().relative().min_w_0().min_h_0().child(item.overlay())),
+            )
         }
         _ => base.children(items.iter().map(Child::overlay)),
     }

@@ -20,7 +20,9 @@ use au_contracts::home::TileStyle;
 use au_contracts::widget::{Block, Live, Node, TextValue, WidgetFrame};
 use au_theme::skin::{DrawnTile, ResolvedSkin};
 use au_ui_kit::{Registry, Tokens, UiCx};
-use gpui_kit::{AnyElement, App, AppContext as _, Bounds, IntoElement as _, Pixels, Point, Size, StyleRefinement, Styled as _};
+use gpui_kit::{
+    AnyElement, App, AppContext as _, Bounds, IntoElement as _, Pixels, Point, Size, StyleRefinement, Styled as _,
+};
 
 use crate::Tempo;
 use crate::tile::Spec;
@@ -54,8 +56,10 @@ impl BlockTree {
     pub fn at(&self, at: Point<Pixels>) -> Option<BlockHit<'_>> {
         let entry = self.root.as_ref()?.target(at)?;
         Some(BlockHit {
-            path: &entry.path, node: &entry.node, bounds: entry.bounds.get(),
-            live: live::source(&entry.node.block).map(|name| (name,entry.sample.get())),
+            path: &entry.path,
+            node: &entry.node,
+            bounds: entry.bounds.get(),
+            live: live::source(&entry.node.block).map(|name| (name, entry.sample.get())),
         })
     }
 
@@ -85,25 +89,54 @@ pub struct BlockCx<'a> {
 
 impl<'a> BlockCx<'a> {
     /// A standalone preview uses the current skin and the widget's own sign.
-    pub fn new(ui: &'a UiCx, tree: &'a mut BlockTree, instance: &str, widget: &str, unit: f32, cx: &'a mut App) -> Self {
+    pub fn new(
+        ui: &'a UiCx,
+        tree: &'a mut BlockTree,
+        instance: &str,
+        widget: &str,
+        unit: f32,
+        cx: &'a mut App,
+    ) -> Self {
         let slices = ui.engine.slices();
         let theme = slices.theme.borrow();
         let home = slices.home.borrow();
         let skin = ResolvedSkin::new(&home.skin, &theme.tokens);
         let widgets = slices.widgets.borrow();
-        let own = widgets.installed.iter().find(|w| w.id.0 == widget).and_then(|w| w.emblem.as_ref());
+        let own = widgets
+            .installed
+            .iter()
+            .find(|w| w.id.0 == widget)
+            .and_then(|w| w.emblem.as_ref());
         let animate = !theme.reduce_motion && !cx.reduce_motion();
         let play = slices.playback.borrow();
-        let mut tempo = Tempo::new(true, !animate, play.status == au_contracts::engine::PlayStatus::Playing,
-            home.doc.motion.idle, play.track.as_ref().and_then(|t| t.bpm).unwrap_or(120.));
+        let mut tempo = Tempo::new(
+            true,
+            !animate,
+            play.status == au_contracts::engine::PlayStatus::Playing,
+            home.doc.motion.idle,
+            play.track.as_ref().and_then(|t| t.bpm).unwrap_or(120.),
+        );
         tempo.pulse = home.doc.motion.beat * skin.motion.beat;
         let style = Appearance {
-            instance: instance.into(), widget: widget.into(), unit: unit.max(8.),
-            look: skin.tile(&TileStyle::default()), fonts: skin.fonts.clone(), override_font: false,
+            instance: instance.into(),
+            widget: widget.into(),
+            unit: unit.max(8.),
+            look: skin.tile(&TileStyle::default()),
+            fonts: skin.fonts.clone(),
+            override_font: false,
             folder: home.skin.id.strip_prefix("aurestia.").map(str::to_owned),
-            emblem: skin.emblem(widget, own), gauge: skin.gauge.clone(), tokens: *Tokens::get(cx), tempo, animate,
+            emblem: skin.emblem(widget, own),
+            gauge: skin.gauge.clone(),
+            tokens: *Tokens::get(cx),
+            tempo,
+            animate,
         };
-        Self { ui, tree, style: Rc::new(style), cx }
+        Self {
+            ui,
+            tree,
+            style: Rc::new(style),
+            cx,
+        }
     }
 
     /// The builder may be editing a sign which isn't installed yet.
@@ -114,12 +147,25 @@ impl<'a> BlockCx<'a> {
 
     pub(crate) fn tile(ui: &'a UiCx, tree: &'a mut BlockTree, spec: &Spec, look: &DrawnTile, cx: &'a mut App) -> Self {
         let style = Appearance {
-            instance: spec.tile.id.clone(), widget: spec.tile.widget.clone(), unit: spec.content_unit.max(8.),
-            look: look.clone(), fonts: spec.skin.fonts.clone(), override_font: spec.tile.style.font.is_some(),
-            folder: spec.folder.clone(), emblem: spec.emblem.clone(), gauge: spec.skin.gauge.clone(),
-            tokens: *Tokens::get(cx), tempo: spec.tempo, animate: spec.animate,
+            instance: spec.tile.id.clone(),
+            widget: spec.tile.widget.clone(),
+            unit: spec.content_unit.max(8.),
+            look: look.clone(),
+            fonts: spec.skin.fonts.clone(),
+            override_font: spec.tile.style.font.is_some(),
+            folder: spec.folder.clone(),
+            emblem: spec.emblem.clone(),
+            gauge: spec.skin.gauge.clone(),
+            tokens: *Tokens::get(cx),
+            tempo: spec.tempo,
+            animate: spec.animate,
         };
-        Self { ui, tree, style: Rc::new(style), cx }
+        Self {
+            ui,
+            tree,
+            style: Rc::new(style),
+            cx,
+        }
     }
 }
 
@@ -142,8 +188,12 @@ pub fn draw(frame: &WidgetFrame, area: Size<Pixels>, cx: &mut BlockCx<'_>) -> An
 
 pub(crate) fn children(block: &Block) -> &[Node] {
     match block {
-        Block::Column { children, .. } | Block::Row { children, .. } | Block::Stack { children }
-        | Block::Grid { children, .. } | Block::Scroll { children } | Block::Carousel { children, .. }
+        Block::Column { children, .. }
+        | Block::Row { children, .. }
+        | Block::Stack { children }
+        | Block::Grid { children, .. }
+        | Block::Scroll { children }
+        | Block::Carousel { children, .. }
         | Block::Ring { children, .. } => children,
         _ => &[],
     }
@@ -154,10 +204,22 @@ pub(crate) fn has_emblem(node: &Node) -> bool {
 }
 
 pub(crate) fn label(node: &Node) -> Option<&str> {
-    node.common.label.as_deref().filter(|s| !s.is_empty()).or_else(|| match &node.block {
-        Block::Text { value: TextValue::Fixed(s), .. } | Block::Button { text: Some(s), .. } if !s.is_empty() => Some(s),
-        _ => children(&node.block).iter().find_map(label),
-    })
+    node.common
+        .label
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .or_else(|| match &node.block {
+            Block::Text {
+                value: TextValue::Fixed(s),
+                ..
+            }
+            | Block::Button { text: Some(s), .. }
+                if !s.is_empty() =>
+            {
+                Some(s)
+            }
+            _ => children(&node.block).iter().find_map(label),
+        })
 }
 
 struct Entry {
@@ -187,7 +249,11 @@ impl Entry {
 
     fn action(&self, hold: bool) -> Option<&str> {
         let common = &self.node.common;
-        if hold { common.hold.as_deref() } else { common.press.as_deref() }
+        if hold {
+            common.hold.as_deref()
+        } else {
+            common.press.as_deref()
+        }
     }
 }
 
@@ -196,13 +262,21 @@ fn reconcile(mut old: Option<Entry>, node: &Node, path: &mut Vec<usize>, restyle
         return entry;
     }
     cx.tree.builds += 1;
-    let mut previous = old.as_mut().map(|e| std::mem::take(&mut e.children)).unwrap_or_default().into_iter();
-    let children: Vec<_> = children(&node.block).iter().enumerate().map(|(index, child)| {
-        path.push(index);
-        let next = reconcile(previous.next(), child, path, restyle, cx);
-        path.pop();
-        next
-    }).collect();
+    let mut previous = old
+        .as_mut()
+        .map(|e| std::mem::take(&mut e.children))
+        .unwrap_or_default()
+        .into_iter();
+    let children: Vec<_> = children(&node.block)
+        .iter()
+        .enumerate()
+        .map(|(index, child)| {
+            path.push(index);
+            let next = reconcile(previous.next(), child, path, restyle, cx);
+            path.pop();
+            next
+        })
+        .collect();
     let parts: Vec<_> = children.iter().map(|child| child.child.clone()).collect();
     let natural = layout::measure(node, &parts, &cx.style);
     let node = Rc::new(node.clone());
@@ -210,11 +284,15 @@ fn reconcile(mut old: Option<Entry>, node: &Node, path: &mut Vec<usize>, restyle
     let sample = Rc::default();
     let page = old.as_ref().map(|e| e.page.clone()).unwrap_or_default();
     let data = render::Data {
-        node: node.clone(), children: parts, bounds: Rc::clone(&bounds), page: Rc::clone(&page),
-        sample: Rc::clone(&sample), style: cx.style.clone(),
+        node: node.clone(),
+        children: parts,
+        bounds: Rc::clone(&bounds),
+        page: Rc::clone(&page),
+        sample: Rc::clone(&sample),
+        style: cx.style.clone(),
     };
     let view = if let Some(old) = old.filter(|e| render::compatible(&e.node.block, &node.block)) {
-        old.child.view.update(cx.cx, |part,cx| {
+        old.child.view.update(cx.cx, |part, cx| {
             part.data = data;
             cx.notify();
         });
@@ -222,6 +300,18 @@ fn reconcile(mut old: Option<Entry>, node: &Node, path: &mut Vec<usize>, restyle
     } else {
         cx.cx.new(|app| Part::new(cx.ui.clone(), data, app))
     };
-    let child = Child { view, natural, node: node.clone() };
-    Entry { node, path: path.clone(), bounds, sample, page, child, children }
+    let child = Child {
+        view,
+        natural,
+        node: node.clone(),
+    };
+    Entry {
+        node,
+        path: path.clone(),
+        bounds,
+        sample,
+        page,
+        child,
+        children,
+    }
 }

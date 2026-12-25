@@ -99,7 +99,14 @@ impl TileBody {
         });
         let look = spec.skin.tile(&spec.tile.style);
         let mut body = Self {
-            ui, spec, look, frame: Arc::default(), cache, blocks: Default::default(), focus: cx.focus_handle(), _watch: watch,
+            ui,
+            spec,
+            look,
+            frame: Arc::default(),
+            cache,
+            blocks: Default::default(),
+            focus: cx.focus_handle(),
+            _watch: watch,
         };
         body.accept(frame);
         body
@@ -156,8 +163,16 @@ impl TileBody {
         if self.missing() {
             return t!("stage.missing", name = self.spec.name.as_str());
         }
-        self.frame.root.common.label.as_ref().filter(|s| !s.is_empty())
-            .map(String::as_str).or_else(|| blocks::label(&self.frame.root)).unwrap_or(&self.spec.name).into()
+        self.frame
+            .root
+            .common
+            .label
+            .as_ref()
+            .filter(|s| !s.is_empty())
+            .map(String::as_str)
+            .or_else(|| blocks::label(&self.frame.root))
+            .unwrap_or(&self.spec.name)
+            .into()
     }
 
     /// A preview can position the existing entity without rebuilding the frame or mounting a second widget.
@@ -167,14 +182,21 @@ impl TileBody {
 
     fn content(&self) -> (Bounds<Pixels>, f32) {
         let bounds = self.spec.bounds;
-        let (w,h) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
-        let pad = (self.look.pad * self.spec.unit).min(w.min(h)/2.);
-        let (width,height) = ((w - pad*2.).max(0.),(h - pad*2.).max(0.));
-        let sign = if self.spec.emblem.is_empty() || self.missing() || blocks::has_emblem(&self.frame.root) { 0. } else { height.min(width/3.) };
-        (Bounds {
-            origin: bounds.origin + point(px(pad),px(pad)),
-            size: size(px(width-sign),px(height)),
-        },sign)
+        let (w, h) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
+        let pad = (self.look.pad * self.spec.unit).min(w.min(h) / 2.);
+        let (width, height) = ((w - pad * 2.).max(0.), (h - pad * 2.).max(0.));
+        let sign = if self.spec.emblem.is_empty() || self.missing() || blocks::has_emblem(&self.frame.root) {
+            0.
+        } else {
+            height.min(width / 3.)
+        };
+        (
+            Bounds {
+                origin: bounds.origin + point(px(pad), px(pad)),
+                size: size(px(width - sign), px(height)),
+            },
+            sign,
+        )
     }
 
     pub fn node(&self, position: Option<Point<Pixels>>, hold: bool) -> Option<&str> {
@@ -182,8 +204,11 @@ impl TileBody {
             return None;
         }
         let common = &self.frame.root.common;
-        position.and_then(|p| self.blocks.action(p,hold))
-            .or(if hold { common.hold.as_deref() } else { common.press.as_deref() })
+        position.and_then(|p| self.blocks.action(p, hold)).or(if hold {
+            common.hold.as_deref()
+        } else {
+            common.press.as_deref()
+        })
     }
 
     pub(crate) fn double(&self, at: Point<Pixels>) -> bool {
@@ -298,11 +323,16 @@ impl Render for TileBody {
             .overflow_hidden()
             .font_family(family)
             .font_weight(FontWeight(f32::from(look.font.weight)))
-            .text_size(px(14. * look.text_scale)).text_color(colour(look.ink));
+            .text_size(px(14. * look.text_scale))
+            .text_color(colour(look.ink));
         if self.missing() {
             content = content.flex().items_center().child(text!(label));
         } else {
-            content = content.child(blocks::draw(&self.frame, area.size, &mut blocks::BlockCx::tile(&self.ui, &mut self.blocks, spec, look, cx)));
+            content = content.child(blocks::draw(
+                &self.frame,
+                area.size,
+                &mut blocks::BlockCx::tile(&self.ui, &mut self.blocks, spec, look, cx),
+            ));
         }
         let feedback = match spec.skin.motion.press {
             Press::Invert => colour(look.ink).opacity(0.3),

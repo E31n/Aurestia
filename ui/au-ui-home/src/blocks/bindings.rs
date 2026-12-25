@@ -3,8 +3,8 @@
 
 use au_contracts::audio::{AmbientLayer, EqCurve};
 use au_contracts::engine::{
-    EngineApi, Intent, LibraryIntent, PlayTarget, PlaybackIntent, PlaybackSlice, QueueIntent, RepeatMode,
-    SettingKey, SettingsIntent, ShuffleMode,
+    EngineApi, Intent, LibraryIntent, PlayTarget, PlaybackIntent, PlaybackSlice, QueueIntent, RepeatMode, SettingKey,
+    SettingsIntent, ShuffleMode,
 };
 use au_contracts::ids::TrackId;
 use au_contracts::widget::{Bind, Block, Permission, WidgetState};
@@ -16,8 +16,12 @@ use super::render::Part;
 
 pub(super) fn granted(engine: &dyn EngineApi, widget: &str, area: &str) -> bool {
     engine.slices().widgets.borrow().installed.iter().any(|info| {
-        info.id.0 == widget && matches!(info.state, WidgetState::Ready)
-            && info.grants.iter().any(|grant| matches!(grant, Permission::Do { area: name } if name == area))
+        info.id.0 == widget
+            && matches!(info.state, WidgetState::Ready)
+            && info
+                .grants
+                .iter()
+                .any(|grant| matches!(grant, Permission::Do { area: name } if name == area))
     })
 }
 
@@ -29,7 +33,7 @@ pub(super) fn permitted(engine: &dyn EngineApi, widget: &str, of: &Bind) -> bool
         Bind::Volume | Bind::Position | Bind::Speed | Bind::Pitch | Bind::Muted | Bind::Autoplay => "playback",
         _ => return false,
     };
-    granted(engine,widget,area)
+    granted(engine, widget, area)
 }
 
 pub(super) fn label(of: &Bind) -> SharedString {
@@ -71,7 +75,10 @@ fn ambient(play: &PlaybackSlice, sound: &str, volume: Option<f32>) -> PlaybackIn
         if let Some(layer) = layers.iter_mut().find(|layer| layer.sound == sound) {
             layer.volume = volume;
         } else {
-            layers.push(AmbientLayer { sound: sound.into(), volume });
+            layers.push(AmbientLayer {
+                sound: sound.into(),
+                volume,
+            });
         }
     } else {
         layers.retain(|layer| layer.sound != sound);
@@ -80,8 +87,10 @@ fn ambient(play: &PlaybackSlice, sound: &str, volume: Option<f32>) -> PlaybackIn
 }
 
 pub(super) fn toggle(engine: &dyn EngineApi, widget: &str, of: &Bind) {
-    if !permitted(engine,widget,of) { return; }
-    let next = !on(engine,of);
+    if !permitted(engine, widget, of) {
+        return;
+    }
+    let next = !on(engine, of);
     let slices = engine.slices();
     let play = slices.playback.borrow().clone();
     let intent = match of {
@@ -97,25 +106,44 @@ pub(super) fn toggle(engine: &dyn EngineApi, widget: &str, of: &Bind) {
         }),
         Bind::Liked => {
             let Some(track) = &play.track else { return };
-            Intent::Library(LibraryIntent::SetLiked { what: PlayTarget::Tracks(vec![track.id]), on: next })
+            Intent::Library(LibraryIntent::SetLiked {
+                what: PlayTarget::Tracks(vec![track.id]),
+                on: next,
+            })
         }
         Bind::Muted => Intent::Playback(PlaybackIntent::SetMuted { on: next }),
-        Bind::Eq => Intent::Playback(PlaybackIntent::SetEq { curve: next.then(|| {
-            let sound = slices.sound.borrow();
-            sound.eq_profiles.iter().find(|p| Some(p.id) == sound.active_eq)
-                .map(|p| p.curve.clone()).unwrap_or_else(EqCurve::flat)
-        }) }),
-        Bind::Autoplay => Intent::Settings(SettingsIntent::Set { key: SettingKey::PlaybackAutoplay, value: next.into() }),
-        Bind::Ambient { sound } => Intent::Playback(ambient(&play,sound,next.then_some(0.5))),
+        Bind::Eq => Intent::Playback(PlaybackIntent::SetEq {
+            curve: next.then(|| {
+                let sound = slices.sound.borrow();
+                sound
+                    .eq_profiles
+                    .iter()
+                    .find(|p| Some(p.id) == sound.active_eq)
+                    .map(|p| p.curve.clone())
+                    .unwrap_or_else(EqCurve::flat)
+            }),
+        }),
+        Bind::Autoplay => Intent::Settings(SettingsIntent::Set {
+            key: SettingKey::PlaybackAutoplay,
+            value: next.into(),
+        }),
+        Bind::Ambient { sound } => Intent::Playback(ambient(&play, sound, next.then_some(0.5))),
         _ => return,
     };
     engine.dispatch(intent);
 }
 
 pub(super) fn rate(engine: &dyn EngineApi, widget: &str, track: Option<TrackId>, rating: u8) {
-    if !granted(engine,widget,"library") { return; }
-    let Some(id) = track.or_else(|| engine.slices().playback.borrow().track.as_ref().map(|t| t.id)) else { return };
-    engine.dispatch(Intent::Library(LibraryIntent::SetRating { what: PlayTarget::Tracks(vec![id]), rating: Some(rating) }));
+    if !granted(engine, widget, "library") {
+        return;
+    }
+    let Some(id) = track.or_else(|| engine.slices().playback.borrow().track.as_ref().map(|t| t.id)) else {
+        return;
+    };
+    engine.dispatch(Intent::Library(LibraryIntent::SetRating {
+        what: PlayTarget::Tracks(vec![id]),
+        rating: Some(rating),
+    }));
 }
 
 /// All slider states are normalised. This keeps keyboard steps proportional when duration changes.
@@ -123,12 +151,13 @@ fn value(of: &Bind, p: &PlaybackSlice, position: u32) -> f32 {
     match of {
         Bind::Volume => p.dsp.volume,
         Bind::Position => position as f32 / p.duration_ms.max(1) as f32,
-        Bind::Pitch => (p.dsp.pitch_semitones + 12.)/24.,
-        Bind::Speed => (p.dsp.speed - 0.5)/1.5,
+        Bind::Pitch => (p.dsp.pitch_semitones + 12.) / 24.,
+        Bind::Speed => (p.dsp.speed - 0.5) / 1.5,
         Bind::Crossfade => p.dsp.crossfade_ms as f32 / 12_000.,
         Bind::Ambient { sound } => p.ambient.iter().find(|l| &l.sound == sound).map_or(0., |l| l.volume),
         _ => 0.,
-    }.clamp(0.,1.)
+    }
+    .clamp(0., 1.)
 }
 
 pub(super) struct Slider {
@@ -140,10 +169,12 @@ pub(super) struct Slider {
 
 impl Part {
     fn change(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
-        let Block::Slider { of,.. } = &self.data.node.block else { return };
+        let Block::Slider { of, .. } = &self.data.node.block else {
+            return;
+        };
         let Some(slider) = &mut self.slider else { return };
         let engine = self.ui.engine.as_ref();
-        if !permitted(engine,&self.data.style.widget,of) {
+        if !permitted(engine, &self.data.style.widget, of) {
             slider.dragging = false;
             slider.head = Playhead::default();
             cx.notify();
@@ -151,25 +182,29 @@ impl Part {
         }
         let play = engine.slices().playback.borrow().clone();
         let (v, dragging) = match event {
-            SliderEvent::Change(v) => (v.end(),true),
-            SliderEvent::Release(v) => (v.end(),false),
+            SliderEvent::Change(v) => (v.end(), true),
+            SliderEvent::Release(v) => (v.end(), false),
         };
-        let v = v.clamp(0.,1.);
+        let v = v.clamp(0., 1.);
         slider.dragging = dragging;
         if *of == Bind::Position {
             let ms = (play.duration_ms as f32 * v).round() as u32;
             if dragging {
                 slider.head.hold(ms);
             } else {
-                slider.head.let_go(ms,engine);
+                slider.head.let_go(ms, engine);
             }
         } else if dragging {
             let intent = match of {
                 Bind::Volume => PlaybackIntent::SetVolume { value: v },
-                Bind::Speed => PlaybackIntent::SetSpeed { value: 0.5 + v*1.5 },
-                Bind::Pitch => PlaybackIntent::SetPitch { semitones: v*24. - 12. },
-                Bind::Crossfade => PlaybackIntent::SetCrossfade { ms: (v*12_000.).round() as u32 },
-                Bind::Ambient { sound } => ambient(&play,sound,Some(v)),
+                Bind::Speed => PlaybackIntent::SetSpeed { value: 0.5 + v * 1.5 },
+                Bind::Pitch => PlaybackIntent::SetPitch {
+                    semitones: v * 24. - 12.,
+                },
+                Bind::Crossfade => PlaybackIntent::SetCrossfade {
+                    ms: (v * 12_000.).round() as u32,
+                },
+                Bind::Ambient { sound } => ambient(&play, sound, Some(v)),
                 _ => return,
             };
             engine.dispatch(Intent::Playback(intent));
@@ -178,24 +213,49 @@ impl Part {
     }
 
     pub fn slider(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let Block::Slider { of,color } = &self.data.node.block else { return div() };
+        let Block::Slider { of, color } = &self.data.node.block else {
+            return div();
+        };
         let engine = self.ui.engine.as_ref();
-        let allowed = permitted(engine,&self.data.style.widget,of);
+        let allowed = permitted(engine, &self.data.style.widget, of);
         let play = engine.slices().playback.borrow().clone();
         let slider_state = self.slider.get_or_insert_with(|| {
-            let state = slider_state(0.,1.,0.,cx);
-            let events = cx.subscribe(&state,|part,_,event: &SliderEvent,cx| part.change(event,cx));
-            Slider { state, head: Playhead::default(), dragging: false, _events: events }
+            let state = slider_state(0., 1., 0., cx);
+            let events = cx.subscribe(&state, |part, _, event: &SliderEvent, cx| part.change(event, cx));
+            Slider {
+                state,
+                head: Playhead::default(),
+                dragging: false,
+                _events: events,
+            }
         });
-        let now = slider_state.head.at(&play,engine.mono_ms());
-        let target = value(of,&play,now);
-        if !slider_state.dragging && (slider_state.state.read(cx).value().end()-target).abs() > f32::EPSILON {
-            slider_state.state.update(cx,|state,cx| state.set_value(target,window,cx));
+        let now = slider_state.head.at(&play, engine.mono_ms());
+        let target = value(of, &play, now);
+        if !slider_state.dragging && (slider_state.state.read(cx).value().end() - target).abs() > f32::EPSILON {
+            slider_state
+                .state
+                .update(cx, |state, cx| state.set_value(target, window, cx));
         }
-        let label = self.data.node.common.label.clone().map(SharedString::from).unwrap_or_else(|| label(of));
+        let label = self
+            .data
+            .node
+            .common
+            .label
+            .clone()
+            .map(SharedString::from)
+            .unwrap_or_else(|| label(of));
         // The component owns the track, drag and focus ring. A thin scale underneath
         // carries the widget's colour without changing the application's slider theme.
-        let scale = div().absolute().bottom_0().w_full().h(px(1.)).bg(self.data.style.color(color));
-        div().w_full().relative().child(slider(&slider_state.state,label).disabled(!allowed)).child(scale)
+        let scale = div()
+            .absolute()
+            .bottom_0()
+            .w_full()
+            .h(px(1.))
+            .bg(self.data.style.color(color));
+        div()
+            .w_full()
+            .relative()
+            .child(slider(&slider_state.state, label).disabled(!allowed))
+            .child(scale)
     }
 }
