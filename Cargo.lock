@@ -1302,6 +1302,7 @@ dependencies = [
  "au-testkit",
  "au-ui-kit",
  "gpui-kit",
+ "js-sys",
  "serde",
  "serde_json",
  "tokio",
