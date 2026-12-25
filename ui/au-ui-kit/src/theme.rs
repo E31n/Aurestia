@@ -59,7 +59,8 @@ macro_rules! tokens {
 
 tokens! {
     background, surface, surface_raised, overlay, scrim, border, border_strong, ink, ink_muted, ink_subtle, accent,
-    accent_ink, accent_soft, positive, warning, danger, focus, selection, lyric_active, lyric_idle, viz1, viz2, viz3,
+    accent_ink, accent_soft, accent_soft_ink, positive, warning, danger, focus, selection, lyric_active, lyric_idle,
+    viz1, viz2, viz3, veil, sheet, sheet_strong, sheet_edge, hover, press,
 }
 
 impl Tokens {
@@ -114,6 +115,7 @@ pub(crate) fn brand() -> ThemeTokens {
         accent: Rgba(0xE9B44CFF),
         accent_ink: Rgba(0x1D1503FF),
         accent_soft: Rgba(0xE9B44C2E),
+        accent_soft_ink: Rgba(0xF4DCA8FF),
         positive: Rgba(0x5DC98AFF),
         warning: Rgba(0xF0A63CFF),
         danger: Rgba(0xF0716AFF),
@@ -124,6 +126,12 @@ pub(crate) fn brand() -> ThemeTokens {
         viz1: Rgba(0xE9B44CFF),
         viz2: Rgba(0xD9775FFF),
         viz3: Rgba(0x7FA6E8FF),
+        veil: Rgba(0x0F111799),
+        sheet: Rgba(0x171A21C7),
+        sheet_strong: Rgba(0x171A21E0),
+        sheet_edge: Rgba(0xF2F3F51F),
+        hover: Rgba(0xF2F3F514),
+        press: Rgba(0xF2F3F521),
     }
 }
 

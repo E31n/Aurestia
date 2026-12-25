@@ -129,6 +129,7 @@ pub fn theme(mode: ThemeMode) -> ThemeSlice {
         tokens: Arc::new(tokens(mode)),
         contrast: 100,
         reduce_motion: true,
+        backdrop: None,
     }
 }
 
@@ -149,6 +150,7 @@ fn tokens(mode: ThemeMode) -> ThemeTokens {
             accent: Rgba(0x8A5A00FF),
             accent_ink: Rgba(0xFFFFFFFF),
             accent_soft: Rgba(0x8A5A0024),
+            accent_soft_ink: Rgba(0x4A3000FF),
             positive: Rgba(0x1E7A45FF),
             warning: Rgba(0x8F5300FF),
             danger: Rgba(0xB3261EFF),
@@ -159,6 +161,12 @@ fn tokens(mode: ThemeMode) -> ThemeTokens {
             viz1: Rgba(0x8A5A00FF),
             viz2: Rgba(0xA8442EFF),
             viz3: Rgba(0x2C5FB3FF),
+            veil: Rgba(0xF6F6F4B3),
+            sheet: Rgba(0xFFFFFFC7),
+            sheet_strong: Rgba(0xFFFFFFE0),
+            sheet_edge: Rgba(0x17181B1F),
+            hover: Rgba(0x17181B14),
+            press: Rgba(0x17181B21),
         },
         ThemeMode::Amoled => ThemeTokens {
             background: Rgba(0x000000FF),
@@ -166,6 +174,9 @@ fn tokens(mode: ThemeMode) -> ThemeTokens {
             surface_raised: Rgba(0x15171BFF),
             overlay: Rgba(0x15171BFF),
             border: Rgba(0x24272DFF),
+            veil: Rgba(0x000000B8),
+            sheet: Rgba(0x0B0C0EC7),
+            sheet_strong: Rgba(0x0B0C0EE0),
             ..dark
         },
         _ => dark,
