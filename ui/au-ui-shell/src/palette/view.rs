@@ -21,7 +21,7 @@ impl Render for Palette {
         let tokens = *Tokens::get(cx);
         let label = if self.help { t!("palette.help") } else { t!("palette.title") };
         let input = field(&self.input, label).id("palette-input").w_full();
-        let mut content = div().flex().flex_col().w_full().gap_2().text_color(tokens.ink).child(input);
+        let mut content = div().id("palette-sheet").flex().flex_col().w_full().gap_2().text_color(tokens.ink).child(input);
         if !self.rows.is_empty() {
             let available = (f32::from(window.viewport_size().height) - 160.0).max(HEIGHT);
             let height = available.min(HEIGHT * self.rows.len().min(9) as f32);
@@ -89,12 +89,14 @@ impl Palette {
                     .child(text!(id = ("palette-title", index), item.title.clone())),
             );
         let mut reset = None;
+        let mut label = item.title.clone();
         if let Action::Command(id) = item.action {
             let mut keys = self.bindings.label(id, Registry::get(cx));
             if self.help && keys.is_empty() {
                 keys = t!("palette.none").to_string();
             }
             if !keys.is_empty() {
+                label = t!("palette.with-keys", command = item.title.to_string(), keys = keys.clone());
                 content = content.child(
                     div().flex_shrink_0().text_size(px(12.0)).text_color(color)
                         .child(text!(id = ("palette-keys", index), keys)),
@@ -108,7 +110,7 @@ impl Palette {
             }
         }
         let mut button = Button::new(("palette-choice", index)).ghost()
-            .accessibility_label(item.title.clone()).aria_selected(selected)
+            .accessibility_label(label).aria_selected(selected)
             .h(px(HEIGHT)).flex_1().min_w_0().rounded(px(8.0))
             .child(content)
             .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| view.choose(index, window, cx)));

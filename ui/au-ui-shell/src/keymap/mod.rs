@@ -75,7 +75,7 @@ pub(crate) fn handle(
     let key = bindings::chord(stroke, cx);
     let bindings = Bindings::load(ui);
     let registry = Registry::get(cx);
-    let id = shortcuts(registry).find(|entry| bindings.keys(entry).any(|bound| bound == key)).map(|entry| entry.id);
+    let id = shortcuts(registry).find(|entry| bindings.keys(*entry).any(|bound| bound == key)).map(|entry| entry.id);
     match id {
         Some(PALETTE) => palette::open(ui, recent.clone(), false, window, cx),
         Some(HELP) => palette::open(ui, recent.clone(), true, window, cx),

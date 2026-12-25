@@ -64,20 +64,18 @@ pub(crate) struct Bindings(BTreeMap<String, String>);
 impl Bindings {
     pub fn load(ui: &UiCx) -> Self {
         let settings = ui.engine.slices().settings.borrow();
-        Self(settings.values.get(&SettingKey::Ui("shortcuts".into()))
-            .and_then(|value| serde_json::from_value(value.clone()).ok())
-            .unwrap_or_default())
+        Self(settings.ui("shortcuts").unwrap_or_default())
     }
 
-    pub(super) fn keys<'a>(&'a self, entry: &Shortcut) -> impl Iterator<Item = &'a str> + use<'a> {
+    pub(super) fn keys(&self, entry: Shortcut) -> impl Iterator<Item = &str> {
         let saved = self.0.get(entry.id);
-        let defaults = if saved.is_some() { &[][..] } else { entry.defaults };
+        let defaults: &[&str] = if saved.is_some() { &[] } else { entry.defaults };
         defaults.iter().copied().chain(saved.map(String::as_str).filter(|key| !key.is_empty()))
     }
 
     pub fn label(&self, id: &str, reg: &Registry) -> String {
         shortcuts(reg).find(|entry| entry.id == id)
-            .map(|entry| self.keys(&entry).map(display).collect::<Vec<_>>().join(", "))
+            .map(|entry| self.keys(entry).map(display).collect::<Vec<_>>().join(", "))
             .unwrap_or_default()
     }
 
@@ -97,7 +95,7 @@ impl Bindings {
             return Err(t!("palette.reserved"));
         }
         for other in shortcuts(reg).filter(|other| other.id != id) {
-            let taken = |key: &str| self.keys(&other).any(|bound| bound == key);
+            let taken = |key: &str| self.keys(other).any(|bound| bound == key);
             let conflict = if reset {
                 entry.defaults.iter().any(|key| taken(key))
             } else {
@@ -107,17 +105,22 @@ impl Bindings {
                 return Err(t!("palette.conflict", command = t!(other.title).to_string()));
             }
         }
+        let mut changes = self.0.clone();
         if reset {
-            self.0.remove(id);
+            changes.remove(id);
         } else {
-            self.0.insert(id.to_owned(), replacement.unwrap_or_default().to_owned());
+            changes.insert(id.to_owned(), replacement.unwrap_or_default().to_owned());
         }
         let key = SettingKey::Ui("shortcuts".into());
-        ui.engine.dispatch(Intent::Settings(if self.0.is_empty() {
+        let intent = if changes.is_empty() {
             SettingsIntent::Reset { key }
         } else {
-            SettingsIntent::Set { key, value: json!(self.0) }
-        }));
+            let value = json!(changes);
+            key.check(&value).map_err(|_| t!("palette.full"))?;
+            SettingsIntent::Set { key, value }
+        };
+        ui.engine.dispatch(Intent::Settings(intent));
+        self.0 = changes;
         Ok(())
     }
 }

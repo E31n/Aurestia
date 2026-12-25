@@ -28,3 +28,5 @@ reset = Reset shortcut for { $command }
 conflict = Already used by { $command }
 reserved = This key is used for navigation
 none = Unassigned
+with-keys = { $command }, { $keys }
+full = Reset a shortcut to make room for another one
