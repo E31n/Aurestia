@@ -2,10 +2,11 @@
 //! sample. Keep the same limits when joining a new batch to an existing queue.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
 
 use au_contracts::error::CoreError;
 use au_contracts::ids::{ArtistId, SourceId, TrackId};
-use au_contracts::provider::Capabilities;
+use au_contracts::provider::{Capabilities, MediaProvider};
 use au_store::state::StateRepo;
 use au_store::state::mixes::{Candidate, MixSong, Pool};
 use fastrand::Rng;
@@ -18,7 +19,7 @@ const SERVER_MS: u64 = 30;
 
 async fn similar(repo: &StateRepo, session: &Session<'_>) -> Option<(SourceId, Vec<String>)> {
     let cx = session.cx;
-    let capable = |provider: &std::sync::Arc<dyn au_contracts::provider::MediaProvider>| {
+    let capable = |provider: &Arc<dyn MediaProvider>| {
         provider.capabilities().contains(Capabilities::SIMILAR)
     };
     if !cx.providers.enabled().iter().any(capable) {
@@ -44,13 +45,20 @@ pub(super) async fn select(
     today: i64,
 ) -> Result<(String, Vec<MixSong>), CoreError> {
     let repo = StateRepo::new(session.cx.db.clone());
-    let server = similar(&repo, session).await;
     let played = &played[played.len().saturating_sub(REMEMBER)..];
     let mut history = played.to_vec();
     history.extend(session.skipped);
     let mut rng = Rng::with_seed(today as u64 ^ (session.seed.0 as u64).rotate_left(32));
     let pivot = rng.i64(0..i64::MAX);
-    let choices = repo.radio_candidates(session.seed, server, &history, pivot).await?;
+    // A cached answer can supply candidates immediately. Otherwise race the provider against the local read:
+    // once the library is ready there is no reason to wait out even a short network timeout.
+    let choices = tokio::select! {
+        biased;
+        Some(server) = similar(&repo, session) => {
+            repo.radio_candidates(session.seed, Some(server), &history, pivot).await?
+        }
+        local = repo.radio_candidates(session.seed, None, &history, pivot) => local?,
+    };
     let Some(seed) = choices.iter().find(|c| c.pool == Pool::Seed) else {
         return Ok((String::new(), Vec::new()));
     };

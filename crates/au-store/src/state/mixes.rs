@@ -141,7 +141,8 @@ impl StateRepo {
                  (SELECT artist_id FROM track_artists WHERE track_id = ?1) LIMIT 128
              ),
              same_genre AS (
-               SELECT track_id FROM track_genres WHERE genre_id IN
+               SELECT track_id FROM track_genres WHERE EXISTS (SELECT 1 FROM track_genres WHERE track_id = ?1)
+                 AND genre_id IN
                  (SELECT genre_id FROM track_genres WHERE track_id = ?1) LIMIT 256
              ),
              recent AS (
@@ -153,8 +154,8 @@ impl StateRepo {
                AND (p.completed OR p.played_ms >= 20000) LIMIT 128
              ),
              cut AS (SELECT ?5 % (1 + coalesce(max(id), 0)) AS pivot FROM tracks),
-             later AS (SELECT id FROM tracks WHERE id >= (SELECT pivot FROM cut) AND +hidden = 0 ORDER BY id LIMIT 256),
-             earlier AS (SELECT id FROM tracks WHERE id < (SELECT pivot FROM cut) AND +hidden = 0 ORDER BY id LIMIT 256),
+             later AS (SELECT t.id FROM tracks t WHERE t.id >= (SELECT pivot FROM cut) AND +t.hidden = 0 ORDER BY t.id LIMIT 256),
+             earlier AS (SELECT t.id FROM tracks t WHERE t.id < (SELECT pivot FROM cut) AND +t.hidden = 0 ORDER BY t.id LIMIT 256),
              choices(id, pool, rank) AS (
                SELECT ?1, 0, 0
                UNION ALL SELECT v.track_id, 1, j.key FROM json_each(?2) j CROSS JOIN track_versions v

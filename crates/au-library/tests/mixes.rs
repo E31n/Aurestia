@@ -56,6 +56,11 @@ impl Kit {
             t.album_artist = None;
             t.genres = if i == 0 || i == 2 { vec!["Folk".into()] } else { vec![] };
             t.added_at = Some(START - (n - i) as i64 * DAY);
+            if n >= 5_000 {
+                t.genres = vec![format!("Genre {}", i % 17)];
+                t.play_count = Some((i % 11) as u32);
+                t.last_played_at = Some(START - (i % 200) as i64 * DAY);
+            }
             t.cover_key = Some(format!("art-{i}"));
         }
         let repo = LibraryRepo::new(db.clone());
@@ -179,7 +184,7 @@ fn silent_server_and_missing_capability() {
         silent: true,
     })]);
     assert_eq!(kit.build(kit.radio()), local);
-    assert!(kit.rt.mono_ms() < 100);
+    assert_eq!(kit.rt.mono_ms(), 0, "the local mix never waits out the provider timeout");
 }
 
 #[test]
@@ -279,14 +284,14 @@ fn small_library() {
 
 #[test]
 fn bounded_mix_queries() {
-    let kit = Kit::new(if cfg!(debug_assertions) { 500 } else { 50_000 });
+    let kit = Kit::new(if cfg!(debug_assertions) { 5_000 } else { 50_000 });
+    kit.play(3, START - 365 * DAY);
+    let limit = Duration::from_millis(if cfg!(debug_assertions) { 300 } else { 100 });
     for kind in [kit.radio(), MixKind::RecentlyAdded, MixKind::MostPlayed, MixKind::ForgottenFavorites, MixKind::OnThisDay] {
         let start = Instant::now();
         let ids = kit.build(kind);
         let elapsed = start.elapsed();
-        assert!(ids.len() <= 50);
-        if !cfg!(debug_assertions) {
-            assert!(elapsed < Duration::from_millis(100), "{kind:?} took {elapsed:?}");
-        }
+        assert!(!ids.is_empty() && ids.len() <= 50);
+        assert!(elapsed < limit, "{kind:?} took {elapsed:?}");
     }
 }
