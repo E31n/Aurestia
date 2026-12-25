@@ -1,0 +1,14 @@
+ambient = Ambient sounds
+rain = Rain
+brown-noise = Brown noise
+vinyl = Vinyl
+cafe = Café
+fire = Fire
+wind = Wind
+train = Train
+waves = Waves
+quiet = No ambient sounds are playing
+playing = Playing · { $names }
+all-off = Turn all off
+percent = { $value }%
+level = { $name } volume, { $value }
