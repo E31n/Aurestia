@@ -131,7 +131,21 @@ impl Stage {
         used
     }
 
-    /// Drain at the end of a stream. A gapless join keeps both delay lines.
+    /// A pause can only span contiguous frames of one song. Drain before a loop,
+    /// track change or album bypass, leaving the downstream stretcher running.
+    pub fn prepare_gate(&mut self, token: PlayToken, first: u64, bypass: bool) -> bool {
+        if let Some(last) = self.pending.back().or(self.last.as_ref())
+            && (bypass || last.track.token != token || last.first + last.frames != first)
+        {
+            if !self.finish() {
+                return false;
+            }
+            self.reset();
+        }
+        true
+    }
+
+    /// Drain at the end of a stream.
     pub fn finish(&mut self) -> bool {
         if !self.finished {
             let made = self.node.finish(&mut self.samples).min(self.samples.len() / 2);

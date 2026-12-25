@@ -19,18 +19,22 @@ fn slider_row(
     window: &mut Window,
     cx: &mut Context<Sound>,
 ) -> AnyElement {
-    if (state.read(cx).value().end() - target).abs() > f32::EPSILON {
+    if (state.read(cx).value().end() - target).abs() > 1e-4 {
         state.update(cx, |state, cx| state.set_value(target, window, cx));
     }
+    let spoken = format!("{label}: {value}");
     h_flex()
         .w_full()
         .h(px(44.0))
         .gap_3()
-        .child(div().w(px(88.0)).child(label.clone()))
-        .child(div().flex_1().min_w_0().child(slider(state, label)))
+        .child(div().w(px(88.0)).child(label))
+        .child(
+            // The words beside it, not the raw number of the slider, are what a screen reader should say.
+            div().flex_1().min_w_0().child(slider(state, spoken)),
+        )
         .child(
             div()
-                .w(px(76.0))
+                .w(px(104.0))
                 .text_right()
                 .text_color(Tokens::get(cx).ink_muted)
                 .child(value),
@@ -117,6 +121,11 @@ impl Sound {
         } else {
             t!("sound.right", value = percent)
         };
+        let pitch = if self.semitones == 0.0 {
+            t!("sound.off")
+        } else {
+            t!("sound.semitones", value = format!("{:+.0}", self.semitones))
+        };
         v_flex()
             .w_full()
             .gap_1()
@@ -144,6 +153,35 @@ impl Sound {
                 window,
                 cx,
             ))
+            .child(slider_row(
+                &self.speed,
+                self.tempo.log2(),
+                t!("sound.speed"),
+                t!("sound.times", value = format!("{:.2}", self.tempo)),
+                window,
+                cx,
+            ))
+            .child(slider_row(
+                &self.pitch,
+                self.semitones,
+                t!("sound.pitch"),
+                pitch,
+                window,
+                cx,
+            ))
+            .child(
+                h_flex().w_full().min_h(px(44.0)).child(
+                    switch(
+                        "sound-skip-silence",
+                        t!("sound.skip-silence"),
+                        self.previous.skip_silence,
+                    )
+                    .on_change(cx.listener(|view, on: &bool, _, cx| {
+                        view.previous.skip_silence = *on;
+                        view.send(PlaybackIntent::SetSkipSilence { on: *on }, false, cx);
+                    })),
+                ),
+            )
             .into_any_element()
     }
 }
