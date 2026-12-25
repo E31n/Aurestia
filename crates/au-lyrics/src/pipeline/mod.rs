@@ -6,8 +6,8 @@ mod keys;
 mod places;
 mod rate;
 
-use std::sync::Arc;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -93,9 +93,7 @@ impl HttpClient for Gated<'_> {
         Box::pin(async move {
             if background && !finder.reserve_background() {
                 return Err(CoreError::new(
-                    ErrorCode::RateLimited {
-                        retry_after_ms: None,
-                    },
+                    ErrorCode::RateLimited { retry_after_ms: None },
                     "the background lyrics budget is spent",
                 ));
             }
