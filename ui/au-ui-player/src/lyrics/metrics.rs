@@ -179,7 +179,11 @@ pub fn active_choice_key<'a>(doc: &LyricsDoc, choices: &'a [LyricsChoice]) -> Op
     choices
         .iter()
         .find(|choice| choice.origin == doc.origin && choice.sync == doc.sync && choice.lang == doc.lang)
-        .or_else(|| choices.iter().find(|choice| choice.origin == doc.origin && choice.sync == doc.sync))
+        .or_else(|| {
+            choices
+                .iter()
+                .find(|choice| choice.origin == doc.origin && choice.sync == doc.sync)
+        })
         .map(|choice| choice.key.as_str())
 }
 
@@ -208,7 +212,9 @@ pub fn frame_wait_ms(
         let shifted = i64::from(position_ms) + i64::from(offset_ms);
         if shifted < i64::from(word.end_ms) {
             let until_word_end = (i64::from(word.end_ms) - shifted).max(1) as u64;
-            let raw_wait = next_change.map_or(16, |ms| u64::from(ms).clamp(1, 16)).min(until_word_end);
+            let raw_wait = next_change
+                .map_or(16, |ms| u64::from(ms).clamp(1, 16))
+                .min(until_word_end);
             return Some(((raw_wait as f64) / speed).ceil().max(1.0) as u64);
         }
     }

@@ -14,11 +14,7 @@ use super::metrics::{AvailableLayers, active_choice_key, format_offset_s, origin
 const OFFSET_STEP_MS: i32 = 100;
 
 /// Small quiet menu button that opens the lyrics options dropdown.
-pub(super) fn menu_button(
-    weak: WeakEntity<LyricsView>,
-    slice: &LyricsSlice,
-    tokens: &Tokens,
-) -> AnyElement {
+pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tokens: &Tokens) -> AnyElement {
     let doc = slice.doc.clone();
     let choices = slice.choices.clone();
     let layers = slice.layers;
@@ -28,14 +24,7 @@ pub(super) fn menu_button(
         .rounded(px(999.0))
         .text_color(tokens.ink_muted)
         .dropdown_menu(move |menu, _window, _cx| {
-            build_menu(
-                menu,
-                weak.clone(),
-                doc.as_deref(),
-                &choices,
-                layers,
-                offset_ms,
-            )
+            build_menu(menu, weak.clone(), doc.as_deref(), &choices, layers, offset_ms)
         })
         .into_any_element()
 }
@@ -147,11 +136,15 @@ fn build_menu(
 
         if offset_ms != 0 {
             let weak_reset = weak.clone();
-            menu = menu.item(menu_item(t!("lyrics.offset-reset"), IconName::UndoLeft, move |_, cx| {
-                let _ = weak_reset.update(cx, |view, cx| {
-                    view.dispatch_lyrics(LyricsIntent::SetOffset { ms: 0 }, cx);
-                });
-            }));
+            menu = menu.item(menu_item(
+                t!("lyrics.offset-reset"),
+                IconName::UndoLeft,
+                move |_, cx| {
+                    let _ = weak_reset.update(cx, |view, cx| {
+                        view.dispatch_lyrics(LyricsIntent::SetOffset { ms: 0 }, cx);
+                    });
+                },
+            ));
         }
         menu = menu.separator();
     }

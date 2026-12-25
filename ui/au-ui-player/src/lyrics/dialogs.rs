@@ -81,7 +81,12 @@ pub(super) fn open_search(weak: WeakEntity<LyricsView>, window: &mut Window, cx:
                             .child(text!(id = "lyrics-search-title-lbl", t!("lyrics.search-song-label"))),
                     )
                     .child(field(&title_view, t!("lyrics.search-song-label")));
-                content.flex().flex_col().gap(px(12.0)).child(artist_group).child(title_group)
+                content
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.0))
+                    .child(artist_group)
+                    .child(title_group)
             })
             .footer(
                 DialogFooter::new()
@@ -137,32 +142,28 @@ pub(super) fn open_paste(weak: WeakEntity<LyricsView>, window: &mut Window, cx: 
             })
             .footer(
                 DialogFooter::new()
-                    .child(
-                        button("lyrics-paste-clear", t!("lyrics.paste-clear"))
-                            .ghost()
-                            .on_click(move |_, window, cx| {
-                                let _ = weak_rm.update(cx, |view, cx| {
-                                    view.dispatch_lyrics(LyricsIntent::SetText { body: String::new() }, cx);
-                                });
-                                window.close_dialog(cx);
-                            }),
-                    )
+                    .child(button("lyrics-paste-clear", t!("lyrics.paste-clear")).ghost().on_click(
+                        move |_, window, cx| {
+                            let _ = weak_rm.update(cx, |view, cx| {
+                                view.dispatch_lyrics(LyricsIntent::SetText { body: String::new() }, cx);
+                            });
+                            window.close_dialog(cx);
+                        },
+                    ))
                     .child(
                         button("lyrics-paste-cancel", t!("lyrics.cancel"))
                             .outline()
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
-                    .child(
-                        button("lyrics-paste-save", t!("lyrics.paste-save"))
-                            .primary()
-                            .on_click(move |_, window, cx| {
-                                let body = body_ok.read(cx).value().to_string();
-                                let _ = weak_ok.update(cx, |view, cx| {
-                                    view.dispatch_lyrics(LyricsIntent::SetText { body }, cx);
-                                });
-                                window.close_dialog(cx);
-                            }),
-                    ),
+                    .child(button("lyrics-paste-save", t!("lyrics.paste-save")).primary().on_click(
+                        move |_, window, cx| {
+                            let body = body_ok.read(cx).value().to_string();
+                            let _ = weak_ok.update(cx, |view, cx| {
+                                view.dispatch_lyrics(LyricsIntent::SetText { body }, cx);
+                            });
+                            window.close_dialog(cx);
+                        },
+                    )),
             )
     });
 }

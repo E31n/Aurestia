@@ -15,7 +15,9 @@ use au_contracts::lyrics::{
     Cursor, LyricLayers, LyricLine, LyricWord, LyricsChoice, LyricsDoc, LyricsOrigin, LyricsState, Ruby, SyncLevel,
     Voice,
 };
-use au_contracts::model::{ArtistRef, AudioFormat, Availability, Codec, ReplayGain, Track, TrackState, TrackVersion, Trim};
+use au_contracts::model::{
+    ArtistRef, AudioFormat, Availability, Codec, ReplayGain, Track, TrackState, TrackVersion, Trim,
+};
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::theme::ThemeMode;
 use au_lyrics::timing::Timing;
@@ -30,8 +32,8 @@ use au_ui_player::lyrics::metrics::{
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    AnyView, App, Bounds, ElementId, Pixels, ScrollDelta, ScrollEvent, Size, TestAppContext, VisualTestContext,
-    Window, point, px,
+    AnyView, App, Bounds, ElementId, Pixels, ScrollDelta, ScrollEvent, Size, TestAppContext, VisualTestContext, Window,
+    point, px,
 };
 use serde_json::Value;
 
@@ -118,10 +120,7 @@ fn prepare_cover(engine: &FakeEngine) {
         .expect("cover png encodes");
     for side in [64_u32, 128, 256, 512, 1024] {
         engine.answer(
-            Query::Cover {
-                id: COVER_ID,
-                px: side,
-            },
+            Query::Cover { id: COVER_ID, px: side },
             QueryResult::Cover(CoverData::Bytes(bytes.clone())),
         );
     }
@@ -468,11 +467,7 @@ fn invented_long_english_doc() -> Arc<LyricsDoc> {
     })
 }
 
-fn open(
-    cx: &mut TestAppContext,
-    engine: Arc<FakeEngine>,
-    reduce_motion: bool,
-) -> (UiCx, &mut VisualTestContext) {
+fn open(cx: &mut TestAppContext, engine: Arc<FakeEngine>, reduce_motion: bool) -> (UiCx, &mut VisualTestContext) {
     cx.update(|cx| {
         if !cx.has_global::<Registry>() {
             au_ui_kit::init(cx);
@@ -756,7 +751,11 @@ fn layers_can_be_switched(cx: &mut TestAppContext) {
     view.simulate_keystrokes("enter");
     frame(view);
 
-    let last = engine.intents().last().cloned().expect("layer toggle dispatches SetLayers");
+    let last = engine
+        .intents()
+        .last()
+        .cloned()
+        .expect("layer toggle dispatches SetLayers");
     assert_eq!(
         last,
         Intent::Lyrics(LyricsIntent::SetLayers {
@@ -780,7 +779,10 @@ fn layers_can_be_switched(cx: &mut TestAppContext) {
     frame(view);
     let plain_nodes = tree_nodes(view);
     for item in ["Reading", "Romanised", "Translation"] {
-        assert!(!has_menu_item(&plain_nodes, item), "{item} must stay hidden when absent");
+        assert!(
+            !has_menu_item(&plain_nodes, item),
+            "{item} must stay hidden when absent"
+        );
     }
 }
 
@@ -879,7 +881,10 @@ fn unsynced_is_a_quiet_page(cx: &mut TestAppContext) {
     assert_eq!(blur_tier(3, false, false), BlurTier::None);
 
     let timing = Timing::new(unsynced.clone(), 0);
-    assert_eq!(frame_wait_ms(&unsynced, &timing, 12_000, 0, Cursor::default(), 1.0), None);
+    assert_eq!(
+        frame_wait_ms(&unsynced, &timing, 12_000, 0, Cursor::default(), 1.0),
+        None
+    );
 
     // Clicking an unsynced line does not seek.
     let before = engine.intents().len();
@@ -1003,7 +1008,13 @@ fn reduced_motion() {
     }
 }
 
-fn render_shot(doc: Arc<LyricsDoc>, position_ms: u32, layers: LyricLayers, window: &mut Window, cx: &mut App) -> AnyView {
+fn render_shot(
+    doc: Arc<LyricsDoc>,
+    position_ms: u32,
+    layers: LyricLayers,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
     let engine = FakeEngine::new();
     engine.set_playback(playback(PlayStatus::Paused, position_ms));
     engine.set_lyrics(LyricsSlice {
@@ -1043,25 +1054,22 @@ fn pictures_of_lyrics() {
         romanized: true,
         translation: true,
     };
-    shot("lyrics/japanese-all-layers", DESKTOP, ThemeMode::Dark, move |window, cx| {
-        render_shot(invented_japanese_doc(), 4_500, all_layers, window, cx)
-    });
-    shot("lyrics/word-sync-mid-word", DESKTOP, ThemeMode::Dark, move |window, cx| {
-        render_shot(
-            invented_word_doc(),
-            5_450,
-            LyricLayers::default(),
-            window,
-            cx,
-        )
-    });
-    shot("lyrics/long-english-lines", DESKTOP, ThemeMode::Dark, move |window, cx| {
-        render_shot(
-            invented_long_english_doc(),
-            6_000,
-            LyricLayers::default(),
-            window,
-            cx,
-        )
-    });
+    shot(
+        "lyrics/japanese-all-layers",
+        DESKTOP,
+        ThemeMode::Dark,
+        move |window, cx| render_shot(invented_japanese_doc(), 4_500, all_layers, window, cx),
+    );
+    shot(
+        "lyrics/word-sync-mid-word",
+        DESKTOP,
+        ThemeMode::Dark,
+        move |window, cx| render_shot(invented_word_doc(), 5_450, LyricLayers::default(), window, cx),
+    );
+    shot(
+        "lyrics/long-english-lines",
+        DESKTOP,
+        ThemeMode::Dark,
+        move |window, cx| render_shot(invented_long_english_doc(), 6_000, LyricLayers::default(), window, cx),
+    );
 }

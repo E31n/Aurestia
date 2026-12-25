@@ -9,9 +9,9 @@ use au_ui_kit::controls::{ButtonVariants as _, Sizable as _, button, empty_state
 use au_ui_kit::sung_line::{SungLook, sung_line};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::{
-    AnyElement, Context, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Render, Role, ScrollEvent, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _,
-    Window, div, point, px, text,
+    AnyElement, Context, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
+    Render, Role, ScrollEvent, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, point,
+    px, text,
 };
 
 use super::LyricsView;
@@ -281,7 +281,10 @@ impl LyricsView {
             .into_any_element()
     }
 
-    #[expect(clippy::too_many_arguments, reason = "keeps all frame inputs flat without a transient wrapper")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "keeps all frame inputs flat without a transient wrapper"
+    )]
     fn render_ready(
         &mut self,
         doc: &Arc<LyricsDoc>,
@@ -434,7 +437,10 @@ impl LyricsView {
         wrap.into_any_element()
     }
 
-    #[expect(clippy::too_many_arguments, reason = "keeps per-line styling explicit and allocation-free")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "keeps per-line styling explicit and allocation-free"
+    )]
     fn render_line(
         &self,
         index: usize,
