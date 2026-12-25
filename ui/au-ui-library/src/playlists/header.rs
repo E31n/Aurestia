@@ -96,6 +96,8 @@ impl PlaylistView {
                 let engine_append = engine.clone();
                 let engine_download = engine.clone();
                 let ui_delete = ui.clone();
+                let ui_save = ui.clone();
+                let name_save = name.clone();
                 let name_delete = name.clone();
                 let entity_rename = entity.clone();
                 let input_rename = input.clone();
@@ -127,6 +129,16 @@ impl PlaylistView {
                             what: PlayTarget::Playlist(id),
                             quality,
                         }));
+                    },
+                ))
+                .item(menu_item(
+                    t!("playlists.export"),
+                    IconName::Export,
+                    move |window, cx| {
+                        #[cfg(not(target_family = "wasm"))]
+                        super::m3u::save(&ui_save, id, &name_save, window, cx);
+                        #[cfg(target_family = "wasm")]
+                        let _ = (&ui_save, &name_save, window, cx);
                     },
                 ))
                 .separator()

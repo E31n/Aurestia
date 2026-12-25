@@ -5,7 +5,9 @@ use std::sync::Arc;
 use au_contracts::engine::{LyricsSlice, PlayStatus, PlaybackSlice};
 use au_contracts::lyrics::{Cursor, LyricLayers, LyricLine, LyricsDoc, LyricsState, SyncLevel, Voice};
 use au_ui_kit::backdrop::veil;
-use au_ui_kit::controls::{ButtonVariants as _, Sizable as _, button, empty_state, skeleton};
+use au_ui_kit::controls::{
+    ButtonVariants as _, Disableable as _, IconSized as _, Sizable as _, button, empty_state, icon_button, skeleton,
+};
 use au_ui_kit::sung_line::{SungLook, sung_line};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::{
@@ -18,7 +20,7 @@ use super::LyricsView;
 use super::dialogs;
 use super::menu;
 use super::metrics::{
-    BlurTier, blur_tier, font_sizes, frame_wait_ms, horizontal_pad, line_gap, line_opacity, voice_font_size,
+    BlurTier, blur_tier, frame_wait_ms, horizontal_pad, line_gap, line_opacity, scaled_font_sizes, voice_font_size,
     voice_opacity,
 };
 
@@ -101,6 +103,15 @@ impl Render for LyricsView {
 
         root.child(self.render_header(slice.as_ref(), playback.as_ref(), &tokens, standalone, layout_width))
             .child(div().relative().flex_1().min_h_0().min_w_0().child(content))
+            .children(self.practice.clone().map(|practice| {
+                div()
+                    .w_full()
+                    .max_w(px(if standalone { 760.0 } else { 620.0 }))
+                    .mx_auto()
+                    .flex_shrink_0()
+                    .p(px(12.0))
+                    .child(practice)
+            }))
             .into_any_element()
     }
 }
@@ -115,7 +126,31 @@ impl LyricsView {
         width: f32,
     ) -> AnyElement {
         let pad_x = horizontal_pad(standalone, width);
-        let menu_btn = menu::menu_button(self.weak.clone(), slice, tokens);
+        let weak = self.weak.clone();
+        let practising = self.practice.is_some();
+        let practise = icon_button(
+            "lyrics-practice",
+            IconName::RepeatOneMinimalistic,
+            if practising {
+                t!("practice.close")
+            } else {
+                t!("practice.open")
+            },
+        )
+        .sized(px(32.0), px(18.0))
+        .rounded(px(999.0))
+        .text_color(if practising { tokens.accent } else { tokens.ink_muted })
+        .disabled(playback.track.is_none())
+        .on_click(move |_, window, cx| {
+            let _ = weak.update(cx, |view, cx| view.toggle_practice(window, cx));
+        });
+        let menu_btn = div()
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .gap(px(4.0))
+            .child(practise)
+            .child(menu::menu_button(self.weak.clone(), slice, tokens));
 
         if !standalone {
             return div()
@@ -302,7 +337,8 @@ impl LyricsView {
         } else {
             None
         };
-        let (base_size, active_size) = font_sizes(layout_width, standalone);
+        let (base_size, active_size) =
+            scaled_font_sizes(layout_width, standalone, &self.ui.engine.slices().settings.borrow());
         let gap = line_gap(standalone, layout_width);
         let pad_x = horizontal_pad(standalone, layout_width);
 
@@ -497,6 +533,16 @@ impl LyricsView {
             _ => row.items_start().text_left(),
         };
 
+        if self.practice.is_some()
+            && let Some(span) = self.ui.engine.slices().playback.borrow().loop_range
+        {
+            // The part that repeats, as the lyrics are heard.
+            let middle = i64::from(line.start_ms.midpoint(line.end_ms)) - i64::from(self.offset());
+            if (i64::from(span.start_ms)..i64::from(span.end_ms)).contains(&middle) {
+                row = row.bg(tokens.pressable(0.07));
+            }
+        }
+
         row = row.child(sung_line(line, line_cursor, &look));
 
         if synced {
@@ -512,12 +558,14 @@ impl LyricsView {
                 .cursor_pointer()
                 .hover(move |style| style.bg(hover_bg).opacity(1.0_f32.min(opacity + 0.25)))
                 .focus_visible(move |style| style.border_color(focus_border))
-                .on_click(move |_, _, cx| {
-                    let _ = weak_click.update(cx, |view, cx| view.seek_to_line(start_ms, cx));
+                .on_click(move |event, _, cx| {
+                    let extend = event.modifiers().shift;
+                    let _ = weak_click.update(cx, |view, cx| view.press_line(index, start_ms, extend, cx));
                 })
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
                     if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                        let _ = weak_key.update(cx, |view, cx| view.seek_to_line(start_ms, cx));
+                        let extend = event.keystroke.modifiers.shift;
+                        let _ = weak_key.update(cx, |view, cx| view.press_line(index, start_ms, extend, cx));
                         window.prevent_default();
                         cx.stop_propagation();
                     }

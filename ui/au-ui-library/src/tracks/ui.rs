@@ -3,11 +3,14 @@
 use std::rc::Rc;
 
 use au_contracts::engine::SourceState;
+use au_contracts::ids::SourceId;
 use au_contracts::model::ArtistRef;
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, skeleton};
 use au_ui_kit::{Tokens, UiCx, t};
+use gpui_kit::component::button::{Button, ButtonCustomVariant};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, ElementId, FocusHandle, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _,
@@ -319,4 +322,95 @@ pub(crate) fn detail_loading() -> AnyElement {
                 .child(skeleton(px(160.0), px(36.0))),
         )
         .into_any_element()
+}
+
+/// Switched-on sources in order, for filter menus.
+pub(crate) fn enabled_sources(ui: &UiCx) -> Vec<(SourceId, String)> {
+    ui.engine
+        .slices()
+        .sources
+        .borrow()
+        .sources
+        .iter()
+        .filter(|source| source.config.enabled)
+        .map(|source| (source.config.id, source.config.name.clone()))
+        .collect()
+}
+
+/// A page header with quiet tools aligned to the right.
+#[derive(IntoElement)]
+pub(crate) struct PageHeaderWithTools {
+    title: SharedString,
+    subtitle: Option<SharedString>,
+    tools: AnyElement,
+}
+
+pub(crate) fn page_header_with_tools(
+    title: impl Into<SharedString>,
+    subtitle: Option<SharedString>,
+    tools: impl IntoElement,
+) -> PageHeaderWithTools {
+    PageHeaderWithTools {
+        title: title.into(),
+        subtitle,
+        tools: tools.into_any_element(),
+    }
+}
+
+impl RenderOnce for PageHeaderWithTools {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let tokens = *Tokens::get(cx);
+        h_flex()
+            .flex_shrink_0()
+            .w_full()
+            .items_end()
+            .justify_between()
+            .gap_4()
+            .flex_wrap()
+            .child(
+                v_flex()
+                    .min_w_0()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_size(px(28.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(text!(self.title)),
+                    )
+                    .when_some(self.subtitle, |this, subtitle| {
+                        this.child(
+                            div()
+                                .text_size(px(14.0))
+                                .text_color(tokens.ink_muted)
+                                .child(text!(subtitle)),
+                        )
+                    }),
+            )
+            .child(h_flex().flex_shrink_0().items_center().gap_2().child(self.tools))
+    }
+}
+
+/// A quiet 36 px menu button for header tools, muted until hovered or active.
+pub(crate) fn tool_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    spoken_label: impl Into<SharedString>,
+    active: bool,
+    cx: &App,
+) -> Button {
+    let tokens = *Tokens::get(cx);
+    let fg = if active { tokens.ink } else { tokens.ink_muted };
+    let variant = ButtonCustomVariant::new(cx)
+        .foreground(fg)
+        .hover_foreground(tokens.ink)
+        .hover(tokens.pressable(0.07))
+        .active(tokens.pressable(0.11));
+    button(id, label)
+        .custom(variant)
+        .h(px(36.0))
+        .px(px(10.0))
+        .rounded(px(8.0))
+        .text_size(px(13.0))
+        .dropdown_caret(true)
+        .accessibility_label(spoken_label)
 }

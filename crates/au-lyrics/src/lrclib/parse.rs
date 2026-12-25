@@ -130,7 +130,7 @@ pub(super) fn search_hit(entry: Entry) -> SearchHit {
 }
 
 /// Case, accents of punctuation and runs of spaces do not count.
-fn normalize(text: &str) -> String {
+pub(super) fn normalize(text: &str) -> String {
     let mut words = Vec::new();
     let mut current = String::new();
     for ch in text.to_lowercase().chars() {

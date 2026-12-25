@@ -139,6 +139,7 @@ impl Net {
             service,
             max_bytes,
             public_only,
+            any_status,
         } = req;
         let mut redirects: u32 = 0;
         loop {
@@ -179,6 +180,7 @@ impl Net {
                     timeout_ms,
                     max_bytes,
                     public_only,
+                    any_status,
                 };
                 match self.attempt(spec, collect, permit).await {
                     Ok(Hop::Final(final_result)) => {
@@ -272,6 +274,7 @@ impl Net {
         };
         let max_bytes = hop.max_bytes;
         let timeout_ms = hop.timeout_ms;
+        let any_status = hop.any_status;
         let transport = self.transport.clone();
         let work = async move {
             let stream = match transport.execute(request).await {
@@ -284,7 +287,7 @@ impl Net {
                 return Ok(Hop::Redirect { status, location });
             }
             let retry_after_ms = stream.headers().retry_after_ms();
-            if let Some(error) = status_error(status, retry_after_ms) {
+            if !any_status && let Some(error) = status_error(status, retry_after_ms) {
                 return Err(AttemptFailure {
                     error,
                     retryable: is_retryable_status(status),
@@ -341,6 +344,7 @@ struct HopSpec<'a> {
     timeout_ms: u32,
     max_bytes: Option<u64>,
     public_only: bool,
+    any_status: bool,
 }
 
 enum Final {

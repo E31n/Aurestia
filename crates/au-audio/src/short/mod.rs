@@ -22,6 +22,11 @@ thread_local! {
     static QUEUED: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
+/// What still waits in front of the device while a block is made. `None`: this sink does not say.
+pub(crate) fn queued() -> Option<usize> {
+    QUEUED.get()
+}
+
 pub(crate) fn render_queued(render: &mut Render, queued: usize, ask: Ask<'_>) -> Place {
     let previous = QUEUED.replace(Some(queued));
     let place = render(ask);

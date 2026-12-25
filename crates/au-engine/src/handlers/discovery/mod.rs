@@ -1,5 +1,8 @@
 //! Mixes, autoplay and smart playlists.
 
+#[cfg(all(feature = "analysis", not(target_family = "wasm")))]
+mod analysis;
+
 use au_contracts::engine::{MixKind, PlaylistIntent, Query, QueryResult, SmartRules, TrackFilter, TrackSort};
 use au_contracts::error::CoreError;
 use au_contracts::ids::TrackId;
@@ -22,6 +25,8 @@ fn context(cx: &EngineCx) -> Result<Context<'_>, CoreError> {
 
 pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
     cx.db().ok()?;
+    #[cfg(all(feature = "analysis", not(target_family = "wasm")))]
+    analysis::start(cx);
     let mut settings = cx.slices.settings.watch();
     let mut on = settings.borrow_and_update().autoplay();
     let own = cx.clone();
@@ -56,9 +61,13 @@ pub(crate) async fn handle(cx: &EngineCx, intent: PlaylistIntent) -> Result<(), 
     Ok(())
 }
 
-/// `Query::Mixes`, and `Query::Tracks` with `TrackFilter::Rules`.
+/// Mixes, waveforms and smart playlists.
 pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, CoreError> {
     match query {
+        #[cfg(all(feature = "analysis", not(target_family = "wasm")))]
+        Query::Waveform { track } => Ok(QueryResult::Waveform(analysis::waveform(cx, track).await)),
+        #[cfg(not(all(feature = "analysis", not(target_family = "wasm"))))]
+        Query::Waveform { .. } => Ok(QueryResult::Waveform(Vec::new())),
         Query::Mixes => Ok(QueryResult::Mixes(mixes::list(&context(cx)?).await?)),
         Query::Tracks {
             filter: TrackFilter::Rules(rules),

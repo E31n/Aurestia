@@ -49,6 +49,8 @@ impl Player {
             PlaybackIntent::SetBalance { value } => dsp.balance = value.clamp(-1.0, 1.0),
             PlaybackIntent::SetMono { on } => dsp.mono = on,
             PlaybackIntent::SetSkipSilence { on } => dsp.skip_silence = on,
+            PlaybackIntent::SetFadeOnPause { on } => dsp.fade_on_pause = on,
+            PlaybackIntent::SetCrossfadeOnSkip { on } => dsp.crossfade_on_skip = on,
             PlaybackIntent::SetAmbient { layers } => return self.set_ambient(layers),
             PlaybackIntent::SelectOutput { device } => {
                 self.sound.chosen.clone_from(&device);

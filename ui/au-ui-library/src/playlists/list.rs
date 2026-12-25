@@ -170,6 +170,14 @@ impl Render for PlaylistsView {
         let smart =
             button("playlist-new-smart", t!("smart.new")).on_click(move |_, _, cx| crate::smart::show(&ui, None, cx));
         let actions = h_flex().flex_wrap().gap_2().child(new_button).child(smart);
+        #[cfg(not(target_family = "wasm"))]
+        let actions = {
+            let ui = self.ui.clone();
+            actions.child(
+                button("playlist-import", t!("playlists.import"))
+                    .on_click(move |_, window, cx| super::m3u::import(&ui, window, cx)),
+            )
+        };
         let heading = if window.viewport_size().width < px(640.) {
             v_flex().items_start()
         } else {

@@ -33,7 +33,8 @@
 | `au-lyrics` | Parsing, lookup, readings, translation | `au-contracts`, `au-net`, `au-store` |
 | `au-theme` | Palette, tokens, skins | `au-contracts` |
 | `au-home` | Lobby document, layout, presets, packs | `au-contracts` |
-| `au-widgets` | Widgets: app data and actions, blocks, script sandbox, installing | `au-contracts`, `au-net` |
+| `au-script` | The sandbox: strangers' scripts for plugins and widgets | nothing in the workspace |
+| `au-widgets` | Widgets: app data and actions, blocks, scripts, installing | `au-contracts`, `au-net`, `au-script` |
 | `au-scrobble` | ListenBrainz, Last.fm, server reports | `au-contracts`, `au-net`, `au-store` |
 | `au-connect`, `au-cast` | Handoff, rooms; DLNA, Chromecast | `au-contracts`, `au-net` |
 | `au-platform` | OS and browser adapters | `au-contracts` |

@@ -2075,6 +2075,14 @@ fn every_playback_queue_and_sound_intent_is_reachable() {
         ("playback.setBalance", Some("balance belongs to the sound page")),
         ("playback.setMono", Some("mono belongs to the sound page")),
         (
+            "playback.setFadeOnPause",
+            Some("fade on pause belongs to the sound page"),
+        ),
+        (
+            "playback.setCrossfadeOnSkip",
+            Some("crossfade on skip belongs to the sound page"),
+        ),
+        (
             "playback.setSkipSilence",
             Some("skip silence belongs to the sound page"),
         ),

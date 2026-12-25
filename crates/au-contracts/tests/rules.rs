@@ -1,4 +1,5 @@
 //! Numbers and promises that the contract gives.
+#![cfg(test)]
 
 use std::sync::Arc;
 
@@ -11,6 +12,17 @@ use au_contracts::platform::{Private, Secret, crossing};
 use au_contracts::provider::{Header, StreamSource};
 use au_contracts::theme::Rgba;
 use serde_json::json;
+
+#[test]
+fn waveform_bytes_round_trip() {
+    use au_contracts::engine::QueryResult;
+
+    let levels: Vec<u8> = (0..=255).cycle().take(400).collect();
+    let answer = QueryResult::Waveform(levels.clone());
+    let wire = json!({"kind": "waveform", "value": levels});
+    assert_eq!(serde_json::to_value(&answer).unwrap(), wire);
+    assert_eq!(serde_json::from_value::<QueryResult>(wire).unwrap(), answer);
+}
 
 #[test]
 fn dsp_defaults_match_table() {
@@ -26,6 +38,8 @@ fn dsp_defaults_match_table() {
         balance: 0.0,
         mono: false,
         skip_silence: false,
+        crossfade_on_skip: false,
+        fade_on_pause: true,
     };
     assert_eq!(DspSettings::default(), expected);
     let centres: Vec<f32> = EqCurve::flat().bands.iter().map(|band| band.freq_hz).collect();

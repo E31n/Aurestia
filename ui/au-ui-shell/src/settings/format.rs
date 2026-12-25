@@ -4,7 +4,7 @@ use au_contracts::engine::{CloseAction, Quality, SettingKey, SettingsSlice, Shuf
 use au_contracts::home::Accent;
 use au_contracts::lyrics::LyricLayers;
 use au_contracts::theme::{Rgba, ThemeMode};
-use au_ui_kit::t;
+use au_ui_kit::{strings, t};
 use gpui_kit::SharedString;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -65,6 +65,10 @@ pub(super) fn quality_label(quality: Quality) -> SharedString {
     }
 }
 
+pub(super) fn seek_label(seconds: u8) -> SharedString {
+    t!("settings.seconds", value = seconds.to_string())
+}
+
 pub(super) fn close_label(action: CloseAction) -> SharedString {
     match action {
         CloseAction::Ask => t!("settings.close-ask"),
@@ -112,6 +116,7 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
                 None => t!("settings.quality-unknown"),
             }
         }
+        SettingKey::PlaybackSeekStep => seek_label(parse::<u8>(value).unwrap_or(5)),
         SettingKey::PlaybackAutoplay
         | SettingKey::PlaybackAutomix
         | SettingKey::DownloadsMetered
@@ -135,7 +140,6 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
             Some(layers) => layers_label(&layers),
             None => t!("settings.layers-none"),
         },
-        SettingKey::LyricsTranslateTo => string_or(value, t!("settings.language-system")),
         SettingKey::LyricsTranslateService => match parse::<TranslateService>(value) {
             Some(service) => translate_label(&service),
             None => t!("settings.translate-mymemory"),
@@ -162,7 +166,10 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
             Some(action) => close_label(action),
             None => t!("settings.close-ask"),
         },
-        SettingKey::AppLanguage => string_or(value, t!("settings.language-system")),
+        SettingKey::AppLanguage | SettingKey::LyricsTranslateTo => match value.as_str() {
+            Some(tag) if !tag.is_empty() => strings::language(tag),
+            _ => t!("settings.language-system"),
+        },
         SettingKey::PlaybackDsp => t!("settings.sound-default"),
         SettingKey::Ui(_) => t!("settings.ui-value"),
         _ => t!("settings.value-unknown"),

@@ -31,7 +31,26 @@ pub(super) async fn chosen(cx: &EngineCx, path: &str, limit: u32) -> Result<Vec<
     }
 }
 
-pub(super) async fn read(source: &Installer, id: &str) -> Result<Value, CoreError> {
+/// A widget as it is registered.
+pub(super) struct Package {
+    pub raw: Value,
+    /// The script, if it has one.
+    pub main: Option<String>,
+}
+
+pub(super) async fn read(source: &Installer, id: &str) -> Result<Package, CoreError> {
+    let raw = read_manifest(source, id).await?;
+    let main = match raw["main"].as_str() {
+        Some(name) => {
+            let bytes = source.read_file(id, name).await?;
+            Some(String::from_utf8(bytes).map_err(|_| CoreError::new(ErrorCode::Corrupt, "a script must be UTF-8"))?)
+        }
+        None => None,
+    };
+    Ok(Package { raw, main })
+}
+
+async fn read_manifest(source: &Installer, id: &str) -> Result<Value, CoreError> {
     let bytes = source.read_file(id, "widget.json").await?;
     let raw: Value = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
     if raw["id"].as_str() != Some(id) {
@@ -45,7 +64,7 @@ fn invalid() -> CoreError {
 }
 
 pub(super) async fn manifest(cx: &EngineCx, id: &str) -> Result<Value, CoreError> {
-    read(&installer(cx), id).await
+    read_manifest(&installer(cx), id).await
 }
 
 #[derive(Default)]
@@ -58,8 +77,8 @@ impl Packages {
 }
 
 pub(super) async fn register(cx: &EngineCx, source: &Installer, info: WidgetInfo) -> Result<(), CoreError> {
-    let raw = read(source, &info.id.0).await?;
-    cx.change_widgets(Change::Register(Box::new(info), raw)).await
+    let package = read(source, &info.id.0).await?;
+    cx.change_widgets(Change::Register(Box::new(info), package)).await
 }
 
 pub(super) async fn change(cx: &EngineCx, intent: WidgetIntent) -> Result<(), CoreError> {

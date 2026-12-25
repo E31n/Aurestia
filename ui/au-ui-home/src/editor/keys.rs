@@ -2,11 +2,14 @@
 use au_contracts::home::{EditOp, TileMove};
 use gpui_kit::{Context, Keystroke, Window, point, px};
 
-use super::{Edges, drag::translate, info, layout, parts, settings};
+use super::{Edges, drag::translate, info, layout, settings};
 use crate::{StageArea, stage::Stage};
 
 impl Stage {
     pub(crate) fn editor_key(&mut self, key: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if let Some(handled) = self.settings_key(key, window, cx) {
+            return handled;
+        }
         let k = key.key.as_str();
         let m = key.modifiers;
         let command = m.control || m.platform;
@@ -77,11 +80,8 @@ impl Stage {
                     }
                 }
                 "delete" | "backspace" => self.remove_selected(&area, cx),
-                "f" | "enter" => {
-                    if let Some(id) = self.editor.selected.first() {
-                        parts(id, Some(k), None);
-                    }
-                }
+                "f" => self.turn_choice(cx),
+                "enter" => self.open_settings(cx),
                 "up" | "down" | "left" | "right" => self.nudge(&area, k, m.shift, cx),
                 _ => return false,
             }

@@ -4,8 +4,10 @@
 
 mod buttons;
 mod choices;
+mod dropdown;
 mod field;
 mod overlays;
+mod seek_bar;
 mod slider;
 mod surfaces;
 
@@ -15,8 +17,10 @@ pub use gpui_kit::component::{Disableable, Selectable, Sizable};
 
 pub use self::buttons::{Chip, IconSized, IconToggle, button, chip, icon, icon_button, icon_toggle};
 pub use self::choices::{Segmented, segmented, switch};
+pub use self::dropdown::{DropdownState, Entry, dropdown, dropdown_state, on_choose};
 pub use self::field::{Field, field, field_state};
 pub use self::overlays::{menu_item, sheet, toast};
+pub use self::seek_bar::{SeekBar, SeekLook, seek_bar};
 pub use self::slider::{Slider, SliderEvent, SliderState, slider, slider_state};
 pub use self::surfaces::{EmptyState, card, empty_state, skeleton};
 pub use crate::icons::IconName;

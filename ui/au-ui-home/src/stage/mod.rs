@@ -467,7 +467,8 @@ impl Stage {
             .bg(Tokens::get(cx).background)
             .child(root);
         if active && !self.hidden {
-            let layer = self.overlay(&area, animate, window, cx);
+            let settings = self.draw_settings(&area, window, cx);
+            let layer = self.overlay(&area, animate, window, cx).children(settings);
             if self.editor.loose {
                 // Keep even nested controls (sliders, buttons, scroll views) out of hit testing.
                 return page.child(input::listen(layer.occlude(), cx)).into_any_element();

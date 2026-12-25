@@ -2,11 +2,14 @@
 
 use std::time::Duration;
 
+use au_contracts::audio::Span;
 use au_contracts::engine::{
     Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent, QueueIntent, RepeatMode, ShuffleMode,
 };
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::controls::{ButtonVariants, DropdownMenu, IconSized as _, icon_button, icon_toggle, menu_item, slider};
+use au_ui_kit::controls::{
+    ButtonVariants, DropdownMenu, IconSized as _, SeekLook, icon_button, icon_toggle, menu_item, seek_bar, slider,
+};
 use au_ui_kit::loading::{loading_button, loading_line};
 use au_ui_kit::{IconName, t};
 use gpui_kit::component::button::Button;
@@ -16,13 +19,12 @@ use gpui_kit::{
 };
 
 use super::customise;
-use super::layout::{Hidden, Panel};
+use super::layout::{Hidden, Panel, SeekStyle};
 use super::metrics::marquee_ease;
 use super::page::Page;
 use super::{format_time, tabular};
 
-/// Of the seek bar in the kit.
-const SEEK_HEIGHT: f32 = 24.0;
+const SEEK_HEIGHT: f32 = 44.0;
 
 impl Page {
     pub(super) fn header_row(&self) -> Option<AnyElement> {
@@ -205,21 +207,13 @@ impl Page {
 
     pub(super) fn seek_block(&self) -> AnyElement {
         let duration = self.slice.duration_ms;
-        let buffered: Vec<(f32, f32)> = if duration == 0 {
-            Vec::new()
-        } else {
-            let total = duration as f32;
-            self.slice
-                .buffered
-                .iter()
-                .map(|span| {
-                    (
-                        (span.start_ms as f32 / total).clamp(0.0, 1.0),
-                        (span.end_ms as f32 / total).clamp(0.0, 1.0),
-                    )
-                })
-                .filter(|(from, to)| from < to)
-                .collect()
+        let span_shares = |span: &Span| {
+            if duration == 0 {
+                return None;
+            }
+            let start = span.start_ms.min(duration) as f32 / duration as f32;
+            let end = span.end_ms.min(duration) as f32 / duration as f32;
+            (start < end).then_some((start, end))
         };
         let mut marks = div().absolute().inset_0();
         if duration > 0 {
@@ -233,35 +227,37 @@ impl Page {
                         .id(("now-playing-bookmark", index))
                         .test_support()
                         .absolute()
-                        .top(px(4.0))
-                        .bottom(px(4.0))
-                        .left(relative(share))
-                        .w(px(2.0))
-                        .rounded(px(1.0))
+                        .top_0()
+                        .left(relative(if self.rtl { 1.0 - share } else { share }))
+                        .ml(px(-2.0))
+                        .size(px(4.0))
+                        .rounded_full()
                         .bg(self.tokens.accent),
                 );
             }
         }
         let loading = self.slice.status == PlayStatus::Loading;
         let track: AnyElement = if loading {
-            let line = loading_line(
+            loading_line(
                 "now-playing-loading",
                 t!("now_playing.loading"),
                 4.0,
                 2.0,
                 &self.tokens,
                 self.reduce_motion,
-            );
-            // As high as the seek bar, so that nothing moves when the song begins.
-            div()
-                .h(px(SEEK_HEIGHT))
-                .flex()
-                .items_center()
-                .child(line)
-                .into_any_element()
+            )
         } else {
-            slider(&self.seek, t!("now_playing.seek"))
-                .buffered(buffered)
+            let look = match self.config.seek_look {
+                SeekStyle::Waveform => self.waveform.clone().map_or(SeekLook::Line, SeekLook::Waveform),
+                SeekStyle::Wave => SeekLook::Wave,
+                SeekStyle::Line => SeekLook::Line,
+            };
+            seek_bar(&self.seek, t!("now_playing.seek"))
+                .look(look)
+                .buffered(self.slice.buffered.iter().filter_map(span_shares))
+                .span(self.slice.loop_range.as_ref().and_then(span_shares))
+                .moving(self.animating)
+                .time(move |share| format_time((share * duration as f32).round() as u32).into())
                 .into_any_element()
         };
         div()
@@ -277,6 +273,9 @@ impl Page {
                     .relative()
                     .w_full()
                     .min_w_0()
+                    .h(px(SEEK_HEIGHT))
+                    .flex()
+                    .items_center()
                     .child(track)
                     .child(marks),
             )

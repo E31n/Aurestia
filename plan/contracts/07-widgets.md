@@ -151,9 +151,12 @@ export default {
 };
 ```
 
-- `ctx` has one object per topic in `uses`, plus `system`, `theme`, `config`, `size`, `data` (the lists from the manifest) and `now` in ms. A topic that was not granted is `undefined`.
+- `ctx` has one object per topic in `uses`, plus `system`, `theme`, `config`, `size`, `data` (the lists from the manifest) `now` in ms and `utcOffset` in minutes. A topic that was not granted is `undefined`. Nothing in it can be changed.
+- There is one helper for each block: `column`, `row`, `stack`, `grid`, `scroll` and `carousel` take `(fields, children)` or only `(children)`; `text`, `cover`, `picture`, `icon`, `bar`, `chart`, `stars`, `slider` and `toggle` take `(value, fields)`; `ring` takes `(value, fields, children)`; the others `(fields)`. Children that are `false` or `null` are left out. Live values are `live.progress`, `live.left` and so on.
+- The time stands still during a call: `Date` gives `ctx.now`, in UTC. `Math.random()` gives the same numbers all day, so a picture does not jump with every run.
+- `net.get` answers with `{ text(), json() }`. What the host refuses is an error with a `code`: `notAllowed`, `rateLimited`, `full`, `offline`, `invalid` or `unavailable`.
 - `ctx.do(name, args)` runs an action from the table above. It works only while a press is being answered, at most 4 times. `await ctx.net.get(url, { headers })` and `await ctx.storage.get/set(key)` are the only asynchronous calls.
-- Not available: DOM, timers, `eval`, `Function`, dynamic `import`, `fetch`.
+- Not available: DOM, timers, `eval`, `Function`, dynamic `import`, `fetch`, `performance`, `WeakRef`.
 
 ## Frame
 
@@ -216,7 +219,7 @@ pub struct DataEntry { pub path: String, pub label: String, pub list: bool, pub 
 | Actions per press of a script | 4, of them one `web.open` | Ignore the rest, name the problem |
 | Mounted widgets / of them scripts | 60 / 12 | Refuse to mount |
 | Time per script call | 8 ms budget, killed at 50 ms. Promise jobs count, waiting for the host does not | Keep the last good frame; 3 kills in a minute suspends the widget with a visible reason |
-| Work per script call | 40 million units of Wasmtime fuel. In the browser only the time counts | Kill the call and throw the instance away |
+| Work per script call | 120 million units of Wasmtime fuel. In the browser only the time counts | Kill the call and throw the instance away |
 | Recursion | 256 KiB stack in QuickJS, 512 KiB in WebAssembly | Kill the call |
 | Memory per script | 16 MiB of linear memory, with everything in it | Kill the call and throw the instance away |
 

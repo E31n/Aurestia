@@ -19,6 +19,8 @@ use gpui_kit::{
     App, AppContext as _, Context, ElementId, Entity, ScrollHandle, Subscription, Task, WeakEntity, Window,
 };
 
+use crate::practice::Practice;
+
 const MANUAL_SCROLL_PAUSE: Duration = Duration::from_secs(4);
 
 pub fn register(reg: &mut Registry) {
@@ -46,11 +48,16 @@ pub struct LyricsView {
     resume_from_y: Option<f32>,
     scheduled_for: Option<u64>,
     _tick: Option<Task<()>>,
+    /// There while somebody practises.
+    pub(super) practice: Option<Entity<Practice>>,
     _visibility: Option<Subscription>,
 }
 
 impl LyricsView {
-    pub fn new(ui: UiCx, _window: &mut Window, cx: &mut App) -> Entity<Self> {
+    pub fn new(ui: UiCx, window: &mut Window, cx: &mut App) -> Entity<Self> {
+        // A part that still repeats has its bar again when somebody comes back.
+        let repeats = ui.engine.slices().playback.borrow().loop_range.is_some();
+        let practice = repeats.then(|| Practice::new(ui.clone(), window, cx));
         let initial_lyrics = ui.engine.slices().lyrics.borrow().clone();
         let lyrics_rx = ui.engine.slices().lyrics.clone();
         let playback_rx = ui.engine.slices().playback.clone();
@@ -83,9 +90,14 @@ impl LyricsView {
                 resume_from_y: None,
                 scheduled_for: None,
                 _tick: None,
+                practice,
                 _visibility: None,
             }
         })
+    }
+
+    pub(super) fn offset(&self) -> i32 {
+        self.offset_ms
     }
 
     pub(super) fn is_standalone(&self, cx: &App) -> bool {
@@ -104,6 +116,29 @@ impl LyricsView {
         self.resume_from_y = None;
         self.scheduled_for = None;
         self._tick = None;
+        cx.notify();
+    }
+
+    pub(super) fn toggle_practice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.practice = match self.practice.take() {
+            Some(practice) => {
+                practice.read(cx).close();
+                None
+            }
+            None => Some(Practice::new(self.ui.clone(), window, cx)),
+        };
+        cx.notify();
+    }
+
+    /// A press on a line: the song goes there, or while somebody practises, the line repeats.
+    pub(super) fn press_line(&mut self, index: usize, start_ms: u32, extend: bool, cx: &mut Context<Self>) {
+        let (Some(practice), Some(doc)) = (self.practice.clone(), self.doc_ptr.clone()) else {
+            return self.seek_to_line(start_ms, cx);
+        };
+        let offset = self.offset_ms;
+        practice.update(cx, |practice, cx| practice.choose(index, extend, &doc, offset, cx));
+        self.following = true;
+        self.pause_timer = None;
         cx.notify();
     }
 

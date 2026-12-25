@@ -182,6 +182,42 @@ impl Kit {
     }
 }
 
+/// A script from a folder, its review and its place in the lobby.
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn a_script_widget_runs_in_its_sandbox() {
+    let k = Kit::new();
+    let id = "dev.example.script";
+    let mut raw = manifest(id, "");
+    let fields = raw.as_object_mut().unwrap();
+    fields.remove("view");
+    fields.insert("main".into(), json!("main.js"));
+    let main = "export default { render: ctx => text(`${ctx.config.name}: ${typeof ctx.playing}, ${typeof fetch}`) }";
+    for (name, bytes) in [
+        ("widget.json", serde_json::to_vec(&raw).unwrap()),
+        ("main.js", main.into()),
+    ] {
+        k.rt.block_on(k.files.write(&format!("/data/in/{name}"), bytes))
+            .unwrap();
+    }
+    k.widget(WidgetIntent::Inspect {
+        source: WidgetSource::Folder("/data/in".into()),
+    });
+    let review = k.engine.slices().widgets.borrow().review.clone().unwrap();
+    k.widget(WidgetIntent::Install {
+        review: review.id,
+        grants: vec![],
+    });
+    k.mount("first", id);
+    // It has a thread of its own, which the clock of the tests does not know.
+    let begun = std::time::Instant::now();
+    while k.engine.frame("first").borrow().revision == 0 && begun.elapsed().as_secs() < 20 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        k.rt.run_until_idle();
+    }
+    assert_eq!(k.text("first"), "first: undefined, undefined");
+}
+
 #[test]
 fn import_needs_confirmation() {
     let k = Kit::new();

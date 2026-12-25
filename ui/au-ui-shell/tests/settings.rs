@@ -154,6 +154,21 @@ fn widget(id: &str, name: &str, host: Option<&str>) -> WidgetInfo {
 }
 
 #[gpui_kit::test]
+fn playback_seek_step_choices(cx: &mut TestAppContext) {
+    let key = SettingKey::PlaybackSeekStep;
+    assert_eq!(key.default_value(), json!(5));
+    for seconds in 0..=u8::MAX {
+        assert_eq!(key.check(&json!(seconds)).is_ok(), matches!(seconds, 5 | 10 | 30));
+    }
+    let engine = FakeEngine::new();
+    engine.set_settings(settings(&[(key, json!(30))], Vec::new()));
+    let cx = open(cx, engine);
+    assert!(labelled(&tree_nodes(cx), t!("settings.playback.seek-step-label")));
+    assert!(element(cx, "choices-playback.seek_step").is_some());
+    assert!(element(cx, "reset-playback.seek_step").is_some());
+}
+
+#[gpui_kit::test]
 fn search_finds_by_label_and_help_text(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let cx = open(cx, engine);
@@ -460,6 +475,43 @@ fn offline_only_disables_the_rest(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_language_is_chosen_from_a_list(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_settings(settings(&[(SettingKey::LyricsTranslateTo, json!("tlh"))], Vec::new()));
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-page-lyrics");
+    assert!(
+        element(cx, "input-lyrics.translate_to").is_none(),
+        "nobody types a language tag"
+    );
+    // The list has a field to search it. What is set now stays, though it has no name here.
+    click(cx, "choices-lyrics.translate_to");
+    cx.simulate_input("portuguese (b");
+    frame(cx);
+    cx.simulate_keystrokes("down enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: SettingKey::LyricsTranslateTo,
+            value: json!("pt-BR"),
+        }))
+    );
+
+    click(cx, "settings-page-appearance");
+    click(cx, "choices-app.language");
+    cx.simulate_keystrokes("down enter");
+    frame(cx);
+    assert!(matches!(
+        engine.intents().last(),
+        Some(Intent::Settings(SettingsIntent::Set { key: SettingKey::AppLanguage, value })) if value == "en"
+    ));
+
+    click(cx, "settings-page-downloads");
+    assert!(element(cx, "input-downloads.folder").is_none() && element(cx, "choose-folder").is_some());
+}
+
+#[gpui_kit::test]
 fn logins(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let cx = open(cx, engine.clone());
@@ -588,6 +640,7 @@ fn plugins_are_switched_and_set_up(cx: &mut TestAppContext) {
         on,
         state,
         page: None,
+        reaches: None,
         options,
     };
     let engine = FakeEngine::new();
@@ -598,7 +651,10 @@ fn plugins_are_switched_and_set_up(cx: &mut TestAppContext) {
     let message = "it has no wire".to_owned();
     engine.set_sources(SourcesSlice {
         plugins: vec![
-            plugin("one", false, PluginState::Off, options),
+            PluginStatus {
+                reaches: Some(vec!["api.example.com".into(), "*.example.net".into()]),
+                ..plugin("one", false, PluginState::Off, options)
+            },
             plugin("two", true, PluginState::Failed { message }, Vec::new()),
         ],
         plugin_folder: Some("plugins".into()),
@@ -608,6 +664,12 @@ fn plugins_are_switched_and_set_up(cx: &mut TestAppContext) {
     click(cx, "settings-page-plugins");
     let shown = tree_nodes(cx);
     assert!(labelled(&shown, "Radio one") && labelled(&shown, "Songs for a test"));
+    let hosts = "api.example.com, *.example.net";
+    assert!(labelled(&shown, t!("settings.plugins.reaches", hosts = hosts)));
+    assert!(
+        labelled(&shown, t!("settings.plugins.program")),
+        "the other one is a program"
+    );
     assert!(labelled(
         &shown,
         t!("settings.plugins.failed", message = "it has no wire")

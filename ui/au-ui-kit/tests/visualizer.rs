@@ -11,7 +11,7 @@ use au_contracts::theme::ThemeMode;
 use au_dsp::spectrum::Frame;
 use au_testkit::FakeEngine;
 use au_ui_kit::testing::draw;
-use au_ui_kit::visualizer::{DisplayFrame, Kind, Style, spectrum};
+use au_ui_kit::visualizer::{DisplayFrame, Kind, Style, spectrum, steady_wave};
 use au_ui_kit::{Nav, Tokens, UiCx, home};
 use gpui_kit::component::Root;
 use gpui_kit::{
@@ -58,7 +58,7 @@ fn fixture() -> DisplayFrame {
 #[test]
 fn each_style_with_a_fixed_frame() {
     let frame = Arc::new(fixture());
-    assert_eq!(Kind::ALL.len(), 9);
+    assert_eq!(Kind::ALL.len(), 12);
     for (width, height) in [(1920, 1080), (96, 64)] {
         let mut seen = std::collections::HashSet::new();
         for style in Kind::ALL {
@@ -244,4 +244,166 @@ fn reduced_motion_follows_slowly_and_returns_to_rest() {
     for display in [calm, normal] {
         assert!(display.bars().iter().chain(display.peaks()).all(|&v| v == 0.0));
     }
+}
+
+#[test]
+fn every_style_is_named_and_round_trips() {
+    let mut names = std::collections::HashSet::new();
+    for expected in [
+        "bars",
+        "mirror",
+        "ring",
+        "burst",
+        "wave",
+        "strings",
+        "dots",
+        "ascii",
+        "spectrogram",
+        "line",
+        "fill",
+        "text-wave",
+    ] {
+        let style = Kind::named(expected).unwrap_or_else(|| panic!("missing style {expected}"));
+        assert_eq!(style.name(), expected);
+        assert_eq!(Kind::named(&expected.to_ascii_uppercase()), Some(style));
+    }
+    for style in Kind::ALL {
+        let name = style.name();
+        assert!(names.insert(name), "duplicate name {name}");
+        assert_eq!(Kind::named(name), Some(style));
+    }
+}
+
+#[test]
+fn small_tile_120_by_60_draws_every_style() {
+    let frame = Arc::new(fixture());
+    for style in Kind::ALL {
+        let frame = frame.clone();
+        let picture = draw(size(px(120.0), px(60.0)), ThemeMode::Dark, move |_, cx| {
+            cx.new(|_| Still(style, frame)).into()
+        })
+        .expect("draw 120x60 tile");
+        let background = picture.get_pixel(0, 0);
+        let ink = picture.pixels().filter(|pixel| *pixel != background).count();
+        assert!(ink > 10, "{style:?} is empty at 120x60");
+        assert!(ink < (120 * 60 * 9 / 10), "{style:?} fills the entire 120x60 tile");
+    }
+}
+
+#[test]
+fn beat_bass_energy_turn_and_accelerating_fall() {
+    let mut frame = DisplayFrame::default();
+    let sound = Frame {
+        bars: (0..128).map(|i| if i < 16 { 0.9 } else { 0.3 }).collect(),
+        wave: vec![0.7; 128],
+        level: 0.6,
+        low: 0.8,
+        beat: 1.0,
+    };
+    assert!(frame.advance(Some(&sound), 0.02, false));
+    assert!((frame.beat() - 1.0).abs() < 0.001);
+    assert!(frame.bass() > 0.0 && frame.bass() <= 1.0);
+    assert!(frame.energy() > 0.0 && frame.energy() <= 1.0);
+    let turned = frame.turn();
+    assert!(turned > 0.0);
+
+    // Beat falls to rest in about 0.35 s.
+    let quiet = Frame {
+        bars: vec![0.5; 128],
+        wave: vec![0.5; 128],
+        level: 0.5,
+        low: 0.5,
+        beat: 0.0,
+    };
+    for _ in 0..18 {
+        frame.advance(Some(&quiet), 0.02, false);
+    }
+    assert!(frame.beat() < 0.05);
+
+    // Reduced motion and pause keep the rotation still.
+    let mut calm = DisplayFrame::default();
+    calm.advance(Some(&sound), 0.1, true);
+    assert_eq!(calm.turn(), 0.0);
+    let before_pause = frame.turn();
+    frame.advance(None, 0.1, false);
+    assert_eq!(frame.turn(), before_pause);
+
+    // Bars accelerate as they fall.
+    let mut fall = DisplayFrame::default();
+    let high = Frame {
+        bars: vec![1.0; 128],
+        wave: vec![0.5; 128],
+        ..Frame::default()
+    };
+    for _ in 0..10 {
+        fall.advance(Some(&high), 0.02, false);
+    }
+    let y0 = fall.bars()[0];
+    fall.advance(None, 0.02, false);
+    let y1 = fall.bars()[0];
+    fall.advance(None, 0.02, false);
+    let y2 = fall.bars()[0];
+    assert!(y1 - y2 > y0 - y1, "fall should speed up: {} vs {}", y0 - y1, y1 - y2);
+
+    // Everything comes to rest and advance returns false.
+    let mut still = true;
+    for _ in 0..200 {
+        still = frame.advance(None, 0.05, false);
+        if !still {
+            break;
+        }
+    }
+    assert!(!still, "display frame must come to rest");
+    assert_eq!(frame.beat(), 0.0);
+    assert_eq!(frame.bass(), 0.0);
+    assert_eq!(frame.energy(), 0.0);
+    assert!(
+        frame
+            .bars()
+            .iter()
+            .chain(frame.peaks())
+            .chain(frame.wave())
+            .all(|&v| v == 0.0)
+    );
+}
+
+#[test]
+fn steady_wave_locks_a_held_sine_and_lifts_quiet_audio() {
+    let make_sine =
+        |amp: f32, phase: f32| -> Vec<f32> { (0..4096).map(|i| (i as f32 * 0.057 + phase).sin() * amp).collect() };
+    let a = make_sine(0.4, 0.0);
+    let b = make_sine(0.4, 1.37);
+    let mut peak_a = 0.0;
+    let mut peak_b = 0.0;
+    let mut out_a = [0.0_f32; 128];
+    let mut out_b = [0.0_f32; 128];
+    steady_wave(&a, &mut peak_a, 0.016, &mut out_a);
+    steady_wave(&b, &mut peak_b, 0.016, &mut out_b);
+
+    let max_diff = out_a
+        .iter()
+        .zip(&out_b)
+        .map(|(x, y)| (x - y).abs())
+        .fold(0.0_f32, f32::max);
+    assert!(max_diff < 0.05, "held sine drifted by {max_diff}");
+    assert!(
+        out_a[0].abs() < 0.05 && out_a[1] > out_a[0],
+        "must start rising at zero"
+    );
+
+    // Quiet signal is lifted by the decaying peak.
+    let quiet = make_sine(0.02, 0.5);
+    let mut q_peak = 0.0;
+    let mut q_out = [0.0_f32; 128];
+    steady_wave(&quiet, &mut q_peak, 0.016, &mut q_out);
+    let q_max = q_out.iter().fold(0.0_f32, |m, &v| m.max(v.abs()));
+    assert!(q_max > 0.85, "quiet sine should stay visible: max={q_max}");
+
+    // Silence decays back to zero.
+    let silence = [0.0_f32; 64];
+    for _ in 0..200 {
+        steady_wave(&silence, &mut q_peak, 0.05, &mut q_out);
+    }
+    assert_eq!(q_peak, 0.0);
+    assert!(q_out.iter().all(|&v| v == 0.0));
 }

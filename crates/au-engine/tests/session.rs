@@ -402,6 +402,8 @@ fn restores_queue_position_and_modes() {
     world.press(PlaybackIntent::SetBalance { value: -0.25 });
     world.press(PlaybackIntent::SetMono { on: true });
     world.press(PlaybackIntent::SetSkipSilence { on: true });
+    world.press(PlaybackIntent::SetCrossfadeOnSkip { on: true });
+    world.press(PlaybackIntent::SetFadeOnPause { on: false });
     world.press(PlaybackIntent::SetPitch { semitones: 2.5 });
     world.change(QueueIntent::Play {
         what: tracks(1..=6),

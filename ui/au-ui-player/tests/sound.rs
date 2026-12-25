@@ -399,10 +399,34 @@ fn speed_pitch_and_silence(cx: &mut TestAppContext) {
         )),
         "opening the page changes nothing"
     );
+    click(cx, "sound-fade-on-pause");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Playback(PlaybackIntent::SetFadeOnPause { on: false }))
+    );
     click(cx, "sound-skip-silence");
     assert_eq!(
         engine.intents().last(),
         Some(&Intent::Playback(PlaybackIntent::SetSkipSilence { on: true }))
+    );
+}
+
+#[gpui_kit::test]
+fn skip_crossfade_needs_a_duration(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut play = playback(EqCurve::flat());
+    engine.set_playback(play.clone());
+    let cx = open(cx, engine.clone());
+    let label = t!("sound.crossfade-on-skip");
+    assert!(!shown(cx).contains(label.as_ref()));
+    play.dsp.crossfade_ms = 500;
+    engine.set_playback(play);
+    frame(cx);
+    assert!(shown(cx).contains(label.as_ref()));
+    click(cx, "sound-crossfade-on-skip");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Playback(PlaybackIntent::SetCrossfadeOnSkip { on: true }))
     );
 }
 

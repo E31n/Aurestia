@@ -20,8 +20,7 @@ use crate::install::storage_dir;
 const MAX_RESPONSE: u64 = 256 * 1024;
 const MAX_STORAGE: usize = 64 * 1024;
 
-/// WGT-02 supplies a worker-backed implementation. Each load creates a private instance.
-/// Report time, fuel, stack and memory kills as Killed, including failures during load.
+/// See [crate::runtime]. Each load creates a private instance. A limit that was broken is Killed, also during load.
 pub trait ScriptRunner: MaybeSend + MaybeSync {
     fn load(&self, main: &str) -> Result<Box<dyn Script>, ScriptError>;
 }
@@ -33,7 +32,8 @@ pub trait Script: MaybeSend {
 
 #[derive(Debug)]
 pub enum ScriptError {
-    Killed,
+    /// Says which limit it broke.
+    Killed(String),
     /// An author diagnostic with no private host information.
     Failed(String),
 }

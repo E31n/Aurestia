@@ -257,7 +257,7 @@ impl Finder {
                     album: track.album.as_ref().map(|album| album.title.clone()),
                     duration_ms: track.duration_ms,
                 };
-                let outcome = self.lrclib.lookup(&gate, &query).await;
+                let outcome = self.lrclib.lookup(&gate, &query, !background).await;
                 if background && !gate.sent() {
                     lock(&self.background).unclaim_song(track.id);
                 }

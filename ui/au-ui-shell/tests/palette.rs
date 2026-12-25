@@ -120,6 +120,22 @@ fn playback(engine: &FakeEngine) -> Vec<PlaybackIntent> {
 }
 
 #[gpui_kit::test]
+fn arrows_follow_the_current_seek_step(cx: &mut TestAppContext) {
+    let (engine, _, cx) = open(cx);
+    let mut expected = Vec::new();
+    for (seconds, step) in [(10, 10_000), (30, 30_000), (5, 5_000), (15, 5_000)] {
+        engine.set_settings(SettingsSlice {
+            values: Arc::new([(SettingKey::PlaybackSeekStep, json!(seconds))].into()),
+            ..SettingsSlice::default()
+        });
+        keys(cx, "left right");
+        expected.push(PlaybackIntent::SeekBy { delta_ms: -step });
+        expected.push(PlaybackIntent::SeekBy { delta_ms: step });
+        assert_eq!(playback(&engine), expected);
+    }
+}
+
+#[gpui_kit::test]
 fn first_results_within_a_frame(cx: &mut TestAppContext) {
     let (engine, _, cx) = open(cx);
     answer(&engine, "play", "Play Quartet");

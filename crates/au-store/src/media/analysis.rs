@@ -21,6 +21,7 @@ pub struct TrackAnalysis {
     pub silence_head_ms: Option<u32>,
     pub silence_tail_ms: Option<u32>,
     pub analysed_at: UnixMs,
+    pub peaks: Option<Vec<u8>>,
 }
 
 /// A version that can be analysed without downloading anything.
@@ -56,6 +57,7 @@ fn raw_analysis(row: &rusqlite::Row<'_>) -> rusqlite::Result<TrackAnalysis> {
             .get::<_, Option<i64>>(9)?
             .and_then(|value| u32::try_from(value).ok()),
         analysed_at: row.get(10)?,
+        peaks: row.get(11)?,
     })
 }
 
@@ -67,7 +69,7 @@ impl MediaRepo {
             db.read(move |conn| {
                 conn.query_row(
                     "SELECT track_id, algo_version, features, bpm, key_pitch, key_minor, beat_grid, \
-                            loudness_lufs, silence_head_ms, silence_tail_ms, analysed_at \
+                            loudness_lufs, silence_head_ms, silence_tail_ms, analysed_at, peaks \
                      FROM analysis WHERE track_id = ?1",
                     [track.0],
                     raw_analysis,
@@ -108,13 +110,14 @@ impl MediaRepo {
                 }
                 tx.execute(
                     "INSERT INTO analysis(track_id, algo_version, features, bpm, beat_grid, key_pitch, key_minor, \
-                     loudness_lufs, silence_head_ms, silence_tail_ms, analysed_at) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) \
+                     loudness_lufs, silence_head_ms, silence_tail_ms, analysed_at, peaks) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) \
                      ON CONFLICT(track_id) DO UPDATE SET algo_version = excluded.algo_version, \
                      features = excluded.features, bpm = excluded.bpm, beat_grid = excluded.beat_grid, \
                      key_pitch = excluded.key_pitch, key_minor = excluded.key_minor, \
                      loudness_lufs = excluded.loudness_lufs, silence_head_ms = excluded.silence_head_ms, \
-                     silence_tail_ms = excluded.silence_tail_ms, analysed_at = excluded.analysed_at",
+                     silence_tail_ms = excluded.silence_tail_ms, analysed_at = excluded.analysed_at, \
+                     peaks = excluded.peaks",
                     params![
                         track,
                         algo_version,
@@ -127,6 +130,7 @@ impl MediaRepo {
                         silence_head_ms,
                         silence_tail_ms,
                         analysed_at,
+                        analysis.peaks,
                     ],
                 )?;
                 Ok(Ok(()))

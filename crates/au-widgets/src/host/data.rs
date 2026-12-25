@@ -146,6 +146,7 @@ fn reserved(name: &str) -> bool {
             | "sound"
             | "data"
             | "now"
+            | "utcOffset"
             | "item"
             | "index"
     )
@@ -225,7 +226,9 @@ impl Lists {
             }
         }
         if script {
-            values.set("now", Value::from(values.clock().now_ms));
+            let clock = values.clock();
+            values.set("now", Value::from(clock.now_ms));
+            values.set("utcOffset", Value::from(clock.utc_offset_min));
             values.set("data", data);
         }
     }

@@ -1,8 +1,11 @@
 //! The control for one `SettingKey`: the right one for its type, with undo handled by the row.
 
 use au_contracts::engine::{Intent, SettingKey, SettingsIntent, ShuffleRules, TranslateService};
-use au_ui_kit::controls::{Disableable as _, SliderEvent, SliderState, field, slider};
-use au_ui_kit::{Tokens, UiCx, follow, t};
+use au_ui_kit::controls::{
+    Disableable as _, DropdownState, Entry, SliderEvent, SliderState, dropdown, dropdown_state, field, on_choose,
+    slider,
+};
+use au_ui_kit::{Tokens, UiCx, follow, strings, t};
 use gpui_kit::base::A11yDisabledExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::switch::Switch;
@@ -11,6 +14,8 @@ use gpui_kit::{
     Render, SharedString, Styled as _, Subscription, TestSupportExt as _, Window, div, px, text,
 };
 use serde_json::Value;
+#[cfg(not(target_family = "wasm"))]
+use {au_ui_kit::controls::button, gpui_kit::PathPromptOptions};
 
 use super::choices;
 use super::composites::{self, ShuffleState};
@@ -30,12 +35,15 @@ pub(super) struct KeyControl {
 enum Kind {
     Bool,
     Quality,
+    SeekStep,
     CloseAction,
     ThemeMode,
     ReduceMotion,
     Accent { input: Entity<InputState> },
     Contrast { slider: Entity<SliderState> },
     Text { input: Entity<InputState> },
+    Language { list: Entity<DropdownState> },
+    Folder,
     CacheLimit { slider: Entity<SliderState> },
     Layers,
     TranslateService { url: Entity<InputState> },
@@ -75,6 +83,7 @@ impl KeyControl {
                 SettingKey::PlaybackQualityWifi | SettingKey::PlaybackQualityMetered | SettingKey::DownloadsQuality => {
                     Kind::Quality
                 }
+                SettingKey::PlaybackSeekStep => Kind::SeekStep,
                 SettingKey::DesktopCloseAction => Kind::CloseAction,
                 SettingKey::ThemeMode => Kind::ThemeMode,
                 SettingKey::ThemeReduceMotion => Kind::ReduceMotion,
@@ -111,12 +120,17 @@ impl KeyControl {
                     subs.push(subscribe_text(cx, window, &url, key.clone()));
                     Kind::TranslateService { url }
                 }
-                SettingKey::DownloadsFolder
-                | SettingKey::LyricsTranslateTo
-                | SettingKey::ArtZerochanUser
-                | SettingKey::ConnectRelay
-                | SettingKey::ConnectDeviceName
-                | SettingKey::AppLanguage => {
+                SettingKey::LyricsTranslateTo | SettingKey::AppLanguage => {
+                    let chosen = initial.as_str().unwrap_or_default();
+                    let list = dropdown_state(languages(&key, chosen), chosen, window, cx);
+                    let set = key.clone();
+                    subs.push(on_choose(&list, cx, move |ctl: &mut Self, tag, _| {
+                        ctl.dispatch_set(set.clone(), Value::from(tag.as_ref()));
+                    }));
+                    Kind::Language { list }
+                }
+                SettingKey::DownloadsFolder => Kind::Folder,
+                SettingKey::ArtZerochanUser | SettingKey::ConnectRelay | SettingKey::ConnectDeviceName => {
                     let text = initial.as_str().unwrap_or_default();
                     let input = text_input(text, window, cx);
                     subs.push(subscribe_text(cx, window, &input, key.clone()));
@@ -150,6 +164,14 @@ impl KeyControl {
                 let text = current.as_str().unwrap_or_default().to_owned();
                 sync_text(input, &text, window, cx);
             }
+            Kind::Language { list } => {
+                let tag = current.as_str().unwrap_or_default().to_owned();
+                let entries = languages(&self.key, &tag);
+                list.update(cx, |list, cx| {
+                    list.set_items(entries.into(), window, cx);
+                    list.set_selected_value(&tag.into(), window, cx);
+                });
+            }
             Kind::Contrast { slider } => {
                 set_slider(slider, f32::from(parse::<u8>(current).unwrap_or(0)), window, cx);
             }
@@ -173,18 +195,28 @@ impl KeyControl {
             }
             Kind::Bool
             | Kind::Quality
+            | Kind::SeekStep
             | Kind::CloseAction
             | Kind::ThemeMode
             | Kind::ReduceMotion
             | Kind::Layers
+            | Kind::Folder
             | Kind::Unsupported => {}
         }
     }
 
-    fn control(&self, current: &Value, label: &SharedString, blocked: bool, tokens: &Tokens) -> AnyElement {
+    fn control(
+        &self,
+        current: &Value,
+        label: &SharedString,
+        blocked: bool,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         match &self.kind {
             Kind::Bool => self.bool_control(current, label, blocked),
             Kind::Quality => choices::quality(&self.key, self.ui.engine.clone(), current, label, blocked),
+            Kind::SeekStep => choices::seek_step(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::CloseAction => choices::close(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::ThemeMode => choices::mode(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::ReduceMotion => choices::motion(&self.key, self.ui.engine.clone(), current, label, blocked),
@@ -196,6 +228,16 @@ impl KeyControl {
                 .w(px(220.0))
                 .disabled(blocked)
                 .into_any_element(),
+            Kind::Language { list } => dropdown(
+                format!("choices-{}", self.key),
+                list,
+                label.clone(),
+                px(220.0),
+                blocked,
+                cx,
+            )
+            .into_any_element(),
+            Kind::Folder => self.folder_control(current, blocked, tokens, cx),
             Kind::Contrast { slider } => self.contrast_control(slider, current, label, blocked, tokens),
             Kind::CacheLimit { slider } => self.cache_control(slider, current, label, blocked, tokens),
             Kind::Layers => composites::layers(&self.key, self.ui.engine.clone(), current, blocked),
@@ -226,6 +268,44 @@ impl KeyControl {
                 }));
             })
             .into_any_element()
+    }
+
+    /// Where it is now, and the folder dialog of the system behind a button.
+    fn folder_control(&self, current: &Value, blocked: bool, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let place = div()
+            .max_w(px(260.0))
+            .truncate()
+            .text_size(px(12.0))
+            .text_color(tokens.ink_muted)
+            .child(text!(format_value(&self.key, current)));
+        let row = div().flex().items_center().gap_2().child(place);
+        #[cfg(not(target_family = "wasm"))]
+        let row = row.child(
+            button("choose-folder", t!("settings.folder-choose"))
+                .disabled(blocked)
+                .on_click(cx.listener(|ctl, _, _, cx| ctl.choose_folder(cx))),
+        );
+        #[cfg(target_family = "wasm")]
+        let _ = (blocked, cx);
+        row.into_any_element()
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn choose_folder(&mut self, cx: &mut Context<Self>) {
+        let picker = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some(t!("settings.folder-choose")),
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = picker.await
+                && let Some(path) = paths.first().and_then(|path| path.to_str())
+            {
+                let _ = this.update(cx, |ctl, _| ctl.dispatch_set(ctl.key.clone(), Value::from(path)));
+            }
+        })
+        .detach();
     }
 
     fn contrast_control(
@@ -307,7 +387,7 @@ impl Render for KeyControl {
         }
         let label = t!(self.label_key);
         let blocked = missing_id || (slice.privacy_offline_only() && is_network_key(&self.key));
-        let inner = self.control(&current, &label, blocked, &tokens);
+        let inner = self.control(&current, &label, blocked, &tokens, cx);
         div()
             .id(format!("control-{}", self.key))
             .flex()
@@ -318,6 +398,26 @@ impl Render for KeyControl {
             .test_support()
             .a11y_disabled(blocked)
     }
+}
+
+/// The entries for a language setting. One that is set and not among them stays to be seen.
+fn languages(key: &SettingKey, chosen: &str) -> Vec<Entry> {
+    let mut entries = match key {
+        // The app itself speaks only English so far.
+        SettingKey::AppLanguage => vec![
+            Entry::new("", t!("settings.language-system")),
+            Entry::new("en", strings::language("en")),
+        ],
+        _ => strings::LANGUAGES
+            .iter()
+            .map(|tag| Entry::new(*tag, strings::language(tag)))
+            .collect(),
+    };
+    entries.sort_by(|a, b| (!a.value.is_empty(), &a.label).cmp(&(!b.value.is_empty(), &b.label)));
+    if !entries.iter().any(|entry| entry.value == chosen) {
+        entries.insert(0, Entry::new(chosen.to_owned(), strings::language(chosen)));
+    }
+    entries
 }
 
 fn new_slider(min: f32, max: f32, step: f32, value: f32, cx: &mut App) -> Entity<SliderState> {

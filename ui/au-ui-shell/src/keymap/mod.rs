@@ -26,12 +26,10 @@ pub fn register(reg: &mut Registry) {
         ui.engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on }));
     }));
     reg.command(command("seek-back", "palette.seek-back", &["left"], |ui, _| {
-        ui.engine
-            .dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms: -5000 }));
+        seek(ui, -1);
     }));
     reg.command(command("seek-forward", "palette.seek-forward", &["right"], |ui, _| {
-        ui.engine
-            .dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms: 5000 }));
+        seek(ui, 1);
     }));
     reg.command(command(
         "volume-down",
@@ -65,6 +63,13 @@ pub fn register(reg: &mut Registry) {
         widgets: None,
         run: |ui, cx| ui.nav.go(nav::route(RouteKind::Home), cx),
     });
+}
+
+fn seek(ui: &UiCx, direction: i32) {
+    let seconds = ui.engine.slices().settings.borrow().playback_seek_step_s();
+    let delta_ms = direction * i32::from(seconds) * 1_000;
+    ui.engine
+        .dispatch(Intent::Playback(PlaybackIntent::SeekBy { delta_ms }));
 }
 
 fn volume(ui: &UiCx, delta: f32) {

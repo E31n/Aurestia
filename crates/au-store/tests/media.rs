@@ -415,9 +415,12 @@ async fn songs_to_analyse_are_on_this_device() {
         silence_head_ms: None,
         silence_tail_ms: None,
         analysed_at: 5,
+        peaks: Some(vec![127; 400]),
     })
     .await
     .unwrap();
+    let row = repo.analysis(seeded.track).await.unwrap().unwrap();
+    assert_eq!(row.peaks, Some(vec![127; 400]));
     assert!(repo.pending_analysis(1, 10).await.unwrap().is_empty(), "done");
     assert_eq!(
         repo.pending_analysis(2, 10).await.unwrap().len(),

@@ -13,49 +13,13 @@ layer-reading = Reading
 layer-romanized = Romanised
 layer-translation = Translation
 translating = Translating
-translate = Translate into { $language ->
-    [ar] Arabic
-    [bn] Bengali
-    [ca] Catalan
-    [cs] Czech
-    [da] Danish
-    [de] German
-    [el] Greek
-    [en] English
-    [es] Spanish
-    [fa] Persian
-    [fi] Finnish
-    [fr] French
-    [gu] Gujarati
-    [he] Hebrew
-    [hi] Hindi
-    [hu] Hungarian
-    [id] Indonesian
-    [it] Italian
-    [ja] Japanese
-    [kn] Kannada
-    [ko] Korean
-    [ml] Malayalam
-    [mr] Marathi
-    [ms] Malay
-    [nl] Dutch
-    [no] Norwegian
-    [pa] Punjabi
-    [pl] Polish
-    [pt] Portuguese
-    [ro] Romanian
-    [ru] Russian
-    [sv] Swedish
-    [ta] Tamil
-    [te] Telugu
-    [th] Thai
-    [tr] Turkish
-    [uk] Ukrainian
-    [ur] Urdu
-    [vi] Vietnamese
-    [zh] Chinese
-   *[other] { $language }
-}
+translate = Translate into { $language }
+
+size = Text size
+size-smaller = Smaller
+size-normal = Normal
+size-larger = Larger
+size-very-large = Very large
 
 source-section = Source
 source-from = From { $source }

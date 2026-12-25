@@ -148,7 +148,7 @@ impl Control {
                     self.output.pipeline().promote();
                     self.range = None;
                 }
-                AudioEvent::Ended { .. } => self.clear(),
+                AudioEvent::Ended { .. } => self.clear(false),
                 _ => {}
             }
             self.emit(event);
@@ -169,7 +169,7 @@ impl Control {
             Command::Load(item, start, autoplay) => {
                 // Somebody wants the next song sooner: what has arrived of it is not fetched again.
                 let ready = self.next.take().filter(|next| next.item.source == item.source);
-                self.clear();
+                self.clear(self.playing && autoplay);
                 let token = item.token;
                 self.current = Some(match ready {
                     Some(song) => song.taken_up(*item, start),
@@ -189,9 +189,12 @@ impl Control {
                     self.begin();
                 }
             }
-            Command::Pause if self.playing => self.pause(now, Mode::Fade),
+            Command::Pause if self.playing => {
+                let mode = self.output.pipeline().pause_mode();
+                self.pause(now, mode);
+            }
             Command::Play | Command::Pause => {}
-            Command::Stop => self.clear(),
+            Command::Stop => self.clear(false),
             Command::Seek(token, ms, seq) => {
                 if let Some(song) = &mut self.current
                     && song.item.token == token
@@ -199,6 +202,9 @@ impl Control {
                 {
                     song.start_ms = ms;
                     song.seq = seq;
+                    if self.cursor.is_none() {
+                        self.output.pipeline().interrupt_opening();
+                    }
                     if let Some(cursor) = &mut self.cursor {
                         cursor.frame = frames(ms, self.output.info.sample_rate_hz);
                         cursor.seq = seq;
@@ -225,6 +231,7 @@ impl Control {
             Command::Sound(path, volume) => self.sounds.play(path, volume),
             Command::Output(wish) if self.output.wish != wish => {
                 self.output.wish = wish;
+                self.output.pipeline().discard_farewell();
                 self.output.stop();
                 if self.playing && self.cursor.is_some() {
                     self.begin();
@@ -234,7 +241,7 @@ impl Control {
         }
     }
 
-    fn clear(&mut self) {
+    fn clear(&mut self, skip: bool) {
         self.playing = false;
         self.opening_wait = false;
         self.pause_at = None;
@@ -242,9 +249,7 @@ impl Control {
         self.current = None;
         self.next = None;
         self.cursor = None;
-        self.output
-            .pipeline()
-            .reset(self.output.info, None, Mode::Idle, None, None);
+        self.output.pipeline().clear(self.output.info, skip);
     }
 
     fn mode(&self) -> Mode {
@@ -312,9 +317,18 @@ impl Control {
         self.playing = false;
         self.pause_at = Some(now);
         if let Some(cursor) = self.cursor {
+            if matches!(mode, Mode::Idle) {
+                self.output.pipeline().discard_farewell();
+            }
             self.rebuild(mode);
             self.emit(AudioEvent::Paused { token: cursor.token });
         } else if let Some(song) = &self.current {
+            let mut pipe = self.output.pipeline();
+            pipe.interrupt_opening();
+            if matches!(mode, Mode::Idle) {
+                pipe.discard_farewell();
+            }
+            drop(pipe);
             let token = song.item.token;
             if std::mem::take(&mut self.opening_wait) {
                 self.emit(AudioEvent::Waiting { token, on: false });
@@ -343,7 +357,7 @@ impl Control {
         if self.next.as_ref().is_some_and(|s| s.item.token == token) {
             self.preload(None);
         } else if self.current.as_ref().is_some_and(|s| s.item.token == token) {
-            self.clear();
+            self.clear(false);
         } else {
             return;
         }
@@ -420,6 +434,7 @@ impl Control {
             return;
         }
         let busy = self.sounds.busy()
+            || (self.output.running() && self.output.pipeline().fading_out())
             || (!self.ambient_suspended && self.output.pipeline().ambient_busy(now, self.output.running()));
         if busy && !self.output.running() {
             let old = self.output.info.sample_rate_hz;

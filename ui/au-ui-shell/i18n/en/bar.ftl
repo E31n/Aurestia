@@ -26,6 +26,8 @@ sleep = Sleep timer
 sleep-off = Off
 sleep-minutes = { $minutes } min
 sleep-end-of-song = End of song
+sleep-end-of-queue = End of queue
+ambient = Ambient sounds
 mini = Mini player
 
 time-remaining = Time remaining

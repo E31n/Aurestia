@@ -11,7 +11,7 @@ use gpui_kit::{
 };
 
 use super::NowPlaying;
-use super::layout::{BackgroundMode, Hidden};
+use super::layout::{BackgroundMode, Hidden, SeekStyle};
 
 /// Opens a centered dialog where the user can show or hide optional player elements and pick cover/background style.
 pub(super) fn open(weak: WeakEntity<NowPlaying>, window: &mut Window, cx: &mut App) {
@@ -74,6 +74,40 @@ pub(super) fn open(weak: WeakEntity<NowPlaying>, window: &mut Window, cx: &mut A
                         )
                         .on_choose(move |index, window, cx| {
                             let _ = weak_cover_size.update(cx, |view, cx| view.set_cover_small(index == 1, cx));
+                            window.refresh();
+                        }),
+                    );
+
+                let weak_seek = weak_content.clone();
+                let seek_look = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.0))
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(tokens.ink_muted)
+                            .child(text!(t!("now_playing.opt-seek-look"))),
+                    )
+                    .child(
+                        segmented(
+                            "customise-seek-look",
+                            t!("now_playing.opt-seek-look"),
+                            [
+                                t!("now_playing.seek-waveform"),
+                                t!("now_playing.seek-wave"),
+                                t!("now_playing.seek-line"),
+                            ],
+                            config.seek_look as usize,
+                        )
+                        .on_choose(move |index, window, cx| {
+                            let look = match index {
+                                0 => SeekStyle::Waveform,
+                                1 => SeekStyle::Wave,
+                                _ => SeekStyle::Line,
+                            };
+                            let _ = weak_seek.update(cx, |view, cx| view.set_seek_look(look, cx));
                             window.refresh();
                         }),
                     );
@@ -144,6 +178,7 @@ pub(super) fn open(weak: WeakEntity<NowPlaying>, window: &mut Window, cx: &mut A
                     .child(quality_row)
                     .child(viz_row)
                     .child(cover_size)
+                    .child(seek_look)
                     .child(bg_choice)
                     .child(elements)
             })

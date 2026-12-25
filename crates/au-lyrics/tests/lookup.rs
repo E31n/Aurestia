@@ -1,0 +1,144 @@
+//! Lyrics of slowed versions, and of songs whose title was translated.
+#![cfg(test)]
+#![cfg(not(target_family = "wasm"))]
+#![cfg(feature = "finder")]
+
+use std::sync::Mutex;
+
+use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::lyrics::SyncLevel;
+use au_contracts::rt::BoxFut;
+use au_lyrics::lrclib::{HttpClient, Lookup, Lrclib, LyricsPayload, Query};
+use au_net::http::{Headers, Request, Response};
+use serde_json::{Value, json};
+
+/// Answers by what the address contains.
+struct Net(Vec<(&'static str, Value)>, Mutex<Vec<String>>);
+
+impl Net {
+    fn new(answers: Vec<(&'static str, Value)>) -> Self {
+        Self(answers, Mutex::default())
+    }
+
+    fn asked(&self) -> Vec<String> {
+        self.1.lock().unwrap().clone()
+    }
+
+    async fn look(&self, title: &str, seconds: u32, thorough: bool) -> Lookup {
+        let query = Query {
+            artist: "Harbor Trio".into(),
+            title: title.into(),
+            album: None,
+            duration_ms: seconds * 1000,
+        };
+        Lrclib::new().lookup(self, &query, thorough).await.expect("an answer")
+    }
+}
+
+impl HttpClient for Net {
+    fn send(&self, request: Request) -> BoxFut<'_, Result<Response, CoreError>> {
+        let url = request.url.to_string();
+        let found = self.0.iter().find(|(part, _)| url.contains(part));
+        let answer = match found {
+            Some((_, value)) => Ok(Response {
+                status: 200,
+                url: request.url,
+                headers: Headers::new(),
+                body: value.to_string().into_bytes(),
+            }),
+            None => Err(CoreError::new(ErrorCode::NotFound, "nothing there")),
+        };
+        self.1.lock().unwrap().push(url);
+        Box::pin(std::future::ready(answer))
+    }
+}
+
+/// Six lines, each `step` seconds after the one before.
+fn timed(step: f64) -> String {
+    (1..=6)
+        .map(|n| {
+            let at = f64::from(n) * step;
+            format!("[{:02}:{:05.2}]line {n}\n", (at / 60.0) as u32, at % 60.0)
+        })
+        .collect()
+}
+
+fn entry(title: &str, seconds: f64, step: f64) -> Value {
+    json!({"trackName":title,"artistName":"Harbor Trio","duration":seconds,"syncedLyrics":timed(step)})
+}
+
+fn found(lookup: Lookup) -> LyricsPayload {
+    match lookup {
+        Lookup::Found(payload) => payload,
+        _ => panic!("there should be lyrics"),
+    }
+}
+
+#[tokio::test]
+async fn a_slowed_song_loses_the_times_of_the_normal_one() {
+    let title = "Paper Lanterns (Slowed + Reverb)";
+    let versions = json!([entry("Paper Lanterns", 200.0, 20.0), entry(title, 240.0, 20.0)]);
+    let net = Net::new(vec![
+        ("/api/get", entry(title, 240.0, 20.0)),
+        ("/api/search", versions.clone()),
+    ]);
+    let payload = found(net.look(title, 240, true).await);
+    assert_eq!(payload.doc.sync, SyncLevel::None);
+    assert_eq!(payload.doc.lines.len(), 6);
+    assert_eq!(payload.body.lines().next(), Some("line 1"));
+    assert!(
+        net.asked()[1].contains("track_name=Paper+Lanterns&") || net.asked()[1].ends_with("track_name=Paper+Lanterns")
+    );
+
+    // Somebody timed this version by itself: a fifth slower.
+    let net = Net::new(vec![("/api/get", entry(title, 240.0, 24.0)), ("/api/search", versions)]);
+    assert_eq!(found(net.look(title, 240, true).await).doc.sync, SyncLevel::Line);
+}
+
+#[tokio::test]
+async fn other_songs_cost_no_more_requests() {
+    let net = Net::new(vec![("/api/get", entry("Paper Lanterns", 200.0, 20.0))]);
+    assert_eq!(
+        found(net.look("Paper Lanterns", 200, true).await).doc.sync,
+        SyncLevel::Line
+    );
+    assert_eq!(net.asked().len(), 1);
+    // Lines after the end belong to a longer version.
+    assert_eq!(
+        found(net.look("Paper Lanterns", 90, true).await).doc.sync,
+        SyncLevel::None
+    );
+    assert_eq!(net.asked().len(), 2);
+}
+
+#[tokio::test]
+async fn a_translated_title_is_looked_up_at_home() {
+    let song = |title: &str, artist: &str, genre: &str| json!({"results":[{"trackId":4,"trackName":title,"artistName":artist,"trackTimeMillis":200_400,"primaryGenreName":genre}]});
+    let title = "%E7%B4%99%E3%81%AE%E7%81%AF";
+    let answers = vec![
+        (
+            "itunes.apple.com/search",
+            song("Paper Lanterns", "Harbor Trio", "J-Pop"),
+        ),
+        (
+            "itunes.apple.com/lookup?id=4&country=JP",
+            song("紙の灯", "港トリオ", "J-Pop"),
+        ),
+        (title, entry("紙の灯", 200.0, 20.0)),
+        ("/api/search", json!([])),
+    ];
+    let net = Net::new(answers.clone());
+    assert_eq!(found(net.look("Paper Lanterns", 200, true).await).doc.lines.len(), 6);
+
+    // Not while the library is searched in the background, not for another recording, and not when it has no other name.
+    let net = Net::new(answers.clone());
+    assert!(matches!(net.look("Paper Lanterns", 200, false).await, Lookup::NotFound));
+    assert_eq!(net.asked().len(), 2);
+    assert!(matches!(net.look("Paper Lanterns", 260, true).await, Lookup::NotFound));
+    let net = Net::new(vec![
+        ("itunes.apple.com/search", song("Paper Lanterns", "Harbor Trio", "Rock")),
+        ("/api/search", json!([])),
+    ]);
+    assert!(matches!(net.look("Paper Lanterns", 200, true).await, Lookup::NotFound));
+    assert_eq!(net.asked().len(), 3);
+}

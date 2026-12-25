@@ -79,6 +79,11 @@ fn playback() -> SettingsPage {
                 Control::Key(SettingKey::PlaybackAutomix),
             ),
             row(
+                "settings.playback.seek-step-label",
+                "settings.playback.seek-step-help",
+                Control::Key(SettingKey::PlaybackSeekStep),
+            ),
+            row(
                 "settings.playback.shuffle-label",
                 "settings.playback.shuffle-help",
                 Control::Key(SettingKey::ShuffleRules),

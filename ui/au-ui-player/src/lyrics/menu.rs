@@ -1,15 +1,17 @@
 //! The compact Lyrics options menu: layers, source choices, timing offset, search, paste and refetch.
 
-use au_contracts::engine::{LyricsIntent, LyricsSlice};
+use au_contracts::engine::{Intent, LyricsIntent, LyricsSlice, SettingKey, SettingsIntent};
 use au_contracts::lyrics::{LyricLayers, LyricsChoice, LyricsDoc, SyncLevel};
 use au_ui_kit::controls::{DropdownMenu as _, IconSized as _, PopupMenu, PopupMenuItem, icon_button, menu_item};
-use au_ui_kit::{IconName, Tokens, t};
+use au_ui_kit::{IconName, Tokens, strings, t};
 use gpui_kit::component::Side;
 use gpui_kit::{AnyElement, IntoElement, Styled as _, WeakEntity, px};
 
 use super::LyricsView;
 use super::dialogs;
-use super::metrics::{AvailableLayers, active_choice_key, format_offset_s, origin_label_key, sync_label_key};
+use super::metrics::{
+    AvailableLayers, SIZE_PERCENT, active_choice_key, format_offset_s, origin_label_key, size_percent, sync_label_key,
+};
 
 const OFFSET_STEP_MS: i32 = 100;
 
@@ -30,11 +32,10 @@ pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tok
                 && let Some(view) = weak.upgrade()
             {
                 let target = view.read(cx).ui.engine.slices().settings.borrow().lyrics_translate_to();
-                let language = target.split('-').next().unwrap_or(&target).to_ascii_lowercase();
                 let label = if translating {
                     t!("lyrics.translating")
                 } else {
-                    t!("lyrics.translate", language = language.as_str())
+                    t!("lyrics.translate", language = strings::language(&target).as_ref())
                 };
                 let request = weak.clone();
                 menu = menu.item(
@@ -60,7 +61,11 @@ pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tok
                         }),
                 );
             }
-            build_menu(menu, weak.clone(), doc.as_deref(), &choices, layers, offset_ms)
+            let size = weak
+                .upgrade()
+                .map(|view| size_percent(&view.read(cx).ui.engine.slices().settings.borrow()))
+                .unwrap_or(100);
+            build_menu(menu, weak.clone(), doc.as_deref(), &choices, layers, offset_ms, size)
         })
         .into_any_element()
 }
@@ -72,6 +77,7 @@ fn build_menu(
     choices: &[LyricsChoice],
     layers: LyricLayers,
     offset_ms: i32,
+    size: u8,
 ) -> PopupMenu {
     menu = menu.check_side(Side::Right);
 
@@ -123,6 +129,45 @@ fn build_menu(
             menu = menu.separator();
         }
     }
+
+    menu = menu.label(t!("lyrics.size"));
+    let labels = [
+        t!("lyrics.size-smaller"),
+        t!("lyrics.size-normal"),
+        t!("lyrics.size-larger"),
+        t!("lyrics.size-very-large"),
+    ];
+    for (percent, label) in SIZE_PERCENT.into_iter().zip(labels) {
+        let select = weak.clone();
+        menu = menu.item(
+            PopupMenuItem::new(label)
+                .checked(size == percent)
+                .on_click(move |_, _, cx| {
+                    let _ = select.update(cx, |view, cx| {
+                        let mut settings = view.ui.engine.slices().settings.clone();
+                        let previous = size_percent(&settings.borrow_and_update());
+                        if previous == percent {
+                            return;
+                        }
+                        view.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
+                            key: SettingKey::Ui("lyrics-size".into()),
+                            value: percent.into(),
+                        }));
+                        // A paused view has no playback ticks to redraw it after the engine replies.
+                        cx.spawn(async move |this, cx| {
+                            while settings.changed().await.is_ok() {
+                                if size_percent(&settings.borrow_and_update()) != previous {
+                                    let _ = this.update(cx, |_, cx| cx.notify());
+                                    break;
+                                }
+                            }
+                        })
+                        .detach();
+                    });
+                }),
+        );
+    }
+    menu = menu.separator();
 
     if doc.is_some() || !choices.is_empty() {
         if let Some(doc) = doc {

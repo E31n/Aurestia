@@ -94,6 +94,10 @@ settings! {
     autoplay: bool = false, PlaybackAutoplay "playback.autoplay", any;
     /// Blends songs like a DJ.
     automix: bool = false, PlaybackAutomix "playback.automix", any;
+    playback_seek_step_s: u8 = 5, PlaybackSeekStep "playback.seek_step", |seconds| match *seconds {
+        5 | 10 | 30 => Ok(()),
+        _ => Err("playback.seek_step: 5, 10, 30".into()),
+    };
     shuffle_rules: ShuffleRules = ShuffleRules::default(), ShuffleRules "shuffle.rules", |r| within(r.recency_weight, 0.0, 1.0);
     cache_limit_bytes: u64 = if DESKTOP { 2048 * MIB } else if cfg!(target_os = "android") { 1024 * MIB } else { 500 * MIB },
         CacheLimitBytes "cache.limit_bytes", any;

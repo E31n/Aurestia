@@ -144,6 +144,32 @@ impl Sound {
                 window,
                 cx,
             ))
+            .children((self.crossfade_ms > 0).then(|| {
+                h_flex().w_full().min_h(px(44.0)).child(
+                    switch(
+                        "sound-crossfade-on-skip",
+                        t!("sound.crossfade-on-skip"),
+                        self.previous.crossfade_on_skip,
+                    )
+                    .on_change(cx.listener(|view, on: &bool, _, cx| {
+                        view.previous.crossfade_on_skip = *on;
+                        view.send(PlaybackIntent::SetCrossfadeOnSkip { on: *on }, false, cx);
+                    })),
+                )
+            }))
+            .child(
+                h_flex().w_full().min_h(px(44.0)).child(
+                    switch(
+                        "sound-fade-on-pause",
+                        t!("sound.fade-on-pause"),
+                        self.previous.fade_on_pause,
+                    )
+                    .on_change(cx.listener(|view, on: &bool, _, cx| {
+                        view.previous.fade_on_pause = *on;
+                        view.send(PlaybackIntent::SetFadeOnPause { on: *on }, false, cx);
+                    })),
+                ),
+            )
             .child(slider_row(
                 &self.balance,
                 self.pan,
@@ -181,6 +207,14 @@ impl Sound {
                     })),
                 ),
             )
+            .child(h_flex().w_full().min_h(px(44.0)).child(
+                switch("sound-mono", t!("sound.mono"), self.previous.mono).on_change(cx.listener(
+                    |view, on: &bool, _, cx| {
+                        view.previous.mono = *on;
+                        view.send(PlaybackIntent::SetMono { on: *on }, false, cx);
+                    },
+                )),
+            ))
             .into_any_element()
     }
 }

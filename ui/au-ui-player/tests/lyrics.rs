@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use au_contracts::engine::{
     CoverData, Intent, LyricsIntent, LyricsSlice, PlayStatus, PlaybackIntent, PlaybackSlice, Query, QueryResult,
-    ThemeSlice,
+    SettingKey, SettingsIntent, SettingsSlice, ThemeSlice,
 };
 use au_contracts::home::Accent;
 use au_contracts::ids::{ArtistId, CoverId, SourceId, TrackId, VersionId};
@@ -26,8 +26,8 @@ use au_ui_kit::backdrop;
 use au_ui_kit::testing::{DESKTOP, shot, theme};
 use au_ui_kit::{Nav, Registry, UiCx, set_theme};
 use au_ui_player::lyrics::metrics::{
-    AvailableLayers, BlurTier, active_anchor_y, active_choice_key, blur_tier, format_offset_s, frame_wait_ms,
-    line_opacity, voice_font_size,
+    AvailableLayers, BlurTier, active_anchor_y, active_choice_key, blur_tier, font_sizes, format_offset_s,
+    frame_wait_ms, line_opacity, scaled_font_sizes, voice_font_size,
 };
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
@@ -784,6 +784,63 @@ fn layers_can_be_switched(cx: &mut TestAppContext) {
             "{item} must stay hidden when absent"
         );
     }
+}
+
+fn lyric_settings(percent: u8) -> SettingsSlice {
+    SettingsSlice {
+        values: Arc::new([(SettingKey::Ui("lyrics-size".into()), Value::from(percent))].into()),
+        ..SettingsSlice::default()
+    }
+}
+
+#[test]
+fn lyric_sizes_scale_both_lines_after_layout() {
+    for (width, standalone) in [(320.0, false), (640.0, false), (1_200.0, true)] {
+        let (base, active) = font_sizes(width, standalone);
+        for (percent, factor) in [(85, 0.85), (100, 1.0), (120, 1.2), (145, 1.45), (0, 1.0)] {
+            assert_eq!(
+                scaled_font_sizes(width, standalone, &lyric_settings(percent)),
+                (base * factor, active * factor)
+            );
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn lyrics_menu_remembers_text_size(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_settings(lyric_settings(85));
+    engine.set_playback(playback(PlayStatus::Paused, 1_000));
+    engine.set_lyrics(LyricsSlice {
+        track: Some(TRACK_ID),
+        state: LyricsState::Ready,
+        doc: Some(invented_japanese_doc()),
+        ..LyricsSlice::default()
+    });
+    prepare_cover(&engine);
+    let (_, view) = open(cx, engine.clone(), true);
+    let small = bounds_of(view, ("lyrics-line", 0usize)).size.height;
+    view.update(|window, cx| window.click("lyrics-menu", cx));
+    frame(view);
+    let nodes = tree_nodes(view);
+    for label in ["Smaller", "Normal", "Larger", "Very large"] {
+        assert!(has_menu_item(&nodes, label));
+    }
+    // Three layer switches precede the four sizes.
+    view.simulate_keystrokes("down down down down down down down");
+    frame(view);
+    view.simulate_keystrokes("enter");
+    frame(view);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: SettingKey::Ui("lyrics-size".into()),
+            value: Value::from(145),
+        }))
+    );
+    engine.set_settings(lyric_settings(145));
+    frame(view);
+    assert!(bounds_of(view, ("lyrics-line", 0usize)).size.height > small);
 }
 
 #[gpui_kit::test]

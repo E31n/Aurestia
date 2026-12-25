@@ -187,7 +187,7 @@ pub struct SourcesSlice {
     pub plugin_folder: Option<String>,
 }
 
-/// A program in the plugin folder that brings songs. It runs beside the app, never inside it.
+/// A folder in the plugin folder that brings songs: a script in a sandbox, or a program beside the app.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginStatus {
@@ -202,6 +202,8 @@ pub struct PluginStatus {
     pub state: PluginState,
     /// A page the plugin shows in the browser while it runs, to sign in for example.
     pub page: Option<String>,
+    /// The only hosts a script can talk to. `None`: a program, which can do whatever the user can.
+    pub reaches: Option<Vec<String>>,
     pub options: Vec<PluginOption>,
 }
 

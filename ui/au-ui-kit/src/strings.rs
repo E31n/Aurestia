@@ -64,6 +64,22 @@ pub fn notice(key: &str, args: &BTreeMap<String, String>) -> SharedString {
     })
 }
 
+/// The languages with a name in `kit.ftl`: what lyrics can be translated into.
+pub const LANGUAGES: [&str; 42] = [
+    "ar", "bn", "ca", "cs", "da", "de", "el", "en", "es", "fa", "fi", "fr", "gu", "he", "hi", "hu", "id", "it", "ja",
+    "kn", "ko", "ml", "mr", "ms", "nl", "no", "pa", "pl", "pt", "pt-BR", "ro", "ru", "sv", "ta", "te", "th", "tr",
+    "uk", "ur", "vi", "zh", "zh-TW",
+];
+
+/// The name of a language, and for one of its forms that has no name, that of the language itself.
+pub fn language(tag: &str) -> SharedString {
+    let name = text("kit.language", &[("tag", Value::from(tag))]);
+    match tag.split_once('-') {
+        Some((base, _)) if name == tag => text("kit.language", &[("tag", Value::from(base.to_ascii_lowercase()))]),
+        _ => name,
+    }
+}
+
 /// The button of a notice: the message `<name>-action` beside its text. `None` when it has no word of its own.
 pub fn notice_action(key: &str) -> Option<SharedString> {
     HERE.with_borrow_mut(|texts| texts.look_up(&format!("{key}-action"), &[]))

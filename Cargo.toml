@@ -96,6 +96,7 @@ unic-langid = "0.9.6"
 unicode-normalization = "0.1.26"
 uniffi = "0.33.0"
 url = { version = "2.5.9", features = ["serde"] }
+wasmtime = { version = "=52.0.1", default-features = false }
 wasm-bindgen-futures = "0.4.80"
 wasm-bindgen-test = "0.3.80"
 web-sys = "0.3.107"
@@ -128,6 +129,7 @@ au-provider-jellyfin = { path = "crates/au-provider-jellyfin" }
 au-provider-local = { path = "crates/au-provider-local" }
 au-provider-subsonic = { path = "crates/au-provider-subsonic" }
 au-queue = { path = "crates/au-queue" }
+au-script = { path = "crates/au-script" }
 au-scrobble = { path = "crates/au-scrobble" }
 au-store = { path = "crates/au-store" }
 au-testkit = { path = "crates/au-testkit" }
