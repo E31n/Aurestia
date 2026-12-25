@@ -141,6 +141,8 @@ fn news_rotates_every_8_s(cx: &mut TestAppContext) {
                 })
                 .collect();
             dots.sort_by(|a, b| a.0.total_cmp(&b.0));
+            // A dot can be painted by more than one layer; the place counts.
+            dots.dedup_by(|a, b| (a.0 - b.0).abs() < 0.5);
             assert_eq!(dots.len(), 3);
             assert_eq!(dots[(current + 1) % 3].1, dots[(current + 2) % 3].1);
             assert_ne!(dots[current].1, dots[(current + 1) % 3].1);
