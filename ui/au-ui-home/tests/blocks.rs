@@ -496,6 +496,7 @@ fn accessibility_tree(cx: &mut TestAppContext) {
         {"kind":"slider","of":{"kind":"volume"},"color":"accent","label":"Gain"}]})),
     );
     view.simulate_accessibility_activation();
+    view.update(|window, _| window.refresh());
     paint(view);
     let tree = view
         .update(|window, _| window.debug_a11y_tree_json())
