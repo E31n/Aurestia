@@ -38,7 +38,8 @@ pub(super) fn restore_key(window: &Window, cx: &mut Context<Stage>) -> Subscript
                 if stage.ui.nav.current(cx).kind != RouteKind::Home {return;}
                 if stage.hidden {
                     stage.set_hidden(false, cx);
-                } else if !stage.editor_key(&event.keystroke,window,cx) {
+                } else if event.input_preference==gpui_kit::InputPreference::CharacterInput
+                    || !stage.editor_key(&event.keystroke,window,cx) {
                     return;
                 }
                 window.prevent_default();
@@ -272,8 +273,12 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
             }
         }))
         .on_scroll(cx.listener(|stage, e: &ScrollEvent, _, cx| {
-            if stage.editor.loose {cx.stop_propagation();return;}
             let y = e.delta.pixel_delta(px(16.)).y;
+            if stage.editor.loose {
+                stage.editor_scroll(e.position,y,e.modifiers.control,cx);
+                cx.stop_propagation();
+                return;
+            }
             let kind = if y > px(0.) { PressKind::Up } else { PressKind::Down };
             if y != px(0.)
                 && let Some(id) = stage.target(e.position, e.source == ScrollSource::Touch)

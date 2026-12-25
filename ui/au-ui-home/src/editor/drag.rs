@@ -199,16 +199,22 @@ impl Stage {
             Source::Sky(_) if !d.active=>self.toggle(cx),
             Source::Sky(_)=>{}
             Source::Card(widget)=>{
-                if !d.active || e.position.y<d.area.bounds.bottom() {
-                    self.add(&d.area,&widget,d.card,cx);
+                let delta=e.position-d.from;
+                if delta.x.abs()>px(36.) && delta.x.abs()>delta.y.abs() && e.position.y>=d.area.bounds.bottom() {
+                    let widgets=self.ui.engine.slices().widgets.borrow().clone();
+                    self.editor.hand.walk(&widgets,delta.x<px(0.));
+                } else {
+                    if !d.active || e.position.y<d.area.bounds.bottom() {
+                        self.add(&d.area,&widget,d.card,cx);
+                    }
+                    self.editor.hand.lower();
                 }
-                self.editor.hand.lower();
             }
             Source::Tile(id,edges)=>{
                 if !d.active {
                     parts(&id,None,Some(e.position));
                 } else if edges==Edges::default() && (e.position.y>=self.editor.viewport.bottom()
-                    || d.return_zone.iter().any(|b|b.contains(&e.position))) {
+                    || self.editor.hand.at(e.position).is_some() || d.return_zone.iter().any(|b|b.contains(&e.position))) {
                     let area=self.area.clone().unwrap_or(d.area);
                     self.remove_selected(&area,cx);
                 } else {

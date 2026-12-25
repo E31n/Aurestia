@@ -6,7 +6,7 @@ use au_contracts::home::{EditOp,Layout,LayoutKind,Rect,Size,Tile};
 use au_contracts::widget::{WidgetFrame,WidgetInfo};
 use au_home::edit::place_free;
 use au_ui_kit::{Tokens,UiCx,motion::{Preset,spring},t};
-use gpui_kit::{AccessibleAction,Context,Div,InteractiveElement as _,Keystroke,ParentElement as _,Role,StatefulInteractiveElement as _,Styled as _,Task,Window,div,point,px,size,text};
+use gpui_kit::{AccessibleAction,Context,Div,Pixels,InteractiveElement as _,Keystroke,ParentElement as _,Role,StatefulInteractiveElement as _,Styled as _,Task,Window,div,point,px,size,text};
 use serde_json::json;
 
 use super::{At,BoxPx,Editor,drag::Source,info,layout,room::{canvas,nearest}};
@@ -48,6 +48,16 @@ pub(super) fn free(layout:&Layout,kind:LayoutKind,r:Rect)->Rect {
 }
 
 impl Stage {
+    pub(crate) fn editor_scroll(&mut self,pos:At,delta:Pixels,control:bool,cx:&mut Context<Self>) {
+        if control && let Some(area)=&self.area {
+            super::zoom_out(area);
+        } else if self.editor.hand.at(pos).is_some() && delta!=px(0.) {
+            let widgets=self.ui.engine.slices().widgets.borrow().clone();
+            self.editor.hand.walk(&widgets,delta<px(0.));
+            cx.notify();
+        }
+    }
+
     pub(super) fn add(&mut self,area:&StageArea,widget:&str,rect:Option<Rect>,cx:&mut Context<Self>) {
         let slices=self.ui.engine.slices();
         let home=slices.home.borrow().clone();
@@ -112,11 +122,16 @@ impl Hand {
         }
     }
 
-    pub fn key(&mut self,k:&Keystroke,widgets:&WidgetsSlice) {
+    pub fn walk(&mut self,widgets:&WidgetsSlice,forward:bool) {
+        self.raised=true;
         let len=self.choices(widgets).len().max(1);
+        self.index=if forward {(self.index+1)%len} else {(self.index+len-1)%len};
+    }
+
+    pub fn key(&mut self,k:&Keystroke,widgets:&WidgetsSlice) {
         match k.key.as_str() {
-            "left"|"up"=>self.index=(self.index+len-1)%len,
-            "right"|"down"=>self.index=(self.index+1)%len,
+            "left"|"up"=>self.walk(widgets,false),
+            "right"|"down"=>self.walk(widgets,true),
             "backspace"=>{ self.filter.pop(); self.index=0; }
             _=>{
                 let s=k.key_char.as_deref().unwrap_or(&k.key);
@@ -202,8 +217,10 @@ impl Editor {
             let widget=id.clone();
             let face=BoxPx { origin:b.origin,size:size(b.size.width,(b.size.height-px(20.)).max(px(1.))) };
             let miniature=hand.miniature(id,face,ui,cx);
+            let description=hand.live.get(id).and_then(|m|m.frame.root.common.label.clone()).unwrap_or_default();
             let card=at(b,v).id(format!("hand-{id}")).debug_selector(||format!("card-{id}"))
-                .role(Role::Button).aria_label(i.name.clone()).aria_selected(active)
+                .role(Role::Button).aria_label(i.name.clone()).aria_description(description).aria_selected(active)
+                .cursor(gpui_kit::CursorStyle::OpenHand)
                 .on_a11y_action(AccessibleAction::Click,move |_,_,cx|{
                     let _=page.update(cx,|s,cx|if let Some(a)=s.area.clone(){s.add(&a,&widget,None,cx);});
                 })

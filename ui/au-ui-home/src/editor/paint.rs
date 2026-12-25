@@ -88,7 +88,8 @@ impl Stage {
                         p.bounds=initial.bounds;
                     }
                     // Anchor the scale at the finger, so the lift never displaces the grab.
-                    p.bounds.origin+=d.to-d.from-(d.from-p.bounds.origin)*0.02;
+                    let grab=d.from-p.bounds.origin;
+                    p.bounds.origin=d.to-grab*1.02;
                     p.bounds.size.width*=1.02;
                     p.bounds.size.height*=1.02;
                 } else {
@@ -105,14 +106,19 @@ impl Stage {
             }
             if animate {
                 let mut follow=|key:&str,value:f32|spring(format!("loose-{}-{key}",p.id),value,Preset::Snappy,window,cx);
-                let x=follow("x",if selected {0.} else {drift.x.as_f32()});
-                let y=follow("y",if selected {0.} else {drift.y.as_f32()});
-                if !selected {drift=point(px(x),px(y));}
+                // Follow the destination, not the displacement. After the engine commits,
+                // the destination stays put even though the displacement returns to zero.
+                let goal=p.bounds.origin+drift;
+                let x=follow("x",goal.x.as_f32());
+                let y=follow("y",goal.y.as_f32());
+                if !selected {drift=point(px(x),px(y))-p.bounds.origin;}
                 give=point(px(follow("w",give.x.as_f32())),px(follow("h",give.y.as_f32())));
                 let time=elapsed-180.*p.reading_order as f32/n;
                 if time<350. && !selected {
-                    let s=time.max(0.)/1000.;
-                    drift.y+=px(4.*(-17.*s).exp()*((11.4*s).cos()+1.49*(11.4*s).sin()));
+                    if time>=0. {
+                        let s=time/1000.;
+                        drift.y+=px(4.*(-17.*s).exp()*((11.4*s).cos()+1.49*(11.4*s).sin()));
+                    }
                     window.request_animation_frame();
                 }
             }
@@ -168,7 +174,7 @@ impl Stage {
         let grip=!layout.tiles.iter().any(|t|!t.hidden && t.widget=="hud-actions");
         // A tiny window can put the first widget in the corner. Leave its touch target intact.
         let corner=BoxPx {origin:view.origin+point(px(8.),px(8.)),size:size(px(44.),px(44.))};
-        let grip=grip && !avoid.iter().any(|b|b.intersects(&corner));
+        let grip=grip && !area.tiles.iter().any(|p|p.bounds.intersects(&corner));
         layer=layer.child(editor.grip(grip,&t,cx)).children(editor.draw_chip(&avoid,cx));
         if editor.loose {
             layer=layer.child(editor.draw_hand(area,&self.ui,animate,window,cx));
@@ -200,7 +206,7 @@ fn corners(b:BoxPx,view:BoxPx,t:&Tokens,selected:bool)->Div {
     }
     let fold=div().absolute().right_0().top_0().size(px(12.)).rounded(px(3.)).bg(t.accent);
     marks=marks.child(fold);
-    if selected && b.size.width>=px(72.) {
+    if b.size.width>=px(72.) {
         let mut dots=div().absolute().left((b.size.width-px(68.))/2.).w(px(68.)).h(px(18.)).rounded_full()
             .flex().items_center().justify_center().gap_1().bg(t.surface);
         dots=if b.bottom()+px(24.)<=view.bottom() {dots.top(b.size.height+px(4.))} else {dots.top(px(-22.))};

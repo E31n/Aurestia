@@ -240,6 +240,9 @@ fn the_hand(cx: &mut TestAppContext) {
     let (_, v) = open(cx, fake.clone());
     key(v, "e a");
     assert!(fake.intents().iter().any(|i| matches!(i, Intent::Widget(WidgetIntent::Mount { instance,.. }) if instance=="hand:library")));
+    assert!(labels(v).contains("Library live"));
+    fake.set_frame("hand:library", words("New songs"));
+    assert!(labels(v).contains("New songs"));
     key(v, "p i c");
     let card = bounds(v, "card-picture");
     assert!(v.debug_bounds("card-library").is_none());

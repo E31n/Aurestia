@@ -445,12 +445,17 @@ impl Stage {
                 root = root.child(shade).child(tile);
             }
         }
-        let mut page = input::listen(div().relative().size_full().overflow_hidden().tab_group(), cx)
+        let mut page = div().relative().size_full().overflow_hidden().tab_group()
             .bg(Tokens::get(cx).background).child(root);
         if active && !self.hidden {
-            page = page.child(self.overlay(&area,animate,window,cx));
+            let layer = self.overlay(&area,animate,window,cx);
+            if self.editor.loose {
+                // Keep even nested controls (sliders, buttons, scroll views) out of hit testing.
+                return page.child(input::listen(layer.occlude(),cx)).into_any_element();
+            }
+            page = page.child(layer);
         }
-        page.into_any_element()
+        input::listen(page,cx).into_any_element()
     }
 }
 
