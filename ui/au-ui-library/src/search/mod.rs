@@ -17,7 +17,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::{Registry, UiCx, follow, t};
+use au_ui_kit::{Registry, UiCx, follow, t, top_field};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, Modifiers, Subscription, Task,
@@ -76,6 +76,7 @@ impl SearchView {
                 }
                 state
             });
+            top_field::offer(&input, t!("find.search-label"), cx);
             // Later, because what opened this page may still move the focus.
             let field = input.clone();
             window.defer(cx, move |window, cx| {

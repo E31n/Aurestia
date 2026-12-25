@@ -490,3 +490,29 @@ async fn gapless_through_streamed_sources() {
     }
     assert_eq!(p.device.underruns(), 0);
 }
+
+#[tokio::test]
+async fn the_next_song_wanted_early_is_not_fetched_again() {
+    let p = Player::new(wave(3), Codec::Wav, Link::Normal).await;
+    let mut next = p.item.clone();
+    next.token = PlayToken(2);
+    next.track = TrackId(2);
+    p.audio.preload_next(Some(next.clone()));
+    p.after(500).await;
+    let asked = p.server.requests().len();
+
+    next.token = PlayToken(3);
+    p.audio.load(next, 0, true);
+    let events = p.after(3_500).await;
+    assert_eq!(p.server.requests().len(), asked, "it was here already");
+    for event in [
+        AudioEvent::Started { token: PlayToken(3) },
+        AudioEvent::Ended {
+            token: PlayToken(3),
+            heard_ms: 3_000,
+        },
+    ] {
+        assert!(events.contains(&event), "{events:?}");
+    }
+    assert_eq!(p.device.underruns(), 0);
+}

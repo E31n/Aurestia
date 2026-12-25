@@ -181,7 +181,14 @@ pub(super) fn remove_source(tx: &Transaction<'_>, source_id: i64) -> rusqlite::R
 pub(super) fn set_enabled(tx: &Transaction<'_>, source_id: i64, on: bool) -> rusqlite::Result<()> {
     tx.prepare_cached("UPDATE sources SET enabled = ?1 WHERE id = ?2")?
         .execute(params![on, source_id])?;
-    renew_source_tracks(tx, source_id)
+    renew_source_tracks(tx, source_id)?;
+    // The playlists of this source keep songs of others as well, but only while it is on.
+    tx.prepare_cached(
+        "UPDATE tracks SET hidden = (SELECT hidden FROM track_visibility WHERE track_id = tracks.id) WHERE id IN \
+         (SELECT i.track_id FROM playlist_items i JOIN playlists p ON p.id = i.playlist_id WHERE p.source_id = ?1)",
+    )?
+    .execute([source_id])?;
+    Ok(())
 }
 
 pub(super) fn join(

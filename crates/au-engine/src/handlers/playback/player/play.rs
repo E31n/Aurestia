@@ -133,10 +133,8 @@ impl Player {
         match std::mem::take(&mut self.ahead.next) {
             // It was prepared while the song before it was playing.
             Next::Ready(ready) if ready.entry == play.entry && !ready.found.has_expired(self.around.unix_ms) => {
+                // The backend goes on with what it has of it already.
                 play.tried = ready.tried;
-                if ready.token.is_some() {
-                    self.out.push(Effect::Preload(None));
-                }
                 self.hand_in(ready.found);
             }
             Next::Finding { entry, job, tried, .. } if entry == play.entry => {

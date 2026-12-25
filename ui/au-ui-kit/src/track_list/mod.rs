@@ -128,6 +128,7 @@ impl RenderOnce for TrackList {
         });
         let tokens = *Tokens::get(cx);
         let row_height = if compact { 34.0 } else { 44.0 };
+        let striped = state.read(cx).delegate().rows_count(cx) > 24;
         let measured = state.downgrade();
         let measure = canvas(
             move |bounds, window, cx| {
@@ -181,6 +182,8 @@ impl RenderOnce for TrackList {
                 DataTable::new(&state)
                     .with_size(px(row_height))
                     .bordered(false)
+                    // A short list ends where its songs end, without shaded rows below them.
+                    .stripe(striped)
                     .accessibility_label(t!("kit.track-list")),
             )
     }

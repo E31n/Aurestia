@@ -137,10 +137,16 @@ impl RenderOnce for Chip {
             .outline()
             .rounded(px(999.0))
             .toggled(self.on);
-        if self.on {
+        if !self.on {
+            button = button.bg(tokens.surface_raised);
+        } else {
             button = button
                 .bg(tokens.accent_soft)
-                .border_color(tokens.accent)
+                .border_color(if tokens.lined() {
+                    tokens.accent
+                } else {
+                    tokens.accent_soft
+                })
                 .text_color(tokens.accent_soft_ink);
         }
         if let Some(press) = self.press {

@@ -46,6 +46,21 @@ impl Song {
         }
     }
 
+    /// It was opened to come next, and shall be heard now, from `start_ms` on.
+    pub fn taken_up(mut self, item: PlayItem, start_ms: u32) -> Self {
+        let (format, duration_ms) = (self.item.format, self.item.duration_ms);
+        self.item = item;
+        if self.source.is_some() {
+            self.item.format = format;
+            self.item.duration_ms = duration_ms;
+        }
+        self.start_ms = start_ms;
+        self.prepared = false;
+        self.buffered_at = None;
+        self.progress = self.arrived.as_ref().map(|rx| rx.borrow().clone()).or(self.progress);
+        self
+    }
+
     pub async fn change(slot: &mut Option<Self>) -> (PlayToken, Result<(), CoreError>) {
         let Some(song) = slot else { return pending().await };
         let token = song.item.token;

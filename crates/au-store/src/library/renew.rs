@@ -56,8 +56,8 @@ ORDER BY v.missing_since IS NOT NULL,
 LIMIT 1
 "#;
 
-/// Renews the copy of the best version of a switched-on source. With none left, the song is only hidden while it
-/// still has versions; its columns and search row stay for when a source comes back.
+/// Renews the copy of the best version of a switched-on source. With none left, the view `track_visibility` says
+/// whether the song is hidden or was kept by the listener; its columns and search row stay for when a source comes back.
 pub(super) fn renew(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()> {
     let best = tx
         .prepare_cached(BEST_SQL)?
@@ -74,7 +74,7 @@ pub(super) fn renew(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()>
         .optional()?;
     let Some((title, album_id, year, duration_ms, cover_id, meta_json)) = best else {
         tx.prepare_cached(
-            "UPDATE tracks SET hidden = EXISTS(SELECT 1 FROM track_versions WHERE track_id = ?1) WHERE id = ?1",
+            "UPDATE tracks SET hidden = (SELECT hidden FROM track_visibility WHERE track_id = ?1) WHERE id = ?1",
         )?
         .execute([track_id])?;
         return refresh_credits(tx, track_id);

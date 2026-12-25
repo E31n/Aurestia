@@ -227,7 +227,6 @@ impl LyricsView {
 
         let weak_paste = self.weak.clone();
         let paste = button("lyrics-paste", t!("lyrics.paste-action"))
-            .outline()
             .icon(IconName::Pen)
             .on_click(move |_, window, cx| {
                 dialogs::open_paste(weak_paste.clone(), window, cx);

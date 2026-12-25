@@ -311,6 +311,20 @@ fn a_short_silence_skips_nothing() {
     assert_eq!(world.notices(), NOTHING);
 }
 
+/// A source that took too long for the next song is not a reason to leave the song out.
+#[test]
+fn a_slow_answer_ahead_skips_nothing() {
+    let world = World::new();
+    world.play([1]);
+    world.servers[0].fail_next(CoreError::new(ErrorCode::Timeout, "too slow"));
+    world.change(QueueIntent::Append { what: tracks([2, 3]) });
+    assert_eq!(world.asked(), ["load 1a at 0"], "nobody asks for it over and over");
+    world.finish();
+    assert_eq!(world.asked(), ["load 2a at 0", "next 3a"]);
+    assert_eq!(world.stands(), (PlayStatus::Playing, 2, 0));
+    assert_eq!(world.notices(), NOTHING);
+}
+
 #[test]
 fn song_nobody_has_is_skipped() {
     let world = World::new();

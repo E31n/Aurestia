@@ -30,6 +30,12 @@ pub(crate) async fn handle(cx: &EngineCx, intent: LibraryIntent) -> Result<(), C
     mutate::handle(cx, intent).await
 }
 
+/// Other songs can be seen now, without a scan.
+pub(crate) async fn shown_again(cx: &EngineCx) {
+    listen::refresh_counts(cx, true).await;
+    listen::warm_search(cx);
+}
+
 /// What `EngineCx::library` gives to every other module. Asked for each time, so it should cost next to nothing.
 pub(crate) fn songs(cx: &EngineCx) -> Arc<dyn Library> {
     Arc::new(Songs { cx: cx.clone() })

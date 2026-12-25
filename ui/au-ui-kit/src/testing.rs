@@ -127,7 +127,7 @@ pub fn theme(mode: ThemeMode) -> ThemeSlice {
         mode,
         accent: Accent::default(),
         tokens: Arc::new(tokens(mode)),
-        contrast: 100,
+        contrast: 0,
         reduce_motion: true,
         backdrop: None,
     }

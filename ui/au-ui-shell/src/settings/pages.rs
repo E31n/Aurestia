@@ -40,7 +40,14 @@ fn plugins_page() -> SettingsPage {
         "widget",
         75,
         // Without an explanation it gets the whole width and brings its own.
-        vec![row("settings.plugins.list-label", "", Control::Custom(plugins::list))],
+        vec![
+            row("settings.plugins.list-label", "", Control::Custom(plugins::list)),
+            row(
+                "settings.plugins.keep-label",
+                "settings.plugins.keep-help",
+                Control::Key(SettingKey::LibraryKeepWhenOff),
+            ),
+        ],
     )
 }
 

@@ -7,6 +7,7 @@ use au_contracts::engine::{
 };
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants, DropdownMenu, IconSized as _, icon_button, icon_toggle, menu_item, slider};
+use au_ui_kit::loading::{loading_button, loading_line};
 use au_ui_kit::{IconName, t};
 use gpui_kit::component::button::Button;
 use gpui_kit::{
@@ -19,6 +20,9 @@ use super::layout::{Hidden, Panel};
 use super::metrics::marquee_ease;
 use super::page::Page;
 use super::{format_time, tabular};
+
+/// Of the seek bar in the kit.
+const SEEK_HEIGHT: f32 = 24.0;
 
 impl Page {
     pub(super) fn header_row(&self) -> Option<AnyElement> {
@@ -238,6 +242,28 @@ impl Page {
                 );
             }
         }
+        let loading = self.slice.status == PlayStatus::Loading;
+        let track: AnyElement = if loading {
+            let line = loading_line(
+                "now-playing-loading",
+                t!("now_playing.loading"),
+                4.0,
+                2.0,
+                &self.tokens,
+                self.reduce_motion,
+            );
+            // As high as the seek bar, so that nothing moves when the song begins.
+            div()
+                .h(px(SEEK_HEIGHT))
+                .flex()
+                .items_center()
+                .child(line)
+                .into_any_element()
+        } else {
+            slider(&self.seek, t!("now_playing.seek"))
+                .buffered(buffered)
+                .into_any_element()
+        };
         div()
             .w_full()
             .flex_shrink_0()
@@ -251,7 +277,7 @@ impl Page {
                     .relative()
                     .w_full()
                     .min_w_0()
-                    .child(slider(&self.seek, t!("now_playing.seek")).buffered(buffered))
+                    .child(track)
                     .child(marks),
             )
             .child(
@@ -314,12 +340,24 @@ impl Page {
         .on_click(move |_, _, _| previous_engine.dispatch(Intent::Playback(PlaybackIntent::Previous)));
 
         let play_engine = self.ui.engine.clone();
-        let play = icon_button("now-playing-play", play_icon, play_label)
-            .primary()
-            .sized(px(play_size), px(26.0))
-            .rounded(px(self.play_radius))
-            .text_color(self.tokens.accent_ink)
-            .on_click(move |_, _, _| play_engine.dispatch(Intent::Playback(PlaybackIntent::Toggle)));
+        let play = if self.slice.status == PlayStatus::Loading {
+            loading_button(
+                "now-playing-play",
+                t!("now_playing.loading"),
+                play_size,
+                self.play_radius,
+                &self.tokens,
+                self.reduce_motion,
+            )
+        } else {
+            icon_button("now-playing-play", play_icon, play_label)
+                .primary()
+                .sized(px(play_size), px(26.0))
+                .rounded(px(self.play_radius))
+                .text_color(self.tokens.accent_ink)
+                .on_click(move |_, _, _| play_engine.dispatch(Intent::Playback(PlaybackIntent::Toggle)))
+                .into_any_element()
+        };
 
         let next_engine = self.ui.engine.clone();
         let next = icon_button("now-playing-next", IconName::SkipNext, t!("now_playing.next"))

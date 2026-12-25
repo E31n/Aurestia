@@ -8,6 +8,7 @@ use au_contracts::rt::TaskHandle;
 use au_store::settings::SettingsRepo;
 use serde_json::Value;
 
+use crate::handlers::library;
 use crate::spine::{EngineCx, unfilled};
 
 pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
@@ -46,10 +47,14 @@ async fn set(cx: &EngineCx, key: SettingKey, value: Value) -> Result<(), CoreErr
     let repo = SettingsRepo::new(cx.db()?.clone());
     repo.set(key.clone(), value).await?;
     let stored = repo.get(key.clone()).await?;
+    let shows_other_songs = key == SettingKey::LibraryKeepWhenOff;
     cx.slices.settings.update(|settings| {
         let mut values = (*settings.values).clone();
         values.insert(key.clone(), stored);
         settings.values = Arc::new(values);
     });
+    if shows_other_songs {
+        library::shown_again(cx).await;
+    }
     Ok(())
 }

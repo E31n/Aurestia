@@ -146,7 +146,12 @@ fn theme_change_repaints_without_state_loss(cx: &mut TestAppContext) {
 fn theme_crossfade(cx: &mut TestAppContext) {
     cx.update(au_ui_kit::init);
     let shown = |cx: &TestAppContext| cx.read(|cx| *Tokens::get(cx));
-    let [dark, light] = [ThemeMode::Dark, ThemeMode::Light].map(|mode| Tokens::from(&*theme(mode).tokens));
+    let [dark, light] = [ThemeMode::Dark, ThemeMode::Light].map(|mode| {
+        let mut tokens = Tokens::from(&*theme(mode).tokens);
+        // Without contrast the lines have no colour.
+        tokens.border.a = 0.0;
+        tokens
+    });
     let red = |tokens: &Tokens| gpui_kit::Rgba::from(tokens.background).r;
 
     cx.update(|cx| set_theme(&moving(ThemeMode::Dark), cx));

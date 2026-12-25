@@ -24,7 +24,7 @@ impl Render for Palette {
         } else {
             t!("palette.title")
         };
-        let input = field(&self.input, label).id("palette-input").w_full();
+        let input = field(&self.input, label).id("palette-input").quiet().w_full();
         let mut content = div()
             .id("palette-sheet")
             .flex()

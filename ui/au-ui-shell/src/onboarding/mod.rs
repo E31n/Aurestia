@@ -328,7 +328,6 @@ impl OnboardingView {
             let selected = item_kind == kind;
             let btn = button(id, t!(label_key))
                 .small()
-                .outline()
                 .rounded(px(999.0))
                 .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
                     if item_kind != kind {
@@ -377,7 +376,6 @@ impl OnboardingView {
         if home.skins.is_empty() {
             skin_row = skin_row.child(
                 button("onboarding-skin-default", t!("sources.onboarding-skin-plain"))
-                    .outline()
                     .bg(tokens.accent_soft)
                     .border_color(tokens.accent)
                     .text_color(tokens.accent_soft_ink),
@@ -387,9 +385,8 @@ impl OnboardingView {
                 let selected = skin.id == active_skin;
                 let skin_value = skin.clone();
                 let skin_id = skin.id.clone();
-                let btn = button(("onboarding-skin", idx), SharedString::from(skin.name.clone()))
-                    .outline()
-                    .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
+                let btn = button(("onboarding-skin", idx), SharedString::from(skin.name.clone())).on_click(
+                    cx.listener(move |view, _: &ClickEvent, _, cx| {
                         view.ui.engine.dispatch(Intent::Home(HomeIntent::SaveSkin {
                             skin: skin_value.clone(),
                         }));
@@ -397,7 +394,8 @@ impl OnboardingView {
                             *selected_skin = Some(skin_id.clone());
                         }
                         cx.notify();
-                    }));
+                    }),
+                );
                 let btn = if selected {
                     btn.bg(tokens.accent_soft)
                         .border_color(tokens.accent)
@@ -413,7 +411,6 @@ impl OnboardingView {
         if home.presets.is_empty() {
             scene_row = scene_row.child(
                 button("onboarding-scene-default", t!("sources.onboarding-scene-default"))
-                    .outline()
                     .bg(tokens.accent_soft)
                     .border_color(tokens.accent)
                     .text_color(tokens.accent_soft_ink),
@@ -422,9 +419,8 @@ impl OnboardingView {
             for (idx, preset) in home.presets.iter().enumerate() {
                 let selected = selected_preset.map_or(preset.active, |picked| picked == preset.id);
                 let preset_id = preset.id;
-                let btn = button(("onboarding-scene", idx), SharedString::from(preset.name.clone()))
-                    .outline()
-                    .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
+                let btn = button(("onboarding-scene", idx), SharedString::from(preset.name.clone())).on_click(
+                    cx.listener(move |view, _: &ClickEvent, _, cx| {
                         view.ui
                             .engine
                             .dispatch(Intent::Home(HomeIntent::Apply { preset: preset_id }));
@@ -432,7 +428,8 @@ impl OnboardingView {
                             *selected_preset = Some(preset_id);
                         }
                         cx.notify();
-                    }));
+                    }),
+                );
                 let btn = if selected {
                     btn.bg(tokens.accent_soft)
                         .border_color(tokens.accent)

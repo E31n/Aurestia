@@ -649,7 +649,6 @@ impl SourceForm {
             body = body.child(
                 div().flex().child(
                     au_ui_kit::controls::button("source-pick-folders", choose_label)
-                        .outline()
                         .icon(Icon::new(IconName::AddFolder))
                         .on_click(cx.listener(Self::pick_folders)),
                 ),
@@ -974,15 +973,13 @@ impl SourceForm {
                             ),
                         );
                 } else {
-                    box_el = box_el.child(
-                        div().flex().child(
-                            au_ui_kit::controls::button("source-test-again", t!("sources.form-test-again"))
-                                .outline()
-                                .on_click(cx.listener(|form, _: &ClickEvent, _, cx| {
-                                    form.run_probe_now(cx);
-                                })),
+                    box_el = box_el.child(div().flex().child(
+                        au_ui_kit::controls::button("source-test-again", t!("sources.form-test-again")).on_click(
+                            cx.listener(|form, _: &ClickEvent, _, cx| {
+                                form.run_probe_now(cx);
+                            }),
                         ),
-                    );
+                    ));
                 }
                 box_el.into_any_element()
             }

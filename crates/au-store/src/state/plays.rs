@@ -88,14 +88,19 @@ impl StateRepo {
         })
     }
 
-    /// One page of plays, newest first.
+    /// One page of plays, newest first. Songs that are hidden with their source are left out until it is back.
     pub fn history(&self, offset: u32, limit: u32) -> BoxFut<'static, Result<HistoryPage, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.read(move |conn| {
-                let total: u32 = conn.query_row("SELECT count(*) FROM plays", [], |row| row.get(0))?;
+                let total: u32 = conn.query_row(
+                    "SELECT count(*) FROM plays WHERE track_id NOT IN (SELECT id FROM tracks WHERE hidden)",
+                    [],
+                    |row| row.get(0),
+                )?;
                 let mut stmt = conn.prepare(
                     "SELECT id, track_id, source_id, started_at, played_ms, completed, device FROM plays \
+                         WHERE track_id NOT IN (SELECT id FROM tracks WHERE hidden) \
                          ORDER BY started_at DESC, id DESC LIMIT ?1 OFFSET ?2",
                 )?;
                 let rows = stmt.query_map(params![i64::from(limit), i64::from(offset)], |row| {

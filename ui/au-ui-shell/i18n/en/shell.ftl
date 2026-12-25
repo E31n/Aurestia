@@ -59,6 +59,7 @@ like-song = Like this song
 previous = Previous song
 play = Play
 pause = Pause
+loading-song = The song is loading
 play-pause = Play or pause
 next = Next song
 seek = Seek

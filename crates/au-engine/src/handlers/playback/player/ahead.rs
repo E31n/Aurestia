@@ -2,7 +2,7 @@
 
 use au_contracts::audio::PlayToken;
 use au_contracts::engine::{Notice, QueueEntry, RepeatMode};
-use au_contracts::error::CoreError;
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{TrackId, VersionId};
 use au_contracts::model::AudioFormat;
 
@@ -21,6 +21,8 @@ pub struct Ahead {
     pub next: Next,
     /// Entries that nobody can play. They are left out, and the user reads about them when it is their turn.
     pub passed: Vec<Passed>,
+    /// The source took too long to answer for this entry. It is asked again when it is the entry's turn.
+    pub slow: Option<u32>,
     /// Somebody was asked already what goes on after this song.
     pub asked: bool,
     radio: Option<Radio>,
@@ -72,6 +74,7 @@ impl Ahead {
     /// Another song has become the current one. What was found may still be good for it.
     pub fn forget_song(&mut self) {
         self.passed.clear();
+        self.slow = None;
         self.asked = false;
     }
 }
@@ -159,7 +162,9 @@ impl Player {
             self.hand_over();
         } else if matches!(self.ahead.next, Next::Unknown) {
             match wanted {
-                Some((entry, track)) if self.ahead.passed.len() < MOST_PASSED => self.prepare(entry, track, Vec::new()),
+                Some((entry, track)) if self.ahead.passed.len() < MOST_PASSED && self.ahead.slow != Some(entry) => {
+                    self.prepare(entry, track, Vec::new())
+                }
                 None if self.runs_out() && !self.ahead.asked => self.ask_for_more(),
                 _ => {}
             }
@@ -224,6 +229,7 @@ impl Player {
                     opened: None,
                 });
             }
+            Err(Lost::Versions(Some(error))) if error.code == ErrorCode::Timeout => self.ahead.slow = Some(entry),
             // The song before it plays on and notices nothing, and nobody counts this as a failure.
             Err(lost) => {
                 let key = match lost {

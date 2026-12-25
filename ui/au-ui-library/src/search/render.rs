@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use au_ui_kit::controls::{Sizable as _, empty_state, field, skeleton};
-use au_ui_kit::{IconName, Tokens, t};
+use au_ui_kit::{IconName, Tokens, t, top_field};
 use gpui_kit::component::{Icon, Size, ThemeStyled as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -142,7 +142,7 @@ impl SearchView {
             t!("find.nothing-title", text = self.requested.clone()),
             t!("find.nothing-help"),
         )
-        .action(add_source(&self.ui).outline());
+        .action(add_source(&self.ui));
         v_flex()
             .size_full()
             .children(notes)
@@ -154,24 +154,30 @@ impl SearchView {
 impl Render for SearchView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let glass = Icon::new(IconName::Search)
-            .with_size(Size::Size(px(16.0)))
-            .text_color(tokens.ink_subtle);
-        let search_field = field(&self.input, t!("find.search-label"))
-            .id("search-input")
-            .prefix(glass)
-            .w_full();
+        // One search box is enough: usually it is the one in the title bar.
+        let own_field = (!top_field::hosted(cx)).then(|| {
+            let glass = Icon::new(IconName::Search)
+                .with_size(Size::Size(px(16.0)))
+                .text_color(tokens.ink_subtle);
+            field(&self.input, t!("find.search-label"))
+                .id("search-input")
+                .prefix(glass)
+                .quiet()
+                .w_full()
+        });
         let empty = self.text.trim().is_empty();
-        let header = v_flex()
-            .flex_shrink_0()
-            .gap_2()
-            .px_4()
-            .py_3()
-            .border_b_1()
-            .border_color(tokens.border)
-            .bg(tokens.surface)
-            .child(search_field)
-            .when(!empty, |this| this.child(self.filter_bar(cx)));
+        let header = (own_field.is_some() || !empty).then(|| {
+            v_flex()
+                .flex_shrink_0()
+                .gap_2()
+                .px_4()
+                .py_3()
+                .border_b_1()
+                .border_color(tokens.border)
+                .bg(tokens.surface)
+                .children(own_field)
+                .when(!empty, |this| this.child(self.filter_bar(cx)))
+        });
         let body = if empty {
             self.idle(cx)
         } else if self.nothing_found() {
@@ -186,7 +192,7 @@ impl Render for SearchView {
             .bg(tokens.background)
             .text_color(tokens.ink)
             .text_size(px(14.0))
-            .child(header)
+            .children(header)
             .child(div().flex_1().min_h_0().relative().child(body))
     }
 }

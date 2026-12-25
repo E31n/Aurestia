@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use au_contracts::engine::{SmartRules, TrackPage};
 use au_contracts::error::CoreError;
-use au_contracts::ids::{PlaylistId, TrackId};
+use au_contracts::ids::{PlaylistId, SourceId, TrackId};
 use au_contracts::model::{Playlist, PlaylistKind};
 use au_library::smart::compile;
 use au_store::library::LibraryRepo;
@@ -96,6 +96,15 @@ pub(super) async fn playlists(cx: &EngineCx) -> Result<Vec<Playlist>, CoreError>
             list.cover = selected.cover;
         }
     }
+    // A list of a source that is off, with nothing left in it to see.
+    let sources = cx.slices.sources.get();
+    let off = |id: SourceId| {
+        sources
+            .sources
+            .iter()
+            .any(|one| one.config.id == id && !one.config.enabled)
+    };
+    lists.retain(|list| list.track_count > 0 || !list.source.is_some_and(off));
     let state = cx.state::<Mutex<Cache>>();
     state
         .lock()

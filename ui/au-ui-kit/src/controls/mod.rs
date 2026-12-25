@@ -15,7 +15,7 @@ pub use gpui_kit::component::{Disableable, Selectable, Sizable};
 
 pub use self::buttons::{Chip, IconSized, IconToggle, button, chip, icon, icon_button, icon_toggle};
 pub use self::choices::{Segmented, segmented, switch};
-pub use self::field::{field, field_state};
+pub use self::field::{Field, field, field_state};
 pub use self::overlays::{menu_item, sheet, toast};
 pub use self::slider::{Slider, SliderEvent, SliderState, slider, slider_state};
 pub use self::surfaces::{EmptyState, card, empty_state, skeleton};

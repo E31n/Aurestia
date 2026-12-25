@@ -7,7 +7,7 @@ use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
 use au_ui_kit::controls::{Selectable, icon_button};
 use au_ui_kit::motion::{Preset, spring};
-use au_ui_kit::{Registry, Tokens, UiCx, follow, set_theme, set_theme_paused};
+use au_ui_kit::{Registry, Tokens, UiCx, follow, set_theme, set_theme_paused, top_field};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
     AnyView, App, AppContext, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement, MouseButton,
@@ -208,11 +208,7 @@ impl Shell {
         tokens: &Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let edge = if frosted_frame {
-            tokens.sheet_edge
-        } else {
-            tokens.border
-        };
+        let edge = tokens.border;
         let mut bar = div()
             .id("shell-bottom-nav")
             .test_support()
@@ -263,6 +259,8 @@ impl Render for Shell {
         backdrop::sync(window, cx);
         let tokens = *Tokens::get(cx);
         let route = self.ui.nav.current(cx);
+        let phone = f32::from(window.viewport_size().width) < 720.0;
+        top_field::host(!phone, cx);
         if self.shown_route.as_ref() != Some(&route) || self.page.is_none() {
             let page = Registry::open(route.clone(), &self.ui, window, cx);
             self.page = Some(page);
@@ -279,7 +277,6 @@ impl Render for Shell {
         }
         let bar = self.player_bar.clone();
         let page = self.page.clone();
-        let phone = f32::from(window.viewport_size().width) < 720.0;
         let wide = frame::wide(cx);
         let target = if wide { 220.0 } else { 56.0 };
         let still = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
