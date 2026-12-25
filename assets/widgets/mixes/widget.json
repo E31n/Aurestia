@@ -18,128 +18,192 @@
   "data": {"hand":{"from":"mixes","limit":3}},
   "views": [
     {
-      "from": [42,17],
+      "from": [42,22],
       "view": {"kind":"stack","label":"Mixes","press":{"name":"app.open","args":{"page":"mixes"}},
         "children": [
           {"kind":"stack","if":"hand",
             "children": [
-              {"kind":"row","if":"config.lead == 'First'","align":"stretch","enter":"fade",
+              {"kind":"column","if":"config.lead == 'First'","align":"stretch","enter":"fade","justify":"center","gap":0.6,
                 "children": [
-                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.6,
+                  {"kind":"stack","h":14.4,
                     "children": [
-                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":2},
-                      {"kind":"text","value":"{hand.0.reason}","role":"label","lines":2,"color":"inkMuted","if":"hand.0.reason"}
+                      {"kind":"cover","of":"{hand.1.cover}","size":11.5,"if":"hand.1","turn":-9,"dx":-9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
+                      {"kind":"cover","of":"{hand.2.cover}","size":11.5,"if":"hand.2","turn":9,"dx":9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"hand.0","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
                     ]
                   },
-                  {"kind":"stack","w":30,
+                  {"kind":"column","align":"stretch","justify":"end","pad":0,
                     "children": [
-                      {"kind":"cover","of":"{hand.1.cover}","size":13,"if":"hand.1","turn":-9,"dx":-8.65,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.2.cover}","size":13,"if":"hand.2","turn":9,"dx":8.65,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":13,"if":"hand.0","turn":0,"dx":0,"dy":-1,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"align":"center","scale":1},
+                      {"kind":"text","value":"{hand.0.reason}","role":"label","lines":1,"color":"inkMuted","if":"hand.0.reason","align":"center"}
                     ]
                   }
                 ]
               },
-              {"kind":"row","if":"config.lead == 'Second'","align":"stretch","enter":"fade",
+              {"kind":"column","if":"config.lead == 'Second'","align":"stretch","enter":"fade","justify":"center","gap":0.6,
                 "children": [
-                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.6,
+                  {"kind":"stack","h":14.4,
                     "children": [
-                      {"kind":"text","value":"{hand.1.name}","role":"title","lines":2,"if":"hand.1"},
-                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":2,"if":"!hand.1"},
-                      {"kind":"text","value":"{hand.1.reason}","role":"label","lines":2,"color":"inkMuted","if":"hand.1.reason"},
-                      {"kind":"text","value":"{hand.0.reason}","role":"label","lines":2,"color":"inkMuted","if":"!hand.1"}
+                      {"kind":"cover","of":"{hand.2.cover}","size":11.5,"if":"hand.2","turn":-9,"dx":-9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"hand.1","turn":9,"dx":9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
+                      {"kind":"cover","of":"{hand.1.cover}","size":11.5,"if":"hand.1","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"!hand.1","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
                     ]
                   },
-                  {"kind":"stack","w":30,
+                  {"kind":"column","align":"stretch","justify":"end","pad":0,
                     "children": [
-                      {"kind":"cover","of":"{hand.2.cover}","size":13,"if":"hand.2","turn":-9,"dx":-8.65,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":13,"if":"hand.1","turn":9,"dx":8.65,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
-                      {"kind":"cover","of":"{hand.1.cover}","size":13,"if":"hand.1","turn":0,"dx":0,"dy":-1,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":13,"if":"!hand.1","turn":0,"dx":0,"dy":-1,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                      {"kind":"text","value":"{hand.1.name}","role":"title","lines":1,"if":"hand.1","align":"center","scale":1},
+                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"if":"!hand.1","align":"center","scale":1},
+                      {"kind":"text","value":"{hand.1.reason}","role":"label","lines":1,"color":"inkMuted","if":"hand.1.reason","align":"center"},
+                      {"kind":"text","value":"{hand.0.reason}","role":"label","lines":1,"color":"inkMuted","if":"!hand.1","align":"center"}
                     ]
                   }
                 ]
               },
-              {"kind":"row","if":"config.lead == 'Third'","align":"stretch","enter":"fade",
+              {"kind":"column","if":"config.lead == 'Third'","align":"stretch","enter":"fade","justify":"center","gap":0.6,
                 "children": [
-                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.6,
+                  {"kind":"stack","h":14.4,
                     "children": [
-                      {"kind":"text","value":"{hand.2.name}","role":"title","lines":2,"if":"hand.2"},
-                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":2,"if":"!hand.2"},
-                      {"kind":"text","value":"{hand.2.reason}","role":"label","lines":2,"color":"inkMuted","if":"hand.2.reason"},
-                      {"kind":"text","value":"{hand.0.reason}","role":"label","lines":2,"color":"inkMuted","if":"!hand.2"}
+                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"hand.2","turn":-9,"dx":-9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
+                      {"kind":"cover","of":"{hand.1.cover}","size":11.5,"if":"hand.1","turn":9,"dx":9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
+                      {"kind":"cover","of":"{hand.2.cover}","size":11.5,"if":"hand.2","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"!hand.2","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
                     ]
                   },
-                  {"kind":"stack","w":30,
+                  {"kind":"column","align":"stretch","justify":"end","pad":0,
                     "children": [
-                      {"kind":"cover","of":"{hand.0.cover}","size":13,"if":"hand.2","turn":-9,"dx":-8.65,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
-                      {"kind":"cover","of":"{hand.1.cover}","size":13,"if":"hand.1","turn":9,"dx":8.65,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.2.cover}","size":13,"if":"hand.2","turn":0,"dx":0,"dy":-1,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":13,"if":"!hand.2","turn":0,"dx":0,"dy":-1,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                      {"kind":"text","value":"{hand.2.name}","role":"title","lines":1,"if":"hand.2","align":"center","scale":1},
+                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"if":"!hand.2","align":"center","scale":1},
+                      {"kind":"text","value":"{hand.2.reason}","role":"label","lines":1,"color":"inkMuted","if":"hand.2.reason","align":"center"},
+                      {"kind":"text","value":"{hand.0.reason}","role":"label","lines":1,"color":"inkMuted","if":"!hand.2","align":"center"}
                     ]
                   }
                 ]
               }
             ]
           },
-          {"kind":"text","value":"Listen a little, mixes appear here","role":"body","lines":1,"if":"!hand","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}}}
+          {"kind":"text","value":"Listen a little, mixes appear here","role":"body","lines":1,"if":"!hand","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":1.2}
         ]
       }
     },
     {
-      "from": [26,12],
+      "from": [35,17.5],
       "view": {"kind":"stack","label":"Mixes","press":{"name":"app.open","args":{"page":"mixes"}},
         "children": [
           {"kind":"stack","if":"hand",
             "children": [
-              {"kind":"row","if":"config.lead == 'First'","align":"stretch","enter":"fade",
+              {"kind":"column","if":"config.lead == 'First'","align":"stretch","enter":"fade","justify":"center","gap":0.25,
                 "children": [
-                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.6,"children":[{"kind":"text","value":"{hand.0.name}","role":"title","lines":2}]},
-                  {"kind":"stack","w":15,
+                  {"kind":"stack","h":14.4,
                     "children": [
-                      {"kind":"cover","of":"{hand.1.cover}","size":8,"if":"hand.1","turn":-9,"dx":-5.3,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":8,"if":"hand.0","turn":0,"dx":0,"dy":-1,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                      {"kind":"cover","of":"{hand.1.cover}","size":11.5,"if":"hand.1","turn":-9,"dx":-9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
+                      {"kind":"cover","of":"{hand.2.cover}","size":11.5,"if":"hand.2","turn":9,"dx":9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"hand.0","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                    ]
+                  },
+                  {"kind":"column","align":"stretch","justify":"end","pad":0,
+                    "children": [{"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"align":"center","scale":0.8}]
+                  }
+                ]
+              },
+              {"kind":"column","if":"config.lead == 'Second'","align":"stretch","enter":"fade","justify":"center","gap":0.25,
+                "children": [
+                  {"kind":"stack","h":14.4,
+                    "children": [
+                      {"kind":"cover","of":"{hand.2.cover}","size":11.5,"if":"hand.2","turn":-9,"dx":-9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"hand.1","turn":9,"dx":9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
+                      {"kind":"cover","of":"{hand.1.cover}","size":11.5,"if":"hand.1","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"!hand.1","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                    ]
+                  },
+                  {"kind":"column","align":"stretch","justify":"end","pad":0,
+                    "children": [
+                      {"kind":"text","value":"{hand.1.name}","role":"title","lines":1,"if":"hand.1","align":"center","scale":0.8},
+                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"if":"!hand.1","align":"center","scale":0.8}
                     ]
                   }
                 ]
               },
-              {"kind":"row","if":"config.lead == 'Second'","align":"stretch","enter":"fade",
+              {"kind":"column","if":"config.lead == 'Third'","align":"stretch","enter":"fade","justify":"center","gap":0.25,
                 "children": [
-                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.6,
+                  {"kind":"stack","h":14.4,
                     "children": [
-                      {"kind":"text","value":"{hand.1.name}","role":"title","lines":2,"if":"hand.1"},
-                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":2,"if":"!hand.1"}
+                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"hand.2","turn":-9,"dx":-9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
+                      {"kind":"cover","of":"{hand.1.cover}","size":11.5,"if":"hand.1","turn":9,"dx":9.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
+                      {"kind":"cover","of":"{hand.2.cover}","size":11.5,"if":"hand.2","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":11.5,"if":"!hand.2","turn":0,"dx":0,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
                     ]
                   },
-                  {"kind":"stack","w":15,
+                  {"kind":"column","align":"stretch","justify":"end","pad":0,
                     "children": [
-                      {"kind":"cover","of":"{hand.2.cover}","size":8,"if":"hand.2","turn":-9,"dx":-5.3,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.1.cover}","size":8,"if":"hand.1","turn":0,"dx":0,"dy":-1,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":8,"if":"!hand.1","turn":0,"dx":0,"dy":-1,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
-                    ]
-                  }
-                ]
-              },
-              {"kind":"row","if":"config.lead == 'Third'","align":"stretch","enter":"fade",
-                "children": [
-                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.6,
-                    "children": [
-                      {"kind":"text","value":"{hand.2.name}","role":"title","lines":2,"if":"hand.2"},
-                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":2,"if":"!hand.2"}
-                    ]
-                  },
-                  {"kind":"stack","w":15,
-                    "children": [
-                      {"kind":"cover","of":"{hand.0.cover}","size":8,"if":"hand.2","turn":-9,"dx":-5.3,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
-                      {"kind":"cover","of":"{hand.2.cover}","size":8,"if":"hand.2","turn":0,"dx":0,"dy":-1,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":8,"if":"!hand.2","turn":0,"dx":0,"dy":-1,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                      {"kind":"text","value":"{hand.2.name}","role":"title","lines":1,"if":"hand.2","align":"center","scale":0.8},
+                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"if":"!hand.2","align":"center","scale":0.8}
                     ]
                   }
                 ]
               }
             ]
           },
-          {"kind":"text","value":"Listen a little, mixes appear here","role":"body","lines":1,"if":"!hand","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}}}
+          {"kind":"text","value":"Listen a little, mixes appear here","role":"body","lines":1,"if":"!hand","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":1.2}
+        ]
+      }
+    },
+    {
+      "from": [20,13.5],
+      "view": {"kind":"stack","label":"Mixes","press":{"name":"app.open","args":{"page":"mixes"}},
+        "children": [
+          {"kind":"stack","if":"hand",
+            "children": [
+              {"kind":"column","if":"config.lead == 'First'","align":"stretch","enter":"fade","justify":"center","gap":0.25,
+                "children": [
+                  {"kind":"stack","h":10.25,
+                    "children": [
+                      {"kind":"cover","of":"{hand.1.cover}","size":8,"if":"hand.1","turn":-9,"dx":-3.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":8,"if":"hand.0","turn":5,"dx":3.2,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                    ]
+                  },
+                  {"kind":"column","align":"stretch","justify":"end","pad":0,
+                    "children": [{"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"align":"center","scale":0.8}]
+                  }
+                ]
+              },
+              {"kind":"column","if":"config.lead == 'Second'","align":"stretch","enter":"fade","justify":"center","gap":0.25,
+                "children": [
+                  {"kind":"stack","h":10.25,
+                    "children": [
+                      {"kind":"cover","of":"{hand.2.cover}","size":8,"if":"hand.2","turn":-9,"dx":-3.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
+                      {"kind":"cover","of":"{hand.1.cover}","size":8,"if":"hand.1","turn":5,"dx":3.2,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":8,"if":"!hand.1","turn":5,"dx":3.2,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                    ]
+                  },
+                  {"kind":"column","align":"stretch","justify":"end","pad":0,
+                    "children": [
+                      {"kind":"text","value":"{hand.1.name}","role":"title","lines":1,"if":"hand.1","align":"center","scale":0.8},
+                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"if":"!hand.1","align":"center","scale":0.8}
+                    ]
+                  }
+                ]
+              },
+              {"kind":"column","if":"config.lead == 'Third'","align":"stretch","enter":"fade","justify":"center","gap":0.25,
+                "children": [
+                  {"kind":"stack","h":10.25,
+                    "children": [
+                      {"kind":"cover","of":"{hand.0.cover}","size":8,"if":"hand.2","turn":-9,"dx":-3.2,"dy":0.45,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}},
+                      {"kind":"cover","of":"{hand.2.cover}","size":8,"if":"hand.2","turn":5,"dx":3.2,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":8,"if":"!hand.2","turn":5,"dx":3.2,"dy":-0.65,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                    ]
+                  },
+                  {"kind":"column","align":"stretch","justify":"end","pad":0,
+                    "children": [
+                      {"kind":"text","value":"{hand.2.name}","role":"title","lines":1,"if":"hand.2","align":"center","scale":0.8},
+                      {"kind":"text","value":"{hand.0.name}","role":"title","lines":1,"if":"!hand.2","align":"center","scale":0.8}
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind":"text","value":"Listen a little, mixes appear here","role":"body","lines":1,"if":"!hand","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":1.2}
         ]
       }
     },
@@ -150,49 +214,49 @@
             "children": [
               {"kind":"row","if":"config.lead == 'First'","align":"stretch","enter":"fade",
                 "children": [
-                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.25,"children":[{"kind":"text","value":"{hand.0.name}","role":"body","lines":2}]},
-                  {"kind":"stack","w":6,
+                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.4,"children":[{"kind":"text","value":"{hand.0.name}","role":"body","lines":2}]},
+                  {"kind":"stack","w":6.7,
                     "children": [
-                      {"kind":"cover","of":"{hand.0.cover}","size":5,"if":"hand.0","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                      {"kind":"cover","of":"{hand.0.cover}","size":5.3,"if":"hand.0","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
                     ]
                   }
                 ]
               },
               {"kind":"row","if":"config.lead == 'Second'","align":"stretch","enter":"fade",
                 "children": [
-                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.25,
+                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.4,
                     "children": [
                       {"kind":"text","value":"{hand.1.name}","role":"body","lines":2,"if":"hand.1"},
                       {"kind":"text","value":"{hand.0.name}","role":"body","lines":2,"if":"!hand.1"}
                     ]
                   },
-                  {"kind":"stack","w":6,
+                  {"kind":"stack","w":6.7,
                     "children": [
-                      {"kind":"cover","of":"{hand.1.cover}","size":5,"if":"hand.1","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":5,"if":"!hand.1","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                      {"kind":"cover","of":"{hand.1.cover}","size":5.3,"if":"hand.1","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.1.name}","press":{"name":"queue.play","args":{"mix":"{hand.1.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":5.3,"if":"!hand.1","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
                     ]
                   }
                 ]
               },
               {"kind":"row","if":"config.lead == 'Third'","align":"stretch","enter":"fade",
                 "children": [
-                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.25,
+                  {"kind":"column","grow":1,"align":"stretch","justify":"end","pad":0.4,
                     "children": [
                       {"kind":"text","value":"{hand.2.name}","role":"body","lines":2,"if":"hand.2"},
                       {"kind":"text","value":"{hand.0.name}","role":"body","lines":2,"if":"!hand.2"}
                     ]
                   },
-                  {"kind":"stack","w":6,
+                  {"kind":"stack","w":6.7,
                     "children": [
-                      {"kind":"cover","of":"{hand.2.cover}","size":5,"if":"hand.2","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
-                      {"kind":"cover","of":"{hand.0.cover}","size":5,"if":"!hand.2","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
+                      {"kind":"cover","of":"{hand.2.cover}","size":5.3,"if":"hand.2","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.2.name}","press":{"name":"queue.play","args":{"mix":"{hand.2.id}"}}},
+                      {"kind":"cover","of":"{hand.0.cover}","size":5.3,"if":"!hand.2","turn":-9,"dx":0,"dy":0,"lift":1.2,"round":0.65,"label":"Play {hand.0.name}","press":{"name":"queue.play","args":{"mix":"{hand.0.id}"}}}
                     ]
                   }
                 ]
               }
             ]
           },
-          {"kind":"text","value":"Listen a little, mixes appear here","role":"body","lines":3,"if":"!hand","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}}}
+          {"kind":"text","value":"Listen a little, mixes appear here","role":"body","lines":3,"if":"!hand","align":"center","label":"Choose a song","press":{"name":"app.open","args":{"page":"tracks"}},"pad":0.35}
         ]
       }
     }
