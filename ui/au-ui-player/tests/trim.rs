@@ -343,6 +343,39 @@ fn listen_uses_the_new_start_and_a_bar_press_still_seeks(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
+fn listen_stays_inside_the_loaded_cut_and_cancel_drops_the_pause(cx: &mut TestAppContext) {
+    let mut slice = playback(Trim {
+        start_ms: 15_000,
+        end_ms: Some(90_000),
+    });
+    let (engine, _, view) = open(cx, slice.clone());
+    edit(view);
+    click(view, "trim-whole");
+    click(view, "trim-listen");
+    assert_eq!(
+        engine.intents(),
+        [
+            Intent::Playback(PlaybackIntent::SeekTo {
+                ms: 87_000,
+                play: 4,
+                sequence: 1
+            }),
+            Intent::Playback(PlaybackIntent::Play),
+        ]
+    );
+    slice.seek_sequence = 1;
+    slice.status = PlayStatus::Playing;
+    slice.position_ms = 87_000;
+    engine.set_playback(slice);
+    frame(view);
+    click(view, "trim-cancel");
+    engine.set_mono_ms(3_000);
+    view.executor().advance_clock(Duration::from_secs(3));
+    frame(view);
+    assert_eq!(engine.intents().len(), 2);
+}
+
+#[gpui_kit::test]
 fn only_songs_longer_than_five_seconds_offer_trim(cx: &mut TestAppContext) {
     let (engine, _, view) = open(cx, playback(Trim::default()));
     for duration_ms in [0, 5_000, 5_001] {

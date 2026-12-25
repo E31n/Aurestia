@@ -282,7 +282,8 @@ impl Page {
                     .items_center()
                     .child(track)
                     .child(marks)
-                    .children(self.trim_marks()),
+                    .children(self.trim_marks())
+                    .children(self.trim_playhead()),
             )
             .child(
                 div()

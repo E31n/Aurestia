@@ -10,10 +10,11 @@ use au_ui_kit::controls::{
 use au_ui_kit::{IconName, t};
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _,
-    TestSupportExt as _, div, px,
+    TestSupportExt as _, div, px, relative,
 };
 
 use super::NowPlaying;
+use super::layout::SeekStyle;
 use super::page::Page;
 
 const MIN_MS: u32 = 5_000;
@@ -242,6 +243,27 @@ impl Page {
             }
             menu
         }
+    }
+
+    // Normally the waveform only draws its playhead on hover or focus.
+    pub(super) fn trim_playhead(&self) -> Option<AnyElement> {
+        let edit = self.trimming?;
+        if self.config.seek_look != SeekStyle::Waveform || self.waveform.is_none() {
+            return None;
+        }
+        let share = self.position.min(edit.duration) as f32 / edit.duration as f32;
+        Some(
+            div()
+                .absolute()
+                .top_0()
+                .left(relative(if self.rtl { 1.0 - share } else { share }))
+                .ml(px(-1.0))
+                .w(px(2.0))
+                .h_full()
+                .rounded_full()
+                .bg(self.tokens.accent)
+                .into_any_element(),
+        )
     }
 
     pub(super) fn trim_marks(&self) -> Option<RangeMarks> {

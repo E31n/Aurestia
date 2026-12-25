@@ -6,10 +6,10 @@ use std::sync::{Arc, LazyLock};
 
 use gpui_kit::base::LayoutDirection;
 use gpui_kit::{
-    App, Bounds, FocusHandle, FontFeatures, HitboxBehavior, InteractiveElement as _, IntoElement, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, RenderOnce, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, TouchDragEvent, TouchPhase,
-    Window, canvas, div, fill, point, px, relative, size,
+    AccessibleAction, App, Bounds, FocusHandle, FontFeatures, HitboxBehavior, InteractiveElement as _, IntoElement,
+    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Orientation, ParentElement as _, Pixels,
+    Point, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _,
+    TouchDragEvent, TouchPhase, Window, canvas, div, fill, point, px, relative, size,
 };
 
 use crate::theme::Tokens;
@@ -66,6 +66,76 @@ impl RangeMarks {
         self
     }
 
+    fn handle(
+        &self,
+        which: RangeHandle,
+        rtl: bool,
+        focus: &FocusHandle,
+        tokens: Tokens,
+        moved: &Moved,
+    ) -> impl IntoElement + use<> {
+        let i = which as usize;
+        let value = self.shares[i];
+        let (low, high) = self.limits(which);
+        let step = if rtl { -self.step } else { self.step };
+        let change = moved.clone();
+        let step_by = |delta: f64| {
+            let change = moved.clone();
+            move |_: Option<&gpui_kit::accesskit::ActionData>, _: &mut Window, cx: &mut App| {
+                change(which, (value + delta).clamp(low, high), true, cx);
+            }
+        };
+        let current = Cell::new(value);
+        div()
+            .id((self.id, i))
+            .test_support()
+            .absolute()
+            .top_0()
+            .left(relative(physical(value, rtl)))
+            .ml(px(-12.0))
+            .w(px(24.0))
+            .h_full()
+            .flex()
+            .justify_center()
+            .occlude()
+            .cursor_col_resize()
+            // Keep the window's seek and volume shortcuts off these arrows.
+            .key_context("Input mode=range")
+            .track_focus(focus)
+            .tab_index(0)
+            .role(Role::Slider)
+            .aria_label(self.labels[i].clone())
+            .aria_value((self.time)(value))
+            .aria_numeric_value(value)
+            .aria_numeric_value_step(self.step)
+            .aria_orientation(Orientation::Horizontal)
+            .on_a11y_action(AccessibleAction::Increment, step_by(self.step))
+            .on_a11y_action(AccessibleAction::Decrement, step_by(-self.step))
+            .aria_min_numeric_value(low)
+            .aria_max_numeric_value(high)
+            .rounded(px(6.0))
+            .focus_visible(move |style| style.bg(tokens.focus.opacity(0.2)))
+            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                let step = if event.keystroke.modifiers.shift {
+                    step * 10.0
+                } else {
+                    step
+                };
+                let next = match event.keystroke.key.as_str() {
+                    "left" => current.get() - step,
+                    "right" => current.get() + step,
+                    "home" => low,
+                    "end" => high,
+                    _ => return,
+                };
+                current.set(next.clamp(low, high));
+                change(which, current.get(), true, cx);
+                window.prevent_default();
+                cx.stop_propagation();
+            })
+            .child(div().w(px(6.0)).h_full().rounded_full().bg(tokens.accent))
+    }
+
     fn limits(&self, which: RangeHandle) -> (f64, f64) {
         match which {
             Start => (0.0, self.shares[1] - self.min_share),
@@ -88,11 +158,14 @@ struct Gesture {
     drag: Rc<Cell<Option<Drag>>>,
 }
 
+fn physical(share: f64, rtl: bool) -> f32 {
+    if rtl { 1.0 - share as f32 } else { share as f32 }
+}
+
 impl RenderOnce for RangeMarks {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let rtl = LayoutDirection::global(cx).is_rtl();
-        let x = |share: f64| if rtl { 1.0 - share as f32 } else { share as f32 };
-        let [a, b] = self.shares.map(x);
+        let [a, b] = self.shares.map(|share| physical(share, rtl));
         let tokens = *Tokens::get(cx);
         let opacity = if self.moved.is_some() { 0.65 } else { 0.35 };
         let shade = tokens.background.opacity(opacity);
@@ -114,64 +187,14 @@ impl RenderOnce for RangeMarks {
             .clone();
         let view = window.current_view();
         for which in [Start, End] {
-            let i = which as usize;
-            let value = self.shares[i];
-            let (low, high) = self.limits(which);
-            let step = if rtl { -self.step } else { self.step };
-            let change = moved.clone();
-            let current = Cell::new(value);
-            let handle = div()
-                .id((self.id, i))
-                .test_support()
-                .absolute()
-                .top_0()
-                .left(relative(x(value)))
-                .ml(px(-12.0))
-                .w(px(24.0))
-                .h_full()
-                .flex()
-                .justify_center()
-                .occlude()
-                .cursor_col_resize()
-                // Keep the window's seek and volume shortcuts off these arrows.
-                .key_context("Input mode=range")
-                .track_focus(&gesture.focus[i])
-                .tab_index(0)
-                .role(Role::Slider)
-                .aria_label(self.labels[i].clone())
-                .aria_value((self.time)(value))
-                .aria_numeric_value(value)
-                .aria_min_numeric_value(low)
-                .aria_max_numeric_value(high)
-                .rounded(px(6.0))
-                .focus_visible(move |style| style.bg(tokens.focus.opacity(0.2)))
-                .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                    let step = if event.keystroke.modifiers.shift {
-                        step * 10.0
-                    } else {
-                        step
-                    };
-                    let next = match event.keystroke.key.as_str() {
-                        "left" => current.get() - step,
-                        "right" => current.get() + step,
-                        "home" => low,
-                        "end" => high,
-                        _ => return,
-                    };
-                    current.set(next.clamp(low, high));
-                    change(which, current.get(), true, cx);
-                    window.prevent_default();
-                    cx.stop_propagation();
-                })
-                .child(div().w(px(6.0)).h_full().rounded_full().bg(tokens.accent));
-            root = root.child(handle);
+            root = root.child(self.handle(which, rtl, &gesture.focus[which as usize], tokens, &moved));
         }
 
         if let Some(drag) = gesture.drag.get() {
             static TABULAR: LazyLock<FontFeatures> =
                 LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
             let value = self.shares[drag.which as usize];
-            let share = x(value);
+            let share = physical(value, rtl);
             root = root.child(
                 div()
                     .absolute()
