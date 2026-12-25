@@ -235,3 +235,46 @@ fn reading_alignment() {
     assert_eq!((spans[0].from, spans[0].to, spans[0].reading.as_str()), (0, 3, "よる"));
     assert_eq!((spans[1].from, spans[1].to, spans[1].reading.as_str()), (6, 9, "か"));
 }
+
+#[test]
+fn song_text_gets_its_readings() {
+    use au_contracts::library::Readings as _;
+    use au_contracts::lyrics::{LyricLine, LyricsDoc, LyricsOrigin, SyncLevel, Voice};
+
+    let line = |text: &str| LyricLine {
+        start_ms: 0,
+        end_ms: 1_000,
+        text: text.to_owned(),
+        words: Vec::new(),
+        voice: Voice::default(),
+        ruby: Vec::new(),
+        romanized: None,
+        translation: None,
+    };
+    let doc = |lang: Option<&str>, lines: Vec<LyricLine>| LyricsDoc {
+        origin: LyricsOrigin::Lrclib,
+        sync: SyncLevel::Line,
+        lang: lang.map(str::to_owned),
+        lines,
+        credits: Vec::new(),
+    };
+    let fixture = test_japanese();
+    let j = &fixture.japanese;
+
+    let mut song = doc(None, vec![line("本を食べる"), line("oh yeah"), line("東京")]);
+    song.lines[2].romanized = Some("from the file".to_owned());
+    j.annotate(&mut song);
+    assert_eq!(song.lines[0].romanized.as_deref(), Some("hon o taberu"));
+    assert_eq!(song.lines[0].ruby.len(), 2);
+    assert_eq!(song.lines[1], line("oh yeah"));
+    assert_eq!(song.lines[2].romanized.as_deref(), Some("from the file"));
+
+    for (lang, text) in [(Some("zh"), "東京"), (None, "東京")] {
+        let mut chinese = doc(lang, vec![line(text)]);
+        j.annotate(&mut chinese);
+        assert_eq!(chinese.lines, [line(text)], "{lang:?}");
+    }
+    let mut said = doc(Some("ja-JP"), vec![line("東京")]);
+    j.annotate(&mut said);
+    assert_eq!(said.lines[0].ruby.len(), 1);
+}

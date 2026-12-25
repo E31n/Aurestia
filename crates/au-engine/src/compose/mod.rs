@@ -7,5 +7,7 @@ pub mod desktop;
 // The web and Android take their servers from here too, once APP-02 and AND-02 put them together.
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 mod providers;
+#[cfg(all(feature = "ja-embedded", not(any(target_family = "wasm", target_os = "android"))))]
+mod readings;
 #[cfg(target_family = "wasm")]
 pub mod web;
