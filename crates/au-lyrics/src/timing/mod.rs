@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use au_contracts::lyrics::{Cursor, LyricsDoc, SyncLevel};
+use au_contracts::audio::Span;
+use au_contracts::lyrics::{Cursor, LyricLine, LyricsDoc, SyncLevel};
 
 /// A timing index over a lyrics document.
 ///
@@ -90,5 +91,15 @@ impl Timing {
         let raw = next?;
         let effective = raw - i64::from(self.offset_ms);
         u32::try_from(effective).ok()
+    }
+}
+
+/// Select from the first sung word through the last line, with a short lead-in.
+/// Pass this span straight to `SetLoop`. Manual A–B marks get no extra padding.
+pub fn loop_of_lines(first: &LyricLine, last: &LyricLine, duration_ms: u32) -> Span {
+    let word = first.words.first().map_or(first.start_ms, |word| word.start_ms);
+    Span {
+        start_ms: word.saturating_sub(150),
+        end_ms: last.end_ms.min(duration_ms),
     }
 }

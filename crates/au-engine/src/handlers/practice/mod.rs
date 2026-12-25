@@ -2,12 +2,12 @@
 
 mod output;
 
-use au_contracts::audio::Span;
 use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlaybackIntent, PlaybackSlice, SleepMode, SleepState};
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::lyrics::LyricLine;
 use au_contracts::rt::TaskHandle;
 use au_store::library::LibraryRepo;
+
+pub use au_lyrics::timing::loop_of_lines;
 
 pub(crate) use self::output::Output;
 use super::playback;
@@ -16,16 +16,6 @@ use crate::spine::{EngineCx, unfilled};
 /// The player already has a monotonic alarm and serializes every call to the backend.
 pub(crate) fn start(_cx: &EngineCx) -> Option<TaskHandle> {
     None
-}
-
-/// Select from the first sung word through the last line, with a short lead-in.
-/// Pass this span straight to `SetLoop`. Manual A–B marks get no extra padding.
-pub fn loop_of_lines(first: &LyricLine, last: &LyricLine, duration_ms: u32) -> Span {
-    let word = first.words.first().map_or(first.start_ms, |word| word.start_ms);
-    Span {
-        start_ms: word.saturating_sub(150),
-        end_ms: last.end_ms.min(duration_ms),
-    }
 }
 
 pub(crate) async fn handle(cx: &EngineCx, intent: Intent) -> Result<(), CoreError> {

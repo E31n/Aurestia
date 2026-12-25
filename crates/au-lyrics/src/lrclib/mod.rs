@@ -1,10 +1,13 @@
 //! lrclib.net: finding numbered lyrics online.
 
+mod original;
 mod parse;
+mod speed;
 
 pub use parse::{LyricsPayload, SearchHit};
 
 use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::lyrics::SyncLevel;
 use au_contracts::platform::Service;
 use au_contracts::rt::{BoxFut, MaybeSend, MaybeSync};
 use au_net::http::{Request, Response, Retry};
@@ -111,8 +114,52 @@ impl Lrclib {
         Ok(url)
     }
 
-    /// Looks one song up: `GET /api/get`, and after a 404 one `GET /api/search` checked by the match rules.
-    pub async fn lookup(&self, http: &dyn HttpClient, query: &Query) -> Result<Lookup, CoreError> {
+    /// Looks one song up. `thorough` is for the song somebody listens to: when nothing is there under its title, it asks
+    /// what the song is called at home and looks again.
+    pub async fn lookup(&self, http: &dyn HttpClient, query: &Query, thorough: bool) -> Result<Lookup, CoreError> {
+        let mut found = self.look(http, query).await?;
+        if thorough && matches!(found, Lookup::NotFound) {
+            match original::at_home(http, query).await {
+                Ok(Some(home)) => found = self.look(http, &home).await?,
+                Ok(None) => {}
+                Err(error) => tracing::debug!(code = ?error.code, "the original title could not be looked up"),
+            }
+        }
+        Ok(match found {
+            Lookup::Found(payload) if self.is_mistimed(http, query, &payload).await => {
+                Lookup::Found(speed::without_times(payload))
+            }
+            other => other,
+        })
+    }
+
+    /// Whether the lines have the times of another version of the song.
+    async fn is_mistimed(&self, http: &dyn HttpClient, query: &Query, payload: &LyricsPayload) -> bool {
+        if speed::runs_past(&payload.doc, query.duration_ms) {
+            return true;
+        }
+        let changed = speed::is_changed(&query.title) || query.album.as_deref().is_some_and(speed::is_changed);
+        if !changed || payload.doc.sync == SyncLevel::None {
+            return false;
+        }
+        let title = speed::plain_title(&query.title);
+        let entries = async {
+            let request = Self::request(self.search_url(&query.artist, &title, None)?);
+            http.send(request).await?.json::<Vec<Entry>>()
+        };
+        let Ok(entries) = entries.await else { return false };
+        entries.into_iter().any(|entry| {
+            let normal = !entry.track_name.as_deref().is_some_and(speed::is_changed)
+                && entry
+                    .duration
+                    .is_some_and(|length| speed::other_length(length, query.duration_ms));
+            normal
+                && matches!(parse_entry(entry), Lookup::Found(other) if speed::has_times_of(&payload.doc, &other.doc))
+        })
+    }
+
+    /// `GET /api/get`, and after a 404 one `GET /api/search` checked by the match rules.
+    async fn look(&self, http: &dyn HttpClient, query: &Query) -> Result<Lookup, CoreError> {
         let request = Self::request(self.get_url(query)?);
         match http.send(request).await {
             Ok(response) => {
