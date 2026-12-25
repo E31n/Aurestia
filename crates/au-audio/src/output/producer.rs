@@ -82,11 +82,12 @@ impl Producer {
         let channels = self.info.channels.max(1);
         let samples = self.scratch.get_mut(..frames * channels).unwrap_or_default();
         samples.fill(0.0);
-        (self.render)(Ask {
+        let ask = Ask {
             samples,
             info: self.info,
             ahead: waiting / channels + self.stats.delay_frames(),
-        })
+        };
+        crate::short::render_queued(&mut self.render, waiting / channels, ask)
     }
 
     fn push(&mut self, frames: usize) -> usize {
