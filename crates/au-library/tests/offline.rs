@@ -235,7 +235,8 @@ impl MediaProvider for HttpProvider {
         _request: &'a StreamRequest,
     ) -> BoxFut<'a, Result<StreamSource, CoreError>> {
         self.resolves.fetch_add(1, Ordering::Relaxed);
-        let url = format!("{}/{item}", self.url.lock().unwrap());
+        let base = self.url.lock().unwrap().clone();
+        let url = format!("{base}/{item}");
         let format = self.format;
         let supports_range = self.supports_range;
         let content_length = self.content_length;
