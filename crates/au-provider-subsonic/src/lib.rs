@@ -145,30 +145,30 @@ impl MediaProvider for SubsonicProvider {
     }
 
     fn lyrics<'a>(&'a self, item: &'a str) -> BoxFut<'a, Result<Vec<RawLyrics>, CoreError>> {
-        lyrics::lyrics(self.id, item)
+        Box::pin(async move { lyrics::lyrics(self, item).await })
     }
 
     fn set_liked<'a>(&'a self, item: &'a str, liked: bool) -> BoxFut<'a, Result<(), CoreError>> {
-        likes::set_liked(self.id, item, liked)
+        Box::pin(async move { likes::set_liked(self, item, liked).await })
     }
 
     fn set_rating<'a>(&'a self, item: &'a str, rating: Option<u8>) -> BoxFut<'a, Result<(), CoreError>> {
-        likes::set_rating(self.id, item, rating)
+        Box::pin(async move { likes::set_rating(self, item, rating).await })
     }
 
     fn playlists(&self) -> BoxFut<'_, Result<Vec<RemotePlaylist>, CoreError>> {
-        playlists::playlists(self.id)
+        Box::pin(async move { playlists::playlists(self).await })
     }
 
     fn write_playlist<'a>(&'a self, change: &'a PlaylistWrite) -> BoxFut<'a, Result<RemotePlaylist, CoreError>> {
-        playlists::write_playlist(self.id, change)
+        Box::pin(async move { playlists::write_playlist(self, change).await })
     }
 
     fn report<'a>(&'a self, event: &'a PlaybackReport) -> BoxFut<'a, Result<(), CoreError>> {
-        report::report(self.id, event)
+        Box::pin(async move { report::report(self, event).await })
     }
 
     fn similar<'a>(&'a self, item: &'a str, limit: u32) -> BoxFut<'a, Result<Vec<SimilarItem>, CoreError>> {
-        similar::similar(self.id, item, limit)
+        Box::pin(async move { similar::similar(self, item, limit).await })
     }
 }

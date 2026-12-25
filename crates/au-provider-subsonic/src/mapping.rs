@@ -95,9 +95,11 @@ pub(crate) fn map_track(album: Option<&Album>, song: &Song) -> RemoteTrack {
             .map(str::to_owned),
         gain,
         liked: Some(non_empty(song.starred.as_deref()).is_some()),
-        rating: song
-            .user_rating
-            .map(|value| u8::try_from(value.clamp(0, 5)).unwrap_or(0)),
+        // Servers omit `userRating` on unrated songs; `None` would keep a stale rating in the store.
+        rating: Some(
+            song.user_rating
+                .map_or(0, |value| u8::try_from(value.clamp(0, 5)).unwrap_or(0)),
+        ),
         play_count: song.play_count.map(|value| u32::try_from(value).unwrap_or(u32::MAX)),
         last_played_at: song.played.as_deref().and_then(parse_time),
         added_at: song

@@ -32,6 +32,16 @@ pub(crate) struct Reply {
     pub(crate) search_result3: Option<SearchResult3>,
     #[serde(rename = "transcodeDecision", default)]
     pub(crate) transcode_decision: Option<TranscodeDecision>,
+    #[serde(rename = "lyricsList", default)]
+    pub(crate) lyrics_list: Option<serde_json::Value>,
+    #[serde(default)]
+    pub(crate) playlists: Option<Playlists>,
+    #[serde(default)]
+    pub(crate) playlist: Option<Playlist>,
+    #[serde(rename = "similarSongs2", default)]
+    pub(crate) similar_songs2: Option<SimilarSongs>,
+    #[serde(rename = "sonicMatch", default, deserialize_with = "one_or_many")]
+    pub(crate) sonic_match: Vec<SonicMatch>,
 }
 
 #[derive(Deserialize)]
@@ -44,6 +54,8 @@ pub(crate) struct SubsonicError {
 pub(crate) struct Extension {
     #[serde(default)]
     pub(crate) name: String,
+    #[serde(default, deserialize_with = "one_or_many")]
+    pub(crate) versions: Vec<u32>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -193,6 +205,42 @@ pub(crate) struct ReplayGainJson {
 pub(crate) struct SearchResult3 {
     #[serde(default, deserialize_with = "one_or_many")]
     pub(crate) song: Vec<Song>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Playlist {
+    #[serde(default)]
+    pub(crate) id: String,
+    #[serde(default)]
+    pub(crate) name: String,
+    #[serde(default)]
+    pub(crate) changed: Option<String>,
+    #[serde(default)]
+    pub(crate) readonly: Option<bool>,
+    #[serde(default, deserialize_with = "one_or_many")]
+    pub(crate) entry: Vec<Song>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Playlists {
+    #[serde(default, deserialize_with = "one_or_many")]
+    pub(crate) playlist: Vec<Playlist>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct SimilarSongs {
+    #[serde(default, deserialize_with = "one_or_many")]
+    pub(crate) song: Vec<Song>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SonicMatch {
+    #[serde(default)]
+    pub(crate) entry: Option<Song>,
+    #[serde(default)]
+    pub(crate) similarity: Option<f32>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
