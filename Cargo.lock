@@ -1188,6 +1188,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "unicode-normalization",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wasm-bindgen-test",

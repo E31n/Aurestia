@@ -211,6 +211,9 @@ pub struct LyricsSlice {
     pub choices: Vec<LyricsChoice>,
     pub offset_ms: i32,
     pub layers: LyricLayers,
+    /// A translation is in progress for the displayed lyrics.
+    #[serde(default)]
+    pub translating: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

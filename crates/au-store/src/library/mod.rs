@@ -25,6 +25,7 @@ use au_contracts::rt::BoxFut;
 
 pub(crate) use self::albums::load_albums;
 pub(crate) use self::artists::load_artists;
+pub(crate) use self::filter::{track_filter, track_order};
 pub(crate) use self::mutate::renew_source_tracks;
 pub(crate) use self::tracks::load_tracks;
 use crate::db::Db;
