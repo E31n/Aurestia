@@ -3,13 +3,12 @@
 #![cfg(target_family = "wasm")]
 
 use std::cell::Cell;
-use std::io::{self, Cursor, Read, Seek, SeekFrom};
+use std::io::Cursor;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use au_audio::backend::RustAudio;
 use au_audio::bytes::{ByteOpener, Opened};
-use au_audio::decode::ByteSource;
 use au_audio::output::{NullSink, Place, Sink};
 use au_audio::output_web::{AudioWorker, WebBackend, WebOutput, WebSink};
 use au_contracts::audio::{AudioBackend, AudioEvent, DspSettings, PcmTap, PlayItem, PlayToken};
@@ -18,7 +17,7 @@ use au_contracts::ids::TrackId;
 use au_contracts::model::{AudioFormat, Codec, ReplayGain, Trim};
 use au_contracts::provider::StreamSource;
 use au_contracts::rt::BoxFut;
-use au_testkit::audio_files::sine;
+use au_testkit::audio_files::{sine, wav};
 use au_testkit::{FakeEars, FakeRuntime};
 use js_sys::Float32Array;
 use wasm_bindgen::prelude::*;
@@ -42,44 +41,29 @@ extern "C" {
     ) -> Result<(), JsValue>;
     #[wasm_bindgen(catch)]
     async fn effect(node: &AudioWorkletNode, feed: MessagePort) -> Result<(), JsValue>;
+    #[wasm_bindgen(js_name = observeEffects)]
+    fn observe_effects(node: &AudioWorkletNode, feed: &MessagePort) -> JsValue;
+    #[wasm_bindgen(js_name = effectBlocks)]
+    fn effect_blocks(probe: &JsValue) -> u32;
+    #[wasm_bindgen(js_name = effectPeak)]
+    fn effect_peak(probe: &JsValue) -> f32;
     async fn turn();
-}
-
-struct Bytes(Cursor<&'static [u8]>);
-
-impl Read for Bytes {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        self.0.read(buffer)
-    }
-}
-
-impl Seek for Bytes {
-    fn seek(&mut self, from: SeekFrom) -> io::Result<u64> {
-        self.0.seek(from)
-    }
-}
-
-impl ByteSource for Bytes {
-    fn len(&self) -> Option<u64> {
-        Some(self.0.get_ref().len() as u64)
-    }
-
-    fn is_live(&self) -> bool {
-        false
-    }
 }
 
 struct Fixtures;
 
 impl ByteOpener for Fixtures {
     fn open(&self, source: StreamSource) -> BoxFut<'static, Result<Opened, CoreError>> {
-        let data: &'static [u8] = match source {
-            StreamSource::Blob { key } if key == "2" => include_bytes!("../../au-testkit/fixtures/audio/sine-2.flac"),
-            _ => include_bytes!("../../au-testkit/fixtures/audio/sine-1.flac"),
+        let data = match source {
+            StreamSource::Blob { key } if key == "click" => wav(&[0.5; 1_920], 24_000, 1),
+            StreamSource::Blob { key } if key == "2" => {
+                include_bytes!("../../au-testkit/fixtures/audio/sine-2.flac").to_vec()
+            }
+            _ => include_bytes!("../../au-testkit/fixtures/audio/sine-1.flac").to_vec(),
         };
         Box::pin(async move {
             Ok(Opened {
-                bytes: Box::new(Bytes(Cursor::new(data))),
+                bytes: Box::new(Cursor::new(data)),
                 arrived: None,
             })
         })
@@ -215,6 +199,51 @@ async fn worklet_plays_effect_before_first_song() {
     output.resume().await.expect("resume");
     effect(output.node(), output.feed_port()).await.expect("effect");
     assert_eq!(output.latest(&mut [0.0; 64]).written, 0);
+}
+
+#[wasm_bindgen_test]
+async fn decoded_effect_follows_volume_and_mute_without_music() {
+    let output = WebOutput::waiting().await.expect("worklet");
+    let link = MessageChannel::new().expect("commands");
+    let clock = FakeRuntime::new();
+    let feed = output.feed_port();
+    let probe = observe_effects(output.node(), &feed);
+    let _worker = AudioWorker::new(
+        clock.clone(),
+        Arc::new(Fixtures),
+        link.port1(),
+        output.page_port(),
+        feed,
+        output.sample_rate_hz(),
+    );
+    let backend = WebBackend::new(link.port2());
+    backend.start(FakeEars::new());
+    output.resume().await.expect("first gesture");
+    turn().await;
+    clock.run_until_idle();
+
+    // Count worklet receipts even for the muted clip. Both clips must outlast the two-block queue.
+    for (muted, expected) in [(true, 0.0), (false, 0.5 * 0.5 * 0.125)] {
+        let before = effect_blocks(&probe);
+        backend.set_dsp(DspSettings {
+            volume: 0.5,
+            muted,
+            ..Default::default()
+        });
+        backend.sound("click".into(), 0.5);
+        let mut peak = 0.0_f32;
+        for _ in 0..200 {
+            turn().await;
+            clock.run_until_idle();
+            peak = peak.max(effect_peak(&probe));
+            if effect_blocks(&probe) >= before + 8 {
+                break;
+            }
+        }
+        assert!(effect_blocks(&probe) >= before + 8, "effect stopped early");
+        assert!((peak - expected).abs() < 1e-4, "muted={muted}, peak={peak}");
+        assert_eq!(output.latest(&mut [0.0; 64]).written, 0);
+    }
 }
 
 #[wasm_bindgen_test]

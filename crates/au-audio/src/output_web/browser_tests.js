@@ -24,13 +24,36 @@ export async function offline(script, samples) {
     }
 }
 
-export async function effect(node, feed) {
+function effectMeter(node) {
     const meter = node.context.createAnalyser();
     meter.fftSize = 8192;
     const mute = node.context.createGain();
     mute.gain.value = 0;
     node.disconnect();
     node.connect(meter).connect(mute).connect(node.context.destination);
+    return meter;
+}
+
+export function observeEffects(node, feed) {
+    const meter = effectMeter(node);
+    const probe = {meter, signal: new Float32Array(meter.fftSize), blocks: 0};
+    feed.addEventListener("message", ({data}) => {
+        if (data[0] === "effect") ++probe.blocks;
+    });
+    return probe;
+}
+
+export function effectBlocks(probe) { return probe.blocks; }
+
+export function effectPeak({meter, signal}) {
+    meter.getFloatTimeDomainData(signal);
+    let peak = 0;
+    for (const sample of signal) peak = Math.max(peak, Math.abs(sample));
+    return peak;
+}
+
+export async function effect(node, feed) {
+    const meter = effectMeter(node);
     let timer;
     try {
         await new Promise((resolve, reject) => {
