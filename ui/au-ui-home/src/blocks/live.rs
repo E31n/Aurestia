@@ -63,27 +63,26 @@ impl Part {
     }
 
     pub fn number(&self, value: Live) -> f32 {
-        match value {
+        let number = match value {
             Live::Level => self.level.get(),
             Live::Beat => self.beat.get(),
             _ => live_number(value,&self.ui.engine.slices().playback.borrow(),self.ui.engine.mono_ms()),
-        }
+        };
+        self.data.sample.set(number);
+        number
     }
 
-    pub fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let block = &self.data.node.block;
         let live = source(block);
-        let play = self.ui.engine.slices().playback.borrow();
+        if live.is_none() && !matches!(block, Block::Lyric { .. } | Block::Slider { of: au_contracts::widget::Bind::Position,.. }) {
+            return false;
+        }
         if !window.is_visible() {
             self.tick = None;
-            return;
+            return false;
         }
-        let moving = play.status == PlayStatus::Playing && self.data.style.animate;
-        if moving && (matches!(live, Some(Live::Position | Live::Left | Live::Progress))
-            || matches!(block, Block::Lyric { .. } | Block::Slider { of: au_contracts::widget::Bind::Position,.. }))
-        {
-            window.request_animation_frame();
-        }
+        let play = self.ui.engine.slices().playback.borrow().clone();
         let delay_ms = match live {
             Some(Live::Clock) => Some(60_000 - (self.number(Live::Clock) as u64 % 60) * 1000),
             Some(Live::Sleep) if play.sleep.and_then(|s| s.ends_at_mono_ms).is_some() => Some(1000),
@@ -102,5 +101,7 @@ impl Part {
         } else {
             self.tick = None;
         }
+        play.status == PlayStatus::Playing && self.data.style.animate
+            && matches!(live,None | Some(Live::Position | Live::Left | Live::Progress))
     }
 }

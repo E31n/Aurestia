@@ -15,7 +15,7 @@ use au_ui_kit::{Nav, Registry, UiCx, home};
 use gpui_kit::component::Root;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement as _, Render,
-    ScrollDelta, ScrollEvent, ScrollSource, Styled as _, TestAppContext, TouchPhase, VisualTestContext, Window,
+    ScrollDelta, ScrollEvent, ScrollSource, StyleRefinement, Styled as _, TestAppContext, TouchPhase, VisualTestContext, Window,
     div, point, px, size,
 };
 use serde_json::{Value, json};
@@ -59,11 +59,12 @@ struct Preview {
     ui: UiCx,
     frame: WidgetFrame,
     tree: BlockTree,
+    instance: &'static str,
 }
 
 impl Render for Preview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut blocks = BlockCx::new(&self.ui, &mut self.tree, "tile", "queues", 4., cx);
+        let mut blocks = BlockCx::new(&self.ui, &mut self.tree, self.instance, "queues", 4., cx);
         div().size_full().child(blocks::draw(&self.frame, window.viewport_size(), &mut blocks))
     }
 }
@@ -76,7 +77,7 @@ fn open(cx: &mut TestAppContext, engine: Arc<FakeEngine>, frame: WidgetFrame) ->
     let mut preview = None;
     let (_, view) = cx.add_window_view(|window, cx| {
         let ui = shared(engine, cx);
-        let body = cx.new(|_| Preview { ui, frame, tree: BlockTree::default() });
+        let body = cx.new(|_| Preview { ui, frame, tree: BlockTree::default(), instance: "tile" });
         preview = Some(body.clone());
         Root::new(body, window, cx)
     });
@@ -87,8 +88,8 @@ fn open(cx: &mut TestAppContext, engine: Arc<FakeEngine>, frame: WidgetFrame) ->
 
 fn paint(view: &mut VisualTestContext) {
     view.run_until_parked();
+    view.update(|window,cx| window.simulate_next_frame(cx));
     view.update(|window, cx| {
-        window.simulate_next_frame(cx);
         window.draw(cx).clear(cx);
     });
 }
@@ -108,27 +109,33 @@ fn picture(name: &str, root: Value) {
     engine.set_playback(PlaybackSlice { position_ms: 450, duration_ms: 2000, ..PlaybackSlice::default() });
     shot(&format!("blocks/{name}"), size(px(480.), px(280.)), ThemeMode::Dark, |_, cx| {
         let ui = shared(engine, cx);
-        cx.new(|_| Preview { ui, frame, tree: BlockTree::default() }).into()
+        cx.new(|_| Preview { ui, frame, tree: BlockTree::default(), instance: "tile" }).into()
     });
 }
 
 #[test]
 fn every_block_every_field() {
+    struct Generated(std::path::PathBuf);
+    impl Drop for Generated {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
         .join(format!("generated-block-{}.png",std::process::id()));
     let art = draw(size(px(96.),px(48.)), ThemeMode::Dark, |_,cx| {
         let ui = shared(engine(),cx);
         let frame = frame(json!({"kind":"grid","columns":2,"gap":0,"children":[
             {"kind":"space","fill":"accent"},{"kind":"space","fill":"positive"}]}));
-        cx.new(|_| Preview { ui, frame, tree: BlockTree::default() }).into()
+        cx.new(|_| Preview { ui, frame, tree: BlockTree::default(), instance: "art" }).into()
     }).expect("test art");
     art.save(&path).expect("generated picture");
+    let _cleanup = Generated(path.clone());
     let image = json!({"kind":"ready","path":path,"width":96,"height":48,"moving":false});
     picture("pictures-and-lyrics", json!({"kind":"grid","columns":2,"gap":1,"children":[
         {"kind":"picture","art":image,"fit":"cover"}, {"kind":"picture","art":image,"fit":"contain"},
         {"kind":"lyric","color":"accent","lines":1,"translation":false},
         {"kind":"lyric","color":"positive","lines":3,"translation":true}]}));
-    std::fs::remove_file(path).expect("remove generated art");
     let mut words = Vec::new();
     for (index, role) in ["display","title","body","label","mono","numeral"].into_iter().enumerate() {
         let mut item = text(if role == "numeral" { "1 234" } else { "Frequency" });
@@ -173,13 +180,32 @@ fn every_block_every_field() {
     picture("controls", json!({"kind":"grid","gap":0.25,"columns":3,"children":controls}));
 }
 
-#[test]
-fn live_values_move_between_frames() {
+#[gpui_kit::test]
+fn live_values_move_between_frames(cx: &mut TestAppContext) {
     let play = PlaybackSlice { status: PlayStatus::Playing, position_ms: 1000, at_mono_ms: 10,
         duration_ms: 10_000, ..PlaybackSlice::default() };
     let values: Vec<_> = (0..61).map(|i| blocks::live_number(Live::Progress, &play, 10 + i * 16)).collect();
     assert!(values.windows(2).all(|pair| pair[0] < pair[1]));
     assert!((values[60] - 0.196).abs() < 0.0001);
+    let engine = engine();
+    let mut moving = theme(ThemeMode::Dark);
+    moving.reduce_motion = false;
+    engine.set_theme(moving);
+    engine.set_playback(play.clone());
+    engine.set_mono_ms(10);
+    let (preview,view) = open(cx,engine.clone(),frame(json!({
+        "kind":"bar","value":{"kind":"live","value":"progress"},"color":"accent","track":"border"
+    })));
+    for (i,expected) in values.into_iter().enumerate() {
+        engine.set_mono_ms(10 + i as u64 * 16);
+        paint(view);
+        view.update(|_,cx| {
+            let tree = &preview.read(cx).tree;
+            assert_eq!(tree.builds(),1);
+            let hit = tree.at(point(px(50.),px(80.))).expect("progress");
+            assert_eq!(hit.live,Some((Live::Progress,expected)));
+        });
+    }
     let paused = PlaybackSlice { status: PlayStatus::Paused, ..play };
     assert_eq!(blocks::live_number(Live::Progress, &paused, 5000), 0.1);
 }
@@ -255,10 +281,14 @@ fn scroll_and_carousel(cx: &mut TestAppContext) {
         item["h"] = json!(20);
         children.push(item);
     }
-    let (preview, view) = open(cx,engine(),frame(json!({"kind":"row","align":"stretch","justify":"start","gap":0,
+    let engine = engine();
+    let mut moving = theme(ThemeMode::Dark);
+    moving.reduce_motion = false;
+    engine.set_theme(moving);
+    let (preview, view) = open(cx,engine,frame(json!({"kind":"row","align":"stretch","justify":"start","gap":0,
         "children":[{"kind":"scroll","w":20,"children":children},
             {"kind":"carousel","everyS":1,"w":20,"children":children}]})));
-    for (index, x) in [40.,240.].into_iter().enumerate() {
+    for (index, x) in [(1,240.),(0,40.)] {
         let at = point(px(x),px(40.));
         let page = |view: &mut VisualTestContext| view.update(|_,cx| {
             let hit = preview.read(cx).tree.at(at).expect("visible page");
@@ -277,9 +307,17 @@ fn scroll_and_carousel(cx: &mut TestAppContext) {
         paint(view);
         assert_eq!(page(view),0);
         view.simulate_mouse_move(at,None,Modifiers::none());
+        paint(view);
         view.executor().advance_clock(Duration::from_secs(2));
         paint(view);
         assert_eq!(page(view),0);
+        if index == 1 {
+            view.simulate_mouse_move(point(px(40.),px(40.)),None,Modifiers::none());
+            paint(view);
+            view.executor().advance_clock(Duration::from_millis(1100));
+            paint(view);
+            assert_eq!(page(view),1);
+        }
     }
 }
 
@@ -302,7 +340,7 @@ fn right_to_left_text() {
 fn unknown_block_is_empty_space() {
     let render = |root: Node| draw(size(px(160.),px(80.)),ThemeMode::Dark,|_,cx| {
         let ui = shared(engine(),cx);
-        cx.new(|_| Preview { ui, frame: WidgetFrame { root, revision: 1 }, tree: BlockTree::default() }).into()
+        cx.new(|_| Preview { ui, frame: WidgetFrame { root, revision: 1 }, tree: BlockTree::default(), instance: "tile" }).into()
     }).expect("space");
     let mut unknown = Node { block: Block::Space, ..Node::default() };
     unknown.common.label = Some("Invisible".into());
@@ -342,5 +380,47 @@ fn only_changed_blocks_are_built_again(cx: &mut TestAppContext) {
         let hit = tree.at(point(px(240.),px(60.))).expect("unchanged cell");
         assert_eq!(hit.path,[1]);
         assert_eq!(hit.node, &frame(text("Last")).root);
+    });
+}
+
+#[gpui_kit::test]
+fn another_instance_keeps_its_frame(cx: &mut TestAppContext) {
+    struct Pair([Entity<Preview>; 2]);
+    impl Render for Pair {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().flex().children(self.0.iter().map(|tile| {
+                tile.clone().cached(StyleRefinement::default().w(px(160.)).h(px(160.)))
+            }))
+        }
+    }
+    let engine = engine();
+    engine.set_frame("left",frame(text("Left")));
+    engine.set_frame("right",frame(text("Right")));
+    cx.update(|cx| {
+        au_ui_kit::init(cx);
+        au_ui_kit::set_theme(&engine.slices().theme.borrow(),cx);
+    });
+    let (pair,view) = cx.add_window_view(|_,cx| {
+        let ui = shared(engine.clone(),cx);
+        Pair(["left","right"].map(|instance| {
+            let mut frames = engine.frame(instance);
+            let first = frames.borrow_and_update().as_ref().clone();
+            cx.new(|cx| {
+                au_ui_kit::follow(&frames,cx,|tile: &mut Preview,frame,_| tile.frame = frame.as_ref().clone());
+                Preview { ui: ui.clone(), frame: first, tree: BlockTree::default(), instance }
+            })
+        }))
+    });
+    view.simulate_resize(size(px(320.),px(160.)));
+    paint(view);
+    let mut next = frame(text("Updated"));
+    next.revision += 1;
+    engine.set_frame("left",next);
+    paint(view);
+    view.update(|_,cx| {
+        let [left,right] = &pair.read(cx).0;
+        assert_eq!(left.read(cx).tree.builds(),2);
+        assert_eq!(right.read(cx).tree.builds(),1);
+        assert_eq!(right.read(cx).frame,frame(text("Right")));
     });
 }

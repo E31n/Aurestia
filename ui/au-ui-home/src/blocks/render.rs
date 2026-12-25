@@ -23,6 +23,7 @@ pub(super) struct Data {
     pub children: Vec<Child>,
     pub style: Rc<Appearance>,
     pub bounds: Rc<Cell<Bounds<Pixels>>>,
+    pub sample: Rc<Cell<f32>>,
     pub page: Rc<Cell<usize>>,
 }
 
@@ -69,7 +70,7 @@ impl Part {
             _ => {}
         }
         Self {
-            ui, data, slider: None, pages: Pages::new(cx), roll: Roll::default(),
+            ui, data, slider: None, pages: Pages::default(), roll: Roll::default(),
             level: Rc::default(), beat: Rc::default(), tick: None,
         }
     }
@@ -101,7 +102,7 @@ impl Part {
 
 impl Render for Part {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.tick(window,cx);
+        let moving = self.tick(window,cx);
         let content = self.content(window,cx);
         let data = &self.data;
         let c = &data.node.common;
@@ -109,7 +110,11 @@ impl Render for Part {
         let block = &data.node.block;
         let bounds = data.bounds.clone();
         let marker = canvas(move |area,window,_| {
-            bounds.set(area.intersect(&window.content_mask().bounds));
+            let visible = area.intersect(&window.content_mask().bounds);
+            bounds.set(visible);
+            if moving && !visible.is_empty() {
+                window.request_animation_frame();
+            }
         }, |_,(),_,_| {}).absolute().inset_0();
         let mut body = div().id("block").relative().size_full().flex().items_center().justify_center()
             .overflow_hidden().p(style.px(c.pad)).rounded(style.px(c.round)).opacity(c.opacity.clamp(0.,1.))

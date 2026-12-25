@@ -17,7 +17,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use au_contracts::home::TileStyle;
-use au_contracts::widget::{Block, Node, TextValue, WidgetFrame};
+use au_contracts::widget::{Block, Live, Node, TextValue, WidgetFrame};
 use au_theme::skin::{DrawnTile, ResolvedSkin};
 use au_ui_kit::{Registry, Tokens, UiCx};
 use gpui_kit::{AnyElement, App, AppContext as _, Bounds, IntoElement as _, Pixels, Point, Size, StyleRefinement, Styled as _};
@@ -45,13 +45,18 @@ pub struct BlockTree {
 pub struct BlockHit<'a> {
     pub path: &'a [usize],
     pub node: &'a Node,
+    /// The last sample used to draw a live label or gauge.
+    pub live: Option<(Live, f32)>,
     pub bounds: Bounds<Pixels>,
 }
 
 impl BlockTree {
     pub fn at(&self, at: Point<Pixels>) -> Option<BlockHit<'_>> {
         let entry = self.root.as_ref()?.target(at)?;
-        Some(BlockHit { path: &entry.path, node: &entry.node, bounds: entry.bounds.get() })
+        Some(BlockHit {
+            path: &entry.path, node: &entry.node, bounds: entry.bounds.get(),
+            live: live::source(&entry.node.block).map(|name| (name,entry.sample.get())),
+        })
     }
 
     pub fn action(&self, at: Point<Pixels>, hold: bool) -> Option<&str> {
@@ -159,6 +164,7 @@ struct Entry {
     node: Rc<Node>,
     path: Vec<usize>,
     bounds: Rc<Cell<Bounds<Pixels>>>,
+    sample: Rc<Cell<f32>>,
     page: Rc<Cell<usize>>,
     child: Child,
     children: Vec<Entry>,
@@ -201,9 +207,11 @@ fn reconcile(mut old: Option<Entry>, node: &Node, path: &mut Vec<usize>, restyle
     let natural = layout::measure(node, &parts, &cx.style);
     let node = Rc::new(node.clone());
     let bounds = Rc::default();
+    let sample = Rc::default();
     let page = old.as_ref().map(|e| e.page.clone()).unwrap_or_default();
     let data = render::Data {
-        node: node.clone(), children: parts, bounds: Rc::clone(&bounds), page: Rc::clone(&page), style: cx.style.clone(),
+        node: node.clone(), children: parts, bounds: Rc::clone(&bounds), page: Rc::clone(&page),
+        sample: Rc::clone(&sample), style: cx.style.clone(),
     };
     let view = if let Some(old) = old.filter(|e| render::compatible(&e.node.block, &node.block)) {
         old.child.view.update(cx.cx, |part,cx| {
@@ -215,5 +223,5 @@ fn reconcile(mut old: Option<Entry>, node: &Node, path: &mut Vec<usize>, restyle
         cx.cx.new(|app| Part::new(cx.ui.clone(), data, app))
     };
     let child = Child { view, natural, node: node.clone() };
-    Entry { node, path: path.clone(), bounds, page, child, children }
+    Entry { node, path: path.clone(), bounds, sample, page, child, children }
 }

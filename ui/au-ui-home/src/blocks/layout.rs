@@ -38,13 +38,12 @@ impl Child {
         let stretch_w = !row && c.w.is_none() && !square(&self.node.block)
             && (stretch || matches!(self.node.block, Block::Bar { .. } | Block::Slider { .. } | Block::Row { .. }
                 | Block::Chart { .. } | Block::Spectrum { .. } | Block::Picture { .. } | Block::Scroll { .. }));
-        if !stretch_w {
-            style = style.w(px(w));
-        }
+        style = if stretch_w { style.w_full() } else { style.w(px(w)) };
         if !row || !stretch || c.h.is_some() || square(&self.node.block) {
             style = style.h(px(h));
         }
-        if scrolling || square(&self.node.block) || (if row { c.w } else { c.h }).is_some() {
+        let fixed = if row { c.w } else { c.h };
+        if scrolling || square(&self.node.block) || fixed.is_some() {
             style = style.flex_shrink_0();
         }
         if c.grow > 0. {

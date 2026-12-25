@@ -5,25 +5,20 @@ use std::time::Duration;
 use au_contracts::widget::Block;
 use au_ui_kit::{colour, t};
 use gpui_kit::{
-    AnyElement, Context, FocusHandle, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton,
+    AnyElement, Context, FocusHandle, HoverListenerMode, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton,
     ParentElement as _, ScrollEvent, ScrollHandle, ScrollSource, StatefulInteractiveElement as _, Styled as _,
     Task, TouchPhase, Window, div, point, px,
 };
 
 use super::render::Part;
 
+#[derive(Default)]
 pub(super) struct Pages {
-    focus: FocusHandle,
-    scroll: ScrollHandle,
+    focus: Option<FocusHandle>,
+    scroll: Option<ScrollHandle>,
     hovered: bool,
     moved: bool,
     timer: Option<Task<()>>,
-}
-
-impl Pages {
-    pub fn new(cx: &mut Context<Part>) -> Self {
-        Self { focus: cx.focus_handle(), scroll: ScrollHandle::new(), hovered: false, moved: false, timer: None }
-    }
 }
 
 impl Part {
@@ -51,8 +46,7 @@ impl Part {
                 "end" => self.data.children.len() as isize - 1 - page,
                 _ => direction,
             },cx);
-        } else {
-            let handle = &self.pages.scroll;
+        } else if let Some(handle) = &self.pages.scroll {
             let bottom = -handle.max_offset().y;
             let dy = match key {
                 "home" => px(0.),
@@ -82,17 +76,19 @@ impl Part {
 
     pub fn pages(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let data = &self.data;
-        let focus = self.pages.focus.clone();
+        let focus = self.pages.focus.get_or_insert_with(|| cx.focus_handle()).clone();
         let base = div().id("pages").size_full().relative().track_focus(&focus).tab_index(0)
             .focus_visible(|s| s.border_1().border_color(data.style.tokens.focus))
             .on_key_down(cx.listener(Self::key))
             .on_mouse_down(MouseButton::Left,move |_,window,cx| {
-                focus.focus(window,cx);
-                cx.stop_propagation();
+                // Let the stage route a tap/hold to the child, then keep arrow keys here.
+                let focus = focus.clone();
+                window.defer(cx,move |window,cx| focus.focus(window,cx));
             });
         let Block::Carousel { every_s,.. } = data.node.block else {
             return base.aria_label(t!("blocks.scroll")).flex().flex_col().items_stretch().overflow_y_scroll()
-                .track_scroll(&self.pages.scroll)
+                .track_scroll(self.pages.scroll.get_or_insert_default())
+                .on_scroll(|_,_,cx| cx.stop_propagation())
                 .children(data.children.iter().map(|child| child.flow(false,true,true))).into_any_element();
         };
         let count = data.children.len();
@@ -110,6 +106,7 @@ impl Part {
             self.pages.timer = None;
         }
         let mut base = base.aria_label(t!("blocks.carousel")).overflow_hidden().on_scroll(cx.listener(Self::wheel))
+            .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
             .on_hover(cx.listener(|part,hovered: &bool,_,cx| {
                 part.pages.hovered = *hovered;
                 if *hovered { part.pages.timer = None; }

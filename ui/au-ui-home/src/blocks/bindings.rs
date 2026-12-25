@@ -184,7 +184,7 @@ impl Part {
         let play = engine.slices().playback.borrow().clone();
         let slider_state = self.slider.get_or_insert_with(|| {
             let state = slider_state(0.,1.,0.,cx);
-            let events = cx.subscribe(&state,|part,_,event,cx| part.change(event,cx));
+            let events = cx.subscribe(&state,|part,_,event: &SliderEvent,cx| part.change(event,cx));
             Slider { state, head: Playhead::default(), dragging: false, _events: events }
         });
         let now = slider_state.head.at(&play,engine.mono_ms());

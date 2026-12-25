@@ -26,8 +26,8 @@ impl Part {
             .or_else(|| icon.map(SharedString::from)).unwrap_or_else(|| t!("blocks.action"));
         let icon = icon.and_then(IconName::from_name);
         let mut control = match (text,icon) {
-            (Some(text),Some(icon)) => button("button",text.to_owned()).icon(Icon::new(icon)),
-            (Some(text),None) => button("button",text.to_owned()),
+            (Some(text),Some(icon)) => button("button",text).icon(Icon::new(icon)),
+            (Some(text),None) => button("button",text),
             (None,icon) => icon_button("button",icon.unwrap_or(IconName::MusicNote),label.clone())
                 .sized(skin.px(4.),skin.px(2.25)),
         }.accessibility_label(label);
@@ -61,7 +61,7 @@ impl Part {
             Bind::Repeat => "repeat",
             Bind::Liked => "heart",
             Bind::Muted => "volume-cross",
-            Bind::Eq => "equalizer",
+            Bind::Eq => "tuning",
             Bind::Autoplay => "play",
             _ => "music-note",
         };
