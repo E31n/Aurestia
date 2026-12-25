@@ -1096,10 +1096,12 @@ fn labeled_field(label_id: &'static str, label: SharedString, input: impl IntoEl
         .into_any_element()
 }
 
+type OnSwitch = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
 /// Explanation shown in the browser when the user chooses local folders.
 pub fn web_local_notice(
     tokens: Tokens,
-    on_switch: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
+    on_switch: Option<OnSwitch>,
 ) -> AnyElement {
     let mut card = div()
         .id("source-web-local-notice")
