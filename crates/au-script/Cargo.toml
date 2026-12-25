@@ -1,0 +1,20 @@
+[package]
+name = "au-script"
+description = "Runs scripts of strangers, each in a sandbox of its own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+exclude = ["guest"]
+
+[dependencies]
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+wasmtime = { workspace = true, features = ["runtime", "std"] }
+
+[build-dependencies]
+wasmtime = { workspace = true, features = ["cranelift", "all-arch"] }
+
+[lints]
+workspace = true

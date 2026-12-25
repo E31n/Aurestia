@@ -1,0 +1,23 @@
+# Built by tools/script-guest.ps1 into ../guest.wasm, never together with the app.
+[workspace]
+resolver = "3"
+
+[package]
+name = "au-script-guest"
+description = "The script engine as one WebAssembly module"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rquickjs = "=0.15.0"
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = "symbols"
