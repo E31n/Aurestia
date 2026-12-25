@@ -9,6 +9,7 @@ mod found;
 mod lyrics;
 mod lyrics_miss;
 mod text;
+mod translations;
 
 use crate::db::Db;
 

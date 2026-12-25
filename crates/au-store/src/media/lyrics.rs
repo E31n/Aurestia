@@ -189,7 +189,7 @@ impl MediaRepo {
                 .read(move |conn| {
                     let mut stmt = conn.prepare(
                         "SELECT track_id, origin, lang, format, body, lines, chosen, offset_ms, fetched_at \
-                         FROM lyrics WHERE track_id = ?1 AND format <> ?2 \
+                         FROM lyrics WHERE track_id = ?1 AND format <> ?2 AND origin <> 'translation' \
                          ORDER BY chosen DESC, fetched_at DESC, origin, lang",
                     )?;
                     let rows = stmt.query_map(params![track.0, MISS_FORMAT], raw_lyrics)?;
@@ -329,12 +329,15 @@ impl MediaRepo {
         })
     }
 
-    /// Removes every lyrics row of a track and its search entry.
+    /// Clears the lookup and search rows. Translations are keyed by text and survive a refetch.
     pub fn clear_lyrics(&self, track: TrackId) -> BoxFut<'static, Result<(), CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.write::<()>("media.clear_lyrics", move |tx| {
-                tx.execute("DELETE FROM lyrics WHERE track_id = ?1", [track.0])?;
+                tx.execute(
+                    "DELETE FROM lyrics WHERE track_id = ?1 AND origin <> 'translation'",
+                    [track.0],
+                )?;
                 refresh_fts(tx, track.0)?;
                 Ok(())
             })
