@@ -138,6 +138,11 @@ impl Registry {
         &self.pages
     }
 
+    /// Embedded views can omit an optional panel until its screen is registered.
+    pub fn has_view(&self, kind: RouteKind) -> bool {
+        self.views.contains_key(&kind)
+    }
+
     /// The page for a route. One that nobody has written yet says so kindly.
     pub fn open(route: Route, ui: &UiCx, window: &mut Window, cx: &mut App) -> AnyView {
         match Self::get(cx).views.get(&route.kind).copied() {
