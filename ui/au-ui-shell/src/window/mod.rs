@@ -12,7 +12,7 @@ mod water;
 
 use au_ui_kit::Registry;
 
-pub use self::frame::{Zoomed, zoom};
+pub use self::frame::zoom;
 pub use self::place::{DEFAULT_SIZE, window_options};
 pub use self::shell::Shell;
 pub(crate) use self::splash::mark;

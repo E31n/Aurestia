@@ -27,6 +27,7 @@ pub mod top_field;
 pub mod track_list;
 pub mod video;
 pub mod visualizer;
+mod zoom;
 
 use std::borrow::Cow;
 
@@ -39,6 +40,7 @@ pub use self::picture::picture;
 pub use self::playhead::Playhead;
 pub use self::registry::{Command, Control, Refused, Registry, SettingRow, SettingsPage, UiCx, ViewFactory};
 pub use self::theme::{BLEND, FONT, Tokens, colour, font_family, set_theme, set_theme_paused};
+pub use self::zoom::Zoomed;
 
 /// Once, before the first window: controls, fonts and the first colours.
 pub fn init(cx: &mut App) {

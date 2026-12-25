@@ -17,7 +17,7 @@ use au_theme::palette::BRAND_SEED;
 use au_theme::skin::{ResolvedSkin, Skin, builtin_skins};
 use au_theme::tokens::{NEUTRAL_SEED, ResolvedMode, tokens as palette};
 use au_ui_kit::controls::{ButtonVariants as _, button, empty_state};
-use au_ui_kit::{Command, IconName, Registry, Tokens, UiCx, follow, t};
+use au_ui_kit::{Command, IconName, Registry, Tokens, UiCx, Zoomed, follow, t};
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, AppContext as _, AvailableSpace, Bounds, Context, Entity,
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, SpringConfig, Styled as _, Subscription,
@@ -119,7 +119,6 @@ impl Stage {
         follow(&slices.home, cx, |stage: &mut Self, _, _| stage.invalidate());
         follow(&slices.theme, cx, |stage: &mut Self, _, _| stage.invalidate());
         follow(&slices.widgets, cx, |stage: &mut Self, _, _| stage.invalidate());
-        follow(&slices.settings, cx, |stage: &mut Self, _, _| stage.invalidate());
         let mut receiver = slices.playback.clone();
         let signature = |slice: &PlaybackSlice| {
             let (status, bpm, cover) = playback(slice);
@@ -326,8 +325,8 @@ impl Stage {
             area.clone()
         } else {
             let mut area = StageArea::new(&home, bounds);
-            let zoom = self.ui.engine.slices().settings.borrow().ui::<f32>("zoom");
-            if let Some(zoom) = zoom.filter(|zoom| (0.4..=3.).contains(zoom) && !self.editor.loose) {
+            let zoom = Zoomed::now(cx);
+            if zoom != 1. && !self.editor.loose {
                 area = area.zoomed(zoom);
             }
             let area = Rc::new(area);

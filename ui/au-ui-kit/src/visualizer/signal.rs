@@ -1,7 +1,6 @@
 //! The tap contains a rolling snapshot. Read a complete bass window so repeated samples never
 //! get spliced onto the end of the previous frame, even if the display missed a refresh.
 
-
 use au_contracts::engine::{EngineApi, PlayStatus};
 use au_dsp::spectrum::{Analyzer, Frame};
 use gpui_kit::{App, EntityId, Global, Subscription, Task, Window};
