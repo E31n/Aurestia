@@ -576,8 +576,10 @@ fn secondary_rows(
 fn ruby_range(text: &str, from: u32, to: u32) -> Option<(usize, usize)> {
     let from = from as usize;
     let to = to as usize;
-    (from < to && to <= text.len() && text.is_char_boundary(from) && text.is_char_boundary(to))
-        .then_some((from, to))
+    if from >= to || to > text.len() || !text.is_char_boundary(from) || !text.is_char_boundary(to) {
+        return None;
+    }
+    Some((from, to))
 }
 
 fn word_is_rtl(line: &LyricLine, index: usize) -> bool {
@@ -683,7 +685,7 @@ fn paint_text(
 ) {
     let layout: &LineLayout = shaped;
     let decoration = [DecorationRun {
-        len: shaped.len(),
+        len: u32::try_from(shaped.len()).unwrap_or(u32::MAX),
         color: colour,
         background_color: None,
         underline: None,

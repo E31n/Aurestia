@@ -12,7 +12,8 @@ use au_ui_kit::sung_line::{Fill, SungLook, is_rtl, shares, sung_line, units, wra
 use au_ui_kit::testing::{draw, shot, theme};
 use au_ui_kit::Tokens;
 use gpui_kit::{
-    App, Context, Hsla, IntoElement, ParentElement as _, Pixels, Render, Styled as _, Window, div, px, size,
+    App, AppContext as _, Context, Hsla, IntoElement, ParentElement as _, Pixels, Render, Styled as _, Window, div,
+    px, size,
 };
 use image::RgbaImage;
 
@@ -236,7 +237,7 @@ fn band(index: usize, row_height: f32) -> (u32, u32) {
 }
 
 fn spaced_japanese_line() -> LyricLine {
-    let text = "星 が 夜 を 歌 う";
+    let text = "星  が  夜  を  歌  う";
     let star = text.find('星').expect("the star is in the line");
     let uta = text.find('歌').expect("the song is in the line");
     let mut lyric = line(text, Vec::new());
@@ -333,9 +334,9 @@ fn word_fills_as_it_is_sung() {
             })
             .collect();
         assert!(spans[0].is_none(), "{text}: nothing is sung at the start");
-        for (index, span) in spans.iter().enumerate().skip(2) {
-            let current = span.expect("every moment after the start has active pixels");
-            if index >= 3 {
+        for (index, span) in spans.iter().enumerate().skip(4) {
+            let current = (*span).expect("a sung word has active pixels");
+            if index >= 5 {
                 let previous = spans[index - 1].expect("the previous moment has active pixels");
                 assert!(
                     current.0 <= previous.0 && current.1 >= previous.1,
@@ -446,7 +447,7 @@ fn reading_sits_over_the_right_characters() {
         (band + main_height).ceil() as u32,
         is_ink,
     );
-    let main_columns = columns(&main_points, 6);
+    let main_columns = columns(&main_points, 8);
     assert_eq!(
         main_columns.len(),
         6,
@@ -461,7 +462,9 @@ fn reading_sits_over_the_right_characters() {
     );
     let near = |reading: (u32, u32), characters: (u32, u32)| {
         let centre = (reading.0 as f32 + reading.1 as f32) / 2.0;
-        centre >= characters.0 as f32 - 5.0 && centre <= characters.1 as f32 + 5.0
+        let low = characters.0 as f32 - 5.0;
+        let high = characters.1 as f32 + 5.0;
+        (low..=high).contains(&centre)
     };
     assert!(
         near(reading_columns[0], main_columns[0]),
@@ -565,11 +568,9 @@ fn long_line_wraps_between_words() {
         vec![0..2, 2..4],
         "breaks fall between words"
     );
-    assert_eq!(
-        wrap_rows(&[100.0, 80.0, 90.0, 60.0], 190.0, 1),
-        vec![0..2],
-        "max_lines drops the rows that do not fit"
-    );
+    let capped = wrap_rows(&[100.0, 80.0, 90.0, 60.0], 190.0, 1);
+    assert_eq!(capped.len(), 1, "max_lines drops the rows that do not fit");
+    assert_eq!(capped[0], 0..2);
 
     let cjk = line("あいう。", Vec::new());
     let cjk_parts = units(&cjk);

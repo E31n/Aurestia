@@ -33,14 +33,12 @@ pub fn shares(line: &LyricLine, now: Cursor, reduced_motion: bool) -> Fill {
         return Fill { whole: 0.0, words };
     };
     for (index, share) in words.iter_mut().enumerate() {
-        if reduced_motion {
-            if index <= current {
-                *share = 1.0;
-            }
-        } else if index < current {
+        if index < current {
             *share = 1.0;
         } else if index == current {
-            *share = if now.word_progress.is_finite() {
+            *share = if reduced_motion {
+                1.0
+            } else if now.word_progress.is_finite() {
                 now.word_progress.clamp(0.0, 1.0)
             } else {
                 0.0
