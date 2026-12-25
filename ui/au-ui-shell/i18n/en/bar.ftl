@@ -23,6 +23,7 @@ queue = Queue
 lyrics = Lyrics
 speed = Speed
 sleep = Sleep timer
+sleep-left = { $minutes } min left
 sleep-off = Off
 sleep-minutes = { $minutes } min
 sleep-end-of-song = End of song
