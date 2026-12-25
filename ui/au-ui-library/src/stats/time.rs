@@ -27,6 +27,26 @@ pub(crate) fn format_date_ms(ms: UnixMs) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
+/// Formats a `yyyymmdd` date as `YYYY-MM-DD`.
+pub(crate) fn format_yyyymmdd(value: i32) -> String {
+    match split_yyyymmdd(value) {
+        Some((year, month, day)) => format!("{year:04}-{month:02}-{day:02}"),
+        None => value.to_string(),
+    }
+}
+
+/// Days since 1970-01-01 for a `yyyymmdd` date.
+pub(crate) fn day_number(value: i32) -> Option<i64> {
+    let (year, month, day) = split_yyyymmdd(value)?;
+    Some(days_from_civil(year, month, day))
+}
+
+/// Turns days since 1970-01-01 back into `yyyymmdd`.
+pub(crate) fn yyyymmdd_from_days(days: i64) -> i32 {
+    let (year, month, day) = civil_from_days(days);
+    (year * 10_000 + i64::from(month) * 100 + i64::from(day)) as i32
+}
+
 /// Splits a `yyyymmdd` integer into `(year, month, day)`.
 pub(crate) fn split_yyyymmdd(value: i32) -> Option<(i64, u32, u32)> {
     if value < 10_000 {
@@ -43,8 +63,7 @@ pub(crate) fn split_yyyymmdd(value: i32) -> Option<(i64, u32, u32)> {
 
 /// Returns weekday index `0 = Monday .. 6 = Sunday` for a `yyyymmdd` date.
 pub(crate) fn weekday_from_yyyymmdd(value: i32) -> Option<usize> {
-    let (year, month, day) = split_yyyymmdd(value)?;
-    let days = days_from_civil(year, month, day);
+    let days = day_number(value)?;
     // 1970-01-01 (day 0) was Thursday (index 3 in Mon=0..Sun=6).
     Some((days + 3).rem_euclid(7) as usize)
 }

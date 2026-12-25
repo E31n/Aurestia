@@ -48,7 +48,7 @@ recent-unknown-item = Saved item
 # Statistics.
 stats-title = Statistics
 stats-subtitle = Your listening over time
-stats-local-note = Your year in music stays on this computer.
+stats-local-note = Your year in music stays on your own machine.
 stats-range-label = Time range
 range-week = Week
 range-month = Month
