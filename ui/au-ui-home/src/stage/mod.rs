@@ -421,7 +421,8 @@ impl Stage {
                     root = root.children(character.take());
                 }
                 if let Some(body) = self.tiles.get(&placed.id) {
-                    let mut tile = TileBody::at(body, placed.bounds, bounds);
+                    let mut tile = TileBody::at(body, placed.bounds, bounds)
+                        .debug_selector(|| format!("lobby-tile-{}", placed.id));
                     if let Some(glass) = body.read(cx).frost(&frost) {
                         tile = crate::area::at(placed.bounds, bounds)
                             .child(glass)

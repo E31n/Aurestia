@@ -1,5 +1,6 @@
 //! The stage owns a single editing session. Only completed gestures reach the engine.
 mod art;
+mod bar;
 mod chip;
 mod drag;
 mod fit;
@@ -76,6 +77,7 @@ pub(crate) struct Editor {
     pub(crate) selected: Vec<String>,
     drag: Option<drag::Drag>,
     sheet: sheet::Sheet,
+    bars: bar::Bars,
     art: art::Art,
     chip: Option<chip::Chip>,
     departing: Vec<(BoxPx, Entity<TileBody>)>,
@@ -90,6 +92,7 @@ pub(crate) struct Editor {
 impl Editor {
     pub(crate) fn close(&mut self, ui: &UiCx) {
         self.loose = false;
+        self.bars = bar::Bars::default();
         self.cancel();
         self.send_unsent(ui);
         self.art.chosen = false;

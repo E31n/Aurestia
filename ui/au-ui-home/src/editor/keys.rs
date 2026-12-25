@@ -1,5 +1,8 @@
 //! Keystrokes use the same document operations as pointer releases.
+use super::bar::{Action, Action::*, Menu};
 use au_contracts::home::{EditOp, TileMove};
+use au_contracts::nav::{Route, RouteKind};
+use au_ui_kit::t;
 use gpui_kit::{Context, Keystroke, Window, point, px};
 
 use super::{Edges, drag::translate, info, layout, settings};
@@ -12,6 +15,9 @@ impl Stage {
         }
         if let Some(handled) = self.settings_key(key, window, cx) {
             return handled;
+        }
+        if self.bar_key(key, window, cx) {
+            return true;
         }
         let k = key.key.as_str();
         let m = key.modifiers;
@@ -31,6 +37,7 @@ impl Stage {
         }
         if !command && !m.alt && k == "escape" && self.editor.loose {
             if self.editor.dragging() || !self.editor.selected.is_empty() || self.editor.art.chosen {
+                self.editor.bars.blur();
                 self.editor.cancel();
                 self.editor.selected.clear();
                 self.editor.art.chosen = false;
@@ -55,25 +62,6 @@ impl Stage {
             self.duplicate(&area, cx);
         } else {
             match k {
-                "tab" => {
-                    let mut order: Vec<_> = area.tiles.iter().collect();
-                    order.sort_by_key(|t| t.reading_order);
-                    let n = order.len();
-                    if n > 0 {
-                        let current = order.iter().position(|t| self.editor.selected.contains(&t.id));
-                        let next = if m.shift {
-                            (current.unwrap_or(0) + n - 1) % n
-                        } else {
-                            current.map_or(0, |i| (i + 1) % n)
-                        };
-                        let id = &order[next].id;
-                        self.editor.art.chosen = false;
-                        self.editor.selected = vec![id.clone()];
-                        if let Some(body) = self.tiles.get(id) {
-                            body.read(cx).focus.clone().focus(window, cx);
-                        }
-                    }
-                }
                 "a" => self.open_sheet(window, cx),
                 "delete" | "backspace" if self.editor.art.chosen => self.remove_hero(cx),
                 "up" | "down" | "left" | "right" if self.editor.art.chosen => self.nudge_hero(k, cx),
@@ -91,6 +79,107 @@ impl Stage {
         }
         cx.notify();
         true
+    }
+
+    pub(super) fn run_control(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(area) = self.area.clone() else { return };
+        let menu = self.editor.bars.menu.take();
+        let options = self.editor.settings.is_some();
+        self.finish_settings(true, true, window, cx);
+        self.editor.bars.blur();
+        self.settle_hero(cx);
+        match action {
+            Done | Change => self.toggle(cx),
+            Add => self.open_sheet(window, cx),
+            Themes => {
+                self.ui.nav.go(
+                    Route {
+                        kind: RouteKind::Customise,
+                        id: None,
+                        text: None,
+                    },
+                    cx,
+                );
+            }
+            Background => self.editor.bars.menu = Some(Menu::Art),
+            Undo | Redo => self.history(action == Redo, cx),
+            Options => {
+                if !options {
+                    self.open_settings(cx);
+                }
+            }
+            Copy => self.duplicate(&area, cx),
+            Front | Behind | Lock => self.arrange(&area, action, cx),
+            Remove => self.remove_selected(&area, cx),
+            Paste => self.paste(cx),
+            Mirror => {
+                self.mirror_hero(cx);
+            }
+            RemoveHero => self.remove_hero(cx),
+            Edit | Delete => {
+                if let Some(Menu::Context(_, Some(id))) = menu {
+                    if action == Edit {
+                        self.toggle(cx);
+                        if let Some(body) = self.tiles.get(&id) {
+                            body.read(cx).focus.clone().focus(window, cx);
+                        }
+                    }
+                    self.editor.selected = vec![id];
+                    if action == Delete {
+                        self.remove_selected(&area, cx);
+                    }
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    fn arrange(&mut self, area: &StageArea, action: Action, cx: &mut Context<Self>) {
+        let home = self.ui.engine.slices().home.borrow().clone();
+        let kind = area.kind;
+        let tiles = &layout(&home.doc, kind).tiles;
+        let mut group: Vec<_> = tiles
+            .iter()
+            .filter(|t| self.editor.selected.contains(&t.id))
+            .cloned()
+            .collect();
+        let lock = group.iter().any(|t| !t.locked);
+        if action == Front {
+            group.reverse();
+        }
+        let mut index = 0;
+        for mut tile in group {
+            let (op, message) = if action == Lock {
+                tile.locked = lock;
+                (
+                    EditOp::SetTile { layout: kind, tile },
+                    if lock {
+                        t!("editor.locked")
+                    } else {
+                        t!("editor.unlocked")
+                    },
+                )
+            } else {
+                if tile.locked {
+                    continue;
+                }
+                let to = if action == Front {
+                    tiles.len() - 1 - index
+                } else {
+                    index
+                };
+                index += 1;
+                (
+                    EditOp::Reorder {
+                        layout: kind,
+                        tile: tile.id,
+                        to: to as u32,
+                    },
+                    t!("editor.reordered"),
+                )
+            };
+            self.edit(kind, op, message, cx);
+        }
     }
 
     fn nudge(&mut self, area: &StageArea, key: &str, resize: bool, cx: &mut Context<Self>) {
@@ -133,9 +222,9 @@ impl Stage {
         else {
             return;
         };
-        tile.id = super::sheet::unique_id(layout, &tile.widget);
+        tile.id = super::room::unique_id(layout, &tile.widget);
         tile.locked = false;
-        tile.rect = super::sheet::free(layout, area.kind, tile.rect);
+        tile.rect = super::room::free(layout, area.kind, tile.rect);
         let widgets = self.ui.engine.slices().widgets.borrow().clone();
         let name = super::name(&widgets, &tile);
         self.editor.selected = vec![tile.id.clone()];

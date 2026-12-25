@@ -138,6 +138,37 @@ impl Editor {
         layer
     }
 
+    fn departures(
+        &mut self,
+        animate: bool,
+        elapsed: u64,
+        mounted: impl Fn(&gpui_kit::Entity<TileBody>) -> bool,
+        window: &mut Window,
+    ) -> Div {
+        let mut layer = div().absolute().inset_0();
+        let view = self.viewport;
+        if animate && elapsed < 240 && !self.departing.is_empty() {
+            let progress = elapsed as f32 / 240.;
+            for (bounds, body) in &self.departing {
+                let center = bounds.center() + (view.bottom_center() - bounds.center()) * progress;
+                let b = BoxPx::centered_at(
+                    center,
+                    size(
+                        bounds.size.width * (1. - progress),
+                        bounds.size.height * (1. - progress),
+                    ),
+                );
+                if !mounted(body) {
+                    layer = layer.child(TileBody::at(body, b, view).overflow_hidden().opacity(1. - progress));
+                }
+            }
+            window.request_animation_frame();
+        } else {
+            self.departing.clear();
+        }
+        layer
+    }
+
     fn grip(&mut self, show: bool, t: &Tokens, cx: &mut Context<Stage>) -> Div {
         self.grip = None;
         if !show {
@@ -148,11 +179,7 @@ impl Editor {
             size: size(px(44.), px(44.)),
         };
         self.grip = Some(b);
-        let label = if self.loose {
-            t!("editor.fix")
-        } else {
-            t!("editor.loosen")
-        };
+        let label = t!("editor.loosen");
         let page = cx.weak_entity();
         let mut dots = div().absolute().inset_0();
         for x in [16., 24.] {
@@ -164,7 +191,7 @@ impl Editor {
                         .top(px(y))
                         .size(px(4.))
                         .rounded_full()
-                        .bg(if self.loose { t.accent_ink } else { t.ink }),
+                        .bg(t.ink),
                 );
             }
         }
@@ -182,7 +209,7 @@ impl Editor {
                 .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
                 .cursor_pointer()
                 .rounded(px(12.))
-                .bg(if self.loose { t.accent } else { t.surface_raised })
+                .bg(t.surface_raised)
                 .opacity(if self.near_grip() { 1. } else { 0.4 })
                 .child(dots),
         )
@@ -300,6 +327,19 @@ impl Stage {
             avoid.extend(editor.art.mirror);
             for p in &area.tiles {
                 let mut marks = at(p.bounds, view).debug_selector(|| format!("editor-{}", p.id));
+                if layout
+                    .tiles
+                    .iter()
+                    .any(|tile| tile.id == p.id && (tile.rect.w < 11. || tile.rect.h < 11.))
+                {
+                    marks = marks.child(
+                        div()
+                            .id(format!("small-{}", p.id))
+                            .absolute()
+                            .role(Role::Note)
+                            .aria_label(t!("editor.small")),
+                    );
+                }
                 let chosen = editor.selected.contains(&p.id);
                 if chosen || hover.is_some_and(|(t, _)| t.id == p.id) {
                     marks = marks.child(outline(p.bounds, &t, chosen));
@@ -330,13 +370,15 @@ impl Stage {
                     .aria_label(message.clone()),
             );
         }
-        let grip = !layout.tiles.iter().any(|t| !t.hidden && t.widget == "hud-actions");
+        let grip = !editor.loose && !layout.tiles.iter().any(|t| !t.hidden && t.widget == "hud-actions");
         // A tiny window can put the first widget in the corner. Leave its touch target intact.
         let corner = BoxPx {
             origin: view.origin + point(px(8.), px(8.)),
             size: size(px(44.), px(44.)),
         };
         let grip = grip && !area.tiles.iter().any(|p| p.bounds.intersects(&corner));
+        let bars = editor.draw_bars(area, &home, animate, window, cx);
+        avoid.extend(editor.bars.boxes());
         layer = layer
             .child(editor.grip(grip, &t, cx))
             .children(editor.draw_chip(&avoid, cx));
@@ -344,27 +386,13 @@ impl Stage {
             layer = layer.child(drop_hint(&t));
         }
         if editor.loose {
-            layer = layer.child(editor.draw_sheet(area, &self.ui, cx));
             let elapsed = self.ui.engine.mono_ms().saturating_sub(editor.removed_at);
-            if animate && elapsed < 240 && !editor.departing.is_empty() {
-                let progress = elapsed as f32 / 240.;
-                for (bounds, body) in &editor.departing {
-                    let center = bounds.center() + (view.bottom_center() - bounds.center()) * progress;
-                    let b = BoxPx::centered_at(
-                        center,
-                        size(
-                            bounds.size.width * (1. - progress),
-                            bounds.size.height * (1. - progress),
-                        ),
-                    );
-                    if !self.tiles.values().any(|current| current == body) {
-                        layer = layer.child(TileBody::at(body, b, view).overflow_hidden().opacity(1. - progress));
-                    }
-                }
-                window.request_animation_frame();
-            } else {
-                editor.departing.clear();
-            }
+            layer =
+                layer.child(editor.departures(animate, elapsed, |body| self.tiles.values().any(|b| b == body), window));
+        }
+        layer = layer.child(bars);
+        if editor.loose {
+            layer = layer.child(editor.draw_sheet(area, &self.ui, cx));
         }
         layer
     }

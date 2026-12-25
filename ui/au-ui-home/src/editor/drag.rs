@@ -97,6 +97,9 @@ impl Stage {
     pub(crate) fn editor_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(area) = self.area.clone() else { return false };
         let pos = e.position;
+        if !self.editor.sheet.open() && self.press_bar(e, window, cx) {
+            return true;
+        }
         let open = self.editor.settings.is_some();
         if open && self.press_settings(e, window, cx) {
             return true;
@@ -136,6 +139,18 @@ impl Stage {
         if !self.editor.loose {
             return false;
         }
+        self.start_drag(area, e, open, window, cx)
+    }
+
+    fn start_drag(
+        &mut self,
+        area: Rc<StageArea>,
+        e: &MouseDownEvent,
+        open: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let pos = e.position;
         let home = self.ui.engine.slices().home.borrow().clone();
         let editor = &mut self.editor;
         editor.art.chosen = false;
@@ -263,7 +278,7 @@ impl Stage {
                 if let Some(i) = info(&widgets, widget) {
                     let (w, h) = canvas(area.kind);
                     let local = pos - area.bounds.origin;
-                    let mut r = super::sheet::default_rect(i, area.kind);
+                    let mut r = super::room::default_rect(i, area.kind);
                     r.x = local.x.as_f32() / u - r.w / 2.;
                     r.y = local.y.as_f32() / u - r.h / 2.;
                     let (mut rect, guides, gaps) = snap_with_spacing(layout, &[], r, mods.alt);
@@ -321,7 +336,7 @@ impl Stage {
                     if d.reopen {
                         self.open_settings(cx);
                     }
-                } else if edges == Edges::default() && e.position.y >= self.editor.viewport.bottom() {
+                } else if edges == Edges::default() && super::bar::bottom(self.editor.viewport).contains(&e.position) {
                     let area = self.area.clone().unwrap_or(d.area);
                     self.remove_selected(&area, cx);
                 } else {

@@ -1,8 +1,7 @@
 //! Mount only the visible rows and, during a drag, the one preview under the pointer.
 use au_contracts::engine::{Intent, WidgetIntent, WidgetsSlice};
-use au_contracts::home::{EditOp, Layout, LayoutKind, Rect, Size, Tile};
+use au_contracts::home::{EditOp, Rect, Size, Tile};
 use au_contracts::widget::{WidgetFrame, WidgetInfo};
-use au_home::edit::place_free;
 use au_ui_kit::{
     IconName, Tokens, UiCx,
     controls::{field, field_state},
@@ -26,7 +25,7 @@ use super::{
     At, BoxPx, Editor,
     drag::Source,
     info, layout,
-    room::{canvas, nearest},
+    room::{default_rect, free, unique_id},
 };
 use crate::{StageArea, area::at, blocks, stage::Stage};
 
@@ -43,7 +42,6 @@ pub(super) struct Sheet {
     first: usize,
     scroll: f32,
     close: bool,
-
     filter: String,
     index: usize,
     visible: Vec<(String, BoxPx)>,
@@ -67,7 +65,7 @@ struct Grid {
 
 impl Grid {
     fn new(view: BoxPx) -> Self {
-        let w = (view.size.width - px(48.)).clamp(px(1.), px(1000.));
+        let w = (view.size.width - px(48.)).max(px(1.)).min(px(1000.));
         let h = (view.size.height * 0.6).min(px(440.));
         let panel = BoxPx {
             origin: point(view.center().x - w / 2., view.bottom() - px(76.) - h),
@@ -103,7 +101,7 @@ impl Grid {
             origin,
             size: size(
                 (stride - px(12.)).max(px(1.)),
-                (self.panel.size.height - px(72.)).clamp(px(1.), px(150.)),
+                (self.panel.size.height - px(72.)).max(px(1.)).min(px(150.)),
             ),
         }
     }
@@ -111,36 +109,6 @@ impl Grid {
     fn last(&self, n: usize) -> usize {
         n.div_ceil(self.cols).saturating_sub(self.rows)
     }
-}
-
-pub(super) fn default_rect(i: &WidgetInfo, kind: LayoutKind) -> Rect {
-    let (w, h) = canvas(kind);
-    Rect {
-        x: 0.,
-        y: 0.,
-        w: i.default.w.clamp(6., w),
-        h: i.default.h.clamp(5., h),
-    }
-}
-
-pub(super) fn unique_id(layout: &Layout, widget: &str) -> String {
-    let mut n = 1;
-    while layout.tiles.iter().any(|t| t.id == format!("{widget}-{n}")) {
-        n += 1;
-    }
-    format!("{widget}-{n}")
-}
-
-pub(super) fn free(layout: &Layout, kind: LayoutKind, r: Rect) -> Rect {
-    let p = place_free(layout, Size { w: r.w, h: r.h });
-    let (w, h) = canvas(kind);
-    let wanted = Rect {
-        x: p.x.min(w - r.w),
-        y: p.y.min(h - r.h),
-        ..r
-    };
-    let occupied: Vec<_> = layout.tiles.iter().map(|t| t.rect).collect();
-    nearest(kind, wanted, &occupied).unwrap_or(wanted)
 }
 
 impl Stage {
