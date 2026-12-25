@@ -17,9 +17,7 @@ pub fn particle_romaji(kana: &str) -> Option<&'static str> {
 
 /// Converts kana to Hepburn romaji; `particle` selects the particle readings of は, へ and を.
 pub fn romanize_kana(kana: &str, particle: bool) -> String {
-    if particle
-        && let Some(reading) = particle_romaji(kana)
-    {
+    if particle && let Some(reading) = particle_romaji(kana) {
         return reading.to_owned();
     }
     let chars: Vec<char> = kana.chars().collect();
@@ -158,9 +156,7 @@ fn unit_romaji(base: char, small: Option<char>) -> String {
 }
 
 fn push_unit(out: &mut String, base: char, small: Option<char>) {
-    if let Some(small) = small
-        && let Some(value) = digraph(base, small)
-    {
+    if let Some(small) = small && let Some(value) = digraph(base, small) {
         out.push_str(value);
         return;
     }

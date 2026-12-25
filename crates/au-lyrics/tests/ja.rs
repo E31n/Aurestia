@@ -6,9 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use au_contracts::lyrics::Ruby;
 use au_lyrics::ja::{
-    align_reading, kana_to_romaji, particle_romaji, romanize_kana, to_search, DictSource, Japanese, RubySpan,
+    DictSource, Japanese, align_reading, kana_to_romaji, particle_romaji, romanize_kana, to_search,
 };
 use lindera::dictionary::{DictionaryBuilder, Metadata};
 
@@ -83,32 +82,19 @@ fn test_japanese() -> Fixture {
         .build_dictionary(&input.0, &output.0)
         .expect("build dictionary");
     let japanese = Japanese::load(DictSource::Directory(output.0.clone())).expect("load dictionary");
-    Fixture {
-        japanese,
-        _output: output,
-    }
+    Fixture { japanese, _output: output }
 }
 
 #[test]
 fn ruby_only_over_kanji() {
     let fixture = test_japanese();
     let j = &fixture.japanese;
-    assert_eq!(
-        j.ruby("食べる"),
-        vec![Ruby {
-            from: 0,
-            to: 3,
-            reading: "た".to_owned(),
-        }]
-    );
-    assert_eq!(
-        j.ruby("今日"),
-        vec![Ruby {
-            from: 0,
-            to: 6,
-            reading: "きょう".to_owned(),
-        }]
-    );
+    let rubies = j.ruby("食べる");
+    assert_eq!(rubies.len(), 1);
+    assert_eq!((rubies[0].from, rubies[0].to, rubies[0].reading.as_str()), (0, 3, "た"));
+    let rubies = j.ruby("今日");
+    assert_eq!(rubies.len(), 1);
+    assert_eq!((rubies[0].from, rubies[0].to, rubies[0].reading.as_str()), (0, 6, "きょう"));
 }
 
 #[test]
@@ -135,20 +121,15 @@ fn mixed_line_keeps_latin() {
     let line = "Hello 東京 2026 🎵 食べる";
     let tokyo = line.find("東京").expect("東京");
     let food = line.find("食").expect("食");
+    let rubies = j.ruby(line);
+    assert_eq!(rubies.len(), 2);
     assert_eq!(
-        j.ruby(line),
-        vec![
-            Ruby {
-                from: tokyo as u32,
-                to: (tokyo + "東京".len()) as u32,
-                reading: "とうきょう".to_owned(),
-            },
-            Ruby {
-                from: food as u32,
-                to: (food + "食".len()) as u32,
-                reading: "た".to_owned(),
-            },
-        ]
+        (rubies[0].from, rubies[0].to, rubies[0].reading.as_str()),
+        (tokyo as u32, (tokyo + "東京".len()) as u32, "とうきょう")
+    );
+    assert_eq!(
+        (rubies[1].from, rubies[1].to, rubies[1].reading.as_str()),
+        (food as u32, (food + "食".len()) as u32, "た")
     );
     assert_eq!(j.romaji(line), "Hello tōkyō 2026 🎵 taberu");
     assert_eq!(j.reading_for_search(line), "hello tokyo 2026 🎵 taberu");
@@ -225,67 +206,25 @@ fn kana_particles() {
 
 #[test]
 fn reading_alignment() {
-    assert_eq!(
-        align_reading("食べる", "たべる"),
-        vec![RubySpan {
-            from: 0,
-            to: 3,
-            reading: "た".to_owned(),
-        }]
-    );
-    assert_eq!(
-        align_reading("食べる", "タベル"),
-        vec![RubySpan {
-            from: 0,
-            to: 3,
-            reading: "た".to_owned(),
-        }]
-    );
-    assert_eq!(
-        align_reading("今日", "きょう"),
-        vec![RubySpan {
-            from: 0,
-            to: 6,
-            reading: "きょう".to_owned(),
-        }]
-    );
-    assert_eq!(
-        align_reading("お腹", "おなか"),
-        vec![RubySpan {
-            from: 3,
-            to: 6,
-            reading: "なか".to_owned(),
-        }]
-    );
-    assert_eq!(
-        align_reading("申し込む", "もうしこむ"),
-        vec![
-            RubySpan {
-                from: 0,
-                to: 3,
-                reading: "もう".to_owned(),
-            },
-            RubySpan {
-                from: 6,
-                to: 9,
-                reading: "こ".to_owned(),
-            },
-        ]
-    );
-    assert_eq!(align_reading("ロック", "ロック"), Vec::new());
-    assert_eq!(
-        align_reading("夜に駆ける", "よるにかける"),
-        vec![
-            RubySpan {
-                from: 0,
-                to: 3,
-                reading: "よる".to_owned(),
-            },
-            RubySpan {
-                from: 6,
-                to: 9,
-                reading: "か".to_owned(),
-            },
-        ]
-    );
+    let spans = align_reading("食べる", "たべる");
+    assert_eq!(spans.len(), 1);
+    assert_eq!((spans[0].from, spans[0].to, spans[0].reading.as_str()), (0, 3, "た"));
+    let spans = align_reading("食べる", "タベル");
+    assert_eq!(spans.len(), 1);
+    assert_eq!((spans[0].from, spans[0].to, spans[0].reading.as_str()), (0, 3, "た"));
+    let spans = align_reading("今日", "きょう");
+    assert_eq!(spans.len(), 1);
+    assert_eq!((spans[0].from, spans[0].to, spans[0].reading.as_str()), (0, 6, "きょう"));
+    let spans = align_reading("お腹", "おなか");
+    assert_eq!(spans.len(), 1);
+    assert_eq!((spans[0].from, spans[0].to, spans[0].reading.as_str()), (3, 6, "なか"));
+    let spans = align_reading("申し込む", "もうしこむ");
+    assert_eq!(spans.len(), 2);
+    assert_eq!((spans[0].from, spans[0].to, spans[0].reading.as_str()), (0, 3, "もう"));
+    assert_eq!((spans[1].from, spans[1].to, spans[1].reading.as_str()), (6, 9, "こ"));
+    assert!(align_reading("ロック", "ロック").is_empty());
+    let spans = align_reading("夜に駆ける", "よるにかける");
+    assert_eq!(spans.len(), 2);
+    assert_eq!((spans[0].from, spans[0].to, spans[0].reading.as_str()), (0, 3, "よる"));
+    assert_eq!((spans[1].from, spans[1].to, spans[1].reading.as_str()), (6, 9, "か"));
 }
