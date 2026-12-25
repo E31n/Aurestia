@@ -126,7 +126,13 @@ impl Part {
             }
             Block::Carousel { .. } | Block::Scroll { .. } => self.pages(window, cx),
             Block::Text { .. } => self.words(window, cx),
-            Block::Cover { of, size } => cover(*of, style.px(*size)).turned(common.turn).into_any_element(),
+            Block::Cover { of, size } => {
+                let mut art = cover(*of, style.px(*size)).turned(common.turn);
+                if common.round > 0. {
+                    art = art.round(style.px(common.round));
+                }
+                art.into_any_element()
+            }
             Block::Picture { art, fit } => media::image(art, *fit, style, common.turn, style.px(common.round)),
             Block::Icon { name, size, color } => {
                 let icon = media::icon(name, style.px(*size), style.color(color, window, cx));

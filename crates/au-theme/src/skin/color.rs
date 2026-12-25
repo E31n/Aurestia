@@ -141,8 +141,31 @@ impl DrawnPaint {
         weakest
     }
 
+    /// Nothing is painted, so what lies behind is not known here.
+    pub(super) fn is_clear(&self) -> bool {
+        matches!(self, Self::Solid(c) if c.0 & 255 == 0)
+    }
+
     pub(super) fn readable(&self, ink: Rgba, backdrop: Rgba) -> bool {
         self.weakest(ink, backdrop).0 >= 4.5
+    }
+
+    /// Whether a shape in this colour can be told from the fill at all.
+    pub(super) fn shows(&self, colour: Rgba, backdrop: Rgba) -> bool {
+        let (ratio, near) = self.weakest(colour, backdrop);
+        // Red on blue is plain to see, though both are equally bright.
+        let c = rgb(colour);
+        let apart = |a: u8, b: u8| u32::from(a.abs_diff(b)).pow(2);
+        ratio >= 1.5 || apart(c.r, near.r) + apart(c.g, near.g) + apart(c.b, near.b) >= 110 * 110
+    }
+
+    /// The fill at its start, without what shines through.
+    pub(super) fn solid(&self, backdrop: Rgba) -> Rgba {
+        let first = match self {
+            Self::Solid(c) => *c,
+            Self::Linear { stops, .. } => stops.first().map_or(backdrop, |stop| stop.color),
+        };
+        Rgba::from(over(first, rgb(backdrop)))
     }
 
     pub(super) fn text(&self, ink: Rgba, backdrop: Rgba) -> Rgba {

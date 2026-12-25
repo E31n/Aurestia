@@ -30,33 +30,8 @@ fn signal_loads_and_passes_contrast() {
     assert_eq!(skin.id, "aurestia.signal");
     assert_eq!(skin.looks.len(), 9);
     assert!(builtin_skins().expect("packed skins").contains(&skin));
-    for id in [
-        "now-playing",
-        "queues",
-        "library",
-        "mixes",
-        "radio",
-        "playlists",
-        "sources",
-        "downloads",
-        "greeting",
-        "news",
-        "ring",
-        "stats",
-        "bookmarks",
-        "clock",
-        "visualizer",
-        "picture",
-        "shortcut",
-        "hud-actions",
-        "hud-status",
-        "ambient",
-    ] {
-        assert!(
-            skin.emblems[id].layers.is_empty(),
-            "the calm skin has no emblem for {id}"
-        );
-    }
+    assert!(skin.emblems.is_empty(), "widgets keep the signs they come with");
+    assert_eq!(skin.icon.watermark, 0.0, "and show them only where they planned a place");
     let resolved = ResolvedSkin::new(&skin, &theme());
     for &variant in skin.looks.keys() {
         let tile = resolved.tile(&TileStyle {
@@ -213,12 +188,51 @@ fn accent_follows_cover_and_stays_readable() {
         colors.accent = Rgba(seed | 255);
         let resolved = ResolvedSkin::new(&skin, &colors);
         let drawn = resolved.tile(&TileStyle::default());
-        assert_eq!(drawn.accent, colors.accent);
         assert!(contrast_ratio(Rgb::from_u32(drawn.ink.0 >> 8), bg) >= 4.5);
+        if contrast_ratio(Rgb::from_u32(colors.accent.0 >> 8), bg) >= 1.5 {
+            assert_eq!(drawn.accent, colors.accent);
+        }
         if contrast_ratio(Rgb::from_u32(colors.accent.0 >> 8), bg) >= 4.5 {
             assert_eq!(drawn.ink, colors.accent);
         }
     }
+}
+
+#[test]
+fn signs_and_accents_stay_visible_on_every_tile() {
+    let sign: Emblem = serde_json::from_value(json!({"layers": [
+        {"path": "M0 0H9V9Z", "color": "ink"},
+        {"path": "M0 0H9V9Z", "color": "accent"},
+        {"path": "M0 0H9V9Z", "color": "accentInk"},
+        {"path": "M0 0H9V9Z", "color": "#123456"},
+    ]}))
+    .expect("sign");
+    let draw = |fill: &str, ink: &str, accent: u32| {
+        let mut doc = plain();
+        doc["looks"]["tile"]["fill"] = json!(fill);
+        doc["looks"]["tile"]["ink"] = json!(ink);
+        let mut colors = theme();
+        colors.accent = Rgba(accent);
+        let skin = ResolvedSkin::new(&open(doc).expect("skin").skin, &colors);
+        let tile = skin.tile(&TileStyle::default());
+        let sign: Vec<_> = skin.sign("any", Some(&sign), &tile).iter().map(|l| l.color).collect();
+        (tile, sign)
+    };
+    // Red on red: the ink takes its place, and the red shows through what lies on it.
+    let (tile, sign_on) = draw("#B01F38", "#FFFFFF", 0xD128_43FF);
+    assert_eq!((tile.accent, tile.accent_ink), (tile.ink, Rgba(0xB01F_38FF)));
+    assert_eq!(sign_on, [tile.ink, tile.ink, tile.accent_ink, Rgba(0x1234_56FF)]);
+    // Red on blue is as bright, but plain to see.
+    assert_eq!(draw("#4256CD", "#FFFFFF", 0xD128_43FF).0.accent, Rgba(0xD128_43FF));
+    // Words on the scene keep the colour that the skin chose for it.
+    let mut doc = plain();
+    doc["base"] = json!("light");
+    doc["looks"]["bare"] = json!({"fill": "#00000000", "ink": "#1F2A63", "inkMuted": "#2C356B", "corner": "square"});
+    let bare = ResolvedSkin::new(&open(doc).expect("skin").skin, &theme()).tile(&TileStyle {
+        variant: Variant::Bare,
+        ..TileStyle::default()
+    });
+    assert_eq!((bare.ink, bare.ink_muted), (Rgba(0x1F2A_63FF), Rgba(0x2C35_6BFF)));
 }
 
 #[test]

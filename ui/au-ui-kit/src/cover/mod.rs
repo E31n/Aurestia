@@ -27,7 +27,12 @@ pub fn register(_: &mut Registry) {}
 
 /// A cover of `size` px. A cache hit is drawn at once; a new one fades in from the placeholder.
 pub fn cover(id: Option<CoverId>, size: Pixels) -> Cover {
-    Cover { id, size, angle: 0 }
+    Cover {
+        id,
+        size,
+        angle: 0,
+        radius: None,
+    }
 }
 
 #[derive(IntoElement)]
@@ -35,9 +40,16 @@ pub struct Cover {
     id: Option<CoverId>,
     size: Pixels,
     angle: u16,
+    radius: Option<Pixels>,
 }
 
 impl Cover {
+    /// Other corners than the size suggests. Half the size gives a disc.
+    pub fn round(mut self, radius: Pixels) -> Self {
+        self.radius = Some(radius.min(self.size * 0.5));
+        self
+    }
+
     /// Turn clockwise around the centre, keeping the original square in layout.
     pub fn turned(mut self, degrees: f32) -> Self {
         self.angle = turn::angle(degrees);
@@ -54,7 +66,7 @@ struct CoverState {
 impl RenderOnce for Cover {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let radius = corner_radius(self.size);
+        let radius = self.radius.unwrap_or_else(|| corner_radius(self.size));
         let mut base = div()
             .size(self.size)
             .rounded(radius)
