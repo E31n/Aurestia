@@ -28,7 +28,7 @@ impl Part {
             _ => 0.,
         }
         .clamp(0., 1.);
-        let (ink, track) = (style.color(color), style.color(track));
+        let (ink, track) = (style.color(color, window, cx), style.color(track, window, cx));
         if let Block::Ring { size, width, .. } = block {
             let stroke = style.px(*width);
             let circle = canvas(

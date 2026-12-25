@@ -103,7 +103,7 @@ impl Part {
             Block::Cover { of, size } => cover(*of, style.px(*size)).into_any_element(),
             Block::Picture { art, fit } => media::image(art, *fit, style),
             Block::Icon { name, size, color } => {
-                media::icon(name, style.px(*size), style.color(color)).into_any_element()
+                media::icon(name, style.px(*size), style.color(color, window, cx)).into_any_element()
             }
             Block::Emblem { size } => media::emblem(style, style.px(*size), window, cx),
             Block::Bar { .. } | Block::Ring { .. } => self.gauge(window, cx),
@@ -111,24 +111,24 @@ impl Part {
                 values,
                 style: kind,
                 color,
-            } => chart::chart(values, *kind, style.color(color)),
+            } => chart::chart(values, *kind, style.color(color, window, cx)),
             Block::Stars { value, track } => self.stars(*value, *track).into_any_element(),
             Block::Spectrum {
                 style: kind,
                 bars,
                 color,
-            } => media::visualizer(kind, *bars, style.color(color), style),
+            } => media::visualizer(kind, *bars, style.color(color, window, cx), style),
             Block::Lyric {
                 lines,
                 translation,
                 color,
-            } => self.lyric(*lines, *translation, style.color(color)).into_any_element(),
+            } => self.lyric(*lines, *translation, style.color(color, window, cx)).into_any_element(),
             Block::Button { icon, text, look } => {
                 self.button(icon.as_deref(), text.as_deref(), *look).into_any_element()
             }
             Block::Slider { .. } => self.slider(window, cx).into_any_element(),
             Block::Toggle { of, icon, color } => {
-                self.toggle(of, icon.as_deref(), style.color(color)).into_any_element()
+                self.toggle(of, icon.as_deref(), style.color(color, window, cx)).into_any_element()
             }
             _ => div().into_any_element(),
         }
@@ -174,7 +174,7 @@ impl Render for Part {
             0.
         };
         if let Some(fill) = &c.fill {
-            let mut ink = style.color(fill);
+            let mut ink = style.color(fill, window, cx);
             ink.l = (ink.l * (1. + 0.12 * pulse * self.beat.get())).min(1.);
             body = body.bg(ink);
         }
