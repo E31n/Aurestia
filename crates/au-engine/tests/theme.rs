@@ -405,8 +405,14 @@ fn system_mode_follows_the_system() {
     let initial = theme(&engine);
     assert_eq!(initial.mode, ThemeMode::System);
     assert_eq!(initial.backdrop, None);
-    // The platform port cannot report appearance yet: System follows dark in one place.
     assert_eq!(*initial.tokens, brand_tokens(ResolvedMode::Dark, 0));
+
+    dispatch(&kit, &engine, Intent::Theme(ThemeIntent::SystemLooks { dark: false }));
+    let day = theme(&engine);
+    assert_eq!(day.mode, ThemeMode::System);
+    assert_eq!(*day.tokens, brand_tokens(ResolvedMode::Light, 0));
+    dispatch(&kit, &engine, Intent::Theme(ThemeIntent::SystemLooks { dark: true }));
+    assert_eq!(*theme(&engine).tokens, brand_tokens(ResolvedMode::Dark, 0));
 
     // A choice of the user wins while the app runs.
     dispatch(&kit, &engine, Intent::Theme(ThemeIntent::SetMode { mode: ThemeMode::Light }));

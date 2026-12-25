@@ -5,7 +5,7 @@ use std::pin::pin;
 use std::sync::Arc;
 
 use au_contracts::engine::{PlaybackSlice, QueueSlice, SettingKey, SettingsSlice, ThemeSlice};
-use au_contracts::error::CoreError;
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::home::Accent;
 use au_contracts::ids::CoverId;
 use au_contracts::theme::ThemeMode;
@@ -29,11 +29,13 @@ pub(super) async fn run(
     mut playback: watch::Receiver<Arc<PlaybackSlice>>,
     mut queue: watch::Receiver<Arc<QueueSlice>>,
     mut settings: watch::Receiver<Arc<SettingsSlice>>,
+    mut system: watch::Receiver<bool>,
     hold: Hold,
 ) {
     let (tx, mut results) = mpsc::unbounded_channel::<PaletteOutcome>();
     let mut follow = Follow::new(PaletteCache::new(CACHE_SIZE), tx);
     follow.choices = load_choices(&cx).await;
+    follow.system_dark = *system.borrow_and_update();
     follow.publish(&cx);
     let playing = playback.borrow_and_update().clone();
     follow.on_playback(&cx, &playing);
@@ -59,6 +61,10 @@ pub(super) async fn run(
                 }
                 let slice = settings.borrow_and_update().clone();
                 follow.on_settings(&cx, &slice);
+            }
+            Ok(()) = system.changed() => {
+                follow.system_dark = *system.borrow_and_update();
+                follow.publish(&cx);
             }
             changed = queue.changed() => {
                 if changed.is_err() {
@@ -126,6 +132,7 @@ fn stored<T: DeserializeOwned>(values: &BTreeMap<SettingKey, Value>, key: &Setti
 
 struct Follow {
     choices: Choices,
+    system_dark: bool,
     /// The cover the theme should show. `None`: the app's own colours.
     want: Option<CoverId>,
     /// The cover behind the slice now.
@@ -140,6 +147,7 @@ impl Follow {
     fn new(cache: PaletteCache, results: mpsc::UnboundedSender<PaletteOutcome>) -> Self {
         Self {
             choices: Choices::default(),
+            system_dark: true,
             want: None,
             backdrop: None,
             palette: Palette::default(),
@@ -196,7 +204,10 @@ impl Follow {
             }
             Err(error) => {
                 tracing::debug!(cover = id.0, code = ?error.code, "a cover palette could not be made");
-                self.cache.insert(id, None);
+                // A server that is away now may answer the next time.
+                if !matches!(error.code, ErrorCode::Offline | ErrorCode::Timeout) {
+                    self.cache.insert(id, None);
+                }
                 if self.want == Some(id) {
                     self.apply(cx, None, Palette::default());
                 }
@@ -236,7 +247,7 @@ impl Follow {
         let next = ThemeSlice {
             mode: self.choices.mode,
             accent: self.choices.accent,
-            tokens: Arc::new(tokens(seed, resolve_mode(self.choices.mode), self.choices.contrast)),
+            tokens: Arc::new(tokens(seed, resolve_mode(self.choices.mode, self.system_dark), self.choices.contrast)),
             contrast: self.choices.contrast,
             reduce_motion: self.choices.reduce_motion,
             backdrop: self.backdrop,
@@ -245,14 +256,13 @@ impl Follow {
     }
 }
 
-/// The one place that decides which concrete mode a theme uses. The platform port cannot report the system
-/// appearance yet, so `System` follows dark.
-fn resolve_mode(mode: ThemeMode) -> ResolvedMode {
+fn resolve_mode(mode: ThemeMode, system_dark: bool) -> ResolvedMode {
     match mode {
         ThemeMode::Light => ResolvedMode::Light,
         ThemeMode::Dark => ResolvedMode::Dark,
         ThemeMode::Amoled => ResolvedMode::Amoled,
-        _ => ResolvedMode::Dark,
+        _ if system_dark => ResolvedMode::Dark,
+        _ => ResolvedMode::Light,
     }
 }
 
