@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use au_contracts::engine::{LyricsIntent, SettingKey};
 use au_contracts::error::CoreError;
 use au_contracts::ids::TrackId;
+use au_contracts::library::Readings;
 use au_contracts::lyrics::LyricsDoc;
 use au_contracts::model::Track;
 use au_contracts::rt::TaskHandle;
@@ -36,6 +37,7 @@ pub(super) struct Shared {
     pub(super) providers: Arc<ProviderSet>,
     pub(super) media: MediaRepo,
     pub(super) db: Db,
+    readings: Option<Arc<dyn Readings>>,
     pub(super) tx: mpsc::UnboundedSender<Message>,
     seq: AtomicU64,
 }
@@ -81,6 +83,7 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
         providers: cx.providers.clone(),
         media: MediaRepo::new(db.clone()),
         db,
+        readings: cx.hooks.reading.clone(),
         tx,
         seq: AtomicU64::new(0),
     });
@@ -112,7 +115,7 @@ pub(super) fn current(cx: &EngineCx) -> Option<(u64, Track)> {
 
 pub(super) async fn lookup(shared: &Shared, track: &Track, play: u64, seq: u64) {
     let places = shared.places();
-    let result = shared
+    let mut result = shared
         .finder
         .find(
             track,
@@ -123,6 +126,9 @@ pub(super) async fn lookup(shared: &Shared, track: &Track, play: u64, seq: u64) 
         )
         .await;
     let offset_ms = stored_offset(shared, track.id, result.chosen.as_ref()).await;
+    if let (Some(readings), Some(doc)) = (&shared.readings, &mut result.chosen) {
+        readings.annotate(doc);
+    }
     shared.send(Message::Found {
         seq,
         play,

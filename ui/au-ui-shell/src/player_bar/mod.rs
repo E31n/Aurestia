@@ -31,7 +31,7 @@ pub fn register(reg: &mut Registry) {
         id: "like-song",
         title: "shell.like-song",
         section: "player",
-        keys: &[],
+        keys: &["l"],
         widgets: Some("library"),
         run: |ui: &UiCx, _: &mut App| {
             let change = {
@@ -50,7 +50,7 @@ pub fn register(reg: &mut Registry) {
         id: "play-pause",
         title: "shell.play-pause",
         section: "player",
-        keys: &[],
+        keys: &["space"],
         widgets: Some("app"),
         run: |ui: &UiCx, _: &mut App| {
             ui.engine.dispatch(Intent::Playback(PlaybackIntent::Toggle));
@@ -60,7 +60,7 @@ pub fn register(reg: &mut Registry) {
         id: "next",
         title: "shell.next",
         section: "player",
-        keys: &[],
+        keys: &["j"],
         widgets: Some("app"),
         run: |ui: &UiCx, _: &mut App| {
             ui.engine.dispatch(Intent::Playback(PlaybackIntent::Next));
@@ -70,7 +70,7 @@ pub fn register(reg: &mut Registry) {
         id: "previous",
         title: "shell.previous",
         section: "player",
-        keys: &[],
+        keys: &["k"],
         widgets: Some("app"),
         run: |ui: &UiCx, _: &mut App| {
             ui.engine.dispatch(Intent::Playback(PlaybackIntent::Previous));
