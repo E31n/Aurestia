@@ -1,5 +1,10 @@
 //! The stage owns placement. Living art can replace either picture independently.
 
+mod placement;
+
+pub use placement::{adjust_hero, adjust_scene, emblem_center, parallax, picture_point};
+pub(crate) use placement::fit;
+
 use au_contracts::engine::HomeSlice;
 use au_contracts::home::{ArtRef, ArtState};
 use au_ui_kit::backdrop::veil;
@@ -70,4 +75,14 @@ pub fn layer(home: &HomeSlice, area: &StageArea, ui: &UiCx, animate: bool, cx: &
         layer = layer.child(at(bounds, area.bounds).child(image));
     }
     layer
+}
+
+pub(crate) fn hero_hit(bounds: Bounds<Pixels>, at: gpui_kit::Point<Pixels>, image: Option<&gpui_kit::RenderImage>) -> bool {
+    let Some(p) = picture_point(bounds, at, false) else { return false };
+    let Some(image) = image else { return true };
+    let size = image.size(0);
+    let (w, h) = (size.width.0 as usize, size.height.0 as usize);
+    let x = ((p.x * w as f32) as usize).min(w.saturating_sub(1));
+    let y = ((p.y * h as f32) as usize).min(h.saturating_sub(1));
+    image.as_bytes(0).and_then(|data| data.get((y * w + x) * 4 + 3)).is_some_and(|a| *a > 8)
 }
