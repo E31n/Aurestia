@@ -19,7 +19,7 @@ requirements = ["R-LIB-01", "R-LIB-02"]
 
 ## Interfaces
 
-`SyncWorker::new(db, rt, providers: Arc<dyn Providers>, reading: Option<…>)`, with `request(source, full)`, `states() -> watch::Receiver<Vec<(SourceId, SourceState)>>`, `set_enabled(source, on)`.
+`SyncWorker::new(db, rt, providers: Arc<dyn Providers>, reading: Option<…>, likes: Option<…>)`, with `request(source, full)`, `states() -> watch::Receiver<Vec<(SourceId, SourceState)>>`, `set_enabled(source, on)`.
 
 ## Tests first
 

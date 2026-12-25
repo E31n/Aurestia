@@ -29,7 +29,7 @@ use std::sync::Arc;
 use au_contracts::engine::SourceState;
 use au_contracts::error::CoreError;
 use au_contracts::ids::SourceId;
-use au_contracts::library::Readings;
+use au_contracts::library::{LikeHook, Readings};
 use au_contracts::provider::Providers;
 use au_contracts::rt::{BoxFut, Runtime, TaskHandle};
 use au_store::db::Db;
@@ -52,7 +52,7 @@ pub struct SyncWorker {
 }
 
 impl SyncWorker {
-    /// Starts the background plan. `reading` is the romanizer ingest uses for search readings.
+    /// Starts the background plan. `reading` is the romanizer ingest uses for search readings, `likes` hears about every finished scan.
     ///
     /// Called by the engine (ENG-08) once per app session. Sources are read from the database by the plan task; the
     /// local folders are scanned at start, and servers that were never scanned or whose slot is over too.
@@ -61,8 +61,9 @@ impl SyncWorker {
         rt: Arc<dyn Runtime>,
         providers: Arc<dyn Providers>,
         reading: Option<Arc<dyn Readings>>,
+        likes: Option<Arc<dyn LikeHook>>,
     ) -> Self {
-        let ingest = Ingest::new(db.clone(), rt.clone(), reading, None);
+        let ingest = Ingest::new(db.clone(), rt.clone(), reading, likes);
         let (events, events_rx) = mpsc::unbounded_channel::<Event>();
         let (states, _) = watch::channel::<Vec<(SourceId, SourceState)>>(Vec::new());
         let (loading, _) = watch::channel::<bool>(false);

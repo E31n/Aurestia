@@ -138,7 +138,7 @@ async fn one_scan_per_source_two_at_once() {
         erased(&p2),
         erased(&p3),
     ]));
-    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None);
+    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
 
     rt.run_until_idle();
     assert_eq!(p1.calls(), vec!["scan".to_owned()]);
@@ -176,7 +176,7 @@ async fn enabling_is_instant() {
     let source = add_source(&db, SourceKind::Local, "Folder").await;
     let provider = Arc::new(FakeProvider::with(few(5)).id(source));
     let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![erased(&provider)]));
-    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None);
+    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
     rt.run_until_idle();
     assert_eq!(track_count(&db).await, 5);
     assert_eq!(provider.calls(), vec!["scan".to_owned()]);
@@ -209,7 +209,7 @@ async fn offline_source_retries_later() {
     let provider = Arc::new(FakeProvider::with(few(3)).id(source));
     provider.go_offline(true);
     let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![erased(&provider)]));
-    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None);
+    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
     rt.run_until_idle();
     assert_eq!(provider.calls().len(), 1);
     assert_eq!(state_of(&worker, source), Some(SourceState::Offline));
@@ -244,7 +244,7 @@ async fn playback_has_priority() {
     let source = add_source(&db, SourceKind::Local, "Big").await;
     let provider = Arc::new(FakeProvider::with(few(600)).id(source).latency(rt.clone(), 10));
     let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![erased(&provider)]));
-    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None);
+    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
     rt.run_until_idle();
     rt.advance_ms(10);
     assert_eq!(known_count(&db, source).await, 500);
@@ -282,7 +282,7 @@ async fn needs_login_stops_retrying() {
     let provider = Arc::new(FakeProvider::with(few(2)).id(source));
     provider.fail_next(CoreError::new(ErrorCode::Unauthorized, "the password has changed"));
     let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![erased(&provider)]));
-    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None);
+    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
     rt.run_until_idle();
     assert_eq!(provider.calls(), vec!["scan".to_owned()]);
     assert_eq!(state_of(&worker, source), Some(SourceState::NeedsLogin));
@@ -315,7 +315,7 @@ async fn a_request_during_a_scan_runs_after_it() {
         .unwrap();
     let provider = Arc::new(RecordingProvider::new(source, rt.clone(), 20));
     let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![erased(&provider)]));
-    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None);
+    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
     rt.run_until_idle();
     assert!(provider.seen().is_empty(), "a server scanned just now waits for its slot");
 
@@ -343,7 +343,7 @@ async fn removing_a_source_stops_its_scan_within_one_batch() {
     let source = add_source(&db, SourceKind::Local, "Leaving").await;
     let provider = Arc::new(FakeProvider::with(few(600)).id(source).latency(rt.clone(), 10));
     let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![erased(&provider)]));
-    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None);
+    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
     rt.run_until_idle();
     rt.advance_ms(10);
     assert_eq!(known_count(&db, source).await, 500);
@@ -366,7 +366,7 @@ async fn folder_changes_wait_for_quiet_and_at_most_thirty_seconds() {
     let source = add_source(&db, SourceKind::Local, "Watched").await;
     let provider = Arc::new(FakeProvider::with(few(2)).id(source));
     let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![erased(&provider)]));
-    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None);
+    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
     rt.run_until_idle();
     assert_eq!(provider.calls().len(), 1, "a local folder is scanned at start");
 
@@ -403,7 +403,7 @@ async fn servers_sync_every_thirty_minutes() {
     let source = add_source(&db, SourceKind::Subsonic, "Server").await;
     let provider = Arc::new(FakeProvider::with(few(2)).id(source));
     let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![erased(&provider)]));
-    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None);
+    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
     rt.run_until_idle();
     assert_eq!(provider.calls().len(), 1, "a server never scanned starts at once");
 
@@ -429,7 +429,7 @@ async fn a_server_waits_from_its_stored_last_scan() {
         .unwrap();
     let provider = Arc::new(FakeProvider::with(few(2)).id(source));
     let providers: Arc<dyn Providers> = Arc::new(FakeProviders::new(vec![erased(&provider)]));
-    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None);
+    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
     rt.run_until_idle();
     assert!(provider.calls().is_empty(), "the last scan was 25 minutes ago");
 
@@ -451,7 +451,7 @@ async fn focus_syncs_servers_after_ten_minutes_away() {
         erased(&local_provider),
         erased(&server_provider),
     ]));
-    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None);
+    let worker = SyncWorker::new(db.clone(), rt.clone(), providers, None, None);
     rt.run_until_idle();
     assert_eq!(local_provider.calls().len(), 1);
     assert_eq!(server_provider.calls().len(), 1);
