@@ -205,12 +205,12 @@ fn one_blur_per_cover(cx: &mut TestAppContext) {
     }
 
     assert_eq!(
-        vcx.read(|cx| backdrop::blur_count(cx)),
+        vcx.read(backdrop::blur_count),
         1,
         "many sheets and many frames must blur the cover only once"
     );
     let first_weak = {
-        let first = vcx.read(|cx| backdrop::current(cx)).expect("first backdrop is loaded");
+        let first = vcx.read(backdrop::current).expect("first backdrop is loaded");
         Arc::downgrade(&first)
     };
 
@@ -232,7 +232,7 @@ fn one_blur_per_cover(cx: &mut TestAppContext) {
         frame(vcx);
     }
     assert_eq!(
-        vcx.read(|cx| backdrop::blur_count(cx)),
+        vcx.read(backdrop::blur_count),
         1,
         "accent changes without new cover/veil/ink_muted must not re-blur"
     );
@@ -252,7 +252,7 @@ fn one_blur_per_cover(cx: &mut TestAppContext) {
     vcx.update(|window, cx| backdrop::drain_retired(Some(window), cx));
     frame(vcx);
 
-    assert_eq!(vcx.read(|cx| backdrop::blur_count(cx)), 2);
+    assert_eq!(vcx.read(backdrop::blur_count), 2);
     assert!(
         first_weak.upgrade().is_none(),
         "the previous blurred picture must be dropped once replaced"
