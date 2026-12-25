@@ -157,7 +157,12 @@ fn keyboard_walks_tiles(cx: &mut TestAppContext) {
         );
     }
     for key in ["tab", "enter", "shift-enter", "tab", "enter"] {
-        view.simulate_keystrokes(key);
+        if key == "tab" {
+            // What Tab does in the shell, which always has something in focus.
+            view.update(|window, cx| window.focus_next(cx));
+        } else {
+            view.simulate_keystrokes(key);
+        }
         paint(view);
     }
     assert_eq!(actions(&engine), ["first", "hold", "second"]);
