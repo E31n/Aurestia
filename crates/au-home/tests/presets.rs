@@ -21,8 +21,16 @@ fn presets_are_valid_without_fixes() {
     let ids: BTreeSet<_> = docs.iter().map(|doc| doc.id.as_str()).collect();
     assert_eq!(ids.len(), docs.len(), "every lobby has its own id");
     for doc in &docs {
-        assert!(validate(doc).notes.is_empty(), "{}: {:?}", doc.name, validate(doc).notes);
-        for (layout, w, h) in [(&doc.layouts.landscape, 160.0, 90.0), (&doc.layouts.portrait, 90.0, 160.0)] {
+        assert!(
+            validate(doc).notes.is_empty(),
+            "{}: {:?}",
+            doc.name,
+            validate(doc).notes
+        );
+        for (layout, w, h) in [
+            (&doc.layouts.landscape, 160.0, 90.0),
+            (&doc.layouts.portrait, 90.0, 160.0),
+        ] {
             assert!(!layout.tiles.is_empty(), "{} has both orientations", doc.name);
             for tile in &layout.tiles {
                 let r = tile.rect;
@@ -57,7 +65,10 @@ fn tiles_do_not_cover_each_other() {
             for (i, a) in layout.tiles.iter().enumerate() {
                 for b in &layout.tiles[i + 1..] {
                     // What has no box of its own may lie behind something.
-                    if [a, b].iter().any(|t| ["visualizer", "clock", "ring"].contains(&t.widget.as_str())) {
+                    if [a, b]
+                        .iter()
+                        .any(|t| ["visualizer", "clock", "ring"].contains(&t.widget.as_str()))
+                    {
                         continue;
                     }
                     let (a, b, names) = (a.rect, b.rect, (&a.id, &b.id));
@@ -73,7 +84,10 @@ fn tiles_do_not_cover_each_other() {
 fn no_lobby_shows_lyrics_or_a_greeting() {
     for doc in presets() {
         assert!(tiles(&doc).all(|tile| !["lyrics", "greeting"].contains(&tile.widget.as_str())));
-        assert!(tiles(&doc).any(|tile| tile.widget == "hud-actions"), "a way to the settings");
+        assert!(
+            tiles(&doc).any(|tile| tile.widget == "hud-actions"),
+            "a way to the settings"
+        );
         assert!(tiles(&doc).any(|tile| tile.widget == "now-playing"));
     }
     assert_eq!(edition().len(), 16);
