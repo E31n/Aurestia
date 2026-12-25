@@ -167,7 +167,7 @@ fn theme_crossfade(cx: &mut TestAppContext) {
     // One step more than the last fifth: the colours change every 16 ms.
     cx.executor().advance_clock(BLEND / 5 + Duration::from_millis(16));
     cx.run_until_parked();
-    assert_eq!(shown(cx), light, "after 240 ms it is there");
+    assert_eq!(shown(cx), light, "after 400 ms it is there");
 
     // The next album comes while the last one still blends in: on from there, without a jump.
     cx.update(|cx| set_theme(&moving(ThemeMode::Dark), cx));

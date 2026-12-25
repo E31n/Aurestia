@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Icon, Sizable, Size};
-use gpui_kit::{App, ClickEvent, ElementId, IntoElement, RenderOnce, SharedString, Styled, Window, px};
+use gpui_kit::{App, ClickEvent, ElementId, IntoElement, Pixels, RenderOnce, SharedString, Styled, Window, px};
 
 use crate::icons::IconName;
 use crate::theme::Tokens;
@@ -38,6 +38,8 @@ pub struct IconToggle {
     icon: IconName,
     label: SharedString,
     on: bool,
+    size: Option<Pixels>,
+    icon_size: Option<Pixels>,
     press: Option<OnPress>,
 }
 
@@ -48,11 +50,23 @@ pub fn icon_toggle(id: impl Into<ElementId>, icon: IconName, label: impl Into<Sh
         icon,
         label: label.into(),
         on,
+        size: None,
+        icon_size: None,
         press: None,
     }
 }
 
 impl IconToggle {
+    pub fn with_size(mut self, size: Pixels) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    pub fn icon_size(mut self, size: Pixels) -> Self {
+        self.icon_size = Some(size);
+        self
+    }
+
     pub fn on_click(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.press = Some(Rc::new(press));
         self
@@ -63,7 +77,11 @@ impl RenderOnce for IconToggle {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = Tokens::get(cx);
         let colour = if self.on { tokens.accent } else { tokens.ink_muted };
+        let button_size = self.size.unwrap_or(px(32.0));
+        let icon_px = self.icon_size.unwrap_or(px(18.0));
         let mut button = icon_button(self.id, self.icon, self.label)
+            .with_size(Size::Size(button_size))
+            .icon(Icon::new(self.icon).with_size(Size::Size(icon_px)))
             .toggled(self.on)
             .text_color(colour);
         if let Some(press) = self.press {
@@ -108,7 +126,10 @@ impl RenderOnce for Chip {
             .rounded(px(999.0))
             .toggled(self.on);
         if self.on {
-            button = button.bg(tokens.accent_soft).border_color(tokens.accent);
+            button = button
+                .bg(tokens.accent_soft)
+                .border_color(tokens.accent)
+                .text_color(tokens.accent_soft_ink);
         }
         if let Some(press) = self.press {
             button = button.on_click(move |event, window, cx| press(event, window, cx));

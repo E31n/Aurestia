@@ -5,6 +5,7 @@
 // The long list of colours in `theme.rs` needs more than the usual 128.
 #![recursion_limit = "256"]
 
+pub mod backdrop;
 pub mod clip;
 pub mod controls;
 pub mod cover;
@@ -35,7 +36,7 @@ pub use self::nav::{History, LONGEST, Nav, home};
 pub use self::picture::picture;
 pub use self::playhead::Playhead;
 pub use self::registry::{Command, Control, Refused, Registry, SettingRow, SettingsPage, UiCx, ViewFactory};
-pub use self::theme::{BLEND, FONT, Tokens, colour, font_family, set_theme};
+pub use self::theme::{BLEND, FONT, Tokens, colour, font_family, set_theme, set_theme_paused};
 
 /// Once, before the first window: controls, fonts and the first colours.
 pub fn init(cx: &mut App) {
@@ -49,6 +50,7 @@ pub fn init(cx: &mut App) {
 }
 
 pub fn register(reg: &mut Registry) {
+    backdrop::register(reg);
     clip::register(reg);
     cover::register(reg);
     grid::register(reg);
