@@ -46,6 +46,16 @@ pub(crate) fn change_queue(cx: &EngineCx, intent: QueueIntent) -> Result<(), Cor
     Desk::of(cx).send(Input::Queue(intent))
 }
 
+/// Wait for preceding queue edits, freeze the clock and start fading out. Only a switch calls this,
+/// and it always follows with `bring_back`, even on a failed write.
+pub(crate) async fn park(cx: &EngineCx) -> Result<bool, CoreError> {
+    let (done, parked) = oneshot::channel();
+    Desk::of(cx).send(Input::Park(done))?;
+    parked
+        .await
+        .map_err(|_| CoreError::new(ErrorCode::Cancelled, "the player stopped"))
+}
+
 /// A part of the queue that plays, as it is now.
 pub(crate) fn queue_page(cx: &EngineCx, offset: u32, limit: u32) -> Page {
     Desk::of(cx).look(|player| player.page(offset, limit))
