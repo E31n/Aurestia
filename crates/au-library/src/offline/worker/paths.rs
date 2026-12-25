@@ -95,14 +95,21 @@ impl Worker {
     }
 
     pub(super) fn update_storage_full(&self) {
-        let full = self.entries.values().any(|entry| {
-            entry.state == DownloadState::Paused
-                && entry
-                    .error
-                    .as_ref()
-                    .is_some_and(|error| matches!(&error.code, ErrorCode::StorageFull))
-        });
+        let paused = self
+            .entries
+            .values()
+            .filter(|entry| entry.state == DownloadState::Paused);
+        let mut full = false;
+        let mut any = false;
+        for entry in paused {
+            any = true;
+            full |= entry
+                .error
+                .as_ref()
+                .is_some_and(|error| matches!(&error.code, ErrorCode::StorageFull));
+        }
         self.shared.storage_full.store(full, Ordering::Relaxed);
+        self.shared.has_paused.store(any, Ordering::Relaxed);
     }
 
     pub(super) fn sync_shared_paths(&self) {

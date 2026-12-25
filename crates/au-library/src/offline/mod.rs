@@ -97,6 +97,7 @@ pub(crate) struct Shared {
     pub(crate) allow_metered: AtomicBool,
     pub(crate) paused_all: AtomicBool,
     pub(crate) storage_full: AtomicBool,
+    pub(crate) has_paused: AtomicBool,
     pub(crate) reserve_bytes: u64,
     pub(crate) free_bytes: Option<FreeBytes>,
 }
@@ -115,6 +116,7 @@ impl Offline {
             allow_metered: AtomicBool::new(limits.metered_downloads),
             paused_all: AtomicBool::new(false),
             storage_full: AtomicBool::new(false),
+            has_paused: AtomicBool::new(false),
             reserve_bytes: limits.reserve_bytes,
             free_bytes: limits.free_bytes,
         });
@@ -215,6 +217,7 @@ impl Offline {
     pub fn paused(&self) -> bool {
         self.inner.shared.paused_all.load(Ordering::Relaxed)
             || self.inner.shared.storage_full.load(Ordering::Relaxed)
+            || self.inner.shared.has_paused.load(Ordering::Relaxed)
     }
 
     /// The cache limit in force now.
