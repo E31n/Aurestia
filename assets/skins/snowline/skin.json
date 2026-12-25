@@ -202,12 +202,12 @@
  },
  "badge": {
   "fill": "accent",
-  "ink": "#FFFFFF",
+  "ink": "accentInk",
   "corner": "round"
  },
  "gauge": {
-  "fill": "accent",
-  "track": "#FFFFFF3D",
+  "fill": "#D12843",
+  "track": "#8FA0DC66",
   "width": 0.8,
   "round": true
  },
@@ -215,68 +215,6 @@
   "entrance": "slide",
   "press": "sink",
   "beat": 0.4
- },
- "emblems": {
-  "now-playing": {
-   "layers": []
-  },
-  "queues": {
-   "layers": []
-  },
-  "library": {
-   "layers": []
-  },
-  "mixes": {
-   "layers": []
-  },
-  "radio": {
-   "layers": []
-  },
-  "playlists": {
-   "layers": []
-  },
-  "sources": {
-   "layers": []
-  },
-  "downloads": {
-   "layers": []
-  },
-  "greeting": {
-   "layers": []
-  },
-  "news": {
-   "layers": []
-  },
-  "ring": {
-   "layers": []
-  },
-  "stats": {
-   "layers": []
-  },
-  "bookmarks": {
-   "layers": []
-  },
-  "clock": {
-   "layers": []
-  },
-  "visualizer": {
-   "layers": []
-  },
-  "picture": {
-   "layers": []
-  },
-  "shortcut": {
-   "layers": []
-  },
-  "hud-actions": {
-   "layers": []
-  },
-  "hud-status": {
-   "layers": []
-  },
-  "ambient": {
-   "layers": []
-  }
  },
  "ornaments": {
   "hero": [
@@ -288,7 +226,7 @@
       "opacity": 0.32,
       "motion": "spin",
       "by": 60,
-      "beats": 128,
+      "beats": 64,
       "line": 1.5
      }
     ],
@@ -315,7 +253,7 @@
       "opacity": 0.2,
       "motion": "spin",
       "by": -60,
-      "beats": 128,
+      "beats": 64,
       "line": 1.8
      }
     ],
@@ -336,7 +274,7 @@
     "layers": [
      {
       "path": "M12 14L88 86M88 14L12 86",
-      "color": "#E0304A",
+      "color": "#D12843",
       "line": 17
      }
     ],
@@ -381,7 +319,7 @@
     "layers": [
      {
       "path": "M12 14L88 86M88 14L12 86",
-      "color": "#E0304A",
+      "color": "#D12843",
       "line": 17
      }
     ],

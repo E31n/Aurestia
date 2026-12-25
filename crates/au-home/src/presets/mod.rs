@@ -4,9 +4,11 @@ use au_contracts::home::HomeDoc;
 use au_contracts::json::Problem;
 use sha2::{Digest as _, Sha256};
 
-const FILES: [&str; 4] = [
+const FILES: [&str; 6] = [
     include_str!("../../../../assets/presets/signal.json"),
     include_str!("../../../../assets/presets/snowline.json"),
+    include_str!("../../../../assets/presets/velvet.json"),
+    include_str!("../../../../assets/presets/harvest.json"),
     include_str!("../../../../assets/presets/shelf.json"),
     include_str!("../../../../assets/presets/night.json"),
 ];

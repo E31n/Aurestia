@@ -47,12 +47,28 @@ fn presets_are_valid_without_fixes() {
 
 #[test]
 fn every_link_is_checked_art_with_a_fallback() {
+    // Only hosts that answer quickly and never change what is behind an address.
+    let check = |name: &str, url: &str| {
+        assert!(
+            ["https://assets.arkpedia.net/", "https://cdn.jsdelivr.net/gh/arkpedia/"]
+                .iter()
+                .any(|host| url.starts_with(host)),
+            "{name}: {url}"
+        );
+    };
     for doc in presets() {
-        assert_eq!(doc.scene.art, ArtRef::Cover, "{}", doc.name);
+        match &doc.scene.art {
+            ArtRef::Cover => {}
+            ArtRef::Link { url, fallback } => {
+                check(&doc.name, url);
+                assert_eq!(fallback, "dawn-relay");
+            }
+            other => panic!("{}: {other:?}", doc.name),
+        }
         let hero = doc.hero.as_ref().expect("a character");
         match &hero.art {
             ArtRef::Link { url, fallback } => {
-                assert!(url.starts_with("https://assets.arkpedia.net/"), "{}: {url}", doc.name);
+                check(&doc.name, url);
                 assert_eq!(fallback, "muse-01");
             }
             other => panic!("{}: {other:?}", doc.name),
