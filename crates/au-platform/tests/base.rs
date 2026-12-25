@@ -97,7 +97,8 @@ fn portable_mode() {
 async fn no_keychain_falls_back() {
     let dir = tempdir().expect("temp dir");
     let paths = Paths::portable(dir.path());
-    let platform = DesktopPlatform::with_keychain(paths.clone(), Arc::new(NoKeychain), FakeRuntime::new()).expect("platform");
+    let platform =
+        DesktopPlatform::with_keychain(paths.clone(), Arc::new(NoKeychain), FakeRuntime::new()).expect("platform");
     let warnings = platform.warnings();
     assert!(
         warnings.borrow().contains(&SystemWarning::SecretsInFile),
@@ -141,7 +142,8 @@ async fn no_keychain_falls_back() {
     let keychain = Arc::new(MemoryKeychain::default());
     let keyed_dir = tempdir().expect("temp dir");
     let keyed_paths = Paths::portable(keyed_dir.path());
-    let keyed = DesktopPlatform::with_keychain(keyed_paths.clone(), keychain.clone(), FakeRuntime::new()).expect("platform");
+    let keyed =
+        DesktopPlatform::with_keychain(keyed_paths.clone(), keychain.clone(), FakeRuntime::new()).expect("platform");
     let keyed_warnings = keyed.warnings();
     assert!(keyed_warnings.borrow().is_empty(), "a keychain means no warning");
     let keyed_secrets = keyed.secrets();

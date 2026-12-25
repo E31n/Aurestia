@@ -111,7 +111,13 @@ impl HttpPluginProvider {
             self.check_scan(sink)?;
             let removed: Vec<_> = pending.by_ref().take(BATCH).collect();
             done += removed.len() as u32;
-            sink.batch(ScanBatch { upserts: Vec::new(), removed, done, total: Some(total) }).await?;
+            sink.batch(ScanBatch {
+                upserts: Vec::new(),
+                removed,
+                done,
+                total: Some(total),
+            })
+            .await?;
         }
         Ok(cursor)
     }

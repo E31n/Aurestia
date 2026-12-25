@@ -1,0 +1,53 @@
+# Playlists and liked songs.
+
+title = Playlists
+count = { $count ->
+    [one] { $count } playlist
+   *[other] { $count } playlists
+}
+liked-songs = Liked songs
+new-playlist = New playlist
+more = More
+rename = Rename
+delete = Delete
+delete-title = Delete “{ $name }”?
+delete-help = The songs stay in your library. A deleted playlist does not come back.
+name-label = Playlist name
+name-placeholder = Name of the playlist
+save = Save
+cancel = Cancel
+
+no-playlists-title = No playlists yet
+no-playlists-help = Use New playlist to make one.
+
+liked-empty-title = No liked songs yet
+liked-empty-help = Press the heart on a song to keep it here.
+
+not-found-title = Playlist not found
+not-found-help = It may have been deleted.
+
+empty-title = No songs here
+empty-help = Drag songs here or add them from your library.
+empty-action = Find songs
+
+remove = Remove from playlist
+move-up = Move up
+move-down = Move down
+
+sort-order = Playlist order
+sort-title = Title
+sort-artist = Artist
+sort-album = Album
+sort-length = Length
+sorted-hint = Sorted by { $by }. Choose Playlist order to drag songs.
+
+conflict-title = This playlist changed somewhere else
+conflict-yours = Your copy: { $name }, { $songs }, { $length }
+conflict-theirs = The copy on the server is different.
+conflict-keep-mine = Keep mine
+conflict-take-theirs = Take theirs
+
+sync-local = Local
+sync-synced = Synced
+sync-waiting = Waiting to sync
+sync-conflict = Conflict

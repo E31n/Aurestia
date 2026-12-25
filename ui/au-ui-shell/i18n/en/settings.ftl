@@ -1,0 +1,171 @@
+# Settings pages, rows and controls.
+
+page-playback = Playback
+page-lyrics = Lyrics
+page-appearance = Appearance
+page-scrobbling = Scrobbling
+page-downloads = Downloads and storage
+page-privacy = Network and privacy
+page-shortcuts = Shortcuts
+page-about = About
+
+search-label = Find a setting
+search-placeholder = Find a setting
+search-empty-title = No settings found
+search-empty-help = Try another word from a setting's name or its explanation.
+
+reset = Reset { $name } to default
+default-value = Default: { $value }
+on = On
+off = Off
+percent = { $value }%
+seconds = { $value } s
+gigabytes = { $value } GB
+megabytes = { $value } MB
+bytes = { $value } bytes
+
+quality-original = Original
+quality-kbps = { $kbps } kbps
+quality-unknown = Unknown
+
+mode-system = Follow system
+mode-light = Light
+mode-dark = Dark
+mode-amoled = Black
+
+motion-system = Follow system
+motion-on = On
+motion-off = Off
+
+close-ask = Ask
+close-tray = Keep playing in the tray
+close-quit = Quit
+
+accent-auto = From the album
+accent-neutral = Neutral
+accent-own = My colour
+accent-field = Colour, for example #E9B44C
+folder-app = App folder
+account-none = No account
+relay-none = No relay
+device-default = Device name
+language-system = System language
+sound-default = Default sound
+value-unknown = Unknown value
+value-edited-elsewhere = Change this on its own page.
+ui-value = Screen setting
+
+layers-reading = Readings
+layers-romanized = Romanization
+layers-translation = Translation
+layers-none = None
+
+shuffle-default-value = { $artist } artist, { $album } album, recent { $recent }%, under { $under } s, rated { $rating }
+shuffle-artist-label = Artists apart
+shuffle-album-label = Albums apart
+shuffle-recency-label = Recent songs weight
+shuffle-under-label = Skip songs under
+shuffle-rating-label = Skip songs rated at most
+rating-value = { $value } / 5
+
+translate-mymemory = MyMemory
+translate-libretranslate = LibreTranslate
+translate-libretranslate-url = LibreTranslate ({ $url })
+translate-url-label = Server address
+
+playback-quality-wifi-label = Quality on Wi-Fi
+playback-quality-wifi-help = The best quality used when the network is not metered.
+playback-quality-metered-label = Quality on metered networks
+playback-quality-metered-help = Used on mobile data and other metered connections.
+playback-autoplay-label = Autoplay
+playback-autoplay-help = Keep the music going with similar songs when the queue ends.
+playback-automix-label = Automix
+playback-automix-help = Blend the end of one song into the start of the next.
+playback-shuffle-label = Smart shuffle
+playback-shuffle-help = How smart shuffle spaces artists and albums and favours songs that were not played recently.
+playback-analysis-label = Analyse the library
+playback-analysis-help = Look for the tempo, key and mood of songs in the background.
+playback-close-label = When the window closes
+playback-close-help = Ask, keep the music playing in the tray, or quit.
+
+lyrics-translate-always-label = Always translate
+lyrics-translate-always-help = Show a translation for every song, not only when you ask.
+lyrics-translate-to-label = Translate into
+lyrics-translate-to-help = Language tag to translate lyrics into, like en or pt-BR.
+lyrics-layers-label = Lyrics layers
+lyrics-layers-help = Show readings, romanisation and translation under the original lines.
+
+appearance-mode-label = Colour mode
+appearance-mode-help = Follow the system, or choose light, dark or black.
+appearance-accent-label = Colours
+appearance-accent-help = The app can take its colours from the cover of the song, stay grey, or use one colour you choose.
+appearance-contrast-label = Contrast
+appearance-contrast-help = Make text and borders stronger.
+appearance-motion-label = Reduce motion
+appearance-motion-help = Follow the system, or turn animations down on or off.
+appearance-language-label = Language
+appearance-language-help = Leave empty to use the language of the system.
+
+scrobble-listenbrainz-label = ListenBrainz
+scrobble-listenbrainz-help = Send the songs you play to your ListenBrainz account.
+scrobble-lastfm-label = Last.fm
+scrobble-lastfm-help = Send the songs you play to your Last.fm account.
+scrobble-discord-label = Discord status
+scrobble-discord-help = Show the song that is playing in your Discord status.
+
+storage-quality-label = Download quality
+storage-quality-help = The best quality used for downloaded songs.
+storage-folder-label = Download folder
+storage-folder-help = Where downloads are kept. Leave empty to use the app's own folder.
+storage-metered-label = Download on metered networks
+storage-metered-help = Allow downloads on mobile data and other metered connections.
+storage-cache-label = Cache limit
+storage-cache-help = How much space covers and songs may use for the cache.
+
+privacy-offline-label = Offline only
+privacy-offline-help = Block every outside service. Your own sources keep working.
+privacy-sources-label = Your own sources
+privacy-sources-help = Requests go only to the servers and folders you set up yourself.
+privacy-lrclib-label = Online lyrics (LRCLIB)
+privacy-lrclib-help = Sends the song title and artist to LRCLIB to find lyrics.
+privacy-listenbrainz-label = ListenBrainz
+privacy-listenbrainz-help = Sends the songs you play and when you played them to ListenBrainz.
+privacy-lastfm-label = Last.fm
+privacy-lastfm-help = Sends the songs you play and when you played them to Last.fm.
+privacy-art-label = Cover art
+privacy-art-help = Sends album and artist names to art services to find covers. Zerochan also needs your account name.
+privacy-translate-label = Lyrics translation
+privacy-translate-help = Sends lyrics to the translation service you choose.
+privacy-relay-label = Relay
+privacy-relay-help = Connects your devices through a relay address you set in Connect.
+privacy-assets-label = Dictionaries and fonts
+privacy-assets-help = Files of this project, downloaded when first needed. No personal data is sent.
+
+privacy-status-allowed = Allowed
+privacy-status-blocked = Blocked while Offline only is on
+privacy-relay-unset = No relay set
+privacy-relay-set = Set in Connect
+privacy-assets-state = On demand
+privacy-widget-help-one = Sends requests to { $host }.
+privacy-widget-help-many = Sends requests to { $hosts }.
+
+shortcuts-row-label = Keyboard shortcuts
+shortcuts-row-help = Commands and the keys that run them.
+shortcuts-empty = No commands yet.
+shortcuts-none = No keys
+
+about-version-label = Version
+about-version-help = The version of Aurestia you are running.
+about-version-unknown = Unknown
+about-licences-label = Licences and credits
+about-licences-help = The licence of Aurestia and of everything it uses.
+
+login-connect = Connect
+login-logout = Log out
+login-token-label = ListenBrainz token
+login-token-placeholder = Paste your token
+login-lastfm = Log in with browser
+login-waiting = Finish signing in in your browser.
+login-on = Signed in as { $name }.
+login-failed = Sign-in failed: { $error }
+login-unsupported = This sign-in is not available here.

@@ -180,7 +180,7 @@ impl QueueView {
             .flex()
             .items_center()
             .border_t_1()
-            .border_color(tokens.border)
+            .border_color(tokens.sheet_edge)
             .text_size(px(12.0))
             .text_color(tokens.ink_muted)
             .child(text!(id = "queue-footer-count", t!("queue.songs", count = count)));

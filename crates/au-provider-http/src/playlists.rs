@@ -52,10 +52,15 @@ impl HttpPluginProvider {
     }
 
     async fn details(&self, summary: Playlist, budget: &mut usize) -> Result<Playlist, CoreError> {
-        let id = summary.id.filter(|id| valid_id(id)).ok_or_else(|| self.client.corrupt())?;
+        let id = summary
+            .id
+            .filter(|id| valid_id(id))
+            .ok_or_else(|| self.client.corrupt())?;
         let request = self.client.request(Method::Get, &["playlists", &id])?;
         let response = self.client.send(request).await?;
-        *budget = budget.checked_sub(response.body.len()).ok_or_else(|| self.client.corrupt())?;
+        *budget = budget
+            .checked_sub(response.body.len())
+            .ok_or_else(|| self.client.corrupt())?;
         let detail: Playlist = self.client.decode(&response)?;
         if detail.id.as_ref().is_some_and(|actual| *actual != id) {
             return Err(self.client.corrupt());
@@ -70,7 +75,10 @@ impl HttpPluginProvider {
     }
 
     fn remote_playlist(&self, playlist: Playlist) -> Result<RemotePlaylist, CoreError> {
-        let key = playlist.id.filter(|id| valid_id(id)).ok_or_else(|| self.client.corrupt())?;
+        let key = playlist
+            .id
+            .filter(|id| valid_id(id))
+            .ok_or_else(|| self.client.corrupt())?;
         let name = playlist.name.ok_or_else(|| self.client.corrupt())?;
         let entries = playlist.items.ok_or_else(|| self.client.corrupt())?;
         if playlist.revision.as_deref().is_some_and(|s| !valid_revision(s)) {
@@ -147,7 +155,9 @@ impl HttpPluginProvider {
 
     fn check_items(&self, items: &[String]) -> Result<(), CoreError> {
         if items.len() > MAX_ITEMS || items.iter().any(|id| !valid_id(id)) {
-            return Err(self.client.error(ErrorCode::InvalidInput, "invalid plugin playlist items"));
+            return Err(self
+                .client
+                .error(ErrorCode::InvalidInput, "invalid plugin playlist items"));
         }
         Ok(())
     }
