@@ -66,8 +66,7 @@ fn load_files(files: DictionaryFiles) -> lindera::LinderaResult<Dictionary> {
         lindera::dictionary::core::connection_cost_matrix::ConnectionCostMatrix::load(files.matrix)?;
     let character_definition =
         lindera::dictionary::core::character_definition::CharacterDefinition::load(&files.char_def)?;
-    let unknown_dictionary =
-        lindera::dictionary::core::unknown_dictionary::UnknownDictionary::load(&files.unk)?;
+    let unknown_dictionary = lindera::dictionary::core::unknown_dictionary::UnknownDictionary::load(&files.unk)?;
     Ok(Dictionary {
         prefix_dictionary: Arc::new(prefix_dictionary),
         connection_cost_matrix: Arc::new(connection_cost_matrix),

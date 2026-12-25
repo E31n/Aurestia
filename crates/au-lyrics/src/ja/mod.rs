@@ -121,7 +121,9 @@ fn token_romaji(surface: &str, reading: &str, pos: &str) -> String {
     if !is_known_reading(surface, reading) {
         return surface.to_owned();
     }
-    if is_particle(pos) && let Some(romaji) = particle_romaji(&to_hiragana(surface)) {
+    if is_particle(pos)
+        && let Some(romaji) = particle_romaji(&to_hiragana(surface))
+    {
         return romaji.to_owned();
     }
     romanize_kana(reading, is_particle(pos))

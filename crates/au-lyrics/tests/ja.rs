@@ -6,9 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use au_lyrics::ja::{
-    DictSource, Japanese, align_reading, kana_to_romaji, particle_romaji, romanize_kana, to_search,
-};
+use au_lyrics::ja::{DictSource, Japanese, align_reading, kana_to_romaji, particle_romaji, romanize_kana, to_search};
 use lindera::dictionary::{DictionaryBuilder, Metadata};
 
 const CHAR_DEF: &str = "\
@@ -82,7 +80,10 @@ fn test_japanese() -> Fixture {
     builder.build_dictionary(&input.0, &output.0).expect("build dictionary");
     let source = DictSource::Directory(output.0.clone());
     let japanese = Japanese::load(source).expect("load dictionary");
-    Fixture { japanese, _output: output }
+    Fixture {
+        japanese,
+        _output: output,
+    }
 }
 
 #[test]
@@ -94,7 +95,10 @@ fn ruby_only_over_kanji() {
     assert_eq!((rubies[0].from, rubies[0].to, rubies[0].reading.as_str()), (0, 3, "た"));
     let rubies = j.ruby("今日");
     assert_eq!(rubies.len(), 1);
-    assert_eq!((rubies[0].from, rubies[0].to, rubies[0].reading.as_str()), (0, 6, "きょう"));
+    assert_eq!(
+        (rubies[0].from, rubies[0].to, rubies[0].reading.as_str()),
+        (0, 6, "きょう")
+    );
 }
 
 #[test]
@@ -214,7 +218,10 @@ fn reading_alignment() {
     assert_eq!((spans[0].from, spans[0].to, spans[0].reading.as_str()), (0, 3, "た"));
     let spans = align_reading("今日", "きょう");
     assert_eq!(spans.len(), 1);
-    assert_eq!((spans[0].from, spans[0].to, spans[0].reading.as_str()), (0, 6, "きょう"));
+    assert_eq!(
+        (spans[0].from, spans[0].to, spans[0].reading.as_str()),
+        (0, 6, "きょう")
+    );
     let spans = align_reading("お腹", "おなか");
     assert_eq!(spans.len(), 1);
     assert_eq!((spans[0].from, spans[0].to, spans[0].reading.as_str()), (3, 6, "なか"));

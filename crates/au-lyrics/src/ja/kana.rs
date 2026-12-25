@@ -156,7 +156,9 @@ fn unit_romaji(base: char, small: Option<char>) -> String {
 }
 
 fn push_unit(out: &mut String, base: char, small: Option<char>) {
-    if let Some(small) = small && let Some(value) = digraph(base, small) {
+    if let Some(small) = small
+        && let Some(value) = digraph(base, small)
+    {
         out.push_str(value);
         return;
     }

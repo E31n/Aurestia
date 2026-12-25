@@ -64,10 +64,19 @@ pub fn align_reading(surface: &str, reading: &str) -> Vec<RubySpan> {
         }
         let end = i;
         let reading_start = matched[..start].iter().rev().flatten().next().map_or(0, |pos| *pos + 1);
-        let reading_end = matched[end..].iter().flatten().next().copied().unwrap_or(reading_chars.len());
+        let reading_end = matched[end..]
+            .iter()
+            .flatten()
+            .next()
+            .copied()
+            .unwrap_or(reading_chars.len());
         if reading_start < reading_end {
             let text: String = reading_chars[reading_start..reading_end].iter().copied().collect();
-            spans.push(RubySpan { from: surface_chars[start].1, to: surface_chars[end - 1].2, reading: text });
+            spans.push(RubySpan {
+                from: surface_chars[start].1,
+                to: surface_chars[end - 1].2,
+                reading: text,
+            });
         }
     }
     spans
