@@ -1,0 +1,292 @@
+//! Japanese readings: furigana over kanji, Hepburn romaji and search text.
+#![cfg(test)]
+#![cfg(feature = "ja")]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use au_contracts::lyrics::Ruby;
+use au_lyrics::ja::{
+    align_reading, kana_to_romaji, particle_romaji, romanize_kana, to_search, DictSource, Japanese, RubySpan,
+};
+use lindera::dictionary::{DictionaryBuilder, Metadata};
+
+const CHAR_DEF: &str = "\
+DEFAULT 0 1 0
+KANJI 0 0 2
+SPACE 0 0 0
+0x4E00..0x9FFF KANJI
+0x0020..0x0020 SPACE
+0x3000..0x3000 SPACE
+";
+
+const UNK_DEF: &str = "\
+DEFAULT,0,0,10000,名詞,一般,*,*,*,*,*,*,*
+KANJI,0,0,10000,名詞,一般,*,*,*,*,*,*,*
+SPACE,0,0,10000,記号,空白,*,*,*,*,*,*,*
+";
+
+const MATRIX_DEF: &str = "1 1\n0 0 0\n";
+
+const LEX_CSV: &str = "\
+食べる,0,0,100,動詞,自立,*,*,一段,基本形,食べる,タベル,タベル
+今日,0,0,100,名詞,副詞可能,*,*,*,*,今日,キョウ,キョウ
+私,0,0,100,名詞,代名詞,一般,*,*,*,私,ワタシ,ワタシ
+は,0,0,100,助詞,係助詞,*,*,*,*,は,ハ,ワ
+家,0,0,100,名詞,一般,*,*,*,*,家,イエ,イエ
+へ,0,0,100,助詞,格助詞,一般,*,*,*,へ,ヘ,エ
+本,0,0,100,名詞,一般,*,*,*,*,本,ホン,ホン
+を,0,0,100,助詞,格助詞,一般,*,*,*,を,ヲ,オ
+送る,0,0,100,動詞,自立,*,*,五段・ラ行,基本形,送る,オクル,オクル
+東京,0,0,100,名詞,固有名詞,地域,一般,*,*,東京,トウキョウ,トーキョー
+行く,0,0,100,動詞,自立,*,*,五段・カ行イ音便,基本形,行く,イク,イク
+ロック,0,0,100,名詞,一般,*,*,*,*,ロック,ロック,ロック
+マッチ,0,0,100,名詞,一般,*,*,*,*,マッチ,マッチ,マッチ
+夜,0,0,100,名詞,一般,*,*,*,*,夜,ヨル,ヨル
+に,0,0,100,助詞,格助詞,一般,*,*,*,に,ニ,ニ
+駆ける,0,0,100,動詞,自立,*,*,一段,基本形,駆ける,カケル,カケル
+";
+
+struct TempDir(PathBuf);
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn temp_dir(tag: &str) -> TempDir {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("au-lyrics-ja-{}-{}-{}", std::process::id(), tag, n));
+    fs::create_dir_all(&dir).expect("create temp dir");
+    TempDir(dir)
+}
+
+fn write_source(dir: &Path) {
+    fs::write(dir.join("char.def"), CHAR_DEF).expect("char.def");
+    fs::write(dir.join("unk.def"), UNK_DEF).expect("unk.def");
+    fs::write(dir.join("lex.csv"), LEX_CSV).expect("lex.csv");
+    fs::write(dir.join("matrix.def"), MATRIX_DEF).expect("matrix.def");
+}
+
+struct Fixture {
+    japanese: Japanese,
+    _output: TempDir,
+}
+
+fn test_japanese() -> Fixture {
+    let input = temp_dir("in");
+    let output = temp_dir("out");
+    write_source(&input.0);
+    DictionaryBuilder::new(Metadata::default())
+        .build_dictionary(&input.0, &output.0)
+        .expect("build dictionary");
+    let japanese = Japanese::load(DictSource::Directory(output.0.clone())).expect("load dictionary");
+    Fixture {
+        japanese,
+        _output: output,
+    }
+}
+
+#[test]
+fn ruby_only_over_kanji() {
+    let fixture = test_japanese();
+    let j = &fixture.japanese;
+    assert_eq!(
+        j.ruby("食べる"),
+        vec![Ruby {
+            from: 0,
+            to: 3,
+            reading: "た".to_owned(),
+        }]
+    );
+    assert_eq!(
+        j.ruby("今日"),
+        vec![Ruby {
+            from: 0,
+            to: 6,
+            reading: "きょう".to_owned(),
+        }]
+    );
+}
+
+#[test]
+fn romaji_particles() {
+    let fixture = test_japanese();
+    let j = &fixture.japanese;
+    assert_eq!(j.romaji("私は家へ本を送る"), "watashi wa ie e hon o okuru");
+    assert_eq!(j.romaji("東京"), "tōkyō");
+    assert_eq!(j.reading_for_search("東京"), "tokyo");
+}
+
+#[test]
+fn katakana_and_small_tsu() {
+    let fixture = test_japanese();
+    let j = &fixture.japanese;
+    assert_eq!(j.romaji("ロック"), "rokku");
+    assert_eq!(j.romaji("マッチ"), "matchi");
+}
+
+#[test]
+fn mixed_line_keeps_latin() {
+    let fixture = test_japanese();
+    let j = &fixture.japanese;
+    let line = "Hello 東京 2026 🎵 食べる";
+    let tokyo = line.find("東京").expect("東京");
+    let food = line.find("食").expect("食");
+    assert_eq!(
+        j.ruby(line),
+        vec![
+            Ruby {
+                from: tokyo as u32,
+                to: (tokyo + "東京".len()) as u32,
+                reading: "とうきょう".to_owned(),
+            },
+            Ruby {
+                from: food as u32,
+                to: (food + "食".len()) as u32,
+                reading: "た".to_owned(),
+            },
+        ]
+    );
+    assert_eq!(j.romaji(line), "Hello tōkyō 2026 🎵 taberu");
+    assert_eq!(j.reading_for_search(line), "hello tokyo 2026 🎵 taberu");
+}
+
+#[test]
+fn search_reading() {
+    let fixture = test_japanese();
+    let j = &fixture.japanese;
+    assert_eq!(j.reading_for_search("夜に駆ける"), "yoru ni kakeru");
+    assert_eq!(j.romaji("夜に駆ける"), "yoru ni kakeru");
+}
+
+#[test]
+fn kana_hepburn() {
+    assert_eq!(kana_to_romaji("あいうえお"), "aiueo");
+    assert_eq!(kana_to_romaji("かきくけこ"), "kakikukeko");
+    assert_eq!(kana_to_romaji("しちつふじ"), "shichitsufuji");
+    assert_eq!(kana_to_romaji("きゃきゅきょ"), "kyakyukyo");
+    assert_eq!(kana_to_romaji("しゃしゅしょ"), "shashusho");
+    assert_eq!(kana_to_romaji("ちゃちゅちょ"), "chachucho");
+    assert_eq!(kana_to_romaji("じゃじゅじょ"), "jajujo");
+    assert_eq!(kana_to_romaji("ティファ"), "tifa");
+    assert_eq!(kana_to_romaji("ヴァイオリン"), "vaiorin");
+    assert_eq!(kana_to_romaji("を"), "o");
+    assert_eq!(kana_to_romaji("はな"), "hana");
+    assert_eq!(kana_to_romaji("へい"), "hei");
+}
+
+#[test]
+fn kana_long_vowels() {
+    assert_eq!(kana_to_romaji("とうきょう"), "tōkyō");
+    assert_eq!(kana_to_romaji("トウキョウ"), "tōkyō");
+    assert_eq!(kana_to_romaji("コーヒー"), "kōhī");
+    assert_eq!(kana_to_romaji("おおきい"), "ōkii");
+    assert_eq!(kana_to_romaji("せんせい"), "sensei");
+    assert_eq!(to_search("tōkyō"), "tokyo");
+    assert_eq!(to_search("Tōkyō"), "tokyo");
+}
+
+#[test]
+fn kana_small_tsu() {
+    assert_eq!(kana_to_romaji("がっこう"), "gakkō");
+    assert_eq!(kana_to_romaji("いっしょ"), "issho");
+    assert_eq!(kana_to_romaji("まっちゃ"), "matcha");
+    assert_eq!(kana_to_romaji("はっぴょう"), "happyō");
+    assert_eq!(kana_to_romaji("ロック"), "rokku");
+    assert_eq!(kana_to_romaji("マッチ"), "matchi");
+}
+
+#[test]
+fn kana_n_rules() {
+    assert_eq!(kana_to_romaji("しんぶん"), "shimbun");
+    assert_eq!(kana_to_romaji("てんぷら"), "tempura");
+    assert_eq!(kana_to_romaji("さんま"), "samma");
+    assert_eq!(kana_to_romaji("しんいち"), "shin'ichi");
+    assert_eq!(kana_to_romaji("こんや"), "kon'ya");
+    assert_eq!(kana_to_romaji("こんにち"), "konnichi");
+    assert_eq!(kana_to_romaji("ほん"), "hon");
+}
+
+#[test]
+fn kana_particles() {
+    assert_eq!(particle_romaji("は"), Some("wa"));
+    assert_eq!(particle_romaji("へ"), Some("e"));
+    assert_eq!(particle_romaji("を"), Some("o"));
+    assert_eq!(particle_romaji("が"), None);
+    assert_eq!(romanize_kana("は", true), "wa");
+    assert_eq!(romanize_kana("へ", true), "e");
+    assert_eq!(romanize_kana("を", true), "o");
+    assert_eq!(romanize_kana("は", false), "ha");
+    assert_eq!(romanize_kana("へ", false), "he");
+}
+
+#[test]
+fn reading_alignment() {
+    assert_eq!(
+        align_reading("食べる", "たべる"),
+        vec![RubySpan {
+            from: 0,
+            to: 3,
+            reading: "た".to_owned(),
+        }]
+    );
+    assert_eq!(
+        align_reading("食べる", "タベル"),
+        vec![RubySpan {
+            from: 0,
+            to: 3,
+            reading: "た".to_owned(),
+        }]
+    );
+    assert_eq!(
+        align_reading("今日", "きょう"),
+        vec![RubySpan {
+            from: 0,
+            to: 6,
+            reading: "きょう".to_owned(),
+        }]
+    );
+    assert_eq!(
+        align_reading("お腹", "おなか"),
+        vec![RubySpan {
+            from: 3,
+            to: 6,
+            reading: "なか".to_owned(),
+        }]
+    );
+    assert_eq!(
+        align_reading("申し込む", "もうしこむ"),
+        vec![
+            RubySpan {
+                from: 0,
+                to: 3,
+                reading: "もう".to_owned(),
+            },
+            RubySpan {
+                from: 6,
+                to: 9,
+                reading: "こ".to_owned(),
+            },
+        ]
+    );
+    assert_eq!(align_reading("ロック", "ロック"), Vec::new());
+    assert_eq!(
+        align_reading("夜に駆ける", "よるにかける"),
+        vec![
+            RubySpan {
+                from: 0,
+                to: 3,
+                reading: "よる".to_owned(),
+            },
+            RubySpan {
+                from: 6,
+                to: 9,
+                reading: "か".to_owned(),
+            },
+        ]
+    );
+}
