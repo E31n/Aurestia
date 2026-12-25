@@ -13,3 +13,7 @@ __pycache__/
 *.keystore
 *.jks
 local.properties
+
+# What a picture test draws when it fails
+*.new.png
+*.diff.png
