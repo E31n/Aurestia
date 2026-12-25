@@ -364,7 +364,10 @@ impl AttemptFailure {
         Self {
             error: CoreError::new(
                 ErrorCode::Timeout,
-                format!("request timed out after {timeout_ms} ms for {}", diagnostic_url(url, service)),
+                format!(
+                    "request timed out after {timeout_ms} ms for {}",
+                    diagnostic_url(url, service)
+                ),
             ),
             retryable: true,
             retry_after_ms: None,

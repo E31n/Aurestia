@@ -5,8 +5,8 @@ use std::io::Cursor;
 use au_contracts::home::ArtProblem::{self, NotAnImage, TooLarge};
 use image::{DynamicImage, ImageFormat, ImageReader, RgbaImage};
 use symphonia::core::codecs::audio::well_known::{
-    CODEC_ID_MP3, CODEC_ID_OPUS, CODEC_ID_PCM_F32LE, CODEC_ID_PCM_F64LE, CODEC_ID_PCM_S16LE,
-    CODEC_ID_PCM_S24LE, CODEC_ID_PCM_S32LE, CODEC_ID_PCM_U8, CODEC_ID_VORBIS,
+    CODEC_ID_MP3, CODEC_ID_OPUS, CODEC_ID_PCM_F32LE, CODEC_ID_PCM_F64LE, CODEC_ID_PCM_S16LE, CODEC_ID_PCM_S24LE,
+    CODEC_ID_PCM_S32LE, CODEC_ID_PCM_U8, CODEC_ID_VORBIS,
 };
 use symphonia::core::formats::TrackType;
 use symphonia::core::formats::probe::Hint;
@@ -39,26 +39,47 @@ pub(super) fn picture(bytes: Vec<u8>, side: u32) -> Result<Media, ArtProblem> {
     };
     let limit = if moving { 2048 } else { 8192 };
     let (width, height) = ImageReader::with_format(Cursor::new(&bytes), format)
-        .into_dimensions().map_err(|_| NotAnImage)?;
+        .into_dimensions()
+        .map_err(|_| NotAnImage)?;
     if width.max(height) > limit {
         return Err(TooLarge);
     }
     let images::Rgba { width, height, pixels } = images::decode(&bytes, limit).map_err(|error| {
-        if error.message == "cover is too large" { TooLarge } else { NotAnImage }
+        if error.message == "cover is too large" {
+            TooLarge
+        } else {
+            NotAnImage
+        }
     })?;
     let alpha = pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 255);
     if moving || width.max(height) <= side {
-        return Ok(Media { bytes, width, height, moving, alpha, extension });
+        return Ok(Media {
+            bytes,
+            width,
+            height,
+            moving,
+            alpha,
+            extension,
+        });
     }
     let rgba = RgbaImage::from_raw(width, height, pixels).ok_or(NotAnImage)?;
     let scaled = DynamicImage::ImageRgba8(rgba).thumbnail(side, side);
     let mut encoded = Cursor::new(Vec::new());
-    scaled.write_to(&mut encoded, ImageFormat::Png).map_err(|_| NotAnImage)?;
+    scaled
+        .write_to(&mut encoded, ImageFormat::Png)
+        .map_err(|_| NotAnImage)?;
     let bytes = encoded.into_inner();
     if bytes.len() as u64 > IMAGE_BYTES {
         return Err(TooLarge);
     }
-    Ok(Media { bytes, width: scaled.width(), height: scaled.height(), moving, alpha, extension: "png" })
+    Ok(Media {
+        bytes,
+        width: scaled.width(),
+        height: scaled.height(),
+        moving,
+        alpha,
+        extension: "png",
+    })
 }
 
 pub(super) fn sound(bytes: Vec<u8>) -> Result<Media, ArtProblem> {
@@ -66,13 +87,21 @@ pub(super) fn sound(bytes: Vec<u8>) -> Result<Media, ArtProblem> {
         return Err(TooLarge);
     }
     let extension = sound_format(&bytes)?;
-    Ok(Media { bytes, width: 0, height: 0, moving: false, alpha: false, extension })
+    Ok(Media {
+        bytes,
+        width: 0,
+        height: 0,
+        moving: false,
+        alpha: false,
+        extension,
+    })
 }
 
 fn sound_format(bytes: &[u8]) -> Result<&'static str, ArtProblem> {
     let wave = bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WAVE");
     let ogg = bytes.starts_with(b"OggS");
-    let mp3 = bytes.starts_with(b"ID3") || (bytes.first() == Some(&0xff) && bytes.get(1).is_some_and(|b| b & 0xe6 == 0xe2));
+    let mp3 =
+        bytes.starts_with(b"ID3") || (bytes.first() == Some(&0xff) && bytes.get(1).is_some_and(|b| b & 0xe6 == 0xe2));
     if !wave && !ogg && !mp3 {
         return Err(NotAnImage);
     }
@@ -86,8 +115,12 @@ fn sound_format(bytes: &[u8]) -> Result<&'static str, ArtProblem> {
         CODEC_ID_MP3 if mp3 => "mp3",
         CODEC_ID_OPUS if ogg => "opus",
         CODEC_ID_VORBIS if ogg => "ogg",
-        CODEC_ID_PCM_U8 | CODEC_ID_PCM_S16LE | CODEC_ID_PCM_S24LE | CODEC_ID_PCM_S32LE
-        | CODEC_ID_PCM_F32LE | CODEC_ID_PCM_F64LE if wave => "wav",
+        CODEC_ID_PCM_U8 | CODEC_ID_PCM_S16LE | CODEC_ID_PCM_S24LE | CODEC_ID_PCM_S32LE | CODEC_ID_PCM_F32LE
+        | CODEC_ID_PCM_F64LE
+            if wave =>
+        {
+            "wav"
+        }
         _ => return Err(NotAnImage),
     };
     // VBR files may have no duration or a forged summary. Count the actual packets, without decoding samples.
