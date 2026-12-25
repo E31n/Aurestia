@@ -122,6 +122,33 @@ impl NowPlaying {
         }
     }
 
+    pub(super) fn sync_waveform(&mut self, track: Option<TrackId>, cx: &mut Context<Self>) {
+        if self.waveform_for == track {
+            return;
+        }
+        self.waveform_for = track;
+        self.waveform = None;
+        self._waveform = None;
+        let Some(id) = track else {
+            return;
+        };
+        let engine = self.ui.engine.clone();
+        self._waveform = Some(cx.spawn(async move |view, cx| {
+            let Ok(QueryResult::Waveform(samples)) = engine.query(Query::Waveform { track: id }).await else {
+                return;
+            };
+            if samples.is_empty() {
+                return;
+            }
+            let _ = view.update(cx, |view, cx| {
+                if view.waveform_for == Some(id) {
+                    view.waveform = Some(samples.into());
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
     pub(super) fn sync_bookmarks(&mut self, track: Option<TrackId>, cx: &mut Context<Self>) {
         if self.bookmarks_for == Some(track) {
             return;

@@ -99,6 +99,9 @@ impl NowPlaying {
                 bookmarks: Vec::new(),
                 bookmarks_for: None,
                 _bookmarks: None,
+                waveform: None,
+                waveform_for: None,
+                _waveform: None,
                 _keys: listener,
             }
         })
@@ -122,5 +125,8 @@ struct NowPlaying {
     bookmarks: Vec<Bookmark>,
     bookmarks_for: Option<Option<TrackId>>,
     _bookmarks: Option<Task<()>>,
+    waveform: Option<Arc<[u8]>>,
+    waveform_for: Option<TrackId>,
+    _waveform: Option<Task<()>>,
     _keys: Subscription,
 }

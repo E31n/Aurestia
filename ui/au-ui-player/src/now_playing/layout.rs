@@ -47,6 +47,15 @@ pub(super) enum BackgroundMode {
     Plain,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum SeekStyle {
+    #[default]
+    Waveform,
+    Wave,
+    Line,
+}
+
 /// One part of the page people can show or hide under Customise.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -94,6 +103,7 @@ pub(super) struct Config {
     pub(super) show_visualiser: bool,
     pub(super) cover_small: bool,
     pub(super) background: BackgroundMode,
+    pub(super) seek_look: SeekStyle,
 }
 
 impl Config {
@@ -169,6 +179,15 @@ impl NowPlaying {
             return;
         }
         self.config.cover_small = small;
+        self.save_config();
+        cx.notify();
+    }
+
+    pub(super) fn set_seek_look(&mut self, look: SeekStyle, cx: &mut Context<Self>) {
+        if self.config.seek_look == look {
+            return;
+        }
+        self.config.seek_look = look;
         self.save_config();
         cx.notify();
     }
