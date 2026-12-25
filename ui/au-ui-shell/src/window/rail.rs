@@ -34,11 +34,7 @@ pub(super) fn draw(
 ) -> impl IntoElement + use<> {
     // While it opens the words come when there is room for them.
     let icons_only = width < 150.0;
-    let edge = if frosted_frame {
-        tokens.sheet_edge
-    } else {
-        tokens.border
-    };
+    let edge = tokens.border;
     let mut rail = div()
         .id("shell-rail")
         .test_support()

@@ -89,7 +89,6 @@ impl SearchView {
         let tiles = BROWSE.into_iter().enumerate().map(|(index, (kind, icon, name))| {
             let ui = self.ui.clone();
             button(("search-browse", index), t!(name))
-                .outline()
                 .icon(Icon::new(icon))
                 .on_click(move |_, _, cx| go(&ui, kind, cx))
         });

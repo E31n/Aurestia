@@ -5,14 +5,15 @@
 
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{FrostLevel, frosted};
-use au_ui_kit::controls::{Disableable, icon_button};
-use au_ui_kit::{IconName, Registry, Tokens, t};
+use au_ui_kit::controls::{Disableable, Field, field, icon_button};
+use au_ui_kit::{IconName, Registry, Tokens, t, top_field};
 #[cfg(not(target_os = "macos"))]
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::InputState;
 use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    AnyElement, ClickEvent, Context, Div, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, Styled as _, TestSupportExt as _, Window, div, px, text,
 };
 #[cfg(target_os = "windows")]
@@ -66,13 +67,19 @@ pub(super) fn draw(
         .children(rail)
         .child(back)
         .child(forward);
-    let heading = div()
-        .min_w_0()
-        .truncate()
-        .text_size(px(14.0))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(tokens.ink_muted)
-        .child(text!(nav::title(route.kind)));
+    // The search page needs no name next to its search box.
+    let page_field = (wide.is_some() && route.kind == RouteKind::Search)
+        .then(|| top_field::offered(cx))
+        .flatten();
+    let heading = page_field.is_none().then(|| {
+        div()
+            .min_w_0()
+            .truncate()
+            .text_size(px(14.0))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(tokens.ink_muted)
+            .child(text!(nav::title(route.kind)))
+    });
     // Both sides are equally wide, so that the search stands in the middle of the window.
     let side = || div().flex().flex_1().h_full().min_w_0().items_center();
     // The star stands over the icons of the rail.
@@ -81,7 +88,7 @@ pub(super) fn draw(
             .with_size(px(22.0))
             .text_color(super::mark(&tokens)),
     );
-    let left = side().gap_2().child(star).child(buttons).child(heading);
+    let left = side().gap_2().child(star).child(buttons).children(heading);
     let mut right = side().justify_end();
     let middle = if wide.is_some() {
         div()
@@ -90,7 +97,10 @@ pub(super) fn draw(
             .flex_shrink(1.0)
             .min_w_0()
             .w(px(420.0))
-            .child(search_bar(shell, frosted_frame, &tokens, cx))
+            .child(match page_field {
+                Some((input, label)) => page_search(&input, label, &tokens).into_any_element(),
+                None => search_bar(shell, frosted_frame, &tokens, cx).into_any_element(),
+            })
     } else {
         right = right.child(div().occlude().child(
             icon_button("shell-search", IconName::Search, t!("shell.nav-search")).on_click(
@@ -114,17 +124,13 @@ pub(super) fn draw(
         .child(middle)
         .child(right);
 
-    let edge = if frosted_frame {
-        tokens.sheet_edge
-    } else {
-        tokens.border
-    };
+    let edge = tokens.border;
     let mut bar: gpui_kit::Stateful<Div> = div().id("shell-top-bar");
     bar = bar.relative().flex_shrink_0().overflow_hidden();
     if frosted_frame {
         bar = bar.child(frosted(FrostLevel::Sheet));
     } else {
-        bar = bar.bg(tokens.background);
+        bar = bar.bg(tokens.surface);
     }
     #[cfg(not(target_os = "macos"))]
     let strip = TitleBar::new()
@@ -143,6 +149,20 @@ pub(super) fn draw(
         .border_color(edge)
         .child(content);
     bar.child(strip).test_support().into_any_element()
+}
+
+/// The field of the search page, in the place and size of the search that opens the palette.
+fn page_search(input: &Entity<InputState>, label: SharedString, tokens: &Tokens) -> Field {
+    let glass = Icon::new(IconName::Search)
+        .with_size(px(14.0))
+        .text_color(tokens.ink_subtle);
+    field(input, label)
+        .id("shell-search")
+        .prefix(glass)
+        .quiet()
+        .w_full()
+        .h(px(32.0))
+        .text_size(px(13.0))
 }
 
 /// Opens the palette, which finds songs, pages and commands.
@@ -167,9 +187,9 @@ fn search_bar(shell: &Shell, frosted_frame: bool, tokens: &Tokens, cx: &mut Cont
                 .child(keys),
         );
     let (ground, edge) = if frosted_frame {
-        (tokens.ink.opacity(0.06), tokens.sheet_edge)
+        (tokens.ink.opacity(0.06), tokens.border)
     } else {
-        (tokens.surface, tokens.border)
+        (tokens.surface_raised, tokens.border)
     };
     Button::new("shell-search")
         .ghost()

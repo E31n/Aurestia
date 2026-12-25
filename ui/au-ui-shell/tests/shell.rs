@@ -19,7 +19,7 @@ use au_contracts::widget::Permission;
 use au_testkit::FakeEngine;
 use au_ui_kit::controls::{field, field_state};
 use au_ui_kit::testing::{DESKTOP, shot, theme};
-use au_ui_kit::{Command, Nav, Registry, Tokens, UiCx, home, set_theme, t};
+use au_ui_kit::{Command, Nav, Registry, Tokens, UiCx, home, set_theme, t, top_field};
 use au_ui_shell::window::{Shell, window_options};
 use gpui_kit::component::Root;
 use gpui_kit::component::WindowExt as _;
@@ -1132,4 +1132,51 @@ fn zoom_goes_in_steps(cx: &mut TestAppContext) {
     let reset = Some(Intent::Settings(SettingsIntent::Reset { key: key() }));
     assert_eq!(run(cx, "zoom-out", 1.1), reset);
     assert_eq!(run(cx, "zoom-reset", 1.5), reset);
+}
+
+/// A page that types into the search box of the window.
+struct SearchingPage {
+    input: Entity<InputState>,
+}
+
+impl Render for SearchingPage {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let own = (!top_field::hosted(cx)).then(|| field(&self.input, "Find").id("own-field"));
+        div().size_full().p_6().children(own)
+    }
+}
+
+#[gpui_kit::test]
+fn one_search_box_for_the_search_page(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    reg.view(RouteKind::Albums, page);
+    reg.view(RouteKind::Search, |_, _, window, cx| {
+        let input = field_state("Find", window, cx);
+        top_field::offer(&input, "Find".into(), cx);
+        cx.new(|_| SearchingPage { input }).into()
+    });
+    let (session, cx) = open(cx, reg, route(RouteKind::Search), |_| {});
+    frame(cx);
+    let there = |cx: &mut VisualTestContext, id: &'static str| cx.update(|window, _| window.try_find(id).is_some());
+    assert!(!there(cx, "own-field"), "the title bar has it");
+
+    let place = cx.update(|window, _| window.find("shell-search").bounds().center());
+    cx.simulate_click(place, Modifiers::none());
+    cx.simulate_input("rain");
+    frame(cx);
+    let typed = cx.update(|_, cx| top_field::offered(cx).map(|(input, _)| input.read(cx).value().to_string()));
+    assert_eq!(typed.as_deref(), Some("rain"));
+
+    // A narrow window has no room for it at the top.
+    cx.simulate_resize(gpui_kit::size(px(400.0), px(800.0)));
+    frame(cx);
+    assert!(there(cx, "own-field"));
+
+    // Other pages have the search that opens the palette.
+    cx.simulate_resize(DESKTOP);
+    cx.update(|_, cx| session.ui.nav.go(route(RouteKind::Albums), cx));
+    frame(cx);
+    let name: gpui_kit::SharedString = t!("shell.search-bar");
+    let tree = cx.update(|window, _| window.debug_a11y_tree_json()).unwrap_or_default();
+    assert!(there(cx, "shell-search") && (tree.is_empty() || tree.contains(name.as_ref())));
 }
