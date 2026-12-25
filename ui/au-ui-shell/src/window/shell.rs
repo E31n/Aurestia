@@ -5,24 +5,24 @@ use std::time::Duration;
 use au_contracts::engine::{Intent, SettingKey, SettingsIntent, ThemeIntent};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
-use au_ui_kit::controls::{ButtonVariants, Disableable, Selectable, Sizable, icon_button};
+use au_ui_kit::controls::{Selectable, icon_button};
 use au_ui_kit::motion::{Preset, spring};
-use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, set_theme, set_theme_paused, t};
-#[cfg(not(target_os = "macos"))]
-use gpui_kit::component::TitleBar;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::{Icon, WindowExt as _};
+use au_ui_kit::{Registry, Tokens, UiCx, follow, set_theme, set_theme_paused};
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
-    AnyView, App, AppContext, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
+    AnyView, App, AppContext, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
     MouseButton, MouseDownEvent, NavigationDirection, ParentElement, Render, Styled, Subscription, Task,
-    TestSupportExt as _, Window, WindowAppearance, WindowOptions, div, px, text,
+    TestSupportExt as _, Window, WindowAppearance, WindowOptions, div, px,
 };
 
 use super::frame::{self, Wide};
 use super::notices::{self, Toasts};
 use super::place::{WindowPlace, window_options};
+use super::rail::{self, Shelf};
 use super::requests;
+use super::title_bar;
 use crate::nav::{self, Trail};
+use crate::palette;
 use crate::player_bar::PlayerBar;
 
 /// The window frame. What is inside comes only from the [`Registry`] it is given.
@@ -43,6 +43,9 @@ pub struct Shell {
     dark: Option<bool>,
     _keys: Option<Subscription>,
     _rail: Option<Subscription>,
+    /// What was chosen in the palette lately.
+    pub(super) recent: palette::Recent,
+    shelf: Option<Entity<Shelf>>,
     _loops: Vec<Task<()>>,
     _save: Option<Task<()>>,
     placed: Option<WindowPlace>,
@@ -66,6 +69,8 @@ impl Shell {
             dark: None,
             _keys: None,
             _rail: None,
+            recent: palette::Recent::default(),
+            shelf: None,
             _loops: Vec::new(),
             _save: None,
             placed: None,
@@ -125,7 +130,7 @@ impl Shell {
         let handle = window.window_handle();
         let weak = cx.weak_entity();
         let ui = self.ui.clone();
-        let recent = crate::palette::Recent::default();
+        let recent = self.recent.clone();
         self._keys = Some(cx.intercept_keystrokes(move |event, window, cx| {
             if window.window_handle() != handle || window.has_active_dialog(cx) {
                 return;
@@ -164,6 +169,10 @@ impl Shell {
         self.trail.forward(&ui, cx)
     }
 
+    pub(super) fn can_go_forward(&self) -> bool {
+        self.trail.can_go_forward()
+    }
+
     fn place_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(place) = WindowPlace::of(window, cx) else {
             return;
@@ -190,218 +199,6 @@ impl Shell {
                 value,
             }));
         }));
-    }
-
-    fn top_bar(
-        &self,
-        route: &Route,
-        frosted_frame: bool,
-        wide: Option<bool>,
-        tokens: &Tokens,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let rail = wide.map(|wide| {
-            let label = if wide {
-                t!("shell.sidebar-close")
-            } else {
-                t!("shell.sidebar-open")
-            };
-            icon_button("shell-sidebar", IconName::Sidebar, label)
-                .aria_expanded(wide)
-                .on_click(|_, _, cx| frame::toggle(cx))
-        });
-        let back = icon_button("shell-back", IconName::ArrowLeft, t!("shell.back"))
-            .disabled(!self.ui.nav.can_go_back(cx))
-            .on_click(cx.listener(|shell, _: &ClickEvent, _, cx| {
-                shell.go_back(cx);
-            }));
-        let heading = div()
-            .flex_1()
-            .min_w_0()
-            .truncate()
-            .text_size(px(15.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(text!(nav::title(route.kind)));
-        let search = icon_button("shell-search", IconName::Search, t!("shell.nav-search")).on_click(cx.listener(
-            |shell, _: &ClickEvent, _, cx| {
-                shell.ui.nav.go(nav::route(RouteKind::Search), cx);
-            },
-        ));
-        let edge = if frosted_frame {
-            tokens.sheet_edge
-        } else {
-            tokens.border
-        };
-        #[cfg(not(target_os = "macos"))]
-        {
-            let mut bar = div()
-                .id("shell-top-bar")
-                .test_support()
-                .relative()
-                .flex_shrink_0()
-                .overflow_hidden();
-            let title_bar = TitleBar::new()
-                .h(px(48.0))
-                .border_color(edge)
-                .children(rail)
-                .child(back)
-                .child(heading)
-                .child(search);
-            if frosted_frame {
-                bar = bar
-                    .child(frosted(FrostLevel::Sheet))
-                    .child(title_bar.bg(tokens.background.opacity(0.0)));
-            } else {
-                bar = bar.bg(tokens.background).child(title_bar);
-            }
-            bar
-        }
-        #[cfg(target_os = "macos")]
-        {
-            let mut bar = div()
-                .id("shell-top-bar")
-                .test_support()
-                .relative()
-                .flex()
-                .flex_shrink_0()
-                .items_center()
-                .gap_2()
-                .h(px(48.0))
-                .px_3()
-                .overflow_hidden()
-                .border_b_1()
-                .border_color(edge);
-            if frosted_frame {
-                bar = bar.child(frosted(FrostLevel::Sheet));
-            } else {
-                bar = bar.bg(tokens.background);
-            }
-            bar.children(rail).child(back).child(heading).child(search)
-        }
-    }
-
-    fn rail(
-        &self,
-        route: &Route,
-        width: f32,
-        frosted_frame: bool,
-        tokens: &Tokens,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        // While it opens the words come when there is room for them.
-        let icons_only = width < 150.0;
-        let edge = if frosted_frame {
-            tokens.sheet_edge
-        } else {
-            tokens.border
-        };
-        let mut rail = div()
-            .id("shell-rail")
-            .test_support()
-            .relative()
-            .flex()
-            .flex_col()
-            .flex_shrink_0()
-            .overflow_hidden()
-            .w(px(width))
-            .h_full()
-            .items_center()
-            .gap_1()
-            .px_2()
-            .py_3()
-            .border_r_1()
-            .border_color(edge);
-        if frosted_frame {
-            rail = rail.child(frosted(FrostLevel::Sheet));
-        } else {
-            rail = rail.bg(tokens.surface);
-        }
-        let mut brand = div()
-            .w_full()
-            .flex()
-            .flex_shrink_0()
-            .items_center()
-            .gap(px(10.0))
-            .pt(px(4.0))
-            .pb(px(14.0))
-            .child(
-                Icon::new(IconName::AurestiaStar)
-                    .with_size(px(28.0))
-                    .text_color(super::mark(tokens))
-                    .flex_shrink_0(),
-            );
-        brand = if icons_only {
-            brand.justify_center()
-        } else {
-            brand.px(px(10.0)).child(
-                div()
-                    .text_size(px(16.0))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(tokens.ink)
-                    .child(text!(t!("shell.app-title"))),
-            )
-        };
-        rail = rail.child(brand);
-        for (index, (kind, icon)) in nav::RAIL.into_iter().enumerate() {
-            let selected = nav::rail_place(route.kind) == kind;
-            let label = nav::rail_label(kind);
-            let click = cx.listener(move |shell: &mut Shell, _: &ClickEvent, _, cx| {
-                shell.ui.nav.go(nav::route(kind), cx);
-            });
-            let fg = if selected {
-                tokens.accent_soft_ink
-            } else {
-                tokens.ink_muted
-            };
-            let item = if icons_only {
-                let mut btn = icon_button(("shell-nav", index), icon, label)
-                    .rounded(px(999.0))
-                    .text_color(fg)
-                    .selected(selected)
-                    .aria_selected(selected)
-                    .on_click(click);
-                if selected {
-                    btn = btn.bg(tokens.accent_soft);
-                }
-                btn.into_any_element()
-            } else {
-                // A label of its own would be centred, and the icons would not stand in one line.
-                let content = div()
-                    .w_full()
-                    .flex()
-                    .items_center()
-                    .gap_3()
-                    .px_1()
-                    .text_color(fg)
-                    .child(Icon::new(icon).with_size(px(18.0)))
-                    .child(
-                        div()
-                            .text_size(px(14.0))
-                            .font_weight(if selected {
-                                FontWeight::SEMIBOLD
-                            } else {
-                                FontWeight::MEDIUM
-                            })
-                            .child(label.clone()),
-                    );
-                let mut btn = Button::new(("shell-nav", index))
-                    .ghost()
-                    .rounded(px(999.0))
-                    .accessibility_label(label)
-                    .child(content)
-                    .selected(selected)
-                    .aria_selected(selected)
-                    .w_full()
-                    .h(px(40.0))
-                    .on_click(click);
-                if selected {
-                    btn = btn.bg(tokens.accent_soft);
-                }
-                btn.into_any_element()
-            };
-            rail = rail.child(item);
-        }
-        rail
     }
 
     fn bottom_nav(
@@ -491,7 +288,7 @@ impl Render for Shell {
         } else {
             spring("shell-rail-width", target, Preset::Snappy, window, cx)
         };
-        let top = self.top_bar(&route, frosted_frame, (!phone).then_some(wide), &tokens, cx);
+        let top = title_bar::draw(self, &route, frosted_frame, (!phone).then_some(wide), window, cx);
 
         let mut page_area = div().flex_1().min_h_0().min_w_0().relative();
         if let Some(page) = page {
@@ -529,12 +326,19 @@ impl Render for Shell {
             }
             root = root.child(self.bottom_nav(&route, frosted_frame, &tokens, cx));
         } else {
+            let shelf = self
+                .shelf
+                .get_or_insert_with(|| {
+                    let ui = self.ui.clone();
+                    cx.new(|cx| Shelf::new(ui, cx))
+                })
+                .clone();
             let body = div()
                 .flex()
                 .flex_1()
                 .min_h_0()
                 .w_full()
-                .child(self.rail(&route, rail_width, frosted_frame, &tokens, cx))
+                .child(rail::draw(&self.ui, shelf, &route, rail_width, frosted_frame, &tokens))
                 .child(page_area);
             root = root.child(body);
             if let Some(bar) = bar {

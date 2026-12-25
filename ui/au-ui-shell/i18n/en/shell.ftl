@@ -34,8 +34,24 @@ page-onboarding = Welcome
 page-connect = Connect
 
 back = Back
+forward = Forward
+search-bar = Search or jump to…
+window-minimise = Minimise
+window-maximise = Maximise
+window-restore = Restore
+window-close = Close
 sidebar-open = Open the sidebar
 sidebar-close = Close the sidebar
+
+rail-playlists = Playlists
+rail-played = Played lately
+rail-songs = { $count ->
+    [one] { $count } song
+   *[other] { $count } songs
+}
+rail-reading = Reading { $source }
+rail-login = { $source } needs you to sign in
+rail-offline = { $source } cannot be reached
 
 nothing-playing = Nothing playing
 like = Like

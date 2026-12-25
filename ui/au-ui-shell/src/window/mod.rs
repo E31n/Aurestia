@@ -3,9 +3,11 @@
 mod frame;
 mod notices;
 mod place;
+mod rail;
 mod requests;
 mod shell;
 mod splash;
+mod title_bar;
 mod water;
 
 use au_ui_kit::Registry;
