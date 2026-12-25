@@ -21,7 +21,7 @@ use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
     AnyView, App, ElementId, Modifiers, MouseButton, MouseDownEvent, Pixels, Point, ScrollDelta, ScrollEvent,
-    TestAppContext, VisualTestContext, Window, point, px, size,
+    TestAppContext, TouchDragEvent, TouchPhase, VisualTestContext, Window, point, px, size,
 };
 
 fn route() -> Route {
@@ -197,6 +197,30 @@ fn curve_equals_filter() {
         }
     }
 }
+
+#[gpui_kit::test]
+fn phone_targets_and_touch_drag(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(playback(EqCurve::flat()));
+    let cx = open(cx, engine.clone());
+    cx.simulate_resize(size(px(412.0), px(840.0)));
+    frame(cx);
+    for i in 0..10usize {
+        let bounds = cx.update(|window, _| window.find(("sound-band", i)).bounds());
+        assert!(bounds.size.width >= px(44.0) && bounds.size.height >= px(44.0));
+        assert!(bounds.origin.x >= px(0.0) && bounds.origin.x + bounds.size.width <= px(412.0));
+    }
+    let start = center(cx, ("sound-band", 4usize));
+    let end = point(start.x + px(9.0), start.y - px(28.0));
+    for (phase, position) in [(TouchPhase::Started, start), (TouchPhase::Moved, end), (TouchPhase::Ended, end)] {
+        cx.simulate_event(TouchDragEvent { phase, start_position: start, position });
+    }
+    frame(cx);
+    let curve = edited(&engine);
+    assert!(curve.bands[4].freq_hz > 500.0 && curve.bands[4].gain_db > 3.0);
+    assert_eq!(curve.bands[5], EqCurve::flat().bands[5]);
+}
+
 #[gpui_kit::test]
 fn compare_button(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
