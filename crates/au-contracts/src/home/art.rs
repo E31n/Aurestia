@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[non_exhaustive]
 pub enum ArtRef {
@@ -22,7 +22,7 @@ pub enum ArtRef {
 }
 
 /// A sound of at most 10 s.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[non_exhaustive]
 pub enum SoundRef {
@@ -39,7 +39,7 @@ pub enum SoundRef {
 }
 
 /// `path` is a file, or in the browser a key for `Query::Blob`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[non_exhaustive]
 pub enum ArtState {
@@ -73,7 +73,7 @@ pub enum ArtProblem {
 }
 
 /// What a pasted link leads to.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ArtPreview {
     pub link: String,
@@ -85,3 +85,19 @@ pub struct ArtPreview {
     pub bytes: u64,
     pub has_alpha: bool,
 }
+
+// Even a page path can identify the owner or contain a private sharing token.
+macro_rules! private_debug {
+    ($name:ident) => {
+        impl std::fmt::Debug for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(concat!(stringify!($name), "(***)"))
+            }
+        }
+    };
+}
+
+private_debug!(ArtRef);
+private_debug!(SoundRef);
+private_debug!(ArtState);
+private_debug!(ArtPreview);

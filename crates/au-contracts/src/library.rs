@@ -72,6 +72,10 @@ pub trait LikeHook: MaybeSend + MaybeSync {
     fn outgoing(&self, track: TrackId, field: StateField) -> BoxFut<'_, Result<Vec<Outgoing>, CoreError>>;
     /// After every finished scan, before its cursor is saved. `false`: do not save it, ask for the same time again.
     fn scanned(&self, source: SourceId, items: Vec<String>, began_at: UnixMs) -> BoxFut<'_, Result<bool, CoreError>>;
+    /// Runs a change of the user: no scan compares songs meanwhile, and once it is saved the servers hear of it.
+    fn change<'a>(&'a self, save: BoxFut<'a, Result<(), CoreError>>) -> BoxFut<'a, Result<(), CoreError>> {
+        save
+    }
 }
 
 pub trait Readings: MaybeSend + MaybeSync {
