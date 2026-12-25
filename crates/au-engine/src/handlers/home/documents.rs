@@ -210,6 +210,12 @@ impl Documents {
         Ok(())
     }
 
+    pub(super) fn import(&mut self, id: PresetId, doc: HomeDoc) {
+        self.presets.push(summary(id, &doc, false));
+        let opened = Opened { doc, notes: Vec::new(), copy_on_edit: false };
+        *self = Self::new(self.repo.clone(), std::mem::take(&mut self.presets), id, opened);
+    }
+
     pub(super) async fn save_as(&mut self, cx: &EngineCx, name: String) -> Result<(), CoreError> {
         check_name(&name)?;
         self.flush(cx).await?;

@@ -3,7 +3,9 @@
 mod data;
 mod driver;
 mod packages;
+mod packs;
 mod pictures;
+mod sounds;
 
 use std::sync::{Arc, OnceLock};
 

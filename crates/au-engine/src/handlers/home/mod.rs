@@ -48,8 +48,9 @@ pub(crate) async fn handle(cx: &EngineCx, intent: HomeIntent) -> Result<(), Core
             actions::act(cx, action);
             return Ok(());
         }
-        HomeIntent::Sound { .. } | HomeIntent::ImportPack { .. } | HomeIntent::ConfirmImport { .. } => {
-            return unfilled();
+        HomeIntent::Sound { sound } => {
+            cx.lobby_sound(sound);
+            return Ok(());
         }
         _ => {}
     }
@@ -65,6 +66,7 @@ pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, C
     match query {
         // Files enforces the platform's directory boundary, including symlinks on disk.
         Query::Blob { path } => Ok(QueryResult::Bytes(cx.files.read(&path).await?)),
+        Query::ExportPack { preset } => Ok(QueryResult::Bytes(cx.export_pack(preset).await?)),
         Query::ArtPreview { link } => {
             let loader = cx.state::<Loader>().0.borrow().clone();
             let result = match loader {
@@ -91,12 +93,14 @@ struct Lobby {
     docs: Documents,
     skins: Arc<Vec<Skin>>,
     pictures: Pictures,
+    pending: Option<(au_contracts::home::PackReview, Vec<u8>)>,
 }
 
 impl Lobby {
     fn publish(&self, cx: &EngineCx) {
         let mut next = HomeSlice {
             skins: self.skins.clone(),
+            pending_import: self.pending.as_ref().map(|(review, _)| review.clone()),
             ..HomeSlice::default()
         };
         self.docs.show(&mut next);
@@ -145,6 +149,24 @@ impl Lobby {
                     self.choose_skin(cx, SkinRef::default().id)?;
                 }
             }
+            HomeIntent::ImportPack { file } => {
+                self.pending = None;
+                self.pending = Some(cx.review_pack(file).await?);
+                return Ok(());
+            }
+            HomeIntent::ConfirmImport { review, grants, allow_hosts } => {
+                let Some(snapshot) = self.pending.as_ref().filter(|(current, _)| current.id == review) else {
+                    cx.review_replaced();
+                    return Ok(());
+                };
+                self.docs.flush(cx).await?;
+                let (id, doc, skin) = cx.confirm_pack(snapshot, &grants, &allow_hosts).await?;
+                if let Some(skin) = skin {
+                    Arc::make_mut(&mut self.skins).push(skin);
+                }
+                self.docs.import(id, doc);
+                self.pending = None;
+            }
             HomeIntent::RetryArt => retry = true,
             _ => return unfilled(),
         }
@@ -166,6 +188,7 @@ async fn run(cx: &EngineCx, mut commands: mpsc::UnboundedReceiver<Command>, hold
     let (tx, mut results) = mpsc::unbounded_channel();
     let mut lobby = Lobby {
         docs: Documents::restore(cx).await?,
+        pending: None,
         skins: skins::load(cx).await?,
         pictures: Pictures::new(cx, Choices::from(&saved), tx),
     };

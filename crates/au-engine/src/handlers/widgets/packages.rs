@@ -35,15 +35,15 @@ pub(super) async fn manifest(cx: &EngineCx, id: &str) -> Result<Value, CoreError
 }
 
 #[derive(Default)]
-struct Packages(OnceLock<Mutex<Installer>>);
+pub(super) struct Packages(OnceLock<Mutex<Installer>>);
 
 impl Packages {
-    fn get(&self, cx: &EngineCx) -> &Mutex<Installer> {
+    pub fn get(&self, cx: &EngineCx) -> &Mutex<Installer> {
         self.0.get_or_init(|| Mutex::new(installer(cx)))
     }
 }
 
-async fn register(cx: &EngineCx, source: &Installer, info: WidgetInfo) -> Result<(), CoreError> {
+pub(super) async fn register(cx: &EngineCx, source: &Installer, info: WidgetInfo) -> Result<(), CoreError> {
     let raw = read(source, &info.id.0).await?;
     cx.change_widgets(Change::Register(Box::new(info), raw)).await
 }
