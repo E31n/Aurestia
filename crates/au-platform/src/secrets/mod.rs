@@ -11,16 +11,24 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::platform::{Secret, SecretStore};
 use au_contracts::rt::BoxFut;
 
-pub use self::keychain::Keychain;
+pub use self::keychain::{Keychain, MemoryKeychain};
 
 const FALLBACK_FILE: &str = "secrets.json";
+
+fn service(config_dir: &Path, usual_place: bool) -> String {
+    if usual_place {
+        return keychain::SERVICE.to_owned();
+    }
+    let place = std::path::absolute(config_dir).unwrap_or_else(|_| config_dir.to_owned());
+    format!("{} in {}", keychain::SERVICE, place.display())
+}
 
 enum Backend {
     Keychain(Arc<dyn Keychain>),
     File(fallback::SecretFile),
 }
 
-/// Secrets in the system keychain under service `Aurestia`, keyed by the secret's key. Without a keychain they go
+/// Secrets in the system keychain under a name of the app and its profile, keyed by the secret's key. Without a keychain they go
 /// into a file only the current user can read, and [`KeyringSecrets::uses_file`] says so.
 pub struct KeyringSecrets {
     backend: Backend,
@@ -28,9 +36,11 @@ pub struct KeyringSecrets {
 }
 
 impl KeyringSecrets {
-    /// Uses the system keychain. `config_dir` holds the fallback file when there is none.
-    pub fn new(config_dir: &Path) -> Self {
-        Self::with_keychain(Arc::new(keychain::SystemKeychain), config_dir)
+    /// Uses the system keychain. `config_dir` holds the fallback file when there is none. A portable copy or
+    /// another profile numbers its sources from 1 as well, so it keeps its passwords under a name of its own.
+    pub fn new(config_dir: &Path, usual_place: bool) -> Self {
+        let service = service(config_dir, usual_place);
+        Self::with_keychain(Arc::new(keychain::SystemKeychain { service }), config_dir)
     }
 
     /// Uses the keychain given by the caller. Tests pass a keychain that lives in memory, or none at all.

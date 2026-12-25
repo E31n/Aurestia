@@ -15,9 +15,10 @@ use au_contracts::model::Track;
 use au_contracts::platform::Secret;
 use au_contracts::provider::{Capabilities, SourceConfig, SourceKind};
 use au_contracts::rt::Runtime;
-use au_engine::compose::desktop::{Desktop, install_crypto_provider, with_sink};
+use au_engine::compose::desktop::{Desktop, install_crypto_provider, with_keychain};
 use au_platform::paths::Paths;
 use au_platform::runtime::TokioRuntime;
+use au_platform::secrets::MemoryKeychain;
 use au_testkit::audio_files::{sine, wav};
 use au_testkit::{FixtureServer, Route};
 use serde_json::{Value, json};
@@ -126,7 +127,8 @@ async fn songs(app: &Desktop) -> Vec<Track> {
 #[test]
 fn compose_servers() {
     on_runtime(|rt| async move {
-        let dir = tempfile::tempdir().expect("temporary profile");
+        let keychain = Arc::new(MemoryKeychain::default());
+    let dir = tempfile::tempdir().expect("temporary profile");
         let paths = Paths::portable(dir.path());
         let music = dir.path().join("Music");
         std::fs::create_dir(&music).expect("music folder");
@@ -145,7 +147,7 @@ fn compose_servers() {
         ])
         .await;
 
-        let app = with_sink(paths.clone(), rt.clone(), Box::new(NullSink::new(rt.clone())))
+        let app = with_keychain(paths.clone(), rt.clone(), Box::new(NullSink::new(rt.clone())), keychain.clone())
             .await
             .expect("open desktop");
         app.engine.dispatch(folder(&music));
@@ -202,7 +204,7 @@ fn compose_servers() {
         drop(app);
 
         // After a restart everything is there before anything has been read again.
-        let next = with_sink(paths, rt.clone(), Box::new(NullSink::new(rt)))
+        let next = with_keychain(paths, rt.clone(), Box::new(NullSink::new(rt)), keychain.clone())
             .await
             .expect("restart");
         assert_eq!(next.engine.slices().sources.borrow().sources.len(), 3);
@@ -225,10 +227,11 @@ fn a_folder_is_added_once() {
         std::fs::create_dir(&music).expect("music folder");
         let song = wav(&sine(440.0, 1.0, 48_000), 48_000, 1);
         std::fs::write(music.join("Dusk.wav"), &song).expect("write WAV");
-        let app = with_sink(
+        let app = with_keychain(
             Paths::portable(dir.path()),
             rt.clone(),
             Box::new(NullSink::new(rt.clone())),
+            Arc::new(MemoryKeychain::default()),
         )
         .await
         .expect("open desktop");

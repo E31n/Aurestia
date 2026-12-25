@@ -33,7 +33,7 @@ pub struct DesktopPlatform {
 impl DesktopPlatform {
     /// Uses the system keychain, or a private file when there is none.
     pub fn new(paths: Paths, rt: Arc<dyn Runtime>) -> Result<Arc<Self>, CoreError> {
-        let secrets = Arc::new(KeyringSecrets::new(&paths.config));
+        let secrets = Arc::new(KeyringSecrets::new(&paths.config, paths.are_usual()));
         Self::assemble(paths, secrets, rt)
     }
 

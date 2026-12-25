@@ -12,9 +12,10 @@ use au_contracts::engine::{PluginChange, PluginOption, PluginState, PluginStatus
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::SourceId;
 use au_contracts::platform::Secret;
-use au_contracts::provider::{SourceConfig, SourceKind};
+use au_contracts::provider::{MediaProvider as _, SourceConfig, SourceKind};
 use au_contracts::rt::{BoxFut, TaskHandle};
 use au_platform::plugins::{Book, Found, Kind, Launch, Manifest, Process, free_port, last_words, listens, scan};
+use au_provider_http::HttpPluginProvider;
 
 use crate::handlers::sources;
 use crate::spine::{EngineCx, PluginHost};
@@ -22,6 +23,8 @@ use crate::spine::{EngineCx, PluginHost};
 const TOKEN: &str = "token";
 /// The first start may have to fetch what the plugin is made of.
 const PATIENCE_MS: u64 = 5 * 60_000;
+/// How long a new plugin may take to be well.
+const WARM_UP_MS: u64 = 2 * 60_000;
 /// How long a plugin that was just ended may still hold its port.
 const PORT_WAIT_MS: u64 = 3_000;
 
@@ -376,12 +379,42 @@ impl Job {
                 run.port = Some(port);
             }
         }
+        self.warm_up(port, &token, &mut process).await;
         self.connect(port, token).await.map_err(said)?;
         self.tell(PluginState::Running);
         while process.running() {
             self.cx.rt.sleep_ms(1_000).await;
         }
         Err(ended())
+    }
+
+    /// Some fetch a whole catalogue when they are new. A source that is not ready would count as broken, so it
+    /// becomes one when it says that it is well, or when it needs the user.
+    async fn warm_up(&self, port: u16, token: &Secret, process: &mut Process) {
+        let Ok(net) = self.cx.net() else { return };
+        let config = SourceConfig {
+            id: SourceId(0),
+            kind: SourceKind::HttpPlugin,
+            name: self.manifest.name.clone(),
+            enabled: true,
+            priority: 0,
+            base_url: Some(address(port)),
+            username: None,
+            options: serde_json::Value::Null,
+        };
+        let begun = self.cx.rt.mono_ms();
+        while process.running() && self.cx.rt.mono_ms().saturating_sub(begun) < WARM_UP_MS {
+            let (net, rt) = (net.clone(), self.cx.rt.clone());
+            let health = async {
+                let plugin = HttpPluginProvider::connect(config.clone(), Some(token.clone()), net, rt).await?;
+                plugin.health().await
+            };
+            match health.await {
+                Err(error) if error.code != ErrorCode::Unauthorized => {}
+                _ => return,
+            }
+            self.cx.rt.sleep_ms(1_500).await;
+        }
     }
 
     fn tell(&self, state: PluginState) {

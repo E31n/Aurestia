@@ -15,9 +15,10 @@ use au_contracts::engine::{
 use au_contracts::platform::Secret;
 use au_contracts::provider::Capabilities;
 use au_contracts::rt::Runtime;
-use au_engine::compose::desktop::{Desktop, with_sink};
+use au_engine::compose::desktop::{Desktop, with_keychain};
 use au_platform::paths::Paths;
 use au_platform::runtime::TokioRuntime;
+use au_platform::secrets::MemoryKeychain;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
@@ -133,11 +134,12 @@ fn a_plugin_is_switched_on_set_up_and_off() {
 }
 
 async fn on_and_off(rt: Arc<dyn Runtime>) {
+    let keychain = Arc::new(MemoryKeychain::default());
     let dir = tempfile::tempdir().expect("temporary profile");
     let paths = Paths::portable(dir.path());
     let folder = paths.config.join("plugins");
     write_plugin(&folder.join("lantern"));
-    let open = || with_sink(paths.clone(), rt.clone(), Box::new(NullSink::new(rt.clone())));
+    let open = || with_keychain(paths.clone(), rt.clone(), Box::new(NullSink::new(rt.clone())), keychain.clone());
     let app = open().await.expect("open desktop");
 
     let slice = until(&app, |slice| !slice.plugins.is_empty()).await;

@@ -13,9 +13,10 @@ use au_contracts::engine::{
 use au_contracts::ids::SourceId;
 use au_contracts::provider::{SourceConfig, SourceKind};
 use au_contracts::rt::Runtime;
-use au_engine::compose::desktop::with_sink;
+use au_engine::compose::desktop::with_keychain;
 use au_platform::paths::Paths;
 use au_platform::runtime::TokioRuntime;
+use au_platform::secrets::MemoryKeychain;
 use au_testkit::audio_files::{sine, wav};
 use serde_json::json;
 use tokio::sync::oneshot;
@@ -61,6 +62,7 @@ fn add(folder: &Path) -> Intent {
 }
 
 async fn play_and_restart(rt: Arc<dyn Runtime>) {
+    let keychain = Arc::new(MemoryKeychain::default());
     let dir = tempfile::tempdir().expect("temporary profile");
     let paths = Paths::portable(dir.path());
     let folder = dir.path().join("Music");
@@ -71,7 +73,7 @@ async fn play_and_restart(rt: Arc<dyn Runtime>) {
     }
 
     let sink = NullSink::new(rt.clone());
-    let app = with_sink(paths.clone(), rt.clone(), Box::new(sink.clone()))
+    let app = with_keychain(paths.clone(), rt.clone(), Box::new(sink.clone()), keychain.clone())
         .await
         .expect("open desktop");
     app.engine.dispatch(add(&folder));
@@ -110,7 +112,7 @@ async fn play_and_restart(rt: Arc<dyn Runtime>) {
     app.shutdown().await;
     drop(app);
 
-    let next = with_sink(paths, rt.clone(), Box::new(NullSink::new(rt)))
+    let next = with_keychain(paths, rt.clone(), Box::new(NullSink::new(rt)), keychain.clone())
         .await
         .expect("restart");
     assert_eq!(next.engine.slices().library.borrow().tracks, 30);
@@ -152,7 +154,7 @@ fn unavailable_database_still_opens() {
         let paths = Paths::portable(dir.path());
         // A directory in the file's place fails reliably, even under an administrator account.
         std::fs::create_dir_all(paths.data.join("aurestia.db")).expect("block database");
-        let app = with_sink(paths, rt.clone(), Box::new(NullSink::new(rt)))
+        let app = with_keychain(paths, rt.clone(), Box::new(NullSink::new(rt)), Arc::new(MemoryKeychain::default()))
             .await
             .expect("open degraded");
         let system = app.engine.slices().system.borrow().clone();
@@ -176,7 +178,7 @@ fn handed_over_files_keep_their_order_and_leave_siblings_alone() {
         for path in [&first, &second, &other] {
             std::fs::write(path, &data).expect("write WAV");
         }
-        let app = with_sink(paths, rt.clone(), Box::new(NullSink::new(rt)))
+        let app = with_keychain(paths, rt.clone(), Box::new(NullSink::new(rt)), Arc::new(MemoryKeychain::default()))
             .await
             .expect("open desktop");
         app.open_files(vec![first, second]).await;

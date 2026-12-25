@@ -17,6 +17,7 @@ use au_library::likes::LikeSync;
 use au_net::http::{Net, NetConfig};
 use au_platform::media_controls::{CoverPath, MediaControls, RawHandle};
 use au_platform::paths::{DesktopPlatform, DiskFiles, Paths};
+use au_platform::secrets::Keychain;
 use au_provider_local::{LocalProvider, Root};
 use au_store::db::{Db, DbConfig, DbLocation};
 use serde::Deserialize;
@@ -49,6 +50,27 @@ pub async fn desktop(paths: Paths, rt: Arc<dyn Runtime>) -> Result<Desktop, Core
 
 /// Same startup and restoration with a caller-supplied sound device.
 pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) -> Result<Desktop, CoreError> {
+    let platform = DesktopPlatform::new(paths.clone(), rt.clone())?;
+    compose(paths, platform, rt, sink).await
+}
+
+/// For tests: without a sound device, and with passwords that stay out of the user's keychain.
+pub async fn with_keychain(
+    paths: Paths,
+    rt: Arc<dyn Runtime>,
+    sink: Box<dyn Sink>,
+    keychain: Arc<dyn Keychain>,
+) -> Result<Desktop, CoreError> {
+    let platform = DesktopPlatform::with_keychain(paths.clone(), keychain, rt.clone())?;
+    compose(paths, platform, rt, sink).await
+}
+
+async fn compose(
+    paths: Paths,
+    platform: Arc<DesktopPlatform>,
+    rt: Arc<dyn Runtime>,
+    sink: Box<dyn Sink>,
+) -> Result<Desktop, CoreError> {
     let cfg = DbConfig {
         location: DbLocation::File(paths.data.join("aurestia.db")),
         readers: 4,
@@ -62,7 +84,6 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
     ));
     // What a crash left behind. A stream belongs to one run only.
     let _ = std::fs::remove_dir_all(&spill);
-    let platform = DesktopPlatform::new(paths, rt.clone())?;
     let db = Db::open(cfg, rt.clone())
         .await
         .inspect_err(|error| {
