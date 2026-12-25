@@ -11,7 +11,7 @@ use au_contracts::audio::{AmbientLayer, AudioEvent, DspSettings, PlayItem, PlayT
 use au_dsp::chain::{Chain, LengthNode};
 
 use crate::output::StreamInfo;
-use crate::short::ShortSounds;
+use crate::short::Mixer;
 use crate::tap::Tap;
 use clock::Clock;
 pub(crate) use clock::Cursor;
@@ -79,13 +79,13 @@ pub(crate) struct Pipeline {
     ambient: Vec<AmbientLayer>,
     track: Option<Track>,
     scratch: Vec<f32>,
-    sounds: ShortSounds,
+    pub(crate) sounds: Mixer,
     tap: Arc<Tap>,
     clock: Clock,
 }
 
 impl Pipeline {
-    pub fn new(tap: Arc<Tap>, sounds: ShortSounds, gate: Box<dyn LengthNode>, stretch: Box<dyn LengthNode>) -> Self {
+    pub fn new(tap: Arc<Tap>, sounds: Mixer, gate: Box<dyn LengthNode>, stretch: Box<dyn LengthNode>) -> Self {
         let info = StreamInfo {
             sample_rate_hz: 48_000,
             channels: 2,
@@ -120,7 +120,9 @@ impl Pipeline {
         self.gate.configure(&settings, self.info.sample_rate_hz);
         self.stretch.configure(&settings, self.info.sample_rate_hz);
         self.chain.update(&settings);
-        self.monitor.update(&monitor_settings(&settings));
+        let monitor = monitor_settings(&settings);
+        self.monitor.update(&monitor);
+        self.sounds.configure(&monitor, self.info.sample_rate_hz);
         self.settings = settings;
     }
 
@@ -159,6 +161,8 @@ impl Pipeline {
             self.chain.reset();
             self.monitor.reset();
         }
+        self.sounds.configure(&monitor_settings(&self.settings), rate);
+        self.sounds.reset();
         self.chain.set_ambient(&self.ambient);
         self.info = info;
     }

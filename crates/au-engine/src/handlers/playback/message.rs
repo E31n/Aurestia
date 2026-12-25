@@ -17,6 +17,7 @@ use crate::spine::Event;
 pub enum Input {
     Playback(PlaybackIntent),
     Queue(QueueIntent),
+    Park(oneshot::Sender<bool>),
     Audio(AudioEvent),
     /// To the [`Effect::Ask`] with this number.
     Answer {
