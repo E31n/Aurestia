@@ -98,7 +98,12 @@ pub(super) async fn playlists(cx: &EngineCx) -> Result<Vec<Playlist>, CoreError>
     }
     // A list of a source that is off, with nothing left in it to see.
     let sources = cx.slices.sources.get();
-    let off = |id: SourceId| sources.sources.iter().any(|one| one.config.id == id && !one.config.enabled);
+    let off = |id: SourceId| {
+        sources
+            .sources
+            .iter()
+            .any(|one| one.config.id == id && !one.config.enabled)
+    };
     lists.retain(|list| list.track_count > 0 || !list.source.is_some_and(off));
     let state = cx.state::<Mutex<Cache>>();
     state

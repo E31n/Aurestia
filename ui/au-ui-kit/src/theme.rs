@@ -58,6 +58,9 @@ macro_rules! tokens {
     };
 }
 
+/// The contrast in percent from which things have lines around them again.
+const LINES_FROM: u8 = 34;
+
 tokens! {
     background, surface, surface_raised, overlay, scrim, border, border_strong, ink, ink_muted, ink_subtle, accent,
     accent_ink, accent_soft, accent_soft_ink, positive, warning, danger, focus, selection, lyric_active, lyric_idle,
@@ -68,6 +71,25 @@ impl Tokens {
     /// Every screen takes its colours from here, each time it draws.
     pub fn get(cx: &App) -> &Self {
         &cx.global::<Colours>().shown
+    }
+
+    /// Lines around things are for those who asked for contrast. Everybody else sees shades: a surface on the page,
+    /// something raised on the surface. The lines stay in every layout, they only have no colour.
+    fn lines_from(mut self, contrast: u8) -> Self {
+        if contrast < LINES_FROM {
+            self.border.a = 0.0;
+        }
+        self
+    }
+
+    /// Whether lines are drawn. What has only a line to show where it is needs a shade instead.
+    pub fn lined(&self) -> bool {
+        self.border.a > 0.0
+    }
+
+    /// The shade of something to press or to type into. It can be told from the page, a surface and an overlay.
+    pub(crate) fn pressable(&self, share: f32) -> Hsla {
+        mix(self.surface, self.ink, share)
     }
 
     fn is_dark(&self) -> bool {
@@ -197,7 +219,7 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
         },
         cx,
     );
-    let goal = Tokens::from(&*theme.tokens);
+    let goal = Tokens::from(&*theme.tokens).lines_from(theme.contrast);
     let backdrop = theme.backdrop;
     let (same_goal, same_backdrop, paused, from) = {
         let colours = cx.global::<Colours>();
@@ -278,7 +300,7 @@ fn dress(tokens: &Tokens, cx: &mut App) {
             "background": hex(tokens.background),
             "foreground": hex(tokens.ink),
             "border": hex(tokens.border),
-            "input.border": hex(tokens.border_strong),
+            "input.border": hex(if tokens.lined() { tokens.border_strong } else { tokens.border }),
             "ring": hex(tokens.focus),
             "caret": hex(tokens.accent),
             "selection.background": hex(tokens.selection),
@@ -290,6 +312,10 @@ fn dress(tokens: &Tokens, cx: &mut App) {
             "secondary.hover.background": over(0.12),
             "secondary.active.background": over(0.16),
             "secondary.foreground": hex(tokens.ink),
+            "button.background": over(0.09),
+            "button.hover.background": over(0.14),
+            "button.active.background": over(0.19),
+            "button.foreground": hex(tokens.ink),
             "accent.background": over(0.08),
             "accent.foreground": hex(tokens.ink),
             "muted.background": hex(tokens.surface),
@@ -317,7 +343,13 @@ fn dress(tokens: &Tokens, cx: &mut App) {
             "progress.bar.background": hex(tokens.accent),
             "scrollbar.thumb.background": hex(tokens.border_strong),
             // The chosen part has the colour of the page, so the bar needs one that is clearly different.
-            "tab_bar.segmented.background": hex(tokens.border),
+            "tab_bar.segmented.background": over(0.12),
+            "table.background": hex(tokens.background),
+            "table.head.background": hex(tokens.surface),
+            "table.head.foreground": hex(tokens.ink_muted),
+            "table.even.background": hex(mix(tokens.background, tokens.surface, 0.45)),
+            "table.hover.background": over(0.06),
+            "table.row.border": hex(tokens.border),
             "tab.foreground": hex(tokens.ink_muted),
             "tab.active.foreground": hex(tokens.ink),
             "title_bar.background": hex(tokens.background),
@@ -342,4 +374,26 @@ fn dress(tokens: &Tokens, cx: &mut App) {
         }
         theme.apply_config(&config);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use au_contracts::theme::ThemeMode;
+
+    use super::*;
+
+    #[test]
+    fn lines_come_with_contrast() {
+        let theme = crate::testing::theme(ThemeMode::Dark);
+        let tokens = |contrast| Tokens::from(&*theme.tokens).lines_from(contrast);
+        assert!(!tokens(0).lined());
+        assert!(!tokens(LINES_FROM - 1).lined());
+        assert!(tokens(LINES_FROM).lined());
+        assert!(tokens(100).lined());
+        assert_ne!(
+            tokens(0).pressable(0.07),
+            tokens(0).surface,
+            "a field needs a shade of its own then"
+        );
+    }
 }

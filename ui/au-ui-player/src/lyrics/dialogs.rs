@@ -92,7 +92,6 @@ pub(super) fn open_search(weak: WeakEntity<LyricsView>, window: &mut Window, cx:
                 DialogFooter::new()
                     .child(
                         button("lyrics-search-cancel", t!("lyrics.cancel"))
-                            .outline()
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(
@@ -152,7 +151,6 @@ pub(super) fn open_paste(weak: WeakEntity<LyricsView>, window: &mut Window, cx: 
                     ))
                     .child(
                         button("lyrics-paste-cancel", t!("lyrics.cancel"))
-                            .outline()
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(button("lyrics-paste-save", t!("lyrics.paste-save")).primary().on_click(

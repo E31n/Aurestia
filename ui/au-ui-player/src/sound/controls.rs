@@ -91,7 +91,6 @@ impl Sound {
             row = row.child(
                 button("sound-headroom", t!("sound.suggest", db = format!("{gain:.1}")))
                     .small()
-                    .outline()
                     .on_click(cx.listener(move |view, _, _, cx| {
                         view.curve.preamp_db = gain;
                         view.edit(false, cx);

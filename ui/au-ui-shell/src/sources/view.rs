@@ -641,7 +641,7 @@ impl SourcesView {
                         .w_full()
                         .h(px(4.0))
                         .rounded(px(999.0))
-                        .bg(tokens.border)
+                        .bg(tokens.surface_raised)
                         .overflow_hidden()
                         .child(div().h_full().w(relative(ratio)).rounded(px(999.0)).bg(tokens.accent)),
                 );

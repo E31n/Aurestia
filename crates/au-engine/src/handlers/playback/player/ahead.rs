@@ -162,7 +162,9 @@ impl Player {
             self.hand_over();
         } else if matches!(self.ahead.next, Next::Unknown) {
             match wanted {
-                Some((entry, track)) if self.ahead.passed.len() < MOST_PASSED && self.ahead.slow != Some(entry) => self.prepare(entry, track, Vec::new()),
+                Some((entry, track)) if self.ahead.passed.len() < MOST_PASSED && self.ahead.slow != Some(entry) => {
+                    self.prepare(entry, track, Vec::new())
+                }
                 None if self.runs_out() && !self.ahead.asked => self.ask_for_more(),
                 _ => {}
             }

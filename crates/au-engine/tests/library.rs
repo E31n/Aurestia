@@ -1360,7 +1360,14 @@ fn a_source_that_is_off_leaves_only_what_was_kept() {
     like(true);
     let shown = || {
         let page = library.tracks(TrackFilter::All, TrackSort::default(), 0, 20);
-        let mut titles: Vec<String> = kit.rt.block_on(page).unwrap().items.into_iter().map(|t| t.title).collect();
+        let mut titles: Vec<String> = kit
+            .rt
+            .block_on(page)
+            .unwrap()
+            .items
+            .into_iter()
+            .map(|t| t.title)
+            .collect();
         titles.sort();
         titles
     };
@@ -1373,7 +1380,9 @@ fn a_source_that_is_off_leaves_only_what_was_kept() {
             completed: true,
             device: "here".into(),
         };
-        kit.rt.block_on(StateRepo::new(kit.db.clone()).record_play(play)).unwrap();
+        kit.rt
+            .block_on(StateRepo::new(kit.db.clone()).record_play(play))
+            .unwrap();
     }
     let heard = || {
         let page = kit.rt.block_on(StateRepo::new(kit.db.clone()).history(0, 10)).unwrap();
@@ -1386,7 +1395,10 @@ fn a_source_that_is_off_leaves_only_what_was_kept() {
     kit.rt.block_on(library.set_enabled(plugin, false)).unwrap();
     assert_eq!(shown(), ["Listed", "Loved", "Own"]);
     assert_eq!(heard(), (1, vec![songs[0]]), "nor among the songs played lately");
-    assert!(kit.rt.block_on(library.track(songs[0])).unwrap().versions.is_empty(), "it is there, but faint");
+    assert!(
+        kit.rt.block_on(library.track(songs[0])).unwrap().versions.is_empty(),
+        "it is there, but faint"
+    );
     let keep = |on: bool| {
         let settings = SettingsRepo::new(kit.db.clone());
         let change = settings.set(SettingKey::LibraryKeepWhenOff, on.into());
