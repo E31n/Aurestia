@@ -58,6 +58,8 @@ pub(crate) struct Cluster {
     loading: bool,
     _query: Option<Task<()>>,
     visible: Vec<(BoxPx, Pill)>,
+    /// What lies behind all of them.
+    plate: Option<BoxPx>,
     focus: FocusHandle,
     index: usize,
     page: usize,
@@ -66,7 +68,7 @@ pub(crate) struct Cluster {
 
 impl Cluster {
     pub(crate) fn boxes(&self) -> impl Iterator<Item = BoxPx> + '_ {
-        self.visible.iter().map(|(b, _)| *b)
+        self.plate.into_iter()
     }
 
     fn hit(&self, p: Point<Pixels>) -> Option<usize> {
@@ -147,6 +149,7 @@ impl Stage {
             loading,
             _query: query,
             visible: Vec::new(),
+            plate: None,
             focus: cx.focus_handle(),
             index: 0,
             page: 0,
@@ -311,6 +314,15 @@ impl Stage {
             if e.button == MouseButton::Left {
                 self.activate_setting(index, window, cx);
             }
+            return true;
+        }
+        if self
+            .editor
+            .settings
+            .as_ref()
+            .and_then(|s| s.plate)
+            .is_some_and(|b| b.contains(&e.position))
+        {
             return true;
         }
         self.finish_settings(true, true, window, cx);

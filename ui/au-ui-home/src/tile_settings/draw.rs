@@ -20,6 +20,7 @@ pub(super) struct Pill {
     compact: bool,
     steps: Option<[Action; 2]>,
     joined: bool,
+    heading: bool,
     pub(super) new_row: bool,
     pub(super) limit: Option<Pixels>,
 }
@@ -39,9 +40,18 @@ impl Pill {
             compact: false,
             steps: None,
             joined: false,
+            heading: false,
             new_row: false,
             limit: None,
         }
+    }
+
+    /// Words at the beginning of a row, not something to press.
+    pub(super) fn heading(id: &str, words: SharedString) -> Self {
+        let mut pill = Self::new(id, words, Action::Quiet);
+        pill.heading = true;
+        pill.new_row = true;
+        pill
     }
 
     pub(super) fn label(mut self, label: &str) -> Self {
@@ -116,6 +126,8 @@ impl Pill {
             34.
         } else if matches!(self.action, Action::Input) {
             224.
+        } else if self.heading {
+            letters(&self.value).max(64.)
         } else {
             let label = self.label.as_ref().map_or(0., |l| letters(l) + 6.);
             let check = if self.checked.is_some() { 16. } else { 0. };
@@ -161,17 +173,21 @@ impl Cluster {
     fn draw(&self, view: super::BoxPx, window: &Window, cx: &mut Context<Stage>) -> Vec<AnyElement> {
         let t = *Tokens::get(cx);
         let mut elements = Vec::new();
+        let chip = t.ink.opacity(0.08);
+        if let Some(plate) = self.plate {
+            let mut plate = at(plate, view).rounded(px(18.)).shadow_lg().bg(t.surface_raised.opacity(1.));
+            if t.lined() {
+                plate = plate.border_1().border_color(t.border);
+            }
+            elements.push(plate.into_any_element());
+        }
         for (b, pill) in &self.visible {
             if pill.joined && !pill.compact {
                 let mut whole = *b;
                 let edge = px(34.).min(b.size.width);
                 whole.origin.x -= edge;
                 whole.size.width += edge * 2.;
-                let mut surface = at(whole, view).rounded(px(12.)).shadow_md().bg(t.surface_raised);
-                if t.lined() {
-                    surface = surface.border_1().border_color(t.border);
-                }
-                elements.push(surface.into_any_element());
+                elements.push(at(whole, view).rounded(px(12.)).bg(chip).into_any_element());
             }
         }
         for (i, (b, pill)) in self.visible.iter().enumerate() {
@@ -179,15 +195,14 @@ impl Cluster {
                 .debug_selector(|| pill.id.clone())
                 .flex()
                 .items_center()
-                .justify_center()
                 .gap(px(5.))
                 .rounded(px(12.))
                 .text_size(px(13.))
                 .text_color(t.ink);
-            if !pill.joined {
-                base = base.shadow_md().bg(t.surface_raised);
-                if t.lined() {
-                    base = base.border_1().border_color(t.border);
+            if !pill.heading {
+                base = base.justify_center();
+                if !pill.joined && pill.swatch.is_none() {
+                    base = base.bg(chip);
                 }
             }
             if matches!(pill.action, Action::Input)

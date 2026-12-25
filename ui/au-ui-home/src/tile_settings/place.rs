@@ -6,6 +6,8 @@ use super::{Action, BoxPx, Cluster, draw::Pill};
 
 const HEIGHT: f32 = 34.;
 const GAP: f32 = 8.;
+/// Around all of them.
+const PLATE: f32 = 10.;
 const PITCH: f32 = HEIGHT + GAP;
 
 #[derive(Clone, Copy)]
@@ -121,7 +123,18 @@ impl Place {
 }
 
 impl Cluster {
-    pub(super) fn place(&mut self, mut pills: Vec<Pill>, view: BoxPx, tiles: &[BoxPx]) {
+    pub(super) fn place(&mut self, pills: Vec<Pill>, view: BoxPx, tiles: &[BoxPx]) {
+        let tiles: Vec<_> = tiles.iter().map(|tile| tile.dilate(px(PLATE))).collect();
+        self.arrange(pills, view.dilate(px(-PLATE)), &tiles);
+        self.plate = self
+            .visible
+            .iter()
+            .map(|(b, _)| *b)
+            .reduce(|a, b| a.union(&b))
+            .map(|all| all.dilate(px(PLATE)));
+    }
+
+    fn arrange(&mut self, mut pills: Vec<Pill>, view: BoxPx, tiles: &[BoxPx]) {
         self.visible.clear();
         if self.page >= pills.len() {
             self.page = 0;
