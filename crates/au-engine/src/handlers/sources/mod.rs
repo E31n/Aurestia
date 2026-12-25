@@ -30,6 +30,7 @@ enum Message {
     Edit(Box<SourceIntent>, oneshot::Sender<Result<(), CoreError>>),
     Finished(SourceId),
     Folder(SourceId),
+    Ready(SourceId),
     Focus,
 }
 
@@ -38,6 +39,13 @@ impl EngineCx {
     pub fn folder_changed(&self, source: SourceId) {
         if let Some(to) = self.state::<Inbox>().0.get() {
             let _ = to.send(Message::Folder(source));
+        }
+    }
+
+    /// A source that had to be asked first knows now what it can do.
+    pub fn source_ready(&self, source: SourceId) {
+        if let Some(to) = self.state::<Inbox>().0.get() {
+            let _ = to.send(Message::Ready(source));
         }
     }
 
@@ -147,6 +155,7 @@ async fn listen(
                         worker.folder_changed(id);
                     }
                 }
+                Message::Ready(source) => refresh(cx, repo, source).await,
                 Message::Finished(source) => {
                     if cx.providers.get(source).is_some() {
                         refresh(cx, repo, source).await;
