@@ -64,7 +64,8 @@ pub enum PlaylistIntent { Create { name: String, what: Option<PlayTarget>, sourc
     SaveSmart { id: Option<PlaylistId>, name: String, rules: SmartRules }, KeepMine { id: PlaylistId }, TakeTheirs { id: PlaylistId } }
 pub struct Spot { pub index: u32, pub track: TrackId }      // a sync may have moved things: when the song is no longer at this place, the nearest same song is meant
 pub enum SourceIntent { Add { config: SourceConfig, secret: Option<Secret> }, Update { config: SourceConfig, secret: Option<Secret> },
-    Remove { id: SourceId }, SetEnabled { id: SourceId, on: bool }, SetPriority { id: SourceId, priority: i32 }, Rescan { id: SourceId, full: bool }, CancelScan { id: SourceId } }
+    Remove { id: SourceId }, SetEnabled { id: SourceId, on: bool }, SetPriority { id: SourceId, priority: i32 }, Rescan { id: SourceId, full: bool }, CancelScan { id: SourceId },
+    Plugin { change: PluginChange } }   // PluginChange { Toggle { id, on }, Set { id, key, value: Option<Secret> }, Reload }
 pub enum LyricsIntent { Refetch, Search { artist: String, title: String }, Select { key: String }, SetText { body: String /* the user's own, empty removes it */ }, SetOffset { ms: i32 }, SetLayers { layers: LyricLayers }, Translate }
 pub enum ThemeIntent { SetMode { mode: ThemeMode }, SetAccent { accent: Accent }, SetContrast { percent: u8 }, SetReduceMotion { on: Option<bool> }, SystemLooks { dark: bool } }
 pub enum HomeIntent { Apply { preset: PresetId }, SaveAs { name: String }, Rename { preset: PresetId, name: String }, Delete { preset: PresetId }, Edit { op: EditOp }, Undo, Redo,
@@ -101,7 +102,10 @@ pub struct QueueItem { pub ordinal: u32, pub track: TrackId, pub title: String, 
 pub enum ItemOrigin { Context, UserNext, Autoplay }
 pub struct QueueSummary { pub id: QueueId, pub name: String, pub icon: String, pub count: u32, pub current_title: Option<String>, pub position_ms: u32, pub speed: f32 }
 pub struct LibrarySlice { pub tracks: u32, pub albums: u32, pub artists: u32, pub total_ms: u64, pub analysed: u32, pub revision: u64 }      // revision bumps when lists must refetch
-pub struct SourcesSlice { pub sources: Vec<SourceStatus> }
+pub struct SourcesSlice { pub sources: Vec<SourceStatus>, pub plugins: Vec<PluginStatus>, pub plugin_folder: Option<String> }   // folder: None where the app cannot start any
+pub struct PluginStatus { pub id: String, pub name: String, pub description: String, pub version: String, pub author: String, pub icon: String,
+    pub on: bool, pub state: PluginState, pub page: Option<String>, pub options: Vec<PluginOption> }
+pub enum PluginState { Off, Starting, Running, Failed { message: String } }
 pub struct SourceStatus { pub config: SourceConfig, pub state: SourceState, pub tracks: u32, pub last_sync_at: Option<UnixMs>, pub capabilities: Capabilities }
 pub enum SourceState { Idle, Syncing { done: u32, total: Option<u32> }, Offline, NeedsLogin, Failed { error: CoreError } }
 pub struct LyricsSlice { pub track: Option<TrackId>, pub state: LyricsState, pub doc: Option<Arc<LyricsDoc>>, pub choices: Vec<LyricsChoice>, pub offset_ms: i32, pub layers: LyricLayers, pub translating: bool }

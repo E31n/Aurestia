@@ -286,6 +286,10 @@ pub(crate) fn artists_line(artists: &[ArtistRef]) -> String {
 }
 
 pub(crate) fn format_duration_ms(ms: u64) -> String {
+    if ms == 0 {
+        // Some sources only know it when the song plays.
+        return "–".to_owned();
+    }
     let total = ms / 1000;
     let hours = total / 3600;
     let minutes = (total % 3600) / 60;

@@ -8,7 +8,6 @@ use gpui_kit::{FontWeight, HighlightStyle, SharedString, StyledText};
 pub(super) fn highlighted(text: &str, query: &str, tokens: &Tokens) -> StyledText {
     let style = HighlightStyle {
         color: Some(tokens.accent),
-        background_color: Some(tokens.accent_soft),
         font_weight: Some(FontWeight::SEMIBOLD),
         ..HighlightStyle::default()
     };
