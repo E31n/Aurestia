@@ -2,17 +2,22 @@
 #![cfg(test)]
 #![cfg(not(any(target_family = "wasm", target_os = "android")))]
 
+use std::path::Path;
 use std::sync::Arc;
 
 use au_audio::output::NullSink;
 use au_contracts::engine::{
-    Intent, PlayStatus, PlayTarget, PlaybackIntent, Query, QueryResult, QueueIntent, Start, SystemWarning,
+    Intent, PlayStatus, PlayTarget, PlaybackIntent, Query, QueryResult, QueueIntent, SourceIntent, SourceState, Start,
+    SystemWarning,
 };
+use au_contracts::ids::SourceId;
+use au_contracts::provider::{SourceConfig, SourceKind};
 use au_contracts::rt::Runtime;
 use au_engine::compose::desktop::with_sink;
 use au_platform::paths::Paths;
 use au_platform::runtime::TokioRuntime;
 use au_testkit::audio_files::{sine, wav};
+use serde_json::json;
 use tokio::sync::oneshot;
 
 #[test]
@@ -39,6 +44,22 @@ fn on_runtime<F: Future<Output = ()> + Send + 'static>(test: fn(Arc<dyn Runtime>
     result.blocking_recv().expect("desktop test finished");
 }
 
+fn add(folder: &Path) -> Intent {
+    Intent::Source(SourceIntent::Add {
+        config: SourceConfig {
+            id: SourceId(0),
+            kind: SourceKind::Local,
+            name: "Music".into(),
+            enabled: true,
+            priority: 0,
+            base_url: None,
+            username: None,
+            options: json!({ "roots": [{ "id": "root", "path": folder }] }),
+        },
+        secret: None,
+    })
+}
+
 async fn play_and_restart(rt: Arc<dyn Runtime>) {
     let dir = tempfile::tempdir().expect("temporary profile");
     let paths = Paths::portable(dir.path());
@@ -53,7 +74,7 @@ async fn play_and_restart(rt: Arc<dyn Runtime>) {
     let app = with_sink(paths.clone(), rt.clone(), Box::new(sink.clone()))
         .await
         .expect("open desktop");
-    app.add_folder(folder.clone()).await.expect("scan folder");
+    app.engine.dispatch(add(&folder));
     let mut library = app.engine.slices().library.clone();
     library
         .wait_for(|s| s.revision > 0 && s.tracks == 30 && s.total_ms > 0)
@@ -112,8 +133,13 @@ async fn play_and_restart(rt: Arc<dyn Runtime>) {
         .expect("continue")
         .clone();
     assert_eq!(resumed.track.as_ref().map(|track| track.id), Some(first));
-    next.add_folder(folder).await.expect("rescan restored folder");
-    let sources = next.engine.slices().sources.borrow().clone();
+    next.engine.dispatch(add(&folder));
+    let mut sources = next.engine.slices().sources.clone();
+    let sources = sources
+        .wait_for(|s| s.sources.iter().all(|s| s.state == SourceState::Idle && s.tracks == 30))
+        .await
+        .expect("rescan")
+        .clone();
     assert_eq!(sources.sources.len(), 1, "rescan must reuse the same source");
     assert_eq!(sources.sources[0].tracks, 30);
     next.shutdown().await;
