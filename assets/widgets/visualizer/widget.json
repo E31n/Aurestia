@@ -19,7 +19,7 @@
       "kind": "choice",
       "label": "Style",
       "default": "bars",
-      "options": ["bars", "mirror", "ring", "burst", "wave", "strings", "dots", "ascii", "spectrogram"]
+      "options": ["bars", "mirror", "ring", "burst", "wave", "strings", "dots", "ascii", "spectrogram", "line", "fill", "text-wave"]
     },
     { "key": "bars", "kind": "number", "label": "Bars", "default": 48, "min": 8, "max": 128, "step": 4 }
   ],
