@@ -26,30 +26,77 @@ pub(super) async fn serve_intent(
 ) -> Result<(), CoreError> {
     match intent {
         DownloadIntent::Add { what, quality } => {
-            let chosen = songs::choose_for(cx, &what).await?;
+            let selection = songs::choose_for(cx, &what, &BTreeSet::new()).await?;
+            let mut changed = false;
+            for wish in &mut saved.wishes {
+                let before = wish.left_out.len();
+                wish.left_out.retain(|track| !selection.covered.contains(track));
+                if wish.left_out.len() != before {
+                    changed = true;
+                }
+            }
             if is_wish(&what) {
-                let mut changed = false;
-                if let Some(wish) = saved.wishes.iter_mut().find(|wish| wish.what == what) {
-                    if wish.quality != quality {
-                        wish.quality = quality;
-                        changed = true;
-                    }
+                if let Some(index) = saved.wishes.iter().position(|wish| wish.what == what) {
+                    let wish = &mut saved.wishes[index];
+                    changed |= wish.quality != quality;
+                    wish.quality = quality;
                 } else {
                     saved.wishes.push(Wish {
                         what: what.clone(),
                         quality,
+                        left_out: BTreeSet::new(),
                     });
                     changed = true;
                 }
-                if changed {
-                    persist(repo, saved).await;
-                }
             }
-            enqueue(offline, tracks, chosen, quality);
+            if changed {
+                persist(repo, saved).await;
+            }
+            enqueue(offline, tracks, selection.chosen, quality);
             Ok(())
         }
         DownloadIntent::Cancel { version } => {
             offline.cancel(version);
+            if saved.wishes.is_empty() {
+                return Ok(());
+            }
+            let track = lock(tracks).get(&version).copied().or_else(|| {
+                items
+                    .borrow()
+                    .iter()
+                    .find(|item| item.version == version)
+                    .map(|item| item.track)
+            });
+            let Some(track) = track else {
+                return Ok(());
+            };
+            let wishes = saved.wishes.clone();
+            let mut kept = Vec::with_capacity(wishes.len());
+            let mut changed = false;
+            for mut wish in wishes {
+                match songs::covered(cx, &wish.what).await {
+                    Ok(covered) => {
+                        if covered.contains(&track) {
+                            changed |= wish.left_out.insert(track);
+                            if !covered.is_empty()
+                                && covered.iter().all(|song| wish.left_out.contains(song))
+                            {
+                                changed = true;
+                                continue;
+                            }
+                        }
+                        kept.push(wish);
+                    }
+                    Err(error) => {
+                        tracing::debug!(code = ?error.code, "a download wish could not be checked: {}", error.message);
+                        kept.push(wish);
+                    }
+                }
+            }
+            if changed {
+                saved.wishes = kept;
+                persist(repo, saved).await;
+            }
             Ok(())
         }
         DownloadIntent::Remove { what } => {
@@ -136,9 +183,18 @@ pub(super) async fn sync_wishes(
     let mut kept = Vec::with_capacity(wishes.len());
     let mut dropped = false;
     for wish in wishes {
-        match songs::choose_for(cx, &wish.what).await {
-            Ok(chosen) => {
-                enqueue(offline, tracks, chosen, wish.quality);
+        match songs::choose_for(cx, &wish.what, &wish.left_out).await {
+            Ok(selection) => {
+                if !selection.covered.is_empty()
+                    && selection
+                        .covered
+                        .iter()
+                        .all(|track| wish.left_out.contains(track))
+                {
+                    dropped = true;
+                    continue;
+                }
+                enqueue(offline, tracks, selection.chosen, wish.quality);
                 kept.push(wish);
             }
             Err(error) if error.code == ErrorCode::NotFound => {

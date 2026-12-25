@@ -1,5 +1,7 @@
 //! Turning a target into the versions to download.
 
+use std::collections::BTreeSet;
+
 use au_contracts::engine::{PlayTarget, SourceState};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{TrackId, VersionId};
@@ -14,12 +16,26 @@ pub(super) struct Chosen {
     pub(super) version: VersionId,
 }
 
-pub(super) async fn choose_for(cx: &EngineCx, what: &PlayTarget) -> Result<Vec<Chosen>, CoreError> {
+pub(super) struct Selection {
+    pub(super) chosen: Vec<Chosen>,
+    pub(super) covered: BTreeSet<TrackId>,
+}
+
+pub(super) async fn choose_for(
+    cx: &EngineCx,
+    what: &PlayTarget,
+    left_out: &BTreeSet<TrackId>,
+) -> Result<Selection, CoreError> {
     let library = cx.library();
     let entries = library.expand(what).await?;
     let env = env(cx);
+    let mut covered = BTreeSet::new();
     let mut chosen: Vec<Chosen> = Vec::new();
     for entry in entries {
+        covered.insert(entry.track);
+        if left_out.contains(&entry.track) {
+            continue;
+        }
         let track = match library.track(entry.track).await {
             Ok(track) => track,
             Err(error) if error.code == ErrorCode::NotFound => continue,
@@ -35,7 +51,17 @@ pub(super) async fn choose_for(cx: &EngineCx, what: &PlayTarget) -> Result<Vec<C
             });
         }
     }
-    Ok(chosen)
+    Ok(Selection { chosen, covered })
+}
+
+pub(super) async fn covered(cx: &EngineCx, what: &PlayTarget) -> Result<BTreeSet<TrackId>, CoreError> {
+    Ok(cx
+        .library()
+        .expand(what)
+        .await?
+        .into_iter()
+        .map(|entry| entry.track)
+        .collect())
 }
 
 fn version_of(track: &Track, env: &PlayEnv) -> Option<VersionId> {

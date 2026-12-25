@@ -5,7 +5,7 @@ mod songs;
 #[cfg(not(target_family = "wasm"))]
 mod tags;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::pin::pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -44,6 +44,9 @@ struct Saved {
 struct Wish {
     what: PlayTarget,
     quality: Quality,
+    /// Songs of this wish the user cancelled; a later `Add` covering them takes them out again.
+    #[serde(default)]
+    left_out: BTreeSet<TrackId>,
 }
 
 struct Shared {
