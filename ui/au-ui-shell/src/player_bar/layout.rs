@@ -20,7 +20,7 @@ pub(super) enum BarStyle {
 impl BarStyle {
     pub(super) const ALL: [Self; 3] = [Self::Classic, Self::Line, Self::Compact];
 
-    pub(super) const fn from_key(key: &str) -> Option<Self> {
+    pub(super) fn from_key(key: &str) -> Option<Self> {
         match key {
             "classic" => Some(Self::Classic),
             "line" => Some(Self::Line),
@@ -110,7 +110,7 @@ impl BarButton {
         Self::Mini,
     ];
 
-    pub(super) const fn from_key(key: &str) -> Option<Self> {
+    pub(super) fn from_key(key: &str) -> Option<Self> {
         match key {
             "shuffle" => Some(Self::Shuffle),
             "repeat" => Some(Self::Repeat),

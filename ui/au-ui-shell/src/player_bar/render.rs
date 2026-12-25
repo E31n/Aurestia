@@ -8,7 +8,7 @@ use gpui_kit::{
     Window, div, px,
 };
 
-use super::layout::{BarButton, BarStyle};
+use super::layout::{BarButton, BarLayout, BarStyle};
 use super::parts::{
     BarView, MenuSnapshot, build_bar_menu, classic_seek, cover_art, edge_seek, elapsed_time, floating_shadow,
     like_button, lyrics_button, mini_button, mix, more_button, next_button, output_button, play_button,

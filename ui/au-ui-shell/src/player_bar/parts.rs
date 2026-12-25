@@ -609,6 +609,7 @@ fn edge_fill_bar(state: &Entity<SliderState>, color: Hsla) -> EdgeFillBar {
 fn loading_band(height: f32, radius: f32, tokens: &Tokens, reduce_motion: bool) -> AnyElement {
     let band_color = tokens.accent;
     let track = div()
+        .id("shell-seek-loading")
         .relative()
         .w_full()
         .h(px(height))
@@ -656,6 +657,7 @@ fn loading_band(height: f32, radius: f32, tokens: &Tokens, reduce_motion: bool) 
 
 fn empty_seek_track(height: f32, radius: f32, tokens: &Tokens) -> AnyElement {
     div()
+        .id("shell-seek-empty")
         .w_full()
         .h(px(height))
         .rounded(px(radius))
@@ -697,7 +699,7 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
         .flex_shrink_0()
         .items_center()
         .gap(px(2.0))
-        .on_scroll_wheel(move |event: &ScrollEvent, _, cx| {
+        .on_scroll(move |event: &ScrollEvent, _, cx| {
             let dy = f32::from(event.delta.pixel_delta(px(24.0)).y);
             if dy.abs() > 0.01 {
                 let step = if dy > 0.0 { 0.05 } else { -0.05 };
