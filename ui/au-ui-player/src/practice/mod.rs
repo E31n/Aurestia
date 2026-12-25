@@ -22,6 +22,9 @@ const SHORTEST_MS: u32 = 200;
 /// The engine keeps at least this much of a song.
 const SHORTEST_TRIM_MS: u32 = 5_000;
 
+/// Id, spoken label and what a small button does.
+type Press = (&'static str, SharedString, Box<dyn Fn(&mut App)>);
+
 pub fn register(_: &mut Registry) {}
 
 /// The bar under the lyrics. It lives as long as somebody practises.
@@ -216,10 +219,10 @@ impl Practice {
         name: SharedString,
         value: SharedString,
         tokens: &Tokens,
-        less: (&'static str, SharedString, Box<dyn Fn(&mut App)>),
-        more: (&'static str, SharedString, Box<dyn Fn(&mut App)>),
+        less: Press,
+        more: Press,
     ) -> AnyElement {
-        let press = |(id, label, run): (&'static str, SharedString, Box<dyn Fn(&mut App)>), icon| {
+        let press = |(id, label, run): Press, icon| {
             icon_button(id, icon, label)
                 .sized(px(28.0), px(16.0))
                 .on_click(move |_, _, cx| run(cx))
