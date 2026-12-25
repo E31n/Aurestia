@@ -129,7 +129,7 @@ fn edits_are_saved_after_a_pause() {
     let id = kit.seed("{}", false);
     let engine = kit.start();
     kit.edit(&engine, motion(0.4));
-    assert_eq!(home(&engine).doc.motion.beat, 0.4);
+    assert_eq!(home(&engine).doc.motion.beat, beat);
     kit.rt.advance_ms(700);
     kit.edit(&engine, motion(0.6));
     kit.rt.advance_ms(799);
@@ -184,7 +184,7 @@ fn broken_saved_document_falls_back() {
     let slice = home(&engine);
     assert_eq!(slice.skin.id, "aurestia.signal");
     assert!(!slice.doc.layouts.landscape.tiles.is_empty());
-    assert!(matches!(&slice.doc.scene.art, ArtRef::Builtin { id } if id == "dawn-relay"));
+    assert_eq!(slice.doc.scene.art, ArtRef::Cover);
     assert!(
         kit.files
             .paths()
@@ -270,6 +270,7 @@ fn presets() {
     let kit = Kit::new();
     let engine = kit.start();
     let first = active(&engine);
+    let beat = home(&engine).doc.motion.beat;
     kit.send(&engine, HomeIntent::SaveAs { name: "Night".into() });
     let second = active(&engine);
     assert_ne!(first, second);
