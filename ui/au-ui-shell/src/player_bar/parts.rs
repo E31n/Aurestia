@@ -528,14 +528,16 @@ pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32) -> AnyElement {
     } else {
         edge_slider_element(view, height)
     };
+    // The corners of a floating strip are round, and a line across them would stick out.
+    let inset = px(if view.layout.floating { 16.0 } else { 0.0 });
     let weak = view.weak.clone();
     div()
         .id("shell-seek-slot")
         .test_support()
         .absolute()
         .top_0()
-        .left_0()
-        .right_0()
+        .left(inset)
+        .right(inset)
         .h(px(10.0))
         .cursor_pointer()
         .on_hover(move |hovered, _, cx| {

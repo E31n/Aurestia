@@ -314,7 +314,7 @@ impl Shelf {
             row = row.bg(tokens.accent_soft);
         }
         if icons_only {
-            return row.size(px(40.0)).tooltip(title).child(picture).into_any_element();
+            return row.size(px(40.0)).p_0().tooltip(title).child(picture).into_any_element();
         }
         row.w_full()
             .h(px(44.0))

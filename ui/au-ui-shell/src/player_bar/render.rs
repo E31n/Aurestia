@@ -59,7 +59,7 @@ impl Render for PlayerBar {
         };
 
         let bg = if self.layout.tint {
-            mix(tokens.surface, tokens.accent, 0.12)
+            mix(tokens.surface, tokens.accent, 0.05)
         } else {
             tokens.surface
         };

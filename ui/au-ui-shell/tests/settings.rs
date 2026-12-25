@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use au_contracts::engine::{
-    Intent, LoginService, LoginState, LoginStatus, Quality, SettingKey, SettingsIntent, SettingsSlice, SystemSlice,
+    Intent, LoginService, LoginState, LoginStatus, PluginChange, PluginOption, PluginOptionKind, PluginState,
+    PluginStatus, Quality, SettingKey, SettingsIntent, SettingsSlice, SourceIntent, SourcesSlice, SystemSlice,
     WidgetsSlice,
 };
 use au_contracts::error::{CoreError, ErrorCode};
@@ -565,6 +566,70 @@ fn logins(cx: &mut TestAppContext) {
             service: LoginService::LastFm,
         }))
     );
+}
+
+#[gpui_kit::test]
+fn plugins_are_switched_and_set_up(cx: &mut TestAppContext) {
+    let option = |key: &str, kind, value: &str| PluginOption {
+        key: key.into(),
+        label: format!("The {key}"),
+        help: String::new(),
+        kind,
+        value: value.into(),
+        kept: false,
+    };
+    let plugin = |id: &str, on, state, options| PluginStatus {
+        id: id.into(),
+        name: format!("Radio {id}"),
+        description: "Songs for a test".into(),
+        version: "1.0".into(),
+        author: "Nobody".into(),
+        icon: "music-note".into(),
+        on,
+        state,
+        page: None,
+        options,
+    };
+    let engine = FakeEngine::new();
+    let options = vec![
+        option("loud", PluginOptionKind::Switch, "false"),
+        option("name", PluginOptionKind::Text, "Lantern"),
+    ];
+    let message = "it has no wire".to_owned();
+    engine.set_sources(SourcesSlice {
+        plugins: vec![
+            plugin("one", false, PluginState::Off, options),
+            plugin("two", true, PluginState::Failed { message }, Vec::new()),
+        ],
+        plugin_folder: Some("plugins".into()),
+        ..Default::default()
+    });
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-page-plugins");
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, "Radio one") && labelled(&shown, "Songs for a test"));
+    assert!(labelled(&shown, t!("settings.plugins.failed", message = "it has no wire")));
+    let changes = || -> Vec<PluginChange> {
+        let intents = engine.intents().into_iter();
+        intents
+            .filter_map(|intent| match intent {
+                Intent::Source(SourceIntent::Plugin { change }) => Some(change),
+                _ => None,
+            })
+            .collect()
+    };
+
+    click(cx, ("plugin-switch-slot", 0_usize));
+    let on = PluginChange::Toggle {
+        id: "one".into(),
+        on: true,
+    };
+    assert_eq!(changes(), [on]);
+    assert!(!labelled(&tree_nodes(cx), "The name"), "its settings are closed at first");
+    click(cx, ("plugin-settings", 0_usize));
+    assert!(labelled(&tree_nodes(cx), "The name"));
+    click(cx, ("plugin-again", 1_usize));
+    assert_eq!(changes().last(), Some(&PluginChange::Reload));
 }
 
 #[gpui_kit::test]
