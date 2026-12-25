@@ -50,7 +50,7 @@ What "finished" means for each one: [quality](quality.md#milestone-gates).
 
 - One card, one worktree, one lock. Touch only the paths the card owns.
 - Tests first. Nobody believes pasted output; the coordinator runs the checks again.
-- Four agents review every change. It enters `develop` when all four approve, and `critical` when the owner does.
+- A change enters `develop` when its tests and all checks pass. It is reviewed before it enters `critical`, which needs the owner's yes.
 - Contracts change only through a `CCR-` task.
 - Licence GPL-3.0-only. No AGPL code, no Fraunhofer AAC, no copyrighted art or lyrics in the repository.
 - No telemetry. Every outside service is listed in the settings and can be switched off.
