@@ -33,6 +33,16 @@ impl Data {
         now.saturating_add(i64::from(self.utc_offset_min(now)) * 60_000)
     }
 
+    // The UTC offset at tomorrow's midnight can differ from the one in force now.
+    pub fn until_midnight(&self) -> i64 {
+        let now = self.unix_ms();
+        let offset = i64::from(self.utc_offset_min(now)) * 60_000;
+        let remaining = 86_400_000 - now.saturating_add(offset).rem_euclid(86_400_000);
+        let next = i64::from(self.utc_offset_min(now.saturating_add(remaining))) * 60_000;
+        let adjusted = remaining + offset - next;
+        if adjusted > 0 { adjusted } else { remaining }
+    }
+
     pub fn refresh(&self) -> BoxFut<'static, bool> {
         let stats = self.stats.clone();
         let query = self.query(Query::Stats { range: StatsRange::All });

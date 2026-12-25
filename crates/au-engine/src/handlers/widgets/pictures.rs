@@ -144,10 +144,12 @@ fn missing() -> ArtState {
 
 // A synchronous AppData lookup can come back for the state of a load it started earlier.
 #[derive(Default)]
-struct Recent(Mutex<Vec<(ArtRef, watch::Receiver<ArtState>)>>);
+struct Recent(Mutex<Vec<Lookup>>);
+
+type Lookup = (ArtRef, watch::Receiver<ArtState>);
 
 impl EngineCx {
-    pub(in crate::handlers::widgets) fn widget_art(&self, art: &ArtRef) -> ArtState {
+    pub(super) fn widget_art(&self, art: &ArtRef) -> ArtState {
         let recent = self.state::<Recent>();
         let mut entries = recent.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some((_, rx)) = entries.iter().find(|(key, _)| key == art) {
@@ -161,9 +163,7 @@ impl EngineCx {
         entries.push((art.clone(), rx));
         state
     }
-}
 
-impl EngineCx {
     fn watch_widget_art(&self, art: &ArtRef) -> watch::Receiver<ArtState> {
         match art {
             ArtRef::Builtin { id } => watch::channel(ArtState::Loading { fallback: id.clone() }).1,

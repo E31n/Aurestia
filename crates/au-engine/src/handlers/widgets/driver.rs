@@ -27,6 +27,7 @@ struct Instance {
     frames: watch::Receiver<Arc<WidgetFrame>>,
     published: u64,
     mounted: bool,
+    clock: bool,
     pictures: Pictures,
 }
 
@@ -51,7 +52,9 @@ impl Driver {
         let id = info.id.0;
         self.broken.remove(&id);
         let raw = Arc::new(raw);
+        let clock = au_widgets::blocks::uses(&raw).contains("system");
         for instance in self.instances.values_mut().filter(|item| item.widget.as_ref() == Some(&id)) {
+            instance.clock = clock;
             instance.pictures.replace(raw.clone());
         }
         self.manifests.insert(id, raw);
@@ -94,6 +97,7 @@ impl Driver {
                     frames: self.host.frame(&tile.id),
                     published: 0,
                     mounted: false,
+                    clock: false,
                     pictures: Pictures::default(),
                 });
             }
@@ -106,7 +110,9 @@ impl Driver {
             Change::Review(review) => self.host.show_review(review.map(|r| *r)),
             Change::Register(info, raw) => self.register(*info, raw)?,
             Change::Remove(id) => {
-                self.broken.remove(&id);
+                if self.broken.remove(&id).is_some() {
+                    self.widgets.mark_changed();
+                }
                 self.manifests.remove(&id);
                 self.host.remove(&id);
                 self.instances.retain(|key, item| {
@@ -124,6 +130,7 @@ impl Driver {
                         frames: self.host.frame(&instance),
                         published: 0,
                         mounted: true,
+                        clock: au_widgets::blocks::uses(&self.manifests[&id.0]).contains("system"),
                         pictures: Pictures::new(self.manifests[&id.0].clone(), config),
                         widget: Some(id.0),
                     });
@@ -134,6 +141,7 @@ impl Driver {
                         frames: self.host.frame(&instance),
                         published: 0,
                         mounted: true,
+                        clock: au_widgets::blocks::uses(&manifest).contains("system"),
                         pictures: Pictures::new(Arc::new(manifest), config),
                         widget: None,
                     });
@@ -171,9 +179,11 @@ impl Driver {
                 item.pictures.sync(cx, key, item.widget.as_deref(), &self.host, &self.updates);
             }
         }
-        let mut next = (**self.widgets.borrow_and_update()).clone();
-        next.installed.extend(self.broken.values().cloned());
-        cx.slices.widgets.set(next);
+        if self.widgets.has_changed().unwrap_or(false) {
+            let mut next = (**self.widgets.borrow_and_update()).clone();
+            next.installed.extend(self.broken.values().cloned());
+            cx.slices.widgets.set(next);
+        }
     }
 
     fn changed(&mut self, topics: &[&str]) {
@@ -209,6 +219,7 @@ pub(super) async fn run(cx: EngineCx, mut commands: mpsc::UnboundedReceiver<Comm
             if result.is_err() {
                 info.state = WidgetState::Broken { reason: "invalid widget package".into() };
                 driver.broken.insert(info.id.0.clone(), info);
+                driver.widgets.mark_changed();
             }
         },
         Err(error) => cx.report(&error),
@@ -222,8 +233,9 @@ pub(super) async fn run(cx: EngineCx, mut commands: mpsc::UnboundedReceiver<Comm
     let mut second = data.local_ms().div_euclid(1000);
     loop {
         let active = driver.instances.values().any(|item| item.mounted);
+        let clock = driver.instances.values().any(|item| item.mounted && item.clock);
         let local = data.local_ms();
-        if active && second != local.div_euclid(1000) {
+        if clock && second != local.div_euclid(1000) {
             second = local.div_euclid(1000);
             driver.host.changed("system");
         }
@@ -232,7 +244,10 @@ pub(super) async fn run(cx: EngineCx, mut commands: mpsc::UnboundedReceiver<Comm
             driver.changed(&["library", "stats"]);
             stats = cx.db().is_ok().then(|| data.refresh());
         }
-        let tick = active.then(|| cx.rt.mono_ms().saturating_add((1000 - local.rem_euclid(1000)) as u64));
+        let tick = active.then(|| {
+            let delay = if clock { 1000 - local.rem_euclid(1000) } else { data.until_midnight() };
+            cx.rt.mono_ms().saturating_add(delay as u64)
+        });
         let deadline = driver.host.deadline().into_iter().chain(tick).min();
         let busy = driver.host.busy();
         tokio::select! {
@@ -241,18 +256,21 @@ pub(super) async fn run(cx: EngineCx, mut commands: mpsc::UnboundedReceiver<Comm
                 let result = driver.command(&cx, command.change);
                 driver.publish(&cx);
                 let _ = command.reply.send(result);
-                continue;
             }
             Some(update) = results.recv() => {
                 if let Some(item) = driver.instances.get(&update.instance) {
                     item.pictures.receive(&mut driver.host, update);
                 }
             }
-            () = due(&cx, deadline) => driver.host.run_due(),
+            () = due(&cx, deadline) => {
+                driver.host.run_due();
+                driver.publish(&cx);
+            }
             Some(effects) = driver.host.step(), if busy => {
                 for effect in effects {
                     cx.widget_effect(effect);
                 }
+                driver.publish(&cx);
             }
             changed = progress(&mut stats) => {
                 stats = None;
@@ -263,6 +281,7 @@ pub(super) async fn run(cx: EngineCx, mut commands: mpsc::UnboundedReceiver<Comm
             Ok(()) = slices.home.changed() => {
                 let doc = slices.home.borrow_and_update().doc.clone();
                 driver.document(&cx, doc);
+                driver.publish(&cx);
             }
             Ok(()) = slices.library.changed() => {
                 let next = slices.library.borrow_and_update().revision;
@@ -281,7 +300,6 @@ pub(super) async fn run(cx: EngineCx, mut commands: mpsc::UnboundedReceiver<Comm
             Ok(()) = slices.system.changed(), if active => driver.host.changed("system"),
             Ok(()) = slices.theme.changed(), if active => driver.host.changed("theme"),
         }
-        driver.publish(&cx);
     }
 }
 
