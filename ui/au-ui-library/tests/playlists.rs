@@ -541,17 +541,19 @@ fn liked_songs_entry_opens(cx: &mut TestAppContext) {
     answer_playlists(&engine, std::slice::from_ref(&member));
     answer_liked_count(&engine, liked.len() as u32);
     answer_liked(&engine, &liked);
-    let (ui, cx) = open(cx, engine.clone(), at(RouteKind::Playlists, None));
-    frame(cx);
-    click(cx, "liked-songs-row");
-    assert_eq!(
-        cx.update(|_, cx| ui.nav.current(cx)),
-        Route {
-            kind: RouteKind::Playlist,
-            id: None,
-            text: None,
-        }
-    );
+    {
+        let (ui, cx) = open(cx, engine.clone(), at(RouteKind::Playlists, None));
+        frame(cx);
+        click(cx, "liked-songs-row");
+        assert_eq!(
+            cx.update(|_, cx| ui.nav.current(cx)),
+            Route {
+                kind: RouteKind::Playlist,
+                id: None,
+                text: None,
+            }
+        );
+    }
 
     let engine = FakeEngine::new();
     engine.set_library(library(1));

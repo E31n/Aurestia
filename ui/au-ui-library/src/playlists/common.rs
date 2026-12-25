@@ -6,7 +6,7 @@ use au_contracts::model::{Playlist, SyncState};
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button};
 use au_ui_kit::cover::cover;
 use au_ui_kit::{Tokens, UiCx, t};
-use gpui_kit::component::{Icon, ThemeStyled as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Role,
     SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, div, px, text,
