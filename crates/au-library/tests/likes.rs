@@ -220,6 +220,34 @@ fn one_at_a_time() {
 }
 
 #[test]
+fn timeout_releases_only_the_request_it_answered() {
+    let rt = FakeRuntime::new();
+    let a = server(&rt, A, &["x"], 60_000);
+    let d = Device::new(&rt, std::slice::from_ref(&a));
+    let track = d.track(A, "x");
+    let worker = d.sync.start();
+    rt.run_until_idle();
+    d.user(track, liked(true));
+    d.sync.wake();
+    rt.advance_ms(1);
+    d.user(track, liked(false));
+    d.user(track, rating(4));
+    d.sync.wake();
+    rt.advance_ms(29_998);
+    assert_eq!(a.calls(), ["set_liked x true", "set_rating x Some(4)"]);
+    rt.advance_ms(1);
+    assert_eq!(a.calls()[2], "set_liked x false");
+    assert_eq!(d.pending(), 2);
+    drop(worker);
+    // Cancellation also releases both keys for a new worker.
+    d.send();
+    assert_eq!(a.calls().len(), 5);
+    rt.advance_ms(30_000);
+    assert_eq!(d.pending(), 2);
+    assert!(rt.tasks().is_empty());
+}
+
+#[test]
 fn first_sync_unites() {
     let rt = FakeRuntime::new();
     let a = server(&rt, A, &["x", "y"], 2);
@@ -496,6 +524,7 @@ fn two_devices_and_one_server() {
     for d in &devices {
         assert!(d.scan(&a));
         let local = d.source(SourceKind::Local);
+        assert_eq!(local, B);
         d.write(local, &a.tracks());
     }
     for turn in 0..48 {
@@ -522,6 +551,13 @@ fn two_devices_and_one_server() {
         rt.advance_ms(20);
         for d in &devices {
             d.flush();
+        }
+        for d in &devices {
+            assert!(d.scan(&a));
+            assert_eq!(d.pending(), 0);
+            for row in a.tracks() {
+                assert_eq!(Some(d.state(d.track(A, &row.item)).liked), row.liked);
+            }
         }
         // A final single edit must reach both devices and only that song.
         let wish = rng.bool();
