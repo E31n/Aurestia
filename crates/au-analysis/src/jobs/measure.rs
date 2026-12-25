@@ -116,6 +116,7 @@ pub(super) async fn song(
 
 struct Measurements {
     meter: Meter,
+    waveform: Waveform,
     mono: Mono,
     beats: BeatAnalyzer,
     key: KeyAnalyzer,
@@ -132,6 +133,7 @@ impl Measurements {
     fn new(rate: u32, channels: u8, expected: usize) -> Self {
         Self {
             meter: Meter::new(rate, channels),
+            waveform: Waveform::new(channels),
             mono: Mono::new(rate, channels),
             beats: BeatAnalyzer::new(RATE, expected),
             key: KeyAnalyzer::new(RATE),
@@ -147,6 +149,7 @@ impl Measurements {
 
     fn push(&mut self, pcm: &[f32]) {
         self.meter.push(pcm);
+        self.waveform.push(pcm);
         let channels = self.mono.channels;
         let frames = (pcm.len() / channels) as u64;
         // -60 dBFS on either channel. Opposite-phase stereo is still audible.
@@ -183,6 +186,7 @@ impl Measurements {
         let millis = |n: u64| (n.saturating_mul(1000) / u64::from(self.mono.rate)).min(u64::from(u32::MAX)) as u32;
         row.silence_head_ms = Some(millis(self.head));
         row.silence_tail_ms = Some(millis(self.tail));
+        row.peaks = Some(self.waveform.finish());
         let level = self.meter.finish();
         row.loudness_lufs = level.lufs.is_finite().then_some(level.lufs);
         let (key, confidence) = self.key.finish();
@@ -203,6 +207,97 @@ impl Measurements {
             // them short-lived by analysing only a central 30-second excerpt.
             row.features = features(&self.excerpt).to_le_bytes();
         }
+    }
+}
+
+const PARTS: usize = 400;
+const MAX_BINS: usize = 32_768;
+
+#[derive(Clone, Copy, Default)]
+struct Bin {
+    energy: f64,
+    peak: f64,
+}
+
+/// Start at frame resolution. Merge adjacent bins when full to keep at most 512 KiB.
+struct Waveform {
+    bins: Vec<Bin>,
+    width: usize,
+    current: Bin,
+    used: usize,
+}
+
+impl Waveform {
+    fn new(channels: u8) -> Self {
+        Self {
+            bins: Vec::new(),
+            width: usize::from(channels),
+            current: Bin::default(),
+            used: 0,
+        }
+    }
+
+    fn push(&mut self, mut pcm: &[f32]) {
+        while !pcm.is_empty() {
+            let take = (self.width - self.used).min(pcm.len());
+            for &sample in &pcm[..take] {
+                let x = f64::from(sample);
+                self.current.energy += x * x;
+                self.current.peak = self.current.peak.max(x.abs());
+            }
+            pcm = &pcm[take..];
+            self.used += take;
+            if self.used == self.width {
+                self.bins.push(std::mem::take(&mut self.current));
+                self.used = 0;
+                if self.bins.len() == MAX_BINS {
+                    for i in 0..MAX_BINS / 2 {
+                        let a = self.bins[2 * i];
+                        let b = self.bins[2 * i + 1];
+                        self.bins[i] = Bin {
+                            energy: a.energy + b.energy,
+                            peak: a.peak.max(b.peak),
+                        };
+                    }
+                    self.bins.truncate(MAX_BINS / 2);
+                    self.width *= 2;
+                }
+            }
+        }
+    }
+
+    fn finish(mut self) -> Vec<u8> {
+        let width = self.width as u64;
+        let total = self.bins.len() as u64 * width + self.used as u64;
+        if self.used != 0 {
+            self.bins.push(self.current);
+        }
+        // Count in fractions of a sample so even one frame fills all 400 parts.
+        let mut levels = [0.0; PARTS];
+        let mut loudest = 0.0_f64;
+        for (i, level) in levels.iter_mut().enumerate() {
+            let mut pos = i as u64 * total;
+            let end = pos + total;
+            let mut part = Bin::default();
+            while pos < end {
+                let index = pos / (width * PARTS as u64);
+                let bin = self.bins[index as usize];
+                let size = width.min(total - index * width);
+                let next = end.min((index + 1) * width * PARTS as u64);
+                part.energy += bin.energy * (next - pos) as f64 / size as f64;
+                part.peak = part.peak.max(bin.peak);
+                pos = next;
+            }
+            *level = 0.7 * (part.energy / total as f64).sqrt() + 0.3 * part.peak;
+            loudest = loudest.max(*level);
+        }
+        if loudest == 0.0 {
+            return vec![0; PARTS];
+        }
+        levels
+            .into_iter()
+            .map(|x| (255.0 * (x / loudest).sqrt()).round() as u8)
+            .collect()
     }
 }
 

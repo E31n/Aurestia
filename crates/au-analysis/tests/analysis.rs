@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use au_analysis::features::{Features, distance, features};
-use au_analysis::jobs::{ALGO_VERSION, Analyzer, Budget, Input};
+use au_analysis::jobs::{ALGO_VERSION, Analyzer, Budget, Input, measure_one};
 use au_analysis::loudness::loudness;
 use au_audio::decode::ByteSource;
 use au_contracts::ids::{SourceId, TrackId};
@@ -158,7 +158,12 @@ impl Kit {
     }
 
     fn start(&self, open: impl Fn(TrackId) -> Option<Input> + Send + Sync + 'static) -> Analyzer {
-        Analyzer::run(self.db.clone(), open, self.rt.clone(), self.budget.subscribe())
+        Analyzer::run(
+            self.db.clone(),
+            move |track| Box::pin(std::future::ready(open(track))),
+            self.rt.clone(),
+            self.budget.subscribe(),
+        )
     }
 
     fn drain(&self, mut job: Analyzer) -> Vec<TrackId> {
@@ -174,6 +179,48 @@ impl Kit {
             .block_on(MediaRepo::new(self.db.clone()).analysis(self.ids[index]))
             .unwrap()
     }
+}
+
+fn peaks(samples: &[f32], rate: u32, channels: u16) -> Vec<u8> {
+    let rt = FakeRuntime::new();
+    let source = input(wav(samples, rate, channels), Codec::Wav);
+    rt.block_on(measure_one(TrackId(1), source, rt.as_ref()))
+        .unwrap()
+        .peaks
+        .unwrap()
+}
+
+#[test]
+fn waveform_follows_both_channels_and_preserves_silence() {
+    let samples: Vec<_> = (0..48_000)
+        .flat_map(|i| {
+            let x = if i < 24_000 { 0.01 } else { 0.5 };
+            [x, -x]
+        })
+        .collect();
+    let wave = peaks(&samples, 48_000, 2);
+    assert_eq!(wave.len(), 400);
+    assert!(wave[..200].iter().all(|&x| (1..100).contains(&x)));
+    assert!(wave[200..].iter().all(|&x| x == 255));
+    assert_eq!(peaks(&[0.0; 8000], 8000, 1), vec![0; 400]);
+}
+
+#[test]
+fn waveform_of_two_frames() {
+    let wave = peaks(&[0.0, 0.5], 8000, 1);
+    assert_eq!(wave.len(), 400);
+    assert_eq!(wave[..200], [0; 200]);
+    assert_eq!(wave[200..], [255; 200]);
+}
+
+#[test]
+fn waveform_includes_the_end_after_ten_minutes() {
+    let mut samples = vec![0.0; 610_000];
+    samples[600_000..].fill(0.5);
+    let wave = peaks(&samples, 1000, 1);
+    assert_eq!(wave.len(), 400);
+    assert_eq!(wave[..392], [0; 392]);
+    assert_eq!(wave[399], 255);
 }
 
 #[test]
