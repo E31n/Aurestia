@@ -24,6 +24,10 @@ fn default_key() -> SettingKey {
     SettingKey::Ui("engine.sound.default".into())
 }
 
+fn offered_key() -> SettingKey {
+    SettingKey::Ui("engine.sound.offered".into())
+}
+
 fn custom_key(device: &str) -> SettingKey {
     use std::fmt::Write as _;
     let mut key = String::from("engine.sound.eq.");
@@ -46,6 +50,10 @@ pub(super) async fn read(cx: &EngineCx) -> Book {
     let mut settings = SettingsSlice::default();
     if let Some(repo) = &repo {
         settings.values = Arc::new(fallback(cx, repo.all().await));
+        // A device is asked about once, not once a day.
+        if let Some(value) = settings.values.get(&offered_key()) {
+            book.offered = serde_json::from_value(value.clone()).unwrap_or_default();
+        }
         book.sound.eq_profiles = fallback(cx, repo.eq_profiles().await);
         book.sound.eq_profiles.retain(|p| validate(&p.curve).is_ok());
         book.sound.devices = fallback(cx, repo.device_profiles().await);
@@ -132,7 +140,7 @@ pub(super) fn validate(curve: &EqCurve) -> Result<(), CoreError> {
 /// The writer lock serialises these snapshots with explicit saves, deletes and forgets.
 /// Edits during a write mark their device dirty again.
 pub(super) async fn flush(cx: &EngineCx, profiles: &Profiles) {
-    let (pending, devices, default, quality) = {
+    let (pending, devices, default, quality, offered) = {
         let mut book = profiles.book();
         let pending = std::mem::take(&mut book.pending);
         let devices = book
@@ -146,8 +154,9 @@ pub(super) async fn flush(cx: &EngineCx, profiles: &Profiles) {
             dsp: book.default.clone(),
             eq: book.default_eq,
         };
-        (pending, devices, default, book.quality)
+        (pending, devices, default, book.quality, book.offered.clone())
     };
+    let asked = !pending.offers.is_empty();
     for device in pending.offers {
         let mut offer = notice(NoticeLevel::Info, "sound.offer");
         offer.args.insert("name".into(), device.name);
@@ -156,6 +165,9 @@ pub(super) async fn flush(cx: &EngineCx, profiles: &Profiles) {
     }
     let Ok(db) = cx.db() else { return };
     let repo = SettingsRepo::new(db.clone());
+    if asked {
+        fallback(cx, repo.set(offered_key(), serde_json::json!(offered)).await);
+    }
     if pending.default {
         fallback(cx, repo.set(default_key(), serde_json::json!(default)).await);
     }

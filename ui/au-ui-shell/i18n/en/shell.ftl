@@ -46,6 +46,7 @@ seek = Seek
 volume = Volume
 output = Output device
 output-system = System default
+output-sound = Equalizer and sound
 queue = Queue
 lyrics = Lyrics
 undo = Undo
