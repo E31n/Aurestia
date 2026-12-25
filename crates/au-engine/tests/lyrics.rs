@@ -14,8 +14,8 @@ use au_contracts::ids::SourceId;
 use au_contracts::lyrics::{LyricLayers, LyricsFormat, LyricsLayer, LyricsOrigin, LyricsState, RawLyrics, SyncLevel};
 use au_contracts::model::{AudioFormat, Codec, ReplayGain, Track};
 use au_contracts::provider::{
-    Capabilities, Health, MediaProvider, RemoteTrack, ScanSink, SourceConfig, SourceKind, StreamRequest,
-    StreamSource, SyncCursor,
+    Capabilities, Health, MediaProvider, RemoteTrack, ScanSink, SourceConfig, SourceKind, StreamRequest, StreamSource,
+    SyncCursor,
 };
 use au_contracts::rt::{BoxFut, Runtime};
 use au_engine::spine::Part;
@@ -100,7 +100,11 @@ impl TestProvider {
     }
 
     fn calls_for(&self, item: &str) -> usize {
-        lock(&self.state).calls.iter().filter(|call| call.as_str() == item).count()
+        lock(&self.state)
+            .calls
+            .iter()
+            .filter(|call| call.as_str() == item)
+            .count()
     }
 }
 
@@ -407,11 +411,14 @@ async fn next_song_is_prepared() {
     provider.reply("second", Reply::ok(0, word_lyrics("second")));
     let first = kit.seed(kit.source, "first", "First Song", 200_000, 1);
     let second = kit.seed(kit.source, "second", "Second Song", 200_000, 2);
-    let engine = kit.engine(&[provider.clone()]);
+    let engine = kit.engine(std::slice::from_ref(&provider));
 
     play(&kit, &engine, Some(first)).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
-    assert_eq!(lyrics(&engine).doc.as_ref().expect("first lyrics").lines[0].text, "made up first");
+    assert_eq!(
+        lyrics(&engine).doc.as_ref().expect("first lyrics").lines[0].text,
+        "made up first"
+    );
 
     let next = QueueItem {
         ordinal: 7,
@@ -433,11 +440,18 @@ async fn next_song_is_prepared() {
 
     kit.rt.advance_ms(1_000);
     until(&kit, || provider.calls_for("second") == 1).await;
-    assert_eq!(provider.calls_for("second"), 1, "the next song was looked up 20 s before the end");
+    assert_eq!(
+        provider.calls_for("second"),
+        1,
+        "the next song was looked up 20 s before the end"
+    );
 
     play(&kit, &engine, Some(second)).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
-    assert_eq!(lyrics(&engine).doc.as_ref().expect("second lyrics").lines[0].text, "made up second");
+    assert_eq!(
+        lyrics(&engine).doc.as_ref().expect("second lyrics").lines[0].text,
+        "made up second"
+    );
     assert_eq!(provider.calls_for("second"), 1, "the next song needed no second lookup");
 }
 
@@ -457,7 +471,10 @@ async fn late_answer_is_dropped() {
     // The same song starts again: a new `play`, not only a new track id.
     play(&kit, &engine, Some(song)).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
-    assert_eq!(lyrics(&engine).doc.as_ref().expect("fresh lyrics").lines[0].text, "made up fresh");
+    assert_eq!(
+        lyrics(&engine).doc.as_ref().expect("fresh lyrics").lines[0].text,
+        "made up fresh"
+    );
 
     kit.rt.advance_ms(1_000);
     settle(&kit).await;
@@ -475,22 +492,29 @@ async fn readings_only_when_shown() {
     let provider = TestProvider::new(kit.source, SourceKind::Subsonic, kit.rt.clone());
     provider.reply("song", Reply::ok(0, word_lyrics("line")));
     let song = kit.seed(kit.source, "song", "Plain Song", 200_000, 1);
-    let engine = kit.engine(&[provider.clone()]);
+    let engine = kit.engine(std::slice::from_ref(&provider));
 
     play(&kit, &engine, Some(song)).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
     assert_eq!(lyrics(&engine).layers, LyricLayers::default());
     let doc = lyrics(&engine).doc.expect("lyrics");
-    assert!(doc.lines.iter().all(|line| {
-        line.ruby.is_empty() && line.romanized.is_none() && line.translation.is_none()
-    }));
+    assert!(
+        doc.lines
+            .iter()
+            .all(|line| { line.ruby.is_empty() && line.romanized.is_none() && line.translation.is_none() })
+    );
 
     let chosen = LyricLayers {
         reading: false,
         romanized: true,
         translation: true,
     };
-    dispatch(&kit, &engine, Intent::Lyrics(LyricsIntent::SetLayers { layers: chosen })).await;
+    dispatch(
+        &kit,
+        &engine,
+        Intent::Lyrics(LyricsIntent::SetLayers { layers: chosen }),
+    )
+    .await;
     assert_eq!(lyrics(&engine).layers, chosen);
     assert_eq!(engine.slices().settings.borrow().lyrics_layers(), chosen);
     let stored = kit
@@ -521,7 +545,7 @@ async fn offset_is_remembered_per_song() {
     provider.reply("two", Reply::ok(0, word_lyrics("two")));
     let one = kit.seed(kit.source, "one", "First Song", 200_000, 1);
     let two = kit.seed(kit.source, "two", "Second Song", 200_000, 2);
-    let engine = kit.engine(&[provider.clone()]);
+    let engine = kit.engine(std::slice::from_ref(&provider));
 
     play(&kit, &engine, Some(one.clone())).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
@@ -562,7 +586,7 @@ async fn search_and_own_text() {
     let provider = TestProvider::new(kit.source, SourceKind::Subsonic, kit.rt.clone());
     provider.reply("song", Reply::ok(0, word_lyrics("server")));
     let song = kit.seed(kit.source, "song", "First Song", 180_000, 1);
-    let engine = kit.engine(&[provider.clone()]);
+    let engine = kit.engine(std::slice::from_ref(&provider));
 
     play(&kit, &engine, Some(song.clone())).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
@@ -641,16 +665,20 @@ async fn search_and_own_text() {
     })
     .await;
     let slice = lyrics(&engine);
-    assert_eq!(slice.choices.first().map(|choice| choice.key.as_str()), Some(first_key.as_str()));
-    assert_eq!(slice.doc.expect("selected lyrics").lines[0].text, "search made up alpha");
+    assert_eq!(
+        slice.choices.first().map(|choice| choice.key.as_str()),
+        Some(first_key.as_str())
+    );
+    assert_eq!(
+        slice.doc.expect("selected lyrics").lines[0].text,
+        "search made up alpha"
+    );
 
     let pasted = "pasted made up line one\npasted made up line two";
     dispatch(
         &kit,
         &engine,
-        Intent::Lyrics(LyricsIntent::SetText {
-            body: pasted.into(),
-        }),
+        Intent::Lyrics(LyricsIntent::SetText { body: pasted.into() }),
     )
     .await;
     until(&kit, || {
@@ -694,7 +722,7 @@ async fn local_tags_and_sidecar_are_told_apart() {
     let audio_text = audio_path.to_string_lossy().into_owned();
     provider.path("root/song.flac", &audio_text);
     let song = kit.seed(kit.source, "root/song.flac", "Local Song", 200_000, 1);
-    let engine = kit.engine(&[provider.clone()]);
+    let engine = kit.engine(std::slice::from_ref(&provider));
 
     play(&kit, &engine, Some(song)).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
@@ -729,7 +757,7 @@ async fn online_follows_settings_and_privacy() {
     kit.rt
         .block_on(SettingsRepo::new(kit.db.clone()).set(SettingKey::PrivacyOfflineOnly, json!(true)))
         .unwrap();
-    let engine = kit.engine(&[provider.clone()]);
+    let engine = kit.engine(std::slice::from_ref(&provider));
 
     play(&kit, &engine, Some(one)).await;
     until(&kit, || lyrics(&engine).state != LyricsState::Loading).await;
@@ -747,7 +775,10 @@ async fn online_follows_settings_and_privacy() {
     .await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
     assert_eq!(provider.calls_for("one"), 1);
-    assert_eq!(lyrics(&engine).doc.expect("online lyrics").lines[0].text, "made up online");
+    assert_eq!(
+        lyrics(&engine).doc.expect("online lyrics").lines[0].text,
+        "made up online"
+    );
 
     dispatch(
         &kit,

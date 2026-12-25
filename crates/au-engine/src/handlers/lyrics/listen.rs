@@ -4,9 +4,7 @@ use std::collections::BTreeSet;
 use std::pin::pin;
 use std::sync::Arc;
 
-use au_contracts::engine::{
-    LyricsSlice, PlaybackSlice, PlayStatus, QueueItem, QueueSlice, SettingKey, SettingsSlice,
-};
+use au_contracts::engine::{LyricsSlice, PlayStatus, PlaybackSlice, QueueItem, QueueSlice, SettingKey, SettingsSlice};
 use au_contracts::ids::TrackId;
 use au_contracts::lyrics::{LyricLayers, LyricsState};
 use au_contracts::model::Track;

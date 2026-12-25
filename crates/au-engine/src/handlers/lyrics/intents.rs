@@ -109,8 +109,7 @@ async fn set_offset(cx: &EngineCx, shared: &Shared, ms: i32) -> Result<(), CoreE
 
 async fn set_layers(cx: &EngineCx, shared: &Shared, layers: LyricLayers) -> Result<(), CoreError> {
     let repo = SettingsRepo::new(shared.db.clone());
-    let value =
-        serde_json::to_value(layers).map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
+    let value = serde_json::to_value(layers).map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
     repo.set(SettingKey::LyricsLayers, value).await?;
     let stored = repo.get(SettingKey::LyricsLayers).await?;
     cx.slices.settings.update(|settings| {
