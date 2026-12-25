@@ -93,6 +93,7 @@ pub(crate) struct Pipeline {
     settings: DspSettings,
     ambient: Vec<AmbientLayer>,
     ambient_tail: usize,
+    ambient_until: u64,
     track: Option<Track>,
     scratch: Vec<f32>,
     pub(crate) sounds: Mixer,
@@ -126,6 +127,7 @@ impl Pipeline {
             settings,
             ambient: Vec::new(),
             ambient_tail: 0,
+            ambient_until: 0,
             track: None,
             scratch: vec![0.0; 4_096],
             sounds,
@@ -144,6 +146,14 @@ impl Pipeline {
         self.monitor.update(&monitor);
         self.sounds.configure(&monitor, self.info.sample_rate_hz);
         self.settings = settings;
+    }
+
+    pub fn has_ambient(&self) -> bool {
+        !self.ambient.is_empty()
+    }
+
+    pub fn ambient_busy(&self, now: u64, running: bool) -> bool {
+        self.has_ambient() || (running && (self.ambient_tail > 0 || now < self.ambient_until))
     }
 
     pub fn ambient(&mut self, mut layers: Vec<AmbientLayer>) {

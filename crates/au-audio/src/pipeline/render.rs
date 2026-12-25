@@ -99,6 +99,11 @@ impl Pipeline {
         let jump = std::mem::take(&mut self.jump);
         let (jump, ahead) = self.sounds.begin(jump, ahead);
         self.clock.anchor(now, ahead);
+        if self.ambient_tail > 0 {
+            // Finishing the fade in the producer still leaves unheard samples in the device queue.
+            let left = ahead.saturating_add(self.ambient_tail) as u64;
+            self.ambient_until = now.saturating_add(super::scale(left, 1_000, info.sample_rate_hz));
+        }
         let channels = info.channels.max(1);
         let mut out = samples;
         while out.len() >= channels {

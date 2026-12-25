@@ -34,6 +34,7 @@ pub(super) struct Control {
     cursor: Option<Cursor>,
     range: Option<Span>,
     playing: bool,
+    ambient_suspended: bool,
     opening_wait: bool,
     pause_at: Option<u64>,
     position_at: u64,
@@ -59,6 +60,7 @@ impl Control {
             cursor: None,
             range: None,
             playing: false,
+            ambient_suspended: false,
             opening_wait: false,
             pause_at: None,
             position_at: 0,
@@ -118,6 +120,7 @@ impl Control {
         }
         if let Some(at) = self.pause_at
             && self.output.running()
+            && now.saturating_sub(at) < 10_000
         {
             let elapsed = now.saturating_sub(at);
             return if elapsed < 50 {
@@ -204,7 +207,14 @@ impl Control {
                 }
             }
             Command::Dsp(dsp) => self.output.pipeline().configure(dsp),
-            Command::Ambient(layers) => self.output.pipeline().ambient(layers),
+            Command::Ambient(layers) => {
+                let mut pipe = self.output.pipeline();
+                // Editing a layer that lost its device must not route it to new speakers.
+                if !pipe.has_ambient() {
+                    self.ambient_suspended = false;
+                }
+                pipe.ambient(layers);
+            }
             Command::Sound(path, volume) => self.sounds.play(path, volume),
             Command::Output(wish) if self.output.wish != wish => {
                 self.output.wish = wish;
@@ -282,6 +292,7 @@ impl Control {
                 self.failed(cursor.token, error);
                 return;
             }
+            self.ambient_suspended = false;
             self.cursor = Some(cursor.at_rate(old, self.output.info.sample_rate_hz));
         }
         self.rebuild(self.mode());
@@ -311,6 +322,7 @@ impl Control {
         {
             self.output.stop();
             self.output.pipeline().sounds.stop();
+            self.ambient_suspended = true;
             if self.playing {
                 self.pause(now, Mode::Idle);
             }
@@ -397,19 +409,26 @@ impl Control {
         if self.playing && now >= self.position_at {
             self.position(now);
         }
-        if self.sounds.busy() && !self.output.running() {
+        if self.playing && self.output.running() {
+            return;
+        }
+        let busy = self.sounds.busy()
+            || (!self.ambient_suspended && self.output.pipeline().ambient_busy(now, self.output.running()));
+        if busy && !self.output.running() {
             let old = self.output.info.sample_rate_hz;
             if self.output.start(self.rt.clone(), None).is_ok() {
                 self.cursor = self.cursor.map(|c| c.at_rate(old, self.output.info.sample_rate_hz));
+                self.ambient_suspended = false;
                 // Starting an effect must not open or seek a paused track.
                 self.output
                     .pipeline()
                     .reset(self.output.info, self.cursor, Mode::Idle, None, None);
             } else {
                 self.output.pipeline().sounds.stop();
+                self.ambient_suspended = true;
             }
         } else if !self.playing
-            && !self.sounds.busy()
+            && !busy
             && self.pause_at.is_none_or(|at| now.saturating_sub(at) >= 10_000)
         {
             self.output.stop();
