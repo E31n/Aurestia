@@ -39,7 +39,9 @@ fn measured_equals_drawn() {
     let freqs: Vec<_> = (0..=48)
         .map(|step| (2.0 * 900_f64.powf(f64::from(step) / 48.0)).round() as f32 * 10.0)
         .collect();
-    for (&hz, drawn) in freqs.iter().zip(response(&curve, &freqs, RATE)) {
+    let plot = response(&curve, &freqs, RATE);
+    assert_eq!(plot.len(), freqs.len());
+    for (&hz, drawn) in freqs.iter().zip(plot) {
         node.reset();
         let mut samples = vec![0.0; 2 * 3 * 4800];
         for (i, frame) in samples.as_chunks_mut::<2>().0.iter_mut().enumerate() {
@@ -52,6 +54,36 @@ fn measured_equals_drawn() {
         let measured = 10.0 * (power / 2400.0).log10();
         assert!((measured - f64::from(drawn)).abs() < 0.1, "{hz} Hz: {measured} vs {drawn}");
     }
+}
+
+#[test]
+fn centre_gain_and_mono_tail_at_a_lower_rate() {
+    let mut curve = EqCurve::flat();
+    curve.preamp_db = -2.0;
+    curve.bands[5].gain_db = 8.0;
+    curve.bands[9].gain_db = 15.0; // Exactly at Nyquist, so this one is inactive.
+    let gains = response(&curve, &[0.0, 1000.0, 16_000.0], 32_000);
+    for (actual, expected) in gains.into_iter().zip([-2.0, 6.0, -2.0]) {
+        assert!((actual - expected).abs() < 0.001);
+    }
+
+    let mut node = EqNode::new();
+    let settings = DspSettings {
+        eq: Some(curve),
+        ..DspSettings::default()
+    };
+    node.configure(&settings, 32_000, 1);
+    let mut samples = [0.0; 4096];
+    samples[0] = 1.0;
+    samples[4095] = f32::from_bits(1);
+    node.process(Block {
+        samples: &mut samples,
+        channels: 1,
+        sample_rate: 32_000,
+    });
+    assert!(samples[1].abs() > 0.01);
+    assert!(samples.iter().all(|s| *s == 0.0 || s.is_normal()));
+    assert!(samples[4000..].iter().all(|s| *s == 0.0));
 }
 
 #[test]
