@@ -100,7 +100,11 @@ impl Flux {
     fn observe(&mut self, bins: &[Complex32]) {
         let mut onset = Onset::default();
         for (i, edge) in self.edges.windows(2).enumerate() {
-            let energy = bins[edge[0]..edge[1]].iter().map(|bin| bin.norm_sqr()).sum::<f32>().sqrt();
+            let energy = bins[edge[0]..edge[1]]
+                .iter()
+                .map(|bin| bin.norm_sqr())
+                .sum::<f32>()
+                .sqrt();
             // A slowly decaying peak whitens each band independently. Use the
             // same gain on both frames so gain recovery never invents an attack.
             self.peak[i] = (self.peak[i] * 0.988).max(energy);
