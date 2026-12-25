@@ -183,7 +183,7 @@ impl<'a> Evaluate<'a> {
                 };
                 map.insert("value".to_string(), text_value);
                 map.insert("role".to_string(), Value::String(role_name(*role).to_string()));
-                map.insert("color".to_string(), Value::String(color.to_string()));
+                map.insert("color".to_string(), tint(color, &scope));
                 map.insert("align".to_string(), Value::String(text_align_name(*align).to_string()));
                 map.insert("lines".to_string(), Value::from(*lines));
                 map.insert("scale".to_string(), f32_value(*scale));
@@ -213,7 +213,7 @@ impl<'a> Evaluate<'a> {
                     Value::String(name.eval(&scope).display_limited(self.limits.max_text)),
                 );
                 map.insert("size".to_string(), f32_value(*size));
-                map.insert("color".to_string(), Value::String(color.to_string()));
+                map.insert("color".to_string(), tint(color, &scope));
             }
             BlockKind::Emblem { size } => {
                 map.insert("kind".to_string(), Value::String("emblem".to_string()));
@@ -222,8 +222,8 @@ impl<'a> Evaluate<'a> {
             BlockKind::Bar { value, color, track } => {
                 map.insert("kind".to_string(), Value::String("bar".to_string()));
                 map.insert("value".to_string(), number_value(value, &scope, &def.path));
-                map.insert("color".to_string(), Value::String(color.to_string()));
-                map.insert("track".to_string(), Value::String(track.to_string()));
+                map.insert("color".to_string(), tint(color, &scope));
+                map.insert("track".to_string(), tint(track, &scope));
             }
             BlockKind::Ring {
                 value,
@@ -237,8 +237,8 @@ impl<'a> Evaluate<'a> {
                 map.insert("value".to_string(), number_value(value, &scope, &def.path));
                 map.insert("size".to_string(), f32_value(*size));
                 map.insert("width".to_string(), f32_value(*width));
-                map.insert("color".to_string(), Value::String(color.to_string()));
-                map.insert("track".to_string(), Value::String(track.to_string()));
+                map.insert("color".to_string(), tint(color, &scope));
+                map.insert("track".to_string(), tint(track, &scope));
                 let children = self.children(children, locals, depth);
                 map.insert("children".to_string(), Value::Array(children));
             }
@@ -246,7 +246,7 @@ impl<'a> Evaluate<'a> {
                 map.insert("kind".to_string(), Value::String("chart".to_string()));
                 map.insert("values".to_string(), self.chart_values(values, &scope));
                 map.insert("style".to_string(), Value::String(chart_name(*style).to_string()));
-                map.insert("color".to_string(), Value::String(color.to_string()));
+                map.insert("color".to_string(), tint(color, &scope));
             }
             BlockKind::Stars { value, track } => {
                 map.insert("kind".to_string(), Value::String("stars".to_string()));
@@ -275,7 +275,7 @@ impl<'a> Evaluate<'a> {
                     Value::String(style.eval(&scope).display_limited(self.limits.max_text)),
                 );
                 map.insert("bars".to_string(), Value::from(*bars));
-                map.insert("color".to_string(), Value::String(color.to_string()));
+                map.insert("color".to_string(), tint(color, &scope));
             }
             BlockKind::Lyric {
                 lines,
@@ -285,7 +285,7 @@ impl<'a> Evaluate<'a> {
                 map.insert("kind".to_string(), Value::String("lyric".to_string()));
                 map.insert("lines".to_string(), Value::from(*lines));
                 map.insert("translation".to_string(), Value::Bool(*translation));
-                map.insert("color".to_string(), Value::String(color.to_string()));
+                map.insert("color".to_string(), tint(color, &scope));
             }
             BlockKind::Button { icon, text, look } => {
                 map.insert("kind".to_string(), Value::String("button".to_string()));
@@ -302,7 +302,7 @@ impl<'a> Evaluate<'a> {
             BlockKind::Slider { of, color } => {
                 map.insert("kind".to_string(), Value::String("slider".to_string()));
                 map.insert("of".to_string(), bind_value(of));
-                map.insert("color".to_string(), Value::String(color.to_string()));
+                map.insert("color".to_string(), tint(color, &scope));
             }
             BlockKind::Toggle { of, icon, color } => {
                 map.insert("kind".to_string(), Value::String("toggle".to_string()));
@@ -311,7 +311,7 @@ impl<'a> Evaluate<'a> {
                     "icon".to_string(),
                     optional_text(icon.as_ref(), &scope, self.limits.max_text),
                 );
-                map.insert("color".to_string(), Value::String(color.to_string()));
+                map.insert("color".to_string(), tint(color, &scope));
             }
             BlockKind::Space => {
                 map.insert("kind".to_string(), Value::String("space".to_string()));
@@ -477,23 +477,32 @@ impl<'a> Evaluate<'a> {
         if common.grow != 0.0 {
             map.insert("grow".to_string(), f32_value(common.grow));
         }
-        if let Some(w) = common.w {
-            map.insert("w".to_string(), f32_value(w));
+        for (key, amount) in [("w", &common.w), ("h", &common.h)] {
+            if let Some(size) = amount.as_ref().and_then(|a| a.eval(scope)).filter(|n| *n > 0.0) {
+                map.insert(key.to_string(), f32_value(size));
+            }
         }
-        if let Some(h) = common.h {
-            map.insert("h".to_string(), f32_value(h));
+        for (key, amount) in [("dx", &common.dx), ("dy", &common.dy), ("turn", &common.turn)] {
+            if let Some(shift) = amount.as_ref().and_then(|a| a.eval(scope)).filter(|n| *n != 0.0) {
+                map.insert(key.to_string(), f32_value(shift));
+            }
+        }
+        if common.lift != 0.0 {
+            map.insert("lift".to_string(), f32_value(common.lift));
         }
         if common.pad != 0.0 {
             map.insert("pad".to_string(), f32_value(common.pad));
         }
         if let Some(fill) = &common.fill {
-            map.insert("fill".to_string(), Value::String(fill.to_string()));
+            map.insert("fill".to_string(), tint(fill, scope));
         }
         if common.round != 0.0 {
             map.insert("round".to_string(), f32_value(common.round));
         }
-        if common.opacity != 1.0 {
-            map.insert("opacity".to_string(), f32_value(common.opacity));
+        if let Some(opacity) = common.opacity.as_ref().and_then(|a| a.eval(scope))
+            && opacity != 1.0
+        {
+            map.insert("opacity".to_string(), f32_value(opacity.clamp(0.0, 1.0)));
         }
         if !matches!(common.enter, Enter::None) {
             map.insert("enter".to_string(), Value::String(enter_name(common.enter).to_string()));
@@ -508,6 +517,21 @@ impl<'a> Evaluate<'a> {
             );
         }
     }
+}
+
+/// `cover` is the main colour of the entry's cover, or of the song that plays. `coverInk` can be read on it.
+fn tint(name: &str, scope: &Scope<'_, '_>) -> Value {
+    let plain = match name {
+        "cover" => "surfaceRaised",
+        "coverInk" => "ink",
+        _ => return Value::String(name.to_string()),
+    };
+    let cover = scope
+        .entry()
+        .and_then(|item| item.get("cover"))
+        .or_else(|| scope.values.root().get("playing")?.get("cover"))
+        .and_then(id_i64);
+    Value::String(cover.map_or_else(|| plain.to_string(), |id| format!("{name}:{id}")))
 }
 
 impl ArgDef {

@@ -2,6 +2,9 @@
 
 mod cache;
 mod load;
+mod tint;
+
+pub use tint::{Tint, tint};
 
 use std::sync::Arc;
 

@@ -3,12 +3,12 @@ use std::rc::Rc;
 
 use au_contracts::widget::{Bind, Block, Enter, Live, Node};
 use au_ui_kit::cover::cover;
-use au_ui_kit::motion::Preset;
+use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{UiCx, follow, t};
 use gpui_kit::{
-    AccessibleAction, Animation, AnimationExt as _, AnyElement, Bounds, Context, InteractiveElement as _, IntoElement,
+    AccessibleAction, Animation, AnimationExt as _, AnyElement, Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement,
     KeyDownEvent, MouseButton, ParentElement as _, Pixels, Render, Role, SpringConfig, StatefulInteractiveElement as _,
-    Styled as _, Task, Window, canvas, div, sampled_easing,
+    Styled as _, Subscription, Task, Window, canvas, div, sampled_easing,
 };
 
 use super::bindings::Slider;
@@ -36,6 +36,26 @@ pub(super) struct Part {
     pub level: Rc<Cell<f32>>,
     pub beat: Rc<Cell<f32>>,
     pub tick: Option<Task<()>>,
+    lift: Option<Lift>,
+}
+
+struct Lift {
+    hovered: bool,
+    focus: FocusHandle,
+    _focus_in: Subscription,
+    _focus_out: Subscription,
+}
+
+impl Lift {
+    fn new(window: &mut Window, cx: &mut Context<Part>) -> Self {
+        let focus = cx.focus_handle();
+        Self {
+            hovered: false,
+            _focus_in: cx.on_focus_in(&focus, window, |_, _, cx| cx.notify()),
+            _focus_out: cx.on_focus_out(&focus, window, |_, _, _, cx| cx.notify()),
+            focus,
+        }
+    }
 }
 
 /// Keep a slider drag or a running roll when the same control receives another frame.
@@ -88,6 +108,7 @@ impl Part {
             level: Rc::default(),
             beat: Rc::default(),
             tick: None,
+            lift: None,
         }
     }
 
@@ -103,7 +124,7 @@ impl Part {
             Block::Cover { of, size } => cover(*of, style.px(*size)).into_any_element(),
             Block::Picture { art, fit } => media::image(art, *fit, style),
             Block::Icon { name, size, color } => {
-                media::icon(name, style.px(*size), style.color(color)).into_any_element()
+                media::icon(name, style.px(*size), style.color(color, window, cx)).into_any_element()
             }
             Block::Emblem { size } => media::emblem(style, style.px(*size), window, cx),
             Block::Bar { .. } | Block::Ring { .. } => self.gauge(window, cx),
@@ -111,24 +132,24 @@ impl Part {
                 values,
                 style: kind,
                 color,
-            } => chart::chart(values, *kind, style.color(color)),
+            } => chart::chart(values, *kind, style.color(color, window, cx)),
             Block::Stars { value, track } => self.stars(*value, *track).into_any_element(),
             Block::Spectrum {
                 style: kind,
                 bars,
                 color,
-            } => media::visualizer(kind, *bars, style.color(color), style),
+            } => media::visualizer(kind, *bars, style.color(color, window, cx), style),
             Block::Lyric {
                 lines,
                 translation,
                 color,
-            } => self.lyric(*lines, *translation, style.color(color)).into_any_element(),
+            } => self.lyric(*lines, *translation, style.color(color, window, cx)).into_any_element(),
             Block::Button { icon, text, look } => {
                 self.button(icon.as_deref(), text.as_deref(), *look).into_any_element()
             }
             Block::Slider { .. } => self.slider(window, cx).into_any_element(),
             Block::Toggle { of, icon, color } => {
-                self.toggle(of, icon.as_deref(), style.color(color)).into_any_element()
+                self.toggle(of, icon.as_deref(), style.color(color, window, cx)).into_any_element()
             }
             _ => div().into_any_element(),
         }
@@ -174,7 +195,7 @@ impl Render for Part {
             0.
         };
         if let Some(fill) = &c.fill {
-            let mut ink = style.color(fill);
+            let mut ink = style.color(fill, window, cx);
             ink.l = (ink.l * (1. + 0.12 * pulse * self.beat.get())).min(1.);
             body = body.bg(ink);
         }
@@ -212,23 +233,62 @@ impl Render for Part {
                 }
             }));
         }
+        // A cached Part lays out as a root. Position its child inside a stationary
+        // slot so Taffy applies the insets without changing the parent's layout.
+        let mut slot = div().relative().size_full();
+        let dx = style.offset(c.dx);
+        let dy = style.offset(c.dy);
+        let mut top = dy;
+        if c.lift > 0. {
+            let lift = self.lift.get_or_insert_with(|| Lift::new(window, cx));
+            let control = matches!(block, Block::Button { .. } | Block::Slider { .. } | Block::Toggle { .. } | Block::Stars { .. });
+            let actionable = c.press.is_some() || c.hold.is_some();
+            if actionable || control {
+                body = body.track_focus(&lift.focus.clone().tab_stop(actionable && !control));
+            }
+            let raised = lift.hovered || lift.focus.contains_focused(window, cx);
+            let target = if raised { c.lift } else { 0. };
+            let height = if style.animate {
+                spring("lift", target, Preset::Snappy, window, cx)
+            } else {
+                target
+            };
+            top -= style.offset(height);
+            // This hitbox stays put even while the spring is moving. The marker
+            // on the body still records the actual drawing for press and hold.
+            slot = slot.child(
+                div().id("lift-area").absolute().left(dx).w_full()
+                    .top(dy - style.px(c.lift)).bottom(-dy)
+                    .on_hover(cx.listener(|part, hovered: &bool, _, cx| {
+                        if let Some(lift) = &mut part.lift {
+                            lift.hovered = *hovered;
+                            cx.notify();
+                        }
+                    })),
+            );
+        } else {
+            self.lift = None;
+        }
         let body = body.child(content);
         let mode = c.enter;
         if !style.animate || !matches!(mode, Enter::Slide | Enter::Fade) {
-            return body.into_any_element();
+            if c.dx == 0. && c.dy == 0. && c.lift <= 0. {
+                return body.into_any_element();
+            }
+            return slot.child(body.absolute().left(dx).top(top)).into_any_element();
         }
         let (_, ease) = sampled_easing(SpringConfig::new(420., 34., 1.), 0.005);
         let animation = Animation::new(Preset::Snappy.settles_in()).with_easing(move |t| ease(t).clamp(0., 1.));
         let travel = style.px(1.5);
         let opacity = c.opacity;
-        body.with_animation("enter", animation, move |body, t| {
+        slot.child(body.absolute().left(dx).top(top).with_animation("enter", animation, move |body, t| {
             let body = body.opacity(opacity * t);
             if mode == Enter::Slide {
-                body.top(travel * (1. - t))
+                body.top(top + travel * (1. - t))
             } else {
                 body
             }
-        })
+        }))
         .into_any_element()
     }
 }
