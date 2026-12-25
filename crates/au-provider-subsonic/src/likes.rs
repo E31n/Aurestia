@@ -1,17 +1,18 @@
-//! Likes and ratings, filled in by SRC-06.
+//! Likes and ratings.
 
-use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::ids::SourceId;
-use au_contracts::rt::BoxFut;
+use au_contracts::error::CoreError;
 
-fn unsupported<'a, T: 'a>(id: SourceId) -> BoxFut<'a, Result<T, CoreError>> {
-    Box::pin(async move { Err(CoreError::new(ErrorCode::Unsupported, "this source cannot do that").from_source(id)) })
+use crate::SubsonicProvider;
+
+pub(crate) async fn set_liked(provider: &SubsonicProvider, item: &str, liked: bool) -> Result<(), CoreError> {
+    let method = if liked { "star" } else { "unstar" };
+    provider.api_json(method, &[("id", item)]).await.map(|_| ())
 }
 
-pub(crate) fn set_liked<'a>(id: SourceId, _item: &'a str, _liked: bool) -> BoxFut<'a, Result<(), CoreError>> {
-    unsupported(id)
-}
-
-pub(crate) fn set_rating<'a>(id: SourceId, _item: &'a str, _rating: Option<u8>) -> BoxFut<'a, Result<(), CoreError>> {
-    unsupported(id)
+pub(crate) async fn set_rating(provider: &SubsonicProvider, item: &str, rating: Option<u8>) -> Result<(), CoreError> {
+    let stars = rating.unwrap_or(0).min(5).to_string();
+    provider
+        .api_json("setRating", &[("id", item), ("rating", stars.as_str())])
+        .await
+        .map(|_| ())
 }

@@ -1093,6 +1093,7 @@ dependencies = [
  "au-contracts",
  "au-net",
  "au-testkit",
+ "futures-util",
  "jiff 1.1.1",
  "serde",
  "serde_json",

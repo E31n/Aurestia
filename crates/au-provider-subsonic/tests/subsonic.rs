@@ -365,10 +365,8 @@ async fn reads_extensions_not_names() {
     assert_eq!(health.server_version.as_deref(), Some("0.65.0 (test)"));
     let capabilities = provider.capabilities();
     assert!(capabilities.contains(Capabilities::INDEXABLE | Capabilities::LIVE_SEARCH | Capabilities::TRANSCODE));
-    assert!(
-        !capabilities
-            .contains(Capabilities::LYRICS | Capabilities::WORD_LYRICS | Capabilities::LIKES | Capabilities::RATINGS)
-    );
+    assert!(capabilities.contains(Capabilities::LYRICS | Capabilities::LIKES | Capabilities::RATINGS));
+    assert!(!capabilities.contains(Capabilities::WORD_LYRICS));
     let ping = request_to(&navidrome, PING);
     assert_eq!(ping.method, "GET");
     assert!(param(&all_params(&ping), "u").is_some());
