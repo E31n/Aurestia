@@ -796,6 +796,7 @@ dependencies = [
  "au-net",
  "au-testkit",
  "cpal",
+ "futures-util",
  "js-sys",
  "opus-pure",
  "rubato",
