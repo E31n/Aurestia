@@ -137,7 +137,8 @@ impl PlaylistSync {
             }
             self.remember(id, source, Some(&answer)).await?;
             let confirmed = Local::load(&self.repo, id).await?;
-            let index = Index::local(&self.library, source, &confirmed.tracks).await?;
+            let mut index = Index::local(&self.library, source, &confirmed.tracks).await?;
+            index.include(&self.library, source, &answer.items).await?;
             if self.apply(&confirmed, &index, Some(&answer), None, report).await?.is_none() {
                 return Ok(());
             }

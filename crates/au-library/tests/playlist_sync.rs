@@ -47,7 +47,7 @@ fn reorder_wins_over_append() {
 
 #[test]
 fn merge_preserves_every_surviving_occurrence() {
-    let mut rng = Rng::with_seed(0x12_2026);
+    let mut rng = Rng::with_seed(0x0012_2026);
     for _ in 0..3_000 {
         let mut list = || (0..rng.usize(..32)).map(|_| rng.usize(..8)).collect::<Vec<_>>();
         let (base, mine, theirs) = (list(), list(), list());
@@ -89,6 +89,7 @@ struct Server {
     writes: Mutex<Vec<PlaylistWrite>>,
     race: Mutex<Option<RemotePlaylist>>,
     during_write: Mutex<Option<(PlaylistRepo, PlaylistId, TrackId)>>,
+    during_pull: Mutex<Option<(PlaylistRepo, PlaylistId, TrackId)>>,
 }
 
 impl MediaProvider for Server {
@@ -119,7 +120,12 @@ impl MediaProvider for Server {
     fn playlists(&self) -> BoxFut<'_, Result<Vec<RemotePlaylist>, CoreError>> {
         Box::pin(async move {
             self.health().await?;
-            Ok(self.row.lock().unwrap().iter().cloned().collect())
+            let snapshot = self.row.lock().unwrap().iter().cloned().collect();
+            let edit = self.during_pull.lock().unwrap().take();
+            if let Some((repo, id, track)) = edit {
+                repo.insert_at(id, u32::MAX, track, START).await?;
+            }
+            Ok(snapshot)
         })
     }
 
@@ -209,6 +215,7 @@ impl Fixture {
             writes: Mutex::default(),
             race: Mutex::default(),
             during_write: Mutex::default(),
+            during_pull: Mutex::default(),
         });
         let providers = Arc::new(FakeProviders::new(vec![server.clone()]));
         let sync = PlaylistSync::new(db.clone(), providers, rt.clone());
@@ -356,4 +363,30 @@ async fn create_then_rename_and_replace() {
     f.sync.push(id).await.unwrap();
     assert_eq!(f.remote().name, "Second");
     assert_eq!(f.remote().items, keys("X"));
+}
+
+#[tokio::test]
+async fn edit_during_pull_uses_current_items_even_at_the_same_time() {
+    let f = Fixture::new().await;
+    *f.server.row.lock().unwrap() = Some(remote("ABCY"));
+    *f.server.during_pull.lock().unwrap() = Some((f.repo.clone(), f.id, f.tracks["X"]));
+    f.sync.pull(f.server.source()).await.unwrap();
+    f.assert_items("ABCXY").await;
+    assert_eq!(f.remote().items, keys("ABCXY"));
+}
+
+#[tokio::test]
+async fn unknown_server_keys_are_never_sent_as_removals() {
+    let f = Fixture::new().await;
+    f.append("X").await;
+    let mut info = f.repo.sync_info(f.id).await.unwrap();
+    let row = remote("ABCZ");
+    info.base_json = Some(serde_json::to_string(&row).unwrap());
+    f.repo.set_sync_info(f.id, info, START).await.unwrap();
+    *f.server.row.lock().unwrap() = Some(row);
+    let report = f.sync.push(f.id).await.unwrap();
+    assert_eq!(report.failed.len(), 1);
+    assert!(f.server.writes.lock().unwrap().is_empty());
+    assert_eq!(f.remote().items, keys("ABCZ"));
+    f.assert_items("ABCX").await;
 }

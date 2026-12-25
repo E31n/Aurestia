@@ -155,6 +155,9 @@ impl PlaylistSync {
         report: &mut SyncReport,
     ) -> Result<Option<PlaylistWrite>, CoreError> {
         let id = local.id;
+        if let Some(remote) = row {
+            index.check_keys(&remote.items)?;
+        }
         let action = local.compare(index, row, choice)?;
         let now = self.rt.unix_ms();
         match action {

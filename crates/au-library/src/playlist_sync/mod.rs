@@ -41,6 +41,8 @@ pub struct SyncReport {
     pub local_only: BTreeMap<PlaylistId, Vec<TrackId>>,
     pub conflicts: BTreeSet<PlaylistId>,
     pub failed: Vec<(PlaylistId, CoreError)>,
+    /// Server keys without local playlist ids, waiting for a track scan.
+    pub deferred: Vec<String>,
     pub dropped: Vec<OutboxNotice>,
 }
 
@@ -107,7 +109,9 @@ impl PlaylistSync {
                 }
             }
             let mut index = Index::default();
-            index.load_all(&self.library, source).await?;
+            if !remote.is_empty() || self.repo.list().await?.iter().any(|p| p.source == Some(source)) {
+                index.load_all(&self.library, source).await?;
+            }
             {
                 let _edit = self.edit().await;
                 let queued = self.queued().await?;
@@ -127,7 +131,11 @@ impl PlaylistSync {
                     }
                 }
                 for row in remote.into_values() {
-                    self.import(source, &index, &row).await?;
+                    if index.check_keys(&row.items).is_err() {
+                        report.deferred.push(row.key);
+                    } else {
+                        self.import(source, &index, &row).await?;
+                    }
                 }
             }
             self.drain(&mut report).await?;

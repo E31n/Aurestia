@@ -105,13 +105,24 @@ impl Index {
         }).collect()
     }
 
+    // Check the incoming list before merging. Checking only the result would
+    // miss a key that vanished locally because its version was not indexed.
+    pub(super) fn check_keys(&self, keys: &[String]) -> Result<(), CoreError> {
+        if keys.iter().all(|key| self.by_key.contains_key(key)) {
+            Ok(())
+        } else {
+            Err(unindexed())
+        }
+    }
+
     pub(super) fn tracks(&self, items: &[Item]) -> Result<Vec<TrackId>, CoreError> {
         items.iter().map(|item| match item {
             Item::Local(id) => Ok(*id),
-            // Never turn a missing mapping into a removal on the next push.
-            Item::Server(key) => self.by_key.get(key).copied().ok_or_else(|| {
-                CoreError::new(ErrorCode::Conflict, "playlist contains an item awaiting a scan")
-            }),
+            Item::Server(key) => self.by_key.get(key).copied().ok_or_else(unindexed),
         }).collect()
     }
+}
+
+fn unindexed() -> CoreError {
+    CoreError::new(ErrorCode::Conflict, "playlist contains an item awaiting a scan")
 }
