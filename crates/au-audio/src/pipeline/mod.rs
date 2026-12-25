@@ -4,6 +4,7 @@ mod clock;
 mod length;
 mod render;
 mod source;
+mod xfade;
 
 use std::sync::Arc;
 
@@ -35,6 +36,10 @@ struct Input {
     track: Track,
     data: Batch,
     read: usize,
+    start_ms: u32,
+    end_ms: u32,
+    planned_mix: bool,
+    last: Option<u64>,
 }
 
 impl Input {
@@ -48,6 +53,10 @@ impl Input {
             track,
             data: Batch::default(),
             read: 0,
+            start_ms: item.trim.start_ms,
+            end_ms: item.trim.end_ms.unwrap_or(item.duration_ms).min(item.duration_ms),
+            planned_mix: item.mix.is_some(),
+            last: None,
         }
     }
 }
@@ -67,6 +76,7 @@ pub(crate) struct Pipeline {
     fade_left: usize,
     current: Option<Input>,
     next: Option<Input>,
+    crossfade: xfade::Crossfade,
     // The producer may already be working on the next song while the listener hears the previous one.
     joined: bool,
     draining: bool,
@@ -99,6 +109,7 @@ impl Pipeline {
             fade_left: 0,
             current: None,
             next: None,
+            crossfade: xfade::Crossfade::default(),
             joined: false,
             draining: false,
             gate: Stage::new(gate),
@@ -120,6 +131,7 @@ impl Pipeline {
         self.gate.configure(&settings, self.info.sample_rate_hz);
         self.stretch.configure(&settings, self.info.sample_rate_hz);
         self.chain.update(&settings);
+        self.crossfade.configure(&settings, self.scratch.len());
         let monitor = monitor_settings(&settings);
         self.monitor.update(&monitor);
         self.sounds.configure(&monitor, self.info.sample_rate_hz);
@@ -147,6 +159,7 @@ impl Pipeline {
         self.track = None;
         self.joined = false;
         self.draining = false;
+        self.crossfade.reset(cursor, next, self.info == info);
         self.current = current.map(|item| Input::new(item, false));
         self.replace_next(current, next);
         self.clock.reset(cursor, rate, &self.tap);
@@ -175,7 +188,7 @@ impl Pipeline {
             input.track.same_album = same;
         }
         self.next = next.map(|item| Input::new(item, same));
-        self.joined || self.draining
+        self.joined || self.draining || self.crossfade.uses(self.current.as_ref())
     }
 
     pub fn waiting_for_first_frame(&mut self) {
@@ -183,6 +196,10 @@ impl Pipeline {
     }
 
     pub fn promote(&mut self) {
+        // Advanced can precede the last outgoing packet by several seconds.
+        if self.crossfade.uses(self.current.as_ref()) {
+            self.crossfade.tail = self.current.take();
+        }
         self.current = self.next.take();
         self.joined = false;
     }
@@ -192,7 +209,8 @@ impl Pipeline {
             .iter()
             .chain(&self.next)
             .find(|input| input.track.token == token)
-            .map_or(0, |input| input.data.frames)
+            // Keep the overlap in the packet queues in addition to the normal refill targets.
+            .map_or(0, |input| input.data.frames.saturating_sub(self.overlap_frames()))
     }
 
     pub fn feed(&mut self, token: PlayToken, mut batch: Batch) {
@@ -202,6 +220,9 @@ impl Pipeline {
             .chain(&mut self.next)
             .find(|i| i.track.token == token)
         {
+            if let Some(last) = batch.packets.back() {
+                input.last = Some(last.first + (last.stereo.len() / 2) as u64);
+            }
             input.data.frames += batch.frames;
             input.data.end = batch.end;
             input.data.packets.append(&mut batch.packets);

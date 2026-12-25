@@ -21,6 +21,11 @@ impl Input {
             len: left,
         };
         let used = gate.process(samples, run);
+        self.consume(used, left);
+        used > 0 || gate.front().is_some()
+    }
+
+    pub(super) fn consume(&mut self, used: usize, left: usize) {
         self.data.frames -= used;
         if used == left {
             self.data.packets.pop_front();
@@ -28,7 +33,6 @@ impl Input {
         } else {
             self.read += used;
         }
-        used > 0 || gate.front().is_some()
     }
 }
 
@@ -46,6 +50,12 @@ impl Pipeline {
                 continue;
             }
             let input = if self.joined { &mut self.next } else { &mut self.current };
+            let input = self
+                .crossfade
+                .tail
+                .as_mut()
+                .filter(|i| i.data.frames > 0)
+                .or(input.as_mut());
             let Some(input) = input else { return Err(Silence::Idle) };
             if input.data.frames > 0 {
                 if !input.pass(&mut self.gate) {
@@ -98,6 +108,7 @@ impl Pipeline {
                         n = n.min(self.fade_left);
                     }
                     self.scratch[..n * 2].copy_from_slice(&input[..n * 2]);
+                    n = self.prepare_mix(run, n);
                     self.stretch.consume(n);
                     self.mix(n, run.take(n));
                     n
@@ -138,12 +149,14 @@ impl Pipeline {
         let fade = matches!(self.mode, Mode::Fade);
         let total = frames(30, sample_rate).max(1) as f32;
         let start = self.clock.given;
-        self.chain.process_with(
+        let (audible, lead_in, incoming) = self.crossfade.block(run);
+        self.chain.process_pair(
             Block {
                 samples,
                 channels: 2,
                 sample_rate,
             },
+            incoming,
             |block| {
                 if fade {
                     for frame in block.samples.as_chunks_mut::<2>().0 {
@@ -169,6 +182,6 @@ impl Pipeline {
         if fade && self.fade_left == 0 {
             self.mode = Mode::Idle;
         }
-        self.clock.music(run);
+        self.clock.music(audible, lead_in);
     }
 }
