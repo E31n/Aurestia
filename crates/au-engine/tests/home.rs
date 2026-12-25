@@ -104,6 +104,8 @@ impl Kit {
     }
 }
 
+const BUILT_IN: usize = 3;
+
 fn home(engine: &Engine) -> Arc<HomeSlice> {
     engine.slices().home.borrow().clone()
 }
@@ -160,7 +162,7 @@ fn editing_a_builtin_makes_a_copy() {
         assert!(!home(&engine).copy_on_edit);
         assert_eq!(home(&engine).doc.motion.beat, 0.3);
         kit.rt.advance_ms(799);
-        assert_eq!(kit.rt.block_on(kit.repo.presets()).unwrap().len(), 1);
+        assert_eq!(kit.rt.block_on(kit.repo.presets()).unwrap().len(), 1 + BUILT_IN);
         kit.rt.advance_ms(1);
         let copy = active(&engine);
         assert_ne!(copy, original);
@@ -181,7 +183,7 @@ fn broken_saved_document_falls_back() {
     assert_ne!(active(&engine), broken);
     let slice = home(&engine);
     assert_eq!(slice.skin.id, "aurestia.signal");
-    assert!(slice.doc.layouts.landscape.tiles.is_empty());
+    assert!(!slice.doc.layouts.landscape.tiles.is_empty());
     assert!(matches!(&slice.doc.scene.art, ArtRef::Builtin { id } if id == "dawn-relay"));
     assert!(
         kit.files
@@ -189,6 +191,19 @@ fn broken_saved_document_falls_back() {
             .iter()
             .any(|path| kit.rt.block_on(kit.files.read(path)).unwrap() == b"{ not JSON")
     );
+}
+
+#[test]
+fn built_in_lobbies_are_there_once() {
+    let kit = Kit::new();
+    let engine = kit.start();
+    let slice = home(&engine);
+    assert_eq!(slice.doc.id, "aurestia.signal");
+    assert!(slice.copy_on_edit && slice.presets.iter().all(|row| row.builtin));
+    assert_eq!(slice.presets.len(), BUILT_IN);
+    kit.rt.block_on(engine.shutdown());
+    let again = kit.start();
+    assert_eq!(home(&again).presets, slice.presets);
 }
 
 #[test]
@@ -269,13 +284,13 @@ fn presets() {
     kit.send(&engine, HomeIntent::Delete { preset: second });
     assert_eq!(active(&engine), second);
     kit.send(&engine, HomeIntent::Apply { preset: first });
-    assert_eq!(home(&engine).doc.motion.beat, 1.0);
+    assert_eq!(home(&engine).doc.motion.beat, 0.4);
     kit.send(&engine, HomeIntent::Apply { preset: second });
     assert_eq!(home(&engine).doc.name, "Dusk");
     assert_eq!(home(&engine).doc.motion.beat, 0.2);
     kit.send(&engine, HomeIntent::Apply { preset: first });
     kit.send(&engine, HomeIntent::Delete { preset: second });
-    assert_eq!(home(&engine).presets.len(), 1);
+    assert_eq!(home(&engine).presets.len(), BUILT_IN);
     assert_eq!(kit.rt.block_on(kit.repo.presets()).unwrap(), home(&engine).presets);
 }
 

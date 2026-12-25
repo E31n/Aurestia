@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "id": "aurestia.shelf",
+  "name": "Shelf",
+  "scene": {"art": {"kind": "builtin", "id": "dawn-relay"}, "fit": "cover", "focal": [0.6, 0.45], "dim": 0.2, "parallax": 0.02, "effects": [{"effect": "dust", "amount": 0.5}]},
+  "hero": {"art": {"kind": "builtin", "id": "muse-01"}, "anchor": [0.84, 1.0], "height": 0.94, "parallax": 0.05, "idle": "breathe", "reactions": [{"when": "tap", "gesture": "hop", "say": "One more song?"}, {"when": "like", "gesture": "notes"}, {"when": "double", "spot": [0.3, 0.05, 0.4, 0.2], "action": {"name": "track.like"}}]},
+  "skin": {"id": "aurestia.signal", "accent": "auto"},
+  "motion": {"pointer": 1.0, "gyro": 1.0, "beat": 0.25},
+  "layouts": {
+    "landscape": { "tiles": [
+      {"id": "actions", "widget": "hud-actions", "rect": [2, 2, 22, 5], "style": {"variant": "bare"}},
+      {"id": "status", "widget": "hud-status", "rect": [60, 2, 26, 5], "style": {"variant": "bare"}},
+      {"id": "playlists", "widget": "playlists", "rect": [4, 10, 34, 22], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "playlists"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [41, 12, 46, 20], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "library", "widget": "library", "rect": [4, 36, 104, 18], "style": {"variant": "hero"}, "config": {"sort": "lastPlayed"}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}},
+      {"id": "news", "widget": "news", "rect": [4, 58, 46, 14], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "recent"}}}},
+      {"id": "marks", "widget": "bookmarks", "rect": [53, 57, 13, 18], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "bookmarks"}}}},
+      {"id": "sources", "widget": "sources", "rect": [69, 58, 29, 14], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "sources"}}}},
+      {"id": "downloads", "widget": "downloads", "rect": [101, 58, 14, 14], "style": {"variant": "quiet"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}},
+      {"id": "np", "widget": "now-playing", "rect": [4, 76, 94, 12], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+      {"id": "clock", "widget": "clock", "rect": [92, 12, 30, 14], "style": {"variant": "bare"}}
+    ] },
+    "portrait": { "tiles": [
+      {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 40, 8], "style": {"variant": "bare"}},
+      {"id": "clock", "widget": "clock", "rect": [50, 3, 37, 15], "style": {"variant": "bare"}},
+      {"id": "library", "widget": "library", "rect": [3, 84, 84, 17], "style": {"variant": "hero"}, "config": {"sort": "lastPlayed"}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}},
+      {"id": "playlists", "widget": "playlists", "rect": [3, 103, 41, 20], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "playlists"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [46, 104, 41, 19], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "news", "widget": "news", "rect": [3, 125, 58, 14], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "recent"}}}},
+      {"id": "downloads", "widget": "downloads", "rect": [63, 125, 24, 14], "style": {"variant": "quiet"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}},
+      {"id": "np", "widget": "now-playing", "rect": [3, 141, 84, 16], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}}
+    ] }
+  }
+}
