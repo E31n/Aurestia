@@ -4,7 +4,7 @@
     "children": [
       {
         "kind": "column",
-        "gap": 0.3,
+        "gap": 0.8,
         "align": "stretch",
         "justify": "center",
         "children": [

@@ -96,7 +96,7 @@
               },
               {
                 "kind": "row",
-                "gap": 0.35,
+                "gap": 0.8,
                 "align": "center",
                 "justify": "start",
                 "children": [
@@ -164,7 +164,7 @@
               },
               {
                 "kind": "row",
-                "gap": 0.6,
+                "gap": 0.8,
                 "align": "center",
                 "justify": "start",
                 "children": [
@@ -264,7 +264,7 @@
                             "scale": 0.95
                           }
                         ],
-                        "pad": 0.7,
+                        "pad": 1.0,
                         "fill": "#00000099",
                         "round": 0.4
                       }
@@ -318,7 +318,7 @@
                                 "scale": 0.95
                               }
                             ],
-                            "pad": 0.7,
+                            "pad": 1.0,
                             "fill": "#00000099",
                             "round": 0.4
                           }
@@ -333,8 +333,8 @@
                     "grow": 1.0
                   }
                 ],
-                "w": 16.3,
-                "pad": 0.9
+                "w": 16.5,
+                "pad": 1.0
               }
             ]
           }

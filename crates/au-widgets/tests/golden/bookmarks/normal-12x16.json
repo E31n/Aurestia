@@ -13,7 +13,7 @@
             "children": [
               {
                 "kind": "column",
-                "gap": 0.3,
+                "gap": 0.8,
                 "align": "center",
                 "justify": "center",
                 "children": [
@@ -44,7 +44,7 @@
                         "color": "ink",
                         "align": "center",
                         "lines": 1,
-                        "scale": 0.64
+                        "scale": 0.5
                       },
                       {
                         "kind": "text",
@@ -56,11 +56,12 @@
                         "color": "ink",
                         "align": "center",
                         "lines": 1,
-                        "scale": 1.0
+                        "scale": 0.88
                       }
                     ]
                   }
                 ],
+                "pad": 1.0,
                 "fill": "accentSoft"
               }
             ],

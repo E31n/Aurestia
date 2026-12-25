@@ -13,7 +13,7 @@
             "children": [
               {
                 "kind": "row",
-                "gap": 0.7,
+                "gap": 0.8,
                 "align": "end",
                 "justify": "start",
                 "children": [
@@ -84,7 +84,8 @@
                         ]
                       }
                     ],
-                    "w": 8.38
+                    "w": 8.38,
+                    "pad": 1.0
                   },
                   {
                     "kind": "column",
@@ -416,7 +417,7 @@
                 "children": [
                   {
                     "kind": "column",
-                    "gap": 0.2,
+                    "gap": 0.8,
                     "align": "stretch",
                     "justify": "start",
                     "children": [
@@ -430,8 +431,8 @@
                         "color": "ink",
                         "align": "center",
                         "lines": 1,
-                        "scale": 1.0,
-                        "pad": 0.2,
+                        "scale": 0.85,
+                        "pad": 0.4,
                         "fill": "surface",
                         "round": 0.55
                       },
@@ -440,7 +441,7 @@
                         "h": 10.523809
                       }
                     ],
-                    "w": 10.5,
+                    "w": 9.4,
                     "dx": 3.58
                   }
                 ]

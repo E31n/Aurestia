@@ -24,7 +24,7 @@
                 "color": "ink",
                 "align": "center",
                 "lines": 1,
-                "scale": 0.5
+                "scale": 0.44
               },
               {
                 "kind": "text",
@@ -36,7 +36,7 @@
                 "color": "ink",
                 "align": "center",
                 "lines": 1,
-                "scale": 1.0
+                "scale": 0.8
               },
               {
                 "kind": "text",
@@ -48,11 +48,11 @@
                 "color": "ink",
                 "align": "center",
                 "lines": 1,
-                "scale": 1.0
+                "scale": 0.8
               }
             ],
             "grow": 1.0,
-            "pad": 0.18
+            "pad": 1.0
           },
           {
             "kind": "bar",

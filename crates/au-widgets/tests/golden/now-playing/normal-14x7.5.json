@@ -50,7 +50,7 @@
                     "enter": "fade"
                   }
                 ],
-                "pad": 0.8,
+                "pad": 1.0,
                 "fill": "scrim"
               }
             ]

@@ -19,13 +19,13 @@
                 "children": [
                   {
                     "kind": "row",
-                    "gap": 0.5,
+                    "gap": 0.8,
                     "align": "center",
                     "justify": "start",
                     "children": [
                       {
                         "kind": "space",
-                        "w": 0.14285715
+                        "w": 0.3
                       },
                       {
                         "kind": "stack",
@@ -89,7 +89,7 @@
                       },
                       {
                         "kind": "space",
-                        "w": 0.14285715
+                        "w": 0.3
                       }
                     ],
                     "press": "{\"args\":{\"page\":\"sources\"},\"name\":\"app.open\"}",
@@ -100,13 +100,13 @@
                   },
                   {
                     "kind": "row",
-                    "gap": 0.5,
+                    "gap": 0.8,
                     "align": "center",
                     "justify": "start",
                     "children": [
                       {
                         "kind": "space",
-                        "w": 0.14285715
+                        "w": 0.3
                       },
                       {
                         "kind": "stack",
@@ -169,7 +169,7 @@
                       },
                       {
                         "kind": "space",
-                        "w": 0.14285715
+                        "w": 0.3
                       }
                     ],
                     "press": "{\"args\":{\"page\":\"sources\"},\"name\":\"app.open\"}",
