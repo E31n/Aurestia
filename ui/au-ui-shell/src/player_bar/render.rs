@@ -135,7 +135,7 @@ impl Render for PlayerBar {
                     .w(px(centre_w))
                     .items_center()
                     .justify_center()
-                    .gap(px(2.0))
+                    .gap(px(8.0))
                     .child(transport)
                     .child(seek_row);
                 bar.child(left).child(centre).child(right)
