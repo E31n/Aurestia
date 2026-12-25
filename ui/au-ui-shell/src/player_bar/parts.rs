@@ -1,27 +1,27 @@
 //! Pieces, controls, loading indicators and the customisation menu for the bottom player strip.
 
-use std::f32::consts::TAU;
 use std::sync::{Arc, LazyLock};
-use std::time::Duration;
 
 use au_contracts::audio::OutputDevice;
 use au_contracts::engine::{
-    Intent, LibraryIntent, PlayTarget, PlaybackIntent, PlaybackSlice, QueueIntent, RepeatMode, ShuffleMode, SleepMode,
+    Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, QueueIntent, RepeatMode, ShuffleMode,
+    SleepMode,
 };
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{
     ButtonVariants, Disableable, DropdownMenu, IconSized as _, PopupMenu, PopupMenuItem, SliderState, icon,
     icon_button, icon_toggle, menu_item, slider,
 };
+use au_ui_kit::loading::{loading_button, loading_line, loading_ring};
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, t};
 use gpui_kit::base::{Slider as BaseSlider, SliderIndicator, SliderTrack};
 use gpui_kit::component::Side;
 use gpui_kit::{
-    Anchor, Animation, AnimationExt as _, AnyElement, App, Axis, BoxShadow, ClickEvent, Context, Entity, FontFeatures,
-    FontWeight, Hsla, InteractiveElement as _, IntoElement, LineCap, ParentElement, PathBuilder, PathStyle, Role,
-    ScrollEvent, SharedString, StatefulInteractiveElement as _, StrokeOptions, Styled, TestSupportExt as _, WeakEntity,
-    Window, canvas, div, hsla, linear, point, px, relative, text,
+    Anchor, AnyElement, App, Axis, BoxShadow, ClickEvent, Context, Entity, FontFeatures, FontWeight, Hsla,
+    InteractiveElement as _, IntoElement, ParentElement, Role, ScrollEvent, SharedString,
+    StatefulInteractiveElement as _, Styled, TestSupportExt as _, WeakEntity, Window, div, hsla, point, px, relative,
+    text,
 };
 
 use super::layout::{BarButton, BarLayout, BarStyle};
@@ -340,6 +340,11 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
     } else {
         spring("shell-play-radius", target_radius, Preset::Smooth, window, cx)
     };
+    if view.slice.status == PlayStatus::Loading {
+        let label = t!("shell.loading-song");
+        let button = loading_button("shell-play", label, size, radius, view.tokens, view.reduce_motion);
+        return slot("shell-play-slot", button);
+    }
     let (play_icon, play_label) = if view.loading || view.playing {
         (IconName::Pause, t!("shell.pause"))
     } else {
@@ -363,23 +368,6 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
         });
     let inner: AnyElement = if view.loading {
         let color = view.tokens.accent_ink.opacity(0.85);
-        let ring: AnyElement = if view.reduce_motion {
-            div()
-                .absolute()
-                .inset_0()
-                .child(loading_ring_canvas(0.0, color))
-                .into_any_element()
-        } else {
-            div()
-                .absolute()
-                .inset_0()
-                .with_animation(
-                    "shell-play-loading-ring",
-                    Animation::new(Duration::from_millis(900)).repeat().with_easing(linear),
-                    move |this, phase| this.child(loading_ring_canvas(phase, color)),
-                )
-                .into_any_element()
-        };
         div()
             .relative()
             .size(px(size))
@@ -387,45 +375,12 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
             .items_center()
             .justify_center()
             .child(btn)
-            .child(ring)
+            .child(loading_ring("shell-play-ring", color, view.reduce_motion))
             .into_any_element()
     } else {
         btn.into_any_element()
     };
     slot("shell-play-slot", inner)
-}
-
-fn loading_ring_canvas(phase: f32, color: Hsla) -> AnyElement {
-    canvas(
-        |_, _, _| (),
-        move |bounds, _, window, _| {
-            let center_x = f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
-            let center_y = f32::from(bounds.origin.y) + f32::from(bounds.size.height) * 0.5;
-            let radius = (f32::from(bounds.size.width).min(f32::from(bounds.size.height)) * 0.5 - 3.0).max(1.0);
-            let start_angle = phase * TAU;
-            let end_angle = start_angle + TAU * 0.68;
-            let start = point(
-                px(center_x + radius * start_angle.cos()),
-                px(center_y + radius * start_angle.sin()),
-            );
-            let end = point(
-                px(center_x + radius * end_angle.cos()),
-                px(center_y + radius * end_angle.sin()),
-            );
-            let mut builder = PathBuilder::default().with_style(PathStyle::Stroke(StrokeOptions {
-                line_width: 2.0,
-                line_cap: LineCap::Round,
-                ..Default::default()
-            }));
-            builder.move_to(start);
-            builder.arc_to(point(px(radius), px(radius)), px(0.0), true, true, end);
-            if let Ok(path) = builder.build() {
-                window.paint_path(path, color);
-            }
-        },
-    )
-    .size_full()
-    .into_any_element()
 }
 
 pub(super) fn elapsed_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
@@ -616,51 +571,14 @@ fn edge_fill_bar(state: &Entity<SliderState>, color: Hsla) -> EdgeFillBar {
 }
 
 fn loading_band(height: f32, radius: f32, tokens: &Tokens, reduce_motion: bool) -> AnyElement {
-    let band_color = tokens.accent;
-    let track = div()
-        .id("shell-seek-loading")
-        .test_support()
-        .relative()
-        .w_full()
-        .h(px(height))
-        .rounded(px(radius))
-        .overflow_hidden()
-        .bg(tokens.accent.opacity(0.2))
-        .role(Role::Slider)
-        .aria_label(t!("shell.seek"));
-    if reduce_motion {
-        track
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .bottom_0()
-                    .left(relative(0.36))
-                    .w(relative(0.28))
-                    .rounded(px(radius))
-                    .bg(band_color),
-            )
-            .into_any_element()
-    } else {
-        track
-            .with_animation(
-                "shell-seek-loading-band",
-                Animation::new(Duration::from_millis(1400)).repeat().with_easing(linear),
-                move |this, phase| {
-                    this.child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .bottom_0()
-                            .left(relative(-0.28 + 1.28 * phase))
-                            .w(relative(0.28))
-                            .rounded(px(radius))
-                            .bg(band_color),
-                    )
-                },
-            )
-            .into_any_element()
-    }
+    loading_line(
+        "shell-seek-loading",
+        t!("shell.seek"),
+        height,
+        radius,
+        tokens,
+        reduce_motion,
+    )
 }
 
 fn empty_seek_track(height: f32, radius: f32, tokens: &Tokens) -> AnyElement {

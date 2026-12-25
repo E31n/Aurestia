@@ -12,6 +12,7 @@ pub mod cover;
 mod follow;
 pub mod grid;
 mod icons;
+pub mod loading;
 pub mod motion;
 mod nav;
 mod picture;
@@ -22,6 +23,7 @@ pub mod sung_line;
 #[cfg(all(feature = "testing", not(target_family = "wasm")))]
 pub mod testing;
 mod theme;
+pub mod top_field;
 pub mod track_list;
 pub mod video;
 pub mod visualizer;

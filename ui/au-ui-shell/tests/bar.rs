@@ -238,7 +238,7 @@ fn hidden_buttons_are_gone(cx: &mut TestAppContext) {
 fn loading_shows_no_full_line(cx: &mut TestAppContext) {
     let mut track = test_track();
     track.duration_ms = 0;
-    let (_, cx) = open(cx, move |engine| {
+    let (session, cx) = open(cx, move |engine| {
         engine.set_playback(PlaybackSlice {
             status: PlayStatus::Loading,
             play: 1,
@@ -255,6 +255,19 @@ fn loading_shows_no_full_line(cx: &mut TestAppContext) {
     assert!(present(cx, "shell-seek-slot"));
     // The band stands in the place of the slider, which has the thumb.
     assert!(present(cx, "shell-seek-loading"));
+
+    // There is nothing to play or to pause yet.
+    let waits = shown
+        .iter()
+        .any(|node| node["aria"]["label"].as_str() == Some("The song is loading"));
+    assert!(waits, "{shown:?}");
+    let play = center_of(cx, "shell-play");
+    cx.simulate_click(play, Modifiers::none());
+    frame(cx);
+    let pressed = action_intents(&session.engine)
+        .into_iter()
+        .any(|intent| matches!(intent, Intent::Playback(_)));
+    assert!(!pressed, "the button waits as well");
 }
 
 #[gpui_kit::test]

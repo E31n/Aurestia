@@ -3,6 +3,7 @@ use std::time::Duration;
 use au_contracts::engine::{Intent, PlayStatus, PlaybackIntent};
 use au_ui_kit::controls::{IconSized as _, icon_button};
 use au_ui_kit::cover::cover;
+use au_ui_kit::loading::loading_button;
 use au_ui_kit::{IconName, Playhead, Tokens, UiCx, follow, t};
 use gpui_kit::{
     Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point, Render,
@@ -52,7 +53,7 @@ impl Mini {
         }
     }
 
-    fn controls(&self, playing: bool) -> impl IntoElement + use<> {
+    fn controls(&self, playing: bool, loading: Option<(Tokens, bool)>) -> impl IntoElement + use<> {
         let (play, label) = if playing {
             (IconName::Pause, t!("shell.pause"))
         } else {
@@ -74,6 +75,11 @@ impl Mini {
             .flex_shrink_0()
             .items_center()
             .children(commands.into_iter().map(move |(id, icon, label, intent)| {
+                if let Some((tokens, still)) = loading
+                    && id == "mini-play"
+                {
+                    return loading_button(id, t!("shell.loading-song"), side, side * 0.5, &tokens, still);
+                }
                 let engine = self.ui.engine.clone();
                 let glyph = if id == "mini-play" { 20.0 } else { 16.0 };
                 icon_button(id, icon, label)
@@ -81,6 +87,7 @@ impl Mini {
                     .on_click(move |_, _, _| {
                         engine.dispatch(Intent::Playback(intent.clone()));
                     })
+                    .into_any_element()
             }))
     }
 }
@@ -90,6 +97,7 @@ impl Render for Mini {
         let tokens = *Tokens::get(cx);
         let song = self.ui.engine.slices().playback.borrow().clone();
         let playing = matches!(song.status, PlayStatus::Playing | PlayStatus::Buffering);
+        let loading = (song.status == PlayStatus::Loading).then(|| (tokens, cx.reduce_motion()));
         let track = song.track.as_ref();
         let title = track
             .map(|track| SharedString::from(track.title.clone()))
@@ -167,13 +175,13 @@ impl Render for Mini {
                     .px(padding)
                     .gap_1()
                     .child(drag)
-                    .child(self.controls(playing)),
+                    .child(self.controls(playing, loading)),
             )
             .child(
                 div()
                     .w_full()
                     .h(px(2.0))
-                    .bg(tokens.border)
+                    .bg(tokens.surface_raised)
                     .child(div().h_full().w(relative(progress)).bg(tokens.accent)),
             )
     }
