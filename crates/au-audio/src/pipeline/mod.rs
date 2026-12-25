@@ -1,1 +1,220 @@
-//! Joins songs without a gap.
+//! Device-rate buffers shared by the control task and the sink's producer. No decoder crosses this boundary.
+
+mod clock;
+mod length;
+mod render;
+mod source;
+
+use std::sync::Arc;
+
+use au_contracts::audio::{AmbientLayer, AudioEvent, DspSettings, PlayItem, PlayToken};
+use au_dsp::chain::{Chain, LengthNode};
+
+use crate::output::StreamInfo;
+use crate::short::ShortSounds;
+use crate::tap::Tap;
+use clock::Clock;
+pub(crate) use clock::Cursor;
+use length::{Stage, Track};
+pub(crate) use source::{Batch, Source};
+
+fn scale(n: u64, to: u32, from: u32) -> u64 {
+    let den = u128::from(from.max(1));
+    ((u128::from(n) * u128::from(to) + den / 2) / den).min(u128::from(u64::MAX)) as u64
+}
+
+pub(crate) fn frames(time_ms: u32, rate: u32) -> u64 {
+    u64::from(time_ms) * u64::from(rate) / 1_000
+}
+
+fn ms(n: u64, rate: u32) -> u32 {
+    (n.saturating_mul(1_000) / u64::from(rate.max(1))).min(u64::from(u32::MAX)) as u32
+}
+
+struct Input {
+    track: Track,
+    data: Batch,
+    read: usize,
+}
+
+impl Input {
+    fn new(item: &PlayItem, same_album: bool) -> Self {
+        let track = Track {
+            token: item.token,
+            gain: item.gain,
+            same_album,
+        };
+        Self {
+            track,
+            data: Batch::default(),
+            read: 0,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Mode {
+    Play,
+    Fade,
+    Idle,
+}
+
+pub(crate) struct Pipeline {
+    info: StreamInfo,
+    changed: Option<StreamInfo>,
+    jump: bool,
+    mode: Mode,
+    fade_left: usize,
+    current: Option<Input>,
+    next: Option<Input>,
+    // The producer may already be working on the next song while the listener hears the previous one.
+    joined: bool,
+    draining: bool,
+    gate: Stage,
+    stretch: Stage,
+    chain: Chain,
+    monitor: Chain,
+    dry: Vec<f32>,
+    settings: DspSettings,
+    ambient: Vec<AmbientLayer>,
+    track: Option<Track>,
+    scratch: Vec<f32>,
+    sounds: ShortSounds,
+    tap: Arc<Tap>,
+    clock: Clock,
+}
+
+impl Pipeline {
+    pub fn new(tap: Arc<Tap>, sounds: ShortSounds, gate: Box<dyn LengthNode>, stretch: Box<dyn LengthNode>) -> Self {
+        let info = StreamInfo {
+            sample_rate_hz: 48_000,
+            channels: 2,
+        };
+        let settings = DspSettings::default();
+        Self {
+            info,
+            changed: None,
+            jump: true,
+            mode: Mode::Idle,
+            fade_left: 0,
+            current: None,
+            next: None,
+            joined: false,
+            draining: false,
+            gate: Stage::new(gate),
+            stretch: Stage::new(stretch),
+            chain: Chain::new(&settings, info.sample_rate_hz, 2),
+            monitor: Chain::new(&DspSettings::default(), info.sample_rate_hz, 2),
+            dry: vec![0.0; 4_096],
+            settings,
+            ambient: Vec::new(),
+            track: None,
+            scratch: vec![0.0; 4_096],
+            sounds,
+            tap,
+            clock: Clock::default(),
+        }
+    }
+
+    pub fn configure(&mut self, settings: DspSettings) {
+        self.gate.configure(&settings, self.info.sample_rate_hz);
+        self.stretch.configure(&settings, self.info.sample_rate_hz);
+        self.chain.update(&settings);
+        self.monitor.update(&monitor_settings(&settings));
+        self.settings = settings;
+    }
+
+    pub fn ambient(&mut self, layers: Vec<AmbientLayer>) {
+        self.chain.set_ambient(&layers);
+        self.ambient = layers;
+    }
+
+    pub fn reset(
+        &mut self,
+        info: StreamInfo,
+        cursor: Option<Cursor>,
+        mode: Mode,
+        current: Option<&PlayItem>,
+        next: Option<&PlayItem>,
+    ) {
+        let rate = info.sample_rate_hz;
+        self.jump = true;
+        self.changed = None;
+        self.mode = mode;
+        self.fade_left = frames(30, rate).max(1) as usize;
+        self.track = None;
+        self.joined = false;
+        self.draining = false;
+        self.current = current.map(|item| Input::new(item, false));
+        self.replace_next(current, next);
+        self.clock.reset(cursor, rate, &self.tap);
+        self.gate.reset();
+        self.stretch.reset();
+        self.gate.configure(&self.settings, rate);
+        self.stretch.configure(&self.settings, rate);
+        if self.info.sample_rate_hz != rate {
+            self.chain = Chain::new(&self.settings, rate, 2);
+            self.monitor = Chain::new(&monitor_settings(&self.settings), rate, 2);
+        } else {
+            self.chain.reset();
+            self.monitor.reset();
+        }
+        self.chain.set_ambient(&self.ambient);
+        self.info = info;
+    }
+
+    /// Once the old successor has entered a DSP delay line or the output ring we must also rewind.
+    pub fn replace_next(&mut self, current: Option<&PlayItem>, next: Option<&PlayItem>) -> bool {
+        let album = current.and_then(|item| item.album);
+        let same = album.is_some() && album == next.and_then(|item| item.album);
+        if let Some(input) = &mut self.current {
+            input.track.same_album = same;
+        }
+        self.next = next.map(|item| Input::new(item, same));
+        self.joined || self.draining
+    }
+
+    pub fn waiting_for_first_frame(&mut self) {
+        self.clock.waiting = true;
+    }
+
+    pub fn promote(&mut self) {
+        self.current = self.next.take();
+        self.joined = false;
+    }
+
+    pub fn buffered(&self, token: PlayToken) -> usize {
+        self.current
+            .iter()
+            .chain(&self.next)
+            .find(|input| input.track.token == token)
+            .map_or(0, |input| input.data.frames)
+    }
+
+    pub fn feed(&mut self, token: PlayToken, mut batch: Batch) {
+        if let Some(input) = self
+            .current
+            .iter_mut()
+            .chain(&mut self.next)
+            .find(|i| i.track.token == token)
+        {
+            input.data.frames += batch.frames;
+            input.data.end = batch.end;
+            input.data.packets.append(&mut batch.packets);
+        }
+    }
+
+    pub fn sync(&mut self, now: u64) -> (Option<Cursor>, Vec<AudioEvent>, Option<StreamInfo>) {
+        let events = self.clock.sync(now, self.info.sample_rate_hz, &self.tap);
+        (self.clock.cursor, events, self.changed)
+    }
+}
+
+// The music reaching process_with already contains every effect except volume and limiting.
+fn monitor_settings(settings: &DspSettings) -> DspSettings {
+    DspSettings {
+        muted: settings.muted,
+        volume: settings.volume,
+        ..Default::default()
+    }
+}
