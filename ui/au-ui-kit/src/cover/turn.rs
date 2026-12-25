@@ -5,9 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use au_contracts::engine::CoverData;
-use gpui_kit::{
-    App, Bounds, EntityId, Global, IntoElement, Pixels, RenderImage, Styled, Window, canvas, fill, px,
-};
+use gpui_kit::{App, Bounds, EntityId, Global, IntoElement, Pixels, RenderImage, Styled, Window, canvas, fill, px};
 use image::{Frame, ImageBuffer, Rgba, RgbaImage, imageops::interpolate_bilinear};
 
 use super::{CacheKey, Tokens, UiCx, cache, load};
@@ -110,7 +108,9 @@ impl Turn {
             };
             let image = if let Some(original) = original {
                 let turn = self.clone();
-                cx.background_executor().spawn(async move { turn.rotate(&original) }).await
+                cx.background_executor()
+                    .spawn(async move { turn.rotate(&original) })
+                    .await
             } else {
                 None
             };

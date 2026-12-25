@@ -39,7 +39,12 @@ struct ImageCache<K> {
 
 impl<K> Default for ImageCache<K> {
     fn default() -> Self {
-        Self { entries: HashMap::new(), order: BTreeMap::new(), used: 0, tick: 0 }
+        Self {
+            entries: HashMap::new(),
+            order: BTreeMap::new(),
+            used: 0,
+            tick: 0,
+        }
     }
 }
 
@@ -51,11 +56,7 @@ pub(super) fn get<K: Key>(cx: &mut App, key: &K) -> Option<Arc<RenderImage>> {
 }
 
 /// Keeps a decoded cover and gives back the covers that no longer fit. Their textures are released.
-pub(super) fn insert<K: Key>(
-    cx: &mut App,
-    key: K,
-    image: Arc<RenderImage>,
-) -> Arc<RenderImage> {
+pub(super) fn insert<K: Key>(cx: &mut App, key: K, image: Arc<RenderImage>) -> Arc<RenderImage> {
     let (stored, evicted) = cx.default_global::<ImageCache<K>>().put(key, image);
     for old in evicted {
         cx.drop_image(old, None);

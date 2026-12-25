@@ -39,9 +39,18 @@ pub(super) async fn fetch(key: CacheKey, ui: &UiCx, renderer: SvgRenderer, cx: &
     Some(cx.update(|cx| cache::insert(cx, key, image)))
 }
 
-pub(super) async fn read(data: CoverData, _ui: &UiCx, renderer: SvgRenderer, cx: &AsyncApp) -> Option<Arc<RenderImage>> {
+pub(super) async fn read(
+    data: CoverData,
+    _ui: &UiCx,
+    renderer: SvgRenderer,
+    cx: &AsyncApp,
+) -> Option<Arc<RenderImage>> {
     let decoded = match data {
-        CoverData::Bytes(bytes) => cx.background_executor().spawn(async move { decode(bytes, renderer) }).await,
+        CoverData::Bytes(bytes) => {
+            cx.background_executor()
+                .spawn(async move { decode(bytes, renderer) })
+                .await
+        }
         CoverData::Path(path) => {
             #[cfg(not(target_family = "wasm"))]
             {
@@ -57,7 +66,9 @@ pub(super) async fn read(data: CoverData, _ui: &UiCx, renderer: SvgRenderer, cx:
                 let Ok(QueryResult::Bytes(bytes)) = _ui.engine.query(Query::Blob { path }).await else {
                     return None;
                 };
-                cx.background_executor().spawn(async move { decode(bytes, renderer) }).await
+                cx.background_executor()
+                    .spawn(async move { decode(bytes, renderer) })
+                    .await
             }
         }
         _ => return None,

@@ -543,12 +543,19 @@ fn numbers_and_colours_from_the_data() {
         panic!("a stack")
     };
     let of = |i: usize| &children[i].common;
-    assert_eq!((of(0).h, of(0).turn, of(0).lift, of(0).dy), (Some(15.0), -14.0, 2.0, -1.5));
+    assert_eq!(
+        (of(0).h, of(0).turn, of(0).lift, of(0).dy),
+        (Some(15.0), -14.0, 2.0, -1.5)
+    );
     assert_eq!((of(1).h, of(1).turn, of(1).opacity), (Some(20.0), 0.0, 1.0));
     assert_eq!((of(2).h, of(2).turn), (None, 14.0));
     let fill = |i: usize| of(i).fill.clone().map(String::from);
     assert_eq!(fill(0).as_deref(), Some("cover:4"));
-    assert_eq!(fill(2).as_deref(), Some("cover:9"), "an entry without a cover: the song that plays");
+    assert_eq!(
+        fill(2).as_deref(),
+        Some("cover:9"),
+        "an entry without a cover: the song that plays"
+    );
     let Block::Text { color, .. } = &children[3].block else {
         panic!("a text")
     };

@@ -77,7 +77,8 @@ const BLOCK_KINDS: &[&str] = &[
     "bar", "ring", "chart", "stars", "spectrum", "lyric", "button", "slider", "toggle", "space",
 ];
 const COMMON_FIELDS: &[&str] = &[
-    "kind", "if", "press", "hold", "grow", "w", "h", "dx", "dy", "turn", "lift", "pad", "fill", "round", "opacity", "enter", "pulse", "label",
+    "kind", "if", "press", "hold", "grow", "w", "h", "dx", "dy", "turn", "lift", "pad", "fill", "round", "opacity",
+    "enter", "pulse", "label",
 ];
 
 pub(crate) fn check(manifest: &Value) -> Vec<Problem> {
@@ -426,7 +427,10 @@ impl Checker {
                 .and_then(Value::as_str)
                 .is_some_and(|kind| !matches!(kind, "cover" | "picture" | "icon"))
         {
-            self.problem(&self.at(path, "turn"), "only a cover, a picture or an icon can be turned");
+            self.problem(
+                &self.at(path, "turn"),
+                "only a cover, a picture or an icon can be turned",
+            );
         }
         self.maybe_number(fields, path, "lift", 0.0);
         self.maybe_number(fields, path, "pad", 0.0);
@@ -629,7 +633,10 @@ impl Checker {
 
     /// A number may also be a text with braces, which the data fills in.
     fn from_data(&mut self, fields: &Map<String, Value>, path: &str, key: &str) -> bool {
-        let from_data = fields.get(key).and_then(Value::as_str).is_some_and(|text| text.contains('{'));
+        let from_data = fields
+            .get(key)
+            .and_then(Value::as_str)
+            .is_some_and(|text| text.contains('{'));
         if from_data {
             self.template(fields, path, key);
         }

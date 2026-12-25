@@ -95,14 +95,22 @@ impl Amount {
     fn read(fields: &Map<String, Value>, key: &str) -> Option<Self> {
         match fields.get(key)? {
             Value::String(text) => Template::parse(text).ok().map(Self::From),
-            value => value.as_f64().map(|n| n as f32).filter(|n| n.is_finite()).map(Self::Fixed),
+            value => value
+                .as_f64()
+                .map(|n| n as f32)
+                .filter(|n| n.is_finite())
+                .map(Self::Fixed),
         }
     }
 
     pub(crate) fn eval(&self, scope: &Scope<'_, '_>) -> Option<f32> {
         match self {
             Self::Fixed(number) => Some(*number),
-            Self::From(template) => template.eval(scope).as_f64().map(|n| n as f32).filter(|n| n.is_finite()),
+            Self::From(template) => template
+                .eval(scope)
+                .as_f64()
+                .map(|n| n as f32)
+                .filter(|n| n.is_finite()),
         }
     }
 }

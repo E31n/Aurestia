@@ -7,9 +7,9 @@ use au_ui_kit::cover::cover;
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{UiCx, follow, t};
 use gpui_kit::{
-    AccessibleAction, Animation, AnimationExt as _, AnyElement, Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, MouseButton, ParentElement as _, Pixels, Render, Role, SpringConfig, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Task, Window, canvas, div, radians, sampled_easing,
+    AccessibleAction, Animation, AnimationExt as _, AnyElement, Bounds, Context, FocusHandle, InteractiveElement as _,
+    IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Pixels, Render, Role, SpringConfig,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, canvas, div, radians, sampled_easing,
 };
 
 use super::bindings::Slider;
@@ -150,14 +150,16 @@ impl Part {
                 lines,
                 translation,
                 color,
-            } => self.lyric(*lines, *translation, style.color(color, window, cx)).into_any_element(),
+            } => self
+                .lyric(*lines, *translation, style.color(color, window, cx))
+                .into_any_element(),
             Block::Button { icon, text, look } => {
                 self.button(icon.as_deref(), text.as_deref(), *look).into_any_element()
             }
             Block::Slider { .. } => self.slider(window, cx).into_any_element(),
-            Block::Toggle { of, icon, color } => {
-                self.toggle(of, icon.as_deref(), style.color(color, window, cx)).into_any_element()
-            }
+            Block::Toggle { of, icon, color } => self
+                .toggle(of, icon.as_deref(), style.color(color, window, cx))
+                .into_any_element(),
             _ => div().into_any_element(),
         }
     }
@@ -189,11 +191,16 @@ impl Render for Part {
             .p(style.px(c.pad))
             .rounded(style.px(c.round))
             .opacity(c.opacity.clamp(0., 1.));
-        let turned = c.turn != 0. && matches!(
-            block,
-            Block::Cover { .. } | Block::Icon { .. }
-                | Block::Picture { art: ArtState::Ready { moving: false, .. }, .. }
-        );
+        let turned = c.turn != 0.
+            && matches!(
+                block,
+                Block::Cover { .. }
+                    | Block::Icon { .. }
+                    | Block::Picture {
+                        art: ArtState::Ready { moving: false, .. },
+                        ..
+                    }
+            );
         if !turned {
             body = body.overflow_hidden();
         }
@@ -254,17 +261,23 @@ impl Render for Part {
         }
         // A cached Part lays out as a root. Position its child inside a stationary
         // slot and measure the whole drawing, including the keyboard focus border.
-        let mut slot = div().relative().size_full().on_children_prepainted(move |children, window, _| {
-            if let Some(&area) = children.last() {
-                record(area, window);
-            }
-        });
+        let mut slot = div()
+            .relative()
+            .size_full()
+            .on_children_prepainted(move |children, window, _| {
+                if let Some(&area) = children.last() {
+                    record(area, window);
+                }
+            });
         let dx = style.offset(c.dx);
         let dy = style.offset(c.dy);
         let mut top = dy;
         if c.lift > 0. {
             let lift = self.lift.get_or_insert_with(|| Lift::new(window, cx));
-            let control = matches!(block, Block::Button { .. } | Block::Slider { .. } | Block::Toggle { .. } | Block::Stars { .. });
+            let control = matches!(
+                block,
+                Block::Button { .. } | Block::Slider { .. } | Block::Toggle { .. } | Block::Stars { .. }
+            );
             let actionable = c.press.is_some() || c.hold.is_some();
             if actionable || control {
                 body = body.track_focus(&lift.focus.clone().tab_stop(actionable && !control));
@@ -280,8 +293,13 @@ impl Render for Part {
             // Only the hover area stays put while the spring is moving.
             // The last child of the slot is always the drawing.
             slot = slot.child(
-                div().id("lift-area").absolute().left(dx).w_full()
-                    .top(dy - style.px(c.lift)).bottom(-dy)
+                div()
+                    .id("lift-area")
+                    .absolute()
+                    .left(dx)
+                    .w_full()
+                    .top(dy - style.px(c.lift))
+                    .bottom(-dy)
                     .on_hover(cx.listener(|part, hovered: &bool, _, cx| {
                         if let Some(lift) = &mut part.lift {
                             lift.hovered = *hovered;

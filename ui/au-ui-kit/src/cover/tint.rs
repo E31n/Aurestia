@@ -45,7 +45,9 @@ pub fn tint(id: CoverId, window: &mut Window, cx: &mut App) -> Option<Tint> {
                 let cache = cx.default_global::<Tints>();
                 let views = cache.waiting.remove(&id).unwrap_or_default();
                 if let Some(pair) = pair {
-                    if cache.ready.len() == 512 && let Some(old) = cache.order.pop_front() {
+                    if cache.ready.len() == 512
+                        && let Some(old) = cache.order.pop_front()
+                    {
                         cache.ready.remove(&old);
                     }
                     cache.order.push_back(id);
@@ -84,6 +86,12 @@ fn extract(image: &RenderImage) -> Option<Tint> {
 
 fn luminance(colour: Hsla) -> f32 {
     let c = colour.to_rgb();
-    let linear = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+    let linear = |v: f32| {
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
     0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
 }

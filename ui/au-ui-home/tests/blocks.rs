@@ -600,8 +600,14 @@ fn another_instance_keeps_its_frame(cx: &mut TestAppContext) {
 
 fn covers(engine: &FakeEngine) {
     let colours = [
-        [211, 52, 34], [223, 118, 37], [236, 185, 51], [130, 181, 69],
-        [29, 168, 147], [39, 116, 202], [114, 70, 185], [191, 60, 135],
+        [211, 52, 34],
+        [223, 118, 37],
+        [236, 185, 51],
+        [130, 181, 69],
+        [29, 168, 147],
+        [39, 116, 202],
+        [114, 70, 185],
+        [191, 60, 135],
     ];
     for (i, [r, g, b]) in colours.into_iter().enumerate() {
         let id = CoverId(i as i64 + 1);
@@ -615,7 +621,10 @@ fn covers(engine: &FakeEngine) {
         let mut png = std::io::Cursor::new(Vec::new());
         art.write_to(&mut png, image::ImageFormat::Png).expect("cover PNG");
         for px in [64, 128, 256, 512] {
-            engine.answer(Query::Cover { id, px }, QueryResult::Cover(CoverData::Bytes(png.get_ref().clone())));
+            engine.answer(
+                Query::Cover { id, px },
+                QueryResult::Cover(CoverData::Bytes(png.get_ref().clone())),
+            );
         }
     }
 }
@@ -652,7 +661,10 @@ fn shifted_blocks_overlap_and_keep_their_neighbours(cx: &mut TestAppContext) {
         assert_eq!(neighbours(&preview, cx), before);
         let tree = &preview.read(cx).tree;
         let overlap = point(px(108.), px(80.));
-        assert_eq!(tree.at(overlap).expect("moved block").bounds.origin, point(px(96.), px(64.)));
+        assert_eq!(
+            tree.at(overlap).expect("moved block").bounds.origin,
+            point(px(96.), px(64.))
+        );
         assert_eq!(tree.action(overlap, false), Some("moved"));
         assert_eq!(tree.action(point(px(150.), px(122.)), false), Some("moved"));
         assert_eq!(tree.action(point(px(180.), px(56.)), false), None);
@@ -662,11 +674,17 @@ fn shifted_blocks_overlap_and_keep_their_neighbours(cx: &mut TestAppContext) {
     let view = stage(cx, engine.clone());
     let overlap = view.update(|window, cx| {
         let colour = au_ui_kit::Tokens::get(cx).danger;
-        let drawn = window.painted_quads().iter()
+        let drawn = window
+            .painted_quads()
+            .iter()
             .find(|q| q.background.as_solid() == Some(colour))
-            .expect("moved drawing").bounds;
+            .expect("moved drawing")
+            .bounds;
         let scale = window.scale_factor();
-        point(px((drawn.origin.x.0 + drawn.size.width.0 * 0.25) / scale), px(drawn.center().y.0 / scale))
+        point(
+            px((drawn.origin.x.0 + drawn.size.width.0 * 0.25) / scale),
+            px(drawn.center().y.0 / scale),
+        )
     });
     view.simulate_click(overlap, Modifiers::none());
     assert!(engine.intents().contains(&Intent::Widget(WidgetIntent::Press {
@@ -701,8 +719,10 @@ fn turned_cover_keeps_its_slot(cx: &mut TestAppContext) {
                 frame,
                 tree: BlockTree::default(),
                 instance: "tile",
-            }).into()
-        }).expect("cover drawing")
+            })
+            .into()
+        })
+        .expect("cover drawing")
     };
     let straight = render(0);
     let turned = render(30);
@@ -715,9 +735,11 @@ fn turned_cover_keeps_its_slot(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn lift_follows_pointer_and_focus(cx: &mut TestAppContext) {
-    let root = frame(json!({"kind":"row","align":"center","justify":"center","gap":0,"children":[
+    let root = frame(
+        json!({"kind":"row","align":"center","justify":"center","gap":0,"children":[
         {"kind":"space","w":8,"h":8,"lift":2,"press":"first","fill":"accent"},
-        {"kind":"space","w":8,"h":8,"press":"next"}]}));
+        {"kind":"space","w":8,"h":8,"press":"next"}]}),
+    );
     let (preview, view) = open(cx, engine(), root);
     let top = |view: &mut VisualTestContext| {
         paint(view);
@@ -742,7 +764,13 @@ fn lift_follows_pointer_and_focus(cx: &mut TestAppContext) {
 
 fn luminance(ink: Hsla) -> f32 {
     let rgb = ink.to_rgb();
-    let linear = |c: f32| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
+    let linear = |c: f32| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
     0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b)
 }
 
@@ -755,11 +783,16 @@ fn cover_colours_arrive_later(cx: &mut TestAppContext) {
     let (preview, view) = open(cx, engine, bare);
     let colours = |window: &Window| {
         [0., 160.].map(|x| {
-            window.painted_quads().iter().find_map(|q| {
-                let scale = window.scale_factor();
-                (q.bounds.origin.x.0 == x * scale && q.bounds.size.width.0 == 160. * scale)
-                    .then(|| q.background.as_solid()).flatten()
-            }).expect("painted half")
+            window
+                .painted_quads()
+                .iter()
+                .find_map(|q| {
+                    let scale = window.scale_factor();
+                    (q.bounds.origin.x.0 == x * scale && q.bounds.size.width.0 == 160. * scale)
+                        .then(|| q.background.as_solid())
+                        .flatten()
+                })
+                .expect("painted half")
         })
     };
     let fallback = view.update(|window, cx| {
@@ -784,15 +817,22 @@ fn cover_colours_arrive_later(cx: &mut TestAppContext) {
 
 #[test]
 fn hand() {
-    let cards: Vec<_> = [-14, -7, 0, 7, 14].into_iter().enumerate().map(|(i, turn)| {
-        json!({"kind":"cover","of":i+1,"size":14,"turn":turn,"dx":(i as i32-2)*4,
+    let cards: Vec<_> = [-14, -7, 0, 7, 14]
+        .into_iter()
+        .enumerate()
+        .map(|(i, turn)| {
+            json!({"kind":"cover","of":i+1,"size":14,"turn":turn,"dx":(i as i32-2)*4,
             "dy":if i == 0 || i == 4 { 1.5 } else { 0. }})
-    }).collect();
-    let swatches: Vec<_> = (1..=8).map(|id| {
-        json!({"kind":"space","w":1.75,"h":14,"round":0.875,"fill":format!("cover:{id}")})
-    }).collect();
-    picture("hand", json!({"kind":"row","align":"center","justify":"center","gap":1,"children":[
-        {"kind":"stack","w":34,"h":24,"children":cards},
-        {"kind":"row","gap":0.75,"align":"center","justify":"center","children":swatches}
-    ]}));
+        })
+        .collect();
+    let swatches: Vec<_> = (1..=8)
+        .map(|id| json!({"kind":"space","w":1.75,"h":14,"round":0.875,"fill":format!("cover:{id}")}))
+        .collect();
+    picture(
+        "hand",
+        json!({"kind":"row","align":"center","justify":"center","gap":1,"children":[
+            {"kind":"stack","w":34,"h":24,"children":cards},
+            {"kind":"row","gap":0.75,"align":"center","justify":"center","children":swatches}
+        ]}),
+    );
 }
