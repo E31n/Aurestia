@@ -788,6 +788,8 @@ impl ChangingServer {
             while !flag.load(Ordering::Relaxed) {
                 match listener.accept() {
                     Ok((mut stream, _)) => {
+                        // On Windows it would inherit this from the listener.
+                        let _ = stream.set_nonblocking(false);
                         let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
                         let mut buffer = [0u8; 2048];
                         let _ = stream.read(&mut buffer);
