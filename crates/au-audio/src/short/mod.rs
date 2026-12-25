@@ -1,29 +1,64 @@
-//! Short sounds over the music.
+//! The decoder never owns the pipeline lock. Only complete, playable clips
+//! wake control, including when there is no device yet to ask for samples.
+
+mod load;
+mod mixer;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use au_contracts::rt::Runtime;
-use au_dsp::chain::Block;
+use au_contracts::rt::{Runtime, TaskHandle};
+use tokio::sync::mpsc;
 
 use crate::bytes::ByteOpener;
+pub(crate) use mixer::Mixer;
 
-/// Clones belong together: one starts sounds, the other one mixes them.
-#[derive(Clone, Debug, Default)]
-pub struct ShortSounds;
+struct Clip {
+    path: String,
+    rate: u32,
+    frames: Vec<[f32; 2]>,
+}
+
+pub(crate) struct Sound {
+    clip: Arc<Clip>,
+    volume: f32,
+}
+
+pub struct ShortSounds {
+    requests: mpsc::Sender<(String, f32)>,
+    ready: mpsc::Receiver<Sound>,
+    busy: Arc<AtomicBool>,
+    _task: TaskHandle,
+}
 
 impl ShortSounds {
-    pub fn new(_rt: Arc<dyn Runtime>, _open: Arc<dyn ByteOpener>) -> Self {
-        Self
+    pub fn new(rt: Arc<dyn Runtime>, open: Arc<dyn ByteOpener>) -> Self {
+        let (requests, receive) = mpsc::channel(32);
+        let (send, ready) = mpsc::channel(8);
+        let task = rt.spawn("au-audio-short", Box::pin(load::run(open, receive, send)));
+        Self {
+            requests,
+            ready,
+            busy: Arc::default(),
+            _task: task,
+        }
     }
 
-    /// Answers at once. A sound that cannot be played is silence.
-    pub fn play(&self, _path: String, _volume: f32) {}
+    pub(crate) fn mixer(&self) -> Mixer {
+        Mixer::new(self.busy.clone())
+    }
 
-    /// Whether something sounds or is about to, so the output has to run.
+    pub fn play(&self, path: String, volume: f32) {
+        if volume.is_finite() && volume > 0.0 {
+            let _ = self.requests.try_send((path, volume.min(1.0)));
+        }
+    }
+
+    pub(crate) async fn ready(&mut self) -> Option<Sound> {
+        self.ready.recv().await
+    }
+
     pub fn busy(&self) -> bool {
-        false
+        self.busy.load(Ordering::Acquire)
     }
-
-    /// Adds what sounds now. Called while a block is made, so it never waits.
-    pub fn mix(&self, _block: Block<'_>) {}
 }
