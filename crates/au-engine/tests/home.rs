@@ -4,18 +4,27 @@
 use std::sync::Arc;
 
 use au_contracts::engine::{EngineApi, HomeIntent, HomeSlice, Intent, NoticeLevel, Query, QueryResult, UiRequest};
-use au_contracts::error::ErrorCode;
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::home::{Action, ArtProblem, ArtRef, ArtState, EditOp, HomeDoc, LayoutKind, Motion, Rect, Tile, TileMove};
 use au_contracts::ids::PresetId;
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::platform::Files;
+use au_contracts::rt::BoxFut;
 use au_contracts::widget::Permission;
 use au_engine::{Engine, EngineBuilder};
-use au_net::http::{Net, NetConfig};
+use au_net::http::{BodyStream, Net, NetConfig, Transport, TransportRequest};
 use au_store::db::{Db, DbConfig, DbLocation};
 use au_store::settings::SettingsRepo;
 use au_testkit::{FakeAudio, FakeFiles, FakePlatform, FakeRuntime};
 use serde_json::json;
+
+struct Offline;
+
+impl Transport for Offline {
+    fn execute(&self, _: TransportRequest) -> BoxFut<'_, Result<BodyStream, CoreError>> {
+        Box::pin(async { Err(CoreError::new(ErrorCode::Offline, "no network in this fixture")) })
+    }
+}
 
 struct Kit {
     rt: Arc<FakeRuntime>,
@@ -37,7 +46,10 @@ impl Kit {
             platform: FakePlatform::new(),
             files: self.files.clone(),
             db: Some(self.db.clone()),
-            net: Some(Net::new(NetConfig::default(), self.rt.clone())),
+            net: Some(Net::new(
+                NetConfig { transport: Some(Arc::new(Offline)), ..NetConfig::default() },
+                self.rt.clone(),
+            )),
             audio: FakeAudio::new(self.rt.clone()),
             factories: Default::default(),
             hooks: Default::default(),
@@ -112,10 +124,15 @@ fn editing_a_builtin_makes_a_copy() {
         let original = kit.seed(raw, builtin);
         let engine = kit.start();
         assert!(home(&engine).copy_on_edit);
+        kit.edit(&engine, motion(1.0));
+        assert!(home(&engine).copy_on_edit);
+        assert_eq!(active(&engine), original);
         kit.edit(&engine, motion(0.3));
         assert!(!home(&engine).copy_on_edit);
         assert_eq!(home(&engine).doc.motion.beat, 0.3);
-        kit.rt.advance_ms(800);
+        kit.rt.advance_ms(799);
+        assert_eq!(kit.rt.block_on(kit.repo.presets()).unwrap().len(), 1);
+        kit.rt.advance_ms(1);
         let copy = active(&engine);
         assert_ne!(copy, original);
         assert_eq!(kit.saved(copy).schema, HomeDoc::SCHEMA);
@@ -229,11 +246,12 @@ fn act_runs_any_action() {
     let grants = Some(vec![Permission::Do { area: "app".into() }]);
     act("home.preset", json!({"to": first}), grants.clone());
     assert_eq!(active(&engine), first);
+    act("app.open", json!({"page":"player"}), Some(Vec::new()));
     act("app.open", json!({"page":"album","id":9}), None);
     assert_eq!(kit.rt.block_on(engine.next_request()), UiRequest::Open {
         route: Route { kind: RouteKind::Album, id: Some(9), text: None },
     });
-    for allowed in [grants, Some(vec![Permission::Do { area: "queue".into() }]), None] {
+    for allowed in [grants, Some(vec![Permission::Do { area: "queue".into() }]), Some(Vec::new()), None] {
         act("app.command", json!({"id":"test"}), allowed.clone());
         assert_eq!(kit.rt.block_on(engine.next_request()), UiRequest::Command { id: "test".into(), grants: allowed });
     }
@@ -255,6 +273,8 @@ fn blob_reads_only_our_files() {
     }
     let preview = kit.rt.block_on(engine.query(Query::ArtPreview { link: "file:///cache/picture".into() }));
     assert_eq!(preview.unwrap(), QueryResult::ArtPreview(Err(ArtProblem::Blocked)));
+    let preview = kit.rt.block_on(engine.query(Query::ArtPreview { link: "https://art.test/image".into() }));
+    assert_eq!(preview.unwrap(), QueryResult::ArtPreview(Err(ArtProblem::Offline)));
 }
 
 #[test]
