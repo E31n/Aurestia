@@ -8,6 +8,7 @@ mod liked;
 mod list;
 mod list_rows;
 mod logic;
+pub mod m3u;
 mod row_actions;
 mod rows;
 

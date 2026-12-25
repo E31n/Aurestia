@@ -7,6 +7,13 @@ count = { $count ->
 }
 liked-songs = Liked songs
 new-playlist = New playlist
+import = Import a playlist file
+import-done = “{ $name }” is here with { $found } songs.
+import-partly = “{ $name }” is here with { $found } songs. { $missing } are not in your library.
+import-nothing = None of the songs in this file are in your library.
+export = Save as a file
+export-done = The playlist was saved.
+export-failed = The playlist could not be saved.
 more = More
 rename = Rename
 delete = Delete
