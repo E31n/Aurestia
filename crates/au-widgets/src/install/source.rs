@@ -8,7 +8,8 @@ use au_contracts::widget::WidgetKind;
 use serde_json::Value;
 
 use super::archive::{self, PathGuard, unpack_zip};
-use super::{MAX_ARCHIVE_BYTES, MAX_ENTRIES, MAX_FILES, MAX_UNPACKED_BYTES, Staged, StagedFile, problems_error};
+use super::rules::problems_error;
+use super::{MAX_ARCHIVE_BYTES, MAX_ENTRIES, MAX_FILES, MAX_UNPACKED_BYTES, Staged, StagedFile};
 use crate::manifest::Manifest;
 
 pub(super) async fn read_folder(files: &dyn Files, root: &str) -> Result<Vec<StagedFile>, CoreError> {

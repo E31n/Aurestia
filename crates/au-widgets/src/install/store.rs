@@ -13,7 +13,7 @@ use au_contracts::platform::{Dirs, Files};
 use au_contracts::widget::{Permission, WidgetInfo, WidgetKind, WidgetOrigin, WidgetState};
 use serde::{Deserialize, Serialize};
 
-use super::{StagedFile, join_problems};
+use super::StagedFile;
 use crate::manifest::Manifest;
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -114,7 +114,7 @@ pub(super) async fn read(files: &dyn Files, data: &str, id: &str) -> Result<Opti
         Ok(bytes) => match std::str::from_utf8(&bytes) {
             Ok(text) => match Manifest::parse(text) {
                 Ok(manifest) => (Some(manifest), None),
-                Err(problems) => (None, Some(join_problems(&problems))),
+                Err(problems) => (None, Some(super::rules::join_problems(&problems))),
             },
             Err(_) => (None, Some("the widget manifest is not UTF-8".to_string())),
         },
