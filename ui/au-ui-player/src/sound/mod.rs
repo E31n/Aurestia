@@ -46,8 +46,12 @@ struct Sound {
     gain: Entity<SliderState>,
     crossfade: Entity<SliderState>,
     balance: Entity<SliderState>,
+    speed: Entity<SliderState>,
+    pitch: Entity<SliderState>,
     crossfade_ms: u32,
     pan: f32,
+    tempo: f32,
+    semitones: f32,
     pending: Option<PlaybackIntent>,
     tick: Option<Task<()>>,
     input: Entity<InputState>,
@@ -63,6 +67,8 @@ fn open(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
     let gain = slider_state(-15.0, 15.0, curve.preamp_db, cx);
     let crossfade = slider_state(0.0, 12_000.0, dsp.crossfade_ms as f32, cx);
     let balance = slider_state(-1.0, 1.0, dsp.balance, cx);
+    let speed = slider_state(-1.0, 1.0, dsp.speed.log2(), cx);
+    let pitch = slider_state(-12.0, 12.0, dsp.pitch_semitones, cx);
     let input = field_state("", window, cx);
     cx.new(|cx: &mut Context<Sound>| {
         let compare = cx.focus_handle().tab_stop(true);
@@ -86,6 +92,20 @@ fn open(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
                 if value != view.pan {
                     view.pan = value;
                     view.send(PlaybackIntent::SetBalance { value }, true, cx);
+                }
+            }),
+            cx.subscribe(&speed, |view, _, event: &SliderEvent, cx| {
+                let value = tempo(value(event));
+                if value != view.tempo {
+                    view.tempo = value;
+                    view.send(PlaybackIntent::SetSpeed { value }, true, cx);
+                }
+            }),
+            cx.subscribe(&pitch, |view, _, event: &SliderEvent, cx| {
+                let semitones = value(event).round();
+                if semitones != view.semitones {
+                    view.semitones = semitones;
+                    view.send(PlaybackIntent::SetPitch { semitones }, true, cx);
                 }
             }),
             cx.subscribe(&input, |view, _, event: &InputEvent, cx| match event {
@@ -121,8 +141,12 @@ fn open(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
             gain,
             crossfade,
             balance,
+            speed,
+            pitch,
             crossfade_ms: dsp.crossfade_ms,
             pan: dsp.balance,
+            tempo: dsp.speed,
+            semitones: dsp.pitch_semitones,
             pending: None,
             tick: None,
             input,
@@ -138,6 +162,11 @@ fn value(event: &SliderEvent) -> f32 {
     match event {
         SliderEvent::Change(value) | SliderEvent::Release(value) => value.end(),
     }
+}
+
+/// The slider moves in octaves, so half speed lies as far from the middle as double speed.
+fn tempo(octaves: f32) -> f32 {
+    (octaves.exp2() * 20.0).round() / 20.0
 }
 
 impl Sound {
@@ -176,6 +205,17 @@ impl Sound {
                 && !matches!(self.pending, Some(PlaybackIntent::SetBalance { .. })))
         {
             self.pan = dsp.balance;
+        }
+        if switched
+            || (self.previous.speed != dsp.speed && !matches!(self.pending, Some(PlaybackIntent::SetSpeed { .. })))
+        {
+            self.tempo = dsp.speed;
+        }
+        if switched
+            || (self.previous.pitch_semitones != dsp.pitch_semitones
+                && !matches!(self.pending, Some(PlaybackIntent::SetPitch { .. })))
+        {
+            self.semitones = dsp.pitch_semitones;
         }
         self.previous = dsp.clone();
     }

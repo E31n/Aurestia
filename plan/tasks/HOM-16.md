@@ -1,6 +1,6 @@
 +++
 id = "HOM-16"
-title = "Customise sheet"
+title = "Scene, character and all lobbies"
 milestone = "M3"
 size = "M"
 role = "developer"
@@ -16,32 +16,30 @@ resources = [
 requirements = ["R-HOM-02", "R-HOM-03", "R-HOM-05"]
 +++
 
-# HOM-16 · Customise sheet
+# HOM-16 · Scene, character and all lobbies
 
-**Goal:** Change everything about the lobby in one friendly place, and see it at once.
+**Goal:** Drop a picture and it is there. Zoom out and see every lobby alive.
 
-**Read:** [lobby](../design/lobby.md), [06-home](../contracts/06-home.md), [07-widgets](../contracts/07-widgets.md)
+**Read:** [lobby](../design/lobby.md#changing-it-by-hand), [06-home](../contracts/06-home.md), [07-widgets](../contracts/07-widgets.md)
 
 ## Interfaces
 
-View for `Customise` with Scene, Hero, Skin, Tiles, Widgets, Presets, and a settings page "Lobby and widgets" that opens it. `Query::ArtPreview` answers the link check, `Query::ExportPack` gives the file to save.
+The view for `Customise` is "All lobbies". On the loose lobby itself: dropping, dragging and scaling the art, and reactions on the character. The settings page "Lobby" holds motion, sounds and widget permissions. `Query::ArtPreview` answers the link check, `Query::ExportPack` gives the file to save.
 
 ## Tests first
 
-- `paste_link_flow`: paste, checking, preview, position, done. Each `ArtProblem` has its own text.
-- `paste_works_anywhere_on_the_sheet` with `Ctrl+V`, and by dropping a file or link.
-- `position_by_dragging` changes focal point and zoom live.
-- `skin_cards_are_live`, and `adjust_makes_an_own_skin`: fonts, corners, borders, shadow, colours; the built-in one stays as it was.
-- `reactions`: add one, choose the trigger, draw the spot on the picture, pick a clip by link or file, gesture, text, sound and action, try it, undo, delete.
-- `credit_link_opens_the_page`.
-- `presets`: save, rename, duplicate, delete, export, import, reset.
+- `drop_or_paste_anywhere`: picture, link, file. A transparent picture becomes the character, any other the scene; a chip offers the other choice. Each `ArtProblem` has its own text.
+- `position_by_dragging` changes focal point and zoom live; up and down on the sky changes how dark the scene is.
+- `reactions`: hold a spot, write what it says or choose what it does, pull the spot larger, try it, undo, delete.
+- `all_lobbies`: side by side and alive; open, new, duplicate, rename in place, delete with undo, share.
+- `skins_on_my_own_lobby`, and an own copy when one is changed; the built-in one stays as it was.
 - `pack_import_review`: shows hosts, permissions and what a touch does; nothing is applied before "Add".
 - `widget_permissions` can be changed later.
-- `zerochan_name_hint` appears the first time a Zerochan link is used, and explains why.
+- `credit_link_opens_the_page`, and `zerochan_name_hint` appears the first time a Zerochan link is used.
 
 ## Build
 
-- Skin cards draw the real skin with the user's own current song. Pickers for fonts, colours and pictures are those of HOM-18.
+- No sheet and no tabs (ADR-66). Pickers for fonts, colours and pictures are those of HOM-18.
 - Everything goes through undo.
 
 ## Verify
