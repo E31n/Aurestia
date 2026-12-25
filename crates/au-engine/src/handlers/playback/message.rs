@@ -36,6 +36,7 @@ pub enum Input {
         split: Option<VersionId>,
     },
     LookAgain,
+    RefreshSound,
     BringBack {
         saved: Box<Saved>,
         plays: bool,

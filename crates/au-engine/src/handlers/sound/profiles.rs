@@ -1,0 +1,266 @@
+//! The player consults this in memory, in the same turn as an output change.
+//! No file access or database work while the player has the lock.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use au_contracts::audio::{DspSettings, EqCurve, OutputDevice, OutputKind};
+use au_contracts::engine::{DeviceProfile, EqProfile, Quality, SettingKey, SettingsSlice, SoundSlice};
+use au_contracts::ids::EqProfileId;
+use au_contracts::platform::Network;
+use tokio::sync::Notify;
+
+use crate::spine::Publishers;
+
+#[derive(Default)]
+pub(crate) struct Profiles {
+    pub(super) writing: Arc<tokio::sync::Mutex<()>>,
+    pub(super) wake: Notify,
+    book: Mutex<Book>,
+}
+
+#[derive(Default)]
+pub(super) struct Book {
+    pub slices: Option<Arc<Publishers>>,
+    pub sound: SoundSlice,
+    pub default: DspSettings,
+    pub default_eq: Option<EqProfileId>,
+    // A slider edit need not be a named preset. It must never overwrite a shared preset.
+    pub custom: BTreeMap<String, EqCurve>,
+    pub output: Option<OutputDevice>,
+    pub offered: BTreeSet<String>,
+    pub pending: Pending,
+    pub quality: Limits,
+    pub shown: Limits,
+}
+
+#[derive(Default)]
+pub(super) struct Pending {
+    pub devices: BTreeSet<String>,
+    pub curves: BTreeSet<String>,
+    pub default: bool,
+    pub offers: Vec<OutputDevice>,
+    pub quality: bool,
+}
+
+pub(super) type Limits = [Quality; 2];
+
+pub(super) fn limits(settings: &SettingsSlice) -> Limits {
+    [settings.quality_wifi(), settings.quality_metered()]
+}
+
+pub(crate) fn cast(output: &OutputDevice) -> bool {
+    output.kind == OutputKind::Cast || output.key.starts_with("cast:")
+}
+
+impl Profiles {
+    pub(super) fn book(&self) -> MutexGuard<'_, Book> {
+        self.book.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Also used when the session restores the last DSP, which might belong to another output.
+    pub(crate) fn apply(&self, output: Option<&OutputDevice>, dsp: &mut DspSettings) {
+        let mut book = self.book();
+        if book.slices.is_none() {
+            return;
+        }
+        if book.output.as_ref() != output {
+            if book.output.is_some() {
+                book.read_quality();
+            }
+            book.output = output.cloned();
+            if let Some(device) = output
+                && book.current().is_none()
+                && book.offered.insert(device.key.clone())
+            {
+                book.pending.offers.push(device.clone());
+            }
+            book.show_quality();
+        }
+        let profile = book.current();
+        dsp.volume = profile
+            .and_then(|p| p.volume)
+            .unwrap_or(book.default.volume)
+            .clamp(0.0, 1.0);
+        dsp.gain_mode = profile.and_then(|p| p.gain_mode).unwrap_or(book.default.gain_mode);
+        dsp.eq = book.curve();
+        book.publish();
+        self.wake.notify_one();
+    }
+
+    /// Record an accepted change before the next input, even if the player publishes both in one slice.
+    pub(crate) fn edited(&self, before: &DspSettings, after: &DspSettings) {
+        let mut book = self.book();
+        if book.slices.is_none()
+            || (before.eq == after.eq && before.volume == after.volume && before.gain_mode == after.gain_mode)
+        {
+            return;
+        }
+        if before.eq != after.eq {
+            let id = book.matching(after.eq.as_ref());
+            book.set_eq(id, after.eq.clone());
+        }
+        if before.volume != after.volume || before.gain_mode != after.gain_mode {
+            if let Some(profile) = book.current_mut() {
+                if before.volume != after.volume {
+                    profile.volume = Some(after.volume);
+                }
+                if before.gain_mode != after.gain_mode {
+                    profile.gain_mode = Some(after.gain_mode);
+                }
+            } else {
+                book.default.volume = after.volume;
+                book.default.gain_mode = after.gain_mode;
+                book.pending.default = true;
+            }
+        }
+        book.publish();
+        self.wake.notify_one();
+    }
+}
+
+impl Book {
+    pub fn current(&self) -> Option<&DeviceProfile> {
+        let key = &self.output.as_ref()?.key;
+        self.sound.devices.iter().find(|p| p.device == *key)
+    }
+
+    fn current_mut(&mut self) -> Option<&mut DeviceProfile> {
+        let key = &self.output.as_ref()?.key;
+        let device = self.sound.devices.iter_mut().find(|p| p.device == *key)?;
+        self.pending.devices.insert(key.clone());
+        Some(device)
+    }
+
+    pub fn preset(&self, id: EqProfileId) -> Option<&EqProfile> {
+        self.sound.eq_profiles.iter().find(|p| p.id == id)
+    }
+
+    pub fn matching(&self, curve: Option<&EqCurve>) -> Option<EqProfileId> {
+        let curve = curve?;
+        self.sound.eq_profiles.iter().find(|p| p.curve == *curve).map(|p| p.id)
+    }
+
+    fn curve(&self) -> Option<EqCurve> {
+        if self.output.as_ref().is_some_and(cast) {
+            return None;
+        }
+        match self.current() {
+            Some(p) => {
+                p.eq.and_then(|id| self.preset(id).map(|eq| eq.curve.clone()))
+                    .or_else(|| self.custom.get(&p.device).cloned())
+            }
+            None => self.default.eq.clone(),
+        }
+    }
+
+    pub fn set_eq(&mut self, id: Option<EqProfileId>, curve: Option<EqCurve>) {
+        if self.output.as_ref().is_some_and(cast) {
+            return;
+        }
+        if let Some(device) = self.current_mut() {
+            device.eq = id;
+            let key = device.device.clone();
+            self.pending.curves.insert(key.clone());
+            self.custom.remove(&key);
+            if let Some(curve) = curve.filter(|_| id.is_none()) {
+                self.custom.insert(key, curve);
+            }
+        } else {
+            self.default_eq = id;
+            self.default.eq = curve;
+            self.pending.default = true;
+        }
+        self.sound.active_eq = id;
+    }
+
+    pub fn publish(&mut self) {
+        let active = if self.output.as_ref().is_some_and(cast) {
+            None
+        } else if let Some(device) = self.current() {
+            device.eq
+        } else {
+            self.default_eq
+        };
+        self.sound.active_eq = active;
+        if let Some(slices) = &self.slices {
+            slices.sound.set(self.sound.clone());
+        }
+    }
+
+    pub fn remember(&mut self, device: String, slices: &Publishers) {
+        self.read_quality();
+        let play = slices.playback.get();
+        let target = play.outputs.iter().find(|d| d.key == device);
+        let local = !device.starts_with("cast:") && !target.is_some_and(cast);
+        let eq = self.sound.active_eq.filter(|_| local);
+        let curve = self.curve();
+        self.custom.remove(&device);
+        if local
+            && eq.is_none()
+            && let Some(curve) = curve
+        {
+            self.custom.insert(device.clone(), curve);
+        }
+        let slot = usize::from(slices.system.get().network == Network::Metered);
+        let profile = DeviceProfile {
+            name: target.map_or_else(|| device.clone(), |d| d.name.clone()),
+            device: device.clone(),
+            eq,
+            gain_mode: Some(play.dsp.gain_mode),
+            quality: Some(self.shown[slot]),
+            volume: Some(play.dsp.volume),
+        };
+        self.pending.devices.insert(device.clone());
+        self.pending.curves.insert(device.clone());
+        self.sound.devices.retain(|p| p.device != device);
+        self.sound.devices.push(profile);
+        self.sound.devices.sort_by(|a, b| a.device.cmp(&b.device));
+        self.show_quality();
+    }
+
+    /// The policy reads the settings slice. Overlay the device limit there, leaving both network
+    /// defaults intact for the next output with no profile.
+    pub fn show_quality(&mut self) {
+        let Some(slices) = &self.slices else { return };
+        self.shown = self.current().and_then(|p| p.quality).map_or(self.quality, |q| [q; 2]);
+        let shown = self.shown;
+        slices.settings.update(|settings| {
+            if limits(settings) != shown {
+                let values = Arc::make_mut(&mut settings.values);
+                values.insert(SettingKey::PlaybackQualityWifi, serde_json::json!(shown[0]));
+                values.insert(SettingKey::PlaybackQualityMetered, serde_json::json!(shown[1]));
+            }
+        });
+    }
+
+    pub fn read_quality(&mut self) {
+        let Some(slices) = &self.slices else { return };
+        let settings = slices.settings.get();
+        let next = limits(&settings);
+        if next == self.shown {
+            return;
+        }
+        // Settings can finish its initial load after the player has opened.
+        if next == self.quality
+            && self.current().is_some()
+            && ((next[0] != self.shown[0] && next[1] != self.shown[1])
+                || !settings.values.contains_key(&SettingKey::PlaybackQualityWifi)
+                || !settings.values.contains_key(&SettingKey::PlaybackQualityMetered))
+        {
+            self.show_quality();
+            return;
+        }
+        let slot = usize::from(next[0] == self.shown[0]);
+        if let Some(profile) = self.current_mut() {
+            profile.quality = Some(next[slot]);
+            // Settings::Set has just written the change globally. It belongs to this device.
+            self.pending.quality = true;
+            self.show_quality();
+            self.publish();
+        } else {
+            self.quality = next;
+            self.shown = next;
+        }
+    }
+}
