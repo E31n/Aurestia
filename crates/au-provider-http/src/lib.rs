@@ -1,7 +1,10 @@
 //! Music from HTTP source plugins. Only the configured source receives its API token.
 
+mod catalog;
 mod client;
 mod limits;
+mod scan;
+mod stream;
 
 use std::sync::Arc;
 
