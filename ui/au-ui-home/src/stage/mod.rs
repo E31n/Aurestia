@@ -330,6 +330,7 @@ impl Stage {
         let reduced = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
         let animate = visible && active && !reduced;
         self.editor.prepare(&area, viewport);
+        self.editor.preview(&home.doc, Rc::make_mut(&mut area), cx);
         if active && self.editor.loose {
             self.project(Rc::make_mut(&mut area), animate, window, cx);
         }

@@ -1,11 +1,12 @@
 //! Keep the point in the grabbed tile in window pixels. The proposed edit lives in canvas units.
 use std::rc::Rc;
 
-use au_contracts::home::{Layout, LayoutKind, Rect, TileMove};
+use au_contracts::home::{Hero, Layout, LayoutKind, Rect, TileMove};
 use au_home::edit::{Guide, snap};
 use gpui_kit::{Context, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Window, point, px};
 
 use super::{At, BoxPx, Edges, drag_scene, info, layout, make_room, parts, room::canvas};
+use crate::scene::adjust_hero;
 use crate::stage::Stage;
 use crate::{Hit, StageArea, TileArea};
 
@@ -13,6 +14,8 @@ pub(super) enum Source {
     Sky(Vec<String>),
     Tile(String, Edges),
     Card(String),
+    /// As it was when it was taken hold of.
+    Hero(Hero),
 }
 
 pub(super) struct Drag {
@@ -95,8 +98,12 @@ impl Stage {
         if e.button != MouseButton::Left {
             return self.editor.loose;
         }
-        if self.editor.on_chip(pos) {
-            self.history(false, cx);
+        if self.press_chip(pos, cx) {
+            return true;
+        }
+        self.settle_hero(cx);
+        if self.editor.loose && self.editor.art.mirror.is_some_and(|b| b.contains(&pos)) {
+            self.mirror_hero(cx);
             return true;
         }
         if (self.editor.grip.is_some_and(|b| b.contains(&pos))
@@ -109,12 +116,15 @@ impl Stage {
         if !self.editor.loose {
             return false;
         }
+        let home = self.ui.engine.slices().home.borrow().clone();
         let editor = &mut self.editor;
+        editor.art.chosen = false;
         let source = if let Some(id) = editor.hand.at(pos) {
             Source::Card(id.to_owned())
         } else {
             editor.hand.lower();
-            if let Some((tile, edges)) = target(&area, pos, window.last_input_was_touch()) {
+            let touch = window.last_input_was_touch();
+            if let Some((tile, edges)) = target(&area, pos, touch) {
                 if let Some(body) = self.tiles.get(&tile.id) {
                     body.read(cx).focus.clone().focus(window, cx);
                 }
@@ -128,7 +138,6 @@ impl Stage {
                 } else if !editor.selected.contains(&tile.id) || edges != Edges::default() {
                     editor.selected = vec![tile.id.clone()];
                 }
-                let home = self.ui.engine.slices().home.borrow().clone();
                 if layout(&home.doc, area.kind)
                     .tiles
                     .iter()
@@ -138,6 +147,12 @@ impl Stage {
                     return true;
                 }
                 Source::Tile(tile.id.clone(), edges)
+            } else if area.hit(pos, touch) == Some(Hit::Character)
+                && let Some(hero) = editor.art.hero(&home.doc)
+            {
+                editor.selected.clear();
+                editor.art.chosen = true;
+                Source::Hero(hero)
             } else {
                 if !e.modifiers.shift {
                     editor.selected.clear();
@@ -208,6 +223,10 @@ impl Stage {
                     }
                 }
             }
+            Source::Hero(hero) => {
+                let hero = adjust_hero(hero, area, d.from, pos, 1.);
+                editor.art.show(&home.doc, hero, None);
+            }
             Source::Card(widget) => {
                 if let Some(i) = info(&widgets, widget) {
                     let (w, h) = canvas(area.kind);
@@ -255,6 +274,7 @@ impl Stage {
         match d.source {
             Source::Sky(_) if !d.active => self.toggle(cx),
             Source::Sky(_) => {}
+            Source::Hero(_) => self.settle_hero(cx),
             Source::Card(widget) => {
                 let delta = e.position - d.from;
                 if delta.x.abs() > px(36.) && delta.x.abs() > delta.y.abs() && e.position.y >= d.area.bounds.bottom() {

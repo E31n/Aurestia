@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use au_contracts::nav::RouteKind;
 use gpui_kit::{
-    Context, DispatchPhase, Div, InteractiveElement as _, LongPressEvent, Modifiers, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, ScrollEvent, ScrollSource, Styled as _,
-    Subscription, Task, TouchDragEvent, TouchPhase, Window, canvas, px,
+    Context, DispatchPhase, Div, DragMoveEvent, ExternalPaths, InteractiveElement as _, KeystrokeEvent, LongPressEvent,
+    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point,
+    ScrollEvent, ScrollSource, Styled as _, Subscription, Task, TouchDragEvent, TouchPhase, Window, canvas, px,
 };
 
 use super::Stage;
@@ -29,6 +29,14 @@ impl Input {
     }
 }
 
+/// Pasting into a text field is never about the lobby behind it.
+fn pastes_text(event: &KeystrokeEvent) -> bool {
+    let key = &event.keystroke;
+    key.key == "v"
+        && (key.modifiers.control || key.modifiers.platform)
+        && event.context_stack.iter().any(|context| context.contains("Input"))
+}
+
 pub(super) fn restore_key(window: &Window, cx: &mut Context<Stage>) -> Subscription {
     let handle = window.window_handle();
     let page = cx.weak_entity();
@@ -41,6 +49,7 @@ pub(super) fn restore_key(window: &Window, cx: &mut Context<Stage>) -> Subscript
                 if stage.hidden {
                     stage.set_hidden(false, cx);
                 } else if event.input_preference == gpui_kit::InputPreference::CharacterInput
+                    || pastes_text(event)
                     || !stage.editor_key(&event.keystroke, window, cx)
                 {
                     return;
@@ -274,7 +283,21 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
         .capture_any_mouse_down(cx.listener(|stage, e: &MouseDownEvent, window, cx| {
             stage.editor_press(e, window, cx);
         }))
+        .on_drag_move(cx.listener(|stage, e: &DragMoveEvent<ExternalPaths>, _, cx| {
+            let inside = e.bounds.contains(&e.event.position);
+            let files = inside.then(|| e.drag(cx).paths().to_vec());
+            stage.editor.hover_files(files);
+            cx.notify();
+        }))
         .capture_any_mouse_up(cx.listener(|stage, e: &MouseUpEvent, window, cx| {
+            if let Some(files) = stage.editor.take_drop(cx) {
+                if stage.hidden {
+                    stage.set_hidden(false, cx);
+                }
+                stage.take_files(&files, cx);
+                cx.stop_propagation();
+                return;
+            }
             if e.button == MouseButton::Left && stage.editor.loose {
                 stage.input.cancel_hold();
                 stage.editor_up(e, cx);
@@ -294,6 +317,9 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
             }),
         )
         .on_mouse_move(cx.listener(|stage, e: &MouseMoveEvent, _, cx| {
+            if stage.editor.awaits_files(cx) {
+                return;
+            }
             stage.cancel_sky_on_move(e.position);
             if !stage.hidden {
                 stage.editor_motion(e.position, e.modifiers, cx);

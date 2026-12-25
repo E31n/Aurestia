@@ -16,3 +16,21 @@ redone = Redid the last change
 no-match = No match for { $query }
 
 change = Change the lobby
+
+character = the character
+mirror = Mirror the character (H)
+mirrored = Mirrored { $name }
+drop = Drop a picture here
+new-character = New character
+new-background = New background
+use-character = Use as character
+use-background = Use as background
+save-first = Save the picture first, then drop the file here
+nothing-to-paste = Copy a picture file or a link to a picture first
+checking = Looking at the link
+art-offline = You are offline
+art-not-an-image = This is not a picture
+art-too-large = This picture is too large
+art-blocked = This site does not share its pictures
+art-not-found = There is no picture here
+art-failed = This link could not be checked
