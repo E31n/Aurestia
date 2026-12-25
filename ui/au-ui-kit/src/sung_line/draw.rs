@@ -3,8 +3,8 @@
 use au_contracts::lyrics::{Cursor, LyricLine};
 use gpui_kit::{
     AnyElement, App, AvailableSpace, Bounds, ContentMask, DecorationRun, Element, ElementId, Font, FontFallbacks,
-    GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, LineLayout, Pixels, Point, ShapedLine,
-    SharedString, Style, TextAlign, TextRun, Window, point, px, size,
+    GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, Length, LineLayout, Pixels, Point, ShapedLine,
+    SharedString, Size, Style, TextAlign, TextRun, Window, point, px, relative, size,
 };
 
 use super::SungLook;
@@ -50,12 +50,19 @@ impl Element for SungLine {
         _id: Option<&GlobalElementId>,
         _inspector_id: Option<&InspectorElementId>,
         window: &mut Window,
-        cx: &mut App,
+        _cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
         let line = self.line.clone();
         let now = self.now;
         let look = self.look;
-        let layout = window.request_measured_layout(Style::default(), move |known, available, window, cx| {
+        let style = Style {
+            size: Size {
+                width: relative(1.0).into(),
+                height: Length::Auto,
+            },
+            ..Style::default()
+        };
+        let layout = window.request_measured_layout(style, move |known, available, window, cx| {
             let wrap = known.width.or(match available.width {
                 AvailableSpace::Definite(width) => Some(width),
                 AvailableSpace::MinContent | AvailableSpace::MaxContent => None,
