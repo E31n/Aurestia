@@ -42,6 +42,15 @@ impl SettingsRepo {
 
     /// One preset's document.
     pub fn preset(&self, id: PresetId) -> BoxFut<'static, Result<HomeDoc, CoreError>> {
+        let raw = self.preset_json(id);
+        Box::pin(async move {
+            serde_json::from_str::<HomeDoc>(&raw.await?)
+                .map_err(|error| CoreError::new(ErrorCode::InvalidInput, error.to_string()))
+        })
+    }
+
+    /// Original bytes for tolerant reading and recovery, before any unknown fields can be lost.
+    pub fn preset_json(&self, id: PresetId) -> BoxFut<'static, Result<String, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             let text = db
@@ -61,8 +70,25 @@ impl SettingsRepo {
                     format!("preset {id} does not exist"),
                 ));
             };
-            serde_json::from_str::<HomeDoc>(&text)
-                .map_err(|error| CoreError::new(ErrorCode::InvalidInput, error.to_string()))
+            Ok(text)
+        })
+    }
+
+    /// Give a new user copy its id and make it current in the same transaction.
+    pub fn create_active_preset(&self, doc: HomeDoc, at: UnixMs) -> BoxFut<'static, Result<PresetId, CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            let text =
+                serde_json::to_string(&doc).map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
+            db.write("settings.create_active_preset", move |tx| {
+                tx.execute("UPDATE home_presets SET active = 0 WHERE active <> 0", [])?;
+                tx.execute(
+                    "INSERT INTO home_presets(name, doc_json, active, updated_at) VALUES (?1, ?2, 1, ?3)",
+                    params![doc.name, text, at],
+                )?;
+                Ok(PresetId(tx.last_insert_rowid()))
+            })
+            .await
         })
     }
 
