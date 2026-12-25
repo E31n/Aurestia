@@ -67,7 +67,10 @@ impl Path<'_> {
             self.sign();
             self.digits();
         }
-        start[..start.len() - self.0.len()].parse::<f32>().ok().filter(|n| n.is_finite())
+        start[..start.len() - self.0.len()]
+            .parse::<f32>()
+            .ok()
+            .filter(|n| n.is_finite())
     }
 
     fn sign(&mut self) {

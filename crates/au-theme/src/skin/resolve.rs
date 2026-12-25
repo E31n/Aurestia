@@ -85,7 +85,8 @@ pub struct ResolvedSkin {
 }
 
 fn layers(input: &[Layer], t: &ThemeTokens, limit: usize) -> Vec<DrawnLayer> {
-    input.iter()
+    input
+        .iter()
         .filter(|layer| issues(layer).next().is_none())
         .take(limit)
         .map(|layer| DrawnLayer {
@@ -146,9 +147,9 @@ impl ResolvedSkin {
             looks.insert(variant, tile);
         }
         // Also accept an incomplete document while the user is editing it.
-        looks.entry(Variant::Tile).or_insert_with(|| {
-            draw(&Skin::default().looks[&Variant::Tile], t, &skin.fonts.body)
-        });
+        looks
+            .entry(Variant::Tile)
+            .or_insert_with(|| draw(&Skin::default().looks[&Variant::Tile], t, &skin.fonts.body));
         let badge = &skin.badge;
         let fill = paint(&badge.fill, t, "badge.fill", &mut Vec::new());
         let ink = lookup(&badge.ink, t).unwrap_or(t.accent_ink);
@@ -159,7 +160,11 @@ impl ResolvedSkin {
             fonts: skin.fonts.clone(),
             bar: skin.bar.clone(),
             icon: skin.icon.clone(),
-            badge: DrawnBadge { ink: fill.text(ink, t.background), fill, corner: badge.corner },
+            badge: DrawnBadge {
+                ink: fill.text(ink, t.background),
+                fill,
+                corner: badge.corner,
+            },
             gauge: DrawnGauge {
                 fill: lookup(&gauge.fill, t).unwrap_or(t.accent),
                 track: lookup(&gauge.track, t).unwrap_or(t.border),
@@ -167,7 +172,9 @@ impl ResolvedSkin {
                 round: gauge.round,
             },
             motion: skin.motion.clone(),
-            emblems: skin.emblems.iter()
+            emblems: skin
+                .emblems
+                .iter()
                 .map(|(id, emblem)| (id.clone(), layers(&emblem.layers, t, EMBLEM_LIMIT)))
                 .collect(),
             sfx: skin.sfx.clone(),
@@ -179,12 +186,15 @@ impl ResolvedSkin {
         if let Some(layers) = self.emblems.get(widget).filter(|items| !items.is_empty()) {
             return layers.clone();
         }
-        own.map(|emblem| layers(&emblem.layers, &self.tokens, EMBLEM_LIMIT)).unwrap_or_default()
+        own.map(|emblem| layers(&emblem.layers, &self.tokens, EMBLEM_LIMIT))
+            .unwrap_or_default()
     }
 
     /// Explicit tile colours belong to the user. Preserve them even when contrast is low.
     pub fn tile(&self, style: &TileStyle) -> DrawnTile {
-        let mut tile = self.looks.get(&style.variant)
+        let mut tile = self
+            .looks
+            .get(&style.variant)
             .or_else(|| self.looks.get(&Variant::Tile))
             .cloned()
             .unwrap_or_else(|| draw(&Skin::default().looks[&Variant::Tile], &self.tokens, &self.fonts.body));
@@ -206,7 +216,8 @@ impl ResolvedSkin {
             });
         }
         if !tile.fill.readable(tile.ink, t.background) {
-            tile.warnings.push(problem("style.ink", "ink on fill has contrast below 4.5:1"));
+            tile.warnings
+                .push(problem("style.ink", "ink on fill has contrast below 4.5:1"));
         }
         tile.picture.clone_from(&style.picture);
         tile.corner = style.corner.unwrap_or(tile.corner);

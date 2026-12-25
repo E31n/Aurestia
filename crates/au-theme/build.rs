@@ -27,7 +27,10 @@ fn main() -> io::Result<()> {
         writeln!(index, "PackedSkin {{ folder: {name:?}, files: &[")?;
         for file in files {
             let relative = format!("/../../assets/skins/{name}/{file}");
-            writeln!(index, "({file:?}, include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), {relative:?}))),")?;
+            writeln!(
+                index,
+                "({file:?}, include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), {relative:?}))),"
+            )?;
         }
         writeln!(index, "] }},")?;
     }
@@ -41,7 +44,8 @@ fn entries(dir: &Path) -> io::Result<Vec<fs::DirEntry>> {
 }
 
 fn utf8(path: &Path) -> io::Result<&str> {
-    path.to_str().ok_or_else(|| io::Error::other("skin paths must be UTF-8"))
+    path.to_str()
+        .ok_or_else(|| io::Error::other("skin paths must be UTF-8"))
 }
 
 fn collect(root: &Path, dir: &Path, files: &mut Vec<String>) -> io::Result<()> {
@@ -54,7 +58,9 @@ fn collect(root: &Path, dir: &Path, files: &mut Vec<String>) -> io::Result<()> {
             let relative = path.strip_prefix(root).map_err(io::Error::other)?;
             files.push(utf8(relative)?.replace('\\', "/"));
         } else {
-            return Err(io::Error::other("a packed skin must contain only files and directories"));
+            return Err(io::Error::other(
+                "a packed skin must contain only files and directories",
+            ));
         }
     }
     Ok(())

@@ -31,17 +31,40 @@ fn signal_loads_and_passes_contrast() {
     assert_eq!(skin.looks.len(), 9);
     assert!(builtin_skins().expect("packed skins").contains(&skin));
     for id in [
-        "now-playing", "queues", "library", "mixes", "radio", "playlists", "sources", "downloads", "greeting",
-        "news", "ring", "stats", "bookmarks", "clock", "visualizer", "picture", "shortcut", "hud-actions",
-        "hud-status", "ambient",
+        "now-playing",
+        "queues",
+        "library",
+        "mixes",
+        "radio",
+        "playlists",
+        "sources",
+        "downloads",
+        "greeting",
+        "news",
+        "ring",
+        "stats",
+        "bookmarks",
+        "clock",
+        "visualizer",
+        "picture",
+        "shortcut",
+        "hud-actions",
+        "hud-status",
+        "ambient",
     ] {
         let layers = &skin.emblems[id].layers;
         assert!(layers.len() >= 2, "{id}");
-        assert!(layers.iter().any(|l| l.motion != LayerMotion::Still && l.by != 0.0), "{id}");
+        assert!(
+            layers.iter().any(|l| l.motion != LayerMotion::Still && l.by != 0.0),
+            "{id}"
+        );
     }
     let resolved = ResolvedSkin::new(&skin, &theme());
     for &variant in skin.looks.keys() {
-        let tile = resolved.tile(&TileStyle { variant, ..TileStyle::default() });
+        let tile = resolved.tile(&TileStyle {
+            variant,
+            ..TileStyle::default()
+        });
         assert!(tile.warnings.is_empty(), "{variant:?} {:?}", tile.warnings);
     }
     let copy = tempfile::tempdir().expect("folder");
@@ -57,21 +80,34 @@ fn tile_style_overrides_the_skin() {
     assert_eq!(base, resolved.looks[&Variant::Tile]);
     macro_rules! check {
         ($field:ident, $input:expr, $expected:expr) => {{
-            let style = TileStyle { $field: Some($input), ..TileStyle::default() };
+            let style = TileStyle {
+                $field: Some($input),
+                ..TileStyle::default()
+            };
             let mut expected = base.clone();
             expected.$field = $expected;
             assert_ne!(base, expected);
             assert_eq!(resolved.tile(&style), expected, "{}", stringify!($field));
         }};
     }
-    check!(fill, Paint::Solid("#000000".into()), DrawnPaint::Solid(Rgba(0x000000ff)));
+    check!(
+        fill,
+        Paint::Solid("#000000".into()),
+        DrawnPaint::Solid(Rgba(0x000000ff))
+    );
     check!(picture, ArtRef::Cover, Some(ArtRef::Cover));
     check!(ink, "#FFFFFF".into(), Rgba(0xffffffff));
     check!(accent, "#FFFF00".into(), Rgba(0xffff00ff));
     check!(
         border,
-        Stroke { color: "#FACE00".into(), width: 0.2 },
-        Some(DrawnStroke { color: Rgba(0xface00ff), width: 0.2 })
+        Stroke {
+            color: "#FACE00".into(),
+            width: 0.2
+        },
+        Some(DrawnStroke {
+            color: Rgba(0xface00ff),
+            width: 0.2
+        })
     );
     check!(corner, Corner::Cut, Corner::Cut);
     check!(corner_size, 3.0, 3.0);
@@ -79,7 +115,10 @@ fn tile_style_overrides_the_skin() {
     check!(frosted, true, true);
     check!(opacity, 0.7, 0.7);
     check!(pad, 2.5, 2.5);
-    let font = FontRef { weight: 700, ..FontRef::default() };
+    let font = FontRef {
+        weight: 700,
+        ..FontRef::default()
+    };
     check!(font, font.clone(), font);
     check!(text_scale, 1.25, 1.25);
 }
@@ -92,7 +131,10 @@ fn missing_variant_looks_like_tile() {
     let read = open(doc).expect("unknown variant left out");
     assert!(read.copy_on_edit && read.notes.iter().any(|p| p.path == "looks.future"));
     let resolved = ResolvedSkin::new(&read.skin, &theme());
-    let style = TileStyle { variant: Variant::Hero, ..TileStyle::default() };
+    let style = TileStyle {
+        variant: Variant::Hero,
+        ..TileStyle::default()
+    };
     assert_eq!(resolved.tile(&style), resolved.tile(&TileStyle::default()));
 }
 
@@ -119,7 +161,14 @@ fn problems_are_listed_all_at_once() {
     doc["fonts"] = json!({"body":{"file":"../bad.ttf"}});
     doc["motion"] = json!({"press":"unknown"});
     let errors = open(doc).expect_err("invalid colours and paths");
-    for path in ["looks.tile.ink", "looks.tile.border.color", "gauge.fill", "gauge.track", "fonts.body.file", "motion.press"] {
+    for path in [
+        "looks.tile.ink",
+        "looks.tile.border.color",
+        "gauge.fill",
+        "gauge.track",
+        "fonts.body.file",
+        "motion.press",
+    ] {
         assert!(errors.iter().any(|p| p.path == path), "{path}: {errors:?}");
     }
 }
@@ -127,19 +176,30 @@ fn problems_are_listed_all_at_once() {
 #[test]
 fn unreadable_skin_is_refused() {
     for fill in [
-        json!("#777777"), json!("#FFFFFF"),
+        json!("#777777"),
+        json!("#FFFFFF"),
         json!({"angle":90,"stops":[{"at":0,"color":"#111111"},{"at":1,"color":"#EEEEEE"}]}),
     ] {
         let mut doc = plain();
         doc["looks"]["tile"]["ink"] = json!("#FFFFFF");
         doc["looks"]["tile"]["fill"] = fill;
-        assert!(open(doc).expect_err("low contrast").iter().any(|p| p.path == "looks.tile.ink"));
+        assert!(
+            open(doc)
+                .expect_err("low contrast")
+                .iter()
+                .any(|p| p.path == "looks.tile.ink")
+        );
     }
     let mut doc = plain();
     doc["looks"]["tile"]["ink"] = json!("#FFFFFF10");
     assert!(open(doc).is_err());
     doc["looks"] = json!({});
-    assert!(open(doc).expect_err("missing tile").iter().any(|p| p.path == "looks.tile"));
+    assert!(
+        open(doc)
+            .expect_err("missing tile")
+            .iter()
+            .any(|p| p.path == "looks.tile")
+    );
 }
 
 #[test]
@@ -170,7 +230,13 @@ fn missing_font_uses_ui_face() {
     let dir = tempfile::tempdir().expect("folder");
     fs::write(dir.path().join("skin.json"), doc.to_string()).expect("skin");
     let read = Skin::load_with_notes(dir.path()).expect("fallback");
-    assert_eq!(read.skin.fonts.display, FontRef { weight: 700, ..FontRef::default() });
+    assert_eq!(
+        read.skin.fonts.display,
+        FontRef {
+            weight: 700,
+            ..FontRef::default()
+        }
+    );
     assert!(read.notes.iter().any(|p| p.path == "fonts.display.file"));
     assert!(read.skin.save(dir.path()).is_err(), "preserve partially read original");
 }
@@ -196,17 +262,31 @@ fn emblem_and_ornament_limits() {
     doc["emblems"] = json!({"test":{"layers":layers}});
     let ornament = json!({"layers":vec![valid.clone(); 3],"at":{"x":"stretch","y":"bottom"},"size":[2,1]});
     doc["ornaments"] = json!({"tile":vec![ornament.clone();9],"hero":[ornament]});
-    doc["ornaments"]["hero"][0]["layers"] = json!(vec![valid;25]);
+    doc["ornaments"]["hero"][0]["layers"] = json!(vec![valid; 25]);
     let read = open(doc).expect("recover");
     assert_eq!(read.skin.emblems["test"].layers.len(), 16);
     assert_eq!(read.skin.emblems["test"].layers[0].path.len(), 4096);
     assert_eq!(read.skin.ornaments[&Variant::Tile].len(), 8);
     assert_eq!(read.skin.ornaments[&Variant::Hero][0].layers.len(), 24);
-    for (i, field) in [(1,"path"),(2,"path"),(3,"path"),(4,"dash"),(5,"dash"),(6,"beats"),(7,"beats"),(8,"beats"),(9,"path")] {
+    for (i, field) in [
+        (1, "path"),
+        (2, "path"),
+        (3, "path"),
+        (4, "dash"),
+        (5, "dash"),
+        (6, "beats"),
+        (7, "beats"),
+        (8, "beats"),
+        (9, "path"),
+    ] {
         let path = format!("emblems.test.layers[{i}].{field}");
         assert!(read.notes.iter().any(|p| p.path == path), "{path}: {:?}", read.notes);
     }
-    for path in ["emblems.test.layers[25]", "ornaments.tile[8]", "ornaments.hero[0].layers[24]"] {
+    for path in [
+        "emblems.test.layers[25]",
+        "ornaments.tile[8]",
+        "ornaments.hero[0].layers[24]",
+    ] {
         assert!(read.notes.iter().any(|p| p.path == path), "{path}: {:?}", read.notes);
     }
 }
@@ -229,7 +309,15 @@ fn skin_emblem_beats_the_widgets_own() {
 
 #[test]
 fn nothing_outside_the_folder() {
-    for file in ["../file", "a/../file", r"a\..\file", "/file", r"C:\file", r"\\host\share", "C:file"] {
+    for file in [
+        "../file",
+        "a/../file",
+        r"a\..\file",
+        "/file",
+        r"C:\file",
+        r"\\host\share",
+        "C:file",
+    ] {
         let mut doc = plain();
         doc["fonts"] = json!({"body":{"file":file}});
         doc["icon"] = json!({"folder":file});
@@ -268,13 +356,17 @@ fn only_drawable_ornaments_spend_the_shared_budget() {
     let item = json!({"layers":vec![layer;13],"at":{"x":"right","y":"bottom"},"size":[1,1]});
     doc["ornaments"] = json!({"tile":[item,item,item,item]});
     doc["ornaments"]["tile"][0]["layers"] = json!([]);
-    doc["ornaments"]["tile"][1]["size"] = json!([0,1]);
+    doc["ornaments"]["tile"][1]["size"] = json!([0, 1]);
     let read = open(doc).expect("recover ornaments");
     let kept = &read.skin.ornaments[&Variant::Tile];
     assert_eq!(kept.len(), 2);
     assert_eq!(kept[0].layers.len(), 13);
     assert_eq!(kept[1].layers.len(), 11);
-    for path in ["ornaments.tile[0].layers", "ornaments.tile[1].size", "ornaments.tile[3].layers[11]"] {
+    for path in [
+        "ornaments.tile[0].layers",
+        "ornaments.tile[1].size",
+        "ornaments.tile[3].layers[11]",
+    ] {
         assert!(read.notes.iter().any(|p| p.path == path), "{path}: {:?}", read.notes);
     }
 }

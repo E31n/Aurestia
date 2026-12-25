@@ -71,16 +71,23 @@ pub(super) fn paint(fill: &Paint, t: &ThemeTokens, path: &str, problems: &mut Ve
         Paint::Solid(name) => DrawnPaint::Solid(checked(name, t, path, problems)),
         Paint::Linear { angle, stops } if stops.len() >= 2 && angle.is_finite() => {
             let mut previous = 0.0;
-            let stops = stops.iter().enumerate().map(|(i, stop)| {
-                if !(previous..=1.0).contains(&stop.at) {
-                    problems.push(problem(format!("{path}.stops[{i}].at"), "expected ordered stops from 0 to 1"));
-                }
-                previous = stop.at;
-                DrawnStop {
-                    at: stop.at,
-                    color: checked(&stop.color, t, &format!("{path}.stops[{i}].color"), problems),
-                }
-            }).collect();
+            let stops = stops
+                .iter()
+                .enumerate()
+                .map(|(i, stop)| {
+                    if !(previous..=1.0).contains(&stop.at) {
+                        problems.push(problem(
+                            format!("{path}.stops[{i}].at"),
+                            "expected ordered stops from 0 to 1",
+                        ));
+                    }
+                    previous = stop.at;
+                    DrawnStop {
+                        at: stop.at,
+                        color: checked(&stop.color, t, &format!("{path}.stops[{i}].color"), problems),
+                    }
+                })
+                .collect();
             DrawnPaint::Linear { angle: *angle, stops }
         }
         _ => {
@@ -149,6 +156,10 @@ impl DrawnPaint {
         }
         let white = Rgba(0xffffffff);
         let black = Rgba(0x000000ff);
-        if self.weakest(white, backdrop).0 > self.weakest(black, backdrop).0 { white } else { black }
+        if self.weakest(white, backdrop).0 > self.weakest(black, backdrop).0 {
+            white
+        } else {
+            black
+        }
     }
 }

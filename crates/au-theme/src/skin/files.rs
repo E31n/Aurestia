@@ -14,11 +14,16 @@ pub struct PackedSkin {
 
 impl PackedSkin {
     pub fn file(&self, name: &str) -> Option<&'static [u8]> {
-        self.files.iter().find(|(path, _)| *path == name).map(|(_, bytes)| *bytes)
+        self.files
+            .iter()
+            .find(|(path, _)| *path == name)
+            .map(|(_, bytes)| *bytes)
     }
 
     pub fn open(&self) -> Result<Opened, Vec<SkinProblem>> {
-        let bytes = self.file("skin.json").ok_or_else(|| vec![problem("skin.json", "missing document")])?;
+        let bytes = self
+            .file("skin.json")
+            .ok_or_else(|| vec![problem("skin.json", "missing document")])?;
         let mut opened = read(document(bytes)?, |name| Ok(self.file(name).is_some()))?;
         opened.copy_on_edit = true;
         Ok(opened)
@@ -133,9 +138,8 @@ fn available(root: &Path, name: &str) -> io::Result<bool> {
 
 // Interpret both separators on every OS, including when importing Windows data on the web.
 fn portable(name: &str) -> bool {
-    name.split(['/', '\\']).all(|part| {
-        !part.is_empty() && !part.ends_with(['.', ' ']) && !part.contains([':', '\0'])
-    })
+    name.split(['/', '\\'])
+        .all(|part| !part.is_empty() && !part.ends_with(['.', ' ']) && !part.contains([':', '\0']))
 }
 
 pub(super) fn references(
@@ -150,7 +154,10 @@ pub(super) fn references(
         {
             return Some(found);
         }
-        errors.push(problem(at, "expected a relative path inside the skin folder without links"));
+        errors.push(problem(
+            at,
+            "expected a relative path inside the skin folder without links",
+        ));
         None
     };
     for (role, font) in [

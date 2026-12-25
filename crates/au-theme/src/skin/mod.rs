@@ -28,11 +28,15 @@ pub struct Opened {
 }
 
 fn problem(path: impl Into<String>, message: impl Into<String>) -> SkinProblem {
-    SkinProblem { path: path.into(), message: message.into() }
+    SkinProblem {
+        path: path.into(),
+        message: message.into(),
+    }
 }
 
 fn variant_name(variant: Variant) -> String {
-    serde_json::to_value(variant).ok()
+    serde_json::to_value(variant)
+        .ok()
         .and_then(|name| name.as_str().map(str::to_owned))
         .unwrap_or_default()
 }
@@ -61,7 +65,11 @@ fn read(mut doc: Value, available: impl Fn(&str) -> std::io::Result<bool>) -> Re
         return Err(problems);
     }
     let copy_on_edit = !notes.is_empty() || skin.id.starts_with("aurestia.");
-    Ok(Opened { skin, notes, copy_on_edit })
+    Ok(Opened {
+        skin,
+        notes,
+        copy_on_edit,
+    })
 }
 
 fn check_colors(skin: &Skin, problems: &mut Vec<SkinProblem>) {

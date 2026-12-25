@@ -97,12 +97,31 @@ fn append_notes(prefix: &str, errors: Vec<SkinProblem>, notes: &mut Vec<SkinProb
 
 pub(super) fn issues(layer: &Layer) -> impl Iterator<Item = (&'static str, &'static str)> {
     [
-        (!path::valid(&layer.path), "path", "expected SVG path data of at most 4096 bytes"),
-        (layer.dash.len() > 8 || layer.dash.iter().any(|n| !n.is_finite() || *n <= 0.0),
-            "dash", "expected at most 8 positive dash lengths"),
-        (!(0.25..=64.0).contains(&layer.beats), "beats", "expected 0.25 to 64 beats"),
-        (!(0.0..=1.0).contains(&layer.opacity), "opacity", "expected opacity from 0 to 1"),
-        (layer.line.is_some_and(|n| !n.is_finite() || n <= 0.0), "line", "expected a positive line width"),
+        (
+            !path::valid(&layer.path),
+            "path",
+            "expected SVG path data of at most 4096 bytes",
+        ),
+        (
+            layer.dash.len() > 8 || layer.dash.iter().any(|n| !n.is_finite() || *n <= 0.0),
+            "dash",
+            "expected at most 8 positive dash lengths",
+        ),
+        (
+            !(0.25..=64.0).contains(&layer.beats),
+            "beats",
+            "expected 0.25 to 64 beats",
+        ),
+        (
+            !(0.0..=1.0).contains(&layer.opacity),
+            "opacity",
+            "expected opacity from 0 to 1",
+        ),
+        (
+            layer.line.is_some_and(|n| !n.is_finite() || n <= 0.0),
+            "line",
+            "expected a positive line width",
+        ),
         (!color::known(&layer.color), "color", "unknown colour"),
     ]
     .into_iter()
