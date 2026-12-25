@@ -8,12 +8,12 @@ use std::sync::Arc;
 use au_contracts::lyrics::{Cursor, LyricLine, LyricWord, LyricsDoc, LyricsOrigin, Ruby, SyncLevel, Voice};
 use au_contracts::theme::ThemeMode;
 use au_lyrics::timing::Timing;
+use au_ui_kit::Tokens;
 use au_ui_kit::sung_line::{Fill, SungLook, is_rtl, shares, sung_line, units, wrap_rows};
 use au_ui_kit::testing::{draw, shot, theme};
-use au_ui_kit::Tokens;
 use gpui_kit::{
-    App, AppContext as _, Context, Hsla, IntoElement, ParentElement as _, Pixels, Render, Styled as _, Window, div,
-    px, size,
+    App, AppContext as _, Context, Hsla, IntoElement, ParentElement as _, Pixels, Render, Styled as _, Window, div, px,
+    size,
 };
 use image::RgbaImage;
 
@@ -351,7 +351,10 @@ fn word_fills_as_it_is_sung() {
                 mid.1 >= full.1.saturating_sub(3),
                 "{text}: right-to-left fill keeps its right edge: {mid:?} vs {full:?}"
             );
-            assert!(mid.0 > full.0 + 4, "{text}: right-to-left fill grows from the right: {mid:?} vs {full:?}");
+            assert!(
+                mid.0 > full.0 + 4,
+                "{text}: right-to-left fill grows from the right: {mid:?} vs {full:?}"
+            );
         } else {
             assert!(
                 mid.0 <= full.0 + 3,
@@ -412,7 +415,10 @@ fn line_without_words_lights_up_as_a_whole() {
     let idle_ink = positions(&picture, idle_top, idle_bottom, is_ink);
     let idle_bright = positions(&picture, idle_top, idle_bottom, is_bright);
     assert!(!active_ink.is_empty());
-    assert!(!active_bright.is_empty(), "the whole active line is in the active colour");
+    assert!(
+        !active_bright.is_empty(),
+        "the whole active line is in the active colour"
+    );
     assert!(!idle_ink.is_empty());
     assert!(idle_bright.is_empty(), "the idle line is in the idle colour");
     let lit = x_range(&active_bright).expect("active pixels");
@@ -512,14 +518,7 @@ fn romanization_and_translation_below_each_switchable() {
     let romanized = render(true, false);
     let translated = render(false, true);
     let both = render(true, true);
-    let below = |picture: &RgbaImage| {
-        positions(
-            picture,
-            main_height.ceil() as u32,
-            picture.height(),
-            is_ink,
-        )
-    };
+    let below = |picture: &RgbaImage| positions(picture, main_height.ceil() as u32, picture.height(), is_ink);
     let main_top = |picture: &RgbaImage| positions(picture, 0, main_height.floor() as u32, is_ink);
 
     assert!(below(&off).is_empty(), "nothing below the line without the layers");
@@ -575,7 +574,11 @@ fn long_line_wraps_between_words() {
     let cjk = line("あいう。", Vec::new());
     let cjk_parts = units(&cjk);
     assert_eq!(cjk_parts.len(), 3, "Japanese breaks between characters");
-    assert_eq!(&cjk.text[cjk_parts[2].from..cjk_parts[2].to], "う。", "。 stays with う");
+    assert_eq!(
+        &cjk.text[cjk_parts[2].from..cjk_parts[2].to],
+        "う。",
+        "。 stays with う"
+    );
     assert_eq!(wrap_rows(&[20.0; 3], 45.0, 8), vec![0..2, 2..3]);
     let opening = line("あ「い", Vec::new());
     let opening_parts = units(&opening);

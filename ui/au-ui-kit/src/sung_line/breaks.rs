@@ -84,10 +84,7 @@ pub(crate) fn split(text: &str, word_at: impl Fn(usize) -> Option<usize>) -> Vec
             Some(_) if prev_space => true,
             Some((_, _, current_word)) => {
                 let glue = is_closing(ch) || prev.is_some_and(is_opening);
-                !glue
-                    && (current_word != word
-                        || is_cjk_char(ch)
-                        || prev.is_some_and(is_cjk_char))
+                !glue && (current_word != word || is_cjk_char(ch) || prev.is_some_and(is_cjk_char))
             }
         };
         if start_new {
