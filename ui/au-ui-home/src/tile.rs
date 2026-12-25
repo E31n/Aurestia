@@ -405,11 +405,18 @@ impl Render for TileBody {
             Press::Flash => accent.opacity(0.3),
             _ => tokens.press,
         };
+        // As round as the tile, or its corners would light up beside it.
+        let round = if look.corner == au_contracts::home::Corner::Round {
+            look.corner_size * spec.unit
+        } else {
+            0.
+        };
         body.child(content)
             .child(
                 div()
                     .absolute()
                     .inset_0()
+                    .rounded(px(round))
                     .id("feedback")
                     .hover(|s| s.bg(tokens.hover))
                     .active(|s| s.bg(feedback)),
