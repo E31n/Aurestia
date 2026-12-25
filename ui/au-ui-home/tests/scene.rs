@@ -183,7 +183,7 @@ fn effects_rest_when_paused() {
     let effects: Vec<_> = kinds.into_iter().cycle().take(100)
         .map(|effect| au_contracts::home::Effect { effect, amount: 100. }).collect();
     let counts = scene::sprite_counts(&effects);
-    assert!(counts.iter().sum::<usize>() <= 120);
+    assert!(counts.iter().sum::<usize>() + 5 <= 120);
     assert!(counts[..9].iter().all(|count| *count > 0));
 }
 
@@ -210,4 +210,52 @@ fn strings_follow_and_can_be_plucked() {
             assert_eq!(line.amplitude(0., Some(1000)), 0.);
         }
     }
+}
+
+#[test]
+fn cover_is_blurred_and_tinted_and_a_flipped_hero_keeps_alpha() {
+    use au_contracts::engine::{CoverData, PlaybackSlice, Query, QueryResult};
+    use au_contracts::home::ArtRef;
+    use au_contracts::ids::{ArtistId, CoverId, TrackId};
+    use au_contracts::model::{ArtistRef, Track};
+    use image::{ExtendedColorType, ImageEncoder as _, Rgba, RgbaImage, codecs::png::PngEncoder};
+
+    let art = RgbaImage::from_fn(128, 128, |x, _| {
+        if x < 64 { Rgba([255, 0, 0, 255]) } else { Rgba([0, 0, 255, 0]) }
+    });
+    let mut bytes = Vec::new();
+    PngEncoder::new(&mut bytes).write_image(art.as_raw(), 128, 128, ExtendedColorType::Rgba8).expect("test art");
+    let cover = CoverId(7);
+    let track = Track {
+        id: TrackId(2), title: "Example".into(),
+        artists: vec![ArtistRef { id: ArtistId(1), name: "Artist".into() }],
+        album: None, disc_no: None, track_no: None, year: None, genres: vec![], duration_ms: 1000,
+        cover: Some(cover), versions: vec![], state: Default::default(), trim: Default::default(), bpm: None, key: None,
+    };
+    let picture = |doc| {
+        let fake = engine(fixture(doc));
+        fake.set_playback(PlaybackSlice { track: Some(track.clone()), ..PlaybackSlice::default() });
+        fake.answer(Query::Cover { id: cover, px: 512 }, QueryResult::Cover(CoverData::Bytes(bytes.clone())));
+        draw(size(px(256.), px(256.)), ThemeMode::Dark, |window, cx| page(fake, window, cx).1).expect("cover")
+    };
+    let mut doc = document();
+    doc.layouts = Default::default();
+    doc.scene.effects.clear();
+    doc.scene.dim = 0.;
+    let mut hero = doc.hero.take().expect("hero");
+    hero.art = ArtRef::Cover;
+    hero.height = 1.;
+    hero.anchor.x = 0.5;
+    hero.flip = true;
+    let sky = picture(doc.clone());
+    doc.hero = Some(hero);
+    let flipped = picture(doc.clone());
+    assert_eq!(flipped.get_pixel(64, 128), sky.get_pixel(64, 128));
+    assert!(flipped.get_pixel(192, 128)[0] > 245);
+    doc.hero = None;
+    doc.scene.art = ArtRef::Cover;
+    let soft = picture(doc);
+    let red = |x| soft.get_pixel(x, 128)[0];
+    assert!(red(32) < 255 && red(32) > red(128) && red(128) > red(224));
+    assert!(red(126).abs_diff(red(130)) < 35);
 }

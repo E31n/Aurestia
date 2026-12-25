@@ -24,6 +24,10 @@ impl MotionState {
         self.playing && (kind == EffectKind::Strings || self.idle > 0.)
     }
 
+    pub(super) fn idle_active(self) -> bool {
+        self.playing && self.idle > 0.
+    }
+
     pub(super) fn hero(self, idle: Idle, height: Pixels, scale: f32, flip: bool) -> TimedTransformation {
         let x = if flip { -scale } else { scale };
         let rest = Transformation::scale(size(x, scale));
@@ -66,7 +70,8 @@ fn density(kind: EffectKind) -> usize {
 /// Share the budget across kinds, even when a document repeats an effect.
 pub fn sprite_counts(effects: &[Effect]) -> Vec<usize> {
     let mut counts = vec![0; effects.len()];
-    let mut remaining = 120;
+    let strings = effects.iter().any(|e| e.effect == EffectKind::Strings && e.amount > 0.);
+    let mut remaining = if strings { 115 } else { 120 };
     for pass in 0..120 {
         let mut added = false;
         for (index, item) in effects.iter().enumerate() {
@@ -139,10 +144,11 @@ pub(super) fn particles(effects: &[Effect], view: Size<Pixels>, motion: MotionSt
             let mut icon = svg().data(data.as_bytes()).absolute().size(side)
                 .left(view.width * random()).top(view.height * random())
                 .text_color(s.color.opacity(0.35 * depth));
+            let duration = s.seconds * (0.7 + random());
             if motion.active(kind) {
                 let offset = point(px(s.travel.0 * depth), px(s.travel.1 * depth));
                 let end = Transformation::translate(offset).with_rotation(radians(s.turn)).with_alpha(0.12);
-                let mut timing = cycle(s.seconds * (0.7 + random()) / motion.idle.max(0.05)).to(end);
+                let mut timing = cycle(duration / motion.idle.max(0.05)).to(end);
                 if matches!(kind, EffectKind::Rain | EffectKind::Snow | EffectKind::Embers | EffectKind::Petals) {
                     timing = timing.with_translation_easing(Easing::Linear);
                 } else {

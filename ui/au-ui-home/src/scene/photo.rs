@@ -55,6 +55,8 @@ impl Request {
 
 pub(super) struct Photo {
     pub image: Arc<RenderImage>,
+    pub dimensions: (f32, f32),
+    pub opaque: bool,
     pub frost: Option<Arc<RenderImage>>,
     pub masks: Vec<Mask>,
 }
@@ -147,6 +149,8 @@ fn decode(bytes: &[u8], request: &Request) -> Option<Photo> {
     let mut frames = frames(bytes, request.animated)?;
     let mut masks = Vec::new();
     let still = frames.len() == 1;
+    let (w, h) = frames.first()?.buffer().dimensions();
+    let opaque = still && frames[0].buffer().pixels().all(|p| p[3] == 255);
     for frame in &mut frames {
         let pixels = frame.buffer_mut();
         if request.flip {
@@ -166,7 +170,7 @@ fn decode(bytes: &[u8], request: &Request) -> Option<Photo> {
         let soft = blurred(frames[0].buffer(), 16., 384);
         Arc::new(RenderImage::new([Frame::new(soft)]))
     });
-    Some(Photo { image: Arc::new(RenderImage::new(frames)), frost, masks })
+    Some(Photo { image: Arc::new(RenderImage::new(frames)), dimensions: (w as f32, h as f32), opaque, frost, masks })
 }
 
 fn blurred(input: &RgbaImage, sigma: f32, limit: u32) -> RgbaImage {

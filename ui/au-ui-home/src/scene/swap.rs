@@ -55,6 +55,13 @@ impl Slot {
         }
     }
 
+    pub fn release(&mut self, cx: &mut App) {
+        if let Some(key) = self.request.take() {
+            cx.remove_asset::<Photo>(&key);
+        }
+        *self = Self::default();
+    }
+
     pub fn changing(&self) -> bool {
         self.finished.is_some()
     }

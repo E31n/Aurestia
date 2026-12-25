@@ -70,10 +70,10 @@ struct Stage {
     _playback: Task<()>,
 }
 
-fn playback(slice: &PlaybackSlice) -> (bool, Option<f32>, Option<au_contracts::ids::CoverId>) {
+fn playback(slice: &PlaybackSlice) -> (PlayStatus, Option<f32>, Option<au_contracts::ids::CoverId>) {
     let track = slice.track.as_ref();
     (
-        slice.status == PlayStatus::Playing,
+        slice.status,
         track.and_then(|t| t.bpm),
         track.and_then(|t| t.cover),
     )
@@ -112,7 +112,7 @@ impl Stage {
         let watch = cx.spawn(async move |stage, cx| {
             while receiver.changed().await.is_ok() {
                 let next = playback(&receiver.borrow_and_update());
-                if next == last && next.0 {
+                if next == last && next.0 == PlayStatus::Playing {
                     if stage.update(cx, |stage, cx| {
                         if stage.scene.sample(&stage.ui) { cx.notify(); }
                     }).is_err() { break; }
@@ -132,6 +132,7 @@ impl Stage {
         });
         let events = vec![
             cx.observe_window_visibility(window, |stage, _, _, cx| {
+                stage.scene.suspend();
                 stage.invalidate();
                 cx.notify();
             }),
@@ -139,13 +140,17 @@ impl Stage {
                 stage.hidden = false;
                 stage.invalidate();
                 if stage.ui.nav.current(cx).kind != RouteKind::Home {
+                    stage.scene.suspend();
                     stage.unmount();
                 }
                 cx.notify();
             }),
             input::restore_key(window, cx),
         ];
-        cx.on_release(|stage, _| stage.unmount()).detach();
+        cx.on_release(|stage, cx| {
+            stage.unmount();
+            stage.scene.release(cx);
+        }).detach();
         Self {
             ui,
             area: None,
@@ -204,7 +209,8 @@ impl Stage {
         }
         let source = selected(home);
         let skin = Rc::new(ResolvedSkin::new(source, &tokens));
-        let (playing, bpm, _) = playback(&slices.playback.borrow());
+        let (status, bpm, _) = playback(&slices.playback.borrow());
+        let playing = status == PlayStatus::Playing;
         let motion = &home.doc.motion;
         let reduced = theme.reduce_motion || cx.reduce_motion();
         let mut tempo = Tempo::new(visible, reduced, playing, motion.idle, bpm.unwrap_or(120.));
@@ -252,7 +258,7 @@ impl Stage {
                 broken: info.is_some_and(|i| !matches!(&i.state, WidgetState::Ready)),
                 name: info.map_or_else(|| tile.widget.clone(), |i| i.name.clone()),
                 tempo,
-                animate: visible && !reduced,
+                animate: visible && !reduced && matches!(status, PlayStatus::Playing | PlayStatus::Idle),
             };
             if let Some(body) = self.tiles.get(&tile.id) {
                 body.update(cx, |body, cx| body.configure(spec, cx));

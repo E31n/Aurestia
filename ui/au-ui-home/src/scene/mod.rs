@@ -87,6 +87,16 @@ pub struct State {
 }
 
 impl State {
+    pub(crate) fn suspend(&mut self) {
+        self.follow = false;
+        self.strings = Resonance::default();
+    }
+
+    pub(crate) fn release(&mut self, cx: &mut App) {
+        self.sky.release(cx);
+        self.muse.release(cx);
+    }
+
     pub(crate) fn pointer(&mut self, at: Point<Pixels>, ui: &UiCx) -> bool {
         let previous = self.pointer.replace(at);
         let plucked = previous.is_some_and(|from| self.strings.pluck(from, at, ui.engine.mono_ms()));
@@ -144,9 +154,14 @@ fn character(
     reduced: bool,
     tokens: &Tokens,
 ) -> Div {
-    let mut group = at(bounds, area.bounds);
+    let mut group = div().absolute().inset_0();
     let draw = |photo: Option<&Photo>, moving: bool| {
-        let mut layer = div().absolute().inset_0();
+        let (w, h) = photo.map_or((3., 5.), |p| p.dimensions);
+        let mut bounds = bounds;
+        let width = bounds.size.height * (w / h);
+        bounds.origin.x += (bounds.size.width - width) * 0.5;
+        bounds.size.width = width;
+        let mut layer = at(bounds, area.bounds);
         let Some(photo) = photo else { return layer.child(fallback::muse(bounds, hero, motion, tokens)) };
         if moving && hero.idle != Idle::Still && !photo.masks.is_empty() {
             // The already-mirrored alpha planes all share a pivot at the feet.
@@ -165,7 +180,7 @@ fn character(
         let old = draw(slot.previous.as_deref(), false);
         group = group.child(slot.blend(old, "hero-out", false, reduced));
     }
-    let live = motion.active(EffectKind::Dust);
+    let live = motion.idle_active();
     group.child(slot.blend(draw(slot.photo.as_deref(), live), "hero-in", true, reduced))
 }
 
@@ -182,30 +197,47 @@ pub fn layer(
     let Presentation { visible, reduced, emblem } = presentation;
     let doc = &home.doc;
     let scene = &doc.scene;
-    let playing = ui.engine.slices().playback.borrow().status == PlayStatus::Playing;
-    let motion = MotionState::new(visible, reduced, playing, doc.motion.idle);
-    state.follow = visible && !reduced && playing && doc.motion.pointer > 0.;
-    if state.follow {
-        let pointer = state.pointer.unwrap_or_else(|| area.bounds.center());
-        parallax(area, doc, pointer);
-    }
+    let status = ui.engine.slices().playback.borrow().status;
+    let awake = matches!(status, PlayStatus::Playing | PlayStatus::Idle);
+    let motion = MotionState::new(visible, reduced, awake, doc.motion.idle);
+    state.follow = visible && !reduced && awake && doc.motion.pointer > 0.;
     let source = Request::new(&scene.art, &home.scene, ui, None, scene.blur);
     state.sky.update(source, visible, window, cx);
     let source = doc.hero.as_ref().and_then(|h| Request::new(&h.art, &home.hero, ui, Some((h.flip, h.idle)), 0.));
     state.muse.update(source, visible, window, cx);
+    // The actual aspect ratio can differ from the document, especially for
+    // covers, rotated camera pictures and a previous image awaiting a swap.
+    if let Some(photo) = &state.sky.photo {
+        area.scene = fit(scene, area.bounds, photo.dimensions);
+    }
+    if let Some(bounds) = &mut area.character {
+        let (w, h) = state.muse.photo.as_ref().map_or((3., 5.), |photo| photo.dimensions);
+        let width = bounds.size.height * (w / h);
+        bounds.origin.x += (bounds.size.width - width) * 0.5;
+        bounds.size.width = width;
+    }
+    if state.follow {
+        let pointer = state.pointer.unwrap_or_else(|| area.bounds.center());
+        parallax(area, doc, pointer);
+    }
     area.hero_image = state.muse.photo.as_ref().map(|p| p.image.clone());
     let tokens = Tokens::get(cx);
-    let mut background = div().absolute().inset_0().overflow_hidden().child(fallback::sky(area.bounds, tokens));
+    let mut background = div().absolute().inset_0().overflow_hidden().bg(tokens.background);
+    let full = state.sky.photo.as_ref().is_some_and(|p| p.opaque) && scene.fit == au_contracts::home::Fit::Cover;
+    if !full || state.sky.changing() {
+        background = background.child(fallback::sky(area.bounds, tokens));
+    }
     if let Some(old) = &state.sky.previous {
-        let under = at(area.scene, area.bounds).child(raster(old, "sky-old", false));
-        background = if state.sky.photo.is_none() {
+        let old_bounds = fit(scene, area.bounds, old.dimensions);
+        let under = at(old_bounds, area.bounds).child(raster(old, "sky-old", false));
+        background = if !full {
             background.child(state.sky.blend(under, "sky-out", false, reduced))
         } else {
             background.child(under)
         };
     }
     if let Some(photo) = &state.sky.photo {
-        let layer = at(area.scene, area.bounds).child(raster(photo, "sky-loop", motion.active(EffectKind::Dust)));
+        let layer = at(area.scene, area.bounds).child(raster(photo, "sky-loop", motion.idle_active()));
         background = background.child(state.sky.blend(layer, "sky-in", true, reduced));
     }
     if scene.art == ArtRef::Cover {
@@ -218,7 +250,7 @@ pub fn layer(
     let amount = scene.effects.iter().filter(|e| e.effect == EffectKind::Strings)
         .map(|e| e.amount).fold(0., f32::max).clamp(0., 1.);
     let strings = emblem.filter(|_| amount > 0.).map(|end| Strings::new(area.bounds, end));
-    if motion.active(EffectKind::Strings) && strings.is_some() {
+    if status == PlayStatus::Playing && motion.active(EffectKind::Strings) && strings.is_some() {
         state.strings.strings = strings;
         state.sample(ui);
     } else {

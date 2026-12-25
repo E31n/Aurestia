@@ -45,7 +45,9 @@ impl StringLine {
         let delta = self.end - self.start;
         let (x, y) = (delta.x.as_f32(), delta.y.as_f32());
         let length = x.hypot(y).max(1.);
-        let half = amplitude.ceil() + 2.;
+        // Reuse atlas entries instead of retaining a new path for every sample.
+        let amplitude = amplitude.round();
+        let half = amplitude + 2.;
         let height = 2. * half;
         let mid = length / 2.;
         let bend = half - 2. * amplitude;
