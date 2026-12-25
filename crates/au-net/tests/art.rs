@@ -73,6 +73,10 @@ impl Transport for Local {
             for (key, value) in res.headers() {
                 headers.insert(key.as_str(), value.to_str().unwrap());
             }
+            // Exercise streaming enforcement separately from the declared length check on big pictures.
+            if req.url.path() == "/oversized-sound" {
+                headers.remove("content-length");
+            }
             let status = res.status().as_u16();
             let body = res.bytes_stream().map(|part| Ok(part.unwrap().to_vec()));
             Ok(BodyStream::from_stream(status, req.url, headers, body))
@@ -191,13 +195,14 @@ async fn bad_links_fall_back() {
         Route::new("/wide", picture(12000, ImageFormat::Png)),
         Route::new("/again", "").status(302).header("Location", "/again"),
         Route::new("/home", "").status(302).header("Location", "https://127.0.0.1/private"),
+        Route::new("/credentials", "").status(302).header("Location", "https://guest@cdn.test/private"),
         Route::new("/script", "<meta property='og:image' content='javascript:alert(1)'>"),
     ]).await;
     let loader = site.loader(ArtConfig::default());
     for (path, reason) in [
         ("private-path", ArtProblem::NotFound), ("login", ArtProblem::Blocked), ("svg", ArtProblem::NotAnImage),
         ("big", ArtProblem::TooLarge), ("wide", ArtProblem::TooLarge), ("again", ArtProblem::Blocked),
-        ("home", ArtProblem::Blocked), ("script", ArtProblem::Blocked),
+        ("home", ArtProblem::Blocked), ("credentials", ArtProblem::Blocked), ("script", ArtProblem::Blocked),
     ] {
         let mut rx = load(&loader, &format!("https://cdn.test/{path}"));
         assert_eq!(next(&mut rx).await, ArtState::Fallback { id: "dawn".into(), reason });
@@ -335,13 +340,14 @@ async fn sounds_are_fetched_alike() {
         (audio_files::wav(&vec![0.0; 88000], 8000, 1), Some(ArtProblem::TooLarge)),
         (vec![0; 2_200_000], Some(ArtProblem::TooLarge)),
     ];
-    let routes = sounds.iter().enumerate().map(|(i, (data, _))| Route::new(&format!("/{i}"), data.clone()));
+    let path = |i: usize| if i == 6 { "/oversized-sound".to_owned() } else { format!("/{i}") };
+    let routes = sounds.iter().enumerate().map(|(i, (data, _))| Route::new(&path(i), data.clone()));
     let site = Site::new(routes.collect()).await;
     let loader = site.loader(ArtConfig::default());
     for (i, (bytes, problem)) in sounds.into_iter().enumerate() {
         site.files.write("/data/picked", bytes.clone()).await.unwrap();
         for source in [
-            SoundRef::Link { url: format!("https://cdn.test/{i}") },
+            SoundRef::Link { url: format!("https://cdn.test{}", path(i)) },
             SoundRef::File { path: "/data/picked".into() },
         ] {
             let result = loader.sound(&source).await;

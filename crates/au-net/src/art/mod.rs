@@ -133,7 +133,7 @@ impl ArtLoader {
         }
     }
 
-    async fn get(&self, url: &str, kind: Kind) -> Result<cache::Copy, ArtProblem> {
+    async fn get(&self, url: &str, kind: Kind) -> Result<cache::Stored, ArtProblem> {
         if let Some(copy) = self.cached(url, kind).await {
             if copy.stale(self.rt.unix_ms()) && *self.network.borrow() != Network::Offline {
                 let this = self.clone();
@@ -188,7 +188,7 @@ impl ArtLoader {
 
     async fn download(
         &self, url: &str, kind: Kind, previous: Option<&au_store::media::ArtCacheEntry>,
-    ) -> Result<cache::Copy, ArtProblem> {
+    ) -> Result<cache::Stored, ArtProblem> {
         if *self.network.borrow() == Network::Offline {
             return Err(ArtProblem::Offline);
         }

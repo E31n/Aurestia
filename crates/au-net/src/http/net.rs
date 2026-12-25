@@ -18,7 +18,7 @@ use super::limits::HostLimiter;
 use super::redirect::{self, MAX_REDIRECTS, is_redirect};
 use super::stream::{BodyStream, Transport, TransportRequest};
 use super::types::{Body, Headers, Method, Request, Response};
-use super::url::{host_key, diagnostic_url, invalid_input, validate_headers, validate_url};
+use super::url::{diagnostic_url, host_key, invalid_input, validate_headers, validate_url};
 
 /// Configuration of the shared client. `NetConfig::default()` uses the real network.
 #[derive(Clone, Default)]
@@ -151,6 +151,9 @@ impl Net {
                 return Err(error);
             }
             validate_url(&url)?;
+            if matches!(service, Service::Art) && (!url.username().is_empty() || url.password().is_some()) {
+                return Err(invalid_input("an art address may not carry credentials"));
+            }
             validate_headers(&headers)?;
             if public_only {
                 // Only a literal address, also after every redirect. A name is resolved and checked right before the

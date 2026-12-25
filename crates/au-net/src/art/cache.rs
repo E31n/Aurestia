@@ -11,13 +11,13 @@ use super::media::{self, Media};
 use super::{ArtLoader, Kind};
 use crate::http::Response;
 
-pub(super) struct Copy {
+pub(super) struct Stored {
     pub entry: ArtCacheEntry,
     moving: bool,
     alpha: bool,
 }
 
-impl Copy {
+impl Stored {
     pub fn ready(&self) -> ArtState {
         ArtState::Ready {
             path: self.entry.path.clone(),
@@ -61,7 +61,7 @@ fn fingerprint(key: &str, bytes: &[u8]) -> String {
 }
 
 impl ArtLoader {
-    pub(super) async fn picked(&self, path: &str, kind: Kind) -> Result<Copy, ArtProblem> {
+    pub(super) async fn picked(&self, path: &str, kind: Kind) -> Result<Stored, ArtProblem> {
         let bytes = self.files.read_at(path, 0, kind.limit() as u32 + 1).await.map_err(|_| ArtProblem::NotFound)?;
         let media = kind.validate(bytes)?;
         // Imports are permanent user files, separate from expendable downloads.
@@ -72,7 +72,7 @@ impl ArtLoader {
         Ok(copy)
     }
 
-    pub(super) async fn cached(&self, url: &str, kind: Kind) -> Option<Copy> {
+    pub(super) async fn cached(&self, url: &str, kind: Kind) -> Option<Stored> {
         let mut entry = self.repo.art(url).await.ok()??;
         if (entry.width == 0) != matches!(kind, Kind::Sound) || entry.bytes > kind.limit() {
             return None;
@@ -97,17 +97,17 @@ impl ArtLoader {
                 return Some(smaller);
             }
         }
-        Some(Copy { entry, moving, alpha })
+        Some(Stored { entry, moving, alpha })
     }
 
-    fn describe(&self, url: &str, media: &Media, image_url: Option<String>, page_url: Option<String>) -> Copy {
+    fn describe(&self, url: &str, media: &Media, image_url: Option<String>, page_url: Option<String>) -> Stored {
         let hash = fingerprint(url, &media.bytes);
         let folder = if url.is_empty() { "picked" } else { "cache" };
         let motion = if media.moving { ".moving" } else { "" };
         let alpha = if media.alpha { ".alpha" } else { "" };
         let path = format!("{}/{folder}/{hash}{motion}{alpha}.{}", self.dir, media.extension);
         let now = self.rt.unix_ms();
-        Copy {
+        Stored {
             entry: ArtCacheEntry {
                 url: url.to_owned(),
                 image_url,
@@ -127,7 +127,7 @@ impl ArtLoader {
 
     pub(super) async fn store(
         &self, url: &str, kind: Kind, response: Response, page: Option<String>, previous: Option<&ArtCacheEntry>,
-    ) -> Result<Copy, ArtProblem> {
+    ) -> Result<Stored, ArtProblem> {
         if response.status == 304 {
             let old = previous.filter(|row| row.etag.is_some()).ok_or(ArtProblem::NotFound)?;
             let _guard = self.writer.lock().await;
@@ -137,7 +137,7 @@ impl ArtLoader {
             row.last_used_at = row.fetched_at;
             self.repo.save_art(row.clone()).await.map_err(|_| ArtProblem::Blocked)?;
             let name = row.path.rsplit('/').next().unwrap_or_default();
-            return Ok(Copy { moving: name.contains(".moving."), alpha: name.contains(".alpha."), entry: row });
+            return Ok(Stored { moving: name.contains(".moving."), alpha: name.contains(".alpha."), entry: row });
         }
         let media = kind.validate(response.body)?;
         let mut copy = self.describe(url, &media, Some(response.url.into()), page);
@@ -146,12 +146,12 @@ impl ArtLoader {
         Ok(copy)
     }
 
-    async fn publish(&self, copy: &Copy, bytes: Vec<u8>, previous: Option<&ArtCacheEntry>) -> Result<(), ArtProblem> {
+    async fn publish(&self, copy: &Stored, bytes: Vec<u8>, previous: Option<&ArtCacheEntry>) -> Result<(), ArtProblem> {
         let _guard = self.writer.lock().await;
         let row = &copy.entry;
         let old = self.repo.art(&row.url).await.map_err(|_| ArtProblem::Blocked)?;
         if let Some(previous) = previous
-            && !old.as_ref().is_some_and(|old| old.path == previous.path)
+            && old.as_ref().is_none_or(|old| old.path != previous.path)
         {
             return Err(ArtProblem::NotFound);
         }

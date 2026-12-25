@@ -80,19 +80,23 @@ fn request(url: Url, max: u64, etag: Option<&str>, user: &str) -> Request {
 
 impl ArtLoader {
     pub(super) async fn fetch(&self, url: Url, max: u64, etag: Option<&str>) -> Result<Response, ArtProblem> {
-        let req = request(url.clone(), max, etag, &self.config.zerochan_user);
-        match self.net.send(req).await {
-            Err(error) if error.code == ErrorCode::BlockedByBrowser => {
-                let relay = self.config.relay.as_ref().ok_or(Blocked)?;
-                let mut proxy = join(relay, "/proxy/art")?;
-                proxy.query_pairs_mut().append_pair("url", url.as_str());
-                let mut response = self.net.send(request(proxy, max, etag, "")).await.map_err(problem)?;
-                // Relative links belong to the original page, never to the proxy.
-                response.url = url;
-                Ok(response)
+        // Fetch forbids setting the User-Agent. Only the relay can make a compliant API request.
+        let relay_only = cfg!(target_family = "wasm")
+            && (zerochan(&url) || url.host_str() == Some("arknights.wiki.gg"));
+        if !relay_only {
+            let req = request(url.clone(), max, etag, &self.config.zerochan_user);
+            match self.net.send(req).await {
+                Err(error) if error.code == ErrorCode::BlockedByBrowser => {}
+                result => return result.map_err(problem),
             }
-            result => result.map_err(problem),
         }
+        let relay = self.config.relay.as_ref().ok_or(Blocked)?;
+        let mut proxy = join(relay, "/proxy/art")?;
+        proxy.query_pairs_mut().append_pair("url", url.as_str());
+        let mut response = self.net.send(request(proxy, max, etag, "")).await.map_err(problem)?;
+        // Relative links belong to the original page, never to the proxy.
+        response.url = url;
+        Ok(response)
     }
 
     pub(super) async fn resolve(&self, link: &str) -> Result<Resolved, ArtProblem> {
@@ -100,8 +104,9 @@ impl ArtLoader {
         let id = page.path().trim_matches('/');
         let image = if zerochan(&page) && !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) {
             let api = parse(&format!("https://www.zerochan.net/{id}?json"))?;
-            let data: Value = self.fetch(api.clone(), PAGE_BYTES, None).await?.json().map_err(|_| NotAnImage)?;
-            join(&api, data["full"].as_str().ok_or(NotFound)?)?
+            let response = self.fetch(api, PAGE_BYTES, None).await?;
+            let data: Value = response.json().map_err(|_| NotAnImage)?;
+            join(&response.url, data["full"].as_str().ok_or(NotFound)?)?
         } else if let Some((title, endpoint)) = wiki(&page) {
             match self.wiki_image(endpoint.clone(), &title).await {
                 Ok(image) => image,

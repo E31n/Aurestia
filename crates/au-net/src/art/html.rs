@@ -19,7 +19,9 @@ pub(super) fn metadata(bytes: &[u8]) -> Result<Metadata, ArtProblem> {
     while let Some((_, tag)) = rest.split_once('<') {
         if let Some(end) = skip {
             rest = tag;
-            if !tag.get(..end.len()).is_some_and(|s: &str| s.eq_ignore_ascii_case(end)) {
+            if !tag.get(..end.len()).is_some_and(|s| s.eq_ignore_ascii_case(end))
+                || !tag.as_bytes().get(end.len()).is_some_and(|b| *b == b'>' || b.is_ascii_whitespace())
+            {
                 continue;
             }
             skip = None;
