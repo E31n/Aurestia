@@ -1,0 +1,65 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "cover",
+            "of": 1,
+            "size": 18.0,
+            "enter": "fade"
+          },
+          {
+            "kind": "column",
+            "gap": 0.0,
+            "align": "stretch",
+            "justify": "end",
+            "children": [
+              {
+                "kind": "column",
+                "gap": 0.0,
+                "align": "stretch",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Copper rain"
+                    },
+                    "role": "body",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0,
+                    "enter": "fade"
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Iris Vale"
+                    },
+                    "role": "label",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0,
+                    "enter": "fade"
+                  }
+                ],
+                "pad": 0.8,
+                "fill": "scrim"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"player\"},\"name\":\"app.open\"}",
+    "label": "Now playing"
+  },
+  "revision": 1
+}

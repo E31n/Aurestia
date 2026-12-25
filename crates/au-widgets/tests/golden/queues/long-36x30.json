@@ -1,0 +1,709 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.0,
+        "align": "stretch",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "center",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "7 next"
+                },
+                "role": "title",
+                "color": "ink",
+                "align": "start",
+                "lines": 1,
+                "scale": 1.0,
+                "grow": 1.0
+              },
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "26:10"
+                },
+                "role": "label",
+                "color": "accent",
+                "align": "end",
+                "lines": 1,
+                "scale": 1.0
+              }
+            ],
+            "h": 3.35
+          },
+          {
+            "kind": "row",
+            "gap": 0.65,
+            "align": "center",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              },
+              {
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.16,
+                "fill": "border"
+              }
+            ],
+            "h": 0.65
+          },
+          {
+            "kind": "scroll",
+            "children": [
+              {
+                "kind": "row",
+                "gap": 0.8,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 2,
+                    "size": 4.0,
+                    "lift": 0.7,
+                    "round": 0.35
+                  },
+                  {
+                    "kind": "column",
+                    "gap": 0.0,
+                    "align": "stretch",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Gull atlas Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة "
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "grow": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "5:10"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "press": "{\"args\":{\"item\":102},\"name\":\"queue.jump\"}",
+                "h": 4.8,
+                "pad": 0.3,
+                "label": "Play أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Gull atlas Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+              },
+              {
+                "kind": "row",
+                "gap": 0.8,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 3,
+                    "size": 4.0,
+                    "lift": 0.7,
+                    "round": 0.35
+                  },
+                  {
+                    "kind": "column",
+                    "gap": 0.0,
+                    "align": "stretch",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Tin orchard Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة "
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "grow": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "2:26"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "press": "{\"args\":{\"item\":103},\"name\":\"queue.jump\"}",
+                "h": 4.8,
+                "pad": 0.3,
+                "label": "Play أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Tin orchard Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+              },
+              {
+                "kind": "row",
+                "gap": 0.8,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 4,
+                    "size": 4.0,
+                    "lift": 0.7,
+                    "round": 0.35
+                  },
+                  {
+                    "kind": "column",
+                    "gap": 0.0,
+                    "align": "stretch",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Glass courier Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة "
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "grow": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "4:42"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "press": "{\"args\":{\"item\":104},\"name\":\"queue.jump\"}",
+                "h": 4.8,
+                "pad": 0.3,
+                "label": "Play أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Glass courier Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+              },
+              {
+                "kind": "row",
+                "gap": 0.8,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 5,
+                    "size": 4.0,
+                    "lift": 0.7,
+                    "round": 0.35
+                  },
+                  {
+                    "kind": "column",
+                    "gap": 0.0,
+                    "align": "stretch",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Orbit in wool Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة "
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "grow": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "1:50"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "press": "{\"args\":{\"item\":105},\"name\":\"queue.jump\"}",
+                "h": 4.8,
+                "pad": 0.3,
+                "label": "Play أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Orbit in wool Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+              },
+              {
+                "kind": "row",
+                "gap": 0.8,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 6,
+                    "size": 4.0,
+                    "lift": 0.7,
+                    "round": 0.35
+                  },
+                  {
+                    "kind": "column",
+                    "gap": 0.0,
+                    "align": "stretch",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Blush engine Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة "
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "grow": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "3:17"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "press": "{\"args\":{\"item\":106},\"name\":\"queue.jump\"}",
+                "h": 4.8,
+                "pad": 0.3,
+                "label": "Play أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Blush engine Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+              },
+              {
+                "kind": "row",
+                "gap": 0.8,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 7,
+                    "size": 4.0,
+                    "lift": 0.7,
+                    "round": 0.35
+                  },
+                  {
+                    "kind": "column",
+                    "gap": 0.0,
+                    "align": "stretch",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Salt window Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة "
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "grow": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "6:10"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "press": "{\"args\":{\"item\":107},\"name\":\"queue.jump\"}",
+                "h": 4.8,
+                "pad": 0.3,
+                "label": "Play أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Salt window Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+              },
+              {
+                "kind": "row",
+                "gap": 0.8,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 8,
+                    "size": 4.0,
+                    "lift": 0.7,
+                    "round": 0.35
+                  },
+                  {
+                    "kind": "column",
+                    "gap": 0.0,
+                    "align": "stretch",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Foam stairs Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة فرقة المدينة البعيدة "
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "grow": 1.0
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "2:35"
+                    },
+                    "role": "label",
+                    "color": "inkMuted",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "press": "{\"args\":{\"item\":108},\"name\":\"queue.jump\"}",
+                "h": 4.8,
+                "pad": 0.3,
+                "label": "Play أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Foam stairs Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
+              }
+            ],
+            "h": 19.2
+          },
+          {
+            "kind": "space",
+            "grow": 1.0
+          },
+          {
+            "kind": "row",
+            "gap": 0.6,
+            "align": "center",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "stack",
+                "children": [
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Morning"
+                    },
+                    "role": "label",
+                    "color": "accentInk",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0,
+                    "press": "{\"args\":{\"to\":1},\"name\":\"queue.switch\"}",
+                    "pad": 0.55,
+                    "fill": "accent",
+                    "round": 0.6,
+                    "label": "Switch to Morning"
+                  }
+                ]
+              },
+              {
+                "kind": "stack",
+                "children": [
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Studio"
+                    },
+                    "role": "label",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0,
+                    "press": "{\"args\":{\"to\":2},\"name\":\"queue.switch\"}",
+                    "pad": 0.55,
+                    "fill": "hover",
+                    "round": 0.6,
+                    "label": "Switch to Studio"
+                  }
+                ]
+              },
+              {
+                "kind": "stack",
+                "children": [
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Night"
+                    },
+                    "role": "label",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0,
+                    "press": "{\"args\":{\"to\":3},\"name\":\"queue.switch\"}",
+                    "pad": 0.55,
+                    "fill": "hover",
+                    "round": 0.6,
+                    "label": "Switch to Night"
+                  }
+                ]
+              }
+            ],
+            "h": 3.5
+          }
+        ],
+        "pad": 1.2
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"queue\"},\"name\":\"app.open\"}",
+    "label": "Queues"
+  },
+  "revision": 1
+}
