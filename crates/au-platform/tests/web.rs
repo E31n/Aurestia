@@ -11,7 +11,9 @@ use au_contracts::ids::{ArtistId, TrackId};
 use au_contracts::model::{ArtistRef, Track};
 use au_contracts::platform::{Battery, Files, Network, Platform, Secret, SecretStore};
 use au_contracts::rt::Runtime;
-use au_platform::web::{PageSide, PickedFiles, WebFiles, WebFolder, WebMediaSession, WebPlatform, WebRuntime, WebSecrets};
+use au_platform::web::{
+    PageSide, PickedFiles, WebFiles, WebFolder, WebMediaSession, WebPlatform, WebRuntime, WebSecrets,
+};
 use au_testkit::FakeEngine;
 use js_sys::{Promise, Uint8Array};
 use wasm_bindgen::prelude::*;
@@ -26,17 +28,24 @@ async fn runtime_timers_and_cancel() {
     let start = rt.mono_ms();
     let ran = Rc::new(Cell::new(false));
     let probe = ran.clone();
-    let task = rt.spawn("cancel", Box::pin(async move {
-        WebRuntime.sleep_ms(10).await;
-        probe.set(true);
-    }));
+    let task = rt.spawn(
+        "cancel",
+        Box::pin(async move {
+            WebRuntime.sleep_ms(10).await;
+            probe.set(true);
+        }),
+    );
     rt.sleep_ms(0).await;
     drop(task);
     let (tx, rx) = tokio::sync::oneshot::channel();
-    rt.spawn("detached", Box::pin(async move {
-        WebRuntime.sleep_ms(25).await;
-        let _ = tx.send(());
-    })).detach();
+    rt.spawn(
+        "detached",
+        Box::pin(async move {
+            WebRuntime.sleep_ms(25).await;
+            let _ = tx.send(());
+        }),
+    )
+    .detach();
     rx.await.expect("detached task ran");
     assert!(rt.mono_ms() >= start + 20);
     assert!(rt.unix_ms() > 1_600_000_000_000);
@@ -107,10 +116,16 @@ async fn storage_job(job: &str) -> Result<(), CoreError> {
             assert_eq!(failed.code, ErrorCode::StorageFull);
             assert_eq!(files.read(PATH).await?, b"committed");
             fail_write();
-            let failed = files.write("data/reload/new", vec![1]).await.expect_err("first write fails");
+            let failed = files
+                .write("data/reload/new", vec![1])
+                .await
+                .expect_err("first write fails");
             assert_eq!(failed.code, ErrorCode::StorageFull);
             assert_eq!(files.list("data/reload").await?.len(), 1);
-            assert_eq!(files.read("data/reload/new").await.expect_err("not published").code, ErrorCode::NotFound);
+            assert_eq!(
+                files.read("data/reload/new").await.expect_err("not published").code,
+                ErrorCode::NotFound
+            );
             files.write(PATH, Vec::new()).await?;
             assert!(files.read(PATH).await?.is_empty());
             assert_eq!(files.append(PATH, vec![1, 2]).await?, 2);
@@ -120,7 +135,13 @@ async fn storage_job(job: &str) -> Result<(), CoreError> {
             files.remove("cache/moved").await?;
             files.remove("data/reload").await?;
             assert!(files.list("cache/moved").await?.is_empty());
-            for path in ["data/../escape", "data/CON", "cache/nul.txt", "data/C:bad", "/sahpool/file"] {
+            for path in [
+                "data/../escape",
+                "data/CON",
+                "cache/nul.txt",
+                "data/C:bad",
+                "/sahpool/file",
+            ] {
                 let error = files.write(path, Vec::new()).await.expect_err("outside or reserved");
                 assert!(matches!(error.code, ErrorCode::InvalidInput | ErrorCode::NotFound));
             }
@@ -164,7 +185,13 @@ pub async fn worker_entry(job: String, port: JsValue) -> Result<JsValue, JsValue
         if *network.borrow() != Network::Metered {
             network.changed().await.map_err(|_| "network closed")?;
         }
-        assert_eq!(*battery.borrow(), Some(Battery { percent: 37, charging: true }));
+        assert_eq!(
+            *battery.borrow(),
+            Some(Battery {
+                percent: 37,
+                charging: true
+            })
+        );
         assert_eq!(*network.borrow(), Network::Metered);
         assert_eq!(*warnings.borrow(), [SystemWarning::StorageMayBeCleared]);
         let error = platform.read_chosen("any", 10).await.expect_err("no paths");
@@ -188,7 +215,11 @@ async fn secrets_are_encrypted_at_rest() {
     assert!(first[..12] != second[..12], "fresh nonce");
     worker_job("credential").await;
     for record in [&first, &second] {
-        assert!(!record.windows(value.expose().len()).any(|w| w == value.expose().as_bytes()));
+        assert!(
+            !record
+                .windows(value.expose().len())
+                .any(|w| w == value.expose().as_bytes())
+        );
     }
     assert_eq!(WebSecrets.get(key).await.expect("reload"), Some(value));
     let error = WebSecrets.get("login:other").await.expect_err("name authenticated");
@@ -200,7 +231,11 @@ async fn secrets_are_encrypted_at_rest() {
 
 #[wasm_bindgen_test]
 async fn folder_access_returns_after_reload() {
-    let handle = fixture_folder().await.expect("fixture").dyn_into::<FileSystemDirectoryHandle>().expect("folder");
+    let handle = fixture_folder()
+        .await
+        .expect("fixture")
+        .dyn_into::<FileSystemDirectoryHandle>()
+        .expect("folder");
     WebFolder::remember("picked", handle).await.expect("remember");
     permission_probe();
     let folder = WebFolder::restore("picked").await.expect("restore");
@@ -208,7 +243,10 @@ async fn folder_access_returns_after_reload() {
     folder.request_access().await.expect("still granted");
     assert_eq!(prompts(), 0);
     require_prompt();
-    assert_eq!(folder.ensure_access().await.expect_err("gesture needed").code, ErrorCode::PermissionDenied);
+    assert_eq!(
+        folder.ensure_access().await.expect_err("gesture needed").code,
+        ErrorCode::PermissionDenied
+    );
     assert_eq!(prompts(), 0);
     folder.request_access().await.expect("prompt granted");
     assert_eq!(prompts(), 1);
@@ -229,30 +267,54 @@ async fn folder_access_returns_after_reload() {
 async fn media_session_reflects_slice() {
     let engine = FakeEngine::new();
     let track = Track {
-        id: TrackId(7), title: "Evening".into(),
-        artists: vec![ArtistRef { id: ArtistId(9), name: "Quartet".into() }],
-        album: None, disc_no: None, track_no: None, year: None, genres: vec![],
-        duration_ms: 80_000, cover: None, versions: vec![], state: Default::default(),
-        trim: Default::default(), bpm: None, key: None,
+        id: TrackId(7),
+        title: "Evening".into(),
+        artists: vec![ArtistRef {
+            id: ArtistId(9),
+            name: "Quartet".into(),
+        }],
+        album: None,
+        disc_no: None,
+        track_no: None,
+        year: None,
+        genres: vec![],
+        duration_ms: 80_000,
+        cover: None,
+        versions: vec![],
+        state: Default::default(),
+        trim: Default::default(),
+        bpm: None,
+        key: None,
     };
     let mut slice = PlaybackSlice {
-        status: PlayStatus::Playing, play: 42, track: Some(track), duration_ms: 80_000,
-        position_ms: 10_000, ..Default::default()
+        status: PlayStatus::Playing,
+        play: 42,
+        track: Some(track),
+        duration_ms: 80_000,
+        position_ms: 10_000,
+        ..Default::default()
     };
     engine.set_playback(slice.clone());
     spy_media();
     let session = WebMediaSession::new(engine.clone()).expect("media session");
     assert!(media_matches("playing"));
     press_buttons();
-    assert_eq!(engine.intents(), [
-        Intent::Playback(PlaybackIntent::Pause),
-        Intent::Playback(PlaybackIntent::Play),
-        Intent::Playback(PlaybackIntent::Previous),
-        Intent::Playback(PlaybackIntent::Next),
-        Intent::Playback(PlaybackIntent::SeekBy { delta_ms: 3000 }),
-        Intent::Playback(PlaybackIntent::SeekBy { delta_ms: -3000 }),
-        Intent::Playback(PlaybackIntent::SeekTo { ms: 12500, play: 42, sequence: 0 }),
-    ]);
+    assert_eq!(
+        engine.intents(),
+        [
+            Intent::Playback(PlaybackIntent::Pause),
+            Intent::Playback(PlaybackIntent::Play),
+            Intent::Playback(PlaybackIntent::Previous),
+            Intent::Playback(PlaybackIntent::Next),
+            Intent::Playback(PlaybackIntent::SeekBy { delta_ms: 3000 }),
+            Intent::Playback(PlaybackIntent::SeekBy { delta_ms: -3000 }),
+            Intent::Playback(PlaybackIntent::SeekTo {
+                ms: 12500,
+                play: 42,
+                sequence: 0
+            }),
+        ]
+    );
     slice.status = PlayStatus::Paused;
     engine.set_playback(slice);
     WebRuntime.sleep_ms(0).await;

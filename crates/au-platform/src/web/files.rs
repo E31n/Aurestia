@@ -162,9 +162,15 @@ fn outside() -> CoreError {
 }
 
 fn reserved(name: &str) -> bool {
-    let stem = name.split('.').next().unwrap_or(name).trim_end_matches(' ').to_ascii_uppercase();
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or(name)
+        .trim_end_matches(' ')
+        .to_ascii_uppercase();
     matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
-        || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT"))
+        || (stem.len() == 4
+            && (stem.starts_with("COM") || stem.starts_with("LPT"))
             && matches!(stem.as_bytes()[3], b'1'..=b'9'))
 }
 
@@ -194,7 +200,11 @@ fn path(raw: &str, allow_root: bool) -> Result<String, CoreError> {
 }
 
 pub(super) async fn listing(request: Promise) -> Result<Vec<FileInfo>, CoreError> {
-    let rows = request.await.map_err(browser_error)?.dyn_into::<Array>().map_err(|_| invalid())?;
+    let rows = request
+        .await
+        .map_err(browser_error)?
+        .dyn_into::<Array>()
+        .map_err(|_| invalid())?;
     let mut entries = Vec::new();
     for row in rows.iter() {
         let row = row.dyn_into::<Array>().map_err(|_| invalid())?;
@@ -210,7 +220,9 @@ pub(super) async fn listing(request: Promise) -> Result<Vec<FileInfo>, CoreError
 }
 
 async fn read(raw: &str, start: u64, length: f64) -> Result<Vec<u8>, CoreError> {
-    let buffer = read_bytes(&path(raw, false)?, start as f64, length).await.map_err(browser_error)?;
+    let buffer = read_bytes(&path(raw, false)?, start as f64, length)
+        .await
+        .map_err(browser_error)?;
     Ok(Uint8Array::new(&buffer).to_vec())
 }
 
@@ -244,7 +256,9 @@ impl Files for WebFiles {
 
     fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFut<'a, Result<(), CoreError>> {
         Box::pin(async move {
-            rename_entry(&path(from, false)?, &path(to, false)?).await.map_err(browser_error)?;
+            rename_entry(&path(from, false)?, &path(to, false)?)
+                .await
+                .map_err(browser_error)?;
             Ok(())
         })
     }

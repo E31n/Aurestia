@@ -31,8 +31,14 @@ fn crypto() -> Result<Crypto, CoreError> {
         .map_err(browser_error)?
         .dyn_into::<Crypto>()
         .map_err(|_| CoreError::new(ErrorCode::Unsupported, "Web Crypto is unavailable"))?;
-    if Reflect::get(&crypto, &"subtle".into()).map_err(browser_error)?.is_null_or_undefined() {
-        return Err(CoreError::new(ErrorCode::Unsupported, "Web Crypto needs a secure context"));
+    if Reflect::get(&crypto, &"subtle".into())
+        .map_err(browser_error)?
+        .is_null_or_undefined()
+    {
+        return Err(CoreError::new(
+            ErrorCode::Unsupported,
+            "Web Crypto needs a secure context",
+        ));
     }
     Ok(crypto)
 }
@@ -41,7 +47,8 @@ async fn key(crypto: &Crypto, create: bool) -> Result<CryptoKey, CoreError> {
     let mut stored = indexed::read("keys", "aes").await?;
     if stored.is_undefined() && create {
         let usages = Array::of2(&"encrypt".into(), &"decrypt".into());
-        let generated = crypto.subtle()
+        let generated = crypto
+            .subtle()
             .generate_key_with_object(&AesKeyGenParams::new("AES-GCM", 256), false, &usages)
             .map_err(browser_error)?
             .await
@@ -76,7 +83,8 @@ impl SecretStore for WebSecrets {
             let (iv, ciphertext) = row.split_at(IV_LEN);
             let crypto = crypto()?;
             let key = key(&crypto, false).await?;
-            let bytes = crypto.subtle()
+            let bytes = crypto
+                .subtle()
                 .decrypt_with_object_and_u8_array(&params(name, iv), &key, ciphertext)
                 .map_err(|_| corrupt())?
                 .await
@@ -92,8 +100,11 @@ impl SecretStore for WebSecrets {
             let crypto = crypto()?;
             let key = key(&crypto, true).await?;
             let mut record = vec![0; IV_LEN];
-            crypto.get_random_values_with_u8_array(&mut record).map_err(browser_error)?;
-            let ciphertext = crypto.subtle()
+            crypto
+                .get_random_values_with_u8_array(&mut record)
+                .map_err(browser_error)?;
+            let ciphertext = crypto
+                .subtle()
                 .encrypt_with_object_and_u8_array(&params(name, &record), &key, value.expose().as_bytes())
                 .map_err(browser_error)?
                 .await

@@ -81,7 +81,9 @@ fn component(name: &str) -> Result<(), CoreError> {
 
 async fn discard_copy(old: JsValue) {
     // A native directory handle is only a grant. Never remove anything in the user's folder.
-    if let Some(id) = old.as_string() && component(&id).is_ok() {
+    if let Some(id) = old.as_string()
+        && component(&id).is_ok()
+    {
         let _ = remove_copy(&id).await;
     }
 }
@@ -104,7 +106,9 @@ impl WebFolder {
     pub async fn pick(key: &str) -> Result<Selection, CoreError> {
         let picked = choose().await.map_err(browser_error)?;
         if let Some(files) = picked.dyn_ref::<Array>() {
-            let files = files.iter().map(|file| file.dyn_into::<File>().map_err(|_| invalid()))
+            let files = files
+                .iter()
+                .map(|file| file.dyn_into::<File>().map_err(|_| invalid()))
                 .collect::<Result<_, _>>()?;
             return PickedFiles::new(files).map(Selection::Files);
         }
@@ -133,9 +137,13 @@ impl WebFolder {
         } else {
             stored
         };
-        let root = handle.dyn_into::<FileSystemDirectoryHandle>()
+        let root = handle
+            .dyn_into::<FileSystemDirectoryHandle>()
             .map_err(|_| CoreError::new(ErrorCode::Corrupt, "invalid saved music folder"))?;
-        Ok(Self { root, copied: copied.is_some() })
+        Ok(Self {
+            root,
+            copied: copied.is_some(),
+        })
     }
 
     pub async fn forget(key: &str) -> Result<(), CoreError> {
@@ -174,12 +182,25 @@ impl WebFolder {
         let mut dir = self.root.clone();
         for part in parts {
             component(part)?;
-            dir = dir.get_directory_handle(part).await.map_err(browser_error)?
-                .dyn_into::<FileSystemDirectoryHandle>().map_err(|_| invalid())?;
+            dir = dir
+                .get_directory_handle(part)
+                .await
+                .map_err(browser_error)?
+                .dyn_into::<FileSystemDirectoryHandle>()
+                .map_err(|_| invalid())?;
         }
-        let handle = dir.get_file_handle(name).await.map_err(browser_error)?
-            .dyn_into::<FileSystemFileHandle>().map_err(|_| invalid())?;
-        handle.get_file().await.map_err(browser_error)?.dyn_into::<File>().map_err(|_| invalid())
+        let handle = dir
+            .get_file_handle(name)
+            .await
+            .map_err(browser_error)?
+            .dyn_into::<FileSystemFileHandle>()
+            .map_err(|_| invalid())?;
+        handle
+            .get_file()
+            .await
+            .map_err(browser_error)?
+            .dyn_into::<File>()
+            .map_err(|_| invalid())
     }
 }
 
@@ -197,7 +218,10 @@ impl PickedFiles {
             let name = file.name();
             component(&name)?;
             if !names.insert(name) {
-                return Err(CoreError::new(ErrorCode::Conflict, "two picked files have the same name"));
+                return Err(CoreError::new(
+                    ErrorCode::Conflict,
+                    "two picked files have the same name",
+                ));
             }
         }
         Ok(Self { files })

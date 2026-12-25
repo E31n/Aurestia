@@ -4,7 +4,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use au_contracts::engine::{CoverData, EngineApi, Intent, PlayStatus, PlaybackIntent, PlaybackSlice, Query, QueryResult};
+use au_contracts::engine::{
+    CoverData, EngineApi, Intent, PlayStatus, PlaybackIntent, PlaybackSlice, Query, QueryResult,
+};
 use au_contracts::error::CoreError;
 use au_contracts::ids::CoverId;
 use au_contracts::rt::{Runtime, TaskHandle};
@@ -117,8 +119,15 @@ extern "C" {
     #[wasm_bindgen(catch)]
     fn attach(send: &JsValue) -> Result<Session, JsValue>;
     #[wasm_bindgen(method, structural, catch)]
-    fn show(this: &Session, fields: &Array, state: &str, duration: f64, position: f64, speed: f64, reset: bool)
-        -> Result<(), JsValue>;
+    fn show(
+        this: &Session,
+        fields: &Array,
+        state: &str,
+        duration: f64,
+        position: f64,
+        speed: f64,
+        reset: bool,
+    ) -> Result<(), JsValue>;
     #[wasm_bindgen(method, structural, catch)]
     fn artwork(this: &Session, bytes: Uint8Array) -> Result<(), JsValue>;
     #[wasm_bindgen(method, structural)]
@@ -136,9 +145,17 @@ fn action(name: &str, seconds: f64, play: u64) -> Option<PlaybackIntent> {
         "stop" => PlaybackIntent::Stop,
         "nexttrack" => PlaybackIntent::Next,
         "previoustrack" => PlaybackIntent::Previous,
-        "seekto" if valid => PlaybackIntent::SeekTo { ms: ms.round() as u32, play, sequence: 0 },
-        "seekforward" if valid => PlaybackIntent::SeekBy { delta_ms: ms.round() as i32 },
-        "seekbackward" if valid => PlaybackIntent::SeekBy { delta_ms: -(ms.round() as i32) },
+        "seekto" if valid => PlaybackIntent::SeekTo {
+            ms: ms.round() as u32,
+            play,
+            sequence: 0,
+        },
+        "seekforward" if valid => PlaybackIntent::SeekBy {
+            delta_ms: ms.round() as i32,
+        },
+        "seekbackward" if valid => PlaybackIntent::SeekBy {
+            delta_ms: -(ms.round() as i32),
+        },
         _ => return None,
     })
 }
@@ -152,27 +169,45 @@ struct Display {
 
 impl Display {
     fn update(&mut self, engine: &dyn EngineApi, slice: &PlaybackSlice) -> Result<(), CoreError> {
-        let track = slice.track.as_ref().filter(|_| !matches!(slice.status, PlayStatus::Idle | PlayStatus::Failed));
+        let track = slice
+            .track
+            .as_ref()
+            .filter(|_| !matches!(slice.status, PlayStatus::Idle | PlayStatus::Failed));
         let cover = track.and_then(|song| song.cover);
         let changed = self.cover != cover;
         let (fields, state, duration) = if let Some(song) = track {
-            let artist = song.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
+            let artist = song
+                .artists
+                .iter()
+                .map(|a| a.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ");
             let album = song.album.as_ref().map_or("", |album| album.title.as_str());
             let fields = Array::of3(&song.title.as_str().into(), &artist.into(), &album.into());
             let state = match slice.status {
                 PlayStatus::Loading | PlayStatus::Buffering | PlayStatus::Playing => "playing",
                 _ => "paused",
             };
-            let duration = if slice.duration_ms == 0 { song.duration_ms } else { slice.duration_ms };
+            let duration = if slice.duration_ms == 0 {
+                song.duration_ms
+            } else {
+                slice.duration_ms
+            };
             (fields, state, duration)
         } else {
             (Array::new(), "none", 0)
         };
         let position = slice.position_at(engine.mono_ms()).min(duration);
-        self.session.show(
-            &fields, state, f64::from(duration) / 1000.0, f64::from(position) / 1000.0,
-            f64::from(slice.dsp.speed), changed,
-        ).map_err(browser_error)?;
+        self.session
+            .show(
+                &fields,
+                state,
+                f64::from(duration) / 1000.0,
+                f64::from(position) / 1000.0,
+                f64::from(slice.dsp.speed),
+                changed,
+            )
+            .map_err(browser_error)?;
         self.play.set(slice.play);
         if changed {
             self.cover = cover;
@@ -180,11 +215,14 @@ impl Display {
             self._loading = cover.map(|id| {
                 let session = self.session.clone();
                 let answer = engine.query(Query::Cover { id, px: 512 });
-                WebRuntime.spawn("media cover", Box::pin(async move {
-                    if let Ok(QueryResult::Cover(CoverData::Bytes(bytes))) = answer.await {
-                        let _ = session.artwork(Uint8Array::from(bytes.as_slice()));
-                    }
-                }))
+                WebRuntime.spawn(
+                    "media cover",
+                    Box::pin(async move {
+                        if let Ok(QueryResult::Cover(CoverData::Bytes(bytes))) = answer.await {
+                            let _ = session.artwork(Uint8Array::from(bytes.as_slice()));
+                        }
+                    }),
+                )
             });
         }
         Ok(())
@@ -210,21 +248,33 @@ impl WebMediaSession {
             }
         });
         let session = attach(button.as_ref()).map_err(browser_error)?;
-        let mut display = Display { session: session.clone(), play, cover: None, _loading: None };
+        let mut display = Display {
+            session: session.clone(),
+            play,
+            cover: None,
+            _loading: None,
+        };
         let initial = playback.borrow_and_update().clone();
         if let Err(error) = display.update(engine.as_ref(), &initial) {
             let _ = session.dispose();
             return Err(error);
         }
-        let updates = WebRuntime.spawn("media session", Box::pin(async move {
-            while playback.changed().await.is_ok() {
-                let slice = playback.borrow_and_update().clone();
-                if let Err(error) = display.update(engine.as_ref(), &slice) {
-                    tracing::warn!(%error, "browser media controls did not take the playback state");
+        let updates = WebRuntime.spawn(
+            "media session",
+            Box::pin(async move {
+                while playback.changed().await.is_ok() {
+                    let slice = playback.borrow_and_update().clone();
+                    if let Err(error) = display.update(engine.as_ref(), &slice) {
+                        tracing::warn!(%error, "browser media controls did not take the playback state");
+                    }
                 }
-            }
-        }));
-        Ok(Self { session, _button: button, _updates: updates })
+            }),
+        );
+        Ok(Self {
+            session,
+            _button: button,
+            _updates: updates,
+        })
     }
 
     /// Call from a play gesture on browsers that only grant media keys to a playing HTML element.

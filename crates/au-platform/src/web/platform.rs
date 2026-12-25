@@ -163,7 +163,11 @@ impl WebPlatform {
             }
         });
         port.set_onmessage(Some(listener.as_ref().unchecked_ref()));
-        Self { port, state, _listener: listener }
+        Self {
+            port,
+            state,
+            _listener: listener,
+        }
     }
 
     /// For an import started by the engine instead of a page gesture.
@@ -181,7 +185,11 @@ impl Drop for WebPlatform {
 
 impl Platform for WebPlatform {
     fn dirs(&self) -> Dirs {
-        Dirs { data: "data".into(), cache: "cache".into(), logs: "logs".into() }
+        Dirs {
+            data: "data".into(),
+            cache: "cache".into(),
+            logs: "logs".into(),
+        }
     }
 
     fn device_name(&self) -> String {
@@ -209,6 +217,11 @@ impl Platform for WebPlatform {
     }
 
     fn read_chosen<'a>(&'a self, _path: &'a str, _max_bytes: u64) -> BoxFut<'a, Result<Vec<u8>, CoreError>> {
-        Box::pin(async { Err(CoreError::new(ErrorCode::Unsupported, "the browser supplies chosen files as bytes")) })
+        Box::pin(async {
+            Err(CoreError::new(
+                ErrorCode::Unsupported,
+                "the browser supplies chosen files as bytes",
+            ))
+        })
     }
 }

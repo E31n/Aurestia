@@ -54,7 +54,9 @@ extern "C" {
 }
 
 pub(super) async fn read(table: &str, name: &str) -> Result<JsValue, CoreError> {
-    transact(table, name, "read", &JsValue::UNDEFINED).await.map_err(browser_error)
+    transact(table, name, "read", &JsValue::UNDEFINED)
+        .await
+        .map_err(browser_error)
 }
 
 pub(super) async fn replace(table: &str, name: &str, value: &JsValue) -> Result<JsValue, CoreError> {
@@ -62,7 +64,9 @@ pub(super) async fn replace(table: &str, name: &str, value: &JsValue) -> Result<
 }
 
 pub(super) async fn delete(table: &str, name: &str) -> Result<JsValue, CoreError> {
-    transact(table, name, "delete", &JsValue::UNDEFINED).await.map_err(browser_error)
+    transact(table, name, "delete", &JsValue::UNDEFINED)
+        .await
+        .map_err(browser_error)
 }
 
 pub(super) async fn install_key(value: &JsValue) -> Result<JsValue, CoreError> {
