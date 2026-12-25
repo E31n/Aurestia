@@ -1,0 +1,580 @@
+//! Virtual list view of albums, paged like the cover grid.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::ops::Range;
+use std::rc::Rc;
+use std::time::Duration;
+
+use au_contracts::engine::{AlbumFilter, AlbumSort, Query, QueryResult};
+use au_contracts::model::Album;
+use au_contracts::nav::{Route, RouteKind};
+use au_ui_kit::controls::skeleton;
+use au_ui_kit::cover::cover;
+use au_ui_kit::{Tokens, UiCx, follow, t};
+use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
+    ParentElement as _, Render, Role, ScrollStrategy, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Task, TestSupportExt as _, UniformListScrollHandle, Window, div, point, px, text, uniform_list,
+};
+
+const PAGE_SIZE: u32 = 200;
+const MAX_PAGES: usize = 5;
+const SETTLE: Duration = Duration::from_millis(60);
+const ROW_HEIGHT: f32 = 60.0;
+
+type OnTotal = Rc<dyn Fn(u64, u32, &mut App)>;
+
+pub(super) struct AlbumList {
+    ui: UiCx,
+    filter: AlbumFilter,
+    sort: AlbumSort,
+    query_gen: u64,
+    on_total: OnTotal,
+    total: Option<u32>,
+    pages: BTreeMap<u32, Vec<Album>>,
+    in_flight: HashMap<u32, InFlight>,
+    tasks: HashMap<u32, Task<()>>,
+    visible: Range<usize>,
+    direction_down: bool,
+    revision: u64,
+    generation: u64,
+    started: bool,
+    selected: Option<usize>,
+    focus_handle: FocusHandle,
+    scroll: UniformListScrollHandle,
+    rest: Option<Task<()>>,
+}
+
+struct InFlight {
+    generation: u64,
+    query_gen: u64,
+    revision: u64,
+}
+
+impl AlbumList {
+    pub(super) fn new(
+        ui: UiCx,
+        filter: AlbumFilter,
+        sort: AlbumSort,
+        query_gen: u64,
+        on_total: impl Fn(u64, u32, &mut App) + 'static,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let revision = ui.engine.slices().library.borrow().revision;
+        let mut list = Self {
+            ui,
+            filter,
+            sort,
+            query_gen,
+            on_total: Rc::new(on_total),
+            total: None,
+            pages: BTreeMap::new(),
+            in_flight: HashMap::new(),
+            tasks: HashMap::new(),
+            visible: 0..0,
+            direction_down: true,
+            revision,
+            generation: 0,
+            started: true,
+            selected: None,
+            focus_handle: cx.focus_handle().tab_stop(true),
+            scroll: UniformListScrollHandle::new(),
+            rest: None,
+        };
+        let slice = list.ui.engine.slices().library.clone();
+        follow(&slice, cx, |list: &mut Self, slice, cx| {
+            list.on_revision(slice.revision, cx);
+        });
+        list.request_page(0, cx);
+        list
+    }
+
+    pub(super) fn set_query(
+        &mut self,
+        filter: AlbumFilter,
+        sort: AlbumSort,
+        query_gen: u64,
+        cx: &mut Context<Self>,
+    ) {
+        self.filter = filter;
+        self.sort = sort;
+        self.query_gen = query_gen;
+        self.revision = self.ui.engine.slices().library.borrow().revision;
+        self.total = None;
+        self.pages.clear();
+        self.in_flight.clear();
+        self.tasks.clear();
+        self.visible = 0..0;
+        self.direction_down = true;
+        self.selected = None;
+        self.rest = None;
+        self.started = true;
+        self.scroll.0.borrow().base_handle.set_offset(point(px(0.0), px(0.0)));
+        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        self.request_page(0, cx);
+        cx.notify();
+    }
+
+    fn item(&self, row: usize) -> Option<&Album> {
+        let page = (row / PAGE_SIZE as usize) as u32;
+        let offset = row % PAGE_SIZE as usize;
+        self.pages.get(&page).and_then(|items| items.get(offset))
+    }
+
+    fn rows_count(&self) -> usize {
+        self.total.unwrap_or(0) as usize
+    }
+
+    fn clamp_selection(&mut self) {
+        let total = self.rows_count();
+        if total == 0 {
+            self.selected = None;
+        } else if let Some(selected) = self.selected
+            && selected >= total
+        {
+            self.selected = Some(total - 1);
+        }
+    }
+
+    fn on_revision(&mut self, revision: u64, cx: &mut Context<Self>) {
+        if revision <= self.revision {
+            return;
+        }
+        self.revision = revision;
+        self.pages.clear();
+        self.in_flight.clear();
+        self.tasks.clear();
+        self.rest = None;
+        let mut pages = self.visible_pages();
+        if pages.is_empty() || self.total == Some(0) {
+            pages.push(0);
+        }
+        for page in pages {
+            self.request_page(page, cx);
+        }
+    }
+
+    fn visible_rows(&mut self, rows: Range<usize>, cx: &mut Context<Self>) {
+        let end = match self.total {
+            Some(total) => rows.end.min(total as usize),
+            None => rows.end,
+        };
+        let start = rows.start.min(end);
+        let range = start..end;
+        if range == self.visible {
+            return;
+        }
+        if range.start > self.visible.start {
+            self.direction_down = true;
+        } else if range.start < self.visible.start {
+            self.direction_down = false;
+        }
+        self.visible = range;
+        let needed = self.needed_pages();
+        self.cancel_unneeded(&needed);
+        let missing = self.missing_pages(&needed);
+        if missing.is_empty() {
+            return;
+        }
+        self.rest = None;
+        if !self.started {
+            self.started = true;
+            for page in missing {
+                self.request_page(page, cx);
+            }
+        } else {
+            self.rest = Some(cx.spawn(async move |list, cx| {
+                cx.background_executor().timer(SETTLE).await;
+                let _ = list.update(cx, |list, cx| {
+                    let needed = list.needed_pages();
+                    list.cancel_unneeded(&needed);
+                    for page in list.missing_pages(&needed) {
+                        list.request_page(page, cx);
+                    }
+                });
+            }));
+        }
+    }
+
+    fn request_page(&mut self, page: u32, cx: &mut Context<Self>) {
+        self.generation += 1;
+        let generation = self.generation;
+        let query_gen = self.query_gen;
+        let revision = self.revision;
+        self.in_flight.insert(
+            page,
+            InFlight {
+                generation,
+                query_gen,
+                revision,
+            },
+        );
+        self.tasks.remove(&page);
+        let query = Query::Albums {
+            filter: self.filter.clone(),
+            sort: self.sort,
+            offset: page * PAGE_SIZE,
+            limit: PAGE_SIZE,
+        };
+        let engine = self.ui.engine.clone();
+        let task = cx.spawn(async move |list, cx| {
+            let Ok(QueryResult::Albums(page_data)) = engine.query(query).await else {
+                tracing::debug!("an album page could not be loaded");
+                return;
+            };
+            let total = page_data.total;
+            let items = page_data.items;
+            let _ = list.update(cx, |list, cx| {
+                let matches = list.in_flight.get(&page).is_some_and(|flight| {
+                    flight.generation == generation && flight.query_gen == query_gen && flight.revision == revision
+                });
+                if !matches {
+                    return;
+                }
+                list.in_flight.remove(&page);
+                if query_gen != list.query_gen || revision != list.revision {
+                    return;
+                }
+                list.pages.insert(page, items);
+                list.total = Some(total);
+                let page_count = total.div_ceil(PAGE_SIZE);
+                let obsolete: Vec<u32> = list.pages.keys().copied().filter(|old| *old >= page_count).collect();
+                for old in obsolete {
+                    list.pages.remove(&old);
+                }
+                list.clamp_selection();
+                let on_total = list.on_total.clone();
+                on_total(query_gen, total, cx);
+                cx.notify();
+            });
+        });
+        self.tasks.insert(page, task);
+        self.trim(page);
+    }
+
+    fn visible_pages(&self) -> Vec<u32> {
+        if self.visible.is_empty() {
+            return Vec::new();
+        }
+        let start = (self.visible.start / PAGE_SIZE as usize) as u32;
+        let last = self.visible.end.saturating_sub(1);
+        let end = (last / PAGE_SIZE as usize) as u32;
+        (start..=end).collect()
+    }
+
+    fn needed_pages(&self) -> Vec<u32> {
+        let mut pages = self.visible_pages();
+        if pages.is_empty() {
+            return pages;
+        }
+        let page_count = self.total.map(|total| total.div_ceil(PAGE_SIZE));
+        let inside = |page: u32| page_count.is_none_or(|count| page < count);
+        let extra = if self.direction_down {
+            pages.last().copied().and_then(|last| last.checked_add(1))
+        } else {
+            pages.first().copied().and_then(|first| first.checked_sub(1))
+        };
+        if let Some(extra) = extra
+            && inside(extra)
+            && !pages.contains(&extra)
+        {
+            pages.push(extra);
+        }
+        pages.truncate(MAX_PAGES);
+        pages
+    }
+
+    fn missing_pages(&self, needed: &[u32]) -> Vec<u32> {
+        needed
+            .iter()
+            .copied()
+            .filter(|page| !self.pages.contains_key(page) && !self.in_flight.contains_key(page))
+            .collect()
+    }
+
+    fn cancel_unneeded(&mut self, needed: &[u32]) {
+        let stale: Vec<u32> = self
+            .in_flight
+            .iter()
+            .filter(|(page, flight)| {
+                flight.query_gen != self.query_gen || flight.revision != self.revision || !needed.contains(page)
+            })
+            .map(|(page, _)| *page)
+            .collect();
+        for page in stale {
+            self.in_flight.remove(&page);
+            self.tasks.remove(&page);
+        }
+    }
+
+    fn trim(&mut self, keep: u32) {
+        loop {
+            let unique: BTreeSet<u32> = self.pages.keys().chain(self.in_flight.keys()).copied().collect();
+            if unique.len() <= MAX_PAGES {
+                break;
+            }
+            let mut victim: Option<(usize, u32)> = None;
+            for page in unique {
+                if page == keep {
+                    continue;
+                }
+                let distance = self.distance(page);
+                if victim.is_none_or(|(best, _)| distance > best) {
+                    victim = Some((distance, page));
+                }
+            }
+            let Some((_, page)) = victim else {
+                break;
+            };
+            self.pages.remove(&page);
+            self.in_flight.remove(&page);
+            self.tasks.remove(&page);
+        }
+    }
+
+    fn distance(&self, page: u32) -> usize {
+        let start = page as usize * PAGE_SIZE as usize;
+        let end = start.saturating_add(PAGE_SIZE as usize);
+        if self.visible.is_empty() {
+            return start;
+        }
+        if end <= self.visible.start {
+            self.visible.start.saturating_sub(end).saturating_add(1)
+        } else if start >= self.visible.end {
+            start.saturating_sub(self.visible.end).saturating_add(1)
+        } else {
+            0
+        }
+    }
+
+    fn open_index(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.selected = Some(index);
+        let Some(album) = self.item(index) else {
+            cx.notify();
+            return;
+        };
+        let route = Route {
+            kind: RouteKind::Album,
+            id: Some(album.id.0),
+            text: None,
+        };
+        self.ui.nav.go(route, cx);
+    }
+
+    fn move_selection(&mut self, down: bool, cx: &mut Context<Self>) {
+        let total = self.rows_count();
+        if total == 0 {
+            return;
+        }
+        let next = match self.selected {
+            None => 0,
+            Some(current) if down => (current + 1).min(total - 1),
+            Some(current) => current.saturating_sub(1),
+        };
+        self.selected = Some(next);
+        self.scroll.scroll_to_item(next, ScrollStrategy::Nearest);
+        cx.notify();
+    }
+
+    fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if event.keystroke.modifiers.modified() {
+            return;
+        }
+        match event.keystroke.key.as_str() {
+            "down" => {
+                self.move_selection(true, cx);
+                window.prevent_default();
+                cx.stop_propagation();
+            }
+            "up" => {
+                self.move_selection(false, cx);
+                window.prevent_default();
+                cx.stop_propagation();
+            }
+            "enter" if !event.is_held => {
+                if let Some(index) = self.selected {
+                    self.open_index(index, cx);
+                    window.prevent_default();
+                    cx.stop_propagation();
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Render for AlbumList {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tokens = *Tokens::get(cx);
+        let row_count = match self.total {
+            Some(total) => total as usize,
+            None => 8,
+        };
+        let list = uniform_list(
+            "album-list-rows",
+            row_count,
+            cx.processor(
+                move |list: &mut AlbumList, range: Range<usize>, _window: &mut Window, cx: &mut Context<AlbumList>| {
+                    list.visible_rows(range.clone(), cx);
+                    let tokens = *Tokens::get(cx);
+                    let mut rows = Vec::with_capacity(range.len());
+                    for index in range {
+                        if let Some(album) = list.item(index) {
+                            let title = SharedString::from(album.title.clone());
+                            let artist = album_artist(album);
+                            let year = album.year;
+                            let track_count = album.track_count;
+                            let cover_id = album.cover;
+                            let selected = list.selected == Some(index);
+                            let label = row_label(&title, &artist, year, track_count);
+                            let click = cx.listener(
+                                move |list: &mut AlbumList,
+                                      _: &ClickEvent,
+                                      window: &mut Window,
+                                      cx: &mut Context<AlbumList>| {
+                                    window.focus(&list.focus_handle, cx);
+                                    list.open_index(index, cx);
+                                },
+                            );
+                            let mut row = h_flex()
+                                .id(("album-list-row", index))
+                                .test_support()
+                                .role(Role::Button)
+                                .aria_label(label)
+                                .aria_selected(selected)
+                                .when(selected, |this| this.aria_active_descendant())
+                                .w_full()
+                                .h(px(ROW_HEIGHT))
+                                .px(px(8.0))
+                                .gap_3()
+                                .items_center()
+                                .rounded(px(8.0))
+                                .cursor_pointer()
+                                .when(selected, |this| this.bg(tokens.accent_soft))
+                                .hover(|style| style.bg(tokens.surface))
+                                .on_click(click)
+                                .child(cover(cover_id, px(44.0)))
+                                .child(
+                                    v_flex()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .gap(px(2.0))
+                                        .child(
+                                            div()
+                                                .truncate()
+                                                .text_size(px(14.0))
+                                                .text_color(tokens.ink)
+                                                .child(text!(title)),
+                                        )
+                                        .child(
+                                            div()
+                                                .truncate()
+                                                .text_size(px(12.0))
+                                                .text_color(tokens.ink_muted)
+                                                .child(text!(artist)),
+                                        ),
+                                );
+                            if let Some(year) = year {
+                                row = row.child(
+                                    div()
+                                        .flex()
+                                        .flex_shrink_0()
+                                        .justify_end()
+                                        .w(px(52.0))
+                                        .text_size(px(13.0))
+                                        .text_color(tokens.ink_muted)
+                                        .child(text!(year.to_string())),
+                                );
+                            }
+                            if track_count > 0 {
+                                row = row.child(
+                                    div()
+                                        .flex()
+                                        .flex_shrink_0()
+                                        .justify_end()
+                                        .w(px(84.0))
+                                        .text_size(px(13.0))
+                                        .text_color(tokens.ink_muted)
+                                        .child(text!(t!("kit.songs", count = track_count))),
+                                );
+                            }
+                            rows.push(row.into_any_element());
+                        } else {
+                            rows.push(
+                                h_flex()
+                                    .w_full()
+                                    .h(px(ROW_HEIGHT))
+                                    .px(px(8.0))
+                                    .gap_3()
+                                    .items_center()
+                                    .child(skeleton(px(44.0), px(44.0)))
+                                    .child(
+                                        v_flex()
+                                            .flex_1()
+                                            .gap_1()
+                                            .child(skeleton(px(220.0), px(12.0)))
+                                            .child(skeleton(px(140.0), px(10.0))),
+                                    )
+                                    .into_any_element(),
+                            );
+                        }
+                    }
+                    rows
+                },
+            ),
+        )
+        .size_full()
+        .track_scroll(&self.scroll);
+
+        let mut outer = div()
+            .id("album-list")
+            .test_support()
+            .role(Role::List)
+            .aria_label(t!("library.albums-title"))
+            .track_focus(&self.focus_handle)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|list, _, window, cx| {
+                    window.focus(&list.focus_handle, cx);
+                }),
+            )
+            .on_key_down(cx.listener(|list, event: &KeyDownEvent, window, cx| {
+                list.on_key(event, window, cx);
+            }))
+            .relative()
+            .size_full()
+            .text_color(tokens.ink)
+            .child(list);
+        if self.focus_handle.is_focused(window) && window.last_input_was_keyboard() {
+            outer = outer.focus_ring_style(window, cx);
+        }
+        outer
+    }
+}
+
+fn album_artist(album: &Album) -> SharedString {
+    album
+        .artist
+        .as_ref()
+        .map(|artist| SharedString::from(artist.name.clone()))
+        .unwrap_or_else(|| {
+            if album.compilation {
+                t!("library.various-artists")
+            } else {
+                t!("kit.unknown-artist")
+            }
+        })
+}
+
+fn row_label(title: &str, artist: &str, year: Option<u16>, track_count: u32) -> SharedString {
+    let mut label = format!("{title} — {artist}");
+    if let Some(year) = year {
+        label.push_str(&format!(", {year}"));
+    }
+    if track_count > 0 {
+        label.push_str(&format!(", {}", t!("kit.songs", count = track_count)));
+    }
+    label.into()
+}
