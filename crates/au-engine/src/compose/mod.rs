@@ -11,5 +11,7 @@ mod plugins;
 mod providers;
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 mod readings;
+#[cfg(not(any(target_family = "wasm", target_os = "android")))]
+mod script;
 #[cfg(target_family = "wasm")]
 pub mod web;

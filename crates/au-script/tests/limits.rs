@@ -7,9 +7,9 @@ use std::time::{Duration, Instant};
 use au_script::{Host, Limit, Limits, Script, Stop};
 
 /// Every call is `[name of an exported function, argument]`.
-const PRELUDE: &str = r#"(ask, script) => {
+const PRELUDE: &str = r#"ask => {
   globalThis.host = question => JSON.parse(ask(JSON.stringify(question)));
-  return async text => {
+  return script => async text => {
     const [name, value] = JSON.parse(text);
     return JSON.stringify(await script[name](value)) ?? "null";
   };
@@ -68,7 +68,10 @@ fn an_error_says_where_and_harms_nobody() {
     let Err(Stop::Failed(message)) = script.call(r#"["bad"]"#) else {
         panic!("it should have failed");
     };
-    assert!(message.starts_with("no song\n") && message.contains("main.js:2"), "{message}");
+    assert!(
+        message.starts_with("no song\n") && message.contains("main.js:2"),
+        "{message}"
+    );
     assert!(matches!(script.call(r#"["odd"]"#), Err(Stop::Failed(_))));
     assert_eq!(script.call(r#"["good"]"#).unwrap(), "1");
 
@@ -83,20 +86,40 @@ fn every_limit_ends_only_the_one_who_breaks_it() {
     let mut other = start(Limits::WIDGET, "export default { run: () => 'here' }").unwrap();
     let loops = "export default { run() { for (;;); } }";
 
-    let quick = Limits { time_ms: 60, work: u64::MAX / 2, ..Limits::WIDGET };
+    let quick = Limits {
+        time_ms: 60,
+        work: u64::MAX / 2,
+        ..Limits::WIDGET
+    };
     let mut script = start(quick, loops).unwrap();
     let begun = Instant::now();
     assert_eq!(script.call(r#"["run"]"#), Err(Stop::Killed(Limit::Time)));
     assert!(begun.elapsed() < Duration::from_millis(500), "{:?}", begun.elapsed());
     assert!(!script.is_alive());
-    assert_eq!(script.call(r#"["run"]"#), Err(Stop::Killed(Limit::Crash)), "it does not come back");
+    assert_eq!(
+        script.call(r#"["run"]"#),
+        Err(Stop::Killed(Limit::Crash)),
+        "it does not come back"
+    );
 
-    let patient = Limits { time_ms: 60_000, ..Limits::WIDGET };
-    assert_eq!(start(patient, loops).unwrap().call(r#"["run"]"#), Err(Stop::Killed(Limit::Work)));
+    let patient = Limits {
+        time_ms: 60_000,
+        ..Limits::WIDGET
+    };
+    assert_eq!(
+        start(patient, loops).unwrap().call(r#"["run"]"#),
+        Err(Stop::Killed(Limit::Work))
+    );
 
     let hungry = "export default { run() { const all = []; for (;;) all.push(new Uint8Array(1 << 20).fill(1)); } }";
-    let plenty = Limits { memory: 16 << 20, ..Limits::PLUGIN };
-    assert_eq!(start(plenty, hungry).unwrap().call(r#"["run"]"#), Err(Stop::Killed(Limit::Memory)));
+    let plenty = Limits {
+        memory: 16 << 20,
+        ..Limits::PLUGIN
+    };
+    assert_eq!(
+        start(plenty, hungry).unwrap().call(r#"["run"]"#),
+        Err(Stop::Killed(Limit::Memory))
+    );
     let words = "export default { run() { let text = 'ab'; for (;;) text += text; } }";
     assert!(start(plenty, words).unwrap().call(r#"["run"]"#).is_err());
 
@@ -105,7 +128,10 @@ fn every_limit_ends_only_the_one_who_breaks_it() {
     assert!(start(patient, deep).unwrap().call(r#"["run"]"#).is_err());
 
     // Also while it is loaded.
-    assert!(matches!(start(Limits::WIDGET, "for (;;); export default 1"), Err(Stop::Killed(_))));
+    assert!(matches!(
+        start(Limits::WIDGET, "for (;;); export default 1"),
+        Err(Stop::Killed(_))
+    ));
 
     assert_eq!(other.call(r#"["run"]"#).unwrap(), "\"here\"");
 }
@@ -121,7 +147,10 @@ fn there_is_no_way_out() {
     ];
     for main in nothing {
         let said = run(main).unwrap();
-        assert!(said.trim_matches('"').replace("undefined", "").is_empty(), "{main}: {said}");
+        assert!(
+            said.trim_matches('"').replace("undefined", "").is_empty(),
+            "{main}: {said}"
+        );
     }
     let errors = [
         "return (() => {}).constructor('return 1')()",
@@ -153,7 +182,10 @@ fn there_is_no_way_out() {
 
 #[test]
 fn a_big_page_of_json_is_read() {
-    let big = format!("[{}]", vec![r#"{"title":"A song","artists":["Someone"],"n":12345}"#; 20_000].join(","));
+    let big = format!(
+        "[{}]",
+        vec![r#"{"title":"A song","artists":["Someone"],"n":12345}"#; 20_000].join(",")
+    );
     let mut script = start(Limits::PLUGIN, "export default { len: list => list.length }").unwrap();
     let begun = Instant::now();
     assert_eq!(script.call(&format!("[\"len\",{big}]")).unwrap(), "20000");

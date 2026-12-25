@@ -97,6 +97,29 @@ fn write_plugin(folder: &Path) {
     std::fs::write(folder.join("plugin.json"), manifest.to_string()).expect("the manifest");
 }
 
+/// The same plugin as a script in the sandbox.
+const SCRIPT: &str = r#"
+const { mood, key } = aurestia.settings;
+if (mood === "broken") throw new Error("cannot play in this mood");
+export default {
+  search: () => [{ id: "1", title: `${mood} ${key}`, artists: ["Nobody"], durationMs: 1000 }],
+  stream: ({ id }) => null,
+  page: () => "<h1>Hello</h1>",
+};"#;
+
+fn write_script(folder: &Path) {
+    write_plugin(folder);
+    let file = folder.join("plugin.json");
+    let mut manifest: Value =
+        serde_json::from_str(&std::fs::read_to_string(&file).expect("the manifest")).expect("JSON");
+    let fields = manifest.as_object_mut().expect("an object");
+    fields.remove("run");
+    fields.insert("main".into(), "main.js".into());
+    fields.insert("hosts".into(), json!(["api.example.com"]));
+    std::fs::write(file, manifest.to_string()).expect("the manifest");
+    std::fs::write(folder.join("main.js"), SCRIPT).expect("the script");
+}
+
 fn change(engine: &dyn EngineApi, change: PluginChange) {
     engine.dispatch(Intent::Source(SourceIntent::Plugin { change }));
 }
@@ -137,26 +160,35 @@ async fn found(app: &Desktop) -> Vec<String> {
 }
 
 #[test]
-fn a_plugin_is_switched_on_set_up_and_off() {
+fn a_program_is_switched_on_set_up_and_off() {
+    run(write_plugin);
+}
+
+#[test]
+fn a_script_is_switched_on_set_up_and_off() {
+    run(write_script);
+}
+
+fn run(write: fn(&Path)) {
     let rt = TokioRuntime::new().expect("runtime");
     let worker = rt.clone();
     let (done, result) = oneshot::channel();
     let _task = rt.spawn(
         "plugin test",
         Box::pin(async move {
-            on_and_off(worker).await;
+            on_and_off(worker, write).await;
             done.send(()).expect("test still waiting");
         }),
     );
     result.blocking_recv().expect("plugin test finished");
 }
 
-async fn on_and_off(rt: Arc<dyn Runtime>) {
+async fn on_and_off(rt: Arc<dyn Runtime>, write: fn(&Path)) {
     let keychain = Arc::new(MemoryKeychain::default());
     let dir = tempfile::tempdir().expect("temporary profile");
     let paths = Paths::portable(dir.path());
     let folder = paths.config.join("plugins");
-    write_plugin(&folder.join("lantern"));
+    write(&folder.join("lantern"));
     let open = || {
         with_keychain(
             paths.clone(),
@@ -230,7 +262,7 @@ async fn on_and_off(rt: Arc<dyn Runtime>) {
     let PluginState::Failed { message } = &only(&slice).state else {
         panic!("{slice:?}")
     };
-    assert_eq!(message, "cannot play in this mood");
+    assert!(message.starts_with("cannot play in this mood"), "{message}");
 
     change(
         app.engine.as_ref(),

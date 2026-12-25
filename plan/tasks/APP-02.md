@@ -33,6 +33,7 @@ With Playwright against the relay and `FixtureServer`:
 ## Build
 
 - GPUI gives a browser no accessible tree ([SPK-02](../spikes/SPK-02.md)): the player and the search need real controls next to the canvas. Fall back to WebGL without WebGPU.
+- The relay gives the page its settings (`/aurestia.json`): `localFiles`, false unless `AURESTIA_LOCAL_FILES=on`, and `server`, an address to begin with (ADR-76). Without local files no screen offers a folder, and `au-provider-local` is not registered.
 - What is not merged yet says "not here yet"; APP-04 completes the web app.
 - Same `register` calls as the desktop app. If a screen needs a web-only branch, stop and ask: the point is that there is none.
 - A loading page in plain HTML while the program downloads.

@@ -1,7 +1,7 @@
-//! The programs in the plugin folder: which are on, and the source each one becomes while it runs.
+//! The plugins in their folder: which are on, and the source each one becomes while it runs.
 //!
-//! A plugin is started with a port, a token and its settings in its environment, and is spoken to like any other
-//! server. The protocol is `plan/contracts/09-source-plugin.md`.
+//! A program is started with a port, a token and its settings in its environment, and is spoken to like any other
+//! server. A script runs in a sandbox of this app, behind the same kind of address. The protocol is `plan/contracts/09-source-plugin.md`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{BuildHasher as _, Hasher as _, RandomState};
@@ -10,13 +10,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use au_contracts::engine::{PluginChange, PluginOption, PluginState, PluginStatus, SourceIntent};
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::ids::SourceId;
-use au_contracts::platform::Secret;
+use au_contracts::ids::{SourceId, WidgetId};
+use au_contracts::platform::{Secret, Service};
 use au_contracts::provider::{MediaProvider as _, SourceConfig, SourceKind};
 use au_contracts::rt::{BoxFut, TaskHandle};
 use au_platform::plugins::{Book, Found, Kind, Launch, Manifest, Process, free_port, last_words, listens, scan};
 use au_provider_http::HttpPluginProvider;
 
+use super::script::{Plugin, World};
 use crate::handlers::sources;
 use crate::spine::{EngineCx, PluginHost};
 
@@ -25,6 +26,9 @@ const TOKEN: &str = "token";
 const PATIENCE_MS: u64 = 5 * 60_000;
 /// How long a new plugin may take to be well.
 const WARM_UP_MS: u64 = 2 * 60_000;
+/// A script that has something to fetch is asked so often whether it is time.
+const REFRESH_MS: u64 = 60 * 60_000;
+const REFRESH_AGAIN_MS: u64 = 60_000;
 /// How long a plugin that was just ended may still hold its port.
 const PORT_WAIT_MS: u64 = 3_000;
 
@@ -285,6 +289,7 @@ impl Now {
                         message: message.clone(),
                     },
                     page: None,
+                    reaches: None,
                     options: Vec::new(),
                 };
             }
@@ -324,6 +329,7 @@ impl Now {
             on: choice.on,
             state,
             page,
+            reaches: manifest.main.is_some().then(|| manifest.hosts.clone()),
             options: options.collect(),
             id,
         }
@@ -347,8 +353,84 @@ impl Job {
         }
     }
 
-    /// Comes back only when something is wrong. The process ends with this future.
+    /// Comes back only when something is wrong. The process or the script ends with this future.
     async fn live(&self) -> Result<(), String> {
+        match &self.manifest.main {
+            Some(main) => self.live_script(main).await,
+            None => self.live_program().await,
+        }
+    }
+
+    async fn live_script(&self, main: &str) -> Result<(), String> {
+        let id = &self.manifest.id;
+        let said = |error: CoreError| error.message;
+        let token = self.token().await.map_err(said)?;
+        let settings = self.settings().await.map_err(said)?;
+        let port = self.port().await.map_err(|error| error.to_string())?;
+        let main = std::fs::read_to_string(self.folder.join(main)).map_err(|error| format!("{main}: {error}"))?;
+        let world = World {
+            id: id.clone(),
+            me: serde_json::json!({
+                "id": id,
+                "name": self.manifest.name,
+                "version": self.manifest.version,
+                "settings": serde_json::from_str::<serde_json::Value>(&settings).unwrap_or_default(),
+                "address": address(port),
+            }),
+            hosts: self.manifest.hosts.clone(),
+            service: Service::Widget(WidgetId(format!("plugin.{id}"))),
+            net: self.cx.net().map_err(said)?.clone(),
+            rt: self.cx.rt.clone(),
+            tokio: tokio::runtime::Handle::current(),
+            secrets: self.cx.platform.secrets(),
+            data: self.shared.data.join(id),
+            written: Mutex::default(),
+            remembered: Mutex::default(),
+        };
+        let plugin = Plugin::load(world, main, token.expose().to_owned()).await?;
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+            .await
+            .map_err(|error| error.to_string())?;
+        let _server = self
+            .cx
+            .rt
+            .spawn("plugin server", Box::pin(plugin.clone().serve(listener)));
+        self.listening(port);
+        let fetching = async {
+            let mut visited = false;
+            loop {
+                let again = match plugin.refresh().await {
+                    Ok(()) => {
+                        // It may be able to do more now, and the source has to hear of it.
+                        if visited && let Err(error) = self.connect(port, token.clone()).await {
+                            self.cx.report(&error);
+                        }
+                        REFRESH_MS
+                    }
+                    Err(message) => {
+                        tracing::warn!(plugin = %id, %message, "a plugin could not fetch its songs");
+                        REFRESH_AGAIN_MS
+                    }
+                };
+                visited = tokio::select! {
+                    () = self.cx.rt.sleep_ms(again) => false,
+                    () = plugin.visited.notified() => true,
+                };
+            }
+        };
+        let beginning = async {
+            self.warm_up(port, &token, || true).await;
+            self.connect(port, token.clone()).await.map_err(said)?;
+            self.tell(PluginState::Running);
+            std::future::pending::<Result<(), String>>().await
+        };
+        tokio::select! {
+            () = fetching => Ok(()),
+            ended = beginning => ended,
+        }
+    }
+
+    async fn live_program(&self) -> Result<(), String> {
         let id = &self.manifest.id;
         let said = |error: CoreError| error.message;
         let token = self.token().await.map_err(said)?;
@@ -384,13 +466,8 @@ impl Job {
             }
             self.cx.rt.sleep_ms(150).await;
         }
-        {
-            let mut now = self.shared.now();
-            if let Some(run) = now.runs.get_mut(id).filter(|run| run.number == self.number) {
-                run.port = Some(port);
-            }
-        }
-        self.warm_up(port, &token, &mut process).await;
+        self.listening(port);
+        self.warm_up(port, &token, || process.running()).await;
         self.connect(port, token).await.map_err(said)?;
         self.tell(PluginState::Running);
         while process.running() {
@@ -401,7 +478,7 @@ impl Job {
 
     /// Some fetch a whole catalogue when they are new. A source that is not ready would count as broken, so it
     /// becomes one when it says that it is well, or when it needs the user.
-    async fn warm_up(&self, port: u16, token: &Secret, process: &mut Process) {
+    async fn warm_up(&self, port: u16, token: &Secret, mut running: impl FnMut() -> bool) {
         let Ok(net) = self.cx.net() else { return };
         let config = SourceConfig {
             id: SourceId(0),
@@ -414,7 +491,7 @@ impl Job {
             options: serde_json::Value::Null,
         };
         let begun = self.cx.rt.mono_ms();
-        while process.running() && self.cx.rt.mono_ms().saturating_sub(begun) < WARM_UP_MS {
+        while running() && self.cx.rt.mono_ms().saturating_sub(begun) < WARM_UP_MS {
             let (net, rt) = (net.clone(), self.cx.rt.clone());
             let health = async {
                 let plugin = HttpPluginProvider::connect(config.clone(), Some(token.clone()), net, rt).await?;
@@ -425,6 +502,14 @@ impl Job {
                 _ => return,
             }
             self.cx.rt.sleep_ms(1_500).await;
+        }
+    }
+
+    fn listening(&self, port: u16) {
+        let mut now = self.shared.now();
+        let run = now.runs.get_mut(&self.manifest.id);
+        if let Some(run) = run.filter(|run| run.number == self.number) {
+            run.port = Some(port);
         }
     }
 

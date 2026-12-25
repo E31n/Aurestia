@@ -52,8 +52,8 @@ pub extern "C" fn out_len() -> u32 {
 
 /// The input is the prelude of the host, `split` bytes long, and behind it the script.
 ///
-/// The prelude is an expression: a function that gets `ask` and what the script exports as its default, and returns
-/// the function that answers a call. Both take and give text.
+/// The prelude is an expression: a function that gets `ask` and may set up globals. It returns one that gets what the
+/// script exports as its default, and that one returns the function that answers a call. All of it speaks text.
 #[unsafe(no_mangle)]
 pub extern "C" fn start(split: u32, heap: u32, stack: u32) -> u32 {
     let input = INPUT.take();
@@ -92,11 +92,11 @@ pub extern "C" fn call() -> u32 {
 fn load(ctx: &Ctx<'_>, prelude: &str, main: &str) -> rquickjs::Result<Persistent<Function<'static>>> {
     ctx.eval::<(), _>(include_str!("harden.js"))?;
     let prelude: Function = ctx.eval(prelude)?;
+    let ready: Function = prelude.call((Function::new(ctx.clone(), ask_host)?,))?;
     let (module, promise) = Module::declare(ctx.clone(), "main.js", main)?.eval()?;
     promise.finish::<()>()?;
     let script: Value = module.get("default")?;
-    let ask = Function::new(ctx.clone(), ask_host)?;
-    let answer: Function = settled(ctx, prelude.call((ask, script))?)?.get()?;
+    let answer: Function = settled(ctx, ready.call((script,))?)?.get()?;
     Ok(Persistent::save(ctx, answer))
 }
 

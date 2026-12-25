@@ -1,5 +1,5 @@
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread::{self, Thread};
 use std::time::{Duration, Instant};
 
@@ -128,8 +128,9 @@ struct Room {
 }
 
 impl Script {
-    /// `prelude` is ours and `main` is the stranger's, a JavaScript module. The prelude is a function expression: it
-    /// gets `ask` and the default export of the module, and returns the function that answers each call.
+    /// `prelude` is ours and `main` is the stranger's, a JavaScript module. The prelude is an expression like
+    /// `ask => { globalThis.x = …; return script => text => "answer" }`: the first part runs before the module is
+    /// loaded, the second one gets its default export, and the last one is every `call`.
     pub fn start(limits: Limits, prelude: &str, main: &str, host: impl Host) -> Result<Self, Stop> {
         let program = program()?;
         let memory = limits.memory.min(settings::MOST_MEMORY);
@@ -196,11 +197,7 @@ impl Script {
         self.room.is_some()
     }
 
-    fn enter(
-        &mut self,
-        input: &[&str],
-        run: impl FnOnce(&mut Room) -> wasmtime::Result<u32>,
-    ) -> Result<String, Stop> {
+    fn enter(&mut self, input: &[&str], run: impl FnOnce(&mut Room) -> wasmtime::Result<u32>) -> Result<String, Stop> {
         // Taken out, and put back only when all went well.
         let mut room = self.room.take().ok_or(Stop::Killed(Limit::Crash))?;
         arm(&mut room.store, self.limits)?;

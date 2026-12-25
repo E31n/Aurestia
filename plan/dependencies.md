@@ -38,8 +38,8 @@ FND-02 adds all of these at once, except where a spike still picks one of two, s
 | `material-colors` | 0.5.0 | MIT/Apache-2.0 | Palettes |
 | `lindera` | 7.4.3 | MIT | Japanese |
 | `pinyin` | 0.11.0 | MIT | Chinese |
-| `rquickjs` | =0.15.0, only inside the guest module (WGT-02 adds it) | MIT | Widget scripts: QuickJS-ng |
-| `wasmtime` | =52.0.1, only `runtime` and `std` in the app; `cranelift` on the building PC (WGT-02 adds it) | Apache-2.0 WITH LLVM-exception | Runs the guest module on computers and phones |
+| `rquickjs` | =0.15.0, only inside the guest module of `au-script` | MIT | Scripts of widgets and plugins: QuickJS-ng |
+| `wasmtime` | =52.0.1, only `runtime` and `std` in the app; `cranelift` on the building PC | Apache-2.0 WITH LLVM-exception | Runs the guest module on computers and phones |
 | `souvlaki` | 0.9.3, `use_zbus` | MIT | Media keys |
 | `keyring` | 4.2.0 | MIT/Apache-2.0 | Secrets |
 | `zbus` | 5.19.0 | MIT | Linux: type of network |

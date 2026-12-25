@@ -1,6 +1,12 @@
-//! Programs in a folder that bring songs. Each is a process of its own that speaks HTTP on this computer only.
+//! Folders that bring songs. A plugin is a script in a sandbox, or a program of its own.
 //!
-//! A plugin is a folder with a `plugin.json`:
+//! Both have a `plugin.json`. A script says which hosts it talks to:
+//!
+//! ```json
+//! { "id": "example-radio", "name": "Example Radio", "main": "main.js", "hosts": ["api.example.com"] }
+//! ```
+//!
+//! A program can do whatever the user can, and speaks HTTP on this computer only:
 //!
 //! ```json
 //! { "id": "example-radio", "name": "Example Radio", "version": "1.0.0", "author": "Somebody",
@@ -39,7 +45,14 @@ pub struct Manifest {
     pub author: String,
     #[serde(default)]
     pub icon: String,
+    /// The script. Either this or `run`.
+    #[serde(default)]
+    pub main: Option<String>,
+    /// Where the script may go: `api.example.com`, or `*.example.com` for everything below it. Always with HTTPS.
+    #[serde(default)]
+    pub hosts: Vec<String>,
     /// The program and its arguments. A program of the plugin itself begins with `./`.
+    #[serde(default)]
     pub run: Vec<String>,
     /// A page for the browser, below the address of the plugin.
     #[serde(default)]
@@ -156,8 +169,20 @@ fn read(folder: &Path) -> Result<Manifest, String> {
     if !simple(&manifest.id) || manifest.id.starts_with('.') {
         return Err(format!("{FILE}: the id may only have letters, digits, dots and dashes"));
     }
-    if manifest.run.first().is_none_or(String::is_empty) {
-        return Err(format!("{FILE}: \"run\" names no program"));
+    match &manifest.main {
+        Some(_) if !manifest.run.is_empty() => {
+            return Err(format!("{FILE}: it is either \"main\" or \"run\""));
+        }
+        Some(main) if !simple(main) || main.starts_with('.') || !folder.join(main).is_file() => {
+            return Err(format!("{FILE}: \"main\" must name a file beside it"));
+        }
+        None if manifest.run.first().is_none_or(String::is_empty) => {
+            return Err(format!("{FILE}: neither \"main\" nor \"run\" says what to start"));
+        }
+        _ => {}
+    }
+    if let Some(host) = manifest.hosts.iter().find(|host| !is_host(host)) {
+        return Err(format!("{FILE}: {host:?} is no name of a host"));
     }
     if manifest
         .page
@@ -183,6 +208,21 @@ fn read(folder: &Path) -> Result<Manifest, String> {
         manifest.name.clone_from(&manifest.id);
     }
     Ok(manifest)
+}
+
+/// A full name, or `*.` and one with at least two parts: nobody may ask for half of the internet.
+fn is_host(name: &str) -> bool {
+    let name = name.strip_prefix("*.").unwrap_or(name);
+    let part = |part: &str| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    };
+    name.len() <= 253
+        && name.contains('.')
+        && name.split('.').all(part)
+        && !name.ends_with(|c: char| c.is_ascii_digit())
 }
 
 /// What the user chose, kept as `plugins.json` beside the plugins. Secrets are not in here.

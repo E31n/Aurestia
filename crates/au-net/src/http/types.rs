@@ -225,6 +225,8 @@ pub struct Request {
     pub max_bytes: Option<u64>,
     /// Check that the connection goes to a public internet address; skipped in the browser.
     pub public_only: bool,
+    /// The caller wants to read what the server says to an error. Then no status is one, and none is tried again.
+    pub any_status: bool,
 }
 
 impl Request {
@@ -240,6 +242,7 @@ impl Request {
             service,
             max_bytes: None,
             public_only: false,
+            any_status: false,
         }
     }
 
@@ -260,6 +263,7 @@ impl fmt::Debug for Request {
             .field("service", &self.service)
             .field("max_bytes", &self.max_bytes)
             .field("public_only", &self.public_only)
+            .field("any_status", &self.any_status)
             .finish()
     }
 }

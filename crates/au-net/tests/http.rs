@@ -38,6 +38,7 @@ fn request(method: Method, text: &str, service: Service) -> Request {
         service,
         max_bytes: None,
         public_only: false,
+        any_status: false,
     }
 }
 
@@ -375,7 +376,11 @@ fn secrets_never_logged() {
     let response_debug = format!("{response:?}");
 
     let captured = lines.clone();
-    let result = tracing::subscriber::with_default(Capture { lines: captured }, || rt.block_on(net.send(req)));
+    let result = tracing::subscriber::with_default(Capture { lines: captured }, || {
+        // Another test may have come by here first, when nobody was listening, and tracing remembers that.
+        tracing::callsite::rebuild_interest_cache();
+        rt.block_on(net.send(req))
+    });
     let error = result.unwrap_err();
     assert_eq!(error.code, ErrorCode::Timeout);
 
