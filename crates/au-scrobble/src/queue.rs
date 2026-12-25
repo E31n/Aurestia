@@ -52,7 +52,7 @@ impl Queue {
         let outbox = self.outbox.clone();
         Box::pin(async move {
             let key = play.dedupe_key();
-            outbox.push(SERVER_LANE, Some(&key), None, &play, now).await
+            outbox.push(SERVER_LANE, Some(&key), Some(play.source), &play, now).await
         })
     }
 

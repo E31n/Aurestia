@@ -10,7 +10,7 @@ use au_contracts::engine::{
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId, UnixMs, VersionId};
 use au_contracts::model::{AudioFormat, Codec, ReplayGain};
-use au_contracts::platform::{Secret, SecretStore};
+use au_contracts::platform::{Platform, Secret, SecretStore};
 use au_contracts::provider::{Capabilities, MediaProvider, RemoteTrack, SourceConfig, SourceKind};
 use au_contracts::rt::{BoxFut, Runtime};
 use au_engine::handlers::scrobble::LastFmKeys;
@@ -619,6 +619,37 @@ async fn server_track_is_not_scrobbled_twice() {
         lastfm_scrobbles_online(&kit).is_empty(),
         "our Last.fm is off while the server forwards to Last.fm itself"
     );
+}
+
+#[tokio::test]
+async fn a_play_waits_for_its_server() {
+    let kit = Kit::new().await;
+    let source = kit.add_source("Server", SourceKind::Subsonic);
+    let play = au_scrobble::ServerPlay {
+        play: 1,
+        source,
+        item: "server-song".into(),
+        started_at: START,
+        heard_ms: 100_000,
+        duration_ms: 200_000,
+    };
+    kit.rt
+        .block_on(au_scrobble::Queue::new(kit.db.clone()).push_server(play, START))
+        .unwrap();
+
+    // After a start the play is found before its source is there.
+    let engine = kit.build(&[]);
+    settle(&kit).await;
+    let provider = Arc::new(
+        FakeProvider::with(Vec::new())
+            .id(source)
+            .capabilities(Capabilities::REPORT),
+    );
+    let as_provider: Arc<dyn MediaProvider> = provider.clone();
+    engine.cx(Part::Scrobble).providers.put(as_provider);
+    kit.rt.advance_ms(6_000);
+    until(&kit, 5_000, |_| !provider.calls().is_empty()).await;
+    assert_eq!(provider.calls(), ["report server-song"]);
 }
 
 #[tokio::test]

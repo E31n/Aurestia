@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use au_scrobble::{ScrobbleRule, lastfm_signature};
+use au_scrobble::{ScrobbleRule, lastfm_signature as signature};
 
 #[test]
 fn counts_at_half_or_four_minutes() {
@@ -35,7 +35,7 @@ fn lastfm_signature() {
         ("token".to_owned(), "yyyyyy".to_owned()),
     ]);
     assert_eq!(
-        lastfm_signature(&params, "ilovecher"),
+        signature(&params, "ilovecher"),
         "b87d61da3cda91a8b6746c4aef55d6f8"
     );
 
@@ -44,7 +44,7 @@ fn lastfm_signature() {
     with_unsignable.insert("format".to_owned(), "json".to_owned());
     with_unsignable.insert("callback".to_owned(), "https://example.test/return".to_owned());
     assert_eq!(
-        lastfm_signature(&with_unsignable, "ilovecher"),
+        signature(&with_unsignable, "ilovecher"),
         "b87d61da3cda91a8b6746c4aef55d6f8"
     );
 }

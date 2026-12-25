@@ -5,7 +5,7 @@ use std::sync::Arc;
 use au_contracts::engine::{LoginService, SettingsSlice};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::UnixMs;
-use au_contracts::provider::{Capabilities, PlaybackReport, ReportState};
+use au_contracts::provider::{Capabilities, PlaybackReport, Providers, ReportState};
 use au_scrobble::{
     LASTFM_BATCH, LASTFM_LANE, LISTENBRAINZ_BATCH, LISTENBRAINZ_LANE, LastFm, ListenBrainz, Pending, Play, Queue,
     SERVER_LANE,
@@ -255,13 +255,8 @@ pub(super) async fn server(cx: EngineCx, state: Arc<State>, queue: Queue) {
 
 async fn send_server(cx: &EngineCx, queue: &Queue, entry: &Pending<au_scrobble::ServerPlay>, now: UnixMs) {
     let play = &entry.payload;
-    let Some(provider) = cx.providers.get(play.source) else {
-        if let Err(error) = queue.succeed(entry.id).await {
-            tracing::warn!(code = ?error.code, "a server scrobble could not be removed from the outbox");
-        }
-        return;
-    };
-    if !provider.capabilities().contains(Capabilities::REPORT) {
+    let provider = cx.providers.get(play.source);
+    if provider.as_ref().is_some_and(|p| !p.capabilities().contains(Capabilities::REPORT)) {
         let _ = queue.succeed(entry.id).await;
         return;
     }
@@ -272,7 +267,12 @@ async fn send_server(cx: &EngineCx, queue: &Queue, entry: &Pending<au_scrobble::
         started_at: play.started_at,
         rate: 1.0,
     };
-    match provider.report(&report).await {
+    let answer = match &provider {
+        Some(provider) => provider.report(&report).await,
+        // Switched off, or not restored yet after a start. The play waits for it.
+        None => Err(CoreError::new(ErrorCode::Offline, "the source is not there").from_source(play.source)),
+    };
+    match answer {
         Ok(()) => {
             if let Err(error) = queue.succeed(entry.id).await {
                 tracing::warn!(code = ?error.code, "a server scrobble could not be removed from the outbox");
@@ -287,7 +287,7 @@ async fn send_server(cx: &EngineCx, queue: &Queue, entry: &Pending<au_scrobble::
                 Ok(FailOutcome::Dropped(_)) => dropped_notice(cx, "the server"),
                 Ok(_) => {}
                 Err(problem) => {
-                    tracing::warn!(code = ?problem.code, "a server scrobble failure could not be recorded")
+                    tracing::warn!(code = ?problem.code, cause = ?error.code, "a server scrobble failure could not be recorded")
                 }
             }
         }
