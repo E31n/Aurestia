@@ -1,0 +1,244 @@
+//! Turns `PlayStarted` and `PlayEnded` into now-playing notices and outbox entries.
+
+use std::pin::pin;
+use std::sync::Arc;
+
+use au_contracts::engine::LoginService;
+use au_contracts::ids::{SourceId, TrackId, UnixMs, VersionId};
+use au_contracts::model::Track;
+use au_contracts::provider::Capabilities;
+use au_scrobble::{LastFm, ListenBrainz, Play, Queue, ScrobbleRule, ServerPlay, LASTFM_LANE, LISTENBRAINZ_LANE};
+use au_store::library::LibraryRepo;
+use tokio::sync::mpsc;
+
+use super::keys;
+use super::login;
+use super::state::State;
+use crate::spine::{EngineCx, Event, Hold};
+
+/// Now-playing goes out once the song has really gone on for this long.
+pub const NOW_PLAYING_AFTER_MS: u64 = 5_000;
+
+struct Song {
+    play: Play,
+    source: SourceId,
+    item: String,
+}
+
+pub(super) async fn run(
+    cx: EngineCx,
+    state: Arc<State>,
+    queue: Queue,
+    mut events: mpsc::UnboundedReceiver<Event>,
+    hold: Hold,
+) {
+    login::restore(&cx, &state).await;
+    drop(hold);
+    state.wake();
+    let (timer_tx, mut timers) = mpsc::unbounded_channel::<u64>();
+    let mut now_playing: Option<(u64, Play)> = None;
+    let mut last_ended: Option<u64> = None;
+    let mut stopping = pin!(cx.stopping());
+    loop {
+        tokio::select! {
+            biased;
+            () = &mut stopping => break,
+            event = events.recv() => {
+                let Some(event) = event else { break };
+                match event {
+                    Event::PlayStarted { play, track, version, at } => {
+                        now_playing = None;
+                        started(&cx, play, track, version, at, &timer_tx, &mut now_playing).await;
+                    }
+                    Event::PlayEnded { play, track, version, started_at, heard_ms, .. } => {
+                        if now_playing.as_ref().is_some_and(|(id, _)| *id == play) {
+                            now_playing = None;
+                        }
+                        if last_ended.is_some_and(|seen| play <= seen) {
+                            continue;
+                        }
+                        last_ended = Some(play);
+                        ended(&cx, &state, &queue, play, track, version, started_at, heard_ms).await;
+                    }
+                    _ => {}
+                }
+            }
+            Some(play) = timers.recv() => {
+                if now_playing.as_ref().is_some_and(|(id, _)| *id == play)
+                    && let Some((_, listen)) = now_playing.take()
+                {
+                    now_playing_send(&cx, &state, listen);
+                }
+            }
+        }
+    }
+}
+
+async fn started(
+    cx: &EngineCx,
+    play: u64,
+    track: TrackId,
+    version: VersionId,
+    at: UnixMs,
+    timer_tx: &mpsc::UnboundedSender<u64>,
+    now_playing: &mut Option<(u64, Play)>,
+) {
+    let settings = cx.slices.settings.get();
+    if settings.privacy_offline_only() {
+        return;
+    }
+    let lastfm = settings.scrobble_lastfm() && keys::of(cx).get().is_some();
+    if !settings.scrobble_listenbrainz() && !lastfm {
+        return;
+    }
+    let Some(song) = load_song(cx, track, version, at, play).await else {
+        return;
+    };
+    let own = cx.clone();
+    let tx = timer_tx.clone();
+    let timer = cx.spawn(async move {
+        own.rt.sleep_ms(NOW_PLAYING_AFTER_MS).await;
+        let _ = tx.send(play);
+    });
+    timer.detach();
+    *now_playing = Some((play, song.play));
+}
+
+async fn ended(
+    cx: &EngineCx,
+    state: &Arc<State>,
+    queue: &Queue,
+    play: u64,
+    track: TrackId,
+    version: VersionId,
+    started_at: UnixMs,
+    heard_ms: u32,
+) {
+    let Ok(db) = cx.db() else { return };
+    let full = match LibraryRepo::new(db.clone()).track(track).await {
+        Ok(track) => track,
+        Err(error) => {
+            tracing::debug!(track = track.0, code = ?error.code, "a played song is no longer in the library");
+            return;
+        }
+    };
+    if !ScrobbleRule::new(full.duration_ms).counts(heard_ms) {
+        tracing::debug!(track = track.0, heard_ms, "a play did not count");
+        return;
+    }
+    let Some(song) = song_of(&full, version, started_at, play) else {
+        return;
+    };
+    let settings = cx.slices.settings.get();
+    let offline = settings.privacy_offline_only();
+    let now = cx.rt.unix_ms();
+    let mut queued = false;
+    if !offline && settings.scrobble_listenbrainz() {
+        match queue.push_play(LISTENBRAINZ_LANE, song.play.clone(), now).await {
+            Ok(_) => queued = true,
+            Err(error) => tracing::warn!(code = ?error.code, "a ListenBrainz listen could not be queued"),
+        }
+    }
+    if !offline && settings.scrobble_lastfm() && keys::of(cx).get().is_some() {
+        match queue.push_play(LASTFM_LANE, song.play.clone(), now).await {
+            Ok(_) => queued = true,
+            Err(error) => tracing::warn!(code = ?error.code, "a Last.fm scrobble could not be queued"),
+        }
+    }
+    if let Some(provider) = cx.providers.get(song.source)
+        && provider.capabilities().contains(Capabilities::REPORT)
+    {
+        let report = ServerPlay {
+            play,
+            source: song.source,
+            item: song.item,
+            started_at,
+            heard_ms,
+            duration_ms: full.duration_ms,
+        };
+        match queue.push_server(report, now).await {
+            Ok(_) => queued = true,
+            Err(error) => tracing::warn!(code = ?error.code, "a server scrobble could not be queued"),
+        }
+    }
+    if queued {
+        state.wake();
+    }
+}
+
+async fn load_song(cx: &EngineCx, track: TrackId, version: VersionId, at: UnixMs, play: u64) -> Option<Song> {
+    let db = cx.db().ok()?.clone();
+    let full = LibraryRepo::new(db).track(track).await.ok()?;
+    song_of(&full, version, at, play)
+}
+
+fn song_of(track: &Track, version: VersionId, started_at: UnixMs, play: u64) -> Option<Song> {
+    let found = track.versions.iter().find(|candidate| candidate.id == version)?;
+    let title = if found.title.is_empty() {
+        track.title.clone()
+    } else {
+        found.title.clone()
+    };
+    let mut artist = track
+        .artists
+        .iter()
+        .map(|artist| artist.name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    if artist.is_empty() {
+        artist = "Unknown Artist".to_owned();
+    }
+    let album = found
+        .album
+        .as_ref()
+        .or(track.album.as_ref())
+        .map(|album| album.title.clone())
+        .filter(|title| !title.is_empty());
+    Some(Song {
+        play: Play {
+            play,
+            title,
+            artist,
+            album,
+            duration_ms: track.duration_ms,
+            started_at,
+        },
+        source: found.source,
+        item: found.item.clone(),
+    })
+}
+
+fn now_playing_send(cx: &EngineCx, state: &Arc<State>, listen: Play) {
+    let own = cx.clone();
+    let watched = state.clone();
+    cx.spawn(async move {
+        let settings = own.slices.settings.get();
+        if settings.privacy_offline_only() {
+            return;
+        }
+        let Ok(net) = own.net() else {
+            return;
+        };
+        let net = net.clone();
+        if settings.scrobble_listenbrainz()
+            && !watched.is_paused(LoginService::ListenBrainz)
+            && let Some(account) = watched.account(LoginService::ListenBrainz)
+            && let Err(error) = ListenBrainz::new(net.clone())
+                .playing_now(account.secret(), &listen)
+                .await
+        {
+            tracing::debug!(code = ?error.code, "a ListenBrainz now playing notice failed");
+        }
+        if settings.scrobble_lastfm()
+            && !watched.is_paused(LoginService::LastFm)
+            && let Some(app) = keys::of(&own).get()
+            && let Some(account) = watched.account(LoginService::LastFm)
+            && let Err(error) = LastFm::new(app, net.clone())
+                .update_now_playing(account.secret(), &listen)
+                .await
+        {
+            tracing::debug!(code = ?error.code, "a Last.fm now playing notice failed");
+        }
+    })
+    .detach();
+}
