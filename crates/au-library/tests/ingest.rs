@@ -162,6 +162,8 @@ enum Step {
     Unchanged(Vec<String>),
     Cancel,
     Refused(ScanBatch),
+    /// The sink knows one item; whether with its size and date.
+    Knows { stamped: bool },
 }
 
 struct ScriptProvider {
@@ -232,6 +234,12 @@ impl MediaProvider for ScriptProvider {
                             cancel.cancel();
                         }
                     }
+                    Step::Knows { stamped } => {
+                        let known = sink.known().await?;
+                        assert_eq!(known.len(), 1);
+                        assert!(known.values().all(|stamp| stamp.size_bytes.is_some() == stamped));
+                        assert!(known.values().all(|stamp| stamp.modified_at.is_some() == stamped));
+                    }
                     Step::Refused(batch) => match sink.batch(batch).await {
                         Ok(()) => panic!("the sink accepted a batch after cancel"),
                         Err(error) => assert_eq!(error.code, ErrorCode::Cancelled),
@@ -245,6 +253,41 @@ impl MediaProvider for ScriptProvider {
     fn resolve<'a>(&'a self, _: &'a str, _: &'a StreamRequest) -> BoxFut<'a, Result<StreamSource, CoreError>> {
         Box::pin(async { Err::<StreamSource, CoreError>(CoreError::new(ErrorCode::Unsupported, "no stream")) })
     }
+}
+
+#[tokio::test]
+async fn full_scan_reads_every_file_again() {
+    let (db, rt, source) = fresh().await;
+    let batch = |title: &str| {
+        Step::Batch(ScanBatch {
+            upserts: vec![track("one.flac", title, 100_000)],
+            ..ScanBatch::default()
+        })
+    };
+    let plan = |since: Option<SyncCursor>, steps: Vec<Step>| Plan {
+        since,
+        steps,
+        result: Ok(SyncCursor(String::new())),
+    };
+    let provider = ScriptProvider::new(
+        source,
+        vec![
+            plan(None, vec![batch("Old name")]),
+            plan(
+                Some(SyncCursor(String::new())),
+                vec![Step::Knows { stamped: true }, Step::Unchanged(vec!["one.flac".to_owned()])],
+            ),
+            plan(None, vec![Step::Knows { stamped: false }, batch("New name")]),
+        ],
+        None,
+    );
+    let ingest = Ingest::new(db.clone(), rt, None, None);
+    for full in [true, false, true] {
+        let (tx, _rx) = watch::channel(ScanProgress::default());
+        ingest.run(&provider, full, tx, CancelToken::new()).await.unwrap();
+    }
+    let titles: Vec<String> = tracks(&db).await.into_iter().map(|track| track.title).collect();
+    assert_eq!(titles, ["New name"]);
 }
 
 #[tokio::test]
