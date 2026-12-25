@@ -130,7 +130,11 @@ impl SubsonicProvider {
         }
         match self.load_extensions_unauthenticated().await {
             Ok(Some(extensions)) => self.set_extensions(extensions),
-            Ok(None) => self.set_extensions(Extensions::default()),
+            Ok(None) => match self.load_extensions_authenticated().await {
+                Ok(Some(extensions)) => self.set_extensions(extensions),
+                Ok(None) => self.set_extensions(Extensions::default()),
+                Err(_) => {}
+            },
             Err(_) => {}
         }
     }
@@ -355,4 +359,3 @@ fn encode_params(params: &[(String, String)]) -> String {
     }
     serializer.finish()
 }
-

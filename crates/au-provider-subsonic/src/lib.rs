@@ -173,4 +173,3 @@ impl MediaProvider for SubsonicProvider {
         similar::similar(self.id, item, limit)
     }
 }
-

@@ -41,7 +41,7 @@ pub(crate) fn is_not_subsonic(error: &CoreError) -> bool {
 
 fn looks_like_html(response: &Response) -> bool {
     let content_type = response.headers.get("content-type").unwrap_or("").to_ascii_lowercase();
-    if content_type.contains("html") || content_type.contains("xhtml") {
+    if content_type.contains("html") {
         return true;
     }
     let first = response
