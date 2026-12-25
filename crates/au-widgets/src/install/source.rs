@@ -173,7 +173,7 @@ fn collect_hosts(value: &Value, hosts: &mut BTreeSet<String>) {
 }
 
 fn add_host(text: &str, hosts: &mut BTreeSet<String>) {
-    if !(text.starts_with("http://") || text.starts_with("https://")) {
+    if !text.starts_with("http://") && !text.starts_with("https://") {
         return;
     }
     let Ok(url) = url::Url::parse(text) else {
