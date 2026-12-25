@@ -17,6 +17,7 @@ use au_engine::compose::desktop::{Desktop, desktop, install_crypto_provider};
 use au_platform::instance::single_instance;
 use au_platform::media_controls::ShellEvent;
 use au_platform::runtime::TokioRuntime;
+use au_platform::tray;
 use au_ui_kit::Assets;
 use au_ui_shell::window::window_options;
 use gpui_kit::{AnyWindowHandle, App, AsyncApp, QuitMode, application, open_window};
@@ -54,10 +55,15 @@ fn main() -> Result<(), CoreError> {
     let (ready, opening) = oneshot::channel();
     let (stop, mut closing) = watch::channel(false);
     let (done, saved) = watch::channel(false);
+    let raise = send.clone();
     let lifetime = run_on(rt.as_ref(), async move {
         let paths = options.paths()?;
         logs::init(worker.as_ref(), &paths.logs, options.level);
-        let app = Arc::new(desktop(paths, worker).await?);
+        let mut app = desktop(paths, worker).await?;
+        app.engine = tray::listening(app.engine, move || {
+            let _ = raise.send(Request::System(ShellEvent::Raise));
+        });
+        let app = Arc::new(app);
         if ready.send(app.clone()).is_ok() {
             let _ = closing.wait_for(|stop| *stop).await;
         }
@@ -136,12 +142,16 @@ async fn requests(
 ) {
     let closed = send.clone();
     let _close = cx.update(|cx| {
-        cx.on_window_closed(move |_, id| {
+        cx.on_window_closed(move |cx, id| {
             if id == handle.window_id() {
+                if !cx.windows().is_empty() {
+                    cx.quit(); // A floating player must not outlive the main window.
+                }
                 let _ = closed.send(Request::Closed);
             }
         })
     });
+    let _extras = window::extras(handle, &app, cx).await;
     // The native player waits for its own thread to attach. Only the Win32 handle is needed there.
     let Ok(owner) = handle.update(cx, |_, window, _| {
         match HasWindowHandle::window_handle(window).ok()?.as_raw() {
@@ -173,11 +183,12 @@ async fn requests(
             break;
         }
         if matches!(request, Request::System(ShellEvent::Quit)) {
-            let _ = handle.update(cx, |_, window, _| window.remove_window());
+            cx.update(|cx| cx.quit());
             break;
         }
         if handle
             .update(cx, |_, window, cx| {
+                tray::visible(window, true);
                 cx.activate(true);
                 window.activate_window();
             })

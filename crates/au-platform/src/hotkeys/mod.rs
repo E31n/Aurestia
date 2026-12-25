@@ -46,16 +46,20 @@ pub(crate) struct Registered {
     shortcuts: Arc<Shortcuts>,
 }
 
-impl Registered {
-    pub(crate) fn new(engine: &Arc<dyn EngineApi>) -> (Option<Self>, Vec<CoreError>) {
-        let bindings = engine.slices().settings.borrow().ui::<BTreeMap<String, Action>>("desktop.shortcuts")
+pub fn bindings(engine: &dyn EngineApi) -> BTreeMap<String, Action> {
+    engine.slices().settings.borrow().ui::<BTreeMap<String, Action>>("desktop.shortcuts")
             .unwrap_or_else(|| BTreeMap::from([
                 ("Ctrl+Alt+A".into(), Action::new("app.open")),
                 ("Ctrl+Alt+Space".into(), command("play-pause")),
                 ("Ctrl+Alt+Left".into(), command("previous")),
                 ("Ctrl+Alt+Right".into(), command("next")),
                 ("Ctrl+Alt+M".into(), command("mini-player")),
-            ]));
+            ]))
+}
+
+impl Registered {
+    pub(crate) fn new(engine: &Arc<dyn EngineApi>) -> (Option<Self>, Vec<CoreError>) {
+        let bindings = bindings(engine.as_ref());
         let Ok(manager) = GlobalHotKeyManager::new() else {
             return (None, vec![CoreError::new(ErrorCode::Unsupported, "global shortcuts")]);
         };
