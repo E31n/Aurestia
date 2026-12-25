@@ -78,10 +78,10 @@ fn test_japanese() -> Fixture {
     let input = temp_dir("in");
     let output = temp_dir("out");
     write_source(&input.0);
-    DictionaryBuilder::new(Metadata::default())
-        .build_dictionary(&input.0, &output.0)
-        .expect("build dictionary");
-    let japanese = Japanese::load(DictSource::Directory(output.0.clone())).expect("load dictionary");
+    let builder = DictionaryBuilder::new(Metadata::default());
+    builder.build_dictionary(&input.0, &output.0).expect("build dictionary");
+    let source = DictSource::Directory(output.0.clone());
+    let japanese = Japanese::load(source).expect("load dictionary");
     Fixture { japanese, _output: output }
 }
 
