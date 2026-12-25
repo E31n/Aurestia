@@ -21,7 +21,7 @@ use super::address::public_addresses;
 use super::certificates::CertificateRules;
 use super::stream::{BodyStream, Transport, TransportRequest};
 use super::types::{Headers, Method};
-use super::url::redact_url;
+use super::url::diagnostic_url;
 
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
@@ -107,7 +107,7 @@ impl Transport for NativeTransport {
             let response = builder
                 .send()
                 .await
-                .map_err(|error| map_reqwest_error(&error, &request.url))?;
+                .map_err(|error| map_reqwest_error(&error, &request.url, &request.service))?;
             let status = response.status().as_u16();
             let response_url = response.url().clone();
             let content_length = response.content_length();
@@ -119,7 +119,7 @@ impl Transport for NativeTransport {
             let error_url = response_url.clone();
             let stream = response.bytes_stream().map(move |item| {
                 item.map(|bytes| bytes.to_vec())
-                    .map_err(|error| map_reqwest_error(&error, &error_url))
+                    .map_err(|error| map_reqwest_error(&error, &error_url, &request.service))
             });
             Ok(BodyStream::with_length(
                 status,
@@ -317,8 +317,8 @@ fn reqwest_method(method: Method) -> reqwest::Method {
     }
 }
 
-fn map_reqwest_error(error: &reqwest::Error, url: &Url) -> CoreError {
-    let safe = redact_url(url);
+fn map_reqwest_error(error: &reqwest::Error, url: &Url, service: &Service) -> CoreError {
+    let safe = diagnostic_url(url, service);
     if let Some(sha256) = find_certificate_sha(error) {
         return CoreError::new(
             ErrorCode::Certificate { sha256 },
