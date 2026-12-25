@@ -38,6 +38,9 @@ const LEX_CSV: &str = "\
 送る,0,0,100,動詞,自立,*,*,五段・ラ行,基本形,送る,オクル,オクル
 東京,0,0,100,名詞,固有名詞,地域,一般,*,*,東京,トウキョウ,トーキョー
 ロック,0,0,100,名詞,一般,*,*,*,*,ロック,ロック,ロック
+一,0,0,100,名詞,数,*,*,*,*,一,イチ,イチ
+二,0,0,100,名詞,数,*,*,*,*,二,ニ,ニ
+人,0,0,100,名詞,接尾,助数詞,*,*,*,人,ニン,ニン
 マッチ,0,0,100,名詞,一般,*,*,*,*,マッチ,マッチ,マッチ
 夜,0,0,100,名詞,一般,*,*,*,*,夜,ヨル,ヨル
 に,0,0,100,助詞,格助詞,一般,*,*,*,に,ニ,ニ
@@ -99,6 +102,16 @@ fn ruby_only_over_kanji() {
         (rubies[0].from, rubies[0].to, rubies[0].reading.as_str()),
         (0, 6, "きょう")
     );
+}
+
+#[test]
+fn one_and_two_people() {
+    let fixture = test_japanese();
+    let j = &fixture.japanese;
+    assert_eq!(j.romaji("二人は"), "futari wa");
+    let rubies = j.ruby("私は一人");
+    assert_eq!(rubies.len(), 2);
+    assert_eq!((rubies[1].from, rubies[1].to, rubies[1].reading.as_str()), (6, 12, "ひとり"));
 }
 
 #[test]

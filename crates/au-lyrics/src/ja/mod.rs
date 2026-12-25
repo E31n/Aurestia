@@ -97,11 +97,19 @@ impl Japanese {
         let Ok(tokens) = self.segmenter.segment(Cow::Borrowed(line)) else {
             return Vec::new();
         };
-        let mut out = Vec::with_capacity(tokens.len());
+        let mut out: Vec<TokenInfo> = Vec::with_capacity(tokens.len());
         for mut token in tokens {
             let pos = token.get_detail(0).unwrap_or("").to_owned();
             let reading = token.get_detail(7).unwrap_or("").to_owned();
             let surface: &str = token.surface.as_ref();
+            if let Some(before) = out.last_mut().filter(|before| before.byte_end == token.byte_start)
+                && let Some(together) = people(&before.surface, surface)
+            {
+                before.surface.push_str(surface);
+                together.clone_into(&mut before.reading);
+                before.byte_end = token.byte_end;
+                continue;
+            }
             out.push(TokenInfo {
                 surface: surface.to_owned(),
                 reading,
@@ -134,6 +142,15 @@ struct TokenInfo {
     pos: String,
     byte_start: usize,
     byte_end: usize,
+}
+
+/// The dictionary takes 一人 and 二人 apart, but one and two people are words of their own.
+fn people(number: &str, counter: &str) -> Option<&'static str> {
+    match (number, counter) {
+        ("一", "人") => Some("ヒトリ"),
+        ("二", "人") => Some("フタリ"),
+        _ => None,
+    }
 }
 
 fn token_romaji(surface: &str, reading: &str, pos: &str) -> String {
