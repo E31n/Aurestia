@@ -1,103 +1,178 @@
 {
   "root": {
     "kind": "stack",
-    "enter": "fade",
-    "hold": "{\"args\":{\"page\":\"bookmarks\"},\"name\":\"app.open\"}",
-    "label": "Open bookmarks",
     "children": [
       {
         "kind": "column",
-        "gap": 0,
+        "gap": 0.0,
         "align": "stretch",
         "justify": "start",
         "children": [
           {
             "kind": "stack",
-            "grow": 1,
             "children": [
               {
                 "kind": "column",
                 "gap": 0.3,
                 "align": "center",
                 "justify": "center",
-                "fill": "accentSoft",
                 "children": [
                   {
                     "kind": "stack",
-                    "w": 15,
-                    "h": 15,
-                    "fill": "surfaceRaised",
-                    "round": 0.7,
                     "children": [
-                      { "kind": "cover", "of": 1, "size": 15, "lift": 0.75 }
-                    ]
+                      {
+                        "kind": "cover",
+                        "of": 1,
+                        "size": 15.0,
+                        "lift": 0.75
+                      }
+                    ],
+                    "w": 15.0,
+                    "h": 15.0,
+                    "fill": "surfaceRaised",
+                    "round": 0.7
                   },
                   {
                     "kind": "column",
-                    "gap": 0,
+                    "gap": 0.0,
                     "align": "stretch",
                     "justify": "center",
                     "children": [
-                      { "kind": "text", "color": "ink", "align": "center", "scale": 0.64, "value": {"kind":"fixed","value":"0:47"}, "role": "numeral", "lines": 1 },
-                      { "kind": "text", "color": "ink", "align": "center", "scale": 1, "value": {"kind":"fixed","value":"Brass entrance"}, "role": "label", "lines": 1 }
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "0:47"
+                        },
+                        "role": "numeral",
+                        "color": "ink",
+                        "align": "center",
+                        "lines": 1,
+                        "scale": 0.64
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "Brass entrance"
+                        },
+                        "role": "label",
+                        "color": "ink",
+                        "align": "center",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
                     ]
                   }
-                ]
+                ],
+                "fill": "accentSoft"
               }
-            ]
+            ],
+            "grow": 1.0
           },
           {
             "kind": "row",
-            "gap": 0,
+            "gap": 0.0,
             "align": "stretch",
             "justify": "start",
-            "h": 0.24,
             "children": [
-              { "kind": "space", "grow": 0.29, "fill": "accentSoft" },
-              { "kind": "space", "grow": 0.42 },
-              { "kind": "space", "grow": 0.29, "fill": "accentSoft" }
-            ]
+              {
+                "kind": "space",
+                "grow": 0.29,
+                "fill": "accentSoft"
+              },
+              {
+                "kind": "space",
+                "grow": 0.42
+              },
+              {
+                "kind": "space",
+                "grow": 0.29,
+                "fill": "accentSoft"
+              }
+            ],
+            "h": 0.24
           },
           {
             "kind": "row",
-            "gap": 0,
+            "gap": 0.0,
             "align": "stretch",
             "justify": "start",
-            "h": 0.24,
             "children": [
-              { "kind": "space", "grow": 0.22, "fill": "accentSoft" },
-              { "kind": "space", "grow": 0.56 },
-              { "kind": "space", "grow": 0.22, "fill": "accentSoft" }
-            ]
+              {
+                "kind": "space",
+                "grow": 0.22,
+                "fill": "accentSoft"
+              },
+              {
+                "kind": "space",
+                "grow": 0.56
+              },
+              {
+                "kind": "space",
+                "grow": 0.22,
+                "fill": "accentSoft"
+              }
+            ],
+            "h": 0.24
           },
           {
             "kind": "row",
-            "gap": 0,
+            "gap": 0.0,
             "align": "stretch",
             "justify": "start",
-            "h": 0.24,
             "children": [
-              { "kind": "space", "grow": 0.15, "fill": "accentSoft" },
-              { "kind": "space", "grow": 0.7 },
-              { "kind": "space", "grow": 0.15, "fill": "accentSoft" }
-            ]
+              {
+                "kind": "space",
+                "grow": 0.15,
+                "fill": "accentSoft"
+              },
+              {
+                "kind": "space",
+                "grow": 0.7
+              },
+              {
+                "kind": "space",
+                "grow": 0.15,
+                "fill": "accentSoft"
+              }
+            ],
+            "h": 0.24
           },
           {
             "kind": "row",
-            "gap": 0,
+            "gap": 0.0,
             "align": "stretch",
             "justify": "start",
-            "h": 0.24,
             "children": [
-              { "kind": "space", "grow": 0.08, "fill": "accentSoft" },
-              { "kind": "space", "grow": 0.84 },
-              { "kind": "space", "grow": 0.08, "fill": "accentSoft" }
-            ]
+              {
+                "kind": "space",
+                "grow": 0.08,
+                "fill": "accentSoft"
+              },
+              {
+                "kind": "space",
+                "grow": 0.84
+              },
+              {
+                "kind": "space",
+                "grow": 0.08,
+                "fill": "accentSoft"
+              }
+            ],
+            "h": 0.24
           }
         ]
       },
-      { "kind": "space", "press": "{\"args\":{\"to\":47.0},\"name\":\"playback.seek\"}", "label": "Jump to 0:47" }
-    ]
+      {
+        "kind": "space",
+        "press": "{\"args\":{\"to\":47.0},\"name\":\"playback.seek\"}",
+        "label": "Jump to 0:47"
+      }
+    ],
+    "hold": "{\"args\":{\"page\":\"bookmarks\"},\"name\":\"app.open\"}",
+    "enter": "fade",
+    "label": "Open bookmarks"
   },
   "revision": 2
 }

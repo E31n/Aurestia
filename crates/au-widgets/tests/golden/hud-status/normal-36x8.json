@@ -4,51 +4,87 @@
     "gap": 0.45,
     "align": "center",
     "justify": "start",
-    "fill": "surface",
-    "round": 1.55,
     "children": [
-      { "kind": "toggle", "of": {"kind":"muted"}, "icon": "volume-loud", "color": "accent", "label": "Mute or unmute", "w": 4 },
-      { "kind": "slider", "of": {"kind":"volume"}, "grow": 1, "color": "accent", "label": "Volume" },
-      { "kind": "space", "fill": "borderStrong", "w": 0.12, "h": 2.2 },
+      {
+        "kind": "toggle",
+        "of": {
+          "kind": "muted"
+        },
+        "icon": "volume-loud",
+        "color": "accent",
+        "w": 4.0,
+        "label": "Mute or unmute"
+      },
+      {
+        "kind": "slider",
+        "of": {
+          "kind": "volume"
+        },
+        "color": "accent",
+        "grow": 1.0,
+        "label": "Volume"
+      },
+      {
+        "kind": "space",
+        "w": 0.12,
+        "h": 2.2,
+        "fill": "borderStrong"
+      },
       {
         "kind": "row",
         "gap": 0.1,
         "align": "center",
         "justify": "start",
-        "label": "Battery 73%",
         "children": [
           {
             "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "73%"
+            },
+            "role": "numeral",
             "color": "ink",
             "align": "center",
-            "scale": 0.38,
-            "value": { "kind": "fixed", "value": "73%" },
-            "role": "numeral",
             "lines": 1,
+            "scale": 0.38,
             "w": 4.7,
+            "pad": 0.16,
             "fill": "surfaceRaised",
-            "round": 0.45,
-            "pad": 0.16
+            "round": 0.45
           },
-          { "kind": "space", "h": 0.86, "w": 0.24, "fill": "inkMuted", "round": 0.1 }
-        ]
+          {
+            "kind": "space",
+            "w": 0.24,
+            "h": 0.86,
+            "fill": "inkMuted",
+            "round": 0.1
+          }
+        ],
+        "label": "Battery 73%"
       },
       {
         "kind": "stack",
-        "press": "{\"args\":{\"page\":\"sound\"},\"name\":\"app.open\"}",
-        "label": "Audio output, system",
-        "w": 3.7,
-        "h": 4,
         "children": [
           {
             "kind": "stack",
             "children": [
-              { "kind": "icon", "color": "ink", "name": "boombox", "size": 2.2 }
+              {
+                "kind": "icon",
+                "name": "boombox",
+                "size": 2.2,
+                "color": "ink"
+              }
             ]
           }
-        ]
+        ],
+        "press": "{\"args\":{\"page\":\"sound\"},\"name\":\"app.open\"}",
+        "w": 3.7,
+        "h": 4.0,
+        "label": "Audio output, system"
       }
-    ]
+    ],
+    "fill": "surface",
+    "round": 1.55
   },
   "revision": 1
 }

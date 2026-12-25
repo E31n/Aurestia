@@ -4,11 +4,16 @@
     "children": [
       {
         "kind": "stack",
-        "press": "{\"args\":{\"page\":\"visualizer\"},\"name\":\"app.open\"}",
-        "label": "Open visualizer",
         "children": [
-          { "kind": "spectrum", "style": "bars", "bars": 48, "color": "accent" }
-        ]
+          {
+            "kind": "spectrum",
+            "style": "bars",
+            "bars": 48,
+            "color": "accent"
+          }
+        ],
+        "press": "{\"args\":{\"page\":\"visualizer\"},\"name\":\"app.open\"}",
+        "label": "Open visualizer"
       }
     ]
   },

@@ -4,14 +4,25 @@
     "children": [
       {
         "kind": "column",
-        "gap": 0,
+        "gap": 0.0,
         "align": "stretch",
         "justify": "center",
-        "press": "{\"args\":{\"page\":\"customise\"},\"name\":\"app.open\"}",
-        "label": "Pick a picture",
         "children": [
-          { "kind": "text", "color": "ink", "align": "center", "scale": 1, "value": {"kind":"fixed","value":"Pick a picture"}, "role": "label", "lines": 1 }
-        ]
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Pick a picture"
+            },
+            "role": "label",
+            "color": "ink",
+            "align": "center",
+            "lines": 1,
+            "scale": 1.0
+          }
+        ],
+        "press": "{\"args\":{\"page\":\"customise\"},\"name\":\"app.open\"}",
+        "label": "Pick a picture"
       }
     ]
   },

@@ -1,163 +1,253 @@
 {
   "root": {
     "kind": "carousel",
-    "everyS": 8,
+    "everyS": 8.0,
     "children": [
       {
         "kind": "row",
-        "gap": 0,
+        "gap": 0.0,
         "align": "center",
         "justify": "start",
+        "children": [
+          {
+            "kind": "stack",
+            "children": [
+              {
+                "kind": "cover",
+                "of": 1,
+                "size": 11.0,
+                "lift": 0.7
+              },
+              {
+                "kind": "column",
+                "gap": 0.0,
+                "align": "start",
+                "justify": "end",
+                "children": [
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Just added"
+                    },
+                    "role": "label",
+                    "color": "accentInk",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0,
+                    "pad": 0.23,
+                    "fill": "accent",
+                    "round": 0.5
+                  }
+                ],
+                "pad": 0.55
+              }
+            ],
+            "w": 11.0,
+            "h": 11.0
+          },
+          {
+            "kind": "column",
+            "gap": 0.2,
+            "align": "stretch",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Copper rain"
+                },
+                "role": "title",
+                "color": "ink",
+                "align": "start",
+                "lines": 1,
+                "scale": 1.0
+              },
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Iris Vale"
+                },
+                "role": "label",
+                "color": "inkMuted",
+                "align": "start",
+                "lines": 1,
+                "scale": 1.0
+              }
+            ],
+            "grow": 1.0,
+            "pad": 0.55
+          }
+        ],
         "press": "{\"args\":{\"track\":1},\"name\":\"queue.play\"}",
-        "label": "Play Copper rain",
         "enter": "fade",
+        "label": "Play Copper rain"
+      },
+      {
+        "kind": "row",
+        "gap": 0.0,
+        "align": "center",
+        "justify": "start",
         "children": [
           {
             "kind": "stack",
-            "w": 11,
-            "h": 11,
             "children": [
-              { "kind": "cover", "of": 1, "size": 11, "lift": 0.7 },
+              {
+                "kind": "cover",
+                "of": 9,
+                "size": 11.0,
+                "lift": 0.7
+              },
               {
                 "kind": "column",
-                "gap": 0,
+                "gap": 0.0,
                 "align": "start",
                 "justify": "end",
-                "pad": 0.55,
                 "children": [
                   {
                     "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "On this day"
+                    },
+                    "role": "label",
                     "color": "accentInk",
                     "align": "start",
-                    "scale": 1,
-                    "value": { "kind": "fixed", "value": "Just added" },
-                    "role": "label",
                     "lines": 1,
-                    "fill": "accent",
+                    "scale": 1.0,
                     "pad": 0.23,
+                    "fill": "accent",
                     "round": 0.5
                   }
-                ]
+                ],
+                "pad": 0.55
               }
-            ]
+            ],
+            "w": 11.0,
+            "h": 11.0
           },
           {
             "kind": "column",
             "gap": 0.2,
             "align": "stretch",
             "justify": "start",
-            "grow": 1,
-            "pad": 0.55,
             "children": [
-              { "kind": "text", "color": "ink", "align": "start", "scale": 1, "value": {"kind":"fixed","value":"Copper rain"}, "role": "title", "lines": 1 },
-              { "kind": "text", "color": "inkMuted", "align": "start", "scale": 1, "value": {"kind":"fixed","value":"Iris Vale"}, "role": "label", "lines": 1 }
-            ]
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "4 songs"
+                },
+                "role": "numeral",
+                "color": "ink",
+                "align": "start",
+                "lines": 1,
+                "scale": 0.7
+              },
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "What you played around this day"
+                },
+                "role": "label",
+                "color": "inkMuted",
+                "align": "start",
+                "lines": 1,
+                "scale": 1.0
+              }
+            ],
+            "grow": 1.0,
+            "pad": 0.55
           }
-        ]
-      },
-      {
-        "kind": "row",
-        "gap": 0,
-        "align": "center",
-        "justify": "start",
+        ],
         "press": "{\"args\":{\"mix\":\"onThisDay\"},\"name\":\"queue.play\"}",
-        "label": "Play On this day",
         "enter": "fade",
-        "children": [
-          {
-            "kind": "stack",
-            "w": 11,
-            "h": 11,
-            "children": [
-              { "kind": "cover", "of": 9, "size": 11, "lift": 0.7 },
-              {
-                "kind": "column",
-                "gap": 0,
-                "align": "start",
-                "justify": "end",
-                "pad": 0.55,
-                "children": [
-                  {
-                    "kind": "text",
-                    "color": "accentInk",
-                    "align": "start",
-                    "scale": 1,
-                    "value": { "kind": "fixed", "value": "On this day" },
-                    "role": "label",
-                    "lines": 1,
-                    "fill": "accent",
-                    "pad": 0.23,
-                    "round": 0.5
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "kind": "column",
-            "gap": 0.2,
-            "align": "stretch",
-            "justify": "start",
-            "grow": 1,
-            "pad": 0.55,
-            "children": [
-              { "kind": "text", "color": "ink", "align": "start", "scale": 0.7, "value": {"kind":"fixed","value":"4 songs"}, "role": "numeral", "lines": 1 },
-              { "kind": "text", "color": "inkMuted", "align": "start", "scale": 1, "value": {"kind":"fixed","value":"What you played around this day"}, "role": "label", "lines": 1 }
-            ]
-          }
-        ]
+        "label": "Play On this day"
       },
       {
         "kind": "row",
-        "gap": 0,
+        "gap": 0.0,
         "align": "center",
         "justify": "start",
-        "press": "{\"args\":{\"track\":14},\"name\":\"queue.play\"}",
-        "label": "Play Linen signal",
-        "enter": "fade",
         "children": [
           {
             "kind": "stack",
-            "w": 11,
-            "h": 11,
             "children": [
-              { "kind": "cover", "of": 14, "size": 11, "lift": 0.7 },
+              {
+                "kind": "cover",
+                "of": 14,
+                "size": 11.0,
+                "lift": 0.7
+              },
               {
                 "kind": "column",
-                "gap": 0,
+                "gap": 0.0,
                 "align": "start",
                 "justify": "end",
-                "pad": 0.55,
                 "children": [
                   {
                     "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Last played"
+                    },
+                    "role": "label",
                     "color": "accentInk",
                     "align": "start",
-                    "scale": 1,
-                    "value": { "kind": "fixed", "value": "Last played" },
-                    "role": "label",
                     "lines": 1,
-                    "fill": "accent",
+                    "scale": 1.0,
                     "pad": 0.23,
+                    "fill": "accent",
                     "round": 0.5
                   }
-                ]
+                ],
+                "pad": 0.55
               }
-            ]
+            ],
+            "w": 11.0,
+            "h": 11.0
           },
           {
             "kind": "column",
             "gap": 0.2,
             "align": "stretch",
             "justify": "start",
-            "grow": 1,
-            "pad": 0.55,
             "children": [
-              { "kind": "text", "color": "ink", "align": "start", "scale": 1, "value": {"kind":"fixed","value":"Linen signal"}, "role": "title", "lines": 1 },
-              { "kind": "text", "color": "inkMuted", "align": "start", "scale": 1, "value": {"kind":"fixed","value":"Cove Lune"}, "role": "label", "lines": 1 }
-            ]
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Linen signal"
+                },
+                "role": "title",
+                "color": "ink",
+                "align": "start",
+                "lines": 1,
+                "scale": 1.0
+              },
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Cove Lune"
+                },
+                "role": "label",
+                "color": "inkMuted",
+                "align": "start",
+                "lines": 1,
+                "scale": 1.0
+              }
+            ],
+            "grow": 1.0,
+            "pad": 0.55
           }
-        ]
+        ],
+        "press": "{\"args\":{\"track\":14},\"name\":\"queue.play\"}",
+        "enter": "fade",
+        "label": "Play Linen signal"
       }
     ]
   },

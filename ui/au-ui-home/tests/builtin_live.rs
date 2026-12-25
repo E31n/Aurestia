@@ -126,9 +126,8 @@ fn news_rotates_every_8_s(cx: &mut TestAppContext) {
             // The carousel paints one small dot per page along its bottom edge.
             let scale = window.scale_factor();
             let mut dots: Vec<_> = window
-                .rendered_scene()
-                .quads
-                .iter()
+                .painted_quads()
+                .into_iter()
                 .filter_map(|q| {
                     let b = q.bounds;
                     let diameter = UNIT * 0.6 * scale;
