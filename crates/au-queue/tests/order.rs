@@ -1,4 +1,5 @@
 //! The queue does what people expect with next, previous, shuffle and play next.
+#![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
 use std::collections::{BTreeMap, BTreeSet};
