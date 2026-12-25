@@ -181,7 +181,7 @@ fn skip_during_a_fade() {
     no_advance(&rig.after(1_100));
     let at = rig.device.recorded().len();
     rig.audio.load(song(3), 0, true);
-    let events = rig.after(1_510);
+    let events = rig.after(1_530);
     no_advance(&events);
     assert!(events.contains(&AudioEvent::Ended {
         token: PlayToken(3),
@@ -202,7 +202,8 @@ fn seek_during_a_fade() {
         &rig.device.recorded()[at + 240..at + 38_400],
         &sine(440.0, 1.5, 48_000)[9_600 + 240..48_000],
     );
-    assert!(rig.after(10).contains(&advanced(2_150)));
+    // A replacement starts on the next device block. The audible song time is exact.
+    assert!(rig.after(30).contains(&advanced(2_150)));
 }
 
 #[test]
@@ -219,11 +220,45 @@ fn pause_during_a_fade() {
     rig.audio.play();
     // The existing pause ramp plays another 30 ms before stopping.
     no_advance(&rig.after(110));
-    assert!(rig.after(10).contains(&advanced(1_250)));
+    assert!(rig.after(30).contains(&advanced(1_250)));
     assert!(rig.after(1_250).contains(&AudioEvent::Ended {
         token: PlayToken(2),
         heard_ms: 1_500,
     }));
+}
+
+#[test]
+fn next_preload_preserves_the_tail_and_tap() {
+    let rig = Rig::new(500, 0);
+    rig.play(song(1), song(2));
+    assert!(rig.after(1_250).contains(&advanced(1_250)));
+    rig.audio.preload_next(Some(song(3)));
+    let tap = rig.audio.tap().expect("native tap");
+    no_advance(&rig.after(100));
+    let mut recent = [0.0; 1_024];
+    let info = tap.latest(&mut recent);
+    assert!(info.playing);
+    assert_eq!(info.written as usize, recent.len());
+    let recorded = rig.device.recorded();
+    let now = 1_350 * 48;
+    assert!((0..48 * 50).any(|lag| recent == recorded[now - lag - recent.len()..now - lag]));
+    let events = rig.after(2_200);
+    assert!(events.contains(&AudioEvent::Advanced {
+        from: PlayToken(2),
+        to: PlayToken(3),
+        heard_ms: 1_250,
+    }));
+    assert!(events.contains(&AudioEvent::Ended {
+        token: PlayToken(3),
+        heard_ms: 1_500,
+    }));
+    // The outgoing tail extends past the 200 ms ring already produced at Advanced.
+    let out = rig.device.recorded();
+    let expected = sine(440.0, 1.5, 48_000);
+    for i in 70_000..72_000 {
+        let (b, a) = (std::f32::consts::FRAC_PI_2 * (i - 48_000) as f32 / 23_999.0).sin_cos();
+        assert!((out[i] - expected[i] * (a + b)).abs() < 1e-3, "tail frame {i}");
+    }
 }
 
 #[test]
