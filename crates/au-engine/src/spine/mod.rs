@@ -36,7 +36,7 @@ use au_contracts::error::{CoreError, ErrorCode};
 use tokio::sync::watch;
 
 pub use self::ask::Library;
-pub use self::builder::{EngineBuilder, Hooks, ProviderFactories, ProviderFactory};
+pub use self::builder::{EngineBuilder, Hooks, PluginHost, ProviderFactories, ProviderFactory};
 pub use self::cx::EngineCx;
 pub use self::engine::Engine;
 pub use self::event::Event;

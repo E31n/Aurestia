@@ -150,7 +150,7 @@ pub(super) fn rate(engine: &dyn EngineApi, widget: &str, track: Option<TrackId>,
 fn value(of: &Bind, p: &PlaybackSlice, position: u32) -> f32 {
     match of {
         Bind::Volume => p.dsp.volume,
-        Bind::Position => position as f32 / p.duration_ms.max(1) as f32,
+        Bind::Position => super::live::progress(p, position),
         Bind::Pitch => (p.dsp.pitch_semitones + 12.) / 24.,
         Bind::Speed => (p.dsp.speed - 0.5) / 1.5,
         Bind::Crossfade => p.dsp.crossfade_ms as f32 / 12_000.,

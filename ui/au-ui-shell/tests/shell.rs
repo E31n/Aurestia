@@ -7,11 +7,11 @@ use std::time::Duration;
 
 use au_contracts::audio::Span;
 use au_contracts::engine::{
-    Intent, LibraryIntent, Notice, NoticeLevel, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, SettingKey,
-    SettingsIntent, SettingsSlice, ThemeIntent, UiRequest,
+    Intent, LibraryIntent, Notice, NoticeLevel, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, Query,
+    QueryResult, RecentItem, RecentKind, SettingKey, SettingsIntent, SettingsSlice, ThemeIntent, UiRequest,
 };
-use au_contracts::ids::{ArtistId, TrackId};
-use au_contracts::model::{ArtistRef, Track, TrackState, Trim};
+use au_contracts::ids::{AlbumId, ArtistId, PlaylistId, TrackId};
+use au_contracts::model::{AlbumRef, ArtistRef, Playlist, PlaylistKind, SyncState, Track, TrackState, Trim};
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::platform::Private;
 use au_contracts::theme::ThemeMode;
@@ -26,8 +26,8 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::InputState;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    AnyView, AnyWindowHandle, App, AppContext, Background, Bounds, Context, Entity, FontWeight, IntoElement, Modifiers,
-    MouseButton, NavigationDirection, ParentElement, Pixels, PlatformDisplay, Point, Render, Size, Styled,
+    AnyView, AnyWindowHandle, App, AppContext, Background, Bounds, Context, ElementId, Entity, FontWeight, IntoElement,
+    Modifiers, MouseButton, NavigationDirection, ParentElement, Pixels, PlatformDisplay, Point, Render, Size, Styled,
     TestAppContext, VisualTestContext, Window, WindowBounds, div, point, px, text,
 };
 use serde_json::{Value, json};
@@ -258,15 +258,15 @@ fn slider(found: &[Value], name: &str) -> Option<Value> {
         .cloned()
 }
 
-fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels> {
+fn bounds_of(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Bounds<Pixels> {
     cx.update(|window, _| window.find(id).bounds())
 }
 
-fn center_of(cx: &mut VisualTestContext, id: &'static str) -> Point<Pixels> {
+fn center_of(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Point<Pixels> {
     cx.update(|window, _| window.find(id).bounds().center())
 }
 
-fn present(cx: &mut VisualTestContext, id: &'static str) -> bool {
+fn present(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
     cx.update(|window, _| window.try_find(id).is_some())
 }
 
@@ -1044,6 +1044,65 @@ fn the_sidebar_opens_and_closes(cx: &mut TestAppContext) {
     assert!((settled(cx) - 220.0).abs() < 1.0);
     press(cx, "Close the sidebar");
     assert!((settled(cx) - 56.0).abs() < 1.0);
+}
+
+#[gpui_kit::test]
+fn the_sidebar_holds_playlists_and_what_was_played(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    au_ui_shell::register(&mut reg);
+    let list = |id: i64, at: i64| Playlist {
+        id: PlaylistId(id),
+        name: format!("List {id}"),
+        kind: PlaylistKind::Manual,
+        track_count: 3,
+        duration_ms: 0,
+        cover: None,
+        source: None,
+        sync: SyncState::LocalOnly,
+        updated_at: at,
+        rules: None,
+    };
+    let played = |id: i64, album: i64| {
+        let mut track = demo_track(false);
+        track.id = TrackId(id);
+        track.album = Some(AlbumRef {
+            id: AlbumId(album),
+            title: format!("Album {album}"),
+        });
+        RecentItem {
+            at: id,
+            album: None,
+            track: Some(track),
+        }
+    };
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        engine.answer(Query::Playlists, QueryResult::Playlists(vec![list(1, 10), list(2, 20)]));
+        engine.answer(
+            Query::Recent {
+                what: RecentKind::Played,
+                limit: 40,
+            },
+            QueryResult::Recent(vec![played(1, 7), played(2, 7), played(3, 8)]),
+        );
+    });
+    cx.update(|_, cx| assert!(Registry::run("sidebar", None, &session.ui, cx).is_ok()));
+    for _ in 0..60 {
+        cx.executor().advance_clock(Duration::from_millis(16));
+        frame(cx);
+    }
+    let _ = tree_nodes(cx); // no two texts may have one name
+    let newer = top_of(bounds_of(cx, ("shell-playlist", 2_u64)));
+    assert!(
+        newer < top_of(bounds_of(cx, ("shell-playlist", 1_u64))),
+        "the one changed last is first"
+    );
+    assert!(present(cx, ("shell-album", 7_u64)) && present(cx, ("shell-album", 8_u64)));
+    let at = center_of(cx, ("shell-playlist", 1_u64));
+    cx.simulate_click(at, Modifiers::none());
+    frame(cx);
+    assert_eq!(current(&session, cx).kind, RouteKind::Playlist);
+    assert_eq!(current(&session, cx).id, Some(1));
 }
 
 #[gpui_kit::test]

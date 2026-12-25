@@ -48,6 +48,11 @@ impl Paths {
         }
     }
 
+    /// Whether these are the folders the system expects, not those of a portable copy or a second profile.
+    pub(crate) fn are_usual(&self) -> bool {
+        Self::platform_defaults().is_ok_and(|usual| usual.config == self.config)
+    }
+
     /// Everything beside `dir`, for a portable copy.
     pub fn portable(dir: &Path) -> Self {
         Self {

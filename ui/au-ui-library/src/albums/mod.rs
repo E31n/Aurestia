@@ -54,6 +54,14 @@ impl Render for AlbumsView {
                     .w_full()
                     .child(crate::tracks::ui::empty_library_state(&self.ui)),
             );
+        } else if crate::tracks::ui::library_is_arriving(&self.ui) {
+            page = page.child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(crate::tracks::ui::arriving_library_state(&self.ui, cx)),
+            );
         } else {
             let grid = CoverGrid::new(AlbumSource::new(AlbumFilter::All), &self.ui);
             page = page.child(div().flex_1().min_h_0().w_full().child(grid));

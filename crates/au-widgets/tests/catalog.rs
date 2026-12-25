@@ -427,6 +427,7 @@ fn private_sources() -> SourcesSlice {
                 capabilities: Capabilities::default(),
             },
         ],
+        ..Default::default()
     }
 }
 

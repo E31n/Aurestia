@@ -71,6 +71,7 @@ pub(crate) fn sample_slices() -> SampleSlices {
                 last_sync_at: Some(1_767_225_600_000),
                 capabilities: Capabilities::INDEXABLE | Capabilities::LIKES,
             }],
+            ..Default::default()
         },
         lyrics: LyricsSlice {
             track: Some(TrackId(3)),

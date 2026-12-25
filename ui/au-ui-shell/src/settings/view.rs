@@ -159,6 +159,12 @@ impl SettingsView {
 
     fn row_element(&self, row: &RowData, settings: &SettingsSlice, cx: &mut Context<Self>) -> AnyElement {
         let tokens = *Tokens::get(cx);
+        if row.help.is_empty()
+            && let RowControl::Custom(_) = &row.control
+            && let Some(view) = self.custom.get(row.label)
+        {
+            return div().w_full().child(view.clone()).into_any_element();
+        }
         let label = t!(row.label);
         let help = t!(row.help);
         let mut side = div()
@@ -390,6 +396,5 @@ fn settings_route() -> Route {
 
 fn row_matches(row: &RowData, query: &str) -> bool {
     let label = t!(row.label).to_lowercase();
-    let help = t!(row.help).to_lowercase();
-    label.contains(query) || help.contains(query)
+    label.contains(query) || (!row.help.is_empty() && t!(row.help).to_lowercase().contains(query))
 }

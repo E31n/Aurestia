@@ -22,7 +22,7 @@ use swap::Slot;
 pub use swap::{FADE_MS, fade};
 
 pub(crate) use placement::fit;
-pub use placement::{adjust_hero, adjust_scene, emblem_center, parallax, picture_point};
+pub use placement::{Lean, adjust_hero, adjust_scene, emblem_center, parallax, picture_point};
 
 use au_contracts::engine::{HomeSlice, PlayStatus};
 use au_contracts::home::{ArtRef, ArtState, EffectKind, Hero, Idle};
@@ -101,6 +101,7 @@ pub struct State {
     muse: Slot,
     strings: Resonance,
     pointer: Option<Point<Pixels>>,
+    lean: Lean,
     follow: bool,
 }
 
@@ -248,7 +249,8 @@ pub fn layer(
     let status = ui.engine.slices().playback.borrow().status;
     let awake = matches!(status, PlayStatus::Playing | PlayStatus::Idle);
     let motion = MotionState::new(visible, reduced, awake, doc.motion.idle);
-    state.follow = visible && !reduced && awake && doc.motion.pointer > 0.;
+    // Also while paused. It costs nothing until the mouse moves.
+    state.follow = visible && !reduced && doc.motion.pointer > 0.;
     let now = ui.engine.mono_ms();
     if visible {
         state.living.update(home, ui, cx);
@@ -275,9 +277,12 @@ pub fn layer(
         bounds.origin.x += (bounds.size.width - width) * 0.5;
         bounds.size.width = width;
     }
+    // From the first frame on: the pose makes the picture larger, so it must not come and go with the music.
     if state.follow {
-        let pointer = state.pointer.unwrap_or_else(|| area.bounds.center());
-        parallax(area, doc, pointer);
+        if state.lean.glide(area.bounds, state.pointer, now) {
+            window.request_animation_frame();
+        }
+        parallax(area, doc, state.lean.point(area.bounds));
     }
     // Size decoders before the transient gesture so a nod never restarts a clip.
     let (sky_frame, hero_frame) = if visible {

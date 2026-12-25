@@ -1,6 +1,28 @@
 # 09 · External source plugins (HTTP)
 
-Anything Aurestia does not support itself connects as a small HTTP service the user runs. The app knows only this protocol. It works on every platform, including the browser, and no foreign code runs inside the app.
+Anything Aurestia does not support itself connects as a small HTTP service. The app knows only this protocol. It works on every platform, including the browser, and no foreign code runs inside the app.
+
+The service runs somewhere already, and its address is entered in Sources. Or, on computers, it is a plugin: a folder that the app finds, and a program that the app starts.
+
+## The plugin folder
+
+`<config>/plugins/<any name>/plugin.json` (Windows: `%APPDATA%\Aurestia\config\plugins`). Settings, Plugins lists what is there. Everything is off until the user switches it on.
+
+```json
+{ "id": "example-radio", "name": "Example Radio", "version": "1.0.0", "author": "Somebody",
+  "description": "Songs of a radio station", "icon": "music-note", "run": ["uv", "run", "main.py"], "page": "/setup",
+  "settings": [{ "key": "quality", "label": "Quality", "help": "…", "kind": "choice", "options": ["low", "high"], "default": "high" }] }
+```
+
+- `id`: letters, digits, dots, dashes, at most 64. `icon`: the name of one of the app's icons. `kind`: `text`, `secret`, `switch` (`true`, `false`) or `choice`.
+- `run`: a program and its arguments, started in the folder of the plugin. `./name` is a program of its own, anything else is looked for by the system.
+- It gets `AURESTIA_PLUGIN_PORT` (listen there, on `127.0.0.1` only), `AURESTIA_PLUGIN_TOKEN` (every call except `/manifest` brings it), `AURESTIA_PLUGIN_DATA` (a folder for its files) and `AURESTIA_PLUGIN_SETTINGS` (a JSON object with a text for every setting).
+- `page`: a page for the browser, to sign in for example. The app opens it without the token, so it gives nothing away.
+- While it runs it is a source with `options.plugin` = its `id`. Switched off, the source is off too and its songs are hidden, not lost. The port stays the same when it is free.
+- A program that ends by itself is not started again until the user asks. The last line it printed is shown. Its output is in `<logs>/plugins/<id>.log`.
+- Everything a plugin started ends with it, and with the app, also after a crash: a job object on Windows, a process group elsewhere.
+- `plugins.json` beside the plugins keeps what is on, the ports and the settings. Secrets are in the keychain as `plugin:<id>:<key>`.
+- A plugin may do what the user may do. The page says so. The app cannot check a program.
 
 **YouTube Music is such a plugin.** It lives in its own repository. Aurestia never bundles it, links to it, or lists it. Nothing in this repository may contain YouTube-specific code.
 
@@ -45,4 +67,4 @@ Base URL + optional token, exactly like adding a Navidrome server. JSON, UTF-8, 
 - Stream and cover URLs must be `https`, or `http` on the same host as the plugin.
 - Plugin text is untrusted: length-limited, never rendered as markup.
 - A plugin's tracks merge with the library through the normal match keys. Its versions rank below local and self-hosted ones by default.
-- Each plugin gets its own token, stored in the system keychain. It never sees other sources, their addresses or their tokens.
+- Each plugin gets its own token, made by the app and stored in the system keychain. It never sees other sources, their addresses or their tokens.

@@ -15,9 +15,10 @@ use au_contracts::model::SyncState;
 use au_contracts::platform::Secret;
 use au_contracts::provider::{SourceConfig, SourceKind};
 use au_contracts::rt::Runtime;
-use au_engine::compose::desktop::{install_crypto_provider, with_sink};
+use au_engine::compose::desktop::{install_crypto_provider, with_keychain};
 use au_platform::paths::Paths;
 use au_platform::runtime::TokioRuntime;
+use au_platform::secrets::MemoryKeychain;
 use tokio::sync::oneshot;
 
 #[test]
@@ -51,10 +52,11 @@ fn real_server() {
 
 async fn everything(rt: Arc<dyn Runtime>, kind: SourceKind, url: String, user: String, password: String) {
     let dir = tempfile::tempdir().expect("temporary profile");
-    let app = with_sink(
+    let app = with_keychain(
         Paths::portable(dir.path()),
         rt.clone(),
         Box::new(NullSink::new(rt.clone())),
+        Arc::new(MemoryKeychain::default()),
     )
     .await
     .expect("open desktop");

@@ -17,6 +17,8 @@ shuffle = Shuffle
 empty-title = Your library is empty
 empty-help = Add a folder or connect a server to bring your music here.
 empty-action = Add music
+arriving = Reading { $source }. The songs appear here as soon as they are known.
+arriving-of = Reading { $source }: { $done } of { $total } songs
 
 album-not-found-title = Album not found
 album-not-found-help = It may have been removed from your library.

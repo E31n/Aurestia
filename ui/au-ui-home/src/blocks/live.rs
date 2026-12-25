@@ -15,7 +15,7 @@ pub fn live_number(value: Live, play: &PlaybackSlice, now: u64) -> f32 {
     match value {
         Live::Position => position as f32 / 1000.,
         Live::Left => play.duration_ms.saturating_sub(position) as f32 / 1000.,
-        Live::Progress => position as f32 / play.duration_ms.max(1) as f32,
+        Live::Progress => progress(play, position),
         Live::Volume => play.dsp.volume,
         Live::Sleep => {
             play.sleep
@@ -30,6 +30,25 @@ pub fn live_number(value: Live, play: &PlaybackSlice, now: u64) -> f32 {
         }
         _ => 0.,
     }
+}
+
+/// How much of the song is over. Nothing of it while its length is not known.
+pub(super) fn progress(play: &PlaybackSlice, position: u32) -> f32 {
+    if play.duration_ms == 0 {
+        return 0.;
+    }
+    position as f32 / play.duration_ms as f32
+}
+
+/// The song was chosen and there is no sound of it yet.
+fn waiting(play: &PlaybackSlice) -> bool {
+    matches!(play.status, PlayStatus::Loading | PlayStatus::Buffering)
+}
+
+/// A gauge that fills and empties, for as long as nobody knows how long it takes.
+fn breath(now: u64) -> f32 {
+    let turn = (now % 1_600) as f32 / 1_600.;
+    0.5 - 0.5 * (turn * std::f32::consts::TAU).cos()
 }
 
 pub(super) fn source(block: &Block) -> Option<Live> {
@@ -91,11 +110,15 @@ impl Part {
         let number = match value {
             Live::Level => self.level.get(),
             Live::Beat => self.beat.get(),
-            _ => live_number(
-                value,
-                &self.ui.engine.slices().playback.borrow(),
-                self.ui.engine.mono_ms(),
-            ),
+            _ => {
+                let play = self.ui.engine.slices().playback.borrow();
+                let now = self.ui.engine.mono_ms();
+                if value == Live::Progress && self.data.style.animate && waiting(&play) {
+                    breath(now)
+                } else {
+                    live_number(value, &play, now)
+                }
+            }
         };
         self.data.sample.set(number);
         number
@@ -139,8 +162,7 @@ impl Part {
         } else {
             self.tick = None;
         }
-        play.status == PlayStatus::Playing
-            && self.data.style.animate
-            && matches!(live, None | Some(Live::Position | Live::Left | Live::Progress))
+        let moving = play.status == PlayStatus::Playing || (live == Some(Live::Progress) && waiting(&play));
+        moving && self.data.style.animate && matches!(live, None | Some(Live::Position | Live::Left | Live::Progress))
     }
 }

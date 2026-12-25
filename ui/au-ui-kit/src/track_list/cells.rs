@@ -327,6 +327,10 @@ fn rating(stars: Option<u8>, tokens: &Tokens) -> AnyElement {
 }
 
 pub(super) fn fmt_duration(ms: u32) -> String {
+    if ms == 0 {
+        // Some sources only know it when the song plays.
+        return "–".into();
+    }
     let total = u64::from(ms) / 1000;
     let hours = total / 3600;
     let minutes = (total % 3600) / 60;

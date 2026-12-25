@@ -345,6 +345,10 @@ fn row_relevant_changed(old: &QueueSlice, next: &QueueSlice) -> bool {
 }
 
 pub(super) fn format_time(ms: u32) -> String {
+    if ms == 0 {
+        // Some sources only know it when the song plays.
+        return "–".to_owned();
+    }
     let total = u64::from(ms) / 1000;
     let hours = total / 3600;
     let minutes = (total % 3600) / 60;

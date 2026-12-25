@@ -1,0 +1,305 @@
+#![cfg(test)]
+#![cfg(not(target_family = "wasm"))]
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use au_contracts::engine::{Intent, PlayStatus, PlaybackSlice, SettingKey, SettingsIntent, SettingsSlice, ThemeIntent};
+use au_contracts::ids::{ArtistId, TrackId};
+use au_contracts::model::{ArtistRef, Track, TrackState, Trim};
+use au_contracts::nav::{Route, RouteKind};
+use au_contracts::theme::ThemeMode;
+use au_testkit::FakeEngine;
+use au_ui_kit::testing::{DESKTOP, theme};
+use au_ui_kit::{Nav, Registry, UiCx, set_theme};
+use au_ui_shell::window::Shell;
+use gpui_kit::component::Root;
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{
+    AnyView, App, AppContext, Bounds, Context, FontWeight, IntoElement, Modifiers, ParentElement, Pixels, Point,
+    Render, Size, Styled, TestAppContext, VisualTestContext, Window, div, px, text,
+};
+use serde_json::{Value, json};
+
+fn route(kind: RouteKind) -> Route {
+    Route {
+        kind,
+        id: None,
+        text: None,
+    }
+}
+
+struct TestPage {
+    name: &'static str,
+}
+
+impl Render for TestPage {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().p_6().child(
+            div()
+                .text_size(px(20.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(text!(self.name)),
+        )
+    }
+}
+
+fn page(_: Route, _: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|_| TestPage { name: "Tracks page" }).into()
+}
+
+fn register_pages(reg: &mut Registry) {
+    for kind in [
+        RouteKind::Home,
+        RouteKind::Player,
+        RouteKind::Queue,
+        RouteKind::Lyrics,
+        RouteKind::Tracks,
+        RouteKind::Albums,
+        RouteKind::Playlists,
+        RouteKind::Search,
+    ] {
+        reg.view(kind, page);
+    }
+}
+
+fn test_track() -> Track {
+    Track {
+        id: TrackId(11),
+        title: "Test Tone".into(),
+        artists: vec![ArtistRef {
+            id: ArtistId(3),
+            name: "Demo Artist".into(),
+        }],
+        album: None,
+        disc_no: None,
+        track_no: None,
+        year: None,
+        genres: Vec::new(),
+        duration_ms: 240_000,
+        cover: None,
+        versions: Vec::new(),
+        state: TrackState::default(),
+        trim: Trim::default(),
+        bpm: None,
+        key: None,
+    }
+}
+
+fn paused_slice() -> PlaybackSlice {
+    PlaybackSlice {
+        status: PlayStatus::Paused,
+        play: 4,
+        track: Some(test_track()),
+        position_ms: 62_000,
+        at_mono_ms: 0,
+        duration_ms: 240_000,
+        ..PlaybackSlice::default()
+    }
+}
+
+fn settings_with_bar(value: Value) -> SettingsSlice {
+    let mut values = BTreeMap::new();
+    values.insert(SettingKey::Ui("player-bar".into()), value);
+    SettingsSlice {
+        values: Arc::new(values),
+        ..SettingsSlice::default()
+    }
+}
+
+struct Session {
+    engine: Arc<FakeEngine>,
+}
+
+fn open(cx: &mut TestAppContext, setup: impl FnOnce(&FakeEngine)) -> (Session, &mut VisualTestContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    cx.update(|cx| {
+        au_ui_kit::init(cx);
+        set_theme(&theme(ThemeMode::Dark), cx);
+    });
+    let engine = FakeEngine::new();
+    setup(&engine);
+    let ui = cx.update(|cx| {
+        let ui = UiCx {
+            engine: engine.clone(),
+            nav: Nav::new(route(RouteKind::Tracks), cx),
+        };
+        ui.share(cx);
+        ui
+    });
+    let open_ui = ui.clone();
+    let (_, vcx) = cx.add_window_view(|window, cx| {
+        let shell = cx.new(|_| Shell::new(open_ui, reg));
+        Root::new(shell, window, cx)
+    });
+    vcx.simulate_resize(DESKTOP);
+    frame(vcx);
+    (Session { engine }, vcx)
+}
+
+fn frame(cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+}
+
+fn tree_nodes(cx: &mut VisualTestContext) -> Vec<Value> {
+    cx.simulate_accessibility_activation();
+    frame(cx);
+    let raw = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility gives a tree");
+    let tree: Value = serde_json::from_str(&raw).expect("the tree is JSON");
+    tree["nodes"]
+        .as_object()
+        .expect("it has nodes")
+        .values()
+        .cloned()
+        .collect()
+}
+
+fn labelled(found: &[Value], expected: &str) -> bool {
+    found
+        .iter()
+        .any(|node| node["aria"]["role"].as_str() == Some("Label") && node["aria"]["value"].as_str() == Some(expected))
+}
+
+fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels> {
+    cx.update(|window, _| window.find(id).bounds())
+}
+
+fn center_of(cx: &mut VisualTestContext, id: &'static str) -> Point<Pixels> {
+    bounds_of(cx, id).center()
+}
+
+fn present(cx: &mut VisualTestContext, id: &'static str) -> bool {
+    cx.update(|window, _| window.try_find(id).is_some())
+}
+
+fn action_intents(engine: &FakeEngine) -> Vec<Intent> {
+    engine
+        .intents()
+        .into_iter()
+        .filter(|intent| !matches!(intent, Intent::Theme(ThemeIntent::SystemLooks { .. })))
+        .collect()
+}
+
+#[gpui_kit::test]
+fn choosing_a_style_is_kept(cx: &mut TestAppContext) {
+    let (session, cx) = open(cx, |engine| {
+        engine.set_playback(paused_slice());
+    });
+
+    let more_at = center_of(cx, "shell-more-slot");
+    cx.simulate_click(more_at, Modifiers::none());
+    frame(cx);
+
+    // At 1280 px with default extras there is no overflow: 0 = "Style" label, 1 = "Classic", 2 = "Line".
+    let line_at = cx.update(|window, _| window.find(2_usize).bounds().center());
+    cx.simulate_click(line_at, Modifiers::none());
+    frame(cx);
+
+    let intents = action_intents(&session.engine);
+    let saved = intents.iter().find_map(|intent| match intent {
+        Intent::Settings(SettingsIntent::Set { key, value }) if *key == SettingKey::Ui("player-bar".into()) => {
+            Some(value)
+        }
+        _ => None,
+    });
+    let value = saved.expect("expected SettingsIntent::Set for ui.player-bar");
+    assert_eq!(value["style"], "line");
+}
+
+#[gpui_kit::test]
+fn hidden_buttons_are_gone(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, |engine| {
+        engine.set_playback(paused_slice());
+        engine.set_settings(settings_with_bar(json!({
+            "buttons": ["like", "queue"]
+        })));
+    });
+
+    assert!(present(cx, "shell-like-slot"));
+    assert!(present(cx, "shell-queue-slot"));
+    assert!(!present(cx, "shell-shuffle-slot"));
+    assert!(!present(cx, "shell-repeat-slot"));
+    assert!(!present(cx, "shell-volume-slot"));
+    assert!(!present(cx, "shell-output-slot"));
+    assert!(!present(cx, "shell-lyrics-slot"));
+    assert!(!present(cx, "shell-speed-slot"));
+    assert!(!present(cx, "shell-sleep-slot"));
+    assert!(!present(cx, "shell-mini-slot"));
+}
+
+#[gpui_kit::test]
+fn loading_shows_no_full_line(cx: &mut TestAppContext) {
+    let mut track = test_track();
+    track.duration_ms = 0;
+    let (_, cx) = open(cx, move |engine| {
+        engine.set_playback(PlaybackSlice {
+            status: PlayStatus::Loading,
+            play: 1,
+            track: Some(track),
+            position_ms: 0,
+            at_mono_ms: 0,
+            duration_ms: 0,
+            ..PlaybackSlice::default()
+        });
+    });
+
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, "–:––"), "loading with length 0 shows –:––");
+    assert!(present(cx, "shell-seek-slot"));
+    // The band stands in the place of the slider, which has the thumb.
+    assert!(present(cx, "shell-seek-loading"));
+}
+
+#[gpui_kit::test]
+fn the_right_time_switches_to_what_is_left(cx: &mut TestAppContext) {
+    let (session, cx) = open(cx, |engine| {
+        engine.set_playback(paused_slice());
+    });
+
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, "1:02"));
+    assert!(labelled(&shown, "4:00"));
+
+    let right_at = center_of(cx, "shell-time-right");
+    cx.simulate_click(right_at, Modifiers::none());
+    frame(cx);
+
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, "-2:58"), "right time switches to remaining");
+
+    let saved = action_intents(&session.engine)
+        .into_iter()
+        .find_map(|intent| match intent {
+            Intent::Settings(SettingsIntent::Set { key, value }) if key == SettingKey::Ui("player-bar".into()) => {
+                Some(value)
+            }
+            _ => None,
+        });
+    let value = saved.expect("expected SettingsIntent::Set for ui.player-bar");
+    assert_eq!(value["remaining"], true);
+}
+
+#[gpui_kit::test]
+fn the_centre_is_centred(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, |engine| {
+        engine.set_playback(paused_slice());
+    });
+    cx.simulate_resize(Size {
+        width: px(1280.0),
+        height: px(800.0),
+    });
+    frame(cx);
+
+    let play_center_x = f32::from(center_of(cx, "shell-play-slot").x);
+    assert!(
+        (play_center_x - 640.0).abs() <= 2.0,
+        "expected play button centred at 640 px, got {play_center_x}"
+    );
+}

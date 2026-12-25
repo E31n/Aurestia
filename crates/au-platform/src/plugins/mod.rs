@@ -1,0 +1,221 @@
+//! Programs in a folder that bring songs. Each is a process of its own that speaks HTTP on this computer only.
+//!
+//! A plugin is a folder with a `plugin.json`:
+//!
+//! ```json
+//! { "id": "example-radio", "name": "Example Radio", "version": "1.0.0", "author": "Somebody",
+//!   "description": "Songs of a radio station", "icon": "music-note", "run": ["uv", "run", "main.py"],
+//!   "page": "/setup", "settings": [{ "key": "quality", "label": "Quality", "kind": "choice", "options": ["low", "high"] }] }
+//! ```
+
+mod process;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::Read as _;
+use std::path::{Path, PathBuf};
+
+use au_contracts::engine::PluginOptionKind;
+use serde::{Deserialize, Serialize};
+
+pub use self::process::{Launch, Process, free_port, last_words, listens};
+
+const FILE: &str = "plugin.json";
+/// Longer than any honest description of a plugin.
+const FILE_LIMIT: u64 = 64 * 1024;
+const TEXT_LIMIT: usize = 300;
+
+/// What a plugin says about itself.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Manifest {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub version: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub icon: String,
+    /// The program and its arguments. A program of the plugin itself begins with `./`.
+    pub run: Vec<String>,
+    /// A page for the browser, below the address of the plugin.
+    #[serde(default)]
+    pub page: Option<String>,
+    #[serde(default)]
+    pub settings: Vec<Setting>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Setting {
+    pub key: String,
+    pub label: String,
+    #[serde(default)]
+    pub help: String,
+    #[serde(default)]
+    pub kind: Kind,
+    #[serde(default)]
+    pub options: Vec<String>,
+    #[serde(default)]
+    pub default: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Kind {
+    #[default]
+    Text,
+    Secret,
+    Switch,
+    Choice,
+}
+
+impl Setting {
+    pub fn option_kind(&self) -> PluginOptionKind {
+        match self.kind {
+            Kind::Text => PluginOptionKind::Text,
+            Kind::Secret => PluginOptionKind::Secret,
+            Kind::Switch => PluginOptionKind::Switch,
+            Kind::Choice => PluginOptionKind::Choice {
+                options: self.options.clone(),
+            },
+        }
+    }
+
+    /// Whether this value can be kept.
+    pub fn takes(&self, value: &str) -> bool {
+        match self.kind {
+            Kind::Switch => matches!(value, "true" | "false"),
+            Kind::Choice => self.options.iter().any(|option| option == value),
+            Kind::Text | Kind::Secret => value.len() <= 4096,
+        }
+    }
+}
+
+/// A folder in the plugin folder. One whose file is wrong is shown as well, else nobody would know why it is missing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    pub folder: PathBuf,
+    pub manifest: Result<Manifest, String>,
+}
+
+impl Found {
+    /// Its own id, or the name of its folder when it cannot be read.
+    pub fn id(&self) -> String {
+        match &self.manifest {
+            Ok(manifest) => manifest.id.clone(),
+            Err(_) => self
+                .folder
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        }
+    }
+}
+
+/// All plugins of the folder by name. Folders without a `plugin.json` are none.
+pub fn scan(folder: &Path) -> Vec<Found> {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut found: Vec<Found> = entries
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path.join(FILE).is_file())
+        .map(|folder| Found {
+            manifest: read(&folder),
+            folder,
+        })
+        .collect();
+    found.sort_by(|a, b| a.folder.cmp(&b.folder));
+    let mut seen = Vec::new();
+    for plugin in &mut found {
+        let id = plugin.id();
+        if seen.contains(&id) {
+            plugin.manifest = Err(format!("another plugin is called {id:?} already"));
+        }
+        seen.push(id);
+    }
+    found
+}
+
+fn read(folder: &Path) -> Result<Manifest, String> {
+    let mut text = String::new();
+    fs::File::open(folder.join(FILE))
+        .and_then(|file| file.take(FILE_LIMIT).read_to_string(&mut text))
+        .map_err(|error| format!("{FILE}: {error}"))?;
+    let mut manifest: Manifest = serde_json::from_str(&text).map_err(|error| format!("{FILE}: {error}"))?;
+    let simple = |text: &str| {
+        (1..=64).contains(&text.len())
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    };
+    if !simple(&manifest.id) || manifest.id.starts_with('.') {
+        return Err(format!("{FILE}: the id may only have letters, digits, dots and dashes"));
+    }
+    if manifest.run.first().is_none_or(String::is_empty) {
+        return Err(format!("{FILE}: \"run\" names no program"));
+    }
+    if manifest
+        .page
+        .as_deref()
+        .is_some_and(|page| !page.starts_with('/') || page.contains([' ', '\\']))
+    {
+        return Err(format!("{FILE}: \"page\" must begin with /"));
+    }
+    for setting in &manifest.settings {
+        if !simple(&setting.key) || (setting.kind == Kind::Choice && setting.options.is_empty()) {
+            return Err(format!("{FILE}: the setting {:?} is not complete", setting.key));
+        }
+    }
+    for text in [
+        &mut manifest.name,
+        &mut manifest.description,
+        &mut manifest.version,
+        &mut manifest.author,
+    ] {
+        *text = text.chars().filter(|c| !c.is_control()).take(TEXT_LIMIT).collect();
+    }
+    if manifest.name.trim().is_empty() {
+        manifest.name.clone_from(&manifest.id);
+    }
+    Ok(manifest)
+}
+
+/// What the user chose, kept as `plugins.json` beside the plugins. Secrets are not in here.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Book(pub BTreeMap<String, Choice>);
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Choice {
+    pub on: bool,
+    /// Where it listened last. The same place again keeps its source as it is.
+    pub port: Option<u16>,
+    pub values: BTreeMap<String, String>,
+}
+
+impl Book {
+    const FILE: &str = "plugins.json";
+
+    /// A missing or broken file counts as empty: nothing is on.
+    pub fn load(folder: &Path) -> Self {
+        let text = fs::read_to_string(folder.join(Self::FILE)).unwrap_or_default();
+        serde_json::from_str(&text).unwrap_or_default()
+    }
+
+    pub fn save(&self, folder: &Path) -> std::io::Result<()> {
+        fs::create_dir_all(folder)?;
+        let text = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
+        let fresh = folder.join("plugins.json.new");
+        fs::write(&fresh, text)?;
+        fs::rename(fresh, folder.join(Self::FILE))
+    }
+}
+
+#[cfg(test)]
+mod tests;

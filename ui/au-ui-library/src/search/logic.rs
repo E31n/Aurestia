@@ -7,10 +7,11 @@ use au_contracts::engine::{
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId};
 use au_contracts::nav::{Route, RouteKind};
-use au_contracts::provider::Capabilities;
+use au_contracts::provider::{Capabilities, SourceKind};
 use au_ui_kit::UiCx;
 use gpui_kit::{App, Context, ScrollStrategy};
 
+use super::filter::Filter;
 use super::model::{Hits, ItemKey, ItemKind, LibraryState, LiveHits, LiveSection, PendingSeek, find_item};
 
 impl super::SearchView {
@@ -22,6 +23,7 @@ impl super::SearchView {
         self.debounce = None;
         self.debouncing = false;
         self.generation = self.generation.wrapping_add(1);
+        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         if self.text.trim().is_empty() {
             self.requested.clear();
             self.library = LibraryState::default();
@@ -36,6 +38,7 @@ impl super::SearchView {
             return;
         }
         self.schedule_query(cx);
+        self.rebuild_rows();
         cx.notify();
     }
 
@@ -93,9 +96,11 @@ impl super::SearchView {
                     }
                     Ok(_) => {
                         view.library.error = Some(CoreError::new(ErrorCode::Internal, "expected search results"));
+                        view.library.hits = None;
                     }
                     Err(error) => {
                         view.library.error = Some(error);
+                        view.library.hits = None;
                     }
                 }
                 view.rebuild_rows();
@@ -156,7 +161,7 @@ impl super::SearchView {
     }
 
     pub(super) fn sync_sources(&mut self, sources: &SourcesSlice, cx: &mut Context<Self>) {
-        let live: Vec<(SourceId, String)> = sources
+        let live: Vec<(SourceId, String, SourceKind)> = sources
             .sources
             .iter()
             .filter(|status| {
@@ -164,18 +169,25 @@ impl super::SearchView {
                     && status.capabilities.contains(Capabilities::LIVE_SEARCH)
                     && !status.capabilities.contains(Capabilities::INDEXABLE)
             })
-            .map(|status| (status.config.id, status.config.name.clone()))
+            .map(|status| (status.config.id, status.config.name.clone(), status.config.kind))
             .collect();
-        let ids: Vec<SourceId> = live.iter().map(|(source, _)| *source).collect();
+        let ids: Vec<SourceId> = live.iter().map(|(source, ..)| *source).collect();
         self.live.retain(|section| ids.contains(&section.source));
+        if let Filter::Source(source) = self.filter
+            && !ids.contains(&source)
+        {
+            self.filter = Filter::All;
+        }
         let mut added = Vec::new();
-        for (source, name) in live {
+        for (source, name, kind) in live {
             if let Some(section) = self.live.iter_mut().find(|section| section.source == source) {
                 section.name = name;
+                section.kind = kind;
             } else {
                 self.live.push(LiveSection {
                     source,
                     name,
+                    kind,
                     hits: None,
                     error: None,
                     loading: false,
@@ -239,9 +251,14 @@ impl super::SearchView {
     }
 
     pub(super) fn activate(&mut self, key: &ItemKey, cx: &mut Context<Self>) {
+        if let ItemKey::ShowAll(part) = key {
+            self.choose_filter(*part, cx);
+            return;
+        }
         let Some(item) = find_item(self.rows.as_slice(), key).cloned() else {
             return;
         };
+        self.remember(cx);
         match item.kind {
             ItemKind::Track(track) => play_tracks(&self.ui, track.id),
             ItemKind::Album(album) => open(&self.ui, RouteKind::Album, album.id.0, cx),
@@ -262,6 +279,25 @@ impl super::SearchView {
                 }
             },
         }
+    }
+
+    /// Plays a result at once, also an album, an artist or a playlist, which [`Self::activate`] would open.
+    pub(super) fn play(&mut self, key: &ItemKey, cx: &mut Context<Self>) {
+        let Some(item) = find_item(self.rows.as_slice(), key) else {
+            return;
+        };
+        let what = match &item.kind {
+            ItemKind::Album(album) => PlayTarget::Album(album.id),
+            ItemKind::Artist(artist) => PlayTarget::Artist(artist.id),
+            ItemKind::Playlist(playlist) => PlayTarget::Playlist(playlist.id),
+            _ => return self.activate(key, cx),
+        };
+        self.remember(cx);
+        self.ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
+            what,
+            start: Start::First,
+            shuffle: None,
+        }));
     }
 
     fn choose_lyric(&mut self, hit: &LyricHit) {

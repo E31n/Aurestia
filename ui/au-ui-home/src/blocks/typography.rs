@@ -7,8 +7,8 @@ use au_contracts::widget::{Block, Enter, TextAlign, TextRole, TextValue};
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::sung_line::is_rtl;
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, App, Bounds, FontFeatures, FontWeight, IntoElement as _,
-    ParentElement as _, Pixels, SharedString, Styled as _, TextRun, Window, canvas, div, font, px, text,
+    Animation, AnimationExt as _, AnyElement, App, Bounds, Font, FontFeatures, FontWeight, IntoElement as _,
+    ParentElement as _, Pixels, SharedString, Styled as _, TextRun, Window, canvas, div, px, text,
 };
 
 use super::live;
@@ -25,16 +25,27 @@ pub(super) fn units(role: TextRole) -> f32 {
     }
 }
 
-/// Smaller than this large words do not get. Then they are cut like all others.
-const SMALLEST: f32 = 0.45;
+/// Smaller than this words do not get. Then they are cut like all others.
+fn smallest(role: TextRole) -> f32 {
+    match role {
+        TextRole::Display | TextRole::Numeral => 0.45,
+        // A title that is much smaller than its neighbours looks like a mistake.
+        TextRole::Title => 0.72,
+        _ => 1.,
+    }
+}
+
+/// Digits of one width, so that a number does not jump while it counts.
+fn tabular() -> FontFeatures {
+    static TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
+    TABULAR.clone()
+}
 
 /// How much smaller large words have to be for their room. A time or a number that is cut says nothing.
-fn fitting(words: &str, family: &str, weight: FontWeight, em: Pixels, room: Pixels, window: &Window) -> f32 {
+fn fitting(words: &str, face: Font, em: Pixels, room: Pixels, window: &Window) -> f32 {
     if words.is_empty() || room <= px(0.) {
         return 1.;
     }
-    let mut face = font(SharedString::new(family));
-    face.weight = weight;
     let run = TextRun {
         len: words.len(),
         font: face,
@@ -45,7 +56,7 @@ fn fitting(words: &str, family: &str, weight: FontWeight, em: Pixels, room: Pixe
     };
     let wide = window.text_system().layout_line(words, em, &[run], None).width;
     // Rounding must not bring the dots back.
-    ((room - px(1.)) / wide).clamp(SMALLEST, 1.)
+    ((room - px(1.)) / wide).min(1.)
 }
 
 /// Finds out how wide the words may be, and draws them again when that changes.
@@ -104,9 +115,16 @@ impl Part {
         let family = material::family(font, style.folder.as_deref(), cx);
         let weight = FontWeight(f32::from(font.weight));
         let mut em = style.px(units(*role) * scale * style.look.text_scale);
-        let large = *lines == 1 && matches!(role, TextRole::Display | TextRole::Numeral);
-        if large {
-            em *= fitting(&s, &family, weight, em, self.room.get(), window);
+        let even = matches!(role, TextRole::Mono | TextRole::Numeral);
+        let shrinks = *lines == 1 && smallest(*role) < 1.;
+        if shrinks {
+            // Measured as it is drawn: even digits are wider than their own shapes.
+            let mut face = gpui_kit::font(SharedString::new(&*family));
+            face.weight = weight;
+            if even {
+                face.features = tabular();
+            }
+            em *= fitting(&s, face, em, self.room.get(), window).max(smallest(*role));
         }
         let step = em * 1.25;
         let mut body = div()
@@ -129,13 +147,11 @@ impl Part {
             1 => body.truncate(),
             n => body.line_clamp(usize::from(n)).text_ellipsis(),
         };
-        if large {
+        if shrinks {
             body = body.relative().child(measure(self.room.clone()));
         }
-        if matches!(role, TextRole::Mono | TextRole::Numeral) {
-            static TABULAR: LazyLock<FontFeatures> =
-                LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
-            body = body.font_features(TABULAR.clone());
+        if even {
+            body = body.font_features(tabular());
         }
         if style.animate && node.common.enter == Enter::Type && matches!(value, TextValue::Fixed(_)) {
             let count = s.chars().count();

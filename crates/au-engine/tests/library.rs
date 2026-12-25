@@ -248,7 +248,11 @@ impl Kit {
 
     fn engine_with_hooks(&self, likes: Option<Arc<dyn LikeHook>>, reading: Option<Arc<dyn Readings>>) -> Engine {
         let mut builder = self.builder();
-        builder.hooks = Hooks { likes, reading };
+        builder.hooks = Hooks {
+            likes,
+            reading,
+            ..Hooks::default()
+        };
         builder.build()
     }
 }

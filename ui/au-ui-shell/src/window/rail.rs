@@ -1,0 +1,451 @@
+//! The rail at the left: the places of the app, then the playlists and albums somebody comes back to, then how the
+//! library is doing. Closed it keeps the pictures and drops the words.
+
+use au_contracts::engine::{PlaybackSlice, Query, QueryResult, RecentKind, SourceState};
+use au_contracts::ids::{AlbumId, CoverId};
+use au_contracts::model::{Playlist, Track};
+use au_contracts::nav::{Route, RouteKind};
+use au_ui_kit::backdrop::{FrostLevel, frosted};
+use au_ui_kit::controls::{ButtonVariants as _, Selectable as _, icon_button};
+use au_ui_kit::cover::cover;
+use au_ui_kit::{IconName, Tokens, UiCx, follow, t};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{Icon, Sizable as _};
+use gpui_kit::{
+    AnyElement, Context, ElementId, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, SharedString, StatefulInteractiveElement as _, Styled as _, Task, TestSupportExt as _, Window, div, px,
+    text,
+};
+
+use crate::nav;
+
+const PLAYLISTS: usize = 12;
+const ALBUMS: usize = 8;
+/// Played songs are asked for, and several can come from one album.
+const PLAYED: u32 = 40;
+
+pub(super) fn draw(
+    ui: &UiCx,
+    shelf: Entity<Shelf>,
+    route: &Route,
+    width: f32,
+    frosted_frame: bool,
+    tokens: &Tokens,
+) -> impl IntoElement + use<> {
+    // While it opens the words come when there is room for them.
+    let icons_only = width < 150.0;
+    let edge = if frosted_frame {
+        tokens.sheet_edge
+    } else {
+        tokens.border
+    };
+    let mut rail = div()
+        .id("shell-rail")
+        .test_support()
+        .relative()
+        .flex()
+        .flex_col()
+        .flex_shrink_0()
+        .overflow_hidden()
+        .w(px(width))
+        .h_full()
+        .items_center()
+        .gap_1()
+        .px_2()
+        .py_3()
+        .border_r_1()
+        .border_color(edge);
+    if frosted_frame {
+        rail = rail.child(frosted(FrostLevel::Sheet));
+    } else {
+        rail = rail.bg(tokens.surface);
+    }
+    let last = nav::RAIL.len() - 1;
+    for index in 0..last {
+        rail = rail.child(place(ui, index, route, icons_only, tokens));
+    }
+    rail.child(
+        div()
+            .w(px(if icons_only { 24.0 } else { width - 32.0 }))
+            .h(px(1.0))
+            .my_2()
+            .flex_shrink_0()
+            .bg(edge),
+    )
+    .child(div().flex_1().min_h_0().w_full().child(shelf.clone()))
+    .children((!icons_only).then(|| status(ui, tokens)).flatten())
+    .child(place(ui, last, route, icons_only, tokens))
+}
+
+fn place(ui: &UiCx, index: usize, route: &Route, icons_only: bool, tokens: &Tokens) -> AnyElement {
+    let (kind, icon) = nav::RAIL[index];
+    let selected = nav::rail_place(route.kind) == kind;
+    let label = nav::rail_label(kind);
+    let nav = ui.nav.clone();
+    let fg = if selected {
+        tokens.accent_soft_ink
+    } else {
+        tokens.ink_muted
+    };
+    let mut button = if icons_only {
+        icon_button(("shell-nav", index), icon, label).sized_for_rail()
+    } else {
+        // A label of its own would be centred, and the icons would not stand in one line.
+        let content = div()
+            .w_full()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_1()
+            .text_color(fg)
+            .child(Icon::new(icon).with_size(px(18.0)))
+            .child(
+                div()
+                    .text_size(px(14.0))
+                    .font_weight(if selected {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::MEDIUM
+                    })
+                    .child(label.clone()),
+            );
+        Button::new(("shell-nav", index))
+            .ghost()
+            .accessibility_label(label)
+            .child(content)
+            .w_full()
+            .h(px(36.0))
+    };
+    button = button
+        .flex_shrink_0()
+        .rounded(px(10.0))
+        .text_color(fg)
+        .selected(selected)
+        .aria_selected(selected)
+        .on_click(move |_, _, cx| nav.go(nav::route(kind), cx));
+    if selected {
+        button = button.bg(tokens.accent_soft);
+    }
+    button.into_any_element()
+}
+
+trait ForRail {
+    fn sized_for_rail(self) -> Self;
+}
+
+impl ForRail for Button {
+    fn sized_for_rail(self) -> Self {
+        use au_ui_kit::controls::IconSized as _;
+        self.sized(px(36.0), px(18.0))
+    }
+}
+
+/// One line about the sources: what is being read or what is wrong, else how many songs there are.
+fn status(ui: &UiCx, tokens: &Tokens) -> Option<AnyElement> {
+    let slices = ui.engine.slices();
+    let sources = slices.sources.borrow().clone();
+    let mut line = None;
+    for source in sources.sources.iter().filter(|source| source.config.enabled) {
+        let name = source.config.name.clone();
+        match &source.state {
+            SourceState::Failed { .. } | SourceState::Offline => {
+                line = Some((t!("shell.rail-offline", source = name), true));
+                break;
+            }
+            SourceState::NeedsLogin => {
+                line = Some((t!("shell.rail-login", source = name), true));
+                break;
+            }
+            SourceState::Syncing { .. } => line = Some((t!("shell.rail-reading", source = name), false)),
+            _ => {}
+        }
+    }
+    let songs = slices.library.borrow().tracks;
+    let (words, wrong) = match line {
+        Some(line) => line,
+        None if songs > 0 => (t!("shell.rail-songs", count = songs), false),
+        None => return None,
+    };
+    let nav = ui.nav.clone();
+    Some(
+        div()
+            .id("shell-rail-status")
+            .test_support()
+            .w_full()
+            .flex_shrink_0()
+            .px(px(14.0))
+            .py_1()
+            .truncate()
+            .cursor_pointer()
+            .text_size(px(12.0))
+            .text_color(if wrong { tokens.warning } else { tokens.ink_subtle })
+            .on_click(move |_, _, cx| nav.go(nav::route(RouteKind::Sources), cx))
+            .child(text!(words))
+            .into_any_element(),
+    )
+}
+
+/// The album a song was played from.
+struct Played {
+    album: AlbumId,
+    title: SharedString,
+    artist: SharedString,
+    cover: Option<CoverId>,
+}
+
+impl Played {
+    fn of(track: Track) -> Option<Self> {
+        let album = track.album?;
+        Some(Self {
+            album: album.id,
+            title: album.title.into(),
+            artist: track
+                .artists
+                .first()
+                .map(|artist| artist.name.clone())
+                .unwrap_or_default()
+                .into(),
+            cover: track.cover,
+        })
+    }
+}
+
+/// The playlists changed last and the albums played last.
+pub(super) struct Shelf {
+    ui: UiCx,
+    playlists: Vec<Playlist>,
+    played: Vec<Played>,
+    revision: Option<u64>,
+    play: u64,
+    _load: Option<Task<()>>,
+}
+
+impl Shelf {
+    pub(super) fn new(ui: UiCx, cx: &mut Context<Self>) -> Self {
+        let slices = ui.engine.slices();
+        follow(&slices.library, cx, |shelf: &mut Self, library, cx| {
+            if shelf.revision.replace(library.revision) != Some(library.revision) {
+                shelf.load(cx);
+            }
+        });
+        follow(
+            &slices.playback,
+            cx,
+            |shelf: &mut Self, playback: std::sync::Arc<PlaybackSlice>, cx| {
+                if std::mem::replace(&mut shelf.play, playback.play) != playback.play {
+                    shelf.load(cx);
+                }
+            },
+        );
+        follow(&slices.sources, cx, |_: &mut Self, _, _| {});
+        let revision = slices.library.borrow().revision;
+        let play = slices.playback.borrow().play;
+        let mut shelf = Self {
+            ui,
+            playlists: Vec::new(),
+            played: Vec::new(),
+            revision: Some(revision),
+            play,
+            _load: None,
+        };
+        shelf.load(cx);
+        shelf
+    }
+
+    fn load(&mut self, cx: &mut Context<Self>) {
+        let engine = self.ui.engine.clone();
+        self._load = Some(cx.spawn(async move |shelf, cx| {
+            let playlists = engine.query(Query::Playlists).await;
+            let played = engine
+                .query(Query::Recent {
+                    what: RecentKind::Played,
+                    limit: PLAYED,
+                })
+                .await;
+            let _ = shelf.update(cx, |shelf, cx| {
+                // What could not be read stays as it was.
+                if let Ok(QueryResult::Playlists(mut lists)) = playlists {
+                    lists.sort_by_key(|list| std::cmp::Reverse(list.updated_at));
+                    lists.truncate(PLAYLISTS);
+                    shelf.playlists = lists;
+                }
+                if let Ok(QueryResult::Recent(items)) = played {
+                    let mut played: Vec<Played> = Vec::new();
+                    for one in items.into_iter().filter_map(|item| Played::of(item.track?)) {
+                        if played.len() < ALBUMS && played.iter().all(|known| known.album != one.album) {
+                            played.push(one);
+                        }
+                    }
+                    shelf.played = played;
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    fn row(
+        &self,
+        id: impl Into<ElementId>,
+        to: Route,
+        picture: Picture,
+        words: (SharedString, SharedString),
+        icons_only: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let tokens = *Tokens::get(cx);
+        let selected = self.ui.nav.current(cx) == to;
+        let (title, below) = words;
+        let side = px(if icons_only { 36.0 } else { 34.0 });
+        let picture = match picture {
+            Picture::Cover(id) => cover(Some(id), side).round(px(7.0)).into_any_element(),
+            Picture::Icon(icon) => div()
+                .flex()
+                .flex_shrink_0()
+                .size(side)
+                .items_center()
+                .justify_center()
+                .rounded(px(7.0))
+                .bg(tokens.ink.opacity(0.07))
+                .text_color(tokens.ink_muted)
+                .child(Icon::new(icon).with_size(px(16.0)))
+                .into_any_element(),
+        };
+        let nav = self.ui.nav.clone();
+        let mut row = Button::new(id)
+            .ghost()
+            .accessibility_label(title.clone())
+            .flex_shrink_0()
+            .rounded(px(10.0))
+            .selected(selected)
+            .aria_selected(selected)
+            .on_click(move |_, _, cx| nav.go(to.clone(), cx));
+        if selected {
+            row = row.bg(tokens.accent_soft);
+        }
+        if icons_only {
+            return row
+                .size(px(40.0))
+                .p_0()
+                .tooltip(title)
+                .child(picture)
+                .into_any_element();
+        }
+        row.w_full()
+            .h(px(44.0))
+            .child(
+                div()
+                    .w_full()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.0))
+                    .child(picture)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .items_start()
+                            .child(
+                                div()
+                                    .w_full()
+                                    .truncate()
+                                    .text_size(px(13.0))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(if selected { tokens.accent_soft_ink } else { tokens.ink })
+                                    .child(title),
+                            )
+                            .child(
+                                div()
+                                    .w_full()
+                                    .truncate()
+                                    .text_size(px(11.5))
+                                    .text_color(tokens.ink_muted)
+                                    .child(below),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+}
+
+enum Picture {
+    Cover(CoverId),
+    Icon(IconName),
+}
+
+impl Picture {
+    fn of(cover: Option<CoverId>, icon: IconName) -> Self {
+        cover.map_or(Self::Icon(icon), Self::Cover)
+    }
+}
+
+impl Render for Shelf {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tokens = *Tokens::get(cx);
+        let icons_only = !super::frame::wide(cx);
+        let heading = |id: &'static str, words: SharedString| {
+            (!icons_only).then(|| {
+                div()
+                    .w_full()
+                    .px(px(8.0))
+                    .pt_2()
+                    .pb_1()
+                    .text_size(px(12.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(tokens.ink_subtle)
+                    .child(text!(id = id, words))
+            })
+        };
+        let mut shelf = div()
+            .id("shell-shelf")
+            .test_support()
+            .size_full()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(2.0));
+        if !self.playlists.is_empty() {
+            shelf = shelf.children(heading("shell-shelf-playlists", t!("shell.rail-playlists")));
+            for list in &self.playlists {
+                let to = Route {
+                    kind: RouteKind::Playlist,
+                    id: Some(list.id.0),
+                    text: None,
+                };
+                shelf = shelf.child(self.row(
+                    ("shell-playlist", list.id.0 as u64),
+                    to,
+                    Picture::of(list.cover, IconName::Playlist2),
+                    (
+                        list.name.clone().into(),
+                        t!("shell.rail-songs", count = list.track_count),
+                    ),
+                    icons_only,
+                    cx,
+                ));
+            }
+        }
+        if !self.played.is_empty() {
+            shelf = shelf.children(heading("shell-shelf-played", t!("shell.rail-played")));
+            for one in &self.played {
+                let to = Route {
+                    kind: RouteKind::Album,
+                    id: Some(one.album.0),
+                    text: None,
+                };
+                shelf = shelf.child(self.row(
+                    ("shell-album", one.album.0 as u64),
+                    to,
+                    Picture::of(one.cover, IconName::MusicNote),
+                    (one.title.clone(), one.artist.clone()),
+                    icons_only,
+                    cx,
+                ));
+            }
+        }
+        shelf
+    }
+}

@@ -35,6 +35,7 @@ pub(super) fn clean(config: &mut SourceConfig) -> Result<bool, CoreError> {
                     })
                 }),
                 "opened" if config.kind == SourceKind::Local => value.is_boolean(),
+                "plugin" if config.kind == SourceKind::HttpPlugin => value.is_string(),
                 "apiKey" if config.kind == SourceKind::Subsonic => value.is_boolean(),
                 "userId" if config.kind == SourceKind::Jellyfin => value.is_string(),
                 "certificateSha256" if config.kind != SourceKind::Local => value.is_string(),

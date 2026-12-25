@@ -114,6 +114,10 @@ impl Trail {
         true
     }
 
+    pub(crate) fn can_go_forward(&self) -> bool {
+        !self.ahead.is_empty()
+    }
+
     /// Called when the history changed. A page that was opened by anything but us clears the way forward.
     pub(crate) fn moved(&mut self) {
         if self.own {

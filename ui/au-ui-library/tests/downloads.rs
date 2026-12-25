@@ -476,7 +476,10 @@ fn failed_items_say_why(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn pick_version(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
-    engine.set_sources(SourcesSlice { sources: sources() });
+    engine.set_sources(SourcesSlice {
+        sources: sources(),
+        ..Default::default()
+    });
     let song = sample_track();
     engine.set_playback(PlaybackSlice {
         track: Some(song.clone()),
@@ -541,7 +544,10 @@ fn pick_version(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn split_version(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
-    engine.set_sources(SourcesSlice { sources: sources() });
+    engine.set_sources(SourcesSlice {
+        sources: sources(),
+        ..Default::default()
+    });
     let song = sample_track();
     let cx = open_versions(cx, engine.clone(), song.clone());
     let shown = tree_nodes(cx);
@@ -639,7 +645,10 @@ fn version_sheet_in_dark() {
         |_window, cx| {
             let engine = FakeEngine::new();
             let song = sample_track();
-            engine.set_sources(SourcesSlice { sources: sources() });
+            engine.set_sources(SourcesSlice {
+                sources: sources(),
+                ..Default::default()
+            });
             engine.set_playback(PlaybackSlice {
                 track: Some(song.clone()),
                 version: Some(VersionId(21)),

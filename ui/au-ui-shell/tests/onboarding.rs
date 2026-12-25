@@ -676,6 +676,7 @@ fn toggle_and_reorder_sources(cx: &mut TestAppContext) {
                 capabilities: Capabilities::empty(),
             },
         ],
+        ..Default::default()
     });
 
     let (_, cx) = open(cx, engine.clone(), RouteKind::Sources);
@@ -979,6 +980,7 @@ fn onboarding_and_sources_look_right() {
                 capabilities: Capabilities::INDEXABLE | Capabilities::LYRICS,
             },
         ],
+        ..Default::default()
     };
 
     au_ui_kit::testing::shot(

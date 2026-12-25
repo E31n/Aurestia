@@ -53,6 +53,14 @@ impl Render for TracksView {
                     .w_full()
                     .child(ui::empty_library_state(&self.ui)),
             );
+        } else if ui::library_is_arriving(&self.ui) {
+            page = page.child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(ui::arriving_library_state(&self.ui, cx)),
+            );
         } else {
             let list = TrackList::new(
                 TrackSource::new("tracks", TrackFilter::All),

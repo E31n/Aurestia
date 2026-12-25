@@ -179,6 +179,68 @@ pub struct LibrarySlice {
 #[serde(rename_all = "camelCase")]
 pub struct SourcesSlice {
     pub sources: Vec<SourceStatus>,
+    /// The plugins in the folder below, whether they are on or not.
+    #[serde(default)]
+    pub plugins: Vec<PluginStatus>,
+    /// Where plugins are put. `None` where the app cannot start any.
+    #[serde(default)]
+    pub plugin_folder: Option<String>,
+}
+
+/// A program in the plugin folder that brings songs. It runs beside the app, never inside it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginStatus {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub version: String,
+    pub author: String,
+    /// One of the app's own pictures by name.
+    pub icon: String,
+    pub on: bool,
+    pub state: PluginState,
+    /// A page the plugin shows in the browser while it runs, to sign in for example.
+    pub page: Option<String>,
+    pub options: Vec<PluginOption>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[non_exhaustive]
+pub enum PluginState {
+    #[default]
+    Off,
+    Starting,
+    Running,
+    /// `message` is the last thing it said, or what is wrong with its files.
+    Failed {
+        message: String,
+    },
+}
+
+/// Something the plugin asks the user for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginOption {
+    pub key: String,
+    pub label: String,
+    pub help: String,
+    pub kind: PluginOptionKind,
+    /// A switch is `true` or `false`. Always empty for a secret.
+    pub value: String,
+    /// Whether something is kept, which is all that is said about a secret.
+    pub kept: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[non_exhaustive]
+pub enum PluginOptionKind {
+    Text,
+    Secret,
+    Switch,
+    Choice { options: Vec<String> },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

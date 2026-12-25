@@ -265,7 +265,12 @@ impl Page {
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(self.tokens.ink_muted)
                     .child(text!(format_time(self.position)))
-                    .child(text!(format_time(duration))),
+                    .child(text!(if duration == 0 {
+                        // Not known before the song has begun.
+                        "–:––".to_owned()
+                    } else {
+                        format_time(duration)
+                    })),
             )
             .into_any_element()
     }
