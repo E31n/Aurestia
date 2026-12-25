@@ -223,7 +223,11 @@ async fn star_and_rating() {
     .await;
     let provider = make_provider(config(&server.url(), Some("listener")), Some("s3cr3t"));
     provider.health().await.unwrap();
-    assert!(provider.capabilities().contains(Capabilities::LIKES | Capabilities::RATINGS));
+    assert!(
+        provider
+            .capabilities()
+            .contains(Capabilities::LIKES | Capabilities::RATINGS)
+    );
 
     provider.set_liked("song-1", true).await.unwrap();
     let star = all_params(&request_to(&server, STAR));
@@ -311,7 +315,9 @@ async fn playlist_replace_is_atomic_enough() {
         .collect();
     assert_eq!(sent, wanted);
 
-    let long: Vec<String> = (0..80).map(|index| format!("long-song-id-{index:04}-padding")).collect();
+    let long: Vec<String> = (0..80)
+        .map(|index| format!("long-song-id-{index:04}-padding"))
+        .collect();
     provider
         .write_playlist(&PlaylistWrite::Replace {
             key: "pl-1".into(),
@@ -336,7 +342,11 @@ async fn playlist_replace_is_atomic_enough() {
         .map(|(_, value)| value.clone())
         .collect();
     assert_eq!(sent, long);
-    assert!(provider.capabilities().contains(Capabilities::PLAYLISTS_READ | Capabilities::PLAYLISTS_WRITE));
+    assert!(
+        provider
+            .capabilities()
+            .contains(Capabilities::PLAYLISTS_READ | Capabilities::PLAYLISTS_WRITE)
+    );
 }
 
 #[tokio::test]
@@ -366,7 +376,10 @@ async fn playlists_list_in_order() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].key, "pl-1");
     assert_eq!(rows[0].name, "Road Trip");
-    assert_eq!(rows[0].items, vec!["song-b".to_owned(), "song-a".to_owned(), "song-b".to_owned()]);
+    assert_eq!(
+        rows[0].items,
+        vec!["song-b".to_owned(), "song-a".to_owned(), "song-b".to_owned()]
+    );
     assert_eq!(rows[0].revision.as_deref(), Some("2024-05-06T07:08:09Z"));
     assert!(!rows[0].writable);
     assert_eq!(requests_to(&server, GET_PLAYLISTS).len(), 1);
@@ -554,9 +567,17 @@ async fn word_lyrics() {
     ])
     .await;
     let provider = make_provider(config(&server.url(), Some("listener")), Some("s3cr3t"));
-    assert!(!provider.capabilities().contains(Capabilities::LYRICS | Capabilities::WORD_LYRICS));
+    assert!(
+        !provider
+            .capabilities()
+            .contains(Capabilities::LYRICS | Capabilities::WORD_LYRICS)
+    );
     provider.health().await.unwrap();
-    assert!(provider.capabilities().contains(Capabilities::LYRICS | Capabilities::WORD_LYRICS));
+    assert!(
+        provider
+            .capabilities()
+            .contains(Capabilities::LYRICS | Capabilities::WORD_LYRICS)
+    );
 
     let raws = provider.lyrics("song-1").await.unwrap();
     let request = all_params(&request_to(&server, LYRICS_BY_SONG_ID));
@@ -680,14 +701,9 @@ async fn old_server_degrades() {
             | Capabilities::REPORT
             | Capabilities::TRANSCODE
     ));
-    assert!(
-        !capabilities.contains(
-            Capabilities::LYRICS
-                | Capabilities::WORD_LYRICS
-                | Capabilities::QUEUE_SYNC
-                | Capabilities::CHANGE_FEED
-        )
-    );
+    assert!(!capabilities.contains(
+        Capabilities::LYRICS | Capabilities::WORD_LYRICS | Capabilities::QUEUE_SYNC | Capabilities::CHANGE_FEED
+    ));
     let requests = server.requests().len();
     let _ = provider.capabilities();
     let _ = provider.capabilities();

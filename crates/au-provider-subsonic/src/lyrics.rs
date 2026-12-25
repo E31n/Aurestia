@@ -10,11 +10,10 @@ pub(crate) async fn lyrics(provider: &SubsonicProvider, item: &str) -> Result<Ve
     provider.ensure_extensions().await;
     let (extensions, _) = provider.extensions_snapshot();
     if !extensions.song_lyrics {
-        return Err(CoreError::new(
-            ErrorCode::Unsupported,
-            "the server does not offer lyrics by song id",
-        )
-        .from_source(provider.id));
+        return Err(
+            CoreError::new(ErrorCode::Unsupported, "the server does not offer lyrics by song id")
+                .from_source(provider.id),
+        );
     }
     let mut extra: Vec<(&str, &str)> = vec![("id", item)];
     if extensions.song_lyrics_v2 {
