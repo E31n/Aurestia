@@ -24,43 +24,23 @@ const ALBUMS_WITH_SONGS_BY: &str = "SELECT v.album_id FROM track_artists ta \
     JOIN track_versions v ON v.track_id = ta.track_id JOIN sources s ON s.id = v.source_id AND s.enabled \
     JOIN tracks t ON t.id = v.track_id AND +t.hidden = 0 WHERE ta.artist_id = ?1";
 
-/// What the songs of one artist say about them.
-#[derive(Default)]
-struct Heard {
-    tracks: HashSet<i64>,
-    albums: HashSet<i64>,
-    /// The cover of the song they come first in, and which song that is.
-    cover: Option<((i64, i64), i64)>,
-}
-
 /// Loads artists in the order of `ids`; ids that are gone are left out.
 pub(crate) fn load_artists(conn: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<Artist>> {
     let mut out: HashMap<i64, Artist> = HashMap::new();
     for chunk in ids.chunks(500) {
         let marks = marks(chunk.len());
-        let mut heard: HashMap<i64, Heard> = HashMap::new();
+        // Count each song once, regardless of how many sources or credits it has.
+        // Only the first cover and the distinct album ids have to cross into Rust.
+        let mut albums: HashMap<i64, HashSet<i64>> = HashMap::new();
         {
-            // One pass over the songs answers everything. An artist can have thousands.
             let sql = format!(
-                "SELECT ta.artist_id, ta.track_id, ta.position, t.cover_id, v.album_id FROM track_artists ta \
-                 JOIN tracks t ON t.id = ta.track_id AND +t.hidden = 0 \
-                 LEFT JOIN track_versions v ON v.track_id = t.id \
-                   AND EXISTS(SELECT 1 FROM sources s WHERE s.id = v.source_id AND s.enabled) \
-                 WHERE ta.artist_id IN ({marks})"
+                "SELECT DISTINCT artist_id, album_id FROM artist_credits \
+                 WHERE artist_id IN ({marks}) AND album_id IS NOT NULL"
             );
             let mut stmt = conn.prepare_cached(&sql)?;
             let mut rows = stmt.query(params_from_iter(chunk))?;
             while let Some(row) = rows.next()? {
-                let heard = heard.entry(row.get(0)?).or_default();
-                let track: i64 = row.get(1)?;
-                heard.tracks.insert(track);
-                if let Some(cover) = row.get::<_, Option<i64>>(3)? {
-                    let place = (row.get::<_, i64>(2)?, track);
-                    if heard.cover.is_none_or(|(first, _)| place < first) {
-                        heard.cover = Some((place, cover));
-                    }
-                }
-                heard.albums.extend(row.get::<_, Option<i64>>(4)?);
+                albums.entry(row.get(0)?).or_default().insert(row.get(1)?);
             }
         }
         {
@@ -69,22 +49,26 @@ pub(crate) fn load_artists(conn: &Connection, ids: &[i64]) -> rusqlite::Result<V
             let mut stmt = conn.prepare_cached(&sql)?;
             let mut rows = stmt.query(params_from_iter(chunk))?;
             while let Some(row) = rows.next()? {
-                heard.entry(row.get(0)?).or_default().albums.insert(row.get(1)?);
+                albums.entry(row.get(0)?).or_default().insert(row.get(1)?);
             }
         }
-        let sql = format!("SELECT id, name, cover_id FROM artists WHERE id IN ({marks})");
+        let sql = format!(
+            "SELECT a.id, a.name, coalesce(a.cover_id, \
+                (SELECT cover_id FROM artist_credits WHERE artist_id = a.id AND cover_id IS NOT NULL \
+                 ORDER BY position, track_id LIMIT 1)), \
+                (SELECT count(DISTINCT track_id) FROM artist_credits WHERE artist_id = a.id) \
+             FROM artists a WHERE a.id IN ({marks})"
+        );
         let mut stmt = conn.prepare_cached(&sql)?;
         let mut rows = stmt.query(params_from_iter(chunk))?;
         while let Some(row) = rows.next()? {
             let id: i64 = row.get(0)?;
-            let heard = heard.remove(&id).unwrap_or_default();
-            let own_cover: Option<i64> = row.get(2)?;
             let artist = Artist {
                 id: ArtistId(id),
                 name: row.get(1)?,
-                album_count: u32::try_from(heard.albums.len()).unwrap_or(u32::MAX),
-                track_count: u32::try_from(heard.tracks.len()).unwrap_or(u32::MAX),
-                cover: own_cover.or(heard.cover.map(|(_, cover)| cover)).map(CoverId),
+                album_count: u32::try_from(albums.get(&id).map_or(0, HashSet::len)).unwrap_or(u32::MAX),
+                track_count: row.get(3)?,
+                cover: row.get::<_, Option<i64>>(2)?.map(CoverId),
             };
             out.insert(id, artist);
         }

@@ -1,0 +1,764 @@
+#![cfg(test)]
+#![cfg(not(target_family = "wasm"))]
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use au_contracts::engine::{
+    AlbumDetail, ArtistDetail, Intent, LibrarySlice, PlayTarget, Query, QueryResult, QueueIntent, SettingKey,
+    SettingsIntent, ShuffleMode, SourceState, SourceStatus, SourcesSlice, Start, TrackFilter, TrackPage, TrackSort,
+    TrackSortKey,
+};
+use au_contracts::ids::{AlbumId, ArtistId, SourceId, TrackId};
+use au_contracts::model::{Album, AlbumRef, Artist, ArtistRef, Track, TrackState, Trim};
+use au_contracts::nav::{Route, RouteKind};
+use au_contracts::provider::{Capabilities, SourceConfig, SourceKind};
+use au_contracts::theme::ThemeMode;
+use au_testkit::FakeEngine;
+use au_ui_kit::testing::{DESKTOP, shot, theme};
+use au_ui_kit::{Nav, Registry, UiCx, set_theme, t};
+use gpui_kit::component::Root;
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{AnyView, App, Modifiers, Size, TestAppContext, VisualTestContext, Window, px};
+use serde_json::Value;
+
+fn at(kind: RouteKind, id: Option<i64>) -> Route {
+    Route { kind, id, text: None }
+}
+
+fn frame(cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+}
+
+fn key(cx: &mut VisualTestContext, keys: &str) {
+    cx.simulate_keystrokes(keys);
+    frame(cx);
+}
+
+fn open(cx: &mut TestAppContext, engine: Arc<FakeEngine>, route: Route) -> (UiCx, &mut VisualTestContext) {
+    cx.update(|cx| {
+        au_ui_kit::init(cx);
+        set_theme(&theme(ThemeMode::Dark), cx);
+    });
+    let ui = cx.update(|cx| {
+        let ui = UiCx {
+            engine,
+            nav: Nav::new(route.clone(), cx),
+        };
+        ui.share(cx);
+        ui
+    });
+    let mut registry = Registry::default();
+    au_ui_library::register(&mut registry);
+    cx.update(|cx| registry.install(cx));
+    let open_ui = ui.clone();
+    let (_, vcx) = cx.add_window_view(move |window, cx| {
+        let view = Registry::open(route, &open_ui, window, cx);
+        Root::new(view, window, cx)
+    });
+    vcx.simulate_resize(DESKTOP);
+    frame(vcx);
+    (ui, vcx)
+}
+
+fn screenshot(window: &mut Window, cx: &mut App, engine: Arc<FakeEngine>, route: Route) -> AnyView {
+    let ui = UiCx {
+        engine,
+        nav: Nav::new(route.clone(), cx),
+    };
+    ui.share(cx);
+    let mut registry = Registry::default();
+    au_ui_library::register(&mut registry);
+    registry.install(cx);
+    Registry::open(route, &ui, window, cx)
+}
+
+fn tree_nodes(cx: &mut VisualTestContext) -> Vec<Value> {
+    cx.simulate_accessibility_activation();
+    frame(cx);
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility gives a tree");
+    let tree: Value = serde_json::from_str(&json).expect("the tree is JSON");
+    tree["nodes"]
+        .as_object()
+        .expect("it has nodes")
+        .values()
+        .cloned()
+        .collect()
+}
+
+fn contains_text(nodes: &[Value], expected: &str) -> bool {
+    nodes.iter().any(|node| {
+        node["aria"]["value"]
+            .as_str()
+            .is_some_and(|value| value.contains(expected))
+            || node["aria"]["label"]
+                .as_str()
+                .is_some_and(|value| value.contains(expected))
+    })
+}
+
+fn named(nodes: &[Value], role: &str, name: &str) -> bool {
+    nodes
+        .iter()
+        .any(|node| node["aria"]["role"].as_str() == Some(role) && node["aria"]["label"].as_str() == Some(name))
+}
+
+fn track(id: i64, title: &str, artist: (i64, &str)) -> Track {
+    Track {
+        id: TrackId(id),
+        title: title.to_owned(),
+        artists: vec![ArtistRef {
+            id: ArtistId(artist.0),
+            name: artist.1.to_owned(),
+        }],
+        album: None,
+        disc_no: None,
+        track_no: None,
+        year: Some(2024),
+        genres: Vec::new(),
+        duration_ms: 180_000 + (id as u32 % 60) * 1000,
+        cover: None,
+        versions: Vec::new(),
+        state: TrackState {
+            liked: id % 3 == 0,
+            rating: Some((id % 5 + 1) as u8),
+            play_count: (id % 17) as u32,
+            added_at: 1_700_000_000_000 + id * 60_000,
+            ..TrackState::default()
+        },
+        trim: Trim::default(),
+        bpm: None,
+        key: None,
+    }
+}
+
+fn on_album(mut track: Track, album: (i64, &str), disc: u16, number: u16) -> Track {
+    track.album = Some(AlbumRef {
+        id: AlbumId(album.0),
+        title: album.1.to_owned(),
+    });
+    track.disc_no = Some(disc);
+    track.track_no = Some(number);
+    track
+}
+
+fn album(id: i64, title: &str, artist: Option<(i64, &str)>, compilation: bool) -> Album {
+    Album {
+        id: AlbumId(id),
+        title: title.to_owned(),
+        artist: artist.map(|artist| ArtistRef {
+            id: ArtistId(artist.0),
+            name: artist.1.to_owned(),
+        }),
+        year: Some(2024),
+        cover: None,
+        track_count: 0,
+        duration_ms: 0,
+        compilation,
+        added_at: 1_700_000_000_000,
+    }
+}
+
+fn artist(id: i64, name: &str) -> Artist {
+    Artist {
+        id: ArtistId(id),
+        name: name.to_owned(),
+        album_count: 2,
+        track_count: 6,
+        cover: None,
+    }
+}
+
+fn sample_album_detail() -> AlbumDetail {
+    let name = (1, "The Midnight Ensemble");
+    let disc_one = vec![
+        on_album(track(1, "First Light", name), (1, "Nocturne in Amber"), 1, 1),
+        on_album(track(2, "Amber Rooms", name), (1, "Nocturne in Amber"), 1, 2),
+        on_album(track(3, "Slow Motion", name), (1, "Nocturne in Amber"), 1, 3),
+    ];
+    let disc_two = vec![
+        on_album(track(4, "Afterglow", name), (1, "Nocturne in Amber"), 2, 1),
+        on_album(track(5, "Last Train", name), (1, "Nocturne in Amber"), 2, 2),
+    ];
+    let mut album = album(1, "Nocturne in Amber", Some(name), false);
+    album.track_count = 5;
+    album.duration_ms = disc_one
+        .iter()
+        .chain(disc_two.iter())
+        .map(|track| u64::from(track.duration_ms))
+        .sum();
+    AlbumDetail {
+        album,
+        discs: vec![disc_one, disc_two],
+    }
+}
+
+fn sample_artist_detail() -> ArtistDetail {
+    let mut detail = sample_album_detail();
+    let top = detail.discs.remove(0);
+    let own = detail.album;
+    let mut second = album(2, "Quiet Signals", Some((1, "The Midnight Ensemble")), false);
+    second.track_count = 3;
+    second.duration_ms = 540_000;
+    let mut guest = album(3, "Late Collaborations", Some((2, "Guest Voices")), true);
+    guest.track_count = 2;
+    guest.duration_ms = 400_000;
+    ArtistDetail {
+        artist: artist(1, "The Midnight Ensemble"),
+        albums: vec![own, second],
+        appears_on: vec![guest],
+        top,
+    }
+}
+
+fn click_row(cx: &mut VisualTestContext, row: usize, modifiers: Modifiers) {
+    cx.update(|window, cx| window.click_with_modifiers(("track-row", row), modifiers, cx));
+    frame(cx);
+}
+
+fn row_label(cx: &mut VisualTestContext, row: usize) -> Option<String> {
+    cx.update(|window, _| {
+        window
+            .try_find(("track-row", row))
+            .and_then(|snapshot| snapshot.label().map(str::to_owned))
+    })
+}
+
+fn answer_tracks_page(engine: &FakeEngine, offset: usize, total: usize, title: impl Fn(usize) -> String) {
+    let end = (offset + 200).min(total);
+    let items = (offset..end)
+        .map(|index| track(index as i64 + 1, &title(index), (1, "The Testers")))
+        .collect();
+    engine.answer(
+        Query::Tracks {
+            filter: TrackFilter::All,
+            sort: TrackSort::default(),
+            offset: offset as u32,
+            limit: 200,
+        },
+        QueryResult::Tracks(TrackPage {
+            items,
+            total: total as u32,
+            offset: offset as u32,
+        }),
+    );
+}
+
+fn asked_offset_400(engine: &FakeEngine) -> usize {
+    engine
+        .asked()
+        .iter()
+        .filter(|query| matches!(query, Query::Tracks { offset: 400, .. }))
+        .count()
+}
+
+#[gpui_kit::test]
+fn double_click_plays_from_here(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 5,
+        albums: 0,
+        artists: 0,
+        total_ms: 0,
+        analysed: 0,
+        revision: 1,
+    });
+    let tracks = vec![
+        track(1, "Alpha", (1, "The Testers")),
+        track(2, "Bravo", (2, "The Testers")),
+        track(3, "Charlie", (3, "The Testers")),
+        track(4, "Delta", (4, "The Testers")),
+        track(5, "Echo", (5, "The Testers")),
+    ];
+    answer_tracks_page_with(&engine, &tracks);
+    let sorted = TrackSort {
+        by: TrackSortKey::Artist,
+        descending: true,
+    };
+    let sorted_tracks = vec![
+        tracks[3].clone(),
+        tracks[1].clone(),
+        tracks[4].clone(),
+        tracks[0].clone(),
+        tracks[2].clone(),
+    ];
+    engine.answer(
+        Query::Tracks {
+            filter: TrackFilter::All,
+            sort: sorted,
+            offset: 0,
+            limit: 200,
+        },
+        QueryResult::Tracks(TrackPage {
+            items: sorted_tracks,
+            total: 5,
+            offset: 0,
+        }),
+    );
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Tracks, None));
+
+    cx.update(|window, cx| window.double_click(("track-row", 0usize), cx));
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::List {
+                filter: TrackFilter::All,
+                sort: TrackSort::default(),
+            },
+            start: Start::Song { id: TrackId(1) },
+            shuffle: None,
+        }))
+    );
+
+    cx.update(|window, cx| window.click(("icon-sort", 2usize), cx));
+    frame(cx);
+    frame(cx);
+    assert!(
+        engine.asked().iter().any(|query| {
+            matches!(
+                query,
+                Query::Tracks {
+                    sort,
+                    offset: 0,
+                    ..
+                } if *sort == sorted
+            )
+        }),
+        "sorting asks again in the new order: {:?}",
+        engine.asked()
+    );
+
+    cx.update(|window, cx| window.double_click(("track-row", 1usize), cx));
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::List {
+                filter: TrackFilter::All,
+                sort: sorted,
+            },
+            start: Start::Song { id: TrackId(2) },
+            shuffle: None,
+        }))
+    );
+
+    cx.executor().advance_clock(Duration::from_millis(600));
+    frame(cx);
+    let saved = engine
+        .intents()
+        .into_iter()
+        .find_map(|intent| match intent {
+            Intent::Settings(SettingsIntent::Set {
+                key: SettingKey::Ui(name),
+                value,
+            }) if name.as_str() == "tracks" => Some(value),
+            _ => None,
+        })
+        .expect("the sort is remembered under ui.tracks");
+    assert_eq!(saved["sort"]["column"].as_str(), Some("artist"));
+    assert_eq!(saved["sort"]["descending"].as_bool(), Some(true));
+}
+
+fn answer_tracks_page_with(engine: &FakeEngine, tracks: &[Track]) {
+    engine.answer(
+        Query::Tracks {
+            filter: TrackFilter::All,
+            sort: TrackSort::default(),
+            offset: 0,
+            limit: 200,
+        },
+        QueryResult::Tracks(TrackPage {
+            items: tracks.to_vec(),
+            total: tracks.len() as u32,
+            offset: 0,
+        }),
+    );
+}
+
+#[gpui_kit::test]
+fn album_groups_by_disc(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 5,
+        albums: 1,
+        artists: 1,
+        total_ms: 0,
+        analysed: 0,
+        revision: 1,
+    });
+    let detail = sample_album_detail();
+    engine.answer(Query::Album { id: AlbumId(1) }, QueryResult::Album(detail));
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Album, Some(1)));
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, "Disc 1"), "{shown:?}");
+    assert!(contains_text(&shown, "Disc 2"), "{shown:?}");
+    assert!(contains_text(&shown, "First Light"));
+    assert!(contains_text(&shown, "Afterglow"));
+    assert!(contains_text(&shown, "Nocturne in Amber"));
+    assert!(named(&shown, "Link", "The Midnight Ensemble"));
+
+    cx.update(|window, cx| window.click("album-play", cx));
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Album(AlbumId(1)),
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+    cx.update(|window, cx| window.click("album-shuffle", cx));
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Album(AlbumId(1)),
+            start: Start::First,
+            shuffle: Some(ShuffleMode::Tracks),
+        }))
+    );
+
+    let mut single = sample_album_detail();
+    let one = single.discs.into_iter().flatten().collect::<Vec<_>>();
+    single.discs = vec![one];
+    engine.answer(Query::Album { id: AlbumId(1) }, QueryResult::Album(single));
+    engine.set_library(LibrarySlice {
+        tracks: 5,
+        albums: 1,
+        artists: 1,
+        total_ms: 0,
+        analysed: 0,
+        revision: 2,
+    });
+    frame(cx);
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(!contains_text(&shown, "Disc 1"), "one disc has no header: {shown:?}");
+    assert!(!contains_text(&shown, "Disc 2"), "one disc has no header: {shown:?}");
+    assert!(contains_text(&shown, "First Light"));
+    assert!(contains_text(&shown, "Afterglow"));
+}
+
+#[gpui_kit::test]
+fn artist_page_sections(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 6,
+        albums: 2,
+        artists: 1,
+        total_ms: 0,
+        analysed: 0,
+        revision: 1,
+    });
+    engine.answer(
+        Query::Artist { id: ArtistId(1) },
+        QueryResult::Artist(sample_artist_detail()),
+    );
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Artist, Some(1)));
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, "Top songs"), "{shown:?}");
+    assert!(contains_text(&shown, "Albums"), "{shown:?}");
+    assert!(contains_text(&shown, "Appears on"), "{shown:?}");
+    assert!(contains_text(&shown, "The Midnight Ensemble"));
+    assert!(contains_text(&shown, "First Light"));
+    assert!(contains_text(&shown, "Nocturne in Amber"));
+    assert!(contains_text(&shown, "Quiet Signals"));
+    assert!(contains_text(&shown, "Late Collaborations"));
+    assert!(named(&shown, "Button", "Play"));
+
+    cx.update(|window, cx| window.click("artist-play", cx));
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Artist(ArtistId(1)),
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+}
+
+#[gpui_kit::test]
+fn compilation_shows_track_artists(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 2,
+        albums: 1,
+        artists: 2,
+        total_ms: 0,
+        analysed: 0,
+        revision: 1,
+    });
+    let first = on_album(track(1, "Duet One", (10, "Mira")), (5, "Shared Stage"), 1, 1);
+    let second = on_album(track(2, "Duet Two", (11, "Juno")), (5, "Shared Stage"), 1, 2);
+    let mut compilation = album(5, "Shared Stage", None, true);
+    compilation.track_count = 2;
+    compilation.duration_ms = u64::from(first.duration_ms) + u64::from(second.duration_ms);
+    let detail = AlbumDetail {
+        album: compilation,
+        discs: vec![vec![first, second]],
+    };
+    engine.answer(Query::Album { id: AlbumId(5) }, QueryResult::Album(detail));
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Album, Some(5)));
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, "Duet One"), "{shown:?}");
+    assert!(contains_text(&shown, "Duet Two"));
+    assert!(
+        contains_text(&shown, "Mira"),
+        "the first track's artist shows: {shown:?}"
+    );
+    assert!(
+        contains_text(&shown, "Juno"),
+        "the second track's artist shows: {shown:?}"
+    );
+    assert!(contains_text(&shown, "Various artists"));
+}
+
+#[gpui_kit::test]
+fn revision_change_refetches_and_keeps_scroll(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 600,
+        albums: 0,
+        artists: 0,
+        total_ms: 0,
+        analysed: 0,
+        revision: 1,
+    });
+    for offset in [0, 200, 400] {
+        answer_tracks_page(&engine, offset, 600, |index| format!("Track {index}"));
+    }
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Tracks, None));
+    click_row(cx, 0, Modifiers::default());
+    key(cx, "end");
+    cx.executor().advance_clock(Duration::from_millis(60));
+    frame(cx);
+    frame(cx);
+    let label = row_label(cx, 599).expect("the last row is painted");
+    assert!(label.contains("Track 599"), "{label}");
+    assert!(row_label(cx, 0).is_none(), "the first row has scrolled away");
+
+    let before = asked_offset_400(&engine);
+    answer_tracks_page(&engine, 400, 600, |index| format!("Revised {index}"));
+    engine.set_library(LibrarySlice {
+        tracks: 600,
+        albums: 0,
+        artists: 0,
+        total_ms: 0,
+        analysed: 0,
+        revision: 2,
+    });
+    frame(cx);
+    frame(cx);
+    assert!(asked_offset_400(&engine) > before, "the visible page is read again");
+    let label = row_label(cx, 599).expect("the scrolled-to row is kept");
+    assert!(label.contains("Revised 599"), "{label}");
+    assert!(row_label(cx, 0).is_none(), "the scroll place is kept");
+}
+
+#[gpui_kit::test]
+fn empty_library_shows_a_way_to_add_music(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let (ui, cx) = open(cx, engine.clone(), at(RouteKind::Tracks, None));
+    let title = t!("library.empty-title").to_string();
+    let help = t!("library.empty-help").to_string();
+    let action = t!("library.empty-action").to_string();
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, &title), "{shown:?}");
+    assert!(contains_text(&shown, &help), "{shown:?}");
+    assert!(named(&shown, "Button", &action), "{shown:?}");
+
+    engine.set_sources(SourcesSlice {
+        sources: vec![source_status()],
+    });
+    answer_tracks_page_with(&engine, &[]);
+    frame(cx);
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(!named(&shown, "Button", &action), "a syncing source is not empty");
+
+    engine.set_sources(SourcesSlice::default());
+    frame(cx);
+    frame(cx);
+    cx.update(|window, cx| window.click("library-add-music", cx));
+    frame(cx);
+    assert_eq!(cx.update(|_, cx| ui.nav.current(cx)), at(RouteKind::Sources, None));
+}
+
+fn source_status() -> SourceStatus {
+    SourceStatus {
+        config: SourceConfig {
+            id: SourceId(1),
+            kind: SourceKind::Local,
+            name: "Music".into(),
+            enabled: true,
+            priority: 0,
+            base_url: None,
+            username: None,
+            options: Value::Null,
+        },
+        state: SourceState::Syncing {
+            done: 0,
+            total: Some(10),
+        },
+        tracks: 0,
+        last_sync_at: None,
+        capabilities: Capabilities::empty(),
+    }
+}
+
+fn sample_songs() -> Vec<Track> {
+    const TITLES: [&str; 18] = [
+        "Morning Rain",
+        "Amber Skies",
+        "Slow Motion",
+        "First Light",
+        "Night Market",
+        "Paper Moon",
+        "Quiet Signals",
+        "Last Train",
+        "Afterglow",
+        "Silver Lining",
+        "Blue Hour",
+        "Soft Landing",
+        "Open Road",
+        "Golden Hour",
+        "Distant Bells",
+        "Evening Glow",
+        "Still Water",
+        "New Day",
+    ];
+    const ARTISTS: [&str; 4] = ["The Midnight Ensemble", "Guest Voices", "Mira", "Juno"];
+    const ALBUMS: [&str; 3] = ["Nocturne in Amber", "Quiet Signals", "Late Collaborations"];
+    TITLES
+        .iter()
+        .enumerate()
+        .map(|(index, title)| {
+            let mut song = track(index as i64 + 1, title, ((index % 4) as i64 + 1, ARTISTS[index % 4]));
+            song.album = Some(AlbumRef {
+                id: AlbumId((index % 3) as i64 + 1),
+                title: ALBUMS[index % 3].to_owned(),
+            });
+            song.duration_ms = 165_000 + index as u32 * 7_000;
+            song
+        })
+        .collect()
+}
+
+#[test]
+fn songs_page_in_dark() {
+    shot("library/songs-dark", DESKTOP, ThemeMode::Dark, |window, cx| {
+        let engine = FakeEngine::new();
+        let songs = sample_songs();
+        engine.set_library(LibrarySlice {
+            tracks: songs.len() as u32,
+            albums: 3,
+            artists: 4,
+            total_ms: 0,
+            analysed: 0,
+            revision: 1,
+        });
+        engine.answer(
+            Query::Tracks {
+                filter: TrackFilter::All,
+                sort: TrackSort::default(),
+                offset: 0,
+                limit: 200,
+            },
+            QueryResult::Tracks(TrackPage {
+                items: songs.clone(),
+                total: songs.len() as u32,
+                offset: 0,
+            }),
+        );
+        screenshot(window, cx, engine, at(RouteKind::Tracks, None))
+    });
+}
+
+#[test]
+fn album_page_in_dark_and_light() {
+    for (name, mode) in [("dark", ThemeMode::Dark), ("light", ThemeMode::Light)] {
+        let shot_name = format!("library/album-{name}");
+        shot(&shot_name, DESKTOP, mode, |window, cx| {
+            let engine = FakeEngine::new();
+            engine.set_library(LibrarySlice {
+                tracks: 5,
+                albums: 1,
+                artists: 1,
+                total_ms: 0,
+                analysed: 0,
+                revision: 1,
+            });
+            engine.answer(
+                Query::Album { id: AlbumId(1) },
+                QueryResult::Album(sample_album_detail()),
+            );
+            screenshot(window, cx, engine, at(RouteKind::Album, Some(1)))
+        });
+    }
+}
+
+#[test]
+fn album_page_in_narrow_window() {
+    shot(
+        "library/album-narrow",
+        Size {
+            width: px(420.0),
+            height: px(800.0),
+        },
+        ThemeMode::Dark,
+        |window, cx| {
+            let engine = FakeEngine::new();
+            engine.set_library(LibrarySlice {
+                tracks: 5,
+                albums: 1,
+                artists: 1,
+                total_ms: 0,
+                analysed: 0,
+                revision: 1,
+            });
+            engine.answer(
+                Query::Album { id: AlbumId(1) },
+                QueryResult::Album(sample_album_detail()),
+            );
+            screenshot(window, cx, engine, at(RouteKind::Album, Some(1)))
+        },
+    );
+}
+
+#[test]
+fn artist_page_in_dark() {
+    shot("library/artist-dark", DESKTOP, ThemeMode::Dark, |window, cx| {
+        let engine = FakeEngine::new();
+        engine.set_library(LibrarySlice {
+            tracks: 5,
+            albums: 2,
+            artists: 1,
+            total_ms: 0,
+            analysed: 0,
+            revision: 1,
+        });
+        engine.answer(
+            Query::Artist { id: ArtistId(1) },
+            QueryResult::Artist(sample_artist_detail()),
+        );
+        screenshot(window, cx, engine, at(RouteKind::Artist, Some(1)))
+    });
+}
+
+#[test]
+fn empty_library_in_light() {
+    shot("library/empty-light", DESKTOP, ThemeMode::Light, |window, cx| {
+        screenshot(window, cx, FakeEngine::new(), at(RouteKind::Tracks, None))
+    });
+}

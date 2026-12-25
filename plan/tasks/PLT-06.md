@@ -34,6 +34,7 @@ In headless Chrome:
 
 ## Build
 
+- Storage permission, clipboard, fonts and the `AudioContext` stay on the page ([SPK-02](../spikes/SPK-02.md)). Data in the browser can be deleted by it at any time: say so once.
 - Chrome may show media controls only when an `<audio>` element plays `[verify]`; if so, loop a silent one.
 - Network: `navigator.onLine` and `connection.saveData`.
 - Without File System Access (Firefox, Safari), offer picking files, stored in OPFS.

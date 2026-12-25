@@ -265,6 +265,7 @@ pub(crate) enum Event {                         // EngineCx::listen() -> mpsc::U
 - The engine asks `Db::recovered()` when it starts, and `SystemSlice.warnings` keeps the answer until the next start.
 - `EngineCx`, `Event`, `Library` and `Modules` are `pub` in the hidden module `spine`, so that the tests of a module can build an engine with others in the place of its neighbours. Nobody outside `au-engine` uses them.
 - `pub(crate) trait Library { fn expand(&self, what: &PlayTarget) -> BoxFut<'_, Result<Vec<QueueEntry>, CoreError>> /* stores `Remote` songs first */; fn track(&self, id: TrackId) -> BoxFut<'_, Result<Track, CoreError>>; }`: ENG-05 plays through it, ENG-07 implements it.
+- `handlers::playback` offers `saved`, `bring_back` and `look_again` to other modules: whoever changes what comes next (`stop_after_current`, `sleep`, a trim, network, quality, autoplay) calls `look_again`. `reidentify` follows a joined or split song. Nobody else writes to the slices of the player (ADR-59).
 - Texts of a module's notices are in `notices.en.ftl` in its own folder.
 - `compose::{desktop, web, android}` build the parts and fill this struct. They are the only code that knows every crate.
 - `EngineCx` gives handlers the slice publishers, `Db`, `Net`, `Files`, audio, runtime, platform, notices and a `Providers`. A handler makes its own workers from these.

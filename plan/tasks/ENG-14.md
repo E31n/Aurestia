@@ -32,6 +32,7 @@ Handlers for `SetLoop`, `Sleep`, `StopAfterCurrent` and `SetTrim`.
 
 ## Build
 
+- Write `loop_range`, `sleep` and `stop_after_current` into the playback slice, and call `playback::look_again` after a change of the last two or of a trim.
 - Timers use the monotonic clock and survive the computer sleeping: past due means now.
 
 ## Verify

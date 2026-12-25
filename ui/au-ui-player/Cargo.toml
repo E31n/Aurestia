@@ -13,6 +13,7 @@ au-dsp.workspace = true
 au-lyrics.workspace = true
 au-ui-kit.workspace = true
 gpui-kit.workspace = true
+image.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

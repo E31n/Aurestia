@@ -2,7 +2,7 @@
 
 Two moods share one set of tokens: the **lobby** is a stage, the **app** is a tool.
 
-| | Lobby | App (library, settings, search) |
+| | Lobby, page of the current song | App (library, settings, search) |
 |---|---|---|
 | Feels like | A game's home screen: bold, dense, alive | T3 Code: quiet, dense, quick |
 | Type | Condensed display from the skin | One neutral UI face |

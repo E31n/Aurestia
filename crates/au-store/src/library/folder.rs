@@ -10,7 +10,7 @@ use rusqlite::{Connection, params};
 use super::tracks::load_tracks;
 use super::{LibraryRepo, not_found};
 
-fn normalize_path(value: &str) -> String {
+pub(super) fn normalize_path(value: &str) -> String {
     value.replace('\\', "/").trim_matches('/').to_owned()
 }
 
@@ -21,13 +21,9 @@ const FOLDER_BASE: &str = "SELECT track_versions.track_id, ltrim(replace(path, '
     WHERE track_versions.source_id = ?1 AND path IS NOT NULL AND track_versions.missing_since IS NULL \
       AND s.enabled = 1 AND +t.hidden = 0";
 
-fn read_folder(
-    conn: &Connection,
-    source: SourceId,
-    prefix: &str,
-    offset: u32,
-    limit: u32,
-) -> rusqlite::Result<Option<FolderPage>> {
+type Paths = Vec<(i64, String)>;
+
+pub(super) fn folder_rows(conn: &Connection, source: SourceId, prefix: &str) -> rusqlite::Result<Option<Paths>> {
     let exists: bool = conn
         .prepare_cached("SELECT EXISTS(SELECT 1 FROM sources WHERE id = ?1)")?
         .query_row([source.0], |row| row.get(0))?;
@@ -50,6 +46,19 @@ fn read_folder(
         let mut stmt = conn.prepare_cached(&sql)?;
         stmt.query_map(params![source.0, lower, upper], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    Ok(Some(rows))
+}
+
+fn read_folder(
+    conn: &Connection,
+    source: SourceId,
+    prefix: &str,
+    offset: u32,
+    limit: u32,
+) -> rusqlite::Result<Option<FolderPage>> {
+    let Some(rows) = folder_rows(conn, source, prefix)? else {
+        return Ok(None);
     };
     let mut folders: BTreeMap<String, BTreeSet<i64>> = BTreeMap::new();
     let mut direct: Vec<i64> = Vec::new();

@@ -1,0 +1,146 @@
+//! Time and seeking on the Now Playing page: the playhead, the marks of the bookmarks, and the once-a-second frame.
+
+use std::time::Duration;
+
+use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlaybackSlice, Query, QueryResult};
+use au_contracts::ids::TrackId;
+use au_ui_kit::controls::SliderEvent;
+use gpui_kit::{Context, Window};
+
+use super::NowPlaying;
+use super::format_time;
+
+impl NowPlaying {
+    pub(super) fn seek_event(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
+        let duration = self.ui.engine.slices().playback.borrow().duration_ms.max(1) as f32;
+        match event {
+            SliderEvent::Change(value) => {
+                let ms = value.end().clamp(0.0, duration).round() as u32;
+                self.holding = true;
+                self.playhead.hold(ms);
+                self.scheduled_for = None;
+                self._tick = None;
+            }
+            SliderEvent::Release(value) => {
+                let ms = value.end().clamp(0.0, duration).round() as u32;
+                self.holding = false;
+                self.playhead.let_go(ms, self.ui.engine.as_ref());
+                self.scheduled_for = None;
+            }
+        }
+        cx.notify();
+    }
+
+    pub(super) fn sync_seek(
+        &mut self,
+        slice: &PlaybackSlice,
+        position: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let max = slice.duration_ms.max(1) as f32;
+        if (self.seek.read(cx).max_value() - max).abs() > 0.5 {
+            self.seek.update(cx, |state, cx| state.set_max(max, window, cx));
+        }
+        if !self.holding {
+            let target = position.min(slice.duration_ms) as f32;
+            if (self.seek.read(cx).value().end() - target).abs() >= 0.5 {
+                self.seek.update(cx, |state, cx| state.set_value(target, window, cx));
+            }
+        }
+    }
+
+    pub(super) fn schedule_tick(
+        &mut self,
+        slice: &PlaybackSlice,
+        position: u32,
+        now: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let speed = f64::from(slice.dsp.speed);
+        let at_end = slice.duration_ms > 0 && position >= slice.duration_ms && slice.loop_range.is_none();
+        let ticking = slice.status == PlayStatus::Playing
+            && !self.holding
+            && speed > 0.0
+            && window.visibility().is_visible()
+            && !at_end;
+        if !ticking {
+            self.scheduled_for = None;
+            self._tick = None;
+            return;
+        }
+        let pos = f64::from(position);
+        let next_second = (pos / 1000.0).floor() * 1000.0 + 1000.0;
+        let wait_ms = ((next_second - pos).max(0.5) / speed).ceil().max(1.0) as u64;
+        let due = now.saturating_add(wait_ms);
+        if self.scheduled_for == Some(due) {
+            return;
+        }
+        self.scheduled_for = Some(due);
+        let task = cx.spawn(async move |view, cx| {
+            cx.background_executor().timer(Duration::from_millis(wait_ms)).await;
+            let _ = view.update(cx, |view, cx| {
+                view.scheduled_for = None;
+                cx.notify();
+            });
+        });
+        self._tick = Some(task);
+    }
+
+    pub(super) fn observe_visibility(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self._visibility.is_none() {
+            self._visibility = Some(cx.observe_window_visibility(window, |view, visibility, _window, cx| {
+                if !visibility.is_visible() {
+                    view.scheduled_for = None;
+                    view._tick = None;
+                }
+                cx.notify();
+            }));
+        }
+    }
+
+    pub(super) fn sync_bookmarks(&mut self, track: Option<TrackId>, cx: &mut Context<Self>) {
+        if self.bookmarks_for == Some(track) {
+            return;
+        }
+        self.bookmarks_for = Some(track);
+        self.bookmarks.clear();
+        self._bookmarks = None;
+        let Some(id) = track else {
+            return;
+        };
+        let engine = self.ui.engine.clone();
+        let task = cx.spawn(async move |view, cx| {
+            let answer = engine.query(Query::Bookmarks { track: Some(id) }).await;
+            let Ok(QueryResult::Bookmarks(marks)) = answer else {
+                return;
+            };
+            let _ = view.update(cx, |view, cx| {
+                if view.bookmarks_for == Some(Some(id)) {
+                    view.bookmarks = marks;
+                    cx.notify();
+                }
+            });
+        });
+        self._bookmarks = Some(task);
+    }
+
+    pub(super) fn add_bookmark(&mut self, cx: &mut Context<Self>) -> bool {
+        let slice = self.ui.engine.slices().playback.borrow().clone();
+        let Some(track) = slice.track.as_ref() else {
+            return false;
+        };
+        let ms = self.playhead.at(slice.as_ref(), self.ui.engine.mono_ms());
+        let track = track.id;
+        self.ui.engine.dispatch(Intent::Library(LibraryIntent::AddBookmark {
+            track,
+            start_ms: ms,
+            end_ms: None,
+            label: format_time(ms),
+            note: String::new(),
+        }));
+        cx.notify();
+        true
+    }
+}

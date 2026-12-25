@@ -34,6 +34,7 @@ pub struct Choice { pub version: VersionId, pub request: StreamRequest, pub tran
 
 ## Build
 
+- Call `playback::look_again` when the network or a quality setting changes.
 - Pure functions. The handler in ENG-05 calls them.
 
 ## Verify
