@@ -487,6 +487,7 @@ impl Render for PlayerBar {
         let outputs = slice.outputs.clone();
         let current_output = slice.output.as_ref().map(|device| device.key.clone());
         let output_engine = self.ui.engine.clone();
+        let sound_nav = self.ui.nav.clone();
         let output_button = icon_button("shell-output", IconName::Speaker, t!("shell.output"));
         let output = slot(
             "shell-output-slot",
@@ -511,7 +512,11 @@ impl Render for PlayerBar {
                     });
                     menu = menu.item(item);
                 }
-                menu
+                let nav = sound_nav.clone();
+                menu.separator()
+                    .item(menu_item(t!("shell.output-sound"), IconName::Settings, move |_, cx| {
+                        nav.go(nav::route(RouteKind::Sound), cx);
+                    }))
             }),
         );
 
