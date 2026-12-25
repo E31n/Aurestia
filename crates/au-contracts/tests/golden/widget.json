@@ -53,8 +53,8 @@
 {"kind":"space"}
 ],
 "SpectrumLook": [
-{},
-{"centred":true,"echo":false,"fade":false,"flip":true,"hole":80,"length":120,"rounding":50,"segments":true,"thickness":60,"tipSize":200,"tips":false}
+{"centred":true,"echo":false,"fade":false,"flip":true,"hole":80,"length":120,"rounding":50,"segments":true,"thickness":60,"tipSize":200,"tips":false},
+{}
 ],
 "TextValue": [
 {"kind":"fixed","value":"value"},
