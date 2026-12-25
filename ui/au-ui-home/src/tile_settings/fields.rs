@@ -92,15 +92,9 @@ impl Cluster {
                     }
                 };
                 pills.push(
-                    Pill::new(format!("{key}-minus"), t!("tile_settings.minus"), button(-1.))
-                        .spoken(t!("tile_settings.decrease", name = field.label.as_str()))
-                        .compact(),
-                );
-                pills.push(Pill::new(key.clone(), n.to_string(), Action::Quiet).label(&field.label));
-                pills.push(
-                    Pill::new(format!("{key}-plus"), t!("tile_settings.plus"), button(1.))
-                        .spoken(t!("tile_settings.increase", name = field.label.as_str()))
-                        .compact(),
+                    Pill::new(key.clone(), n.to_string(), Action::Quiet)
+                        .label(&field.label)
+                        .stepper(button(-1.), button(1.)),
                 );
                 return;
             }

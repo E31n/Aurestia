@@ -287,6 +287,12 @@ fn narrow_view_and_drag(cx: &mut TestAppContext) {
     v.simulate_resize(size(px(360.), px(640.)));
     key(v, "e tab enter");
     let tile = bounds(v, "editor-small");
+    let minus = bounds(v, "tile-setting-rows-minus");
+    let value = bounds(v, "tile-setting-rows");
+    let plus = bounds(v, "tile-setting-rows-plus");
+    assert_eq!(minus.origin.y, value.origin.y);
+    assert_eq!(value.origin.y, plus.origin.y);
+    assert!(minus.center().x < value.center().x && value.center().x < plus.center().x);
     let look = bounds(v, "tile-setting-look");
     assert!(!look.intersects(&tile));
     assert!(

@@ -164,7 +164,7 @@ impl Cluster {
         let offset = place.offset(&boxes, view);
         for (mut b, pill) in boxes.into_iter().zip(pills) {
             b.origin += offset;
-            self.visible.push((b, pill));
+            pill.place(b, &mut self.visible);
         }
         self.index = self.index.min(self.visible.len().saturating_sub(1));
         if self

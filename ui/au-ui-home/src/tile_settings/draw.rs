@@ -5,7 +5,7 @@ use gpui_kit::{
     Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px, text,
 };
 
-use super::{Action, Cluster};
+use super::{Action, BoxPx, Cluster};
 use crate::{StageArea, area::at, stage::Stage};
 
 pub(super) struct Pill {
@@ -18,6 +18,8 @@ pub(super) struct Pill {
     swatch: Option<Hsla>,
     icon: Option<IconName>,
     compact: bool,
+    steps: Option<[Action; 2]>,
+    joined: bool,
     pub(super) new_row: bool,
     pub(super) limit: Option<Pixels>,
 }
@@ -35,6 +37,8 @@ impl Pill {
             swatch: None,
             icon: None,
             compact: false,
+            steps: None,
+            joined: false,
             new_row: false,
             limit: None,
         }
@@ -49,6 +53,41 @@ impl Pill {
     pub(super) fn spoken(mut self, label: SharedString) -> Self {
         self.spoken = label;
         self
+    }
+
+    pub(super) fn stepper(mut self, decrease: Action, increase: Action) -> Self {
+        self.steps = Some([decrease, increase]);
+        self
+    }
+
+    // Wrap a number as one pill, then give its two ends their own touch targets.
+    pub(super) fn place(mut self, b: BoxPx, visible: &mut Vec<(BoxPx, Self)>) {
+        let Some([decrease, increase]) = self.steps.take() else {
+            visible.push((b, self));
+            return;
+        };
+        let edge = px(34.).min(b.size.width / 3.);
+        let name = self.label.as_deref().unwrap_or_default();
+        let mut minus = Self::new("minus", t!("tile_settings.minus"), decrease)
+            .spoken(t!("tile_settings.decrease", name = name))
+            .compact();
+        let mut plus = Self::new("plus", t!("tile_settings.plus"), increase)
+            .spoken(t!("tile_settings.increase", name = name))
+            .compact();
+        minus.id = format!("{}-minus", self.id);
+        plus.id = format!("{}-plus", self.id);
+        minus.joined = true;
+        plus.joined = true;
+        self.joined = true;
+        let mut side = b;
+        side.size.width = edge;
+        visible.push((side, minus));
+        let mut middle = b;
+        middle.origin.x += edge;
+        middle.size.width -= edge * 2.;
+        visible.push((middle, self));
+        side.origin.x = b.right() - edge;
+        visible.push((side, plus));
     }
 
     pub(super) fn compact(mut self) -> Self {
@@ -82,7 +121,8 @@ impl Pill {
             let check = if self.checked.is_some() { 16. } else { 0. };
             (24. + label + letters(&self.value) + check).clamp(44., 260.)
         };
-        px(width).min(self.limit.unwrap_or(px(420.)))
+        let extra = if self.steps.is_some() { 68. } else { 0. };
+        px(width + extra).min(self.limit.unwrap_or(px(420.)))
     }
 }
 
@@ -121,6 +161,19 @@ impl Cluster {
     fn draw(&self, view: super::BoxPx, window: &Window, cx: &mut Context<Stage>) -> Vec<AnyElement> {
         let t = *Tokens::get(cx);
         let mut elements = Vec::new();
+        for (b, pill) in &self.visible {
+            if pill.joined && !pill.compact {
+                let mut whole = *b;
+                let edge = px(34.).min(b.size.width);
+                whole.origin.x -= edge;
+                whole.size.width += edge * 2.;
+                let mut surface = at(whole, view).rounded(px(12.)).shadow_md().bg(t.surface_raised);
+                if t.lined() {
+                    surface = surface.border_1().border_color(t.border);
+                }
+                elements.push(surface.into_any_element());
+            }
+        }
         for (i, (b, pill)) in self.visible.iter().enumerate() {
             let mut base = at(*b, view)
                 .debug_selector(|| pill.id.clone())
@@ -129,12 +182,13 @@ impl Cluster {
                 .justify_center()
                 .gap(px(5.))
                 .rounded(px(12.))
-                .shadow_md()
-                .bg(t.surface_raised)
                 .text_size(px(13.))
                 .text_color(t.ink);
-            if t.lined() {
-                base = base.border_1().border_color(t.border);
+            if !pill.joined {
+                base = base.shadow_md().bg(t.surface_raised);
+                if t.lined() {
+                    base = base.border_1().border_color(t.border);
+                }
             }
             if matches!(pill.action, Action::Input)
                 && let Some(entry) = &self.input
@@ -184,7 +238,11 @@ impl Cluster {
                     div()
                         .whitespace_nowrap()
                         .overflow_hidden()
-                        .text_color(if quiet { t.ink_muted } else { t.ink })
+                        .text_color(if quiet && (pill.compact || !pill.joined) {
+                            t.ink_muted
+                        } else {
+                            t.ink
+                        })
                         .child(text!(pill.value.clone())),
                 );
             }
