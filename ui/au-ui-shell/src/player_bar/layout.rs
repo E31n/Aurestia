@@ -176,11 +176,7 @@ impl BarLayout {
     /// Reads `ui.player-bar` from a settings slice, repairing missing or wrong fields to defaults.
     pub(super) fn from_settings(settings: &SettingsSlice) -> Self {
         let key = SettingKey::Ui(SETTING.to_owned());
-        settings
-            .values
-            .get(&key)
-            .map(Self::from_value)
-            .unwrap_or_default()
+        settings.values.get(&key).map(Self::from_value).unwrap_or_default()
     }
 
     /// Reads any JSON value into a valid layout. Missing or wrong fields take their defaults and unknown button names

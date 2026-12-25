@@ -128,7 +128,7 @@ async fn songs(app: &Desktop) -> Vec<Track> {
 fn compose_servers() {
     on_runtime(|rt| async move {
         let keychain = Arc::new(MemoryKeychain::default());
-    let dir = tempfile::tempdir().expect("temporary profile");
+        let dir = tempfile::tempdir().expect("temporary profile");
         let paths = Paths::portable(dir.path());
         let music = dir.path().join("Music");
         std::fs::create_dir(&music).expect("music folder");
@@ -147,9 +147,14 @@ fn compose_servers() {
         ])
         .await;
 
-        let app = with_keychain(paths.clone(), rt.clone(), Box::new(NullSink::new(rt.clone())), keychain.clone())
-            .await
-            .expect("open desktop");
+        let app = with_keychain(
+            paths.clone(),
+            rt.clone(),
+            Box::new(NullSink::new(rt.clone())),
+            keychain.clone(),
+        )
+        .await
+        .expect("open desktop");
         app.engine.dispatch(folder(&music));
         app.engine
             .dispatch(add(SourceKind::Subsonic, "Home", Some(server.url()), json!({})));

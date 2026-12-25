@@ -551,7 +551,9 @@ fn no_source_addresses() {
             tracks: 12,
             last_sync_at: None,
             capabilities: Capabilities::all(),
-        }], ..Default::default() });
+        }],
+        ..Default::default()
+    });
     rig.script(ID, "sources", &TOPICS, &TOPICS);
     let text = rig.mount("a", ID, json!({}));
     assert!(text.contains("Studio"));

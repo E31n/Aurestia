@@ -168,7 +168,10 @@ fn the_scene_glides_to_the_pointer_and_back() {
     assert_eq!(lean.point(view), view.center(), "straight on before the mouse moves");
     assert!(lean.glide(view, Some(view.bottom_right()), 90_000));
     let first = lean.point(view).x - view.center().x;
-    assert!(first > px(0.) && first < px(160.), "no jump at the first move: {first:?}");
+    assert!(
+        first > px(0.) && first < px(160.),
+        "no jump at the first move: {first:?}"
+    );
     let mut steps = 0;
     while lean.glide(view, Some(view.bottom_right()), 90_000 + steps * 16) {
         steps += 1;

@@ -27,8 +27,14 @@ pub(super) enum ItemKey {
     Album(AlbumId),
     Artist(ArtistId),
     Playlist(PlaylistId),
-    Lyric { track: TrackId, index: usize },
-    Live { source: SourceId, index: usize },
+    Lyric {
+        track: TrackId,
+        index: usize,
+    },
+    Live {
+        source: SourceId,
+        index: usize,
+    },
     /// The row at the end of a part that was cut.
     ShowAll(Filter),
 }
@@ -79,9 +85,15 @@ pub(super) struct SearchItem {
 
 pub(super) enum Row {
     Header(SharedString),
-    Note { text: SharedString, error: bool },
+    Note {
+        text: SharedString,
+        error: bool,
+    },
     Item(SearchItem),
-    ShowAll { key: ItemKey, count: usize },
+    ShowAll {
+        key: ItemKey,
+        count: usize,
+    },
     /// Holds the place of a result. The first one of a part says what is being waited for.
     Skeleton(Option<SharedString>),
 }

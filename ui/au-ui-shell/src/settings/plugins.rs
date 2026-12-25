@@ -54,10 +54,17 @@ impl PluginsView {
         });
     }
 
-    fn plugin(&mut self, index: usize, plugin: &PluginStatus, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn plugin(
+        &mut self,
+        index: usize,
+        plugin: &PluginStatus,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let tokens = *Tokens::get(cx);
         let id = plugin.id.clone();
-        let readable = !plugin.icon.is_empty() || !plugin.version.is_empty() || plugin.state == PluginState::Off || plugin.on;
+        let readable =
+            !plugin.icon.is_empty() || !plugin.version.is_empty() || plugin.state == PluginState::Off || plugin.on;
         let sign = if IconName::from_name(&plugin.icon).is_some() {
             icon(&plugin.icon)
         } else {
@@ -95,11 +102,26 @@ impl PluginsView {
                 ),
         );
         if !plugin.description.is_empty() {
-            words = words.child(line("plugin-about", index, plugin.description.clone().into(), tokens.ink_muted));
+            words = words.child(line(
+                "plugin-about",
+                index,
+                plugin.description.clone().into(),
+                tokens.ink_muted,
+            ));
         }
         words = match &plugin.state {
-            PluginState::Starting => words.child(line("plugin-state", index, t!("settings.plugins.starting"), tokens.ink_muted)),
-            PluginState::Running => words.child(line("plugin-state", index, t!("settings.plugins.running"), tokens.positive)),
+            PluginState::Starting => words.child(line(
+                "plugin-state",
+                index,
+                t!("settings.plugins.starting"),
+                tokens.ink_muted,
+            )),
+            PluginState::Running => words.child(line(
+                "plugin-state",
+                index,
+                t!("settings.plugins.running"),
+                tokens.positive,
+            )),
             PluginState::Failed { message } => words.child(line(
                 "plugin-state",
                 index,
@@ -128,14 +150,18 @@ impl PluginsView {
         if !plugin.options.is_empty() {
             let of = id.clone();
             actions = actions.child(
-                icon_button(("plugin-settings", index), IconName::Tuning2, t!("settings.plugins.settings"))
-                    .aria_expanded(open)
-                    .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
-                        if !view.open.remove(&of) {
-                            view.open.insert(of.clone());
-                        }
-                        cx.notify();
-                    })),
+                icon_button(
+                    ("plugin-settings", index),
+                    IconName::Tuning2,
+                    t!("settings.plugins.settings"),
+                )
+                .aria_expanded(open)
+                .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
+                    if !view.open.remove(&of) {
+                        view.open.insert(of.clone());
+                    }
+                    cx.notify();
+                })),
             );
         }
         if readable {
@@ -145,7 +171,10 @@ impl PluginsView {
             actions = actions.child(div().id(("plugin-switch-slot", index)).test_support().child(
                 only_switch(("plugin-switch", index), label, plugin.on).on_change(move |on, _, _| {
                     engine.dispatch(Intent::Source(SourceIntent::Plugin {
-                        change: PluginChange::Toggle { id: of.clone(), on: *on },
+                        change: PluginChange::Toggle {
+                            id: of.clone(),
+                            on: *on,
+                        },
                     }));
                 }),
             ));
@@ -162,25 +191,55 @@ impl PluginsView {
                     .items_center()
                     .justify_center()
                     .rounded(px(10.0))
-                    .bg(if plugin.on { tokens.accent_soft } else { tokens.ink.opacity(0.06) })
-                    .text_color(if plugin.on { tokens.accent_soft_ink } else { tokens.ink_muted })
+                    .bg(if plugin.on {
+                        tokens.accent_soft
+                    } else {
+                        tokens.ink.opacity(0.06)
+                    })
+                    .text_color(if plugin.on {
+                        tokens.accent_soft_ink
+                    } else {
+                        tokens.ink_muted
+                    })
                     .child(sign.with_size(px(20.0))),
             )
             .child(words)
             .child(actions);
-        let mut whole = card(cx).id(("plugin", index)).flex().flex_col().gap_3().p(px(14.0)).child(head);
+        let mut whole = card(cx)
+            .id(("plugin", index))
+            .flex()
+            .flex_col()
+            .gap_3()
+            .p(px(14.0))
+            .child(head);
         if open {
-            let mut options = div().flex().flex_col().gap_3().pt_3().border_t_1().border_color(tokens.border);
+            let mut options = div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .pt_3()
+                .border_t_1()
+                .border_color(tokens.border);
             for (place, option) in plugin.options.iter().enumerate() {
                 let control = self.option(&id, index * 100 + place, option, window, cx);
-                let mut said = div().flex().flex_1().min_w_0().flex_col().gap(px(2.0)).child(
-                    div().text_size(px(13.5)).child(text!(
-                        id = ("plugin-option-label", place),
-                        SharedString::from(option.label.clone())
-                    )),
-                );
+                let mut said =
+                    div()
+                        .flex()
+                        .flex_1()
+                        .min_w_0()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .child(div().text_size(px(13.5)).child(text!(
+                            id = ("plugin-option-label", place),
+                            SharedString::from(option.label.clone())
+                        )));
                 if !option.help.is_empty() {
-                    said = said.child(line("plugin-option-help", place, option.help.clone().into(), tokens.ink_muted));
+                    said = said.child(line(
+                        "plugin-option-help",
+                        place,
+                        option.help.clone().into(),
+                        tokens.ink_muted,
+                    ));
                 }
                 options = options.child(div().flex().items_center().gap_4().child(said).child(control));
             }
@@ -226,7 +285,11 @@ impl PluginsView {
                 let secret = option.kind == PluginOptionKind::Secret;
                 let place = (id.clone(), key.clone());
                 if !self.fields.contains_key(&place) {
-                    let hint = if secret && option.kept { t!("settings.plugins.kept") } else { t!("settings.plugins.empty") };
+                    let hint = if secret && option.kept {
+                        t!("settings.plugins.kept")
+                    } else {
+                        t!("settings.plugins.empty")
+                    };
                     let state = field_state(hint, window, cx);
                     let value = option.value.clone();
                     state.update(cx, |state, cx| {

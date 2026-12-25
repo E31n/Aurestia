@@ -90,7 +90,13 @@ pub struct Lean {
 impl Lean {
     /// One step towards the pointer, or back to the middle without one. Says whether it is still on its way.
     pub fn glide(&mut self, view: BoxPx, pointer: Option<At>, now_ms: u64) -> bool {
-        let axis = |d: Pixels, span: Pixels| if span > px(0.) { (2. * (d / span)).clamp(-1., 1.) } else { 0. };
+        let axis = |d: Pixels, span: Pixels| {
+            if span > px(0.) {
+                (2. * (d / span)).clamp(-1., 1.)
+            } else {
+                0.
+            }
+        };
         let to = pointer.map_or((0., 0.), |at| {
             let v = at - view.center();
             (axis(v.x, view.size.width), axis(v.y, view.size.height))

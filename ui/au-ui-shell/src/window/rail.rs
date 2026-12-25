@@ -199,7 +199,12 @@ impl Played {
         Some(Self {
             album: album.id,
             title: album.title.into(),
-            artist: track.artists.first().map(|artist| artist.name.clone()).unwrap_or_default().into(),
+            artist: track
+                .artists
+                .first()
+                .map(|artist| artist.name.clone())
+                .unwrap_or_default()
+                .into(),
             cover: track.cover,
         })
     }
@@ -223,11 +228,15 @@ impl Shelf {
                 shelf.load(cx);
             }
         });
-        follow(&slices.playback, cx, |shelf: &mut Self, playback: std::sync::Arc<PlaybackSlice>, cx| {
-            if std::mem::replace(&mut shelf.play, playback.play) != playback.play {
-                shelf.load(cx);
-            }
-        });
+        follow(
+            &slices.playback,
+            cx,
+            |shelf: &mut Self, playback: std::sync::Arc<PlaybackSlice>, cx| {
+                if std::mem::replace(&mut shelf.play, playback.play) != playback.play {
+                    shelf.load(cx);
+                }
+            },
+        );
         follow(&slices.sources, cx, |_: &mut Self, _, _| {});
         let revision = slices.library.borrow().revision;
         let play = slices.playback.borrow().play;
@@ -314,36 +323,48 @@ impl Shelf {
             row = row.bg(tokens.accent_soft);
         }
         if icons_only {
-            return row.size(px(40.0)).p_0().tooltip(title).child(picture).into_any_element();
+            return row
+                .size(px(40.0))
+                .p_0()
+                .tooltip(title)
+                .child(picture)
+                .into_any_element();
         }
         row.w_full()
             .h(px(44.0))
             .child(
-                div().w_full().min_w_0().flex().items_center().gap(px(10.0)).child(picture).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_w_0()
-                        .items_start()
-                        .child(
-                            div()
-                                .w_full()
-                                .truncate()
-                                .text_size(px(13.0))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(if selected { tokens.accent_soft_ink } else { tokens.ink })
-                                .child(title),
-                        )
-                        .child(
-                            div()
-                                .w_full()
-                                .truncate()
-                                .text_size(px(11.5))
-                                .text_color(tokens.ink_muted)
-                                .child(below),
-                        ),
-                ),
+                div()
+                    .w_full()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.0))
+                    .child(picture)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .items_start()
+                            .child(
+                                div()
+                                    .w_full()
+                                    .truncate()
+                                    .text_size(px(13.0))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(if selected { tokens.accent_soft_ink } else { tokens.ink })
+                                    .child(title),
+                            )
+                            .child(
+                                div()
+                                    .w_full()
+                                    .truncate()
+                                    .text_size(px(11.5))
+                                    .text_color(tokens.ink_muted)
+                                    .child(below),
+                            ),
+                    ),
             )
             .into_any_element()
     }

@@ -732,7 +732,9 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
             source_status(1, "Library", Capabilities::INDEXABLE, true),
             source_status(10, "Jellyfin Box", Capabilities::LIVE_SEARCH, true),
             source_status(11, "Subsonic Box", Capabilities::LIVE_SEARCH, true),
-        ], ..Default::default() });
+        ],
+        ..Default::default()
+    });
     engine.prepare(Query::Playlists, QueryResult::Playlists(vec![playlist(7, "Road")]));
     let (_, cx) = open(
         cx,
@@ -954,7 +956,9 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
 fn sections_and_keyboard(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_sources(SourcesSlice {
-        sources: vec![source_status(10, "Remote Box", Capabilities::LIVE_SEARCH, true)], ..Default::default() });
+        sources: vec![source_status(10, "Remote Box", Capabilities::LIVE_SEARCH, true)],
+        ..Default::default()
+    });
     answer_search(
         &engine,
         "night",
@@ -1249,7 +1253,9 @@ fn filters_narrow_the_results(cx: &mut TestAppContext) {
 
     let engine = FakeEngine::new();
     engine.set_sources(SourcesSlice {
-        sources: vec![source_status(10, "Remote Box", Capabilities::LIVE_SEARCH, true)], ..Default::default() });
+        sources: vec![source_status(10, "Remote Box", Capabilities::LIVE_SEARCH, true)],
+        ..Default::default()
+    });
     for text in ["night", "nights"] {
         answer_search(
             &engine,
@@ -1337,7 +1343,10 @@ fn long_sections_are_cut_and_open_up(cx: &mut TestAppContext) {
         "the next part is right after the cut one"
     );
     let shown = tree(cx);
-    assert!(has_text(&shown, "Songs (12)"), "the header still says how many there are");
+    assert!(
+        has_text(&shown, "Songs (12)"),
+        "the header still says how many there are"
+    );
     assert!(named(&shown, "Button", &t!("find.show-all", count = 12)));
 
     key(cx, "down down down down down down");
@@ -1360,7 +1369,9 @@ fn nothing_found_says_so_once(cx: &mut TestAppContext) {
         sources: vec![
             source_status(10, "First Box", Capabilities::LIVE_SEARCH, true),
             source_status(11, "Second Box", Capabilities::LIVE_SEARCH, true),
-        ], ..Default::default() });
+        ],
+        ..Default::default()
+    });
     let (_, cx) = open(cx, engine.clone(), search_route(Some("zzz")));
     wait(cx, 41);
     let nothing = t!("find.nothing-title", text = "zzz");

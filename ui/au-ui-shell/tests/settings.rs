@@ -608,7 +608,10 @@ fn plugins_are_switched_and_set_up(cx: &mut TestAppContext) {
     click(cx, "settings-page-plugins");
     let shown = tree_nodes(cx);
     assert!(labelled(&shown, "Radio one") && labelled(&shown, "Songs for a test"));
-    assert!(labelled(&shown, t!("settings.plugins.failed", message = "it has no wire")));
+    assert!(labelled(
+        &shown,
+        t!("settings.plugins.failed", message = "it has no wire")
+    ));
     let changes = || -> Vec<PluginChange> {
         let intents = engine.intents().into_iter();
         intents
@@ -625,7 +628,10 @@ fn plugins_are_switched_and_set_up(cx: &mut TestAppContext) {
         on: true,
     };
     assert_eq!(changes(), [on]);
-    assert!(!labelled(&tree_nodes(cx), "The name"), "its settings are closed at first");
+    assert!(
+        !labelled(&tree_nodes(cx), "The name"),
+        "its settings are closed at first"
+    );
     click(cx, ("plugin-settings", 0_usize));
     assert!(labelled(&tree_nodes(cx), "The name"));
     click(cx, ("plugin-again", 1_usize));

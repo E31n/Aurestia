@@ -163,8 +163,6 @@ impl Part {
             self.tick = None;
         }
         let moving = play.status == PlayStatus::Playing || (live == Some(Live::Progress) && waiting(&play));
-        moving
-            && self.data.style.animate
-            && matches!(live, None | Some(Live::Position | Live::Left | Live::Progress))
+        moving && self.data.style.animate && matches!(live, None | Some(Live::Position | Live::Left | Live::Progress))
     }
 }

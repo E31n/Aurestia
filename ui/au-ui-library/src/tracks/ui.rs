@@ -76,12 +76,9 @@ pub(crate) fn arriving_library_state(ui: &UiCx, cx: &App) -> impl IntoElement + 
         _ => None,
     });
     let words = match reading {
-        Some((name, done, Some(total))) if total > 0 => t!(
-            "library.arriving-of",
-            source = name,
-            done = done,
-            total = total
-        ),
+        Some((name, done, Some(total))) if total > 0 => {
+            t!("library.arriving-of", source = name, done = done, total = total)
+        }
         Some((name, ..)) => t!("library.arriving", source = name),
         None => SharedString::default(),
     };
@@ -91,7 +88,12 @@ pub(crate) fn arriving_library_state(ui: &UiCx, cx: &App) -> impl IntoElement + 
         .size_full()
         .overflow_hidden()
         .gap_4()
-        .child(div().text_size(px(13.0)).text_color(tokens.ink_muted).child(text!(words)))
+        .child(
+            div()
+                .text_size(px(13.0))
+                .text_color(tokens.ink_muted)
+                .child(text!(words)),
+        )
         .children((0..12).map(|row| {
             h_flex()
                 .gap_3()

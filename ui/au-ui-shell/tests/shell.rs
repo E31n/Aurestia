@@ -26,8 +26,8 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::InputState;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    AnyView, AnyWindowHandle, App, AppContext, Background, Bounds, Context, ElementId, Entity, FontWeight, IntoElement, Modifiers,
-    MouseButton, NavigationDirection, ParentElement, Pixels, PlatformDisplay, Point, Render, Size, Styled,
+    AnyView, AnyWindowHandle, App, AppContext, Background, Bounds, Context, ElementId, Entity, FontWeight, IntoElement,
+    Modifiers, MouseButton, NavigationDirection, ParentElement, Pixels, PlatformDisplay, Point, Render, Size, Styled,
     TestAppContext, VisualTestContext, Window, WindowBounds, div, point, px, text,
 };
 use serde_json::{Value, json};
@@ -1093,7 +1093,10 @@ fn the_sidebar_holds_playlists_and_what_was_played(cx: &mut TestAppContext) {
     }
     let _ = tree_nodes(cx); // no two texts may have one name
     let newer = top_of(bounds_of(cx, ("shell-playlist", 2_u64)));
-    assert!(newer < top_of(bounds_of(cx, ("shell-playlist", 1_u64))), "the one changed last is first");
+    assert!(
+        newer < top_of(bounds_of(cx, ("shell-playlist", 1_u64))),
+        "the one changed last is first"
+    );
     assert!(present(cx, ("shell-album", 7_u64)) && present(cx, ("shell-album", 8_u64)));
     let at = center_of(cx, ("shell-playlist", 1_u64));
     cx.simulate_click(at, Modifiers::none());

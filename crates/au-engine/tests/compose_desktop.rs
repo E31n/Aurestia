@@ -154,9 +154,14 @@ fn unavailable_database_still_opens() {
         let paths = Paths::portable(dir.path());
         // A directory in the file's place fails reliably, even under an administrator account.
         std::fs::create_dir_all(paths.data.join("aurestia.db")).expect("block database");
-        let app = with_keychain(paths, rt.clone(), Box::new(NullSink::new(rt)), Arc::new(MemoryKeychain::default()))
-            .await
-            .expect("open degraded");
+        let app = with_keychain(
+            paths,
+            rt.clone(),
+            Box::new(NullSink::new(rt)),
+            Arc::new(MemoryKeychain::default()),
+        )
+        .await
+        .expect("open degraded");
         let system = app.engine.slices().system.borrow().clone();
         assert!(
             system
@@ -178,9 +183,14 @@ fn handed_over_files_keep_their_order_and_leave_siblings_alone() {
         for path in [&first, &second, &other] {
             std::fs::write(path, &data).expect("write WAV");
         }
-        let app = with_keychain(paths, rt.clone(), Box::new(NullSink::new(rt)), Arc::new(MemoryKeychain::default()))
-            .await
-            .expect("open desktop");
+        let app = with_keychain(
+            paths,
+            rt.clone(),
+            Box::new(NullSink::new(rt)),
+            Arc::new(MemoryKeychain::default()),
+        )
+        .await
+        .expect("open desktop");
         app.open_files(vec![first, second]).await;
         let mut queue = app.engine.slices().queue.clone();
         let opened = queue

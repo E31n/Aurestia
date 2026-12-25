@@ -69,9 +69,8 @@ impl SearchView {
             );
             chips = chips.child(chip(("search-recent", index), shortened(text), false).on_click(search));
         }
-        let forget = cx.listener(
-            |view: &mut SearchView, _: &ClickEvent, _, cx: &mut Context<SearchView>| view.forget_recent(cx),
-        );
+        let forget = cx
+            .listener(|view: &mut SearchView, _: &ClickEvent, _, cx: &mut Context<SearchView>| view.forget_recent(cx));
         let clear = icon_button(
             "search-recent-clear",
             IconName::TrashBinMinimalistic,
@@ -106,17 +105,21 @@ impl SearchView {
             .live
             .iter()
             .map(|section| (source_icon(section.kind), SharedString::from(section.name.clone())));
-        let places = [library].into_iter().chain(live).enumerate().map(|(index, (icon, name))| {
-            h_flex()
-                .gap_2()
-                .text_size(px(13.0))
-                .child(
-                    Icon::new(icon)
-                        .with_size(Size::Size(px(16.0)))
-                        .text_color(tokens.ink_muted),
-                )
-                .child(text!(id = ("search-place", index), name))
-        });
+        let places = [library]
+            .into_iter()
+            .chain(live)
+            .enumerate()
+            .map(|(index, (icon, name))| {
+                h_flex()
+                    .gap_2()
+                    .text_size(px(13.0))
+                    .child(
+                        Icon::new(icon)
+                            .with_size(Size::Size(px(16.0)))
+                            .text_color(tokens.ink_muted),
+                    )
+                    .child(text!(id = ("search-place", index), name))
+            });
         v_flex()
             .gap_2()
             .child(heading("search-places-title", t!("find.places-title"), tokens))

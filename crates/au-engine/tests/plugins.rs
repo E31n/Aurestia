@@ -48,16 +48,28 @@ fn plugin_program() {
             lines.push(line.trim().to_owned());
         }
         let Some(asked) = lines.first().cloned() else { continue };
-        let allowed = lines.iter().any(|line| line.to_lowercase().starts_with("authorization:") && line.contains(&token));
+        let allowed = lines
+            .iter()
+            .any(|line| line.to_lowercase().starts_with("authorization:") && line.contains(&token));
         let (status, body) = if asked.starts_with("GET /manifest") {
             let body = json!({ "asp": 1, "id": "lantern", "name": "Lantern Radio", "version": "1", "auth": "bearer",
                 "capabilities": ["search", "stream"], "indexable": false });
             ("200 OK", body)
         } else if !allowed {
-            ("401 Unauthorized", json!({ "code": "unauthorized", "message": "no token" }))
+            (
+                "401 Unauthorized",
+                json!({ "code": "unauthorized", "message": "no token" }),
+            )
         } else if asked.starts_with("GET /search") {
-            let title = format!("{} {}", settings["mood"].as_str().unwrap_or("?"), settings["key"].as_str().unwrap_or("?"));
-            ("200 OK", json!({ "items": [{ "id": "1", "title": title, "artists": ["Nobody"], "durationMs": 1000 }] }))
+            let title = format!(
+                "{} {}",
+                settings["mood"].as_str().unwrap_or("?"),
+                settings["key"].as_str().unwrap_or("?")
+            );
+            (
+                "200 OK",
+                json!({ "items": [{ "id": "1", "title": title, "artists": ["Nobody"], "durationMs": 1000 }] }),
+            )
         } else {
             ("200 OK", json!({ "ok": true, "items": [] }))
         };
@@ -94,7 +106,10 @@ async fn until(app: &Desktop, what: impl Fn(&SourcesSlice) -> bool) -> Arc<Sourc
     let slice = tokio::time::timeout(Duration::from_secs(15), sources.wait_for(|slice| what(slice)));
     match slice.await {
         Ok(slice) => slice.expect("the engine lives").clone(),
-        Err(_) => panic!("it stayed like this: {:?}", app.engine.slices().sources.borrow().clone()),
+        Err(_) => panic!(
+            "it stayed like this: {:?}",
+            app.engine.slices().sources.borrow().clone()
+        ),
     }
 }
 
@@ -105,7 +120,10 @@ fn only(slice: &SourcesSlice) -> &PluginStatus {
 
 async fn found(app: &Desktop) -> Vec<String> {
     // It says what it can do when it is asked for the first time.
-    let slice = until(app, |slice| slice.sources[0].capabilities.contains(Capabilities::LIVE_SEARCH)).await;
+    let slice = until(app, |slice| {
+        slice.sources[0].capabilities.contains(Capabilities::LIVE_SEARCH)
+    })
+    .await;
     let source = slice.sources[0].config.id;
     let answer = app.engine.query(Query::SearchSource {
         source,
@@ -139,18 +157,40 @@ async fn on_and_off(rt: Arc<dyn Runtime>) {
     let paths = Paths::portable(dir.path());
     let folder = paths.config.join("plugins");
     write_plugin(&folder.join("lantern"));
-    let open = || with_keychain(paths.clone(), rt.clone(), Box::new(NullSink::new(rt.clone())), keychain.clone());
+    let open = || {
+        with_keychain(
+            paths.clone(),
+            rt.clone(),
+            Box::new(NullSink::new(rt.clone())),
+            keychain.clone(),
+        )
+    };
     let app = open().await.expect("open desktop");
 
     let slice = until(&app, |slice| !slice.plugins.is_empty()).await;
     assert_eq!(slice.plugin_folder.as_deref(), folder.to_str());
-    assert!(!only(&slice).on && only(&slice).state == PluginState::Off, "off until somebody wants it");
+    assert!(
+        !only(&slice).on && only(&slice).state == PluginState::Off,
+        "off until somebody wants it"
+    );
     assert!(slice.sources.is_empty());
 
-    change(app.engine.as_ref(), PluginChange::Toggle { id: "lantern".into(), on: true });
-    let slice = until(&app, |slice| slice.plugins.first().is_some_and(|p| p.state == PluginState::Running)).await;
+    change(
+        app.engine.as_ref(),
+        PluginChange::Toggle {
+            id: "lantern".into(),
+            on: true,
+        },
+    );
+    let slice = until(&app, |slice| {
+        slice.plugins.first().is_some_and(|p| p.state == PluginState::Running)
+    })
+    .await;
     let page = only(&slice).page.clone().expect("its page");
-    assert!(page.starts_with("http://127.0.0.1:") && page.ends_with("/setup"), "{page}");
+    assert!(
+        page.starts_with("http://127.0.0.1:") && page.ends_with("/setup"),
+        "{page}"
+    );
     assert_eq!(slice.sources.len(), 1);
     assert_eq!(slice.sources[0].config.name, "Lantern Radio");
     assert_eq!(found(&app).await, ["calm "]);
@@ -177,7 +217,10 @@ async fn on_and_off(rt: Arc<dyn Runtime>) {
     drop(app);
 
     let app = open().await.expect("open again");
-    let slice = until(&app, |slice| slice.plugins.first().is_some_and(|p| p.state == PluginState::Running)).await;
+    let slice = until(&app, |slice| {
+        slice.plugins.first().is_some_and(|p| p.state == PluginState::Running)
+    })
+    .await;
     assert_eq!(slice.sources.len(), 1, "it starts by itself, as the same source");
     assert_eq!(found(&app).await, ["bright s3cret"]);
 
@@ -189,7 +232,13 @@ async fn on_and_off(rt: Arc<dyn Runtime>) {
     };
     assert_eq!(message, "cannot play in this mood");
 
-    change(app.engine.as_ref(), PluginChange::Toggle { id: "lantern".into(), on: false });
+    change(
+        app.engine.as_ref(),
+        PluginChange::Toggle {
+            id: "lantern".into(),
+            on: false,
+        },
+    );
     let slice = until(&app, |slice| !slice.sources[0].config.enabled).await;
     assert_eq!(only(&slice).state, PluginState::Off);
     app.shutdown().await;

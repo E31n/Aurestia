@@ -149,7 +149,9 @@ fn read(folder: &Path) -> Result<Manifest, String> {
     let mut manifest: Manifest = serde_json::from_str(&text).map_err(|error| format!("{FILE}: {error}"))?;
     let simple = |text: &str| {
         (1..=64).contains(&text.len())
-            && text.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
     };
     if !simple(&manifest.id) || manifest.id.starts_with('.') {
         return Err(format!("{FILE}: the id may only have letters, digits, dots and dashes"));
@@ -157,7 +159,11 @@ fn read(folder: &Path) -> Result<Manifest, String> {
     if manifest.run.first().is_none_or(String::is_empty) {
         return Err(format!("{FILE}: \"run\" names no program"));
     }
-    if manifest.page.as_deref().is_some_and(|page| !page.starts_with('/') || page.contains([' ', '\\'])) {
+    if manifest
+        .page
+        .as_deref()
+        .is_some_and(|page| !page.starts_with('/') || page.contains([' ', '\\']))
+    {
         return Err(format!("{FILE}: \"page\" must begin with /"));
     }
     for setting in &manifest.settings {
@@ -165,7 +171,12 @@ fn read(folder: &Path) -> Result<Manifest, String> {
             return Err(format!("{FILE}: the setting {:?} is not complete", setting.key));
         }
     }
-    for text in [&mut manifest.name, &mut manifest.description, &mut manifest.version, &mut manifest.author] {
+    for text in [
+        &mut manifest.name,
+        &mut manifest.description,
+        &mut manifest.version,
+        &mut manifest.author,
+    ] {
         *text = text.chars().filter(|c| !c.is_control()).take(TEXT_LIMIT).collect();
     }
     if manifest.name.trim().is_empty() {

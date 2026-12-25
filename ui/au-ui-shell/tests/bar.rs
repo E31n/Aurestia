@@ -4,9 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use au_contracts::engine::{
-    Intent, PlayStatus, PlaybackSlice, SettingKey, SettingsIntent, SettingsSlice, ThemeIntent,
-};
+use au_contracts::engine::{Intent, PlayStatus, PlaybackSlice, SettingKey, SettingsIntent, SettingsSlice, ThemeIntent};
 use au_contracts::ids::{ArtistId, TrackId};
 use au_contracts::model::{ArtistRef, Track, TrackState, Trim};
 use au_contracts::nav::{Route, RouteKind};
@@ -37,10 +35,12 @@ struct TestPage {
 
 impl Render for TestPage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .p_6()
-            .child(div().text_size(px(20.0)).font_weight(FontWeight::SEMIBOLD).child(text!(self.name)))
+        div().size_full().p_6().child(
+            div()
+                .text_size(px(20.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(text!(self.name)),
+        )
     }
 }
 
@@ -111,10 +111,7 @@ struct Session {
     engine: Arc<FakeEngine>,
 }
 
-fn open(
-    cx: &mut TestAppContext,
-    setup: impl FnOnce(&FakeEngine),
-) -> (Session, &mut VisualTestContext) {
+fn open(cx: &mut TestAppContext, setup: impl FnOnce(&FakeEngine)) -> (Session, &mut VisualTestContext) {
     let mut reg = Registry::default();
     register_pages(&mut reg);
     cx.update(|cx| {
@@ -277,12 +274,14 @@ fn the_right_time_switches_to_what_is_left(cx: &mut TestAppContext) {
     let shown = tree_nodes(cx);
     assert!(labelled(&shown, "-2:58"), "right time switches to remaining");
 
-    let saved = action_intents(&session.engine).into_iter().find_map(|intent| match intent {
-        Intent::Settings(SettingsIntent::Set { key, value }) if key == SettingKey::Ui("player-bar".into()) => {
-            Some(value)
-        }
-        _ => None,
-    });
+    let saved = action_intents(&session.engine)
+        .into_iter()
+        .find_map(|intent| match intent {
+            Intent::Settings(SettingsIntent::Set { key, value }) if key == SettingKey::Ui("player-bar".into()) => {
+                Some(value)
+            }
+            _ => None,
+        });
     let value = saved.expect("expected SettingsIntent::Set for ui.player-bar");
     assert_eq!(value["remaining"], true);
 }

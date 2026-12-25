@@ -225,7 +225,9 @@ impl Source {
             sources: vec![
                 socket(1, "On device", SourceState::Idle, 9),
                 socket(2, "Moon pier", remote, 5),
-            ], ..Default::default() });
+            ],
+            ..Default::default()
+        });
         engine.set_downloads(DownloadsSlice {
             items: songs[..6]
                 .iter()

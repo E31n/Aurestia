@@ -13,7 +13,11 @@ fn plugin(folder: &Path, name: &str, text: &str) {
 fn plugins_are_found_and_broken_ones_say_why() {
     let dir = tempfile::tempdir().expect("a folder");
     let root = dir.path();
-    plugin(root, "a", r#"{"id":"radio","name":" ","run":["./radio"],"settings":[{"key":"q","label":"Q","kind":"choice","options":["x"]}]}"#);
+    plugin(
+        root,
+        "a",
+        r#"{"id":"radio","name":" ","run":["./radio"],"settings":[{"key":"q","label":"Q","kind":"choice","options":["x"]}]}"#,
+    );
     plugin(root, "b", r#"{"id":"radio","name":"Twice","run":["x"]}"#);
     plugin(root, "c", r#"{"id":"../up","name":"Outside","run":["x"]}"#);
     plugin(root, "d", r#"{"id":"idle","name":"Nothing to run","run":[]}"#);
@@ -40,16 +44,28 @@ fn choices_are_kept() {
     book.save(dir.path()).expect("saved");
     assert_eq!(Book::load(dir.path()), book);
     fs::write(dir.path().join("plugins.json"), "{ broken").expect("a file");
-    assert_eq!(Book::load(dir.path()), Book::default(), "a broken file turns everything off");
+    assert_eq!(
+        Book::load(dir.path()),
+        Book::default(),
+        "a broken file turns everything off"
+    );
 }
 
 #[test]
 fn a_program_is_started_and_ended() {
     let dir = tempfile::tempdir().expect("a folder");
     let run: Vec<String> = if cfg!(windows) {
-        vec!["cmd".into(), "/C".into(), "echo port %AURESTIA_PLUGIN_PORT%& ping -n 60 127.0.0.1 >nul".into()]
+        vec![
+            "cmd".into(),
+            "/C".into(),
+            "echo port %AURESTIA_PLUGIN_PORT%& ping -n 60 127.0.0.1 >nul".into(),
+        ]
     } else {
-        vec!["sh".into(), "-c".into(), "echo port $AURESTIA_PLUGIN_PORT; sleep 60".into()]
+        vec![
+            "sh".into(),
+            "-c".into(),
+            "echo port $AURESTIA_PLUGIN_PORT; sleep 60".into(),
+        ]
     };
     let log = dir.path().join("logs").join("radio.log");
     let mut process = Process::start(&Launch {
@@ -70,7 +86,10 @@ fn a_program_is_started_and_ended() {
     assert!(process.running());
     let begun = Instant::now();
     drop(process);
-    assert!(begun.elapsed() < Duration::from_secs(10), "it does not wait for the program");
+    assert!(
+        begun.elapsed() < Duration::from_secs(10),
+        "it does not wait for the program"
+    );
 
     let missing = ["no-such-program-anywhere".to_owned()];
     let failed = Process::start(&Launch {
@@ -82,7 +101,10 @@ fn a_program_is_started_and_ended() {
         settings: "{}",
         log: &log,
     });
-    assert_eq!(failed.err().map(|error| error.kind()), Some(std::io::ErrorKind::NotFound));
+    assert_eq!(
+        failed.err().map(|error| error.kind()),
+        Some(std::io::ErrorKind::NotFound)
+    );
 }
 
 #[test]

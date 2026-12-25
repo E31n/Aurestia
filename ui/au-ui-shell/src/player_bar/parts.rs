@@ -18,10 +18,10 @@ use au_ui_kit::{IconName, Registry, Tokens, UiCx, t};
 use gpui_kit::base::{Slider as BaseSlider, SliderIndicator, SliderTrack};
 use gpui_kit::component::Side;
 use gpui_kit::{
-    Anchor, Animation, AnimationExt as _, AnyElement, App, Axis, BoxShadow, ClickEvent, Context, Entity,
-    FontFeatures, FontWeight, Hsla, InteractiveElement as _, IntoElement, LineCap, ParentElement, PathBuilder,
-    PathStyle, Role, ScrollEvent, SharedString, StatefulInteractiveElement as _, StrokeOptions, Styled,
-    TestSupportExt as _, WeakEntity, Window, canvas, div, hsla, linear, point, px, relative, text,
+    Anchor, Animation, AnimationExt as _, AnyElement, App, Axis, BoxShadow, ClickEvent, Context, Entity, FontFeatures,
+    FontWeight, Hsla, InteractiveElement as _, IntoElement, LineCap, ParentElement, PathBuilder, PathStyle, Role,
+    ScrollEvent, SharedString, StatefulInteractiveElement as _, StrokeOptions, Styled, TestSupportExt as _, WeakEntity,
+    Window, canvas, div, hsla, linear, point, px, relative, text,
 };
 
 use super::layout::{BarButton, BarLayout, BarStyle};
@@ -375,9 +375,7 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
                 .inset_0()
                 .with_animation(
                     "shell-play-loading-ring",
-                    Animation::new(Duration::from_millis(900))
-                        .repeat()
-                        .with_easing(linear),
+                    Animation::new(Duration::from_millis(900)).repeat().with_easing(linear),
                     move |this, phase| this.child(loading_ring_canvas(phase, color)),
                 )
                 .into_any_element()
@@ -462,7 +460,10 @@ pub(super) fn right_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
         }
     } else if view.layout.remaining {
         let left = duration.saturating_sub(view.position);
-        (SharedString::from(format!("-{}", format_time(left))), t!("bar.time-remaining"))
+        (
+            SharedString::from(format!("-{}", format_time(left))),
+            t!("bar.time-remaining"),
+        )
     } else {
         (SharedString::from(format_time(duration)), t!("bar.time-duration"))
     };
@@ -597,7 +598,13 @@ struct EdgeFillBar {
 impl gpui_kit::RenderOnce for EdgeFillBar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let end = self.state.read(cx).percentage().end.clamp(0.0, 1.0);
-        div().absolute().top_0().bottom_0().left_0().w(relative(end)).bg(self.color)
+        div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .left_0()
+            .w(relative(end))
+            .bg(self.color)
     }
 }
 
@@ -638,9 +645,7 @@ fn loading_band(height: f32, radius: f32, tokens: &Tokens, reduce_motion: bool) 
         track
             .with_animation(
                 "shell-seek-loading-band",
-                Animation::new(Duration::from_millis(1400))
-                    .repeat()
-                    .with_easing(linear),
+                Animation::new(Duration::from_millis(1400)).repeat().with_easing(linear),
                 move |this, phase| {
                     this.child(
                         div()
@@ -803,23 +808,15 @@ pub(super) fn speed_button(view: &BarView<'_>) -> AnyElement {
     )
 }
 
-fn populate_speed_menu(
-    menu: PopupMenu,
-    current: f32,
-    engine: &Arc<dyn au_contracts::engine::EngineApi>,
-) -> PopupMenu {
+fn populate_speed_menu(menu: PopupMenu, current: f32, engine: &Arc<dyn au_contracts::engine::EngineApi>) -> PopupMenu {
     let mut menu = menu.check_side(Side::Right);
     for speed in SPEEDS {
         let speed_engine = engine.clone();
         let label = format!("{speed}×");
         let checked = (current - speed).abs() < 0.01;
-        menu = menu.item(
-            PopupMenuItem::new(label)
-                .checked(checked)
-                .on_click(move |_, _, _| {
-                    speed_engine.dispatch(Intent::Playback(PlaybackIntent::SetSpeed { value: speed }));
-                }),
-        );
+        menu = menu.item(PopupMenuItem::new(label).checked(checked).on_click(move |_, _, _| {
+            speed_engine.dispatch(Intent::Playback(PlaybackIntent::SetSpeed { value: speed }));
+        }));
     }
     menu
 }
@@ -991,11 +988,10 @@ pub(super) fn build_bar_menu(
     }
 
     let weak_reset = snapshot.weak.clone();
-    menu.separator().item(
-        PopupMenuItem::new(t!("bar.reset")).on_click(move |_, _, cx| {
+    menu.separator()
+        .item(PopupMenuItem::new(t!("bar.reset")).on_click(move |_, _, cx| {
             let _ = weak_reset.update(cx, |bar, cx| bar.reset_layout(cx));
-        }),
-    )
+        }))
 }
 
 fn add_overflow_item(
@@ -1039,9 +1035,13 @@ fn add_overflow_item(
         }
         BarButton::Lyrics => {
             let ui = snapshot.ui.clone();
-            menu.item(menu_item(t!("shell.lyrics"), IconName::ChatSquareQuote, move |_, cx| {
-                ui.nav.go(nav::route(RouteKind::Lyrics), cx);
-            }))
+            menu.item(menu_item(
+                t!("shell.lyrics"),
+                IconName::ChatSquareQuote,
+                move |_, cx| {
+                    ui.nav.go(nav::route(RouteKind::Lyrics), cx);
+                },
+            ))
         }
         BarButton::Speed => {
             let speed = snapshot.speed;

@@ -92,15 +92,11 @@ pub(super) fn draw(
             .w(px(420.0))
             .child(search_bar(shell, frosted_frame, &tokens, cx))
     } else {
-        right = right.child(
-            div()
-                .occlude()
-                .child(
-                    icon_button("shell-search", IconName::Search, t!("shell.nav-search")).on_click(cx.listener(
-                        |shell, _: &ClickEvent, _, cx| shell.ui.nav.go(nav::route(RouteKind::Search), cx),
-                    )),
-                ),
-        );
+        right = right.child(div().occlude().child(
+            icon_button("shell-search", IconName::Search, t!("shell.nav-search")).on_click(
+                cx.listener(|shell, _: &ClickEvent, _, cx| shell.ui.nav.go(nav::route(RouteKind::Search), cx)),
+            ),
+        ));
         div()
     };
     #[cfg(target_os = "windows")]
@@ -163,7 +159,13 @@ fn search_bar(shell: &Shell, frosted_frame: bool, tokens: &Tokens, cx: &mut Cont
         .text_color(tokens.ink_muted)
         .child(Icon::new(IconName::Search).with_size(px(14.0)))
         .child(div().flex_1().min_w_0().truncate().child(label.clone()))
-        .child(div().flex_shrink_0().text_size(px(12.0)).text_color(tokens.ink_subtle).child(keys));
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_size(px(12.0))
+                .text_color(tokens.ink_subtle)
+                .child(keys),
+        );
     let (ground, edge) = if frosted_frame {
         (tokens.ink.opacity(0.06), tokens.sheet_edge)
     } else {
@@ -194,9 +196,19 @@ fn window_buttons(tokens: &Tokens, window: &Window) -> Div {
         (Sign::WindowMaximize, t!("shell.window-maximise"))
     };
     let buttons = [
-        ("minimize", WindowControlArea::Min, Sign::WindowMinimize, t!("shell.window-minimise")),
+        (
+            "minimize",
+            WindowControlArea::Min,
+            Sign::WindowMinimize,
+            t!("shell.window-minimise"),
+        ),
         ("maximize", WindowControlArea::Max, middle.0, middle.1),
-        ("close", WindowControlArea::Close, Sign::WindowClose, t!("shell.window-close")),
+        (
+            "close",
+            WindowControlArea::Close,
+            Sign::WindowClose,
+            t!("shell.window-close"),
+        ),
     ];
     let mut group = div().flex().flex_shrink_0().h_full().ml_2();
     for (id, area, sign, label) in buttons {

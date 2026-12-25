@@ -426,7 +426,9 @@ fn private_sources() -> SourcesSlice {
                 last_sync_at: None,
                 capabilities: Capabilities::default(),
             },
-        ], ..Default::default() }
+        ],
+        ..Default::default()
+    }
 }
 
 struct TestApp {

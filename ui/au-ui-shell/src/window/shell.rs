@@ -10,9 +10,9 @@ use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, set_theme, set_theme_paused};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
-    AnyView, App, AppContext, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
-    MouseButton, MouseDownEvent, NavigationDirection, ParentElement, Render, Styled, Subscription, Task,
-    TestSupportExt as _, Window, WindowAppearance, WindowOptions, div, px,
+    AnyView, App, AppContext, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement, MouseButton,
+    MouseDownEvent, NavigationDirection, ParentElement, Render, Styled, Subscription, Task, TestSupportExt as _,
+    Window, WindowAppearance, WindowOptions, div, px,
 };
 
 use super::frame::{self, Wide};

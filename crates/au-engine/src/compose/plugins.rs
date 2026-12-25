@@ -159,7 +159,10 @@ impl Plugins {
             setting.cloned().ok_or_else(|| not_there("no such setting"))?
         };
         if value.as_ref().is_some_and(|value| !setting.takes(value.expose())) {
-            return Err(CoreError::new(ErrorCode::InvalidInput, "the setting cannot have this value"));
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                "the setting cannot have this value",
+            ));
         }
         if setting.kind == Kind::Secret {
             let store = cx.platform.secrets();
@@ -197,7 +200,12 @@ impl Plugins {
         let mut now = self.0.now();
         let Ok(manifest) = now.manifest(id) else { return };
         let manifest = manifest.clone();
-        let Some(folder) = now.found.iter().find(|plugin| plugin.id() == id).map(|plugin| plugin.folder.clone()) else {
+        let Some(folder) = now
+            .found
+            .iter()
+            .find(|plugin| plugin.id() == id)
+            .map(|plugin| plugin.folder.clone())
+        else {
             return;
         };
         now.starts += 1;
@@ -358,7 +366,10 @@ impl Job {
         })
         .map_err(|error| match error.kind() {
             std::io::ErrorKind::NotFound => {
-                format!("{} is not installed", self.manifest.run.first().map_or("", String::as_str))
+                format!(
+                    "{} is not installed",
+                    self.manifest.run.first().map_or("", String::as_str)
+                )
             }
             _ => error.to_string(),
         })?;
@@ -420,7 +431,11 @@ impl Job {
     fn tell(&self, state: PluginState) {
         {
             let mut now = self.shared.now();
-            let Some(run) = now.runs.get_mut(&self.manifest.id).filter(|run| run.number == self.number) else {
+            let Some(run) = now
+                .runs
+                .get_mut(&self.manifest.id)
+                .filter(|run| run.number == self.number)
+            else {
                 return;
             };
             run.state = state;
@@ -465,9 +480,7 @@ impl Job {
         let begun = self.cx.rt.mono_ms();
         let port = loop {
             let port = free_port(wanted)?;
-            if wanted.is_none_or(|wanted| wanted == port)
-                || self.cx.rt.mono_ms().saturating_sub(begun) > PORT_WAIT_MS
-            {
+            if wanted.is_none_or(|wanted| wanted == port) || self.cx.rt.mono_ms().saturating_sub(begun) > PORT_WAIT_MS {
                 break port;
             }
             self.cx.rt.sleep_ms(100).await;

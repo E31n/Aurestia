@@ -675,7 +675,9 @@ fn toggle_and_reorder_sources(cx: &mut TestAppContext) {
                 last_sync_at: None,
                 capabilities: Capabilities::empty(),
             },
-        ], ..Default::default() });
+        ],
+        ..Default::default()
+    });
 
     let (_, cx) = open(cx, engine.clone(), RouteKind::Sources);
     // Tall enough for all five cards.
@@ -977,7 +979,9 @@ fn onboarding_and_sources_look_right() {
                 last_sync_at: Some(1_760_010_000_000),
                 capabilities: Capabilities::INDEXABLE | Capabilities::LYRICS,
             },
-        ], ..Default::default() };
+        ],
+        ..Default::default()
+    };
 
     au_ui_kit::testing::shot(
         "onboarding/sources-dark",

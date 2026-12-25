@@ -194,12 +194,7 @@ impl Render for PlayerBar {
 
         let bar = bar.context_menu(move |menu, window, cx| build_bar_menu(menu, &menu_snapshot, window, cx));
         if floating {
-            div()
-                .w_full()
-                .flex_shrink_0()
-                .p(px(12.0))
-                .child(bar)
-                .into_any_element()
+            div().w_full().flex_shrink_0().p(px(12.0)).child(bar).into_any_element()
         } else {
             bar.into_any_element()
         }
