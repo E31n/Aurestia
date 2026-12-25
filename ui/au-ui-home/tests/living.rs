@@ -118,11 +118,18 @@ fn clips_wait_until_needed(cx: &mut TestAppContext) {
     for i in 0..24 {
         slice.pictures.insert(format!("hero/{i}"), movie.ready());
     }
-    let view = open(cx, engine(slice), false);
+    let engine = engine(slice);
+    let view = open(cx, engine.clone(), false);
     assert_eq!(bytes(view), 0);
     view.simulate_click(point(px(140.), px(90.)), Modifiers::none());
+    assert_eq!(actions(&engine), ["next"]);
     paint(view);
     assert!(bytes(view) > 0);
+    paint(view);
+    engine.set_mono_ms(250);
+    paint(view);
+    paint(view);
+    assert_eq!(bytes(view), 0, "release a finished one-shot");
 }
 
 #[gpui_kit::test]
@@ -207,6 +214,29 @@ fn broken_clip_keeps_the_loop(cx: &mut TestAppContext) {
     paint(view);
     view.simulate_click(right, Modifiers::none());
     assert_eq!(actions(&engine), ["scene", "next", "next"]);
+}
+
+#[gpui_kit::test]
+fn flipped_spots_and_scene_fallback(cx: &mut TestAppContext) {
+    let movie = Movie::new();
+    let mut slice = lobby(vec![
+        json!({"when":"tap","spot":[0.,0.,0.5,1.],"action":"side"}),
+        json!({"when":"tap","spot":[0.1,0.4,0.2,0.2],"action":"middle"}),
+    ]);
+    let doc = Arc::make_mut(&mut slice.doc);
+    doc.hero.as_mut().expect("hero").flip = true;
+    doc.scene.reactions = serde_json::from_value(json!([
+        {"when":"tap","action":"scene"}, {"when":"hold","action":"hold"}
+    ])).expect("background reactions");
+    slice.hero = movie.ready();
+    let engine = engine(slice);
+    let view = open(cx, engine.clone(), true);
+    paint(view);
+    for x in [190., 167., 140.] {
+        view.simulate_click(point(px(x), px(90.)), Modifiers::none());
+    }
+    view.simulate_mouse_down(point(px(190.), px(90.)), gpui_kit::MouseButton::Right, Modifiers::none());
+    assert_eq!(actions(&engine), ["middle", "side", "scene", "hold"]);
 }
 
 #[test]
