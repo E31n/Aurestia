@@ -23,7 +23,10 @@ use au_ui_kit::{Nav, Registry, UiCx, set_theme, t};
 use au_ui_library::smart::smart_editor;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{AnyView, App, ElementId, TestAppContext, VisualTestContext, Window, px, size};
+use gpui_kit::{
+    AnyView, App, AppContext as _, Context, ElementId, IntoElement, ParentElement as _, Render, Styled, TestAppContext,
+    VisualTestContext, Window, div, px, size,
+};
 use serde_json::Value;
 use tokio::sync::{oneshot, watch};
 
@@ -240,7 +243,7 @@ fn not_analysed_yet(cx: &mut TestAppContext) {
     tempo.rules.push(rule(F::Key, Op::Is, V::Text("8A".into()), false));
     let cx = open(cx, engine, Some(playlist(tempo)));
     assert!(shown(cx, "without a known tempo or key"));
-    assert!(shown(cx, "17 with a known tempo"));
+    assert!(shown(cx, t!("smart.known-bpm", count = 17).as_ref()));
     click(cx, ("smart-remove", 1usize));
     click(cx, ("smart-remove", 0usize));
     assert!(!shown(cx, "known tempo"));
@@ -308,6 +311,73 @@ fn live_preview(cx: &mut TestAppContext) {
     frame(cx);
     assert!(shown(cx, "The latest result"));
     assert!(!shown(cx, "Too late"));
+}
+
+struct Host(AnyView);
+
+impl Render for Host {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(self.0.clone())
+    }
+}
+
+#[gpui_kit::test]
+fn playlist_entries_and_back(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.answer(Query::Playlists, QueryResult::Playlists(vec![playlist(jazz())]));
+    let ui = cx.update(|cx| {
+        au_ui_kit::init(cx);
+        set_theme(&theme(ThemeMode::Dark), cx);
+        let ui = UiCx {
+            engine: engine.clone(),
+            nav: Nav::new(Route { kind: RouteKind::Playlists, id: None, text: None }, cx),
+        };
+        ui.share(cx);
+        let mut registry = Registry::default();
+        au_ui_library::register(&mut registry);
+        registry.install(cx);
+        ui
+    });
+    let mut host = None;
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let page = Registry::open(ui.nav.current(cx), &ui, window, cx);
+        let built = cx.new(|_| Host(page));
+        host = Some(built.clone());
+        Root::new(built, window, cx)
+    });
+    let host = host.expect("host");
+    let visit = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            let page = Registry::open(ui.nav.current(cx), &ui, window, cx);
+            host.update(cx, |view, cx| {
+                view.0 = page;
+                cx.notify();
+            });
+        });
+        frame(cx);
+        frame(cx);
+    };
+    cx.simulate_resize(DESKTOP);
+    frame(cx);
+    frame(cx);
+    click(cx, "playlist-new-smart");
+    visit(cx);
+    assert!(shown(cx, "Unplayed gems"));
+    key(cx, "escape");
+    visit(cx);
+    click(cx, ("playlist-row", 0usize));
+    visit(cx);
+    click(cx, "playlist-edit-rules");
+    visit(cx);
+    assert!(shown(cx, "Jazz"));
+    click(cx, ("smart-remove", 0usize));
+    cx.update(|_, cx| ui.nav.go(Route { kind: RouteKind::Playlists, id: None, text: None }, cx));
+    visit(cx);
+    cx.update(|_, cx| ui.nav.back(cx));
+    visit(cx);
+    assert!(!shown(cx, "Jazz"));
+    assert!(shown(cx, "Last played"));
+    assert!(engine.intents().is_empty());
 }
 
 #[test]
