@@ -12,7 +12,9 @@ static MONO_BASE: LazyLock<Instant> = LazyLock::new(Instant::now);
 /// A Tokio runtime with four workers. Task names are accepted for symmetry with the contract; Tokio does not keep
 /// names for spawned futures.
 pub struct TokioRuntime {
-    runtime: tokio::runtime::Runtime,
+    tasks: tokio::runtime::Handle,
+    /// Only empty while it is dropped.
+    runtime: Option<tokio::runtime::Runtime>,
 }
 
 impl TokioRuntime {
@@ -23,14 +25,26 @@ impl TokioRuntime {
             .enable_all()
             .build()
             .map_err(|_| CoreError::new(ErrorCode::Internal, "cannot start the task runtime"))?;
-        Ok(Arc::new(Self { runtime }))
+        Ok(Arc::new(Self {
+            tasks: runtime.handle().clone(),
+            runtime: Some(runtime),
+        }))
+    }
+}
+
+impl Drop for TokioRuntime {
+    fn drop(&mut self) {
+        // The last owner may be one of its own tasks, which must not wait for all the others.
+        if let Some(runtime) = self.runtime.take() {
+            runtime.shutdown_background();
+        }
     }
 }
 
 impl Runtime for TokioRuntime {
     fn spawn(&self, name: &'static str, task: BoxFut<'static, ()>) -> TaskHandle {
         let _ = name;
-        let handle = self.runtime.spawn(task);
+        let handle = self.tasks.spawn(task);
         TaskHandle::new(move || handle.abort())
     }
 
