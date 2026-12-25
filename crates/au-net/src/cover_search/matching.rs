@@ -228,7 +228,31 @@ pub(crate) fn song_search_terms(wanted: &Wanted) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Whether a song result has the right title, and the artist or (for a channel name) the length.
+/// The stores to ask, in order. The Japanese one knows its artists by the names they have in Japanese tags, the usual
+/// one only by the names abroad.
+pub(crate) fn stores(texts: &[&str]) -> &'static [Option<&'static str>] {
+    if texts.iter().any(|text| text.chars().any(is_east_asian)) {
+        &[Some("JP"), None]
+    } else {
+        &[None]
+    }
+}
+
+fn is_east_asian(ch: char) -> bool {
+    matches!(u32::from(map_width(ch)), 0x3040..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xAC00..=0xD7AF)
+}
+
+/// Every name of a credit such as "First, Second & Third".
+fn credited(artist: &str) -> impl Iterator<Item = String> + '_ {
+    artist.split([',', '&', '、', '，']).map(fold)
+}
+
+/// One name has letters of East Asia and the other has none: 希林娜依高 is Curley G, and no rule can tell.
+fn different_letters(wanted: &str, found: &str) -> bool {
+    wanted.chars().any(is_east_asian) != found.chars().any(is_east_asian)
+}
+
+/// Whether a song result has the right title, and the artist or (for a name that cannot be compared) the length.
 pub(crate) fn matches_song(wanted: &Wanted, artist: &str, title: &str, duration_ms: Option<u32>) -> bool {
     let wanted_title = fold(&clean_song_title(&wanted.title, &wanted.artist));
     let found_title = fold(&clean_song_title(title, artist));
@@ -240,15 +264,16 @@ pub(crate) fn matches_song(wanted: &Wanted, artist: &str, title: &str, duration_
     let artist_matches = wanted_names.scripts.iter().any(|wanted_name| {
         let wanted_folded = fold(wanted_name);
         !wanted_folded.is_empty()
-            && found_names
+            && (found_names
                 .scripts
                 .iter()
                 .any(|found_name| fold(found_name) == wanted_folded)
+                || credited(artist).any(|name| name == wanted_folded))
     });
     if artist_matches {
         return true;
     }
-    if !wanted_names.channel && !found_names.channel {
+    if !wanted_names.channel && !found_names.channel && !different_letters(&wanted.artist, artist) {
         return false;
     }
     match (wanted.duration_ms, duration_ms) {
