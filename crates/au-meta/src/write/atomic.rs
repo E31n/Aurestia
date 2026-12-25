@@ -27,12 +27,7 @@ impl TempFile {
         for _ in 0..1024u32 {
             let serial = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
             let path = parent.join(format!(".{name}.{}-{serial}.tmp", std::process::id()));
-            match OpenOptions::new()
-                .read(true)
-                .write(true)
-                .create_new(true)
-                .open(&path)
-            {
+            match OpenOptions::new().read(true).write(true).create_new(true).open(&path) {
                 Ok(file) => {
                     return Ok(Self {
                         path,

@@ -317,9 +317,8 @@ fn flac_audio(bytes: &[u8]) -> Vec<Vec<u8>> {
         let header = bytes[pos];
         let last = (header & 0x80) != 0;
         let kind = header & 0x7f;
-        let length = (usize::from(bytes[pos + 1]) << 16)
-            | (usize::from(bytes[pos + 2]) << 8)
-            | usize::from(bytes[pos + 3]);
+        let length =
+            (usize::from(bytes[pos + 1]) << 16) | (usize::from(bytes[pos + 2]) << 8) | usize::from(bytes[pos + 3]);
         let start = pos + 4;
         let end = start + length;
         if kind == 0 {

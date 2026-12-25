@@ -74,11 +74,7 @@ pub(super) fn build(tag_type: TagType, track: &RemoteTrack, cover: Option<&[u8]>
         insert_text(&mut tag, ItemKey::ReplayGainAlbumPeak, &value.to_string());
     }
     if let Some(compilation) = track.compilation {
-        insert_text(
-            &mut tag,
-            ItemKey::FlagCompilation,
-            if compilation { "1" } else { "0" },
-        );
+        insert_text(&mut tag, ItemKey::FlagCompilation, if compilation { "1" } else { "0" });
     }
     if let Some(jpeg) = cover {
         tag.push_picture(
