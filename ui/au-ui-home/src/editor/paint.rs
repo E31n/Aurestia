@@ -393,7 +393,7 @@ impl Stage {
         }
         layer = layer.child(bars);
         if editor.loose {
-            layer = layer.child(editor.draw_sheet(area, &self.ui, cx));
+            layer = layer.child(editor.draw_sheet(area, &self.ui, window, cx));
         }
         layer
     }

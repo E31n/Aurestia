@@ -1,9 +1,10 @@
 //! Mount only the visible rows and, during a drag, the one preview under the pointer.
 use au_contracts::engine::{Intent, WidgetIntent, WidgetsSlice};
-use au_contracts::home::{EditOp, Rect, Size, Tile};
+use au_contracts::home::{EditOp, Rect, Size, Tile, TileStyle};
 use au_contracts::widget::{WidgetFrame, WidgetInfo};
+use au_theme::skin::ResolvedSkin;
 use au_ui_kit::{
-    IconName, Tokens, UiCx,
+    IconName, Tokens, UiCx, colour,
     controls::{field, field_state},
     t,
 };
@@ -13,7 +14,7 @@ use gpui_kit::component::{
     tooltip::Tooltip,
 };
 use gpui_kit::{
-    AccessibleAction, Context, Div, Entity, FocusHandle, Focusable as _, InteractiveElement as _, Keystroke,
+    AccessibleAction, Context, Div, Entity, FocusHandle, Focusable as _, FontWeight, InteractiveElement as _, Keystroke,
     ParentElement as _, Pixels, Role, StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div,
     point, px, size, text,
 };
@@ -27,7 +28,7 @@ use super::{
     info, layout,
     room::{default_rect, free, unique_id},
 };
-use crate::{StageArea, area::at, blocks, stage::Stage};
+use crate::{StageArea, area::at, blocks, material, stage::Stage};
 
 struct Mini {
     frame: Arc<WidgetFrame>,
@@ -327,8 +328,25 @@ impl Sheet {
         dimensions: Size,
         unit: f32,
         ui: &UiCx,
+        window: &mut Window,
         cx: &mut Context<Stage>,
     ) -> Div {
+        // As it will look in this lobby. Its inks are made for its own paper, not for the sheet.
+        let slices = ui.engine.slices();
+        let (skin, folder) = {
+            let home = slices.home.borrow();
+            (
+                ResolvedSkin::new(&home.skin, &slices.theme.borrow().tokens),
+                home.skin.id.strip_prefix("aurestia.").map(str::to_owned),
+            )
+        };
+        let look = skin.tile(&TileStyle::default());
+        let edge = look.pad.min(dimensions.w.min(dimensions.h) / 4.);
+        let dimensions = Size {
+            w: dimensions.w - edge * 2.,
+            h: dimensions.h - edge * 2.,
+        };
+        let pad = px(edge * unit);
         let instance = format!("hand:{id}");
         if self.live.get(id).is_none_or(|m| m.size != dimensions) {
             ui.engine.dispatch(Intent::Widget(WidgetIntent::Mount {
@@ -369,13 +387,30 @@ impl Sheet {
                 _watch: watch,
             }
         });
-        let mut body = div().size_full().overflow_hidden();
+        let family = material::family(&look.font, folder.as_deref(), cx);
+        let mut body = div()
+            .size_full()
+            .relative()
+            .child(material::surface(&look, b, unit, folder.as_deref(), window, cx));
         if mini.frame.revision != 0 {
-            body = body.child(blocks::draw(
-                &mini.frame,
-                b.size,
-                &mut blocks::BlockCx::new(ui, &mut mini.tree, &instance, id, unit, cx),
-            ));
+            let space = size(b.size.width - pad * 2., b.size.height - pad * 2.);
+            body = body.child(
+                div()
+                    .absolute()
+                    .left(pad)
+                    .top(pad)
+                    .w(space.width)
+                    .h(space.height)
+                    .overflow_hidden()
+                    .font_family(family)
+                    .font_weight(FontWeight(f32::from(look.font.weight)))
+                    .text_color(colour(look.ink))
+                    .child(blocks::draw(
+                        &mini.frame,
+                        space,
+                        &mut blocks::BlockCx::new(ui, &mut mini.tree, &instance, id, unit, cx),
+                    )),
+            );
         }
         body
     }
@@ -389,6 +424,7 @@ impl Sheet {
         panel: BoxPx,
         active: bool,
         ui: &UiCx,
+        window: &mut Window,
         cx: &mut Context<Stage>,
     ) -> impl gpui_kit::IntoElement + use<> {
         let id = &i.id.0;
@@ -405,7 +441,7 @@ impl Sheet {
             point(b.center().x, b.origin.y + height / 2.),
             size(px(unit * dimensions.w), px(unit * dimensions.h)),
         );
-        let miniature = self.miniature(id, face, dimensions, unit, ui, cx);
+        let miniature = self.miniature(id, face, dimensions, unit, ui, window, cx);
         let description = self
             .live
             .get(id)
@@ -502,7 +538,13 @@ impl Editor {
         self.sheet.open() && Grid::new(self.viewport).field.contains(&p)
     }
 
-    pub(super) fn draw_sheet(&mut self, area: &StageArea, ui: &UiCx, cx: &mut Context<Stage>) -> Div {
+    pub(super) fn draw_sheet(
+        &mut self,
+        area: &StageArea,
+        ui: &UiCx,
+        window: &mut Window,
+        cx: &mut Context<Stage>,
+    ) -> Div {
         let t = *Tokens::get(cx);
         let v = self.viewport;
         let sheet = &mut self.sheet;
@@ -514,15 +556,10 @@ impl Editor {
         {
             let u = area.solved.unit;
             let b = BoxPx::centered_at(d.to, size(px(r.w * u), px(r.h * u)));
-            let preview = sheet.miniature(id, b, Size { w: r.w, h: r.h }, u, ui, cx);
+            let preview = sheet.miniature(id, b, Size { w: r.w, h: r.h }, u, ui, window, cx);
             sheet.visible.push((id.clone(), b));
             layer = layer.child(
-                at(b, v)
-                    .rounded(px(10.))
-                    .shadow_md()
-                    .bg(t.surface_raised)
-                    .overflow_hidden()
-                    .child(preview),
+                at(b, v).child(preview),
             );
         } else if sheet.open() {
             let widgets = ui.engine.slices().widgets.borrow().clone();
@@ -542,7 +579,7 @@ impl Editor {
                 let b = grid.card(j);
                 sheet.visible.push((i.id.0.clone(), b));
                 let active = !sheet.close && start + j == sheet.index;
-                panel = panel.child(sheet.card(i, b, grid.panel, active, ui, cx));
+                panel = panel.child(sheet.card(i, b, grid.panel, active, ui, window, cx));
             }
             if choices.is_empty() {
                 panel = panel.child(

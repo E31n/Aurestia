@@ -14,7 +14,7 @@ use super::{
     Action, BoxPx, Cluster,
     fields::{Control, Item, Number, Row},
 };
-use crate::{StageArea, area::at, stage::Stage};
+use crate::{StageArea, area::at, editor, stage::Stage};
 
 const ROW: f32 = 36.;
 const PAD: f32 = 16.;
@@ -33,7 +33,7 @@ fn place(view: BoxPx, tiles: &[BoxPx], height: Pixels) -> Option<BoxPx> {
     let group = tiles.iter().copied().reduce(|a, b| a.union(&b))?;
     let gap = px(14.);
     let w = px(340.).min(view.size.width);
-    let h = height.min((view.size.height - px(120.)).max(px(0.)));
+    let h = height.min((view.size.height - px(48.)).max(px(0.)));
     if w <= px(0.) || h <= px(0.) {
         return None;
     }
@@ -125,7 +125,10 @@ impl Stage {
         } else {
             0
         };
-        let Some(mut card) = place(view, &avoid, content + px(ROW * hidden as f32)) else {
+        // The bar under the lobby stays free.
+        let mut room = view;
+        room.size.height = (editor::bar::bottom(view).origin.y - view.origin.y - px(8.)).max(px(0.));
+        let Some(mut card) = place(room, &avoid, content + px(ROW * hidden as f32)) else {
             return Vec::new();
         };
         card.size.height = card.size.height.min(content);

@@ -1,6 +1,6 @@
 //! The stage owns a single editing session. Only completed gestures reach the engine.
 mod art;
-mod bar;
+pub(crate) mod bar;
 mod chip;
 mod drag;
 mod fit;

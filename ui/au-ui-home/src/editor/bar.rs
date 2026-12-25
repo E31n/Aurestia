@@ -92,7 +92,7 @@ pub(super) struct Bars {
     current: Option<Action>,
 }
 
-pub(super) fn bottom(view: BoxPx) -> BoxPx {
+pub(crate) fn bottom(view: BoxPx) -> BoxPx {
     let width = if view.size.width < px(760.) { 280. } else { 540. };
     let w = px(width).min((view.size.width - px(12.)).max(px(1.)));
     BoxPx {
