@@ -38,7 +38,7 @@ impl Appearance {
         if colour(self.look.ink).l < 0.5 {
             c.l = c.l.min(0.36);
         } else {
-            c.l = c.l.max(0.62);
+            c.l = c.l.max(0.55);
         }
         c
     }
