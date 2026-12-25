@@ -1,7 +1,6 @@
 //! Where a Jellyfin item plays from: the original file or a transcoded stream.
 
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::ids::SourceId;
 use au_contracts::model::{AudioFormat, Codec};
 use au_contracts::platform::Private;
 use au_contracts::provider::{StreamRequest, StreamSource};
