@@ -118,10 +118,14 @@ impl SilenceGate {
     // A skip releases only the oldest frames. Retaining the most recent quarter second
     // keeps the start of the next note and its position intact, even at EOF.
     fn skip(&mut self, input: &[f32]) -> Moved {
-        let used = input.chunks_exact(self.channels).take_while(|frame| is_quiet(frame)).count();
+        let used = input
+            .chunks_exact(self.channels)
+            .take_while(|frame| is_quiet(frame))
+            .count();
         let keep = self.tail.saturating_sub(used) * self.channels;
         self.pending.drain(..self.pending.len() - keep);
-        self.pending.extend(&input[used.saturating_sub(self.tail) * self.channels..used * self.channels]);
+        self.pending
+            .extend(&input[used.saturating_sub(self.tail) * self.channels..used * self.channels]);
         Moved { used, made: 0 }
     }
 }
@@ -202,7 +206,11 @@ impl LengthNode for SilenceGate {
         }
         if let Phase::FadeOut(left) = self.phase {
             let made = self.emit(output, left);
-            self.phase = if made == left { Phase::Skip } else { Phase::FadeOut(left - made) };
+            self.phase = if made == left {
+                Phase::Skip
+            } else {
+                Phase::FadeOut(left - made)
+            };
             return Moved { used: 0, made };
         }
         if matches!(self.phase, Phase::Skip) && is_quiet(&input[..self.channels]) {

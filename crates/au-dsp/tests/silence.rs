@@ -139,7 +139,13 @@ fn off_by_default_passes_bits_without_delay() {
     let input = [-0.0, f32::from_bits(1), 0.25, -0.75].repeat(RATE);
     let mut output = vec![0.0; input.len()];
     let frames = input.len() / 2;
-    assert_eq!(node.process(&input, &mut output), Moved { used: frames, made: frames });
+    assert_eq!(
+        node.process(&input, &mut output),
+        Moved {
+            used: frames,
+            made: frames
+        }
+    );
     assert!(input.iter().zip(&output).all(|(a, b)| a.to_bits() == b.to_bits()));
     assert_eq!(node.delay_frames(), 0);
     assert_eq!(node.finish(&mut output[..]), 0);
