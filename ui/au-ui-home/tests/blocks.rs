@@ -736,7 +736,6 @@ fn lift_follows_pointer_and_focus(cx: &mut TestAppContext) {
     assert_eq!(top(view), px(48.));
     for expected in [32., 48.] {
         view.simulate_keystrokes("tab");
-        view.update(|window, cx| window.focus_next(cx));
         assert_eq!(top(view), px(expected));
     }
 }
