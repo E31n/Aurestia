@@ -19,7 +19,7 @@ use gpui_kit::{
 
 use crate::area::at;
 use crate::blocks;
-use crate::{Tempo, decor, material, scene};
+use crate::{Tempo, card, decor, material, scene};
 
 pub(crate) type Frames = Rc<RefCell<HashMap<String, (String, Arc<WidgetFrame>)>>>;
 
@@ -223,7 +223,8 @@ impl TileBody {
     }
 
     pub(crate) fn frost(&self, frost: &scene::Frost) -> Option<gpui_kit::AnyElement> {
-        if !self.look.frosted {
+        // A picture can only be cut out as a rectangle.
+        if !self.look.frosted || card::special(&self.look) {
             return None;
         }
         let round = self.look.corner == au_contracts::home::Corner::Round;
@@ -241,7 +242,9 @@ impl TileBody {
         let bounds = self.spec.bounds;
         let (w, h) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
         let pad = (self.look.pad * self.spec.unit).min(w.min(h) / 2.);
-        let (width, height) = ((w - pad * 2.).max(0.), (h - pad * 2.).max(0.));
+        let (left, top, right, bottom) = card::inside(&self.look, self.spec.unit);
+        let width = (w - pad * 2. - left - right).max(0.);
+        let height = (h - pad * 2. - top - bottom).max(0.);
         // Beside a widget that has no place for its sign, only where the skin wants one.
         let sign = if self.spec.emblem.is_empty()
             || self.spec.skin.icon.watermark <= 0.
@@ -254,7 +257,7 @@ impl TileBody {
         };
         (
             Bounds {
-                origin: bounds.origin + point(px(pad), px(pad)),
+                origin: bounds.origin + point(px(pad + left), px(pad + top)),
                 size: size(px(width - sign), px(height)),
             },
             sign,
@@ -405,15 +408,20 @@ impl Render for TileBody {
             Press::Flash => accent.opacity(0.3),
             _ => tokens.press,
         };
+        let answer = div().absolute().inset_0().id("feedback");
+        let answer = if card::special(look) {
+            // In the shape of the card. A flat colour would show the rectangle under it.
+            let shade = card::shade(look);
+            answer
+                .opacity(0.)
+                .hover(|s| s.opacity(0.09))
+                .active(|s| s.opacity(0.2))
+                .child(material::surface(&shade, spec.bounds, spec.unit, None, window, cx))
+        } else {
+            answer.hover(|s| s.bg(tokens.hover)).active(|s| s.bg(feedback))
+        };
         body.child(content)
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .id("feedback")
-                    .hover(|s| s.bg(tokens.hover))
-                    .active(|s| s.bg(feedback)),
-            )
+            .child(answer)
             .focus_visible(|s| s.border_2().border_color(tokens.focus))
     }
 }

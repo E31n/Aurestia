@@ -3,6 +3,7 @@
 mod area;
 pub mod blocks;
 pub mod builder;
+mod card;
 pub mod customise;
 mod decor;
 pub mod editor;
