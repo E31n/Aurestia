@@ -15,6 +15,12 @@ layer-translation = Translation
 translating = Translating
 translate = Translate into { $language }
 
+size = Text size
+size-smaller = Smaller
+size-normal = Normal
+size-larger = Larger
+size-very-large = Very large
+
 source-section = Source
 source-from = From { $source }
 origin-embedded = Embedded tags

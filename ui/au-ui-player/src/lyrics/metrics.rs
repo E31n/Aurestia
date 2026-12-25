@@ -1,5 +1,6 @@
 //! Pure timing, layout, opacity, blur-tier and label helpers for the lyrics view.
 
+use au_contracts::engine::SettingsSlice;
 use au_contracts::lyrics::{Cursor, LyricsChoice, LyricsDoc, LyricsOrigin, SyncLevel, Voice};
 use au_lyrics::timing::Timing;
 
@@ -93,6 +94,22 @@ pub fn font_sizes(width: f32, standalone: bool) -> (f32, f32) {
         let base = (width * 0.04).clamp(22.0, 30.0);
         (base, (base * 1.14).round())
     }
+}
+
+pub(super) const SIZE_PERCENT: [u8; 4] = [85, 100, 120, 145];
+
+pub(super) fn size_percent(settings: &SettingsSlice) -> u8 {
+    settings
+        .ui::<u8>("lyrics-size")
+        .filter(|value| SIZE_PERCENT.contains(value))
+        .unwrap_or(100)
+}
+
+/// Apply the listener's choice after fitting the text to the panel.
+pub fn scaled_font_sizes(width: f32, standalone: bool, settings: &SettingsSlice) -> (f32, f32) {
+    let (base, active) = font_sizes(width, standalone);
+    let scale = f32::from(size_percent(settings)) / 100.0;
+    (base * scale, active * scale)
 }
 
 /// Adjusts a line's font size for secondary / background voices.

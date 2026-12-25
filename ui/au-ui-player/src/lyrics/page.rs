@@ -20,7 +20,7 @@ use super::LyricsView;
 use super::dialogs;
 use super::menu;
 use super::metrics::{
-    BlurTier, blur_tier, font_sizes, frame_wait_ms, horizontal_pad, line_gap, line_opacity, voice_font_size,
+    BlurTier, blur_tier, frame_wait_ms, horizontal_pad, line_gap, line_opacity, scaled_font_sizes, voice_font_size,
     voice_opacity,
 };
 
@@ -337,7 +337,8 @@ impl LyricsView {
         } else {
             None
         };
-        let (base_size, active_size) = font_sizes(layout_width, standalone);
+        let (base_size, active_size) =
+            scaled_font_sizes(layout_width, standalone, &self.ui.engine.slices().settings.borrow());
         let gap = line_gap(standalone, layout_width);
         let pad_x = horizontal_pad(standalone, layout_width);
 
