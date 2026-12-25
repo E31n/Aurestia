@@ -34,12 +34,7 @@ pub(crate) async fn similar(
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
     for entry in page.items {
-        let Some(item_id) = entry
-            .id
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        else {
+        let Some(item_id) = entry.id.as_deref().map(str::trim).filter(|value| !value.is_empty()) else {
             continue;
         };
         if seen.insert(item_id.to_owned()) {

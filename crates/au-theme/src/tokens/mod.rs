@@ -9,6 +9,9 @@ use crate::palette::{from_material, to_material};
 
 const NEUTRAL_CHROMA: f64 = 8.0;
 
+/// The seed of the neutral theme: greys, and a button as clear as the text.
+pub const NEUTRAL_SEED: Rgb = Rgb::new(0x80, 0x80, 0x80);
+
 /// A theme mode whose system value has already been resolved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ResolvedMode {
@@ -109,6 +112,17 @@ impl ModeSpec {
                 dark: true,
                 black: true,
             },
+        }
+    }
+}
+
+impl ModeSpec {
+    /// How much of the blurred cover the veil lets through: enough to see its colours, not its shapes.
+    fn veil(&self) -> u8 {
+        match (self.dark, self.black) {
+            (_, true) => 0xB8,
+            (true, _) => 0x99,
+            (false, _) => 0xB3,
         }
     }
 }
@@ -242,7 +256,13 @@ pub fn tokens(seed: Rgb, mode: ResolvedMode, contrast: u8) -> ThemeTokens {
     let ink_muted = ensure_contrast(tone(hue, surface_chroma, mix(spec.ink_muted, amount)), weakest, 4.5);
     let ink_subtle = ensure_contrast(tone(hue, surface_chroma, mix(spec.ink_subtle, amount)), weakest, 4.5);
 
-    let accent = ensure_contrast(tone(hue, accent_chroma, spec.accent), weakest, 3.0);
+    // A grey button in the middle of the scale looks switched off, so a neutral one is as strong as the text.
+    let accent_tone = match (neutral, spec.dark) {
+        (true, true) => 94.0,
+        (true, false) => 16.0,
+        (false, _) => spec.accent,
+    };
+    let accent = ensure_contrast(tone(hue, accent_chroma, accent_tone), weakest, 3.0);
     let accent_ink_base = if luminance(accent) > 0.179 {
         Rgb::new(0, 0, 0)
     } else {
@@ -250,6 +270,11 @@ pub fn tokens(seed: Rgb, mode: ResolvedMode, contrast: u8) -> ThemeTokens {
     };
     let accent_ink = ensure_contrast(accent_ink_base, accent, 4.5);
     let accent_soft = tone(hue, accent_chroma, spec.accent_soft);
+    let accent_soft_ink = ensure_contrast(
+        tone(hue, accent_chroma, if spec.dark { 90.0 } else { 24.0 }),
+        accent_soft,
+        4.5,
+    );
     let selection = tone(hue, accent_chroma, spec.selection);
     let positive = ensure_contrast(tone(145.0, 48.0, spec.positive), weakest, 4.5);
     let warning = ensure_contrast(tone(80.0, 62.0, spec.warning), weakest, 4.5);
@@ -275,6 +300,7 @@ pub fn tokens(seed: Rgb, mode: ResolvedMode, contrast: u8) -> ThemeTokens {
         accent: Rgba::from(accent),
         accent_ink: Rgba::from(accent_ink),
         accent_soft: Rgba::from(accent_soft),
+        accent_soft_ink: Rgba::from(accent_soft_ink),
         positive: Rgba::from(positive),
         warning: Rgba::from(warning),
         danger: Rgba::from(danger),
@@ -285,5 +311,11 @@ pub fn tokens(seed: Rgb, mode: ResolvedMode, contrast: u8) -> ThemeTokens {
         viz1: Rgba::from(viz1),
         viz2: Rgba::from(viz2),
         viz3: Rgba::from(viz3),
+        veil: translucent(background, spec.veil()),
+        sheet: translucent(surface, 0xC7),
+        sheet_strong: translucent(surface, 0xE0),
+        sheet_edge: translucent(ink, 0x1F),
+        hover: translucent(ink, 0x14),
+        press: translucent(ink, 0x21),
     }
 }

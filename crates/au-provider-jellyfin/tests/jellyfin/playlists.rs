@@ -243,9 +243,7 @@ fn playlists_list_and_mutate() {
                 ("e1".into(), "song-a".into()),
                 ("e2".into(), "song-b".into()),
             ])),
-            (Method::Get, "/Playlists/pl-shared/Items") => {
-                Answer::json(items_page(&[("e3".into(), "song-c".into())]))
-            }
+            (Method::Get, "/Playlists/pl-shared/Items") => Answer::json(items_page(&[("e3".into(), "song-c".into())])),
             (Method::Get, "/Playlists/pl-shared") => Answer::json(json!({
                 "Shares": [{ "UserId": "user-1", "CanEdit": false }],
             })),
@@ -269,9 +267,7 @@ fn playlists_list_and_mutate() {
                     }))
                 }
             }
-            (Method::Get, "/Playlists/pl-new/Items") => {
-                Answer::json(items_page(&[("en1".into(), "song-a".into())]))
-            }
+            (Method::Get, "/Playlists/pl-new/Items") => Answer::json(items_page(&[("en1".into(), "song-a".into())])),
             (Method::Post, "/Playlists/pl-new") => {
                 let body = seen.json_body();
                 let mut created = lock(&handler_state);
@@ -364,7 +360,9 @@ fn playlists_list_and_mutate() {
         .expect_err("stale rename");
     assert_eq!(stale.code, ErrorCode::Conflict);
     assert!(
-        fake.seen()[before..].iter().all(|request| request.method == Method::Get),
+        fake.seen()[before..]
+            .iter()
+            .all(|request| request.method == Method::Get),
         "a stale rename sends no update"
     );
     let renamed = rt
@@ -394,7 +392,11 @@ fn playlists_list_and_mutate() {
         }))
         .expect_err("stale delete");
     assert_eq!(stale.code, ErrorCode::Conflict);
-    assert!(fake.seen()[before..].iter().all(|request| request.method == Method::Get));
+    assert!(
+        fake.seen()[before..]
+            .iter()
+            .all(|request| request.method == Method::Get)
+    );
 
     let deleted = rt
         .block_on(provider.write_playlist(&PlaylistWrite::Delete {

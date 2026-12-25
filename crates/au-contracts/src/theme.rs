@@ -80,6 +80,8 @@ pub struct ThemeTokens {
     pub accent: Rgba,
     pub accent_ink: Rgba,
     pub accent_soft: Rgba,
+    /// Text and icons on `accent_soft`.
+    pub accent_soft_ink: Rgba,
     pub positive: Rgba,
     pub warning: Rgba,
     pub danger: Rgba,
@@ -90,4 +92,16 @@ pub struct ThemeTokens {
     pub viz1: Rgba,
     pub viz2: Rgba,
     pub viz3: Rgba,
+    /// Lies over the blurred cover behind a whole page.
+    pub veil: Rgba,
+    /// A frosted sheet over the blurred cover: navigation and bars.
+    pub sheet: Rgba,
+    /// A frosted sheet with much text on it: panels, menus and dialogs.
+    pub sheet_strong: Rgba,
+    /// The hairline around a sheet.
+    pub sheet_edge: Rgba,
+    /// Lies over whatever the pointer is on.
+    pub hover: Rgba,
+    /// Lies over whatever is held down.
+    pub press: Rgba,
 }
