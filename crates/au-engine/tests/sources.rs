@@ -369,3 +369,41 @@ fn address_is_cleaned() {
     assert_eq!(error.code, ErrorCode::InvalidInput);
     assert!(!error.message.contains("sample"));
 }
+
+#[test]
+fn network_back_retries_an_offline_scan() {
+    let platform = FakePlatform::new();
+    let app = App::with(platform.clone());
+    let id = app.add("server");
+    let server = app.provider(id);
+    platform.set_network(Network::Offline);
+    server.go_offline(true);
+    app.send(SourceIntent::Rescan { id, full: false });
+    assert_eq!(app.status(id).state, SourceState::Offline);
+    server.put(library(17, 3).pop().unwrap());
+    server.go_offline(false);
+    platform.set_network(Network::Unmetered);
+    app.rt.run_until_idle();
+    assert_eq!(app.status(id).state, SourceState::Idle);
+    assert_eq!(app.status(id).tracks, 3);
+    assert_eq!(app.engine.slices().library.borrow().tracks, 3);
+    assert_eq!(server.calls(), ["scan", "scan", "scan"]);
+    app.quiet();
+}
+
+#[test]
+fn remote_cover_shares_the_library_cache() {
+    let app = App::new();
+    let source = app.add("live");
+    let provider = app.provider(source);
+    provider.fail_next(CoreError::new(ErrorCode::NotFound, "no artwork"));
+    let remote = Query::RemoteCover { source, key: "art".into(), px: 96 };
+    assert_eq!(app.rt.block_on(app.engine.query(remote)).unwrap_err().code, ErrorCode::NotFound);
+    let media = au_store::media::MediaRepo::new(app.db.clone());
+    let id = app.rt.block_on(media.cover_by_key(source, "art")).unwrap().unwrap();
+    // The negative cache is shared across both query routes and every size.
+    let cover = Query::Cover { id, px: 512 };
+    assert_eq!(app.rt.block_on(app.engine.query(cover)).unwrap_err().code, ErrorCode::NotFound);
+    assert_eq!(provider.calls(), ["cover 1024"]);
+    app.quiet();
+}
