@@ -1,0 +1,94 @@
+//! The lobbies that come with the app.
+#![cfg(test)]
+
+use std::collections::BTreeSet;
+
+use au_contracts::home::{ArtRef, HomeDoc, Tile};
+use au_home::doc::validate;
+use au_home::presets::{builtin_presets, edition};
+
+fn presets() -> Vec<HomeDoc> {
+    builtin_presets().expect("readable lobbies")
+}
+
+fn tiles(doc: &HomeDoc) -> impl Iterator<Item = &Tile> {
+    doc.layouts.landscape.tiles.iter().chain(&doc.layouts.portrait.tiles)
+}
+
+#[test]
+fn presets_are_valid_without_fixes() {
+    let docs = presets();
+    let ids: BTreeSet<_> = docs.iter().map(|doc| doc.id.as_str()).collect();
+    assert_eq!(ids.len(), docs.len(), "every lobby has its own id");
+    for doc in &docs {
+        assert!(
+            validate(doc).notes.is_empty(),
+            "{}: {:?}",
+            doc.name,
+            validate(doc).notes
+        );
+        for (layout, w, h) in [
+            (&doc.layouts.landscape, 160.0, 90.0),
+            (&doc.layouts.portrait, 90.0, 160.0),
+        ] {
+            assert!(!layout.tiles.is_empty(), "{} has both orientations", doc.name);
+            for tile in &layout.tiles {
+                let r = tile.rect;
+                assert!(
+                    r.x >= 0.0 && r.y >= 0.0 && r.x + r.w <= w && r.y + r.h <= h,
+                    "{}: {} leaves the canvas",
+                    doc.name,
+                    tile.id
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn every_link_has_fallback_and_page() {
+    for doc in presets() {
+        let hero = doc.hero.as_ref().map(|hero| &hero.art);
+        for art in hero.into_iter().chain([&doc.scene.art]) {
+            match art {
+                ArtRef::Builtin { .. } => {}
+                other => panic!("{}: a link needs the owner's yes first: {other:?}", doc.name),
+            }
+        }
+    }
+}
+
+#[test]
+fn tiles_do_not_cover_each_other() {
+    for doc in presets() {
+        for layout in [&doc.layouts.landscape, &doc.layouts.portrait] {
+            for (i, a) in layout.tiles.iter().enumerate() {
+                for b in &layout.tiles[i + 1..] {
+                    // What has no box of its own may lie behind something.
+                    if [a, b]
+                        .iter()
+                        .any(|t| ["visualizer", "clock", "ring"].contains(&t.widget.as_str()))
+                    {
+                        continue;
+                    }
+                    let (a, b, names) = (a.rect, b.rect, (&a.id, &b.id));
+                    let apart = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+                    assert!(apart, "{}: {names:?}", doc.name);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn no_lobby_shows_lyrics_or_a_greeting() {
+    for doc in presets() {
+        assert!(tiles(&doc).all(|tile| !["lyrics", "greeting"].contains(&tile.widget.as_str())));
+        assert!(
+            tiles(&doc).any(|tile| tile.widget == "hud-actions"),
+            "a way to the settings"
+        );
+        assert!(tiles(&doc).any(|tile| tile.widget == "now-playing"));
+    }
+    assert_eq!(edition().len(), 16);
+}
