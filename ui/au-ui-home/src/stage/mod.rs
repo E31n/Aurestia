@@ -104,10 +104,14 @@ impl Stage {
         follow(&slices.theme, cx, |stage: &mut Self, _, _| stage.invalidate());
         follow(&slices.widgets, cx, |stage: &mut Self, _, _| stage.invalidate());
         let mut receiver = slices.playback.clone();
-        let mut last = playback(&receiver.borrow_and_update());
+        let signature = |slice: &PlaybackSlice| {
+            let (status, bpm, cover) = playback(slice);
+            (status, bpm, cover, slice.play, slice.track.as_ref().is_some_and(|t| t.state.liked))
+        };
+        let mut last = signature(&receiver.borrow_and_update());
         let watch = cx.spawn(async move |stage, cx| {
             while receiver.changed().await.is_ok() {
-                let next = playback(&receiver.borrow_and_update());
+                let next = signature(&receiver.borrow_and_update());
                 if next == last && next.0 == PlayStatus::Playing {
                     if stage
                         .update(cx, |stage, cx| {
@@ -213,6 +217,7 @@ impl Stage {
         }
         let source = selected(home);
         let skin = Rc::new(ResolvedSkin::new(source, &tokens));
+        self.scene.skin(skin.clone(), source.id.strip_prefix("aurestia.").map(str::to_owned));
         let (status, bpm, _) = playback(&slices.playback.borrow());
         let playing = status == PlayStatus::Playing;
         let motion = &home.doc.motion;
@@ -301,6 +306,7 @@ impl Stage {
         let scene::Layers {
             background,
             mut character,
+            reply,
             frost,
         } = scene::layer(
             &home,
@@ -311,6 +317,16 @@ impl Stage {
             window,
             cx,
         );
+        if active && !self.hidden && let Some(group) = character.take() {
+            let page = cx.weak_entity();
+            let button = self.scene.button(&area, &home.doc.name, move |cx| {
+                let _ = page.update(cx, |stage, cx| {
+                    stage.scene.enter(&stage.ui);
+                    cx.notify();
+                });
+            }, cx);
+            character = Some(group.children(button));
+        }
         self.area = Some(area.clone());
         let mut root = input::listen(div().relative().size_full().overflow_hidden().tab_group(), cx).child(background);
         if self.hidden || area.hero_index == 0 {
@@ -368,7 +384,7 @@ impl Stage {
                     ));
                 }
             }
-            root = root.children(character);
+            root = root.children(character).child(reply);
             if let Some(overlay) = editor::overlay(area, &self.tiles, &self.ui, window, cx) {
                 root = root.child(overlay);
             }

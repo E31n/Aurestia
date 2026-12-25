@@ -62,6 +62,10 @@ impl Stage {
             .target(e.position, window.last_input_was_touch())
             .map(str::to_owned)
         else {
+            if let Some(area) = &self.area && self.scene.down(area, e, &self.ui, window, cx) {
+                cx.notify();
+                cx.stop_propagation();
+            }
             return;
         };
         let Some(body) = self.tiles.get(&id) else { return };
@@ -90,7 +94,13 @@ impl Stage {
 
     fn up(&mut self, e: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.input.hold = None;
-        let Some((id, at)) = self.input.down.take() else { return };
+        let Some((id, at)) = self.input.down.take() else {
+            if self.scene.up(e.position, &self.ui) {
+                cx.notify();
+                cx.stop_propagation();
+            }
+            return;
+        };
         if self.target(e.position, window.last_input_was_touch()) != Some(id.as_str()) {
             return;
         }
@@ -123,6 +133,13 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
                 }
                 let _ = page.update(cx, |stage, cx| {
                     if !stage.hidden
+                        && let Some(area) = &stage.area
+                        && stage.scene.hold(area, e.start_position, &stage.ui)
+                    {
+                        cx.notify();
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    } else if !stage.hidden
                         && let Some(id) = stage.target(e.start_position, true)
                         && let Some(tile) = stage.tiles.get(id)
                         && tile.read(cx).activate(PressKind::Hold, Some(e.start_position))
@@ -142,10 +159,14 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
         .on_mouse_up(MouseButton::Left, cx.listener(Stage::up))
         .on_mouse_up_out(
             MouseButton::Left,
-            cx.listener(|stage, _, _, _| stage.input.cancel_hold()),
+            cx.listener(|stage, _, _, _| {
+                stage.input.cancel_hold();
+                stage.scene.cancel();
+            }),
         )
         .on_mouse_move(cx.listener(|stage, e: &MouseMoveEvent, _, cx| {
-            if stage.scene.pointer(e.position, &stage.ui) {
+            let hover = !stage.hidden && stage.area.as_ref().is_some_and(|area| stage.scene.hover(area, e.position, &stage.ui));
+            if stage.scene.pointer(e.position, &stage.ui) || hover {
                 cx.notify();
             }
             if let Some((_, at)) = &stage.input.down {

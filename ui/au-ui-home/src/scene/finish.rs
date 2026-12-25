@@ -40,10 +40,22 @@ impl Finish {
             }
             return image;
         }
-        let image = image?;
+        self.filter(image?, flip, blur, 1024, cx)
+    }
+
+    /// Frosted tiles share one small blurred poster for the duration of a moving scene.
+    pub fn poster(&mut self, image: &Image, cx: &App) -> Option<Image> {
+        if let Some(last) = &self.last {
+            return Some(last.image.clone());
+        }
+        self.filter(image.clone(), false, 16., 384, cx)
+    }
+
+    fn filter(&mut self, image: Image, flip: bool, blur: f32, limit: u32, cx: &App) -> Option<Image> {
         if let Some(done) = self.next.take() {
             self.last = Some(Surface { image: done, app: cx.to_async() });
             self.pending = None;
+            return self.last.as_ref().map(|s| s.image.clone());
         }
         if self.pending.is_none() && self.source != Some(image.id.0) {
             self.source = Some(image.id.0);
@@ -60,7 +72,7 @@ impl Finish {
                         imageops::flip_horizontal_in_place(&mut pixels);
                     }
                     if blur > 0. {
-                        pixels = blurred(&pixels, blur.min(64.), 1024);
+                        pixels = blurred(&pixels, blur.min(64.), limit);
                     }
                     Some(Arc::new(RenderImage::new([Frame::new(pixels)])))
                 }).await;
