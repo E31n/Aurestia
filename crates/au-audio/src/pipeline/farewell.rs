@@ -112,7 +112,11 @@ impl Farewell {
     }
 
     pub(super) fn audible(&self, at: u64) -> bool {
-        let at = if self.given.is_some() { self.base } else { self.base + at };
+        let at = if self.given.is_some() {
+            self.base
+        } else {
+            self.base + at
+        };
         at < (self.pcm.len() / 2) as u64
     }
 

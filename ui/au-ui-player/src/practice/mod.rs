@@ -215,13 +215,7 @@ impl Practice {
     }
 
     /// Something that goes up and down in steps, with its value between the buttons.
-    fn steps(
-        name: SharedString,
-        value: SharedString,
-        tokens: &Tokens,
-        less: Press,
-        more: Press,
-    ) -> AnyElement {
+    fn steps(name: SharedString, value: SharedString, tokens: &Tokens, less: Press, more: Press) -> AnyElement {
         let press = |(id, label, run): Press, icon| {
             icon_button(id, icon, label)
                 .sized(px(28.0), px(16.0))

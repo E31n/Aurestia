@@ -1,4 +1,5 @@
 //! Numbers and promises that the contract gives.
+#![cfg(test)]
 
 use std::sync::Arc;
 
