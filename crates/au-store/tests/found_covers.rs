@@ -369,7 +369,7 @@ async fn forgetting_a_found_cover_clears_the_song_and_asks_again() {
     let artist = artist_id(&library, "Artist").await;
     assert_eq!(library.artist(artist).await.expect("the artist").artist.cover, None);
     let rows: i64 = db
-        .read(|conn| conn.query_row("SELECT count(*) FROM covers WHERE id = ?1", [cover.0], |row| row.get(0)))
+        .read(move |conn| conn.query_row("SELECT count(*) FROM covers WHERE id = ?1", [cover.0], |row| row.get(0)))
         .await
         .expect("the count");
     assert_eq!(rows, 0, "the dead cover row is gone");

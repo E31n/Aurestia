@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, OnceLock};
 
+use au_contracts::provider::Providers as _;
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::CoverId;
 use au_contracts::rt::BoxFut;

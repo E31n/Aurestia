@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use au_contracts::rt::Runtime as _;
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::rt::BoxFut;
 use au_net::cover_search::{CoverSearch, CoverService, Wanted};
