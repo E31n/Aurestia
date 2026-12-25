@@ -1,6 +1,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use au_contracts::home::ArtState;
 use au_contracts::widget::{Bind, Block, Enter, Live, Node};
 use au_ui_kit::cover::cover;
 use au_ui_kit::motion::{Preset, spring};
@@ -8,7 +9,7 @@ use au_ui_kit::{UiCx, follow, t};
 use gpui_kit::{
     AccessibleAction, Animation, AnimationExt as _, AnyElement, Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement,
     KeyDownEvent, MouseButton, ParentElement as _, Pixels, Render, Role, SpringConfig, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Task, Window, canvas, div, sampled_easing,
+    Styled as _, Subscription, Task, Window, canvas, div, radians, sampled_easing,
 };
 
 use super::bindings::Slider;
@@ -115,16 +116,22 @@ impl Part {
     fn content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let style = &self.data.style;
         let block = &self.data.node.block;
+        let common = &self.data.node.common;
         match block {
             Block::Row { .. } | Block::Column { .. } | Block::Grid { .. } | Block::Stack { .. } => {
                 layout::container(block, &self.data.children, style).into_any_element()
             }
             Block::Carousel { .. } | Block::Scroll { .. } => self.pages(window, cx),
             Block::Text { .. } => self.words(window, cx),
-            Block::Cover { of, size } => cover(*of, style.px(*size)).into_any_element(),
-            Block::Picture { art, fit } => media::image(art, *fit, style),
+            Block::Cover { of, size } => cover(*of, style.px(*size)).turned(common.turn).into_any_element(),
+            Block::Picture { art, fit } => media::image(art, *fit, style, common.turn, style.px(common.round)),
             Block::Icon { name, size, color } => {
-                media::icon(name, style.px(*size), style.color(color, window, cx)).into_any_element()
+                let icon = media::icon(name, style.px(*size), style.color(color, window, cx));
+                if common.turn == 0. {
+                    icon.into_any_element()
+                } else {
+                    icon.rotate(radians(common.turn.to_radians())).into_any_element()
+                }
             }
             Block::Emblem { size } => media::emblem(style, style.px(*size), window, cx),
             Block::Bar { .. } | Block::Ring { .. } => self.gauge(window, cx),
@@ -184,11 +191,18 @@ impl Render for Part {
             .flex()
             .items_center()
             .justify_center()
-            .overflow_hidden()
             .p(style.px(c.pad))
             .rounded(style.px(c.round))
             .opacity(c.opacity.clamp(0., 1.))
             .child(marker);
+        let turned = c.turn != 0. && matches!(
+            block,
+            Block::Cover { .. } | Block::Icon { .. }
+                | Block::Picture { art: ArtState::Ready { moving: false, .. }, .. }
+        );
+        if !turned {
+            body = body.overflow_hidden();
+        }
         let pulse = if style.tempo.playing && !matches!(block, Block::Text { .. }) {
             (c.pulse * style.tempo.pulse).clamp(0., 1.)
         } else {
