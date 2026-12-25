@@ -117,6 +117,10 @@ pub enum Query {
     WidgetManifest {
         id: WidgetId,
     },
+    /// 400 values from 0 to 255 for equal parts of the song. Empty when unavailable.
+    Waveform {
+        track: TrackId,
+    },
     /// A moving picture for a song.
     Canvas {
         track: TrackId,
@@ -154,6 +158,7 @@ pub enum QueryResult {
     Lobby(Box<LobbyPreview>),
     WidgetCatalog(WidgetCatalog),
     WidgetManifest(Value),
+    Waveform(#[serde(with = "serde_bytes")] Vec<u8>),
     Canvas(Option<String>),
     Bytes(#[serde(with = "serde_bytes")] Vec<u8>),
 }

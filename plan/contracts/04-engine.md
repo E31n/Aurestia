@@ -138,9 +138,10 @@ pub enum Query { TestSource { config: SourceConfig, secret: Option<Secret> } /* 
     Tracks { filter: TrackFilter, sort: TrackSort, offset: u32, limit: u32 }, Albums { filter: AlbumFilter, sort: AlbumSort, offset: u32, limit: u32 }, Artists { offset: u32, limit: u32 },
     Album { id: AlbumId }, Artist { id: ArtistId }, Playlists, PlaylistItems { id: PlaylistId, offset: u32, limit: u32 }, Folder { source: SourceId, path: String, offset: u32, limit: u32 },
     Search { text: String, limit: u32 }, SearchSource { source: SourceId, text: String, limit: u32 }, Queue { queue: Option<QueueId> /* None: the active one */, offset: u32, limit: u32 }, Recent { what: RecentKind, limit: u32 }, Bookmarks { track: Option<TrackId> }, Stats { range: StatsRange }, Cover { id: CoverId, px: u32 }, RemoteCover { source: SourceId, key: String, px: u32 }, TracksByIds { ids: Vec<TrackId> },
-    Mixes, Headphones { text: String, limit: u32 }, ArtPreview { link: String }, Lobby { preset: PresetId }, ExportPack { preset: PresetId }, WidgetCatalog, WidgetManifest { id: WidgetId }, Canvas { track: TrackId }, Blob { path: String } }
+    Mixes, Headphones { text: String, limit: u32 }, ArtPreview { link: String }, Lobby { preset: PresetId }, ExportPack { preset: PresetId }, WidgetCatalog, WidgetManifest { id: WidgetId }, Waveform { track: TrackId }, Canvas { track: TrackId }, Blob { path: String } }
 ```
 
+- `Waveform` gives 400 values from 0 to 255 for equal parts of the song, or an empty list when unavailable. It can measure a local copy even when background analysis is off.
 - `limit` is capped at 500. `Cover` returns a cached file path on native and bytes on web. `Blob` reads a `path` from any slice in the browser, where paths are only keys.
 - `Search` asks the library and answers at once. For sources that are not indexed (`LIVE_SEARCH` without `INDEXABLE`) the screen sends one `SearchSource` each and shows every answer, or its error, when it comes. What the library already has of it comes as `known`, with likes and everything.
 - `RemoteCover` answers `Cover`, kept in the cover cache like all others.
@@ -196,7 +197,7 @@ pub struct QueueEntry { pub track: TrackId, pub album: Option<AlbumId>, pub arti
 pub struct ShuffleRules { pub artist_gap: u8, pub album_gap: u8, pub recency_weight: f32 /* 0 to 1 */, pub skip_under_s: u16, pub skip_rating_at_most: u8 }
 
 pub enum QueryResult { SourceHealth(Health), Tracks(TrackPage), Albums(AlbumPage), Artists(ArtistPage), Album(AlbumDetail), Artist(ArtistDetail), Playlists(Vec<Playlist>), Folder(FolderPage), Search(SearchHits), Live(Vec<LiveHit>), Queue(QueuePage),
-    Recent(Vec<RecentItem>), Bookmarks(Vec<Bookmark>), Stats(StatsReport), Cover(CoverData), Mixes(Vec<MixCard>), Headphones(Vec<HeadphoneHit>), ArtPreview(Result<ArtPreview, ArtProblem>), Lobby(Box<LobbyPreview>), WidgetCatalog(WidgetCatalog), WidgetManifest(serde_json::Value), Canvas(Option<String>), Bytes(Vec<u8>) /* ExportPack, Blob */ }
+    Recent(Vec<RecentItem>), Bookmarks(Vec<Bookmark>), Stats(StatsReport), Cover(CoverData), Mixes(Vec<MixCard>), Headphones(Vec<HeadphoneHit>), ArtPreview(Result<ArtPreview, ArtProblem>), Lobby(Box<LobbyPreview>), WidgetCatalog(WidgetCatalog), WidgetManifest(serde_json::Value), Waveform(Vec<u8>), Canvas(Option<String>), Bytes(Vec<u8>) /* ExportPack, Blob */ }
 pub struct MixCard { pub kind: MixKind, pub because: Option<String> /* a song or artist name */, pub covers: Vec<CoverId>, pub count: u32 }     pub struct HeadphoneHit { pub key: String, pub name: String, pub measured_by: String }
 pub struct TrackPage { pub items: Vec<Track>, pub total: u32, pub offset: u32 }       // AlbumPage, ArtistPage alike
 pub struct QueuePage { pub items: Vec<QueueItem> /* in play order */, pub total: u32, pub offset: u32, pub revision: u64 }
@@ -236,7 +237,7 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle>;                       
 | `session` | | playback, queue, `playback.dsp` | ENG-06 |
 | `handlers::library`, `handlers::settings`, `query` | `Library`, `Settings: Set, Reset`, every query without its own row | | ENG-07 |
 | `handlers::playlists` | `Playlist`, except `SaveSmart` | finished scans | ENG-11 |
-| `handlers::discovery` | `Playlist: SaveSmart`, `TrackFilter::Rules`, `PlayTarget::Mix`, `Query::Mixes`; what plays when the queue ends and autoplay is on | queue end, analysis | DIS-07, then DIS-05 |
+| `handlers::discovery` | `Playlist: SaveSmart`, `TrackFilter::Rules`, `PlayTarget::Mix`, `Query::Mixes`, `Query::Waveform`; what plays when the queue ends and autoplay is on | queue end, analysis | DIS-07, then DIS-05 |
 | `handlers::sources` | `Source`, `Query`: `TestSource`, `SearchSource`, `RemoteCover` | network | ENG-08 |
 | `handlers::downloads` | `Download`; function `local(version) -> Option<StreamSource>`, asked before a provider's `resolve`. Stub: `None` | network, `StreamStored` | ENG-10 |
 | `handlers::scrobble` | `Settings: Login, Logout` | `PlayStarted`, `PlayEnded` | SRC-12 |
