@@ -177,7 +177,7 @@ pub enum Query { TestSource { config: SourceConfig, secret: Option<Secret> } /* 
 ```rust
 pub enum TrackFilter { All, Liked, Album(AlbumId), Artist(ArtistId), Genre(String), Source(SourceId), Rules(SmartRules) }
 pub enum AlbumFilter { All, Artist(ArtistId), Genre(String), Compilations, Source(SourceId) }
-pub struct TrackSort { pub by: TrackSortKey, pub descending: bool }     pub enum TrackSortKey { Title, Artist, Album, Added, LastPlayed, PlayCount, Duration, Rating }
+pub struct TrackSort { pub by: TrackSortKey, pub descending: bool }     pub enum TrackSortKey { Title, Artist, Album, Added, LastPlayed, PlayCount, Duration, Rating, Random /* daily, per playlist */ }
 pub struct AlbumSort { pub by: AlbumSortKey, pub descending: bool }     pub enum AlbumSortKey { Title, Artist, Year, Added }
 pub enum RecentKind { Added, Played, OnThisDay }                        pub enum StatsRange { Week, Month, Year, All }
 

@@ -152,6 +152,22 @@ impl PlaylistView {
         } else {
             info = info.flex_1();
         }
+        let mut actions = h_flex()
+            .pt_2()
+            .gap_2()
+            .flex_wrap()
+            .items_center()
+            .child(play)
+            .child(shuffle);
+        if playlist.rules.is_some() {
+            let ui = self.ui.clone();
+            let playlist = playlist.clone();
+            actions = actions.child(
+                button("playlist-edit-rules", t!("smart.edit")).on_click(move |_, _, cx| {
+                    crate::smart::show(&ui, Some(playlist.clone()), cx);
+                }),
+            );
+        }
         let mut info = info
             .child(
                 div()
@@ -171,17 +187,7 @@ impl PlaylistView {
                     )
                     .child(sync_badge(playlist.sync, tokens, "playlist-sync", id.0 as u64)),
             )
-            .child(
-                h_flex()
-                    .pt_2()
-                    .gap_2()
-                    .flex_wrap()
-                    .items_center()
-                    .child(play)
-                    .child(shuffle)
-                    .child(sort)
-                    .child(more),
-            );
+            .child(actions.child(sort).child(more));
         if self.renaming {
             let form = h_flex()
                 .id("playlist-rename-form")
