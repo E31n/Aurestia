@@ -1,6 +1,6 @@
 //! Collects the texts of all screens and of the engine's notices, so that a new module only adds a file of its own.
 //!
-//! `ui/<crate>/i18n/en/<module>.ftl` and `crates/au-engine/src/**/<module>/notices.en.ftl` both belong to `<module>`.
+//! `ui/<crate>/i18n/en/<module>.ftl`, the same of the desktop app, and `crates/au-engine/src/**/<module>/notices.en.ftl` both belong to `<module>`.
 //!
 //! And makes a name in Rust for every icon in `icons/`.
 
@@ -23,7 +23,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         Ok(format!("../../{}", below.replace('\\', "/")))
     };
     let mut texts = Vec::new();
-    for krate in folders(&root.join("ui"))? {
+    for krate in folders(&root.join("ui"))?
+        .into_iter()
+        .chain([root.join("apps").join("desktop")])
+    {
         let texts_of_crate = krate.join("i18n").join("en");
         // Cargo takes a folder that does not exist for one that changes all the time.
         if texts_of_crate.is_dir() {

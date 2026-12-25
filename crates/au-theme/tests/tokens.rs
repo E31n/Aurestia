@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use au_contracts::theme::{Rgba, ThemeTokens};
 use au_theme::palette::{BRAND_SEED, Rgb, palette};
-use au_theme::tokens::{ResolvedMode, contrast_ratio, ensure_contrast, tokens};
+use au_theme::tokens::{NEUTRAL_SEED, ResolvedMode, contrast_ratio, ensure_contrast, tokens};
 use image::RgbaImage;
 use image::imageops::FilterType;
 
@@ -293,6 +293,31 @@ fn grey_cover_gets_neutral_theme() {
                 u16::from(colour.r) <= u16::from(colour.g) + 2 && u16::from(colour.r) <= u16::from(colour.b) + 2,
                 "{name} {colour:?} turned pink in {mode:?}"
             );
+        }
+    }
+}
+
+#[test]
+fn neutral_theme_is_grey_and_its_button_is_clear() {
+    for mode in MODES {
+        let theme = tokens(NEUTRAL_SEED, mode, 0);
+        assert!(spread(channel(theme.accent)) <= 2);
+        let button = contrast_ratio(channel(theme.accent), channel(theme.surface));
+        assert!(button >= 10.0, "{button} in {mode:?}");
+    }
+}
+
+#[test]
+fn sheets_let_the_cover_through() {
+    let alpha = |colour: Rgba| colour.0 & 0xff;
+    for mode in MODES {
+        for seed in [Rgb::new(0xDB, 0x38, 0x86), NEUTRAL_SEED, BRAND_SEED] {
+            let theme = tokens(seed, mode, 0);
+            assert!(alpha(theme.veil) < alpha(theme.sheet) && alpha(theme.sheet) < alpha(theme.sheet_strong));
+            assert!(alpha(theme.sheet_strong) < 0xff);
+            assert!(alpha(theme.hover) < alpha(theme.press));
+            let soft = contrast_ratio(channel(theme.accent_soft_ink), channel(theme.accent_soft));
+            assert!(soft >= 4.5, "{soft} in {mode:?}");
         }
     }
 }

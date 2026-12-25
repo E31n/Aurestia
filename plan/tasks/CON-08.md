@@ -6,7 +6,7 @@ size = "M"
 role = "developer"
 review = "standard"
 gate = "none"
-depends = ["UIX-05"]
+depends = ["UIX-05", "UIX-27"]
 resources = [
   "ui/au-ui-shell/src/connect/",
   "ui/au-ui-shell/i18n/en/connect.ftl",

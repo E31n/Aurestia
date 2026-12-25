@@ -1,0 +1,12 @@
+title = Where is your music?
+help = Choose a folder on this computer. You can start listening while it scans.
+choose = Choose a music folder
+scanning = Looking for music…
+progress = Scanning music… { $done } of { $total } files
+scanned = Scanning music… { $done } files
+complete = Scan complete. Open Library to see your songs or choose another folder.
+failed = This folder could not be scanned. Check that it’s available and try again.
+picker-failed = The folder picker could not open. Please try again.
+unavailable = The library could not open. Check access to the data folder and restart Aurestia.
+restored = The library was restored from a backup. Recent changes may be missing.
+rebuilt = The library was damaged. Choose your music folder to rebuild it.
