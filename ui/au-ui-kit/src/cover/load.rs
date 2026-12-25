@@ -3,10 +3,10 @@
 use std::sync::Arc;
 
 use au_contracts::engine::{CoverData, Query, QueryResult};
-use gpui_kit::{Context, Image, ImageFormat, RenderImage, SvgRenderer, Task, Window};
+use gpui_kit::{AsyncApp, Context, Image, ImageFormat, RenderImage, SvgRenderer, Task, Window};
 
 use super::CoverState;
-use super::cache::{CacheKey, insert};
+use super::cache::{self, CacheKey};
 use crate::registry::UiCx;
 
 pub(super) fn start(
@@ -17,50 +17,7 @@ pub(super) fn start(
     cx: &mut Context<CoverState>,
 ) -> Task<()> {
     cx.spawn_in(window, async move |state, cx| {
-        let answer = ui.engine.query(Query::Cover { id: key.id, px: key.px }).await;
-        let data = match answer {
-            Ok(QueryResult::Cover(data)) => data,
-            _ => return,
-        };
-        let decoded = match data {
-            CoverData::Bytes(bytes) => {
-                let renderer = renderer.clone();
-                cx.background_executor()
-                    .spawn(async move { decode(bytes, renderer) })
-                    .await
-            }
-            CoverData::Path(path) => {
-                #[cfg(not(target_family = "wasm"))]
-                {
-                    let renderer = renderer.clone();
-                    cx.background_executor()
-                        .spawn(async move {
-                            let bytes: Vec<u8> = std::fs::read(path).map_err(|_| ())?;
-                            decode(bytes, renderer)
-                        })
-                        .await
-                }
-                #[cfg(target_family = "wasm")]
-                {
-                    let answer = ui.engine.query(Query::Blob { path }).await;
-                    let bytes = match answer {
-                        Ok(QueryResult::Bytes(bytes)) => bytes,
-                        _ => return,
-                    };
-                    let renderer = renderer.clone();
-                    cx.background_executor()
-                        .spawn(async move { decode(bytes, renderer) })
-                        .await
-                }
-            }
-            _ => return,
-        };
-        let Ok(image) = decoded else {
-            tracing::debug!("a cover could not be decoded");
-            return;
-        };
-        let stored = cx.update(|window, cx| insert(cx, Some(window), key, image)).ok();
-        let Some(image) = stored else {
+        let Some(image) = fetch(key, &ui, renderer, cx).await else {
             return;
         };
         let _ = state.update(cx, |state, cx| {
@@ -68,6 +25,58 @@ pub(super) fn start(
             cx.notify();
         });
     })
+}
+
+pub(super) async fn fetch(key: CacheKey, ui: &UiCx, renderer: SvgRenderer, cx: &AsyncApp) -> Option<Arc<RenderImage>> {
+    if let Some(image) = cx.update(|cx| cache::get(cx, &key)) {
+        return Some(image);
+    }
+    let answer = ui.engine.query(Query::Cover { id: key.id, px: key.px }).await;
+    let Ok(QueryResult::Cover(data)) = answer else {
+        return None;
+    };
+    let image = read(data, ui, renderer, cx).await?;
+    Some(cx.update(|cx| cache::insert(cx, key, image)))
+}
+
+pub(super) async fn read(
+    data: CoverData,
+    _ui: &UiCx,
+    renderer: SvgRenderer,
+    cx: &AsyncApp,
+) -> Option<Arc<RenderImage>> {
+    let decoded = match data {
+        CoverData::Bytes(bytes) => {
+            cx.background_executor()
+                .spawn(async move { decode(bytes, renderer) })
+                .await
+        }
+        CoverData::Path(path) => {
+            #[cfg(not(target_family = "wasm"))]
+            {
+                cx.background_executor()
+                    .spawn(async move {
+                        let bytes = std::fs::read(path).map_err(|_| ())?;
+                        decode(bytes, renderer)
+                    })
+                    .await
+            }
+            #[cfg(target_family = "wasm")]
+            {
+                let Ok(QueryResult::Bytes(bytes)) = _ui.engine.query(Query::Blob { path }).await else {
+                    return None;
+                };
+                cx.background_executor()
+                    .spawn(async move { decode(bytes, renderer) })
+                    .await
+            }
+        }
+        _ => return None,
+    };
+    if decoded.is_err() {
+        tracing::debug!("a cover could not be decoded");
+    }
+    decoded.ok()
 }
 
 fn decode(bytes: Vec<u8>, renderer: SvgRenderer) -> Result<Arc<RenderImage>, ()> {

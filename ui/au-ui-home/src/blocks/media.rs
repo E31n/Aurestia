@@ -1,4 +1,5 @@
 use au_contracts::home::{ArtState, Fit};
+use au_ui_kit::cover::turned_picture;
 use au_ui_kit::visualizer::{DisplayFrame, Kind, Style as _, spectrum};
 use au_ui_kit::{IconName, colour, picture};
 use gpui_kit::component::{Icon, Sizable as _, Size};
@@ -33,7 +34,7 @@ pub(super) fn emblem(skin: &Appearance, side: Pixels, window: &mut Window, cx: &
     div().relative().size(side).child(layers).into_any_element()
 }
 
-pub(super) fn image(art: &ArtState, fit: Fit, skin: &Appearance) -> AnyElement {
+pub(super) fn image(art: &ArtState, fit: Fit, skin: &Appearance, turn: f32, radius: Pixels) -> AnyElement {
     let base = div().size_full().overflow_hidden().bg(skin.tokens.surface_raised);
     let ArtState::Ready { path, moving, .. } = art else {
         return base
@@ -43,6 +44,9 @@ pub(super) fn image(art: &ArtState, fit: Fit, skin: &Appearance) -> AnyElement {
             .child(icon("music-note", skin.px(3.), colour(skin.look.ink_muted)))
             .into_any_element();
     };
+    if !*moving && turn != 0. {
+        return turned_picture(path.clone(), fit == Fit::Contain, radius, turn).into_any_element();
+    }
     let fit = if fit == Fit::Contain {
         ObjectFit::Contain
     } else {
