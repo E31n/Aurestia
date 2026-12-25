@@ -228,9 +228,10 @@ fn build(
     }
 
     let show_reading = look.reading
-        && line.ruby.iter().any(|ruby| {
-            !ruby.reading.trim().is_empty() && ruby_range(text, ruby.from, ruby.to).is_some()
-        });
+        && line
+            .ruby
+            .iter()
+            .any(|ruby| !ruby.reading.trim().is_empty() && ruby_range(text, ruby.from, ruby.to).is_some());
     let band = if show_reading {
         reading_line_height.as_f32()
     } else {
@@ -336,9 +337,7 @@ fn build(
                         } else if visible.is_empty() {
                             0.0
                         } else {
-                            shape(window, visible, main_size, &font, look.idle)
-                                .width()
-                                .as_f32()
+                            shape(window, visible, main_size, &font, look.idle).width().as_f32()
                         };
                         if glyph_width <= 0.0 {
                             continue;
@@ -388,17 +387,7 @@ fn build(
         line.romanized
             .as_deref()
             .filter(|text| !text.trim().is_empty())
-            .map(|text| {
-                secondary_rows(
-                    text,
-                    max_width,
-                    secondary_size,
-                    &font,
-                    look.idle,
-                    align,
-                    window,
-                )
-            })
+            .map(|text| secondary_rows(text, max_width, secondary_size, &font, look.idle, align, window))
             .unwrap_or_default()
     } else {
         Vec::new()
@@ -407,17 +396,7 @@ fn build(
         line.translation
             .as_deref()
             .filter(|text| !text.trim().is_empty())
-            .map(|text| {
-                secondary_rows(
-                    text,
-                    max_width,
-                    secondary_size,
-                    &font,
-                    look.idle,
-                    align,
-                    window,
-                )
-            })
+            .map(|text| secondary_rows(text, max_width, secondary_size, &font, look.idle, align, window))
             .unwrap_or_default()
     } else {
         Vec::new()
@@ -464,20 +443,12 @@ fn build(
     }
 }
 
-fn apply_fill(
-    line: &LyricLine,
-    pieces: &[breaks::Unit],
-    widths: &[f32],
-    shares: &Fill,
-    rows: &mut [Row],
-) {
+fn apply_fill(line: &LyricLine, pieces: &[breaks::Unit], widths: &[f32], shares: &Fill, rows: &mut [Row]) {
     let mut unit_fills = vec![0.0_f32; pieces.len()];
     if line.words.is_empty() {
         let whole = shares.whole.clamp(0.0, 1.0);
         if whole > 0.0 {
-            for fill in &mut unit_fills {
-                *fill = whole;
-            }
+            unit_fills.fill(whole);
         }
     } else {
         for (word_index, share) in shares.words.iter().enumerate() {
@@ -499,11 +470,7 @@ fn apply_fill(
             if word_is_rtl(line, word_index) {
                 members.reverse();
             }
-            let total: f32 = members
-                .iter()
-                .filter_map(|index| widths.get(*index))
-                .copied()
-                .sum();
+            let total: f32 = members.iter().filter_map(|index| widths.get(*index)).copied().sum();
             let mut left = share * total;
             for index in members {
                 let Some(slot) = unit_fills.get_mut(index) else {
@@ -596,26 +563,13 @@ fn word_is_rtl(line: &LyricLine, index: usize) -> bool {
         .is_some_and(is_rtl)
 }
 
-fn paint_prepared(
-    prepared: &Prepared,
-    bounds: Bounds<Pixels>,
-    look: &SungLook,
-    window: &mut Window,
-    cx: &mut App,
-) {
+fn paint_prepared(prepared: &Prepared, bounds: Bounds<Pixels>, look: &SungLook, window: &mut Window, cx: &mut App) {
     let origin = bounds.origin;
     for row in &prepared.rows {
         let row_y = origin.y + px(row.y);
         for unit in &row.units {
             let at = point(origin.x + px(unit.x), row_y);
-            paint_text(
-                &unit.shaped,
-                at,
-                prepared.main_line_height,
-                look.idle,
-                window,
-                cx,
-            );
+            paint_text(&unit.shaped, at, prepared.main_line_height, look.idle, window, cx);
         }
     }
     for row in &prepared.rows {
