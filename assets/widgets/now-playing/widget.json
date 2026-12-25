@@ -397,7 +397,7 @@
         "align": "center",
         "justify": "center",
         "pad": 1.2,
-        "gap": 0.6,
+        "gap": 0.8,
         "children": [
          {
           "kind": "row",
@@ -571,7 +571,7 @@
          {
           "kind": "row",
           "align": "center",
-          "gap": 0.35,
+          "gap": 0.8,
           "h": 4.6,
           "if": "config.controls",
           "children": [
@@ -637,7 +637,7 @@
          {
           "kind": "row",
           "align": "center",
-          "gap": 0.6,
+          "gap": 0.8,
           "children": [
            {
             "kind": "stack",
@@ -689,8 +689,8 @@
          {
           "kind": "column",
           "gap": 0.8,
-          "pad": 0.9,
-          "w": 16.3,
+          "pad": 1,
+          "w": 16.5,
           "align": "stretch",
           "if": "config.next > 0",
           "children": [
@@ -718,7 +718,7 @@
               "kind": "column",
               "align": "stretch",
               "justify": "end",
-              "pad": 0.7,
+              "pad": 1,
               "fill": "#00000099",
               "round": 0.4,
               "children": [
@@ -771,7 +771,7 @@
                 "kind": "column",
                 "align": "stretch",
                 "justify": "end",
-                "pad": 0.7,
+                "pad": 1,
                 "fill": "#00000099",
                 "round": 0.4,
                 "children": [
@@ -878,7 +878,7 @@
         "align": "center",
         "justify": "center",
         "pad": 1.2,
-        "gap": 0.6,
+        "gap": 0.8,
         "children": [
          {
           "kind": "row",
@@ -1015,7 +1015,7 @@
          },
          {
           "kind": "column",
-          "pad": 0.95,
+          "pad": 1,
           "align": "stretch",
           "grow": 1,
           "children": [
@@ -1171,7 +1171,7 @@
         "align": "center",
         "justify": "center",
         "pad": 1.2,
-        "gap": 0.6,
+        "gap": 0.8,
         "children": [
          {
           "kind": "text",
@@ -1252,7 +1252,7 @@
          {
           "kind": "column",
           "fill": "scrim",
-          "pad": 0.8,
+          "pad": 1,
           "align": "stretch",
           "children": [
            {
@@ -1301,8 +1301,8 @@
         "if": "library.tracks",
         "align": "center",
         "justify": "center",
-        "pad": 0.6,
-        "gap": 0.6,
+        "pad": 1,
+        "gap": 0.8,
         "children": [
          {
           "kind": "text",

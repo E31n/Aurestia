@@ -68,12 +68,13 @@
      {
       "kind": "column",
       "align": "stretch",
-      "gap": 0.5,
+      "gap": 0.8,
       "pad": 1.2,
       "if": "stats.topTracks",
       "children": [
        {
         "kind": "row",
+        "gap": 0.8,
         "align": "center",
         "h": 2.8,
         "children": [
@@ -112,7 +113,7 @@
             "show": {
              "kind": "row",
              "align": "center",
-             "gap": 0.7,
+             "gap": 0.8,
              "h": 3.4,
              "label": "Play {item.title}",
              "press": {
@@ -233,7 +234,7 @@
       "kind": "column",
       "align": "stretch",
       "justify": "center",
-      "pad": 0.8,
+      "pad": 1,
       "children": [
        {
         "kind": "text",
