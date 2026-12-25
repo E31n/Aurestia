@@ -685,7 +685,7 @@ async fn lastfm_browser_login() {
         )
     })
     .await;
-    let secrets = kit.platform.secrets();
+    let secrets: Arc<dyn SecretStore> = kit.platform.secrets();
     assert!(kit.rt.block_on(secrets.get("login:lastfm")).unwrap().is_some());
     assert!(matches!(
         login_state(&engine, LoginService::LastFm),
@@ -719,7 +719,7 @@ async fn invalid_token_pauses_service_and_asks() {
     assert_eq!(alert.key, "scrobble.login-again");
     assert_eq!(alert.args.get("service").map(String::as_str), Some("ListenBrainz"));
     assert_eq!(lb_submits(&kit).len(), 1);
-    let secrets = kit.platform.secrets();
+    let secrets: Arc<dyn SecretStore> = kit.platform.secrets();
     assert!(kit.rt.block_on(secrets.get("login:listenbrainz")).unwrap().is_none());
 
     // It stays paused and keeps the queued listen until the user signs in again.
