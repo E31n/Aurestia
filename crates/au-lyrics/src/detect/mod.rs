@@ -21,8 +21,16 @@ pub fn language(text: &str) -> Lang {
                 return Lang::Ja;
             }
             0xac00..=0xd7a3 | 0x1100..=0x1112 => lang = Lang::Ko,
-            0x3005..=0x3007 | 0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xf900..=0xfaff | 0x20000..=0x2fa1f
-            | 0x30000..=0x3347f if lang == Lang::Other => lang = Lang::Zh,
+            0x3005..=0x3007
+            | 0x3400..=0x4dbf
+            | 0x4e00..=0x9fff
+            | 0xf900..=0xfaff
+            | 0x20000..=0x2fa1f
+            | 0x30000..=0x3347f
+                if lang == Lang::Other =>
+            {
+                lang = Lang::Zh
+            }
             _ => {}
         }
     }

@@ -43,7 +43,10 @@ impl Readings for Embedded {
             }
             Lang::Ko => ko::for_search(text),
             #[cfg(feature = "ja-embedded")]
-            Lang::Ja => self.japanese().map(|japanese| japanese.for_search(text)).unwrap_or_default(),
+            Lang::Ja => self
+                .japanese()
+                .map(|japanese| japanese.for_search(text))
+                .unwrap_or_default(),
             _ => String::new(),
         }
     }
