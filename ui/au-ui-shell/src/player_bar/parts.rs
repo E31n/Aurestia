@@ -774,7 +774,9 @@ fn populate_sleep_menu(
     // The menu is made when it opens, so the time is right.
     let ends = engine.slices().playback.borrow().sleep.and_then(|s| s.ends_at_mono_ms);
     if let Some(left) = ends.and_then(|at| at.checked_sub(engine.mono_ms())) {
-        menu = menu.label(t!("bar.sleep-left", minutes = left.div_ceil(60_000).max(1)));
+        // Not a heading: those are never read out.
+        let left = t!("bar.sleep-left", minutes = left.div_ceil(60_000).max(1));
+        menu = menu.item(PopupMenuItem::new(left).disabled(true));
     }
     menu = menu.item(
         PopupMenuItem::new(t!("bar.sleep-off"))

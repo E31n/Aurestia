@@ -253,7 +253,8 @@ fn the_sleep_menu_says_what_is_left(cx: &mut TestAppContext) {
     cx.simulate_click(at, Modifiers::default());
     frame(cx);
     let nodes = tree_nodes(cx);
-    assert!(labelled(&nodes, "12 min left"), "{nodes:?}");
+    let found = nodes.iter().filter_map(|n| n["aria"]["label"].as_str()).collect::<Vec<_>>();
+    assert!(found.contains(&"12 min left"), "{found:?}");
 }
 
 #[gpui_kit::test]
