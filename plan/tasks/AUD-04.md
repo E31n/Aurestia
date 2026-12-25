@@ -19,7 +19,7 @@ requirements = ["R-PLY-02"]
 
 ## Interfaces
 
-`open_bytes(src: &StreamSource, net: Arc<Net>, spill: PathBuf) -> Result<Box<dyn ByteSource>, CoreError>`, and `BytesInfo { buffered: RangeSet, complete: bool }` for the buffered bar and the cache.
+`Streams::new(net: Arc<Net>, spill: PathBuf)`, a `ByteOpener` for `Http` (and `File`, through `Files`). Its `ByteSource` never waits: `ErrorKind::WouldBlock` for bytes that have not arrived, `io::Error::other(CoreError)` for its own errors. `Opened::arrived` tells how much is there. The pipeline (AUD-03) does the rest.
 
 ## Tests first
 
@@ -37,7 +37,7 @@ With `FixtureServer` at 2 Mbit/s and 80 ms delay:
 
 - Read ahead 30 s. When paused for more than 60 s, stop reading and close the connection; reopen on play.
 - Store loaded ranges in a sparse temporary file, in memory on the web.
-- First request: the start and, for MP4 and Ogg, the end, because their index may be there.
+- First request: the start and, for MP4 and Ogg, the last 64 KiB, because their index and length are read when the file is opened. The table of an MP3 needs the whole file (ADR-45): give such a stream out as live until every byte is there, or make the table from what has arrived.
 
 ## Verify
 

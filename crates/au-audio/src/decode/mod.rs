@@ -23,12 +23,17 @@ mod reader;
 mod source;
 mod tag;
 
+pub use errors::is_not_yet;
 use errors::sym_error;
 use mp3::Mp3Stream;
 use reader::{ReaderConfig, ReaderStream};
 use source::SourceHandle;
 
 /// The bytes of one song, from a file or a stream.
+///
+/// A stream never waits in `read`: for bytes that have not arrived it answers `ErrorKind::WouldBlock`, and [`is_not_yet`]
+/// recognises what the decoder makes of it. Another error can carry a `CoreError` (`io::Error::other(error)`), which comes out
+/// as it is.
 #[expect(
     clippy::len_without_is_empty,
     reason = "a live stream has no length, so nobody could say whether it is empty"
@@ -199,12 +204,19 @@ impl Decoder {
 
     pub fn seek(&mut self, ms: u32) -> Result<u32, CoreError> {
         let target = u64::from(ms).saturating_mul(u64::from(self.rate)) / 1000;
-        match &mut self.backend {
-            Backend::Reader(stream) => stream.seek_frame(target)?,
-            Backend::Mp3(stream) => stream.seek_frame(target)?,
-        }
+        self.seek_frame(target)?;
         let clamped = self.frames.map_or(target, |total| target.min(total));
         Ok(frame_to_ms(clamped, self.rate))
+    }
+}
+
+impl Decoder {
+    /// The next frame that comes out is this one of the song.
+    pub fn seek_frame(&mut self, frame: u64) -> Result<(), CoreError> {
+        match &mut self.backend {
+            Backend::Reader(stream) => stream.seek_frame(frame),
+            Backend::Mp3(stream) => stream.seek_frame(frame),
+        }
     }
 }
 

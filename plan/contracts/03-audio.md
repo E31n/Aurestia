@@ -16,7 +16,7 @@ pub trait AudioBackend: MaybeSend + MaybeSync {
     fn load(&self, item: PlayItem, start_ms: u32, autoplay: bool);
     fn preload_next(&self, item: Option<PlayItem>);      // None clears it
     fn play(&self); fn pause(&self); fn stop(&self);
-    fn seek(&self, ms: u32, seq: u32);                    // seq counts up from 1 for every load
+    fn seek(&self, token: PlayToken, ms: u32, seq: u32);  // in this song and no other: another one may just have begun. seq counts up from 1 for every load
     fn set_dsp(&self, dsp: DspSettings);                  // whole value, applied atomically at a buffer boundary
     fn set_loop(&self, range: Option<Span>);
     fn set_ambient(&self, layers: Vec<AmbientLayer>);
@@ -46,7 +46,8 @@ pub struct TapInfo { pub sample_rate_hz: u32, pub written: u32, pub playing: boo
 - A stream that fails after its `expires_at` is resolved anew and loaded at the same position. That is no failure either. The backend itself never asks for a new address.
 - `heard_ms` is how much of the song has reached the output since `load`, in song time: at half speed 60 s of listening are 30 s. The backend counts it, because only it sees every turn of a loop. Seeks, pauses and skipped silence add nothing.
 - `Advanced` is the only way the engine learns that the preloaded track started: its first frame has reached the output, after every delay in the chain. The engine then moves the queue and preloads again.
-- `OutputLost` pauses playback. It never jumps to loudspeakers on its own.
+- `OutputLost` pauses playback. It never jumps to loudspeakers on its own. The next `play` opens the wished output again, or the default one when that is not there.
+- `Paused` comes only after `pause` or `OutputLost`: it counts as the wish of the user. Missing data is `Waiting`.
 - `OutputDevice.key` stays the same after reconnecting and restarting. Cast devices are outputs too, with keys like `cast:<id>` (CON-05).
 - `PlayItem.mix` says how to blend the previous track into this one. `None`: gapless, or the crossfade from the settings. Only automix (DIS-06) fills it.
 - `AmbientLayer.sound`: `rain`, `brown-noise`, `vinyl`, `cafe`, `fire`, `wind`, `train`, `waves`.

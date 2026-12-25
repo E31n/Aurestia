@@ -16,12 +16,18 @@ fn main() -> Result<(), Box<dyn Error>> {
         .nth(2)
         .ok_or("this crate lies in ui/au-ui-kit")?
         .to_path_buf();
+    // Seen from this crate. Checkouts that share a build folder must not read each other's files, so nothing written
+    // down here names the folder of a checkout.
+    let from_here = |path: &Path| -> Result<String, Box<dyn Error>> {
+        let below = path.strip_prefix(&root)?.to_str().ok_or("a name that is no text")?;
+        Ok(format!("../../{}", below.replace('\\', "/")))
+    };
     let mut texts = Vec::new();
     for krate in folders(&root.join("ui"))? {
         let texts_of_crate = krate.join("i18n").join("en");
         // Cargo takes a folder that does not exist for one that changes all the time.
         if texts_of_crate.is_dir() {
-            println!("cargo::rerun-if-changed={}", texts_of_crate.display());
+            println!("cargo::rerun-if-changed={}", from_here(&texts_of_crate)?);
         }
         for file in files(&texts_of_crate)? {
             if file.extension().is_some_and(|kind| kind == "ftl") {
@@ -40,8 +46,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let mut code = String::from("pub(super) static TEXTS: &[(&str, &str)] = &[\n");
     for (module, file) in &texts {
-        println!("cargo::rerun-if-changed={}", file.display());
-        code += &format!("    ({module:?}, include_str!({:?})),\n", file.display().to_string());
+        let file = from_here(file)?;
+        println!("cargo::rerun-if-changed={file}");
+        code += &format!("    ({module:?}, include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/{file}\"))),\n");
     }
     code += "];\n";
     let out = PathBuf::from(env::var("OUT_DIR")?);
@@ -53,9 +60,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 fn icons(folder: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
     let mut found = BTreeMap::new();
     for file in ["solar.txt", "own.txt"] {
-        let file = folder.join(file);
-        println!("cargo::rerun-if-changed={}", file.display());
-        for line in fs::read_to_string(&file)?.lines().filter(|line| !line.starts_with('#')) {
+        println!("cargo::rerun-if-changed=icons/{file}");
+        for line in fs::read_to_string(folder.join(file))?
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+        {
             let (name, body) = line.split_once(' ').ok_or("a line without a picture")?;
             if found.insert(name.to_owned(), body.to_owned()).is_some() {
                 return Err(format!("the icon `{name}` is there twice").into());

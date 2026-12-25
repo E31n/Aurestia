@@ -206,7 +206,8 @@ fn the_preloaded_song_follows() {
     audio.load(play_item(1), 0, true);
     audio.preload_next(Some(play_item(2)));
     rt.advance_ms(60_000);
-    audio.seek(150_000, 1);
+    audio.seek(PlayToken(1), 150_000, 1);
+    audio.seek(PlayToken(2), 0, 1); // another song
     rt.advance_ms(50_000);
     ears.take();
     audio.finish_current();
@@ -242,7 +243,7 @@ fn positions_know_their_seek() {
     audio.load(play_item(1), 10_000, false);
     audio.play();
     rt.advance_ms(2000);
-    audio.seek(90_000, 4);
+    audio.seek(PlayToken(1), 90_000, 4);
     audio.pause();
     rt.advance_ms(2000);
     let token = PlayToken(1);
