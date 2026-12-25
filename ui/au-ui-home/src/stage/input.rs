@@ -84,7 +84,11 @@ impl Stage {
     }
 
     fn editor_press(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.hidden || self.in_setting_input(e.position) || !self.editor_down(e, window, cx) {
+        if self.hidden
+            || self.editor.in_search(e.position)
+            || self.in_setting_input(e.position)
+            || !self.editor_down(e, window, cx)
+        {
             return false;
         }
         self.input.cancel_hold();
@@ -205,6 +209,7 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
                 let _ = touch.update(cx, |stage, cx| {
                     if !stage.editor.loose
                         || !stage.editor.inside(e.start_position)
+                        || stage.editor.in_search(e.start_position)
                         || stage.in_setting_input(e.start_position)
                     {
                         return;
@@ -301,6 +306,7 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
     .inset_0();
     root.child(long_press)
         .on_mouse_down_out(cx.listener(|stage, _: &MouseDownEvent, window, cx| {
+            stage.close_sheet(cx);
             stage.finish_settings(true, true, window, cx);
         }))
         .capture_any_mouse_down(cx.listener(|stage, e: &MouseDownEvent, window, cx| {
@@ -313,7 +319,7 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
             cx.notify();
         }))
         .capture_any_mouse_up(cx.listener(|stage, e: &MouseUpEvent, window, cx| {
-            if stage.in_setting_input(e.position) {
+            if !stage.editor.dragging() && (stage.editor.in_search(e.position) || stage.in_setting_input(e.position)) {
                 return;
             }
             if e.button == MouseButton::Left && stage.editor.loose && !stage.editor.awaits_files(cx) {

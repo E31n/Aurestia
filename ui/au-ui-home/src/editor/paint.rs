@@ -344,7 +344,7 @@ impl Stage {
             layer = layer.child(drop_hint(&t));
         }
         if editor.loose {
-            layer = layer.child(editor.draw_hand(area, &self.ui, animate, window, cx));
+            layer = layer.child(editor.draw_sheet(area, &self.ui, cx));
             let elapsed = self.ui.engine.mono_ms().saturating_sub(editor.removed_at);
             if animate && elapsed < 240 && !editor.departing.is_empty() {
                 let progress = elapsed as f32 / 240.;

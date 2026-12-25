@@ -34,3 +34,5 @@ art-too-large = This picture is too large
 art-blocked = This site does not share its pictures
 art-not-found = There is no picture here
 art-failed = This link could not be checked
+search = Search tiles
+close = Close

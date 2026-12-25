@@ -7,6 +7,9 @@ use crate::{StageArea, stage::Stage};
 
 impl Stage {
     pub(crate) fn editor_key(&mut self, key: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.editor.sheet.open() {
+            return self.sheet_key(key, window, cx);
+        }
         if let Some(handled) = self.settings_key(key, window, cx) {
             return handled;
         }
@@ -26,7 +29,18 @@ impl Stage {
             self.paste(cx);
             return true;
         }
-        if !command && !m.alt && (k == "escape" && self.editor.loose || k == "e" && !self.editor.hand.raised) {
+        if !command && !m.alt && k == "escape" && self.editor.loose {
+            if self.editor.dragging() || !self.editor.selected.is_empty() || self.editor.art.chosen {
+                self.editor.cancel();
+                self.editor.selected.clear();
+                self.editor.art.chosen = false;
+                cx.notify();
+            } else {
+                self.toggle(cx);
+            }
+            return true;
+        }
+        if !command && !m.alt && k == "e" {
             self.toggle(cx);
             return true;
         }
@@ -39,20 +53,9 @@ impl Stage {
                 return false;
             }
             self.duplicate(&area, cx);
-        } else if self.editor.hand.raised && k != "tab" {
-            let widgets = self.ui.engine.slices().widgets.borrow().clone();
-            if k == "enter" {
-                if let Some(i) = self.editor.hand.current(&widgets) {
-                    self.add(&area, &i.id.0, None, cx);
-                    self.editor.hand.lower();
-                }
-            } else {
-                self.editor.hand.key(key, &widgets);
-            }
         } else {
             match k {
                 "tab" => {
-                    self.editor.hand.lower();
                     let mut order: Vec<_> = area.tiles.iter().collect();
                     order.sort_by_key(|t| t.reading_order);
                     let n = order.len();
@@ -71,7 +74,7 @@ impl Stage {
                         }
                     }
                 }
-                "a" => self.editor.hand.raised = true,
+                "a" => self.open_sheet(window, cx),
                 "delete" | "backspace" if self.editor.art.chosen => self.remove_hero(cx),
                 "up" | "down" | "left" | "right" if self.editor.art.chosen => self.nudge_hero(k, cx),
                 "h" => {
@@ -119,7 +122,7 @@ impl Stage {
         self.move_tiles(area, steps, resize, cx);
     }
 
-    fn duplicate(&mut self, area: &StageArea, cx: &mut Context<Self>) {
+    pub(super) fn duplicate(&mut self, area: &StageArea, cx: &mut Context<Self>) {
         let home = self.ui.engine.slices().home.borrow().clone();
         let layout = layout(&home.doc, area.kind);
         let Some(mut tile) = layout
@@ -130,9 +133,9 @@ impl Stage {
         else {
             return;
         };
-        tile.id = super::hand::unique_id(layout, &tile.widget);
+        tile.id = super::sheet::unique_id(layout, &tile.widget);
         tile.locked = false;
-        tile.rect = super::hand::free(layout, area.kind, tile.rect);
+        tile.rect = super::sheet::free(layout, area.kind, tile.rect);
         let widgets = self.ui.engine.slices().widgets.borrow().clone();
         let name = super::name(&widgets, &tile);
         self.editor.selected = vec![tile.id.clone()];

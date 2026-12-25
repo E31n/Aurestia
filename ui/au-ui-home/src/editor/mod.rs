@@ -3,11 +3,11 @@ mod art;
 mod chip;
 mod drag;
 mod fit;
-mod hand;
 mod keys;
 mod paint;
 mod resize;
 mod room;
+mod sheet;
 mod spacing;
 
 use au_contracts::engine::{HomeIntent, Intent, WidgetsSlice};
@@ -75,7 +75,7 @@ pub(crate) struct Editor {
     pub(crate) settings: Option<crate::tile_settings::Cluster>,
     pub(crate) selected: Vec<String>,
     drag: Option<drag::Drag>,
-    hand: hand::Hand,
+    sheet: sheet::Sheet,
     art: art::Art,
     chip: Option<chip::Chip>,
     departing: Vec<(BoxPx, Entity<TileBody>)>,
@@ -95,7 +95,7 @@ impl Editor {
         self.art.chosen = false;
         self.selected.clear();
         self.departing.clear();
-        self.hand.clear(ui);
+        self.sheet.clear(ui);
         self.announcement = None;
     }
 
