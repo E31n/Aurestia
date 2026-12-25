@@ -29,7 +29,7 @@ const HIDE_POINTER: &str = "visualizer-hide-pointer";
 
 pub fn register(reg: &mut Registry) {
     reg.view(RouteKind::Visualizer, |route, ui, window, cx| {
-        let (style, prefs) = prefs::load(ui, route.text.as_deref());
+        let (style, prefs) = prefs::load(&ui, route.text.as_deref());
         cx.new(|cx| Visualizer::new(ui, style, prefs, window, cx)).into()
     });
 }
@@ -185,7 +185,8 @@ impl Visualizer {
                 cx.background_executor().timer(LYRIC_TICK).await;
                 let keep = view.update_in(cx, |view, window, cx| {
                     let playing = view.ui.engine.slices().playback.borrow().status == PlayStatus::Playing;
-                    let on = view.prefs.lyrics && window.is_visible() && playing && overlay::has_synced_lyrics(&view.ui);
+                    let on =
+                        view.prefs.lyrics && window.is_visible() && playing && overlay::has_synced_lyrics(&view.ui);
                     if !on {
                         view.lyric_tick = None;
                         return false;
@@ -289,7 +290,6 @@ impl Visualizer {
             });
         }));
     }
-
 }
 
 impl Render for Visualizer {

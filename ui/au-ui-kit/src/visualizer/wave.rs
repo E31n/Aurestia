@@ -29,11 +29,7 @@ pub fn steady_wave(samples: &[f32], peak: &mut f32, dt: f32, out: &mut [f32; BIN
     let len = samples.len();
     let span = len.min(WAVE_WINDOW);
     // Keep room for a full window after the crossing when the buffer is large enough.
-    let half = if len > span {
-        (len - span).min(len / 2)
-    } else {
-        len / 2
-    };
+    let half = if len > span { (len - span).min(len / 2) } else { len / 2 };
     let search_end = half.max(2).min(len);
 
     let mut start_f = 0.0_f32;
@@ -42,7 +38,11 @@ pub fn steady_wave(samples: &[f32], peak: &mut f32, dt: f32, out: &mut [f32; BIN
         let curr = smoothed_at(samples, i);
         if prev <= 0.0 && curr > 0.0 {
             let denom = curr - prev;
-            let frac = if denom > 0.0 { (-prev / denom).clamp(0.0, 1.0) } else { 0.0 };
+            let frac = if denom > 0.0 {
+                (-prev / denom).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             start_f = (i - 1) as f32 + frac;
             break;
         }

@@ -31,11 +31,11 @@ fn open(cx: &mut TestAppContext) -> &mut VisualTestContext {
     open_with(cx, None, FakeEngine::new()).1
 }
 
-fn open_with(
-    cx: &mut TestAppContext,
+fn open_with<'a>(
+    cx: &'a mut TestAppContext,
     style: Option<&str>,
     engine: Arc<FakeEngine>,
-) -> (Arc<FakeEngine>, &mut VisualTestContext) {
+) -> (Arc<FakeEngine>, &'a mut VisualTestContext) {
     let route = Route {
         kind: RouteKind::Visualizer,
         id: None,
@@ -223,7 +223,10 @@ fn remembers_style_and_switches_and_route_wins(cx: &mut TestAppContext) {
     });
     let (routed, view) = open_with(cx, Some("ring"), routed);
     assert!(shown(view, "visualizer.ring"));
-    assert!(routed.intents().is_empty(), "route override must not overwrite saved prefs");
+    assert!(
+        routed.intents().is_empty(),
+        "route override must not overwrite saved prefs"
+    );
 }
 
 #[gpui_kit::test]

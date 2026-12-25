@@ -357,16 +357,20 @@ fn beat_bass_energy_turn_and_accelerating_fall() {
     assert_eq!(frame.beat(), 0.0);
     assert_eq!(frame.bass(), 0.0);
     assert_eq!(frame.energy(), 0.0);
-    assert!(frame.bars().iter().chain(frame.peaks()).chain(frame.wave()).all(|&v| v == 0.0));
+    assert!(
+        frame
+            .bars()
+            .iter()
+            .chain(frame.peaks())
+            .chain(frame.wave())
+            .all(|&v| v == 0.0)
+    );
 }
 
 #[test]
 fn steady_wave_locks_a_held_sine_and_lifts_quiet_audio() {
-    let make_sine = |amp: f32, phase: f32| -> Vec<f32> {
-        (0..4096)
-            .map(|i| (i as f32 * 0.057 + phase).sin() * amp)
-            .collect()
-    };
+    let make_sine =
+        |amp: f32, phase: f32| -> Vec<f32> { (0..4096).map(|i| (i as f32 * 0.057 + phase).sin() * amp).collect() };
     let a = make_sine(0.4, 0.0);
     let b = make_sine(0.4, 1.37);
     let mut peak_a = 0.0;
@@ -382,7 +386,10 @@ fn steady_wave_locks_a_held_sine_and_lifts_quiet_audio() {
         .map(|(x, y)| (x - y).abs())
         .fold(0.0_f32, f32::max);
     assert!(max_diff < 0.05, "held sine drifted by {max_diff}");
-    assert!(out_a[0].abs() < 0.05 && out_a[1] > out_a[0], "must start rising at zero");
+    assert!(
+        out_a[0].abs() < 0.05 && out_a[1] > out_a[0],
+        "must start rising at zero"
+    );
 
     // Quiet signal is lifted by the decaying peak.
     let quiet = make_sine(0.02, 0.5);

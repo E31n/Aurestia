@@ -368,36 +368,32 @@ impl Plot<'_> {
 
     // Small vector glyphs (. - + = #) following the smoothed curve. No text shaping.
     fn text_wave(&self, window: &mut Window) {
-        let n = self.count.clamp(4, 40).min(((self.w / 7.0) as usize).max(4));
-        let mut raw = [0.0_f32; 40];
+        let n = self.count.clamp(4, 96).min(((self.w / 9.0) as usize).max(4));
+        let mut raw = [0.0_f32; 96];
         for (i, slot) in raw.iter_mut().take(n).enumerate() {
             *slot = self.level(self.frame.bars(), i, n);
         }
-        let mut smooth = [0.0_f32; 40];
+        let mut smooth = [0.0_f32; 96];
         smooth_open(&raw, n, &mut smooth);
 
         let dx = self.w / n as f32;
-        let unit = (dx * 0.14).clamp(0.75, 2.8);
-        let baseline = self.h * 0.84;
-        let range = self.h * 0.66;
-        let mut paths = self.colors.map(|_| PathBuilder::stroke(px((unit * 0.9).max(0.8))));
-        for i in 0..n {
-            let level = smooth[i];
+        let unit = (dx * 0.15).clamp(0.75, 4.5);
+        let baseline = self.h * 0.86;
+        let range = self.h * 0.70;
+        let row = (unit * 8.0).min(self.h * 0.16);
+        let mut paths = self.colors.map(|_| PathBuilder::stroke(px((unit * 0.8).max(0.8))));
+        for (i, level) in smooth.iter().take(n).enumerate() {
             let x = (i as f32 + 0.5) * dx;
-            let y = baseline - level * range;
-            let density = (level * 4.9) as usize;
-            let color = (level * 2.99) as usize;
-            glyph(&mut paths[color.min(2)], |px_x, px_y| self.at(px_x, px_y), x, y, unit, density);
-            // Quiet reflection glyph below the main wave for depth.
-            let echo_y = baseline - level * range * 0.48;
-            glyph(
-                &mut paths[2],
-                |px_x, px_y| self.at(px_x, px_y),
-                x,
-                echo_y,
-                unit * 0.72,
-                density.saturating_sub(2),
-            );
+            let top = baseline - level * range;
+            // The curve itself, and under it a few rows that get lighter.
+            for depth in 0..4_usize {
+                let y = top + depth as f32 * row;
+                if depth > 0 && y > baseline {
+                    break;
+                }
+                let density = ((level * 4.9) as usize + 1).saturating_sub(depth);
+                glyph(&mut paths[depth.min(2)], |a, b| self.at(a, b), x, y, unit, density);
+            }
         }
         for (path, color) in paths.into_iter().zip(self.colors) {
             paint(window, path, color);

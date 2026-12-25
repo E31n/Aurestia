@@ -239,19 +239,15 @@ impl DisplayFrame {
             let cap = if reduced { 0.35 } else { 1.0 };
             self.beat = self.beat.max(raw_beat * cap);
             if !reduced {
-                let slot = self
-                    .pulses
-                    .iter()
-                    .position(|&p| p == 0.0)
-                    .unwrap_or_else(|| {
-                        let mut oldest = 0;
-                        for idx in 1..PULSES {
-                            if self.pulses[idx] > self.pulses[oldest] {
-                                oldest = idx;
-                            }
+                let slot = self.pulses.iter().position(|&p| p == 0.0).unwrap_or_else(|| {
+                    let mut oldest = 0;
+                    for idx in 1..PULSES {
+                        if self.pulses[idx] > self.pulses[oldest] {
+                            oldest = idx;
                         }
-                        oldest
-                    });
+                    }
+                    oldest
+                });
                 self.pulses[slot] = 0.001;
             }
         } else {
@@ -336,11 +332,7 @@ impl DisplayFrame {
 }
 
 fn clamp01(value: f32) -> f32 {
-    if value.is_finite() {
-        value.clamp(0.0, 1.0)
-    } else {
-        0.0
-    }
+    if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 }
 }
 
 fn decay_signed(value: f32, step: f32) -> f32 {
@@ -431,7 +423,12 @@ impl Shared {
                     .analyzed_ms
                     .replace(now)
                     .map_or(dt, |last| (now.saturating_sub(last) as f32 * 0.001).clamp(0.001, 2.0));
-                wave::steady_wave(&self.samples[SAMPLES - n..], &mut self.wave_peak, dt, &mut self.wave_buf);
+                wave::steady_wave(
+                    &self.samples[SAMPLES - n..],
+                    &mut self.wave_peak,
+                    dt,
+                    &mut self.wave_buf,
+                );
                 self.analyzer
                     .as_mut()
                     .map(|analyzer| analyzer.frame(&self.samples, elapsed))

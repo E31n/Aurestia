@@ -88,7 +88,7 @@ impl Tokens {
     }
 
     /// The shade of something to press or to type into. It can be told from the page, a surface and an overlay.
-    pub(crate) fn pressable(&self, share: f32) -> Hsla {
+    pub fn pressable(&self, share: f32) -> Hsla {
         mix(self.surface, self.ink, share)
     }
 

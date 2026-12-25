@@ -62,7 +62,14 @@ pub(super) fn trace_closed(path: &mut PathBuilder, points: &[Point<Pixels>], rev
 }
 
 /// Append a small vector glyph (`.` `-` `+` `=` `#`) centred at `(x, y)` without text shaping.
-pub(super) fn glyph(path: &mut PathBuilder, at: impl Fn(f32, f32) -> Point<Pixels>, x: f32, y: f32, unit: f32, density: usize) {
+pub(super) fn glyph(
+    path: &mut PathBuilder,
+    at: impl Fn(f32, f32) -> Point<Pixels>,
+    x: f32,
+    y: f32,
+    unit: f32,
+    density: usize,
+) {
     let mut stroke = |a: f32, b: f32, c: f32, d: f32| {
         path.move_to(at(x + a * unit, y + b * unit));
         path.line_to(at(x + c * unit, y + d * unit));
