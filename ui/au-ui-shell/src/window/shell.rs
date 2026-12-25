@@ -2,10 +2,11 @@
 
 use std::time::Duration;
 
-use au_contracts::engine::{Intent, PlaybackIntent, SettingKey, SettingsIntent};
+use au_contracts::engine::{Intent, PlaybackIntent, SettingKey, SettingsIntent, ThemeIntent};
 use au_contracts::nav::{Route, RouteKind};
+use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
 use au_ui_kit::controls::{ButtonVariants, Disableable, Selectable, Sizable, icon_button};
-use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, set_theme, t};
+use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, set_theme, set_theme_paused, t};
 #[cfg(not(target_os = "macos"))]
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::button::Button;
@@ -13,7 +14,7 @@ use gpui_kit::component::{Icon, WindowExt as _};
 use gpui_kit::{
     AnyView, App, AppContext, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
     MouseButton, MouseDownEvent, NavigationDirection, ParentElement, Render, Styled, Subscription, Task,
-    TestSupportExt as _, Window, WindowOptions, div, px, text,
+    TestSupportExt as _, Window, WindowAppearance, WindowOptions, div, px, text,
 };
 
 use super::notices::{self, Toasts};
@@ -34,6 +35,10 @@ pub struct Shell {
     started: bool,
     _history: Option<Subscription>,
     _bounds: Option<Subscription>,
+    _visibility: Option<Subscription>,
+    _appearance: Option<Subscription>,
+    /// What the engine was told last.
+    dark: Option<bool>,
     _keys: Option<Subscription>,
     _loops: Vec<Task<()>>,
     _save: Option<Task<()>>,
@@ -53,6 +58,9 @@ impl Shell {
             started: false,
             _history: None,
             _bounds: None,
+            _visibility: None,
+            _appearance: None,
+            dark: None,
             _keys: None,
             _loops: Vec::new(),
             _save: None,
@@ -83,9 +91,29 @@ impl Shell {
         self._bounds = Some(cx.observe_window_bounds(window, |shell, window, cx| {
             shell.place_changed(window, cx);
         }));
+        self._visibility = Some(cx.observe_window_visibility(window, |_, visibility, _window, cx| {
+            set_theme_paused(!visibility.is_visible(), cx);
+        }));
+        set_theme_paused(!window.is_visible(), cx);
+        self._appearance = Some(cx.observe_window_appearance(window, |shell, window, _cx| {
+            shell.tell_appearance(window);
+        }));
+        self.tell_appearance(window);
         self.watch_keys(window, cx);
         self._loops.push(notices::run(self.ui.engine.clone(), window, cx));
         self._loops.push(requests::run(self.ui.engine.clone(), window, cx));
+    }
+
+    fn tell_appearance(&mut self, window: &Window) {
+        let dark = matches!(
+            window.appearance(),
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
+        );
+        if self.dark.replace(dark) != Some(dark) {
+            self.ui
+                .engine
+                .dispatch(Intent::Theme(ThemeIntent::SystemLooks { dark }));
+        }
     }
 
     fn watch_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -163,7 +191,13 @@ impl Shell {
         }));
     }
 
-    fn top_bar(&self, route: &Route, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn top_bar(
+        &self,
+        route: &Route,
+        frosted_frame: bool,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let back = icon_button("shell-back", IconName::ArrowLeft, t!("shell.back"))
             .disabled(!self.ui.nav.can_go_back(cx))
             .on_click(cx.listener(|shell, _: &ClickEvent, _, cx| {
@@ -173,7 +207,7 @@ impl Shell {
             .flex_1()
             .min_w_0()
             .truncate()
-            .text_size(px(14.0))
+            .text_size(px(15.0))
             .font_weight(FontWeight::SEMIBOLD)
             .child(text!(nav::title(route.kind)));
         let search = icon_button("shell-search", IconName::Search, t!("shell.nav-search")).on_click(cx.listener(
@@ -181,32 +215,55 @@ impl Shell {
                 shell.ui.nav.go(nav::route(RouteKind::Search), cx);
             },
         ));
+        let edge = if frosted_frame {
+            tokens.sheet_edge
+        } else {
+            tokens.border
+        };
         #[cfg(not(target_os = "macos"))]
         {
-            div()
+            let mut bar = div()
                 .id("shell-top-bar")
                 .test_support()
+                .relative()
                 .flex_shrink_0()
-                .bg(tokens.background)
-                .child(TitleBar::new().h(px(48.0)).child(back).child(heading).child(search))
+                .overflow_hidden();
+            let title_bar = TitleBar::new()
+                .h(px(48.0))
+                .border_color(edge)
+                .child(back)
+                .child(heading)
+                .child(search);
+            if frosted_frame {
+                bar = bar
+                    .child(frosted(FrostLevel::Sheet))
+                    .child(title_bar.bg(tokens.background.opacity(0.0)));
+            } else {
+                bar = bar.bg(tokens.background).child(title_bar);
+            }
+            bar
         }
         #[cfg(target_os = "macos")]
         {
-            div()
+            let mut bar = div()
                 .id("shell-top-bar")
                 .test_support()
+                .relative()
                 .flex()
                 .flex_shrink_0()
                 .items_center()
                 .gap_2()
                 .h(px(48.0))
                 .px_3()
-                .bg(tokens.background)
+                .overflow_hidden()
                 .border_b_1()
-                .border_color(tokens.border)
-                .child(back)
-                .child(heading)
-                .child(search)
+                .border_color(edge);
+            if frosted_frame {
+                bar = bar.child(frosted(FrostLevel::Sheet));
+            } else {
+                bar = bar.bg(tokens.background);
+            }
+            bar.child(back).child(heading).child(search)
         }
     }
 
@@ -214,37 +271,89 @@ impl Shell {
         &self,
         route: &Route,
         icons_only: bool,
+        frosted_frame: bool,
         tokens: &Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let width = if icons_only { px(56.0) } else { px(220.0) };
+        let edge = if frosted_frame {
+            tokens.sheet_edge
+        } else {
+            tokens.border
+        };
         let mut rail = div()
             .id("shell-rail")
             .test_support()
+            .relative()
             .flex()
             .flex_col()
             .flex_shrink_0()
+            .overflow_hidden()
             .w(width)
             .h_full()
             .items_center()
             .gap_1()
             .px_2()
-            .py_2()
-            .bg(tokens.surface)
+            .py_3()
             .border_r_1()
-            .border_color(tokens.border);
+            .border_color(edge);
+        if frosted_frame {
+            rail = rail.child(frosted(FrostLevel::Sheet));
+        } else {
+            rail = rail.bg(tokens.surface);
+        }
+        if !icons_only {
+            let brand = div()
+                .w_full()
+                .flex()
+                .items_center()
+                .gap(px(10.0))
+                .px(px(10.0))
+                .pt(px(4.0))
+                .pb(px(14.0))
+                .child(
+                    div()
+                        .size(px(24.0))
+                        .rounded(px(8.0))
+                        .bg(tokens.accent)
+                        .text_color(tokens.accent_ink)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .flex_shrink_0()
+                        .child(Icon::new(IconName::Soundwave).with_size(px(14.0))),
+                )
+                .child(
+                    div()
+                        .text_size(px(16.0))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(tokens.ink)
+                        .child(text!(t!("shell.app-title"))),
+                );
+            rail = rail.child(brand);
+        }
         for (index, (kind, icon)) in nav::RAIL.into_iter().enumerate() {
             let selected = nav::rail_place(route.kind) == kind;
             let label = nav::rail_label(kind);
             let click = cx.listener(move |shell: &mut Shell, _: &ClickEvent, _, cx| {
                 shell.ui.nav.go(nav::route(kind), cx);
             });
+            let fg = if selected {
+                tokens.accent_soft_ink
+            } else {
+                tokens.ink_muted
+            };
             let item = if icons_only {
-                icon_button(("shell-nav", index), icon, label)
+                let mut btn = icon_button(("shell-nav", index), icon, label)
+                    .rounded(px(999.0))
+                    .text_color(fg)
                     .selected(selected)
                     .aria_selected(selected)
-                    .on_click(click)
-                    .into_any_element()
+                    .on_click(click);
+                if selected {
+                    btn = btn.bg(tokens.accent_soft);
+                }
+                btn.into_any_element()
             } else {
                 // A label of its own would be centred, and the icons would not stand in one line.
                 let content = div()
@@ -253,47 +362,88 @@ impl Shell {
                     .items_center()
                     .gap_3()
                     .px_1()
+                    .text_color(fg)
                     .child(Icon::new(icon).with_size(px(18.0)))
-                    .child(div().text_size(px(14.0)).child(label.clone()));
-                Button::new(("shell-nav", index))
+                    .child(
+                        div()
+                            .text_size(px(14.0))
+                            .font_weight(if selected {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::MEDIUM
+                            })
+                            .child(label.clone()),
+                    );
+                let mut btn = Button::new(("shell-nav", index))
                     .ghost()
+                    .rounded(px(999.0))
                     .accessibility_label(label)
                     .child(content)
                     .selected(selected)
                     .aria_selected(selected)
                     .w_full()
-                    .h(px(36.0))
-                    .on_click(click)
-                    .into_any_element()
+                    .h(px(40.0))
+                    .on_click(click);
+                if selected {
+                    btn = btn.bg(tokens.accent_soft);
+                }
+                btn.into_any_element()
             };
             rail = rail.child(item);
         }
         rail
     }
 
-    fn bottom_nav(&self, route: &Route, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn bottom_nav(
+        &self,
+        route: &Route,
+        frosted_frame: bool,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let edge = if frosted_frame {
+            tokens.sheet_edge
+        } else {
+            tokens.border
+        };
         let mut bar = div()
             .id("shell-bottom-nav")
             .test_support()
+            .relative()
             .flex()
             .flex_shrink_0()
+            .overflow_hidden()
             .items_center()
             .justify_around()
             .w_full()
             .h(px(56.0))
             .px_2()
-            .bg(tokens.surface)
             .border_t_1()
-            .border_color(tokens.border);
+            .border_color(edge);
+        if frosted_frame {
+            bar = bar.child(frosted(FrostLevel::Sheet));
+        } else {
+            bar = bar.bg(tokens.surface);
+        }
         for (index, (kind, icon)) in nav::RAIL.into_iter().enumerate() {
             let selected = nav::rail_place(route.kind) == kind;
             let label = nav::rail_label(kind);
-            let item = icon_button(("shell-nav-bottom", index), icon, label)
+            let fg = if selected {
+                tokens.accent_soft_ink
+            } else {
+                tokens.ink_muted
+            };
+            let mut item = icon_button(("shell-nav-bottom", index), icon, label)
+                .rounded(px(999.0))
+                .text_color(fg)
                 .selected(selected)
                 .aria_selected(selected)
                 .on_click(cx.listener(move |shell: &mut Shell, _: &ClickEvent, _, cx| {
                     shell.ui.nav.go(nav::route(kind), cx);
                 }));
+            if selected {
+                item = item.bg(tokens.accent_soft);
+            }
             bar = bar.child(div().flex().flex_1().justify_center().child(item));
         }
         bar
@@ -303,6 +453,7 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.start(window, cx);
+        backdrop::sync(window, cx);
         let tokens = *Tokens::get(cx);
         let route = self.ui.nav.current(cx);
         if self.shown_route.as_ref() != Some(&route) || self.page.is_none() {
@@ -310,6 +461,7 @@ impl Render for Shell {
             self.page = Some(page);
             self.shown_route = Some(route.clone());
         }
+        let frosted_frame = route.kind == RouteKind::Player;
         let shows_bar = !matches!(route.kind, RouteKind::Home | RouteKind::Player);
         if !shows_bar {
             self.player_bar = None;
@@ -319,7 +471,7 @@ impl Render for Shell {
         }
         let bar = self.player_bar.clone();
         let page = self.page.clone();
-        let top = self.top_bar(&route, &tokens, cx);
+        let top = self.top_bar(&route, frosted_frame, &tokens, cx);
         let width = f32::from(window.viewport_size().width);
         let phone = width < 720.0;
         let icons_only = width < 1100.0;
@@ -330,12 +482,12 @@ impl Render for Shell {
         }
 
         let mut root = div()
+            .relative()
             .size_full()
             .flex()
             .flex_col()
             .bg(tokens.background)
             .text_color(tokens.ink)
-            .child(top)
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Back),
                 cx.listener(|shell, _: &MouseDownEvent, _, cx| {
@@ -348,20 +500,24 @@ impl Render for Shell {
                     shell.go_forward(cx);
                 }),
             );
+        if frosted_frame {
+            root = root.child(veil());
+        }
+        root = root.child(top);
 
         if phone {
             root = root.child(page_area);
             if let Some(bar) = bar {
                 root = root.child(bar);
             }
-            root = root.child(self.bottom_nav(&route, &tokens, cx));
+            root = root.child(self.bottom_nav(&route, frosted_frame, &tokens, cx));
         } else {
             let body = div()
                 .flex()
                 .flex_1()
                 .min_h_0()
                 .w_full()
-                .child(self.rail(&route, icons_only, &tokens, cx))
+                .child(self.rail(&route, icons_only, frosted_frame, &tokens, cx))
                 .child(page_area);
             root = root.child(body);
             if let Some(bar) = bar {

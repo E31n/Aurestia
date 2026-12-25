@@ -157,7 +157,8 @@
 {"kind":"setMode","mode":"light"},
 {"accent":"#E9B44C","kind":"setAccent"},
 {"kind":"setContrast","percent":9},
-{"kind":"setReduceMotion","on":true}
+{"kind":"setReduceMotion","on":true},
+{"dark":true,"kind":"systemLooks"}
 ],
 "HomeIntent": [
 {"kind":"apply","preset":1},

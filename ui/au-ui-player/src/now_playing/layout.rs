@@ -1,4 +1,4 @@
-//! Which Now Playing layout is shown, and which of its parts somebody hid.
+//! Which side panel is open on the Now Playing page, and what the user chose under Customise.
 
 use std::collections::BTreeSet;
 
@@ -8,50 +8,46 @@ use serde::{Deserialize, Serialize};
 
 use super::NowPlaying;
 
-/// The setting that keeps it: `ui.now-playing`.
+/// The setting that keeps the Now Playing choices: `ui.now-playing`.
 pub(super) const SETTING: &str = "now-playing";
 
-/// The five ways the page can look, in the order of their keys.
+/// The optional panel that opens beside the cover.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) enum Layout {
+pub(super) enum Panel {
     #[default]
-    Focus,
+    None,
     Lyrics,
     Queue,
-    Stage,
-    Poster,
 }
 
-impl Layout {
-    pub(super) const ALL: [Self; 5] = [Self::Focus, Self::Lyrics, Self::Queue, Self::Stage, Self::Poster];
-
-    pub(super) fn index(self) -> usize {
-        Self::ALL.iter().position(|layout| *layout == self).unwrap_or(0)
-    }
-
+impl Panel {
     pub(super) fn id(self) -> &'static str {
         match self {
-            Self::Focus => "now-playing-focus",
+            Self::None => "now-playing-panel-none",
             Self::Lyrics => "now-playing-lyrics",
             Self::Queue => "now-playing-queue",
-            Self::Stage => "now-playing-stage",
-            Self::Poster => "now-playing-poster",
         }
     }
 
-    pub(super) fn label(self) -> &'static str {
+    pub(super) fn title_key(self) -> &'static str {
         match self {
-            Self::Focus => "now_playing.layout-focus",
-            Self::Lyrics => "now_playing.layout-lyrics",
-            Self::Queue => "now_playing.layout-queue",
-            Self::Stage => "now_playing.layout-stage",
-            Self::Poster => "now_playing.layout-poster",
+            Self::Queue => "now_playing.queue",
+            _ => "now_playing.lyrics",
         }
     }
 }
 
-/// One part of the page people can hide in any layout.
+/// Whether the page shows the shared blurred cover behind `veil` or stays plain `background`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum BackgroundMode {
+    #[default]
+    Blurred,
+    Plain,
+}
+
+/// One part of the page people can show or hide under Customise.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) enum Hidden {
@@ -73,51 +69,115 @@ impl Hidden {
         Self::Nerds,
     ];
 
-    pub(super) fn hide_key(self) -> &'static str {
+    pub(super) fn label_key(self) -> &'static str {
         match self {
-            Self::Cover => "now_playing.hide-cover",
-            Self::Title => "now_playing.hide-title",
-            Self::Artist => "now_playing.hide-artist",
-            Self::Seek => "now_playing.hide-seek",
-            Self::Transport => "now_playing.hide-transport",
-            Self::Nerds => "now_playing.hide-nerds",
-        }
-    }
-
-    pub(super) fn show_key(self) -> &'static str {
-        match self {
-            Self::Cover => "now_playing.show-cover",
-            Self::Title => "now_playing.show-title",
-            Self::Artist => "now_playing.show-artist",
-            Self::Seek => "now_playing.show-seek",
-            Self::Transport => "now_playing.show-transport",
-            Self::Nerds => "now_playing.show-nerds",
+            Self::Cover => "now_playing.element-cover",
+            Self::Title => "now_playing.element-title",
+            Self::Artist => "now_playing.element-artist",
+            Self::Seek => "now_playing.element-seek",
+            Self::Transport => "now_playing.element-transport",
+            Self::Nerds => "now_playing.element-nerds",
         }
     }
 }
 
-/// What the page remembers under [`SETTING`]. Missing parts are their defaults.
+/// What the page remembers under [`SETTING`]. Missing parts take their calm defaults.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct Config {
-    pub(super) layout: Layout,
+    pub(super) panel: Panel,
+    /// Kept so settings saved by the older five-layout page open the right panel.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    layout: Option<String>,
     pub(super) hidden: BTreeSet<Hidden>,
+    pub(super) show_quality: bool,
+    pub(super) show_visualiser: bool,
+    pub(super) cover_small: bool,
+    pub(super) background: BackgroundMode,
+}
+
+impl Config {
+    pub(super) fn resolved_panel(&self) -> Panel {
+        if self.panel != Panel::None {
+            return self.panel;
+        }
+        match self.layout.as_deref() {
+            Some("lyrics") => Panel::Lyrics,
+            Some("queue") => Panel::Queue,
+            _ => Panel::None,
+        }
+    }
+
+    /// Normalises a loaded config so the legacy `layout` field is folded into `panel`.
+    pub(super) fn normalised(mut self) -> Self {
+        let panel = self.resolved_panel();
+        self.panel = panel;
+        self.layout = None;
+        self
+    }
 }
 
 impl NowPlaying {
-    pub(super) fn set_layout(&mut self, layout: Layout, cx: &mut Context<Self>) {
-        if self.config.layout == layout {
+    pub(super) fn set_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
+        if self.config.panel == panel {
             return;
         }
-        self.config.layout = layout;
+        self.config.panel = panel;
+        self.config.layout = None;
         self.save_config();
         cx.notify();
     }
 
-    pub(super) fn toggle_hidden(&mut self, element: Hidden, cx: &mut Context<Self>) {
-        if !self.config.hidden.remove(&element) {
-            self.config.hidden.insert(element);
+    pub(super) fn toggle_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
+        let next = if self.config.panel == panel { Panel::None } else { panel };
+        self.set_panel(next, cx);
+    }
+
+    pub(super) fn set_hidden(&mut self, element: Hidden, hidden: bool, cx: &mut Context<Self>) {
+        let changed = if hidden {
+            self.config.hidden.insert(element)
+        } else {
+            self.config.hidden.remove(&element)
+        };
+        if !changed {
+            return;
         }
+        self.save_config();
+        cx.notify();
+    }
+
+    pub(super) fn set_show_quality(&mut self, show: bool, cx: &mut Context<Self>) {
+        if self.config.show_quality == show {
+            return;
+        }
+        self.config.show_quality = show;
+        self.save_config();
+        cx.notify();
+    }
+
+    pub(super) fn set_show_visualiser(&mut self, show: bool, cx: &mut Context<Self>) {
+        if self.config.show_visualiser == show {
+            return;
+        }
+        self.config.show_visualiser = show;
+        self.save_config();
+        cx.notify();
+    }
+
+    pub(super) fn set_cover_small(&mut self, small: bool, cx: &mut Context<Self>) {
+        if self.config.cover_small == small {
+            return;
+        }
+        self.config.cover_small = small;
+        self.save_config();
+        cx.notify();
+    }
+
+    pub(super) fn set_background(&mut self, background: BackgroundMode, cx: &mut Context<Self>) {
+        if self.config.background == background {
+            return;
+        }
+        self.config.background = background;
         self.save_config();
         cx.notify();
     }
