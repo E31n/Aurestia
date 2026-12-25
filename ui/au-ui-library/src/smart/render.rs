@@ -114,6 +114,7 @@ impl Editor {
             .w_full()
             .h(px(48.))
             .text_size(if narrow { px(22.) } else { px(26.) })
+            .line_height(px(36.))
             .font_weight(FontWeight::SEMIBOLD);
         let mut save = button("smart-save", t!("smart.save"))
             .primary()
@@ -180,7 +181,7 @@ impl Editor {
             }
             parts = parts.child(values);
         }
-        h_flex().w_full().items_start().gap_1().child(parts).child(
+        h_flex().w_full().items_center().gap_1().child(parts).child(
             icon_button(("smart-remove", i), IconName::Close, t!("smart.remove", number = i + 1)).on_click(
                 cx.listener(move |view, _: &ClickEvent, window, cx| {
                     if window.last_input_was_keyboard() {
