@@ -147,7 +147,9 @@ impl Pipeline {
         // Drain only decoded packets. Never follow a gapless join into the preload.
         self.next = None;
         while pcm.len() < limit && self.pump().is_ok() {
-            let Some((samples, run)) = self.stretch.front() else { break };
+            let Some((samples, run)) = self.stretch.front() else {
+                break;
+            };
             if run.track.token != track.token {
                 break;
             }
@@ -180,10 +182,6 @@ impl Pipeline {
             frame[0] *= gain;
             frame[1] *= gain;
         }
-        Farewell {
-            pcm,
-            rise: 0,
-            length,
-        }
+        Farewell { pcm, rise: 0, length }
     }
 }

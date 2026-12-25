@@ -191,6 +191,25 @@ fn late_song_rises_from_silence_after_the_old_song_runs_out() {
 }
 
 #[test]
+fn pause_or_seek_while_opening_ends_the_farewell() {
+    for pause in [true, false] {
+        let rig = skipping(500, 1_000);
+        skip(&rig);
+        rig.after(100);
+        let at = rig.device.recorded().len();
+        if pause {
+            rig.audio.pause();
+        } else {
+            rig.audio.seek(PlayToken(2), 300, 1);
+        }
+        rig.after(100);
+        let out = rig.device.recorded();
+        assert!(out[at..at + 240].iter().any(|s| s.abs() > 0.01));
+        assert!(out[at + 240..].iter().all(|&s| s == 0.0));
+    }
+}
+
+#[test]
 fn a_second_skip_replaces_the_first_farewell() {
     let rig = skipping(500, 0);
     skip(&rig);
@@ -205,7 +224,12 @@ fn a_second_skip_replaces_the_first_farewell() {
     }));
     let out = rig.device.recorded();
     let source = sine(440.0, 1.5, 48_000);
+    let peak = source.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
+    assert!(out[at..at + 24_000].iter().any(|s| s.abs() > peak * 1.3));
     for (i, (&sample, &original)) in out[at..].iter().zip(&source).enumerate().skip(240) {
-        assert!(sample.abs() <= original.abs() * std::f32::consts::SQRT_2 + 1e-3, "frame {i}");
+        assert!(
+            sample.abs() <= original.abs() * std::f32::consts::SQRT_2 + 1e-3,
+            "frame {i}"
+        );
     }
 }
