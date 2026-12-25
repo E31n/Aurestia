@@ -4,7 +4,7 @@ use au_contracts::home::{ArtState, LayoutKind, TileStyle};
 use au_contracts::theme::ThemeMode;
 use au_home::layout::{orientation, solve};
 use au_ui_kit::testing::{draw, shot};
-use gpui_kit::{AppContext as _, Context, IntoElement, Render, Styled, Window, div, linear_gradient, px, size};
+use gpui_kit::{AppContext as _, Context, IntoElement, Render, Styled, Window, div, linear_color_stop, linear_gradient, px, size};
 use serde_json::json;
 
 use super::support::{document, engine, fixture, page};
@@ -80,7 +80,7 @@ struct TestArt;
 impl Render for TestArt {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = au_ui_kit::Tokens::get(cx);
-        div().size_full().bg(linear_gradient(135., t.accent, t.background))
+        div().size_full().bg(linear_gradient(135., linear_color_stop(t.accent, 0.), linear_color_stop(t.background, 1.)))
     }
 }
 

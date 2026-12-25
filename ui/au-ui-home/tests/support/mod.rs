@@ -1,4 +1,4 @@
-//! A document, a skin and generated widget frames shared by the pictures and the stage example.
+//! A document, a skin and generated widget frames for the stage tests.
 #![cfg(test)]
 
 use std::sync::Arc;
