@@ -55,6 +55,15 @@ pub struct LoadedQueue {
     pub updated_at: UnixMs,
 }
 
+/// What to remember when leaving the player, without replacing any entries.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct QueueResume {
+    pub queue: QueueId,
+    pub current: Option<u32>,
+    pub position_ms: u32,
+    pub speed: f32,
+}
+
 /// Reads and writes queues.
 #[derive(Clone)]
 pub struct QueueRepo {
@@ -68,9 +77,25 @@ impl QueueRepo {
 
     /// Creates a queue and makes it the active one.
     pub fn create(&self, name: String, icon: String, now: UnixMs) -> BoxFut<'static, Result<QueueId, CoreError>> {
+        self.create_after(name, icon, now, None)
+    }
+
+    /// Save the previous queue and make a new one current in the same transaction.
+    pub fn create_after(
+        &self,
+        name: String,
+        icon: String,
+        now: UnixMs,
+        leaving: Option<QueueResume>,
+    ) -> BoxFut<'static, Result<QueueId, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.write::<Result<QueueId, CoreError>>("create queue", move |tx| {
+                if let Some(resume) = leaving
+                    && !save_resume(tx, resume)?
+                {
+                    return Ok(Err(not_found("queue")));
+                }
                 let sort: i64 = tx.query_row("SELECT COALESCE(MAX(sort), -1) + 1 FROM queues", [], |row| row.get(0))?;
                 tx.execute("UPDATE queues SET active = 0 WHERE active <> 0", [])?;
                 tx.execute(
@@ -79,6 +104,41 @@ impl QueueRepo {
                 )?;
                 let id = QueueId(tx.last_insert_rowid());
                 Ok(Ok(id))
+            })
+            .await?
+        })
+    }
+
+    /// Changing the active queue and saving the old clock must survive a restart together.
+    pub fn activate(&self, queue: QueueId, leaving: QueueResume) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            db.write::<Result<(), CoreError>>("activate queue", move |tx| {
+                let exists: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM queues WHERE id = ?1)",
+                    [queue.0],
+                    |row| row.get(0),
+                )?;
+                if !exists || !save_resume(tx, leaving)? {
+                    return Ok(Err(not_found("queue")));
+                }
+                tx.execute("UPDATE queues SET active = (id = ?1) WHERE active <> 0 OR id = ?1", [queue.0])?;
+                Ok(Ok(()))
+            })
+            .await?
+        })
+    }
+
+    /// Speed can change without a seek or an edit to the queue.
+    pub fn save_speed(&self, queue: QueueId, speed: f32) -> BoxFut<'static, Result<(), CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            db.write::<Result<(), CoreError>>("save queue speed", move |tx| {
+                let changed = tx.execute("UPDATE queues SET speed = ?1 WHERE id = ?2", params![f64::from(speed), queue.0])?;
+                if changed == 0 {
+                    return Ok(Err(not_found("queue")));
+                }
+                Ok(Ok(()))
             })
             .await?
         })
@@ -248,6 +308,14 @@ impl QueueRepo {
     }
 }
 
+fn save_resume(tx: &rusqlite::Transaction<'_>, resume: QueueResume) -> rusqlite::Result<bool> {
+    let changed = tx.execute(
+        "UPDATE queues SET current_ordinal = ?1, position_ms = ?2, speed = ?3 WHERE id = ?4",
+        params![resume.current, resume.position_ms, f64::from(resume.speed), resume.queue.0],
+    )?;
+    Ok(changed != 0)
+}
+
 fn not_found(what: &str) -> CoreError {
     CoreError::new(ErrorCode::NotFound, format!("no such {what}"))
 }
@@ -277,5 +345,40 @@ fn origin_text(origin: ItemOrigin) -> &'static str {
         ItemOrigin::UserNext => "userNext",
         ItemOrigin::Autoplay => "autoplay",
         _ => "context",
+    }
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+mod tests {
+    use au_testkit::FakeRuntime;
+
+    use super::*;
+    use crate::db::{DbConfig, DbLocation};
+
+    #[test]
+    fn activating_saves_the_previous_clock_only_for_a_real_destination() {
+        let rt = FakeRuntime::new();
+        let cfg = DbConfig {
+            location: DbLocation::Memory,
+            readers: 1,
+        };
+        let repo = QueueRepo::new(rt.block_on(Db::open(cfg, rt.clone())).unwrap());
+        let one = rt.block_on(repo.create("One".into(), "music".into(), 1)).unwrap();
+        let two = rt.block_on(repo.create("Two".into(), "run".into(), 2)).unwrap();
+        let leaving = QueueResume {
+            queue: two,
+            current: None,
+            position_ms: 12_345,
+            speed: 1.25,
+        };
+        let error = rt.block_on(repo.activate(QueueId(99), leaving)).unwrap_err();
+        assert_eq!(error.code, ErrorCode::NotFound);
+        let before = rt.block_on(repo.load_all()).unwrap();
+        assert!(before[1].active);
+        assert_eq!(before[1].position_ms, 0);
+        rt.block_on(repo.activate(one, leaving)).unwrap();
+        let after = rt.block_on(repo.load_all()).unwrap();
+        assert!(after[0].active && !after[1].active);
+        assert_eq!((after[1].position_ms, after[1].speed), (12_345, 1.25));
     }
 }
