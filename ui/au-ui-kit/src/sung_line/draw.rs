@@ -4,7 +4,7 @@ use au_contracts::lyrics::{Cursor, LyricLine};
 use gpui_kit::{
     AnyElement, App, AvailableSpace, Bounds, ContentMask, DecorationRun, Element, ElementId, Font, FontFallbacks,
     GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, LineLayout, Pixels, Point, ShapedLine,
-    SharedString, Style, TextAlign, TextRun, Window, point, px, size,
+    SharedString, Style, TextAlign, TextRun, Window, point, px, relative, size,
 };
 
 use super::SungLook;
@@ -55,7 +55,9 @@ impl Element for SungLine {
         let line = self.line.clone();
         let now = self.now;
         let look = self.look;
-        let layout = window.request_measured_layout(Style::default(), move |known, available, window, cx| {
+        let mut style = Style::default();
+        style.size.width = relative(1.0).into();
+        let layout = window.request_measured_layout(style, move |known, available, window, cx| {
             let wrap = known.width.or(match available.width {
                 AvailableSpace::Definite(width) => Some(width),
                 AvailableSpace::MinContent | AvailableSpace::MaxContent => None,
