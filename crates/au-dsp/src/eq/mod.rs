@@ -1,11 +1,13 @@
 //! Ten-band equaliser. The node owns all delay lines and works in short, fixed-size blocks.
 
 mod filter;
+mod import;
 
 use au_contracts::audio::DspSettings;
 
 use self::filter::{FRAMES, Filter, History, Stereo};
 pub use self::filter::response;
+pub use self::import::{EqImport, parse_autoeq, parse_autoeq_report};
 use crate::chain::{Block, Node};
 
 // The player renders stereo. Reserve enough pairs for up to 32 discrete channels without heap storage.
