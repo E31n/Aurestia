@@ -1,7 +1,6 @@
 //! The tap contains a rolling snapshot. Read a complete bass window so repeated samples never
 //! get spliced onto the end of the previous frame, even if the display missed a refresh.
 
-use std::f32::consts::TAU;
 
 use au_contracts::engine::{EngineApi, PlayStatus};
 use au_dsp::spectrum::{Analyzer, Frame};
@@ -48,7 +47,6 @@ pub struct DisplayFrame {
     prev_beat: f32,
     bass: f32,
     energy: f32,
-    turn: f32,
     pulses: [f32; PULSES],
 }
 
@@ -73,7 +71,6 @@ impl Default for DisplayFrame {
             prev_beat: 0.0,
             bass: 0.0,
             energy: 0.0,
-            turn: 0.0,
             pulses: [0.0; PULSES],
         }
     }
@@ -117,11 +114,6 @@ impl DisplayFrame {
     /// Smoothed overall energy, in 0..=1.
     pub fn energy(&self) -> f32 {
         self.energy
-    }
-
-    /// Slow rotation angle in radians; stands still when paused or under reduced motion.
-    pub fn turn(&self) -> f32 {
-        self.turn
     }
 
     /// Oldest column first, bass at index zero.
@@ -300,12 +292,6 @@ impl DisplayFrame {
             if reduced { 0.35 } else { 0.22 },
         );
         moving |= self.bass > 0.0 || self.energy > 0.0;
-
-        // Slow turn follows energy while playing; stops under reduced motion or when paused.
-        if sound.is_some() && !reduced {
-            let speed = 0.08 + self.energy * 0.42;
-            self.turn = (self.turn + speed * dt).rem_euclid(TAU);
-        }
 
         if sound.is_some() {
             self.elapsed += dt;

@@ -146,10 +146,10 @@ impl Plot<'_> {
         let n = (raw_n & !1).max(16);
         let half = n / 2;
         let step = TAU / n as f32;
-        let turn = self.frame.turn();
         let inner = side * (0.24 + self.frame.bass() * 0.03);
         let ray = |index: f32, radius: f32| {
-            let (sin, cos) = (index * step + turn).sin_cos();
+            // Half a step on, so that both sides are the same. The bass is at the top.
+            let (sin, cos) = ((index + 0.5) * step).sin_cos();
             self.at(self.w * 0.5 + radius * sin, self.h * 0.5 - radius * cos)
         };
 
@@ -196,10 +196,10 @@ impl Plot<'_> {
         let n = self.count.clamp(12, 96).min(((side * 0.55) as usize).max(12));
         let half = (n / 2).max(1);
         let step = TAU / n as f32;
-        let turn = self.frame.turn();
         let inner = side * (0.24 + self.frame.bass() * 0.03);
         let ray = |index: f32, radius: f32| {
-            let (sin, cos) = (index * step + turn).sin_cos();
+            // Half a step on, so that both sides are the same. The bass is at the top.
+            let (sin, cos) = ((index + 0.5) * step).sin_cos();
             self.at(self.w * 0.5 + radius * sin, self.h * 0.5 - radius * cos)
         };
 
