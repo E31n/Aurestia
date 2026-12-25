@@ -132,10 +132,7 @@ async fn album_id(library: &LibraryRepo, title: &str) -> AlbumId {
 }
 
 async fn artist_id(library: &LibraryRepo, name: &str) -> ArtistId {
-    let page = library
-        .artists(0, 50)
-        .await
-        .expect("the artists");
+    let page = library.artists(0, 50).await.expect("the artists");
     page.items
         .into_iter()
         .find(|artist| artist.name == name)
@@ -177,10 +174,7 @@ async fn saves_a_found_cover_for_album_songs_and_artist() {
     assert!(media.albums_without_cover(NOW).await.expect("the list").is_empty());
 
     let album = album_id(&library, "Album").await;
-    assert_eq!(
-        library.album(album).await.expect("the album").album.cover,
-        Some(cover)
-    );
+    assert_eq!(library.album(album).await.expect("the album").album.cover, Some(cover));
     let first = track_id(&library, "First Song").await;
     let second = track_id(&library, "Second Song").await;
     assert_eq!(library.track(first).await.expect("the song").cover, Some(cover));
@@ -201,13 +195,22 @@ async fn saves_a_found_cover_for_album_songs_and_artist() {
     assert_eq!(found.cover, Some(replacement));
     assert_eq!(found.url.as_deref(), Some("https://img.example/second.jpg"));
     let rows: i64 = db
-        .read(|conn| conn.query_row("SELECT count(*) FROM covers WHERE source_id IS NULL", [], |row| row.get(0)))
+        .read(|conn| {
+            conn.query_row("SELECT count(*) FROM covers WHERE source_id IS NULL", [], |row| {
+                row.get(0)
+            })
+        })
         .await
         .expect("the count");
     assert_eq!(rows, 1);
 
     // The same picture found for another album shares its cover row.
-    seed(&db, &library, vec![keyed("other.flac", "Other", "Artist", Some("Other Album"), None)]).await;
+    seed(
+        &db,
+        &library,
+        vec![keyed("other.flac", "Other", "Artist", Some("Other Album"), None)],
+    )
+    .await;
     let other = album_key("Other Album", "Artist");
     let shared = media
         .save_found_cover(&other, "https://img.example/second.jpg", NOW + 2)
@@ -215,7 +218,11 @@ async fn saves_a_found_cover_for_album_songs_and_artist() {
         .expect("the second album");
     assert_eq!(shared, replacement);
     let rows: i64 = db
-        .read(|conn| conn.query_row("SELECT count(*) FROM covers WHERE source_id IS NULL", [], |row| row.get(0)))
+        .read(|conn| {
+            conn.query_row("SELECT count(*) FROM covers WHERE source_id IS NULL", [], |row| {
+                row.get(0)
+            })
+        })
         .await
         .expect("the count");
     assert_eq!(rows, 1);
@@ -224,7 +231,12 @@ async fn saves_a_found_cover_for_album_songs_and_artist() {
 #[tokio::test]
 async fn albumless_song_uses_artist_and_title() {
     let (db, library, media) = open().await;
-    seed(&db, &library, vec![keyed("single.flac", "Only Song", "Singer", None, None)]).await;
+    seed(
+        &db,
+        &library,
+        vec![keyed("single.flac", "Only Song", "Singer", None, None)],
+    )
+    .await;
     let missing = media.albums_without_cover(NOW).await.expect("the list");
     assert_eq!(missing.len(), 1);
     assert_eq!(missing[0].match_key, "song:only song|singer");
@@ -244,7 +256,12 @@ async fn albumless_song_uses_artist_and_title() {
 #[tokio::test]
 async fn asked_once() {
     let (db, library, media) = open().await;
-    seed(&db, &library, vec![keyed("one.flac", "Song", "Artist", Some("Album"), None)]).await;
+    seed(
+        &db,
+        &library,
+        vec![keyed("one.flac", "Song", "Artist", Some("Album"), None)],
+    )
+    .await;
     let key = album_key("Album", "Artist");
 
     media.mark_cover_not_found(&key, NOW).await.expect("the miss is saved");
@@ -280,13 +297,24 @@ async fn asked_once() {
     let found = media.found_cover(&key).await.expect("the row").expect("found");
     assert_eq!(found.cover, Some(cover));
     assert_eq!(found.searched_at, NOW + 10);
-    assert!(media.albums_without_cover(NOW + FOUND_COVER_TTL_MS * 2).await.expect("the list").is_empty());
+    assert!(
+        media
+            .albums_without_cover(NOW + FOUND_COVER_TTL_MS * 2)
+            .await
+            .expect("the list")
+            .is_empty()
+    );
 }
 
 #[tokio::test]
 async fn own_cover_wins() {
     let (db, library, media) = open().await;
-    let source = seed(&db, &library, vec![keyed("one.flac", "Song", "Artist", Some("Album"), None)]).await;
+    let source = seed(
+        &db,
+        &library,
+        vec![keyed("one.flac", "Song", "Artist", Some("Album"), None)],
+    )
+    .await;
     let key = album_key("Album", "Artist");
     let track = track_id(&library, "Song").await;
     assert_eq!(library.track(track).await.expect("the song").cover, None);
@@ -352,7 +380,12 @@ async fn own_cover_from_the_start_hides_the_album_from_the_search() {
 #[tokio::test]
 async fn forgetting_a_found_cover_clears_the_song_and_asks_again() {
     let (db, library, media) = open().await;
-    seed(&db, &library, vec![keyed("one.flac", "Song", "Artist", Some("Album"), None)]).await;
+    seed(
+        &db,
+        &library,
+        vec![keyed("one.flac", "Song", "Artist", Some("Album"), None)],
+    )
+    .await;
     let key = album_key("Album", "Artist");
     let track = track_id(&library, "Song").await;
     let cover = media
@@ -381,7 +414,12 @@ async fn forgetting_a_found_cover_clears_the_song_and_asks_again() {
 #[tokio::test]
 async fn invalid_links_are_refused() {
     let (db, library, media) = open().await;
-    seed(&db, &library, vec![keyed("one.flac", "Song", "Artist", Some("Album"), None)]).await;
+    seed(
+        &db,
+        &library,
+        vec![keyed("one.flac", "Song", "Artist", Some("Album"), None)],
+    )
+    .await;
     let key = album_key("Album", "Artist");
     let error = media
         .save_found_cover(&key, "http://img.example/plain.jpg", NOW)

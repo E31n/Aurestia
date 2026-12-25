@@ -5,7 +5,7 @@ use serde::Deserialize;
 use url::Url;
 
 use super::matching::parse_year;
-use super::{found_if_picture, get_json, matching, CoverService, Found, Wanted};
+use super::{CoverService, Found, Wanted, found_if_picture, get_json, matching};
 
 #[derive(Deserialize)]
 struct Reply {
@@ -65,8 +65,8 @@ pub(crate) async fn find(net: &crate::http::Net, wanted: &Wanted) -> Result<Opti
 
 async fn cover_art(net: &crate::http::Net, mbid: &str) -> Result<Option<Found>, CoreError> {
     let text = format!("https://coverartarchive.org/release-group/{mbid}/front-1200");
-    let url = Url::parse(&text)
-        .map_err(|_| CoreError::new(ErrorCode::InvalidInput, "the service address is not valid"))?;
+    let url =
+        Url::parse(&text).map_err(|_| CoreError::new(ErrorCode::InvalidInput, "the service address is not valid"))?;
     found_if_picture(net, url, CoverService::CoverArtArchive).await
 }
 
@@ -99,7 +99,12 @@ fn usable_id(text: &str) -> bool {
 fn credit_text(credits: &[Credit]) -> String {
     let mut out = String::new();
     for (index, credit) in credits.iter().enumerate() {
-        if index > 0 && credits.get(index - 1).and_then(|before| before.joinphrase.as_deref()).is_none() {
+        if index > 0
+            && credits
+                .get(index - 1)
+                .and_then(|before| before.joinphrase.as_deref())
+                .is_none()
+        {
             out.push(' ');
         }
         out.push_str(&credit.name);

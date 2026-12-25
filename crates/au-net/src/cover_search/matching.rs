@@ -221,7 +221,11 @@ pub(crate) fn song_search_terms(wanted: &Wanted) -> Vec<(String, String)> {
     if title.is_empty() {
         return Vec::new();
     }
-    names.scripts.into_iter().map(|artist| (artist, title.clone())).collect()
+    names
+        .scripts
+        .into_iter()
+        .map(|artist| (artist, title.clone()))
+        .collect()
 }
 
 /// Whether a song result has the right title, and the artist or (for a channel name) the length.
@@ -290,11 +294,7 @@ fn clean_song_title(title: &str, artist: &str) -> String {
     }
     text = strip_noise_suffixes(&text);
     let text = collapse(&text);
-    if text.is_empty() {
-        collapse(title)
-    } else {
-        text
-    }
+    if text.is_empty() { collapse(title) } else { text }
 }
 
 fn collapse(text: &str) -> String {
@@ -310,8 +310,8 @@ fn split_scripts(text: &str) -> Vec<&str> {
             .chars()
             .next()
             .is_some_and(char::is_whitespace);
-        let split = matches!(ch, '⧸' | '⁄' | '／' | '｜' | '|' | '\n' | '\r')
-            || (ch == '/' && (after_space || next_space));
+        let split =
+            matches!(ch, '⧸' | '⁄' | '／' | '｜' | '|' | '\n' | '\r') || (ch == '/' && (after_space || next_space));
         if split {
             let piece = text[start..index].trim();
             if !piece.is_empty() {
@@ -521,7 +521,10 @@ fn split_last_dash(text: &str) -> Option<(&str, &str)> {
 }
 
 fn is_dash(ch: char) -> bool {
-    matches!(ch, '-' | '\u{2010}' | '\u{2011}' | '\u{2012}' | '\u{2013}' | '\u{2014}' | '\u{2212}')
+    matches!(
+        ch,
+        '-' | '\u{2010}' | '\u{2011}' | '\u{2012}' | '\u{2013}' | '\u{2014}' | '\u{2212}'
+    )
 }
 
 fn is_noise_word(token: &str) -> bool {

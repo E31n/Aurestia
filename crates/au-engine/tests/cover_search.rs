@@ -460,8 +460,22 @@ async fn link_is_saved_and_shown() {
     let kit = Kit::new(vec![Route::new("/caa", picture(500)).kind("image/png")]).await;
     let engine = kit.build(&[]);
     let source = kit.add_source();
-    let (first, key) = kit.seed(source, "one.flac", "First Song", "Artist", Some("Album"), Some("mbid-1"));
-    let (_second, _) = kit.seed(source, "two.flac", "Second Song", "Artist", Some("Album"), Some("mbid-1"));
+    let (first, key) = kit.seed(
+        source,
+        "one.flac",
+        "First Song",
+        "Artist",
+        Some("Album"),
+        Some("mbid-1"),
+    );
+    let (_second, _) = kit.seed(
+        source,
+        "two.flac",
+        "Second Song",
+        "Artist",
+        Some("Album"),
+        Some("mbid-1"),
+    );
     assert_eq!(key, "album|artist");
 
     engine
@@ -481,7 +495,10 @@ async fn link_is_saved_and_shown() {
     kit.rt.advance_ms(4_999);
     settle(&kit).await;
     assert!(seen(&kit).is_empty(), "nothing is asked before five seconds");
-    until(&kit, 10_000, |kit| kit.found(&key).is_some_and(|found| found.cover.is_some())).await;
+    until(&kit, 10_000, |kit| {
+        kit.found(&key).is_some_and(|found| found.cover.is_some())
+    })
+    .await;
     let found = kit.found(&key).expect("the found cover");
     let cover = found.cover.expect("a cover id");
     assert_eq!(
@@ -518,8 +535,7 @@ async fn link_is_saved_and_shown() {
             limit: 10,
         },
     )
-    .expect("the tracks")
-    else {
+    .expect("the tracks") else {
         panic!("not tracks");
     };
     assert_eq!(page.items.len(), 2);
@@ -540,7 +556,11 @@ async fn link_is_saved_and_shown() {
         CoverData::Bytes(bytes) => assert!(!bytes.is_empty()),
         _ => panic!("a path or bytes"),
     }
-    assert_eq!(seen(&kit).len(), before_cover + 1, "the first load comes from the network");
+    assert_eq!(
+        seen(&kit).len(),
+        before_cover + 1,
+        "the first load comes from the network"
+    );
     let _ = drive(&kit, engine.query(Query::Cover { id: cover, px: 128 }))
         .await
         .expect("the cover stays cached");
@@ -550,7 +570,13 @@ async fn link_is_saved_and_shown() {
     let playing = engine.slices().playback.borrow().clone();
     assert_eq!(playing.track.as_ref().and_then(|track| track.cover), Some(cover));
     assert_eq!(
-        engine.slices().queue.borrow().current.as_ref().and_then(|item| item.cover),
+        engine
+            .slices()
+            .queue
+            .borrow()
+            .current
+            .as_ref()
+            .and_then(|item| item.cover),
         Some(cover)
     );
 }
@@ -571,7 +597,11 @@ async fn asked_once() {
     engine.cx(Part::Covers).emit(Event::ScanFinished { source });
     kit.rt.advance_ms(29 * DAY_MS);
     settle(&kit).await;
-    assert_eq!(seen(&kit).len(), after_first, "a miss is not asked again within 30 days");
+    assert_eq!(
+        seen(&kit).len(),
+        after_first,
+        "a miss is not asked again within 30 days"
+    );
 
     kit.rt.advance_ms(DAY_MS);
     settle(&kit).await;
@@ -599,8 +629,14 @@ async fn asked_once() {
         assert_eq!(kit.found(&key), None, "{code:?} is not saved as a miss");
         set_state(&kit, |state| state.fail = None);
         engine.cx(Part::Covers).emit(Event::ScanFinished { source });
-        until(&kit, 15_000, |kit| kit.found(&key).is_some_and(|found| found.cover.is_some())).await;
-        assert!(kit.found(&key).and_then(|found| found.cover).is_some(), "{code:?} can be asked again");
+        until(&kit, 15_000, |kit| {
+            kit.found(&key).is_some_and(|found| found.cover.is_some())
+        })
+        .await;
+        assert!(
+            kit.found(&key).and_then(|found| found.cover).is_some(),
+            "{code:?} can be asked again"
+        );
     }
 }
 
@@ -627,8 +663,11 @@ async fn off_means_no_request() {
         value: Value::Bool(true),
     }));
     settle(&kit).await;
-    until(&kit, 15_000, |kit| kit.found(&key).is_some_and(|found| found.cover.is_some())).await;
-    assert!(seen(&kit).len() > 0, "switching it on asks again");
+    until(&kit, 15_000, |kit| {
+        kit.found(&key).is_some_and(|found| found.cover.is_some())
+    })
+    .await;
+    assert!(!seen(&kit).is_empty(), "switching it on asks again");
 
     let kit = Kit::new(routes()).await;
     let _engine = kit.build(&[
@@ -713,7 +752,12 @@ async fn polite() {
     let hosts: Vec<&str> = asked.iter().map(|seen| seen.host.as_str()).collect();
     assert_eq!(
         hosts,
-        ["musicbrainz.org", "coverartarchive.org", "musicbrainz.org", "coverartarchive.org"],
+        [
+            "musicbrainz.org",
+            "coverartarchive.org",
+            "musicbrainz.org",
+            "coverartarchive.org"
+        ],
         "one album at a time"
     );
     let musicbrainz: Vec<u64> = asked
@@ -721,7 +765,10 @@ async fn polite() {
         .filter(|seen| seen.host == "musicbrainz.org")
         .map(|seen| seen.at_ms)
         .collect();
-    assert!(musicbrainz[1].saturating_sub(musicbrainz[0]) >= 1_000, "{musicbrainz:?}");
+    assert!(
+        musicbrainz[1].saturating_sub(musicbrainz[0]) >= 1_000,
+        "{musicbrainz:?}"
+    );
     let archive: Vec<u64> = asked
         .iter()
         .filter(|seen| seen.host == "coverartarchive.org")
@@ -735,7 +782,10 @@ async fn polite() {
     kit.rt.advance_ms(4_999);
     settle(&kit).await;
     assert_eq!(seen(&kit).len(), before, "five seconds after a scan");
-    until(&kit, 10_000, |kit| kit.found(&key_c).is_some_and(|found| found.cover.is_some())).await;
+    until(&kit, 10_000, |kit| {
+        kit.found(&key_c).is_some_and(|found| found.cover.is_some())
+    })
+    .await;
     assert!(seen(&kit).len() > before, "a finished scan starts another search");
 }
 
@@ -767,7 +817,10 @@ async fn dead_link_searches_again() {
     let engine = kit.build(&[]);
     let source = kit.add_source();
     let (_, key) = kit.seed(source, "one.flac", "Song", "Artist", Some("Album"), None);
-    until(&kit, 10_000, |kit| kit.found(&key).is_some_and(|found| found.cover.is_some())).await;
+    until(&kit, 10_000, |kit| {
+        kit.found(&key).is_some_and(|found| found.cover.is_some())
+    })
+    .await;
     let dead = kit.found(&key).expect("found once");
     let dead_cover = dead.cover.expect("a cover");
     assert_eq!(dead.url.as_deref(), Some("https://img.example/a/1200x1200bb.jpg"));
@@ -776,12 +829,20 @@ async fn dead_link_searches_again() {
         state.phase = 1;
         state.dead = true;
     });
-    let answer = drive(&kit, engine.query(Query::Cover { id: dead_cover, px: 128 })).await;
+    let answer = drive(
+        &kit,
+        engine.query(Query::Cover {
+            id: dead_cover,
+            px: 128,
+        }),
+    )
+    .await;
     assert_eq!(answer.unwrap_err().code, ErrorCode::NotFound);
     assert!(kit.found(&key).is_none(), "the dead link is forgotten");
 
     until(&kit, 20_000, |kit| {
-        kit.found(&key).is_some_and(|found| found.url.as_deref() == Some("https://img.example/good/1200x1200bb.jpg"))
+        kit.found(&key)
+            .is_some_and(|found| found.url.as_deref() == Some("https://img.example/good/1200x1200bb.jpg"))
     })
     .await;
     let found = kit.found(&key).expect("found again");
@@ -791,14 +852,8 @@ async fn dead_link_searches_again() {
         .rt
         .block_on(LibraryRepo::new(kit.db.clone()).albums(AlbumFilter::All, AlbumSort::default(), 0, 10))
         .expect("the albums");
-    let QueryResult::Album(detail) = query_answer(
-        &engine,
-        &kit,
-        Query::Album {
-            id: album.items[0].id,
-        },
-    )
-    .expect("the album page")
+    let QueryResult::Album(detail) =
+        query_answer(&engine, &kit, Query::Album { id: album.items[0].id }).expect("the album page")
     else {
         panic!("not an album");
     };
@@ -828,7 +883,10 @@ async fn video_site_song_finds_its_cover() {
         None,
     );
     assert!(key.starts_with("song:"), "{key}");
-    until(&kit, 10_000, |kit| kit.found(&key).is_some_and(|found| found.cover.is_some())).await;
+    until(&kit, 10_000, |kit| {
+        kit.found(&key).is_some_and(|found| found.cover.is_some())
+    })
+    .await;
     let found = kit.found(&key).expect("the song cover");
     let cover = found.cover.expect("a cover id");
     assert_eq!(found.url.as_deref(), Some("https://img.example/shared/1200x1200bb.jpg"));

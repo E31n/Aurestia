@@ -150,11 +150,7 @@ impl MediaRepo {
                         }
                     }
                 }
-                missing.sort_by(|a, b| {
-                    b.added_at
-                        .cmp(&a.added_at)
-                        .then_with(|| a.match_key.cmp(&b.match_key))
-                });
+                missing.sort_by(|a, b| b.added_at.cmp(&a.added_at).then_with(|| a.match_key.cmp(&b.match_key)));
                 Ok(missing)
             })
             .await
@@ -324,9 +320,8 @@ fn tracks_for_key(tx: &Transaction<'_>, key: &str) -> rusqlite::Result<Vec<i64>>
         let rows = stmt.query_map([song], |row| row.get(0))?;
         rows.collect()
     } else {
-        let mut stmt = tx.prepare_cached(
-            "SELECT id FROM tracks WHERE album_id IN (SELECT id FROM albums WHERE match_key = ?1)",
-        )?;
+        let mut stmt =
+            tx.prepare_cached("SELECT id FROM tracks WHERE album_id IN (SELECT id FROM albums WHERE match_key = ?1)")?;
         let rows = stmt.query_map([key], |row| row.get(0))?;
         rows.collect()
     }

@@ -5,7 +5,7 @@ use serde::Deserialize;
 use url::Url;
 
 use super::matching::{matches_song, parse_year, song_search_terms};
-use super::{get_json, found_if_picture, matching, CoverService, Found, Wanted};
+use super::{CoverService, Found, Wanted, found_if_picture, get_json, matching};
 
 #[derive(Deserialize)]
 struct Reply {

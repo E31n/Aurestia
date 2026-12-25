@@ -163,11 +163,7 @@ fn user_agent() -> String {
     format!("Aurestia/{}", env!("CARGO_PKG_VERSION"))
 }
 
-pub(crate) async fn found_if_picture(
-    net: &Net,
-    url: Url,
-    service: CoverService,
-) -> Result<Option<Found>, CoreError> {
+pub(crate) async fn found_if_picture(net: &Net, url: Url, service: CoverService) -> Result<Option<Found>, CoreError> {
     if url.scheme() != "https" {
         return Ok(None);
     }

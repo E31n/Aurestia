@@ -130,9 +130,7 @@ fn setup(build: impl FnOnce(&mut Routes)) -> (Arc<FakeRuntime>, Arc<Mutex<Routes
     let mut routes = Routes::default();
     build(&mut routes);
     let routes = Arc::new(Mutex::new(routes));
-    let fake = Fake {
-        routes: routes.clone(),
-    };
+    let fake = Fake { routes: routes.clone() };
     let transport: Arc<dyn Transport> = Arc::new(fake);
     let net = Net::new(
         NetConfig {
@@ -165,7 +163,11 @@ fn takes_the_right_album() {
 
     // iTunes: the wrong artist, a karaoke copy, a tribute copy and a year two off are refused. Accents fold.
     let (rt, routes, search) = setup(|routes| {
-        routes.insert("musicbrainz.org", "/ws/2/release-group/", Reply::json(json!({"release-groups": []})));
+        routes.insert(
+            "musicbrainz.org",
+            "/ws/2/release-group/",
+            Reply::json(json!({"release-groups": []})),
+        );
         routes.insert(
             "itunes.apple.com",
             "/search",
@@ -214,13 +216,19 @@ fn takes_the_right_album() {
     assert_eq!(found.url, "https://img.example/right/1200x1200bb.jpg");
     assert_eq!(found.service, CoverService::ITunes);
     assert!(
-        urls(&routes).iter().all(|url| !url.contains("wrong") && !url.contains("karaoke")),
+        urls(&routes)
+            .iter()
+            .all(|url| !url.contains("wrong") && !url.contains("karaoke")),
         "refused results are never loaded"
     );
 
     // Japanese half-width katakana folds to the full-width name.
     let (rt, _routes, search) = setup(|routes| {
-        routes.insert("musicbrainz.org", "/ws/2/release-group/", Reply::json(json!({"release-groups": []})));
+        routes.insert(
+            "musicbrainz.org",
+            "/ws/2/release-group/",
+            Reply::json(json!({"release-groups": []})),
+        );
         routes.insert(
             "itunes.apple.com",
             "/search",
@@ -251,7 +259,11 @@ fn takes_the_right_album() {
 
     // Deezer has the same refusals as iTunes.
     let (rt, _routes, search) = setup(|routes| {
-        routes.insert("musicbrainz.org", "/ws/2/release-group/", Reply::json(json!({"release-groups": []})));
+        routes.insert(
+            "musicbrainz.org",
+            "/ws/2/release-group/",
+            Reply::json(json!({"release-groups": []})),
+        );
         routes.insert("itunes.apple.com", "/search", Reply::json(json!({"results": []})));
         routes.insert(
             "api.deezer.com",
@@ -277,7 +289,10 @@ fn takes_the_right_album() {
         );
         routes.insert("img.example", "/real.jpg", Reply::image(picture(1000, 1000)));
     });
-    let found = rt.block_on(search.find(&wanted("Artist", "Album"))).unwrap().expect("a cover");
+    let found = rt
+        .block_on(search.find(&wanted("Artist", "Album")))
+        .unwrap()
+        .expect("a cover");
     assert_eq!(found.url, "https://img.example/real.jpg");
     assert_eq!(found.service, CoverService::Deezer);
 
@@ -321,7 +336,10 @@ fn takes_the_right_album() {
             Reply::image(picture(800, 800)),
         );
     });
-    let found = rt.block_on(search.find(&wanted("Artist", "Album"))).unwrap().expect("a cover");
+    let found = rt
+        .block_on(search.find(&wanted("Artist", "Album")))
+        .unwrap()
+        .expect("a cover");
     assert_eq!(found.url, "https://coverartarchive.org/release-group/mbid-1/front-1200");
     assert_eq!(found.service, CoverService::CoverArtArchive);
 }
@@ -399,10 +417,15 @@ fn services_in_order() {
             Reply::image(art.clone()),
         );
     });
-    let found = rt.block_on(search.find(&wanted("Artist", "Album"))).unwrap().expect("a cover");
+    let found = rt
+        .block_on(search.find(&wanted("Artist", "Album")))
+        .unwrap()
+        .expect("a cover");
     assert_eq!(found.service, CoverService::CoverArtArchive);
     assert!(
-        urls(&routes).iter().all(|url| !url.contains("itunes") && !url.contains("deezer")),
+        urls(&routes)
+            .iter()
+            .all(|url| !url.contains("itunes") && !url.contains("deezer")),
         "the first good answer ends the search"
     );
 
@@ -428,20 +451,34 @@ fn services_in_order() {
     let (rt, routes, search) = setup(|routes| {
         both(routes);
         routes.insert("itunes.apple.com", "/search", Reply::json(json!({"results": []})));
-        routes.insert("coverartarchive.org", "/release-group/mbid-1/front-1200", Reply::missing());
+        routes.insert(
+            "coverartarchive.org",
+            "/release-group/mbid-1/front-1200",
+            Reply::missing(),
+        );
     });
     let found = rt.block_on(search.find(&ask)).unwrap().expect("a cover");
     assert_eq!(found.service, CoverService::Deezer);
     let seen = urls(&routes);
-    let deezer = seen.iter().position(|url| url.contains("api.deezer.com")).expect("deezer asked");
-    let itunes = seen.iter().position(|url| url.contains("itunes.apple.com")).expect("itunes asked");
+    let deezer = seen
+        .iter()
+        .position(|url| url.contains("api.deezer.com"))
+        .expect("deezer asked");
+    let itunes = seen
+        .iter()
+        .position(|url| url.contains("itunes.apple.com"))
+        .expect("itunes asked");
     assert!(itunes < deezer, "{seen:?}");
 }
 
 #[test]
 fn refuses_small_or_stretched_pictures() {
     let (rt, routes, search) = setup(|routes| {
-        routes.insert("musicbrainz.org", "/ws/2/release-group/", Reply::json(json!({"release-groups": []})));
+        routes.insert(
+            "musicbrainz.org",
+            "/ws/2/release-group/",
+            Reply::json(json!({"release-groups": []})),
+        );
         routes.insert(
             "itunes.apple.com",
             "/search",
@@ -476,7 +513,10 @@ fn refuses_small_or_stretched_pictures() {
         );
         routes.insert("img.example", "/good/1200x1200bb.jpg", Reply::image(picture(600, 600)));
     });
-    let found = rt.block_on(search.find(&wanted("Artist", "Album"))).unwrap().expect("a cover");
+    let found = rt
+        .block_on(search.find(&wanted("Artist", "Album")))
+        .unwrap()
+        .expect("a cover");
     assert_eq!(found.url, "https://img.example/good/1200x1200bb.jpg");
     assert!(urls(&routes).iter().any(|url| url.contains("small")));
     assert!(urls(&routes).iter().any(|url| url.contains("stretched")));
@@ -543,7 +583,10 @@ fn video_site_songs_use_artist_and_title() {
     assert!(query.contains("entity=song"), "{query}");
     assert!(query.contains("Some Label"), "{query}");
     assert!(query.contains("Song Name"), "{query}");
-    assert!(!query.contains("Official") && !query.contains("Video") && !query.contains("Topic"), "{query}");
+    assert!(
+        !query.contains("Official") && !query.contains("Video") && !query.contains("Topic"),
+        "{query}"
+    );
 
     // The artist is repeated in the title, an unknown bracket stays, and Deezer songs answer the rest.
     let (rt, routes, search) = setup(|routes| {
@@ -684,7 +727,11 @@ fn video_site_songs_use_artist_and_title() {
 #[test]
 fn errors_are_not_an_empty_answer() {
     let (rt, _routes, search) = setup(|routes| {
-        routes.insert("musicbrainz.org", "/ws/2/release-group/", Reply::json(json!({"release-groups": []})));
+        routes.insert(
+            "musicbrainz.org",
+            "/ws/2/release-group/",
+            Reply::json(json!({"release-groups": []})),
+        );
         routes.insert("itunes.apple.com", "/search", Reply::json(json!({"results": []})));
         routes.insert("api.deezer.com", "/search/album", Reply::missing());
     });
