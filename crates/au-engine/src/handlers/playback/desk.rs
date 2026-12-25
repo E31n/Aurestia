@@ -84,8 +84,9 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
         desk: desk.clone(),
         jobs: BTreeMap::new(),
     };
+    let profiles = crate::handlers::sound::for_player(&cx).await;
     let outputs = cx.audio.outputs();
-    worker.turn(|player| player.open(outputs));
+    worker.turn(|player| player.open(outputs, profiles));
 
     let mut stopping = pin!(cx.stopping());
     let mut library = cx.slices.library.watch();
