@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use au_contracts::engine::{
     AlbumDetail, ArtistDetail, Intent, LibrarySlice, PlayTarget, Query, QueryResult, QueueIntent, SettingKey,
-    SettingsIntent, ShuffleMode, SourceState, SourceStatus, SourcesSlice, Start, TrackFilter, TrackPage, TrackSort,
-    TrackSortKey,
+    SettingsIntent, SettingsSlice, ShuffleMode, SourceState, SourceStatus, SourcesSlice, Start, TrackFilter, TrackPage,
+    TrackSort, TrackSortKey,
 };
 use au_contracts::ids::{AlbumId, ArtistId, SourceId, TrackId};
 use au_contracts::model::{Album, AlbumRef, Artist, ArtistRef, Track, TrackState, Trim};
@@ -364,6 +364,43 @@ fn double_click_plays_from_here(cx: &mut TestAppContext) {
         .expect("the sort is remembered under ui.tracks");
     assert_eq!(saved["sort"]["column"].as_str(), Some("artist"));
     assert_eq!(saved["sort"]["descending"].as_bool(), Some(true));
+}
+
+/// Whoever has arranged the columns finds them the same under every filter.
+#[gpui_kit::test]
+fn every_filter_of_the_songs_has_the_same_columns(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 5,
+        ..LibrarySlice::default()
+    });
+    engine.set_settings(SettingsSlice {
+        values: Arc::new(
+            [(
+                SettingKey::Ui("tracks".into()),
+                serde_json::json!({"sort": {"column": "artist", "descending": true}}),
+            )]
+            .into(),
+        ),
+        ..SettingsSlice::default()
+    });
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Tracks, None));
+    cx.update(|window, cx| window.click("tracks-filter", cx));
+    frame(cx);
+    key(cx, "down down enter");
+    let sort = TrackSort {
+        by: TrackSortKey::Artist,
+        descending: true,
+    };
+    for wanted in [TrackFilter::All, TrackFilter::Liked] {
+        assert!(
+            engine.asked().iter().any(
+                |query| matches!(query, Query::Tracks { filter, sort: by, .. } if *filter == wanted && *by == sort)
+            ),
+            "{wanted:?}: {:?}",
+            engine.asked()
+        );
+    }
 }
 
 fn answer_tracks_page_with(engine: &FakeEngine, tracks: &[Track]) {

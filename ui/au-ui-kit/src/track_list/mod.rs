@@ -37,6 +37,8 @@ pub struct TrackList {
     ui: UiCx,
     source: Rc<dyn PageSource>,
     name: String,
+    /// Whose columns and sorting it has.
+    layout: String,
     columns: Vec<Column>,
     compact: bool,
 }
@@ -47,10 +49,17 @@ impl TrackList {
         Self {
             ui: cx.clone(),
             source: Rc::new(source),
+            layout: name.clone(),
             name,
             columns,
             compact: false,
         }
+    }
+
+    /// Shares its columns and sorting with every other list of this name.
+    pub fn layout(mut self, name: impl Into<String>) -> Self {
+        self.layout = name.into();
+        self
     }
 
     /// 34 px rows instead of 44 px.
@@ -65,11 +74,12 @@ impl RenderOnce for TrackList {
         let ui = self.ui;
         let source = self.source;
         let name = self.name;
+        let layout_name = self.layout;
         let columns = self.columns;
         let compact = self.compact;
         let key: ElementId = format!("track-list:{name}").into();
         let state = window.use_keyed_state::<TableState<TrackDelegate>>(key, cx, move |window, cx| {
-            let layout = ColumnLayout::load(&ui, &name, &columns);
+            let layout = ColumnLayout::load(&ui, &layout_name, &columns);
             let pager = Pager::new(ui.engine.slices().library.borrow().revision);
             let playing = ui
                 .engine
@@ -79,8 +89,7 @@ impl RenderOnce for TrackList {
                 .track
                 .as_ref()
                 .map(|track| track.id);
-            let source_name = source.name().to_owned();
-            let mut delegate = TrackDelegate::new(ui.clone(), source, layout, pager, compact, source_name);
+            let mut delegate = TrackDelegate::new(ui.clone(), source, layout, pager, compact, layout_name);
             delegate.playing = playing;
             let mut state = TableState::new(delegate, window, cx)
                 .multiple(true)
