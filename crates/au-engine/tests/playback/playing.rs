@@ -129,7 +129,7 @@ fn rapid_next_only_loads_last() {
         world.press(PlaybackIntent::Next);
         world.wait(100);
     }
-    let asked = ["next nothing", "load 22a at 0", "next 23a", "next nothing", "stop"];
+    let asked = ["load 22a at 0", "next 23a", "next nothing", "stop"];
     assert_eq!(world.asked(), asked);
     world.wait(150);
     assert_eq!(world.asked(), ["load 26a at 0", "next 27a"]);

@@ -158,6 +158,7 @@ pub enum Query { TestSource { config: SourceConfig, secret: Option<Secret> } /* 
 | `cache.limit_bytes` | u64 | 2 GiB desktop, 1 GiB Android, 500 MiB web |
 | `downloads.quality` / `downloads.folder` / `downloads.metered` | `Quality` / string, empty = app folder / bool | `Original` / empty / false |
 | `library.analysis` | bool | true on desktop, false elsewhere |
+| `library.keep_when_off` | bool | true. Favourites and songs in own playlists stay visible while their source is off; false hides everything of it |
 | `lyrics.online` / `lyrics.translate_always` | bool | true / false |
 | `covers.online` | bool | true (missing covers are looked up online) |
 | `lyrics.layers` | `LyricLayers` | readings on, the others off |

@@ -1,6 +1,6 @@
 //! Disabled sources and switching between the versions a song has.
 
-use au_contracts::engine::{AlbumFilter, AlbumSort, AlbumSortKey, TrackFilter, TrackSort, TrackSortKey};
+use au_contracts::engine::{AlbumFilter, AlbumSort, AlbumSortKey, SettingKey, TrackFilter, TrackSort, TrackSortKey};
 use au_contracts::library::{KeyedAlbum, KeyedName, KeyedTrack};
 use au_contracts::model::{AlbumRef, AudioFormat, Availability, Codec, ReplayGain};
 use rusqlite::types::Value;
@@ -26,6 +26,11 @@ fn custom_track(
 
 pub async fn disabled_source_hides_and_returns() {
     let (db, repo) = harness::open().await;
+    let settings = au_store::settings::SettingsRepo::new(db.clone());
+    settings
+        .set(SettingKey::LibraryKeepWhenOff, false.into())
+        .await
+        .unwrap();
     let source = harness::add_source(&db, "A", "local").await;
     let mut one = harness::keyed(&crate::song_args!(
         "one",

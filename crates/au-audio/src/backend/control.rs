@@ -167,11 +167,18 @@ impl Control {
         match command {
             Command::Start(ear) => self.events = Some(ear),
             Command::Load(item, start, autoplay) => {
+                // Somebody wants the next song sooner: what has arrived of it is not fetched again.
+                let ready = self.next.take().filter(|next| next.item.source == item.source);
                 self.clear();
-                self.current = Some(Song::new(*item, start, &*self.open));
+                let token = item.token;
+                self.current = Some(match ready {
+                    Some(song) => song.taken_up(*item, start),
+                    None => Song::new(*item, start, &*self.open),
+                });
                 self.playing = autoplay;
                 self.position_at = now + 250;
                 self.pause_at = (!autoplay).then_some(now);
+                self.arrived(token, now);
             }
             Command::Preload(item) => self.preload(item.map(|item| *item)),
             Command::Play if !self.playing && self.current.is_some() => {

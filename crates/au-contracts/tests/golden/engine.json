@@ -627,6 +627,7 @@
 "downloads.folder",
 "downloads.metered",
 "library.analysis",
+"library.keep_when_off",
 "lyrics.online",
 "covers.online",
 "lyrics.translate_always",

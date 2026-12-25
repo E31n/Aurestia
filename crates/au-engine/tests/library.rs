@@ -13,7 +13,7 @@ use au_contracts::engine::{
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId, UnixMs, VersionId};
 use au_contracts::library::{KeyedAlbum, KeyedName, KeyedTrack, LikeHook, Outgoing, Readings, StateField};
-use au_contracts::model::{AudioFormat, Codec, ReplayGain, Track};
+use au_contracts::model::{AudioFormat, Codec, PlaylistKind, ReplayGain, SyncState, Track};
 use au_contracts::provider::{
     Capabilities, Health, MediaProvider, RemoteTrack, ScanSink, SourceConfig, SourceKind, StreamRequest, StreamSource,
     SyncCursor,
@@ -1316,6 +1316,79 @@ fn artist_counts_follow_visible_versions() {
     assert_eq!(counts(), [(3, 1)]);
     kit.rt.block_on(repo.remove_source(c)).unwrap();
     assert_eq!(counts(), [(2, 1)]);
+}
+
+#[test]
+fn a_source_that_is_off_leaves_only_what_was_kept() {
+    let kit = Kit::new();
+    let plugin = add_source(&kit, "Plugin");
+    let other = add_source(&kit, "Folder");
+    let songs = seed(
+        &kit,
+        plugin,
+        &[
+            Song::new("loved", "Loved"),
+            Song::new("listed", "Listed"),
+            Song::new("mixed", "Mixed"),
+            Song::new("theirs", "Theirs"),
+            Song::new("plain", "Plain"),
+        ],
+    );
+    seed(&kit, other, &[Song::new("own", "Own")]);
+    let library = LibraryRepo::new(kit.db.clone());
+    let playlists = PlaylistRepo::new(kit.db.clone());
+    let list = |kind, source, track: TrackId| {
+        let new = NewPlaylist {
+            name: "List".into(),
+            kind,
+            source,
+            sync: SyncState::LocalOnly,
+            rules: None,
+        };
+        let id = kit.rt.block_on(playlists.create(new, 1)).unwrap();
+        kit.rt.block_on(playlists.insert_at(id, 0, track, 1)).unwrap();
+        id
+    };
+    let mine = list(PlaylistKind::Manual, None, songs[1]);
+    list(PlaylistKind::Mix, None, songs[2]);
+    list(PlaylistKind::Manual, Some(plugin), songs[3]);
+    let like = |on: bool| {
+        let likes = StateRepo::new(kit.db.clone());
+        let change = likes.set_state(vec![songs[0]], StateField::Liked { on }, Vec::new(), 1);
+        kit.rt.block_on(change).unwrap();
+    };
+    like(true);
+    let shown = || {
+        let page = library.tracks(TrackFilter::All, TrackSort::default(), 0, 20);
+        let mut titles: Vec<String> = kit.rt.block_on(page).unwrap().items.into_iter().map(|t| t.title).collect();
+        titles.sort();
+        titles
+    };
+    let all = ["Listed", "Loved", "Mixed", "Own", "Plain", "Theirs"];
+    assert_eq!(shown(), all);
+
+    kit.rt.block_on(library.set_enabled(plugin, false)).unwrap();
+    assert_eq!(shown(), ["Listed", "Loved", "Own"]);
+    assert!(kit.rt.block_on(library.track(songs[0])).unwrap().versions.is_empty(), "it is there, but faint");
+    let keep = |on: bool| {
+        let settings = SettingsRepo::new(kit.db.clone());
+        let change = settings.set(SettingKey::LibraryKeepWhenOff, on.into());
+        kit.rt.block_on(change).unwrap();
+    };
+    keep(false);
+    assert_eq!(shown(), ["Own"], "the listener wants none of it");
+    like(false);
+    like(true);
+    assert_eq!(shown(), ["Own"], "also not when it is liked now");
+    keep(true);
+    assert_eq!(shown(), ["Listed", "Loved", "Own"]);
+    like(false);
+    assert_eq!(shown(), ["Listed", "Own"], "no favourite any more");
+    kit.rt.block_on(playlists.delete(mine)).unwrap();
+    assert_eq!(shown(), ["Own"], "and in no playlist");
+
+    kit.rt.block_on(library.set_enabled(plugin, true)).unwrap();
+    assert_eq!(shown(), all, "nothing was lost");
 }
 
 #[test]
