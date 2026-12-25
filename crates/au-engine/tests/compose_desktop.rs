@@ -1,0 +1,82 @@
+//! A local library and a real session, with no sound device.
+#![cfg(test)]
+#![cfg(not(any(target_family = "wasm", target_os = "android")))]
+
+use std::sync::Arc;
+
+use au_audio::output::NullSink;
+use au_contracts::engine::{Intent, PlayStatus, PlayTarget, PlaybackIntent, Query, QueryResult, QueueIntent, Start};
+use au_contracts::rt::Runtime;
+use au_engine::compose::desktop::with_sink;
+use au_platform::paths::Paths;
+use au_platform::runtime::TokioRuntime;
+use au_testkit::audio_files::{sine, wav};
+use tokio::sync::oneshot;
+
+#[test]
+fn compose_desktop() {
+    // Keep the owner of the runtime outside its workers, including on a failed assertion.
+    let rt = TokioRuntime::new().expect("runtime");
+    let worker = rt.clone();
+    let (done, result) = oneshot::channel();
+    let _task = rt.spawn("desktop test", Box::pin(async move {
+        tokio::select! {
+            () = play_and_restart(worker.clone()) => done.send(()).expect("test still waiting"),
+            () = worker.sleep_ms(30_000) => panic!("timed out scanning, playing or restoring"),
+        }
+    }));
+    result.blocking_recv().expect("desktop test finished");
+}
+
+async fn play_and_restart(rt: Arc<dyn Runtime>) {
+    let dir = tempfile::tempdir().expect("temporary profile");
+    let paths = Paths::portable(dir.path());
+    let folder = dir.path().join("Music");
+    std::fs::create_dir(&folder).expect("music folder");
+    let data = wav(&sine(440.0, 8.0, 48_000), 48_000, 1);
+    for index in 1..=30 {
+        std::fs::write(folder.join(format!("Lantern {index:02}.wav")), &data).expect("write WAV");
+    }
+
+    let sink = NullSink::new(rt.clone());
+    let app = with_sink(paths.clone(), rt.clone(), Box::new(sink.clone())).await.expect("open desktop");
+    app.add_folder(folder).await.expect("scan folder");
+    let mut library = app.engine.slices().library.clone();
+    library.wait_for(|s| s.revision > 0 && s.tracks == 30).await.expect("scan published");
+    let hits = app.engine.query(Query::Search {
+        text: "Lantern".into(),
+        limit: 40,
+    }).await.expect("search");
+    let QueryResult::Search(hits) = hits else { panic!("search did not return songs") };
+    assert_eq!(hits.tracks.len(), 30);
+    let first = hits.tracks[0].id;
+    app.engine.dispatch(Intent::Queue(QueueIntent::Play {
+        what: PlayTarget::Tracks(hits.tracks.iter().map(|track| track.id).collect()),
+        start: Start::First,
+        shuffle: None,
+    }));
+    let mut playback = app.engine.slices().playback.clone();
+    let position = playback.wait_for(|p| p.status == PlayStatus::Playing && p.position_ms >= 3_000)
+        .await.expect("three seconds of playback").position_ms;
+    let samples = sink.recorded();
+    assert!(samples.len() >= 2 * 48_000 * 2);
+    assert!(samples.iter().any(|sample| sample.abs() > 0.01));
+    app.shutdown().await;
+    drop(app);
+
+    let next = with_sink(paths, rt.clone(), Box::new(NullSink::new(rt))).await.expect("restart");
+    assert_eq!(next.engine.slices().library.borrow().tracks, 30);
+    assert_eq!(next.engine.slices().queue.borrow().count, 30);
+    let mut playback = next.engine.slices().playback.clone();
+    let paused = playback.borrow().clone();
+    assert_eq!(paused.status, PlayStatus::Paused);
+    assert_eq!(paused.track.as_ref().map(|track| track.id), Some(first));
+    assert!(paused.position_ms.abs_diff(position) < 500, "restored {} after {position}", paused.position_ms);
+
+    // Resolving the saved item must work before another scan.
+    next.engine.dispatch(Intent::Playback(PlaybackIntent::Play));
+    let resumed = playback.wait_for(|p| p.status == PlayStatus::Playing && p.position_ms > paused.position_ms)
+        .await.expect("continue").clone();
+    assert_eq!(resumed.track.as_ref().map(|track| track.id), Some(first));
+    next.shutdown().await;
+}
