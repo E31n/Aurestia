@@ -1,9 +1,10 @@
 //! Addresses, headers and the JSON requests every part of the provider sends.
 
-use au_contracts::error::CoreError;
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::SourceId;
 use au_contracts::platform::{Secret, Service};
-use au_net::http::{Request, Response};
+use au_net::http::{Body, Method, Request, Response};
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 use url::Url;
 
@@ -37,11 +38,18 @@ pub(crate) fn endpoint(base: &Url, id: SourceId, segments: &[&str]) -> Result<Ur
     Ok(url)
 }
 
+/// Which saved-date filter an `/Items` request carries; combining both is an AND on the server, not an OR.
+#[derive(Clone, Copy)]
+pub(crate) enum MinDate<'a> {
+    LastSaved(&'a str),
+    LastSavedForUser(&'a str),
+}
+
 pub(crate) struct ItemQuery<'a> {
     pub(crate) view: Option<&'a str>,
     pub(crate) start: u32,
     pub(crate) limit: u32,
-    pub(crate) min_date_last_saved: Option<&'a str>,
+    pub(crate) min_date: Option<MinDate<'a>>,
     pub(crate) search: Option<&'a str>,
     pub(crate) detailed: bool,
 }
@@ -71,6 +79,29 @@ impl JellyfinProvider {
         response.json().map_err(|error| attach(error, self.id))
     }
 
+    pub(crate) async fn send_no_body(&self, method: Method, url: Url, token: &Secret) -> Result<(), CoreError> {
+        let mut request = Request::new(method, url, Service::Source(self.id));
+        request.headers.insert("authorization", self.auth_header(Some(token)));
+        let _ = self.get_response(request).await?;
+        Ok(())
+    }
+
+    pub(crate) async fn post_json<B: Serialize>(
+        &self,
+        url: Url,
+        token: &Secret,
+        body: &B,
+    ) -> Result<Response, CoreError> {
+        let bytes = serde_json::to_vec(body).map_err(|_| {
+            CoreError::new(ErrorCode::Internal, "could not encode the Jellyfin request").from_source(self.id)
+        })?;
+        let mut request = Request::new(Method::Post, url, Service::Source(self.id));
+        request.headers.insert("content-type", "application/json");
+        request.headers.insert("authorization", self.auth_header(Some(token)));
+        request.body = Body::bytes(bytes);
+        self.get_response(request).await
+    }
+
     pub(crate) fn items_url(&self, user_id: &str, query: &ItemQuery<'_>) -> Result<Url, CoreError> {
         let mut url = self.url_for(&["Items"])?;
         {
@@ -84,8 +115,11 @@ impl JellyfinProvider {
             pairs.append_pair("startIndex", &query.start.to_string());
             pairs.append_pair("limit", &query.limit.to_string());
             pairs.append_pair("sortBy", "SortName");
-            if let Some(min_date) = query.min_date_last_saved {
-                pairs.append_pair("minDateLastSaved", min_date);
+            if let Some(min_date) = &query.min_date {
+                match min_date {
+                    MinDate::LastSaved(value) => pairs.append_pair("minDateLastSaved", value),
+                    MinDate::LastSavedForUser(value) => pairs.append_pair("minDateLastSavedForUser", value),
+                };
             }
             if let Some(term) = query.search {
                 pairs.append_pair("searchTerm", term);

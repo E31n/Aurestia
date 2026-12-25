@@ -66,6 +66,9 @@ pub(crate) struct ItemDto {
     pub(crate) normalization_gain: Option<f32>,
     pub(crate) media_sources: Option<Vec<MediaSourceInfo>>,
     pub(crate) user_data: Option<UserItemData>,
+    pub(crate) playlist_item_id: Option<String>,
+    pub(crate) etag: Option<String>,
+    pub(crate) can_delete: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -106,4 +109,56 @@ pub(crate) struct UserItemData {
     pub(crate) is_favorite: Option<bool>,
     pub(crate) play_count: Option<i32>,
     pub(crate) last_played_date: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "PascalCase")]
+pub(crate) struct CreatePlaylistRequest<'a> {
+    pub(crate) name: &'a str,
+    pub(crate) ids: &'a [String],
+    pub(crate) user_id: &'a str,
+    pub(crate) media_type: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "PascalCase")]
+pub(crate) struct UpdatePlaylistRequest<'a> {
+    pub(crate) name: &'a str,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub(crate) struct PlaylistCreationResult {
+    pub(crate) id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub(crate) struct PlaylistDto {
+    pub(crate) shares: Option<Vec<PlaylistShare>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub(crate) struct PlaylistShare {
+    pub(crate) user_id: Option<String>,
+    pub(crate) can_edit: Option<bool>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "PascalCase")]
+pub(crate) struct PlaybackProgressRequest<'a> {
+    pub(crate) item_id: &'a str,
+    pub(crate) play_session_id: &'a str,
+    pub(crate) position_ticks: i64,
+    pub(crate) is_paused: bool,
+    pub(crate) play_method: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "PascalCase")]
+pub(crate) struct PlaybackStopRequest<'a> {
+    pub(crate) item_id: &'a str,
+    pub(crate) play_session_id: &'a str,
+    pub(crate) position_ticks: i64,
 }
