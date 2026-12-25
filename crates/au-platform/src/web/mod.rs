@@ -4,16 +4,18 @@
 mod files;
 mod folder;
 mod indexed;
+mod media;
 mod platform;
 mod runtime;
 mod secrets;
 
 use au_contracts::error::{CoreError, ErrorCode};
-use wasm_bindgen::JsValue;
 use js_sys::Reflect;
+use wasm_bindgen::JsValue;
 
 pub use self::files::WebFiles;
 pub use self::folder::{PickedFiles, Selection, WebFolder};
+pub use self::media::WebMediaSession;
 pub use self::platform::{PageSide, WebPlatform};
 pub use self::runtime::WebRuntime;
 pub use self::secrets::WebSecrets;
