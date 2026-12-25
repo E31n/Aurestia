@@ -28,7 +28,7 @@ pub(super) fn start(
 }
 
 pub(super) async fn fetch(key: CacheKey, ui: &UiCx, renderer: SvgRenderer, cx: &AsyncApp) -> Option<Arc<RenderImage>> {
-    if let Some(image) = cx.update(|cx| cache::get(cx, key)) {
+    if let Some(image) = cx.update(|cx| cache::get(cx, &key)) {
         return Some(image);
     }
     let answer = ui.engine.query(Query::Cover { id: key.id, px: key.px }).await;
@@ -36,7 +36,7 @@ pub(super) async fn fetch(key: CacheKey, ui: &UiCx, renderer: SvgRenderer, cx: &
         return None;
     };
     let image = read(data, ui, renderer, cx).await?;
-    Some(cx.update(|cx| cache::insert(cx, None, key, image)))
+    Some(cx.update(|cx| cache::insert(cx, key, image)))
 }
 
 pub(super) async fn read(data: CoverData, _ui: &UiCx, renderer: SvgRenderer, cx: &AsyncApp) -> Option<Arc<RenderImage>> {
