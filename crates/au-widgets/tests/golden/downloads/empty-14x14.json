@@ -3,19 +3,57 @@
     "kind": "stack",
     "children": [
       {
-        "kind": "text",
-        "value": {
-          "kind": "fixed",
-          "value": "Nothing saved yet"
-        },
-        "role": "label",
-        "color": "accentInk",
-        "align": "center",
-        "lines": 2,
-        "scale": 1.0,
-        "press": "{\"args\":{\"page\":\"tracks\"},\"name\":\"app.open\"}",
-        "pad": 1.2,
-        "label": "Find songs to save"
+        "kind": "column",
+        "gap": 0.3,
+        "align": "stretch",
+        "justify": "center",
+        "children": [
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "start",
+            "justify": "center",
+            "children": [
+              {
+                "kind": "stack",
+                "children": [
+                  {
+                    "kind": "emblem",
+                    "size": 7.2
+                  }
+                ],
+                "w": 7.2,
+                "h": 7.2
+              }
+            ],
+            "h": 7.2
+          },
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Saved"
+            },
+            "role": "title",
+            "color": "ink",
+            "align": "center",
+            "lines": 1,
+            "scale": 0.72
+          },
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "nothing yet"
+            },
+            "role": "label",
+            "color": "inkMuted",
+            "align": "center",
+            "lines": 1,
+            "scale": 1.0
+          }
+        ],
+        "pad": 1.0
       }
     ],
     "press": "{\"args\":{\"page\":\"downloads\"},\"name\":\"app.open\"}",

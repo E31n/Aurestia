@@ -1,0 +1,243 @@
+{
+ "schema": 1,
+ "id": "artists",
+ "name": "Your artists",
+ "version": "1.0.0",
+ "author": "Aurestia",
+ "license": "MIT",
+ "size": {
+  "min": [
+   16,
+   9
+  ],
+  "default": [
+   33,
+   14
+  ],
+  "max": [
+   63,
+   20
+  ]
+ },
+ "uses": [
+  "library",
+  "do:queue",
+  "do:app"
+ ],
+ "emblem": {
+  "layers": [
+   {
+    "path": "M30 34A20 20 0 0 1 70 34A20 20 0 0 1 30 34Z",
+    "color": "ink"
+   },
+   {
+    "path": "M14 94C14 70 30 60 50 60 70 60 86 70 86 94Z",
+    "color": "accent",
+    "motion": "kick",
+    "by": 3,
+    "beats": 1
+   },
+   {
+    "path": "M76 24A8 8 0 0 1 92 24A8 8 0 0 1 76 24Z",
+    "color": "ink",
+    "opacity": 0.5
+   },
+   {
+    "path": "M8 24A8 8 0 0 1 24 24A8 8 0 0 1 8 24Z",
+    "color": "ink",
+    "opacity": 0.5
+   }
+  ]
+ },
+ "data": {
+  "people": {
+   "from": "artists",
+   "sort": "playCount",
+   "limit": "{size.w|scale:21,63,3,9|round}"
+  }
+ },
+ "views": [
+  {
+   "from": [
+    24,
+    12
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Artists",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "artists"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "align": "stretch",
+      "gap": 0.4,
+      "pad": 1.2,
+      "if": "people",
+      "children": [
+       {
+        "kind": "row",
+        "align": "center",
+        "h": 2.8,
+        "children": [
+         {
+          "kind": "text",
+          "value": "Artists",
+          "role": "title",
+          "lines": 1,
+          "grow": 1,
+          "scale": 0.82
+         }
+        ]
+       },
+       {
+        "kind": "row",
+        "gap": 0.5,
+        "align": "start",
+        "grow": 1,
+        "children": [
+         {
+          "kind": "each",
+          "in": "{people}",
+          "show": {
+           "kind": "column",
+           "align": "center",
+           "gap": 0.3,
+           "w": 6.5,
+           "label": "Open {item.name}",
+           "press": {
+            "name": "app.open",
+            "args": {
+             "page": "artist",
+             "id": "{item.id}"
+            }
+           },
+           "children": [
+            {
+             "kind": "stack",
+             "w": 5.8,
+             "h": 5.8,
+             "children": [
+              {
+               "kind": "cover",
+               "of": "{item.cover}",
+               "size": 5.8,
+               "round": 2.9,
+               "lift": 0.6
+              }
+             ]
+            },
+            {
+             "kind": "text",
+             "value": "{item.name}",
+             "role": "label",
+             "lines": 1,
+             "align": "center",
+             "w": 6.5,
+             "scale": 0.9
+            }
+           ]
+          },
+          "max": 9
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "row",
+      "align": "center",
+      "gap": 1,
+      "pad": 1.2,
+      "if": "!people",
+      "children": [
+       {
+        "kind": "stack",
+        "w": 8,
+        "h": 8,
+        "children": [
+         {
+          "kind": "emblem",
+          "size": 8
+         }
+        ]
+       },
+       {
+        "kind": "column",
+        "grow": 1,
+        "align": "stretch",
+        "justify": "center",
+        "gap": 0.25,
+        "children": [
+         {
+          "kind": "text",
+          "value": "Artists",
+          "role": "title",
+          "lines": 1,
+          "align": "end",
+          "scale": 0.86
+         },
+         {
+          "kind": "text",
+          "value": "Nobody yet",
+          "role": "body",
+          "lines": 2,
+          "align": "end",
+          "scale": 1.0
+         },
+         {
+          "kind": "text",
+          "value": "add some music",
+          "role": "label",
+          "lines": 1,
+          "align": "end",
+          "color": "inkMuted"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "view": {
+    "kind": "stack",
+    "label": "Artists",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "artists"
+     }
+    },
+    "children": [
+     {
+      "kind": "column",
+      "align": "stretch",
+      "justify": "center",
+      "pad": 0.8,
+      "children": [
+       {
+        "kind": "text",
+        "value": "Artists",
+        "role": "body",
+        "lines": 1
+       },
+       {
+        "kind": "text",
+        "value": "{people.0.name|or:Nobody yet}",
+        "role": "label",
+        "lines": 1,
+        "color": "inkMuted"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

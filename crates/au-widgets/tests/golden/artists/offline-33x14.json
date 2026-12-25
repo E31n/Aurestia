@@ -1,0 +1,240 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.4,
+        "align": "stretch",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "center",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Artists"
+                },
+                "role": "title",
+                "color": "ink",
+                "align": "start",
+                "lines": 1,
+                "scale": 0.82,
+                "grow": 1.0
+              }
+            ],
+            "h": 2.8
+          },
+          {
+            "kind": "row",
+            "gap": 0.5,
+            "align": "start",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "column",
+                "gap": 0.3,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "stack",
+                    "children": [
+                      {
+                        "kind": "cover",
+                        "of": 1,
+                        "size": 5.8,
+                        "lift": 0.6,
+                        "round": 2.9
+                      }
+                    ],
+                    "w": 5.8,
+                    "h": 5.8
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Iris Vale"
+                    },
+                    "role": "label",
+                    "color": "ink",
+                    "align": "center",
+                    "lines": 1,
+                    "scale": 0.9,
+                    "w": 6.5
+                  }
+                ],
+                "press": "{\"args\":{\"id\":1,\"page\":\"artist\"},\"name\":\"app.open\"}",
+                "w": 6.5,
+                "label": "Open Iris Vale"
+              },
+              {
+                "kind": "column",
+                "gap": 0.3,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "stack",
+                    "children": [
+                      {
+                        "kind": "cover",
+                        "of": 2,
+                        "size": 5.8,
+                        "lift": 0.6,
+                        "round": 2.9
+                      }
+                    ],
+                    "w": 5.8,
+                    "h": 5.8
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Kite bureau"
+                    },
+                    "role": "label",
+                    "color": "ink",
+                    "align": "center",
+                    "lines": 1,
+                    "scale": 0.9,
+                    "w": 6.5
+                  }
+                ],
+                "press": "{\"args\":{\"id\":2,\"page\":\"artist\"},\"name\":\"app.open\"}",
+                "w": 6.5,
+                "label": "Open Kite bureau"
+              },
+              {
+                "kind": "column",
+                "gap": 0.3,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "stack",
+                    "children": [
+                      {
+                        "kind": "cover",
+                        "of": 3,
+                        "size": 5.8,
+                        "lift": 0.6,
+                        "round": 2.9
+                      }
+                    ],
+                    "w": 5.8,
+                    "h": 5.8
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Rin Umbra"
+                    },
+                    "role": "label",
+                    "color": "ink",
+                    "align": "center",
+                    "lines": 1,
+                    "scale": 0.9,
+                    "w": 6.5
+                  }
+                ],
+                "press": "{\"args\":{\"id\":3,\"page\":\"artist\"},\"name\":\"app.open\"}",
+                "w": 6.5,
+                "label": "Open Rin Umbra"
+              },
+              {
+                "kind": "column",
+                "gap": 0.3,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "stack",
+                    "children": [
+                      {
+                        "kind": "cover",
+                        "of": 4,
+                        "size": 5.8,
+                        "lift": 0.6,
+                        "round": 2.9
+                      }
+                    ],
+                    "w": 5.8,
+                    "h": 5.8
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Aster Hatch"
+                    },
+                    "role": "label",
+                    "color": "ink",
+                    "align": "center",
+                    "lines": 1,
+                    "scale": 0.9,
+                    "w": 6.5
+                  }
+                ],
+                "press": "{\"args\":{\"id\":4,\"page\":\"artist\"},\"name\":\"app.open\"}",
+                "w": 6.5,
+                "label": "Open Aster Hatch"
+              },
+              {
+                "kind": "column",
+                "gap": 0.3,
+                "align": "center",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "stack",
+                    "children": [
+                      {
+                        "kind": "cover",
+                        "of": 5,
+                        "size": 5.8,
+                        "lift": 0.6,
+                        "round": 2.9
+                      }
+                    ],
+                    "w": 5.8,
+                    "h": 5.8
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Indigo ferry"
+                    },
+                    "role": "label",
+                    "color": "ink",
+                    "align": "center",
+                    "lines": 1,
+                    "scale": 0.9,
+                    "w": 6.5
+                  }
+                ],
+                "press": "{\"args\":{\"id\":5,\"page\":\"artist\"},\"name\":\"app.open\"}",
+                "w": 6.5,
+                "label": "Open Indigo ferry"
+              }
+            ],
+            "grow": 1.0
+          }
+        ],
+        "pad": 1.2
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"artists\"},\"name\":\"app.open\"}",
+    "label": "Artists"
+  },
+  "revision": 2
+}

@@ -1,0 +1,149 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "row",
+        "gap": 1.0,
+        "align": "center",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "stack",
+            "children": [
+              {
+                "kind": "emblem",
+                "size": 10.5
+              }
+            ],
+            "w": 10.5,
+            "h": 10.5
+          },
+          {
+            "kind": "column",
+            "gap": 0.45,
+            "align": "stretch",
+            "justify": "center",
+            "children": [
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Sleep"
+                },
+                "role": "title",
+                "color": "ink",
+                "align": "end",
+                "lines": 1,
+                "scale": 0.86
+              },
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Music fades out"
+                },
+                "role": "label",
+                "color": "inkMuted",
+                "align": "end",
+                "lines": 1,
+                "scale": 1.0
+              },
+              {
+                "kind": "row",
+                "gap": 0.4,
+                "align": "start",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "row",
+                    "gap": 0.0,
+                    "align": "center",
+                    "justify": "center",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "15"
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "center",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "press": "{\"args\":{\"minutes\":15},\"name\":\"sound.sleep\"}",
+                    "grow": 1.0,
+                    "h": 2.8,
+                    "fill": "hover",
+                    "round": 1.4,
+                    "label": "Sleep in 15 minutes"
+                  },
+                  {
+                    "kind": "row",
+                    "gap": 0.0,
+                    "align": "center",
+                    "justify": "center",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "30"
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "center",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "press": "{\"args\":{\"minutes\":30},\"name\":\"sound.sleep\"}",
+                    "grow": 1.0,
+                    "h": 2.8,
+                    "fill": "hover",
+                    "round": 1.4,
+                    "label": "Sleep in 30 minutes"
+                  },
+                  {
+                    "kind": "row",
+                    "gap": 0.0,
+                    "align": "center",
+                    "justify": "center",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "60"
+                        },
+                        "role": "body",
+                        "color": "ink",
+                        "align": "center",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "press": "{\"args\":{\"minutes\":60},\"name\":\"sound.sleep\"}",
+                    "grow": 1.0,
+                    "h": 2.8,
+                    "fill": "hover",
+                    "round": 1.4,
+                    "label": "Sleep in 60 minutes"
+                  }
+                ]
+              }
+            ],
+            "grow": 1.0
+          }
+        ],
+        "pad": 1.2
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"sound\"},\"name\":\"app.open\"}",
+    "label": "Sleep timer"
+  },
+  "revision": 1
+}

@@ -4,189 +4,187 @@
     "children": [
       {
         "kind": "column",
-        "gap": 0.3,
+        "gap": 0.0,
         "align": "stretch",
         "justify": "start",
         "children": [
           {
-            "kind": "text",
-            "value": {
-              "kind": "fixed",
-              "value": "Copper rain"
-            },
-            "role": "body",
-            "color": "ink",
-            "align": "start",
-            "lines": 1,
-            "scale": 1.0,
-            "enter": "fade"
-          },
-          {
-            "kind": "column",
-            "gap": 0.0,
-            "align": "stretch",
+            "kind": "row",
+            "gap": 1.0,
+            "align": "center",
             "justify": "start",
             "children": [
               {
-                "kind": "row",
-                "gap": 0.0,
-                "align": "end",
-                "justify": "between",
-                "children": [
-                  {
-                    "kind": "space",
-                    "w": 0.35,
-                    "h": 1.85,
-                    "fill": "accent",
-                    "round": 0.15,
-                    "pulse": 0.3
-                  },
-                  {
-                    "kind": "space",
-                    "w": 0.18,
-                    "h": 0.9,
-                    "fill": "inkMuted",
-                    "round": 0.09
-                  },
-                  {
-                    "kind": "space",
-                    "w": 0.18,
-                    "h": 0.9,
-                    "fill": "inkMuted",
-                    "round": 0.09
-                  },
-                  {
-                    "kind": "space",
-                    "w": 0.18,
-                    "h": 0.9,
-                    "fill": "inkMuted",
-                    "round": 0.09
-                  },
-                  {
-                    "kind": "space",
-                    "w": 0.18,
-                    "h": 0.9,
-                    "fill": "inkMuted",
-                    "round": 0.09
-                  },
-                  {
-                    "kind": "space",
-                    "w": 0.18,
-                    "h": 0.9,
-                    "fill": "inkMuted",
-                    "round": 0.09
-                  },
-                  {
-                    "kind": "space",
-                    "w": 0.18,
-                    "h": 0.9,
-                    "fill": "inkMuted",
-                    "round": 0.09
-                  },
-                  {
-                    "kind": "space",
-                    "w": 0.18,
-                    "h": 0.9,
-                    "fill": "inkMuted",
-                    "round": 0.09
-                  }
-                ],
-                "grow": 1.0
+                "kind": "space",
+                "grow": 1.0,
+                "h": 0.12,
+                "fill": "ink",
+                "opacity": 0.4
+              },
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Never ends"
+                },
+                "role": "label",
+                "color": "ink",
+                "align": "start",
+                "lines": 1,
+                "scale": 1.0
               },
               {
                 "kind": "space",
-                "h": 0.08,
-                "fill": "border"
+                "grow": 1.0,
+                "h": 0.12,
+                "fill": "ink",
+                "opacity": 0.4
               }
             ],
-            "h": 1.95
+            "h": 2.5,
+            "pad": 0.6
           },
           {
             "kind": "row",
-            "gap": 0.55,
-            "align": "stretch",
+            "gap": 0.8,
+            "align": "center",
             "justify": "start",
             "children": [
               {
-                "kind": "row",
-                "gap": 0.0,
-                "align": "stretch",
-                "justify": "start",
+                "kind": "stack",
                 "children": [
                   {
                     "kind": "row",
-                    "gap": 0.0,
+                    "gap": 0.6,
                     "align": "center",
-                    "justify": "center",
+                    "justify": "start",
                     "children": [
                       {
-                        "kind": "icon",
-                        "name": "soundwave",
-                        "size": 1.8,
-                        "color": "ink",
-                        "dx": 1.1
+                        "kind": "stack",
+                        "children": [
+                          {
+                            "kind": "emblem",
+                            "size": 7.6
+                          }
+                        ],
+                        "w": 7.6,
+                        "h": 7.6
                       },
                       {
-                        "kind": "text",
-                        "value": {
-                          "kind": "fixed",
-                          "value": "From this song"
-                        },
-                        "role": "label",
-                        "color": "ink",
-                        "align": "center",
-                        "lines": 1,
-                        "scale": 1.0,
+                        "kind": "column",
+                        "gap": 0.2,
+                        "align": "stretch",
+                        "justify": "center",
+                        "children": [
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "Vibe radio"
+                            },
+                            "role": "title",
+                            "color": "ink",
+                            "align": "start",
+                            "lines": 2,
+                            "scale": 0.66
+                          },
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "from this song"
+                            },
+                            "role": "label",
+                            "color": "inkMuted",
+                            "align": "start",
+                            "lines": 2,
+                            "scale": 0.94
+                          }
+                        ],
                         "grow": 1.0
                       }
                     ],
                     "press": "{\"args\":{\"mix\":\"songRadio:1\"},\"name\":\"queue.play\"}",
                     "grow": 1.0,
-                    "fill": "hover",
-                    "round": 0.7,
                     "label": "From this song"
                   }
                 ],
                 "grow": 1.0
               },
               {
-                "kind": "row",
-                "gap": 0.0,
-                "align": "center",
-                "justify": "center",
+                "kind": "space",
+                "w": 0.1,
+                "h": 8.0,
+                "fill": "borderStrong"
+              },
+              {
+                "kind": "stack",
                 "children": [
                   {
-                    "kind": "icon",
-                    "name": "shuffle",
-                    "size": 1.8,
-                    "color": "ink",
-                    "dx": 1.1
-                  },
-                  {
-                    "kind": "text",
-                    "value": {
-                      "kind": "fixed",
-                      "value": "Shuffle all"
-                    },
-                    "role": "label",
-                    "color": "ink",
+                    "kind": "row",
+                    "gap": 0.6,
                     "align": "center",
-                    "lines": 1,
-                    "scale": 1.0,
-                    "grow": 1.0
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "stack",
+                        "children": [
+                          {
+                            "kind": "icon",
+                            "name": "shuffle",
+                            "size": 6.4,
+                            "color": "ink"
+                          }
+                        ],
+                        "w": 6.8,
+                        "h": 9.0
+                      },
+                      {
+                        "kind": "column",
+                        "gap": 0.2,
+                        "align": "stretch",
+                        "justify": "center",
+                        "children": [
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "Shuffle all"
+                            },
+                            "role": "title",
+                            "color": "ink",
+                            "align": "start",
+                            "lines": 2,
+                            "scale": 0.66
+                          },
+                          {
+                            "kind": "text",
+                            "value": {
+                              "kind": "fixed",
+                              "value": "14 songs"
+                            },
+                            "role": "label",
+                            "color": "inkMuted",
+                            "align": "start",
+                            "lines": 2,
+                            "scale": 0.94
+                          }
+                        ],
+                        "grow": 1.0
+                      }
+                    ],
+                    "press": "{\"args\":{\"list\":\"songs\",\"shuffle\":true},\"name\":\"queue.play\"}",
+                    "grow": 1.0,
+                    "label": "Shuffle everything"
                   }
                 ],
-                "press": "{\"args\":{\"list\":\"songs\",\"shuffle\":true},\"name\":\"queue.play\"}",
-                "grow": 1.0,
-                "fill": "hover",
-                "round": 0.7,
-                "label": "Shuffle everything"
+                "grow": 1.0
               }
             ],
-            "grow": 1.0
+            "grow": 1.0,
+            "pad": 1.0
           }
-        ],
-        "pad": 1.2
+        ]
       }
     ],
     "press": "{\"args\":{\"page\":\"mixes\"},\"name\":\"app.open\"}",

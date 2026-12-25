@@ -1,134 +1,995 @@
 {
-  "schema": 1,
-  "id": "sources",
-  "name": "Sources",
-  "version": "1.0.0",
-  "author": "Aurestia",
-  "license": "MIT",
-  "size": {"min":[16,9],"default":[28,12],"max":[38,23]},
-  "uses": ["sources","playing","do:app"],
-  "emblem": {
-    "layers": [
-      {"path":"M37 29V12M63 29V12M29 32H71V46Q71 65 50 65Q29 65 29 46ZM50 65V84","line":5,"color":"ink"},
-      {"path":"M11 50A39 39 0 0 1 50 11M89 50A39 39 0 0 1 50 89","line":5,"color":"accent","motion":"spin","by":360,"beats":8}
-    ]
-  },
-  "settings": [{"key":"source","label":"Source","kind":"source"}],
-  "views": [
-    {
-      "view": {"kind":"stack","label":"Sources","press":{"name":"app.open","args":{"page":"sources"}},
-        "children": [
-          {"kind":"text","value":"Add source","role":"body","lines":1,"if":"!sources.list","align":"center","label":"Add source","press":{"name":"app.open","args":{"page":"sources"}},"pad":1.2},
-          {"kind":"column","align":"stretch",
-            "children": [
-              {"kind":"scroll","if":"sources.list","h":"{size.h|scale:8.74,28.24,1,4|round|scale:1,4,5.5,25}",
-                "children": [
-                  {"kind":"column","gap":1,"align":"stretch",
-                    "children": [
-                      {"kind":"each","in":"{sources.list}","max":24,"if":"!config.source",
-                        "show": {"kind":"row","h":5.5,"pad":0,"gap":0.5,"align":"center","round":1,"fill":"surface","label":"Open {item.name}","press":{"name":"app.open","args":{"page":"sources"}},"opacity":1,
-                          "children": [
-                            {"kind":"space","w":"{size.w|scale:14,28,0.05,0.7}"},
-                            {"kind":"stack","w":2.3,"h":2.3,
-                              "children": [
-                                {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
-                                {"kind":"stack","if":"item.state == 'idle'",
-                                  "children": [
-                                    {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
-                                    {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
-                                  ]
-                                },
-                                {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
-                                {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
-                                {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
-                                {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
-                              ]
-                            },
-                            {"kind":"column","align":"stretch","justify":"center","grow":1,
-                              "children": [
-                                {"kind":"text","value":"{item.name}","role":"body","lines":1},
-                                {"kind":"text","value":"Sign in to {item.name}","role":"label","lines":1,"if":"item.state == 'needsLogin'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
-                                {"kind":"text","value":"Reconnect {item.name}","role":"label","lines":1,"if":"item.state == 'offline'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
-                                {"kind":"text","value":"Check {item.name}","role":"label","lines":1,"if":"item.state == 'failed'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}}
-                              ]
-                            },
-                            {"kind":"text","value":"{item.songs|number}","role":"numeral","lines":1,"scale":0.42,"if":"item.songs"},
-                            {"kind":"space","w":"{size.w|scale:14,28,0.05,0.7}"}
-                          ]
-                        }
-                      },
-                      {"kind":"each","in":"{sources.list}","max":50,"if":"config.source",
-                        "show": {"kind":"row","h":5.5,"pad":0,"gap":0.5,"align":"center","round":1,"fill":"surface","label":"Open {item.name}","press":{"name":"app.open","args":{"page":"sources"}},"if":"item.id == config.source","opacity":1,
-                          "children": [
-                            {"kind":"space","w":"{size.w|scale:14,28,0.05,0.7}"},
-                            {"kind":"stack","w":2.3,"h":2.3,
-                              "children": [
-                                {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
-                                {"kind":"stack","if":"item.state == 'idle'",
-                                  "children": [
-                                    {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
-                                    {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
-                                  ]
-                                },
-                                {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
-                                {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
-                                {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
-                                {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
-                              ]
-                            },
-                            {"kind":"column","align":"stretch","justify":"center","grow":1,
-                              "children": [
-                                {"kind":"text","value":"{item.name}","role":"body","lines":1},
-                                {"kind":"text","value":"Sign in to {item.name}","role":"label","lines":1,"if":"item.state == 'needsLogin'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
-                                {"kind":"text","value":"Reconnect {item.name}","role":"label","lines":1,"if":"item.state == 'offline'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
-                                {"kind":"text","value":"Check {item.name}","role":"label","lines":1,"if":"item.state == 'failed'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}}
-                              ]
-                            },
-                            {"kind":"text","value":"{item.songs|number}","role":"numeral","lines":1,"scale":0.42,"if":"item.songs"},
-                            {"kind":"space","w":"{size.w|scale:14,28,0.05,0.7}"}
-                          ]
-                        }
-                      },
-                      {"kind":"each","in":"{sources.list}","max":50,"if":"config.source.id",
-                        "show": {"kind":"row","h":5.5,"pad":0,"gap":0.5,"align":"center","round":1,"fill":"surface","label":"Open {item.name}","press":{"name":"app.open","args":{"page":"sources"}},"if":"item.id == config.source.id","opacity":1,
-                          "children": [
-                            {"kind":"space","w":"{size.w|scale:14,28,0.05,0.7}"},
-                            {"kind":"stack","w":2.3,"h":2.3,
-                              "children": [
-                                {"kind":"space","w":2.2,"h":2.2,"fill":"border","round":1.1},
-                                {"kind":"stack","if":"item.state == 'idle'",
-                                  "children": [
-                                    {"kind":"space","if":"index == 0","fill":"positive","w":1.4,"h":1.4,"round":0.7,"pulse":0.2},
-                                    {"kind":"space","if":"index > 0","fill":"positive","w":1.4,"h":1.4,"round":0.7}
-                                  ]
-                                },
-                                {"kind":"space","if":"item.state == 'offline'","fill":"inkSubtle","w":1.4,"h":1.4,"round":0.7},
-                                {"kind":"space","if":"item.state == 'needsLogin'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
-                                {"kind":"space","if":"item.state == 'failed'","fill":"warning","w":1.4,"h":1.4,"round":0.7},
-                                {"kind":"emblem","size":2.25,"if":"item.state == 'syncing'"}
-                              ]
-                            },
-                            {"kind":"column","align":"stretch","justify":"center","grow":1,
-                              "children": [
-                                {"kind":"text","value":"{item.name}","role":"body","lines":1},
-                                {"kind":"text","value":"Sign in to {item.name}","role":"label","lines":1,"if":"item.state == 'needsLogin'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
-                                {"kind":"text","value":"Reconnect {item.name}","role":"label","lines":1,"if":"item.state == 'offline'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}},
-                                {"kind":"text","value":"Check {item.name}","role":"label","lines":1,"if":"item.state == 'failed'","color":"warning","label":"Open source settings","press":{"name":"app.open","args":{"page":"sources"}}}
-                              ]
-                            },
-                            {"kind":"text","value":"{item.songs|number}","role":"numeral","lines":1,"scale":0.42,"if":"item.songs"},
-                            {"kind":"space","w":"{size.w|scale:14,28,0.05,0.7}"}
-                          ]
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    }
+ "schema": 1,
+ "id": "sources",
+ "name": "Sources",
+ "version": "1.0.0",
+ "author": "Aurestia",
+ "license": "MIT",
+ "size": {
+  "min": [
+   16,
+   9
+  ],
+  "default": [
+   28,
+   12
+  ],
+  "max": [
+   38,
+   23
   ]
+ },
+ "uses": [
+  "sources",
+  "playing",
+  "do:app"
+ ],
+ "emblem": {
+  "layers": [
+   {
+    "path": "M50 50L20 20M50 50L84 28M50 50L26 84M50 50L80 80",
+    "color": "inkMuted",
+    "line": 1.8,
+    "opacity": 0.8
+   },
+   {
+    "path": "M50 22L74 36V64L50 78 26 64V36Z",
+    "color": "ink",
+    "line": 2.6,
+    "motion": "spin",
+    "by": 360,
+    "beats": 64
+   },
+   {
+    "path": "M50 34L64 42V58L50 66 36 58V42Z",
+    "color": "accent",
+    "motion": "kick",
+    "by": 5,
+    "beats": 1
+   },
+   {
+    "path": "M45 50A5 5 0 0 1 55 50A5 5 0 0 1 45 50Z",
+    "color": "accentInk"
+   },
+   {
+    "path": "M11 20A9 9 0 0 1 29 20A9 9 0 0 1 11 20ZM16 20A4 4 0 0 0 24 20A4 4 0 0 0 16 20ZM75 28A9 9 0 0 1 93 28A9 9 0 0 1 75 28ZM80 28A4 4 0 0 0 88 28A4 4 0 0 0 80 28Z",
+    "color": "ink"
+   },
+   {
+    "path": "M18 84A8 8 0 0 1 34 84A8 8 0 0 1 18 84ZM22.5 84A3.5 3.5 0 0 0 29.5 84A3.5 3.5 0 0 0 22.5 84ZM73 73H87V87H73Z",
+    "color": "ink",
+    "opacity": 0.6
+   }
+  ]
+ },
+ "settings": [
+  {
+   "key": "source",
+   "label": "Source",
+   "kind": "source"
+  }
+ ],
+ "views": [
+  {
+   "from": [
+    20,
+    12
+   ],
+   "view": {
+    "kind": "stack",
+    "label": "Sources",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "sources"
+     }
+    },
+    "children": [
+     {
+      "kind": "each",
+      "in": "{sources.list}",
+      "show": {
+       "kind": "row",
+       "align": "center",
+       "gap": 0.6,
+       "pad": 1,
+       "if": "item.id == config.source",
+       "label": "Open {item.name}",
+       "press": {
+        "name": "app.open",
+        "args": {
+         "page": "sources"
+        }
+       },
+       "children": [
+        {
+         "kind": "stack",
+         "w": 10.5,
+         "h": 10.5,
+         "children": [
+          {
+           "kind": "emblem",
+           "size": 10.5
+          }
+         ]
+        },
+        {
+         "kind": "column",
+         "grow": 1,
+         "align": "stretch",
+         "justify": "center",
+         "gap": 0.25,
+         "children": [
+          {
+           "kind": "text",
+           "value": "{item.name}",
+           "role": "title",
+           "lines": 1,
+           "align": "end",
+           "scale": 0.86
+          },
+          {
+           "kind": "column",
+           "align": "stretch",
+           "children": [
+            {
+             "kind": "text",
+             "value": "Online",
+             "role": "body",
+             "lines": 1,
+             "align": "end",
+             "color": "ink",
+             "if": "item.state == 'idle'"
+            },
+            {
+             "kind": "text",
+             "value": "Reading",
+             "role": "body",
+             "lines": 1,
+             "align": "end",
+             "color": "ink",
+             "if": "item.state == 'syncing'"
+            },
+            {
+             "kind": "text",
+             "value": "Offline",
+             "role": "body",
+             "lines": 1,
+             "align": "end",
+             "color": "inkMuted",
+             "if": "item.state == 'offline'"
+            },
+            {
+             "kind": "text",
+             "value": "Sign in",
+             "role": "body",
+             "lines": 1,
+             "align": "end",
+             "color": "warning",
+             "if": "item.state == 'needsLogin'"
+            },
+            {
+             "kind": "text",
+             "value": "Not working",
+             "role": "body",
+             "lines": 1,
+             "align": "end",
+             "color": "warning",
+             "if": "item.state == 'failed'"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "value": "{item.songs|number} {item.songs|plural:song,songs}",
+           "role": "label",
+           "lines": 1,
+           "align": "end",
+           "color": "inkMuted"
+          }
+         ]
+        }
+       ]
+      },
+      "max": 24,
+      "if": "config.source"
+     },
+     {
+      "kind": "each",
+      "in": "{sources.list}",
+      "show": {
+       "kind": "row",
+       "align": "center",
+       "gap": 0.6,
+       "pad": 1,
+       "if": "item.id == config.source.id",
+       "label": "Open {item.name}",
+       "press": {
+        "name": "app.open",
+        "args": {
+         "page": "sources"
+        }
+       },
+       "children": [
+        {
+         "kind": "stack",
+         "w": 10.5,
+         "h": 10.5,
+         "children": [
+          {
+           "kind": "emblem",
+           "size": 10.5
+          }
+         ]
+        },
+        {
+         "kind": "column",
+         "grow": 1,
+         "align": "stretch",
+         "justify": "center",
+         "gap": 0.25,
+         "children": [
+          {
+           "kind": "text",
+           "value": "{item.name}",
+           "role": "title",
+           "lines": 1,
+           "align": "end",
+           "scale": 0.86
+          },
+          {
+           "kind": "column",
+           "align": "stretch",
+           "children": [
+            {
+             "kind": "text",
+             "value": "Online",
+             "role": "body",
+             "lines": 1,
+             "align": "end",
+             "color": "ink",
+             "if": "item.state == 'idle'"
+            },
+            {
+             "kind": "text",
+             "value": "Reading",
+             "role": "body",
+             "lines": 1,
+             "align": "end",
+             "color": "ink",
+             "if": "item.state == 'syncing'"
+            },
+            {
+             "kind": "text",
+             "value": "Offline",
+             "role": "body",
+             "lines": 1,
+             "align": "end",
+             "color": "inkMuted",
+             "if": "item.state == 'offline'"
+            },
+            {
+             "kind": "text",
+             "value": "Sign in",
+             "role": "body",
+             "lines": 1,
+             "align": "end",
+             "color": "warning",
+             "if": "item.state == 'needsLogin'"
+            },
+            {
+             "kind": "text",
+             "value": "Not working",
+             "role": "body",
+             "lines": 1,
+             "align": "end",
+             "color": "warning",
+             "if": "item.state == 'failed'"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "value": "{item.songs|number} {item.songs|plural:song,songs}",
+           "role": "label",
+           "lines": 1,
+           "align": "end",
+           "color": "inkMuted"
+          }
+         ]
+        }
+       ]
+      },
+      "max": 24,
+      "if": "config.source.id"
+     },
+     {
+      "kind": "stack",
+      "if": "!config.source",
+      "children": [
+       {
+        "kind": "stack",
+        "label": "Sources",
+        "press": {
+         "name": "app.open",
+         "args": {
+          "page": "sources"
+         }
+        },
+        "children": [
+         {
+          "kind": "row",
+          "align": "center",
+          "gap": 0.6,
+          "pad": 1,
+          "children": [
+           {
+            "kind": "stack",
+            "w": 10.5,
+            "h": 10.5,
+            "children": [
+             {
+              "kind": "emblem",
+              "size": 10.5
+             }
+            ]
+           },
+           {
+            "kind": "stack",
+            "grow": 1,
+            "h": 12,
+            "children": [
+             {
+              "kind": "column",
+              "grow": 1,
+              "align": "stretch",
+              "justify": "center",
+              "gap": 0.25,
+              "if": "sources.list",
+              "children": [
+               {
+                "kind": "text",
+                "value": "Sources",
+                "role": "title",
+                "lines": 1,
+                "align": "end",
+                "scale": 0.86
+               },
+               {
+                "kind": "column",
+                "align": "stretch",
+                "children": [
+                 {
+                  "kind": "text",
+                  "value": "All online",
+                  "role": "body",
+                  "lines": 1,
+                  "align": "end",
+                  "if": "!sources.problems",
+                  "scale": 1
+                 },
+                 {
+                  "kind": "text",
+                  "value": "{sources.problems} need you",
+                  "role": "body",
+                  "lines": 1,
+                  "align": "end",
+                  "color": "warning",
+                  "if": "sources.problems",
+                  "scale": 1
+                 }
+                ]
+               },
+               {
+                "kind": "column",
+                "align": "stretch",
+                "children": [
+                 {
+                  "kind": "text",
+                  "value": "{sources.list.0.songs|number} songs",
+                  "role": "label",
+                  "lines": 1,
+                  "align": "end",
+                  "color": "inkMuted"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "kind": "column",
+              "grow": 1,
+              "align": "stretch",
+              "justify": "center",
+              "gap": 0.25,
+              "if": "!sources.list",
+              "children": [
+               {
+                "kind": "text",
+                "value": "Sources",
+                "role": "title",
+                "lines": 1,
+                "align": "end",
+                "scale": 0.86
+               },
+               {
+                "kind": "text",
+                "value": "Add one",
+                "role": "body",
+                "lines": 2,
+                "align": "end",
+                "scale": 1.0
+               },
+               {
+                "kind": "text",
+                "value": "a folder or a server",
+                "role": "label",
+                "lines": 1,
+                "align": "end",
+                "color": "inkMuted"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "view": {
+    "kind": "stack",
+    "label": "Sources",
+    "press": {
+     "name": "app.open",
+     "args": {
+      "page": "sources"
+     }
+    },
+    "children": [
+     {
+      "kind": "text",
+      "value": "Add source",
+      "role": "body",
+      "lines": 1,
+      "if": "!sources.list",
+      "align": "center",
+      "label": "Add source",
+      "press": {
+       "name": "app.open",
+       "args": {
+        "page": "sources"
+       }
+      },
+      "pad": 1.2
+     },
+     {
+      "kind": "column",
+      "align": "stretch",
+      "children": [
+       {
+        "kind": "scroll",
+        "if": "sources.list",
+        "h": "{size.h|scale:8.74,28.24,1,4|round|scale:1,4,5.5,25}",
+        "children": [
+         {
+          "kind": "column",
+          "gap": 1,
+          "align": "stretch",
+          "children": [
+           {
+            "kind": "each",
+            "in": "{sources.list}",
+            "max": 24,
+            "if": "!config.source",
+            "show": {
+             "kind": "row",
+             "h": 5.5,
+             "pad": 0,
+             "gap": 0.5,
+             "align": "center",
+             "round": 1,
+             "fill": "surface",
+             "label": "Open {item.name}",
+             "press": {
+              "name": "app.open",
+              "args": {
+               "page": "sources"
+              }
+             },
+             "opacity": 1,
+             "children": [
+              {
+               "kind": "space",
+               "w": "{size.w|scale:14,28,0.05,0.7}"
+              },
+              {
+               "kind": "stack",
+               "w": 2.3,
+               "h": 2.3,
+               "children": [
+                {
+                 "kind": "space",
+                 "w": 2.2,
+                 "h": 2.2,
+                 "fill": "border",
+                 "round": 1.1
+                },
+                {
+                 "kind": "stack",
+                 "if": "item.state == 'idle'",
+                 "children": [
+                  {
+                   "kind": "space",
+                   "if": "index == 0",
+                   "fill": "positive",
+                   "w": 1.4,
+                   "h": 1.4,
+                   "round": 0.7,
+                   "pulse": 0.2
+                  },
+                  {
+                   "kind": "space",
+                   "if": "index > 0",
+                   "fill": "positive",
+                   "w": 1.4,
+                   "h": 1.4,
+                   "round": 0.7
+                  }
+                 ]
+                },
+                {
+                 "kind": "space",
+                 "if": "item.state == 'offline'",
+                 "fill": "inkSubtle",
+                 "w": 1.4,
+                 "h": 1.4,
+                 "round": 0.7
+                },
+                {
+                 "kind": "space",
+                 "if": "item.state == 'needsLogin'",
+                 "fill": "warning",
+                 "w": 1.4,
+                 "h": 1.4,
+                 "round": 0.7
+                },
+                {
+                 "kind": "space",
+                 "if": "item.state == 'failed'",
+                 "fill": "warning",
+                 "w": 1.4,
+                 "h": 1.4,
+                 "round": 0.7
+                },
+                {
+                 "kind": "emblem",
+                 "size": 2.25,
+                 "if": "item.state == 'syncing'"
+                }
+               ]
+              },
+              {
+               "kind": "column",
+               "align": "stretch",
+               "justify": "center",
+               "grow": 1,
+               "children": [
+                {
+                 "kind": "text",
+                 "value": "{item.name}",
+                 "role": "body",
+                 "lines": 1
+                },
+                {
+                 "kind": "text",
+                 "value": "Sign in to {item.name}",
+                 "role": "label",
+                 "lines": 1,
+                 "if": "item.state == 'needsLogin'",
+                 "color": "warning",
+                 "label": "Open source settings",
+                 "press": {
+                  "name": "app.open",
+                  "args": {
+                   "page": "sources"
+                  }
+                 }
+                },
+                {
+                 "kind": "text",
+                 "value": "Reconnect {item.name}",
+                 "role": "label",
+                 "lines": 1,
+                 "if": "item.state == 'offline'",
+                 "color": "warning",
+                 "label": "Open source settings",
+                 "press": {
+                  "name": "app.open",
+                  "args": {
+                   "page": "sources"
+                  }
+                 }
+                },
+                {
+                 "kind": "text",
+                 "value": "Check {item.name}",
+                 "role": "label",
+                 "lines": 1,
+                 "if": "item.state == 'failed'",
+                 "color": "warning",
+                 "label": "Open source settings",
+                 "press": {
+                  "name": "app.open",
+                  "args": {
+                   "page": "sources"
+                  }
+                 }
+                }
+               ]
+              },
+              {
+               "kind": "text",
+               "value": "{item.songs|number}",
+               "role": "numeral",
+               "lines": 1,
+               "scale": 0.42,
+               "if": "item.songs"
+              },
+              {
+               "kind": "space",
+               "w": "{size.w|scale:14,28,0.05,0.7}"
+              }
+             ]
+            }
+           },
+           {
+            "kind": "each",
+            "in": "{sources.list}",
+            "max": 50,
+            "if": "config.source",
+            "show": {
+             "kind": "row",
+             "h": 5.5,
+             "pad": 0,
+             "gap": 0.5,
+             "align": "center",
+             "round": 1,
+             "fill": "surface",
+             "label": "Open {item.name}",
+             "press": {
+              "name": "app.open",
+              "args": {
+               "page": "sources"
+              }
+             },
+             "if": "item.id == config.source",
+             "opacity": 1,
+             "children": [
+              {
+               "kind": "space",
+               "w": "{size.w|scale:14,28,0.05,0.7}"
+              },
+              {
+               "kind": "stack",
+               "w": 2.3,
+               "h": 2.3,
+               "children": [
+                {
+                 "kind": "space",
+                 "w": 2.2,
+                 "h": 2.2,
+                 "fill": "border",
+                 "round": 1.1
+                },
+                {
+                 "kind": "stack",
+                 "if": "item.state == 'idle'",
+                 "children": [
+                  {
+                   "kind": "space",
+                   "if": "index == 0",
+                   "fill": "positive",
+                   "w": 1.4,
+                   "h": 1.4,
+                   "round": 0.7,
+                   "pulse": 0.2
+                  },
+                  {
+                   "kind": "space",
+                   "if": "index > 0",
+                   "fill": "positive",
+                   "w": 1.4,
+                   "h": 1.4,
+                   "round": 0.7
+                  }
+                 ]
+                },
+                {
+                 "kind": "space",
+                 "if": "item.state == 'offline'",
+                 "fill": "inkSubtle",
+                 "w": 1.4,
+                 "h": 1.4,
+                 "round": 0.7
+                },
+                {
+                 "kind": "space",
+                 "if": "item.state == 'needsLogin'",
+                 "fill": "warning",
+                 "w": 1.4,
+                 "h": 1.4,
+                 "round": 0.7
+                },
+                {
+                 "kind": "space",
+                 "if": "item.state == 'failed'",
+                 "fill": "warning",
+                 "w": 1.4,
+                 "h": 1.4,
+                 "round": 0.7
+                },
+                {
+                 "kind": "emblem",
+                 "size": 2.25,
+                 "if": "item.state == 'syncing'"
+                }
+               ]
+              },
+              {
+               "kind": "column",
+               "align": "stretch",
+               "justify": "center",
+               "grow": 1,
+               "children": [
+                {
+                 "kind": "text",
+                 "value": "{item.name}",
+                 "role": "body",
+                 "lines": 1
+                },
+                {
+                 "kind": "text",
+                 "value": "Sign in to {item.name}",
+                 "role": "label",
+                 "lines": 1,
+                 "if": "item.state == 'needsLogin'",
+                 "color": "warning",
+                 "label": "Open source settings",
+                 "press": {
+                  "name": "app.open",
+                  "args": {
+                   "page": "sources"
+                  }
+                 }
+                },
+                {
+                 "kind": "text",
+                 "value": "Reconnect {item.name}",
+                 "role": "label",
+                 "lines": 1,
+                 "if": "item.state == 'offline'",
+                 "color": "warning",
+                 "label": "Open source settings",
+                 "press": {
+                  "name": "app.open",
+                  "args": {
+                   "page": "sources"
+                  }
+                 }
+                },
+                {
+                 "kind": "text",
+                 "value": "Check {item.name}",
+                 "role": "label",
+                 "lines": 1,
+                 "if": "item.state == 'failed'",
+                 "color": "warning",
+                 "label": "Open source settings",
+                 "press": {
+                  "name": "app.open",
+                  "args": {
+                   "page": "sources"
+                  }
+                 }
+                }
+               ]
+              },
+              {
+               "kind": "text",
+               "value": "{item.songs|number}",
+               "role": "numeral",
+               "lines": 1,
+               "scale": 0.42,
+               "if": "item.songs"
+              },
+              {
+               "kind": "space",
+               "w": "{size.w|scale:14,28,0.05,0.7}"
+              }
+             ]
+            }
+           },
+           {
+            "kind": "each",
+            "in": "{sources.list}",
+            "max": 50,
+            "if": "config.source.id",
+            "show": {
+             "kind": "row",
+             "h": 5.5,
+             "pad": 0,
+             "gap": 0.5,
+             "align": "center",
+             "round": 1,
+             "fill": "surface",
+             "label": "Open {item.name}",
+             "press": {
+              "name": "app.open",
+              "args": {
+               "page": "sources"
+              }
+             },
+             "if": "item.id == config.source.id",
+             "opacity": 1,
+             "children": [
+              {
+               "kind": "space",
+               "w": "{size.w|scale:14,28,0.05,0.7}"
+              },
+              {
+               "kind": "stack",
+               "w": 2.3,
+               "h": 2.3,
+               "children": [
+                {
+                 "kind": "space",
+                 "w": 2.2,
+                 "h": 2.2,
+                 "fill": "border",
+                 "round": 1.1
+                },
+                {
+                 "kind": "stack",
+                 "if": "item.state == 'idle'",
+                 "children": [
+                  {
+                   "kind": "space",
+                   "if": "index == 0",
+                   "fill": "positive",
+                   "w": 1.4,
+                   "h": 1.4,
+                   "round": 0.7,
+                   "pulse": 0.2
+                  },
+                  {
+                   "kind": "space",
+                   "if": "index > 0",
+                   "fill": "positive",
+                   "w": 1.4,
+                   "h": 1.4,
+                   "round": 0.7
+                  }
+                 ]
+                },
+                {
+                 "kind": "space",
+                 "if": "item.state == 'offline'",
+                 "fill": "inkSubtle",
+                 "w": 1.4,
+                 "h": 1.4,
+                 "round": 0.7
+                },
+                {
+                 "kind": "space",
+                 "if": "item.state == 'needsLogin'",
+                 "fill": "warning",
+                 "w": 1.4,
+                 "h": 1.4,
+                 "round": 0.7
+                },
+                {
+                 "kind": "space",
+                 "if": "item.state == 'failed'",
+                 "fill": "warning",
+                 "w": 1.4,
+                 "h": 1.4,
+                 "round": 0.7
+                },
+                {
+                 "kind": "emblem",
+                 "size": 2.25,
+                 "if": "item.state == 'syncing'"
+                }
+               ]
+              },
+              {
+               "kind": "column",
+               "align": "stretch",
+               "justify": "center",
+               "grow": 1,
+               "children": [
+                {
+                 "kind": "text",
+                 "value": "{item.name}",
+                 "role": "body",
+                 "lines": 1
+                },
+                {
+                 "kind": "text",
+                 "value": "Sign in to {item.name}",
+                 "role": "label",
+                 "lines": 1,
+                 "if": "item.state == 'needsLogin'",
+                 "color": "warning",
+                 "label": "Open source settings",
+                 "press": {
+                  "name": "app.open",
+                  "args": {
+                   "page": "sources"
+                  }
+                 }
+                },
+                {
+                 "kind": "text",
+                 "value": "Reconnect {item.name}",
+                 "role": "label",
+                 "lines": 1,
+                 "if": "item.state == 'offline'",
+                 "color": "warning",
+                 "label": "Open source settings",
+                 "press": {
+                  "name": "app.open",
+                  "args": {
+                   "page": "sources"
+                  }
+                 }
+                },
+                {
+                 "kind": "text",
+                 "value": "Check {item.name}",
+                 "role": "label",
+                 "lines": 1,
+                 "if": "item.state == 'failed'",
+                 "color": "warning",
+                 "label": "Open source settings",
+                 "press": {
+                  "name": "app.open",
+                  "args": {
+                   "page": "sources"
+                  }
+                 }
+                }
+               ]
+              },
+              {
+               "kind": "text",
+               "value": "{item.songs|number}",
+               "role": "numeral",
+               "lines": 1,
+               "scale": 0.42,
+               "if": "item.songs"
+              },
+              {
+               "kind": "space",
+               "w": "{size.w|scale:14,28,0.05,0.7}"
+              }
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
 }

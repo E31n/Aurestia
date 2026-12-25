@@ -1,0 +1,43 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.0,
+        "align": "stretch",
+        "justify": "center",
+        "children": [
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Loved"
+            },
+            "role": "body",
+            "color": "ink",
+            "align": "start",
+            "lines": 1,
+            "scale": 1.0
+          },
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Linen signal"
+            },
+            "role": "label",
+            "color": "inkMuted",
+            "align": "start",
+            "lines": 1,
+            "scale": 1.0
+          }
+        ],
+        "pad": 0.8
+      }
+    ],
+    "press": "{\"args\":{\"list\":\"hearts\",\"shuffle\":true},\"name\":\"queue.play\"}",
+    "label": "Shuffle your favourites"
+  },
+  "revision": 2
+}

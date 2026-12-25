@@ -4,45 +4,56 @@
     "children": [
       {
         "kind": "column",
-        "gap": 0.0,
+        "gap": 0.3,
         "align": "stretch",
-        "justify": "start",
+        "justify": "center",
         "children": [
           {
-            "kind": "column",
+            "kind": "row",
             "gap": 0.0,
-            "align": "stretch",
+            "align": "start",
             "justify": "center",
             "children": [
               {
-                "kind": "text",
-                "value": {
-                  "kind": "fixed",
-                  "value": "6"
-                },
-                "role": "numeral",
-                "color": "accentInk",
-                "align": "center",
-                "lines": 1,
-                "scale": 1.12
-              },
-              {
-                "kind": "text",
-                "value": {
-                  "kind": "fixed",
-                  "value": "saved"
-                },
-                "role": "body",
-                "color": "accentInk",
-                "align": "center",
-                "lines": 1,
-                "scale": 1.0
+                "kind": "stack",
+                "children": [
+                  {
+                    "kind": "emblem",
+                    "size": 7.2
+                  }
+                ],
+                "w": 7.2,
+                "h": 7.2
               }
             ],
-            "grow": 1.0,
-            "pad": 1.2
+            "h": 7.2
+          },
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Saved"
+            },
+            "role": "title",
+            "color": "ink",
+            "align": "center",
+            "lines": 1,
+            "scale": 0.72
+          },
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "6 songs"
+            },
+            "role": "label",
+            "color": "inkMuted",
+            "align": "center",
+            "lines": 1,
+            "scale": 1.0
           }
-        ]
+        ],
+        "pad": 1.0
       }
     ],
     "press": "{\"args\":{\"page\":\"downloads\"},\"name\":\"app.open\"}",
