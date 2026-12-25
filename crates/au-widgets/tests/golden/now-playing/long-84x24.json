@@ -246,7 +246,7 @@
                               "value": "Next"
                             },
                             "role": "label",
-                            "color": "ink",
+                            "color": "#FFFFFFCC",
                             "align": "start",
                             "lines": 1,
                             "scale": 0.9
@@ -258,14 +258,14 @@
                               "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Gull atlas Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
                             },
                             "role": "body",
-                            "color": "ink",
+                            "color": "#FFFFFF",
                             "align": "start",
                             "lines": 2,
                             "scale": 0.95
                           }
                         ],
                         "pad": 0.7,
-                        "fill": "scrim",
+                        "fill": "#00000099",
                         "round": 0.4
                       }
                     ],
@@ -300,7 +300,7 @@
                                   "value": "Then"
                                 },
                                 "role": "label",
-                                "color": "ink",
+                                "color": "#FFFFFFCC",
                                 "align": "start",
                                 "lines": 1,
                                 "scale": 0.9
@@ -312,14 +312,14 @@
                                   "value": "أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Tin orchard Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
                                 },
                                 "role": "body",
-                                "color": "ink",
+                                "color": "#FFFFFF",
                                 "align": "start",
                                 "lines": 2,
                                 "scale": 0.95
                               }
                             ],
                             "pad": 0.7,
-                            "fill": "scrim",
+                            "fill": "#00000099",
                             "round": 0.4
                           }
                         ],

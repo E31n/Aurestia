@@ -646,7 +646,7 @@
             "children": [
              {
               "kind": "text",
-              "value": "{queue.left} {queue.left|plural:song,songs} left",
+              "value": "{queue.left|number} {queue.left|plural:song,songs} left",
               "role": "label",
               "lines": 1,
               "color": "inkMuted",
@@ -719,7 +719,7 @@
               "align": "stretch",
               "justify": "end",
               "pad": 0.7,
-              "fill": "scrim",
+              "fill": "#00000099",
               "round": 0.4,
               "children": [
                {
@@ -727,6 +727,7 @@
                 "value": "Next",
                 "role": "label",
                 "lines": 1,
+                "color": "#FFFFFFCC",
                 "scale": 0.9
                },
                {
@@ -734,6 +735,7 @@
                 "value": "{queue.next.0.title}",
                 "role": "body",
                 "lines": 2,
+                "color": "#FFFFFF",
                 "scale": 0.95
                }
               ]
@@ -770,7 +772,7 @@
                 "align": "stretch",
                 "justify": "end",
                 "pad": 0.7,
-                "fill": "scrim",
+                "fill": "#00000099",
                 "round": 0.4,
                 "children": [
                  {
@@ -778,6 +780,7 @@
                   "value": "Then",
                   "role": "label",
                   "lines": 1,
+                  "color": "#FFFFFFCC",
                   "scale": 0.9
                  },
                  {
@@ -785,6 +788,7 @@
                   "value": "{queue.next.1.title}",
                   "role": "body",
                   "lines": 2,
+                  "color": "#FFFFFF",
                   "scale": 0.95
                  }
                 ]

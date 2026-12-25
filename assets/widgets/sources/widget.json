@@ -386,7 +386,7 @@
                 "children": [
                  {
                   "kind": "text",
-                  "value": "{sources.list.0.songs|number} songs",
+                  "value": "{sources.online} connected",
                   "role": "label",
                   "lines": 1,
                   "align": "end",

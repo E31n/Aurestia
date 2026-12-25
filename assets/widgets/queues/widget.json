@@ -599,7 +599,7 @@
           "children": [
            {
             "kind": "text",
-            "value": "{queue.left} {queue.left|plural:song,songs}, {queue.leftTime|time}",
+            "value": "{queue.left|number} {queue.left|plural:song,songs}",
             "role": "label",
             "lines": 1,
             "align": "end",

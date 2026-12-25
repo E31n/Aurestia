@@ -705,7 +705,7 @@
           "children": [
            {
             "kind": "text",
-            "value": "{library.tracks|plural:song,songs} in {library.albums|number} {library.albums|plural:album,albums}",
+            "value": "{library.tracks|plural:song,songs}, {library.albums|number} {library.albums|plural:album,albums}",
             "role": "label",
             "lines": 1,
             "align": "end",

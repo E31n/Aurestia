@@ -68,7 +68,7 @@
                     "kind": "text",
                     "value": {
                       "kind": "fixed",
-                      "value": "songs in 14 albums"
+                      "value": "songs, 14 albums"
                     },
                     "role": "label",
                     "color": "inkMuted",
