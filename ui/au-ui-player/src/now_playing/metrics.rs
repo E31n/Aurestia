@@ -5,7 +5,7 @@ use gpui_kit::{Context, FontWeight, Pixels, TextRun, Window, px};
 
 use super::NowPlaying;
 
-/// Cover art size matching the approved mockup at desktop, split and phone widths.
+/// Cover art size: the approved mockup's at 1280 by 800, and larger in a larger window.
 pub(super) fn cover_px(split: bool, small: bool, phone: bool, width: f32, height: f32) -> f32 {
     if phone {
         let avail = (width - 40.0).min(height * 0.42);
@@ -17,14 +17,14 @@ pub(super) fn cover_px(split: bool, small: bool, phone: bool, width: f32, height
     }
     if split {
         if small {
-            (height * 0.30).min(width * 0.20).clamp(150.0, 220.0)
+            (height * 0.275).min(width * 0.20).clamp(150.0, 320.0)
         } else {
-            (height * 0.38).min(width * 0.26).clamp(180.0, 296.0)
+            (height * 0.37).min(width * 0.23).clamp(180.0, 440.0)
         }
     } else if small {
-        (height * 0.44).min(width * 0.28).clamp(180.0, 300.0)
+        (height * 0.375).min(width * 0.28).clamp(180.0, 420.0)
     } else {
-        (height * 0.60).min(width * 0.38).clamp(240.0, 440.0)
+        (height * 0.55).min(width * 0.38).clamp(240.0, 640.0)
     }
 }
 
@@ -35,7 +35,7 @@ pub(super) fn title_px(split: bool, phone: bool, width: f32) -> f32 {
     } else if split {
         (width * 0.022).clamp(22.0, 28.0)
     } else {
-        (width * 0.030).clamp(26.0, 38.0)
+        (width * 0.0297).clamp(26.0, 46.0)
     }
 }
 
@@ -44,9 +44,9 @@ pub(super) fn controls_width_px(split: bool, phone: bool, width: f32) -> f32 {
     if phone {
         (width - 40.0).max(0.0)
     } else if split {
-        (width * 0.36).clamp(280.0, 360.0)
+        (width * 0.36).clamp(280.0, 360.0).max((width * 0.24).min(460.0))
     } else {
-        (width * 0.38).clamp(320.0, 420.0)
+        (width * 0.38).clamp(320.0, 420.0).max((width * 0.26).min(520.0))
     }
 }
 
