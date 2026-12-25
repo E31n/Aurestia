@@ -67,31 +67,37 @@ fn main() -> Result<(), CoreError> {
     });
 
     let quit = stop.clone();
-    application().with_assets(Assets).with_quit_mode(QuitMode::Explicit).run(move |cx| {
-        shutdown_hooks(cx, quit, saved);
-        cx.spawn(async move |cx| {
-            let Ok(app) = opening.await else {
-                cx.update(|cx| cx.quit());
-                return;
-            };
-            let opening = cx.update(|cx| {
-                let ui = window::init(app.clone(), cx);
-                open_window(window_options(&ui, cx), cx, move |_, cx| window::content(ui, cx))
-            });
-            let Ok((handle, _)) = opening.await else {
-                tracing::error!("cannot open the desktop window");
-                cx.update(|cx| cx.quit());
-                return;
-            };
-            // GPUI has drawn and cleared the first scene before resolving the window task.
-            first_frame(started);
-            requests(handle, app, send, receive, cx).await;
-        }).detach();
-    });
+    application()
+        .with_assets(Assets)
+        .with_quit_mode(QuitMode::Explicit)
+        .run(move |cx| {
+            shutdown_hooks(cx, quit, saved);
+            cx.spawn(async move |cx| {
+                let Ok(app) = opening.await else {
+                    cx.update(|cx| cx.quit());
+                    return;
+                };
+                let opening = cx.update(|cx| {
+                    let ui = window::init(app.clone(), cx);
+                    open_window(window_options(&ui, cx), cx, move |_, cx| window::content(ui, cx))
+                });
+                let Ok((handle, _)) = opening.await else {
+                    tracing::error!("cannot open the desktop window");
+                    cx.update(|cx| cx.quit());
+                    return;
+                };
+                // GPUI has drawn and cleared the first scene before resolving the window task.
+                first_frame(started);
+                requests(handle, app, send, receive, cx).await;
+            })
+            .detach();
+        });
 
     // GPUI gives OS quit observers only 200 ms. The engine owns its own two-second deadline.
     stop.send_replace(true);
-    lifetime.blocking_recv().map_err(|_| CoreError::new(ErrorCode::Internal, "desktop task stopped"))?
+    lifetime
+        .blocking_recv()
+        .map_err(|_| CoreError::new(ErrorCode::Internal, "desktop task stopped"))?
 }
 
 fn shutdown_hooks(cx: &App, stop: watch::Sender<bool>, saved: watch::Receiver<bool>) {
@@ -103,16 +109,19 @@ fn shutdown_hooks(cx: &App, stop: watch::Sender<bool>, saved: watch::Receiver<bo
             cx.spawn(async move |cx| {
                 let _ = finished.wait_for(|done| *done).await;
                 cx.update(|cx| cx.quit());
-            }).detach();
+            })
+            .detach();
         }
-    }).detach();
+    })
+    .detach();
     cx.on_app_quit(move |_| {
         stop.send_replace(true);
         let mut saved = saved.clone();
         async move {
             let _ = saved.wait_for(|done| *done).await;
         }
-    }).detach();
+    })
+    .detach();
 }
 
 async fn requests(
@@ -123,22 +132,27 @@ async fn requests(
     cx: &mut AsyncApp,
 ) {
     let closed = send.clone();
-    let _close = cx.update(|cx| cx.on_window_closed(move |_, id| {
-        if id == handle.window_id() {
-            let _ = closed.send(Request::Closed);
-        }
-    }));
+    let _close = cx.update(|cx| {
+        cx.on_window_closed(move |_, id| {
+            if id == handle.window_id() {
+                let _ = closed.send(Request::Closed);
+            }
+        })
+    });
     // The native player waits for its own thread to attach. Only the Win32 handle is needed there.
     let Ok(owner) = handle.update(cx, |_, window, _| {
         match HasWindowHandle::window_handle(window).ok()?.as_raw() {
             RawWindowHandle::Win32(owner) => Some(owner),
             _ => None,
         }
-    }) else { return };
+    }) else {
+        return;
+    };
     let player = app.clone();
     let controls = run_on(app.runtime().as_ref(), async move {
         player.media_controls(owner.map(RawWindowHandle::Win32))
-    }).await;
+    })
+    .await;
     let _controls = match controls {
         Ok(Ok(controls)) => {
             controls.on_shell_event(move |event| {
@@ -159,15 +173,22 @@ async fn requests(
             let _ = handle.update(cx, |_, window, _| window.remove_window());
             break;
         }
-        if handle.update(cx, |_, window, cx| {
-            cx.activate(true);
-            window.activate_window();
-        }).is_err() {
+        if handle
+            .update(cx, |_, window, cx| {
+                cx.activate(true);
+                window.activate_window();
+            })
+            .is_err()
+        {
             break;
         }
-        if let Request::Open(paths) = request && !paths.is_empty() {
+        if let Request::Open(paths) = request
+            && !paths.is_empty()
+        {
             let player = app.clone();
-            app.runtime().spawn("open files", Box::pin(async move { player.open_files(paths).await })).detach();
+            app.runtime()
+                .spawn("open files", Box::pin(async move { player.open_files(paths).await }))
+                .detach();
         }
     }
 }
@@ -184,8 +205,12 @@ fn run_on<T: Send + 'static>(
     future: impl Future<Output = T> + Send + 'static,
 ) -> oneshot::Receiver<T> {
     let (send, receive) = oneshot::channel();
-    rt.spawn("desktop", Box::pin(async move {
-        let _ = send.send(future.await);
-    })).detach();
+    rt.spawn(
+        "desktop",
+        Box::pin(async move {
+            let _ = send.send(future.await);
+        }),
+    )
+    .detach();
     receive
 }

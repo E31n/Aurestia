@@ -19,7 +19,11 @@ struct Local(Arc<Desktop>);
 impl Global for Local {}
 
 fn route(kind: RouteKind) -> Route {
-    Route { kind, id: None, text: None }
+    Route {
+        kind,
+        id: None,
+        text: None,
+    }
 }
 
 pub fn init(app: Arc<Desktop>, cx: &mut App) -> UiCx {
@@ -70,28 +74,40 @@ pub struct Frame {
 }
 
 fn database_unavailable(ui: &UiCx) -> bool {
-    ui.engine.slices().system.borrow().warnings.iter().any(|warning| {
-        matches!(warning, SystemWarning::PartFailed { name } if name == "database")
-    })
+    ui.engine
+        .slices()
+        .system
+        .borrow()
+        .warnings
+        .iter()
+        .any(|warning| matches!(warning, SystemWarning::PartFailed { name } if name == "database"))
 }
 
 fn progress(ui: &UiCx) -> Option<SharedString> {
-    ui.engine.slices().sources.borrow().sources.iter().find_map(|source| {
-        match source.state {
+    ui.engine
+        .slices()
+        .sources
+        .borrow()
+        .sources
+        .iter()
+        .find_map(|source| match source.state {
             SourceState::Syncing { done: 0, total: None } => Some(t!("desktop.scanning")),
-            SourceState::Syncing { done, total: Some(total) } => {
-                Some(t!("desktop.progress", done = done, total = total))
-            }
+            SourceState::Syncing {
+                done,
+                total: Some(total),
+            } => Some(t!("desktop.progress", done = done, total = total)),
             SourceState::Syncing { done, .. } => Some(t!("desktop.scanned", done = done)),
             _ => None,
-        }
-    })
+        })
 }
 
 impl Render for Frame {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let mut frame = div().size_full().flex().flex_col()
+        let mut frame = div()
+            .size_full()
+            .flex()
+            .flex_col()
             .child(div().flex_1().min_h_0().w_full().child(self.shell.clone()));
         // The status stays visible on every page without covering transport buttons or stealing focus.
         let system = self.ui.engine.slices().system.borrow();
@@ -103,8 +119,14 @@ impl Render for Frame {
         });
         for message in [warning, progress(&self.ui)].into_iter().flatten() {
             frame = frame.child(
-                div().w_full().flex_shrink_0().px_4().py_2()
-                    .bg(tokens.surface_raised).text_color(tokens.ink).text_size(px(14.0))
+                div()
+                    .w_full()
+                    .flex_shrink_0()
+                    .px_4()
+                    .py_2()
+                    .bg(tokens.surface_raised)
+                    .text_color(tokens.ink)
+                    .text_size(px(14.0))
                     .child(text!(message)),
             );
         }
@@ -115,8 +137,13 @@ impl Render for Frame {
 fn folders(_: Route, ui: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
         follow(&ui.engine.slices().sources, cx, |_: &mut Folders, _, _| {});
-        Folders { ui, busy: false, message: None }
-    }).into()
+        Folders {
+            ui,
+            busy: false,
+            message: None,
+        }
+    })
+    .into()
 }
 
 struct Folders {
@@ -158,7 +185,8 @@ impl Folders {
                 _ => Some(t!("desktop.picker-failed")),
             };
             let _ = view.update(cx, |page, cx| page.finish(message, cx));
-        }).detach();
+        })
+        .detach();
     }
 
     fn finish(&mut self, message: Option<SharedString>, cx: &mut Context<Self>) {
@@ -171,9 +199,22 @@ impl Folders {
 impl Render for Folders {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let mut page = div().size_full().flex().flex_col().items_center().justify_center().gap_4().p_6()
-            .bg(tokens.background).text_color(tokens.ink)
-            .child(div().text_size(px(28.0)).font_weight(FontWeight::SEMIBOLD).child(text!(t!("desktop.title"))))
+        let mut page = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap_4()
+            .p_6()
+            .bg(tokens.background)
+            .text_color(tokens.ink)
+            .child(
+                div()
+                    .text_size(px(28.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(text!(t!("desktop.title"))),
+            )
             .child(div().text_color(tokens.ink_muted).child(text!(t!("desktop.help"))))
             .child(
                 button("choose-folder", t!("desktop.choose"))

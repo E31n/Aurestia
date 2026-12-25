@@ -45,7 +45,15 @@ pub fn single_instance(
 fn current_args() -> Vec<String> {
     std::env::args_os()
         .skip(1)
-        .map(|arg| arg.to_string_lossy().into_owned())
+        .map(|arg| {
+            // The other copy was started in another folder.
+            let path = std::path::Path::new(&arg);
+            let whole = path.exists().then(|| std::path::absolute(path).ok()).flatten();
+            whole.map_or_else(
+                || arg.to_string_lossy().into_owned(),
+                |path| path.to_string_lossy().into_owned(),
+            )
+        })
         .collect()
 }
 

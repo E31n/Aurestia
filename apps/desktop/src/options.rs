@@ -58,7 +58,10 @@ impl Options {
 }
 
 fn invalid() -> CoreError {
-    CoreError::new(ErrorCode::InvalidInput, "invalid desktop arguments or profile directory")
+    CoreError::new(
+        ErrorCode::InvalidInput,
+        "invalid desktop arguments or profile directory",
+    )
 }
 
 #[cfg(test)]
@@ -67,7 +70,16 @@ mod tests {
 
     #[test]
     fn forwarded_arguments_keep_only_music_files() {
-        let args = ["--portable", "--data-dir", "My profile", "--log", "debug", "one.wav", "--", "-two.wav"];
+        let args = [
+            "--portable",
+            "--data-dir",
+            "My profile",
+            "--log",
+            "debug",
+            "one.wav",
+            "--",
+            "-two.wav",
+        ];
         let options = Options::parse(args.map(OsString::from)).expect("valid arguments");
         assert_eq!(options.files, [PathBuf::from("one.wav"), PathBuf::from("-two.wav")]);
         assert_eq!(options.level, Level::DEBUG);

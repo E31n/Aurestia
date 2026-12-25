@@ -27,7 +27,9 @@ impl Write for Lines {
 }
 
 pub fn init(rt: &dyn Runtime, directory: &Path, level: Level) {
-    let Ok(mut file) = LogWriter::new(directory) else { return };
+    let Ok(mut file) = LogWriter::new(directory) else {
+        return;
+    };
     let (send, mut receive) = mpsc::channel::<Vec<u8>>(512);
     let lines = Lines(send);
     let _ = tracing_subscriber::fmt()
@@ -35,11 +37,15 @@ pub fn init(rt: &dyn Runtime, directory: &Path, level: Level) {
         .with_ansi(false)
         .with_writer(move || lines.clone())
         .try_init();
-    rt.spawn("desktop logs", Box::pin(async move {
-        while let Some(bytes) = receive.recv().await {
-            if file.write_all(&bytes).is_err() {
-                break;
+    rt.spawn(
+        "desktop logs",
+        Box::pin(async move {
+            while let Some(bytes) = receive.recv().await {
+                if file.write_all(&bytes).is_err() {
+                    break;
+                }
             }
-        }
-    })).detach();
+        }),
+    )
+    .detach();
 }

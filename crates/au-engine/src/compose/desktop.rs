@@ -52,19 +52,25 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
     };
     let files = Arc::new(DiskFiles::from_paths(&paths));
     let platform = DesktopPlatform::new(paths)?;
-    let db = Db::open(cfg, rt.clone()).await.inspect_err(|error| {
-        tracing::warn!(code = ?error.code, "cannot open the library");
-    }).ok();
-    let core = Arc::new(EngineBuilder {
-        platform,
-        files,
-        db,
-        net: Some(Net::new(NetConfig::new(), rt.clone())),
-        audio: RustAudio::new(rt.clone(), sink, Arc::new(Files)),
-        rt,
-        factories: Default::default(),
-        hooks: Default::default(),
-    }.build());
+    let db = Db::open(cfg, rt.clone())
+        .await
+        .inspect_err(|error| {
+            tracing::warn!(code = ?error.code, "cannot open the library");
+        })
+        .ok();
+    let core = Arc::new(
+        EngineBuilder {
+            platform,
+            files,
+            db,
+            net: Some(Net::new(NetConfig::new(), rt.clone())),
+            audio: RustAudio::new(rt.clone(), sink, Arc::new(Files)),
+            rt,
+            factories: Default::default(),
+            hooks: Default::default(),
+        }
+        .build(),
+    );
     let sources = core.cx(Part::Sources);
     let imports = Arc::new(Mutex::new(()));
     // Reading the source records overlaps session restoration. Never walk a music folder at startup.
@@ -74,24 +80,29 @@ pub async fn with_sink(paths: Paths, rt: Arc<dyn Runtime>, sink: Box<dyn Sink>) 
         let restoring = imports.clone().lock_owned().await;
         let list = SourceRepo::new(db.clone()).list();
         let cx = sources.clone();
-        sources.spawn(async move {
-            let _hold = hold;
-            let _restoring = restoring;
-            match list.await {
-                Ok(stored) => {
-                    for entry in stored {
-                        if entry.config.enabled && entry.config.kind == SourceKind::Local
-                            && let Err(error) = mount(&cx, entry)
-                        {
-                            cx.report(&error);
+        sources
+            .spawn(async move {
+                let _hold = hold;
+                let _restoring = restoring;
+                match list.await {
+                    Ok(stored) => {
+                        for entry in stored {
+                            if entry.config.enabled
+                                && entry.config.kind == SourceKind::Local
+                                && let Err(error) = mount(&cx, entry)
+                            {
+                                cx.report(&error);
+                            }
                         }
                     }
+                    Err(error) => cx.report(&error),
                 }
-                Err(error) => cx.report(&error),
-            }
-        }).detach();
+            })
+            .detach();
     } else {
-        sources.warn(SystemWarning::PartFailed { name: "database".into() });
+        sources.warn(SystemWarning::PartFailed {
+            name: "database".into(),
+        });
     }
     core.ready().await;
     Ok(Desktop {
@@ -109,7 +120,12 @@ impl Desktop {
     }
 
     pub fn media_controls(&self, handle: Option<RawHandle>) -> Result<MediaControls, CoreError> {
-        MediaControls::start(self.engine.clone(), self.runtime().clone(), handle, Covers(self.engine.clone()))
+        MediaControls::start(
+            self.engine.clone(),
+            self.runtime().clone(),
+            handle,
+            Covers(self.engine.clone()),
+        )
     }
 
     pub async fn shutdown(&self) {
@@ -126,9 +142,17 @@ impl Desktop {
         }
         let source = self.folder(&path).await?;
         let cx = &self.sources;
-        let provider = cx.providers.get(source).ok_or_else(|| CoreError::new(ErrorCode::Offline, "no local source"))?;
+        let provider = cx
+            .providers
+            .get(source)
+            .ok_or_else(|| CoreError::new(ErrorCode::Offline, "no local source"))?;
         let db = cx.db()?.clone();
-        let ingest = Ingest::new(db.clone(), cx.rt.clone(), cx.hooks.reading.clone(), cx.hooks.likes.clone());
+        let ingest = Ingest::new(
+            db.clone(),
+            cx.rt.clone(),
+            cx.hooks.reading.clone(),
+            cx.hooks.likes.clone(),
+        );
         let (send, mut progress) = watch::channel(ScanProgress::default());
         self.progress(source, ScanProgress::default());
         let scan = ingest.run(provider.as_ref(), true, send, self.cancel.clone());
@@ -211,21 +235,32 @@ impl Desktop {
         }
         let (source, root) = self.root_for(&path).ok_or_else(invalid_path)?;
         let relative = path.strip_prefix(&root.path).map_err(|_| invalid_path())?;
-        let name = relative.iter().map(|part| part.to_string_lossy()).collect::<Vec<_>>().join("/");
+        let name = relative
+            .iter()
+            .map(|part| part.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
         meta.track.item = format!("{}/{name}", root.id);
         if meta.embedded_cover {
             meta.track.cover_key = Some(meta.track.item.clone());
         }
-        let target = PlayTarget::Remote { source, items: vec![meta.track] };
+        let target = PlayTarget::Remote {
+            source,
+            items: vec![meta.track],
+        };
         let songs = self.sources.library().expand(&target).await?;
-        songs.first().map(|song| song.track).ok_or_else(|| {
-            CoreError::new(ErrorCode::MediaUnplayable, "the file could not be added to the queue")
-        })
+        songs
+            .first()
+            .map(|song| song.track)
+            .ok_or_else(|| CoreError::new(ErrorCode::MediaUnplayable, "the file could not be added to the queue"))
     }
 
     fn root_for(&self, file: &Path) -> Option<(SourceId, Root)> {
         self.sources.slices.sources.get().sources.iter().find_map(|source| {
-            let root = roots(&source.config).ok()?.into_iter().find(|r| file.starts_with(&r.path))?;
+            let root = roots(&source.config)
+                .ok()?
+                .into_iter()
+                .find(|r| file.starts_with(&r.path))?;
             Some((source.config.id, root))
         })
     }
@@ -242,7 +277,11 @@ impl Desktop {
         let mut config = SourceConfig {
             id: SourceId(0),
             kind: SourceKind::Local,
-            name: path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned(),
+            name: path
+                .file_name()
+                .unwrap_or(path.as_os_str())
+                .to_string_lossy()
+                .into_owned(),
             enabled: true,
             priority: 0,
             base_url: None,
@@ -251,7 +290,14 @@ impl Desktop {
         };
         config.id = repo.add(config.clone(), cx.rt.unix_ms()).await?;
         let id = config.id;
-        mount(cx, StoredSource { config, last_sync_at: None, tracks: 0 })?;
+        mount(
+            cx,
+            StoredSource {
+                config,
+                last_sync_at: None,
+                tracks: 0,
+            },
+        )?;
         Ok(id)
     }
 }
@@ -274,7 +320,10 @@ fn roots(config: &SourceConfig) -> Result<Vec<Root>, CoreError> {
     if folders.is_empty() || folders.iter().any(|r| r.id.is_empty() || !r.path.is_absolute()) {
         return Err(invalid_path());
     }
-    Ok(folders.into_iter().map(|Folder { id, path }| Root { id, path }).collect())
+    Ok(folders
+        .into_iter()
+        .map(|Folder { id, path }| Root { id, path })
+        .collect())
 }
 
 fn mount(cx: &EngineCx, entry: StoredSource) -> Result<(), CoreError> {
