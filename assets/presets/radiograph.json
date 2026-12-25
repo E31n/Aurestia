@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "aurestia.radiograph",
   "name": "Radiograph",
-  "scene": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-image-assets@9036787cf6b7b182ac5d2b9e166b8b63f53620e1/endfield/maps/Qingbo%20Stockade.webp", "fallback": "dawn-relay"}, "fit": "cover", "focal": [0.5, 0.45], "scale": 1.2, "parallax": 0.02, "effects": [{"effect": "dust", "amount": 0.6}]},
+  "scene": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-image-assets@9036787cf6b7b182ac5d2b9e166b8b63f53620e1/endfield/maps/Marker%20Stone.webp", "fallback": "dawn-relay"}, "fit": "cover", "focal": [0.5, 0.45], "scale": 1.2, "dim": 0.36, "parallax": 0.02, "effects": [{"effect": "dust", "amount": 0.6}]},
   "hero": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/Aphrissa%20-%20Base.webp", "fallback": "muse-01"}, "anchor": [0.35, 1.5], "height": 1.42, "parallax": 0.05, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
   "skin": {"id": "aurestia.radiograph", "accent": "#2ADCD0"},
   "motion": {"pointer": 1, "gyro": 1, "beat": 0.3},

@@ -11,35 +11,36 @@
     "stops": [
      {
       "at": 0.0,
-      "color": "#0D3239F5"
+      "color": "#0B2D34D0"
      },
      {
       "at": 0.5,
-      "color": "#0A2229F7"
+      "color": "#06161CD6"
      },
      {
       "at": 1.0,
-      "color": "#0F3B42F5"
+      "color": "#0D343BD0"
      }
     ]
    },
    "ink": "#F1FFFE",
    "inkMuted": "#FF9CCB",
    "border": {
-    "color": "#B9FFF8D9",
-    "width": 0.1
+    "color": "#DFFFFBF0",
+    "width": 0.11
    },
    "corner": "square",
    "cornerSize": 0,
    "shadow": 0.5,
    "texture": {
     "file": "film.webp",
-    "opacity": 0.85
+    "opacity": 0.62
    },
    "glow": {
-    "color": "#35E6D8C8",
-    "width": 1.25
-   }
+    "color": "#9FFFF4D0",
+    "width": 1.05
+   },
+   "cutout": true
   },
   "tile": {
    "fill": {
@@ -47,34 +48,34 @@
     "stops": [
      {
       "at": 0.0,
-      "color": "#0D3239F5"
+      "color": "#0B2D34D0"
      },
      {
       "at": 0.5,
-      "color": "#0A2229F7"
+      "color": "#06161CD6"
      },
      {
       "at": 1.0,
-      "color": "#0F3B42F5"
+      "color": "#0D343BD0"
      }
     ]
    },
    "ink": "#F1FFFE",
    "inkMuted": "#FF9CCB",
    "border": {
-    "color": "#B9FFF8D9",
-    "width": 0.1
+    "color": "#DFFFFBF0",
+    "width": 0.11
    },
    "corner": "square",
    "cornerSize": 0,
    "shadow": 0.5,
    "texture": {
     "file": "film.webp",
-    "opacity": 0.85
+    "opacity": 0.62
    },
    "glow": {
-    "color": "#35E6D8C8",
-    "width": 1.25
+    "color": "#9FFFF4D0",
+    "width": 1.05
    },
    "mirror": true
   },
@@ -84,30 +85,30 @@
     "stops": [
      {
       "at": 0.0,
-      "color": "#10464DF5"
+      "color": "#0F3F46D2"
      },
      {
       "at": 1.0,
-      "color": "#0A272EF7"
+      "color": "#08222AD6"
      }
     ]
    },
    "ink": "#F1FFFE",
    "inkMuted": "#FF9CCB",
    "border": {
-    "color": "#B9FFF8D9",
-    "width": 0.1
+    "color": "#DFFFFBF0",
+    "width": 0.11
    },
    "corner": "square",
    "cornerSize": 0,
    "shadow": 0.5,
    "texture": {
     "file": "film.webp",
-    "opacity": 0.85
+    "opacity": 0.62
    },
    "glow": {
-    "color": "#48F0E2D8",
-    "width": 1.4
+    "color": "#A8FFF5D8",
+    "width": 1.2
    },
    "mirror": true
   },
@@ -117,11 +118,11 @@
     "stops": [
      {
       "at": 0.0,
-      "color": "#5C1246F7"
+      "color": "#5C1246DC"
      },
      {
       "at": 1.0,
-      "color": "#2A1030F7"
+      "color": "#2A1030DC"
      }
     ]
    },
@@ -149,26 +150,26 @@
     "stops": [
      {
       "at": 0.0,
-      "color": "#12282DF2"
+      "color": "#0E2126D0"
      },
      {
       "at": 1.0,
-      "color": "#0A171CF2"
+      "color": "#081318D0"
      }
     ]
    },
    "ink": "#F1FFFE",
    "inkMuted": "#FF9CCB",
    "border": {
-    "color": "#B9FFF8D9",
-    "width": 0.1
+    "color": "#DFFFFBF0",
+    "width": 0.11
    },
    "corner": "square",
    "cornerSize": 0,
    "shadow": 0.5,
    "texture": {
     "file": "film.webp",
-    "opacity": 0.85
+    "opacity": 0.62
    },
    "glow": {
     "color": "#A9E8E2A0",
@@ -225,11 +226,11 @@
    "weight": 400
   },
   "label": {
-   "file": "thread.ttf",
-   "family": "Au Thread",
+   "file": "inscription.ttf",
+   "family": "Au Inscription",
    "weight": 400
   },
-  "labelScale": 1.36
+  "labelScale": 1.0
  },
  "icon": {
   "stroke": 2,
@@ -239,6 +240,19 @@
   "edge": "none",
   "thickness": 0.5,
   "overhang": 0
+ },
+ "cutout": {
+  "scale": 1.34,
+  "pieces": [
+   {
+    "font": {
+     "file": "thread.ttf",
+     "family": "Au Thread",
+     "weight": 400
+    },
+    "ink": "#F1FFFE"
+   }
+  ]
  },
  "gauge": {
   "fill": "#35E6D8",
