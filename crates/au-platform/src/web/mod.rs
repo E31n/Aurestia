@@ -1,6 +1,8 @@
 //! Browser adapters. Give each side of the platform its own end of a MessageChannel.
 //! The engine bridge and the audio worker have separate ports.
 
+mod files;
+mod folder;
 mod indexed;
 mod platform;
 mod runtime;
@@ -10,6 +12,8 @@ use au_contracts::error::{CoreError, ErrorCode};
 use wasm_bindgen::JsValue;
 use js_sys::Reflect;
 
+pub use self::files::WebFiles;
+pub use self::folder::{PickedFiles, Selection, WebFolder};
 pub use self::platform::{PageSide, WebPlatform};
 pub use self::runtime::WebRuntime;
 pub use self::secrets::WebSecrets;
