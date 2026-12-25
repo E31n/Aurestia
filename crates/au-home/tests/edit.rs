@@ -26,13 +26,13 @@ fn tile(id: &str, [x, y, w, h]: [f32; 4]) -> Tile {
 }
 
 fn layout(tiles: Vec<Tile>) -> Layout {
-    Layout { tiles }
+    Layout { tiles, hero_index: 0 }
 }
 
 fn doc_with_landscape(tiles: Vec<Tile>) -> HomeDoc {
     HomeDoc {
         layouts: Layouts {
-            landscape: Layout { tiles },
+            landscape: Layout { tiles, hero_index: 0 },
             ..Layouts::default()
         },
         ..HomeDoc::default()

@@ -151,7 +151,7 @@ fn random_layout(rng: &mut Rng, kind: LayoutKind, count: usize) -> Layout {
         }
         tiles.push(tile);
     }
-    Layout { tiles }
+    Layout { tiles, hero_index: 0 }
 }
 
 fn random_windows(rng: &mut Rng, count: usize) -> Vec<(f32, f32)> {
@@ -342,6 +342,7 @@ fn blocks_keep_their_distances() {
 #[test]
 fn own_pin_leaves_the_block() {
     let base = || Layout {
+        hero_index: 0,
         tiles: vec![
             tile("pinned", [4.0, 4.0, 20.0, 12.0]),
             tile("near", [26.0, 4.0, 20.0, 12.0]),
@@ -408,6 +409,7 @@ fn own_pin_leaves_the_block() {
         y: PinY::Top,
     });
     let layout = Layout {
+        hero_index: 0,
         tiles: vec![
             tile("left", [0.0, 20.0, 10.0, 10.0]),
             bridge,
@@ -443,6 +445,7 @@ fn stretch_grows() {
     });
     let loose = tile("loose", [90.0, 40.0, 20.0, 10.0]);
     let layout = Layout {
+        hero_index: 0,
         tiles: vec![both, across, down, loose],
     };
 

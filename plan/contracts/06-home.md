@@ -22,7 +22,7 @@ pub struct SkinRef { pub id: String, pub accent: Accent }
 pub enum Accent { Auto, Neutral, Fixed { color: Rgba } }         // Auto follows the playing cover, Neutral is grey. In documents "auto", "neutral" or a colour
 pub struct Motion { pub pointer: f32, pub gyro: f32, pub beat: f32, pub idle: f32 /* particles, emblems, light */ }                // 0 = off, 1 = normal
 pub struct Layouts { pub landscape: Layout, pub portrait: Layout }
-pub struct Layout { pub tiles: Vec<Tile> }                       // later tiles lie on top
+pub struct Layout { pub tiles: Vec<Tile>, pub hero_index: u16 /* default 0 */ }                       // later tiles lie on top
 pub struct Tile { pub id: String, pub widget: String, pub rect: Rect, pub pin: Option<Pin>, pub style: TileStyle, pub config: serde_json::Value, pub actions: TileActions, pub hidden: bool, pub locked: bool }
 pub struct Pin { pub x: PinX, pub y: PinY }     pub enum PinX { Left, Center, Right, Stretch }     pub enum PinY { Top, Middle, Bottom, Stretch }
 pub struct TileActions { pub tap: Option<Action>, pub double: Option<Action>, pub hold: Option<Action>, pub scroll_up: Option<Action>, pub scroll_down: Option<Action> }
@@ -62,6 +62,7 @@ A document that is built in, newer than the app or had parts left out is never w
 - Windows usually have room left over in one direction. A block moves to the edge it is nearer to. If both edges are about equally far (within 10 % of the width or 15 % of the height), it is centred.
 - `pin` overrides this for one tile and takes it out of its block. `Stretch` lets it grow with the window.
 - Scene and hero are placed relative to the window, not the canvas.
+- `heroIndex` counts the tile entries drawn before the hero. It defaults to zero and is capped at the length of the list when drawing. Hidden tiles keep their position in the count. Hits follow the same order from front to back.
 
 ## Drawing it
 
