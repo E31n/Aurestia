@@ -180,6 +180,7 @@ async fn button_translates_once() {
     assert_eq!(kit.lyrics().offset_ms, 35);
     kit.play(1).await;
     kit.play(0).await;
+    kit.until(|slice| slice.doc.as_ref().is_some_and(|doc| doc.lines[0].translation.is_some())).await;
     kit.press();
     kit.until(translated).await;
     assert_eq!(kit.calls(), 1);

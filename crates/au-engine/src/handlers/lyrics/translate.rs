@@ -7,7 +7,7 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::TrackId;
 use au_contracts::lyrics::LyricsDoc;
 use au_contracts::rt::BoxFut;
-use au_lyrics::translate::{LibreTranslate, MyMemory, Translator, fill};
+use au_lyrics::translate::{LibreTranslate, MyMemory, Translator, fill, restore};
 
 use super::{Shared, TRANSLATE_KEY};
 use crate::spine::{EngineCx, notice};
@@ -42,6 +42,7 @@ pub(super) struct Outcome {
     doc: LyricsDoc,
     error: Option<CoreError>,
     requested: bool,
+    button: bool,
 }
 
 impl Translation {
@@ -92,7 +93,11 @@ impl Translation {
         let service = self.options.service.clone();
         self.pending = Some(Box::pin(async move {
             let mut doc = (*doc).clone();
-            let translator = if requested && online {
+            if !requested {
+                let error = restore(&shared.media, track, &mut doc, &target, own.rt.unix_ms()).await.err();
+                return Outcome { track, doc, error, requested, button };
+            }
+            let translator = if online {
                 translator(&own, &service).await.map(Some)
             } else {
                 Ok(None)
@@ -108,7 +113,7 @@ impl Translation {
             if button && !online && !has_translation(&doc) {
                 error = Some(CoreError::new(ErrorCode::Offline, "online lyrics are disabled"));
             }
-            Outcome { track, doc, error, requested }
+            Outcome { track, doc, error, requested, button }
         }));
     }
 
@@ -144,6 +149,8 @@ impl Translation {
             } else {
                 cx.report(&error);
             }
+        } else if result.button && !available {
+            cx.notice(notice(NoticeLevel::Info, "lyrics.no-translation-needed"));
         }
     }
 }

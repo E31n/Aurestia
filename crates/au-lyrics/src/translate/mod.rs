@@ -29,6 +29,36 @@ pub trait Translator: MaybeSend + MaybeSync {
     ) -> BoxFut<'a, Result<Vec<String>, CoreError>>;
 }
 
+/// Restore a previously requested translation without consulting any service or searching for alternatives.
+/// Keep supplied layers here too, since a stored main document can omit its server's auxiliary layers.
+pub async fn restore(
+    media: &MediaRepo,
+    track: TrackId,
+    doc: &mut LyricsDoc,
+    to: &str,
+    now: UnixMs,
+) -> Result<(), CoreError> {
+    let slot = cache_slot(doc, to);
+    let mut changed = doc.lines.iter().any(|line| !missing(&line.translation));
+    if let Some(body) = media.translation(track, slot.clone()).await?
+        && let Ok(saved) = serde_json::from_str::<Vec<Option<String>>>(&body)
+        && saved.len() == doc.lines.len()
+    {
+        changed = false;
+        for (line, text) in doc.lines.iter_mut().zip(saved) {
+            if missing(&line.translation) {
+                line.translation = text;
+            } else if line.translation != text {
+                changed = true;
+            }
+        }
+    }
+    if changed {
+        save(media, track, &slot, doc, now).await?;
+    }
+    Ok(())
+}
+
 /// Fill gaps without replacing a supplied translation. The caller can keep the updated document
 /// even on error. With no permission to send text, pass None and only local sources are consulted.
 pub async fn fill(
@@ -39,20 +69,11 @@ pub async fn fill(
     service: Option<&dyn Translator>,
     now: UnixMs,
 ) -> Result<(), CoreError> {
-    let slot = cache_slot(doc, to);
-    if let Some(body) = media.translation(track, slot.clone()).await?
-        && let Ok(saved) = serde_json::from_str::<Vec<Option<String>>>(&body)
-        && saved.len() == doc.lines.len()
-    {
-        for (line, text) in doc.lines.iter_mut().zip(saved) {
-            if missing(&line.translation) {
-                line.translation = text;
-            }
-        }
-        if doc.lines.iter().all(|line| !missing(&line.translation)) {
-            return Ok(());
-        }
+    restore(media, track, doc, to, now).await?;
+    if doc.lines.iter().all(|line| !missing(&line.translation)) {
+        return Ok(());
     }
+    let slot = cache_slot(doc, to);
     let target = primary(to);
     let languages = detect(doc);
     let sources: Vec<_> = doc.lines.iter().zip(languages).map(|(line, detected)| {
@@ -60,20 +81,28 @@ pub async fn fill(
     }).collect();
 
     // A second lrclib result must already be here. Searching again would disclose song metadata.
-    if doc.lines.iter().any(|line| missing(&line.translation)) {
-        for row in media.lyrics(track).await? {
-            if row.origin == LyricsOrigin::Lrclib && matches_target(&row, &target) {
-                align(doc, &row);
+    let mut changed = false;
+    for row in media.lyrics(track).await? {
+        if row.origin == LyricsOrigin::Lrclib && matches_target(&row, &target) {
+            changed |= align(doc, &row);
+        }
+    }
+    let known: BTreeMap<_, _> = doc.lines.iter()
+        .filter(|line| !missing(&line.translation))
+        .map(|line| (line.text.trim().to_owned(), line.translation.clone()))
+        .collect();
+    let mut groups: BTreeMap<Option<String>, Vec<usize>> = BTreeMap::new();
+    for (i, (line, from)) in doc.lines.iter_mut().zip(sources).enumerate() {
+        if missing(&line.translation) && wanted(&line.text, from.as_deref(), &target) {
+            if let Some(translation) = known.get(line.text.trim()) {
+                line.translation = translation.clone();
+                changed = true;
+            } else {
+                groups.entry(from).or_default().push(i);
             }
         }
     }
-    let mut groups: BTreeMap<Option<String>, Vec<usize>> = BTreeMap::new();
-    for (i, (line, from)) in doc.lines.iter().zip(sources).enumerate() {
-        if missing(&line.translation) && wanted(&line.text, from.as_deref(), &target) {
-            groups.entry(from).or_default().push(i);
-        }
-    }
-    if doc.lines.iter().any(|line| !missing(&line.translation)) {
+    if changed {
         save(media, track, &slot, doc, now).await?;
     }
     let Some(service) = service else { return Ok(()) };
@@ -184,7 +213,8 @@ fn matches_target(row: &StoredLyrics, target: &str) -> bool {
     found
 }
 
-fn align(doc: &mut LyricsDoc, row: &StoredLyrics) {
+fn align(doc: &mut LyricsDoc, row: &StoredLyrics) -> bool {
+    let mut changed = false;
     let equal_count = doc.lines.len() == row.lines.len();
     let timed: BTreeMap<_, _> = row.lines.iter().filter_map(|line| Some((line.start_ms?, line))).collect();
     for (i, line) in doc.lines.iter_mut().enumerate() {
@@ -203,8 +233,10 @@ fn align(doc: &mut LyricsDoc, row: &StoredLyrics) {
             && other.text.trim() != line.text.trim()
         {
             line.translation = Some(other.text.clone());
+            changed = true;
         }
     }
+    changed
 }
 
 fn invalid_reply() -> CoreError {

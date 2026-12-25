@@ -1,5 +1,7 @@
 //! Translation with invented lines and an in-memory HTTP client.
-#![cfg(all(test, feature = "finder", not(target_family = "wasm")))]
+#![cfg(test)]
+#![cfg(feature = "finder")]
+#![cfg(not(target_family = "wasm"))]
 
 use std::sync::{Arc, Mutex};
 
@@ -144,6 +146,34 @@ fn line_count_always_matches() {
         assert!(!pairs[0].1.contains("amber") && !pairs[0].1.contains('♪'));
         assert!(pairs[0].1.matches("紙の舟").count() <= 1);
     }
+}
+
+#[test]
+fn successful_batch_preserves_order_and_skips_blanks() {
+    let kit = Kit::new();
+    kit.answer("Paper boat ⟪◆⟫ Silver pier");
+    let lines = kit.run("[00:01]紙の舟\n[00:02]\n[00:03]銀の桟橋\n[00:04]紙の舟", "en", true);
+    assert_eq!(
+        lines.iter().map(Option::as_deref).collect::<Vec<_>>(),
+        [Some("Paper boat"), None, Some("Silver pier"), Some("Paper boat")]
+    );
+    let calls = kit.http.calls.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].url.query_pairs().next().unwrap().1, "紙の舟 ⟪◆⟫ 銀の桟橋");
+}
+
+#[test]
+fn errors_keep_existing_translations() {
+    let kit = Kit::new();
+    let mut doc = parse_lrc("銀の門\n銀の門\n青い港");
+    doc.lines[0].translation = Some("Silver gate".into());
+    *kit.http.reply.lock().unwrap() = json!({"responseStatus":500});
+    let error = kit.rt.block_on(fill(&kit.media, kit.track, &mut doc, "en", Some(&kit.memory()), START)).unwrap_err();
+    assert_eq!(error.code, ErrorCode::Corrupt);
+    assert_eq!(doc.lines[0].translation.as_deref(), Some("Silver gate"));
+    assert_eq!(doc.lines[1].translation, doc.lines[0].translation);
+    assert!(doc.lines[2].translation.is_none());
+    assert_eq!(kit.http.calls.lock().unwrap()[0].url.query_pairs().next().unwrap().1, "青い港");
 }
 
 #[test]
