@@ -22,12 +22,16 @@ fn slider_row(
     if (state.read(cx).value().end() - target).abs() > 1e-4 {
         state.update(cx, |state, cx| state.set_value(target, window, cx));
     }
+    let spoken = format!("{label}: {value}");
     h_flex()
         .w_full()
         .h(px(44.0))
         .gap_3()
-        .child(div().w(px(88.0)).child(label.clone()))
-        .child(div().flex_1().min_w_0().child(slider(state, label)))
+        .child(div().w(px(88.0)).child(label))
+        .child(
+            // The words beside it, not the raw number of the slider, are what a screen reader should say.
+            div().flex_1().min_w_0().child(slider(state, spoken)),
+        )
         .child(
             div()
                 .w(px(104.0))
