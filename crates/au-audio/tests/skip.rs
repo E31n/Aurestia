@@ -105,7 +105,8 @@ fn immediate_pause_is_silent_from_the_next_block() {
     assert!(rig.after(100).contains(&AudioEvent::Paused { token: PlayToken(1) }));
     let out = rig.device.recorded();
     assert!(out.len() > before.len() + 240);
-    assert!(out[before.len()..].iter().all(|&s| s == 0.0));
+    // The device blends every cut over 5 ms.
+    assert!(out[before.len() + 240..].iter().all(|&s| s == 0.0));
 }
 
 fn skipping(ms: u32, delay: u64) -> Rig {
@@ -158,13 +159,19 @@ fn equal_power_overlap_keeps_the_new_clock() {
         heard_ms: 1_500,
     }));
     let out = rig.device.recorded();
-    // Both fixtures are in phase at 250 ms.
+    // The old song goes on with the very next frame. Its fall is counted from what was heard, one block earlier.
     let source = sine(440.0, 1.5, 48_000);
-    for (i, (&sample, &original)) in out[at..].iter().zip(&source).enumerate().skip(240) {
-        let (rise, fall) = (std::f32::consts::FRAC_PI_2 * i.min(23_999) as f32 / 23_999.0).sin_cos();
+    for (i, &sample) in out[at..at + 60_000].iter().enumerate().skip(240) {
+        let rise = angle(i).sin();
+        let old = source.get(at + i).copied().unwrap_or_default() * angle(i + 480).cos();
         assert!(sample.abs() <= 1.0);
-        assert!((sample - original * (rise + fall)).abs() < 1e-3, "frame {i}");
+        assert!((sample - source[i] * rise - old).abs() < 1e-3, "frame {i}");
     }
+}
+
+/// Of a fade over 500 ms.
+fn angle(frame: usize) -> f32 {
+    std::f32::consts::FRAC_PI_2 * frame.min(23_999) as f32 / 23_999.0
 }
 
 #[test]
@@ -212,7 +219,7 @@ fn pause_or_seek_while_opening_ends_the_farewell() {
 #[test]
 fn a_second_skip_replaces_the_first_farewell() {
     let rig = skipping(500, 0);
-    skip(&rig);
+    let begun = skip(&rig);
     rig.after(100);
     let at = rig.device.recorded().len();
     rig.audio.load(song(3), 0, true);
@@ -224,12 +231,26 @@ fn a_second_skip_replaces_the_first_farewell() {
     }));
     let out = rig.device.recorded();
     let source = sine(440.0, 1.5, 48_000);
-    let peak = source.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
-    assert!(out[at..at + 24_000].iter().any(|s| s.abs() > peak * 1.3));
-    for (i, (&sample, &original)) in out[at..].iter().zip(&source).enumerate().skip(240) {
-        assert!(
-            sample.abs() <= original.abs() * std::f32::consts::SQRT_2 + 1e-3,
-            "frame {i}"
-        );
+    // Neither song jumps: the second goes on from its half risen level, the first keeps falling below it.
+    let first = |i: usize| source.get(at + i).copied().unwrap_or_default() * angle(at - begun + i + 480).cos();
+    let risen = angle(at - begun - 480).sin();
+    for (i, &sample) in out[at..at + 60_000].iter().enumerate().skip(240) {
+        let old = (source[at - begun + i] * risen + first(i)) * angle(i + 480).cos();
+        assert!((sample - source[i] * angle(i).sin() - old).abs() < 2e-3, "frame {i}");
+    }
+}
+
+#[test]
+fn a_song_that_never_began_leaves_the_fade_alone() {
+    let rig = skipping(500, 5_000);
+    let at = skip(&rig);
+    rig.after(100);
+    rig.audio.load(song(2), 0, true);
+    rig.after(500);
+    let out = rig.device.recorded();
+    let source = sine(440.0, 1.5, 48_000);
+    for (i, &sample) in out[at..at + 28_000].iter().enumerate().skip(240) {
+        let old = source[at + i] * angle(i + 480).cos();
+        assert!((sample - old).abs() < 2e-3, "frame {i}");
     }
 }

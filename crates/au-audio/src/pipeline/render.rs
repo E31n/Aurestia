@@ -97,6 +97,9 @@ impl Pipeline {
             return if first { Place::Now } else { Place::Next };
         }
         let jump = std::mem::take(&mut self.jump);
+        if jump {
+            self.farewell.settle(crate::short::queued().unwrap_or(ahead));
+        }
         let (jump, ahead) = self.sounds.begin(jump, ahead);
         self.clock.anchor(now, ahead);
         if self.ambient_tail > 0 {

@@ -194,7 +194,7 @@ impl Pipeline {
             self.discard_farewell();
         } else {
             let opening = self.current.is_none() && current.is_some() && matches!(mode, Mode::Play);
-            self.farewell.reset(self.clock.seen, rate, opening);
+            self.farewell.reset(self.clock.given, opening);
         }
         self.jump = true;
         self.changed = None;
