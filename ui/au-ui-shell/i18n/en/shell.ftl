@@ -34,6 +34,8 @@ page-onboarding = Welcome
 page-connect = Connect
 
 back = Back
+sidebar-open = Open the sidebar
+sidebar-close = Close the sidebar
 
 nothing-playing = Nothing playing
 like = Like

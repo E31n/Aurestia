@@ -5,10 +5,11 @@ use std::sync::Arc;
 use au_contracts::engine::{CloseAction, SourceState, SystemWarning};
 use au_contracts::nav::{Route, RouteKind};
 use au_engine::compose::desktop::Desktop;
+use au_platform::zoom::Zoom;
 use au_platform::{hotkeys, tray};
 use au_ui_kit::{Nav, Registry, Tokens, UiCx, follow, t};
 use au_ui_shell::mini;
-use au_ui_shell::window::{Shell, Splash};
+use au_ui_shell::window::{Shell, Splash, Zoomed, zoom};
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, AsyncApp, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Window, div, px, text,
@@ -52,6 +53,10 @@ pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -
         let slices = ui.engine.slices();
         follow(&slices.system, cx, |_: &mut Frame, _, _| {});
         follow(&slices.sources, cx, |_: &mut Frame, _, _| {});
+        follow(&slices.settings, cx, |_: &mut Frame, _, _| {});
+        // Another display has another scale, and the zoom comes on top of it.
+        cx.observe_window_bounds(window, |_: &mut Frame, _, cx| cx.notify())
+            .detach();
         cx.observe_window_activation(window, move |_: &mut Frame, window, _| {
             if window.is_window_active() {
                 app.focused();
@@ -68,6 +73,7 @@ pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -
             ui,
             shell,
             splash: Some(splash),
+            asked: None,
         }
     })
 }
@@ -117,6 +123,8 @@ pub struct Frame {
     shell: Entity<Shell>,
     /// Over everything until the first page is there.
     splash: Option<Entity<Splash>>,
+    /// The scale the window was asked for last. Asking again would not help.
+    asked: Option<f32>,
 }
 
 fn progress(ui: &UiCx) -> Option<SharedString> {
@@ -137,8 +145,30 @@ fn progress(ui: &UiCx) -> Option<SharedString> {
         })
 }
 
+impl Frame {
+    fn scale(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(handle) = Zoom::of(window) else { return };
+        let zoom = zoom(&self.ui);
+        let scale = handle.system_scale() * zoom;
+        if (window.scale_factor() - scale).abs() < 0.02 {
+            self.asked = None;
+            return;
+        }
+        if self.asked.replace(scale) == Some(scale) {
+            return;
+        }
+        // The window answers at once, so nothing of the app may be borrowed then.
+        cx.spawn(async move |_, cx| {
+            cx.update(|cx| cx.set_global(Zoomed(zoom)));
+            handle.set(scale);
+        })
+        .detach();
+    }
+}
+
 impl Render for Frame {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.scale(window, cx);
         let tokens = *Tokens::get(cx);
         let mut frame = div()
             .size_full()
