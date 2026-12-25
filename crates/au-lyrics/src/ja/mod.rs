@@ -12,12 +12,13 @@ use std::borrow::Cow;
 
 use au_contracts::error::CoreError;
 use au_contracts::library::Readings;
-use au_contracts::lyrics::{LyricsDoc, Ruby};
+use au_contracts::lyrics::{LyricLine, LyricsDoc, Ruby};
 use lindera::mode::Mode;
 use lindera::segmenter::Segmenter;
 
 use self::dict::load_dictionary;
 use self::kana::{is_kana, is_kanji, to_hiragana};
+use crate::detect::{Lang, detect};
 
 /// Japanese readings backed by a lindera IPADIC dictionary.
 pub struct Japanese {
@@ -82,6 +83,16 @@ impl Japanese {
         to_search(&self.romaji(text))
     }
 
+    /// Add whichever readings are missing from a line identified as Japanese.
+    pub fn annotate_line(&self, line: &mut LyricLine) {
+        if line.ruby.is_empty() {
+            line.ruby = self.ruby(&line.text);
+        }
+        if line.romanized.as_deref().is_none_or(str::is_empty) {
+            line.romanized = Some(self.romaji(&line.text));
+        }
+    }
+
     fn tokens(&self, line: &str) -> Vec<TokenInfo> {
         let Ok(tokens) = self.segmenter.segment(Cow::Borrowed(line)) else {
             return Vec::new();
@@ -108,28 +119,10 @@ impl Readings for Japanese {
         self.reading_for_search(text)
     }
 
-    /// A text without a single kana may be Chinese, so it needs to say that it is Japanese.
     fn annotate(&self, doc: &mut LyricsDoc) {
-        let said = doc
-            .lang
-            .as_deref()
-            .map(|lang| lang.split(['-', '_']).next().unwrap_or(lang));
-        let japanese = match said {
-            Some(lang) if !lang.is_empty() => lang.eq_ignore_ascii_case("ja"),
-            _ => doc.lines.iter().any(|line| line.text.chars().any(is_kana)),
-        };
-        if !japanese {
-            return;
-        }
-        for line in &mut doc.lines {
-            if !line.text.chars().any(|c| is_kana(c) || is_kanji(c)) {
-                continue;
-            }
-            if line.ruby.is_empty() {
-                line.ruby = self.ruby(&line.text);
-            }
-            if line.romanized.as_deref().is_none_or(str::is_empty) {
-                line.romanized = Some(self.romaji(&line.text));
+        for (lang, line) in detect(doc).into_iter().zip(&mut doc.lines) {
+            if lang == Lang::Ja {
+                self.annotate_line(line);
             }
         }
     }
