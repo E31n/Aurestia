@@ -33,17 +33,30 @@ struct Kit {
 impl Kit {
     fn new(n: usize) -> Self {
         let rt = FakeRuntime::new();
-        let db = rt.block_on(Db::open(DbConfig { location: DbLocation::Memory, readers: 1 }, rt.clone())).unwrap();
-        let source = rt.block_on(SourceRepo::new(db.clone()).add(SourceConfig {
-            id: SourceId(0),
-            name: "Songs".into(),
-            kind: SourceKind::Local,
-            enabled: true,
-            priority: 0,
-            base_url: None,
-            username: None,
-            options: serde_json::json!({}),
-        }, START)).unwrap();
+        let db = rt
+            .block_on(Db::open(
+                DbConfig {
+                    location: DbLocation::Memory,
+                    readers: 1,
+                },
+                rt.clone(),
+            ))
+            .unwrap();
+        let source = rt
+            .block_on(SourceRepo::new(db.clone()).add(
+                SourceConfig {
+                    id: SourceId(0),
+                    name: "Songs".into(),
+                    kind: SourceKind::Local,
+                    enabled: true,
+                    priority: 0,
+                    base_url: None,
+                    username: None,
+                    options: serde_json::json!({}),
+                },
+                START,
+            ))
+            .unwrap();
         let mut songs = library(386, n);
         for (i, t) in songs.iter_mut().enumerate() {
             t.title = format!("Song {i:05}");
@@ -68,21 +81,35 @@ impl Kit {
         let repo = LibraryRepo::new(db.clone());
         let keyed = songs.iter().map(|t| key_track(source, t, None)).collect();
         rt.block_on(repo.upsert(source, keyed)).unwrap();
-        let ids = rt.block_on(repo.item_tracks(source, songs.into_iter().map(|s| s.item).collect())).unwrap();
+        let ids = rt
+            .block_on(repo.item_tracks(source, songs.into_iter().map(|s| s.item).collect()))
+            .unwrap();
         Self { rt, db, ids, source }
     }
 
     fn matches(&self, rules: &SmartRules) -> Vec<TrackId> {
-        self.rt.block_on(compile(rules).unwrap().ids(&self.db, START, rules.sort)).unwrap()
+        self.rt
+            .block_on(compile(rules).unwrap().ids(&self.db, START, rules.sort))
+            .unwrap()
     }
 }
 
 fn rule(field: F, op: Op, value: V) -> Rule {
-    Rule { field, op, value, negate: false }
+    Rule {
+        field,
+        op,
+        value,
+        negate: false,
+    }
 }
 
 fn rules(rows: Vec<Rule>) -> SmartRules {
-    SmartRules { match_all: true, rules: rows, sort: TrackSort::default(), limit: None }
+    SmartRules {
+        match_all: true,
+        rules: rows,
+        sort: TrackSort::default(),
+        limit: None,
+    }
 }
 
 fn text(s: &str) -> V {
@@ -94,26 +121,63 @@ fn every_field_with_every_allowed_operator() {
     let k = Kit::new(3);
     let id = k.ids[0];
     let lists = PlaylistRepo::new(k.db.clone());
-    let list = k.rt.block_on(lists.create(NewPlaylist::manual("Manual"), START)).unwrap();
+    let list =
+        k.rt.block_on(lists.create(NewPlaylist::manual("Manual"), START))
+            .unwrap();
     k.rt.block_on(lists.insert_at(list, 0, id, START)).unwrap();
     k.rt.block_on(StateRepo::new(k.db.clone()).set_state(
-        vec![id], StateField::Rating { stars: Some(4) }, vec![], START,
-    )).unwrap();
+        vec![id],
+        StateField::Rating { stars: Some(4) },
+        vec![],
+        START,
+    ))
+    .unwrap();
     k.rt.block_on(MediaRepo::new(k.db.clone()).save_analysis(TrackAnalysis {
-        track: id, algo_version: 1, features: None, bpm: Some(121.5), beat_grid: None,
-        key: Some(MusicalKey { pitch_class: 0, minor: false }), loudness_lufs: None,
-        silence_head_ms: None, silence_tail_ms: None, analysed_at: START,
-    })).unwrap();
+        track: id,
+        algo_version: 1,
+        features: None,
+        bpm: Some(121.5),
+        beat_grid: None,
+        key: Some(MusicalKey {
+            pitch_class: 0,
+            minor: false,
+        }),
+        loudness_lufs: None,
+        silence_head_ms: None,
+        silence_tail_ms: None,
+        analysed_at: START,
+    }))
+    .unwrap();
     for (field, value) in [
-        (F::Title, text(TITLE)), (F::Artist, text("guest")), (F::Album, text("sky")),
-        (F::AlbumArtist, text("collective")), (F::Genre, text("jazz")), (F::Key, text("8B")),
-        (F::Codec, text("FLAC")), (F::Year, V::Number(1980.)), (F::DurationMs, V::Number(160_001.)),
-        (F::Rating, V::Number(4.)), (F::PlayCount, V::Number(0.)), (F::SkipCount, V::Number(0.)),
-        (F::Bpm, V::Number(121.5)), (F::Liked, V::Flag(false)), (F::Lossless, V::Flag(true)),
-        (F::Added, V::Days(1)), (F::LastPlayed, V::Days(1)), (F::Source, V::Id(k.source.0)),
+        (F::Title, text(TITLE)),
+        (F::Artist, text("guest")),
+        (F::Album, text("sky")),
+        (F::AlbumArtist, text("collective")),
+        (F::Genre, text("jazz")),
+        (F::Key, text("8B")),
+        (F::Codec, text("FLAC")),
+        (F::Year, V::Number(1980.)),
+        (F::DurationMs, V::Number(160_001.)),
+        (F::Rating, V::Number(4.)),
+        (F::PlayCount, V::Number(0.)),
+        (F::SkipCount, V::Number(0.)),
+        (F::Bpm, V::Number(121.5)),
+        (F::Liked, V::Flag(false)),
+        (F::Lossless, V::Flag(true)),
+        (F::Added, V::Days(1)),
+        (F::LastPlayed, V::Days(1)),
+        (F::Source, V::Id(k.source.0)),
         (F::InPlaylist, V::Id(list.0)),
     ] {
-        for op in [Op::Is, Op::StartsWith, Op::Contains, Op::GreaterThan, Op::LessThan, Op::Between, Op::WithinDays] {
+        for op in [
+            Op::Is,
+            Op::StartsWith,
+            Op::Contains,
+            Op::GreaterThan,
+            Op::LessThan,
+            Op::Between,
+            Op::WithinDays,
+        ] {
             let allowed = match (&value, op) {
                 (V::Days(_), _) => op == Op::WithinDays,
                 (_, Op::Is) => true,
@@ -131,7 +195,11 @@ fn every_field_with_every_allowed_operator() {
                 if field == F::LastPlayed {
                     assert_eq!(found, [k.ids[1]]);
                 } else {
-                    assert_eq!(found.contains(&id), !matches!(op, Op::LessThan | Op::GreaterThan), "{set:?}");
+                    assert_eq!(
+                        found.contains(&id),
+                        !matches!(op, Op::LessThan | Op::GreaterThan),
+                        "{set:?}"
+                    );
                 }
             } else {
                 let err = compile(&set).unwrap_err();
@@ -141,9 +209,12 @@ fn every_field_with_every_allowed_operator() {
         }
     }
     for bad in [
-        rule(F::Year, Op::Is, V::Number(2.5)), rule(F::Rating, Op::Is, V::Number(6.)),
-        rule(F::Bpm, Op::Is, V::Number(f64::NAN)), rule(F::Liked, Op::Is, V::Number(1.)),
-        rule(F::Genre, Op::Contains, text("  ")), rule(F::Added, Op::WithinDays, V::Days(0)),
+        rule(F::Year, Op::Is, V::Number(2.5)),
+        rule(F::Rating, Op::Is, V::Number(6.)),
+        rule(F::Bpm, Op::Is, V::Number(f64::NAN)),
+        rule(F::Liked, Op::Is, V::Number(1.)),
+        rule(F::Genre, Op::Contains, text("  ")),
+        rule(F::Added, Op::WithinDays, V::Days(0)),
         rule(F::DurationMs, Op::Between, V::Range { from: 10., to: 1. }),
     ] {
         assert_eq!(compile(&rules(vec![bad])).unwrap_err().code, ErrorCode::InvalidInput);
@@ -175,25 +246,48 @@ fn the_editor_requires_one_to_thirty_two_rules_and_a_positive_limit() {
 fn text_is_never_sql() {
     let k = Kit::new(4);
     for needle in ["%", "_", "'", ";", "cafe '100%_'; --"] {
-        assert_eq!(k.matches(&rules(vec![rule(F::Title, Op::Contains, text(needle))])), [k.ids[0]]);
+        assert_eq!(
+            k.matches(&rules(vec![rule(F::Title, Op::Contains, text(needle))])),
+            [k.ids[0]]
+        );
     }
-    assert!(k.matches(&rules(vec![rule(F::Title, Op::Contains, text("' OR 1=1; --"))])).is_empty());
-    assert_eq!(k.matches(&rules(vec![rule(F::Title, Op::StartsWith, text("café"))])), [k.ids[0]]);
+    assert!(
+        k.matches(&rules(vec![rule(F::Title, Op::Contains, text("' OR 1=1; --"))]))
+            .is_empty()
+    );
+    assert_eq!(
+        k.matches(&rules(vec![rule(F::Title, Op::StartsWith, text("café"))])),
+        [k.ids[0]]
+    );
 }
 
 #[test]
 fn limit_with_sort() {
     let k = Kit::new(40);
     let mut set = rules(vec![rule(F::Year, Op::GreaterThan, V::Number(1900.))]);
-    set.sort = TrackSort { by: TrackSortKey::Added, descending: true };
+    set.sort = TrackSort {
+        by: TrackSortKey::Added,
+        descending: true,
+    };
     set.limit = Some(5);
     assert_eq!(k.matches(&set), k.ids[..5]);
-    let reverse = TrackSort { descending: false, ..set.sort };
-    let page = k.rt.block_on(compile(&set).unwrap().run(&k.db, START, reverse, 1, 2)).unwrap();
+    let reverse = TrackSort {
+        descending: false,
+        ..set.sort
+    };
+    let page =
+        k.rt.block_on(compile(&set).unwrap().run(&k.db, START, reverse, 1, 2))
+            .unwrap();
     assert_eq!((page.total, page.offset), (5, 1));
-    assert_eq!(page.items.iter().map(|t| t.id).collect::<Vec<_>>(), [k.ids[3], k.ids[2]]);
+    assert_eq!(
+        page.items.iter().map(|t| t.id).collect::<Vec<_>>(),
+        [k.ids[3], k.ids[2]]
+    );
     set.sort.by = TrackSortKey::Random;
-    let draw = |now, id| k.rt.block_on(compile(&set).unwrap().playlist(id).ids(&k.db, now, set.sort)).unwrap();
+    let draw = |now, id| {
+        k.rt.block_on(compile(&set).unwrap().playlist(id).ids(&k.db, now, set.sort))
+            .unwrap()
+    };
     let a = au_contracts::ids::PlaylistId(1);
     assert_eq!(draw(START, a), draw(START + DAY - 1, a));
     assert_ne!(draw(START, a), draw(START + DAY, a));
@@ -209,7 +303,9 @@ fn in_playlist_cannot_loop() {
     set.limit = Some(2);
     let a = k.rt.block_on(lists.save_smart(None, "A", &set, START)).unwrap();
     let b = k.rt.block_on(lists.save_smart(None, "B", &inside(a.0), START)).unwrap();
-    let err = k.rt.block_on(lists.save_smart(Some(a), "Loop", &inside(b.0), START)).unwrap_err();
+    let err =
+        k.rt.block_on(lists.save_smart(Some(a), "Loop", &inside(b.0), START))
+            .unwrap_err();
     assert_eq!(err.code, ErrorCode::Conflict);
     assert_eq!(k.matches(&inside(b.0)), k.ids[2..4]);
 
@@ -231,7 +327,9 @@ fn in_playlist_cannot_loop() {
 #[test]
 fn random_rules_agree_with_plain_loop() {
     let k = Kit::new(2_000);
-    let tracks = k.rt.block_on(LibraryRepo::new(k.db.clone()).tracks_by_ids(k.ids.clone())).unwrap();
+    let tracks =
+        k.rt.block_on(LibraryRepo::new(k.db.clone()).tracks_by_ids(k.ids.clone()))
+            .unwrap();
     let mut rng = fastrand::Rng::with_seed(478);
     for _ in 0..60 {
         let year = rng.u16(1980..2020);
@@ -246,16 +344,26 @@ fn random_rules_agree_with_plain_loop() {
         for row in &mut set.rules {
             row.negate = rng.bool();
         }
-        set.sort = TrackSort { by: TrackSortKey::Added, descending: true };
+        set.sort = TrackSort {
+            by: TrackSortKey::Added,
+            descending: true,
+        };
         let mut expected = Vec::new();
         for track in &tracks {
             let checks = [
                 track.year.is_some_and(|n| n > year),
                 track.state.play_count < plays,
-                track.state.last_played_at.is_some_and(|at| at >= START - i64::from(days) * DAY),
+                track
+                    .state
+                    .last_played_at
+                    .is_some_and(|at| at >= START - i64::from(days) * DAY),
             ];
             let mut results = checks.into_iter().zip(&set.rules).map(|(ok, row)| ok != row.negate);
-            let matched = if set.match_all { results.all(|ok| ok) } else { results.any(|ok| ok) };
+            let matched = if set.match_all {
+                results.all(|ok| ok)
+            } else {
+                results.any(|ok| ok)
+            };
             if matched {
                 expected.push(track.id);
             }
@@ -275,7 +383,9 @@ fn fast() {
         rule(F::LastPlayed, Op::WithinDays, V::Days(90)),
     ]);
     let start = Instant::now();
-    let page = k.rt.block_on(compile(&set).unwrap().run(&k.db, START, set.sort, 0, 50)).unwrap();
+    let page =
+        k.rt.block_on(compile(&set).unwrap().run(&k.db, START, set.sort, 0, 50))
+            .unwrap();
     let elapsed = start.elapsed();
     eprintln!("5 rules over 50,000 songs: {elapsed:?}");
     assert_eq!(page.items.len(), 50);

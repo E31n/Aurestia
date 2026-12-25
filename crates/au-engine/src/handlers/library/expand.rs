@@ -28,7 +28,10 @@ pub(super) async fn expand(cx: &EngineCx, what: &PlayTarget) -> Result<Vec<Queue
             let db = cx.db()?;
             match PlaylistRepo::new(db.clone()).smart_rules(*id).await? {
                 Some(rules) => {
-                    let ids = compile(&rules)?.playlist(*id).ids(db, cx.rt.unix_ms(), rules.sort).await?;
+                    let ids = compile(&rules)?
+                        .playlist(*id)
+                        .ids(db, cx.rt.unix_ms(), rules.sort)
+                        .await?;
                     PlayTarget::Tracks(ids)
                 }
                 None => what.clone(),

@@ -34,7 +34,12 @@ pub(super) fn select(conn: &Connection, filter: &Filter, now: UnixMs, sort: Trac
     let mut b = Builder {
         now,
         params: Vec::new(),
-        smart: graph.dependencies.iter().map(|(id, _)| *id).chain(filter.playlist).collect(),
+        smart: graph
+            .dependencies
+            .iter()
+            .map(|(id, _)| *id)
+            .chain(filter.playlist)
+            .collect(),
         ready: BTreeMap::new(),
     };
     let mut ctes = Vec::new();
@@ -97,18 +102,22 @@ impl Builder {
             (F::Title, V::Text(s)) => self.text("t.title", rule.op, s),
             (F::Artist, V::Text(s)) => format!(
                 "EXISTS(SELECT 1 FROM track_artists ta JOIN artists a ON a.id = ta.artist_id \
-                 WHERE ta.track_id = t.id AND {})", self.text("a.name", rule.op, s)
+                 WHERE ta.track_id = t.id AND {})",
+                self.text("a.name", rule.op, s)
             ),
             (F::Album, V::Text(s)) => format!(
-                "EXISTS(SELECT 1 FROM albums a WHERE a.id = t.album_id AND {})", self.text("a.title", rule.op, s)
+                "EXISTS(SELECT 1 FROM albums a WHERE a.id = t.album_id AND {})",
+                self.text("a.title", rule.op, s)
             ),
             (F::AlbumArtist, V::Text(s)) => format!(
                 "EXISTS(SELECT 1 FROM albums al JOIN artists a ON a.id = al.artist_id \
-                 WHERE al.id = t.album_id AND {})", self.text("a.name", rule.op, s)
+                 WHERE al.id = t.album_id AND {})",
+                self.text("a.name", rule.op, s)
             ),
             (F::Genre, V::Text(s)) => format!(
                 "EXISTS(SELECT 1 FROM track_genres tg JOIN genres g ON g.id = tg.genre_id \
-                 WHERE tg.track_id = t.id AND {})", self.text("g.name", rule.op, s)
+                 WHERE tg.track_id = t.id AND {})",
+                self.text("g.name", rule.op, s)
             ),
             (F::Year, _) => self.numeric("t.year", rule),
             (F::DurationMs, _) => self.numeric("t.duration_ms", rule),
@@ -122,14 +131,22 @@ impl Builder {
             (field @ (F::LastPlayed | F::Added), V::Days(days)) => {
                 self.params.push(self.now.saturating_sub(i64::from(*days) * DAY).into());
                 self.params.push(self.now.into());
-                let column = if field == F::Added { "t.added_at" } else { "t.last_played_at" };
+                let column = if field == F::Added {
+                    "t.added_at"
+                } else {
+                    "t.last_played_at"
+                };
                 format!("{column} BETWEEN ? AND ?")
             }
             // Keep the negation inside the subquery. An absent measurement never qualifies.
             (F::Bpm, _) => return analysis(self.numeric("bpm", rule), rule.negate),
             (F::Key, V::Text(s)) => {
                 let name = fold(s);
-                let key = (0..24).map(|n| MusicalKey { pitch_class: n % 12, minor: n >= 12 })
+                let key = (0..24)
+                    .map(|n| MusicalKey {
+                        pitch_class: n % 12,
+                        minor: n >= 12,
+                    })
                     .find(|key| key.camelot().eq_ignore_ascii_case(&name));
                 self.params.push(key.map_or(-1, |k| i64::from(k.pitch_class)).into());
                 self.params.push(i64::from(key.is_some_and(|k| k.minor)).into());
@@ -147,7 +164,8 @@ impl Builder {
                 self.params.push(i64::from(*on).into());
                 // No enabled version is an unknown format. SQL NULL still passes a negated rule.
                 "(SELECT max(v.codec IN ('flac', 'alac', 'wav', 'aiff')) FROM track_versions v \
-                 JOIN sources s ON s.id = v.source_id AND s.enabled WHERE v.track_id = t.id) = ?".into()
+                 JOIN sources s ON s.id = v.source_id AND s.enabled WHERE v.track_id = t.id) = ?"
+                    .into()
             }
             (F::InPlaylist, V::Id(id)) => {
                 let list = PlaylistId(*id);
@@ -163,7 +181,11 @@ impl Builder {
             }
             _ => return "0".into(),
         };
-        if rule.negate { format!("({test}) IS NOT TRUE") } else { format!("({test})") }
+        if rule.negate {
+            format!("({test}) IS NOT TRUE")
+        } else {
+            format!("({test})")
+        }
     }
 
     fn text(&mut self, column: &str, op: Op, s: &str) -> String {

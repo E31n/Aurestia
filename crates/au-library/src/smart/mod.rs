@@ -14,7 +14,10 @@ pub fn compile(rules: &SmartRules) -> Result<Filter, CoreError> {
     }
     for rule in &rules.rules {
         if !valid(rule) {
-            return Err(CoreError::new(ErrorCode::InvalidInput, format!("invalid rule for {:?}", rule.field)));
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                format!("invalid rule for {:?}", rule.field),
+            ));
         }
     }
     Ok(Filter::new(rules.clone()))
@@ -22,7 +25,11 @@ pub fn compile(rules: &SmartRules) -> Result<Filter, CoreError> {
 
 fn valid(rule: &Rule) -> bool {
     match (rule.field, rule.op, &rule.value) {
-        (F::Title | F::Artist | F::Album | F::AlbumArtist | F::Genre, Op::Is | Op::Contains | Op::StartsWith, V::Text(s))
+        (
+            F::Title | F::Artist | F::Album | F::AlbumArtist | F::Genre,
+            Op::Is | Op::Contains | Op::StartsWith,
+            V::Text(s),
+        )
         | (F::Codec | F::Key, Op::Is, V::Text(s)) => !s.trim().is_empty(),
         (F::Liked | F::Lossless, Op::Is, V::Flag(_)) | (F::Source | F::InPlaylist, Op::Is, V::Id(_)) => true,
         (F::Added | F::LastPlayed, Op::WithinDays, V::Days(n)) => *n > 0,
@@ -36,10 +43,11 @@ fn number(field: F, n: f64) -> bool {
     if field == F::Bpm {
         return n.is_finite() && n > 0.;
     }
-    n.fract() == 0. && match field {
-        F::Year => (1.0..=f64::from(u16::MAX)).contains(&n),
-        F::Rating => (0.0..=5.).contains(&n),
-        F::DurationMs | F::PlayCount | F::SkipCount => (0.0..=f64::from(u32::MAX)).contains(&n),
-        _ => false,
-    }
+    n.fract() == 0.
+        && match field {
+            F::Year => (1.0..=f64::from(u16::MAX)).contains(&n),
+            F::Rating => (0.0..=5.).contains(&n),
+            F::DurationMs | F::PlayCount | F::SkipCount => (0.0..=f64::from(u32::MAX)).contains(&n),
+            _ => false,
+        }
 }

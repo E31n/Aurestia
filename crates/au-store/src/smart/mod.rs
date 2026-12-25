@@ -9,13 +9,13 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use au_contracts::engine::{SmartRules, TrackFilter, TrackPage, TrackSort, TrackSortKey};
 use au_contracts::error::CoreError;
 use au_contracts::ids::{CoverId, PlaylistId, TrackId, UnixMs};
-use rusqlite::{Connection, params_from_iter};
 use rusqlite::functions::FunctionFlags;
+use rusqlite::{Connection, params_from_iter};
 
 pub use fold::{fold_text, nfkc};
 
 use crate::db::Db;
-use crate::library::{load_tracks, track_filter, track_order};
+use crate::library::{load_tracks, track_filter};
 use crate::playlists::PlaylistRepo;
 
 /// A validated set of rules, optionally tied to the playlist whose daily order it uses.
@@ -43,7 +43,14 @@ impl Filter {
     }
 
     /// Count and page a single ordered result. Only the requested page needs tags and versions.
-    pub async fn run(self, db: &Db, now: UnixMs, sort: TrackSort, offset: u32, limit: u32) -> Result<TrackPage, CoreError> {
+    pub async fn run(
+        self,
+        db: &Db,
+        now: UnixMs,
+        sort: TrackSort,
+        offset: u32,
+        limit: u32,
+    ) -> Result<TrackPage, CoreError> {
         db.read(move |conn| {
             let query = sql::select(conn, &self, now, sort)?;
             let mut stmt = conn.prepare_cached(&query.sql)?;
@@ -59,11 +66,13 @@ impl Filter {
             }
             let items = load_tracks(conn, &ids)?;
             Ok(TrackPage { items, total, offset })
-        }).await
+        })
+        .await
     }
 
     pub async fn ids(self, db: &Db, now: UnixMs, sort: TrackSort) -> Result<Vec<TrackId>, CoreError> {
-        db.read(move |conn| read_ids(conn, sql::select(conn, &self, now, sort)?)).await
+        db.read(move |conn| read_ids(conn, sql::select(conn, &self, now, sort)?))
+            .await
     }
 
     /// Derive the header and membership together so pages cannot disagree with the count.
@@ -81,7 +90,8 @@ impl Filter {
                 }
             }
             Ok(result)
-        }).await
+        })
+        .await
     }
 }
 
@@ -92,15 +102,24 @@ fn read_ids(conn: &Connection, query: sql::Statement) -> rusqlite::Result<Vec<Tr
 }
 
 /// A plain list has no playlist seed. The screen and the queue use the same order.
-pub async fn random_ids(db: &Db, filter: &TrackFilter, descending: bool, now: UnixMs) -> Result<Vec<TrackId>, CoreError> {
+pub async fn random_ids(
+    db: &Db,
+    filter: &TrackFilter,
+    descending: bool,
+    now: UnixMs,
+) -> Result<Vec<TrackId>, CoreError> {
     let filter = track_filter(filter)?;
     db.read(move |conn| {
-        let sort = TrackSort { by: TrackSortKey::Random, descending };
+        let sort = TrackSort {
+            by: TrackSortKey::Random,
+            descending,
+        };
         let mut params = filter.params;
         let order = sql::order(sort, now, None, &mut params);
         let sql = format!("SELECT t.id FROM tracks t WHERE {} ORDER BY {order}", filter.clause);
         read_ids(conn, sql::Statement { sql, params })
-    }).await
+    })
+    .await
 }
 
 pub(crate) fn cyclic(conn: &Connection, id: PlaylistId, rules: &SmartRules) -> rusqlite::Result<bool> {

@@ -29,17 +29,30 @@ struct Kit {
 impl Kit {
     fn new() -> Self {
         let rt = FakeRuntime::new();
-        let db = rt.block_on(Db::open(DbConfig { location: DbLocation::Memory, readers: 1 }, rt.clone())).unwrap();
-        let source = rt.block_on(SourceRepo::new(db.clone()).add(SourceConfig {
-            id: SourceId(0),
-            name: "Collection".into(),
-            kind: SourceKind::Local,
-            enabled: true,
-            priority: 0,
-            base_url: None,
-            username: None,
-            options: serde_json::json!({}),
-        }, START)).unwrap();
+        let db = rt
+            .block_on(Db::open(
+                DbConfig {
+                    location: DbLocation::Memory,
+                    readers: 1,
+                },
+                rt.clone(),
+            ))
+            .unwrap();
+        let source = rt
+            .block_on(SourceRepo::new(db.clone()).add(
+                SourceConfig {
+                    id: SourceId(0),
+                    name: "Collection".into(),
+                    kind: SourceKind::Local,
+                    enabled: true,
+                    priority: 0,
+                    base_url: None,
+                    username: None,
+                    options: serde_json::json!({}),
+                },
+                START,
+            ))
+            .unwrap();
         let mut tracks = library(25, 4);
         for (i, track) in tracks.iter_mut().enumerate() {
             track.title = format!("Song {i}");
@@ -49,7 +62,9 @@ impl Kit {
         let repo = LibraryRepo::new(db.clone());
         let keyed = tracks.iter().map(|t| key_track(source, t, None)).collect();
         rt.block_on(repo.upsert(source, keyed)).unwrap();
-        let songs = rt.block_on(repo.item_tracks(source, tracks.iter().map(|t| t.item.clone()).collect())).unwrap();
+        let songs = rt
+            .block_on(repo.item_tracks(source, tracks.iter().map(|t| t.item.clone()).collect()))
+            .unwrap();
         let engine = EngineBuilder {
             rt: rt.clone(),
             platform: FakePlatform::new(),
@@ -59,8 +74,12 @@ impl Kit {
             audio: FakeAudio::new(rt.clone()),
             factories: ProviderFactories::new(),
             hooks: Hooks::default(),
-        }.build();
-        engine.cx(Part::Library).providers.put(Arc::new(FakeProvider::with(tracks).id(source)));
+        }
+        .build();
+        engine
+            .cx(Part::Library)
+            .providers
+            .put(Arc::new(FakeProvider::with(tracks).id(source)));
         rt.run_until_idle();
         Self { rt, engine, songs }
     }
@@ -71,7 +90,11 @@ impl Kit {
     }
 
     fn save(&self, id: Option<PlaylistId>, name: &str, rules: SmartRules) {
-        self.dispatch(Intent::Playlist(PlaylistIntent::SaveSmart { id, name: name.into(), rules }));
+        self.dispatch(Intent::Playlist(PlaylistIntent::SaveSmart {
+            id,
+            name: name.into(),
+            rules,
+        }));
     }
 
     fn list(&self, name: &str) -> Playlist {
@@ -82,7 +105,11 @@ impl Kit {
     }
 
     fn items(&self, id: PlaylistId) -> TrackPage {
-        let query = Query::PlaylistItems { id, offset: 0, limit: 500 };
+        let query = Query::PlaylistItems {
+            id,
+            offset: 0,
+            limit: 500,
+        };
         let QueryResult::Tracks(page) = self.rt.block_on(self.engine.query(query)).unwrap() else {
             panic!("expected songs");
         };
@@ -93,8 +120,16 @@ impl Kit {
 fn set(field: RuleField, value: RuleValue) -> SmartRules {
     SmartRules {
         match_all: true,
-        rules: vec![Rule { field, op: RuleOp::Is, value, negate: false }],
-        sort: TrackSort { by: TrackSortKey::Duration, descending: true },
+        rules: vec![Rule {
+            field,
+            op: RuleOp::Is,
+            value,
+            negate: false,
+        }],
+        sort: TrackSort {
+            by: TrackSortKey::Duration,
+            descending: true,
+        },
         limit: Some(2),
     }
 }
@@ -104,7 +139,13 @@ fn saved_and_played() {
     let k = Kit::new();
     let rules = set(RuleField::Liked, RuleValue::Flag(false));
     k.save(None, "Long", rules.clone());
-    assert!(k.engine.next_request().as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+    assert!(
+        k.engine
+            .next_request()
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+            .is_pending()
+    );
     let p = k.list("Long");
     assert_eq!(p.rules, Some(rules));
     assert_eq!((p.track_count, p.duration_ms), (2, 240_005));
@@ -112,15 +153,28 @@ fn saved_and_played() {
     let expected = [k.songs[3], k.songs[2]];
     assert_eq!(page.items.iter().map(|t| t.id).collect::<Vec<_>>(), expected);
     k.dispatch(Intent::Queue(QueueIntent::Play {
-        what: PlayTarget::Playlist(p.id), start: Start::First, shuffle: None,
+        what: PlayTarget::Playlist(p.id),
+        start: Start::First,
+        shuffle: None,
     }));
-    let query = Query::Queue { queue: None, offset: 0, limit: 50 };
+    let query = Query::Queue {
+        queue: None,
+        offset: 0,
+        limit: 50,
+    };
     let QueryResult::Queue(queue) = k.rt.block_on(k.engine.query(query)).unwrap() else {
         panic!("expected queue");
     };
     assert_eq!(queue.items.iter().map(|t| t.track).collect::<Vec<_>>(), expected);
-    assert_eq!(k.engine.slices().playback.borrow().track.as_ref().unwrap().id, expected[0]);
-    k.save(Some(p.id), "One", set(RuleField::Title, RuleValue::Text("Song 1".into())));
+    assert_eq!(
+        k.engine.slices().playback.borrow().track.as_ref().unwrap().id,
+        expected[0]
+    );
+    k.save(
+        Some(p.id),
+        "One",
+        set(RuleField::Title, RuleValue::Text("Song 1".into())),
+    );
     assert_eq!(k.list("One").id, p.id);
     assert_eq!(k.items(p.id).items[0].id, k.songs[1]);
 }
@@ -129,7 +183,10 @@ fn saved_and_played() {
 fn preview_counts() {
     let k = Kit::new();
     let query = |rules| Query::Tracks {
-        filter: TrackFilter::Rules(rules), sort: TrackSort::default(), offset: 0, limit: 1,
+        filter: TrackFilter::Rules(rules),
+        sort: TrackSort::default(),
+        offset: 0,
+        limit: 1,
     };
     let q = query(set(RuleField::Liked, RuleValue::Flag(false)));
     let QueryResult::Tracks(page) = k.rt.block_on(k.engine.query(q)).unwrap() else {
@@ -146,11 +203,19 @@ fn preview_counts() {
 #[test]
 fn screen_and_queue_agree_on_daily_order() {
     let k = Kit::new();
-    let sort = TrackSort { by: TrackSortKey::Random, descending: false };
+    let sort = TrackSort {
+        by: TrackSortKey::Random,
+        descending: false,
+    };
     let mut rules = set(RuleField::Liked, RuleValue::Flag(false));
     rules.sort = sort;
     for filter in [TrackFilter::All, TrackFilter::Rules(rules)] {
-        let query = Query::Tracks { filter: filter.clone(), sort, offset: 0, limit: 50 };
+        let query = Query::Tracks {
+            filter: filter.clone(),
+            sort,
+            offset: 0,
+            limit: 50,
+        };
         let QueryResult::Tracks(page) = k.rt.block_on(k.engine.query(query)).unwrap() else {
             panic!("expected tracks");
         };
@@ -173,7 +238,10 @@ fn follows_a_like() {
     assert_eq!(k.items(p.id).total, 0);
     let revision = k.engine.slices().library.borrow().revision;
     for &song in &k.songs[..2] {
-        k.dispatch(Intent::Library(LibraryIntent::SetLiked { what: PlayTarget::Tracks(vec![song]), on: true }));
+        k.dispatch(Intent::Library(LibraryIntent::SetLiked {
+            what: PlayTarget::Tracks(vec![song]),
+            on: true,
+        }));
     }
     assert!(k.engine.slices().library.borrow().revision > revision);
     assert_eq!(k.list("Hearts").track_count, 0);

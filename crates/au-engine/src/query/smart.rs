@@ -35,7 +35,8 @@ async fn selection(cx: &EngineCx, id: PlaylistId, rules: &SmartRules) -> Result<
     let revision = cx.slices.library.get().revision;
     let now = cx.rt.mono_ms();
     if let Some(entry) = cache.lists.get(&id)
-        && entry.rules == *rules && now < entry.until
+        && entry.rules == *rules
+        && now < entry.until
     {
         let result = entry.selection.clone();
         if entry.revision != revision && !cache.waking {
@@ -45,13 +46,21 @@ async fn selection(cx: &EngineCx, id: PlaylistId, rules: &SmartRules) -> Result<
         }
         return Ok(result);
     }
-    let result = Arc::new(compile(rules)?.playlist(id).selection(cx.db()?, cx.rt.unix_ms()).await?);
-    cache.lists.insert(id, Cached {
-        rules: rules.clone(),
-        selection: result.clone(),
-        revision,
-        until: now.saturating_add(1_000),
-    });
+    let result = Arc::new(
+        compile(rules)?
+            .playlist(id)
+            .selection(cx.db()?, cx.rt.unix_ms())
+            .await?,
+    );
+    cache.lists.insert(
+        id,
+        Cached {
+            rules: rules.clone(),
+            selection: result.clone(),
+            revision,
+            until: now.saturating_add(1_000),
+        },
+    );
     Ok(result)
 }
 
@@ -71,13 +80,16 @@ fn wake_at(cx: &EngineCx, until: u64) {
             }
             slice.revision += 1;
         });
-    }).detach();
+    })
+    .detach();
 }
 
 pub(super) async fn playlists(cx: &EngineCx) -> Result<Vec<Playlist>, CoreError> {
     let mut lists = PlaylistRepo::new(cx.db()?.clone()).list().await?;
     for list in &mut lists {
-        if list.kind == PlaylistKind::Smart && let Some(rules) = &list.rules {
+        if list.kind == PlaylistKind::Smart
+            && let Some(rules) = &list.rules
+        {
             let selected = selection(cx, list.id, rules).await?;
             list.track_count = u32::try_from(selected.ids.len()).unwrap_or(u32::MAX);
             list.duration_ms = selected.duration_ms;
@@ -85,11 +97,20 @@ pub(super) async fn playlists(cx: &EngineCx) -> Result<Vec<Playlist>, CoreError>
         }
     }
     let state = cx.state::<Mutex<Cache>>();
-    state.lock().await.lists.retain(|id, _| lists.iter().any(|list| list.id == *id));
+    state
+        .lock()
+        .await
+        .lists
+        .retain(|id, _| lists.iter().any(|list| list.id == *id));
     Ok(lists)
 }
 
-pub(super) async fn items(cx: &EngineCx, id: PlaylistId, offset: u32, limit: u32) -> Result<Option<TrackPage>, CoreError> {
+pub(super) async fn items(
+    cx: &EngineCx,
+    id: PlaylistId,
+    offset: u32,
+    limit: u32,
+) -> Result<Option<TrackPage>, CoreError> {
     let Some(rules) = PlaylistRepo::new(cx.db()?.clone()).smart_rules(id).await? else {
         return Ok(None);
     };
@@ -101,6 +122,8 @@ pub(super) async fn page(cx: &EngineCx, ids: &[TrackId], offset: u32, limit: u32
     let total = u32::try_from(ids.len()).unwrap_or(u32::MAX);
     let start = (offset as usize).min(ids.len());
     let end = start.saturating_add(limit.min(500) as usize).min(ids.len());
-    let items = LibraryRepo::new(cx.db()?.clone()).tracks_by_ids(ids[start..end].to_vec()).await?;
+    let items = LibraryRepo::new(cx.db()?.clone())
+        .tracks_by_ids(ids[start..end].to_vec())
+        .await?;
     Ok(TrackPage { items, total, offset })
 }

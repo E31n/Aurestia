@@ -49,7 +49,9 @@ pub(crate) async fn handle(cx: &EngineCx, intent: PlaylistIntent) -> Result<(), 
     };
     let name = playlists::checked_name(name)?;
     compile(&rules)?;
-    PlaylistRepo::new(cx.db()?.clone()).save_smart(id, &name, &rules, cx.rt.unix_ms()).await?;
+    PlaylistRepo::new(cx.db()?.clone())
+        .save_smart(id, &name, &rules, cx.rt.unix_ms())
+        .await?;
     playlists::bump(cx);
     Ok(())
 }
@@ -58,8 +60,15 @@ pub(crate) async fn handle(cx: &EngineCx, intent: PlaylistIntent) -> Result<(), 
 pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, CoreError> {
     match query {
         Query::Mixes => Ok(QueryResult::Mixes(mixes::list(&context(cx)?).await?)),
-        Query::Tracks { filter: TrackFilter::Rules(rules), sort, offset, limit } => {
-            let page = compile(&rules)?.run(cx.db()?, cx.rt.unix_ms(), sort, offset, limit).await?;
+        Query::Tracks {
+            filter: TrackFilter::Rules(rules),
+            sort,
+            offset,
+            limit,
+        } => {
+            let page = compile(&rules)?
+                .run(cx.db()?, cx.rt.unix_ms(), sort, offset, limit)
+                .await?;
             Ok(QueryResult::Tracks(page))
         }
         _ => unfilled(),

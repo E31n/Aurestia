@@ -37,7 +37,12 @@ pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, C
     let db = cx.db()?.clone();
     let library = LibraryRepo::new(db.clone());
     match query {
-        Query::Tracks { filter, sort, offset, limit } if sort.by == TrackSortKey::Random => {
+        Query::Tracks {
+            filter,
+            sort,
+            offset,
+            limit,
+        } if sort.by == TrackSortKey::Random => {
             let ids = au_store::smart::random_ids(&db, &filter, sort.descending, cx.rt.unix_ms()).await?;
             Ok(QueryResult::Tracks(smart::page(cx, &ids, offset, limit).await?))
         }
