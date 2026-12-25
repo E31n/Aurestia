@@ -63,21 +63,21 @@ pub fn line_opacity(distance: i64, synced: bool, has_active: bool) -> f32 {
         return 1.0;
     }
     if !has_active {
-        return 0.58;
+        return 0.9;
     }
     match distance.unsigned_abs() {
         0 => 1.0,
-        1 => 0.62,
-        2 => 0.42,
-        3 => 0.28,
-        _ => 0.18,
+        1 => 0.95,
+        2 => 0.8,
+        3 => 0.65,
+        _ => 0.5,
     }
 }
 
 /// Subtle extra dimming for background vocals so they sit quietly behind the lead line.
 pub fn voice_opacity(base: f32, voice: Voice) -> f32 {
     match voice {
-        Voice::Background => (base * 0.85).clamp(0.12, 1.0),
+        Voice::Background => (base * 0.85).clamp(0.4, 1.0),
         _ => base,
     }
 }
@@ -85,12 +85,12 @@ pub fn voice_opacity(base: f32, voice: Voice) -> f32 {
 /// Base and active line font sizes for the available width and placement.
 pub fn font_sizes(width: f32, standalone: bool) -> (f32, f32) {
     if width < 480.0 {
-        (18.0, 21.0)
+        (20.0, 24.0)
     } else if standalone {
-        let base = (width * 0.026).clamp(24.0, 32.0);
+        let base = (width * 0.027).clamp(26.0, 44.0);
         (base, (base * 1.14).round())
     } else {
-        let base = (width * 0.04).clamp(20.0, 24.0);
+        let base = (width * 0.04).clamp(22.0, 30.0);
         (base, (base * 1.14).round())
     }
 }
