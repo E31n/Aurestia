@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use au_contracts::engine::HomeSlice;
-use au_contracts::home::{ArtState, LobbyPreview};
+use au_contracts::home::{ArtRef, ArtState, LobbyPreview};
 use au_contracts::ids::CoverId;
 use au_ui_kit::backdrop::veil;
 use au_ui_kit::cover::cover;
@@ -55,7 +55,10 @@ fn draw_stage(preview: &LobbyPreview, cover_id: Option<CoverId>, bounds: Bounds<
     let area = StageArea::new(&slice, bounds);
     let mut root = div().relative().size_full().overflow_hidden();
 
-    if let ArtState::Ready { path, .. } = &preview.scene {
+    // The cover of the song is behind everything already, blurred.
+    if preview.doc.scene.art != ArtRef::Cover
+        && let ArtState::Ready { path, .. } = &preview.scene
+    {
         root = root.child(
             at(area.scene, area.bounds).child(picture(path.clone()).size_full().object_fit(ObjectFit::Cover)),
         );
