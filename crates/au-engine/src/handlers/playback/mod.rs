@@ -18,8 +18,9 @@ mod message;
 mod player;
 mod saved;
 
-use au_contracts::engine::{PlaybackIntent, QueueIntent};
+use au_contracts::engine::{PlaybackIntent, QueueEntry, QueueIntent};
 use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::ids::{TrackId, VersionId};
 use au_contracts::rt::TaskHandle;
 use tokio::sync::oneshot;
 
@@ -48,6 +49,16 @@ pub(crate) fn change_queue(cx: &EngineCx, intent: QueueIntent) -> Result<(), Cor
 /// A part of the queue that plays, as it is now.
 pub(crate) fn queue_page(cx: &EngineCx, offset: u32, limit: u32) -> Page {
     Desk::of(cx).look(|player| player.page(offset, limit))
+}
+
+/// Keep the current load and its clock while the library gives it a different identity.
+pub(crate) fn reidentify(
+    cx: &EngineCx,
+    from: TrackId,
+    to: QueueEntry,
+    split: Option<VersionId>,
+) -> Result<(), CoreError> {
+    Desk::of(cx).send(Input::Reidentified { from, to, split })
 }
 
 // ---- for other modules

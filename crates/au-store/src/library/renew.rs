@@ -75,7 +75,7 @@ pub(super) fn renew(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()>
             "UPDATE tracks SET hidden = EXISTS(SELECT 1 FROM track_versions WHERE track_id = ?1) WHERE id = ?1",
         )?
         .execute([track_id])?;
-        return Ok(());
+        return refresh_credits(tx, track_id);
     };
     let meta = parse_meta(&meta_json)?;
     let (album_title, album_sort) = match album_id {
@@ -151,6 +151,15 @@ pub(super) fn renew(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()>
         genres_text,
         meta.reading,
     ])?;
+    refresh_credits(tx, track_id)
+}
+
+/// Runs in the same transaction as every change to a song's versions and displayed credits.
+fn refresh_credits(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()> {
+    tx.prepare_cached("DELETE FROM artist_credits WHERE track_id = ?1")?
+        .execute([track_id])?;
+    tx.prepare_cached("INSERT INTO artist_credits SELECT * FROM visible_credits WHERE track_id = ?1")?
+        .execute([track_id])?;
     Ok(())
 }
 
@@ -174,7 +183,7 @@ pub(super) fn tidy(tx: &Transaction<'_>, track_id: i64) -> rusqlite::Result<()> 
          AND NOT EXISTS(SELECT 1 FROM lyrics WHERE track_id = ?1 AND origin = 'user')",
     )?
     .execute([track_id])?;
-    Ok(())
+    refresh_credits(tx, track_id)
 }
 
 /// Finds or makes the artist named by `key`.

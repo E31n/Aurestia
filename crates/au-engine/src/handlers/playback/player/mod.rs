@@ -112,6 +112,7 @@ impl Player {
             Input::Song(song) => self.songs.put(*song),
             Input::Alarm => self.ring(),
             Input::LibraryChanged => self.songs.outdated(),
+            Input::Reidentified { from, to, split } => self.reidentify(from, &to, split),
             Input::LookAgain => {
                 self.drop_ahead();
                 self.ahead.forget_song();

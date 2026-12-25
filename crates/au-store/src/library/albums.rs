@@ -63,7 +63,7 @@ fn load_album_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Alb
              JOIN tracks t ON t.id = v.track_id AND +t.hidden = 0 \
              WHERE v.album_id IN ({marks}) \
              ORDER BY v.album_id, (v.missing_since IS NOT NULL), ifnull(v.disc_no, 1), \
-               (v.track_no IS NULL), v.track_no, t.id, v.id"
+               (v.track_no IS NULL), v.track_no, v.track_id, v.id"
         );
         let mut stmt = conn.prepare_cached(&sql)?;
         let rows = stmt.query_map(params_from_iter(values.iter()), |row| {

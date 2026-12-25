@@ -3,6 +3,7 @@
 mod albums;
 mod artists;
 mod choose;
+mod entries;
 mod filter;
 mod folder;
 mod mutate;
@@ -176,6 +177,12 @@ impl LibraryRepo {
     }
 
     pub fn split(&self, version: VersionId) -> BoxFut<'static, Result<TrackId, CoreError>> {
+        let result = self.split_with_origin(version);
+        Box::pin(async move { result.await.map(|(_, new)| new) })
+    }
+
+    /// Both identities from the same write, even when a scan is moving other versions.
+    pub fn split_with_origin(&self, version: VersionId) -> BoxFut<'static, Result<(TrackId, TrackId), CoreError>> {
         let db = self.db.clone();
         Box::pin(async move { db.write("library-split", move |tx| mutate::split(tx, version)).await? })
     }

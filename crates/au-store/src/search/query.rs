@@ -155,6 +155,16 @@ pub(super) fn score_haystack(
     if query.tokens.is_empty() {
         return None;
     }
+    // All words are required. Reject an impossible later word before doing
+    // substring, edit-distance or fuzzy matching on the earlier ones.
+    for token in &query.tokens {
+        if token.ascii {
+            let missing = token.mask & !mask;
+            if missing != 0 && (token.char_len < 4 || !missing.is_power_of_two()) {
+                return None;
+            }
+        }
+    }
     let mut total = 0u32;
     for token in &query.tokens {
         total = total.saturating_add(token_score(token, haystack, mask, matcher)?);
@@ -180,10 +190,6 @@ pub(super) fn score_text(query: &Query, title: &str, extra: &str, matcher: &mut 
 fn token_score(token: &QueryToken, haystack: &str, mask: u64, matcher: &mut Matcher) -> Option<u32> {
     if token.ascii {
         let missing = token.mask & !mask;
-        let allowed_missing: u32 = if token.char_len >= 4 { 1 } else { 0 };
-        if missing.count_ones() > allowed_missing {
-            return None;
-        }
         if missing == 0
             && let Some(quality) = substring_quality(haystack, &token.text)
         {
@@ -252,11 +258,8 @@ fn edit_word_match(haystack: &str, token: &QueryToken) -> bool {
     if token.ascii {
         let needle = token.text.as_bytes();
         for word in haystack.split(' ') {
-            if word.is_empty() || !word.is_ascii() {
-                continue;
-            }
             let candidate = word.as_bytes();
-            if candidate.len().abs_diff(needle.len()) > 1 {
+            if candidate.len().abs_diff(needle.len()) > 1 || !candidate.is_ascii() {
                 continue;
             }
             if within_one_edit(needle, candidate) {
