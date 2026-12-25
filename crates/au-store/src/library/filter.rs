@@ -4,9 +4,9 @@ use au_contracts::engine::{AlbumFilter, AlbumSort, AlbumSortKey, TrackFilter, Tr
 use au_contracts::error::{CoreError, ErrorCode};
 use rusqlite::types::Value;
 
-pub(super) struct FilterSql {
-    pub(super) clause: String,
-    pub(super) params: Vec<Value>,
+pub(crate) struct FilterSql {
+    pub(crate) clause: String,
+    pub(crate) params: Vec<Value>,
 }
 
 fn unsupported(what: &str) -> CoreError {
@@ -16,7 +16,7 @@ fn unsupported(what: &str) -> CoreError {
     )
 }
 
-pub(super) fn track_filter(filter: &TrackFilter) -> Result<FilterSql, CoreError> {
+pub(crate) fn track_filter(filter: &TrackFilter) -> Result<FilterSql, CoreError> {
     let mut params = Vec::new();
     let clause = match filter {
         TrackFilter::All => "t.hidden = 0".to_owned(),
@@ -94,7 +94,7 @@ pub(super) fn album_filter(filter: &AlbumFilter) -> Result<FilterSql, CoreError>
     Ok(FilterSql { clause, params })
 }
 
-pub(super) fn track_order(sort: TrackSort) -> String {
+pub(crate) fn track_order(sort: TrackSort) -> String {
     let column = match sort.by {
         TrackSortKey::Artist => "artist_sort",
         TrackSortKey::Album => "album_sort",

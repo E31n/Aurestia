@@ -1,0 +1,99 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.4,
+        "align": "stretch",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "row",
+            "gap": 0.55,
+            "align": "stretch",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "row",
+                "gap": 0.0,
+                "align": "stretch",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "column",
+                    "gap": 0.4,
+                    "align": "center",
+                    "justify": "center",
+                    "children": [
+                      {
+                        "kind": "icon",
+                        "name": "soundwave",
+                        "size": 2.0,
+                        "color": "ink"
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "Radio"
+                        },
+                        "role": "label",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ],
+                    "press": "{\"args\":{\"mix\":\"songRadio:1\"},\"name\":\"queue.play\"}",
+                    "grow": 1.0,
+                    "fill": "hover",
+                    "round": 0.7,
+                    "label": "From this song"
+                  }
+                ],
+                "grow": 1.0
+              },
+              {
+                "kind": "column",
+                "gap": 0.4,
+                "align": "center",
+                "justify": "center",
+                "children": [
+                  {
+                    "kind": "icon",
+                    "name": "shuffle",
+                    "size": 2.0,
+                    "color": "ink"
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Shuffle"
+                    },
+                    "role": "label",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0
+                  }
+                ],
+                "press": "{\"args\":{\"list\":\"songs\",\"shuffle\":true},\"name\":\"queue.play\"}",
+                "grow": 1.0,
+                "fill": "hover",
+                "round": 0.7,
+                "label": "Shuffle everything"
+              }
+            ],
+            "grow": 1.0
+          }
+        ],
+        "pad": 0.3
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"mixes\"},\"name\":\"app.open\"}",
+    "label": "Radio"
+  },
+  "revision": 1
+}

@@ -1,0 +1,87 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "row",
+            "gap": 0.6,
+            "align": "center",
+            "justify": "center",
+            "children": [
+              {
+                "kind": "row",
+                "gap": 0.4,
+                "align": "start",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 2,
+                    "size": 6.0,
+                    "lift": 0.8,
+                    "round": 0.5
+                  },
+                  {
+                    "kind": "cover",
+                    "of": 3,
+                    "size": 6.0,
+                    "lift": 0.8,
+                    "round": 0.5
+                  },
+                  {
+                    "kind": "cover",
+                    "of": 4,
+                    "size": 6.0,
+                    "lift": 0.8,
+                    "round": 0.5
+                  }
+                ]
+              },
+              {
+                "kind": "text",
+                "value": {
+                  "kind": "fixed",
+                  "value": "Pick up where you left off"
+                },
+                "role": "body",
+                "color": "ink",
+                "align": "start",
+                "lines": 1,
+                "scale": 1.0,
+                "grow": 1.0
+              },
+              {
+                "kind": "row",
+                "gap": 0.0,
+                "align": "center",
+                "justify": "center",
+                "children": [
+                  {
+                    "kind": "icon",
+                    "name": "play",
+                    "size": 2.6,
+                    "color": "accentInk"
+                  }
+                ],
+                "press": "playback.play",
+                "w": 5.0,
+                "h": 5.0,
+                "fill": "accent",
+                "round": 3.0,
+                "pulse": 0.4,
+                "label": "Resume queue"
+              }
+            ],
+            "pad": 1.2
+          }
+        ]
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"player\"},\"name\":\"app.open\"}",
+    "label": "Now playing"
+  },
+  "revision": 1
+}

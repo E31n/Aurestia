@@ -9,6 +9,7 @@ use au_scrobble::{Account, LASTFM_LANE, LISTENBRAINZ_LANE, LastFm, ListenBrainz,
 
 use super::keys;
 use super::state::State;
+use crate::handlers::lyrics::TRANSLATE_KEY;
 use crate::spine::{EngineCx, notice, unfilled};
 
 const LISTENBRAINZ_KEY: &str = "login:listenbrainz";
@@ -28,6 +29,20 @@ async fn login(cx: &EngineCx, service: LoginService, secret: Option<Secret>) -> 
     match service {
         LoginService::ListenBrainz => listenbrainz(cx, secret).await,
         LoginService::LastFm => lastfm(cx, secret).await,
+        LoginService::Translate => {
+            let secret = secret
+                .filter(|value| !value.expose().trim().is_empty())
+                .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "a LibreTranslate key is needed"))?;
+            cx.platform.secrets().set(TRANSLATE_KEY, &secret).await?;
+            set_login(
+                cx,
+                service,
+                LoginState::On {
+                    name: "LibreTranslate".into(),
+                },
+            );
+            Ok(())
+        }
         _ => unfilled(),
     }
 }
@@ -36,6 +51,11 @@ async fn logout(cx: &EngineCx, service: LoginService) -> Result<(), CoreError> {
     let lane = match service {
         LoginService::ListenBrainz => LISTENBRAINZ_LANE,
         LoginService::LastFm => LASTFM_LANE,
+        LoginService::Translate => {
+            cx.platform.secrets().delete(TRANSLATE_KEY).await?;
+            set_login(cx, service, LoginState::Off);
+            return Ok(());
+        }
         _ => return unfilled(),
     };
     let state = super::state::of(cx);
@@ -58,6 +78,17 @@ async fn logout(cx: &EngineCx, service: LoginService) -> Result<(), CoreError> {
 /// Reads the saved logins at start.
 pub(super) async fn restore(cx: &EngineCx, state: &State) {
     let secrets = cx.platform.secrets();
+    match secrets.get(TRANSLATE_KEY).await {
+        Ok(Some(_)) => set_login(
+            cx,
+            LoginService::Translate,
+            LoginState::On {
+                name: "LibreTranslate".into(),
+            },
+        ),
+        Ok(None) => set_login(cx, LoginService::Translate, LoginState::Off),
+        Err(error) => set_login(cx, LoginService::Translate, LoginState::Failed { error }),
+    }
     match secrets.get(LISTENBRAINZ_KEY).await {
         Ok(Some(stored)) => match Account::load(&stored) {
             Some(account) => {

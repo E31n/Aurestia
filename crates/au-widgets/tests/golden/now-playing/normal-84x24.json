@@ -1,0 +1,214 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.0,
+        "align": "stretch",
+        "justify": "start",
+        "children": [
+          {
+            "kind": "row",
+            "gap": 0.0,
+            "align": "stretch",
+            "justify": "start",
+            "children": [
+              {
+                "kind": "stack",
+                "children": [
+                  {
+                    "kind": "cover",
+                    "of": 1,
+                    "size": 24.0,
+                    "enter": "fade"
+                  }
+                ],
+                "press": "{\"args\":{\"page\":\"player\"},\"name\":\"app.open\"}",
+                "w": 24.0,
+                "label": "Open player"
+              },
+              {
+                "kind": "column",
+                "gap": 0.0,
+                "align": "stretch",
+                "justify": "start",
+                "children": [
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Copper rain"
+                    },
+                    "role": "title",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.7,
+                    "enter": "fade"
+                  },
+                  {
+                    "kind": "text",
+                    "value": {
+                      "kind": "fixed",
+                      "value": "Iris Vale"
+                    },
+                    "role": "body",
+                    "color": "ink",
+                    "align": "start",
+                    "lines": 1,
+                    "scale": 1.0,
+                    "enter": "fade"
+                  },
+                  {
+                    "kind": "column",
+                    "gap": 0.0,
+                    "align": "stretch",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "fixed",
+                          "value": "Paper seas 1"
+                        },
+                        "role": "label",
+                        "color": "inkMuted",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0,
+                        "enter": "fade"
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "spectrum",
+                    "style": "bars",
+                    "bars": 30,
+                    "color": "accent",
+                    "grow": 1.0
+                  },
+                  {
+                    "kind": "slider",
+                    "of": {
+                      "kind": "position"
+                    },
+                    "color": "#00000000",
+                    "h": 2.0,
+                    "label": "Song position"
+                  },
+                  {
+                    "kind": "row",
+                    "gap": 0.0,
+                    "align": "start",
+                    "justify": "between",
+                    "children": [
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "live",
+                          "value": "position"
+                        },
+                        "role": "label",
+                        "color": "ink",
+                        "align": "start",
+                        "lines": 1,
+                        "scale": 1.0
+                      },
+                      {
+                        "kind": "text",
+                        "value": {
+                          "kind": "live",
+                          "value": "left"
+                        },
+                        "role": "label",
+                        "color": "ink",
+                        "align": "end",
+                        "lines": 1,
+                        "scale": 1.0
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "row",
+                    "gap": 0.45,
+                    "align": "center",
+                    "justify": "start",
+                    "children": [
+                      {
+                        "kind": "button",
+                        "icon": "skip-previous",
+                        "text": null,
+                        "look": "soft",
+                        "press": "playback.previous",
+                        "label": "Previous"
+                      },
+                      {
+                        "kind": "row",
+                        "gap": 0.0,
+                        "align": "center",
+                        "justify": "center",
+                        "children": [
+                          {
+                            "kind": "icon",
+                            "name": "pause",
+                            "size": 2.6,
+                            "color": "accentInk"
+                          }
+                        ],
+                        "press": "playback.toggle",
+                        "w": 4.25,
+                        "h": 4.25,
+                        "fill": "accent",
+                        "round": 3.0,
+                        "pulse": 0.4,
+                        "label": "Play or pause"
+                      },
+                      {
+                        "kind": "button",
+                        "icon": "skip-next",
+                        "text": null,
+                        "look": "soft",
+                        "press": "playback.next",
+                        "label": "Next"
+                      },
+                      {
+                        "kind": "toggle",
+                        "of": {
+                          "kind": "shuffle"
+                        },
+                        "icon": "shuffle",
+                        "color": "accent",
+                        "label": "Shuffle"
+                      },
+                      {
+                        "kind": "space",
+                        "grow": 1.0
+                      },
+                      {
+                        "kind": "toggle",
+                        "of": {
+                          "kind": "liked"
+                        },
+                        "icon": "heart",
+                        "color": "accent",
+                        "label": "Like song"
+                      }
+                    ],
+                    "h": 4.25
+                  }
+                ],
+                "grow": 1.0,
+                "pad": 1.2
+              }
+            ],
+            "grow": 1.0
+          }
+        ]
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"player\"},\"name\":\"app.open\"}",
+    "label": "Now playing"
+  },
+  "revision": 1
+}

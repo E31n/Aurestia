@@ -1,0 +1,45 @@
+{
+  "root": {
+    "kind": "stack",
+    "children": [
+      {
+        "kind": "column",
+        "gap": 0.0,
+        "align": "stretch",
+        "justify": "center",
+        "children": [
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "7 next"
+            },
+            "role": "title",
+            "color": "ink",
+            "align": "start",
+            "lines": 1,
+            "scale": 0.88
+          },
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "Gull atlas"
+            },
+            "role": "body",
+            "color": "ink",
+            "align": "start",
+            "lines": 1,
+            "scale": 1.0,
+            "press": "{\"args\":{\"item\":102},\"name\":\"queue.jump\"}",
+            "label": "Play Gull atlas"
+          }
+        ],
+        "pad": 1.2
+      }
+    ],
+    "press": "{\"args\":{\"page\":\"queue\"},\"name\":\"app.open\"}",
+    "label": "Queues"
+  },
+  "revision": 1
+}

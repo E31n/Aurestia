@@ -709,6 +709,7 @@ fn full_app() -> TestApp {
         revision: 3,
     });
     engine.set_lyrics(LyricsSlice {
+        translating: false,
         track: Some(TrackId(10)),
         state: LyricsState::Ready,
         doc: Some(Arc::new(lyrics_doc())),

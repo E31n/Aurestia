@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "id": "downloads",
+  "name": "Downloads",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "MIT",
+  "size": {"min":[10,9],"default":[14,14],"max":[20,20]},
+  "uses": ["downloads","do:app"],
+  "emblem": {
+    "layers": [
+      {"path":"M15 46V84H85V46","line":5,"color":"ink"},
+      {"path":"M50 9V57M33 41L50 58 67 41","line":6,"color":"accent","motion":"slideY","by":7,"beats":6},
+      {"path":"M24 71H76","line":4,"color":"inkMuted"}
+    ]
+  },
+  "views": [
+    {
+      "from": [14,12],
+      "view": {"kind":"stack","label":"Downloads","press":{"name":"app.open","args":{"page":"downloads"}},
+        "children": [
+          {"kind":"column","align":"stretch","if":"downloads.count",
+            "children": [
+              {"kind":"column","grow":1,"align":"stretch","justify":"center","pad":1.2,
+                "children": [
+                  {"kind":"text","value":"{downloads.count|number}","role":"numeral","lines":1,"scale":1.12,"color":"accentInk","align":"center"},
+                  {"kind":"text","value":"saved","role":"body","lines":1,"color":"accentInk","align":"center"},
+                  {"kind":"text","value":"{downloads.active} on the way","role":"label","lines":1,"color":"accentInk","align":"center","if":"downloads.active"}
+                ]
+              },
+              {"kind":"bar","if":"downloads.active","value":"{downloads.progress}","color":"accentInk","track":"hover","h":0.25}
+            ]
+          },
+          {"kind":"text","value":"Nothing saved yet","role":"label","lines":2,"if":"!downloads.count","align":"center","label":"Find songs to save","press":{"name":"app.open","args":{"page":"tracks"}},"color":"accentInk","pad":1.2}
+        ]
+      }
+    },
+    {
+      "view": {"kind":"stack","label":"Downloads","press":{"name":"app.open","args":{"page":"downloads"}},
+        "children": [
+          {"kind":"column","align":"stretch","if":"downloads.count",
+            "children": [
+              {"kind":"column","grow":1,"align":"stretch","justify":"center","pad":0.18,
+                "children": [
+                  {"kind":"text","value":"{downloads.count|number}","role":"numeral","lines":1,"scale":0.5,"color":"accentInk","align":"center"},
+                  {"kind":"text","value":"saved","role":"label","lines":1,"color":"accentInk","align":"center"},
+                  {"kind":"text","value":"{downloads.active} on the way","role":"label","lines":1,"color":"accentInk","align":"center","if":"downloads.active"}
+                ]
+              },
+              {"kind":"bar","if":"downloads.active","value":"{downloads.progress}","color":"accentInk","track":"hover","h":0.25}
+            ]
+          },
+          {"kind":"text","value":"Nothing saved yet","role":"label","lines":2,"if":"!downloads.count","align":"center","label":"Find songs to save","press":{"name":"app.open","args":{"page":"tracks"}},"color":"accentInk","pad":1.2}
+        ]
+      }
+    }
+  ]
+}
