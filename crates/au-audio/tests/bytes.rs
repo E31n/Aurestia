@@ -1,0 +1,351 @@
+//! Real loopback requests, with bandwidth and outages on the same clock as the audio device.
+#![cfg(test)]
+#![cfg(not(target_family = "wasm"))]
+
+use std::fs;
+use std::future::Future;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use au_audio::backend::RustAudio;
+use au_audio::bytes::Streams;
+use au_audio::output::NullSink;
+use au_contracts::audio::{AudioBackend, AudioEvent, DspSettings, PlayItem, PlayToken};
+use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::ids::TrackId;
+use au_contracts::model::{AudioFormat, Codec, ReplayGain, Trim};
+use au_contracts::platform::Private;
+use au_contracts::provider::{Header, StreamSource};
+use au_contracts::rt::{BoxFut, Runtime};
+use au_net::http::{BodyStream, Net, NetConfig, Request, Transport, TransportRequest};
+use au_testkit::audio_files::wav;
+use au_testkit::{FakeEars, FakeRuntime, FixtureServer, Route, START};
+use futures_util::{StreamExt, stream};
+
+const TOKEN: PlayToken = PlayToken(1);
+const TAG: &str = "\"first\"";
+
+// Keep the fake clock still while the loopback socket itself is making progress.
+#[derive(Clone, Default)]
+struct Socket(Arc<AtomicUsize>);
+
+impl Socket {
+    async fn wait<T>(&self, work: impl Future<Output = T>) -> T {
+        struct Pending<'a>(&'a AtomicUsize);
+        impl Drop for Pending<'_> {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, Ordering::Relaxed);
+            }
+        }
+        self.0.fetch_add(1, Ordering::Relaxed);
+        let _pending = Pending(&self.0);
+        work.await
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Link {
+    Normal,
+    Stall,
+    Sequential,
+    Expire,
+    Replace,
+}
+
+struct Paced {
+    net: Arc<Net>,
+    rt: Arc<FakeRuntime>,
+    socket: Socket,
+    link: Link,
+}
+
+impl Transport for Paced {
+    fn execute(&self, request: TransportRequest) -> BoxFut<'_, Result<BodyStream, CoreError>> {
+        Box::pin(async move {
+            let mut req = Request::get(request.url, request.service);
+            req.headers = request.headers;
+            let again = req.headers.contains("if-range");
+            if self.link == Link::Expire && self.rt.unix_ms() >= START + 500 {
+                req.url.set_path("/expired");
+            }
+            self.rt.sleep_ms(80).await;
+            let body = self.socket.wait(self.net.open(req)).await?;
+            let mut headers = body.headers().clone();
+            if again && self.link == Link::Replace {
+                headers.insert("etag", "\"second\"");
+            }
+            let status = body.status();
+            let url = body.url().clone();
+            let socket = self.socket.clone();
+            let rt = self.rt.clone();
+            let stall = self.link == Link::Stall;
+            let chunks = stream::unfold((body, 0, false), move |(mut body, sent, paused)| {
+                let socket = socket.clone();
+                let rt = rt.clone();
+                async move {
+                    let chunk = socket.wait(body.next()).await?;
+                    let n = chunk.as_ref().map_or(0, Vec::len);
+                    // Two megabits per second. Pause once, after at least a second of PCM.
+                    rt.sleep_ms(n.div_ceil(250) as u64).await;
+                    let pause = stall && !paused && sent >= 96_000;
+                    if pause {
+                        rt.sleep_ms(8_000).await;
+                    }
+                    Some((chunk, (body, sent + n, paused || pause)))
+                }
+            });
+            Ok(BodyStream::from_stream(status, url, headers, chunks))
+        })
+    }
+}
+
+struct Player {
+    audio: Arc<dyn AudioBackend>,
+    rt: Arc<FakeRuntime>,
+    device: NullSink,
+    ears: Arc<FakeEars>,
+    socket: Socket,
+    server: FixtureServer,
+    spill: tempfile::TempDir,
+}
+
+fn sample(i: usize) -> f32 {
+    // Nonzero, varying markers make dropped and repeated samples visible across a stall.
+    ((i * 37 % 997) + 1) as f32 / 2048.0
+}
+
+fn wave(seconds: usize) -> Vec<u8> {
+    wav(&(0..seconds * 48_000).map(sample).collect::<Vec<_>>(), 48_000, 1)
+}
+
+impl Player {
+    async fn new(bytes: Vec<u8>, codec: Codec, link: Link) -> Self {
+        let server = FixtureServer::start(vec![
+            Route::new("/track", bytes).header("ETag", TAG),
+            Route::new("/expired", Vec::new()).status(403),
+        ])
+        .await;
+        let rt = FakeRuntime::new();
+        let socket = Socket::default();
+        let cfg = NetConfig {
+            transport: Some(Arc::new(Paced {
+                net: Net::new(NetConfig::new(), rt.clone()),
+                rt: rt.clone(),
+                socket: socket.clone(),
+                link,
+            })),
+            ..Default::default()
+        };
+        let spill = tempfile::tempdir().expect("spill");
+        let streams = Streams::new(Net::new(cfg, rt.clone()), spill.path().into(), rt.clone());
+        let device = NullSink::with_format(rt.clone(), 48_000, 1);
+        let audio = RustAudio::new(rt.clone(), Box::new(device.clone()), Arc::new(streams));
+        let ears = FakeEars::new();
+        audio.start(ears.clone());
+        audio.set_dsp(DspSettings { volume: 1.0, ..Default::default() });
+        let format = AudioFormat {
+            codec,
+            sample_rate_hz: Some(48_000),
+            bit_depth: Some(16),
+            channels: Some(1),
+            bitrate_kbps: Some(768),
+        };
+        let item = PlayItem {
+            token: TOKEN,
+            track: TrackId(1),
+            source: StreamSource::Http {
+                url: Private::new(format!("{}/track?private=hidden", server.url())),
+                headers: vec![Header { name: "X-Test".into(), value: Private::new("secret") }],
+                supports_range: link != Link::Sequential,
+                content_length: None,
+                expires_at: (link == Link::Expire).then_some(START + 500),
+                format,
+            },
+            format,
+            gain: ReplayGain::default(),
+            trim: Trim::default(),
+            duration_ms: 0,
+            album: None,
+            mix: None,
+        };
+        audio.load(item, 0, true);
+        Self { audio, rt, device, ears, socket, server, spill }
+    }
+
+    async fn after(&self, ms: u64) -> Vec<AudioEvent> {
+        let until = self.rt.mono_ms() + ms;
+        loop {
+            self.rt.run_until_idle();
+            for turn in 0..100_000 {
+                if self.socket.0.load(Ordering::Relaxed) == 0 {
+                    break;
+                }
+                assert!(turn < 99_999, "loopback stopped responding");
+                tokio::task::yield_now().await;
+                self.rt.run_until_idle();
+            }
+            if self.rt.mono_ms() == until {
+                return self.ears.take();
+            }
+            self.rt.advance_ms((until - self.rt.mono_ms()).min(5));
+        }
+    }
+
+    async fn playing(link: Link) -> Self {
+        let p = Self::new(wave(50), Codec::Wav, link).await;
+        let events = p.after(700).await;
+        assert!(events.contains(&AudioEvent::Started { token: TOKEN }), "{events:?}");
+        assert!(p.device.recorded().iter().any(|&s| s > 0.1));
+        p
+    }
+}
+
+// Fixed 4096-sample blocks, mono 16-bit verbatim subframes. No encoder or large fixture on disk.
+fn long_flac() -> Vec<u8> {
+    const BLOCKS: u64 = 4_900;
+    let mut file = Vec::with_capacity(41_000_000);
+    file.extend(b"fLaC\x80\0\0\x22\x10\0\x10\0");
+    file.extend([0; 6]);
+    file.extend(((48_000_u64 << 44) | (15 << 36) | (BLOCKS * 4096)).to_be_bytes());
+    file.extend([0; 16]);
+    let pcm: Vec<_> = (0..4096).flat_map(|i| ((sample(i) * 32767.0) as i16).to_be_bytes()).collect();
+    let table: [u16; 256] = std::array::from_fn(|i| {
+        (0..8).fold((i as u16) << 8, |c, _| (c << 1) ^ if c & 0x8000 == 0 { 0 } else { 0x8005 })
+    });
+    for i in 0..BLOCKS {
+        let start = file.len();
+        file.extend([0xff, 0xf8, 0xca, 0x08]);
+        let number = char::from_u32(i as u32).expect("small block number");
+        file.extend(number.encode_utf8(&mut [0; 4]).as_bytes());
+        let header = file[start..].iter().fold(0_u8, |crc, &b| {
+            (0..8).fold(crc ^ b, |c, _| (c << 1) ^ if c & 128 == 0 { 0 } else { 7 })
+        });
+        file.extend([header, 2]);
+        file.extend_from_slice(&pcm);
+        let crc = file[start..].iter().fold(0_u16, |c, &b| {
+            (c << 8) ^ table[usize::from((c >> 8) as u8 ^ b)]
+        });
+        file.extend(crc.to_be_bytes());
+    }
+    assert!(file.len() >= 40_000_000);
+    file
+}
+
+#[tokio::test]
+async fn starts_before_the_download_ends() {
+    let p = Player::new(long_flac(), Codec::Flac, Link::Normal).await;
+    let events = p.after(700).await;
+    assert!(events.contains(&AudioEvent::Started { token: TOKEN }), "{events:?}");
+    assert!(p.device.recorded().iter().any(|&s| s > 0.1));
+    assert!(!events.iter().any(|e| matches!(e, AudioEvent::Stored { .. } | AudioEvent::Failed { .. })));
+    assert_eq!(p.server.requests()[0].header("X-Test"), Some("secret"));
+}
+
+#[tokio::test]
+async fn seek_to_90_percent() {
+    let p = Player::playing(Link::Normal).await;
+    let before = p.device.recorded().len();
+    p.audio.seek(TOKEN, 45_000, 1);
+    let events = p.after(580).await;
+    let requests = p.server.requests();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[1].header("If-Range"), Some(TAG));
+    assert!(requests[1].header("Range").expect("range").starts_with("bytes=43"));
+    assert!(events.iter().any(|e| matches!(e, AudioEvent::Position { seq: 1, ms: 45000.., .. })));
+    assert!(p.device.recorded()[before + 240..].iter().any(|&s| s > 0.1));
+}
+
+#[tokio::test]
+async fn seek_back_is_local() {
+    let p = Player::playing(Link::Normal).await;
+    p.after(1_000).await;
+    p.audio.seek(TOKEN, 45_000, 1);
+    p.after(500).await;
+    let count = p.server.requests().len();
+    let before = p.device.recorded().len();
+    p.audio.seek(TOKEN, 120, 2);
+    p.after(70).await;
+    assert_eq!(p.server.requests().len(), count);
+    for (i, &s) in p.device.recorded()[before..].iter().enumerate().skip(240) {
+        assert!((s - sample(120 * 48 + i)).abs() < 1e-3);
+    }
+}
+
+#[tokio::test]
+async fn buffered_parts_are_told() {
+    let p = Player::playing(Link::Normal).await;
+    p.audio.seek(TOKEN, 45_000, 1);
+    let events = p.after(1_200).await;
+    assert!(events.iter().any(|e| matches!(e, AudioEvent::Buffered { spans, .. }
+        if spans.len() == 2 && spans[0].start_ms == 0 && spans[0].end_ms < spans[1].start_ms
+            && spans[1].start_ms <= 45_000 && spans[1].end_ms > 45_000)));
+}
+
+#[tokio::test]
+async fn stall_then_resume() {
+    let p = Player::new(wave(4), Codec::Wav, Link::Stall).await;
+    p.after(700).await;
+    let stalled = p.after(7_500).await;
+    assert!(stalled.contains(&AudioEvent::Waiting { token: TOKEN, on: true }), "{stalled:?}");
+    let before = p.device.recorded();
+    assert!(before[24_000..].iter().any(|&s| s > 0.1));
+    assert!(before.ends_with(&[0.0; 480]));
+    let later = p.after(5_000).await;
+    assert!(later.contains(&AudioEvent::Waiting { token: TOKEN, on: false }));
+    assert!(later.contains(&AudioEvent::Ended { token: TOKEN, heard_ms: 4_000 }));
+    let pcm: Vec<_> = p.device.recorded().into_iter().filter(|&s| s != 0.0).collect();
+    assert_eq!(pcm.len(), 4 * 48_000);
+    for (i, &s) in pcm.iter().enumerate() {
+        assert!((s - sample(i)).abs() < 1e-3, "sample {i}");
+    }
+}
+
+#[tokio::test]
+async fn server_without_ranges() {
+    let p = Player::playing(Link::Sequential).await;
+    p.audio.seek(TOKEN, 5_000, 1);
+    let waiting = p.after(400).await;
+    assert!(waiting.contains(&AudioEvent::Waiting { token: TOKEN, on: true }));
+    let later = p.after(2_500).await;
+    assert!(later.contains(&AudioEvent::Waiting { token: TOKEN, on: false }));
+    assert!(later.iter().any(|e| matches!(e, AudioEvent::Position { seq: 1, ms: 5100.., .. })));
+    assert_eq!(p.server.requests().len(), 1);
+    assert!(p.server.requests()[0].header("Range").is_none());
+}
+
+#[tokio::test]
+async fn finished_file_is_offered() {
+    let file = wave(3);
+    let p = Player::new(file.clone(), Codec::Wav, Link::Normal).await;
+    let events = p.after(2_000).await;
+    let paths: Vec<_> = events.iter().filter_map(|e| match e {
+        AudioEvent::Stored { path, .. } => Some(path),
+        _ => None,
+    }).collect();
+    assert_eq!(paths.len(), 1, "{events:?}");
+    assert_eq!(fs::read(paths[0]).expect("stored"), file);
+    p.audio.stop();
+    p.after(0).await;
+    assert_eq!(fs::read_dir(p.spill.path()).expect("spill").count(), 0);
+}
+
+#[tokio::test]
+async fn expired_address_fails_clearly() {
+    let p = Player::playing(Link::Expire).await;
+    p.audio.seek(TOKEN, 45_000, 1);
+    let events = p.after(150).await;
+    assert!(events.iter().any(|e| matches!(e, AudioEvent::Position { seq: 1, ms: 45_000, .. })));
+    assert!(events.iter().any(|e| matches!(e, AudioEvent::Failed { token: TOKEN, error }
+        if error.code == ErrorCode::PermissionDenied && !error.message.contains("hidden")
+            && !error.message.contains("127.0.0.1"))), "{events:?}");
+    assert_eq!(p.server.requests().len(), 2);
+}
+
+#[tokio::test]
+async fn a_new_etag_cannot_fill_an_old_gap() {
+    let p = Player::playing(Link::Replace).await;
+    p.audio.seek(TOKEN, 45_000, 1);
+    let events = p.after(200).await;
+    assert!(events.iter().any(|e| matches!(e, AudioEvent::Failed { error, .. }
+        if error.code == ErrorCode::Conflict)), "{events:?}");
+}
