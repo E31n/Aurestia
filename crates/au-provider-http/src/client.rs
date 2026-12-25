@@ -42,7 +42,13 @@ impl Client {
         ) {
             net.accept_certificate(Service::Source(id), host, pin);
         }
-        Ok(Self { id, base, net, rt, token: None })
+        Ok(Self {
+            id,
+            base,
+            net,
+            rt,
+            token: None,
+        })
     }
 
     pub fn error(&self, code: ErrorCode, message: &'static str) -> CoreError {
@@ -63,9 +69,9 @@ impl Client {
     pub fn request(&self, method: Method, path: &[&str]) -> Result<Request, CoreError> {
         let mut url = self.base.clone();
         {
-            let mut segments = url.path_segments_mut().map_err(|_| {
-                self.error(ErrorCode::InvalidInput, "the plugin address cannot take a path")
-            })?;
+            let mut segments = url
+                .path_segments_mut()
+                .map_err(|_| self.error(ErrorCode::InvalidInput, "the plugin address cannot take a path"))?;
             segments.pop_if_empty();
             for part in path {
                 self.check_id(part)?;
@@ -75,7 +81,8 @@ impl Client {
         let mut req = Request::new(method, url, Service::Source(self.id));
         req.timeout_ms = TIMEOUT_MS;
         if let Some(token) = &self.token {
-            req.headers.insert("authorization", format!("Bearer {}", token.expose()));
+            req.headers
+                .insert("authorization", format!("Bearer {}", token.expose()));
         }
         Ok(req)
     }

@@ -78,7 +78,12 @@ pub(crate) fn audio_format(codec: Option<String>, bitrate_kbps: Option<u32>) -> 
 }
 
 fn names(values: Option<Vec<String>>) -> Vec<String> {
-    values.unwrap_or_default().iter().take(128).map(|name| text(name)).collect()
+    values
+        .unwrap_or_default()
+        .iter()
+        .take(128)
+        .map(|name| text(name))
+        .collect()
 }
 
 impl Track {
@@ -86,7 +91,9 @@ impl Track {
         if !valid_id(&self.id) {
             return Err(client.corrupt());
         }
-        let cover_key = self.cover_url.as_deref()
+        let cover_key = self
+            .cover_url
+            .as_deref()
             .map(|raw| client.media_url(raw).map(|url| url.to_string()))
             .transpose()?;
         Ok(RemoteTrack {
@@ -155,18 +162,23 @@ impl HttpPluginProvider {
                 return Err(self.client.corrupt());
             }
             let mut req = self.client.request(Method::Get, &["search"])?;
-            req.url.query_pairs_mut()
+            req.url
+                .query_pairs_mut()
                 .append_pair("q", query)
                 .append_pair("limit", &remaining.to_string())
                 .append_pair("cursor", &cursor);
             let response = self.client.send(req).await?;
-            budget = budget.checked_sub(response.body.len()).ok_or_else(|| self.client.corrupt())?;
+            budget = budget
+                .checked_sub(response.body.len())
+                .ok_or_else(|| self.client.corrupt())?;
             let page: Search = self.client.decode(&response)?;
             for track in page.items.into_iter().take(remaining) {
                 out.push(track.into_remote(&self.client)?);
                 remaining -= 1;
             }
-            let Some(next) = page.cursor.filter(|s| !s.is_empty()) else { break };
+            let Some(next) = page.cursor.filter(|s| !s.is_empty()) else {
+                break;
+            };
             cursor = next;
         }
         Ok(out)
@@ -188,7 +200,10 @@ impl HttpPluginProvider {
                 return Err(self.client.corrupt());
             }
             if seen.insert(entry.id.clone()) {
-                out.push(SimilarItem { item: entry.id, score: entry.score });
+                out.push(SimilarItem {
+                    item: entry.id,
+                    score: entry.score,
+                });
                 if out.len() == limit {
                     break;
                 }
@@ -213,7 +228,9 @@ impl HttpPluginProvider {
             }
             lyrics.lang = lyrics.lang.as_deref().map(text);
             // Preserve line boundaries and timing syntax for the lyrics reader.
-            lyrics.body.retain(|ch| !ch.is_control() || matches!(ch, '\n' | '\r' | '\t'));
+            lyrics
+                .body
+                .retain(|ch| !ch.is_control() || matches!(ch, '\n' | '\r' | '\t'));
         }
         Ok(items)
     }

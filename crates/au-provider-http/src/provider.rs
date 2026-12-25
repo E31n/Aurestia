@@ -81,12 +81,15 @@ impl MediaProvider for HttpPluginProvider {
             self.client.check_id(&event.item)?;
             let mut req = self.client.request(Method::Post, &["report"])?;
             // Only the app emits Scrobble. An update or stop is never converted to one.
-            self.client.body(&mut req, &json!({
-                "id": event.item,
-                "state": event.state,
-                "positionMs": event.position_ms,
-                "startedAt": event.started_at,
-            }))?;
+            self.client.body(
+                &mut req,
+                &json!({
+                    "id": event.item,
+                    "state": event.state,
+                    "positionMs": event.position_ms,
+                    "startedAt": event.started_at,
+                }),
+            )?;
             self.client.acknowledge(req).await
         })
     }

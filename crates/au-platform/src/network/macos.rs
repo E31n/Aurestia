@@ -52,11 +52,7 @@ impl System for Native {
 }
 
 fn read_state() -> Status {
-    if has_route() {
-        Status::Unknown
-    } else {
-        Status::Offline
-    }
+    if has_route() { Status::Unknown } else { Status::Offline }
 }
 
 /// A UDP connect sends nothing; it only asks the routing table whether it has a route for the address.
