@@ -89,7 +89,11 @@ async fn add(
         }
     };
     let enabled = cfg.enabled;
-    let row = StoredSource { config: cfg, tracks: 0, last_sync_at: None };
+    let row = StoredSource {
+        config: cfg,
+        tracks: 0,
+        last_sync_at: None,
+    };
     publish(cx, row, enabled.then_some(provider), SourceState::Idle);
     if warn {
         cx.notice(notice(NoticeLevel::Warning, config::WARNING));
@@ -121,11 +125,18 @@ async fn update(
     let warn = config::clean(&mut cfg)?;
     let secrets = cx.platform.secrets();
     let key = config::key(id);
-    let saved = if cfg.kind == SourceKind::Local && secret.is_none() { None } else { secrets.get(&key).await? };
+    let saved = if cfg.kind == SourceKind::Local && secret.is_none() {
+        None
+    } else {
+        secrets.get(&key).await?
+    };
     let provider = config::build(cx, &cfg, secret.clone().or_else(|| saved.clone()))
         .inspect_err(|_| config::revoke(cx, &cfg, Some(&old.config)))?;
     if let Some(value) = &secret {
-        secrets.set(&key, value).await.inspect_err(|_| config::revoke(cx, &cfg, Some(&old.config)))?;
+        secrets
+            .set(&key, value)
+            .await
+            .inspect_err(|_| config::revoke(cx, &cfg, Some(&old.config)))?;
     }
     // An old scan must not save its cursor after update clears it for a different library.
     close(cx, id).await;
@@ -141,7 +152,12 @@ async fn update(
     config::revoke(cx, &old.config, Some(&cfg));
     let same = cfg == old.config;
     let enabled = cfg.enabled;
-    publish(cx, StoredSource { config: cfg, ..old }, enabled.then_some(provider), SourceState::Idle);
+    publish(
+        cx,
+        StoredSource { config: cfg, ..old },
+        enabled.then_some(provider),
+        SourceState::Idle,
+    );
     if warn {
         cx.notice(notice(NoticeLevel::Warning, config::WARNING));
     }
@@ -207,7 +223,9 @@ async fn remove(cx: &EngineCx, repo: &SourceRepo, worker: &SyncWorker, id: Sourc
         return Err(error);
     }
     config::revoke(cx, &row.config, None);
-    cx.slices.sources.update(|slice| slice.sources.retain(|s| s.config.id != id));
+    cx.slices
+        .sources
+        .update(|slice| slice.sources.retain(|s| s.config.id != id));
     changed(cx, id);
     Ok(())
 }

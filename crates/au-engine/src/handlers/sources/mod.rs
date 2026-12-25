@@ -169,7 +169,9 @@ fn publish_states(cx: &EngineCx, states: &[(SourceId, SourceState)]) {
             if let Some((_, state)) = states.iter().find(|(source, _)| *source == id) {
                 changed |= matches!(status.state, SourceState::Offline) != matches!(state, SourceState::Offline);
                 status.state = match state {
-                    SourceState::Failed { error } => SourceState::Failed { error: config::safe(error.clone()) },
+                    SourceState::Failed { error } => SourceState::Failed {
+                        error: config::safe(error.clone()),
+                    },
                     state => state.clone(),
                 };
             }
@@ -228,7 +230,9 @@ fn failure(error: CoreError) -> SourceState {
     match error.code {
         ErrorCode::Unauthorized => SourceState::NeedsLogin,
         ErrorCode::Offline => SourceState::Offline,
-        _ => SourceState::Failed { error: config::safe(error) },
+        _ => SourceState::Failed {
+            error: config::safe(error),
+        },
     }
 }
 

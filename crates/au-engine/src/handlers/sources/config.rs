@@ -53,7 +53,8 @@ pub(super) fn clean(config: &mut SourceConfig) -> Result<bool, CoreError> {
         Url::parse(raw)
     } else {
         Url::parse(&format!("https://{raw}"))
-    }.map_err(|_| invalid())?;
+    }
+    .map_err(|_| invalid())?;
     if !matches!(url.scheme(), "https" | "http")
         || !url.username().is_empty()
         || url.password().is_some()
@@ -65,7 +66,10 @@ pub(super) fn clean(config: &mut SourceConfig) -> Result<bool, CoreError> {
     let home = match url.host().ok_or_else(invalid)? {
         Host::Domain(name) => {
             let name = name.trim_end_matches('.');
-            name == "localhost" || name.ends_with(".localhost") || name.ends_with(".local") || name.ends_with(".home.arpa")
+            name == "localhost"
+                || name.ends_with(".localhost")
+                || name.ends_with(".local")
+                || name.ends_with(".home.arpa")
         }
         Host::Ipv4(ip) => !is_public_ip(ip.into()),
         Host::Ipv6(ip) => !is_public_ip(ip.into()),
@@ -73,7 +77,9 @@ pub(super) fn clean(config: &mut SourceConfig) -> Result<bool, CoreError> {
     let base = url.as_str().trim_end_matches('/');
     let path = url.path().trim_end_matches('/');
     let base = if path.ends_with("/rest") || path.ends_with("/web") {
-        base.rsplit_once('/').map_or(base, |(prefix, _)| prefix).trim_end_matches('/')
+        base.rsplit_once('/')
+            .map_or(base, |(prefix, _)| prefix)
+            .trim_end_matches('/')
     } else {
         base
     };
@@ -86,11 +92,16 @@ pub(super) fn build(
     config: &SourceConfig,
     secret: Option<Secret>,
 ) -> Result<Arc<dyn MediaProvider>, CoreError> {
-    let factory = cx.factories.get(&config.kind)
+    let factory = cx
+        .factories
+        .get(&config.kind)
         .ok_or_else(|| CoreError::new(ErrorCode::Unsupported, "no factory for this source"))?;
     let provider = factory.build(config.clone(), secret)?;
     if provider.source() != config.id {
-        return Err(CoreError::new(ErrorCode::Internal, "provider belongs to another source"));
+        return Err(CoreError::new(
+            ErrorCode::Internal,
+            "provider belongs to another source",
+        ));
     }
     Ok(provider)
 }
@@ -106,9 +117,12 @@ fn pin(config: &SourceConfig) -> Option<(String, &str)> {
 pub(super) fn revoke(cx: &EngineCx, config: &SourceConfig, keep: Option<&SourceConfig>) {
     if let Ok(net) = cx.net()
         && let Some((host, fingerprint)) = pin(config)
-        && keep.and_then(pin).is_none_or(|(other, value)| other != host || value != fingerprint)
+        && keep
+            .and_then(pin)
+            .is_none_or(|(other, value)| other != host || value != fingerprint)
     {
-        net.certificates().revoke(&Service::Source(config.id), &host, fingerprint);
+        net.certificates()
+            .revoke(&Service::Source(config.id), &host, fingerprint);
     }
 }
 

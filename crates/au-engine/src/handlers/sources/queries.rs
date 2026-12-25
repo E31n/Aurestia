@@ -72,15 +72,28 @@ async fn search(cx: &EngineCx, source: SourceId, text: &str, limit: u32) -> Resu
     // Live sources only store the items the user has acted on. Match by item, even for a
     // hand-split song, and keep the provider's order including repeats and unknown items.
     let known = library.known(source).await?;
-    let items: Vec<_> = hits.iter().filter(|t| known.contains_key(&t.item)).map(|t| t.item.clone()).collect();
+    let items: Vec<_> = hits
+        .iter()
+        .filter(|t| known.contains_key(&t.item))
+        .map(|t| t.item.clone())
+        .collect();
     let mut tracks = if items.is_empty() {
         Vec::new()
     } else {
         let ids = library.item_tracks(source, items).await?;
         library.tracks_by_ids(ids).await?
-    }.into_iter();
-    Ok(QueryResult::Live(hits.into_iter().map(|track| {
-        let stored = if known.contains_key(&track.item) { tracks.next() } else { None };
-        LiveHit { track, known: stored }
-    }).collect()))
+    }
+    .into_iter();
+    Ok(QueryResult::Live(
+        hits.into_iter()
+            .map(|track| {
+                let stored = if known.contains_key(&track.item) {
+                    tracks.next()
+                } else {
+                    None
+                };
+                LiveHit { track, known: stored }
+            })
+            .collect(),
+    ))
 }

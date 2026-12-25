@@ -55,7 +55,9 @@ impl EngineCx {
     /// Take one before starting a download or sync for this source. Stop on `changed()` and drop
     /// the receiver after the last write. Removal waits for all receivers and refuses new jobs.
     pub fn source_work(&self, id: SourceId) -> Result<watch::Receiver<()>, CoreError> {
-        self.state::<Active>().lock().get(&id)
+        self.state::<Active>()
+            .lock()
+            .get(&id)
             .map(|signals| signals.jobs.subscribe())
             .ok_or_else(|| cancelled(id))
     }
@@ -88,7 +90,11 @@ impl Providers for ForSync {
     }
 
     fn enabled(&self) -> Vec<Arc<dyn MediaProvider>> {
-        self.providers.enabled().into_iter().filter_map(|p| self.get(p.source())).collect()
+        self.providers
+            .enabled()
+            .into_iter()
+            .filter_map(|p| self.get(p.source()))
+            .collect()
     }
 }
 
