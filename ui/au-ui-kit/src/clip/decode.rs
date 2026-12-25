@@ -193,7 +193,8 @@ impl Part {
         if let Some(r) = clear {
             for y in r.y..r.y + r.h {
                 let start = ((y * w + r.x) * 4) as usize;
-                out.as_mut()[start..start + (r.w * 4) as usize].fill(0);
+                let bytes: &mut [u8] = &mut out;
+                bytes[start..start + (r.w * 4) as usize].fill(0);
             }
         }
         for y in area.y..area.y + area.h {
