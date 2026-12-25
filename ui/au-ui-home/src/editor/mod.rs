@@ -49,7 +49,7 @@ pub(crate) fn settings(ui: &UiCx, cx: &mut App) {
     );
 }
 
-fn layout(doc: &HomeDoc, kind: LayoutKind) -> &Layout {
+pub(crate) fn layout(doc: &HomeDoc, kind: LayoutKind) -> &Layout {
     if kind == LayoutKind::Portrait {
         &doc.layouts.portrait
     } else {
@@ -57,7 +57,7 @@ fn layout(doc: &HomeDoc, kind: LayoutKind) -> &Layout {
     }
 }
 
-fn info<'a>(widgets: &'a WidgetsSlice, id: &str) -> Option<&'a WidgetInfo> {
+pub(crate) fn info<'a>(widgets: &'a WidgetsSlice, id: &str) -> Option<&'a WidgetInfo> {
     widgets.installed.iter().find(|i| i.id.0 == id)
 }
 
@@ -69,8 +69,9 @@ fn name(widgets: &WidgetsSlice, tile: &Tile) -> String {
 pub(crate) struct Editor {
     pub(crate) loose: bool,
     grip: Option<BoxPx>,
-    viewport: BoxPx,
-    selected: Vec<String>,
+    pub(crate) viewport: BoxPx,
+    pub(crate) settings: Option<crate::tile_settings::Cluster>,
+    pub(crate) selected: Vec<String>,
     drag: Option<drag::Drag>,
     hand: hand::Hand,
     art: art::Art,
@@ -112,6 +113,7 @@ impl Editor {
     }
 
     pub(crate) fn cancel(&mut self) {
+        self.settings = None;
         if self
             .drag
             .take()
@@ -144,6 +146,7 @@ impl Editor {
             .iter()
             .filter(|t| self.selected.contains(&t.id))
             .map(|t| t.bounds)
+            .chain(self.settings.iter().flat_map(|s| s.boxes()))
             .collect()
     }
 }
@@ -164,7 +167,7 @@ impl Stage {
     }
 
     /// `false`: it would change nothing, so nothing was sent.
-    fn edit(&mut self, kind: LayoutKind, op: EditOp, message: SharedString, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn edit(&mut self, kind: LayoutKind, op: EditOp, message: SharedString, cx: &mut Context<Self>) -> bool {
         let home = self.ui.engine.slices().home.borrow().clone();
         let Ok(next) = apply(&home.doc, &op) else { return false };
         if next == *home.doc {
@@ -267,8 +270,6 @@ impl Stage {
     }
 }
 
-// HOM-18 owns alternatives inside a selected tile.
-fn parts(_id: &str, _key: Option<&str>, _at: Option<At>) {}
 // HOM-16 owns the two planes behind the tiles and the view of every lobby.
 fn drag_scene(_area: &StageArea, _from: At, _to: At) {}
 fn zoom_out(_area: &StageArea) {}

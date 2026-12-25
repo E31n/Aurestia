@@ -5,7 +5,7 @@ use au_contracts::home::{Hero, Layout, LayoutKind, Rect, TileMove};
 use au_home::edit::{Guide, snap};
 use gpui_kit::{Context, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Window, point, px};
 
-use super::{At, BoxPx, Edges, drag_scene, info, layout, make_room, parts, room::canvas};
+use super::{At, BoxPx, Edges, drag_scene, info, layout, make_room, room::canvas};
 use crate::scene::adjust_hero;
 use crate::stage::Stage;
 use crate::{Hit, StageArea, TileArea};
@@ -24,6 +24,7 @@ pub(super) struct Drag {
     pub to: At,
     pub source: Source,
     pub active: bool,
+    reopen: bool,
     pub moves: Vec<TileMove>,
     pub guides: Vec<Guide>,
     pub give: At,
@@ -95,6 +96,10 @@ impl Stage {
     pub(crate) fn editor_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(area) = self.area.clone() else { return false };
         let pos = e.position;
+        let open = self.editor.settings.is_some();
+        if open && self.press_settings(e, window, cx) {
+            return true;
+        }
         if e.button != MouseButton::Left {
             return self.editor.loose;
         }
@@ -119,6 +124,7 @@ impl Stage {
         let home = self.ui.engine.slices().home.borrow().clone();
         let editor = &mut self.editor;
         editor.art.chosen = false;
+        let mut reopen = false;
         let source = if let Some(id) = editor.hand.at(pos) {
             Source::Card(id.to_owned())
         } else {
@@ -128,6 +134,7 @@ impl Stage {
                 if let Some(body) = self.tiles.get(&tile.id) {
                     body.read(cx).focus.clone().focus(window, cx);
                 }
+                reopen = !open && !e.modifiers.shift && editor.selected.contains(&tile.id);
                 if e.modifiers.shift {
                     if editor.selected.contains(&tile.id) {
                         editor.selected.retain(|s| s != &tile.id);
@@ -153,6 +160,8 @@ impl Stage {
                 editor.selected.clear();
                 editor.art.chosen = true;
                 Source::Hero(hero)
+            } else if open {
+                return true;
             } else {
                 if !e.modifiers.shift {
                     editor.selected.clear();
@@ -166,6 +175,7 @@ impl Stage {
             from: pos,
             to: pos,
             active: false,
+            reopen,
             moves: Vec::new(),
             guides: Vec::new(),
             give: At::default(),
@@ -287,9 +297,11 @@ impl Stage {
                     self.editor.hand.lower();
                 }
             }
-            Source::Tile(id, edges) => {
+            Source::Tile(_, edges) => {
                 if !d.active {
-                    parts(&id, None, Some(e.position));
+                    if d.reopen {
+                        self.open_settings(cx);
+                    }
                 } else if edges == Edges::default()
                     && (e.position.y >= self.editor.viewport.bottom()
                         || self.editor.hand.at(e.position).is_some()
