@@ -46,16 +46,21 @@ async fn runtime_timers_and_cancel() {
 #[wasm_bindgen_test]
 async fn one_clock() {
     let worker = start_worker(wasm_bindgen::module()).await.expect("worker ready");
-    let mut best = u64::MAX;
+    let mut fastest = u64::MAX;
+    let mut offset = u64::MAX;
     for _ in 0..12 {
         let before = WebRuntime.mono_ms();
         let sample = ask(&worker, "clock", JsValue::NULL).await.expect("clock");
         let after = WebRuntime.mono_ms();
         let time = sample.as_f64().expect("milliseconds") as u64;
-        best = best.min(time.abs_diff(before + (after - before) / 2));
+        let elapsed = after - before;
+        if elapsed < fastest {
+            fastest = elapsed;
+            offset = time.abs_diff(before + elapsed / 2);
+        }
     }
     stop(&worker);
-    assert!(best < 5, "clock difference {best} ms");
+    assert!(offset < 5, "clock difference {offset} ms");
 }
 
 async fn worker_job(job: &str) {
@@ -74,10 +79,20 @@ async fn files_survive_a_reload() {
 }
 
 const PATH: &str = "data/reload/record";
+const FIXTURE: &str = "fixture-0123456789-plaintext";
 
 async fn storage_job(job: &str) -> Result<(), CoreError> {
     let files = WebFiles;
     match job {
+        "credential" => assert_eq!(WebSecrets.get("login:demo").await?, Some(Secret::new(FIXTURE))),
+        "music" => {
+            let source = WebFolder::restore("picked").await?;
+            assert!(source.list("").await?.is_empty());
+            let copy = WebFolder::restore("fallback").await?;
+            let file = copy.file("test.flac").await?;
+            let bytes = file.array_buffer().await.expect("read imported recording");
+            assert_eq!(Uint8Array::new(&bytes).to_vec(), [1, 2, 3]);
+        }
         "commit" => files.write(PATH, b"committed".to_vec()).await?,
         "interrupt" => {
             stall_close();
@@ -91,6 +106,11 @@ async fn storage_job(job: &str) -> Result<(), CoreError> {
             let failed = files.write(PATH, vec![7]).await.expect_err("quota");
             assert_eq!(failed.code, ErrorCode::StorageFull);
             assert_eq!(files.read(PATH).await?, b"committed");
+            fail_write();
+            let failed = files.write("data/reload/new", vec![1]).await.expect_err("first write fails");
+            assert_eq!(failed.code, ErrorCode::StorageFull);
+            assert_eq!(files.list("data/reload").await?.len(), 1);
+            assert_eq!(files.read("data/reload/new").await.expect_err("not published").code, ErrorCode::NotFound);
             files.write(PATH, Vec::new()).await?;
             assert!(files.read(PATH).await?.is_empty());
             assert_eq!(files.append(PATH, vec![1, 2]).await?, 2);
@@ -158,14 +178,15 @@ pub async fn worker_entry(job: String, port: JsValue) -> Result<JsValue, JsValue
 #[wasm_bindgen_test]
 async fn secrets_are_encrypted_at_rest() {
     let key = "login:demo";
-    let value = Secret::new("fixture-0123456789-plaintext");
+    let value = Secret::new(FIXTURE);
     WebSecrets.set(key, &value).await.expect("store");
     let first = inspect(false).await.expect("stored key is non-extractable");
     WebSecrets.set(key, &value).await.expect("replace");
     let second = inspect(true).await.expect("inspect and transplant");
     let first = Uint8Array::new(&first).to_vec();
     let second = Uint8Array::new(&second).to_vec();
-    assert_ne!(&first[..12], &second[..12]);
+    assert!(first[..12] != second[..12], "fresh nonce");
+    worker_job("credential").await;
     for record in [&first, &second] {
         assert!(!record.windows(value.expose().len()).any(|w| w == value.expose().as_bytes()));
     }
@@ -195,6 +216,7 @@ async fn folder_access_returns_after_reload() {
     let files = PickedFiles::new(vec![fixture_file()]).expect("selection");
     assert_eq!(files.bytes(), 3);
     files.copy_into("fallback").await.expect("copy");
+    worker_job("music").await;
     let copy = WebFolder::restore("fallback").await.expect("reopen copy");
     assert_eq!(copy.list("").await.expect("list")[0].name, "test.flac");
     assert_eq!(copy.file("test.flac").await.expect("file").size(), 3.0);
@@ -224,7 +246,10 @@ async fn media_session_reflects_slice() {
     press_buttons();
     assert_eq!(engine.intents(), [
         Intent::Playback(PlaybackIntent::Pause),
+        Intent::Playback(PlaybackIntent::Play),
+        Intent::Playback(PlaybackIntent::Previous),
         Intent::Playback(PlaybackIntent::Next),
+        Intent::Playback(PlaybackIntent::SeekBy { delta_ms: 3000 }),
         Intent::Playback(PlaybackIntent::SeekBy { delta_ms: -3000 }),
         Intent::Playback(PlaybackIntent::SeekTo { ms: 12500, play: 42, sequence: 0 }),
     ]);
@@ -258,8 +283,14 @@ export async function start_worker(module) {
 }
 function send(worker, data, transfer) {
     return new Promise((resolve, reject) => {
-        worker.onmessage = e => e.data.failure ? reject("worker failed") : resolve(e.data.value);
-        worker.onerror = e => { e.preventDefault(); reject(e.message); };
+        const label = data.job ?? "init";
+        const timer = setTimeout(() => reject("worker timed out in " + label), 15000);
+        worker.onmessage = e => {
+            clearTimeout(timer);
+            if (e.data.failure) reject("worker failed in " + label);
+            else resolve(e.data.value);
+        };
+        worker.onerror = e => { clearTimeout(timer); e.preventDefault(); reject(e.message); };
         worker.postMessage(data, transfer);
     });
 }
@@ -288,13 +319,15 @@ export function mock_page() {
     calls = 0;
     navigator.storage.persist = async () => { ++calls; return false; };
     navigator.getBattery = async () => Object.assign(new EventTarget(), {level:0.37, charging:true});
-    Object.defineProperty(navigator.connection, "saveData", {value:true, configurable:true});
+    Object.defineProperty(navigator, "connection", {
+        value:Object.assign(new EventTarget(), {saveData:true}), configurable:true
+    });
 }
 export function persist_calls() { return calls; }
 export function restore_page() {
     delete navigator.storage.persist;
     delete navigator.getBattery;
-    delete navigator.connection.saveData;
+    delete navigator.connection;
 }
 
 export async function inspect(transplant) {
@@ -363,7 +396,7 @@ export function media_matches(state) {
         session.playbackState === state && position?.duration === 80 && position.position === 10;
 }
 export function press_buttons() {
-    for (const action of ["pause","nexttrack","seekbackward","seekto"])
+    for (const action of ["pause","play","previoustrack","nexttrack","seekforward","seekbackward","seekto"])
         handlers.get(action)({action,seekOffset:3,seekTime:12.5});
 }
 export function restore_media() {
