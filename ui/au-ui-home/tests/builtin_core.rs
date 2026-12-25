@@ -12,8 +12,8 @@ use std::io::Cursor;
 use std::path::Path;
 use std::sync::Arc;
 
-use au_contracts::engine::{CoverData, EngineApi as _, PlayStatus, PlaybackSlice, Query, QueryResult};
-use au_contracts::home::TileStyle;
+use au_contracts::engine::{CoverData, EngineApi as _, PlayStatus, PlaybackSlice, Query, QueryResult, WidgetsSlice};
+use au_contracts::home::{TileStyle, Variant};
 use au_contracts::ids::CoverId;
 use au_contracts::theme::{Rgba, ThemeMode};
 use au_contracts::widget::WidgetFrame;
@@ -27,7 +27,7 @@ use gpui_kit::{
     AppContext as _, Bounds, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     Styled as _, Window, div, linear_color_stop, linear_gradient, point, px, size,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const UNIT: f32 = 12.;
 const GAP: f32 = 24.;
@@ -77,7 +77,15 @@ fn covers(engine: &FakeEngine) {
     }
 }
 
-fn engine() -> Arc<FakeEngine> {
+fn variant(id: &str) -> Variant {
+    match id {
+        "library" | "mixes" | "sources" => Variant::Bare,
+        "downloads" => Variant::Accent,
+        _ => Variant::Tile,
+    }
+}
+
+fn engine(id: &str, raw: &Value) -> Arc<FakeEngine> {
     let engine = FakeEngine::new();
     engine.set_theme(theme(ThemeMode::Dark));
     let mut lobby = engine.slices().home.borrow().as_ref().clone();
@@ -88,7 +96,24 @@ fn engine() -> Arc<FakeEngine> {
             .find(|skin| skin.id == "aurestia.signal")
             .expect("Signal skin"),
     );
+    // BlockCx::new uses the Tile look. Keep its text and controls in the same
+    // variant as the surface without changing the skin outside this preview.
+    let skin = Arc::make_mut(&mut lobby.skin);
+    if let Some(look) = skin.looks.get(&variant(id)).cloned() {
+        skin.looks.insert(Variant::Tile, look);
+    }
     engine.set_home(lobby);
+    let installed = serde_json::from_value(json!({
+        "id":id, "name":raw["name"], "version":raw["version"], "author":raw["author"],
+        "kind":"blocks", "origin":"builtin", "grants":raw["uses"], "emblem":raw["emblem"],
+        "min":raw["size"]["min"], "default":raw["size"]["default"], "max":raw["size"]["max"],
+        "settings":[], "state":{"kind":"ready"}
+    }))
+    .expect("built-in widget");
+    engine.set_widgets(WidgetsSlice {
+        installed: vec![installed],
+        ..WidgetsSlice::default()
+    });
     engine.set_playback(PlaybackSlice {
         status: PlayStatus::Playing,
         position_ms: 82_000,
@@ -139,7 +164,10 @@ impl Render for Preview {
         let lobby = slices.home.borrow();
         let skin = ResolvedSkin::new(&lobby.skin, &slices.theme.borrow().tokens);
         let folder = lobby.skin.id.strip_prefix("aurestia.");
-        let look = skin.tile(&TileStyle::default());
+        let look = skin.tile(&TileStyle {
+            variant: variant(self.id),
+            ..TileStyle::default()
+        });
         let family = material::family(&look.font, folder, cx);
         let tempo = Tempo::new(true, true, true, 0., 120.);
         assert!(tempo.fps().is_none());
@@ -217,7 +245,7 @@ fn picture(id: &'static str) {
     ];
     let width = samples.iter().map(|s| s.width).sum::<f32>() + GAP * 5.;
     let height = samples[0].height + GAP * 2.;
-    let engine = engine();
+    let engine = engine(id, &raw);
     std::fs::create_dir_all(root.join("tests/shots/builtin_core")).expect("picture folder");
     shot(
         &format!("builtin_core/{id}"),

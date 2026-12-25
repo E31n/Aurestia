@@ -4,7 +4,8 @@
 mod tiles;
 
 use au_contracts::home::LayerMotion;
-use au_contracts::widget::{Bind, Block, Node, TextValue, WidgetFrame, WidgetKind};
+use au_contracts::theme::Rgba;
+use au_contracts::widget::{Bind, Block, Color, Node, TextValue, WidgetFrame, WidgetKind};
 use au_widgets::{blocks, builtin};
 use serde_json::{Value, json};
 use tiles::{STATES, frame, golden, manifest};
@@ -153,6 +154,24 @@ fn now_playing_grows() {
     );
     assert!(actions(&small, "queue.jump").is_empty());
 
+    for size in [[60., 22.], [84., 24.], [80., 40.], [96., 46.]] {
+        let player = frame("now-playing", size, "normal", json!({}));
+        let content = nodes(&player);
+        assert!(content.iter().any(|n| matches!(
+            &n.block, Block::Spectrum { style, bars: 30, .. } if style == "bars"
+        )));
+        assert!(content.iter().any(|n| matches!(
+            n.block, Block::Cover { of: Some(_), size: side } if side >= size[1]
+        )));
+        assert!(!content.iter().any(|n| matches!(n.block, Block::Bar { .. })));
+        for n in content {
+            if let Block::Slider { color, .. } = &n.block {
+                assert_eq!(*color, Color::Fixed(Rgba(0)));
+            }
+        }
+        assert!(!words(&player).iter().any(|text| text.contains("FLAC")));
+    }
+
     let large = frame("now-playing", [80., 40.], "normal", json!({}));
     assert_eq!(covers(&large), [1, 2, 3, 4, 5, 6]);
     for target in [Bind::Position, Bind::Volume] {
@@ -175,6 +194,19 @@ fn now_playing_grows() {
 }
 
 #[test]
+fn queue_viewport_holds_whole_rows() {
+    for (size, visible) in [([20., 16.], 2.), ([36., 30.], 4.), ([44., 44.], 7.)] {
+        let ticket = frame("queues", size, "normal", json!({}));
+        let content = nodes(&ticket);
+        assert!(words(&ticket).contains(&"7 next"));
+        let viewport = content.iter().find(|n| matches!(n.block, Block::Scroll { .. })).expect("queue list");
+        let first = content.iter().find(|n| n.common.label.as_deref() == Some("Play Gull atlas")).expect("first song");
+        let rows = viewport.common.h.expect("viewport height") / first.common.h.expect("row height");
+        assert!((rows - visible).abs() < 0.001);
+    }
+}
+
+#[test]
 fn radio_has_two_halves() {
     for size in [[42., 10.], [32., 9.], [14., 7.5]] {
         let tuner = frame("radio", size, "normal", json!({}));
@@ -191,6 +223,15 @@ fn radio_has_two_halves() {
                     .is_some_and(|s| matches!(s, "From this song" | "Shuffle everything"))
             })
             .collect();
+        let labels = words(&tuner);
+        if size[0] >= 32. {
+            assert!(labels.contains(&"Copper rain"));
+            assert!(labels.contains(&"From this song") && labels.contains(&"Shuffle all"));
+            let marks = nodes(&tuner).into_iter().filter(|n| n.common.w == Some(0.18)).count();
+            assert_eq!(marks, 7);
+        } else {
+            assert!(labels.contains(&"Radio") && labels.contains(&"Shuffle"));
+        }
         assert_eq!(buttons.len(), 2);
         assert_eq!(buttons[0].common.grow, buttons[1].common.grow);
         assert!(buttons[0].common.grow > 0.);
@@ -206,6 +247,11 @@ fn sources_badge() {
         ("offline", Some("Reconnect Moon pier")),
     ] {
         let tile = frame("sources", [28., 12.], state, json!({}));
+        let pills = nodes(&tile)
+            .into_iter()
+            .filter(|n| n.common.fill == Some(Color::Token("surface".into())) && n.common.h == Some(5.5))
+            .count();
+        assert_eq!(pills, 2);
         let warnings: Vec<_> = nodes(&tile)
             .into_iter()
             .filter(|n| n.common.label.as_deref() == Some("Open source settings"))
@@ -217,6 +263,33 @@ fn sources_badge() {
             assert_eq!(action.name, "app.open");
             assert_eq!(action.args, json!({"page":"sources"}));
         }
+    }
+}
+
+#[test]
+fn shelf_hand_and_download_progress() {
+    let shelf = frame("library", [54., 14.], "normal", json!({}));
+    assert!(words(&shelf).contains(&"Copper rain"));
+    assert!(nodes(&shelf).iter().any(|n| n.common.h == Some(0.15)));
+    let hand = frame("mixes", [42., 18.], "normal", json!({}));
+    assert_eq!(actions(&hand, "queue.play").len(), 3);
+    let angles: Vec<_> = nodes(&hand)
+        .into_iter()
+        .filter_map(|n| match n.block {
+            Block::Cover { size, .. } => {
+                assert_eq!(size, 11.5);
+                Some(n.common.turn)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(angles, [-9., 9., 0.]);
+    for state in ["normal", "idle"] {
+        let downloads = frame("downloads", [14., 14.], state, json!({}));
+        assert!(words(&downloads).contains(&"saved"));
+        assert_eq!(words(&downloads).contains(&"2 on the way"), state == "normal");
+        let bar = nodes(&downloads).iter().any(|n| matches!(n.block, Block::Bar { .. }));
+        assert_eq!(bar, state == "normal");
     }
 }
 
@@ -242,11 +315,23 @@ fn settings_change_the_content() {
     for count in ["songs", "albums", "artists", "hours"] {
         assert!(words(&frame("library", [54., 14.], "normal", json!({"count":count}))).contains(&count));
     }
-    for (sort, first) in [("added", 1), ("lastPlayed", 14), ("playCount", 12)] {
-        assert_eq!(
-            covers(&frame("library", [54., 14.], "normal", json!({"sort":sort})))[0],
-            first
-        );
+    for (sort, first) in [
+        ("added", "Play Copper rain"),
+        ("lastPlayed", "Play Linen signal"),
+        ("playCount", "Play Nine moths"),
+    ] {
+        let shelf = frame("library", [54., 14.], "normal", json!({"sort":sort}));
+        assert!(covers(&shelf).is_empty());
+        let spines = actions(&shelf, "queue.play");
+        assert_eq!(spines.len(), 8);
+        for (index, args) in spines.iter().enumerate() {
+            assert_eq!(args, &json!({"list":sort,"start":index}));
+        }
+        let label = nodes(&shelf)
+            .into_iter()
+            .find(|n| n.common.w == Some(5.) && n.common.press.is_some())
+            .and_then(|n| n.common.label.as_deref());
+        assert_eq!(label, Some(first));
     }
     let mix = frame("mixes", [42., 18.], "normal", json!({"lead":"Second"}));
     assert!(words(&mix).contains(&"Recently added"));
