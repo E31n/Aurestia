@@ -90,8 +90,8 @@ impl ByteOpener for Streams {
             let (progress, mut arrived) = watch::channel(Arrived::default());
             let (want, wanted) = watch::channel(Want { at: 0, missing: true });
             let failed = Arc::new(OnceLock::new());
-            let download = Download::new(remote, writer, format, rt.clone(), wanted, progress, failed.clone())
-                .whole(whole);
+            let download =
+                Download::new(remote, writer, format, rt.clone(), wanted, progress, failed.clone()).whole(whole);
             let task = start(&*rt, Box::pin(download.run()));
             // Symphonia's probe interprets an empty initial read as an unknown format.
             // Wait asynchronously for the first publication, never inside Read.

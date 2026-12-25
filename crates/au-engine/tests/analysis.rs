@@ -260,7 +260,10 @@ fn a_streamed_song_gets_its_waveform_when_all_of_it_is_here() {
     let answer = Arc::new(std::sync::Mutex::new(None));
     let ask = |index: usize| {
         let (query, answer) = (kit.engine.query(kit.query(index)), answer.clone());
-        kit.rt.spawn("ask", Box::pin(async move { *answer.lock().unwrap() = Some(query.await.unwrap()) }))
+        kit.rt.spawn(
+            "ask",
+            Box::pin(async move { *answer.lock().unwrap() = Some(query.await.unwrap()) }),
+        )
     };
     let asked = ask(0);
     kit.rt.advance_ms(5_000);

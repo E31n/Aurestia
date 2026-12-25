@@ -192,7 +192,10 @@ fn every_stream_that_arrived_is_told() {
     world.play([1]);
     world.events();
     let path = "/cache/1".to_owned();
-    world.hear(AudioEvent::Stored { token: world.token(), path: path.clone() });
+    world.hear(AudioEvent::Stored {
+        token: world.token(),
+        path: path.clone(),
+    });
     let events = world.events();
     assert!(
         matches!(&events[0], Event::StreamArrived { track: TrackId(1), path: at, .. } if *at == path),

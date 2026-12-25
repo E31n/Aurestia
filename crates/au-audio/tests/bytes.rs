@@ -424,7 +424,11 @@ async fn whole_songs_arrive_early_where_data_is_free() {
     let events = p.after(30_000).await;
     let mut done = stored(&events);
     done.sort_by_key(|(token, _)| token.0);
-    assert_eq!(done.iter().map(|(token, _)| token.0).collect::<Vec<_>>(), [1, 2], "{events:?}");
+    assert_eq!(
+        done.iter().map(|(token, _)| token.0).collect::<Vec<_>>(),
+        [1, 2],
+        "{events:?}"
+    );
     for (_, path) in done {
         assert_eq!(fs::read(path).expect("stored"), file);
     }
@@ -572,7 +576,14 @@ async fn the_next_song_wanted_early_is_not_fetched_again() {
 /// A minute long, so that it is opened before all of it is here. Too big to keep as a file.
 fn long_mp3() -> Vec<u8> {
     let made = std::process::Command::new("ffmpeg")
-        .args(["-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=60:sample_rate=48000"])
+        .args([
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=60:sample_rate=48000",
+        ])
         .args(["-c:a", "libmp3lame", "-b:a", "192k", "-f", "mp3", "pipe:1"])
         .output()
         .expect("ffmpeg");
@@ -597,7 +608,10 @@ async fn an_mp3_that_came_ahead_can_be_taken_early() {
         p.audio.load(next, 0, true);
         let events = p.after(3_000).await;
         assert!(!failed(&events), "after {wait} ms: {events:?}");
-        assert!(events.contains(&AudioEvent::Started { token: PlayToken(3) }), "{events:?}");
+        assert!(
+            events.contains(&AudioEvent::Started { token: PlayToken(3) }),
+            "{events:?}"
+        );
         let out = p.device.recorded();
         assert!(out[out.len() - 48_000..].iter().any(|s| s.abs() > 0.05));
     }

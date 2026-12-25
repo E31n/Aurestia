@@ -114,8 +114,13 @@ impl Download {
             && self.hungry != now
         {
             self.hungry = now;
-            all.0
-                .send_modify(|count| if now { *count += 1 } else { *count = count.saturating_sub(1) });
+            all.0.send_modify(|count| {
+                if now {
+                    *count += 1
+                } else {
+                    *count = count.saturating_sub(1)
+                }
+            });
         }
     }
 

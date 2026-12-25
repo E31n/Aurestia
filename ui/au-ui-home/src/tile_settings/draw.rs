@@ -175,7 +175,10 @@ impl Cluster {
         let mut elements = Vec::new();
         let chip = t.ink.opacity(0.08);
         if let Some(plate) = self.plate {
-            let mut plate = at(plate, view).rounded(px(18.)).shadow_lg().bg(t.surface_raised.opacity(1.));
+            let mut plate = at(plate, view)
+                .rounded(px(18.))
+                .shadow_lg()
+                .bg(t.surface_raised.opacity(1.));
             if t.lined() {
                 plate = plate.border_1().border_color(t.border);
             }
