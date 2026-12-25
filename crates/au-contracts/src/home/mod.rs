@@ -248,7 +248,7 @@ document! {
     }
 }
 
-/// In documents `"auto"` or a colour.
+/// In documents `"auto"`, `"neutral"` or a colour.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 #[non_exhaustive]
@@ -256,6 +256,8 @@ pub enum Accent {
     /// Follows the cover of the playing song.
     #[default]
     Auto,
+    /// Greys only, the same for every song.
+    Neutral,
     Fixed {
         color: Rgba,
     },
@@ -265,10 +267,10 @@ impl TryFrom<String> for Accent {
     type Error = String;
 
     fn try_from(text: String) -> Result<Self, String> {
-        if text == "auto" {
-            Ok(Self::Auto)
-        } else {
-            text.parse().map(|color| Self::Fixed { color })
+        match text.as_str() {
+            "auto" => Ok(Self::Auto),
+            "neutral" => Ok(Self::Neutral),
+            _ => text.parse().map(|color| Self::Fixed { color }),
         }
     }
 }
@@ -277,6 +279,7 @@ impl From<Accent> for String {
     fn from(accent: Accent) -> Self {
         match accent {
             Accent::Auto => "auto".into(),
+            Accent::Neutral => "neutral".into(),
             Accent::Fixed { color } => color.into(),
         }
     }

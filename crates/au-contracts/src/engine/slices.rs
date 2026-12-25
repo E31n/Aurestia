@@ -222,6 +222,8 @@ pub struct ThemeSlice {
     /// In percent.
     pub contrast: u8,
     pub reduce_motion: bool,
+    /// The cover to blur behind the app. It changes together with the tokens, `None` while there is none.
+    pub backdrop: Option<CoverId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
