@@ -234,6 +234,9 @@ async fn import_and_search_fifty_thousand_tracks() {
     }
     times.sort_by(f64::total_cmp);
     console_log!("400 warm queries, p95 {:.2} ms, worst {:.2} ms", times[379], times[399]);
+    if !cfg!(debug_assertions) {
+        assert!(worst <= 100.0, "worker messages waited {worst:.1} ms during import");
+    }
 }
 
 // Only the test runner's own local JS bindings are needed in the child. Pass the compiled module directly.
@@ -277,6 +280,8 @@ export function fail_next_write() {
     originalWrite = proto.write;
     failed = false;
     proto.write = function(...args) {
+        // sahpool stores names in a 4096-byte header. Exercise SQLite data I/O, not slot assignment.
+        if (args[1]?.at < 4096) return originalWrite.apply(this, args);
         proto.write = originalWrite;
         failed = true;
         throw new DOMException("test quota", "QuotaExceededError");
@@ -288,20 +293,24 @@ export function restore_write() {
 }
 
 export function now() { return performance.now(); }
-let probe, longest;
+let probe, sent, longest;
 export function start_probe() {
     probe = new MessageChannel();
     longest = 0;
-    probe.port1.onmessage = e => {
-        longest = Math.max(longest, now() - e.data);
-        probe.port2.postMessage(now());
+    const send = () => {
+        sent = now();
+        probe.port2.postMessage(null);
     };
-    probe.port2.postMessage(now());
+    probe.port1.onmessage = () => {
+        longest = Math.max(longest, now() - sent);
+        send();
+    };
+    send();
 }
 export function stop_probe() {
     probe.port1.close();
     probe.port2.close();
-    return longest;
+    return longest > 0 ? Math.max(longest, now() - sent) : 0;
 }
 "#)]
 extern "C" {

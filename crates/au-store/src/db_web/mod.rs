@@ -40,22 +40,25 @@ pub(crate) async fn open(cfg: DbConfig, rt: Arc<dyn Runtime>) -> Result<Db, Core
     let pool = Pool(install::<WasmOsCallback>(&OpfsSAHPoolCfg::default(), true).await.map_err(map_opfs)?);
     // install reuses the previous registration without reacquiring its sync access handles.
     pool.0.resume().await.map_err(map_opfs)?;
-    // Space for the new database, its journal, a snapshot and the snapshot's own journal.
+    // The main database and its journal, today's snapshot, then a manual backup and its journal.
     let used = pool.0.len().map_err(map_opfs)?;
-    pool.0.ensure_capacity(used + 4).await.map_err(map_opfs)?;
+    pool.0.ensure_capacity(used + 5).await.map_err(map_opfs)?;
 
     let now = rt.unix_ms();
-    let (conn, recovered) = if backup::interrupted(&pool.0, &name)? {
-        let recovered = backup::recover(&pool.0, &name, now)?;
-        (prepare(&name)?, Some(recovered))
+    let existing = if backup::interrupted(&pool.0, &name)? {
+        None
     } else {
         match prepare(&name) {
-            Ok(conn) => (conn, None),
-            Err(err) if err.code == ErrorCode::Corrupt => {
-                let recovered = backup::recover(&pool.0, &name, now)?;
-                (prepare(&name)?, Some(recovered))
-            }
+            Ok(conn) => Some(conn),
+            Err(err) if err.code == ErrorCode::Corrupt => None,
             Err(err) => return Err(err),
+        }
+    };
+    let (conn, recovered) = match existing {
+        Some(conn) => (conn, None),
+        None => {
+            let recovered = backup::recover(&pool.0, &name, now)?;
+            (prepare(&name)?, Some(recovered))
         }
     };
     if let Err(error) = backup::daily(&pool.0, &conn, &name, now) {
