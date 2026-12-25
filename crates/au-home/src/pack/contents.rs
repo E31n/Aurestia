@@ -83,19 +83,34 @@ impl Stage {
         if !declared.contains('.') {
             return Err(PackError::Builtin);
         }
-        if declared != id || id.len() > 64 || id.split('.').any(|part| part.is_empty()
-            || part.starts_with('-') || part.ends_with('-')
-            || !part.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')) {
+        if declared != id
+            || id.len() > 64
+            || id.split('.').any(|part| {
+                part.is_empty()
+                    || part.starts_with('-')
+                    || part.ends_with('-')
+                    || !part
+                        .bytes()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+            })
+        {
             return Err(PackError::InvalidWidget);
         }
-        if ["main", "view", "views"].iter().filter(|&&key| raw.get(key).is_some()).count() != 1 {
+        if ["main", "view", "views"]
+            .iter()
+            .filter(|&&key| raw.get(key).is_some())
+            .count()
+            != 1
+        {
             return Err(PackError::InvalidWidget);
         }
         // The installer supplies its own grants. Never forward metadata from the sender.
         raw.as_object_mut().ok_or(PackError::InvalidWidget)?.remove("grants");
         if let Some(settings) = raw.get_mut("settings").and_then(Value::as_array_mut) {
             for setting in settings {
-                if setting["kind"] == "action" && let Some(value) = setting.get_mut("default") {
+                if setting["kind"] == "action"
+                    && let Some(value) = setting.get_mut("default")
+                {
                     policy.setting(value, &mut self.review)?;
                 }
             }
@@ -154,8 +169,16 @@ impl Stage {
 
 fn check_skin(skin: &Skin, files: &Folder) -> Result<(), PackError> {
     let fonts = [&skin.fonts.display, &skin.fonts.body, &skin.fonts.numeral];
-    let textures = skin.looks.values().filter_map(|look| look.texture.as_ref().map(|t| &t.file));
-    for file in fonts.iter().filter_map(|font| font.file.as_ref()).chain(textures).chain(skin.sfx.values()) {
+    let textures = skin
+        .looks
+        .values()
+        .filter_map(|look| look.texture.as_ref().map(|t| &t.file));
+    for file in fonts
+        .iter()
+        .filter_map(|font| font.file.as_ref())
+        .chain(textures)
+        .chain(skin.sfx.values())
+    {
         archive::path(file)?;
         if !files.contains_key(&format!("skin/{file}")) {
             return Err(PackError::InvalidSkin);
@@ -174,7 +197,9 @@ fn folder_hash(files: &Folder, prefix: &str) -> Result<String, PackError> {
     let mut total = 0;
     let mut count = 0;
     for (name, data) in files {
-        let Some(path) = name.strip_prefix(prefix) else { continue };
+        let Some(path) = name.strip_prefix(prefix) else {
+            continue;
+        };
         count += 1;
         total += data.len();
         if count > 64 || total > 2 * 1024 * 1024 {
@@ -200,7 +225,9 @@ fn widget_values(value: &mut Value, policy: Policy<'_>, hosts: &mut Vec<String>)
                 }
             }
             for (key, child) in fields {
-                if (key == "art" || (picture && key == "default")) && let Value::String(text) = child {
+                if (key == "art" || (picture && key == "default"))
+                    && let Value::String(text) = child
+                {
                     if text.contains(':') {
                         if !policy.link(text, hosts) {
                             *child = Value::Null;

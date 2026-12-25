@@ -76,9 +76,15 @@ struct Stage {
 
 #[derive(Clone, Copy)]
 enum Policy<'a> {
-    Export { local: &'a Folder },
+    Export {
+        local: &'a Folder,
+    },
     Inspect,
-    Import { into: &'a str, grants: &'a [Permission], hosts: &'a [String] },
+    Import {
+        into: &'a str,
+        grants: &'a [Permission],
+        hosts: &'a [String],
+    },
 }
 
 fn hex(hash: Sha256) -> String {
@@ -87,7 +93,11 @@ fn hex(hash: Sha256) -> String {
 
 /// Export a lobby and the supplied folders of the widgets it uses. By default no private
 /// files follow a document. A linked picture always travels as a link.
-pub fn export(doc: &HomeDoc, skin_dir: Option<&Folder>, widgets: &BTreeMap<String, Folder>) -> Result<Vec<u8>, CoreError> {
+pub fn export(
+    doc: &HomeDoc,
+    skin_dir: Option<&Folder>,
+    widgets: &BTreeMap<String, Folder>,
+) -> Result<Vec<u8>, CoreError> {
     export_with_files(doc, skin_dir, widgets, &Folder::new())
 }
 
@@ -106,7 +116,14 @@ pub fn export_with_files(
         }
     }
     for (id, folder) in widgets {
-        if !doc.layouts.landscape.tiles.iter().chain(&doc.layouts.portrait.tiles).any(|t| &t.widget == id) {
+        if !doc
+            .layouts
+            .landscape
+            .tiles
+            .iter()
+            .chain(&doc.layouts.portrait.tiles)
+            .any(|t| &t.widget == id)
+        {
             continue;
         }
         for (name, data) in folder {
@@ -161,7 +178,11 @@ impl Stage {
         stage.review.name = manifest.name;
         stage.review.author = manifest.author;
         stage.review.license = manifest.license;
-        stage.review.warnings = opened.notes.into_iter().map(|note| format!("{}: {}", note.path, note.message)).collect();
+        stage.review.warnings = opened
+            .notes
+            .into_iter()
+            .map(|note| format!("{}: {}", note.path, note.message))
+            .collect();
         stage.prepare(policy)?;
         Ok(stage)
     }
@@ -211,7 +232,10 @@ pub fn unpack<'a>(
             Err(err) if err.code == ErrorCode::NotFound => Vec::new(),
             Err(err) => return Err(err.into()),
         };
-        if existing.iter().any(|item| item.name.eq_ignore_ascii_case(leaf) || item.name.eq_ignore_ascii_case(&name)) {
+        if existing
+            .iter()
+            .any(|item| item.name.eq_ignore_ascii_case(leaf) || item.name.eq_ignore_ascii_case(&name))
+        {
             return Err(PackError::Occupied);
         }
         let saved = async {
@@ -219,7 +243,8 @@ pub fn unpack<'a>(
                 files.write(&format!("{temp}/{path}"), data).await?;
             }
             files.rename(&temp, into).await
-        }.await;
+        }
+        .await;
         if let Err(err) = saved {
             let _ = files.remove(&temp).await;
             return Err(err.into());

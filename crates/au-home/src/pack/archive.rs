@@ -13,15 +13,29 @@ const MAX_FILES: usize = 500;
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 pub(super) fn path(name: &str) -> Result<(), PackError> {
-    if name.len() > 200 || name.contains(['\\', ':', '<', '>', '"', '|', '?', '*']) || name.chars().any(char::is_control) {
+    if name.len() > 200
+        || name.contains(['\\', ':', '<', '>', '"', '|', '?', '*'])
+        || name.chars().any(char::is_control)
+    {
         return Err(PackError::UnsafePath);
     }
     for part in name.split('/') {
-        let stem = part.split('.').next().unwrap_or_default().trim_end().to_ascii_uppercase();
+        let stem = part
+            .split('.')
+            .next()
+            .unwrap_or_default()
+            .trim_end()
+            .to_ascii_uppercase();
         let device = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
-            || stem.strip_prefix("COM").or_else(|| stem.strip_prefix("LPT")).is_some_and(|suffix| {
-                matches!(suffix, "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³")
-            });
+            || stem
+                .strip_prefix("COM")
+                .or_else(|| stem.strip_prefix("LPT"))
+                .is_some_and(|suffix| {
+                    matches!(
+                        suffix,
+                        "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                    )
+                });
         if part.is_empty() || part.starts_with(' ') || part.ends_with([' ', '.']) || device {
             return Err(PackError::UnsafePath);
         }
@@ -63,7 +77,8 @@ impl Names {
 
 pub(super) fn read(bytes: &[u8]) -> Result<Folder, PackError> {
     // An indexed reader can fold duplicate names and allocate for every entry before we can count them.
-    let mut archive = ZipIterable::try_new(Cursor::new(bytes), Default::default()).map_err(|_| PackError::InvalidZip)?;
+    let mut archive =
+        ZipIterable::try_new(Cursor::new(bytes), Default::default()).map_err(|_| PackError::InvalidZip)?;
     if archive.len() > MAX_FILES * 2 {
         return Err(PackError::TooManyFiles);
     }
@@ -76,7 +91,12 @@ pub(super) fn read(bytes: &[u8]) -> Result<Folder, PackError> {
         if entry.is_symlink() {
             return Err(PackError::Symlink);
         }
-        if entry.encrypted() || !matches!(entry.unix_mode().unwrap_or_default() & 0o170000, 0 | 0o040000 | 0o100000) {
+        if entry.encrypted()
+            || !matches!(
+                entry.unix_mode().unwrap_or_default() & 0o170000,
+                0 | 0o040000 | 0o100000
+            )
+        {
             return Err(PackError::InvalidZip);
         }
         let raw = std::str::from_utf8(entry.name_raw()).map_err(|_| PackError::UnsafePath)?;
@@ -88,9 +108,13 @@ pub(super) fn read(bytes: &[u8]) -> Result<Folder, PackError> {
             return Err(PackError::TooLarge);
         }
         let options = ZipReadOptions::new().enforce_header_consistency(true);
-        let file = entry.with_reader(&mut reader, options).map_err(|_| PackError::InvalidZip)?;
+        let file = entry
+            .with_reader(&mut reader, options)
+            .map_err(|_| PackError::InvalidZip)?;
         let mut body = Vec::new();
-        file.take(remaining + 1).read_to_end(&mut body).map_err(|_| PackError::InvalidZip)?;
+        file.take(remaining + 1)
+            .read_to_end(&mut body)
+            .map_err(|_| PackError::InvalidZip)?;
         remaining = remaining.checked_sub(body.len() as u64).ok_or(PackError::TooLarge)?;
         if size != body.len() as u64 || (directory && size != 0) {
             return Err(PackError::InvalidZip);
@@ -116,7 +140,9 @@ pub(super) fn write(files: Folder) -> Result<Vec<u8>, PackError> {
     check(&files)?;
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     for (name, data) in files {
-        writer.start_file(name, SimpleFileOptions::default()).map_err(|_| PackError::InvalidZip)?;
+        writer
+            .start_file(name, SimpleFileOptions::default())
+            .map_err(|_| PackError::InvalidZip)?;
         writer.write_all(&data).map_err(|_| PackError::InvalidZip)?;
     }
     Ok(writer.finish().map_err(|_| PackError::InvalidZip)?.into_inner())

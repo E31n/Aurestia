@@ -65,7 +65,11 @@ impl Policy<'_> {
     fn local(self, path: &mut String, files: &mut Folder) -> Result<bool, PackError> {
         if let Self::Export { local } = self {
             // The art store separates link downloads in cache/ from originals in picked/.
-            if path.rsplit(['/', '\\']).nth(1).is_some_and(|dir| dir.eq_ignore_ascii_case("cache")) {
+            if path
+                .rsplit(['/', '\\'])
+                .nth(1)
+                .is_some_and(|dir| dir.eq_ignore_ascii_case("cache"))
+            {
                 return Ok(false);
             }
             let Some(data) = local.get(path) else { return Ok(false) };
@@ -91,7 +95,9 @@ impl Policy<'_> {
             }
             ArtRef::File { path } => {
                 if !self.local(path, files)? {
-                    *art = ArtRef::Builtin { id: "dawn-relay".into() };
+                    *art = ArtRef::Builtin {
+                        id: "dawn-relay".into(),
+                    };
                 }
             }
             _ => {}
@@ -99,7 +105,12 @@ impl Policy<'_> {
         Ok(())
     }
 
-    fn reactions(self, reactions: &mut [Reaction], files: &mut Folder, review: &mut PackReview) -> Result<(), PackError> {
+    fn reactions(
+        self,
+        reactions: &mut [Reaction],
+        files: &mut Folder,
+        review: &mut PackReview,
+    ) -> Result<(), PackError> {
         for reaction in reactions {
             if let Some(action) = &mut reaction.action {
                 self.action(action, review);
@@ -121,8 +132,15 @@ impl Policy<'_> {
 
     fn tile(self, tile: &mut Tile, files: &mut Folder, review: &mut PackReview) -> Result<(), PackError> {
         let slots = &mut tile.actions;
-        for action in [&mut slots.tap, &mut slots.double, &mut slots.hold, &mut slots.scroll_up, &mut slots.scroll_down]
-            .into_iter().flatten()
+        for action in [
+            &mut slots.tap,
+            &mut slots.double,
+            &mut slots.hold,
+            &mut slots.scroll_up,
+            &mut slots.scroll_down,
+        ]
+        .into_iter()
+        .flatten()
         {
             self.action(action, review);
         }
@@ -134,19 +152,29 @@ impl Policy<'_> {
         }
         let widget = review.widgets.iter().position(|w| w.info.id.0 == tile.widget);
         if widget.is_none() && tile.widget.contains('.') {
-            review.warnings.push(format!("{}: missing widget {}", tile.id, tile.widget));
+            review
+                .warnings
+                .push(format!("{}: missing widget {}", tile.id, tile.widget));
         }
-        let Some(config) = tile.config.as_object_mut() else { return Ok(()) };
+        let Some(config) = tile.config.as_object_mut() else {
+            return Ok(());
+        };
         for (key, value) in config {
-            let kind = widget.and_then(|i| review.widgets[i].info.settings.iter().find(|s| s.key == *key)).map(|s| &s.kind);
+            let kind = widget
+                .and_then(|i| review.widgets[i].info.settings.iter().find(|s| s.key == *key))
+                .map(|s| &s.kind);
             // Built-ins and missing widgets have no manifest in the archive. Recognize both
             // wire forms of actions there, without reinterpreting declared text fields.
             let action_name = value.get("name").unwrap_or(value).as_str();
             let action = matches!(kind, Some(FieldKind::Action))
-                || (kind.is_none() && (key == "action" || action_name.is_some_and(|s| area(s).is_some() || s == "app.command")));
+                || (kind.is_none()
+                    && (key == "action" || action_name.is_some_and(|s| area(s).is_some() || s == "app.command")));
             let picture = matches!(kind, Some(FieldKind::Picture))
-                || (kind.is_none() && (value.get("kind").is_some_and(|k| k == "link" || k == "file")
-                    || value.as_str().is_some_and(|s| Url::parse(s).is_ok_and(|url| matches!(url.scheme(), "http" | "https")))));
+                || (kind.is_none()
+                    && (value.get("kind").is_some_and(|k| k == "link" || k == "file")
+                        || value
+                            .as_str()
+                            .is_some_and(|s| Url::parse(s).is_ok_and(|url| matches!(url.scheme(), "http" | "https")))));
             if action {
                 self.setting(value, review)?;
             } else if picture && !value.is_null() {
@@ -185,7 +213,13 @@ impl Stage {
             policy.art(&mut hero.art, &mut self.files, &mut self.review.art_hosts)?;
             policy.reactions(&mut hero.reactions, &mut self.files, &mut self.review)?;
         }
-        for tile in doc.layouts.landscape.tiles.iter_mut().chain(&mut doc.layouts.portrait.tiles) {
+        for tile in doc
+            .layouts
+            .landscape
+            .tiles
+            .iter_mut()
+            .chain(&mut doc.layouts.portrait.tiles)
+        {
             policy.tile(tile, &mut self.files, &mut self.review)?;
         }
         Ok(())
