@@ -64,7 +64,7 @@ impl RustAudio {
     ) -> Arc<dyn AudioBackend> {
         let tap = Arc::new(Tap::new());
         let sounds = ShortSounds::new(rt.clone(), open.clone());
-        let pipeline = Pipeline::new(tap.clone(), sounds.clone(), gate, stretch);
+        let pipeline = Pipeline::new(tap.clone(), sounds.mixer(), gate, stretch);
         let (send, commands) = mpsc::unbounded_channel();
         let (changes, devices) = watch::channel(sink.devices());
         let control = Control::new(rt.clone(), sink, open, changes, sounds, pipeline);
