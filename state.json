@@ -122,6 +122,18 @@
       "updatedAt": "2026-12-26T12:15:55Z",
       "releasedAt": "2026-12-26T12:15:55Z",
       "releaseReason": "Merged into develop"
+    },
+    "POLISH-28": {
+      "id": "POLISH-28",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_aqvnR09Om_xFMXf04UjVSOv5",
+      "runId": "run_a419fbd58770cd61",
+      "resources": [],
+      "claimedAt": "2026-12-26T12:34:51Z",
+      "updatedAt": "2026-12-26T12:34:51Z"
     }
   },
   "tasks": {
@@ -1260,6 +1272,16 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop"
+    },
+    {
+      "at": "2026-12-26T12:34:51Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "POLISH-28",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_a419fbd58770cd61",
+      "resources": []
     }
   ]
 }
