@@ -684,6 +684,22 @@
       "claimedAt": "2026-12-26T12:52:27Z",
       "updatedAt": "2026-12-26T12:52:27Z",
       "featureId": "POLISH-28"
+    },
+    "IMPORT-28": {
+      "id": "IMPORT-28",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_C1DzulGV5ptV9CFnV0WWf6F0",
+      "runId": "run_75e548326b13cbfd",
+      "resources": [
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/ExternalAudio.kt",
+        "android/app/src/test/kotlin/dev/aurestia/aurestia/ExternalAudioTest.kt"
+      ],
+      "claimedAt": "2026-12-26T12:55:15Z",
+      "updatedAt": "2026-12-26T12:55:15Z",
+      "featureId": "POLISH-28"
     }
   },
   "events": [
@@ -1443,6 +1459,19 @@
         "ui/au-ui-library/src/playlists/row_actions.rs",
         "ui/au-ui-library/src/playlists/rows.rs",
         "ui/au-ui-library/src/playlists/detail.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T12:55:15Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "IMPORT-28",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_75e548326b13cbfd",
+      "resources": [
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/ExternalAudio.kt",
+        "android/app/src/test/kotlin/dev/aurestia/aurestia/ExternalAudioTest.kt"
       ]
     }
   ]
