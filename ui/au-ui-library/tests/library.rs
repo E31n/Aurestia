@@ -513,6 +513,22 @@ fn album_groups_by_disc(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn long_album_only_draws_visible_tracks(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut detail = sample_album_detail();
+    detail
+        .discs
+        .push((6..=1000).map(|id| track(id, "Later", (1, "Ensemble"))).collect());
+    engine.answer(Query::Album { id: AlbumId(1) }, QueryResult::Album(detail));
+    let (_, cx) = open(cx, engine, at(RouteKind::Album, Some(1)));
+    frame(cx);
+    cx.update(|window, _| {
+        assert!(window.try_find(("album-track-1", 0usize)).is_some());
+        assert!(window.try_find(("album-track-1000", 999usize)).is_none());
+    });
+}
+
+#[gpui_kit::test]
 fn artist_page_sections(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_library(LibrarySlice {
