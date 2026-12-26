@@ -1148,10 +1148,9 @@
     "VIZ-POLISH-02": {
       "id": "VIZ-POLISH-02",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_931rMq_-1OkT7EYfct2wlYmm",
       "runId": "run_de7a853b20972457",
       "resources": [
         "ui/au-ui-kit/src/visualizer/",
@@ -1161,8 +1160,10 @@
         "ui/au-ui-player/i18n/"
       ],
       "claimedAt": "2026-12-26T22:05:06Z",
-      "updatedAt": "2026-12-26T22:05:06Z",
-      "featureId": "UI-POLISH-02"
+      "updatedAt": "2026-12-26T22:38:22Z",
+      "featureId": "UI-POLISH-02",
+      "releasedAt": "2026-12-26T22:38:22Z",
+      "releaseReason": "completed"
     },
     "SET-POLISH-02": {
       "id": "SET-POLISH-02",
@@ -2874,6 +2875,15 @@
       "type": "release",
       "kind": "task",
       "id": "POLISH-BASELINE-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "completed"
+    },
+    {
+      "at": "2026-12-26T22:38:22Z",
+      "type": "release",
+      "kind": "task",
+      "id": "VIZ-POLISH-02",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "completed"
