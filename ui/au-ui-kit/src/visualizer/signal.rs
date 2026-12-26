@@ -14,6 +14,7 @@ const BASS_BINS: usize = 16;
 const PULSES: usize = 3;
 const WAVE_DELAY: usize = 6;
 const WAVE_STEP: f32 = 0.035;
+const SPIN_RADIANS_PER_SECOND: f32 = 0.22;
 const BAR_V0: f32 = 0.35;
 const BAR_GRAVITY: f32 = 4.2;
 const PEAK_V0: f32 = 0.12;
@@ -40,7 +41,8 @@ pub struct DisplayFrame {
     wave_echo: [f32; BINS],
     history: [[f32; ROWS]; COLUMNS],
     head: usize,
-    elapsed: f32,
+    history_elapsed: f32,
+    pub(super) rotation: f32,
     pub(super) history_gain: f32,
     beat: f32,
     prev_beat: f32,
@@ -64,7 +66,8 @@ impl Default for DisplayFrame {
             wave_echo: [0.0; BINS],
             history: [[0.0; ROWS]; COLUMNS],
             head: 0,
-            elapsed: 0.0,
+            history_elapsed: 0.0,
+            rotation: 0.0,
             history_gain: 0.0,
             beat: 0.0,
             prev_beat: 0.0,
@@ -98,10 +101,6 @@ impl DisplayFrame {
 
     pub(super) fn pulses(&self) -> &[f32] {
         &self.pulses
-    }
-
-    pub(super) fn elapsed(&self) -> f32 {
-        self.elapsed
     }
 
     /// Beat pulse in 0..=1: jumps on the analyzer's beat and falls in about 0.35 s.
@@ -297,10 +296,15 @@ impl DisplayFrame {
         moving |= self.bass > 0.0 || self.energy > 0.0;
 
         if sound.is_some() {
-            self.elapsed += dt;
+            // The spectrogram resets its timer every column. Keep the angle
+            // continuous across columns and bounded during long sessions.
+            if !reduced {
+                self.rotation = (self.rotation + dt * SPIN_RADIANS_PER_SECOND) % std::f32::consts::TAU;
+            }
+            self.history_elapsed += dt;
             let period = if reduced { 0.32 } else { 0.05 };
-            if self.elapsed >= period || self.history_gain == 0.0 {
-                self.elapsed %= period;
+            if self.history_elapsed >= period || self.history_gain == 0.0 {
+                self.history_elapsed %= period;
                 for (row, value) in self.history[self.head].iter_mut().enumerate() {
                     *value = band(&self.bars, row, ROWS);
                 }

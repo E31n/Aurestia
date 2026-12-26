@@ -64,7 +64,7 @@ impl Style for Looked {
             },
             colors,
             look: self.look.clone().clamped(),
-            spin: if self.rotate { frame.elapsed() * 0.22 } else { 0.0 },
+            spin: if self.rotate { frame.rotation } else { 0.0 },
         };
         match self.kind {
             Kind::Bars | Kind::Mirror => window.paint_layer(|window| plot.bars(window, self.kind == Kind::Mirror)),

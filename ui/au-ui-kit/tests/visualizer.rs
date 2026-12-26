@@ -114,6 +114,34 @@ fn each_style_with_a_fixed_frame() {
     }
 }
 
+#[test]
+fn ring_and_burst_rotate_across_history_columns_only_when_enabled() {
+    // Hold the spectrum steady and advance by exactly one history column
+    // per frame. Reusing the column timer would give every frame angle zero.
+    let sound = Frame {
+        bars: (0..128).map(|i| if i < 18 { 1.0 } else { 0.1 }).collect(),
+        ..Frame::default()
+    };
+    let render = |kind: Kind, rotate: bool, ticks: usize| {
+        let mut frame = DisplayFrame::default();
+        for _ in 0..ticks {
+            frame.advance(Some(&sound), 0.05, false);
+        }
+        let style = kind.with(SpectrumLook::default()).rotate(rotate);
+        draw(size(px(240.0), px(240.0)), ThemeMode::Dark, move |_, cx| {
+            cx.new(|_| Set(style, Arc::new(frame))).into()
+        })
+        .expect("render visualizer")
+    };
+    for kind in [Kind::Ring, Kind::Burst] {
+        assert!(render(kind, false, 40) == render(kind, false, 60), "{kind:?} drifted");
+        assert!(
+            render(kind, true, 40) != render(kind, true, 60),
+            "{kind:?} stayed still"
+        );
+    }
+}
+
 /// What a style offers changes its picture, and what it does not offer does not.
 #[test]
 fn every_offered_part_changes_the_picture() {
