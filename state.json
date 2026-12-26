@@ -891,6 +891,22 @@
       "claimedAt": "2026-12-26T19:48:13Z",
       "updatedAt": "2026-12-26T19:48:13Z",
       "featureId": "RELEASE-01"
+    },
+    "ANDROID-DIST-01": {
+      "id": "ANDROID-DIST-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_J36Ei74I4FerGV8ipqi9O6-L",
+      "runId": "run_b758ea37cc3f2d20",
+      "resources": [
+        "crates/au-engine/src/compose/mod.rs",
+        "crates/au-engine/src/compose/android.rs"
+      ],
+      "claimedAt": "2026-12-26T19:56:45Z",
+      "updatedAt": "2026-12-26T19:56:45Z",
+      "featureId": "RELEASE-01"
     }
   },
   "events": [
@@ -1939,6 +1955,19 @@
         "tools/release.py",
         "tools/tests/test_release.py",
         "packaging/"
+      ]
+    },
+    {
+      "at": "2026-12-26T19:56:45Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "ANDROID-DIST-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_b758ea37cc3f2d20",
+      "resources": [
+        "crates/au-engine/src/compose/mod.rs",
+        "crates/au-engine/src/compose/android.rs"
       ]
     }
   ]
