@@ -7,9 +7,9 @@ use au_ui_kit::cover::cover;
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{UiCx, follow, t};
 use gpui_kit::{
-    AccessibleAction, Animation, AnimationExt as _, AnyElement, Bounds, Context, FocusHandle, InteractiveElement as _,
-    IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Pixels, Render, Role, SpringConfig,
-    StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, canvas, div, radians, sampled_easing,
+    AccessibleAction, AnyElement, Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent,
+    MouseButton, ParentElement as _, Pixels, Render, Role, StatefulInteractiveElement as _, Styled as _, Subscription,
+    Task, Window, canvas, div, radians, relative,
 };
 
 use super::bindings::Slider;
@@ -30,6 +30,7 @@ pub(super) struct Data {
 
 pub(super) struct Part {
     pub data: Data,
+    pub blend: super::blend::Blend,
     pub ui: UiCx,
     pub slider: Option<Slider>,
     pub pages: Pages,
@@ -76,7 +77,7 @@ pub(super) fn compatible(before: &Block, after: &Block) -> bool {
 }
 
 impl Part {
-    pub fn new(ui: UiCx, data: Data, cx: &mut Context<Self>) -> Self {
+    pub fn new(ui: UiCx, data: Data, mounting: bool, cx: &mut Context<Self>) -> Self {
         let slices = ui.engine.slices();
         let block = &data.node.block;
         if matches!(block, Block::Slider { .. } | Block::Toggle { .. } | Block::Stars { .. }) {
@@ -102,7 +103,13 @@ impl Part {
             }
             _ => {}
         }
+        let entering = if data.node.common.key.is_some() {
+            !mounting
+        } else {
+            matches!(data.node.common.enter, Enter::Slide | Enter::Fade)
+        };
         Self {
+            blend: super::blend::Blend::new(entering && data.style.animate),
             ui,
             data,
             slider: None,
@@ -116,16 +123,16 @@ impl Part {
         }
     }
 
-    fn content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn content(&mut self, node: &Node, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let style = &self.data.style;
-        let block = &self.data.node.block;
-        let common = &self.data.node.common;
+        let block = &node.block;
+        let common = &node.common;
         match block {
             Block::Row { .. } | Block::Column { .. } | Block::Grid { .. } | Block::Stack { .. } => {
                 layout::container(block, &self.data.children, style).into_any_element()
             }
             Block::Carousel { .. } | Block::Scroll { .. } => self.pages(window, cx),
-            Block::Text { .. } => self.words(window, cx),
+            Block::Text { .. } => self.words(node, window, cx),
             Block::Cover { of, size } => {
                 let mut art = cover(*of, style.px(*size)).turned(common.turn);
                 if common.round > 0. {
@@ -178,7 +185,32 @@ impl Part {
 impl Render for Part {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let moving = self.tick(window, cx);
-        let content = self.content(window, cx);
+        self.blend.sample(window, cx);
+        let mut alpha = self.blend.shown;
+        let node = self.data.node.clone();
+        let mut content = self.content(&node, window, cx);
+        if !self.blend.previous.is_empty() {
+            let layer = |opacity| {
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .opacity(opacity)
+            };
+            let mut mix = div().relative().size_full();
+            for i in 0..self.blend.previous.len() {
+                let (old, weight) = self.blend.previous[i].clone();
+                mix = mix.child(
+                    layer(weight * (1. - alpha))
+                        .id(("old-layer", i))
+                        .child(self.content(&old, window, cx)),
+                );
+            }
+            content = mix.child(layer(alpha).child(content)).into_any_element();
+            alpha = 1.;
+        }
         let data = &self.data;
         let c = &data.node.common;
         let style = &data.style;
@@ -200,7 +232,7 @@ impl Render for Part {
             .justify_center()
             .p(style.px(c.pad))
             .rounded(style.px(c.round))
-            .opacity(c.opacity.clamp(0., 1.));
+            .opacity(c.opacity.clamp(0., 1.) * alpha);
         let turned = c.turn != 0.
             && matches!(
                 block,
@@ -258,11 +290,10 @@ impl Render for Part {
                 }
             }));
         }
-        let mode = c.enter;
-        let entering = style.animate && matches!(mode, Enter::Slide | Enter::Fade);
+        let settle = alpha < 1. && (c.key.is_some() || c.enter == Enter::Slide);
         if c.lift <= 0. {
             self.lift = None;
-            if c.dx == 0. && c.dy == 0. && !entering {
+            if c.dx == 0. && c.dy == 0. && !settle {
                 let marker = canvas(move |area, window, _| record(area, window), |_, (), _, _| {})
                     .absolute()
                     .inset_0();
@@ -318,22 +349,21 @@ impl Render for Part {
                     })),
             );
         }
-        let body = body.absolute().left(dx).top(top).child(content);
-        if !entering {
-            return slot.child(body).into_any_element();
+        let body = body.child(content);
+        if settle {
+            let side = relative(0.96 + 0.04 * alpha);
+            let drawing = div()
+                .absolute()
+                .left(dx)
+                .top(top)
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(body.w(side).h(side));
+            slot.child(drawing).into_any_element()
+        } else {
+            slot.child(body.absolute().left(dx).top(top)).into_any_element()
         }
-        let (_, ease) = sampled_easing(SpringConfig::new(420., 34., 1.), 0.005);
-        let animation = Animation::new(Preset::Snappy.settles_in()).with_easing(move |t| ease(t).clamp(0., 1.));
-        let travel = style.px(1.5);
-        let opacity = c.opacity;
-        slot.child(body.with_animation("enter", animation, move |body, t| {
-            let body = body.opacity(opacity * t);
-            if mode == Enter::Slide {
-                body.top(top + travel * (1. - t))
-            } else {
-                body
-            }
-        }))
-        .into_any_element()
     }
 }

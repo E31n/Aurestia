@@ -522,6 +522,38 @@ fn accessibility_tree(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn moving_art_leaves_actions_in_their_new_slots(cx: &mut TestAppContext) {
+    let queue = |a: &str, b: &str| {
+        frame(json!({
+            "kind":"grid","columns":2,"gap":0,
+            "children":[
+                {"kind":"stack","key":a,"press":a,"children":[text(a)]},
+                {"kind":"stack","key":b,"press":b,"children":[text(b)]}
+            ]
+        }))
+    };
+    let engine = engine();
+    let mut moving = theme(ThemeMode::Dark);
+    moving.reduce_motion = false;
+    engine.set_theme(moving);
+    let (preview, view) = open(cx, engine, queue("one", "two"));
+    for (a, b) in [("two", "three"), ("one", "two"), ("new", "list")] {
+        view.update(|_, cx| replace(&preview, queue(a, b), cx));
+        paint(view);
+        let builds = view.update(|_, cx| preview.read(cx).tree.builds());
+        paint(view);
+        view.executor().advance_clock(Duration::from_millis(75));
+        paint(view);
+        view.update(|_, cx| {
+            let tree = &preview.read(cx).tree;
+            assert_eq!(tree.action(point(px(80.), px(80.)), false), Some(a));
+            assert_eq!(tree.action(point(px(240.), px(80.)), false), Some(b));
+            assert_eq!(tree.builds(), builds);
+        });
+    }
+}
+
+#[gpui_kit::test]
 fn only_changed_blocks_are_built_again(cx: &mut TestAppContext) {
     let (preview, view) = open(
         cx,
