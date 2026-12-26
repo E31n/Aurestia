@@ -401,8 +401,20 @@ mod tests {
                     }
                 }
             }
+            let retained = |runtime: &Runtime| {
+                runtime
+                    .atlas
+                    .pages
+                    .iter()
+                    .map(|page| page.retained_bytes())
+                    .sum::<usize>()
+            };
+            let bytes = retained(&runtime);
             runtime.gpu = None;
-            runtime.atlas.restore_pixels().expect("recover after device loss");
+            crate::spine::sheet::Sheet::restore_pixels(&mut runtime.atlas.pages).expect("recover after device loss");
+            let decoded = retained(&runtime);
+            eprintln!("Textures {}: retained {bytes} bytes, decoded {decoded} bytes", doc.name);
+            assert!(bytes <= decoded);
             runtime.tried_gpu = true;
             let software = runtime
                 .frame(LOBBY_HEIGHT, 200, false, true)

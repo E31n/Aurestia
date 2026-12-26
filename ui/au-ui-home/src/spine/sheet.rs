@@ -100,6 +100,18 @@ impl Sheet {
         }
     }
 
+    #[cfg(test)]
+    pub fn retained_bytes(&self) -> usize {
+        self.pixels.as_ref().map_or(0, |p| p.len()) + self.backup.as_ref().map_or(0, |b| b.bytes.len())
+    }
+
+    pub fn restore_pixels(pages: &mut [Self]) -> Option<()> {
+        for page in pages {
+            page.use_cpu()?;
+        }
+        Some(())
+    }
+
     pub fn use_cpu(&mut self) -> Option<()> {
         if self.pixels.is_none() {
             let (w, h) = self.dimensions;

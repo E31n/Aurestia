@@ -70,13 +70,6 @@ fn pair(value: &str) -> Option<Point> {
 }
 
 impl Atlas {
-    pub(super) fn restore_pixels(&mut self) -> Option<()> {
-        for page in &mut self.pages {
-            page.use_cpu()?;
-        }
-        Some(())
-    }
-
     pub fn parse(
         text: &str,
         default_pma: bool,

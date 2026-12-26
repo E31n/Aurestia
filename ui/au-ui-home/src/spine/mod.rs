@@ -315,7 +315,7 @@ impl Runtime {
             // Initialization can fail midway through the upload. Recover on
             // this worker, just once, for both partial uploads and device loss.
             self.gpu = None;
-            self.atlas.restore_pixels()?;
+            sheet::Sheet::restore_pixels(&mut self.atlas.pages)?;
         }
         raster::render(&self.atlas, &geometry, self.bounds, height)
     }
