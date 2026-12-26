@@ -4,6 +4,7 @@
 
 mod budget;
 mod decode;
+mod page;
 mod playback;
 
 use std::cell::RefCell;
@@ -16,6 +17,7 @@ use image::{Frame, RgbaImage};
 
 use budget::Budget;
 pub use budget::decoded_bytes;
+pub use page::atlas_page;
 use playback::{Playback, delay_ns};
 
 use crate::Registry;
