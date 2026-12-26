@@ -6,6 +6,7 @@ use au_contracts::widget::{Bind, Block, Enter, Live, Node};
 use au_ui_kit::cover::cover;
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{UiCx, follow, t};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{
     AccessibleAction, Animation, AnimationExt as _, AnyElement, Bounds, Context, FocusHandle, InteractiveElement as _,
     IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Pixels, Render, Role, SpringConfig,
@@ -230,6 +231,15 @@ impl Render for Part {
         if pulse > 0. && c.fill.is_none() {
             let glow = style.tokens.accent.opacity(0.12 * pulse * self.beat.get());
             body = body.bg(glow);
+        }
+        if let Some(label) = c.label.as_ref().filter(|label| !label.is_empty())
+            && matches!(
+                block,
+                Block::Column { .. } | Block::Row { .. } | Block::Stack { .. } | Block::Icon { .. }
+            )
+        {
+            let label = label.clone();
+            body = body.tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx));
         }
         if matches!(block, Block::Toggle { .. } | Block::Stars { .. } | Block::Slider { .. }) {
             // Stop the tile from starting a second gesture while a control owns this press.
