@@ -317,6 +317,26 @@
       "claimedAt": "2026-12-26T04:29:49Z",
       "updatedAt": "2026-12-26T04:29:49Z",
       "featureId": "LOBBY-MOTION"
+    },
+    "DISCORD-ID-26": {
+      "id": "DISCORD-ID-26",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_CMaxmDxII4C4NoxRRgtuQxuy",
+      "runId": "run_c77b27dc58cfcb5e",
+      "resources": [
+        "crates/au-platform/src/discord/",
+        "crates/au-platform/tests/extras.rs",
+        "ui/au-ui-shell/src/mini/",
+        "ui/au-ui-shell/src/settings/controls.rs",
+        "ui/au-ui-shell/i18n/en/mini.ftl",
+        "ui/au-ui-shell/tests/mini.rs"
+      ],
+      "claimedAt": "2026-12-26T08:46:37Z",
+      "updatedAt": "2026-12-26T08:46:37Z",
+      "featureId": "DISCORD-RP-26"
     }
   },
   "events": [
@@ -622,6 +642,23 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "runId": "run_845c66a15cc0694e",
+      "resources": [
+        "crates/au-platform/src/discord/",
+        "crates/au-platform/tests/extras.rs",
+        "ui/au-ui-shell/src/mini/",
+        "ui/au-ui-shell/src/settings/controls.rs",
+        "ui/au-ui-shell/i18n/en/mini.ftl",
+        "ui/au-ui-shell/tests/mini.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T08:46:37Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "DISCORD-ID-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_c77b27dc58cfcb5e",
       "resources": [
         "crates/au-platform/src/discord/",
         "crates/au-platform/tests/extras.rs",
