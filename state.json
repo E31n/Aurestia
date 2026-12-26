@@ -70,6 +70,18 @@
       "updatedAt": "2026-12-26T09:59:55Z",
       "releasedAt": "2026-12-26T09:59:55Z",
       "releaseReason": "Merged into develop at 588af03"
+    },
+    "ART-NOTICE-26": {
+      "id": "ART-NOTICE-26",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_i5rexCflAtJ3gcIL9M7ppkYo",
+      "runId": "run_c121b842512fd831",
+      "resources": [],
+      "claimedAt": "2026-12-26T10:17:10Z",
+      "updatedAt": "2026-12-26T10:17:10Z"
     }
   },
   "tasks": {
@@ -923,6 +935,16 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 588af03"
+    },
+    {
+      "at": "2026-12-26T10:17:10Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "ART-NOTICE-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_c121b842512fd831",
+      "resources": []
     }
   ]
 }
