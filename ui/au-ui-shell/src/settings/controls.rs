@@ -5,7 +5,7 @@ use au_ui_kit::controls::{
     Disableable as _, DropdownState, Entry, SliderEvent, SliderState, dropdown, dropdown_state, field, on_choose,
     slider,
 };
-use au_ui_kit::{Tokens, UiCx, follow, strings, t};
+use au_ui_kit::{Tokens, UiCx, follow_when, strings, t};
 use gpui_kit::base::A11yDisabledExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::switch::Switch;
@@ -59,7 +59,18 @@ impl KeyControl {
         cx: &mut App,
     ) -> Entity<Self> {
         cx.new(|cx| {
-            follow(&ui.engine.slices().settings, cx, |_: &mut Self, _, cx| cx.notify());
+            let watched = key.clone();
+            follow_when(
+                &ui.engine.slices().settings,
+                cx,
+                move |a, b| {
+                    a.values.get(&watched) != b.values.get(&watched)
+                        || (is_network_key(&watched) && a.privacy_offline_only() != b.privacy_offline_only())
+                        || (watched == SettingKey::DiscordPresence
+                            && crate::mini::valid_application_id(a) != crate::mini::valid_application_id(b))
+                },
+                |_: &mut Self, _, _| {},
+            );
             let initial = {
                 let slice = ui.engine.slices().settings.borrow().clone();
                 effective(&key, slice.as_ref())
@@ -236,13 +247,13 @@ impl KeyControl {
             )
             .into_any_element(),
             Kind::Folder => self.folder_control(current, blocked, tokens, cx),
-            Kind::Contrast { slider } => self.contrast_control(slider, current, label, blocked, tokens),
-            Kind::CacheLimit { slider } => self.cache_control(slider, current, label, blocked, tokens),
+            Kind::Contrast { slider } => self.contrast_control(slider, cx, label, blocked, tokens),
+            Kind::CacheLimit { slider } => self.cache_control(slider, cx, label, blocked, tokens),
             Kind::Layers => composites::layers(&self.key, self.ui.engine.clone(), current, blocked),
             Kind::TranslateService { url } => {
                 composites::translate(&self.key, self.ui.engine.clone(), current, url, blocked)
             }
-            Kind::Shuffle(shuffle) => composites::shuffle(shuffle, current, blocked, tokens),
+            Kind::Shuffle(shuffle) => composites::shuffle(shuffle, cx, blocked, tokens),
             Kind::Unsupported => div()
                 .text_size(px(12.0))
                 .text_color(tokens.ink_muted)
@@ -309,12 +320,12 @@ impl KeyControl {
     fn contrast_control(
         &self,
         slider_state: &Entity<SliderState>,
-        current: &Value,
+        cx: &App,
         label: &SharedString,
         blocked: bool,
         tokens: &Tokens,
     ) -> AnyElement {
-        let value = parse::<u8>(current).unwrap_or(0);
+        let value = slider_state.read(cx).value().end().round() as u8;
         let shown = t!("settings.percent", value = value.to_string());
         div()
             .flex()
@@ -340,12 +351,12 @@ impl KeyControl {
     fn cache_control(
         &self,
         slider_state: &Entity<SliderState>,
-        current: &Value,
+        cx: &App,
         label: &SharedString,
         blocked: bool,
         tokens: &Tokens,
     ) -> AnyElement {
-        let shown = format_value(&self.key, current);
+        let shown = format_value(&self.key, &cache_value(slider_state.read(cx).value().end()));
         div()
             .flex()
             .items_center()
@@ -521,7 +532,8 @@ fn subscribe_slider(
 ) -> Subscription {
     cx.subscribe(
         slider_state,
-        move |ctl: &mut KeyControl, _: Entity<SliderState>, event: &SliderEvent, _: &mut Context<KeyControl>| {
+        move |ctl: &mut KeyControl, _: Entity<SliderState>, event: &SliderEvent, cx: &mut Context<KeyControl>| {
+            cx.notify();
             if let SliderEvent::Release(value) = event {
                 ctl.dispatch_set(key.clone(), to_value(value.end()));
             }

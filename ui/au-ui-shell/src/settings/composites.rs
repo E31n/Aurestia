@@ -97,13 +97,13 @@ pub(super) fn make_shuffle<V: 'static>(
     )
 }
 
-pub(super) fn shuffle(shuffle: &ShuffleState, current: &Value, blocked: bool, tokens: &Tokens) -> AnyElement {
-    let rules = parse::<ShuffleRules>(current).unwrap_or_default();
-    let recency = (rules.recency_weight * 100.0).round() as u32;
-    let rating = if rules.skip_rating_at_most == 0 {
+pub(super) fn shuffle(shuffle: &ShuffleState, cx: &gpui_kit::App, blocked: bool, tokens: &Tokens) -> AnyElement {
+    let value = |slider: &Entity<SliderState>| slider.read(cx).value().end().round() as u32;
+    let recency = value(&shuffle.recency);
+    let rating = if value(&shuffle.rating) == 0 {
         t!("settings.off")
     } else {
-        t!("settings.rating-value", value = rules.skip_rating_at_most.to_string())
+        t!("settings.rating-value", value = value(&shuffle.rating).to_string())
     };
     let line =
         |index: usize, label_key: &'static str, state: &Entity<SliderState>, value: SharedString| -> AnyElement {
@@ -115,7 +115,7 @@ pub(super) fn shuffle(shuffle: &ShuffleState, current: &Value, blocked: bool, to
                 .w_full()
                 .child(
                     div()
-                        .w(px(150.0))
+                        .w(px(164.0))
                         .text_size(px(12.0))
                         .text_color(tokens.ink_muted)
                         .child(text!(id = ("shuffle-label", index), label.clone())),
@@ -128,26 +128,28 @@ pub(super) fn shuffle(shuffle: &ShuffleState, current: &Value, blocked: bool, to
                 )
                 .child(
                     div()
-                        .w(px(60.0))
+                        .w(px(54.0))
+                        .text_right()
+                        .font_weight(gpui_kit::FontWeight::MEDIUM)
                         .text_size(px(12.0))
-                        .text_color(tokens.ink_muted)
+                        .text_color(tokens.ink)
                         .child(text!(id = ("shuffle-value", index), value)),
                 )
                 .into_any_element()
         };
-    let mut block = div().flex().flex_col().gap_3().w(px(520.0)).max_w_full();
+    let mut block = div().flex().flex_col().gap_2().w_full().py_1();
     block = block
         .child(line(
             0,
             "settings.shuffle-artist-label",
             &shuffle.artist,
-            SharedString::from(rules.artist_gap.to_string()),
+            SharedString::from(value(&shuffle.artist).to_string()),
         ))
         .child(line(
             1,
             "settings.shuffle-album-label",
             &shuffle.album,
-            SharedString::from(rules.album_gap.to_string()),
+            SharedString::from(value(&shuffle.album).to_string()),
         ))
         .child(line(
             2,
@@ -159,7 +161,7 @@ pub(super) fn shuffle(shuffle: &ShuffleState, current: &Value, blocked: bool, to
             3,
             "settings.shuffle-under-label",
             &shuffle.under,
-            t!("settings.seconds", value = rules.skip_under_s.to_string()),
+            t!("settings.seconds", value = value(&shuffle.under).to_string()),
         ))
         .child(line(4, "settings.shuffle-rating-label", &shuffle.rating, rating));
     block.into_any_element()
@@ -285,7 +287,8 @@ fn subscribe_shuffle<V: 'static>(
 ) -> Subscription {
     cx.subscribe(
         slider_state,
-        move |_: &mut V, _: Entity<SliderState>, event: &SliderEvent, _: &mut Context<V>| {
+        move |_: &mut V, _: Entity<SliderState>, event: &SliderEvent, cx: &mut Context<V>| {
+            cx.notify();
             if let SliderEvent::Release(value) = event {
                 let slice = engine.slices().settings.borrow().clone();
                 let mut rules = parse::<ShuffleRules>(&effective(&key, slice.as_ref())).unwrap_or_default();

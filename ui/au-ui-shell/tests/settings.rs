@@ -207,6 +207,36 @@ fn search_finds_by_label_and_help_text(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn modified_combines_with_search_and_updates_after_reset(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_settings(settings(
+        &[
+            (SettingKey::PlaybackAutoplay, json!(true)),
+            (SettingKey::ThemeContrast, json!(71)),
+        ],
+        Vec::new(),
+    ));
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-modified");
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, t!("settings.playback.autoplay-label")));
+    assert!(labelled(&shown, t!("settings.appearance.contrast-label")));
+    assert!(!labelled(&shown, t!("settings.playback.automix-label")));
+    click(cx, "settings-search");
+    cx.simulate_input("contrast appearance");
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, t!("settings.appearance.contrast-label")));
+    assert!(!labelled(&shown, t!("settings.playback.autoplay-label")));
+    click(cx, "settings-search-clear");
+    engine.set_settings(settings(&[], Vec::new()));
+    frame(cx);
+    assert!(labelled(&tree_nodes(cx), t!("settings.modified-empty")));
+    click(cx, "settings-page-playback");
+    assert!(labelled(&tree_nodes(cx), t!("settings.playback.automix-label")));
+}
+
+#[gpui_kit::test]
 fn reset_single_setting(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_settings(settings(
@@ -781,6 +811,16 @@ fn every_setting_appears_once() {
 
 #[test]
 fn settings_looks_right() {
+    shot(
+        "settings/settings-compact",
+        gpui_kit::size(gpui_kit::px(390.), gpui_kit::px(844.)),
+        ThemeMode::Dark,
+        |window, cx| {
+            let engine = FakeEngine::new();
+            engine.set_settings(settings(&[(SettingKey::PlaybackAutoplay, json!(true))], Vec::new()));
+            picture(window, cx, engine)
+        },
+    );
     for (name, mode) in [("dark", ThemeMode::Dark), ("light", ThemeMode::Light)] {
         let shot_name = format!("settings/settings-{name}");
         shot(&shot_name, DESKTOP, mode, move |window, cx| {
