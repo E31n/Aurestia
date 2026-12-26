@@ -380,9 +380,9 @@ body.reduced-motion .em-layer {
   background: #0d1320;
   color: #ffd166;
   border: 1px solid rgba(255, 209, 102, 0.6);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
-  padding: 1px 5px;
+  padding: 2px 6px;
   border-radius: 3px;
 }
 
@@ -396,15 +396,15 @@ body.reduced-motion .em-layer {
 }
 .block-pin-tag {
   position: absolute;
-  top: -20px;
+  top: -22px;
   left: 0;
   padding: 2px 7px;
   border-radius: 3px;
   background: #e9b44c;
   color: #14110b;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   white-space: nowrap;
 }
 
@@ -582,15 +582,15 @@ body.reduced-motion .em-layer {
 /* Overhanging small pill tag on Downloads tile */
 .tile-float-tag {
   position: absolute;
-  top: calc(var(--u) * -1.8);
+  top: calc(var(--u) * -1.75);
   right: 0;
   padding: 2px 8px;
   background: #ffd23f;
   color: #12151d;
   font-family: var(--skin-display);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   border-radius: 2px;
   z-index: 9;
@@ -600,8 +600,9 @@ body.reduced-motion .em-layer {
 [data-skin="aurestia.arcade"] .tile-float-tag {
   border-radius: 0;
   border: 1.5px solid #140c29;
-  font-family: 'Silkscreen', sans-serif;
-  font-size: 9px;
+  font-family: 'Silkscreen', monospace;
+  font-size: 12px;
+  padding: 1px 6px;
 }
 
 /* Hover / press / edit states */
@@ -656,22 +657,22 @@ body.reduced-motion .em-layer {
 .resize-handle {
   position: absolute;
   z-index: 28;
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   background: #e9b44c;
   border: 1.5px solid #0f1117;
   border-radius: 2px;
   display: none;
 }
 #lobby-viewport.edit-mode .lobby-tile.edit-primary .resize-handle { display: block; }
-.resize-handle[data-dir="nw"] { top: -5px; left: -5px; cursor: nwse-resize; }
-.resize-handle[data-dir="n"]  { top: -5px; left: calc(50% - 5px); cursor: ns-resize; }
-.resize-handle[data-dir="ne"] { top: -5px; right: -5px; cursor: nesw-resize; }
-.resize-handle[data-dir="e"]  { top: calc(50% - 5px); right: -5px; cursor: ew-resize; }
-.resize-handle[data-dir="se"] { bottom: -5px; right: -5px; cursor: nwse-resize; }
-.resize-handle[data-dir="s"]  { bottom: -5px; left: calc(50% - 5px); cursor: ns-resize; }
-.resize-handle[data-dir="sw"] { bottom: -5px; left: -5px; cursor: nesw-resize; }
-.resize-handle[data-dir="w"]  { top: calc(50% - 5px); left: -5px; cursor: ew-resize; }
+.resize-handle[data-dir="nw"] { top: -3px; left: -3px; cursor: nwse-resize; }
+.resize-handle[data-dir="n"]  { top: -3px; left: calc(50% - 5px); cursor: ns-resize; }
+.resize-handle[data-dir="ne"] { top: -3px; right: -3px; cursor: nesw-resize; }
+.resize-handle[data-dir="e"]  { top: calc(50% - 5px); right: -3px; cursor: ew-resize; }
+.resize-handle[data-dir="se"] { bottom: -3px; right: -3px; cursor: nwse-resize; }
+.resize-handle[data-dir="s"]  { bottom: -3px; left: calc(50% - 5px); cursor: ns-resize; }
+.resize-handle[data-dir="sw"] { bottom: -3px; left: -3px; cursor: nesw-resize; }
+.resize-handle[data-dir="w"]  { top: calc(50% - 5px); left: -3px; cursor: ew-resize; }
 
 /* ==========================================================================
    SKIN 1: SIGNAL (aurestia.signal)
@@ -717,19 +718,24 @@ body.reduced-motion .em-layer {
     inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
-/* Accent row: deep vivid cyan >= 6.2:1 contrast with white + luminous underglow */
+/* Accent row: deep vivid cyan >= 6.7:1 contrast with white even over bright sky */
 [data-skin="aurestia.signal"] .lobby-tile[data-variant="accent"] .tile-surface {
   color: #ffffff;
-  background-color: rgba(12, 94, 133, 0.88);
+  background-color: rgba(8, 66, 96, 0.93);
   background-image:
-    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.06) 0 5px, transparent 5px 10px),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(7, 46, 68, 0.45) 75%, rgba(255, 84, 28, 0.22) 100%);
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.04) 0 5px, transparent 5px 10px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(5, 38, 58, 0.48) 78%, rgba(255, 84, 28, 0.2) 100%);
   border: 1.5px solid rgba(255, 255, 255, 0.45);
   border-bottom: 3px solid var(--accent);
   box-shadow:
     0 12px 30px rgba(255, 84, 28, 0.34),
     5px 5px 0 rgba(6, 12, 20, 0.62),
     inset 0 -10px 22px rgba(255, 84, 28, 0.2);
+}
+
+.lobby-tile[data-variant="accent"] .w-label,
+.lobby-tile[data-variant="accent"] .w-sub {
+  opacity: 1;
 }
 
 /* News banner: crisp chalk-white architectural contrast plate */
@@ -930,7 +936,10 @@ body.reduced-motion .em-layer {
 [data-skin="aurestia.arcade"] .chip-val,
 [data-skin="aurestia.arcade"] .np-times,
 [data-skin="aurestia.arcade"] .np-queue-num,
-[data-skin="aurestia.arcade"] .np-hero-count-num {
+[data-skin="aurestia.arcade"] .np-hero-count-num,
+[data-skin="aurestia.arcade"] .w-badge,
+[data-skin="aurestia.arcade"] .hud-vol-btn,
+[data-skin="aurestia.arcade"] .news-counter {
   font-family: 'Silkscreen', monospace;
   font-weight: 400;
   letter-spacing: 0;
@@ -947,11 +956,12 @@ body.reduced-motion .em-layer {
   gap: calc(var(--u-tile) * 0.5);
 }
 [data-skin="aurestia.arcade"] .em-tile-icon {
-  height: 76%;
+  height: 70%;
+  max-height: 72px;
 }
 [data-skin="aurestia.arcade"] .w-sub,
 [data-skin="aurestia.arcade"] .w-label {
-  font-size: max(11.5px, calc(var(--u-tile) * 1.28));
+  font-size: max(12px, calc(var(--u-tile) * 1.28));
 }
 
 /* ---------- Text Role Scale (min 12px enforced everywhere!) ---------- */
@@ -1004,9 +1014,9 @@ body.reduced-motion .em-layer {
   align-items: center;
   padding: 2px 6px;
   font-family: var(--skin-numeral);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   border-radius: 2px;
   background: var(--accent);
@@ -1027,14 +1037,30 @@ body.reduced-motion .em-layer {
 }
 
 .em-tile-icon {
-  height: 92%;
+  height: 78%;
   aspect-ratio: 1 / 1;
-  max-height: 120px;
+  max-height: 82px;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
+}
+
+.em-tile-icon.em-compact {
+  width: 36px;
+  height: 36px;
+  max-height: 36px;
+}
+
+.em-tile-icon.em-tiny {
+  width: 22px;
+  height: 22px;
+  max-height: 22px;
+}
+
+.lobby-tile[data-widget="mixes"] .em-tile-icon:not(.em-compact) {
+  max-height: 72px;
 }
 
 .em-tile-text {
@@ -1078,9 +1104,9 @@ body.reduced-motion .em-layer {
 
 .np-hero-grid {
   display: grid;
-  grid-template-columns: calc(var(--u) * 16.5) 1fr calc(var(--u) * 19.5);
+  grid-template-columns: calc(var(--u) * 14.5) 1fr calc(var(--u) * 17.5);
   align-items: stretch;
-  gap: calc(var(--u) * 1.15);
+  gap: calc(var(--u) * 1.0);
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -1233,8 +1259,10 @@ body.reduced-motion .em-layer {
   min-width: 0;
 }
 .np-compact-cover {
-  width: 96px;
-  height: 96px;
+  width: min(96px, 100%);
+  height: auto;
+  max-height: 100%;
+  aspect-ratio: 1 / 1;
   border-radius: 3px;
   overflow: hidden;
   border: 1.5px solid rgba(255, 255, 255, 0.32);
@@ -1328,14 +1356,15 @@ body.reduced-motion .em-layer {
   position: absolute;
   top: -5px;
   right: -5px;
-  min-width: 16px;
-  height: 16px;
+  min-width: 18px;
+  height: 18px;
   padding: 0 3px;
   border-radius: 99px;
   background: var(--accent);
   color: var(--accent-ink);
   font-family: var(--ui-font);
-  font-size: 10px;
+  font-size: 12px;
+  line-height: 1;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -1430,10 +1459,40 @@ body.reduced-motion .em-layer {
     width: 44px;
     height: 44px;
   }
+  .hud-vol-btn {
+    min-height: 44px;
+  }
   .hud-actions-row { gap: 6px; }
+  .carousel-dots { gap: 0; }
   .carousel-dot {
-    min-width: 24px;
-    min-height: 24px;
+    position: relative;
+    min-width: 44px;
+    min-height: 44px;
+    background: transparent !important;
+    border-radius: 0 !important;
+    opacity: 1 !important;
+  }
+  .carousel-dot::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.36;
+  }
+  .carousel-dot.active::after {
+    width: 20px;
+    border-radius: 99px;
+    opacity: 1;
+    background: var(--accent);
+  }
+  .resize-handle {
+    width: 18px;
+    height: 18px;
   }
   .ui-btn, .ui-toggle-btn, .sheet-tab {
     min-height: 44px;
@@ -1454,11 +1513,15 @@ body.reduced-motion .em-layer {
 @media (max-width: 720px) {
   #toast-stack {
     bottom: auto;
-    top: 72px;
+    top: 64px;
+    width: calc(100vw - 24px);
+    display: flex;
+    justify-content: center;
   }
 }
 
 .toast {
+  max-width: calc(100vw - 32px);
   padding: 10px 16px;
   border-radius: 8px;
   background: rgba(15, 17, 23, 0.96);
@@ -1467,7 +1530,8 @@ body.reduced-motion .em-layer {
   font-size: 13px;
   font-weight: 500;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56);
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
 }
 
 /* ---------- Volume Popover ---------- */
@@ -1514,7 +1578,7 @@ body.reduced-motion .em-layer {
 .sheet-tab.active { background: var(--ui-brand); color: #14110b; font-weight: 600; }
 .sheet-body { flex: 1; overflow-y: auto; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 16px; }
 .sheet-section { display: flex; flex-direction: column; gap: 9px; }
-.sheet-section-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-ink-subtle); }
+.sheet-section-title { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-ink-subtle); }
 
 .choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .choice-card { min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 8px; border-radius: 8px; background: var(--ui-surface); border: 1.5px solid var(--ui-border); text-align: left; }
@@ -1522,7 +1586,7 @@ body.reduced-motion .em-layer {
 .choice-thumb { width: 100%; height: 56px; border-radius: 5px; overflow: hidden; background: #1a1e2a; }
 .choice-thumb > svg, .choice-thumb > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .choice-label { font-size: 12px; font-weight: 600; color: var(--ui-ink); }
-.choice-sub { font-size: 11px; color: var(--ui-ink-muted); }
+.choice-sub { font-size: 12px; color: var(--ui-ink-muted); }
 
 .skin-card { display: flex; flex-direction: column; gap: 7px; padding: 10px; border-radius: 10px; background: var(--ui-surface); border: 1.5px solid var(--ui-border); text-align: left; }
 .skin-card.active { border-color: var(--ui-brand); background: rgba(233, 180, 76, 0.09); }
@@ -1534,7 +1598,7 @@ body.reduced-motion .em-layer {
 .skin-mini-tile-afterglow { background: rgba(16, 15, 22, 0.78); color: #f6efe4; border: 1px solid rgba(255,198,125,0.38); border-left: 3px solid #f2a64b; border-radius: 6px; padding: 4px 8px; font-family: 'Saira Condensed', sans-serif; font-weight: 700; font-size: 15px; }
 .skin-mini-tile-arcade { background: #1a1233; color: #ffe45e; border: 2px solid #f7f2ff; box-shadow: 3px 3px 0 #090518, 5px 5px 0 #ff2e88; padding: 4px 8px; font-family: 'Silkscreen', monospace; font-size: 12px; }
 .skin-planned-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.skin-planned-chip { padding: 3px 9px; border-radius: 999px; border: 1px dashed var(--ui-border-strong); font-size: 11px; color: var(--ui-ink-muted); }
+.skin-planned-chip { padding: 3px 9px; border-radius: 999px; border: 1px dashed var(--ui-border-strong); font-size: 12px; color: var(--ui-ink-muted); }
 
 /* Controls */
 .ui-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1557,12 +1621,12 @@ body.reduced-motion .em-layer {
 .link-status.error { background: rgba(242, 100, 90, 0.14); border-color: rgba(242, 100, 90, 0.5); color: #ffb3ac; }
 .link-status.ok { background: rgba(70, 201, 142, 0.12); border-color: rgba(70, 201, 142, 0.45); color: #9cf0c7; }
 .link-status.loading { background: rgba(233, 180, 76, 0.1); border-color: rgba(233, 180, 76, 0.35); color: #f4ce7d; }
-.link-steps { display: flex; gap: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ui-ink-subtle); }
+.link-steps { display: flex; gap: 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ui-ink-subtle); }
 .link-steps span.active { color: var(--ui-brand); }
 .focal-pad { position: relative; width: 100%; height: 108px; border-radius: 6px; overflow: hidden; border: 1px solid var(--ui-border-strong); cursor: crosshair; background: #141824; }
 .focal-pad img, .focal-pad svg { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .focal-dot { position: absolute; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; background: var(--ui-brand); transform: translate(-50%, -50%); pointer-events: none; }
-.art-source-card { display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; border-radius: 7px; background: #10131b; border: 1px solid var(--ui-border); font-size: 11px; color: var(--ui-ink-muted); }
+.art-source-card { display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; border-radius: 7px; background: #10131b; border: 1px solid var(--ui-border); font-size: 12px; color: var(--ui-ink-muted); }
 .art-source-card a { color: var(--ui-brand); word-break: break-all; }
 .preset-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 8px; background: var(--ui-surface); border: 1.5px solid var(--ui-border); }
 .preset-item.active { border-color: var(--ui-brand); background: rgba(233, 180, 76, 0.08); }
@@ -1580,16 +1644,17 @@ body.reduced-motion .em-layer {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0 12px;
+  padding: 0 10px;
+  overflow: hidden;
   background: rgba(15, 17, 23, 0.96);
   border-bottom: 1px solid var(--ui-border-strong);
 }
 #edit-toolbar.open { display: flex; }
 
 .tb-desktop-only { display: inline-flex; align-items: center; gap: 6px; }
-.tb-mobile-only { display: none; }
+.tb-mobile-only { display: none; flex-shrink: 0; }
 .tb-sep { width: 1px; height: 22px; background: var(--ui-border-strong); margin: 0 2px; }
-.tb-badge { font-size: 11px; font-weight: 700; color: var(--ui-brand); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.tb-badge { font-size: 12px; font-weight: 700; color: var(--ui-brand); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 #tb-more-menu {
   position: fixed;
@@ -1682,20 +1747,36 @@ body.reduced-motion .em-layer {
   border-top: 3px solid var(--accent);
   min-width: 0;
 }
-.shelf-item-name { font-size: 11px; font-weight: 600; color: var(--ui-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shelf-item-size { font-size: 10px; color: var(--ui-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shelf-item-name { font-size: 12px; font-weight: 600; color: var(--ui-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shelf-item-size { font-size: 12px; color: var(--ui-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Mobile shelf: clean 2-column grid with zero horizontal overflow */
 @media (max-width: 720px) {
   #widget-shelf { height: 42vh; }
+  .shelf-header {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .shelf-header > div {
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 4px !important;
+  }
+  .shelf-header input {
+    max-width: 148px;
+    min-width: 0;
+    flex: 1 1 110px;
+  }
   .shelf-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
     overflow-x: hidden;
     overflow-y: auto;
     padding: 10px;
+    gap: 8px;
   }
-  .shelf-item { flex: none; width: 100%; }
+  .shelf-item { flex: none; width: 100%; min-width: 0; }
 }
 
 /* ---------- Tile Settings Inspector (opens opposite side of selected tile!) */
@@ -1767,7 +1848,7 @@ body.shelf-open #tile-inspector {
   background: rgba(12, 14, 22, 0.56);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: rgba(255, 255, 255, 0.85);
-  font-size: 11px;
+  font-size: 12px;
   pointer-events: none;
   white-space: nowrap;
 }
@@ -1914,8 +1995,8 @@ body.reduced-motion .lobby-tile, body.reduced-motion .tile-surface, body.reduced
   <div id="toast-stack" aria-live="polite"></div>
 
   <script>
-window.__GOLDEN_DOC__ = {"schema": 1, "id": "signal-lobby", "name": "Signal Lobby", "scene": {"art": {"kind": "builtin", "id": "dawn-relay"}, "fit": "cover", "focal": [0.42, 0.4], "scale": 1.0, "dim": 0.12, "blur": 0, "parallax": 0.02, "effects": []}, "hero": {"art": {"kind": "builtin", "id": "muse-01"}, "anchor": [0.46, 1.0], "height": 1.04, "flip": false, "parallax": 0.05, "idle": "breathe"}, "skin": {"id": "aurestia.signal", "accent": "auto"}, "motion": {"pointer": 1.0, "gyro": 1.0, "beat": 0.3}, "layouts": {"landscape": {"tiles": [{"id": "actions", "widget": "hud-actions", "rect": [2, 2, 42, 6], "style": {"variant": "bare"}}, {"id": "status", "widget": "hud-status", "rect": [104, 2, 54, 6], "style": {"variant": "bare"}}, {"id": "ring", "widget": "ring", "rect": [2, 12, 17, 17], "style": {"variant": "gauge"}, "config": {"shows": "minutesToday"}, "actions": {"tap": {"name": "app.open", "args": {"page": "stats"}}}}, {"id": "news", "widget": "news", "rect": [2, 64, 34, 18], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "recent"}}}}, {"id": "stats", "widget": "stats", "rect": [38, 64, 16, 8], "style": {"variant": "chip"}, "actions": {"tap": {"name": "app.open", "args": {"page": "stats"}}}}, {"id": "marks", "widget": "bookmarks", "rect": [38, 74, 16, 8], "style": {"variant": "chip"}, "actions": {"tap": {"name": "app.open", "args": {"page": "bookmarks"}}}}, {"id": "np", "widget": "now-playing", "rect": [92, 12, 66, 22], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}}, {"id": "queues", "widget": "queues", "rect": [92, 36, 28, 14], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}}, {"id": "library", "widget": "library", "rect": [122, 36, 36, 14], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}}, {"id": "mixes", "widget": "mixes", "rect": [92, 52, 22, 14], "style": {"variant": "accent"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}}, {"id": "radio", "widget": "radio", "rect": [116, 52, 42, 14], "style": {"variant": "accent"}}, {"id": "playlists", "widget": "playlists", "rect": [92, 68, 24, 14], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "playlists"}}}}, {"id": "sources", "widget": "sources", "rect": [118, 68, 24, 14], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "sources"}}}}, {"id": "downloads", "widget": "downloads", "rect": [144, 68, 14, 14], "style": {"variant": "quiet"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}]}, "portrait": {"tiles": [{"id": "actions", "widget": "hud-actions", "rect": [2, 3, 86, 11], "style": {"variant": "bare"}}, {"id": "np", "widget": "now-playing", "rect": [2, 78, 86, 24], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}}, {"id": "queues", "widget": "queues", "rect": [2, 104, 42, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}}, {"id": "library", "widget": "library", "rect": [46, 104, 42, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}}, {"id": "mixes", "widget": "mixes", "rect": [2, 121, 30, 15], "style": {"variant": "accent"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}}, {"id": "radio", "widget": "radio", "rect": [34, 121, 54, 15], "style": {"variant": "accent"}}, {"id": "playlists", "widget": "playlists", "rect": [2, 138, 42, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "playlists"}}}}, {"id": "downloads", "widget": "downloads", "rect": [46, 138, 42, 15], "style": {"variant": "quiet"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}]}}};
-window.__GOLDEN_LAYOUT__ = {"note": "Tile rectangles in px. Generated by plan/tools/lobby.py.", "doc": "signal-lobby.json", "tolerancePx": 0.01, "cases": [{"size": [1920, 1080], "layout": "landscape", "blocks": [["actions"], ["status"], ["ring"], ["news", "stats", "marks"], ["np", "queues", "library", "mixes", "radio", "playlists", "sources", "downloads"]], "tiles": {"actions": [24.0, 24.0, 504.0, 72.0], "status": [1248.0, 24.0, 648.0, 72.0], "ring": [24.0, 144.0, 204.0, 204.0], "news": [24.0, 768.0, 408.0, 216.0], "stats": [456.0, 768.0, 192.0, 96.0], "marks": [456.0, 888.0, 192.0, 96.0], "np": [1104.0, 144.0, 792.0, 264.0], "queues": [1104.0, 432.0, 336.0, 168.0], "library": [1464.0, 432.0, 432.0, 168.0], "mixes": [1104.0, 624.0, 264.0, 168.0], "radio": [1392.0, 624.0, 504.0, 168.0], "playlists": [1104.0, 816.0, 288.0, 168.0], "sources": [1416.0, 816.0, 288.0, 168.0], "downloads": [1728.0, 816.0, 168.0, 168.0]}}, {"size": [2560, 1080], "layout": "landscape", "blocks": [["actions"], ["status"], ["ring"], ["news", "stats", "marks"], ["np", "queues", "library", "mixes", "radio", "playlists", "sources", "downloads"]], "tiles": {"actions": [24.0, 24.0, 504.0, 72.0], "status": [1888.0, 24.0, 648.0, 72.0], "ring": [24.0, 144.0, 204.0, 204.0], "news": [24.0, 768.0, 408.0, 216.0], "stats": [456.0, 768.0, 192.0, 96.0], "marks": [456.0, 888.0, 192.0, 96.0], "np": [1744.0, 144.0, 792.0, 264.0], "queues": [1744.0, 432.0, 336.0, 168.0], "library": [2104.0, 432.0, 432.0, 168.0], "mixes": [1744.0, 624.0, 264.0, 168.0], "radio": [2032.0, 624.0, 504.0, 168.0], "playlists": [1744.0, 816.0, 288.0, 168.0], "sources": [2056.0, 816.0, 288.0, 168.0], "downloads": [2368.0, 816.0, 168.0, 168.0]}}, {"size": [1366, 768], "layout": "landscape", "blocks": [["actions"], ["status"], ["ring"], ["news", "stats", "marks"], ["np", "queues", "library", "mixes", "radio", "playlists", "sources", "downloads"]], "tiles": {"actions": [17.067, 17.067, 358.4, 51.2], "status": [888.133, 17.067, 460.8, 51.2], "ring": [17.067, 102.4, 145.067, 145.067], "news": [17.067, 546.133, 290.133, 153.6], "stats": [324.267, 546.133, 136.533, 68.267], "marks": [324.267, 631.467, 136.533, 68.267], "np": [785.733, 102.4, 563.2, 187.733], "queues": [785.733, 307.2, 238.933, 119.467], "library": [1041.733, 307.2, 307.2, 119.467], "mixes": [785.733, 443.733, 187.733, 119.467], "radio": [990.533, 443.733, 358.4, 119.467], "playlists": [785.733, 580.267, 204.8, 119.467], "sources": [1007.6, 580.267, 204.8, 119.467], "downloads": [1229.467, 580.267, 119.467, 119.467]}}, {"size": [1280, 960], "layout": "landscape", "blocks": [["actions"], ["status"], ["ring"], ["news", "stats", "marks"], ["np", "queues", "library", "mixes", "radio", "playlists", "sources", "downloads"]], "tiles": {"actions": [16.0, 16.0, 336.0, 48.0], "status": [832.0, 16.0, 432.0, 48.0], "ring": [16.0, 96.0, 136.0, 136.0], "news": [16.0, 752.0, 272.0, 144.0], "stats": [304.0, 752.0, 128.0, 64.0], "marks": [304.0, 832.0, 128.0, 64.0], "np": [736.0, 216.0, 528.0, 176.0], "queues": [736.0, 408.0, 224.0, 112.0], "library": [976.0, 408.0, 288.0, 112.0], "mixes": [736.0, 536.0, 176.0, 112.0], "radio": [928.0, 536.0, 336.0, 112.0], "playlists": [736.0, 664.0, 192.0, 112.0], "sources": [944.0, 664.0, 192.0, 112.0], "downloads": [1152.0, 664.0, 112.0, 112.0]}}, {"size": [1000, 700], "layout": "landscape", "blocks": [["actions"], ["status"], ["ring"], ["news", "stats", "marks"], ["np", "queues", "library", "mixes", "radio", "playlists", "sources", "downloads"]], "tiles": {"actions": [12.5, 12.5, 262.5, 37.5], "status": [650.0, 12.5, 337.5, 37.5], "ring": [12.5, 75.0, 106.25, 106.25], "news": [12.5, 537.5, 212.5, 112.5], "stats": [237.5, 537.5, 100.0, 50.0], "marks": [237.5, 600.0, 100.0, 50.0], "np": [575.0, 143.75, 412.5, 137.5], "queues": [575.0, 293.75, 175.0, 87.5], "library": [762.5, 293.75, 225.0, 87.5], "mixes": [575.0, 393.75, 137.5, 87.5], "radio": [725.0, 393.75, 262.5, 87.5], "playlists": [575.0, 493.75, 150.0, 87.5], "sources": [737.5, 493.75, 150.0, 87.5], "downloads": [900.0, 493.75, 87.5, 87.5]}}, {"size": [412, 915], "layout": "portrait", "blocks": [["actions"], ["np", "queues", "library", "mixes", "radio", "playlists", "downloads"]], "tiles": {"actions": [9.156, 13.733, 393.689, 50.356], "np": [9.156, 539.622, 393.689, 109.867], "queues": [9.156, 658.644, 192.267, 68.667], "library": [210.578, 658.644, 192.267, 68.667], "mixes": [9.156, 736.467, 137.333, 68.667], "radio": [155.644, 736.467, 247.2, 68.667], "playlists": [9.156, 814.289, 192.267, 68.667], "downloads": [210.578, 814.289, 192.267, 68.667]}}, {"size": [360, 640], "layout": "portrait", "blocks": [["actions"], ["np", "queues", "library", "mixes", "radio", "playlists", "downloads"]], "tiles": {"actions": [8.0, 12.0, 344.0, 44.0], "np": [8.0, 312.0, 344.0, 96.0], "queues": [8.0, 416.0, 168.0, 60.0], "library": [184.0, 416.0, 168.0, 60.0], "mixes": [8.0, 484.0, 120.0, 60.0], "radio": [136.0, 484.0, 216.0, 60.0], "playlists": [8.0, 552.0, 168.0, 60.0], "downloads": [184.0, 552.0, 168.0, 60.0]}}, {"size": [820, 1180], "layout": "portrait", "blocks": [["actions"], ["np", "queues", "library", "mixes", "radio", "playlists", "downloads"]], "tiles": {"actions": [92.875, 22.125, 634.25, 81.125], "np": [92.875, 575.25, 634.25, 177.0], "queues": [92.875, 767.0, 309.75, 110.625], "library": [417.375, 767.0, 309.75, 110.625], "mixes": [92.875, 892.375, 221.25, 110.625], "radio": [328.875, 892.375, 398.25, 110.625], "playlists": [92.875, 1017.75, 309.75, 110.625], "downloads": [417.375, 1017.75, 309.75, 110.625]}}]};
+window.__GOLDEN_DOC__ = {"schema": 1, "id": "signal-lobby", "name": "Signal Lobby", "scene": {"art": {"kind": "builtin", "id": "dawn-relay"}, "fit": "cover", "focal": [0.42, 0.4], "scale": 1.0, "dim": 0.12, "blur": 0, "parallax": 0.02, "effects": [{"effect": "strings", "amount": 1.0}, {"effect": "dust", "amount": 0.6}]}, "hero": {"art": {"kind": "builtin", "id": "muse-01"}, "anchor": [0.46, 1.0], "height": 1.04, "flip": false, "parallax": 0.05, "idle": "breathe", "reactions": [{"when": "tap", "gesture": "hop", "say": "One more song?"}, {"when": "like", "gesture": "notes"}, {"when": "double", "spot": [0.35, 0.05, 0.3, 0.2], "action": {"name": "track.like"}}]}, "skin": {"id": "aurestia.signal", "accent": "auto"}, "motion": {"pointer": 1.0, "gyro": 1.0, "beat": 0.3}, "layouts": {"landscape": {"tiles": [{"id": "actions", "widget": "hud-actions", "rect": [2, 2, 42, 6], "style": {"variant": "bare"}}, {"id": "status", "widget": "hud-status", "rect": [104, 2, 54, 6], "style": {"variant": "bare"}}, {"id": "ring", "widget": "ring", "rect": [2, 12, 17, 17], "style": {"variant": "gauge"}, "config": {"shows": "minutesToday"}, "actions": {"tap": {"name": "app.open", "args": {"page": "stats"}}}}, {"id": "news", "widget": "news", "rect": [2, 64, 34, 18], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "recent"}}}}, {"id": "stats", "widget": "stats", "rect": [38, 64, 16, 8], "style": {"variant": "chip"}, "actions": {"tap": {"name": "app.open", "args": {"page": "stats"}}}}, {"id": "marks", "widget": "bookmarks", "rect": [38, 74, 16, 8], "style": {"variant": "chip"}, "actions": {"tap": {"name": "app.open", "args": {"page": "bookmarks"}}}}, {"id": "np", "widget": "now-playing", "rect": [92, 12, 66, 22], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}}, {"id": "queues", "widget": "queues", "rect": [92, 36, 28, 14], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}}, {"id": "library", "widget": "library", "rect": [122, 36, 36, 14], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}}, {"id": "mixes", "widget": "mixes", "rect": [92, 52, 22, 14], "style": {"variant": "accent"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}}, {"id": "radio", "widget": "radio", "rect": [116, 52, 42, 14], "style": {"variant": "accent"}}, {"id": "playlists", "widget": "playlists", "rect": [92, 68, 24, 14], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "playlists"}}}}, {"id": "sources", "widget": "sources", "rect": [118, 68, 24, 14], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "sources"}}}}, {"id": "downloads", "widget": "downloads", "rect": [144, 68, 14, 14], "style": {"variant": "quiet"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}]}, "portrait": {"tiles": [{"id": "actions", "widget": "hud-actions", "rect": [2, 3, 86, 11], "style": {"variant": "bare"}}, {"id": "np", "widget": "now-playing", "rect": [2, 72, 86, 30], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}}, {"id": "queues", "widget": "queues", "rect": [2, 104, 42, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}}, {"id": "library", "widget": "library", "rect": [46, 104, 42, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "albums"}}}}, {"id": "mixes", "widget": "mixes", "rect": [2, 121, 30, 15], "style": {"variant": "accent"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}}, {"id": "radio", "widget": "radio", "rect": [34, 121, 54, 15], "style": {"variant": "accent"}}, {"id": "playlists", "widget": "playlists", "rect": [2, 138, 42, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "playlists"}}}}, {"id": "downloads", "widget": "downloads", "rect": [46, 138, 42, 15], "style": {"variant": "quiet"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}]}}};
+window.__GOLDEN_LAYOUT__ = {"note": "Tile rectangles in px. Generated by plan/tools/lobby.py.", "doc": "signal-lobby.json", "tolerancePx": 0.01, "cases": [{"size": [1920, 1080], "layout": "landscape", "blocks": [["actions"], ["status"], ["ring"], ["news", "stats", "marks"], ["np", "queues", "library", "mixes", "radio", "playlists", "sources", "downloads"]], "tiles": {"actions": [24.0, 24.0, 504.0, 72.0], "status": [1248.0, 24.0, 648.0, 72.0], "ring": [24.0, 144.0, 204.0, 204.0], "news": [24.0, 768.0, 408.0, 216.0], "stats": [456.0, 768.0, 192.0, 96.0], "marks": [456.0, 888.0, 192.0, 96.0], "np": [1104.0, 144.0, 792.0, 264.0], "queues": [1104.0, 432.0, 336.0, 168.0], "library": [1464.0, 432.0, 432.0, 168.0], "mixes": [1104.0, 624.0, 264.0, 168.0], "radio": [1392.0, 624.0, 504.0, 168.0], "playlists": [1104.0, 816.0, 288.0, 168.0], "sources": [1416.0, 816.0, 288.0, 168.0], "downloads": [1728.0, 816.0, 168.0, 168.0]}}, {"size": [2560, 1080], "layout": "landscape", "blocks": [["actions"], ["status"], ["ring"], ["news", "stats", "marks"], ["np", "queues", "library", "mixes", "radio", "playlists", "sources", "downloads"]], "tiles": {"actions": [24.0, 24.0, 504.0, 72.0], "status": [1888.0, 24.0, 648.0, 72.0], "ring": [24.0, 144.0, 204.0, 204.0], "news": [24.0, 768.0, 408.0, 216.0], "stats": [456.0, 768.0, 192.0, 96.0], "marks": [456.0, 888.0, 192.0, 96.0], "np": [1744.0, 144.0, 792.0, 264.0], "queues": [1744.0, 432.0, 336.0, 168.0], "library": [2104.0, 432.0, 432.0, 168.0], "mixes": [1744.0, 624.0, 264.0, 168.0], "radio": [2032.0, 624.0, 504.0, 168.0], "playlists": [1744.0, 816.0, 288.0, 168.0], "sources": [2056.0, 816.0, 288.0, 168.0], "downloads": [2368.0, 816.0, 168.0, 168.0]}}, {"size": [1366, 768], "layout": "landscape", "blocks": [["actions"], ["status"], ["ring"], ["news", "stats", "marks"], ["np", "queues", "library", "mixes", "radio", "playlists", "sources", "downloads"]], "tiles": {"actions": [17.067, 17.067, 358.4, 51.2], "status": [888.133, 17.067, 460.8, 51.2], "ring": [17.067, 102.4, 145.067, 145.067], "news": [17.067, 546.133, 290.133, 153.6], "stats": [324.267, 546.133, 136.533, 68.267], "marks": [324.267, 631.467, 136.533, 68.267], "np": [785.733, 102.4, 563.2, 187.733], "queues": [785.733, 307.2, 238.933, 119.467], "library": [1041.733, 307.2, 307.2, 119.467], "mixes": [785.733, 443.733, 187.733, 119.467], "radio": [990.533, 443.733, 358.4, 119.467], "playlists": [785.733, 580.267, 204.8, 119.467], "sources": [1007.6, 580.267, 204.8, 119.467], "downloads": [1229.467, 580.267, 119.467, 119.467]}}, {"size": [1280, 960], "layout": "landscape", "blocks": [["actions"], ["status"], ["ring"], ["news", "stats", "marks"], ["np", "queues", "library", "mixes", "radio", "playlists", "sources", "downloads"]], "tiles": {"actions": [16.0, 70.0, 336.0, 48.0], "status": [832.0, 70.0, 432.0, 48.0], "ring": [16.0, 150.0, 136.0, 136.0], "news": [16.0, 698.0, 272.0, 144.0], "stats": [304.0, 698.0, 128.0, 64.0], "marks": [304.0, 778.0, 128.0, 64.0], "np": [736.0, 216.0, 528.0, 176.0], "queues": [736.0, 408.0, 224.0, 112.0], "library": [976.0, 408.0, 288.0, 112.0], "mixes": [736.0, 536.0, 176.0, 112.0], "radio": [928.0, 536.0, 336.0, 112.0], "playlists": [736.0, 664.0, 192.0, 112.0], "sources": [944.0, 664.0, 192.0, 112.0], "downloads": [1152.0, 664.0, 112.0, 112.0]}}, {"size": [1000, 700], "layout": "landscape", "blocks": [["actions"], ["status"], ["ring"], ["news", "stats", "marks"], ["np", "queues", "library", "mixes", "radio", "playlists", "sources", "downloads"]], "tiles": {"actions": [12.5, 54.688, 262.5, 37.5], "status": [650.0, 54.688, 337.5, 37.5], "ring": [12.5, 117.188, 106.25, 106.25], "news": [12.5, 495.312, 212.5, 112.5], "stats": [237.5, 495.312, 100.0, 50.0], "marks": [237.5, 557.812, 100.0, 50.0], "np": [575.0, 143.75, 412.5, 137.5], "queues": [575.0, 293.75, 175.0, 87.5], "library": [762.5, 293.75, 225.0, 87.5], "mixes": [575.0, 393.75, 137.5, 87.5], "radio": [725.0, 393.75, 262.5, 87.5], "playlists": [575.0, 493.75, 150.0, 87.5], "sources": [737.5, 493.75, 150.0, 87.5], "downloads": [900.0, 493.75, 87.5, 87.5]}}, {"size": [412, 915], "layout": "portrait", "blocks": [["actions"], ["np", "queues", "library", "mixes", "radio", "playlists", "downloads"]], "tiles": {"actions": [9.156, 13.733, 393.689, 50.356], "np": [9.156, 512.156, 393.689, 137.333], "queues": [9.156, 658.644, 192.267, 68.667], "library": [210.578, 658.644, 192.267, 68.667], "mixes": [9.156, 736.467, 137.333, 68.667], "radio": [155.644, 736.467, 247.2, 68.667], "playlists": [9.156, 814.289, 192.267, 68.667], "downloads": [210.578, 814.289, 192.267, 68.667]}}, {"size": [360, 640], "layout": "portrait", "blocks": [["actions"], ["np", "queues", "library", "mixes", "radio", "playlists", "downloads"]], "tiles": {"actions": [8.0, 12.0, 344.0, 44.0], "np": [8.0, 288.0, 344.0, 120.0], "queues": [8.0, 416.0, 168.0, 60.0], "library": [184.0, 416.0, 168.0, 60.0], "mixes": [8.0, 484.0, 120.0, 60.0], "radio": [136.0, 484.0, 216.0, 60.0], "playlists": [8.0, 552.0, 168.0, 60.0], "downloads": [184.0, 552.0, 168.0, 60.0]}}, {"size": [820, 1180], "layout": "portrait", "blocks": [["actions"], ["np", "queues", "library", "mixes", "radio", "playlists", "downloads"]], "tiles": {"actions": [92.875, 22.125, 634.25, 81.125], "np": [92.875, 531.0, 634.25, 221.25], "queues": [92.875, 767.0, 309.75, 110.625], "library": [417.375, 767.0, 309.75, 110.625], "mixes": [92.875, 892.375, 221.25, 110.625], "radio": [328.875, 892.375, 398.25, 110.625], "playlists": [92.875, 1017.75, 309.75, 110.625], "downloads": [417.375, 1017.75, 309.75, 110.625]}}]};
   </script>
   <script>
 /* ==========================================================================
@@ -2910,6 +2991,7 @@ window.AurestiaSolver = (function () {
     portrait: [90, 160]
   };
   const GAP = 3.0;
+  const SHARED = 0.15;
   const SHIFT = { left: 0, top: 0, stretch: 0, center: 0.5, middle: 0.5, right: 1, bottom: 1 };
 
   function orientation(w, h) {
@@ -2949,6 +3031,9 @@ window.AurestiaSolver = (function () {
     const u = Math.min(w / cw, h / ch);
     const extraX = w - cw * u;
     const extraY = h - ch * u;
+    const tight = cw < ch ? 'x' : 'y';
+    const extraTight = tight === 'x' ? extraX : extraY;
+    const shared = Math.min(extraTight, SHARED * Math.min(cw, ch) * u);
     const placed = {};
     const groupInfo = [];
 
@@ -2958,12 +3043,15 @@ window.AurestiaSolver = (function () {
       const y0 = Math.min(...block.map((t) => t.rect[1]));
       const x1 = Math.max(...block.map((t) => t.rect[0] + t.rect[2]));
       const y1 = Math.max(...block.map((t) => t.rect[1] + t.rect[3]));
+      const hasPin = !!block[0].pin;
       const pin = block[0].pin || {
         x: edge(x0, cw - x1, cw, 0.10, ['left', 'center', 'right']),
         y: edge(y0, ch - y1, ch, 0.15, ['top', 'middle', 'bottom'])
       };
-      const ox = extraX * SHIFT[pin.x];
-      const oy = extraY * SHIFT[pin.y];
+      const togetherX = tight === 'x' && !hasPin ? shared : 0;
+      const togetherY = tight === 'y' && !hasPin ? shared : 0;
+      const ox = togetherX / 2 + (extraX - togetherX) * SHIFT[pin.x];
+      const oy = togetherY / 2 + (extraY - togetherY) * SHIFT[pin.y];
       const sw = pin.x === 'stretch' ? extraX : 0;
       const sh = pin.y === 'stretch' ? extraY : 0;
 
@@ -3137,7 +3225,7 @@ window.AurestiaWidgets = (function () {
     // ---- NOW PLAYING (Responsive `views`: compact phone vs full dense hero)
     if (w === 'now-playing') {
       const pct = Math.min(100, Math.max(0, (ctx.position / track.duration) * 100));
-      const isCompact = effW < 54 || effH < 18;
+      const isCompact = effW < 58 || effH < 18;
 
       if (isCompact) {
         // Compact view (`views`): cover, title, artist, progress, 3 big >= 44x44px buttons
@@ -3215,14 +3303,14 @@ window.AurestiaWidgets = (function () {
             <button class="np-mini-banner" data-action="toggle-play" title="Active album">
               <img src="${ctx.covers[track.id]}" alt="${esc(track.album)}"/>
               <div class="np-mini-banner-text">
-                <span class="w-label" style="font-size:11px;color:#ffd23f;">ACTIVE ALBUM</span>
+                <span class="w-label" style="font-size:12px;color:#ffd23f;">ACTIVE ALBUM</span>
                 <span class="w-main" style="font-size:max(14px, calc(var(--u) * 1.6));color:#ffffff;">${esc(track.album)}</span>
               </div>
             </button>
             <button class="np-mini-banner" data-action="next-track" title="Play next song">
               <img src="${ctx.covers[nextTrack.id]}" alt="${esc(nextTrack.title)}"/>
               <div class="np-mini-banner-text">
-                <span class="w-label" style="font-size:11px;color:#35c2ff;">UP NEXT</span>
+                <span class="w-label" style="font-size:12px;color:#35c2ff;">UP NEXT</span>
                 <span class="w-main" style="font-size:max(14px, calc(var(--u) * 1.6));color:#ffffff;">${esc(nextTrack.title)}</span>
               </div>
             </button>
@@ -3273,13 +3361,14 @@ window.AurestiaWidgets = (function () {
     if (w === 'queues') {
       const others = ctx.queues.filter((q) => q.id !== queue.id).slice(0, 3).map((q) => q.name).join(' · ');
       const compact = effH < 10;
+      const showIcon = !compact || effW >= 18;
       return `
         ${cornerMarks(true)}
-        <div class="em-tile-body" style="${compact ? 'grid-template-columns:1fr;' : ''}">
-          ${compact ? '' : `<div class="em-tile-icon">${Emblems.render('queues', skin)}</div>`}
+        <div class="em-tile-body" style="${showIcon ? (compact ? 'gap:6px;' : '') : 'grid-template-columns:1fr;'}">
+          ${showIcon ? `<div class="em-tile-icon ${compact ? 'em-compact' : ''}">${Emblems.render('queues', skin)}</div>` : ''}
           <div class="em-tile-text">
             <div class="em-wordmark-row"><span class="em-connector"></span><span class="w-label">QUEUES</span></div>
-            <div class="w-main" style="font-size:max(19px, calc(var(--u-tile) * 2.4));">${esc(queue.name)}</div>
+            <div class="w-main" style="font-size:max(18px, calc(var(--u-tile) * 2.35));">${esc(queue.name)}</div>
             ${compact ? '' : `<div class="w-sub">${esc(others)}</div>`}
           </div>
         </div>`;
@@ -3293,13 +3382,14 @@ window.AurestiaWidgets = (function () {
       else if (metric === 'artists') { val = fmtNum(ctx.totals.artists); sub = 'artists'; }
       else if (metric === 'hours') { val = fmtNum(ctx.totals.hours) + 'h'; sub = 'total play'; }
       const compact = effH < 10;
+      const showIcon = !compact || effW >= 18;
       return `
         ${cornerMarks(true)}
-        <div class="em-tile-body" style="${compact ? 'grid-template-columns:1fr;' : ''}">
-          ${compact ? '' : `<div class="em-tile-icon">${Emblems.render('library', skin)}</div>`}
+        <div class="em-tile-body" style="${showIcon ? (compact ? 'gap:6px;' : '') : 'grid-template-columns:1fr;'}">
+          ${showIcon ? `<div class="em-tile-icon ${compact ? 'em-compact' : ''}">${Emblems.render('library', skin)}</div>` : ''}
           <div class="em-tile-text">
             <div class="em-wordmark-row"><span class="em-connector"></span><span class="w-label">${esc(cfg.label || 'LIBRARY')}</span></div>
-            <div class="w-num w-main" style="font-size:max(22px, calc(var(--u-tile) * 2.8));">${esc(val)}</div>
+            <div class="w-num w-main" style="font-size:max(20px, calc(var(--u-tile) * 2.7));">${esc(val)}</div>
             ${compact ? '' : `<div class="w-sub">${esc(sub)}</div>`}
           </div>
         </div>`;
@@ -3308,13 +3398,14 @@ window.AurestiaWidgets = (function () {
     if (w === 'mixes') {
       const mix = ctx.mixes.find((m) => m.id === cfg.mixId) || ctx.mixes[0];
       const compact = effH < 10 || effW < 20;
+      const showIcon = !compact || effW >= 16;
       return `
         ${cornerMarks()}
-        <div class="em-tile-body" style="${compact ? 'grid-template-columns:1fr;' : ''}">
-          ${compact ? '' : `<div class="em-tile-icon" style="height:82%;">${Emblems.render('mixes', skin)}</div>`}
+        <div class="em-tile-body" style="${showIcon ? (compact ? 'gap:5px;' : '') : 'grid-template-columns:1fr;'}">
+          ${showIcon ? `<div class="em-tile-icon ${compact ? 'em-tiny' : ''}" style="${compact ? '' : 'height:76%;'}">${Emblems.render('mixes', skin)}</div>` : ''}
           <div class="em-tile-text">
-            <div class="em-wordmark-row"><span class="em-connector"></span><span class="w-label">MIXES</span></div>
-            <div class="w-main" style="font-size:max(18px, calc(var(--u-tile) * 2.4));">${esc(mix.name)}</div>
+            <div class="em-wordmark-row">${compact ? '' : '<span class="em-connector"></span>'}<span class="w-label">MIXES</span></div>
+            <div class="w-main" style="font-size:max(${compact ? '15px' : '18px'}, calc(var(--u-tile) * 2.2));">${esc(mix.name)}</div>
             ${compact || cfg.showReason === false ? '' : `<div class="w-sub">${esc(mix.reason)}</div>`}
           </div>
         </div>`;
@@ -3325,19 +3416,19 @@ window.AurestiaWidgets = (function () {
       return `
         ${cornerMarks()}
         <div class="radio-split">
-          <button class="radio-half" data-action="vibe-radio" aria-label="Start Vibe Radio from ${esc(track.title)}">
-            ${compact ? '' : `<div class="em-tile-icon" style="height:64%;">${Emblems.render('radio', skin)}</div>`}
+          <button class="radio-half" data-action="vibe-radio" aria-label="Start Vibe Radio from ${esc(track.title)}" style="${compact ? 'padding:6px 8px;' : ''}">
+            ${compact ? '' : `<div class="em-tile-icon" style="height:64%;max-height:68px;">${Emblems.render('radio', skin)}</div>`}
             <div class="em-tile-text">
-              <div class="em-wordmark-row"><span class="w-label">VIBE</span></div>
-              <div class="w-main" style="font-size:max(16px, calc(var(--u-tile) * 2.0));">From track</div>
+              <div class="em-wordmark-row">${compact ? `<span class="em-tile-icon em-tiny" style="width:18px;height:18px;max-height:18px;">${Emblems.render('radio', skin)}</span>` : ''}<span class="w-label">VIBE</span></div>
+              <div class="w-main" style="font-size:max(15px, calc(var(--u-tile) * 1.95));">From track</div>
               ${compact ? '' : `<div class="w-sub">${esc(track.title)}</div>`}
             </div>
           </button>
           <div class="radio-divider"></div>
-          <button class="radio-half" data-action="shuffle-all" aria-label="Shuffle all songs">
+          <button class="radio-half" data-action="shuffle-all" aria-label="Shuffle all songs" style="${compact ? 'padding:6px 8px;' : ''}">
             <div class="em-tile-text">
               <div class="em-wordmark-row"><span class="w-label">SHUFFLE</span></div>
-              <div class="w-main" style="font-size:max(16px, calc(var(--u-tile) * 2.0));">All music</div>
+              <div class="w-main" style="font-size:max(15px, calc(var(--u-tile) * 1.95));">All music</div>
               ${compact ? '' : `<div class="w-sub">${fmtNum(ctx.totals.songs)} songs</div>`}
             </div>
           </button>
@@ -3347,13 +3438,14 @@ window.AurestiaWidgets = (function () {
     if (w === 'playlists') {
       const pl = ctx.playlists.find((p) => p.id === cfg.playlistId) || ctx.playlists[0];
       const compact = effH < 10;
+      const showIcon = !compact || effW >= 18;
       return `
         ${cornerMarks()}
-        <div class="em-tile-body" style="${compact ? 'grid-template-columns:1fr;' : ''}">
-          ${compact ? '' : `<div class="em-tile-icon">${Emblems.render('playlists', skin)}</div>`}
+        <div class="em-tile-body" style="${showIcon ? (compact ? 'gap:6px;' : '') : 'grid-template-columns:1fr;'}">
+          ${showIcon ? `<div class="em-tile-icon ${compact ? 'em-compact' : ''}">${Emblems.render('playlists', skin)}</div>` : ''}
           <div class="em-tile-text">
             <div class="em-wordmark-row"><span class="em-connector"></span><span class="w-label">PLAYLIST</span></div>
-            <div class="w-main" style="font-size:max(18px, calc(var(--u-tile) * 2.3));">${esc(pl.name)}</div>
+            <div class="w-main" style="font-size:max(17px, calc(var(--u-tile) * 2.25));">${esc(pl.name)}</div>
             ${compact ? '' : `<div class="w-sub">${pl.count} songs</div>`}
           </div>
         </div>`;
@@ -3362,24 +3454,37 @@ window.AurestiaWidgets = (function () {
     if (w === 'sources') {
       const online = ctx.sources.filter((s) => s.online).length;
       const primary = ctx.sources[1] || ctx.sources[0];
+      const compact = effH < 10;
+      const showIcon = !compact || effW >= 18;
       return `
         ${cornerMarks()}
-        <div class="em-tile-body">
-          <div class="em-tile-icon">${Emblems.render('sources', skin)}</div>
+        <div class="em-tile-body" style="${showIcon ? (compact ? 'gap:6px;' : '') : 'grid-template-columns:1fr;'}">
+          ${showIcon ? `<div class="em-tile-icon ${compact ? 'em-compact' : ''}">${Emblems.render('sources', skin)}</div>` : ''}
           <div class="em-tile-text">
             <div class="em-wordmark-row"><span class="status-dot ${online === ctx.sources.length ? '' : 'warn'}"></span><span class="w-label">SOURCES</span></div>
-            <div class="w-main" style="font-size:max(17px, calc(var(--u-tile) * 2.35));">${esc(primary.name)}</div>
-            <div class="w-sub">${online} of ${ctx.sources.length} online</div>
+            <div class="w-main" style="font-size:max(17px, calc(var(--u-tile) * 2.25));">${esc(primary.name)}</div>
+            ${compact ? '' : `<div class="w-sub">${online} of ${ctx.sources.length} online</div>`}
           </div>
         </div>`;
     }
 
     if (w === 'downloads') {
       const compact = effH < 10;
+      if (compact) {
+        return `
+          ${cornerMarks()}
+          <div class="em-tile-body" style="gap:6px;">
+            <div class="em-tile-icon em-compact">${Emblems.render('downloads', skin)}</div>
+            <div class="em-tile-text">
+              <div class="w-label">SAVED</div>
+              <div class="w-num w-main" style="font-size:max(20px, calc(var(--u-tile) * 2.6));">${fmtNum(ctx.totals.saved)}</div>
+            </div>
+          </div>`;
+      }
       return `
         ${cornerMarks()}
         <div style="display:flex;flex-direction:column;justify-content:space-between;align-items:center;height:100%;text-align:center;">
-          ${compact ? '' : `<div style="width:48%;aspect-ratio:1/1;">${Emblems.render('downloads', skin)}</div>`}
+          <div style="width:46%;aspect-ratio:1/1;">${Emblems.render('downloads', skin)}</div>
           <div>
             <div class="w-num w-main" style="font-size:max(22px, calc(var(--u-tile) * 2.7));">${fmtNum(ctx.totals.saved)}</div>
             <div class="w-label">SAVED</div>
@@ -3421,7 +3526,7 @@ window.AurestiaWidgets = (function () {
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;">
               <div class="carousel-dots">${dotsHtml}</div>
-              <span class="w-label" style="font-size:11px;">${slideIdx + 1}/${list.length}</span>
+              <span class="w-label news-counter" style="font-size:12px;">${slideIdx + 1}/${list.length}</span>
             </div>
           </div>
         </div>`;
@@ -3435,14 +3540,15 @@ window.AurestiaWidgets = (function () {
       if (use12) h = h % 12 || 12;
       const tStr = String(h).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + (cfg.showSeconds ? ':' + String(now.getSeconds()).padStart(2, '0') : '');
       const dStr = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      const compact = effH < 10;
       return `
         ${cornerMarks()}
-        <div class="em-tile-body">
-          <div class="em-tile-icon" style="height:76%;">${Emblems.render('clock', skin)}</div>
+        <div class="em-tile-body" style="${compact ? 'gap:6px;' : ''}">
+          <div class="em-tile-icon ${compact ? 'em-compact' : ''}" style="${compact ? '' : 'height:76%;'}">${Emblems.render('clock', skin)}</div>
           <div class="em-tile-text">
             <div class="w-label">CLOCK</div>
-            <div class="w-num w-main" data-live="big-clock" style="font-size:max(22px, calc(var(--u-tile) * 3.0));">${tStr}${suffix}</div>
-            ${cfg.showDate === false ? '' : `<div class="w-sub">${esc(dStr)}</div>`}
+            <div class="w-num w-main" data-live="big-clock" style="font-size:max(20px, calc(var(--u-tile) * 2.9));">${tStr}${suffix}</div>
+            ${compact || cfg.showDate === false ? '' : `<div class="w-sub">${esc(dStr)}</div>`}
           </div>
         </div>`;
     }
@@ -3514,7 +3620,7 @@ window.AurestiaWidgets = (function () {
     const [m, s] = labels[widgetDef.id] || [widgetDef.name, widgetDef.hint || ''];
     return `
       <div class="shelf-preview">
-        <div style="font-size:10px;opacity:0.85;text-transform:uppercase;letter-spacing:0.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(s)}</div>
+        <div style="font-size:12px;opacity:0.85;text-transform:uppercase;letter-spacing:0.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(s)}</div>
         <div style="font-family:var(--skin-display);font-weight:700;font-size:15px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m)}</div>
       </div>`;
   }
@@ -3614,7 +3720,7 @@ window.AurestiaWidgets = (function () {
       if (merged.doc.hero && merged.doc.hero.art && merged.doc.hero.art.kind === 'builtin') {
         merged.doc.hero.art.id = 'muse-01';
       }
-      if (merged.doc.hero && !Array.isArray(merged.doc.hero.reactions)) {
+      if (merged.doc.hero && (!Array.isArray(merged.doc.hero.reactions) || merged.doc.hero.reactions.some((r) => !r.trigger))) {
         merged.doc.hero.reactions = defaultHeroReactions();
       }
       if (merged.doc.scene && !Array.isArray(merged.doc.scene.reactions)) {
@@ -4296,7 +4402,7 @@ window.AurestiaWidgets = (function () {
 
       // Edge-breaking frequency stripes on full-size Now Playing
       let edgeEl = el.querySelector('.hero-edge-stripes');
-      if (tile.widget === 'now-playing' && dims.effW >= 54 && dims.effH >= 18) {
+      if (tile.widget === 'now-playing' && dims.effW >= 58 && dims.effH >= 18) {
         if (!edgeEl) {
           edgeEl = document.createElement('div');
           edgeEl.className = 'hero-edge-stripes';
@@ -4332,7 +4438,8 @@ window.AurestiaWidgets = (function () {
     // Overhanging chevron strip straddling Mixes + Radio pair (landscape only — portrait 2u gap is too tight)
     const mixR = solved.placed['mixes'];
     const radR = solved.placed['radio'];
-    if (orient === 'landscape' && mixR && radR && Math.abs(mixR[1] - radR[1]) < 4) {
+    const adjacent = mixR && radR && Math.abs(mixR[1] - radR[1]) < 4 && Math.abs(radR[0] - (mixR[0] + mixR[2])) < solved.u * 4;
+    if (orient === 'landscape' && adjacent) {
       if (!accentHeaderEl) {
         accentHeaderEl = document.createElement('div');
         accentHeaderEl.className = 'accent-header-strip';
@@ -4658,7 +4765,9 @@ window.AurestiaWidgets = (function () {
     pushUndo();
     const prevRx = state.doc.hero && state.doc.hero.reactions;
     state.doc = clone(p.doc);
-    if (state.doc.hero && !state.doc.hero.reactions) state.doc.hero.reactions = prevRx || defaultHeroReactions();
+    if (state.doc.hero && (!Array.isArray(state.doc.hero.reactions) || state.doc.hero.reactions.some((r) => !r.trigger))) {
+      state.doc.hero.reactions = prevRx || defaultHeroReactions();
+    }
     state.activePresetId = p.id;
     lastSceneKey = ''; lastHeroKey = '';
     applyFull();
@@ -4951,13 +5060,13 @@ window.AurestiaWidgets = (function () {
               <span class="choice-label">No character</span><span class="choice-sub">Scene & tiles only</span>
             </button>
           </div>
-          <button class="ui-btn sm" data-load-wiki-hero style="width:100%;">Load Wiki Operator link (Amiya, fallback Muse 01)</button>
+          <button class="ui-btn sm" data-load-wiki-hero style="width:100%;">Load Wiki Operator link (Amiya · Muse 01 backup)</button>
         </div>
         <div class="sheet-section">
           <div class="sheet-section-title">Living art link or file (GIF, WebP, APNG, video)</div>
           ${renderLinkBoxHtml('hero')}
           <div class="art-source-card">
-            <strong>Art source · ${escapeHtml(ui.heroArtStatus.state.toUpperCase())}</strong>
+            <strong>Art source · ${escapeHtml(ui.heroArtStatus.state === 'fallback' ? 'Using backup' : ui.heroArtStatus.state === 'loading' ? 'Loading' : 'Ready')}</strong>
             <span>${escapeHtml(ui.heroArtStatus.detail)}</span>
             ${ui.heroArtStatus.page ? `<a href="${escapeAttr(ui.heroArtStatus.page)}" target="_blank" rel="noopener">Credit page: ${escapeHtml(ui.heroArtStatus.page)}</a>` : ''}
           </div>
@@ -5443,7 +5552,7 @@ window.AurestiaWidgets = (function () {
         pushUndo();
         if (!state.doc.hero) state.doc.hero = { art: null, anchor: [0.46, 1.0], height: 0.94, flip: false, parallax: 0.05, idle: 'breathe', reactions: defaultHeroReactions() };
         state.doc.hero.art = { kind: 'link', url: Data.WIKI_AMIYA.url, page: Data.WIKI_AMIYA.page, fallback: 'muse-01' };
-        lastHeroKey = ''; applyFull(); toast('Loading Wiki Operator with fallback'); return;
+        lastHeroKey = ''; applyFull(); toast('Loading Wiki Operator (with backup)'); return;
       }
       if (e.target.closest('[data-hero-flip]')) { pushUndo(); state.doc.hero.flip = !state.doc.hero.flip; applyFull(); return; }
       const idleBtn = e.target.closest('[data-hero-idle]');
@@ -5592,15 +5701,19 @@ window.AurestiaWidgets = (function () {
         ui.editOrientation = o;
         ui.selectedIds = []; ui.primaryId = null;
         setPanelOpen(moreMenu, false); ui.moreMenuOpen = false;
-        applyPreviewSize(o === 'portrait' ? [412, 915] : null);
+        const [aw, ah] = availableStageBox();
+        applyPreviewSize(o === 'portrait' ? [412, 915] : (aw < ah ? [1280, 720] : null));
         return;
       }
       const pv = e.target.closest('[data-preview]');
       if (pv) {
         const val = pv.dataset.preview;
+        const prevOrient = activeLayoutName();
         setPanelOpen(moreMenu, false); ui.moreMenuOpen = false;
-        if (val === 'auto') { ui.editOrientation = null; applyPreviewSize(null); }
-        else { const [w, h] = val.split('x').map(Number); ui.editOrientation = Solver.orientation(w, h); applyPreviewSize([w, h]); }
+        if (val === 'auto') { ui.editOrientation = null; ui.previewSize = null; }
+        else { const [w, h] = val.split('x').map(Number); ui.editOrientation = Solver.orientation(w, h); ui.previewSize = [w, h]; }
+        if (activeLayoutName() !== prevOrient) { ui.selectedIds = []; ui.primaryId = null; }
+        applyFull();
         return;
       }
       const op = e.target.closest('[data-tb-op]')?.dataset.tbOp;
@@ -5619,7 +5732,11 @@ window.AurestiaWidgets = (function () {
         const src = clone(state.doc.layouts[other]);
         const [cw, ch] = Solver.CANVAS[cur], [sw, sh] = Solver.CANVAS[other];
         src.tiles.forEach((t) => {
-          t.rect = [Math.max(0, Math.min(cw - 8, Math.round((t.rect[0] / sw) * cw))), Math.max(0, Math.min(ch - 6, Math.round((t.rect[1] / sh) * ch))), Math.max(6, Math.min(cw, Math.round((t.rect[2] / sw) * cw))), Math.max(5, Math.min(ch, Math.round((t.rect[3] / sh) * ch)))];
+          const nx = Math.max(0, Math.min(cw - 8, Math.round((t.rect[0] / sw) * cw)));
+          const ny = Math.max(0, Math.min(ch - 6, Math.round((t.rect[1] / sh) * ch)));
+          const nw = Math.max(6, Math.min(cw - nx, Math.round((t.rect[2] / sw) * cw)));
+          const nh = Math.max(5, Math.min(ch - ny, Math.round((t.rect[3] / sh) * ch)));
+          t.rect = [nx, ny, nw, nh];
         });
         state.doc.layouts[cur] = src;
         setPanelOpen(moreMenu, false); ui.moreMenuOpen = false;
@@ -5768,6 +5885,8 @@ window.AurestiaWidgets = (function () {
       if (e.ctrlKey && e.key === ',') { e.preventDefault(); ui.customiseOpen ? closeCustomise() : openCustomise(); return; }
       if (e.key === 'Escape') {
         if (confirmModal.classList.contains('open')) setPanelOpen(confirmModal, false);
+        else if (ui.volumeOpen) { ui.volumeOpen = false; setPanelOpen(volumePopover, false); }
+        else if (ui.moreMenuOpen) { ui.moreMenuOpen = false; setPanelOpen(moreMenu, false); }
         else if (ui.customiseOpen) closeCustomise();
         else if (ui.editMode) attemptExitEdit();
         else if (ui.tilesHidden) toggleHideTiles();
@@ -5787,6 +5906,15 @@ window.AurestiaWidgets = (function () {
         if (e.key === 'ArrowRight') nudgeSelected(step, 0);
         if (e.key === 'ArrowUp') nudgeSelected(0, -step);
         if (e.key === 'ArrowDown') nudgeSelected(0, step);
+      }
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+      if (ui.volumeOpen && !volumePopover.contains(e.target) && !e.target.closest('[data-hud="volume"]')) {
+        ui.volumeOpen = false; setPanelOpen(volumePopover, false);
+      }
+      if (ui.moreMenuOpen && !moreMenu.contains(e.target) && !e.target.closest('#tb-more')) {
+        ui.moreMenuOpen = false; setPanelOpen(moreMenu, false);
       }
     });
   }
@@ -5848,7 +5976,12 @@ window.AurestiaWidgets = (function () {
       solver: Solver,
       verifyGolden: () => Solver.verifyGolden(GOLDEN_DOC, GOLDEN_LAYOUT),
       applyPreviewSize,
-      setEditOrient: (o) => { ui.editOrientation = o; applyPreviewSize(o === 'portrait' ? [412, 915] : null); },
+      setEditOrient: (o) => {
+        ui.editOrientation = o;
+        ui.selectedIds = []; ui.primaryId = null;
+        const [aw, ah] = availableStageBox();
+        applyPreviewSize(o === 'portrait' ? [412, 915] : (aw < ah ? [1280, 720] : null));
+      },
       openCustomise,
       enterEditMode,
       triggerReaction,
