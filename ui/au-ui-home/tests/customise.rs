@@ -182,6 +182,21 @@ fn all_lobbies_are_there(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn own_copies_have_a_separate_row_and_actions_without_hover(cx: &mut TestAppContext) {
+    let (_, view) = open(cx, sample(ThemeMode::Dark));
+    let mine = bounds(view, "lobby-card-2");
+    assert_eq!(mine.origin.y, bounds(view, "lobby-card-3").origin.y);
+    assert!(mine.bottom() < bounds(view, "lobby-card-1").origin.y);
+    assert!(view.debug_bounds("lobby-rename-2").is_some());
+    assert!(view.debug_bounds("lobby-share-2").is_some());
+    assert!(view.debug_bounds("lobby-delete-2").is_some());
+    view.simulate_resize(size(px(360.), px(640.)));
+    let phone = bounds(view, "lobby-card-2");
+    assert!(phone.size.width >= px(300.) && phone.right() <= px(360.));
+    assert!(phone.bottom() < bounds(view, "lobby-card-3").origin.y);
+}
+
+#[gpui_kit::test]
 fn a_press_opens_it(cx: &mut TestAppContext) {
     let fake = sample(ThemeMode::Dark);
     let (ui, v) = open(cx, fake.clone());

@@ -1,148 +1,189 @@
-//! Miniature preview of a saved lobby, laid out with the real stage solver.
-
+//! Still previews reuse the stage solver, tile materials and signs without mounting live widgets.
+use std::rc::Rc;
 use std::sync::Arc;
 
 use au_contracts::engine::HomeSlice;
-use au_contracts::home::{ArtRef, ArtState, LobbyPreview, Tile, Variant};
-use au_contracts::ids::CoverId;
+use au_contracts::home::{ArtRef, ArtState, Tile};
+use au_contracts::ids::{CoverId, PresetId};
+use au_theme::skin::ResolvedSkin;
 use au_ui_kit::backdrop::veil;
 use au_ui_kit::cover::cover;
-use au_ui_kit::{IconName, Tokens, small_picture};
+use au_ui_kit::{IconName, Tokens, UiCx, colour, small_picture, t};
 use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::{
-    AnyElement, AvailableSpace, Bounds, IntoElement, ObjectFit, ParentElement as _, Pixels, Styled as _,
-    StyledImage as _, black, canvas, div, px,
+    AnyElement, App, AvailableSpace, Bounds, Context, IntoElement, ObjectFit, ParentElement as _, Pixels, Styled as _,
+    StyledImage as _, Window, black, canvas, div, px, text,
 };
 
-use crate::StageArea;
+use super::Lobbies;
 use crate::area::at;
+use crate::{StageArea, Tempo, decor, editor, material, stage};
 
-/// Draws a 16:10 miniature of a lobby. While `preview` is `None`, only the ground shows.
-pub(super) fn miniature(preview: Option<Arc<LobbyPreview>>, cover_id: Option<CoverId>, tokens: Tokens) -> AnyElement {
-    let mut box_el = div()
+pub(super) struct Mini {
+    home: Arc<HomeSlice>,
+    skin: ResolvedSkin,
+}
+
+pub(super) fn miniature(
+    id: PresetId,
+    preview: Option<Rc<Mini>>,
+    cover: Option<CoverId>,
+    failed: bool,
+    cx: &Context<Lobbies>,
+) -> AnyElement {
+    let view = cx.weak_entity();
+    let tokens = *Tokens::get(cx);
+    let mut frame = div()
         .relative()
         .w_full()
-        .aspect_ratio(16.0 / 10.0)
-        .rounded(px(12.0))
+        .aspect_ratio(16. / 10.)
+        .rounded(px(12.))
         .overflow_hidden()
-        .border_1()
-        .border_color(tokens.sheet_edge)
-        .child(veil());
-    if let Some(preview) = preview {
-        box_el = box_el.child(
+        .bg(tokens.surface_raised);
+    if failed {
+        frame = frame
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(text!(t!("customise.retry")));
+    }
+    frame
+        .child(
             canvas(
                 move |bounds, window, cx| {
-                    let mut element = draw_stage(&preview, cover_id, bounds, tokens);
+                    let visible = window.is_visible() && window.content_mask().bounds.intersects(&bounds);
+                    if !visible || (preview.is_none() && !failed) {
+                        let _ = view.update(cx, |page, cx| page.visibility(id, visible, cx));
+                    }
+                    if !visible {
+                        return None;
+                    }
+                    let mut element = preview.as_ref()?.draw(cover, bounds, window, cx);
                     element.prepaint_as_root(bounds.origin, bounds.size.map(AvailableSpace::Definite), window, cx);
-                    element
+                    Some(element)
                 },
-                |_, mut element, window, cx| element.paint(window, cx),
+                |_, element, window, cx| {
+                    if let Some(mut element) = element {
+                        element.paint(window, cx);
+                    }
+                },
             )
             .absolute()
             .inset_0(),
-        );
-    }
-    box_el.into_any_element()
+        )
+        .into_any_element()
 }
 
-fn draw_stage(preview: &LobbyPreview, cover_id: Option<CoverId>, bounds: Bounds<Pixels>, tokens: Tokens) -> AnyElement {
-    let slice = HomeSlice {
-        doc: Arc::new(preview.doc.clone()),
-        scene: preview.scene.clone(),
-        hero: preview.hero.clone(),
-        ..HomeSlice::default()
-    };
-    let area = StageArea::new(&slice, bounds);
-    let mut root = div().relative().size_full().overflow_hidden();
-
-    // The cover of the song is behind everything already, blurred.
-    if preview.doc.scene.art != ArtRef::Cover
-        && let ArtState::Ready { path, .. } = &preview.scene
-    {
-        root = root
-            .child(at(area.scene, area.bounds).child(small_picture(path.clone()).size_full().object_fit(ObjectFit::Cover)));
-    }
-    let dim = preview.doc.scene.dim.clamp(0.0, 1.0);
-    if dim > 0.0 {
-        root = root.child(div().absolute().inset_0().rounded(px(11.0)).bg(black().opacity(dim)));
+impl Mini {
+    pub(super) fn new(home: Arc<HomeSlice>, ui: &UiCx) -> Rc<Self> {
+        let skin = stage::resolve(&home, &ui.engine.slices().theme.borrow());
+        Rc::new(Self { home, skin })
     }
 
-    let hero_path = match &preview.hero {
-        ArtState::Ready { path, .. } => Some(path.clone()),
-        _ => None,
-    };
-    let mut hero_drawn = false;
-    if area.hero_index == 0 {
-        root = root.children(draw_hero(hero_path.as_deref(), area.character, area.bounds));
-        hero_drawn = true;
-    }
-
-    let layout = match area.kind {
-        au_contracts::home::LayoutKind::Portrait => &preview.doc.layouts.portrait,
-        _ => &preview.doc.layouts.landscape,
-    };
-    for (index, placed) in area.tiles.iter().enumerate() {
-        if !hero_drawn && index == area.hero_index {
-            root = root.children(draw_hero(hero_path.as_deref(), area.character, area.bounds));
-            hero_drawn = true;
+    fn draw(&self, cover_id: Option<CoverId>, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) -> AnyElement {
+        let area = StageArea::new(&self.home, bounds);
+        let doc = &self.home.doc;
+        let mut root = div().relative().size_full().overflow_hidden();
+        if doc.scene.art == ArtRef::Cover {
+            root = root.child(veil());
+        } else if let ArtState::Ready { path, .. } = &self.home.scene {
+            root = root.child(
+                at(area.scene, bounds).child(small_picture(path.clone()).size_full().object_fit(ObjectFit::Cover)),
+            );
         }
-        if let Some(tile) = layout.tiles.iter().find(|tile| tile.id == placed.id) {
-            root = root.child(draw_tile(placed.bounds, area.bounds, tile, cover_id, tokens));
+        if doc.scene.dim > 0. {
+            root = root.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(black().opacity(doc.scene.dim.clamp(0., 1.))),
+            );
         }
+        let mut hero = match &self.home.hero {
+            ArtState::Ready { path, .. } => draw_hero(path, area.character, bounds),
+            _ => None,
+        };
+        let layout = editor::layout(doc, area.kind);
+        for (index, placed) in area.tiles.iter().enumerate() {
+            if index == area.hero_index {
+                root = root.children(hero.take());
+            }
+            if let Some(tile) = layout.tiles.iter().find(|tile| tile.id == placed.id) {
+                root = root.child(self.draw_tile(placed.bounds, &area, tile, cover_id, window, cx));
+            }
+        }
+        root.children(hero).into_any_element()
     }
-    if !hero_drawn {
-        root = root.children(draw_hero(hero_path.as_deref(), area.character, area.bounds));
+
+    fn draw_tile(
+        &self,
+        bounds: Bounds<Pixels>,
+        area: &StageArea,
+        tile: &Tile,
+        cover_id: Option<CoverId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let look = self.skin.tile(&tile.style);
+        let folder = self.home.doc.skin.id.strip_prefix("aurestia.");
+        let side = bounds.size.width.min(bounds.size.height).as_f32();
+        let widget = tile.widget.as_str();
+        let mut cell = at(bounds, area.bounds).opacity(look.opacity).child(material::surface(
+            &look,
+            bounds,
+            area.solved.unit,
+            folder,
+            window,
+            cx,
+        ));
+        let mut content = div()
+            .absolute()
+            .inset_0()
+            .overflow_hidden()
+            .flex()
+            .items_center()
+            .justify_center();
+        if widget == "now-playing" {
+            content = content.justify_start().child(cover(cover_id, px(side.max(6.))));
+        } else if side >= 12. {
+            let sign = self.skin.sign(widget, None, &look);
+            if !sign.is_empty() {
+                let span = side * 0.78;
+                let tempo = Tempo::new(false, true, false, 0., 120.);
+                let layers = decor::layers(&sign, span, span, tempo, colour(look.accent), window, cx);
+                content = content.child(div().relative().size(px(span)).child(layers));
+            } else if let Some(name) = widget_icon(widget) {
+                content = content.child(
+                    Icon::new(name)
+                        .with_size(gpui_kit::component::Size::Size(px((side * 0.48).clamp(9., 24.))))
+                        .text_color(colour(look.ink)),
+                );
+            }
+        }
+        if let Some(ArtState::Ready { path, .. }) = self.home.pictures.get(&tile.id) {
+            cell = cell.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .overflow_hidden()
+                    .child(small_picture(path.clone()).size_full().object_fit(ObjectFit::Cover)),
+            );
+        }
+        cell.child(content).into_any_element()
     }
-    root.into_any_element()
 }
 
-fn draw_hero(path: Option<&str>, bounds: Option<Bounds<Pixels>>, parent: Bounds<Pixels>) -> Option<AnyElement> {
-    let path = path?;
+fn draw_hero(path: &str, bounds: Option<Bounds<Pixels>>, parent: Bounds<Pixels>) -> Option<AnyElement> {
     let bounds = bounds?;
     Some(
         at(bounds, parent)
-            .child(small_picture(path.to_owned()).size_full().object_fit(ObjectFit::Contain))
+            .child(
+                small_picture(path.to_owned())
+                    .size_full()
+                    .object_fit(ObjectFit::Contain),
+            )
             .into_any_element(),
     )
-}
-
-fn draw_tile(
-    bounds: Bounds<Pixels>,
-    parent: Bounds<Pixels>,
-    tile: &Tile,
-    cover_id: Option<CoverId>,
-    tokens: Tokens,
-) -> AnyElement {
-    let w = bounds.size.width.as_f32();
-    let h = bounds.size.height.as_f32();
-    let min_side = w.min(h);
-    let radius = px((min_side * 0.25).clamp(2.0, 12.0));
-    let widget = tile.widget.as_str();
-    // What has no box in the lobby has none here.
-    let boxed = !matches!(tile.style.variant, Variant::Bare | Variant::Gauge);
-    let mut tile = at(bounds, parent)
-        .rounded(radius)
-        .overflow_hidden()
-        .flex()
-        .items_center()
-        .justify_center();
-    if boxed {
-        tile = tile.bg(tokens.sheet).border_1().border_color(tokens.sheet_edge);
-    }
-
-    if widget == "now-playing" {
-        tile = tile.justify_start().child(cover(cover_id, px(min_side.max(6.0))));
-    } else if min_side >= 18.0
-        && let Some(name) = widget_icon(widget)
-    {
-        let icon_px = px((min_side * 0.44).clamp(10.0, 18.0));
-        tile = tile.child(
-            Icon::new(name)
-                .with_size(gpui_kit::component::Size::Size(icon_px))
-                .text_color(tokens.ink_subtle),
-        );
-    }
-    tile.into_any_element()
 }
 
 fn widget_icon(widget: &str) -> Option<IconName> {

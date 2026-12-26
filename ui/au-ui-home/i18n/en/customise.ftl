@@ -1,4 +1,8 @@
 title = Lobbies
+yours = Your lobbies
+built-in = Built-in lobbies
+retry = Try again
+unavailable = No preview available
 new = New lobby
 default-name = My lobby
 in-use = In use

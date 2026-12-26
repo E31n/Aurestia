@@ -111,6 +111,24 @@ pub(crate) fn selected(home: &HomeSlice) -> &Skin {
         .unwrap_or(&home.skin)
 }
 
+pub(crate) fn resolve(home: &HomeSlice, theme: &au_contracts::engine::ThemeSlice) -> ResolvedSkin {
+    let mode = match theme.mode {
+        ThemeMode::Light => ResolvedMode::Light,
+        ThemeMode::Amoled => ResolvedMode::Amoled,
+        _ => ResolvedMode::Dark,
+    };
+    let mut tokens = *theme.tokens;
+    if tokens == ThemeTokens::default() {
+        tokens = palette(BRAND_SEED, mode, theme.contrast);
+    }
+    match home.doc.skin.accent {
+        Accent::Fixed { color } => tokens.accent = color,
+        Accent::Neutral => tokens.accent = palette(NEUTRAL_SEED, mode, theme.contrast).accent,
+        _ => {}
+    }
+    ResolvedSkin::new(selected(home), &tokens)
+}
+
 impl Stage {
     fn new(ui: UiCx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let visit: Current = ui.nav.keep("stage", cx);
@@ -238,21 +256,7 @@ impl Stage {
         let skin = if let Some(skin) = &self.resolved {
             skin.clone()
         } else {
-            let mode = match theme.mode {
-                ThemeMode::Light => ResolvedMode::Light,
-                ThemeMode::Amoled => ResolvedMode::Amoled,
-                _ => ResolvedMode::Dark,
-            };
-            let mut tokens = *theme.tokens;
-            if tokens == ThemeTokens::default() {
-                tokens = palette(BRAND_SEED, mode, theme.contrast);
-            }
-            match home.doc.skin.accent {
-                Accent::Fixed { color } => tokens.accent = color,
-                Accent::Neutral => tokens.accent = palette(NEUTRAL_SEED, mode, theme.contrast).accent,
-                _ => {}
-            }
-            let skin = Rc::new(ResolvedSkin::new(source, &tokens));
+            let skin = Rc::new(resolve(home, &theme));
             self.scene
                 .skin(skin.clone(), source.id.strip_prefix("aurestia.").map(str::to_owned));
             self.resolved = Some(skin.clone());
