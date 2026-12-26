@@ -19,7 +19,7 @@ use image::{Frame, RgbaImage};
 const SETTLE: Duration = Duration::from_millis(140);
 const LONGEST: f32 = 4096.;
 /// Of drawings that take long, the last ones stay while another page is open. The lobby is there at once afterwards.
-const RECENT: usize = 24 << 20;
+const RECENT: usize = 10 << 20;
 
 /// In pixels of the display.
 type Side = (u32, u32);
