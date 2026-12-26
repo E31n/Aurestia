@@ -139,14 +139,15 @@
     "LEAN-29": {
       "id": "LEAN-29",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_VNgHk9tSm4yaOudtM3Nr-lOG",
       "runId": "run_69e175ec14884cad",
       "resources": [],
       "claimedAt": "2026-12-26T18:18:51Z",
-      "updatedAt": "2026-12-26T18:18:51Z"
+      "updatedAt": "2026-12-26T18:50:37Z",
+      "releasedAt": "2026-12-26T18:50:37Z",
+      "releaseReason": "Merged into develop at 8322d72"
     }
   },
   "tasks": {
@@ -1724,6 +1725,15 @@
       "type": "release",
       "kind": "task",
       "id": "BUNDLE-29",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 8322d72"
+    },
+    {
+      "at": "2026-12-26T18:50:37Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "LEAN-29",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 8322d72"
