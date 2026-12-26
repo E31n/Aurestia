@@ -1031,3 +1031,27 @@ fn onboarding_and_sources_look_right() {
         },
     );
 }
+
+#[gpui_kit::test]
+fn editing_connection_during_save_cancels_the_old_submission(cx: &mut TestAppContext) {
+    let (tx, rx) = oneshot::channel();
+    let mut pending = Some(rx);
+    let engine = ScriptedEngine::new(move |_| {
+        let rx = pending.take().expect("only the final check has started");
+        Box::pin(async move { rx.await.expect("server responds") })
+    });
+    let (_, cx) = open(cx, engine.clone(), RouteKind::Sources);
+    click(cx, "sources-add-button");
+    click(cx, "sources-add-plugin");
+    type_into(cx, "source-address", "music.example.test");
+    click(cx, "source-form-submit");
+    assert_eq!(test_source_queries(&engine).len(), 1);
+    type_into(cx, "source-password", "changed");
+    let _ = tx.send(Ok(QueryResult::SourceHealth(sample_health(
+        "Previous",
+        Capabilities::LIVE_SEARCH,
+    ))));
+    frame(cx);
+    assert!(engine.intents().is_empty());
+    assert!(element(cx, "source-form-submit").is_some());
+}
