@@ -1,5 +1,5 @@
 //! Keep one skeleton across all four reactions. At most one job owns the
-//! runtime, including the atlas and scratch image, at any point in time.
+//! runtime, including the atlas and renderer, at any point in time.
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
@@ -24,6 +24,7 @@ struct Request {
     role: Role,
     height: u32,
     still: bool,
+    flip: bool,
 }
 
 type Output = Result<(Runtime, Option<Image>), ArtProblem>;
@@ -40,6 +41,7 @@ pub(super) struct Pack {
     request: Option<Request>,
     last: u64,
     failed: bool,
+    replaces_portrait: bool,
     missed: u8,
     running: bool,
     auto_serial: u64,
@@ -49,6 +51,10 @@ pub(super) struct Pack {
 impl Pack {
     pub fn available(&self) -> bool {
         !self.failed
+    }
+
+    pub fn replaces_portrait(&self) -> bool {
+        self.replaces_portrait
     }
 
     pub fn animating(&self) -> bool {
@@ -91,7 +97,7 @@ impl Pack {
                 if !runtime.clock.playing() {
                     finished = sent.once;
                 }
-                if sent.still == request.still {
+                if sent.still == request.still && sent.flip == request.flip {
                     if let Some(image) = image {
                         self.missed = 0;
                         self.current = Some(Surface {
@@ -132,7 +138,7 @@ impl Pack {
                         }
                         let image = runtime
                             .frame(request.height, now, false, request.still)
-                            .map(|pixels| Arc::new(RenderImage::new([Frame::new(pixels)])));
+                            .map(|pixels| display_image(pixels, request.flip));
                         Ok((runtime, image))
                     })
                     .await;
@@ -162,6 +168,15 @@ impl Pack {
         }
         Ok((self.current.as_ref().map(|s| s.image.clone()), finished))
     }
+}
+
+// Mirror while the worker still owns the pixels. The general clip filter
+// needs a full copy because its source frame is already shared.
+fn display_image(mut pixels: image::RgbaImage, flip: bool) -> Image {
+    if flip {
+        image::imageops::flip_horizontal_in_place(&mut pixels);
+    }
+    Arc::new(RenderImage::new([Frame::new(pixels)]))
 }
 
 impl Player {
@@ -220,6 +235,9 @@ impl Player {
             path: path_owned.unwrap_or_default(),
             ..Pack::default()
         });
+        // A transient cue alone leaves the still ready to return. Once this
+        // pack supplies the idle loop, tapping it must not decode a portrait.
+        pack.replaces_portrait |= once.is_none();
         if cue_error.is_none() {
             if screen.rig_still {
                 pack.auto_once = None;
@@ -233,6 +251,7 @@ impl Player {
             role,
             height: ((bounds.size.height.as_f32() * screen.scale).round() as u32).max(crate::spine::LOBBY_HEIGHT),
             still: screen.rig_still,
+            flip: home.doc.hero.as_ref().is_some_and(|h| h.flip),
         };
         let (frame, finished) = match pack.sample(request, screen) {
             Ok(result) => result,
@@ -264,6 +283,18 @@ impl Player {
         }
         Some(frame)
     }
+}
+
+#[test]
+fn mirror_preserves_bgra_and_moves_the_original_frame_into_display() {
+    let mut pixels = image::RgbaImage::new(2, 1);
+    pixels.put_pixel(0, 0, image::Rgba([1, 2, 3, 4]));
+    pixels.put_pixel(1, 0, image::Rgba([5, 6, 7, 8]));
+    let original = pixels.as_raw().as_ptr();
+    let image = display_image(pixels, true);
+    let bytes = image.as_bytes(0).expect("pixels");
+    assert_eq!(bytes, &[5, 6, 7, 8, 1, 2, 3, 4]);
+    assert_eq!(original, bytes.as_ptr());
 }
 
 #[test]
