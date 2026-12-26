@@ -51,23 +51,20 @@ pub(super) fn servers(net: &Arc<Net>, rt: &Arc<dyn Runtime>, news: &mpsc::Unboun
 
 /// Hands the news of the sources to the engine until it stops.
 pub(super) fn follow(cx: &EngineCx, mut news: mpsc::UnboundedReceiver<News>) {
-    let cx = cx.clone();
-    let rt = cx.rt.clone();
-    rt.spawn(
-        "source news",
-        Box::pin(async move {
-            loop {
-                tokio::select! {
-                    () = cx.stopping() => return,
-                    heard = news.recv() => match heard {
-                        Some(News::Changed(source)) => cx.folder_changed(source),
-                        Some(News::Ready(source)) => cx.source_ready(source),
-                        None => return,
-                    },
-                }
+    let listener = cx.clone();
+    cx.spawn_listener(async move {
+        let cx = listener;
+        loop {
+            tokio::select! {
+                () = cx.stopping() => return,
+                heard = news.recv() => match heard {
+                    Some(News::Changed(source)) => cx.folder_changed(source),
+                    Some(News::Ready(source)) => cx.source_ready(source),
+                    None => return,
+                },
             }
-        }),
-    )
+        }
+    })
     .detach();
 }
 

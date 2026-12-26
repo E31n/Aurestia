@@ -35,6 +35,12 @@ impl EngineCx {
         self.run(owner, self.part.name(), task)
     }
 
+    /// Register a platform listener after construction. Shutdown waits for it
+    /// alongside the listeners started by the module itself.
+    pub(crate) fn spawn_listener(&self, task: impl Future<Output = ()> + MaybeSend + 'static) -> TaskHandle {
+        self.run(Owner::Listener(self.part), self.part.name(), task)
+    }
+
     fn run(
         &self,
         owner: Owner,
