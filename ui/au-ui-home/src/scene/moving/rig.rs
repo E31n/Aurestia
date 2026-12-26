@@ -10,12 +10,12 @@ use image::Frame;
 
 use super::*;
 use crate::scene::finish::Surface;
-use crate::spine::Runtime;
+use crate::spine::{Role, Runtime};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Request {
     once: Option<Cue>,
-    role: usize,
+    role: Role,
     height: u32,
     paused: bool,
     still: bool,
@@ -144,9 +144,9 @@ impl Player {
         let request = Request {
             once,
             role: match reaction.when {
-                Trigger::Hold => 2,
-                Trigger::Tap | Trigger::Double => 1,
-                _ => 0,
+                Trigger::Hold => Role::Special,
+                Trigger::Tap | Trigger::Double => Role::Touch,
+                _ => Role::Idle,
             },
             height: (bounds.size.height.as_f32() * screen.scale).round() as u32,
             paused: screen.paused,

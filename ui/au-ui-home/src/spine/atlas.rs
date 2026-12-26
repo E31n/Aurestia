@@ -1,7 +1,9 @@
+use super::pack::extension;
 use super::*;
 use image::{ImageFormat, ImageReader};
+use std::fs::File;
 use std::io::{BufReader, Seek as _};
-use std::path::Component;
+use std::path::{Component, Path};
 
 type Page = (RgbaImage, [u32; 2], u32);
 

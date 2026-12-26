@@ -1,0 +1,125 @@
+//! Resolve files relative to the selected skeleton. Metadata can name a
+//! sibling skeleton but cannot reference a different directory.
+use super::*;
+use std::fs::File;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+impl Runtime {
+    pub fn open(path: &Path) -> Option<Self> {
+        let dir = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."))
+            .canonicalize()
+            .ok()?;
+        let bytes = read(path, 12 << 20)?;
+        let rig = if extension(path, "skel") {
+            binary::parse(&bytes)?
+        } else {
+            json::parse(&bytes)?
+        };
+        drop(bytes);
+        let atlas = path.with_extension("atlas");
+        let atlas = if atlas.is_file() { atlas } else { unique(&dir, "atlas")? };
+        let data = read(&within(&dir, &atlas)?, 2 << 20)?;
+        let pma = model(&dir)
+            .is_some_and(|m| path.file_name() == Some(std::ffi::OsStr::new(&m.skeleton.file)) && m.premultiplied_alpha);
+        let atlas = Atlas::parse(std::str::from_utf8(&data).ok()?, pma, |name, remaining| {
+            let file = within(&dir, &dir.join(name))?;
+            let page = File::open(file).ok()?;
+            let meta = page.metadata().ok()?;
+            if !meta.is_file() || meta.len() > 32 << 20 {
+                return None;
+            }
+            if extension(Path::new(name), "webp") {
+                atlas::webp(page, remaining)
+            } else {
+                au_ui_kit::clip::atlas_page(std::io::BufReader::new(page), remaining)
+            }
+        })?;
+        Self::new(rig, atlas)
+    }
+}
+
+fn read(path: &Path, limit: u64) -> Option<Vec<u8>> {
+    let file = File::open(path).ok()?;
+    let meta = file.metadata().ok()?;
+    if !meta.is_file() || meta.len() > limit {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    file.take(limit + 1).read_to_end(&mut bytes).ok()?;
+    (bytes.len() as u64 <= limit).then_some(bytes)
+}
+
+fn within(dir: &Path, path: &Path) -> Option<PathBuf> {
+    let path = path.canonicalize().ok()?;
+    path.starts_with(dir).then_some(path)
+}
+
+pub(super) fn extension(path: &Path, ext: &str) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext))
+}
+
+fn unique(dir: &Path, ext: &str) -> Option<PathBuf> {
+    let mut entries = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|p| extension(p, ext));
+    let first = entries.next()?;
+    entries.next().is_none().then_some(first)
+}
+
+// A model folder can also contain an entrance skeleton and layer metadata.
+// Store only the main skeleton's path, just as for a standalone file pick.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Model {
+    skeleton: ModelFile,
+    #[serde(default)]
+    premultiplied_alpha: bool,
+}
+
+#[derive(serde::Deserialize)]
+struct ModelFile {
+    file: String,
+}
+
+fn model(dir: &Path) -> Option<Model> {
+    let file = within(dir, &dir.join("model.json"))?;
+    let model: Model = serde_json::from_slice(&read(&file, 256 << 10)?).ok()?;
+    let name = &model.skeleton.file;
+    if name.contains(['/', '\\', ':']) || !(extension(Path::new(name), "skel") || extension(Path::new(name), "json")) {
+        return None;
+    }
+    Some(model)
+}
+
+pub(crate) fn probe(path: &Path) -> Option<PathBuf> {
+    let file = if path.is_dir() || path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("model.json")) {
+        let dir = if path.is_dir() { path } else { path.parent()? };
+        let root = dir.canonicalize().ok()?;
+        let file = model(&root)
+            .map(|m| dir.join(m.skeleton.file))
+            .or_else(|| {
+                ["skeleton.skel", "skeleton.json"]
+                    .map(|name| dir.join(name))
+                    .into_iter()
+                    .find(|p| p.is_file())
+            })
+            .or_else(|| unique(dir, "skel"))
+            .or_else(|| unique(dir, "json"))?;
+        within(&root, &file)?;
+        file
+    } else {
+        path.to_owned()
+    };
+    if !(extension(&file, "skel") || extension(&file, "json")) {
+        return None;
+    }
+    let mut runtime = Runtime::open(&file)?;
+    let frame = runtime.draw(256)?;
+    frame.pixels().any(|p| p[3] > 0).then_some(file)
+}

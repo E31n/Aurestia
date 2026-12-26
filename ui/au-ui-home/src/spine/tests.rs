@@ -109,7 +109,7 @@ fn sample_json_named_linked_weighted_mesh_and_sparse_deform() {
 fn idle_touch_special_pause_and_reduced_motion() {
     let rig = json::parse(&fixture()).expect("rig");
     let mut clock = Clock::default();
-    for role in [1, 2] {
+    for role in [Role::Touch, Role::Special] {
         clock.start(role);
         clock.tick(0, false, false, &rig);
         clock.tick(10000, false, false, &rig);
@@ -118,21 +118,34 @@ fn idle_touch_special_pause_and_reduced_motion() {
             clock.tick(10000 + step * 100, false, false, &rig);
         }
         let mixed = clock.pose(&rig);
-        if role == 1 {
+        if role == Role::Touch {
             assert!(mixed.bones[0].pos[0] > 0. && mixed.bones[0].pos[0] < 3.);
         } else {
             assert!(mixed.bones[0].rotation > 0. && mixed.bones[0].rotation < 80.);
         }
         clock.tick(11000, false, false, &rig);
-        assert_eq!(clock.role, 0);
+        assert_eq!(clock.role, Role::Idle);
     }
     clock.tick(12000, true, false, &rig);
     let paused = clock.idle;
     clock.tick(80000, false, false, &rig);
     assert_eq!(clock.idle, paused);
-    clock.start(2);
+    clock.start(Role::Special);
     clock.tick(80100, false, true, &rig);
-    assert_eq!((clock.role, clock.idle), (0, 0.));
+    assert_eq!((clock.role, clock.idle), (Role::Idle, 0.));
+}
+
+#[test]
+fn missing_action_stays_in_idle_and_prefixed_aliases_resolve() {
+    let mut rig = json::parse(&fixture()).expect("rig");
+    rig.animations.retain(|a| a.name.as_ref() != "SKILL");
+    let [idle, touch, special] = rig.roles();
+    assert!(idle.is_some() && touch.is_some() && special.is_none());
+    let mut clock = Clock::default();
+    clock.start(Role::Special);
+    clock.tick(100, false, false, &rig);
+    assert!(!clock.playing());
+    assert_eq!(clock.pose(&rig).bones[0].pos, [0., 0.]);
 }
 
 #[test]

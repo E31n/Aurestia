@@ -152,7 +152,7 @@ impl Rig {
     }
 }
 
-impl<'a> Pose<'a> {
+impl Pose<'_> {
     pub fn mix(&mut self, idle: &Self, t: f32) {
         for (a, b) in self.bones.iter_mut().zip(&idle.bones) {
             a.pos = mix(a.pos, b.pos, t);

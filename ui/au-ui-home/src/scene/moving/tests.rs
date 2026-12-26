@@ -50,7 +50,7 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
     let reactions = &home.doc.hero.as_ref().expect("hero").reactions;
     let mut player = Player::default();
     player.stage.fire(reactions, Trigger::Playing, None);
-    let sample = |player: &mut Player, now, still| {
+    let sample = |view: &TestAppContext, player: &mut Player, now, still| {
         view.update(|cx| {
             let mut bounds = Bounds::new(point(px(0.), px(0.)), size(px(16.), px(32.)));
             let mut screen = Screen {
@@ -68,37 +68,56 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
             Some(pixels.as_chunks::<4>().0.iter().find(|p| p[3] > 0)?.to_vec())
         })
     };
-    assert!(sample(&mut player, 0, false).is_none());
+    assert!(sample(view, &mut player, 0, false).is_none());
     view.run_until_parked();
-    assert_eq!(sample(&mut player, 0, false), Some(vec![255; 4]));
+    assert_eq!(sample(view, &mut player, 0, false), Some(vec![255; 4]));
     for (start, when, expected) in [
         (10, Trigger::Tap, [0, 0, 255, 255]),
         (500, Trigger::Hold, [0, 255, 0, 255]),
     ] {
         player.stage.fire(reactions, when, None);
-        sample(&mut player, start, false);
+        sample(view, &mut player, start, false);
         view.run_until_parked();
-        assert_eq!(sample(&mut player, start, false), Some(expected.to_vec()));
+        assert_eq!(sample(view, &mut player, start, false), Some(expected.to_vec()));
         for t in [start + 100, start + 200] {
-            sample(&mut player, t, false);
+            sample(view, &mut player, t, false);
             view.run_until_parked();
         }
-        assert_eq!(sample(&mut player, start + 200, false), Some(vec![255; 4]));
+        assert_eq!(sample(view, &mut player, start + 200, false), Some(vec![255; 4]));
         assert!(matches!(player.stage.showing(), Showing::Lasting(_)));
     }
     player.stage.fire(reactions, Trigger::Tap, None);
-    sample(&mut player, 900, true);
+    sample(view, &mut player, 900, true);
     view.run_until_parked();
-    assert_eq!(sample(&mut player, 901, true), Some(vec![255; 4]));
+    assert_eq!(sample(view, &mut player, 901, true), Some(vec![255; 4]));
     assert!(!player.animating());
     drop(player);
     fs::remove_file(&page).expect("remove page");
     let mut broken = Player::default();
     broken.stage.fire(reactions, Trigger::Playing, None);
-    assert!(sample(&mut broken, 0, false).is_none());
+    assert!(sample(view, &mut broken, 0, false).is_none());
     view.run_until_parked();
-    assert!(sample(&mut broken, 5, false).is_none());
+    assert!(sample(view, &mut broken, 5, false).is_none());
     assert_eq!(broken.problem, Some((0, ArtProblem::NotAnImage)));
+    // A second skeleton and metadata must not steal the primary illustration.
+    let model = dir.join("model.json");
+    let entrance = dir.join("entrance.skel");
+    let webp = dir.join("page0.webp");
+    fs::write(&model, r#"{"skeleton":{"file":"test.json"},"premultipliedAlpha":true}"#).expect("metadata");
+    fs::write(&entrance, b"unused").expect("entrance");
+    fs::write(&atlas, "page0.webp\nink\n  xy: 0,0\n  size: 2,2\n").expect("webp atlas");
+    RgbaImage::from_pixel(2, 2, Rgba([128, 0, 0, 128]))
+        .save(&webp)
+        .expect("webp");
+    for selection in [&dir, &model] {
+        assert_eq!(crate::spine::probe(selection).as_ref(), Some(&path));
+    }
+    let mut runtime = crate::spine::Runtime::open(&path).expect("webp pack");
+    let still = runtime.frame(32, 0, false, true).expect("still");
+    assert_eq!(still.get_pixel(9, 11).0, [0, 0, 255, 128]);
+    fs::remove_file(webp).expect("remove webp");
+    fs::remove_file(entrance).expect("remove entrance");
+    fs::remove_file(model).expect("remove metadata");
     fs::remove_file(atlas).expect("remove atlas");
     fs::remove_file(path).expect("remove skeleton");
     fs::remove_dir(dir).expect("empty fixture directory");
