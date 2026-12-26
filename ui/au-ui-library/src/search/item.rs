@@ -63,7 +63,7 @@ impl SearchView {
                 move |view: &mut SearchView, event: &ClickEvent, window: &mut Window, cx: &mut Context<SearchView>| {
                     window.focus(&view.focus, cx);
                     view.selected = Some(key.clone());
-                    if event.click_count() >= 2 {
+                    if crate::page::activates_row(event) {
                         view.activate(&key, cx);
                     }
                     cx.notify();

@@ -366,6 +366,34 @@ fn double_click_plays_from_here(cx: &mut TestAppContext) {
     assert_eq!(saved["sort"]["descending"].as_bool(), Some(true));
 }
 
+#[gpui_kit::test]
+fn narrow_songs_keep_the_title_when_desktop_sorts_by_artist(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 1,
+        ..LibrarySlice::default()
+    });
+    engine.set_settings(SettingsSlice {
+        values: Arc::new(
+            [(
+                SettingKey::Ui("tracks".into()),
+                serde_json::json!({"sort": {"column": "artist", "descending": true}}),
+            )]
+            .into(),
+        ),
+        ..SettingsSlice::default()
+    });
+    answer_tracks_page_with(&engine, &[track(1, "Alpha", (1, "The Testers"))]);
+    let (_, cx) = open(cx, engine, at(RouteKind::Tracks, None));
+    cx.simulate_resize(Size {
+        width: px(390.),
+        height: px(800.),
+    });
+    frame(cx);
+    frame(cx);
+    assert!(row_label(cx, 0).is_some_and(|label| label.contains("Alpha")));
+}
+
 /// Whoever has arranged the columns finds them the same under every filter.
 #[gpui_kit::test]
 fn every_filter_of_the_songs_has_the_same_columns(cx: &mut TestAppContext) {

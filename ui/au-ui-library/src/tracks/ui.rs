@@ -223,7 +223,7 @@ impl RenderOnce for SongRow {
             )
             .on_click(move |event, window, cx| {
                 window.focus(&click_focus, cx);
-                if event.click_count() == 2 {
+                if crate::page::activates_row(event) {
                     click_play();
                 }
             })

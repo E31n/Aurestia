@@ -7,7 +7,6 @@ use au_contracts::nav::Route;
 use au_ui_kit::controls::{
     ButtonVariants as _, DropdownMenu as _, IconName, button, empty_state, icon_button, menu_item,
 };
-use au_ui_kit::track_list::{Column, TrackList, TrackSource};
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
@@ -204,10 +203,12 @@ impl Render for LikedView {
         } else {
             div()
                 .size_full()
-                .child(TrackList::new(
-                    TrackSource::new("liked", TrackFilter::Liked),
-                    Column::ALL.to_vec(),
+                .child(crate::tracks::song_list(
                     &self.ui,
+                    "liked".into(),
+                    TrackFilter::Liked,
+                    "liked",
+                    narrow,
                 ))
                 .into_any_element()
         };

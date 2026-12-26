@@ -159,7 +159,7 @@ impl PlaylistView {
         let click = cx.listener(
             move |view: &mut PlaylistView, event: &ClickEvent, window: &mut Window, cx: &mut Context<PlaylistView>| {
                 window.focus(&click_focus, cx);
-                if event.click_count() >= 2 {
+                if crate::page::activates_row(event) {
                     view.play_song(track_id);
                 } else {
                     view.click_select(spot_index, window, cx);

@@ -119,7 +119,7 @@ impl FolderView {
                           window: &mut Window,
                           cx: &mut Context<FolderView>| {
                         window.focus(&focus, cx);
-                        view.click_track(index, event.click_count() >= 2, cx);
+                        view.click_track(index, crate::page::activates_row(event), cx);
                     },
                 )
             };

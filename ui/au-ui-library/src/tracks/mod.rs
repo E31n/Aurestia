@@ -43,6 +43,21 @@ impl TracksView {
     }
 }
 
+/// Keep the desktop column widths and sort order intact across window resizes.
+/// The kit puts the artist below the title when there is no artist column.
+pub(crate) fn song_list(ui: &UiCx, name: String, filter: TrackFilter, layout: &str, narrow: bool) -> TrackList {
+    if narrow {
+        TrackList::new(
+            TrackSource::new(format!("{name}-narrow"), filter),
+            vec![Column::Title, Column::Duration, Column::Like],
+            ui,
+        )
+        .layout(format!("{layout}-narrow"))
+    } else {
+        TrackList::new(TrackSource::new(name, filter), Column::ALL.to_vec(), ui).layout(layout)
+    }
+}
+
 impl Render for TracksView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
@@ -81,12 +96,13 @@ impl Render for TracksView {
                     .child(ui::arriving_library_state(&self.ui, cx)),
             );
         } else {
-            let list = TrackList::new(
-                TrackSource::new(filter::source_name(&self.filter), self.filter.clone()),
-                Column::ALL.to_vec(),
+            let list = song_list(
                 &self.ui,
-            )
-            .layout("tracks");
+                filter::source_name(&self.filter),
+                self.filter.clone(),
+                "tracks",
+                crate::page::narrow(window),
+            );
             page = page.child(div().flex_1().min_h_0().w_full().child(list));
         }
         page

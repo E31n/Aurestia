@@ -12,6 +12,15 @@ pub(crate) fn narrow(window: &Window) -> bool {
     window.viewport_size().width < px(720.)
 }
 
+/// Mouse clicks select rows. A tap should also open or play the row.
+pub(crate) fn activates_row(event: &ClickEvent) -> bool {
+    if matches!(event, ClickEvent::Touch(_)) {
+        event.click_count() == 1
+    } else {
+        event.click_count() == 2
+    }
+}
+
 pub(crate) fn page(window: &Window, tokens: &Tokens) -> Div {
     v_flex()
         .size_full()
