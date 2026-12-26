@@ -121,6 +121,36 @@ impl LibraryRepo {
             .ok_or_else(|| not_found("source"))
     }
 
+    /// Restrict lookups to the current live-search page, even in a very large library.
+    pub async fn matching_items(
+        &self,
+        source: SourceId,
+        items: Vec<String>,
+    ) -> Result<std::collections::BTreeMap<String, TrackId>, CoreError> {
+        if items.is_empty() {
+            return Ok(Default::default());
+        }
+        self.db
+            .read(move |conn| {
+                let mut found = std::collections::BTreeMap::new();
+                for chunk in items.chunks(500) {
+                    let placeholders = std::iter::repeat_n("?", chunk.len()).collect::<Vec<_>>().join(",");
+                    let sql = format!(
+                        "SELECT item,track_id FROM track_versions WHERE source_id=? AND item IN ({placeholders})"
+                    );
+                    let mut stmt = conn.prepare(&sql)?;
+                    let mut args: Vec<&dyn rusqlite::ToSql> = vec![&source.0];
+                    args.extend(chunk.iter().map(|s| s as &dyn rusqlite::ToSql));
+                    for row in stmt.query_map(args.as_slice(), |r| Ok((r.get::<_, String>(0)?, TrackId(r.get(1)?))))? {
+                        let (item, id) = row?;
+                        found.insert(item, id);
+                    }
+                }
+                Ok(found)
+            })
+            .await
+    }
+
     /// Source item names remain unambiguous even for pinned versions and matching titles.
     pub async fn item_tracks(&self, source: SourceId, items: Vec<String>) -> Result<Vec<TrackId>, CoreError> {
         let ids = self

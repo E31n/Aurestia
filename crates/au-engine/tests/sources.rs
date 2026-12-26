@@ -470,6 +470,25 @@ fn toggle_updates_lists_and_queue() {
 }
 
 #[test]
+fn saved_credentials_stay_with_the_saved_server_and_account() {
+    let app = App::new();
+    let id = app.add("one");
+    let mut config = app.status(id).config;
+    let probe = |config| {
+        app.rt
+            .block_on(app.engine.query(Query::TestSource { config, secret: None }))
+    };
+    assert!(probe(config.clone()).is_ok());
+    config.base_url = Some("https://another.example.test".into());
+    assert_eq!(probe(config.clone()).err().unwrap().code, ErrorCode::Unauthorized);
+    app.send(SourceIntent::Update { config, secret: None });
+    let mut config = app.status(id).config;
+    assert_eq!(config.base_url.as_deref(), Some("https://music.example.com"));
+    config.username = Some("someone-else".into());
+    assert_eq!(probe(config).err().unwrap().code, ErrorCode::Unauthorized);
+}
+
+#[test]
 fn address_is_cleaned() {
     let app = App::new();
     let id = app.add("one");
@@ -482,7 +501,7 @@ fn address_is_cleaned() {
         cfg.base_url = Some(format!("music.example.com:4040/music/{suffix}"));
         app.send(SourceIntent::Update {
             config: cfg,
-            secret: None,
+            secret: Some(Secret::new("sample")),
         });
         assert_eq!(
             app.status(id).config.base_url.as_deref(),

@@ -134,3 +134,21 @@ pub(super) fn safe(mut error: CoreError) -> CoreError {
     error.message = "source operation failed".into();
     error
 }
+
+/// A keychain entry belongs to the saved endpoint and login. Never let an
+/// edited address, account, plugin or certificate pin inherit that credential.
+pub(super) fn check_identity(saved: &SourceConfig, next: &SourceConfig) -> Result<(), CoreError> {
+    if saved.kind != next.kind
+        || saved.base_url != next.base_url
+        || saved.username != next.username
+        || ["plugin", "userId", "apiKey", "certificateSha256"]
+            .iter()
+            .any(|key| saved.options[*key] != next.options[*key])
+    {
+        return Err(CoreError::new(
+            ErrorCode::Unauthorized,
+            "enter credentials for the new server or account",
+        ));
+    }
+    Ok(())
+}

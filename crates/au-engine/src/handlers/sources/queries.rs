@@ -51,6 +51,13 @@ impl Drop for Probe<'_> {
 async fn probe(cx: &EngineCx, mut cfg: SourceConfig, secret: Option<Secret>) -> Result<QueryResult, CoreError> {
     static NEXT: AtomicI64 = AtomicI64::new(-1);
     let warn = config::clean(&mut cfg)?;
+    let secret = if secret.is_none() && cfg.id.0 > 0 && cfg.kind != au_contracts::provider::SourceKind::Local {
+        let saved = au_store::sources::SourceRepo::new(cx.db()?.clone()).get(cfg.id).await?;
+        config::check_identity(&saved.config, &cfg)?;
+        cx.platform.secrets().get(&config::key(cfg.id)).await?
+    } else {
+        secret
+    };
     cfg.id = SourceId(NEXT.fetch_sub(1, Ordering::Relaxed));
     let probe = Probe(cx, cfg);
     let provider = config::build(cx, &probe.1, secret)?;
@@ -71,16 +78,16 @@ async fn search(cx: &EngineCx, source: SourceId, text: &str, limit: u32) -> Resu
     let library = LibraryRepo::new(cx.db()?.clone());
     // Live sources only store the items the user has acted on. Match by item, even for a
     // hand-split song, and keep the provider's order including repeats and unknown items.
-    let known = library.known(source).await?;
-    let items: Vec<_> = hits
+    let known = library
+        .matching_items(source, hits.iter().map(|t| t.item.clone()).collect())
+        .await?;
+    let ids = hits
         .iter()
-        .filter(|t| known.contains_key(&t.item))
-        .map(|t| t.item.clone())
-        .collect();
-    let mut tracks = if items.is_empty() {
+        .filter_map(|t| known.get(&t.item).copied())
+        .collect::<Vec<_>>();
+    let mut tracks = if ids.is_empty() {
         Vec::new()
     } else {
-        let ids = library.item_tracks(source, items).await?;
         library.tracks_by_ids(ids).await?
     }
     .into_iter();

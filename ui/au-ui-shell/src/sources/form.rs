@@ -315,6 +315,13 @@ impl SourceForm {
         let turn = self.probe_gen;
         self.probe_task = None;
 
+        // A health check can authenticate. Never submit a partial password or
+        // silently reuse saved credentials while editing a connection.
+        if debounce && (self.is_editing() || self.kind != SourceKind::HttpPlugin || self.read_secret(cx).is_some()) {
+            self.probe = ProbeState::Idle;
+            cx.notify();
+            return;
+        }
         let raw = self.current_address_raw(cx);
         let Ok(normalized) = normalize_url(&raw) else {
             self.probe = ProbeState::Idle;
@@ -737,6 +744,11 @@ impl SourceForm {
 
     fn render_probe(&self, tokens: Tokens, cx: &mut Context<Self>) -> AnyElement {
         match &self.probe {
+            ProbeState::Idle if normalize_url(&self.current_address_raw(cx)).is_ok() => {
+                au_ui_kit::controls::button("source-test", t!("sources.form-test"))
+                    .on_click(cx.listener(|form, _: &ClickEvent, _, cx| form.probe(false, cx)))
+                    .into_any_element()
+            }
             ProbeState::Idle => div()
                 .id("source-probe-idle")
                 .text_size(px(12.0))

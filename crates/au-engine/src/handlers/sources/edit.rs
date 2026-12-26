@@ -160,6 +160,9 @@ async fn update(
     } else {
         secrets.get(&key).await?
     };
+    if secret.is_none() && saved.is_some() {
+        config::check_identity(&old.config, &cfg)?;
+    }
     let provider = config::build(cx, &cfg, secret.clone().or_else(|| saved.clone()))
         .inspect_err(|_| config::revoke(cx, &cfg, Some(&old.config)))?;
     if let Some(value) = &secret {

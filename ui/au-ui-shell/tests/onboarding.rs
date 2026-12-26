@@ -283,6 +283,11 @@ fn three_ways(cx: &mut TestAppContext) {
 
         cx.executor().advance_clock(Duration::from_millis(600));
         frame(cx);
+        assert!(
+            test_source_queries(&engine).is_empty(),
+            "typing must not send credentials"
+        );
+        click(cx, "source-test");
         let probes = test_source_queries(&engine);
         assert_eq!(probes.len(), 1);
         assert_eq!(probes[0].0.base_url.as_deref(), Some("https://music.example.com"));
@@ -910,6 +915,7 @@ fn slow_server_ignores_stale_response(cx: &mut TestAppContext) {
     type_into(cx, "source-address", "https://slow.example.test");
     cx.executor().advance_clock(Duration::from_millis(600));
     frame(cx);
+    click(cx, "source-test");
     let testing_nodes = tree_nodes(cx);
     assert!(labelled(&testing_nodes, t!("sources.form-testing")));
 
@@ -920,6 +926,7 @@ fn slow_server_ignores_stale_response(cx: &mut TestAppContext) {
     cx.executor().advance_clock(Duration::from_millis(600));
     frame(cx);
 
+    click(cx, "source-test");
     // Now let the stale slow probe finish with a different server name.
     let _ = slow_tx.send(Ok(QueryResult::SourceHealth(sample_health(
         "Stale Slow Server",
