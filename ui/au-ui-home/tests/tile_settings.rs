@@ -256,8 +256,11 @@ fn cancelling_a_slider_restores_the_widget_without_an_edit(cx: &mut TestAppConte
     let track = bounds(v, "tile-setting-rows");
     let end = point(track.right() - px(2.), track.center().y);
     v.simulate_mouse_down(track.center(), MouseButton::Left, Modifiers::none());
-    v.simulate_mouse_move(end, MouseButton::Left, Modifiers::none());
-    paint(v);
+    // The first movement only begins the drag.
+    for x in [track.center().x + px(6.), end.x] {
+        v.simulate_mouse_move(point(x, end.y), MouseButton::Left, Modifiers::none());
+        paint(v);
+    }
     assert_eq!(last_mount(&fake)["rows"], 5);
     key(v, "escape");
     v.simulate_mouse_up(end, MouseButton::Left, Modifiers::none());

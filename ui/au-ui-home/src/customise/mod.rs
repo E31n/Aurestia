@@ -408,7 +408,7 @@ impl Render for Lobbies {
                         .text_size(px(15.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(tokens.ink_muted)
-                        .child(text!(title)),
+                        .child(text!(id = ("lobbies-group", usize::from(builtin)), title)),
                 );
                 for chunk in group.chunks(cols) {
                     let mut row = h_flex().w_full().items_start().gap(px(24.0));

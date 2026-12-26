@@ -131,27 +131,33 @@ impl Lobbies {
         }
         let mut choices: BTreeSet<_> = pack.wants.iter().cloned().map(Access::Grant).collect();
         choices.extend(pack.art_hosts.iter().cloned().map(Access::Media));
+        // Every line that is made in a loop needs a name of its own for screen readers.
+        let mut line = 0_usize;
+        let mut name = || {
+            line += 1;
+            ("pack-line", line)
+        };
         for widget in &pack.widgets {
-            body = body.child(text!(t!("customise.widget", name = widget.info.name.as_str())));
+            body = body.child(text!(id = name(), t!("customise.widget", name = widget.info.name.as_str())));
             for permission in &widget.wants {
                 let access = Access::Grant(permission.clone());
-                body = body.child(div().pl_4().text_color(tokens.ink_muted).child(text!(access.label())));
+                body = body.child(div().pl_4().text_color(tokens.ink_muted).child(text!(id = name(), access.label())));
                 choices.insert(access);
             }
         }
         for action in &pack.actions {
-            body = body.child(text!(t!("customise.action", name = action.name.as_str())));
+            body = body.child(text!(id = name(), t!("customise.action", name = action.name.as_str())));
             if !action.args.as_object().is_some_and(|args| args.is_empty()) {
                 body = body.child(
                     div()
                         .pl_4()
                         .text_color(tokens.ink_muted)
-                        .child(text!(action.args.to_string())),
+                        .child(text!(id = name(), action.args.to_string())),
                 );
             }
         }
         for warning in &pack.warnings {
-            body = body.child(div().text_color(tokens.warning).child(text!(warning.clone())));
+            body = body.child(div().text_color(tokens.warning).child(text!(id = name(), warning.clone())));
         }
         if !choices.is_empty() {
             body = body.child(
@@ -182,7 +188,7 @@ impl Lobbies {
                                 })),
                         ),
                     )
-                    .child(div().flex_1().min_w_0().child(text!(label))),
+                    .child(div().flex_1().min_w_0().child(text!(id = name(), label))),
             );
         }
         let id = shown.clone();

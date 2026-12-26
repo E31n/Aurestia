@@ -561,6 +561,11 @@ fn moving_art_leaves_actions_in_their_new_slots(cx: &mut TestAppContext) {
     moving.reduce_motion = false;
     engine.set_theme(moving);
     let (preview, view) = open(cx, engine, queue("one", "two"));
+    // The colours fade in first, and a new colour is a reason to build again.
+    for _ in 0..4 {
+        view.executor().advance_clock(Duration::from_millis(500));
+        paint(view);
+    }
     for (a, b) in [("two", "three"), ("one", "two"), ("new", "list")] {
         view.update(|_, cx| replace(&preview, queue(a, b), cx));
         paint(view);
