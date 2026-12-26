@@ -13,6 +13,7 @@ dependencies {
     implementation(libs.androidx.media3.datasource)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.media3.test.utils)
     testImplementation(libs.androidx.media3.test.utils.robolectric)
     testImplementation(project(":testing"))
     androidTestImplementation(libs.androidx.test.ext.junit)

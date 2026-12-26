@@ -1,6 +1,10 @@
 package dev.aurestia.playback
 
+import android.content.Intent as Broadcast
+import android.media.AudioManager
 import android.os.Looper
+import androidx.media3.common.Player
+import androidx.media3.test.utils.FakeMediaSource
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -60,6 +64,37 @@ class PlaybackTest {
             ), core.intents)
         } finally {
             controls.release()
+        }
+    }
+
+    @Test fun focus_and_noisy() {
+        val app = RuntimeEnvironment.getApplication()
+        val main = shadowOf(Looper.getMainLooper())
+        val manager = shadowOf(app.getSystemService(AudioManager::class.java)!!)
+        val backend = ExoAudioBackend(app, startSession = {})
+        val player = backend.player
+        try {
+            player.setMediaSource(FakeMediaSource())
+            player.prepare()
+            player.play()
+            main.idle()
+            val focus = manager.lastAudioFocusRequest.listener
+            focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+            main.idle()
+            assertNotEquals(Player.PLAYBACK_SUPPRESSION_REASON_NONE, player.playbackSuppressionReason)
+            focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+            main.idle()
+            assertTrue(player.playWhenReady)
+            assertEquals(Player.PLAYBACK_SUPPRESSION_REASON_NONE, player.playbackSuppressionReason)
+            focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+            main.idle()
+            assertTrue(player.playWhenReady)
+            app.sendBroadcast(Broadcast(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+            main.idle()
+            assertFalse(player.playWhenReady)
+        } finally {
+            backend.close()
+            main.idle()
         }
     }
 

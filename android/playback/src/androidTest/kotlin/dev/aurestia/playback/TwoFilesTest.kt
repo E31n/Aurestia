@@ -28,6 +28,34 @@ class TwoFilesTest {
             ReplayGain(null, null, null, null), Trim(0, null), 1000, 1, null)
     }
 
+    @Test fun short_sounds() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext
+        val music = fixture(app, 12)
+        val path = (music.source as StreamSource.File).path
+        val received = CopyOnWriteArrayList<AudioEvent>()
+        val ended = CountDownLatch(1)
+        lateinit var backend: ExoAudioBackend
+        instrumentation.runOnMainSync {
+            backend = ExoAudioBackend(app, startSession = {})
+            backend.start { event ->
+                received += event
+                if (event is AudioEvent.Started) backend.sound(path, .5f)
+                if (event is AudioEvent.Ended || event is AudioEvent.Failed) ended.countDown()
+            }
+            backend.load(music, 0, true)
+        }
+        try {
+            assertTrue(ended.await(15, TimeUnit.SECONDS))
+            assertFalse(received.any { it is AudioEvent.Paused || it is AudioEvent.Failed })
+            assertEquals(12L, received.filterIsInstance<AudioEvent.Ended>().single().token)
+        } finally {
+            backend.close()
+            instrumentation.waitForIdleSync()
+            File(path).delete()
+        }
+    }
+
     @Test fun gapless_two_files() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext
