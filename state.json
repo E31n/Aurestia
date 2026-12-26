@@ -278,6 +278,26 @@
       "claimedAt": "2026-12-26T03:56:50Z",
       "updatedAt": "2026-12-26T03:56:50Z",
       "featureId": "LOBBY-MOTION"
+    },
+    "MOTION-THEMES": {
+      "id": "MOTION-THEMES",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_XbPFt5STGakHPR28r61dUlDH",
+      "runId": "run_f9d9273bc890f920",
+      "resources": [
+        "assets/presets/remnant.json",
+        "assets/presets/flaming-dome.json",
+        "assets/skins/remnant/",
+        "assets/skins/flaming-dome/",
+        "crates/au-home/src/presets/mod.rs",
+        "crates/au-theme/tests/skin.rs"
+      ],
+      "claimedAt": "2026-12-26T04:29:49Z",
+      "updatedAt": "2026-12-26T04:29:49Z",
+      "featureId": "LOBBY-MOTION"
     }
   },
   "events": [
@@ -556,6 +576,23 @@
         "ui/au-ui-home/src/editor/sheet/characters.rs",
         "ui/au-ui-home/i18n/en/editor.ftl",
         "ui/au-ui-kit/src/clip/mod.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T04:29:49Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "MOTION-THEMES",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_f9d9273bc890f920",
+      "resources": [
+        "assets/presets/remnant.json",
+        "assets/presets/flaming-dome.json",
+        "assets/skins/remnant/",
+        "assets/skins/flaming-dome/",
+        "crates/au-home/src/presets/mod.rs",
+        "crates/au-theme/tests/skin.rs"
       ]
     }
   ]
