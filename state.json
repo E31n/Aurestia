@@ -1097,10 +1097,9 @@
     "BUILD-PATHS-01": {
       "id": "BUILD-PATHS-01",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_6nfeQvXHnjk9w0wo807E4lfd",
       "runId": "run_62abcfe66605fec4",
       "resources": [
         "tools/enter.ps1",
@@ -1110,8 +1109,10 @@
         "spikes/SPK-04/src/"
       ],
       "claimedAt": "2026-12-26T21:46:11Z",
-      "updatedAt": "2026-12-26T21:46:11Z",
-      "featureId": "PORTABLE-01"
+      "updatedAt": "2026-12-26T21:52:29Z",
+      "featureId": "PORTABLE-01",
+      "releasedAt": "2026-12-26T21:52:29Z",
+      "releaseReason": "completed"
     },
     "BUILD-PATH-DOCS-01": {
       "id": "BUILD-PATH-DOCS-01",
@@ -2448,6 +2449,15 @@
         "plan/spikes/SPK-04.md",
         "plan/tasks/FND-01.md"
       ]
+    },
+    {
+      "at": "2026-12-26T21:52:29Z",
+      "type": "release",
+      "kind": "task",
+      "id": "BUILD-PATHS-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "completed"
     }
   ]
 }
