@@ -180,9 +180,20 @@ fn emblems(tiles: &[Tile], skin: &au_contracts::home::Skin, widgets: &au_contrac
     if tiles.iter().all(|tile| tile.style.picture.is_some()) {
         items.push(option(t!("tile_settings.picture"), Some(PICTURE)));
     }
+    if emblem(&tiles[0]) == Some(crate::tile::VECTOR)
+        && tiles
+            .iter()
+            .all(|tile| tile.config.get(EMBLEM) == tiles[0].config.get(EMBLEM))
+    {
+        items.push(Item::new(
+            t!("tile_settings.custom-vector"),
+            Action::Set(EMBLEM.into(), tiles[0].config.get(EMBLEM).cloned()),
+            true,
+        ));
+    }
     #[cfg(not(target_family = "wasm"))]
     items.push(Item::new(
-        t!("tile_settings.choose-picture"),
+        t!("tile_settings.choose-emblem"),
         Action::PickPicture { emblem: true },
         false,
     ));
@@ -293,6 +304,21 @@ pub(super) fn rows(
 mod tests {
     use super::*;
     use gpui_kit::TestAppContext;
+
+    #[test]
+    fn chosen_vector_replaces_the_sign_and_survives_a_document_round_trip() {
+        let mut tile: Tile =
+            serde_json::from_value(serde_json::json!({"id":"one","widget":"queues","rect":[0,0,20,12]})).expect("tile");
+        let sign =
+            au_home::emblem::from_svg(r#"<svg viewBox="0 0 10 10"><path d="M1 2L3 4Z"/></svg>"#).expect("valid path");
+        Action::Set(crate::tile::EMBLEM.into(), Some(serde_json::json!(sign))).apply(&mut tile);
+        let tile: Tile = serde_json::from_value(serde_json::to_value(tile).expect("save")).expect("restore");
+        let skin = au_theme::skin::ResolvedSkin::new(&Default::default(), &Default::default());
+        let drawn = crate::tile::layers(&tile, &skin, None, &skin.tile(&tile.style));
+        assert_eq!(drawn.len(), 1);
+        assert_eq!(drawn[0].layer.path, "M 10 20L 30 40Z");
+        assert!(tile.style.picture.is_none());
+    }
 
     #[gpui_kit::test]
     fn installed_font_is_a_tile_override(cx: &mut TestAppContext) {

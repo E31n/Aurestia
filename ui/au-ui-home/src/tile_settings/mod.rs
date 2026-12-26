@@ -105,7 +105,7 @@ pub(crate) struct Cluster {
     _query: Option<Task<()>>,
     #[cfg(not(target_family = "wasm"))]
     _picker: Option<Task<()>>,
-    picture_error: bool,
+    picture_error: Option<&'static str>,
     card: Option<BoxPx>,
     scroll: ScrollHandle,
     rows: Vec<Row>,
@@ -172,6 +172,20 @@ impl Cluster {
             break;
         }
     }
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn vector_file(path: &std::path::Path) -> Option<au_contracts::home::Emblem> {
+    use std::io::Read as _;
+    let file = std::fs::File::open(path).ok()?;
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut source = String::new();
+    file.take(au_home::emblem::MAX_BYTES as u64 + 1)
+        .read_to_string(&mut source)
+        .ok()?;
+    au_home::emblem::from_svg(&source)
 }
 
 impl Stage {
@@ -251,7 +265,7 @@ impl Stage {
             _query: query,
             #[cfg(not(target_family = "wasm"))]
             _picker: None,
-            picture_error: false,
+            picture_error: None,
             card: None,
             scroll: ScrollHandle::new(),
             rows: Vec::new(),
@@ -289,25 +303,39 @@ impl Stage {
         };
         // Restore the actual choice even if the native picker is cancelled.
         settings.row_tokens = None;
-        settings.picture_error = false;
+        settings.picture_error = None;
         cx.notify();
         let picker = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some(t!("tile_settings.choose-picture")),
+            prompt: Some(if emblem {
+                t!("tile_settings.choose-emblem")
+            } else {
+                t!("tile_settings.choose-picture")
+            }),
         });
+        let executor = cx.background_executor().clone();
         // Closing or replacing the selection drops this task too.
         settings._picker = Some(cx.spawn(async move |stage, cx| {
             let Ok(Ok(Some(paths))) = picker.await else { return };
             let Some(path) = paths.into_iter().next() else { return };
-            let allowed = path.extension().and_then(|s| s.to_str()).is_some_and(|ext| {
-                ["png", "apng", "gif", "webp", "jpg", "jpeg"]
-                    .iter()
-                    .any(|format| ext.eq_ignore_ascii_case(format))
-            });
+            let ext = path.extension().and_then(|s| s.to_str()).unwrap_or_default();
+            let allowed = ["png", "apng", "gif", "webp", "jpg", "jpeg"]
+                .iter()
+                .any(|format| ext.eq_ignore_ascii_case(format));
+            let vector = if emblem && ext.eq_ignore_ascii_case("svg") {
+                let source = path.clone();
+                executor.spawn(async move { vector_file(&source) }).await
+            } else {
+                None
+            };
             let _ = stage.update(cx, |stage, cx| {
-                if allowed && let Some(path) = path.to_str() {
+                if let Some(sign) = vector
+                    && stage.accepts_sign(&sign)
+                {
+                    stage.change(Action::Set(crate::tile::EMBLEM.into(), Some(json!(sign))), cx);
+                } else if allowed && let Some(path) = path.to_str() {
                     let art = ArtRef::File { path: path.to_owned() };
                     let action = if emblem {
                         Action::EmblemPicture(art)
@@ -316,7 +344,7 @@ impl Stage {
                     };
                     stage.change(action, cx);
                 } else if let Some(s) = &mut stage.editor.settings {
-                    s.picture_error = true;
+                    s.picture_error = Some(if emblem { "look-emblem" } else { "look-picture" });
                     cx.notify();
                 }
             });
@@ -332,10 +360,8 @@ impl Stage {
             self.pick_tile_picture(*emblem, cx);
             return;
         }
-        if matches!(action, Action::Picture(_))
-            && let Some(s) = &mut self.editor.settings
-        {
-            s.picture_error = false;
+        if let Some(s) = &mut self.editor.settings {
+            s.picture_error = None;
         }
         for mut tile in self.selection() {
             action.apply(&mut tile);

@@ -235,8 +235,8 @@ impl Cluster {
                     );
                 }
                 _ => {
-                    let label = if row.id == "look-picture" && self.picture_error {
-                        t!("editor.art-not-an-image")
+                    let label = if self.picture_error == Some(row.id.as_str()) {
+                        t!("tile_settings.bad-emblem")
                     } else {
                         row.label.clone()
                     };

@@ -220,6 +220,17 @@ impl Stage {
         }
     }
 
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) fn accepts_sign(&self, sign: &au_contracts::home::Emblem) -> bool {
+        let check = |skin: &ResolvedSkin| skin.emblem(crate::tile::VECTOR, Some(sign)).len() == sign.layers.len();
+        if let Some(skin) = &self.resolved {
+            return check(skin);
+        }
+        // A native file picker may have hidden the window and invalidated the skin.
+        let slices = self.ui.engine.slices();
+        check(&resolve(&slices.home.borrow(), &slices.theme.borrow()))
+    }
+
     fn invalidate(&mut self) {
         self.input = input::Input::default();
         if let Some(settings) = &mut self.editor.settings {
@@ -321,7 +332,12 @@ impl Stage {
                 skin: skin.clone(),
                 folder: source.id.strip_prefix("aurestia.").map(str::to_owned),
                 picture: home.pictures.get(&tile.id).cloned(),
-                emblem: skin.sign(sign, sign_info.and_then(|i| i.emblem.as_ref()), &skin.tile(&tile.style)),
+                emblem: crate::tile::layers(
+                    &tile,
+                    &skin,
+                    sign_info.and_then(|i| i.emblem.as_ref()),
+                    &skin.tile(&tile.style),
+                ),
                 broken: info.is_some_and(|i| !matches!(&i.state, WidgetState::Ready)),
                 name: info.map_or_else(|| tile.widget.clone(), |i| i.name.clone()),
                 tile,

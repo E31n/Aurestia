@@ -153,7 +153,7 @@ impl Mini {
         } else if widget == "now-playing" {
             content = content.justify_start().child(cover(cover_id, px(side.max(6.))));
         } else if side >= 12. {
-            let sign = self.skin.sign(crate::tile::sign_widget(tile), None, &look);
+            let sign = crate::tile::layers(tile, &self.skin, None, &look);
             if !sign.is_empty() {
                 let span = side * 0.78;
                 let tempo = Tempo::new(false, true, false, 0., 120.);

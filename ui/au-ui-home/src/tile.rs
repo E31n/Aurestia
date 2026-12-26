@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use au_contracts::engine::{HomeIntent, Intent, WidgetIntent};
-use au_contracts::home::{ArtState, Press, Tile, TileStyle, Variant};
+use au_contracts::home::{ArtState, Emblem, Press, Tile, TileStyle, Variant};
 use au_contracts::ids::WidgetId;
 use au_contracts::widget::WidgetFrame;
 use au_theme::skin::{DrawnLayer, DrawnTile, ResolvedSkin};
@@ -40,12 +40,37 @@ pub(crate) fn family(
 pub(crate) const EMBLEM: &str = "aurestia.emblem";
 pub(crate) const PICTURE: &str = "@picture";
 
+pub(crate) const VECTOR: &str = "@vector";
+
 pub(crate) fn emblem(tile: &Tile) -> Option<&str> {
-    tile.config.get(EMBLEM).and_then(serde_json::Value::as_str)
+    let value = tile.config.get(EMBLEM)?;
+    if value.is_object() {
+        Some(VECTOR)
+    } else {
+        value.as_str()
+    }
+}
+
+/// Saved vector art also passes the skin's path checks when it comes from a pack.
+pub(crate) fn layers(tile: &Tile, skin: &ResolvedSkin, own: Option<&Emblem>, look: &DrawnTile) -> Vec<DrawnLayer> {
+    use serde::Deserialize as _;
+    if let Some(value) = tile.config.get(EMBLEM)
+        && let Some(raw) = value.get("layers").and_then(serde_json::Value::as_array)
+        && (1..=16).contains(&raw.len())
+        && let Ok(sign) = Emblem::deserialize(value)
+    {
+        let drawn = skin.sign(VECTOR, Some(&sign), look);
+        if drawn.len() == raw.len() {
+            return drawn;
+        }
+    }
+    skin.sign(sign_widget(tile), own, look)
 }
 
 pub(crate) fn sign_widget(tile: &Tile) -> &str {
-    emblem(tile).filter(|id| *id != PICTURE).unwrap_or(&tile.widget)
+    emblem(tile)
+        .filter(|id| !matches!(*id, PICTURE | VECTOR))
+        .unwrap_or(&tile.widget)
 }
 
 pub(crate) type Frames = Rc<RefCell<HashMap<String, (String, Arc<WidgetFrame>)>>>;
