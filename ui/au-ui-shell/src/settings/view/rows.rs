@@ -4,8 +4,8 @@ use au_ui_kit::controls::{IconSized as _, Sizable as _, empty_state, icon, icon_
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::component::button::Button;
 use gpui_kit::{
-    AnyElement, Context, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _, div,
-    px, text,
+    AnyElement, Context, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _,
+    TestSupportExt as _, div, px, text,
 };
 
 use super::super::format::format_value;
@@ -39,8 +39,11 @@ impl SettingsView {
                 let stacked = narrow
                     || matches!(
                         row.label,
-                        "settings.about.licences-label"
+                        "sound.equalizer"
+                            | "settings.about.version-label"
+                            | "settings.about.licences-label"
                             | "settings.shortcuts.row-label"
+                            | "mini.shortcuts"
                             | "settings.scrobble.listenbrainz-label"
                             | "settings.scrobble.lastfm-label"
                     );
@@ -87,6 +90,7 @@ impl SettingsView {
         );
         let row = div()
             .id(format!("settings-row-{}", row.label))
+            .test_support()
             .flex()
             .w_full()
             .flex_shrink_0()

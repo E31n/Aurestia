@@ -6,7 +6,8 @@ use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
     AnyElement, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, KeyUpEvent, MouseButton,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px, text,
+    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _,
+    Window, div, px, text,
 };
 
 use super::{Sound, response_plot};
@@ -14,7 +15,7 @@ use super::{Sound, response_plot};
 fn slider_row(
     state: &Entity<SliderState>,
     target: f32,
-    label: SharedString,
+    key: &'static str,
     value: SharedString,
     window: &mut Window,
     cx: &mut Context<Sound>,
@@ -22,31 +23,44 @@ fn slider_row(
     if (state.read(cx).value().end() - target).abs() > 1e-4 {
         state.update(cx, |state, cx| state.set_value(target, window, cx));
     }
+    let label = t!(key);
     let spoken = format!("{label}: {value}");
-    h_flex()
-        .w_full()
-        .h(px(44.0))
-        .gap_3()
-        .child(div().w(px(88.0)).child(label))
-        .child(
-            // The words beside it, not the raw number of the slider, are what a screen reader should say.
-            div().flex_1().min_w_0().child(slider(state, spoken)),
-        )
-        .child(
-            div()
-                .w(px(104.0))
-                .text_right()
-                .text_color(Tokens::get(cx).ink_muted)
-                .child(value),
-        )
-        .into_any_element()
+    let name = div().min_w_0().child(label);
+    let readout = div()
+        .id(format!("{key}-value"))
+        .test_support()
+        .flex_shrink_0()
+        .text_right()
+        .text_color(Tokens::get(cx).ink_muted)
+        .child(value);
+    let track = div()
+        .id(format!("{key}-track"))
+        .test_support()
+        .min_w_0()
+        .child(slider(state, spoken).comfortable());
+    if window.viewport_size().width < px(600.) {
+        v_flex()
+            .w_full()
+            .gap_1()
+            .child(h_flex().w_full().justify_between().gap_3().child(name).child(readout))
+            .child(track.w_full())
+    } else {
+        h_flex()
+            .w_full()
+            .gap_4()
+            .child(name.w(px(124.)))
+            .child(track.flex_1())
+            .child(readout.min_w(px(132.)))
+    }
+    .flex_shrink_0()
+    .into_any_element()
 }
 
 impl Sound {
     fn compare_button(&self, cx: &Context<Self>) -> AnyElement {
         button("sound-compare", t!("sound.compare"))
             .ghost()
-            .small()
+            .min_h(px(36.))
             .track_focus(&self.compare)
             .toggled(self.original_volume.is_some())
             .on_mouse_down(
@@ -127,11 +141,11 @@ impl Sound {
         };
         v_flex()
             .w_full()
-            .gap_1()
+            .gap(px(14.))
             .child(slider_row(
                 &self.gain,
                 gain,
-                t!("sound.gain"),
+                "sound.gain",
                 t!("sound.db", value = format!("{gain:+.1}")),
                 window,
                 cx,
@@ -139,7 +153,7 @@ impl Sound {
             .child(slider_row(
                 &self.crossfade,
                 self.crossfade_ms as f32,
-                t!("sound.crossfade"),
+                "sound.crossfade",
                 fade,
                 window,
                 cx,
@@ -170,18 +184,11 @@ impl Sound {
                     })),
                 ),
             )
-            .child(slider_row(
-                &self.balance,
-                self.pan,
-                t!("sound.balance"),
-                pan,
-                window,
-                cx,
-            ))
+            .child(slider_row(&self.balance, self.pan, "sound.balance", pan, window, cx))
             .child(slider_row(
                 &self.speed,
                 self.tempo.log2(),
-                t!("sound.speed"),
+                "sound.speed",
                 t!("sound.times", value = format!("{:.2}", self.tempo)),
                 window,
                 cx,
@@ -189,7 +196,7 @@ impl Sound {
             .child(slider_row(
                 &self.pitch,
                 self.semitones,
-                t!("sound.pitch"),
+                "sound.pitch",
                 pitch,
                 window,
                 cx,
@@ -234,27 +241,36 @@ impl Render for Sound {
             },
         ));
         let mut tools = h_flex()
+            .id("sound-presets")
+            .test_support()
             .w_full()
             .flex_wrap()
             .gap_3()
             .child(switch)
-            .child(self.presets(cx));
+            .children(self.presets(cx));
         if self.enabled {
             tools = tools.child(self.compare_button(cx));
         }
-        tools = tools.child(self.actions(cx)).flex_shrink_0();
+        tools = tools
+            .child(div().ml_auto().flex_shrink_0().child(self.actions(cx)))
+            .flex_shrink_0();
         let page = v_flex()
             .w_full()
-            .max_w(px(860.0))
-            .gap_3()
-            .py(px(24.0))
+            .min_w_0()
+            .gap_4()
             .flex_shrink_0()
+            .text_color(t.ink)
+            .text_size(px(14.0))
             .child(self.profile_bar(cx))
             .child(self.graph(shape, window, cx))
             .child(tools)
             .children(self.form_view(cx))
             .children(warning)
             .child(self.rows(window, cx));
+        // Settings owns the scrolling, gutters and surface around an embedded editor.
+        if self.embedded {
+            return page.id("sound-page").into_any_element();
+        }
         v_flex()
             .id("sound-page")
             .size_full()
@@ -262,9 +278,8 @@ impl Render for Sound {
             .overflow_y_scroll()
             .items_center()
             .bg(t.background)
-            .text_color(t.ink)
-            .text_size(px(14.0))
             .px(px(16.0))
-            .child(page)
+            .child(page.max_w(px(860.)).py_4())
+            .into_any_element()
     }
 }

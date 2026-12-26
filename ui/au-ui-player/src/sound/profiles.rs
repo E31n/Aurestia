@@ -3,13 +3,13 @@
 use au_contracts::audio::GainMode;
 use au_contracts::engine::{EqOrigin, EqProfile, HeadphoneHit, Intent, Query, QueryResult, SoundIntent};
 use au_ui_kit::controls::{
-    ButtonVariants as _, Disableable as _, IconName, Sizable as _, button, chip, field, icon_button,
+    ButtonVariants as _, Disableable as _, IconName, IconSized as _, Selectable as _, button, field, icon_button,
 };
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, Context, Focusable as _, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px, text,
+    AnyElement, Context, Focusable as _, FontWeight, IntoElement as _, ParentElement as _, SharedString, Styled as _,
+    Window, div, px, text,
 };
 
 use super::Sound;
@@ -81,8 +81,7 @@ impl Sound {
         };
         let key = device.key.clone();
         let mut actions = h_flex().gap_1().flex_wrap().child(
-            button("sound-keep", t!("sound.keep", device = device.name.clone()))
-                .small()
+            button("sound-keep", t!("sound.keep"))
                 .ghost()
                 .text_color(t.ink_muted)
                 .on_click(cx.listener(move |view, _, _, cx| {
@@ -93,7 +92,6 @@ impl Sound {
             let key = device.key.clone();
             actions = actions.child(
                 button("sound-forget", t!("sound.forget"))
-                    .small()
                     .ghost()
                     .text_color(t.ink_muted)
                     .on_click(cx.listener(move |view, _, _, cx| {
@@ -127,30 +125,31 @@ impl Sound {
             .into_any_element()
     }
 
-    pub(super) fn presets(&self, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn presets(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let sound = self.ui.engine.slices().sound.borrow();
-        let mut row = h_flex()
-            .id("sound-presets")
-            .flex_1()
-            .min_w_0()
-            .overflow_x_scroll()
-            .gap_2()
-            .py(px(6.0));
+        // Put each preset in the wrapping toolbar so no chip is hidden behind its neighbours.
+        let mut presets = Vec::with_capacity(sound.eq_profiles.len());
         for (i, profile) in sound.eq_profiles.iter().enumerate() {
             let curve = profile.curve.clone();
             let chosen = self.enabled && self.curve == curve;
-            row = row.child(
-                div()
-                    .flex_shrink_0()
-                    .child(chip(("sound-preset", i), title(profile), chosen).on_click(cx.listener(
-                        move |view, _, _, cx| {
-                            view.curve = curve.clone();
-                            view.edit(false, cx);
-                        },
-                    ))),
+            let name = title(profile);
+            presets.push(
+                button(("sound-preset", i), name.clone())
+                    .tooltip(name)
+                    .outline()
+                    .rounded(px(999.))
+                    .max_w_full()
+                    .min_h(px(36.))
+                    .selected(chosen)
+                    .toggled(chosen)
+                    .on_click(cx.listener(move |view, _, _, cx| {
+                        view.curve = curve.clone();
+                        view.edit(false, cx);
+                    }))
+                    .into_any_element(),
             );
         }
-        row.into_any_element()
+        presets
     }
 
     fn show(&mut self, form: Form, window: &mut Window, cx: &mut Context<Self>) {
@@ -169,9 +168,11 @@ impl Sound {
 
     pub(super) fn actions(&self, cx: &Context<Self>) -> AnyElement {
         h_flex()
-            .gap_1()
+            .flex_shrink_0()
+            .gap_2()
             .child(
                 icon_button("sound-save", IconName::Diskette, t!("sound.save"))
+                    .sized(px(40.), px(20.))
                     .on_click(cx.listener(|view, _, window, cx| view.show(Form::Save, window, cx))),
             )
             .child(
@@ -180,6 +181,7 @@ impl Sound {
                     IconName::HeadphonesRoundSound,
                     t!("sound.headphones"),
                 )
+                .sized(px(40.), px(20.))
                 .on_click(cx.listener(|view, _, window, cx| view.show(Form::Search(Vec::new(), None), window, cx))),
             )
             .into_any_element()

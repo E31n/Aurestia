@@ -15,7 +15,7 @@ use au_contracts::nav::{Route, RouteKind};
 use au_contracts::theme::ThemeMode;
 use au_testkit::FakeEngine;
 use au_ui_kit::testing::{DESKTOP, shot, theme};
-use au_ui_kit::{Nav, Registry, UiCx, set_theme, t};
+use au_ui_kit::{Control, Nav, Registry, UiCx, set_theme, t};
 use au_ui_player::sound;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
@@ -133,6 +133,83 @@ fn edited(engine: &FakeEngine) -> EqCurve {
         panic!("expected a new curve");
     };
     curve
+}
+
+#[gpui_kit::test]
+fn embedded_sound_fills_settings_and_wraps_presets(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut play = playback(EqCurve::flat());
+    play.dsp.pitch_semitones = -12.;
+    engine.set_playback(play);
+    let mut sound = profiles(EqCurve::flat());
+    for i in 3..=7 {
+        sound.eq_profiles.push(EqProfile {
+            id: EqProfileId(i),
+            name: format!("Preset {i}"),
+            origin: EqOrigin::User,
+            curve: EqCurve::flat(),
+        });
+    }
+    engine.set_sound(sound);
+    cx.update(|cx| {
+        au_ui_kit::init(cx);
+        set_theme(&theme(ThemeMode::Dark), cx);
+    });
+    let editor = engine.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let route = Route {
+            kind: RouteKind::Settings,
+            ..route()
+        };
+        let ui = UiCx {
+            engine: editor,
+            nav: Nav::new(route.clone(), cx),
+        };
+        ui.share(cx);
+        let mut registry = Registry::default();
+        sound::register(&mut registry);
+        let row = &registry.pages()[0].rows[0];
+        assert_eq!(row.label, "sound.equalizer");
+        let Control::Custom(open) = row.control else {
+            panic!("expected Sound editor")
+        };
+        registry.install(cx);
+        let view = open(route, ui, window, cx);
+        Root::new(view, window, cx)
+    });
+    for width in [900., 260.] {
+        cx.simulate_resize(size(px(width), px(1500.)));
+        frame(cx);
+        cx.update(|window, _| {
+            let graph = window.find("sound-graph").bounds();
+            assert_eq!(graph.size.width, px(width));
+            let presets = window.find("sound-presets").bounds();
+            for i in 0..7usize {
+                let preset = window.find(("sound-preset", i)).bounds();
+                assert!(preset.left() >= presets.left() && preset.right() <= presets.right());
+                assert!(preset.bottom() <= presets.bottom());
+            }
+            let gain = window.find("sound.gain-track").bounds();
+            let fade = window.find("sound.crossfade-track").bounds();
+            assert!(gain.size.height >= px(44.) && gain.size.width >= px(200.));
+            assert!(fade.top() - gain.bottom() >= px(12.));
+            let pitch = window.find("sound.pitch-value").bounds();
+            assert!(pitch.left() >= graph.left() && pitch.right() <= graph.right());
+        });
+    }
+    click(cx, ("sound-band", 4usize));
+    let gain = cx.update(|window, _| {
+        let first = window.find(("sound-preset", 0usize)).bounds();
+        let last = window.find(("sound-preset", 6usize)).bounds();
+        assert!(last.top() >= first.bottom());
+        let graph = window.find("sound-graph").bounds();
+        let value = window.find("sound-band-value").bounds();
+        assert!(value.left() >= graph.left() && value.right() <= graph.right());
+        window.find("sound.gain-track").bounds()
+    });
+    cx.simulate_click(point(gain.left() + px(30.), gain.top() + px(3.)), Modifiers::none());
+    frame(cx);
+    assert!(edited(&engine).preamp_db < 0.);
 }
 
 #[gpui_kit::test]
@@ -390,6 +467,7 @@ fn speed_pitch_and_silence(cx: &mut TestAppContext) {
     play.dsp.pitch_semitones = -2.0;
     engine.set_playback(play);
     let cx = open(cx, engine.clone());
+    cx.simulate_resize(size(DESKTOP.width, px(1000.)));
     let page = shown(cx);
     assert!(page.contains("1.25×") && page.contains("-2 semitones"), "{page}");
     assert!(

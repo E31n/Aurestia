@@ -42,6 +42,10 @@ fn frame(cx: &mut VisualTestContext) {
 }
 
 fn open(cx: &mut TestAppContext, engine: Arc<FakeEngine>) -> &mut VisualTestContext {
+    open_with(cx, engine, |_| {})
+}
+
+fn open_with(cx: &mut TestAppContext, engine: Arc<FakeEngine>, register: fn(&mut Registry)) -> &mut VisualTestContext {
     cx.update(|cx| {
         au_ui_kit::init(cx);
         set_theme(&theme(ThemeMode::Dark), cx);
@@ -58,6 +62,7 @@ fn open(cx: &mut TestAppContext, engine: Arc<FakeEngine>) -> &mut VisualTestCont
     let (_, vcx) = cx.add_window_view(move |window, cx| {
         let mut registry = Registry::default();
         au_ui_shell::register(&mut registry);
+        register(&mut registry);
         registry.install(cx);
         let view = Registry::open(route(RouteKind::Settings), &open_ui, window, cx);
         Root::new(view, window, cx)
@@ -150,6 +155,71 @@ fn widget(id: &str, name: &str, host: Option<&str>) -> WidgetInfo {
         settings: Vec::new(),
         emblem: None,
         state: WidgetState::Ready,
+    }
+}
+
+#[gpui_kit::test]
+fn embedded_sound_uses_the_whole_settings_row(cx: &mut TestAppContext) {
+    use au_ui_kit::{SettingRow, SettingsPage};
+    use gpui_kit::{
+        AppContext as _, Context, InteractiveElement as _, IntoElement, Render, Styled as _, TestSupportExt as _, div,
+    };
+
+    // Player and shell are sibling crates. Exercise the shell side of the registration here.
+    struct Editor;
+    impl Render for Editor {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().id("embedded-editor").test_support().w_full().h(px(280.))
+        }
+    }
+
+    let cx = open_with(cx, FakeEngine::new(), |registry| {
+        registry.settings(SettingsPage {
+            id: "sound",
+            title: "sound.title",
+            icon: "tuning-square",
+            order: 30,
+            rows: vec![SettingRow {
+                label: "sound.equalizer",
+                help: "sound.help",
+                control: Control::Custom(|_, _, _, cx| cx.new(|_| Editor).into()),
+            }],
+        });
+    });
+    click(cx, "settings-page-sound");
+    for width in [1280., 360.] {
+        cx.simulate_resize(size(px(width), px(1000.)));
+        frame(cx);
+        cx.update(|window, _| {
+            let row = window.find("settings-row-sound.equalizer").bounds();
+            let editor = window.find("embedded-editor").bounds();
+            assert_eq!(editor.left(), row.left());
+            assert_eq!(editor.right(), row.right());
+            assert!(editor.top() >= row.top() + px(50.));
+        });
+    }
+}
+
+#[gpui_kit::test]
+fn shuffle_tracks_leave_room_for_values_and_fingers(cx: &mut TestAppContext) {
+    let cx = open(cx, FakeEngine::new());
+    for width in [1280., 320.] {
+        cx.simulate_resize(size(px(width), px(1600.)));
+        frame(cx);
+        cx.update(|window, _| {
+            let mut previous = None;
+            for i in 0..5usize {
+                let track = window.find(("shuffle-track", i)).bounds();
+                let value = window.find(("shuffle-readout", i)).bounds();
+                assert!(track.size.height >= px(44.) && track.size.width >= px(180.));
+                assert!(value.right() <= px(width) && value.size.width > px(0.));
+                assert!(value.bottom() <= track.top() || value.left() >= track.right());
+                if let Some(bottom) = previous {
+                    assert!(track.top() - bottom >= px(12.));
+                }
+                previous = Some(track.bottom());
+            }
+        });
     }
 }
 
