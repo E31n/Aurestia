@@ -128,8 +128,8 @@ impl PlaylistView {
                     Some(playlist) => {
                         let total = playlist.track_count;
                         view.playlist = Load::Ready(playlist);
-                        if !view.pages.contains_key(&0) {
-                            view.total = Some(total);
+                        view.total = Some(total);
+                        if total > 0 {
                             view.request_page(0, generation, cx);
                         }
                         view.selection.take();
@@ -155,6 +155,7 @@ impl PlaylistView {
         {
             return;
         }
+        self._tasks.retain(|key, _| self.in_flight.contains(key));
         self.in_flight.insert(page);
         let id = self.id;
         let engine = self.ui.engine.clone();
@@ -214,17 +215,15 @@ impl PlaylistView {
             if self.in_flight.len() >= 4 {
                 break;
             }
-            let first = page * PAGE_SIZE;
-            if self.sort.is_some()
-                || self
-                    .selected
-                    .range(first..first.saturating_add(PAGE_SIZE))
-                    .next()
-                    .is_some()
-            {
+            if self.sort.is_some() || Self::page_selected(&self.selected, page) {
                 self.request_page(page, generation, cx);
             }
         }
+    }
+
+    pub(super) fn page_selected(selected: &BTreeSet<u32>, page: u32) -> bool {
+        let first = page * PAGE_SIZE;
+        selected.range(first..first.saturating_add(PAGE_SIZE)).next().is_some()
     }
 
     pub(super) fn item_at_index(&self, index: u32) -> Option<&PItem> {
@@ -304,11 +303,23 @@ impl PlaylistView {
         .into_any_element()
     }
 
+    pub(super) fn manual(&self) -> bool {
+        matches!(&self.playlist, Load::Ready(playlist) if playlist.rules.is_none())
+    }
+
     fn list_area(&mut self, total: u32, cx: &mut Context<Self>) -> AnyElement {
         if self.failed {
             return self.retry(cx);
         }
         if total == 0 {
+            if !self.manual() {
+                return empty_state(
+                    IconName::Playlist2,
+                    t!("playlists.smart-empty-title"),
+                    t!("playlists.smart-empty-help"),
+                )
+                .into_any_element();
+            }
             let nav = self.ui.nav.clone();
             let action = button("playlist-find-songs", t!("playlists.empty-action"))
                 .primary()
@@ -322,20 +333,27 @@ impl PlaylistView {
                         cx,
                     );
                 });
-            return empty_state(
+            let empty = empty_state(
                 IconName::Playlist2,
                 t!("playlists.empty-title"),
                 t!("playlists.empty-help"),
             )
-            .action(action)
-            .into_any_element();
+            .action(action);
+            return div()
+                .id("playlist-empty-drop")
+                .size_full()
+                .on_drop(
+                    cx.listener(|view, drag: &au_ui_kit::track_list::DragTracks, _, cx| view.drop_tracks(drag, cx)),
+                )
+                .child(empty)
+                .into_any_element();
         }
         if let Some(sort) = self.sort
             && !self.prepare_order(total, sort)
         {
             return rows::loading_rows();
         }
-        let count = total as usize + usize::from(self.sort.is_none());
+        let count = total as usize + usize::from(self.manual() && self.sort.is_none());
         let list = uniform_list(
             "playlist-tracks",
             count,

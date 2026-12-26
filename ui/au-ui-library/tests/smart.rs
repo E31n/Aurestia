@@ -449,6 +449,7 @@ fn playlist_entries_and_back(cx: &mut TestAppContext) {
     visit(cx);
     click(cx, ("playlist-row", 0usize));
     visit(cx);
+    assert!(shown(cx, "No songs match these rules"));
     click(cx, "playlist-edit-rules");
     visit(cx);
     assert!(shown(cx, "Jazz"));

@@ -105,6 +105,13 @@ impl PlaylistView {
         let size = PAGE_SIZE as usize;
         let first = (range.start / size) as u32;
         let last = ((end - 1) / size) as u32;
+        // Keep the cover, nearby pages and any selection. A separate
+        // measurement of row zero must not evict the visible songs.
+        if range.len() > 1 {
+            let nearby = first.saturating_sub(1)..=last + 1;
+            self.pages
+                .retain(|&page, _| page == 0 || nearby.contains(&page) || Self::page_selected(&self.selected, page));
+        }
         let generation = self.generation;
         for page in first..=last {
             self.request_page(page, generation, cx);
@@ -119,7 +126,8 @@ impl PlaylistView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let sorted = self.sort.is_some();
+        let manual = self.manual();
+        let can_reorder = manual && self.sort.is_none();
         let total = self.total.unwrap_or(0) as usize;
         let spot_index = item.index;
         let track_id = item.track.id;
@@ -129,7 +137,7 @@ impl PlaylistView {
         let check_focus = focus.clone();
         let playlist_id = self.id;
 
-        let title = item.track.title.clone();
+        let title = item.track.title;
         let artists = artists_line(&item.track.artists);
         let duration = format_duration_ms(u64::from(item.track.duration_ms));
         let cover_id = item.track.cover;
@@ -167,7 +175,7 @@ impl PlaylistView {
                   cx: &mut Context<PlaylistView>| {
                 let key = event.keystroke.key.as_str();
                 let mods = event.keystroke.modifiers;
-                if mods.alt && !mods.shift && !mods.control && !mods.platform {
+                if can_reorder && mods.alt && !mods.shift && !mods.control && !mods.platform {
                     let moved = match key {
                         "up" => {
                             view.move_selection(true, cx);
@@ -197,7 +205,7 @@ impl PlaylistView {
                     view.click_select(spot_index, window, cx);
                     window.prevent_default();
                     cx.stop_propagation();
-                } else if key == "delete" || key == "backspace" {
+                } else if manual && (key == "delete" || key == "backspace") {
                     view.remove_spots(key_remove.to_vec(), cx);
                     window.prevent_default();
                     cx.stop_propagation();
@@ -208,14 +216,17 @@ impl PlaylistView {
         let menu_ui = self.ui.clone();
         let menu_engine = self.ui.engine.clone();
         let menu_remove = Rc::clone(&drag_spots);
-        let can_up = !sorted && spot_index > 0;
-        let can_down = !sorted && (spot_index as usize + 1) < total;
+        let can_up = can_reorder && spot_index > 0;
+        let can_down = can_reorder && (spot_index as usize + 1) < total;
         let context_menu = move |menu: PopupMenu, window: &mut Window, cx: &mut Context<PopupMenu>| {
             if menu_remove.is_empty() {
                 return menu;
             }
             let ids: Vec<TrackId> = menu_remove.iter().map(|spot| spot.track).collect();
             let menu = track_menu(ids, &menu_ui).apply(menu, window, cx);
+            if !manual {
+                return menu;
+            }
             let menu = menu.separator();
             let engine_remove = menu_engine.clone();
             let spots = Rc::clone(&menu_remove);
@@ -280,7 +291,7 @@ impl PlaylistView {
         if selected {
             row = row.bg(tokens.selection);
         }
-        if !sorted {
+        if can_reorder {
             row = row.child(
                 Icon::new(IconName::GripVertical)
                     .with_size(px(16.0))
@@ -337,9 +348,11 @@ impl PlaylistView {
                     )),
             )
             .on_click(click)
-            .on_key_down(key_down)
-            .on_drop(cx.listener(|view, drag: &DragTracks, _, cx| view.drop_tracks(drag, cx)));
-        if !sorted {
+            .on_key_down(key_down);
+        if manual {
+            row = row.on_drop(cx.listener(|view, drag: &DragTracks, _, cx| view.drop_tracks(drag, cx)));
+        }
+        if can_reorder {
             let payload = PlaylistDrag {
                 id: playlist_id,
                 spots: drag_spots,

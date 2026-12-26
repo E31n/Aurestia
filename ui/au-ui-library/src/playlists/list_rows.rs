@@ -149,6 +149,7 @@ impl PlaylistsView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = playlist.id;
+        let manual = playlist.rules.is_none();
         let songs = t!("kit.songs", count = playlist.track_count).to_string();
         let length = format_duration_ms(playlist.duration_ms);
         let sync = sync_label(playlist.sync).to_string();
@@ -292,7 +293,7 @@ impl PlaylistsView {
                 }
             })
             .on_drop(cx.listener(move |view, drag: &DragTracks, _, cx| {
-                if drag.0.is_empty() {
+                if !manual || drag.0.is_empty() {
                     return;
                 }
                 view.ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Add {

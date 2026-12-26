@@ -37,6 +37,8 @@ not-found-help = It may have been deleted.
 
 empty-title = No songs here
 empty-help = Drag songs here or add them from your library.
+smart-empty-title = No songs match these rules
+smart-empty-help = Edit the rules to include more songs.
 empty-action = Find songs
 
 remove = Remove from playlist
