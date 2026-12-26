@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use au_contracts::lyrics::{LyricWord, SyncLevel, Voice};
 use au_lyrics::lrc::parse_lrc;
 

@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
