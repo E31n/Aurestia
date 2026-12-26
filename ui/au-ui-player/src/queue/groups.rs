@@ -54,6 +54,9 @@ pub(super) struct Group {
 
 #[derive(Default)]
 pub(super) struct Groups {
+    // A library revision (including play counts) does not change queue positions.
+    // Keep the visible list stable while its replacement is assembled.
+    previous: Option<[Vec<Group>; 2]>,
     albums: Vec<Group>,
     artists: Vec<Group>,
     lookup: HashMap<Key, usize>,
@@ -131,7 +134,23 @@ impl Groups {
 }
 
 impl QueueView {
+    pub(super) fn refresh_groups(&mut self) {
+        let old = std::mem::take(&mut self.groups);
+        if self.tab != Tab::Tracks && !old.failed {
+            self.groups.previous = old.previous.or(Some([old.albums, old.artists]));
+            self.groups.scroll = old.scroll;
+            self.groups.selected = old.selected;
+        }
+    }
+
     pub(super) fn group_rows(&self) -> &[Group] {
+        if let Some([albums, artists]) = &self.groups.previous {
+            return match self.tab {
+                Tab::Tracks => &[],
+                Tab::Albums => albums,
+                Tab::Artists => artists,
+            };
+        }
         match self.tab {
             Tab::Tracks => &[],
             Tab::Albums => &self.groups.albums,
@@ -214,6 +233,23 @@ impl QueueView {
                 view.pause_groups();
                 if let Some(page) = page {
                     view.groups.append(page, tracks);
+                    if view.groups.offset == total && view.groups.previous.is_some() {
+                        let ordinal = view
+                            .groups
+                            .selected
+                            .and_then(|i| view.group_rows().get(i))
+                            .map(|g| g.first_ordinal);
+                        view.groups.previous = None;
+                        if let Some(ordinal) = ordinal {
+                            let rows = view.group_rows();
+                            let index = view
+                                .groups
+                                .selected
+                                .filter(|&i| rows.get(i).is_some_and(|g| g.first_ordinal == ordinal));
+                            view.groups.selected =
+                                index.or_else(|| rows.iter().position(|g| g.first_ordinal == ordinal));
+                        }
+                    }
                     view.load_groups(cx);
                 } else {
                     view.groups.failed = true;

@@ -104,7 +104,7 @@ impl QueueView {
             &ui.engine.slices().library,
             cx,
             |before, after| before.revision != after.revision,
-            |view: &mut Self, _, _| view.groups = Groups::default(),
+            |view: &mut Self, _, _| view.refresh_groups(),
         );
         let queue_slice = ui.engine.slices().queue.clone();
         follow(&queue_slice, cx, |view: &mut Self, slice: Arc<QueueSlice>, cx| {

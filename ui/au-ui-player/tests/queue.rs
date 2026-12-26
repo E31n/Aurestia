@@ -1014,6 +1014,8 @@ fn groups_isolate_missing_metadata_and_follow_retags(cx: &mut TestAppContext) {
     let (_view, cx) = open(cx, engine.clone());
     click_id(cx, "queue-view-albums");
     assert!(labelled(&nodes(cx), "Surviving"));
+    cx.simulate_keystrokes("end");
+    frame(cx);
     assert!(labelled(&nodes(cx), "Unknown album"));
     answer_metadata(&engine, vec![TrackId(2)], vec![metadata(2, 2, "Retagged", &[])]);
     engine.set_library(au_contracts::engine::LibrarySlice {
@@ -1023,4 +1025,13 @@ fn groups_isolate_missing_metadata_and_follow_retags(cx: &mut TestAppContext) {
     frame(cx);
     assert!(labelled(&nodes(cx), "Retagged"));
     assert!(!labelled(&nodes(cx), "Surviving"));
+    cx.simulate_keystrokes("space");
+    frame(cx);
+    assert_eq!(
+        engine.intents(),
+        vec![Intent::Queue(QueueIntent::JumpTo {
+            queue: QueueId(1),
+            ordinal: 1
+        })]
+    );
 }
