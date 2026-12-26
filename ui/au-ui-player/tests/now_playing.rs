@@ -784,7 +784,15 @@ fn bookmarks_show_on_the_seek_bar(cx: &mut TestAppContext) {
         Query::Bookmarks {
             track: Some(TrackId(7)),
         },
-        QueryResult::Bookmarks(Vec::new()),
+        QueryResult::Bookmarks(vec![Bookmark {
+            id: BookmarkId(3),
+            track: TrackId(7),
+            start_ms: 62_000,
+            end_ms: None,
+            label: "1:02".into(),
+            note: String::new(),
+            created_at: 0,
+        }]),
     );
     engine.set_library(au_contracts::engine::LibrarySlice {
         revision: 1,
@@ -792,7 +800,8 @@ fn bookmarks_show_on_the_seek_bar(cx: &mut TestAppContext) {
     });
     frame(view);
     frame(view);
-    assert!(!present(view, ("now-playing-bookmark", 0usize)));
+    assert!(present(view, ("now-playing-bookmark", 0usize)));
+    assert!(!present(view, ("now-playing-bookmark", 1usize)));
 
     let mut second = covered_track("Second Song");
     second.id = TrackId(8);
@@ -1008,6 +1017,27 @@ fn late_waveform_does_not_replace_the_new_song(cx: &mut TestAppContext) {
     frame(view);
     frame(view);
     assert!(!present(view, "au-seek-waveform"));
+}
+
+#[gpui_kit::test]
+fn mixed_direction_title_wraps_clear_of_like_on_a_phone(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let title = "\u{627}\u{62e}\u{62a}\u{628}\u{627}\u{631} Sample 123 Sample 456 Sample 789";
+    engine.set_playback(slice_with(Some(covered_track(title))));
+    prepare(&engine);
+    let (_, view) = open(cx, engine, true, |_| {});
+    view.simulate_resize(Size {
+        width: px(360.0),
+        height: px(640.0),
+    });
+    frame(view);
+    frame(view);
+    let heading = bounds_of(view, "now-playing-title");
+    let like = bounds_of(view, "now-playing-like-slot");
+    assert!(heading.size.height > px(33.0) && heading.size.height <= px(66.0));
+    assert!(heading.right() <= like.left() && like.right() <= px(360.0));
+    assert!(!present(view, "now-playing-title-marquee"));
+    assert!(labelled(&tree_nodes(view), title));
 }
 
 #[gpui_kit::test]

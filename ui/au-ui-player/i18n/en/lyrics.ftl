@@ -3,7 +3,6 @@
 title = Lyrics
 loading = Looking for lyrics…
 instrumental-title = Instrumental
-instrumental-help = No words for this song.
 not-found-title = No lyrics found
 not-found-help = Search for this song or paste your own text.
 not-asked-help = They could not be looked up online. Search again or paste your own text.

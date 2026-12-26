@@ -93,6 +93,7 @@ impl Page<'_> {
         let available = self.title_available;
         let text: SharedString = self.track.title.clone().into();
         let overflows = f32::from(self.title_width) > available * 2.0;
+        let rtl = au_ui_kit::sung_line::is_rtl(&text);
         let base = div()
             .id("now-playing-title")
             .test_support()
@@ -105,6 +106,7 @@ impl Page<'_> {
             .line_height(relative(1.25))
             .text_color(self.tokens.ink);
         if !overflows || self.reduce_motion || !self.animating {
+            let base = if rtl { base.text_right() } else { base };
             return base
                 .child(
                     div()
@@ -117,13 +119,18 @@ impl Page<'_> {
                 .into_any_element();
         }
         let overflow = (f32::from(self.title_width) - available).max(1.0);
-        let moving = div().relative().whitespace_nowrap().child(text!(text)).with_animation(
-            "now-playing-title-text",
-            Animation::new(Duration::from_secs(7))
-                .repeat()
-                .with_easing(marquee_ease),
-            move |this, phase| this.left(px(-overflow * phase)),
-        );
+        let moving = div()
+            .relative()
+            .w(self.title_width)
+            .whitespace_nowrap()
+            .child(text!(text))
+            .with_animation(
+                "now-playing-title-text",
+                Animation::new(Duration::from_secs(7))
+                    .repeat()
+                    .with_easing(marquee_ease),
+                move |this, phase| this.left(px(-overflow * if rtl { 1.0 - phase } else { phase })),
+            );
         base.child(
             div()
                 .id("now-playing-title-marquee")
