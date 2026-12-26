@@ -120,7 +120,12 @@ pub(super) fn shuffle(shuffle: &ShuffleState, current: &Value, blocked: bool, to
                         .text_color(tokens.ink_muted)
                         .child(text!(id = ("shuffle-label", index), label.clone())),
                 )
-                .child(div().w(px(140.0)).child(slider(state, label).disabled(blocked)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(60.0))
+                        .child(slider(state, label).disabled(blocked)),
+                )
                 .child(
                     div()
                         .w(px(60.0))
@@ -130,7 +135,7 @@ pub(super) fn shuffle(shuffle: &ShuffleState, current: &Value, blocked: bool, to
                 )
                 .into_any_element()
         };
-    let mut block = div().flex().flex_col().gap_2().w(px(370.0));
+    let mut block = div().flex().flex_col().gap_3().w(px(520.0)).max_w_full();
     block = block
         .child(line(
             0,

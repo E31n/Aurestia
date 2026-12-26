@@ -797,3 +797,19 @@ fn appearance_opens_lobbies(cx: &mut TestAppContext) {
         RouteKind::Customise
     );
 }
+
+#[gpui_kit::test]
+fn quality_dropdown_uses_the_stored_quality_value(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let cx = open(cx, engine.clone());
+    click(cx, "choices-playback.quality.wifi");
+    cx.simulate_keystrokes("down enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: SettingKey::PlaybackQualityWifi,
+            value: serde_json::to_value(Quality::Kbps320).expect("a quality"),
+        }))
+    );
+}

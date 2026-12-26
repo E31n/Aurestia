@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use au_contracts::engine::{CloseAction, EngineApi, Intent, Quality, SettingKey, SettingsIntent};
+use au_contracts::engine::{CloseAction, EngineApi, Intent, SettingKey, SettingsIntent};
 use au_contracts::home::Accent;
 use au_contracts::theme::{Rgba, ThemeMode};
 use au_ui_kit::controls::{Disableable as _, Sizable as _, field};
@@ -16,47 +16,10 @@ use gpui_kit::{
 };
 use serde_json::Value;
 
-use super::format::{close_label, mode_label, parse, quality_label, seek_label};
+use super::format::{close_label, mode_label, parse, seek_label};
 
 /// What an own colour begins with: the gold of the app.
 const OWN_COLOUR: Rgba = Rgba(0xE9B4_4CFF);
-
-pub(super) fn quality(
-    key: &SettingKey,
-    engine: Arc<dyn EngineApi>,
-    current: &Value,
-    label: &SharedString,
-    blocked: bool,
-) -> AnyElement {
-    let key = key.clone();
-    const CHOICES: [Quality; 6] = [
-        Quality::Original,
-        Quality::Kbps320,
-        Quality::Kbps256,
-        Quality::Kbps192,
-        Quality::Kbps128,
-        Quality::Kbps96,
-    ];
-    let selected = parse::<Quality>(current).unwrap_or_default();
-    let chosen = CHOICES.iter().position(|quality| *quality == selected).unwrap_or(0);
-    let labels = CHOICES.iter().copied().map(quality_label).collect();
-    choices_control(
-        format!("choices-{key}"),
-        label.clone(),
-        labels,
-        chosen,
-        blocked,
-        move |index, _, _| {
-            let quality = CHOICES.get(index).copied().unwrap_or_default();
-            if let Ok(value) = serde_json::to_value(quality) {
-                engine.dispatch(Intent::Settings(SettingsIntent::Set {
-                    key: key.clone(),
-                    value,
-                }));
-            }
-        },
-    )
-}
 
 pub(super) fn seek_step(
     key: &SettingKey,
