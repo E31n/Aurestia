@@ -190,14 +190,15 @@
     "PORTABLE-01": {
       "id": "PORTABLE-01",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_uzcFvO4e3PBAdObhbCsT6hSx",
       "runId": "run_34791529b1680615",
       "resources": [],
       "claimedAt": "2026-12-26T21:46:02Z",
-      "updatedAt": "2026-12-26T21:46:02Z"
+      "updatedAt": "2026-12-26T21:52:44Z",
+      "releasedAt": "2026-12-26T21:52:44Z",
+      "releaseReason": "completed"
     }
   },
   "tasks": {
@@ -2465,6 +2466,15 @@
       "type": "release",
       "kind": "task",
       "id": "BUILD-PATH-DOCS-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "completed"
+    },
+    {
+      "at": "2026-12-26T21:52:44Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "PORTABLE-01",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "completed"
