@@ -8,6 +8,8 @@ license.workspace = true
 publish.workspace = true
 
 [features]
+# On-demand seek bar waveforms also need the decoder in ordinary desktop builds.
+default = ["analysis"]
 # `full` is what people get.
 analysis = ["au-engine/analysis"]
 cast = ["au-engine/cast"]

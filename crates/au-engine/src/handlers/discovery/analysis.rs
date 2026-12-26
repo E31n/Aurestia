@@ -352,7 +352,9 @@ async fn measure(cx: &EngineCx, repo: &MediaRepo, track: TrackId) -> Result<Vec<
     };
     let row = measure_one(track, input, cx.rt.as_ref()).await?;
     let peaks = row.peaks.clone().unwrap_or_default();
-    repo.save_analysis(row).await?;
-    cx.emit(Event::TrackAnalysed { track });
+    match repo.save_analysis(row).await {
+        Ok(()) => cx.emit(Event::TrackAnalysed { track }),
+        Err(error) => tracing::debug!(code = ?error.code, "could not cache waveform"),
+    }
     Ok(peaks)
 }
