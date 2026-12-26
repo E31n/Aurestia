@@ -1168,10 +1168,9 @@
     "SET-POLISH-02": {
       "id": "SET-POLISH-02",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_0LZaqIkbShmep_q-6v0fe29W",
       "runId": "run_5008b17a28eb2d4b",
       "resources": [
         "ui/au-ui-shell/src/settings/",
@@ -1181,8 +1180,10 @@
         "ui/au-ui-kit/tests/controls.rs"
       ],
       "claimedAt": "2026-12-26T22:05:15Z",
-      "updatedAt": "2026-12-26T22:05:15Z",
-      "featureId": "UI-POLISH-02"
+      "updatedAt": "2026-12-26T22:38:28Z",
+      "featureId": "UI-POLISH-02",
+      "releasedAt": "2026-12-26T22:38:28Z",
+      "releaseReason": "completed"
     },
     "MOTION-POLISH-02": {
       "id": "MOTION-POLISH-02",
@@ -2884,6 +2885,15 @@
       "type": "release",
       "kind": "task",
       "id": "VIZ-POLISH-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "completed"
+    },
+    {
+      "at": "2026-12-26T22:38:28Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SET-POLISH-02",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "completed"
