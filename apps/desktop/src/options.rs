@@ -17,14 +17,12 @@ pub struct Options {
 
 impl Options {
     /// Two copies may run beside each other when each has a folder of its own.
-    pub fn instance(&self) -> Result<String, CoreError> {
-        if self.directory.is_none() && !self.portable {
-            return Ok("aurestia".into());
-        }
-        let directory = self.paths()?.data;
+    pub fn instance(paths: &Paths) -> String {
+        // Use the resolved profile, including marker-based portable mode. The
+        // path must have the same spelling before and after first-run setup.
         let mut hasher = DefaultHasher::new();
-        directory.canonicalize().unwrap_or(directory).hash(&mut hasher);
-        Ok(format!("aurestia-{:x}", hasher.finish()))
+        paths.data.hash(&mut hasher);
+        format!("aurestia-{:x}", hasher.finish())
     }
 
     pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Self, CoreError> {
@@ -83,11 +81,21 @@ mod tests {
     #[test]
     fn portable_files_are_not_forwarded_into_the_system_profile() {
         let portable = Options::parse(["--portable".into()]).unwrap();
-        let installed = Options::parse([]).unwrap();
         let exe = std::env::current_exe().unwrap();
         let explicit = Options::parse(["--data-dir".into(), exe.parent().unwrap().as_os_str().to_owned()]).unwrap();
-        assert_ne!(portable.instance().unwrap(), installed.instance().unwrap());
-        assert_eq!(portable.instance().unwrap(), explicit.instance().unwrap());
+        let instance = |o: Options| Options::instance(&o.paths().unwrap());
+        assert_eq!(instance(portable), instance(explicit));
+
+        let dir = tempfile::tempdir().unwrap();
+        let program = dir.path().join("aurestia.exe");
+        let launch = || Options::instance(&Paths::for_program(&program).unwrap());
+        let installed = launch();
+        std::fs::write(dir.path().join(au_platform::paths::PORTABLE_MARKER), []).unwrap();
+        let first = launch();
+        assert_ne!(installed, first);
+        std::fs::create_dir(dir.path().join("data")).unwrap();
+        assert_eq!(first, launch());
+        assert_eq!(first, Options::instance(&Paths::portable(dir.path())));
     }
 
     #[test]

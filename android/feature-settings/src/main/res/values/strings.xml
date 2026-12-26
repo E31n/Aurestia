@@ -107,7 +107,7 @@
     <string name="pref_wrong_password">Check your username and password.</string>
     <string name="pref_network">Check your connection and try again.</string>
     <string name="pref_failed">Could not connect. Check the server and try again.</string>
-    <string name="pref_insecure">This connection is unencrypted. Allow it for this address?</string>
+    <string name="pref_insecure">Use an HTTPS address so Android can stream from this server.</string>
     <string name="pref_rescan">Scan again</string>
     <string name="pref_edit">Edit</string>
     <string name="pref_remove">Remove</string>

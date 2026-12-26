@@ -38,7 +38,8 @@ fn main() -> Result<(), CoreError> {
     let mut options = Options::parse(std::env::args_os().skip(1))?;
     let (send, receive) = mpsc::unbounded_channel();
     let forward = send.clone();
-    let Ok(_instance) = single_instance(&options.instance()?, move |args| {
+    let paths = options.paths()?;
+    let Ok(_instance) = single_instance(&Options::instance(&paths), move |args| {
         if let Ok(args) = Options::parse(args.into_iter().map(OsString::from)) {
             let _ = forward.send(Request::Open(args.files));
         }
@@ -57,7 +58,6 @@ fn main() -> Result<(), CoreError> {
     let (done, saved) = watch::channel(false);
     let raise = send.clone();
     let lifetime = run_on(rt.as_ref(), async move {
-        let paths = options.paths()?;
         logs::init(worker.as_ref(), &paths.logs, options.level);
         let mut app = desktop(paths, worker).await?;
         app.engine = tray::listening(app.engine, move || {

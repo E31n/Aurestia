@@ -40,16 +40,12 @@ private fun ServerForm(core: CoreClient, existing: SourceConfig?, done: () -> Un
         var password by remember { mutableStateOf("") }
         var name by remember { mutableStateOf(existing?.name.orEmpty()) }
         val config = server(kind, name, address, username, existing)
-        var allowHttp by remember(address) { mutableStateOf(false) }
-        val insecure = config?.baseUrl?.startsWith("http://") == true
+        val insecure = config != null && config.baseUrl?.startsWith("https://", ignoreCase = true) != true
         val plugin = kind == SourceKind.HttpPlugin
         Field(address, { address = it; password = "" }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.pref_address)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
         if (address.isNotBlank() && config == null) Text(stringResource(R.string.pref_bad_address), color = Tokens.colors.danger)
-        if (insecure) Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(allowHttp, { allowHttp = it })
-            Text(stringResource(R.string.pref_insecure), Modifier.weight(1f))
-        }
+        if (insecure) Text(stringResource(R.string.pref_insecure), color = Tokens.colors.danger)
         if (!plugin) Field(username, { username = it }, Modifier.fillMaxWidth(),
             singleLine = true, label = { Text(stringResource(R.string.pref_username)) })
         SecretField(if (plugin) R.string.pref_plugin_nick else R.string.pref_password, password) { password = it }
@@ -57,7 +53,7 @@ private fun ServerForm(core: CoreClient, existing: SourceConfig?, done: () -> Un
             label = { Text(stringResource(R.string.pref_name_optional)) })
         val needsPassword = password.isEmpty() &&
             (existing == null || existing.baseUrl != config?.baseUrl || existing.username != config?.username)
-        val complete = (!insecure || allowHttp) && (plugin || username.isNotBlank() && !needsPassword)
+        val complete = !insecure && (plugin || username.isNotBlank() && !needsPassword)
         if (config != null && complete) {
             val secret = password.takeUnless { it.isEmpty() }?.let { Secret(it) }
             CheckedServer(core, config, secret, labels[kinds.indexOf(kind)]) { password = ""; done() }
