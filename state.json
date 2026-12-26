@@ -215,6 +215,21 @@
       "claimedAt": "2026-12-26T03:10:13Z",
       "updatedAt": "2026-12-26T03:10:13Z",
       "featureId": "PLATFORM-FINISH"
+    },
+    "FINISH-LOBBY-COMMAND": {
+      "id": "FINISH-LOBBY-COMMAND",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_UNHbivR8dsV-pFRlf_E8ClTP",
+      "runId": "run_2727bd9cdd103e02",
+      "resources": [
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Requests.kt"
+      ],
+      "claimedAt": "2026-12-26T03:32:44Z",
+      "updatedAt": "2026-12-26T03:32:44Z",
+      "featureId": "PLATFORM-FINISH"
     }
   },
   "events": [
@@ -441,6 +456,18 @@
         "android/app/src/main/kotlin/dev/aurestia/aurestia/Home.kt",
         "android/app/src/main/res/values/lobby.xml",
         "android/app/build.gradle.kts"
+      ]
+    },
+    {
+      "at": "2026-12-26T03:32:44Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "FINISH-LOBBY-COMMAND",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_2727bd9cdd103e02",
+      "resources": [
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Requests.kt"
       ]
     }
   ]
