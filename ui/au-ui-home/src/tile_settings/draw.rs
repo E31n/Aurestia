@@ -104,9 +104,25 @@ impl Stage {
         let Some(mut s) = self.editor.settings.take() else {
             return Vec::new();
         };
-        let tiles = self.selection();
-        if !self.editor.loose || self.editor.selected != s.ids || tiles.is_empty() {
+        if !self.editor.loose || self.editor.selected != s.ids {
             return Vec::new();
+        }
+        // Expanding every playlist and preparing each dropdown belongs to a
+        // change of the settings, not to each frame of a slider or animation.
+        let tokens = *Tokens::get(cx);
+        if s.row_tokens != Some(tokens) {
+            let tiles = self.selection();
+            let Some(first) = tiles.first() else { return Vec::new() };
+            let fields = self.fields(&tiles);
+            s.rows = s.build_rows(&tiles, &fields, &self.ui, cx);
+            s.hidden_rows = if first.widget == "visualizer" {
+                let widgets = self.ui.engine.slices().widgets.borrow().clone();
+                super::info(&widgets, &first.widget).map_or(0, |i| i.settings.len().saturating_sub(fields.len()))
+            } else {
+                0
+            };
+            s.prepare(window, cx);
+            s.row_tokens = Some(tokens);
         }
         let avoid = area
             .tiles
@@ -114,17 +130,10 @@ impl Stage {
             .filter(|p| s.ids.contains(&p.id))
             .map(|p| p.bounds)
             .collect::<Vec<_>>();
-        let fields = self.fields(&tiles);
-        s.rows = s.build_rows(&tiles, &fields, &self.ui, cx);
         let view = self.editor.viewport;
         let content = px(2. * PAD + ROW * s.rows.len() as f32);
         // Reserve the possible growth before positioning. Changing a style must not shift the controls.
-        let hidden = if tiles[0].widget == "visualizer" {
-            let widgets = self.ui.engine.slices().widgets.borrow().clone();
-            super::info(&widgets, &tiles[0].widget).map_or(0, |i| i.settings.len().saturating_sub(fields.len()))
-        } else {
-            0
-        };
+        let hidden = s.hidden_rows;
         // The bar under the lobby stays free.
         let mut room = view;
         room.size.height = (editor::bar::bottom(view).origin.y - view.origin.y - px(8.)).max(px(0.));
@@ -133,7 +142,6 @@ impl Stage {
         };
         card.size.height = card.size.height.min(content);
         s.card = Some(card);
-        s.prepare(window, cx);
         let element = s.draw(card, view, window, cx);
         self.editor.settings = Some(s);
         vec![element]

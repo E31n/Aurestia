@@ -423,12 +423,23 @@ impl Range {
             let Some(Control::Number(n)) = s.rows.iter().find(|r| r.id == id).map(|r| &r.control) else {
                 return;
             };
+            let n = *n;
             let value = n.rounded(value);
-            s.dragging = (!done).then(|| id.clone());
-            // The home contract has no preview or drag session. Only release enters undo history.
-            if done && n.rounded(n.value as f32) != value {
-                let action = n.action(id.clone(), value);
-                stage.change(action, cx);
+            let changed = n.rounded(n.value as f32) != value;
+            if done {
+                s.dragging = None;
+                let had_draft = s.draft.take().is_some();
+                s.preview_dirty = !changed && (had_draft || s.preview_dirty);
+                if changed {
+                    stage.change(n.action(id.clone(), value), cx);
+                }
+            } else {
+                if s.dragging.as_ref() == Some(&id) && s.draft.as_ref().is_some_and(|(v, _)| *v == value) {
+                    return;
+                }
+                s.dragging = Some(id.clone());
+                s.draft = changed.then(|| (value, n.action(id.clone(), value)));
+                s.preview_dirty = true;
             }
             cx.notify();
         });

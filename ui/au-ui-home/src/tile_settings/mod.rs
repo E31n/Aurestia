@@ -35,6 +35,28 @@ enum Action {
     Reset,
 }
 
+impl Action {
+    fn apply(&self, tile: &mut Tile) {
+        match self {
+            Action::Set(key, value) => {
+                if !tile.config.is_object() {
+                    tile.config = json!({});
+                }
+                if let Some(value) = value {
+                    tile.config[key.as_str()] = value.clone();
+                } else if let Some(config) = tile.config.as_object_mut() {
+                    config.remove(key);
+                }
+            }
+            Action::Style(look) => look.apply(&mut tile.style),
+            Action::Reset => {
+                tile.style = Default::default();
+                tile.config = json!({});
+            }
+        }
+    }
+}
+
 struct TextEntry {
     state: Entity<InputState>,
     saved: String,
@@ -61,14 +83,27 @@ pub(crate) struct Cluster {
     card: Option<BoxPx>,
     scroll: ScrollHandle,
     rows: Vec<Row>,
+    hidden_rows: usize,
+    pub(crate) row_tokens: Option<au_ui_kit::Tokens>,
     focus: HashMap<String, FocusHandle>,
     inputs: HashMap<String, TextEntry>,
     menus: HashMap<String, Menu>,
     sliders: HashMap<String, Range>,
     dragging: Option<String>,
+    draft: Option<(f64, Action)>,
+    pub(crate) preview_dirty: bool,
 }
 
 impl Cluster {
+    pub(crate) fn preview(&self, tile: &mut Tile) {
+        if let Some((_, action)) = &self.draft
+            && !tile.locked
+            && self.ids.contains(&tile.id)
+        {
+            action.apply(tile);
+        }
+    }
+
     pub(crate) fn boxes(&self) -> impl Iterator<Item = BoxPx> + '_ {
         self.card.into_iter()
     }
@@ -172,6 +207,7 @@ impl Stage {
                     if let Some(s) = &mut stage.editor.settings {
                         s.playlists = playlists;
                         s.loading = false;
+                        s.row_tokens = None;
                         cx.notify();
                     }
                 });
@@ -185,11 +221,15 @@ impl Stage {
             card: None,
             scroll: ScrollHandle::new(),
             rows: Vec::new(),
+            hidden_rows: 0,
+            row_tokens: None,
             focus: HashMap::new(),
             inputs: HashMap::new(),
             menus: HashMap::new(),
             sliders: HashMap::new(),
             dragging: None,
+            draft: None,
+            preview_dirty: false,
         });
         cx.notify();
     }
@@ -213,23 +253,7 @@ impl Stage {
             return;
         };
         for mut tile in self.selection() {
-            match &action {
-                Action::Set(key, value) => {
-                    if !tile.config.is_object() {
-                        tile.config = json!({});
-                    }
-                    if let Some(value) = value {
-                        tile.config[key.as_str()] = value.clone();
-                    } else if let Some(config) = tile.config.as_object_mut() {
-                        config.remove(key);
-                    }
-                }
-                Action::Style(look) => look.apply(&mut tile.style),
-                Action::Reset => {
-                    tile.style = Default::default();
-                    tile.config = json!({});
-                }
-            }
+            action.apply(&mut tile);
             self.edit(
                 kind,
                 EditOp::SetTile { layout: kind, tile },
@@ -257,6 +281,9 @@ impl Stage {
             }
         }
         let Some(s) = self.editor.settings.take() else { return };
+        if s.draft.is_some() {
+            self.rest = None;
+        }
         if let Some(body) = s.ids.first().and_then(|id| self.tiles.get(id)) {
             body.read(cx).focus.clone().focus(window, cx);
         }

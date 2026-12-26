@@ -79,6 +79,7 @@ pub(crate) struct Stage {
     pub(crate) scene: scene::State,
     pub(crate) tiles: HashMap<String, Entity<TileBody>>,
     frames: Frames,
+    resolved: Option<Rc<ResolvedSkin>>,
     hidden: bool,
     returning: bool,
     pub(crate) input: input::Input,
@@ -192,6 +193,7 @@ impl Stage {
             scene: scene::State::default(),
             tiles: HashMap::new(),
             frames,
+            resolved: None,
             hidden: false,
             returning,
             input: input::Input::default(),
@@ -202,6 +204,10 @@ impl Stage {
 
     fn invalidate(&mut self) {
         self.input = input::Input::default();
+        if let Some(settings) = &mut self.editor.settings {
+            settings.row_tokens = None;
+        }
+        self.resolved = None;
         self.area = None;
         self.rest = None;
     }
@@ -224,28 +230,34 @@ impl Stage {
         }
     }
 
-    fn sync(&mut self, home: &HomeSlice, area: &StageArea, visible: bool, cx: &mut Context<Self>) {
+    fn sync(&mut self, home: &HomeSlice, area: &StageArea, visible: bool, preview: bool, cx: &mut Context<Self>) {
         let slices = self.ui.engine.slices();
         let theme = slices.theme.borrow().clone();
         let widgets = slices.widgets.borrow().clone();
-        let mode = match theme.mode {
-            ThemeMode::Light => ResolvedMode::Light,
-            ThemeMode::Amoled => ResolvedMode::Amoled,
-            _ => ResolvedMode::Dark,
-        };
-        let mut tokens = *theme.tokens;
-        if tokens == ThemeTokens::default() {
-            tokens = palette(BRAND_SEED, mode, theme.contrast);
-        }
-        match home.doc.skin.accent {
-            Accent::Fixed { color } => tokens.accent = color,
-            Accent::Neutral => tokens.accent = palette(NEUTRAL_SEED, mode, theme.contrast).accent,
-            _ => {}
-        }
         let source = selected(home);
-        let skin = Rc::new(ResolvedSkin::new(source, &tokens));
-        self.scene
-            .skin(skin.clone(), source.id.strip_prefix("aurestia.").map(str::to_owned));
+        let skin = if let Some(skin) = &self.resolved {
+            skin.clone()
+        } else {
+            let mode = match theme.mode {
+                ThemeMode::Light => ResolvedMode::Light,
+                ThemeMode::Amoled => ResolvedMode::Amoled,
+                _ => ResolvedMode::Dark,
+            };
+            let mut tokens = *theme.tokens;
+            if tokens == ThemeTokens::default() {
+                tokens = palette(BRAND_SEED, mode, theme.contrast);
+            }
+            match home.doc.skin.accent {
+                Accent::Fixed { color } => tokens.accent = color,
+                Accent::Neutral => tokens.accent = palette(NEUTRAL_SEED, mode, theme.contrast).accent,
+                _ => {}
+            }
+            let skin = Rc::new(ResolvedSkin::new(source, &tokens));
+            self.scene
+                .skin(skin.clone(), source.id.strip_prefix("aurestia.").map(str::to_owned));
+            self.resolved = Some(skin.clone());
+            skin
+        };
         let (status, bpm, _) = playback(&slices.playback.borrow());
         let playing = status == PlayStatus::Playing;
         let motion = &home.doc.motion;
@@ -258,32 +270,40 @@ impl Stage {
             &home.doc.layouts.landscape
         };
         let engine = &self.ui.engine;
-        self.frames.borrow_mut().retain(|id, (widget, _)| {
-            home.doc
-                .layouts
-                .landscape
-                .tiles
-                .iter()
-                .chain(&home.doc.layouts.portrait.tiles)
-                .any(|tile| &tile.id == id && tile.widget == *widget)
-        });
-        self.tiles.retain(|id, body| {
-            let keep = layout
-                .tiles
-                .iter()
-                .any(|tile| !tile.hidden && &tile.id == id && tile.widget == body.read(cx).widget());
-            if !keep {
-                engine.dispatch(Intent::Widget(WidgetIntent::Unmount { instance: id.clone() }));
-            }
-            keep
-        });
+        if !preview {
+            self.frames.borrow_mut().retain(|id, (widget, _)| {
+                home.doc
+                    .layouts
+                    .landscape
+                    .tiles
+                    .iter()
+                    .chain(&home.doc.layouts.portrait.tiles)
+                    .any(|tile| &tile.id == id && tile.widget == *widget)
+            });
+            self.tiles.retain(|id, body| {
+                let keep = layout
+                    .tiles
+                    .iter()
+                    .any(|tile| !tile.hidden && &tile.id == id && tile.widget == body.read(cx).widget());
+                if !keep {
+                    engine.dispatch(Intent::Widget(WidgetIntent::Unmount { instance: id.clone() }));
+                }
+                keep
+            });
+        }
         for placed in &area.tiles {
+            if preview && !self.editor.selected.contains(&placed.id) {
+                continue;
+            }
             let Some(tile) = layout.tiles.iter().find(|t| t.id == placed.id) else {
                 continue;
             };
             let info = widgets.installed.iter().find(|item| item.id.0 == tile.widget);
+            let mut tile = tile.clone();
+            if let Some(settings) = &self.editor.settings {
+                settings.preview(&mut tile);
+            }
             let spec = Spec {
-                tile: tile.clone(),
                 bounds: placed.bounds,
                 unit: area.solved.unit,
                 content_unit: area.content_unit(),
@@ -298,6 +318,7 @@ impl Stage {
                 ),
                 broken: info.is_some_and(|i| !matches!(&i.state, WidgetState::Ready)),
                 name: info.map_or_else(|| tile.widget.clone(), |i| i.name.clone()),
+                tile,
                 tempo,
                 editing: self.editor.loose,
                 animate: visible && !reduced && matches!(status, PlayStatus::Playing | PlayStatus::Idle),
@@ -316,6 +337,7 @@ impl Stage {
         let visible = window.is_visible();
         let active = self.ui.nav.current(cx).kind == RouteKind::Home;
         let zoom = Zoomed::now(cx);
+        let mut layout_changed = false;
         let mut area = if let Some(area) = self
             .rest
             .as_ref()
@@ -335,15 +357,21 @@ impl Stage {
             frame
         } else {
             let area = Rc::new(StageArea::new(&home, bounds).zoomed(zoom));
-            if active && !self.hidden {
-                self.sync(&home, &area, visible, cx);
-            }
+            layout_changed = true;
             self.rest = Some(area.clone());
             area
         };
         let reduced = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
         let animate = visible && active && !reduced;
         self.editor.prepare(&area, bounds);
+        let preview = self
+            .editor
+            .settings
+            .as_mut()
+            .is_some_and(|s| std::mem::take(&mut s.preview_dirty));
+        if active && !self.hidden && (layout_changed || preview) {
+            self.sync(&home, &area, visible, !layout_changed, cx);
+        }
         self.editor.preview(&home.doc, Rc::make_mut(&mut area), cx);
         if active && self.editor.loose {
             self.project(Rc::make_mut(&mut area), animate, window, cx);

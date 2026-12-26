@@ -146,7 +146,7 @@ pub(super) fn rows(rows: &mut Vec<Row>, tiles: &[Tile], t: &Tokens) {
         "look-opacity",
         t!("tile_settings.opacity"),
         Control::Number(Number {
-            min: 0.,
+            min: 10.,
             max: 100.,
             step: 1.,
             value: f64::from(tiles[0].style.opacity.unwrap_or(1.)) * 100.,

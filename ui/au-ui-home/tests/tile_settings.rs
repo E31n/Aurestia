@@ -6,7 +6,7 @@ mod support;
 
 use std::sync::Arc;
 
-use au_contracts::engine::{EngineApi as _, HomeIntent, Intent, WidgetsSlice};
+use au_contracts::engine::{EngineApi as _, HomeIntent, Intent, WidgetIntent, WidgetsSlice};
 use au_contracts::home::{EditOp, HomeDoc, LayoutKind, Paint, Tile};
 use au_contracts::widget::WidgetInfo;
 use au_home::edit::apply;
@@ -224,12 +224,46 @@ fn one_edit_per_drag(cx: &mut TestAppContext) {
         assert!(edits(&fake).is_empty());
         assert_eq!(bounds(v, "tile-settings"), card);
     }
+    assert_eq!(
+        last_mount(&fake)["rows"],
+        5,
+        "preview reached the widget before release"
+    );
     v.simulate_mouse_up(at(0.97), MouseButton::Left, Modifiers::none());
     paint(v);
     let changed = replay(v, &fake, 0);
     assert_eq!(changed.len(), 1);
     assert_eq!(changed[0].config, json!({"keep":1,"rows":5}));
     assert_eq!(bounds(v, "tile-settings"), card);
+}
+
+fn last_mount(fake: &FakeEngine) -> serde_json::Value {
+    fake.intents()
+        .into_iter()
+        .rev()
+        .find_map(|intent| match intent {
+            Intent::Widget(WidgetIntent::Mount { instance, config, .. }) if instance == "one" => Some(config),
+            _ => None,
+        })
+        .expect("mounted tile")
+}
+
+#[gpui_kit::test]
+fn cancelling_a_slider_restores_the_widget_without_an_edit(cx: &mut TestAppContext) {
+    let fake = sample(false);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    let track = bounds(v, "tile-setting-rows");
+    let end = point(track.right() - px(2.), track.center().y);
+    v.simulate_mouse_down(track.center(), MouseButton::Left, Modifiers::none());
+    v.simulate_mouse_move(end, MouseButton::Left, Modifiers::none());
+    paint(v);
+    assert_eq!(last_mount(&fake)["rows"], 5);
+    key(v, "escape");
+    v.simulate_mouse_up(end, MouseButton::Left, Modifiers::none());
+    paint(v);
+    assert_eq!(last_mount(&fake), json!({"keep":1}));
+    assert!(edits(&fake).is_empty());
 }
 
 #[gpui_kit::test]
