@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
+import dev.aurestia.bridge.StatsReport
 import dev.aurestia.design.Tokens
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -20,6 +21,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class TotalsProvider : FileProvider()
+
+internal data class ListeningTotals(val plays: Int, val minutes: Long, val streak: Int, val discovered: Int)
+
+internal fun StatsReport.totals() = ListeningTotals(plays, listenedMs / 60000, streakDays, discovered)
 
 // The renderer receives only formatted aggregate counts. No library or source metadata crosses this boundary.
 private suspend fun picture(context: Context, lines: List<String>, colors: List<Int>) = withContext(Dispatchers.IO) {

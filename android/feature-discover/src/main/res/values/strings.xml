@@ -36,6 +36,4 @@
     <string name="disc_play">Play</string>
     <string name="disc_save">Bookmark now</string>
     <string name="disc_default">Saved moment</string>
-    <string name="disc_history">Listening history</string>
-    <string name="disc_started">Saved at %1$s</string>
 </resources>

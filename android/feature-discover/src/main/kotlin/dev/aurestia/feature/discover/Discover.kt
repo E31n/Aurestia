@@ -1,5 +1,6 @@
 package dev.aurestia.feature.discover
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -8,17 +9,15 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -184,8 +183,9 @@ private fun Bookmarks(core: CoreClient, marks: List<Bookmark>, refresh: () -> Un
 private fun Statistics(core: CoreClient, stats: StatsReport, open: (Route) -> Unit) {
     LazyColumn(contentPadding = PaddingValues(20.dp)) {
         item {
-            val totals = stringResource(R.string.disc_summary, stats.plays, stats.listenedMs / 60000)
-            val streak = stringResource(R.string.disc_streak, stats.streakDays, stats.discovered)
+            val counts = stats.totals()
+            val totals = stringResource(R.string.disc_summary, counts.plays, counts.minutes)
+            val streak = stringResource(R.string.disc_streak, counts.streak, counts.discovered)
             Text(totals, style = Tokens.type.titleLarge)
             Text(streak, color = Tokens.colors.inkMuted)
             ShareTotals(totals, streak)

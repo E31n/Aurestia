@@ -1,7 +1,8 @@
 package dev.aurestia.feature.discover
 
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import dev.aurestia.testing.FakeCore
@@ -13,9 +14,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [36], qualifiers = "w412dp-h892dp")
 class DiscoverTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private val core = FakeCore()
     private val visits = mutableListOf<Route>()
     private fun show(route: Route) {
@@ -52,6 +53,14 @@ class DiscoverTest {
         show(RouteKind.Stats.route())
         tap("Top recording")
         expect(PlayTarget.Tracks(listOf(1L)))
+    }
+
+    @Test fun stats_share_picture_contains_no_server_names() {
+        val name = "Private device name"
+        val ranked = listOf(Ranked(1, name, 2, 60000, 9))
+        val stats = StatsReport(3, 120000, 1, 1, ranked, ranked, ranked, emptyList(), emptyList())
+        assertEquals(ListeningTotals(3, 2, 1, 1), stats.totals())
+        assertFalse(stats.totals().toString().contains(name))
     }
 
     @Test fun bookmarks() {
