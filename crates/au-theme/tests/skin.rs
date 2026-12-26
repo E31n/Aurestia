@@ -488,3 +488,11 @@ fn only_drawable_ornaments_spend_the_shared_budget() {
         assert!(read.notes.iter().any(|p| p.path == path), "{path}: {:?}", read.notes);
     }
 }
+
+#[test]
+fn words_on_a_strong_colour_can_be_read() {
+    use au_contracts::theme::Rgba;
+    use au_theme::tokens::words_on;
+    assert_eq!(words_on(Rgba(0x0000_FFFF)), Rgba(0xFFFF_FFFF), "white on pure blue");
+    assert_eq!(words_on(Rgba(0x2ADC_D0FF)), Rgba(0x1111_14FF), "dark on turquoise");
+}

@@ -15,7 +15,7 @@ use au_contracts::theme::{ThemeMode, ThemeTokens};
 use au_contracts::widget::WidgetState;
 use au_theme::palette::BRAND_SEED;
 use au_theme::skin::{ResolvedSkin, Skin, readable_skins};
-use au_theme::tokens::{NEUTRAL_SEED, ResolvedMode, tokens as palette};
+use au_theme::tokens::{NEUTRAL_SEED, ResolvedMode, tokens as palette, words_on};
 use au_ui_kit::controls::{ButtonVariants as _, button, empty_state};
 use au_ui_kit::{Command, IconName, Registry, Tokens, UiCx, Zoomed, follow, t};
 use gpui_kit::{
@@ -117,7 +117,10 @@ pub(crate) fn resolve(home: &HomeSlice, theme: &au_contracts::engine::ThemeSlice
         tokens = palette(BRAND_SEED, mode, theme.contrast);
     }
     match home.doc.skin.accent {
-        Accent::Fixed { color } => tokens.accent = color,
+        Accent::Fixed { color } => {
+            tokens.accent = color;
+            tokens.accent_ink = words_on(color);
+        }
         Accent::Neutral => tokens.accent = palette(NEUTRAL_SEED, mode, theme.contrast).accent,
         _ => {}
     }

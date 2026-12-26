@@ -248,6 +248,8 @@ impl Part {
         let style = &self.data.style;
         let ink = match colour(style.gauge.fill) {
             fill if fill == style.tokens.accent => colour(style.look.accent),
+            // A white gauge is made for dark cards. On a white one it could not be seen.
+            fill if fill.l > 0.8 && colour(style.look.ink).l < 0.5 => colour(style.look.accent),
             fill => fill,
         };
         div()
