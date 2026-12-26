@@ -895,18 +895,19 @@
     "ANDROID-DIST-01": {
       "id": "ANDROID-DIST-01",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_J36Ei74I4FerGV8ipqi9O6-L",
       "runId": "run_b758ea37cc3f2d20",
       "resources": [
         "crates/au-engine/src/compose/mod.rs",
         "crates/au-engine/src/compose/android.rs"
       ],
       "claimedAt": "2026-12-26T19:56:45Z",
-      "updatedAt": "2026-12-26T19:56:45Z",
-      "featureId": "RELEASE-01"
+      "updatedAt": "2026-12-26T20:26:27Z",
+      "featureId": "RELEASE-01",
+      "releasedAt": "2026-12-26T20:26:27Z",
+      "releaseReason": "Release batch merged and tagged"
     },
     "FIXDIST-01": {
       "id": "FIXDIST-01",
@@ -2165,6 +2166,15 @@
       "type": "release",
       "kind": "task",
       "id": "FIXDIST-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Release batch merged and tagged"
+    },
+    {
+      "at": "2026-12-26T20:26:27Z",
+      "type": "release",
+      "kind": "task",
+      "id": "ANDROID-DIST-01",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Release batch merged and tagged"
