@@ -266,7 +266,10 @@ impl EngineApi for ScreenSide {
             let mut queries = lock(&self.queries);
             queries.insert(id, sender);
         }
-        protocol::send(&self.outbox, &Up::Query { id, query }, "query");
+        if !protocol::send(&self.outbox, &Up::Query { id, query }, "query") {
+            lock(&self.queries).remove(&id);
+            return Box::pin(async { Err(CoreError::new(ErrorCode::InvalidInput, "cannot encode the query")) });
+        }
         let waiting = Waiting {
             id,
             outbox: self.outbox.clone(),
