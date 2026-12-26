@@ -25,7 +25,7 @@ extern "C" {
     fn failure(reason: &str);
     #[wasm_bindgen(js_name = locationChanged)]
     fn location_changed(route: &str);
-    fn listen(callback: &JsValue);
+    fn listen(callback: &JsValue, font: &JsValue);
     #[wasm_bindgen(js_name = searchChanged)]
     fn search_changed(text: &str);
 }
@@ -158,7 +158,16 @@ fn navigation(nav: Nav, cx: &mut App) {
             nav.go(route, cx);
         });
     });
-    listen(on_route.as_ref());
+    let app = cx.to_async();
+    let font = Closure::<dyn FnMut(js_sys::Uint8Array)>::own_assert_unwind_safe(move |data: js_sys::Uint8Array| {
+        app.update(|cx| {
+            if cx.text_system().add_fonts(vec![data.to_vec().into()]).is_ok() {
+                cx.refresh_windows();
+            }
+        });
+    });
+    listen(on_route.as_ref(), font.as_ref());
+    font.forget();
     on_route.forget();
 }
 

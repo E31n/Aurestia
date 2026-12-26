@@ -12,4 +12,7 @@ mod readings;
 #[cfg(target_family = "wasm")]
 mod workers;
 
-fn main() {}
+fn main() {
+    #[cfg(target_family = "wasm")]
+    gpui_kit::platform::web_init();
+}

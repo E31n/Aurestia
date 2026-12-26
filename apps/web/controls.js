@@ -94,7 +94,11 @@ export function bind(screen, library, config) {
     setTimeout(check, 100);
   };
   const gestures = new AbortController();
-  document.addEventListener("retire", () => gestures.abort(), {once:true});
+  document.addEventListener("retire", () => {
+    gestures.abort();
+    clearTimeout(debounce);
+    generation++;
+  }, {once:true});
   for (const event of ["click","pointerup","keydown"]) window.addEventListener(event, enable, {capture:true,signal:gestures.signal});
   for (const action of ["previous","toggle","next"]) el(action).onclick = () => screen.transport(action, 0);
   seek.onpointerdown = () => { dragging = true; };
@@ -102,7 +106,7 @@ export function bind(screen, library, config) {
   seek.onchange = () => screen.transport("seek", seek.valueAsNumber);
   el("save").onclick = () => screen.save();
   el("access").onclick = () => { controls.classList.add("open"); words.focus(); };
-  controls.onfocusin = () => controls.classList.add("open");
+  controls.addEventListener("focusin", () => controls.classList.add("open"));
   document.addEventListener("pointerdown", e => {
     if (e.target instanceof HTMLCanvasElement) controls.classList.remove("open");
   }, true);

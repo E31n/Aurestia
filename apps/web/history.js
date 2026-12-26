@@ -13,8 +13,19 @@ function read() {
 
 export const initial = () => JSON.stringify(read());
 export const search = text => visit(JSON.stringify(routeFor("search", null, text)), 0);
-export function listen(callback) {
+export function listen(callback, font) {
   visit = callback;
+  // GPUI's canvas can fall back to the browser before the optional font arrives.
+  // Register the same face in GPUI as soon as the HTML controls need it.
+  const loaded = async event => {
+    if (!event.fontfaces.some(face => face.family.includes("Aurestia CJK"))) return;
+    document.fonts.removeEventListener("loadingdone", loaded);
+    try {
+      const response = await fetch("/optional/NotoSansCJKJP-Regular.otf", {cache:"force-cache"});
+      if (response.ok) font(new Uint8Array(await response.arrayBuffer()));
+    } catch { /* Continue with the browser fonts. */ }
+  };
+  document.fonts.addEventListener("loadingdone", loaded);
   addEventListener("popstate", () => {
     const route = read() || routeFor("home");
     const index = history.state?.index ?? current.index + 1;

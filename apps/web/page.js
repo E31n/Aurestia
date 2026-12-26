@@ -40,8 +40,8 @@ function failure(reason) {
   audio?.terminate();
   tabs?.close();
   document.dispatchEvent(new Event("retire"));
-  screen?.silence();
-  screen?.free();
+  // Even if a Wasm trap caused this failure the next tab must be able to open.
+  try { screen?.silence(); screen?.free(); } catch {}
   release?.();
   splash.hidden = false;
   splash.className = "stopped";
@@ -92,6 +92,7 @@ async function start() {
   progress(24, "Loading the player…");
   const [wasm, config] = await Promise.all([window.started, settings()]);
   if (stopped) return;
+  if (!wasm) return failure("worker");
   progress(52, "Connecting sound…");
   const bridge = new MessageChannel();
   const platform = new MessageChannel();
@@ -138,6 +139,7 @@ async function open() {
   if (!isSecureContext || !window.WebAssembly || !window.Worker || !window.AudioWorkletNode ||
       !window.BroadcastChannel || !window.MessageChannel || !window.BigInt) return failure("old");
   if (!navigator.locks || !navigator.storage?.getDirectory || !window.indexedDB) return failure("storage");
+  if (!AbortSignal.timeout || !window.crypto?.subtle || !window.crypto?.randomUUID) return failure("old");
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {
       el("problem").textContent = "Offline start is unavailable. Allow site storage and reload.";
