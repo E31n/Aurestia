@@ -29,7 +29,7 @@ import kotlinx.coroutines.delay
 fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
     val slice by core.lyrics.collectAsStateWithLifecycle()
     val playback by core.playback.collectAsStateWithLifecycle()
-    val doc = slice.doc
+    val doc = slice.doc?.takeIf { slice.track == playback.track?.id }
     if (doc == null || doc.lines.isEmpty()) {
         when (slice.state) {
             LyricsState.Loading -> EmptyState(stringResource(R.string.lyrics_loading), modifier = modifier)
@@ -72,9 +72,9 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
                 else list.animateScrollToItem(active)
             }
         }
-        LazyColumn(Modifier.fillMaxSize(), state = list,
+        LazyColumn(Modifier.fillMaxSize().padding(top = 44.dp), state = list,
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp,
-                top = if (doc.sync == SyncLevel.None) 12.dp else maxHeight * .4f, bottom = maxHeight * .6f)) {
+                top = if (doc.sync == SyncLevel.None) 12.dp else (maxHeight * .4f - 44.dp).coerceAtLeast(0.dp), bottom = maxHeight * .6f)) {
             itemsIndexed(doc.lines) { index, line ->
                 val bright = active == index || doc.sync == SyncLevel.None
                 val fade = when {

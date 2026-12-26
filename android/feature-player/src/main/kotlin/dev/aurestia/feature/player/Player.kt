@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -69,12 +70,24 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
     BoxWithConstraints(modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c.accentSoft, c.background)))) {
         val wide = maxWidth >= 840.dp || (maxHeight < 480.dp && maxWidth > 550.dp)
         val compact = maxHeight < 620.dp
+        if (track?.cover != null && android.os.Build.VERSION.SDK_INT >= 31) {
+            Cover(core, track.cover, Modifier.matchParentSize().blur(60.dp).graphicsLayer { alpha = .18f }, px = 192)
+        }
         if (poster && track != null) {
             Cover(core, track.cover, Modifier.fillMaxWidth().align(Alignment.TopCenter), px = 1280)
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(c.veil, c.background))))
         }
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).heightIn(min = 56.dp),
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).heightIn(min = 56.dp)
+                .pointerInput(layout) {
+                    var dx = 0f
+                    detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = {
+                        if (abs(dx) > size.width * .18f) {
+                            val layouts = PlayerLayout.entries
+                            choose(layouts[(layout.ordinal + (if (dx < 0) 1 else -1) + layouts.size) % layouts.size])
+                        }
+                    }) { change, distance -> change.consume(); dx += distance }
+                },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 IconButton(onClose) { AppIcon("alt-arrow-down", stringResource(R.string.player_hide)) }
                 Text(stringResource(if (layout == PlayerLayout.Focus) R.string.player_title else layout.label),
@@ -95,7 +108,7 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
                     PlayerLayout.Stage -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Spectrum(playing, stage.value, Modifier.fillMaxSize().padding(20.dp))
                         if (stage.value.style == SpectrumStyle.Ring && track != null)
-                            Cover(core, track.cover, Modifier.fillMaxSize(.26f), px = 512)
+                            Cover(core, track.cover, Modifier.fillMaxSize(.26f).clip(androidx.compose.foundation.shape.CircleShape), px = 512)
                     }
                     PlayerLayout.Focus -> if (track != null) {
                         Artwork(core, track, artModifier)
@@ -105,6 +118,8 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
             }
             val controls: @Composable ColumnScope.() -> Unit = {
                 if (track != null) {
+                    if (compact && !panel) Text(track.title, style = Tokens.type.titleMedium,
+                        modifier = Modifier.padding(horizontal = 24.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if ((!panel || wide) && !compact) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {

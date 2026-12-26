@@ -98,20 +98,26 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
         val dragState = rememberDraggableState { delta ->
             drag = ((drag ?: shown) - delta / height).coerceIn(0f, 1f)
         }
-        val slide = Modifier.draggable(dragState, Orientation.Vertical, onDragStopped = { velocity ->
+        val slide = Modifier.draggable(dragState, Orientation.Vertical,
+            onDragStarted = { if (!expanded) initial = RouteKind.Player }, onDragStopped = { velocity ->
             expanded = settlePlayer(drag ?: shown, velocity / density.density)
             drag = null
         })
         FrostedSurface(theme.backdrop != null) { source, sheet ->
-            Box(Modifier.fillMaxSize().then(source).windowInsetsPadding(WindowInsets.safeDrawing.only(
-                WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).padding(bottom = dockDp)
+            Box(Modifier.fillMaxSize().then(source)) {
+                if (theme.backdrop != null && android.os.Build.VERSION.SDK_INT >= 31) {
+                    Cover(core, theme.backdrop, Modifier.fillMaxSize(), px = 192)
+                    Box(Modifier.matchParentSize().background(c.veil))
+                }
+                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).padding(bottom = dockDp).background(c.background)
                 .then(if (expanded) Modifier.clearAndSetSemantics {} else Modifier)) {
                 val keys = listOf(root.name) + history.mapIndexed { i, route -> "$i/$route" }
                 NavDisplay(backStack = keys, onBack = { back() }, entryProvider = { key ->
                     NavEntry(key) {
                         val route = if ('/' in key) contractJson.decodeFromString<Route>(key.substringAfter('/')) else null
                         Row(Modifier.fillMaxSize()) {
-                            if (wide && route != null) Box(Modifier.width(320.dp)) {
+                            if (wide && route != null && route.kind !in listOf(RouteKind.Album, RouteKind.Artist, RouteKind.Playlist, RouteKind.Settings)) Box(Modifier.width(320.dp)) {
                                 StartPage(core, root, registry, ::open, ::back)
                             }
                             Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -121,6 +127,7 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
                         }
                     }
                 })
+            }
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { dockHeight = it.height }
                 .then(sheet).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
@@ -148,7 +155,10 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
             }
         }
         if (shown > 0f || expanded || drag != null) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }.background(c.background)
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                alpha = shown
+                translationY = if (shared) 0f else (1f - shown) * height * .16f
+            }.background(c.background)
                 .then(slide).windowInsetsPadding(WindowInsets.safeDrawing)) {
                 PlayerScreen(core, initial, { expanded = false }, { open(RouteKind.Tracks.route()) },
                     artModifier = Modifier.onGloballyPositioned { largeRect = it.boundsInRoot() }

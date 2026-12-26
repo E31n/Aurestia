@@ -7,13 +7,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
-import dev.aurestia.feature.settings.registerSettings
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import dev.aurestia.bridge.CoreClient
 import dev.aurestia.bridge.RouteKind
 import dev.aurestia.design.*
+import dev.aurestia.feature.connect.registerConnect
+import dev.aurestia.feature.discover.registerDiscover
+import dev.aurestia.feature.settings.registerSettings
 import dev.aurestia.feature.library.registerLibrary
 import dev.aurestia.feature.lyrics.LyricsScreen
 import dev.aurestia.feature.player.registerPlayer
@@ -74,5 +76,7 @@ internal fun screens() = ScreenRegistry().also { registry ->
     registerLibrary(registry)
     registerSound(registry)
     registerSettings(registry)
+    registerDiscover(registry)
+    registerConnect(registry)
     registerPlayer(registry) { LyricsScreen(it) }
 }

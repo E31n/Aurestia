@@ -1,0 +1,113 @@
+package dev.aurestia.design
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.dp
+import dev.aurestia.bridge.ThemeMode
+import dev.aurestia.testing.FakeCore
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class DesignTest {
+    @get:Rule val ui = createComposeRule()
+    private val core = FakeCore()
+
+    @Test fun every_token_is_mapped() {
+        val tokens = core.theme.value.tokens
+        val palette = Palette(tokens)
+        val fields = tokens.javaClass.declaredFields.filter { it.type == String::class.java }
+        assertEquals(30, fields.size)
+        for (field in fields) {
+            field.isAccessible = true
+            val other = palette.javaClass.getDeclaredField(field.name).apply { isAccessible = true }
+            assertEquals(field.name, rgba(field.get(tokens) as String).value.toLong(), other.getLong(palette))
+        }
+        assertEquals(Color(0x80112233), rgba("#11223380"))
+    }
+
+    @Test fun track_list_50k() {
+        val reads = mutableListOf<Int>()
+        ui.setContent {
+            AurestiaTheme(core.theme.value) {
+                TrackList(core, 50000, { offset, limit ->
+                    reads.add(offset)
+                    List(limit) { i -> core.tracks.first().copy(title = "Song " + (i + offset)) }
+                }, { _, _ -> }, Modifier.testTag("songs"))
+            }
+        }
+        ui.onNodeWithTag("songs").performScrollToIndex(49999)
+        ui.onNodeWithText("Song 49999").assertIsDisplayed()
+        ui.runOnIdle { assertTrue(reads.size in 2..8) }
+    }
+
+    @Test fun touch_targets_are_48dp() {
+        ui.setContent {
+            AurestiaTheme(core.theme.value) {
+                Column {
+                    PageHeader("Shelf", {}) {
+                        IconButton({}) { AppIcon("menu-dots", stringResource(R.string.kit_more)) }
+                    }
+                    TrackRow(core, core.tracks.first(), {})
+                    Chip("Folk") {}
+                }
+            }
+        }
+        ui.onNodeWithContentDescription("More").assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        ui.onNodeWithContentDescription("Back").assertHasClickAction().assertWidthIsAtLeast(48.dp)
+        ui.onNodeWithText("Folk").assertHeightIsAtLeast(48.dp)
+        ui.onNodeWithText(core.tracks.first().title).assertHasClickAction().assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test fun strings_match_fluent() {
+        val root = File(System.getProperty("design.root")!!)
+        val keys = Regex("(?m)^([a-z0-9-]+) = ").findAll(root.resolve("ui/au-ui-kit/i18n/en/kit.ftl").readText())
+            .map { "kit_" + it.groupValues[1].replace('-', '_') }.toSet()
+        val xml = root.resolve("android/design/src/main/res/values/strings.xml").readText()
+        assertEquals(keys, Regex("name=\"(kit_\\w+)\"").findAll(xml).map { it.groupValues[1] }.toSet())
+    }
+
+    @Test fun seekbar_has_fine_mode() {
+        assertEquals(.5f, seekDelta(100f, 200, false), .0001f)
+        assertEquals(.0625f, seekDelta(100f, 200, true), .0001f)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(fontScale = 2f, qualifiers = "w412dp-h915dp")
+    fun screenshot_surfaces_and_large_type() {
+        val base = core.theme.value
+        var theme by mutableStateOf(base)
+        ui.setContent {
+            AurestiaTheme(theme) {
+                Surface(Modifier.fillMaxSize().testTag("page"), color = Tokens.colors.background) {
+                    Column {
+                        PageHeader("Shelf")
+                        TrackRow(core, core.tracks.first(), {})
+                    }
+                }
+            }
+        }
+        for ((mode, background, ink) in listOf(Triple(ThemeMode.Dark, "#11151B", "#FFFFFF"),
+            Triple(ThemeMode.Light, "#F4F7F8", "#15181C"), Triple(ThemeMode.Amoled, "#000000", "#FFFFFF"))) {
+            ui.runOnIdle { theme = base.copy(mode = mode, tokens = base.tokens.copy(background = background, ink = ink)) }
+            val image = ui.onNodeWithTag("page").captureToImage().toPixelMap()
+            assertEquals(rgba(background), image[image.width - 1, image.height / 2])
+            ui.onNodeWithText("Shelf").assertIsDisplayed()
+        }
+    }
+}

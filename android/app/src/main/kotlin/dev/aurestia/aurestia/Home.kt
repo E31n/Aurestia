@@ -100,7 +100,7 @@ internal fun Lobby(core: CoreClient, open: (Route) -> Unit) {
                         Cover(core, cover, Modifier.fillMaxSize(.34f).clip(CircleShape))
                     }
                     Cover(core, cover, Modifier.size(side * .62f).offset(x = -side * .13f)
-                        .graphicsLayer { rotationZ = -5f; shadowElevation = 14.dp.toPx(); shape = CircleShape }
+                        .graphicsLayer { rotationZ = -5f; shadowElevation = 14.dp.toPx(); shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp) }
                         .clip(Tokens.shapes.medium), px = 768)
                 }
             }
@@ -118,7 +118,7 @@ internal fun Lobby(core: CoreClient, open: (Route) -> Unit) {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     val empty = library.tracks == 0
                     Text(stringResource(if (empty) R.string.shell_start else R.string.shell_pick), style = Tokens.type.headlineLarge)
-                    Button({ open(if (empty) RouteKind.Sources.route() else RouteKind.Tracks.route(text = "library")) }) {
+                    Button({ open(if (empty) RouteKind.Onboarding.route() else RouteKind.Tracks.route(text = "library")) }) {
                         Text(stringResource(if (empty) R.string.shell_add else R.string.shell_nav_library))
                     }
                 }

@@ -1,0 +1,79 @@
+package dev.aurestia.feature.player
+
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import dev.aurestia.bridge.*
+import dev.aurestia.design.AurestiaTheme
+import dev.aurestia.testing.FakeCore
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w412dp-h915dp")
+class PlayerTest {
+    @get:Rule val ui = createComposeRule()
+    private val core = FakeCore()
+    private fun player() {
+        ui.setContent {
+            AurestiaTheme(core.theme.value) {
+                PlayerScreen(core, RouteKind.Player, {}, {}) { Text("Verse") }
+            }
+        }
+    }
+
+    @Test fun layout_and_memory() {
+        player()
+        ui.onNodeWithContentDescription("Lyrics").performClick()
+        ui.onNodeWithText("Verse").assertIsDisplayed()
+        val setting = (core.intents.last() as Intent.Settings).value as SettingsIntent.Set
+        assertEquals("\"Lyrics\"", setting.value.toString())
+        assertEquals(PlayerLayout.Poster, initialLayout(RouteKind.Player, "Poster"))
+        assertEquals(PlayerLayout.Queue, initialLayout(RouteKind.Queue, "Poster"))
+    }
+
+    @Test fun layout_swipe_and_memory() {
+        player()
+        ui.onNodeWithText("Now playing").performTouchInput {
+            swipe(center, center.copy(x = center.x - width * 1.4f))
+        }
+        ui.onNodeWithText("Verse").assertIsDisplayed()
+        assertTrue(core.intents.last() is Intent.Settings)
+    }
+
+    @Test fun cover_swipe_changes_song() {
+        player()
+        ui.onNodeWithContentDescription(core.tracks.first().album!!.title).performTouchInput { swipeLeft() }
+        assertEquals(Intent.Playback(PlaybackIntent.Next), core.intents.single())
+    }
+
+    @Test fun queue_drag_and_sections() {
+        ui.setContent { AurestiaTheme(core.theme.value) { QueueScreen(core) } }
+        ui.onNodeWithText("Now playing").assertIsDisplayed()
+        ui.onNodeWithText("Next from the album or playlist").assertIsDisplayed()
+        ui.onAllNodesWithContentDescription("Move song", useUnmergedTree = true)[1].performTouchInput {
+            swipe(center, center.copy(y = center.y + height * 1.7f))
+        }
+        assertEquals(Intent.Queue(QueueIntent.Move(1, 1, null)), core.intents.last())
+        ui.onNodeWithText(core.tracks[2].title).performTouchInput { swipeLeft() }
+        assertEquals(Intent.Queue(QueueIntent.Remove(1, listOf(2))), core.intents.last())
+    }
+
+    @Test fun queue_switcher() {
+        val q = core.queue.value
+        core.queue.value = q.copy(queues = q.queues + q.queues.first().copy(id = 2, name = "Second"))
+        ui.setContent { AurestiaTheme(core.theme.value) { QueueScreen(core) } }
+        ui.onNodeWithText(q.queues.first().name).performClick()
+        ui.onNodeWithText("Second").performClick()
+        assertEquals(Intent.Queue(QueueIntent.Switch(2)), core.intents.last())
+    }
+
+    @Test fun nerd_line() {
+        ui.setContent { AurestiaTheme(core.theme.value) { Text(nerdLine(core.playback.value)) } }
+        ui.onNodeWithText("FLAC / 16 bit / 44.1 kHz / Local").assertIsDisplayed()
+    }
+}
