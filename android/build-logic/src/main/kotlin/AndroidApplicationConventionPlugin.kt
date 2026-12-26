@@ -16,6 +16,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
 
             buildTypes {
                 release {
+                    ndk.debugSymbolLevel = "FULL"
                     isMinifyEnabled = true
                     isShrinkResources = true
                     proguardFiles(
