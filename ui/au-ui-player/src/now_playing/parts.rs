@@ -440,7 +440,7 @@ impl Page<'_> {
             IconName::VolumeLoud
         };
         let mute_engine = self.ui.engine.clone();
-        let next_muted = !self.slice.dsp.muted;
+        let next_muted = !muted;
         let mute = icon_button(
             "now-playing-mute",
             volume_icon,

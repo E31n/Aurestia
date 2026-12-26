@@ -3,6 +3,8 @@
 //! Passwords are in the keychain of the platform, never here. Switching a source on or off and removing it changes what
 //! its songs show, so that is done by [`LibraryRepo`](crate::library::LibraryRepo).
 
+use std::collections::BTreeMap;
+
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, UnixMs};
 use au_contracts::provider::{SourceConfig, SourceKind, SyncCursor};
@@ -36,14 +38,17 @@ impl SourceRepo {
         Self { db }
     }
 
-    /// Every source, the oldest first.
+    /// Sources for restoration and sync, oldest first, with one registration per managed plugin.
     pub fn list(&self) -> BoxFut<'static, Result<Vec<StoredSource>, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.read(|conn| {
-                conn.prepare_cached(&format!("{SELECT} ORDER BY s.id"))?
+                let mut rows = conn
+                    .prepare_cached(&format!("{SELECT} ORDER BY s.id"))?
                     .query_map([], read_source)?
-                    .collect()
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                keep_plugin_registrations(&mut rows);
+                Ok(rows)
             })
             .await
         })
@@ -69,6 +74,17 @@ impl SourceRepo {
             let kind = kind_text(config.kind)?;
             let options = config.options.to_string();
             db.write("sources.add", move |tx| {
+                // The plugin can reconnect on a new port. Check its stable id inside the
+                // write transaction, even if two app instances both saw an empty list.
+                if let Some(id) = plugin_id(&config)
+                    && tx.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM sources WHERE kind = ?1 AND json_extract(options_json, '$.plugin') = ?2)",
+                        params![kind, id],
+                        |row| row.get::<_, bool>(0),
+                    )?
+                {
+                    return Ok(Err(CoreError::new(ErrorCode::Conflict, "plugin already has a source")));
+                }
                 tx.execute(
                     "INSERT INTO sources(kind, name, base_url, username, enabled, priority, options_json, created_at) \
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
@@ -83,9 +99,9 @@ impl SourceRepo {
                         now
                     ],
                 )?;
-                Ok(SourceId(tx.last_insert_rowid()))
+                Ok(Ok(SourceId(tx.last_insert_rowid())))
             })
-            .await
+            .await?
         })
     }
 
@@ -99,6 +115,12 @@ impl SourceRepo {
                     return Ok(Err(not_found()));
                 };
                 let old = old.config;
+                if plugin_id(&old) != plugin_id(&config) {
+                    return Ok(Err(CoreError::new(
+                        ErrorCode::InvalidInput,
+                        "cannot change plugin identity",
+                    )));
+                }
                 tx.execute(
                     "UPDATE sources SET name = ?2, base_url = ?3, username = ?4, options_json = ?5, priority = ?6 \
                      WHERE id = ?1",
@@ -159,6 +181,27 @@ impl SourceRepo {
             if changed == 0 { Err(not_found()) } else { Ok(()) }
         })
     }
+}
+
+fn plugin_id(config: &SourceConfig) -> Option<&str> {
+    if config.kind != SourceKind::HttpPlugin {
+        return None;
+    }
+    config.options["plugin"].as_str().filter(|id| !id.is_empty())
+}
+
+/// Older databases can have several ports for one plugin. Keep the row with the most
+/// music, then the latest scan, then the oldest id. Leave every library on disk intact.
+fn keep_plugin_registrations(rows: &mut Vec<StoredSource>) {
+    let mut best = BTreeMap::new();
+    for row in rows.iter() {
+        if let Some(id) = plugin_id(&row.config) {
+            let rank = (row.tracks, row.last_sync_at, std::cmp::Reverse(row.config.id));
+            let entry = best.entry(id.to_owned()).or_insert(rank);
+            *entry = (*entry).max(rank);
+        }
+    }
+    rows.retain(|row| plugin_id(&row.config).is_none_or(|id| best[id].2.0 == row.config.id));
 }
 
 fn one(conn: &Connection, id: SourceId) -> rusqlite::Result<Option<StoredSource>> {

@@ -61,7 +61,7 @@ pub(super) fn on(engine: &dyn EngineApi, of: &Bind) -> bool {
         Bind::Shuffle => slices.queue.borrow().shuffle != ShuffleMode::Off,
         Bind::Repeat => slices.queue.borrow().repeat != RepeatMode::Off,
         Bind::Liked => play.track.as_ref().is_some_and(|t| t.state.liked),
-        Bind::Muted => play.dsp.muted,
+        Bind::Muted => play.dsp.muted || play.dsp.volume <= 0.0,
         Bind::Eq => play.dsp.eq.is_some(),
         Bind::Autoplay => slices.settings.borrow().autoplay(),
         Bind::Ambient { sound } => play.ambient.iter().any(|layer| &layer.sound == sound),

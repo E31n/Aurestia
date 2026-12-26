@@ -584,7 +584,7 @@ fn empty_seek_track(height: f32, radius: f32, tokens: &Tokens) -> AnyElement {
 }
 
 pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
-    let muted = view.slice.dsp.muted;
+    let muted = view.slice.dsp.muted || view.slice.dsp.volume <= 0.0;
     let (icon_name, label) = if muted {
         (IconName::VolumeCross, t!("bar.unmute"))
     } else if view.slice.dsp.volume < 0.45 {
@@ -593,7 +593,7 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
         (IconName::VolumeLoud, t!("bar.mute"))
     };
     let engine = view.ui.engine.clone();
-    let next_muted = !view.slice.dsp.muted;
+    let next_muted = !muted;
     let mute = icon_button("shell-mute", icon_name, label)
         .sized(px(28.0), px(16.0))
         .text_color(if muted {
@@ -837,7 +837,7 @@ impl MenuSnapshot {
             overflow,
             speed: view.slice.dsp.speed,
             sleep: view.slice.sleep.map(|state| state.mode).unwrap_or(SleepMode::Off),
-            muted: view.slice.dsp.muted,
+            muted: view.slice.dsp.muted || view.slice.dsp.volume <= 0.0,
         }
     }
 }
