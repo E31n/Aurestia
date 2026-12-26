@@ -249,7 +249,7 @@ impl SecretStore for Locked {
         Box::pin(async { Err(CoreError::new(ErrorCode::PermissionDenied, "locked")) })
     }
     fn delete<'a>(&'a self, _: &'a str) -> BoxFut<'a, Result<(), CoreError>> {
-        Box::pin(async { Ok(()) })
+        Box::pin(async { Err(CoreError::new(ErrorCode::PermissionDenied, "locked")) })
     }
 }
 
@@ -278,6 +278,29 @@ impl Platform for Locked {
     fn read_chosen<'a>(&'a self, path: &'a str, max: u64) -> BoxFut<'a, Result<Vec<u8>, CoreError>> {
         self.0.read_chosen(path, max)
     }
+}
+
+#[test]
+fn a_locked_keychain_leaves_sign_out_available_to_retry() {
+    use au_contracts::engine::{LoginService, LoginState, LoginStatus, SettingsIntent};
+
+    let app = App::with(Arc::new(Locked(FakePlatform::new())));
+    let service = LoginService::ListenBrainz;
+    let login = LoginStatus {
+        service,
+        state: LoginState::On {
+            name: "listener".into(),
+        },
+    };
+    let cx = app.engine.cx(Part::Scrobble);
+    cx.slices
+        .settings
+        .update(|settings| settings.logins = vec![login.clone()]);
+    app.engine
+        .dispatch(Intent::Settings(SettingsIntent::Logout { service }));
+    app.rt.run_until_idle();
+    assert_eq!(cx.slices.settings.get().logins, [login]);
+    assert_eq!(app.rt.block_on(app.engine.next_notice()).key, "spine.permission-denied");
 }
 
 #[test]
