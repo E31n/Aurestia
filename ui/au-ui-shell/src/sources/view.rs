@@ -45,6 +45,7 @@ pub(super) struct SourcesView {
     panel: Panel,
     confirm_remove: Option<RemoveConfirm>,
     picker_error: Option<SharedString>,
+    expanded: Vec<SourceId>,
 }
 
 impl SourcesView {
@@ -56,14 +57,26 @@ impl SourcesView {
                 panel: Panel::None,
                 confirm_remove: None,
                 picker_error: None,
+                expanded: Vec::new(),
             }
         })
     }
 
     fn open_add_form(&mut self, kind: SourceKind, window: &mut Window, cx: &mut Context<Self>) {
+        let form = SourceForm::new_create(self.ui.clone(), kind, true, window, cx);
+        self.show_form(form, window, cx);
+    }
+
+    fn open_edit_form(&mut self, config: SourceConfig, window: &mut Window, cx: &mut Context<Self>) {
+        if !is_opened_files(&config) {
+            let form = SourceForm::new_edit(self.ui.clone(), config, window, cx);
+            self.show_form(form, window, cx);
+        }
+    }
+
+    fn show_form(&mut self, form: Entity<SourceForm>, window: &mut Window, cx: &mut Context<Self>) {
         self.confirm_remove = None;
         self.picker_error = None;
-        let form = SourceForm::new_create(self.ui.clone(), kind, true, window, cx);
         let sub = cx.subscribe_in(
             &form,
             window,
@@ -72,31 +85,7 @@ impl SourcesView {
                     view.panel = Panel::None;
                     cx.notify();
                 }
-                FormEvent::SwitchToServer => {
-                    view.open_add_form(SourceKind::Subsonic, window, cx);
-                }
-            },
-        );
-        self.panel = Panel::Form { form, _sub: sub };
-        cx.notify();
-    }
-
-    fn open_edit_form(&mut self, config: SourceConfig, window: &mut Window, cx: &mut Context<Self>) {
-        if is_opened_files(&config) {
-            return;
-        }
-        self.confirm_remove = None;
-        self.picker_error = None;
-        let form = SourceForm::new_edit(self.ui.clone(), config, window, cx);
-        let sub = cx.subscribe_in(
-            &form,
-            window,
-            |view: &mut Self, _, event: &FormEvent, _, cx| match event {
-                FormEvent::Saved | FormEvent::Cancelled => {
-                    view.panel = Panel::None;
-                    cx.notify();
-                }
-                FormEvent::SwitchToServer => {}
+                FormEvent::SwitchToServer => view.open_add_form(SourceKind::Subsonic, window, cx),
             },
         );
         self.panel = Panel::Form { form, _sub: sub };
@@ -403,33 +392,17 @@ impl SourcesView {
             .into_any_element()
     }
 
-    fn render_source_card(
+    fn source_actions(
         &self,
         status: &SourceStatus,
         position: usize,
         total_sources: usize,
-        tokens: Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = status.config.id;
         let name = display_name(&status.config);
         let opened = is_opened_files(&status.config);
-        let indexable = status.capabilities.contains(Capabilities::INDEXABLE) && !opened;
-        let kind_text = if opened {
-            t!("sources.opened-files-help")
-        } else {
-            kind_label(status.config.kind)
-        };
-        let (state_text, tone) = super::model::state_display(status);
-        let state_color = match tone {
-            StateTone::Muted => tokens.ink_subtle,
-            StateTone::Positive => tokens.positive,
-            StateTone::Accent => tokens.accent,
-            StateTone::Warning => tokens.warning,
-            StateTone::Danger => tokens.danger,
-        };
-        let track_text = t!("sources.track-count", count = status.tracks);
-        let sync_text = format_last_sync(status.last_sync_at);
+        let indexable = status.capabilities.contains(Capabilities::INDEXABLE) && !opened && status.config.enabled;
         let can_move_up = position > 0;
         let can_move_down = position + 1 < total_sources;
 
@@ -444,11 +417,11 @@ impl SourcesView {
 
         let menu_label = t!("sources.menu-label", name = name.to_string());
         let edit_cfg = status.config.clone();
-        let remove_name = name.clone();
+        let remove_name = name;
         let weak = cx.weak_entity();
         let engine_menu = self.ui.engine.clone();
         let menu = icon_button(format!("source-menu-{}", id.0), IconName::MenuDots, menu_label)
-            .sized(px(32.0), px(18.0))
+            .sized(px(40.0), px(18.0))
             .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
                 let mut had_items = false;
                 if indexable {
@@ -511,159 +484,191 @@ impl SourcesView {
                 )
             });
 
-        let header = div()
+        div()
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .gap_2()
+            .child(toggle)
+            .child(menu)
+            .into_any_element()
+    }
+
+    fn render_source_card(
+        &self,
+        status: &SourceStatus,
+        position: usize,
+        total_sources: usize,
+        tokens: Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let id = status.config.id;
+        let name = display_name(&status.config);
+        let opened = is_opened_files(&status.config);
+        let (state_text, tone) = super::model::state_display(status);
+        let state_color = match tone {
+            StateTone::Muted => tokens.ink_subtle,
+            StateTone::Positive => tokens.positive,
+            StateTone::Accent => tokens.accent,
+            StateTone::Warning => tokens.warning,
+            StateTone::Danger => tokens.danger,
+        };
+        let track_text = t!("sources.track-count", count = status.tracks);
+        let enabled = status.config.enabled;
+        let expanded = self.expanded.contains(&id);
+        let insecure = status.config.base_url.as_deref().is_some_and(is_insecure_url);
+        let problem = enabled && (matches!(tone, StateTone::Danger | StateTone::Warning) || insecure);
+        let details_label = if expanded {
+            t!("sources.hide-details", name = name.to_string())
+        } else {
+            t!("sources.show-details", name = name.to_string())
+        };
+        let details = icon_button(
+            format!("source-details-{}", id.0),
+            if expanded {
+                IconName::AltArrowDown
+            } else {
+                IconName::AltArrowRight
+            },
+            details_label,
+        )
+        .sized(px(40.0), px(16.0))
+        .aria_expanded(expanded)
+        .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
+            if expanded {
+                view.expanded.retain(|item| *item != id);
+            } else {
+                view.expanded.push(id);
+            }
+            cx.notify();
+        }));
+        let mut meta = div()
             .flex()
             .flex_wrap()
             .items_center()
-            .justify_between()
-            .gap_3()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(180.0))
-                    .flex()
-                    .items_center()
-                    .gap_3()
-                    .child(
-                        div()
-                            .size(px(36.0))
-                            .flex_shrink_0()
-                            .rounded(px(10.0))
-                            .bg(tokens.surface_raised)
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(Icon::new(kind_icon(status.config.kind)).with_size(px(18.0)).text_color(
-                                if status.config.enabled {
-                                    tokens.accent
-                                } else {
-                                    tokens.ink_subtle
-                                },
-                            )),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .gap(px(2.0))
-                            .child(
-                                div()
-                                    .id(format!("source-name-{}", id.0))
-                                    .text_size(px(15.0))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(tokens.ink)
-                                    .child(text!(name)),
-                            )
-                            .child(
-                                div()
-                                    .id(format!("source-kind-{}", id.0))
-                                    .text_size(px(12.0))
-                                    .text_color(tokens.ink_muted)
-                                    .child(text!(kind_text)),
-                            ),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .flex_shrink_0()
-                    .child(toggle)
-                    .child(menu),
-            );
-
-        let details = self.render_source_details(status, opened, tokens, cx);
-
-        let mut status_row = div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap_x_4()
+            .gap_x_3()
             .gap_y_1()
-            .pt_1()
-            .border_t_1()
-            .border_color(tokens.border)
-            .child(
-                div()
-                    .id(format!("source-tracks-{}", id.0))
-                    .text_size(px(12.0))
-                    .text_color(tokens.ink_muted)
-                    .child(text!(track_text)),
-            )
+            .text_size(px(12.0))
+            .text_color(tokens.ink_muted)
             .child(
                 div()
                     .id(format!("source-state-{}", id.0))
-                    .text_size(px(12.0))
-                    .font_weight(FontWeight::MEDIUM)
+                    .flex()
+                    .items_center()
+                    .gap_1()
                     .text_color(state_color)
+                    .child(div().size(px(6.0)).flex_shrink_0().rounded_full().bg(state_color))
                     .child(text!(state_text)),
             )
+            .child(div().id(format!("source-tracks-{}", id.0)).child(text!(track_text)));
+        if enabled && insecure && !expanded {
+            meta = meta.child(div().text_color(tokens.warning).child(text!(t!("sources.unencrypted"))));
+        }
+        let title = div()
+            .flex_1()
+            .min_w(px(124.0))
+            .flex()
+            .flex_col()
+            .gap_1()
             .child(
                 div()
-                    .id(format!("source-last-read-{}", id.0))
-                    .text_size(px(12.0))
-                    .text_color(tokens.ink_subtle)
-                    .child(text!(sync_text)),
-            );
-
-        if let SourceState::Syncing { done, total } = status.state {
-            let engine_cancel = self.ui.engine.clone();
-            status_row = status_row.child(
+                    .id(format!("source-name-{}", id.0))
+                    .truncate()
+                    .text_size(px(14.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(if enabled { tokens.ink } else { tokens.ink_muted })
+                    .child(text!(name)),
+            )
+            .child(meta);
+        let mut row = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .w_full()
+            .child(details)
+            .child(
+                Icon::new(kind_icon(status.config.kind))
+                    .with_size(px(18.0))
+                    .text_color(if enabled { tokens.accent } else { tokens.ink_subtle }),
+            )
+            .child(title);
+        if enabled && matches!(status.state, SourceState::Syncing { .. }) {
+            let engine = self.ui.engine.clone();
+            row = row.child(
                 button(format!("source-cancel-scan-{}", id.0), t!("sources.cancel-scan"))
                     .ghost()
                     .small()
                     .on_click(move |_, _, _| {
-                        engine_cancel.dispatch(Intent::Source(SourceIntent::CancelScan { id }));
+                        engine.dispatch(Intent::Source(SourceIntent::CancelScan { id }));
                     }),
             );
-            let mut card = div()
-                .id(format!("source-card-{}", id.0))
-                .w_full()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .p_4()
-                .rounded(px(12.0))
-                .bg(tokens.surface)
-                .border_1()
-                .border_color(tokens.border)
-                .child(header)
-                .child(details);
-            if let Some(total) = total
-                && total > 0
-            {
-                let ratio = (done as f32 / total as f32).clamp(0.0, 1.0);
-                card = card.child(
-                    div()
-                        .w_full()
-                        .h(px(4.0))
-                        .rounded(px(999.0))
-                        .bg(tokens.surface_raised)
-                        .overflow_hidden()
-                        .child(div().h_full().w(relative(ratio)).rounded(px(999.0)).bg(tokens.accent)),
-                );
-            }
-            return card.child(status_row).into_any_element();
+        } else if problem && !opened {
+            let cfg = status.config.clone();
+            let action = if matches!(status.state, SourceState::NeedsLogin) {
+                t!("sources.sign-in")
+            } else {
+                t!("sources.fix")
+            };
+            row = row.child(button(format!("source-fix-{}", id.0), action).on_click(
+                cx.listener(move |view, _: &ClickEvent, window, cx| view.open_edit_form(cfg.clone(), window, cx)),
+            ));
         }
-
-        div()
+        let mut card = div()
             .id(format!("source-card-{}", id.0))
             .w_full()
             .flex()
             .flex_col()
-            .gap_3()
-            .p_4()
+            .gap_2()
+            .px_2()
+            .py_2()
             .rounded(px(12.0))
-            .bg(tokens.surface)
-            .border_1()
-            .border_color(tokens.border)
-            .child(header)
-            .child(details)
-            .child(status_row)
-            .into_any_element()
+            .bg(if enabled { tokens.surface } else { tokens.background })
+            .child(row.child(self.source_actions(status, position, total_sources, cx)));
+        if enabled
+            && let SourceState::Syncing {
+                done,
+                total: Some(total),
+            } = status.state
+            && total > 0
+        {
+            let ratio = (done as f32 / total as f32).clamp(0.0, 1.0);
+            card = card.child(
+                div()
+                    .w_full()
+                    .h(px(3.0))
+                    .rounded_full()
+                    .bg(tokens.surface_raised)
+                    .child(div().h_full().w(relative(ratio)).rounded_full().bg(tokens.accent)),
+            );
+        }
+        if expanded {
+            let kind = if opened {
+                t!("sources.opened-files-help")
+            } else {
+                kind_label(status.config.kind)
+            };
+            card = card.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .px_3()
+                    .pb_2()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_3()
+                            .text_size(px(12.0))
+                            .text_color(tokens.ink_muted)
+                            .child(text!(kind))
+                            .child(text!(format_last_sync(status.last_sync_at))),
+                    )
+                    .child(self.render_source_details(status, opened, tokens, cx)),
+            );
+        }
+        card.into_any_element()
     }
 
     fn render_source_details(
@@ -823,7 +828,6 @@ impl Render for SourcesView {
         let slice = self.ui.engine.slices().sources.borrow().clone();
         let order = sorted_indices(&slice.sources);
         let compact = f32::from(window.viewport_size().width) < 560.0;
-        let pad_x = if compact { px(16.0) } else { px(24.0) };
 
         let add_button = button("sources-add-button", t!("sources.add-source"))
             .primary()
@@ -851,7 +855,7 @@ impl Render for SourcesView {
                     .child(
                         div()
                             .id("sources-page-title")
-                            .text_size(px(22.0))
+                            .text_size(px(28.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(tokens.ink)
                             .child(text!(t!("sources.page-title"))),
@@ -859,14 +863,20 @@ impl Render for SourcesView {
                     .child(
                         div()
                             .id("sources-page-subtitle")
-                            .text_size(px(13.0))
+                            .text_size(px(14.0))
                             .text_color(tokens.ink_muted)
                             .child(text!(t!("sources.page-subtitle"))),
                     ),
             )
             .child(add_button);
 
-        let mut body = div().w_full().max_w(px(820.0)).flex().flex_col().gap_4().child(header);
+        let mut body = div()
+            .w_full()
+            .max_w(px(1000.0))
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(header.pb_4());
 
         if let Some(error) = &self.picker_error {
             body = body.child(
@@ -919,8 +929,8 @@ impl Render for SourcesView {
             .overflow_y_scroll()
             .bg(tokens.background)
             .text_color(tokens.ink)
-            .px(pad_x)
-            .py_5()
-            .child(div().w_full().flex().justify_center().child(body))
+            .px(px(if compact { 12.0 } else { 24.0 }))
+            .py_6()
+            .child(body)
     }
 }

@@ -683,6 +683,16 @@ fn toggle_and_reorder_sources(cx: &mut TestAppContext) {
     // Tall enough for all five cards.
     cx.simulate_resize(size(px(1280.0), px(1600.0)));
     frame(cx);
+    let collapsed = tree_nodes(cx);
+    assert!(labelled(&collapsed, "My Folders"));
+    assert!(labelled(&collapsed, t!("sources.state-needs-login")));
+    assert!(element(cx, "source-fix-3").is_some());
+    assert!(element(cx, "source-fix-4").is_some());
+    assert!(!labelled(&collapsed, "D:/Music"));
+    assert!(!labelled(&collapsed, "https://navidrome.example.test"));
+    for id in 1..=5 {
+        click(cx, format!("source-details-{id}"));
+    }
     let nodes = tree_nodes(cx);
     for expected in [
         "My Folders",
