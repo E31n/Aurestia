@@ -1224,6 +1224,25 @@
       "claimedAt": "2026-12-26T22:07:34Z",
       "updatedAt": "2026-12-26T22:07:34Z",
       "featureId": "UI-POLISH-02"
+    },
+    "MENU-POLISH-02": {
+      "id": "MENU-POLISH-02",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_nq90U3-Otnm0XY8PrOC1ewO0",
+      "runId": "run_863e8ee4d699be96",
+      "resources": [
+        "ui/au-ui-library/src/albums/tools.rs",
+        "ui/au-ui-library/src/smart/choices.rs",
+        "ui/au-ui-library/src/tracks/filter.rs",
+        "ui/au-ui-player/src/lyrics/menu.rs",
+        "ui/au-ui-player/src/practice/mod.rs"
+      ],
+      "claimedAt": "2026-12-26T22:08:12Z",
+      "updatedAt": "2026-12-26T22:08:12Z",
+      "featureId": "UI-POLISH-02"
     }
   },
   "events": [
@@ -2647,6 +2666,22 @@
         "ui/au-ui-shell/tests/shots/",
         "ui/au-ui-player/tests/shots/",
         "ui/au-ui-kit/src/theme.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T22:08:12Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "MENU-POLISH-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_863e8ee4d699be96",
+      "resources": [
+        "ui/au-ui-library/src/albums/tools.rs",
+        "ui/au-ui-library/src/smart/choices.rs",
+        "ui/au-ui-library/src/tracks/filter.rs",
+        "ui/au-ui-player/src/lyrics/menu.rs",
+        "ui/au-ui-player/src/practice/mod.rs"
       ]
     }
   ]
