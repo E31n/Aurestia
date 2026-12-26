@@ -30,6 +30,10 @@ pub(crate) use self::mutate::renew_source_tracks;
 pub(crate) use self::tracks::load_tracks;
 use crate::db::Db;
 
+/// How many songs one transaction stores. In the browser the engine shares its only thread with the database, and an
+/// intent of the user must not wait for more than 100 ms.
+const BATCH: usize = if cfg!(target_family = "wasm") { 50 } else { 500 };
+
 /// Counts for the library summary, without hidden songs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LibraryCounts {
@@ -65,14 +69,14 @@ impl LibraryRepo {
         Self { db }
     }
 
-    /// Stores scanned items, one transaction for every 500.
+    /// Stores scanned items, one transaction per batch (500 natively, 50 on wasm).
     pub fn upsert(&self, source: SourceId, tracks: Vec<KeyedTrack>) -> BoxFut<'static, Result<UpsertStats, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             let mut total = UpsertStats::default();
             let mut items = tracks.into_iter();
             loop {
-                let batch: Vec<KeyedTrack> = items.by_ref().take(500).collect();
+                let batch: Vec<KeyedTrack> = items.by_ref().take(BATCH).collect();
                 if batch.is_empty() {
                     break;
                 }
