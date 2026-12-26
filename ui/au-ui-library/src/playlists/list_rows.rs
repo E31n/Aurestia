@@ -173,7 +173,8 @@ impl PlaylistsView {
             IconName::MenuDots,
             t!("playlists.more"),
         )
-        .dropdown_menu(move |menu, _, _| {
+        .dropdown_menu(move |menu, window, _| {
+            let menu = au_ui_kit::controls::popup_menu(menu, window);
             let engine_play = engine.clone();
             let engine_next = engine.clone();
             let engine_append = engine.clone();

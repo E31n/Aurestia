@@ -118,8 +118,9 @@ impl LikedView {
             });
         let engine = self.ui.engine.clone();
         let quality = self.ui.engine.slices().settings.borrow().downloads_quality();
-        let more =
-            icon_button("liked-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(move |menu, _, _| {
+        let more = icon_button("liked-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(
+            move |menu, window, _| {
+                let menu = au_ui_kit::controls::popup_menu(menu, window);
                 let engine_next = engine.clone();
                 let engine_append = engine.clone();
                 let engine_download = engine.clone();
@@ -152,7 +153,8 @@ impl LikedView {
                         }));
                     },
                 ))
-            });
+            },
+        );
 
         let mut info = v_flex().min_w_0().gap_2();
         if narrow {

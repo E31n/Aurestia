@@ -137,8 +137,8 @@ pub(super) fn render_th(
         .id(("column-header", col_ix))
         .w_full()
         .child(column.label())
-        .context_menu(move |menu, _window, _cx| {
-            let mut menu = menu;
+        .context_menu(move |menu, window, _cx| {
+            let mut menu = crate::controls::popup_menu(menu, window);
             for (column, label, visible) in &entries {
                 let column = *column;
                 let visible = *visible;

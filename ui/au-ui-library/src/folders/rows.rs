@@ -66,7 +66,8 @@ impl FolderView {
                                 .child(t!("find.folder-songs", count = entry.tracks)),
                         ),
                 )
-                .context_menu(move |menu, _, _| {
+                .context_menu(move |menu, window, _| {
+                    let menu = au_ui_kit::controls::popup_menu(menu, window);
                     let Some(source) = source else {
                         return menu;
                     };

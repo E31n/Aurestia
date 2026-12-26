@@ -352,7 +352,8 @@ impl AlbumView {
 fn album_more(ui: &UiCx, album_id: AlbumId) -> impl IntoElement {
     let quality = ui.engine.slices().settings.borrow().downloads_quality();
     let engine = ui.engine.clone();
-    icon_button("album-more", IconName::MenuDots, t!("kit.more")).dropdown_menu(move |menu, _, _| {
+    icon_button("album-more", IconName::MenuDots, t!("kit.more")).dropdown_menu(move |menu, window, _| {
+        let menu = au_ui_kit::controls::popup_menu(menu, window);
         let engine_next = engine.clone();
         let engine_queue = engine.clone();
         let engine_download = engine.clone();
