@@ -57,6 +57,18 @@
       "updatedAt": "2026-12-26T09:40:29Z",
       "releasedAt": "2026-12-26T09:40:29Z",
       "releaseReason": "Merged into develop at 97795ca"
+    },
+    "LISTENING-26": {
+      "id": "LISTENING-26",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_vMKNRB8J6Bbsmq9Op52oIg3V",
+      "runId": "run_51a9ffef42ea5fbb",
+      "resources": [],
+      "claimedAt": "2026-12-26T09:55:27Z",
+      "updatedAt": "2026-12-26T09:55:27Z"
     }
   },
   "tasks": {
@@ -852,6 +864,16 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 97795ca"
+    },
+    {
+      "at": "2026-12-26T09:55:27Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "LISTENING-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_51a9ffef42ea5fbb",
+      "resources": []
     }
   ]
 }
