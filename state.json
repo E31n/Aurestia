@@ -1464,10 +1464,9 @@
     "MEM-03": {
       "id": "MEM-03",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_ouh-U4V2CwelEJ3cf51gHyrn",
       "runId": "run_dfab6d922cd72079",
       "resources": [
         "ui/au-ui-home/src/spine/",
@@ -1475,8 +1474,10 @@
         "ui/au-ui-home/src/blocks/"
       ],
       "claimedAt": "2026-12-26T22:58:14Z",
-      "updatedAt": "2026-12-26T22:58:14Z",
-      "featureId": "UI-REFINE-03"
+      "updatedAt": "2026-12-26T23:36:18Z",
+      "featureId": "UI-REFINE-03",
+      "releasedAt": "2026-12-26T23:36:18Z",
+      "releaseReason": "UI refinement integrated and verified"
     },
     "WAVE-03": {
       "id": "WAVE-03",
@@ -3325,6 +3326,15 @@
       "type": "release",
       "kind": "task",
       "id": "EDITOR-CHIP-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "UI refinement integrated and verified"
+    },
+    {
+      "at": "2026-12-26T23:36:18Z",
+      "type": "release",
+      "kind": "task",
+      "id": "MEM-03",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "UI refinement integrated and verified"
