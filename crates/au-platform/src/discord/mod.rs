@@ -5,7 +5,7 @@ mod pipe;
 use std::io;
 use std::sync::Arc;
 
-use au_contracts::engine::{EngineApi, PlayStatus, PlaybackSlice, SettingsSlice};
+use au_contracts::engine::{EngineApi, PlayStatus, PlaybackSlice, SettingKey, SettingsSlice};
 use au_contracts::ids::TrackId;
 use au_contracts::rt::{BoxFut, Runtime, TaskHandle};
 use serde_json::{Value, json};
@@ -14,6 +14,7 @@ const INTERVAL: u64 = 15_000;
 const COVER_TIMEOUT_MS: u64 = 10_000;
 const MAX_COVER_URL_LEN: usize = 256;
 const MAX_ASSET_KEY_LEN: usize = 128;
+const DEFAULT_APPLICATION_ID: &str = "1586247275464630294";
 
 /// Resolves a verified public HTTPS cover URL for a playing track. Never returns local or private server URLs.
 pub trait CoverUrl: Send + Sync + 'static {
@@ -121,6 +122,19 @@ pub(super) fn sanitize_activity(activity: &Value) -> Value {
     clean
 }
 
+fn application_id(settings: &SettingsSlice) -> Option<&str> {
+    let key = SettingKey::Ui("discord.application_id".into());
+    // Reset stores the UI key's default value (null). A malformed override must fail closed.
+    let id = match settings.values.get(&key) {
+        None | Some(Value::Null) => return Some(DEFAULT_APPLICATION_ID),
+        Some(value) => value.as_str()?.trim(),
+    };
+    if id.is_empty() {
+        return Some(DEFAULT_APPLICATION_ID);
+    }
+    (id.bytes().all(|b| b.is_ascii_digit()) && id.parse::<u64>().is_ok_and(|n| n != 0)).then_some(id)
+}
+
 /// The application id is used only for the handshake. Never serialize a Track into a Discord message.
 pub fn activity(settings: &SettingsSlice, playback: &PlaybackSlice) -> Option<(String, Value)> {
     activity_with_cover(settings, playback, None)
@@ -137,10 +151,7 @@ pub fn activity_with_cover(
     if !settings.discord_presence() || settings.privacy_offline_only() || playback.status != PlayStatus::Playing {
         return None;
     }
-    let id = settings.ui::<String>("discord.application_id")?;
-    if !id.bytes().all(|b| b.is_ascii_digit()) || id.parse::<u64>().ok()? == 0 {
-        return None;
-    }
+    let id = application_id(settings)?;
     let track = playback.track.as_ref()?;
     let artist = track
         .artists
@@ -168,7 +179,7 @@ pub fn activity_with_cover(
         }
         payload["assets"] = assets;
     }
-    Some((id, payload))
+    Some((id.to_owned(), payload))
 }
 
 pub(super) fn start_covers(engine: &dyn EngineApi, rt: Arc<dyn Runtime>, covers: impl CoverUrl) -> TaskHandle {

@@ -37,6 +37,10 @@ fn frame(op: u32, data: Value) -> Vec<u8> {
     bytes
 }
 
+fn handshake(id: &str) -> Vec<u8> {
+    frame(0, json!({"v": 1, "client_id": id}))
+}
+
 fn command(activity: &Value, nonce: u64) -> Vec<u8> {
     let activity = super::sanitize_activity(activity);
     frame(
@@ -57,7 +61,7 @@ pub(super) struct Session {
 impl super::Connection for Session {
     async fn open(id: &str) -> io::Result<Self> {
         let mut stream = connect().await?;
-        stream.write_all(&frame(0, json!({"v": 1, "client_id": id}))).await?;
+        stream.write_all(&handshake(id)).await?;
         let op = stream.read_u32_le().await?;
         let len = stream.read_u32_le().await?;
         if op != 1 || len > 64 * 1024 {
@@ -95,6 +99,13 @@ mod tests {
     fn decode(bytes: &[u8]) -> Value {
         let len = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize;
         serde_json::from_slice(&bytes[8..8 + len]).expect("valid frame json")
+    }
+
+    #[test]
+    fn handshake_preserves_the_full_client_id_as_text() {
+        let bytes = handshake(super::super::DEFAULT_APPLICATION_ID);
+        assert_eq!(&bytes[..4], &0_u32.to_le_bytes());
+        assert_eq!(decode(&bytes), json!({"v": 1, "client_id": "1586247275464630294"}));
     }
 
     #[test]

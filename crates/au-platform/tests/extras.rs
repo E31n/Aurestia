@@ -51,6 +51,33 @@ fn shortcut_conflict_is_reported() {
 }
 
 #[test]
+fn discord_application_id_defaults_only_when_unset_or_blank() {
+    let song = sample_song(1, None);
+    let mut settings = SettingsSlice::default();
+    Arc::make_mut(&mut settings.values).insert(SettingKey::DiscordPresence, json!(true));
+    let id = |settings: &SettingsSlice| discord::activity(settings, &song).map(|(id, _)| id);
+    let key = SettingKey::Ui("discord.application_id".into());
+    let default = Some("1586247275464630294".to_owned());
+    assert_eq!(id(&settings), default);
+    for value in [key.default_value(), json!(""), json!(" \t ")] {
+        Arc::make_mut(&mut settings.values).insert(key.clone(), value);
+        assert_eq!(id(&settings), default);
+    }
+    for value in [
+        json!("0"),
+        json!("invalid"),
+        json!("+42"),
+        json!("18446744073709551616"),
+        json!(42),
+    ] {
+        Arc::make_mut(&mut settings.values).insert(key.clone(), value);
+        assert_eq!(id(&settings), None);
+    }
+    Arc::make_mut(&mut settings.values).insert(key, json!(" 42 "));
+    assert_eq!(id(&settings).as_deref(), Some("42"));
+}
+
+#[test]
 fn discord_off_by_default() {
     let mut settings = SettingsSlice::default();
     let mut song = PlaybackSlice {
@@ -80,21 +107,17 @@ fn discord_off_by_default() {
     assert!(!settings.discord_presence());
     assert!(discord::activity(&settings, &song).is_none());
     Arc::make_mut(&mut settings.values).insert(SettingKey::DiscordPresence, json!(true));
-    let key = SettingKey::Ui("discord.application_id".into());
-    for invalid in ["", "0", "invalid"] {
-        Arc::make_mut(&mut settings.values).insert(key.clone(), json!(invalid));
-        assert!(discord::activity(&settings, &song).is_none());
-    }
-    Arc::make_mut(&mut settings.values).insert(key, json!("1"));
     let (_, activity) = discord::activity(&settings, &song).expect("enabled for the test");
     assert_eq!(activity, json!({"details": "Seabirds", "state": "Haze"}));
     struct Session;
-    static ATTEMPTS: AtomicUsize = AtomicUsize::new(0);
+    static ATTEMPTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
     static UPDATES: AtomicUsize = AtomicUsize::new(0);
     static CLEARS: AtomicUsize = AtomicUsize::new(0);
     impl discord::Connection for Session {
-        async fn open(_: &str) -> std::io::Result<Self> {
-            if ATTEMPTS.fetch_add(1, Ordering::Relaxed) == 0 {
+        async fn open(id: &str) -> std::io::Result<Self> {
+            let mut attempts = ATTEMPTS.lock().expect("attempts");
+            attempts.push(id.to_owned());
+            if attempts.len() == 1 {
                 return Err(std::io::ErrorKind::NotConnected.into());
             }
             Ok(Self)
@@ -117,10 +140,11 @@ fn discord_off_by_default() {
     engine.set_playback(song.clone());
     let task = discord::start_with::<Session>(engine.as_ref(), rt.clone());
     rt.run_until_idle();
-    assert_eq!(ATTEMPTS.load(Ordering::Relaxed), 0);
+    assert!(ATTEMPTS.lock().expect("attempts").is_empty());
     engine.set_settings(settings.clone());
     rt.advance_ms(14_999);
-    assert_eq!(ATTEMPTS.load(Ordering::Relaxed), 1);
+    let default = "1586247275464630294";
+    assert_eq!(ATTEMPTS.lock().expect("attempts").as_slice(), [default]);
     assert_eq!(UPDATES.load(Ordering::Relaxed), 0);
     rt.advance_ms(1);
     assert_eq!(UPDATES.load(Ordering::Relaxed), 1);
@@ -139,8 +163,23 @@ fn discord_off_by_default() {
     engine.set_playback(song.clone());
     rt.advance_ms(15_000);
     assert_eq!(UPDATES.load(Ordering::Relaxed), 3);
-    drop(task);
+    let key = SettingKey::Ui("discord.application_id".into());
+    Arc::make_mut(&mut settings.values).insert(key.clone(), json!("42"));
+    engine.set_settings(settings.clone());
+    rt.run_until_idle();
     assert_eq!(CLEARS.load(Ordering::Relaxed), 2);
+    rt.advance_ms(15_000);
+    assert_eq!(UPDATES.load(Ordering::Relaxed), 4);
+    Arc::make_mut(&mut settings.values).insert(key.clone(), key.default_value());
+    engine.set_settings(settings.clone());
+    rt.advance_ms(15_000);
+    assert_eq!(UPDATES.load(Ordering::Relaxed), 5);
+    assert_eq!(
+        ATTEMPTS.lock().expect("attempts").as_slice(),
+        [default, default, default, "42", default]
+    );
+    drop(task);
+    assert_eq!(CLEARS.load(Ordering::Relaxed), 4);
     assert!(rt.tasks().is_empty());
     Arc::make_mut(&mut settings.values).insert(SettingKey::PrivacyOfflineOnly, json!(true));
     assert!(discord::activity(&settings, &song).is_none());
