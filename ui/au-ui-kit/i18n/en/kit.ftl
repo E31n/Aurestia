@@ -80,6 +80,7 @@ unknown-artist = Unknown artist
 liked = Liked
 not-liked = Not liked
 rating-of = { $value } of 5 stars
+selection-incomplete = Could not load the full selection. Select the songs again and retry.
 no-tracks-title = No songs here
 no-tracks-help = Songs appear here as soon as there are some.
 drag-count = { $count ->

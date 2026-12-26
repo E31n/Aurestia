@@ -350,7 +350,7 @@ impl PlaylistView {
             .on_click(click)
             .on_key_down(key_down);
         if manual {
-            row = row.on_drop(cx.listener(|view, drag: &DragTracks, _, cx| view.drop_tracks(drag, cx)));
+            row = row.on_drop(cx.listener(|view, drag: &DragTracks, window, cx| view.drop_tracks(drag, window, cx)));
         }
         if can_reorder {
             let payload = PlaylistDrag {
@@ -375,7 +375,7 @@ impl PlaylistView {
                 .rounded(px(2.0))
                 .drag_over::<PlaylistDrag>(move |style, _, _, _| style.bg(accent_soft))
                 .on_drop(cx.listener(move |view, drag: &PlaylistDrag, _, cx| view.drop_reorder(drag, row_index, cx)))
-                .on_drop(cx.listener(|view, drag: &DragTracks, _, cx| view.drop_tracks(drag, cx)));
+                .on_drop(cx.listener(|view, drag: &DragTracks, window, cx| view.drop_tracks(drag, window, cx)));
             row = row.child(strip);
         }
         if check_focus.is_focused(window) && window.last_input_was_keyboard() {
@@ -396,6 +396,6 @@ fn end_drop_row(total: usize, tokens: &Tokens, cx: &mut Context<PlaylistView>) -
         .rounded(px(6.0))
         .drag_over::<PlaylistDrag>(move |style, _, _, _| style.bg(accent_soft))
         .on_drop(cx.listener(move |view, drag: &PlaylistDrag, _, cx| view.drop_reorder(drag, total, cx)))
-        .on_drop(cx.listener(|view, drag: &DragTracks, _, cx| view.drop_tracks(drag, cx)))
+        .on_drop(cx.listener(|view, drag: &DragTracks, window, cx| view.drop_tracks(drag, window, cx)))
         .into_any_element()
 }

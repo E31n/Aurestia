@@ -186,13 +186,10 @@ pub(super) fn render_tr(
                 .bg(tokens.accent),
         );
     }
-    if let Some(id) = track_id {
-        let ids = delegate.drag_ids(row_ix, id);
-        if !ids.is_empty() {
-            row = row.on_drag(DragTracks(ids), |drag: &DragTracks, _, _, cx| {
-                cx.new(|_| DragPreview { count: drag.0.len() })
-            });
-        }
+    if track_id.is_some() {
+        row = row.on_drag(delegate.chosen(row_ix), |drag: &DragTracks, _, _, cx| {
+            cx.new(|_| DragPreview { count: drag.count })
+        });
     }
     row
 }

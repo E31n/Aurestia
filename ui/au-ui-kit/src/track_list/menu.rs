@@ -9,14 +9,14 @@ use au_contracts::nav::{Route, RouteKind};
 use au_contracts::provider::{Capabilities, SourceKind};
 use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::table::TableState;
 use gpui_kit::component::{Icon, WindowExt as _};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, SharedString, Styled as _, Subscription, TestSupportExt as _, Window, div, px, text,
 };
 
-use super::delegate::{Chosen, MenuAction, TrackDelegate};
+use super::delegate::MenuAction;
+use super::drag::DragTracks;
 use crate::controls::{
     ButtonVariants as _, Disableable as _, IconName, PopupMenu, PopupMenuItem, button, field, field_state, menu_item,
 };
@@ -34,14 +34,8 @@ pub struct Menu {
 
 #[derive(Clone)]
 enum Origin {
-    Ids {
-        ids: Vec<TrackId>,
-        start: Option<TrackId>,
-    },
-    Rows {
-        table: Entity<TableState<TrackDelegate>>,
-        chosen: Chosen,
-    },
+    Ids { ids: Vec<TrackId>, start: Option<TrackId> },
+    Rows { chosen: DragTracks, start: Option<TrackId> },
 }
 
 #[derive(Clone, Copy, Default)]
@@ -71,15 +65,10 @@ pub fn track_menu(ids: Vec<TrackId>, cx: &UiCx) -> Menu {
 }
 
 impl Menu {
-    pub(super) fn rows(
-        ui: UiCx,
-        table: Entity<TableState<TrackDelegate>>,
-        chosen: Chosen,
-        info: Option<TrackInfo>,
-    ) -> Self {
+    pub(super) fn rows(ui: UiCx, chosen: DragTracks, start: Option<TrackId>, info: Option<TrackInfo>) -> Self {
         Self {
             ui,
-            origin: Origin::Rows { table, chosen },
+            origin: Origin::Rows { chosen, start },
             info,
         }
     }
@@ -236,8 +225,8 @@ fn entry(
 ) -> PopupMenuItem {
     let origin = origin.clone();
     let ui = ui.clone();
-    menu_item(label, icon, move |_, cx| {
-        run_origin(origin.clone(), action, &ui, cx);
+    menu_item(label, icon, move |window, cx| {
+        run_origin(origin.clone(), action, &ui, window, cx);
     })
 }
 
@@ -298,11 +287,7 @@ fn open_create_from_origin(origin: Origin, ui: UiCx, window: &mut Window, cx: &m
                 open_create_playlist_dialog(PlayTarget::Tracks(ids), ui, window, cx);
             }
         }
-        Origin::Rows { table, chosen } => {
-            table.update(cx, |state, cx| {
-                state.delegate_mut().create_playlist_from(chosen, window, cx);
-            });
-        }
+        Origin::Rows { chosen, .. } => chosen.with_target(&ui, window, cx, open_create_playlist_dialog),
     }
 }
 
@@ -442,7 +427,7 @@ pub fn open_create_playlist_dialog(what: PlayTarget, ui: UiCx, window: &mut Wind
     focus.focus(window, cx);
 }
 
-fn run_origin(origin: Origin, action: MenuAction, ui: &UiCx, cx: &mut App) {
+fn run_origin(origin: Origin, action: MenuAction, ui: &UiCx, window: &mut Window, cx: &mut App) {
     match origin {
         Origin::Ids { ids, start } => {
             if ids.is_empty() {
@@ -452,11 +437,14 @@ fn run_origin(origin: Origin, action: MenuAction, ui: &UiCx, cx: &mut App) {
             let start = start.map(|id| Start::Song { id }).unwrap_or(Start::First);
             dispatch_action(ui, action, what, start);
         }
-        Origin::Rows { table, chosen } => {
-            table.update(cx, |state, cx| {
-                state.delegate_mut().perform_menu_action(chosen, action, cx);
-            });
-        }
+        Origin::Rows { chosen, start } => chosen.with_target(ui, window, cx, move |what, ui, _, _| {
+            dispatch_action(
+                &ui,
+                action,
+                what,
+                start.map(|id| Start::Song { id }).unwrap_or(Start::First),
+            );
+        }),
     }
 }
 

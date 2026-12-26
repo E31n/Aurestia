@@ -113,7 +113,9 @@ impl RenderOnce for TrackList {
                     let count = state.selected_row_count(cx);
                     let all = total > 0 && count == total;
                     let rows = if all { Vec::new() } else { state.selected_rows(cx) };
-                    state.delegate_mut().selection = SelectionSnapshot { rows, all };
+                    let mut rows = rows;
+                    rows.sort_unstable();
+                    state.delegate_mut().selection = SelectionSnapshot { rows: rows.into(), all };
                 },
             );
             state.delegate_mut().listen(events, selection);

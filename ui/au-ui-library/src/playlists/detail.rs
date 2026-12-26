@@ -343,7 +343,9 @@ impl PlaylistView {
                 .id("playlist-empty-drop")
                 .size_full()
                 .on_drop(
-                    cx.listener(|view, drag: &au_ui_kit::track_list::DragTracks, _, cx| view.drop_tracks(drag, cx)),
+                    cx.listener(|view, drag: &au_ui_kit::track_list::DragTracks, window, cx| {
+                        view.drop_tracks(drag, window, cx)
+                    }),
                 )
                 .child(empty)
                 .into_any_element();

@@ -57,15 +57,11 @@ impl PlaylistView {
         cx.notify();
     }
 
-    pub(super) fn drop_tracks(&mut self, drag: &DragTracks, cx: &mut Context<Self>) {
-        if drag.0.is_empty() {
-            return;
-        }
-        self.ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Add {
-            id: self.id,
-            what: PlayTarget::Tracks(drag.0.clone()),
-        }));
-        cx.notify();
+    pub(super) fn drop_tracks(&mut self, drag: &DragTracks, window: &mut Window, cx: &mut Context<Self>) {
+        let id = self.id;
+        drag.with_target(&self.ui, window, cx, move |what, ui, _, _| {
+            ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Add { id, what }));
+        });
     }
 
     pub(super) fn play_song(&self, track: TrackId) {

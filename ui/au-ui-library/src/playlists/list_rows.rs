@@ -103,15 +103,11 @@ impl PlaylistsView {
                     cx.stop_propagation();
                 }
             })
-            .on_drop(cx.listener(|view, drag: &DragTracks, _, cx| {
-                if drag.0.is_empty() {
-                    return;
-                }
-                view.ui.engine.dispatch(Intent::Library(LibraryIntent::SetLiked {
-                    what: PlayTarget::Tracks(drag.0.clone()),
-                    on: true,
-                }));
-                cx.notify();
+            .on_drop(cx.listener(|view, drag: &DragTracks, window, cx| {
+                drag.with_target(&view.ui, window, cx, |what, ui, _, _| {
+                    ui.engine
+                        .dispatch(Intent::Library(LibraryIntent::SetLiked { what, on: true }));
+                });
             }))
             .child(heart_tile(px(size), tokens))
             .child(
@@ -292,15 +288,12 @@ impl PlaylistsView {
                     cx.stop_propagation();
                 }
             })
-            .on_drop(cx.listener(move |view, drag: &DragTracks, _, cx| {
-                if !manual || drag.0.is_empty() {
-                    return;
+            .on_drop(cx.listener(move |view, drag: &DragTracks, window, cx| {
+                if manual {
+                    drag.with_target(&view.ui, window, cx, move |what, ui, _, _| {
+                        ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Add { id, what }));
+                    });
                 }
-                view.ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Add {
-                    id,
-                    what: PlayTarget::Tracks(drag.0.clone()),
-                }));
-                cx.notify();
             }))
             .child(cover(playlist.cover, px(size)))
             .child(

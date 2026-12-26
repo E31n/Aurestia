@@ -350,6 +350,39 @@ fn selection_model(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn selection_never_submits_a_partial_list(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare_pages(&engine, 1600, TrackFilter::All);
+    engine.answer(Query::Playlists, QueryResult::Playlists(Vec::new()));
+    let (_, cx) = open_tracks(cx, engine.clone());
+    click_row(cx, 10, Modifiers::default());
+    key(cx, "shift-end");
+    let middle = Query::Tracks {
+        filter: TrackFilter::All,
+        sort: TrackSort::default(),
+        offset: 800,
+        limit: 200,
+    };
+    engine.answer(
+        middle.clone(),
+        QueryResult::Tracks(TrackPage {
+            items: vec![track(800)],
+            offset: 800,
+            total: 1600,
+        }),
+    );
+    let before = engine.asked().len();
+    choose_row_menu(cx, 1599, 4, false);
+    assert!(engine.asked()[before..].contains(&middle));
+    assert!(
+        !engine
+            .intents()
+            .iter()
+            .any(|i| matches!(i, Intent::Library(LibraryIntent::SetLiked { .. })))
+    );
+}
+
+#[gpui_kit::test]
 fn menu_dispatches_right_intents(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     prepare_pages(&engine, 30, TrackFilter::All);
