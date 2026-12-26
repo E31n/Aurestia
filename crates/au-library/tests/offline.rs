@@ -947,3 +947,42 @@ async fn unreadable_queue_keeps_partial_downloads_for_recovery() {
     offline.ready().await;
     assert_eq!(kit.files.read(&part).await.unwrap(), [1, 2, 3]);
 }
+
+#[tokio::test]
+async fn saved_downloads_are_restored_across_metadata_batches() {
+    let kit = Kit::new().await;
+    let (_, first) = kit
+        .add(remote("song", "Title", "Artist", "Album", None, Codec::Flac, 120_000))
+        .await;
+    kit.db
+        .write("saved-downloads", move |tx| {
+            tx.execute(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<500)
+             INSERT INTO track_versions(track_id,source_id,item,title,duration_ms,meta_json,codec,joined)
+             SELECT track_id,source_id,'copy-'||i,'Copy '||i,duration_ms,meta_json,codec,joined
+             FROM track_versions CROSS JOIN n WHERE id=?1",
+                [first.0],
+            )?;
+            tx.execute(
+                "INSERT INTO downloads(version_id,state,quality,created_at)
+            SELECT id,'paused','original',0 FROM track_versions",
+                [],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let provider = Arc::new(HttpProvider::new(
+        kit.source,
+        "https://example.test",
+        audio_format(Codec::Flac),
+    ));
+    let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
+    let offline = kit.offline(provider, network_rx, plain_limits());
+    offline.ready().await;
+    let items = offline.items();
+    let saved = items.borrow();
+    assert_eq!(saved.len(), 501);
+    assert!(saved.iter().any(|item| item.version == first && item.title == "Title"));
+    assert!(saved.iter().any(|item| item.title == "Copy 500"));
+}
