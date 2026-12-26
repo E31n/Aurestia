@@ -30,12 +30,15 @@ impl Input {
     }
 }
 
+/// Text inputs own keystrokes rather than the lobby behind them.
+fn targets_input(event: &KeystrokeEvent) -> bool {
+    event.context_stack.iter().any(|context| context.contains("Input"))
+}
+
 /// Pasting into a text field is never about the lobby behind it.
 fn pastes_text(event: &KeystrokeEvent) -> bool {
     let key = &event.keystroke;
-    key.key == "v"
-        && (key.modifiers.control || key.modifiers.platform)
-        && event.context_stack.iter().any(|context| context.contains("Input"))
+    key.key == "v" && (key.modifiers.control || key.modifiers.platform) && targets_input(event)
 }
 
 pub(super) fn restore_key(window: &Window, cx: &mut Context<Stage>) -> Subscription {
@@ -43,23 +46,29 @@ pub(super) fn restore_key(window: &Window, cx: &mut Context<Stage>) -> Subscript
     let page = cx.weak_entity();
     cx.intercept_keystrokes(move |event, window, cx| {
         // The palette keeps Home mounted. Its dialog owns the keys, including Escape.
-        if window.window_handle() == handle && !window.has_active_dialog(cx) {
-            let _ = page.update(cx, |stage, cx| {
-                if stage.ui.nav.current(cx).kind != RouteKind::Home {
-                    return;
-                }
-                if stage.hidden {
-                    stage.set_hidden(false, cx);
-                } else if event.input_preference == gpui_kit::InputPreference::CharacterInput
-                    || pastes_text(event)
-                    || !stage.editor_key(&event.keystroke, window, cx)
-                {
-                    return;
-                }
-                window.prevent_default();
-                cx.stop_propagation();
-            });
+        if window.window_handle() != handle || window.has_active_dialog(cx) {
+            return;
         }
+        let focused_input = targets_input(event) || window.has_focused_input(cx);
+        let _ = page.update(cx, |stage, cx| {
+            if stage.ui.nav.current(cx).kind != RouteKind::Home {
+                return;
+            }
+            // Only the editor's own overlays (picker sheet and tile settings) route keys while an input is focused.
+            if focused_input && !stage.editor.has_overlay() {
+                return;
+            }
+            if stage.hidden {
+                stage.set_hidden(false, cx);
+            } else if event.input_preference == gpui_kit::InputPreference::CharacterInput
+                || pastes_text(event)
+                || !stage.editor_key(&event.keystroke, window, cx)
+            {
+                return;
+            }
+            window.prevent_default();
+            cx.stop_propagation();
+        });
     })
 }
 

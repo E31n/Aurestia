@@ -117,6 +117,10 @@ impl Editor {
         self.drag.is_some()
     }
 
+    pub(crate) fn has_overlay(&self) -> bool {
+        self.sheet.open() || self.settings.is_some()
+    }
+
     pub(crate) fn cancel(&mut self) {
         self.settings = None;
         if self
