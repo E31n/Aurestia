@@ -911,10 +911,9 @@
     "FIXDIST-01": {
       "id": "FIXDIST-01",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_0sCrQuJ9L1ZpcD988gIc4cfh",
       "runId": "run_30fd1dc9a7bd8b1a",
       "resources": [
         "apps/desktop/src/options.rs",
@@ -924,8 +923,10 @@
         "crates/au-script/guest.wasm"
       ],
       "claimedAt": "2026-12-26T19:57:49Z",
-      "updatedAt": "2026-12-26T19:57:49Z",
-      "featureId": "RELEASE-01"
+      "updatedAt": "2026-12-26T20:26:20Z",
+      "featureId": "RELEASE-01",
+      "releasedAt": "2026-12-26T20:26:20Z",
+      "releaseReason": "Release batch merged and tagged"
     },
     "PHONE-HTTPS-01": {
       "id": "PHONE-HTTPS-01",
@@ -2155,6 +2156,15 @@
       "type": "release",
       "kind": "task",
       "id": "PHONE-HTTPS-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Release batch merged and tagged"
+    },
+    {
+      "at": "2026-12-26T20:26:20Z",
+      "type": "release",
+      "kind": "task",
+      "id": "FIXDIST-01",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Release batch merged and tagged"
