@@ -14,7 +14,7 @@ use au_contracts::nav::{Route, RouteKind};
 use au_contracts::theme::{ThemeMode, ThemeTokens};
 use au_contracts::widget::WidgetState;
 use au_theme::palette::BRAND_SEED;
-use au_theme::skin::{ResolvedSkin, Skin, builtin_skins};
+use au_theme::skin::{ResolvedSkin, Skin, readable_skins};
 use au_theme::tokens::{NEUTRAL_SEED, ResolvedMode, tokens as palette};
 use au_ui_kit::controls::{ButtonVariants as _, button, empty_state};
 use au_ui_kit::{Command, IconName, Registry, Tokens, UiCx, Zoomed, follow, t};
@@ -97,12 +97,7 @@ fn selected(home: &HomeSlice) -> &Skin {
         return &home.skin;
     }
     static BUNDLED: OnceLock<Vec<Skin>> = OnceLock::new();
-    let bundled = BUNDLED.get_or_init(|| {
-        builtin_skins().unwrap_or_else(|issues| {
-            tracing::warn!(count = issues.len(), "could not load bundled lobby skins");
-            Vec::new()
-        })
-    });
+    let bundled = BUNDLED.get_or_init(|| readable_skins().0);
     home.skins
         .iter()
         .chain(bundled)
