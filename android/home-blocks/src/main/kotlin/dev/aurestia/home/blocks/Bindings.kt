@@ -135,6 +135,7 @@ private fun TileContext.change(of: Bind, fraction: Float, playback: PlaybackSlic
     core.dispatch(Intent.Playback(action))
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TileContext.BoundSlider(block: Block.Slider, modifier: Modifier) {
     val playback by core.playback.collectAsState()
@@ -154,16 +155,31 @@ internal fun TileContext.BoundSlider(block: Block.Slider, modifier: Modifier) {
     val label = of.label()
     val enabled = granted(of.area) && (of != Bind.Position || playback.durationMs > 0)
     var drag by remember(of, playback.play, enabled) { mutableStateOf<Float?>(null) }
+    val target = (drag ?: value).coerceIn(0f, 1f)
+    val state = remember(of, playback.play, enabled) { SliderState(target, 0, 0f..1f) }
+    LaunchedEffect(target) {
+        if (drag == null && state.value != target) state.value = target
+    }
     val tint = color(block.color)
-    Slider((drag ?: value).coerceIn(0f, 1f), { v ->
-        drag = v
-        if (of != Bind.Position) change(of, v, playback)
-    }, modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = label },
-        enabled = enabled, onValueChangeFinished = {
+    Slider(
+        state = state,
+        onValueChange = { v ->
+            state.value = v
+            drag = v
+            if (of != Bind.Position) change(of, v, playback)
+        },
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = label },
+        enabled = enabled,
+        onValueChangeFinished = {
             if (of == Bind.Position) drag?.let { change(of, it, playback) }
             drag = null
-        }, colors = SliderDefaults.colors(thumbColor = tint, activeTrackColor = tint,
-            inactiveTrackColor = tint.copy(alpha = .25f)))
+        },
+        colors = SliderDefaults.colors(
+            thumbColor = tint,
+            activeTrackColor = tint,
+            inactiveTrackColor = tint.copy(alpha = .25f),
+        ),
+    )
 }
 
 @Composable
