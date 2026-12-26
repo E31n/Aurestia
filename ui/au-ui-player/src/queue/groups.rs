@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use au_contracts::engine::{Query, QueryResult, QueueItem, QueuePage};
+use au_contracts::error::ErrorCode;
 use au_contracts::ids::{AlbumId, ArtistId, CoverId};
 use au_contracts::model::Track;
 use au_contracts::nav::{Route, RouteKind};
@@ -180,17 +181,33 @@ impl QueueView {
                     && !page.items.is_empty()
                     && page.items.len() <= PAGE_SIZE.min(total - offset) as usize
             });
+            let mut page = page;
             let mut tracks = Vec::new();
-            if let Some(page) = &page {
+            if let Some(items) = &page {
                 let mut seen = HashSet::new();
-                let ids = page
+                let ids: Vec<_> = items
                     .items
                     .iter()
                     .map(|item| item.track)
                     .filter(|id| seen.insert(*id))
                     .collect();
-                if let Ok(QueryResult::Tracks(result)) = engine.query(Query::TracksByIds { ids }).await {
-                    tracks = result.items;
+                // TracksByIds is all-or-nothing. Split only a missing batch so that
+                // removing one song cannot erase the rest of the page's metadata.
+                let mut pending = vec![ids.as_slice()];
+                while let Some(batch) = pending.pop() {
+                    match engine.query(Query::TracksByIds { ids: batch.to_vec() }).await {
+                        Ok(QueryResult::Tracks(result)) => tracks.extend(result.items),
+                        Err(error) if error.code == ErrorCode::NotFound => {
+                            if batch.len() > 1 {
+                                let (left, right) = batch.split_at(batch.len() / 2);
+                                pending.extend([right, left]);
+                            }
+                        }
+                        _ => {
+                            page = None;
+                            break;
+                        }
+                    }
                 }
             }
             let _ = view.update(cx, move |view, cx| {

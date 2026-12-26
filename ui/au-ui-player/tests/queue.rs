@@ -940,6 +940,9 @@ fn a_stale_page_cannot_complete_a_group_or_enable_playback(cx: &mut TestAppConte
     engine.set_queue(queue_slice(1, 3, PAGE + 1, None, None, vec![], vec![]));
     answer_pages(&engine, None, &all, 3);
     answer_page(&engine, None, PAGE, vec![all[PAGE as usize].clone()], PAGE + 1, 2);
+    for page in all.chunks(PAGE as usize) {
+        answer_metadata(&engine, page.iter().map(|entry| entry.track).collect(), vec![]);
+    }
     let (_view, cx) = open(cx, engine.clone());
     click_id(cx, "queue-view-artists");
     assert!(present(cx, "queue-retry-groups"));
@@ -995,4 +998,29 @@ fn grouped_tabs_do_not_modify_a_preview_or_query_an_empty_queue(cx: &mut TestApp
     cx.simulate_keystrokes("down space");
     frame(cx);
     assert!(engine.intents().is_empty());
+}
+
+#[gpui_kit::test]
+fn groups_isolate_missing_metadata_and_follow_retags(cx: &mut TestAppContext) {
+    use au_contracts::error::{CoreError, ErrorCode};
+    let engine = FakeEngine::new();
+    let all = items(2, ItemOrigin::Context);
+    engine.set_queue(queue_slice(1, 1, 2, None, None, vec![], vec![]));
+    answer_pages(&engine, None, &all, 1);
+    for ids in [vec![TrackId(1), TrackId(2)], vec![TrackId(1)]] {
+        engine.refuse(Query::TracksByIds { ids }, CoreError::new(ErrorCode::NotFound, "track"));
+    }
+    answer_metadata(&engine, vec![TrackId(2)], vec![metadata(2, 1, "Surviving", &[])]);
+    let (_view, cx) = open(cx, engine.clone());
+    click_id(cx, "queue-view-albums");
+    assert!(labelled(&nodes(cx), "Surviving"));
+    assert!(labelled(&nodes(cx), "Unknown album"));
+    answer_metadata(&engine, vec![TrackId(2)], vec![metadata(2, 2, "Retagged", &[])]);
+    engine.set_library(au_contracts::engine::LibrarySlice {
+        revision: 1,
+        ..Default::default()
+    });
+    frame(cx);
+    assert!(labelled(&nodes(cx), "Retagged"));
+    assert!(!labelled(&nodes(cx), "Surviving"));
 }
