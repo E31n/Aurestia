@@ -1,0 +1,172 @@
+//! Direct selection and compact live previews, using the stage's shared analysis.
+
+use au_ui_kit::controls::{ButtonVariants as _, icon_button};
+use au_ui_kit::visualizer::{Kind, spectrum};
+use au_ui_kit::{IconName, Tokens, t};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::{
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, px, text,
+};
+
+use super::Visualizer;
+use super::controls::{pill_shadow, style_label};
+
+const GROUPS: &[(&str, &[Kind])] = &[
+    (
+        "visualizer.artwork",
+        &[Kind::Ring, Kind::Spokes, Kind::Halo, Kind::Burst],
+    ),
+    (
+        "visualizer.meters",
+        &[
+            Kind::Bars,
+            Kind::Mirror,
+            Kind::Matrix,
+            Kind::Led,
+            Kind::Dots,
+            Kind::Spectrogram,
+        ],
+    ),
+    (
+        "visualizer.traces",
+        &[Kind::Line, Kind::Fill, Kind::Wave, Kind::Ridges, Kind::Strings],
+    ),
+    ("visualizer.characters", &[Kind::Ascii, Kind::AsciiLine, Kind::TextWave]),
+];
+
+impl Visualizer {
+    pub(super) fn toggle_chooser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.options = None;
+        self.choosing = !self.choosing;
+        self.reveal(window, cx);
+        cx.notify();
+    }
+
+    fn choice(&self, style: Kind, cx: &Context<Self>) -> AnyElement {
+        let tokens = Tokens::get(cx);
+        let selected = self.style == style;
+        let label = t!(style_label(style));
+        let content = h_flex()
+            .w_full()
+            .gap(px(6.0))
+            .child(
+                div()
+                    .w(px(28.0))
+                    .h(px(24.0))
+                    .flex_shrink_0()
+                    .child(spectrum(style, 12, 1.0, None)),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(13.0))
+                    .child(text!(label.clone())),
+            );
+        let choice = Button::new(style.name())
+            .ghost()
+            .accessibility_label(label)
+            .w_full()
+            .h(px(42.0))
+            .px(px(8.0))
+            .rounded(px(12.0))
+            .toggled(selected)
+            .bg(if selected {
+                tokens.accent_soft
+            } else {
+                tokens.surface_raised
+            })
+            .text_color(if selected { tokens.accent_soft_ink } else { tokens.ink })
+            .child(content)
+            .on_click(cx.listener(move |view, _, window, cx| view.choose(style, window, cx)));
+        div().flex_1().min_w_0().child(choice).into_any_element()
+    }
+
+    pub(super) fn chooser(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        if !self.choosing {
+            return None;
+        }
+        let tokens = Tokens::get(cx);
+        let mut list = v_flex().w_full().gap(px(6.0));
+        for &(heading, styles) in GROUPS {
+            list = list.child(
+                div()
+                    .pt(px(8.0))
+                    .px(px(4.0))
+                    .text_size(px(12.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(tokens.ink_muted)
+                    .child(text!(t!(heading))),
+            );
+            for pair in styles.chunks(2) {
+                let mut row = h_flex().w_full().gap(px(6.0));
+                for &style in pair {
+                    row = row.child(self.choice(style, cx));
+                }
+                if pair.len() == 1 {
+                    row = row.child(div().flex_1());
+                }
+                list = list.child(row);
+            }
+        }
+        let header = h_flex()
+            .w_full()
+            .flex_shrink_0()
+            .pl(px(4.0))
+            .justify_between()
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(text!(t!("visualizer.styles"))),
+            )
+            .child(
+                icon_button(
+                    "visualizer-close-styles",
+                    IconName::CloseCircle,
+                    t!("visualizer.close-styles"),
+                )
+                .on_click(cx.listener(|view, _, window, cx| view.toggle_chooser(window, cx))),
+            );
+        Some(
+            v_flex()
+                .id("visualizer-chooser")
+                .test_support()
+                .w_full()
+                .min_h_0()
+                .p(px(12.0))
+                .rounded(px(20.0))
+                .bg(tokens.sheet_strong)
+                .shadow(pill_shadow(tokens))
+                .occlude()
+                .child(header)
+                .child(
+                    div()
+                        .id("visualizer-choices")
+                        .w_full()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .child(list),
+                )
+                .into_any_element(),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_style_has_one_place_in_the_chooser() {
+        for kind in Kind::ALL {
+            let count = GROUPS
+                .iter()
+                .flat_map(|(_, styles)| styles.iter())
+                .filter(|&&style| style == kind)
+                .count();
+            assert_eq!(count, 1, "{kind:?}");
+        }
+    }
+}

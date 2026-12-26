@@ -1,6 +1,9 @@
 //! A few paths per trace or a batch of quads. Geometry is in logical pixels, including in small tiles.
 
-use std::f32::consts::{PI, TAU};
+mod grid;
+mod radial;
+
+use std::f32::consts::PI;
 
 use au_contracts::widget::SpectrumLook;
 use gpui_kit::{
@@ -8,7 +11,7 @@ use gpui_kit::{
     size,
 };
 
-use super::curve::{glyph, smooth_closed, smooth_open, trace_closed, trace_open};
+use super::curve::{smooth_open, trace_open};
 use super::signal::{COLUMNS, ROWS, band};
 use super::{DisplayFrame, Kind, Looked, Style};
 
@@ -77,6 +80,12 @@ impl Style for Looked {
             Kind::Spectrogram => window.paint_layer(|window| plot.spectrogram(window)),
             Kind::Line => plot.curve(window, false),
             Kind::Fill => plot.curve(window, true),
+            Kind::Spokes => plot.spokes(window),
+            Kind::Halo => plot.halo(window),
+            Kind::Ridges => plot.ridges(window),
+            Kind::Matrix => window.paint_layer(|window| plot.matrix(window)),
+            Kind::Led => window.paint_layer(|window| plot.led(window)),
+            Kind::AsciiLine => plot.ascii_line(window),
             Kind::TextWave => plot.text_wave(window),
         }
     }
@@ -246,131 +255,6 @@ impl Plot<'_> {
         }
     }
 
-    /// The radius of the hole, and how long a ray may be of what it is by itself, so that it stays inside.
-    fn hole(&self, side: f32) -> (f32, f32) {
-        let hole = f32::from(self.look.hole) / 100.0;
-        let widest = side * 0.27 * hole;
-        let wanted = side * (0.042 + 0.19 * self.length());
-        let fits = ((side * 0.498 - widest) / wanted).min(1.0);
-        (side * (0.24 + self.frame.bass() * 0.03) * hole, fits)
-    }
-
-    fn ring(&self, window: &mut Window) {
-        let side = self.w.min(self.h);
-        let raw_n = self.count.clamp(16, 96).min(((side * 0.55) as usize).max(16));
-        let n = (raw_n & !1).max(16);
-        let half = n / 2;
-        let step = TAU / n as f32;
-        let (inner, fits) = self.hole(side);
-        let reach = 0.19 * self.length();
-        let ray = |index: f32, radius: f32| {
-            // Half a step on, so that both sides are the same. The bass is at the top unless rotating.
-            let (sin, cos) = ((index + 0.5) * step + self.spin).sin_cos();
-            self.at(self.w * 0.5 + radius * sin, self.h * 0.5 - radius * cos)
-        };
-
-        // Mirror left to right so both sides meet cleanly with no seam.
-        let mut raw = [0.0_f32; 96];
-        for (i, raw) in raw.iter_mut().enumerate().take(n) {
-            let mirrored = if i < half { i } else { n - 1 - i };
-            let level = self.level(self.frame.bars(), mirrored, half);
-            *raw = level.powf(0.7);
-        }
-        let mut smooth = [0.0_f32; 96];
-        smooth_closed(&raw, n, &mut smooth);
-
-        let mut outer = [point(px(0.0), px(0.0)); 96];
-        let mut echo = [point(px(0.0), px(0.0)); 96];
-        let mut hole = [point(px(0.0), px(0.0)); 96];
-        for i in 0..n {
-            let k = i as f32;
-            let lifted = smooth[i];
-            let r = inner + side * fits * (0.025 + lifted * reach);
-            let r_echo = inner + side * fits * (0.012 + lifted * reach * 0.55);
-            outer[i] = ray(k, r);
-            echo[i] = ray(k, r_echo);
-            hole[i] = ray(k, inner);
-        }
-
-        let [first, middle, last] = self.colors;
-        let mut body = PathBuilder::fill();
-        trace_closed(&mut body, &outer[..n], false);
-        trace_closed(&mut body, &hole[..n], true);
-        paint(window, body, self.body(first.opacity(0.68), middle.opacity(0.55)));
-
-        if self.look.echo {
-            let mut inner_echo = PathBuilder::stroke(self.stroke((side * 0.0022).max(1.0)));
-            trace_closed(&mut inner_echo, &echo[..n], false);
-            paint(window, inner_echo, last.opacity(0.32));
-        }
-        if self.look.tips {
-            let mut rim = PathBuilder::stroke(px((side * 0.0032).max(1.0) * self.tip_size()));
-            trace_closed(&mut rim, &outer[..n], false);
-            paint(window, rim, last.opacity(0.92));
-        }
-    }
-
-    fn burst(&self, window: &mut Window) {
-        let side = self.w.min(self.h);
-        let n = self.count.clamp(12, 96).min(((side * 0.55) as usize).max(12));
-        let half = (n / 2).max(1);
-        let step = TAU / n as f32;
-        let (inner, fits) = self.hole(side);
-        let reach = 0.19 * self.length();
-        let ray = |index: f32, radius: f32| {
-            // Half a step on, so that both sides are the same. The bass is at the top unless rotating.
-            let (sin, cos) = ((index + 0.5) * step + self.spin).sin_cos();
-            self.at(self.w * 0.5 + radius * sin, self.h * 0.5 - radius * cos)
-        };
-
-        let mut body = PathBuilder::fill();
-        let mut rim = PathBuilder::stroke(px((side * 0.003).max(1.0) * self.tip_size()));
-        let wide = self.share(0.68) * 0.5;
-        for i in 0..n {
-            let k = i as f32;
-            let mirrored = if i < half { i } else { (n - 1 - i).min(half - 1) };
-            let level = self.level(self.frame.bars(), mirrored, half).powf(0.7);
-            let peak = self.level(self.frame.peaks(), mirrored, half).powf(0.7);
-            let r = inner + side * fits * (0.025 + level * reach);
-            body.move_to(ray(k - wide, inner));
-            body.line_to(ray(k - wide, r));
-            body.line_to(ray(k + wide, r));
-            body.line_to(ray(k + wide, inner));
-            body.close();
-            let tip = (inner + side * fits * (0.042 + peak * reach)).max(r + side * 0.012);
-            rim.move_to(ray(k - wide * 0.7, tip));
-            rim.line_to(ray(k + wide * 0.7, tip));
-        }
-
-        let [first, middle, last] = self.colors;
-        paint(window, body, self.body(first, middle));
-        if self.look.tips {
-            paint(window, rim, last);
-        }
-        if !self.look.echo {
-            return;
-        }
-
-        // Expanding fading ring on each beat.
-        const CIRCLE_PTS: usize = 48;
-        let mut ring_pts = [point(px(0.0), px(0.0)); CIRCLE_PTS];
-        for &progress in self.frame.pulses() {
-            if progress <= 0.0 {
-                continue;
-            }
-            let r = inner + side * (0.04 + progress * 0.24);
-            let alpha = (1.0 - progress).powi(2) * 0.65;
-            let width = (side * 0.0028 * (1.0 - progress * 0.4)).max(1.0);
-            for (i, slot) in ring_pts.iter_mut().enumerate() {
-                let (sin, cos) = (i as f32 * (TAU / CIRCLE_PTS as f32)).sin_cos();
-                *slot = self.at(self.w * 0.5 + r * sin, self.h * 0.5 - r * cos);
-            }
-            let mut pulse = PathBuilder::stroke(px(width));
-            trace_closed(&mut pulse, &ring_pts, false);
-            paint(window, pulse, last.opacity(alpha));
-        }
-    }
-
     fn wave(&self, window: &mut Window) {
         let steps = (self.w as usize / 3).clamp(24, 127);
         let [first, middle, last] = self.colors;
@@ -501,105 +385,38 @@ impl Plot<'_> {
         paint(window, line, gradient(first, middle));
     }
 
-    // Small vector glyphs (. - + = #) following the smoothed curve. No text shaping.
-    fn text_wave(&self, window: &mut Window) {
-        let n = self.count.clamp(4, 96).min(((self.w / 9.0) as usize).max(4));
-        let mut raw = [0.0_f32; 96];
-        for (i, slot) in raw.iter_mut().take(n).enumerate() {
-            *slot = self.column(self.frame.bars(), i, n);
-        }
-        let mut smooth = [0.0_f32; 96];
-        smooth_open(&raw, n, &mut smooth);
-
-        let dx = self.w / n as f32;
-        let unit = (dx * 0.15).clamp(0.75, 4.5);
-        let baseline = self.h * 0.86;
-        let range = self.h * 0.70 * self.length();
-        let row = (unit * 8.0).min(self.h * 0.16);
-        let mut paths = self
-            .colors
-            .map(|_| PathBuilder::stroke(self.stroke((unit * 0.8).max(0.8))));
-        for (i, level) in smooth.iter().take(n).enumerate() {
-            let x = (i as f32 + 0.5) * dx;
-            let top = (baseline - level * range).max(unit * 2.0);
-            // The curve itself, and under it a few rows that get lighter.
-            for depth in 0..4_usize {
-                let y = top + depth as f32 * row;
-                if depth > 0 && (y > baseline || !self.look.echo) {
-                    break;
-                }
-                let density = ((level * 4.9) as usize + 1).saturating_sub(depth);
-                glyph(&mut paths[depth.min(2)], |a, b| self.at(a, b), x, y, unit, density);
+    fn ridges(&self, window: &mut Window) {
+        // Read the spectrogram back to front. The nearest ridge follows the
+        // live envelope between the less frequent history updates.
+        let lines = ((self.h / 7.0) as usize).clamp(4, COLUMNS);
+        let mut points = [point(px(0.0), px(0.0)); ROWS];
+        let stroke = self.stroke((self.h * 0.002).clamp(1.1, 2.4));
+        let [far, mid, near] = self.colors;
+        for line in 0..lines {
+            let depth = line as f32 / (lines - 1) as f32;
+            let column = self.frame.column(line * (COLUMNS - 1) / (lines - 1));
+            let baseline = self.h * (0.26 + 0.68 * depth);
+            let width = self.w * (0.72 + depth * 0.18);
+            for (i, slot) in points.iter_mut().enumerate() {
+                let t = i as f32 / (ROWS - 1) as f32;
+                let level = if line + 1 == lines {
+                    self.level(self.frame.bars(), i, ROWS)
+                } else {
+                    (column[i] * self.frame.history_gain * self.gain).min(1.0)
+                };
+                let taper = (PI * t).sin().powi(2);
+                let lift = 0.16 * self.h * self.length() * taper * level;
+                *slot = self.at(self.w * 0.5 + (t - 0.5) * width, baseline - lift);
             }
-        }
-        for (path, color) in paths.into_iter().zip(self.colors) {
-            paint(window, path, color);
-        }
-    }
-
-    // Small vector glyphs (. - + = #) in three paths. No text shaping, font fallback or per-cell elements.
-    fn ascii(&self, window: &mut Window) {
-        let n = self.count.min(36).min(((self.w / 7.0) as usize).max(1));
-        let dx = self.w / n as f32;
-        let rows = ((self.h / (dx * 1.25)) as usize).clamp(3, 12);
-        let dy = self.h * 0.9 / rows as f32;
-        let unit = dx.min(dy) * 0.118;
-        let mut paths = self
-            .colors
-            .map(|_| PathBuilder::stroke(self.stroke((unit * 0.95).max(0.8))));
-        for i in 0..n {
-            let level = (self.column(self.frame.bars(), i, n) * self.length()).min(1.0);
-            let height = level * (rows - 1) as f32;
-            for j in 0..=height.round() as usize {
-                let x = (i as f32 + 0.5) * dx;
-                let y = 0.95 * self.h - (j as f32 + 0.5) * dy;
-                let density = ((height - j as f32 + 0.5) * 1.1) as usize;
-                glyph(
-                    &mut paths[(j * 3 / rows).min(2)],
-                    |px_x, px_y| self.at(px_x, px_y),
-                    x,
-                    y,
-                    unit,
-                    density,
-                );
-            }
-        }
-        for (path, color) in paths.into_iter().zip(self.colors) {
-            paint(window, path, color);
-        }
-    }
-
-    fn spectrogram(&self, window: &mut Window) {
-        let dx = self.w / COLUMNS as f32;
-        let dy = self.h * 0.86 / ROWS as f32;
-        let [high, mid, low] = self.colors;
-        let scale = [low.opacity(0.12), low.opacity(0.35), low, mid.opacity(0.8), mid, high];
-        for x in 0..COLUMNS {
-            let column = self.frame.column(x);
-            let shade = |y: usize| {
-                let strength = (column[y] * self.frame.history_gain * self.gain).clamp(0.0, 1.0);
-                (strength.sqrt() * 5.99) as usize
+            let mut ridge = PathBuilder::stroke(stroke);
+            trace_open(&mut ridge, &points, true);
+            let tint = if depth < 0.5 {
+                far.blend(mid.opacity(depth * 2.0))
+            } else {
+                mid.blend(near.opacity(depth * 2.0 - 1.0))
             };
-            // Adjacent rows with the same ink form a single rectangle.
-            let mut start = 0;
-            while start < ROWS {
-                let color = shade(start);
-                let mut end = start + 1;
-                while end < ROWS && shade(end) == color {
-                    end += 1;
-                }
-                if color != 0 || start == 0 {
-                    let top = if color == 0 { 1 } else { end };
-                    let rect = self.rect(
-                        x as f32 * dx,
-                        self.h * 0.93 - top as f32 * dy,
-                        dx,
-                        (top - start) as f32 * dy,
-                    );
-                    window.paint_quad(fill(rect, scale[color]));
-                }
-                start = end;
-            }
+            let alpha = if self.look.fade { 0.24 + 0.76 * depth } else { 1.0 };
+            paint(window, ridge, tint.opacity(alpha));
         }
     }
 }

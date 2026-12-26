@@ -1,5 +1,6 @@
 //! The visualiser fills the page, or covers the shell while the window is fullscreen.
 
+mod chooser;
 mod controls;
 mod options;
 mod overlay;
@@ -65,6 +66,7 @@ struct Visualizer {
     ui: UiCx,
     style: Kind,
     prefs: Prefs,
+    choosing: bool,
     options: Option<Options>,
     /// A slider is still being moved.
     unsaved: bool,
@@ -108,6 +110,8 @@ impl Visualizer {
                     .as_ref()
                     .is_some_and(|options| options.focus.contains_focused(window, cx));
                 match key.key.as_str() {
+                    "escape" if view.choosing => view.toggle_chooser(window, cx),
+                    "s" => view.toggle_chooser(window, cx),
                     "escape" if view.options.is_some() => view.toggle_options(window, cx),
                     "o" => view.toggle_options(window, cx),
                     _ if inside => return false,
@@ -149,7 +153,7 @@ impl Visualizer {
                     if next.status != old.status || next.track != old.track {
                         view.sync_lyric_tick(window, cx);
                     }
-                    let cover_moved = next.cover != old.cover && matches!(view.style, Kind::Ring | Kind::Burst);
+                    let cover_moved = next.cover != old.cover && view.style.around_art();
                     let info_moved = view.prefs.info
                         && (next.track != old.track
                             || next.format != old.format
@@ -179,6 +183,7 @@ impl Visualizer {
             ui,
             style,
             prefs,
+            choosing: false,
             options: None,
             unsaved: false,
             hidden: false,
@@ -236,7 +241,12 @@ impl Visualizer {
         let styles = Kind::ALL;
         let i = styles.iter().position(|&kind| kind == self.style).unwrap_or_default();
         let by = if forward { 1 } else { styles.len() - 1 };
-        self.style = styles[(i + by) % styles.len()];
+        self.choose(styles[(i + by) % styles.len()], window, cx);
+    }
+
+    fn choose(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
+        self.choosing = false;
+        self.style = kind;
         self.prefs.style = self.style.name().to_owned();
         self.save();
         self.reveal(window, cx);
@@ -269,7 +279,7 @@ impl Visualizer {
         if !window.is_fullscreen() || !window.is_visible() {
             return;
         }
-        if self.options.is_some() {
+        if self.options.is_some() || self.choosing {
             self.hidden = false;
             self.timeout = None;
             return;
@@ -310,7 +320,7 @@ impl Render for Visualizer {
         if !full {
             self.timeout = None;
             self.hidden = false;
-        } else if !self.hidden && self.timeout.is_none() && self.options.is_none() {
+        } else if !self.hidden && self.timeout.is_none() && self.options.is_none() && !self.choosing {
             self.reveal(window, cx);
         }
         backdrop::sync(window, cx);
@@ -327,6 +337,9 @@ impl Render for Visualizer {
             .child(veil());
 
         // The lyric line keeps its place between two lines too, so that the picture does not jump.
+        // The toolbar's two groups occupy separate rows on phone-sized windows.
+        let wrapped = window.viewport_size().width < px(404.0);
+        let clearance = if wrapped { 42.0 } else { 0.0 };
         let bottom = if self.prefs.lyrics && overlay::has_synced_lyrics(&self.ui) {
             if full { 184.0 } else { 168.0 }
         } else if full {
@@ -343,7 +356,7 @@ impl Render for Visualizer {
             f32::from(setup.gain) / 100.0,
             None,
         ));
-        if matches!(self.style, Kind::Ring | Kind::Burst) {
+        if self.style.around_art() {
             let playback = self.ui.engine.slices().playback.borrow();
             picture = picture.child(center_art(
                 playback.track.as_ref().and_then(|t| t.cover),
@@ -363,7 +376,7 @@ impl Render for Visualizer {
                 } else {
                     70.0
                 }))
-                .pb(px(bottom))
+                .pb(px(bottom + clearance))
                 .child(picture),
         );
 
@@ -373,7 +386,7 @@ impl Render for Visualizer {
             None
         };
         let lyric = if self.prefs.lyrics {
-            overlay::lyric(&self.ui, full, &tokens)
+            overlay::lyric(&self.ui, full, clearance, &tokens)
         } else {
             None
         };
@@ -400,21 +413,30 @@ impl Render for Visualizer {
             );
         }
         if !self.hidden {
+            // Both panels shrink and scroll above the controls, even when the
+            // controls wrap or the player shares the viewport with a sidebar.
             stage = stage.child(
                 div()
                     .absolute()
                     .bottom(px(16.0))
-                    .w_full()
+                    .left_0()
+                    .right_0()
+                    .mx_auto()
+                    .w(px(420.0))
+                    .max_w(gpui_kit::relative(0.96))
+                    .max_h(gpui_kit::relative(0.94))
                     .flex()
-                    .justify_center()
-                    .child(
-                        div()
-                            .relative()
-                            .w(px(364.0))
-                            .max_w(gpui_kit::relative(0.96))
-                            .child(self.controls(full, cx))
-                            .children(self.options_panel(window, cx)),
-                    ),
+                    .flex_col()
+                    .gap(px(10.0))
+                    .items_center()
+                    .on_mouse_down_out(cx.listener(|view, _, window, cx| {
+                        if view.choosing {
+                            view.toggle_chooser(window, cx);
+                        }
+                    }))
+                    .children(self.chooser(cx))
+                    .children(self.options_panel(window, cx))
+                    .child(self.controls(full, cx)),
             );
         }
         if full {
