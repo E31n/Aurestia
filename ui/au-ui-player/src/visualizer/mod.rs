@@ -68,6 +68,7 @@ struct Visualizer {
     prefs: Prefs,
     choosing: bool,
     selected_choice: gpui_kit::FocusHandle,
+    choices_scroll: gpui_kit::ScrollHandle,
     options: Option<Options>,
     /// A slider is still being moved.
     unsaved: bool,
@@ -186,6 +187,7 @@ impl Visualizer {
             prefs,
             choosing: false,
             selected_choice: cx.focus_handle(),
+            choices_scroll: gpui_kit::ScrollHandle::new(),
             options: None,
             unsaved: false,
             hidden: false,

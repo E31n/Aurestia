@@ -178,12 +178,21 @@ fn keyboard_reveals_the_last_choice_on_a_phone(cx: &mut TestAppContext) {
     view.simulate_resize(gpui_kit::size(px(320.), px(480.)));
     view.simulate_keystrokes("s");
     draw(view);
-    assert_eq!(view.update(|window, _| window.find("ascii-line").focused()), Some(true));
+    view.update(|window, _| {
+        let viewport = window.find("visualizer-choices").bounds();
+        let selected = window.find("ascii-line");
+        assert_eq!(selected.focused(), Some(true));
+        let row = selected.bounds();
+        assert!(
+            row.top() >= viewport.top() && row.bottom() <= viewport.bottom(),
+            "{row:?} outside {viewport:?}"
+        );
+    });
     view.simulate_keystrokes("tab");
     draw(view);
     draw(view);
     view.update(|window, _| {
-        let panel = window.find("visualizer-chooser").bounds();
+        let panel = window.find("visualizer-choices").bounds();
         assert_eq!(window.find("text-wave").focused(), Some(true));
         let last = window.find("text-wave").bounds();
         assert!(

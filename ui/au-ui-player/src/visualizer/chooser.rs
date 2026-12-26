@@ -6,8 +6,8 @@ use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{h_flex, scroll::ScrollableElement as _, v_flex};
 use gpui_kit::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _, Styled as _,
-    TestSupportExt as _, Window, div, px, text,
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, px, text,
 };
 
 use super::Visualizer;
@@ -42,6 +42,17 @@ impl Visualizer {
         self.choosing = !self.choosing;
         if self.choosing {
             window.focus(&self.selected_choice, cx);
+            // Opening with S or a click does not trigger GPUI's Tab focus reveal.
+            // Each section contributes a heading followed by two-column rows.
+            let mut row = 0;
+            for &(_, styles) in GROUPS {
+                row += 1;
+                if let Some(index) = styles.iter().position(|&kind| kind == self.style) {
+                    self.choices_scroll.scroll_to_item(row + index / 2);
+                    break;
+                }
+                row += styles.len().div_ceil(2);
+            }
         }
         self.reveal(window, cx);
         cx.notify();
@@ -97,10 +108,18 @@ impl Visualizer {
             return None;
         }
         let tokens = Tokens::get(cx);
-        let mut list = v_flex().w_full().gap(px(6.0));
+        let mut list = v_flex()
+            .id("visualizer-choices")
+            .test_support()
+            .w_full()
+            .min_h_0()
+            .gap(px(6.0))
+            .overflow_y_scroll()
+            .track_scroll(&self.choices_scroll);
         for &(heading, styles) in GROUPS {
             list = list.child(
                 div()
+                    .flex_shrink_0()
                     .pt(px(8.0))
                     .px(px(4.0))
                     .text_size(px(12.0))
@@ -109,7 +128,7 @@ impl Visualizer {
                     .child(text!(t!(heading))),
             );
             for pair in styles.chunks(2) {
-                let mut row = h_flex().w_full().gap(px(6.0));
+                let mut row = h_flex().w_full().flex_shrink_0().gap(px(6.0));
                 for &style in pair {
                     row = row.child(self.choice(style, cx));
                 }
@@ -151,11 +170,13 @@ impl Visualizer {
                 .child(header)
                 .child(
                     div()
-                        .id("visualizer-choices")
+                        .relative()
+                        .flex()
+                        .flex_col()
                         .w_full()
                         .min_h_0()
-                        .overflow_y_scrollbar()
-                        .child(list),
+                        .child(list)
+                        .vertical_scrollbar(&self.choices_scroll),
                 )
                 .into_any_element(),
         )
