@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,7 +19,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.aurestia.home.blocks.Blocks
+import dev.aurestia.home.stage.LobbyStage
+import dev.aurestia.home.stage.visibleTiles
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import dev.aurestia.feature.player.*
@@ -63,6 +70,144 @@ private fun More(open: (Route) -> Unit) {
 
 @Composable
 internal fun Lobby(core: CoreClient, open: (Route) -> Unit) {
+    val home by core.home.collectAsStateWithLifecycle()
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val active = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    var simple by rememberSaveable { mutableStateOf(false) }
+    var hidden by rememberSaveable(home.doc.id) { mutableStateOf(false) }
+    // The shell owns request acknowledgment. React only to the front request
+    // and honor the same app grant as the desktop command.
+    val pending by core.requests.collectAsStateWithLifecycle()
+    val first = pending.firstOrNull()
+    LaunchedEffect(first?.id) {
+        val command = first?.value as? UiRequest.Command ?: return@LaunchedEffect
+        if (command.id == "home.hideTiles" && command.grants?.contains(Permission.Do("app")) != false) {
+            hidden = true
+        }
+    }
+    val scale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val portrait = maxHeight > maxWidth
+        val wide = !portrait && maxWidth >= 600.dp
+        val layout = if (portrait) home.doc.layouts.portrait else home.doc.layouts.landscape
+        val usable = remember(layout, home.doc.schema) {
+            home.doc.schema == 1 && layout.visibleTiles().isNotEmpty()
+        }
+        val tight = scale > 1.25f || maxWidth < 350.dp || (portrait && maxHeight < 610.dp) ||
+            (!portrait && maxHeight < 450.dp)
+        var spacious by rememberSaveable(home.doc.id, portrait, tight) { mutableStateOf(tight) }
+        var options by remember { mutableStateOf(false) }
+        val menu: @Composable () -> Unit = {
+            Box {
+                IconButton({ options = true }) {
+                    AppIcon("widget-5", stringResource(R.string.lobby_options))
+                }
+                DropdownMenu(options, { options = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.shell_page_recent)) },
+                        leadingIcon = { AppIcon("history") }, onClick = {
+                            options = false
+                            open(RouteKind.Recent.route())
+                        })
+                    if (usable && !simple) {
+                        if (!hidden) DropdownMenuItem(
+                            text = { Text(stringResource(if (spacious) R.string.lobby_original else R.string.lobby_spacious)) },
+                            leadingIcon = { AppIcon(if (spacious) "widget-5" else "list") },
+                            onClick = { spacious = !spacious; options = false })
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (hidden) R.string.lobby_show else R.string.lobby_hide)) },
+                            leadingIcon = { AppIcon(if (hidden) "eye" else "eye-closed") },
+                            onClick = { hidden = !hidden; options = false })
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.lobby_simple)) }, leadingIcon = { AppIcon("vinyl") },
+                            onClick = { simple = true; options = false })
+                    } else if (usable) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.lobby_return)) },
+                            leadingIcon = { AppIcon("home-smile") }, onClick = { simple = false; options = false })
+                    }
+                    if (home.scene is ArtState.Fallback || home.hero is ArtState.Fallback ||
+                        home.pictures.values.any { it is ArtState.Fallback }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.lobby_retry)) },
+                            leadingIcon = { AppIcon("refresh") }, onClick = {
+                                options = false
+                                core.dispatch(Intent.Home(HomeIntent.RetryArt))
+                            })
+                    }
+                    if (home.presets.isNotEmpty()) HorizontalDivider()
+                    for (preset in home.presets) {
+                        DropdownMenuItem(text = { Text(preset.name) },
+                            leadingIcon = { if (preset.active) AppIcon("check", tint = Tokens.colors.accent) },
+                            onClick = {
+                                options = false
+                                simple = false
+                                hidden = false
+                                if (!preset.active) core.dispatch(Intent.Home(HomeIntent.Apply(preset.id)))
+                            })
+                    }
+                }
+            }
+        }
+        if (simple || !usable) {
+            FallbackLobby(core, open, menu)
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon("aurestia-star", modifier = Modifier.size(28.dp), tint = Tokens.colors.accent)
+                    Text(stringResource(R.string.app_name),
+                        Modifier.then(if (wide) Modifier.widthIn(max = 180.dp) else Modifier.weight(1f)).padding(start = 10.dp),
+                        style = Tokens.type.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (wide) LobbyTransport(core, open, Modifier.weight(1f).padding(horizontal = 12.dp))
+                    if (hidden) IconButton({ hidden = false }) {
+                        AppIcon("eye", stringResource(R.string.lobby_show))
+                    }
+                    menu()
+                    IconButton({ open(RouteKind.Settings.route()) }) {
+                        AppIcon("settings", stringResource(R.string.shell_page_settings))
+                    }
+                }
+                LobbyStage(core, home, portrait, spacious, hidden, active,
+                    Modifier.fillMaxWidth().weight(1f)) { context, frame -> Blocks(context, frame) }
+                if (!wide) LobbyTransport(core, open, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LobbyTransport(core: CoreClient, open: (Route) -> Unit, modifier: Modifier) {
+    val playback by core.playback.collectAsStateWithLifecycle()
+    val track = playback.track
+    Row(modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (track == null) {
+            val library by core.library.collectAsStateWithLifecycle()
+            val empty = library.tracks == 0
+            TextButton({ open(if (empty) RouteKind.Onboarding.route() else RouteKind.Tracks.route(text = "library")) },
+                Modifier.weight(1f)) {
+                AppIcon(if (empty) "add" else "music-library-2")
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(if (empty) R.string.shell_add else R.string.shell_nav_library),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        } else {
+            Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button,
+                onClickLabel = stringResource(R.string.shell_page_player)) { open(RouteKind.Player.route()) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Cover(core, track.cover, Modifier.size(40.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Tokens.type.titleSmall)
+                    if (LocalDensity.current.fontScale < 1.4f) Text(track.artists.joinToString { it.name },
+                        color = Tokens.colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Tokens.type.bodySmall)
+                }
+            }
+            LikeButton(core, track)
+            PlayButton(core, playback.status == PlayStatus.Playing, large = false)
+            IconButton({ core.control(PlaybackIntent.Next) }) { AppIcon("skip-next", stringResource(R.string.lobby_next)) }
+        }
+    }
+}
+
+@Composable
+private fun FallbackLobby(core: CoreClient, open: (Route) -> Unit, menu: @Composable () -> Unit) {
     val playback by core.playback.collectAsStateWithLifecycle()
     val library by core.library.collectAsStateWithLifecycle()
     val c = Tokens.colors
@@ -82,6 +227,7 @@ internal fun Lobby(core: CoreClient, open: (Route) -> Unit) {
                 AppIcon("aurestia-star", modifier = Modifier.size(32.dp))
                 Text(stringResource(R.string.app_name), Modifier.weight(1f).padding(start = 10.dp),
                     style = Tokens.type.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                menu()
                 IconButton({ open(RouteKind.Settings.route()) }) { AppIcon("settings", stringResource(R.string.shell_page_settings)) }
             }
         }

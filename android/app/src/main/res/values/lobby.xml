@@ -1,0 +1,11 @@
+<resources>
+    <string name="lobby_options">Lobby options</string>
+    <string name="lobby_spacious">Roomier widgets</string>
+    <string name="lobby_original">Use preset layout</string>
+    <string name="lobby_hide">Hide widgets</string>
+    <string name="lobby_show">Show widgets</string>
+    <string name="lobby_retry">Retry artwork</string>
+    <string name="lobby_simple">Record and recent songs</string>
+    <string name="lobby_return">Return to lobby</string>
+    <string name="lobby_next">Next song</string>
+</resources>
