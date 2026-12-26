@@ -17,6 +17,7 @@ if (!moduleName || !binary) throw Error("Missing Trunk output");
 for (const file of ["manifest.webmanifest", "page.css", "boot.js", "controls.js", "history.js"]) {
   copyFileSync(join(here, file), output(file));
 }
+copyFileSync(join(root, "crates/au-audio/src/output_web/worklet.js"), output("worklet.js"));
 const dictionary = {};
 if (process.env.AURESTIA_IPADIC) {
   mkdirSync(output("optional/ja"), {recursive: true});

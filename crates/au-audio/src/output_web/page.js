@@ -1,7 +1,9 @@
 // Browser-owned resources stay on the page. The worker only needs the two transferable endpoints and the rate.
 export async function openGraph(script, wait) {
     const context = new AudioContext({latencyHint: "interactive"});
-    const url = URL.createObjectURL(new Blob([script], {type: "text/javascript"}));
+    // A site that forbids scripts from blob addresses names its own copy of the worklet.
+    const own = globalThis.Aurestia?.worklet;
+    const url = own || URL.createObjectURL(new Blob([script], {type: "text/javascript"}));
     try {
         await context.audioWorklet.addModule(url);
         const node = new AudioWorkletNode(context, "aurestia", {numberOfInputs: 0, outputChannelCount: [2]});
@@ -22,7 +24,7 @@ export async function openGraph(script, wait) {
         await context.close();
         throw error;
     } finally {
-        URL.revokeObjectURL(url);
+        if (!own) URL.revokeObjectURL(url);
     }
 }
 
