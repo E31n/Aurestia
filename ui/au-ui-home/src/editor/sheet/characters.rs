@@ -21,6 +21,9 @@ const NAMES: &str = include_str!("../../../../../assets/operators.txt");
 enum Source {
     #[cfg(not(target_family = "wasm"))]
     File,
+    #[cfg(not(target_family = "wasm"))]
+    Animations,
+    RemoveAnimations,
     Paste,
     Art(ArtRef),
     Lobby(PresetId),
@@ -83,6 +86,13 @@ impl Gallery {
         #[cfg(not(target_family = "wasm"))]
         gallery.add(Source::File, t!("editor.from-file").to_string());
         gallery.add(Source::Paste, t!("editor.paste-link").to_string());
+        if let Some(hero) = &home.doc.hero {
+            #[cfg(not(target_family = "wasm"))]
+            gallery.add(Source::Animations, t!("editor.animations").to_string());
+            if crate::editor::art::motion::attached(hero) {
+                gallery.add(Source::RemoveAnimations, t!("editor.remove-animations").to_string());
+            }
+        }
         for doc in au_home::presets::builtin_presets().unwrap_or_default() {
             if let Some(hero) = doc.hero {
                 let label = name_for(&hero.art, &doc.name);
@@ -170,10 +180,17 @@ impl Gallery {
             let icon = match item.source {
                 #[cfg(not(target_family = "wasm"))]
                 Source::File => IconName::Folder,
+                #[cfg(not(target_family = "wasm"))]
+                Source::Animations => IconName::Play,
+                Source::RemoveAnimations => IconName::Pause,
                 Source::Paste => IconName::ClipboardPaste,
                 _ => IconName::Gallery,
             };
             preview = preview.text_color(t.ink_muted).child(Icon::new(icon).size(px(26.)));
+            #[cfg(not(target_family = "wasm"))]
+            if matches!(item.source, Source::Animations) {
+                preview = preview.flex_col().gap_1().child(text!(t!("editor.animation-roles")));
+            }
         }
         let mut card = div()
             .id(("character", id))
@@ -279,6 +296,9 @@ impl Stage {
         match source {
             #[cfg(not(target_family = "wasm"))]
             Source::File => self.choose_character_file(cx),
+            #[cfg(not(target_family = "wasm"))]
+            Source::Animations => self.choose_animations(cx),
+            Source::RemoveAnimations => self.remove_animations(cx),
             Source::Paste => self.paste_character_link(cx),
             Source::Art(art) => self.place(Picture::Saved(art), true, false, cx),
             _ => {}

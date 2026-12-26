@@ -22,6 +22,36 @@ use crate::Registry;
 
 pub fn register(_: &mut Registry) {}
 
+/// Probe a local clip off the UI thread using the player's decoder. A single
+/// still frame is not an animation, even if the container supports motion.
+#[cfg(not(target_family = "wasm"))]
+pub fn check_animation(bytes: Vec<u8>) -> Result<(), ArtProblem> {
+    let mut decoder = decode::Decoder::new(bytes.into())?;
+    for _ in 0..2 {
+        decoder.next((1, 1))?.ok_or(ArtProblem::NotAnImage)?;
+    }
+    Ok(())
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+#[test]
+fn animation_probe_requires_two_decodable_frames() {
+    fn sample(count: usize) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        {
+            let mut encoder = gif::Encoder::new(&mut bytes, 1, 1, &[0, 0, 0, 255, 255, 255]).expect("header");
+            for index in 0..count {
+                let frame = gif::Frame::from_indexed_pixels(1, 1, vec![index as u8], None);
+                encoder.write_frame(&frame).expect("pixel");
+            }
+        }
+        bytes
+    }
+    assert_eq!(check_animation(sample(1)), Err(ArtProblem::NotAnImage));
+    assert_eq!(check_animation(sample(2)), Ok(()));
+    assert_eq!(check_animation(Vec::new()), Err(ArtProblem::NotAnImage));
+}
+
 type Size = (u32, u32);
 type Bytes = Arc<[u8]>;
 

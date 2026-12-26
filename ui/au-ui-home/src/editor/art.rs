@@ -1,4 +1,6 @@
 //! The two pictures behind the tiles: the character is placed by hand, and both can be dropped or pasted.
+pub(super) mod motion;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -325,7 +327,12 @@ impl Stage {
         let art = picture.art(character);
         let (op, message) = if character {
             let hero = match self.editor.art.hero(&home.doc) {
-                Some(old) => Hero { art, ..old },
+                Some(mut old) => {
+                    if old.art != art {
+                        motion::detach(&mut old);
+                    }
+                    Hero { art, ..old }
+                }
                 None => Hero {
                     art,
                     anchor: Place { x: 0.4, y: 1. },

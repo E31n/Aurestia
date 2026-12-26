@@ -306,18 +306,23 @@ pub fn layer(
         let mut screen = Screen {
             now,
             still: reduced,
-            window,
+            scale: window.scale_factor(),
             cx,
         };
-        let sky = state.living.sky.frame(home, false, area.scene, &mut screen);
-        let hero = area
-            .character
+        let sky = state.living.sky.frame(home, false, &mut area.scene, &mut screen);
+        let mut character = area.character;
+        let hero = character
+            .as_mut()
             .and_then(|bounds| state.living.muse.frame(home, true, bounds, &mut screen));
+        if !reduced && (sky.is_some() || hero.is_some()) {
+            window.request_animation_frame();
+        }
         let flip = doc.hero.as_ref().is_some_and(|h| h.flip);
-        (
-            state.living.sky.finish.apply(sky, false, scene.blur, cx),
-            state.living.muse.finish.apply(hero, flip, 0., cx),
-        )
+        let hero = state.living.muse.finish.apply(hero, flip, 0., cx);
+        if hero.is_some() {
+            area.character = character;
+        }
+        (state.living.sky.finish.apply(sky, false, scene.blur, cx), hero)
     } else {
         (None, None)
     };

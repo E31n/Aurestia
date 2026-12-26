@@ -6,7 +6,10 @@ use au_contracts::engine::HomeSlice;
 use au_contracts::home::{ArtProblem, ArtState};
 use au_home::react::{Cue, Showing, Stage};
 use au_ui_kit::clip::Clip;
-use gpui_kit::{App, Bounds, Pixels, RenderImage, Window};
+use gpui_kit::{App, Bounds, Pixels, RenderImage};
+
+#[cfg(all(test, not(target_family = "wasm")))]
+mod tests;
 
 type Image = Arc<RenderImage>;
 
@@ -15,6 +18,7 @@ pub(super) struct Player {
     pub stage: Stage,
     pub finish: super::finish::Finish,
     base: Option<Movie>,
+    idle: Option<Movie>,
     answer: Option<Movie>,
     pub problem: Option<(usize, ArtProblem)>,
 }
@@ -23,13 +27,44 @@ struct Movie {
     path: String,
     cue: Option<Cue>,
     clip: Clip,
+    clock: Clock,
+}
+
+/// A covered loop must not hurry through all its missed frames on the way back.
+#[derive(Default)]
+struct Clock {
+    covered: Option<u64>,
+    skipped: u64,
+}
+
+impl Clock {
+    fn cover(&mut self, now: u64) {
+        self.covered.get_or_insert(now);
+    }
+
+    fn resume(&mut self, now: u64) -> u64 {
+        if let Some(start) = self.covered.take() {
+            self.skipped = self.skipped.saturating_add(now.saturating_sub(start));
+        }
+        now.saturating_sub(self.skipped)
+    }
 }
 
 pub(super) struct Screen<'a> {
     pub now: u64,
     pub still: bool,
-    pub window: &'a mut Window,
+    pub scale: f32,
     pub cx: &'a mut App,
+}
+
+// Both the idle loop and an interrupting clip can have a 16 MiB WebP
+// canvas. Bound each decoded frame to 4 MiB so both queues can advance
+// inside the shared 64 MiB clip budget, including on high-DPI displays.
+fn reaction_size(w: u32, h: u32) -> (u32, u32) {
+    let pixels = f64::from(w) * f64::from(h);
+    let scale = (1_048_576. / pixels.max(1.)).sqrt().min(1.);
+    let side = |n| ((f64::from(n) * scale) as u32).max(1);
+    (side(w), side(h))
 }
 
 impl Movie {
@@ -41,20 +76,32 @@ impl Movie {
         bounds: Bounds<Pixels>,
         screen: &mut Screen<'_>,
     ) -> Result<Option<Image>, ArtProblem> {
-        let side = |n: Pixels| (n.as_f32() * screen.window.scale_factor()).round() as u32;
-        let size = (side(bounds.size.width), side(bounds.size.height));
-        if slot.as_ref().is_some_and(|m| m.path != path || m.cue != cue) {
+        let side = |n: Pixels| (n.as_f32() * screen.scale).round() as u32;
+        let (w, h) = (side(bounds.size.width), side(bounds.size.height));
+        let size = if cue.is_some() { reaction_size(w, h) } else { (w, h) };
+        // Playing and Paused may select the same idle file. Only a one-shot
+        // needs to start over when the same file is triggered again.
+        if slot
+            .as_ref()
+            .is_some_and(|m| m.path != path || (!looping && m.cue != cue))
+        {
             *slot = None;
         }
         let movie = slot.get_or_insert_with(|| Self {
             path: path.to_owned(),
             cue,
             clip: Clip::open(path, size),
+            clock: Clock::default(),
         });
+        movie.cue = cue;
         let clip = &mut movie.clip;
         clip.set_still(screen.still);
         clip.set_looping(looping);
-        clip.resize(size);
+        // Resizing a decoder rewinds it. Let a short response finish at the
+        // resolution it started at, even during a sidebar transition.
+        if looping {
+            clip.resize(size);
+        }
         clip.start(screen.cx);
         if let Some(problem) = clip.problem() {
             return Err(problem);
@@ -63,10 +110,7 @@ impl Movie {
             // The decoder refreshes the app on the first frame or error.
             return Ok(None);
         }
-        let image = clip.frame(screen.now);
-        if !screen.still {
-            screen.window.request_animation_frame();
-        }
+        let image = clip.frame(movie.clock.resume(screen.now));
         Ok((!clip.finished()).then_some(image))
     }
 }
@@ -76,15 +120,18 @@ impl Player {
         &mut self,
         home: &HomeSlice,
         hero: bool,
-        bounds: Bounds<Pixels>,
+        bounds: &mut Bounds<Pixels>,
         screen: &mut Screen<'_>,
     ) -> Option<Image> {
         if let Some(answer) = self.reaction(home, hero, bounds, screen) {
+            if let Some(base) = &mut self.base {
+                base.clock.cover(screen.now);
+            }
             return Some(answer);
         }
         let base = if hero { &home.hero } else { &home.scene };
         if let ArtState::Ready { path, moving: true, .. } = base {
-            Movie::sample(&mut self.base, path, None, true, bounds, screen)
+            Movie::sample(&mut self.base, path, None, true, *bounds, screen)
                 .ok()
                 .flatten()
         } else {
@@ -97,48 +144,84 @@ impl Player {
         &mut self,
         home: &HomeSlice,
         hero: bool,
-        bounds: Bounds<Pixels>,
+        bounds: &mut Bounds<Pixels>,
         screen: &mut Screen<'_>,
     ) -> Option<Image> {
         // Reduced motion preserves the first frame of the regular picture.
         if screen.still {
             self.answer = None;
+            self.idle = None;
             if let Showing::Once(cue) = self.stage.showing() {
                 self.stage.finish(cue);
             }
             return None;
         }
-        // There can be at most two cues, a one-shot above a lasting clip.
-        loop {
-            let showing = self.stage.showing();
-            let (cue, looping) = match showing {
-                Showing::Loop => {
-                    self.answer = None;
-                    return None;
+        if let Showing::Once(cue) = self.stage.showing() {
+            if let Some(frame) = self.sample(home, hero, cue, false, bounds, screen) {
+                if let Some(idle) = &mut self.idle {
+                    idle.clock.cover(screen.now);
                 }
-                Showing::Once(cue) => (cue, false),
-                Showing::Lasting(cue) => (cue, true),
-            };
-            let name = if hero { "hero" } else { "scene" };
-            let key = format!("{name}/{}", cue.index);
-            let result = match home.pictures.get(&key) {
-                Some(ArtState::Ready { path, .. }) => {
-                    Movie::sample(&mut self.answer, path, Some(cue), looping, bounds, screen)
-                }
-                Some(ArtState::Fallback { reason, .. }) => Err(*reason),
-                _ => {
-                    self.answer = None;
-                    return None;
-                }
-            };
-            match result {
-                Ok(Some(frame)) => return Some(frame),
-                Ok(None) if self.answer.as_ref().is_some_and(|m| !m.clip.finished()) => return None,
-                Err(problem) => self.problem = Some((cue.index, problem)),
-                Ok(None) => {}
+                return Some(frame);
             }
+        } else {
             self.answer = None;
-            self.stage.finish(cue);
         }
+        // A completed or failed response exposes the current lasting cue
+        // immediately. During loading, keep showing the previous idle loop.
+        let cue = match self.stage.showing() {
+            Showing::Loop => {
+                self.idle = None;
+                return None;
+            }
+            Showing::Lasting(cue) => cue,
+            Showing::Once(_) => self.idle.as_ref()?.cue?,
+        };
+        self.sample(home, hero, cue, true, bounds, screen)
+    }
+
+    fn sample(
+        &mut self,
+        home: &HomeSlice,
+        hero: bool,
+        cue: Cue,
+        looping: bool,
+        bounds: &mut Bounds<Pixels>,
+        screen: &mut Screen<'_>,
+    ) -> Option<Image> {
+        let slot = if looping { &mut self.idle } else { &mut self.answer };
+        let name = if hero { "hero" } else { "scene" };
+        let key = format!("{name}/{}", cue.index);
+        let mut area = *bounds;
+        let result = match home.pictures.get(&key) {
+            Some(ArtState::Ready {
+                path, width, height, ..
+            }) => {
+                // A character clip can have a different canvas from its still.
+                // Keep the feet anchored and hit-test only what is shown.
+                if hero && *width > 0 && *height > 0 {
+                    let wide = area.size.height * (*width as f32 / *height as f32);
+                    area.origin.x += (area.size.width - wide) * 0.5;
+                    area.size.width = wide;
+                }
+                Movie::sample(slot, path, Some(cue), looping, area, screen)
+            }
+            Some(ArtState::Fallback { reason, .. }) => Err(*reason),
+            _ => {
+                *slot = None;
+                return None;
+            }
+        };
+        match result {
+            Ok(Some(frame)) => {
+                *bounds = area;
+                return Some(frame);
+            }
+            Ok(None) if slot.as_ref().is_some_and(|m| !m.clip.finished()) => return None,
+            Err(problem) => self.problem = Some((cue.index, problem)),
+            Ok(None) => {}
+        }
+        *slot = None;
+        self.stage.finish(cue);
+        None
     }
 }

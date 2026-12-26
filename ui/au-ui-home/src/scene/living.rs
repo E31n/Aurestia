@@ -190,8 +190,10 @@ impl State {
         }
     }
 
-    pub(crate) fn enter(&mut self, ui: &UiCx) {
-        self.living.fire(true, Trigger::Tap, None, ui);
+    pub(crate) fn enter(&mut self, hold: bool, ui: &UiCx) {
+        if !hold || !self.living.fire(true, Trigger::Hold, None, ui) {
+            self.living.fire(true, Trigger::Tap, None, ui);
+        }
     }
 
     pub(crate) fn hold(&mut self, area: &StageArea, at: At, ui: &UiCx) -> bool {

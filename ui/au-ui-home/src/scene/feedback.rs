@@ -127,12 +127,12 @@ impl State {
         &mut self,
         area: &StageArea,
         label: &str,
-        tap: impl Fn(&mut App) + Clone + 'static,
+        activate: impl Fn(bool, &mut App) + Clone + 'static,
         cx: &mut App,
     ) -> Option<Div> {
         let bounds = area.character?;
         let focus = self.living.focus.get_or_insert_with(|| cx.focus_handle());
-        let click = tap.clone();
+        let click = activate.clone();
         let ring = Tokens::get(cx).focus;
         let label = if label.is_empty() {
             t!("stage.title")
@@ -145,10 +145,10 @@ impl State {
             .track_focus(&focus.clone().tab_index(area.tiles.len() as isize).tab_stop(true))
             .role(Role::Button)
             .aria_label(label)
-            .on_a11y_action(AccessibleAction::Click, move |_, _, cx| click(cx))
+            .on_a11y_action(AccessibleAction::Click, move |_, _, cx| click(false, cx))
             .on_key_down(move |e: &KeyDownEvent, window, cx| {
                 if e.keystroke.key == "enter" {
-                    tap(cx);
+                    activate(e.keystroke.modifiers.shift, cx);
                     window.prevent_default();
                     cx.stop_propagation();
                 }

@@ -243,6 +243,7 @@ impl Stage {
         self.hidden = hidden;
         self.invalidate();
         if hidden {
+            self.scene.cancel();
             self.unmount();
         }
         cx.notify();
@@ -403,7 +404,9 @@ impl Stage {
         });
         let presentation = scene::Presentation {
             visible: visible && active,
-            reduced,
+            // Drag and resize against a still pose. Do not decode a response
+            // or let a reaction that was playing resume after editing.
+            reduced: reduced || self.editor.loose,
             emblem,
         };
         let mut layers = scene::layer(
@@ -435,9 +438,9 @@ impl Stage {
             let button = self.scene.button(
                 &area,
                 &home.doc.name,
-                move |cx| {
+                move |hold, cx| {
                     let _ = page.update(cx, |stage, cx| {
-                        stage.scene.enter(&stage.ui);
+                        stage.scene.enter(hold, &stage.ui);
                         cx.notify();
                     });
                 },
