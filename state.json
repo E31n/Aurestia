@@ -597,6 +597,24 @@
       "featureId": "MOTION-FIX-27",
       "releasedAt": "2026-12-26T12:15:41Z",
       "releaseReason": "Merged into develop"
+    },
+    "SETTINGS-28": {
+      "id": "SETTINGS-28",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_HhchShgrTvGtv-WZfJJxYEvj",
+      "runId": "run_951c6ef75c4cf853",
+      "resources": [
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/tests/settings.rs",
+        "ui/au-ui-shell/tests/shots/settings/"
+      ],
+      "claimedAt": "2026-12-26T12:34:59Z",
+      "updatedAt": "2026-12-26T12:34:59Z",
+      "featureId": "POLISH-28"
     }
   },
   "events": [
@@ -1282,6 +1300,21 @@
       "environment": "ThunderBlaze",
       "runId": "run_a419fbd58770cd61",
       "resources": []
+    },
+    {
+      "at": "2026-12-26T12:34:59Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SETTINGS-28",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_951c6ef75c4cf853",
+      "resources": [
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/tests/settings.rs",
+        "ui/au-ui-shell/tests/shots/settings/"
+      ]
     }
   ]
 }
