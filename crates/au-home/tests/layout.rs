@@ -25,6 +25,23 @@ struct GoldenCase {
     tiles: BTreeMap<String, [f32; 4]>,
 }
 
+#[test]
+fn collapsed_window_has_no_hit_targets_or_invalid_coordinates() {
+    let layout = signal_lobby().layouts.landscape;
+    for (w, h) in [
+        (0., 640.),
+        (1024., 0.),
+        (-1., 1.),
+        (f32::INFINITY, 900.),
+        (300., f32::NAN),
+    ] {
+        let solved = solve(&layout, LayoutKind::Landscape, w, h);
+        assert!(solved.tiles.is_empty());
+        assert_eq!(solved.unit, 0.);
+        assert_eq!(to_canvas(&solved, 0, 1., 2.), Default::default());
+    }
+}
+
 fn signal_lobby() -> HomeDoc {
     serde_json::from_str(include_str!("../../../plan/contracts/golden/signal-lobby.json"))
         .expect("the reference lobby reads")
