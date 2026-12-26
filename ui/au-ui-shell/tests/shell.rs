@@ -1257,3 +1257,30 @@ fn moving_muted_volume_keeps_the_level_until_adjusted_then_unmutes(cx: &mut Test
     ));
     assert!(intents.contains(&Intent::Playback(PlaybackIntent::SetMuted { on: false })));
 }
+
+#[gpui_kit::test]
+fn volume_arrow_does_not_seek_the_song(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    au_ui_shell::register(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        engine.set_playback(paused_slice());
+    });
+    for _ in 0..48 {
+        cx.update(|window, cx| window.focus_next(cx));
+        frame(cx);
+        let tree = tree(cx);
+        if let Some(active) = tree["gpui_focus"].as_str()
+            && tree["nodes"][active]["aria"]["role"] == "Slider"
+            && tree["nodes"][active]["aria"]["label"] == "Volume"
+        {
+            cx.simulate_keystrokes("right");
+            frame(cx);
+            assert!(
+                matches!(action_intents(&session.engine).as_slice(), [Intent::Playback(PlaybackIntent::SetVolume { value })] if *value > 0.8)
+            );
+            return;
+        }
+    }
+    panic!("the volume slider should be reachable with Tab");
+}

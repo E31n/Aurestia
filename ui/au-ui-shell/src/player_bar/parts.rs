@@ -102,6 +102,7 @@ pub(super) struct BarView<'a> {
     pub(super) seek: &'a Entity<SliderState>,
     pub(super) volume: &'a Entity<SliderState>,
     pub(super) seek_hovered: bool,
+    pub(super) edge_focus: &'a gpui_kit::FocusHandle,
     pub(super) cover_path: Option<&'a SharedString>,
 }
 
@@ -439,6 +440,7 @@ pub(super) fn classic_seek(view: &BarView<'_>) -> AnyElement {
     };
     div()
         .id("shell-seek-slot")
+        .key_context("Input mode=range")
         .test_support()
         .flex()
         .flex_1()
@@ -464,6 +466,7 @@ pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32) -> AnyElement {
     let weak = view.weak.clone();
     div()
         .id("shell-seek-slot")
+        .key_context("Input mode=range")
         .test_support()
         .absolute()
         .top_0()
@@ -492,8 +495,13 @@ fn edge_slider_element(view: &BarView<'_>, height: f32) -> AnyElement {
             .w(relative(to - from))
             .bg(loaded)
     });
-    BaseSlider::new(view.seek)
-        .axis(Axis::Horizontal)
+    let base = BaseSlider::new(view.seek);
+    let base = if view.has_track {
+        base.track_focus(view.edge_focus)
+    } else {
+        base
+    };
+    base.axis(Axis::Horizontal)
         .disabled(!view.has_track)
         .accessibility_label(t!("shell.seek"))
         .w_full()
@@ -603,6 +611,7 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
     let weak = view.weak.clone();
     div()
         .id("shell-volume-group")
+        .key_context("Input mode=range")
         .flex()
         .flex_shrink_0()
         .items_center()

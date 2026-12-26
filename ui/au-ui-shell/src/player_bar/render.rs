@@ -54,6 +54,7 @@ impl Render for PlayerBar {
             seek: &self.seek,
             volume: &self.volume,
             seek_hovered: self.seek_hovered,
+            edge_focus: &self.edge_focus,
             cover_path: self.cover_path.as_ref(),
         };
 

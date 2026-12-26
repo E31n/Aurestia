@@ -388,6 +388,7 @@ impl Render for KeyControl {
         let inner = self.control(&current, &label, blocked, &tokens, cx);
         div()
             .id(format!("control-{}", self.key))
+            .key_context("Input mode=setting")
             .min_w_0()
             .flex()
             .items_center()

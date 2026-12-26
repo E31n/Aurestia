@@ -8,7 +8,7 @@ use au_contracts::engine::{
 use au_contracts::ids::CoverId;
 use au_ui_kit::controls::{SliderEvent, SliderState, slider_state};
 use au_ui_kit::{Playhead, UiCx, follow};
-use gpui_kit::{Context, Entity, SharedString, Subscription, Task, Window};
+use gpui_kit::{Context, Entity, FocusHandle, SharedString, Subscription, Task, Window};
 
 use super::layout::{BarButton, BarLayout, BarStyle, SETTING};
 
@@ -18,6 +18,7 @@ pub struct PlayerBar {
     pub(super) seek: Entity<SliderState>,
     pub(super) volume: Entity<SliderState>,
     pub(super) seek_hovered: bool,
+    pub(super) edge_focus: FocusHandle,
     playhead: Playhead,
     held_play: Option<u64>,
     last_volume: f32,
@@ -70,6 +71,7 @@ impl PlayerBar {
             seek,
             volume: volume_state,
             seek_hovered: false,
+            edge_focus: cx.focus_handle().tab_stop(true),
             playhead: Playhead::default(),
             held_play: None,
             last_volume: slice.dsp.volume,
