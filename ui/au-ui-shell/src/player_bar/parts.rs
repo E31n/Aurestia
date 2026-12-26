@@ -12,7 +12,7 @@ use au_ui_kit::controls::{
     icon_button, icon_toggle, menu_item, slider,
 };
 use au_ui_kit::loading::{loading_button, loading_line, loading_ring};
-use au_ui_kit::motion::{Preset, spring};
+use au_ui_kit::motion::{Preset, spring_with_travel};
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, t};
 use gpui_kit::base::{Slider as BaseSlider, SliderIndicator, SliderTrack};
 use gpui_kit::component::Side;
@@ -98,6 +98,7 @@ pub(super) struct BarView<'a> {
     pub(super) playing: bool,
     pub(super) has_track: bool,
     pub(super) reduce_motion: bool,
+    pub(super) song_left: f32,
     pub(super) seek: &'a Entity<SliderState>,
     pub(super) volume: &'a Entity<SliderState>,
     pub(super) seek_hovered: bool,
@@ -106,18 +107,21 @@ pub(super) struct BarView<'a> {
 }
 
 pub(super) fn cover_art(view: &BarView<'_>, size: f32, radius: f32) -> AnyElement {
+    // Let the artwork grow inside its button. Neighbouring controls and the
+    // target under the pointer keep their final geometry throughout.
+    let side = size * (1.0 - 0.14 * view.song_left);
     let inner: AnyElement = match view.cover_path {
         Some(path) => div()
             .flex_shrink_0()
-            .size(px(size))
+            .size(px(side))
             .rounded(px(radius))
             .overflow_hidden()
-            .child(au_ui_kit::picture(path.clone()).size(px(size)))
+            .child(au_ui_kit::picture(path.clone()).size(px(side)))
             .into_any_element(),
         None => div()
             .flex()
             .flex_shrink_0()
-            .size(px(size))
+            .size(px(side))
             .items_center()
             .justify_center()
             .rounded(px(radius))
@@ -131,6 +135,10 @@ pub(super) fn cover_art(view: &BarView<'_>, size: f32, radius: f32) -> AnyElemen
     div()
         .id("shell-open-player")
         .test_support()
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(size))
         .flex_shrink_0()
         .cursor_pointer()
         .role(Role::Button)
@@ -177,6 +185,9 @@ pub(super) fn track_meta(view: &BarView<'_>, single_line: bool, phone: bool, roo
     let mut meta = div()
         .id("shell-open-player-meta")
         .test_support()
+        .relative()
+        .top(px(5.0 * view.song_left))
+        .opacity(1.0 - 0.7 * view.song_left * view.song_left)
         .flex()
         .min_w_0()
         .cursor_pointer()
@@ -323,11 +334,14 @@ pub(super) fn next_button(view: &BarView<'_>, size: f32) -> AnyElement {
 pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx: &mut App) -> AnyElement {
     let active = view.playing || view.loading;
     let target_radius = if active { 12.0_f32 } else { size * 0.5 };
-    let radius = if view.reduce_motion {
-        target_radius
-    } else {
-        spring("shell-play-radius", target_radius, Preset::Smooth, window, cx)
-    };
+    let radius = spring_with_travel(
+        "shell-play-radius",
+        target_radius,
+        Preset::Smooth,
+        !view.reduce_motion,
+        window,
+        cx,
+    );
     if view.slice.status == PlayStatus::Loading {
         let label = t!("shell.loading-song");
         let button = loading_button("shell-play", label, size, radius, view.tokens, view.reduce_motion);

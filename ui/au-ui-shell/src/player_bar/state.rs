@@ -5,8 +5,9 @@ use std::time::Duration;
 use au_contracts::engine::{
     CoverData, Intent, PlayStatus, PlaybackSlice, Query, QueryResult, SettingKey, SettingsIntent,
 };
-use au_contracts::ids::CoverId;
+use au_contracts::ids::{CoverId, TrackId};
 use au_ui_kit::controls::{SliderEvent, SliderState, slider_state};
+use au_ui_kit::motion::{Preset, Reveal};
 use au_ui_kit::{Playhead, UiCx, follow};
 use gpui_kit::{Context, Entity, FocusHandle, SharedString, Subscription, Task, Window};
 
@@ -26,6 +27,8 @@ pub struct PlayerBar {
     _tick: Option<Task<()>>,
     pub(super) visibility: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
+    shown_track: Option<TrackId>,
+    song: Reveal,
     cover_for: Option<Option<CoverId>>,
     pub(super) cover_path: Option<SharedString>,
     _cover_task: Option<Task<()>>,
@@ -79,6 +82,8 @@ impl PlayerBar {
             _tick: None,
             visibility: None,
             _subscriptions: subscriptions,
+            shown_track: slice.track.as_ref().map(|track| track.id),
+            song: Reveal::default(),
             cover_for: None,
             cover_path: None,
             _cover_task: None,
@@ -208,6 +213,21 @@ impl PlayerBar {
             });
         });
         self._tick = Some(task);
+    }
+
+    pub(super) fn song_motion(
+        &mut self,
+        slice: &PlaybackSlice,
+        travel: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> f32 {
+        let track = slice.track.as_ref().map(|track| track.id);
+        if self.shown_track != track {
+            self.shown_track = track;
+            self.song.advance();
+        }
+        self.song.remaining("shell-song", Preset::Snappy, travel, window, cx)
     }
 
     pub(super) fn sync_cover(&mut self, cover: Option<CoverId>, cx: &mut Context<Self>) {

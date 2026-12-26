@@ -56,5 +56,53 @@ pub fn spring<T: SpringTarget>(
     window: &mut Window,
     cx: &mut App,
 ) -> T::Output {
-    motion::spring(id, target, preset.into(), window, cx)
+    spring_with_travel(id, target, preset, true, window, cx)
+}
+
+/// Like [`spring`], but keep the spring pinned to its target while travel is disabled.
+/// Skipping the call instead can leave an old movement waiting when travel resumes.
+pub fn spring_with_travel<T: SpringTarget>(
+    id: impl Into<TransitionId>,
+    target: T,
+    preset: Preset,
+    travel: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> T::Output {
+    motion::spring(id, target, Spring::from(preset).with_travel(travel), window, cx)
+}
+
+/// An incoming item starts one step away. Replacing it again before it settles
+/// keeps the spring's velocity, but never moves the new item more than one step.
+#[derive(Default)]
+pub struct Reveal {
+    position: f32,
+    target: f32,
+}
+
+impl Reveal {
+    /// Call once when the displayed item changes, never for its initial mount.
+    pub fn advance(&mut self) {
+        // Take a step from the last sample toward the opposite half. Counting
+        // visits in a growing f32 would eventually lose subpixel precision.
+        self.target = if self.position > 0.0 {
+            self.position - 1.0
+        } else {
+            self.position + 1.0
+        };
+    }
+
+    /// The fraction of travel left, from one to zero. Sample on every render
+    /// so the first frame and reduced-motion frames establish the resting value.
+    pub fn remaining(
+        &mut self,
+        id: impl Into<TransitionId>,
+        preset: Preset,
+        travel: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> f32 {
+        self.position = spring_with_travel(id, self.target, preset, travel, window, cx);
+        (self.target - self.position).abs().min(1.0)
+    }
 }

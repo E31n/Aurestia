@@ -36,6 +36,7 @@ impl Render for PlayerBar {
         let failed = slice.status == PlayStatus::Failed;
         let playing = matches!(slice.status, PlayStatus::Playing | PlayStatus::Buffering);
         let has_track = slice.track.is_some();
+        let song_left = self.song_motion(&slice, !reduce_motion, window, cx);
 
         let view = BarView {
             ui: &self.ui,
@@ -51,6 +52,7 @@ impl Render for PlayerBar {
             playing,
             has_track,
             reduce_motion,
+            song_left,
             seek: &self.seek,
             volume: &self.volume,
             seek_hovered: self.seek_hovered,

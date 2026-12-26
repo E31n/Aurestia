@@ -6,13 +6,13 @@ use au_contracts::engine::{Intent, SettingKey, SettingsIntent, ThemeIntent};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
 use au_ui_kit::controls::{IconSized as _, Selectable, icon_button};
-use au_ui_kit::motion::{Preset, spring};
+use au_ui_kit::motion::{Preset, spring_with_travel};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, set_theme, set_theme_paused, top_field};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyView, App, AppContext, ClickEvent, Context, Entity, InteractiveElement as _,
-    IntoElement, MouseButton, MouseDownEvent, NavigationDirection, ParentElement, Render, Styled, Subscription, Task,
-    TestSupportExt as _, Window, WindowAppearance, WindowOptions, div, px,
+    AnyView, App, AppContext, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement, MouseButton,
+    MouseDownEvent, NavigationDirection, ParentElement, Render, Styled, Subscription, Task, TestSupportExt as _,
+    Window, WindowAppearance, WindowOptions, div, px,
 };
 
 use super::frame::{self, Wide};
@@ -21,7 +21,7 @@ use super::place::{WindowPlace, window_options};
 use super::rail::{self, Shelf};
 use super::requests;
 use super::title_bar;
-use crate::nav::{self, Trail};
+use crate::nav::{self, PageMotion, Trail};
 use crate::palette;
 use crate::player_bar::PlayerBar;
 
@@ -31,7 +31,7 @@ pub struct Shell {
     registry: Option<Registry>,
     page: Option<AnyView>,
     shown_route: Option<Route>,
-    page_gen: u64,
+    page_motion: PageMotion,
     player_bar: Option<Entity<PlayerBar>>,
     trail: Trail,
     pub(super) toasts: Toasts,
@@ -60,7 +60,7 @@ impl Shell {
             registry: Some(reg),
             page: None,
             shown_route: None,
-            page_gen: 0,
+            page_motion: PageMotion::default(),
             player_bar: None,
             trail: Trail::default(),
             toasts: Toasts::default(),
@@ -273,13 +273,10 @@ impl Render for Shell {
         let phone = width < 720.0;
         top_field::host(!phone, cx);
         if self.shown_route.as_ref() != Some(&route) || self.page.is_none() {
-            let changing = self.shown_route.is_some() && self.shown_route.as_ref() != Some(&route);
+            self.page_motion.visit(self.shown_route.as_ref(), &route, &self.ui, cx);
             let page = Registry::open(route.clone(), &self.ui, window, cx);
             self.page = Some(page);
             self.shown_route = Some(route.clone());
-            if changing {
-                self.page_gen = self.page_gen.wrapping_add(1);
-            }
         }
         // The lobby reaches to the edges of the window: its frame is glass over the same blurred cover.
         let frosted_frame = matches!(route.kind, RouteKind::Player | RouteKind::Home);
@@ -295,29 +292,29 @@ impl Render for Shell {
         let wide = width >= 1100.0 && frame::wide(cx);
         let target: f32 = if wide { 220.0 } else { 56.0 };
         let still = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
-        let rail_width = if still || width < 1100.0 {
-            target
-        } else {
-            spring("shell-rail-width", target, Preset::Snappy, window, cx).clamp(56.0, 220.0)
-        };
+        let rail_width = spring_with_travel(
+            "shell-rail-width",
+            target,
+            Preset::Snappy,
+            !still && width >= 1100.0,
+            window,
+            cx,
+        )
+        .clamp(56.0, 220.0);
         let top = title_bar::draw(self, &route, frosted_frame, (!phone).then_some(wide), window, cx);
 
         let mut page_area = div().flex_1().min_h_0().min_w_0().relative().overflow_hidden();
         if let Some(page) = page {
-            if !still && self.page_gen > 0 {
-                let page_gen = self.page_gen;
-                let frame = div().relative().size_full().child(page);
-                page_area = page_area.child(frame.with_animation(
-                    ("shell-page-enter", page_gen),
-                    Animation::new(Duration::from_millis(240)),
-                    |el, progress| {
-                        let ease = 1.0 - (1.0 - progress).powi(3);
-                        el.top(px((1.0 - ease) * 14.0)).opacity(0.15 + 0.85 * ease)
-                    },
-                ));
-            } else {
-                page_area = page_area.child(page);
-            }
+            let (x, y, opacity) = self.page_motion.sample(!still, window, cx);
+            page_area = page_area.child(
+                div()
+                    .relative()
+                    .size_full()
+                    .left(px(x))
+                    .top(px(y))
+                    .opacity(opacity)
+                    .child(page),
+            );
         }
 
         let mut root = div()
