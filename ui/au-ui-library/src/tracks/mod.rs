@@ -8,7 +8,7 @@ use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::track_list::{Column, TrackList, TrackSource};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, t};
 use gpui_kit::{
-    AnyView, App, AppContext as _, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div,
+    AnyView, App, AppContext as _, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, text,
 };
 
 pub fn register(reg: &mut Registry) {
@@ -58,7 +58,12 @@ impl Render for TracksView {
         } else {
             SharedString::default()
         };
-        page = page.child(crate::page::header(t!("library.songs-title"), subtitle, tools, &tokens));
+        page = page.child(crate::page::header(
+            t!("library.songs-title"),
+            text!(subtitle),
+            tools,
+            &tokens,
+        ));
         if empty {
             page = page.child(
                 div()

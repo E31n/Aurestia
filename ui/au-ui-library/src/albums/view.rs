@@ -6,6 +6,7 @@ use au_ui_kit::grid::{AlbumSource, CoverGrid};
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString, Styled as _, Window, div,
+    text,
 };
 
 use super::list::AlbumList;
@@ -162,7 +163,7 @@ impl Render for AlbumsView {
             .then(|| albums_tools(&self.ui, &self.prefs, cx.entity().downgrade(), cx).into_any_element());
         page = page.child(crate::page::header(
             t!("library.albums-title"),
-            subtitle.unwrap_or_default(),
+            text!(subtitle.unwrap_or_default()),
             tools,
             &tokens,
         ));

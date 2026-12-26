@@ -27,6 +27,7 @@ struct StatsView {
     ui: UiCx,
     range: StatsRange,
     report: Option<StatsReport>,
+    failed: bool,
     revision: u64,
     generation: u64,
     share_open: bool,
@@ -43,6 +44,7 @@ impl StatsView {
             ui,
             range: StatsRange::Week,
             report: None,
+            failed: false,
             revision,
             generation: 0,
             share_open: false,
@@ -67,6 +69,9 @@ impl StatsView {
             return;
         }
         self.range = range;
+        self.report = None;
+        self.share_open = false;
+        self.failed = false;
         self.load(cx);
         cx.notify();
     }
@@ -82,13 +87,11 @@ impl StatsView {
                 if view.generation != generation {
                     return;
                 }
-                match answer {
-                    Ok(QueryResult::Stats(report)) => view.report = Some(report),
-                    Ok(_) | Err(_) => {
-                        if view.report.is_none() {
-                            view.report = Some(StatsReport::default());
-                        }
-                    }
+                if let Ok(QueryResult::Stats(report)) = answer {
+                    view.report = Some(report);
+                    view.failed = false;
+                } else {
+                    view.failed = view.report.is_none();
                 }
                 cx.notify();
             });
@@ -117,6 +120,21 @@ impl StatsView {
 
     fn body(&self, tokens: &Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(report) = self.report.as_ref() else {
+            if self.failed {
+                return empty_state(
+                    IconName::DangerTriangle,
+                    t!("discover.load-failed"),
+                    t!("discover.load-help"),
+                )
+                .action(button("stats-retry", t!("downloads.retry")).on_click(cx.listener(
+                    |view, _: &ClickEvent, _, cx| {
+                        view.failed = false;
+                        view.load(cx);
+                        cx.notify();
+                    },
+                )))
+                .into_any_element();
+            }
             return loading_body();
         };
         if report_is_empty(report) {
@@ -214,7 +232,7 @@ impl Render for StatsView {
         crate::page::page(window, &tokens)
             .child(crate::page::header(
                 t!("discover.stats-title"),
-                t!("discover.stats-subtitle"),
+                text!(t!("discover.stats-subtitle")),
                 Some(discover_tabs(DiscoverTab::Stats, &self.ui, &tokens)),
                 &tokens,
             ))
@@ -233,12 +251,12 @@ impl Render for StatsView {
                     )
                     .flex_wrap()
                     .child(
-                        h_flex()
-                            .max_w_full()
-                            .flex_wrap()
-                            .gap_2()
-                            .child(selector)
-                            .child(share_button),
+                        h_flex().max_w_full().flex_wrap().gap_2().child(selector).children(
+                            self.report
+                                .as_ref()
+                                .filter(|report| !report_is_empty(report))
+                                .map(|_| share_button),
+                        ),
                     ),
             )
             .child(div().flex_1().min_h_0().w_full().child(body))

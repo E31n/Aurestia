@@ -10,8 +10,8 @@ use au_contracts::audio::PcmTap;
 use au_contracts::engine::{
     DownloadIntent, EngineApi, FolderEntry, FolderPage, Intent, LibraryIntent, LibrarySlice, LiveHit, LyricHit, Notice,
     PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent,
-    SearchHits, SettingKey, SettingsIntent, SettingsSlice, Slices, SourceState, SourceStatus, SourcesSlice, Start,
-    TrackPage, UiRequest,
+    RecentItem, RecentKind, SearchHits, SettingKey, SettingsIntent, SettingsSlice, Slices, SourceState, SourceStatus,
+    SourcesSlice, Start, TrackPage, UiRequest,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{AlbumId, ArtistId, PlaylistId, SourceId, TrackId};
@@ -1482,4 +1482,30 @@ fn the_cover_plays_at_once(cx: &mut TestAppContext) {
         home(),
         "it plays without opening the album"
     );
+}
+
+#[gpui_kit::test]
+fn search_start_shows_recent_additions_once(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 50_000,
+        ..Default::default()
+    });
+    let query = Query::Recent {
+        what: RecentKind::Added,
+        limit: 5,
+    };
+    engine.answer(
+        query.clone(),
+        QueryResult::Recent(vec![RecentItem {
+            at: 0,
+            album: Some(album(7, "New arrival")),
+            track: None,
+        }]),
+    );
+    let (_, cx) = open(cx, engine.clone(), search_route(None));
+    frame(cx);
+    assert!(has_text(&tree(cx), "New arrival"));
+    frame(cx);
+    assert_eq!(engine.asked().iter().filter(|q| **q == query).count(), 1);
 }

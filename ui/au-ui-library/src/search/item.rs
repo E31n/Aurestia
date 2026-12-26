@@ -3,7 +3,7 @@
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
-use au_contracts::model::ArtistRef;
+use crate::tracks::ui::{artists_line, format_duration_ms};
 use au_ui_kit::controls::{ButtonVariants as _, ContextMenuExt as _, IconSized as _, icon_button, icon_toggle};
 use au_ui_kit::track_list::track_menu;
 use au_ui_kit::{IconName, Tokens, cover as kit_cover, t};
@@ -112,7 +112,7 @@ impl SearchView {
                     .text_size(px(12.0))
                     .text_color(tokens.ink_muted)
                     .font_features(tabular())
-                    .when(ms > 0, |this| this.child(length_text(ms))),
+                    .when(ms > 0, |this| this.child(format_duration_ms(u64::from(ms)))),
             );
         }
         let has_menu = matches!(
@@ -260,26 +260,8 @@ fn item_length(item: &SearchItem) -> Option<u32> {
     }
 }
 
-fn length_text(ms: u32) -> String {
-    let total = ms / 1000;
-    let (hours, minutes, seconds) = (total / 3600, total % 3600 / 60, total % 60);
-    if hours > 0 {
-        format!("{hours}:{minutes:02}:{seconds:02}")
-    } else {
-        format!("{minutes}:{seconds:02}")
-    }
-}
-
 /// Digits of one width.
 fn tabular() -> FontFeatures {
     static TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
     TABULAR.clone()
-}
-
-fn artists_line(artists: &[ArtistRef]) -> String {
-    artists
-        .iter()
-        .map(|artist| artist.name.as_str())
-        .collect::<Vec<_>>()
-        .join(", ")
 }

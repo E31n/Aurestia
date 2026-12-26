@@ -564,3 +564,53 @@ fn empty_states(cx: &mut TestAppContext) {
         assert!(contains_text(&shown, t!("discover.stats-empty-help").as_ref()));
     }
 }
+
+#[gpui_kit::test]
+fn mixes_show_recent_music_and_this_weeks_artists(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(library(1, 8));
+    engine.answer(
+        Query::Mixes,
+        QueryResult::Mixes(vec![MixCard {
+            kind: MixKind::MostPlayed,
+            because: None,
+            covers: Vec::new(),
+            count: 8,
+        }]),
+    );
+    engine.answer(
+        Query::Recent {
+            what: RecentKind::Played,
+            limit: 5,
+        },
+        QueryResult::Recent(vec![RecentItem {
+            at: 0,
+            track: Some(track(1, "Last Song")),
+            album: None,
+        }]),
+    );
+    answer_stats(&engine, StatsRange::Week, report(1, 90_000, 1, 1, "Weekly"));
+    let (_, cx) = open(cx, engine, at(RouteKind::Mixes));
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, "Last Song"));
+    assert!(contains_text(&shown, "Weekly Artist"));
+}
+
+#[gpui_kit::test]
+fn failed_range_never_shows_the_previous_totals(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    answer_stats(&engine, StatsRange::Week, report(1, 90_000, 1, 1, "Weekly"));
+    engine.refuse(
+        Query::Stats {
+            range: StatsRange::Month,
+        },
+        CoreError::new(ErrorCode::Unsupported, "offline"),
+    );
+    let (_, cx) = open(cx, engine, at(RouteKind::Stats));
+    click(cx, "stats-range-month");
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(!contains_text(&shown, "Weekly Artist"));
+    assert!(contains_text(&shown, t!("discover.load-failed").as_ref()));
+}

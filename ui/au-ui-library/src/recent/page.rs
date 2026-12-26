@@ -53,10 +53,10 @@ struct SectionSpec {
     empty_note: SharedString,
 }
 
-struct RowContext<'a> {
-    tokens: &'a Tokens,
-    window: &'a Window,
-    cx: &'a App,
+pub(super) struct RowContext<'a> {
+    pub(super) tokens: &'a Tokens,
+    pub(super) window: &'a Window,
+    pub(super) cx: &'a App,
 }
 
 impl RecentView {
@@ -208,7 +208,7 @@ impl Render for RecentView {
         crate::page::page(window, &tokens)
             .child(crate::page::header(
                 t!("discover.recent-title"),
-                t!("discover.recent-subtitle"),
+                text!(t!("discover.recent-subtitle")),
                 Some(discover_tabs(DiscoverTab::Recent, &self.ui, &tokens)),
                 &tokens,
             ))
@@ -248,7 +248,7 @@ impl RecentView {
             for (index, item) in items.iter().enumerate() {
                 let focus = self.focus.get(*focus_offset).clone();
                 *focus_offset += 1;
-                list = list.child(self.recent_row(key, index, item, focus, &row_context));
+                list = list.child(recent_row(&self.ui, key, index, item, focus, &row_context));
             }
             list.into_any_element()
         };
@@ -265,140 +265,140 @@ impl RecentView {
             .child(content)
             .into_any_element()
     }
+}
 
-    fn recent_row(
-        &self,
-        section: &'static str,
-        index: usize,
-        item: &RecentItem,
-        focus: FocusHandle,
-        context: &RowContext,
-    ) -> AnyElement {
-        let tokens = context.tokens;
-        let window = context.window;
-        let cx = context.cx;
-        let date = format_date_ms(item.at);
-        let (title, subtitle, cover_id, duration, action) = if let Some(track) = &item.track {
-            let artists = artists_line(&track.artists);
-            let sub = if artists.is_empty() {
-                date.clone()
-            } else {
-                format!("{artists} · {date}")
-            };
-            (
-                SharedString::from(track.title.clone()),
-                SharedString::from(sub),
-                track.cover,
-                Some(format_duration_ms(u64::from(track.duration_ms))),
-                RecentAction::PlayTrack(track.id),
-            )
-        } else if let Some(album) = &item.album {
-            let artist = album
-                .artist
-                .as_ref()
-                .map(|a| a.name.clone())
-                .unwrap_or_else(|| t!("library.various-artists").to_string());
-            let sub = format!("{artist} · {date}");
-            (
-                SharedString::from(album.title.clone()),
-                SharedString::from(sub),
-                album.cover,
-                None,
-                RecentAction::OpenAlbum(album.id),
-            )
+pub(super) fn recent_row(
+    ui: &UiCx,
+    section: &'static str,
+    index: usize,
+    item: &RecentItem,
+    focus: FocusHandle,
+    context: &RowContext,
+) -> AnyElement {
+    let tokens = context.tokens;
+    let window = context.window;
+    let cx = context.cx;
+    let date = format_date_ms(item.at);
+    let (title, subtitle, cover_id, duration, action) = if let Some(track) = &item.track {
+        let artists = artists_line(&track.artists);
+        let sub = if artists.is_empty() {
+            date.clone()
         } else {
-            (
-                t!("discover.recent-unknown-item"),
-                SharedString::from(date),
-                None,
-                None,
-                RecentAction::None,
-            )
+            format!("{artists} · {date}")
         };
+        (
+            SharedString::from(track.title.clone()),
+            SharedString::from(sub),
+            track.cover,
+            Some(format_duration_ms(u64::from(track.duration_ms))),
+            RecentAction::PlayTrack(track.id),
+        )
+    } else if let Some(album) = &item.album {
+        let artist = album
+            .artist
+            .as_ref()
+            .map(|a| a.name.clone())
+            .unwrap_or_else(|| t!("library.various-artists").to_string());
+        let sub = format!("{artist} · {date}");
+        (
+            SharedString::from(album.title.clone()),
+            SharedString::from(sub),
+            album.cover,
+            None,
+            RecentAction::OpenAlbum(album.id),
+        )
+    } else {
+        (
+            t!("discover.recent-unknown-item"),
+            SharedString::from(date),
+            None,
+            None,
+            RecentAction::None,
+        )
+    };
 
-        let label = format!("{title} — {subtitle}");
-        let engine = self.ui.engine.clone();
-        let nav = self.ui.nav.clone();
-        let key_engine = engine.clone();
-        let key_nav = nav.clone();
-        let click_focus = focus.clone();
-        let check_focus = focus.clone();
-        let click_action = action;
-        let key_action = action;
+    let label = format!("{title} — {subtitle}");
+    let engine = ui.engine.clone();
+    let nav = ui.nav.clone();
+    let key_engine = engine.clone();
+    let key_nav = nav.clone();
+    let click_focus = focus.clone();
+    let check_focus = focus.clone();
+    let click_action = action;
+    let key_action = action;
 
-        let mut row = h_flex()
-            .id(ElementId::NamedInteger(
-                format!("recent-item-{section}").into(),
-                index as u64,
-            ))
-            .test_support()
-            .relative()
-            .role(Role::Button)
-            .aria_label(SharedString::from(label))
-            .track_focus(&focus)
-            .tab_index(0)
-            .w_full()
-            .h(px(52.0))
-            .px(px(8.0))
-            .gap_3()
-            .items_center()
-            .rounded(px(8.0))
-            .hover(|style| style.bg(tokens.surface))
-            .on_click(move |_: &ClickEvent, window, cx| {
-                window.focus(&click_focus, cx);
-                run_action(click_action, &engine, &nav, cx);
-            })
-            .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                if event.is_held {
-                    return;
-                }
-                let key = event.keystroke.key.as_str();
-                let space = key == "space" || key == " " || event.keystroke.key_char.as_deref() == Some(" ");
-                if key == "enter" || space {
-                    run_action(key_action, &key_engine, &key_nav, cx);
-                    window.prevent_default();
-                    cx.stop_propagation();
-                }
-            })
-            .child(cover(cover_id, px(36.0)))
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(px(2.0))
-                    .child(div().w_full().truncate().text_size(px(14.0)).child(text!(
-                        id = ElementId::NamedInteger(format!("recent-title-{section}").into(), index as u64),
-                        title
-                    )))
-                    .child(
-                        div()
-                            .w_full()
-                            .truncate()
-                            .text_size(px(12.0))
-                            .text_color(tokens.ink_muted)
-                            .child(text!(
-                                id = ElementId::NamedInteger(format!("recent-sub-{section}").into(), index as u64),
-                                subtitle
-                            )),
-                    ),
-            );
-        if let Some(duration) = duration {
-            row = row.child(
-                div()
-                    .flex_shrink_0()
-                    .text_size(px(12.0))
-                    .text_color(tokens.ink_muted)
-                    .child(text!(
-                        id = ElementId::NamedInteger(format!("recent-dur-{section}").into(), index as u64),
-                        duration
-                    )),
-            );
-        }
-        if check_focus.is_focused(window) && window.last_input_was_keyboard() {
-            row = row.focus_ring_style(window, cx);
-        }
-        row.into_any_element()
+    let mut row = h_flex()
+        .id(ElementId::NamedInteger(
+            format!("recent-item-{section}").into(),
+            index as u64,
+        ))
+        .test_support()
+        .relative()
+        .role(Role::Button)
+        .aria_label(SharedString::from(label))
+        .track_focus(&focus)
+        .tab_index(0)
+        .w_full()
+        .h(px(52.0))
+        .px(px(8.0))
+        .gap_3()
+        .items_center()
+        .rounded(px(8.0))
+        .hover(|style| style.bg(tokens.surface))
+        .on_click(move |_: &ClickEvent, window, cx| {
+            window.focus(&click_focus, cx);
+            run_action(click_action, &engine, &nav, cx);
+        })
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            if event.is_held {
+                return;
+            }
+            let key = event.keystroke.key.as_str();
+            let space = key == "space" || key == " " || event.keystroke.key_char.as_deref() == Some(" ");
+            if key == "enter" || space {
+                run_action(key_action, &key_engine, &key_nav, cx);
+                window.prevent_default();
+                cx.stop_propagation();
+            }
+        })
+        .child(cover(cover_id, px(36.0)))
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .gap(px(2.0))
+                .child(div().w_full().truncate().text_size(px(14.0)).child(text!(
+                    id = ElementId::NamedInteger(format!("recent-title-{section}").into(), index as u64),
+                    title
+                )))
+                .child(
+                    div()
+                        .w_full()
+                        .truncate()
+                        .text_size(px(12.0))
+                        .text_color(tokens.ink_muted)
+                        .child(text!(
+                            id = ElementId::NamedInteger(format!("recent-sub-{section}").into(), index as u64),
+                            subtitle
+                        )),
+                ),
+        );
+    if let Some(duration) = duration {
+        row = row.child(
+            div()
+                .flex_shrink_0()
+                .text_size(px(12.0))
+                .text_color(tokens.ink_muted)
+                .child(text!(
+                    id = ElementId::NamedInteger(format!("recent-dur-{section}").into(), index as u64),
+                    duration
+                )),
+        );
     }
+    if check_focus.is_focused(window) && window.last_input_was_keyboard() {
+        row = row.focus_ring_style(window, cx);
+    }
+    row.into_any_element()
 }
 
 #[derive(Clone, Copy)]

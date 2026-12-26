@@ -5,7 +5,7 @@ mod page;
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::grid::{ArtistSource, CoverGrid};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, t};
-use gpui_kit::{AnyView, App, AppContext as _, Context, IntoElement, ParentElement, Render, Styled, Window, div};
+use gpui_kit::{AnyView, App, AppContext as _, Context, IntoElement, ParentElement, Render, Styled, Window, div, text};
 
 pub fn register(reg: &mut Registry) {
     reg.view(RouteKind::Artists, open_list);
@@ -35,7 +35,7 @@ impl Render for ArtistsView {
         let empty = crate::tracks::ui::library_is_empty(&self.ui);
         let mut page = crate::page::page(window, &tokens).child(crate::page::header(
             t!("library.artists-title"),
-            t!("library.artists", count = count),
+            text!(t!("library.artists", count = count)),
             None,
             &tokens,
         ));

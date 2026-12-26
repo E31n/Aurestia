@@ -107,3 +107,7 @@ time-hours-minutes = { $hours }h { $minutes }m
 time-minutes = { $minutes }m
 time-seconds = { $seconds }s
 time-none = 0m
+
+week-artists = Top artists this week
+load-failed = Couldn’t load this page
+load-help = Try again in a moment.

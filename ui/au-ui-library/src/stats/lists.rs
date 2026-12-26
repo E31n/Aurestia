@@ -16,10 +16,10 @@ use gpui_kit::{
 use crate::stats::time::format_listening_time;
 use crate::tracks::ui::FocusPool;
 
-pub(super) const TOP_ROWS: usize = 5;
+pub(crate) const TOP_ROWS: usize = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum RankedKind {
+pub(crate) enum RankedKind {
     Track,
     Artist,
     Album,
@@ -35,17 +35,17 @@ impl RankedKind {
     }
 }
 
-pub(super) struct RankCard<'a> {
-    pub(super) heading: SharedString,
-    pub(super) items: &'a [Ranked],
-    pub(super) kind: RankedKind,
-    pub(super) pool: &'a FocusPool,
-    pub(super) tokens: &'a Tokens,
-    pub(super) ui: &'a UiCx,
+pub(crate) struct RankCard<'a> {
+    pub(crate) heading: SharedString,
+    pub(crate) items: &'a [Ranked],
+    pub(crate) kind: RankedKind,
+    pub(crate) pool: &'a FocusPool,
+    pub(crate) tokens: &'a Tokens,
+    pub(crate) ui: &'a UiCx,
 }
 
 impl RankCard<'_> {
-    pub(super) fn render(self, window: &Window, cx: &App) -> AnyElement {
+    pub(crate) fn render(self, window: &Window, cx: &App) -> AnyElement {
         let RankCard {
             heading,
             items,
@@ -120,7 +120,7 @@ impl RankCard<'_> {
                             cx.stop_propagation();
                         }
                     })
-                    .child(cover(item.cover, px(32.0)))
+                    .child(cover(item.cover, px(32.0)).round(px(if kind == RankedKind::Artist { 16. } else { 5. })))
                     .child(
                         v_flex()
                             .flex_1()
@@ -184,7 +184,7 @@ fn activate_rank(ui: &UiCx, kind: RankedKind, id: i64, cx: &mut App) {
     }
 }
 
-pub(super) fn stat_cards(report: &StatsReport, tokens: &Tokens, cx: &App) -> AnyElement {
+pub(crate) fn stat_cards(report: &StatsReport, tokens: &Tokens, cx: &App) -> AnyElement {
     let entries = [
         (
             t!("discover.stat-total-time"),

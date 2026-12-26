@@ -102,6 +102,7 @@ impl SearchView {
 
     fn show_all_element(&self, key: &ItemKey, count: usize, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let selected = self.selected.as_ref() == Some(key);
+        let rtl = gpui_kit::base::LayoutDirection::global(cx).is_rtl();
         let label = t!("find.show-all", count = count);
         let chosen = key.clone();
         let show = cx.listener(
@@ -122,14 +123,21 @@ impl SearchView {
             .items_center()
             .gap_1()
             // Below the titles: the padding of a row, its cover and the gap after that.
-            .pl(px(12.0 + COVER_SIZE + 12.0))
-            .pr_3()
+            .when(rtl, |this| this.pr(px(24. + COVER_SIZE)).pl_3())
+            .when(!rtl, |this| this.pl(px(24. + COVER_SIZE)).pr_3())
             .text_size(px(13.0))
             .text_color(tokens.ink_muted)
             .hover(|style| if selected { style } else { style.bg(tokens.hover) })
             .when(selected, |this| this.bg(tokens.selection))
             .child(label)
-            .child(Icon::new(IconName::AltArrowRight).with_size(Size::Size(px(14.0))))
+            .child(
+                Icon::new(if rtl {
+                    IconName::AltArrowLeft
+                } else {
+                    IconName::AltArrowRight
+                })
+                .with_size(Size::Size(px(14.0))),
+            )
             .on_click(show)
             .into_any_element()
     }
@@ -168,7 +176,7 @@ impl Render for SearchView {
         let empty = self.text.trim().is_empty();
         let detail = if empty {
             let count = self.ui.engine.slices().library.borrow().tracks;
-            t!("kit.songs", count = count).into_any_element()
+            text!(t!("kit.songs", count = count)).into_any_element()
         } else {
             self.filter_bar(cx)
         };
