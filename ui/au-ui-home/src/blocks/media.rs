@@ -20,6 +20,9 @@ pub(super) fn icon(name: &str, size: Pixels, ink: Hsla) -> Icon {
 
 pub(super) fn emblem(skin: &Appearance, side: Pixels, window: &mut Window, cx: &mut App) -> AnyElement {
     let accent = colour(skin.look.accent);
+    if let Some(image) = crate::scene::sign_picture(skin.sign_picture.as_ref(), skin.animate) {
+        return div().size(side).child(image).into_any_element();
+    }
     if skin.emblem.is_empty() {
         return icon("music-note", side, accent).into_any_element();
     }

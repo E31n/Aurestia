@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use au_contracts::engine::{HomeIntent, Intent, WidgetIntent};
-use au_contracts::home::{ArtState, Press, Tile, TileStyle, Variant};
+use au_contracts::home::{ArtState, Emblem, Press, Tile, TileStyle, Variant};
 use au_contracts::ids::WidgetId;
 use au_contracts::widget::WidgetFrame;
 use au_theme::skin::{DrawnLayer, DrawnTile, ResolvedSkin};
@@ -20,6 +20,58 @@ use gpui_kit::{
 use crate::area::at;
 use crate::blocks;
 use crate::{Tempo, card, decor, material, scene};
+
+/// An explicit tile choice may name a locally installed family without a skin file.
+pub(crate) fn family(
+    font: &au_contracts::home::FontRef,
+    explicit: bool,
+    folder: Option<&str>,
+    cx: &mut gpui_kit::App,
+) -> String {
+    if explicit && font.file.is_none() && !font.family.is_empty() {
+        font.family.clone()
+    } else {
+        material::family(font, folder, cx)
+    }
+}
+
+// Lobby-only choice. The media itself stays in TileStyle so loading, consent
+// and sharing use the same path as a background picture.
+pub(crate) const EMBLEM: &str = "aurestia.emblem";
+pub(crate) const PICTURE: &str = "@picture";
+
+pub(crate) const VECTOR: &str = "@vector";
+
+pub(crate) fn emblem(tile: &Tile) -> Option<&str> {
+    let value = tile.config.get(EMBLEM)?;
+    if value.is_object() {
+        Some(VECTOR)
+    } else {
+        value.as_str()
+    }
+}
+
+/// Saved vector art also passes the skin's path checks when it comes from a pack.
+pub(crate) fn layers(tile: &Tile, skin: &ResolvedSkin, own: Option<&Emblem>, look: &DrawnTile) -> Vec<DrawnLayer> {
+    use serde::Deserialize as _;
+    if let Some(value) = tile.config.get(EMBLEM)
+        && let Some(raw) = value.get("layers").and_then(serde_json::Value::as_array)
+        && (1..=16).contains(&raw.len())
+        && let Ok(sign) = Emblem::deserialize(value)
+    {
+        let drawn = skin.sign(VECTOR, Some(&sign), look);
+        if drawn.len() == raw.len() {
+            return drawn;
+        }
+    }
+    skin.sign(sign_widget(tile), own, look)
+}
+
+pub(crate) fn sign_widget(tile: &Tile) -> &str {
+    emblem(tile)
+        .filter(|id| !matches!(*id, PICTURE | VECTOR))
+        .unwrap_or(&tile.widget)
+}
 
 pub(crate) type Frames = Rc<RefCell<HashMap<String, (String, Arc<WidgetFrame>)>>>;
 
@@ -41,14 +93,26 @@ pub(crate) struct Spec {
 }
 
 impl Spec {
+    pub(crate) fn sign_picture(&self) -> Option<&ArtState> {
+        if emblem(&self.tile) == Some(PICTURE) {
+            self.picture.as_ref().filter(|p| matches!(p, ArtState::Ready { .. }))
+        } else {
+            None
+        }
+    }
+
     fn mount(&self) -> WidgetIntent {
         let units = |length: Pixels| (length.as_f32() / self.content_unit * 10.).round() / 10.;
+        let mut config = self.tile.config.clone();
+        if let Some(fields) = config.as_object_mut() {
+            fields.remove(EMBLEM);
+        }
         WidgetIntent::Mount {
             instance: self.tile.id.clone(),
             id: WidgetId(self.tile.widget.clone()),
             width: units(self.bounds.size.width),
             height: units(self.bounds.size.height),
-            config: self.tile.config.clone(),
+            config,
         }
     }
 }
@@ -246,8 +310,8 @@ impl TileBody {
         let width = (w - pad * 2. - left - right).max(0.);
         let height = (h - pad * 2. - top - bottom).max(0.);
         // Beside a widget that has no place for its sign, only where the skin wants one.
-        let sign = if self.spec.emblem.is_empty()
-            || self.spec.skin.icon.watermark <= 0.
+        let sign = if (self.spec.emblem.is_empty() && self.spec.sign_picture().is_none())
+            || (self.spec.skin.icon.watermark <= 0. && emblem(&self.spec.tile).is_none())
             || self.missing()
             || blocks::has_emblem(&self.frame.root)
         {
@@ -318,7 +382,7 @@ impl Render for TileBody {
         let label = self.label();
         let tokens = *Tokens::get(cx);
         let (area, sign) = self.content();
-        let family = material::family(&look.font, spec.folder.as_deref(), cx);
+        let family = family(&look.font, spec.tile.style.font.is_some(), spec.folder.as_deref(), cx);
         let weak = cx.weak_entity();
         let mut body = div()
             .id(spec.tile.id.clone())
@@ -354,7 +418,8 @@ impl Render for TileBody {
                 window,
                 cx,
             ));
-        if let Some(source) = &look.picture
+        if emblem(&spec.tile) != Some(PICTURE)
+            && let Some(source) = &look.picture
             && let Some(image) = scene::art(
                 spec.picture.as_ref(),
                 source,
@@ -382,9 +447,13 @@ impl Render for TileBody {
             body = body.child(bar);
         }
         if sign > 0. {
-            body = body.child(
+            let art = if let Some(image) = scene::sign_picture(spec.sign_picture(), spec.animate) {
+                div().absolute().size(px(sign)).child(image)
+            } else {
                 decor::layers(&spec.emblem, sign, sign, spec.tempo, accent, window, cx)
-                    .left(area.origin.x - spec.bounds.origin.x + area.size.width)
+            };
+            body = body.child(
+                art.left(area.origin.x - spec.bounds.origin.x + area.size.width)
                     .top((spec.bounds.size.height - px(sign)) / 2.),
             );
         }

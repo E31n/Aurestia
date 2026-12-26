@@ -17,7 +17,15 @@ use super::{
 use crate::{StageArea, area::at, editor, stage::Stage};
 
 const ROW: f32 = 36.;
-const PAD: f32 = 16.;
+const PAD: f32 = 12.;
+
+fn row_height(row: &Row) -> f32 {
+    if matches!(row.control, Control::Colours(_)) {
+        54.
+    } else {
+        ROW
+    }
+}
 
 fn shadow(t: &Tokens) -> Vec<BoxShadow> {
     vec![BoxShadow {
@@ -104,9 +112,25 @@ impl Stage {
         let Some(mut s) = self.editor.settings.take() else {
             return Vec::new();
         };
-        let tiles = self.selection();
-        if !self.editor.loose || self.editor.selected != s.ids || tiles.is_empty() {
+        if !self.editor.loose || self.editor.selected != s.ids {
             return Vec::new();
+        }
+        // Expanding every playlist and preparing each dropdown belongs to a
+        // change of the settings, not to each frame of a slider or animation.
+        let tokens = *Tokens::get(cx);
+        if s.row_tokens != Some(tokens) {
+            let tiles = self.selection();
+            let Some(first) = tiles.first() else { return Vec::new() };
+            let fields = self.fields(&tiles);
+            s.rows = s.build_rows(&tiles, &fields, &self.ui, cx);
+            s.hidden_rows = if first.widget == "visualizer" {
+                let widgets = self.ui.engine.slices().widgets.borrow().clone();
+                super::info(&widgets, &first.widget).map_or(0, |i| i.settings.len().saturating_sub(fields.len()))
+            } else {
+                0
+            };
+            s.prepare(window, cx);
+            s.row_tokens = Some(tokens);
         }
         let avoid = area
             .tiles
@@ -114,17 +138,10 @@ impl Stage {
             .filter(|p| s.ids.contains(&p.id))
             .map(|p| p.bounds)
             .collect::<Vec<_>>();
-        let fields = self.fields(&tiles);
-        s.rows = s.build_rows(&tiles, &fields, &self.ui, cx);
         let view = self.editor.viewport;
-        let content = px(2. * PAD + ROW * s.rows.len() as f32);
+        let content = px(2. * PAD + s.rows.iter().map(row_height).sum::<f32>());
         // Reserve the possible growth before positioning. Changing a style must not shift the controls.
-        let hidden = if tiles[0].widget == "visualizer" {
-            let widgets = self.ui.engine.slices().widgets.borrow().clone();
-            super::info(&widgets, &tiles[0].widget).map_or(0, |i| i.settings.len().saturating_sub(fields.len()))
-        } else {
-            0
-        };
+        let hidden = s.hidden_rows;
         // The bar under the lobby stays free.
         let mut room = view;
         room.size.height = (editor::bar::bottom(view).origin.y - view.origin.y - px(8.)).max(px(0.));
@@ -133,7 +150,6 @@ impl Stage {
         };
         card.size.height = card.size.height.min(content);
         s.card = Some(card);
-        s.prepare(window, cx);
         let element = s.draw(card, view, window, cx);
         self.editor.settings = Some(s);
         vec![element]
@@ -152,7 +168,8 @@ impl Cluster {
             let mut line = div()
                 .id(format!("tile-row-{}", row.id))
                 .w_full()
-                .h(px(ROW))
+                .h(px(row_height(row)))
+                .flex_shrink_0()
                 .flex()
                 .items_center()
                 .justify_between()
@@ -164,6 +181,14 @@ impl Cluster {
                 }
             }
             match &row.control {
+                Control::Colours(_) => {
+                    line = line
+                        .flex_col()
+                        .items_start()
+                        .gap(px(2.))
+                        .child(div().truncate().child(text!(row.label.clone())))
+                        .children(self.control(row, cx));
+                }
                 Control::Head => {
                     line = line
                         .child(
@@ -210,8 +235,13 @@ impl Cluster {
                     );
                 }
                 _ => {
+                    let label = if self.picture_error == Some(row.id.as_str()) {
+                        t!("tile_settings.bad-emblem")
+                    } else {
+                        row.label.clone()
+                    };
                     line = line
-                        .child(div().flex_1().min_w_0().truncate().child(text!(row.label.clone())))
+                        .child(div().flex_1().min_w_0().truncate().child(text!(label)))
                         .children(self.control(row, cx));
                 }
             }
@@ -276,12 +306,29 @@ impl Cluster {
             }
             Control::Menu(_) | Control::Icon(_) => {
                 let menu = &self.menus.get(&key)?.state;
+                let mut width = px(176.);
+                if let Control::Icon(chosen) = &row.control
+                    && let Some(name) = IconName::from_name(chosen)
+                {
+                    width -= px(24.);
+                    base = base
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(icon(name.name()).size(px(18.)));
+                }
                 base.w(px(176.))
                     .h(px(32.))
-                    .child(dropdown(id, menu, label, px(176.), false, cx))
+                    .child(dropdown(id, menu, label, width, false, cx))
             }
             Control::Colours(items) => {
-                base = base.flex().items_center().role(Role::Group).aria_label(label);
+                base = base
+                    .w_full()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .role(Role::Group)
+                    .aria_label(label);
                 for (index, item) in items.iter().enumerate() {
                     base = base.child(swatch(&id, index, item, cx));
                 }
@@ -353,7 +400,7 @@ fn swatch(id: &str, index: usize, item: &Item, cx: &mut Context<Stage>) -> AnyEl
     div()
         .debug_selector(|| selector.clone())
         .id(selector)
-        .size(px(23.))
+        .size(px(28.))
         .flex()
         .items_center()
         .justify_center()

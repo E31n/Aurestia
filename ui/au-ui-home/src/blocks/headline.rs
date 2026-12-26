@@ -1,8 +1,5 @@
 //! A title of letters cut out of a newspaper. The letters are ordinary text and stand upright; only their scraps turn.
 
-use std::cell::Cell;
-use std::rc::Rc;
-
 use au_theme::skin::{DrawnCutout, DrawnPiece};
 use au_ui_kit::colour;
 use gpui_kit::{
@@ -11,7 +8,6 @@ use gpui_kit::{
     TextAlign, TextRun, Window, canvas, div, point, px,
 };
 
-use super::typography::measure;
 use crate::material;
 
 /// Room for the turned scraps and the thread, in sizes of the title.
@@ -118,7 +114,7 @@ pub(super) fn headline(
     cut: &DrawnCutout,
     folder: Option<&str>,
     (em, align): (Pixels, TextAlign),
-    room: &Rc<Cell<Pixels>>,
+    room: Pixels,
     window: &mut Window,
     cx: &mut App,
 ) -> Option<AnyElement> {
@@ -130,7 +126,7 @@ pub(super) fn headline(
         .collect();
     let em = em.as_f32();
     let mut title = set(&letters, cut, &families, em, window);
-    let space = room.get().as_f32();
+    let space = room.as_f32();
     if space > 0. && title.width > space {
         let fits = (space - 1.) / title.width;
         if fits < SMALLEST {
@@ -168,7 +164,6 @@ pub(super) fn headline(
             .relative()
             .w_full()
             .h(px(em * TALL))
-            .child(measure(room.clone()))
             .child(paint)
             .into_any_element(),
     )

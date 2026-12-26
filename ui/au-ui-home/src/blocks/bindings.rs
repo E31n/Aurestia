@@ -252,6 +252,8 @@ impl Part {
         };
         div()
             .w_full()
+            // The kit centres a one-rem thumb on both endpoints.
+            .px_2()
             .child(slider(&slider_state.state, label).ink(ink).disabled(!allowed))
     }
 }

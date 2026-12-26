@@ -2,6 +2,7 @@
 
 pub mod doc;
 pub mod edit;
+pub mod emblem;
 pub mod layout;
 pub mod pack;
 pub mod presets;

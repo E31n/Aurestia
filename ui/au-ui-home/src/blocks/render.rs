@@ -6,9 +6,10 @@ use au_contracts::widget::{Bind, Block, Enter, Live, Node};
 use au_ui_kit::cover::cover;
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{UiCx, follow, t};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{
     AccessibleAction, AnyElement, Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent,
-    MouseButton, ParentElement as _, Pixels, Render, Role, StatefulInteractiveElement as _, Styled as _, Subscription,
+    MouseButton, ParentElement as _, Pixels, Render, Role, Size, StatefulInteractiveElement as _, Styled as _, Subscription,
     Task, Window, canvas, div, radians, relative,
 };
 
@@ -35,8 +36,8 @@ pub(super) struct Part {
     pub slider: Option<Slider>,
     pub pages: Pages,
     pub roll: Roll,
-    /// How wide its words may be, as of the last picture.
-    pub room: Rc<Cell<Pixels>>,
+    /// The flex slot before any parent clips it, minus the block's own padding.
+    pub room: Rc<Cell<Size<Pixels>>>,
     pub level: Rc<Cell<f32>>,
     pub beat: Rc<Cell<f32>>,
     pub tick: Option<Task<()>>,
@@ -149,7 +150,14 @@ impl Part {
                     icon.rotate(radians(common.turn.to_radians())).into_any_element()
                 }
             }
-            Block::Emblem { size } => media::emblem(style, style.px(*size), window, cx),
+            Block::Emblem { size } => {
+                let room = self.room.get();
+                let mut side = style.px(*size);
+                if room.width > gpui_kit::px(0.) && room.height > gpui_kit::px(0.) {
+                    side = side.min(room.width).min(room.height);
+                }
+                media::emblem(style, side, window, cx)
+            }
             Block::Bar { .. } | Block::Ring { .. } => self.gauge(window, cx),
             Block::Chart {
                 values,
@@ -216,7 +224,15 @@ impl Render for Part {
         let style = &data.style;
         let block = &data.node.block;
         let bounds = data.bounds.clone();
+        let measure = matches!(block, Block::Text { .. } | Block::Emblem { .. }).then(|| self.room.clone());
+        let inset = style.px(2. * c.pad);
         let record = move |area: Bounds<Pixels>, window: &mut Window| {
+            if let Some(room) = &measure {
+                let inner = gpui_kit::size(area.size.width - inset, area.size.height - inset);
+                if inner.width > gpui_kit::px(0.) && inner.height > gpui_kit::px(0.) && room.replace(inner) != inner {
+                    window.request_animation_frame();
+                }
+            }
             let visible = area.intersect(&window.content_mask().bounds);
             bounds.set(visible);
             if moving && !visible.is_empty() {
@@ -243,7 +259,7 @@ impl Render for Part {
                         ..
                     }
             );
-        if !turned {
+        if !turned && !matches!(block, Block::Slider { .. }) {
             body = body.overflow_hidden();
         }
         let pulse = if style.tempo.playing && !matches!(block, Block::Text { .. }) {
@@ -262,6 +278,15 @@ impl Render for Part {
         if pulse > 0. && c.fill.is_none() {
             let glow = style.tokens.accent.opacity(0.12 * pulse * self.beat.get());
             body = body.bg(glow);
+        }
+        if let Some(label) = c.label.as_ref().filter(|label| !label.is_empty())
+            && matches!(
+                block,
+                Block::Column { .. } | Block::Row { .. } | Block::Stack { .. } | Block::Icon { .. }
+            )
+        {
+            let label = label.clone();
+            body = body.tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx));
         }
         if matches!(block, Block::Toggle { .. } | Block::Stars { .. } | Block::Slider { .. }) {
             // Stop the tile from starting a second gesture while a control owns this press.

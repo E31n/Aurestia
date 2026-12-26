@@ -974,6 +974,7 @@ dependencies = [
  "au-contracts",
  "au-testkit",
  "proptest",
+ "quick-xml 0.43.0",
  "serde",
  "serde_json",
  "sha2 0.11.3",

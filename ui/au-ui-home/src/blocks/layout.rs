@@ -21,6 +21,9 @@ impl Child {
     pub fn overlay(&self) -> Div {
         let mut style = StyleRefinement::default().size_full();
         let (w, h) = self.natural;
+        if matches!(self.node.block, Block::Emblem { .. } | Block::Text { .. }) {
+            style = style.max_w_full().max_h_full();
+        }
         if self.node.common.w.is_some() || square(&self.node.block) {
             style = style.w(px(w));
         }
@@ -40,6 +43,10 @@ impl Child {
         let c = &self.node.common;
         let (w, h) = self.natural;
         let mut style = StyleRefinement::default().min_w_0().min_h_0().max_w_full();
+        // A centred child may otherwise be taller than the row that clips it.
+        if row && !scrolling {
+            style = style.max_h_full();
+        }
         let stretch_w = !row
             && c.w.is_none()
             && !square(&self.node.block)

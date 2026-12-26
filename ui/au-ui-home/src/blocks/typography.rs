@@ -1,5 +1,3 @@
-use std::cell::Cell;
-use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
@@ -7,15 +5,15 @@ use au_contracts::widget::{Block, Enter, Node, TextAlign, TextRole, TextValue};
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::sung_line::is_rtl;
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, App, Bounds, Font, FontFeatures, FontWeight, IntoElement as _,
-    ParentElement as _, Pixels, SharedString, Styled as _, TextRun, Window, canvas, div, px, text,
+    Animation, AnimationExt as _, AnyElement, App, Font, FontFeatures, FontWeight, IntoElement as _,
+    ParentElement as _, Pixels, SharedString, Styled as _, TextRun, Window, div, px, text,
 };
 
 use super::headline::headline;
 use super::live;
 use super::render::Part;
 use super::style::Appearance;
-use crate::material;
+use crate::tile;
 
 pub(super) fn units(role: TextRole) -> f32 {
     match role {
@@ -94,20 +92,6 @@ fn fitting(words: &str, face: Font, em: Pixels, room: Pixels, window: &Window) -
     ((room - px(1.)) / wide).min(1.)
 }
 
-/// Finds out how wide the words may be, and draws them again when that changes.
-pub(super) fn measure(room: Rc<Cell<Pixels>>) -> impl gpui_kit::IntoElement {
-    canvas(
-        move |area: Bounds<Pixels>, window, _| {
-            if (room.replace(area.size.width) - area.size.width).abs() > px(0.5) {
-                window.request_animation_frame();
-            }
-        },
-        |_, (), _, _| {},
-    )
-    .absolute()
-    .inset_0()
-}
-
 #[derive(Default)]
 pub(super) struct Roll {
     shown: Option<String>,
@@ -147,13 +131,22 @@ impl Part {
                 _ => &style.fonts.body,
             }
         };
-        let family = material::family(font, style.folder.as_deref(), cx);
+        let family = tile::family(font, style.override_font, style.folder.as_deref(), cx);
         let weight = FontWeight(f32::from(font.weight));
         let mut em = style.px(units(*role) * scale * style.look.text_scale * self::scale(*role, *lines, style));
+        let room = self.room.get();
+        if room.height > px(0.) && *lines != 0 {
+            let line = if cut_out(*role, *lines, style) {
+                super::headline::TALL
+            } else {
+                1.25
+            };
+            em = em.min(room.height / (line * f32::from(*lines)));
+        }
         let side = side(*align, style.look.mirror, &s);
         if cut_out(*role, *lines, style)
             && let Some(cut) = &style.cutout
-            && let Some(title) = headline(&s, cut, style.folder.as_deref(), (em, side), &self.room, window, cx)
+            && let Some(title) = headline(&s, cut, style.folder.as_deref(), (em, side), room.width, window, cx)
         {
             return title;
         }
@@ -166,7 +159,7 @@ impl Part {
             if even {
                 face.features = tabular();
             }
-            em *= fitting(&s, face, em, self.room.get(), window).max(smallest(*role));
+            em *= fitting(&s, face, em, room.width, window).max(smallest(*role));
         }
         let step = em * 1.25;
         let mut body = div()
@@ -183,9 +176,6 @@ impl Part {
             1 => body.truncate(),
             n => body.line_clamp(usize::from(n)).text_ellipsis(),
         };
-        if shrinks {
-            body = body.relative().child(measure(self.room.clone()));
-        }
         if even {
             body = body.font_features(tabular());
         }

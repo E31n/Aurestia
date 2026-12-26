@@ -6,7 +6,7 @@ mod look;
 use std::collections::HashMap;
 
 use au_contracts::engine::{Query, QueryResult};
-use au_contracts::home::{EditOp, Tile};
+use au_contracts::home::{ArtRef, EditOp, FontRef, Tile};
 use au_contracts::widget::{FieldKind, SettingField};
 use au_ui_kit::controls::{DropdownState, SliderState};
 use au_ui_kit::{Registry, t};
@@ -32,7 +32,53 @@ type BoxPx = Bounds<Pixels>;
 enum Action {
     Set(String, Option<Value>),
     Style(Look),
+    Font(Option<FontRef>),
+    Picture(Option<ArtRef>),
+    RetryPicture,
+    #[cfg(not(target_family = "wasm"))]
+    EmblemPicture(ArtRef),
+    #[cfg(not(target_family = "wasm"))]
+    PickPicture {
+        emblem: bool,
+    },
     Reset,
+}
+
+impl Action {
+    fn apply(&self, tile: &mut Tile) {
+        match self {
+            Action::Set(key, value) => {
+                if !tile.config.is_object() {
+                    tile.config = json!({});
+                }
+                if let Some(value) = value {
+                    tile.config[key.as_str()] = value.clone();
+                } else if let Some(config) = tile.config.as_object_mut() {
+                    config.remove(key);
+                }
+            }
+            Action::RetryPicture => {}
+            Action::Style(look) => look.apply(&mut tile.style),
+            Action::Font(font) => tile.style.font.clone_from(font),
+            #[cfg(not(target_family = "wasm"))]
+            Action::PickPicture { .. } => {}
+            #[cfg(not(target_family = "wasm"))]
+            Action::EmblemPicture(art) => {
+                tile.style.picture = Some(art.clone());
+                Action::Set(crate::tile::EMBLEM.into(), Some(json!(crate::tile::PICTURE))).apply(tile);
+            }
+            Action::Picture(picture) => {
+                tile.style.picture.clone_from(picture);
+                if picture.is_none() && crate::tile::emblem(tile) == Some(crate::tile::PICTURE) {
+                    Action::Set(crate::tile::EMBLEM.into(), None).apply(tile);
+                }
+            }
+            Action::Reset => {
+                tile.style = Default::default();
+                tile.config = json!({});
+            }
+        }
+    }
 }
 
 struct TextEntry {
@@ -56,19 +102,36 @@ struct Range {
 pub(crate) struct Cluster {
     ids: Vec<String>,
     playlists: Vec<(Value, String)>,
+    families: Vec<String>,
     loading: bool,
     _query: Option<Task<()>>,
+    #[cfg(not(target_family = "wasm"))]
+    _picker: Option<Task<()>>,
+    picture_error: Option<&'static str>,
     card: Option<BoxPx>,
     scroll: ScrollHandle,
     rows: Vec<Row>,
+    hidden_rows: usize,
+    pub(crate) row_tokens: Option<au_ui_kit::Tokens>,
     focus: HashMap<String, FocusHandle>,
     inputs: HashMap<String, TextEntry>,
     menus: HashMap<String, Menu>,
     sliders: HashMap<String, Range>,
     dragging: Option<String>,
+    draft: Option<(f64, Action)>,
+    pub(crate) preview_dirty: bool,
 }
 
 impl Cluster {
+    pub(crate) fn preview(&self, tile: &mut Tile) {
+        if let Some((_, action)) = &self.draft
+            && !tile.locked
+            && self.ids.contains(&tile.id)
+        {
+            action.apply(tile);
+        }
+    }
+
     pub(crate) fn boxes(&self) -> impl Iterator<Item = BoxPx> + '_ {
         self.card.into_iter()
     }
@@ -111,6 +174,20 @@ impl Cluster {
             break;
         }
     }
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn vector_file(path: &std::path::Path) -> Option<au_contracts::home::Emblem> {
+    use std::io::Read as _;
+    let file = std::fs::File::open(path).ok()?;
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut source = String::new();
+    file.take(au_home::emblem::MAX_BYTES as u64 + 1)
+        .read_to_string(&mut source)
+        .ok()?;
+    au_home::emblem::from_svg(&source)
 }
 
 impl Stage {
@@ -172,24 +249,37 @@ impl Stage {
                     if let Some(s) = &mut stage.editor.settings {
                         s.playlists = playlists;
                         s.loading = false;
+                        s.row_tokens = None;
                         cx.notify();
                     }
                 });
             })
         });
+        let mut families = cx.text_system().all_font_names();
+        families.retain(|name| !name.is_empty() && !name.starts_with('@') && name != au_ui_kit::font_family());
+        families.sort_unstable();
+        families.dedup();
         self.editor.settings = Some(Cluster {
+            families,
             ids: self.editor.selected.clone(),
             playlists: Vec::new(),
             loading,
             _query: query,
+            #[cfg(not(target_family = "wasm"))]
+            _picker: None,
+            picture_error: None,
             card: None,
             scroll: ScrollHandle::new(),
             rows: Vec::new(),
+            hidden_rows: 0,
+            row_tokens: None,
             focus: HashMap::new(),
             inputs: HashMap::new(),
             menus: HashMap::new(),
             sliders: HashMap::new(),
             dragging: None,
+            draft: None,
+            preview_dirty: false,
         });
         cx.notify();
     }
@@ -208,28 +298,86 @@ impl Stage {
         }
     }
 
+    #[cfg(not(target_family = "wasm"))]
+    fn pick_tile_picture(&mut self, emblem: bool, cx: &mut Context<Self>) {
+        let Some(settings) = &mut self.editor.settings else {
+            return;
+        };
+        // Restore the actual choice even if the native picker is cancelled.
+        settings.row_tokens = None;
+        settings.picture_error = None;
+        cx.notify();
+        let picker = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(if emblem {
+                t!("tile_settings.choose-emblem")
+            } else {
+                t!("tile_settings.choose-picture")
+            }),
+        });
+        let executor = cx.background_executor().clone();
+        // Closing or replacing the selection drops this task too.
+        settings._picker = Some(cx.spawn(async move |stage, cx| {
+            let Ok(Ok(Some(paths))) = picker.await else { return };
+            let Some(path) = paths.into_iter().next() else { return };
+            let ext = path.extension().and_then(|s| s.to_str()).unwrap_or_default();
+            let allowed = ["png", "apng", "gif", "webp", "jpg", "jpeg"]
+                .iter()
+                .any(|format| ext.eq_ignore_ascii_case(format));
+            let vector = if emblem && ext.eq_ignore_ascii_case("svg") {
+                let source = path.clone();
+                executor.spawn(async move { vector_file(&source) }).await
+            } else {
+                None
+            };
+            let _ = stage.update(cx, |stage, cx| {
+                if let Some(sign) = vector
+                    && stage.accepts_sign(&sign)
+                {
+                    stage.change(Action::Set(crate::tile::EMBLEM.into(), Some(json!(sign))), cx);
+                } else if allowed && let Some(path) = path.to_str() {
+                    let art = ArtRef::File { path: path.to_owned() };
+                    let action = if emblem {
+                        Action::EmblemPicture(art)
+                    } else {
+                        Action::Picture(Some(art))
+                    };
+                    stage.change(action, cx);
+                } else if let Some(s) = &mut stage.editor.settings {
+                    s.picture_error = Some(if emblem { "look-emblem" } else { "look-picture" });
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
     fn change(&mut self, action: Action, cx: &mut Context<Self>) {
         let Some(kind) = self.area.as_ref().map(|a| a.kind) else {
             return;
         };
-        for mut tile in self.selection() {
-            match &action {
-                Action::Set(key, value) => {
-                    if !tile.config.is_object() {
-                        tile.config = json!({});
-                    }
-                    if let Some(value) = value {
-                        tile.config[key.as_str()] = value.clone();
-                    } else if let Some(config) = tile.config.as_object_mut() {
-                        config.remove(key);
-                    }
-                }
-                Action::Style(look) => look.apply(&mut tile.style),
-                Action::Reset => {
-                    tile.style = Default::default();
-                    tile.config = json!({});
-                }
+        if matches!(action, Action::RetryPicture) {
+            if let Some(s) = &mut self.editor.settings {
+                s.row_tokens = None;
+                s.picture_error = None;
             }
+            self.ui.engine.dispatch(au_contracts::engine::Intent::Home(
+                au_contracts::engine::HomeIntent::RetryArt,
+            ));
+            cx.notify();
+            return;
+        }
+        #[cfg(not(target_family = "wasm"))]
+        if let Action::PickPicture { emblem } = &action {
+            self.pick_tile_picture(*emblem, cx);
+            return;
+        }
+        if let Some(s) = &mut self.editor.settings {
+            s.picture_error = None;
+        }
+        for mut tile in self.selection() {
+            action.apply(&mut tile);
             self.edit(
                 kind,
                 EditOp::SetTile { layout: kind, tile },
@@ -257,6 +405,9 @@ impl Stage {
             }
         }
         let Some(s) = self.editor.settings.take() else { return };
+        if s.draft.is_some() {
+            self.rest = None;
+        }
         if let Some(body) = s.ids.first().and_then(|id| self.tiles.get(id)) {
             body.read(cx).focus.clone().focus(window, cx);
         }

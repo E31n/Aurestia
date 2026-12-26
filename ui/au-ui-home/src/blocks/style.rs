@@ -20,6 +20,7 @@ pub(super) struct Appearance {
     pub override_font: bool,
     pub folder: Option<String>,
     pub emblem: Vec<DrawnLayer>,
+    pub sign_picture: Option<au_contracts::home::ArtState>,
     pub gauge: DrawnGauge,
     pub tokens: Tokens,
     pub tempo: Tempo,
