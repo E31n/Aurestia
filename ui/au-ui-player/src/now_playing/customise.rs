@@ -72,12 +72,12 @@ impl Panel {
         }
     }
 
-    fn heading(&self, title: SharedString) -> Div {
+    fn heading(&self, id: &'static str, title: SharedString) -> Div {
         div()
             .font_weight(FontWeight::SEMIBOLD)
             .text_size(px(14.0))
             .text_color(self.tokens.ink)
-            .child(text!(title))
+            .child(text!(id = (ElementId::from(id), "heading"), title))
     }
 
     fn seek(&self, config: &Config, waveform: &Waveform) -> Div {
@@ -219,7 +219,7 @@ impl Panel {
         for (index, (label, preview)) in items.into_iter().enumerate() {
             let weak = self.player.clone();
             let active = index == selected;
-            let tile = Button::new("choose")
+            let tile = Button::new((id, index))
                 .ghost()
                 .accessibility_label(label.clone())
                 .toggled(active)
@@ -260,13 +260,17 @@ impl Panel {
                 });
             row = row.child(div().id(index).test_support().min_w_0().flex_1().child(tile));
         }
-        v_flex().w_full().gap(px(10.0)).child(self.heading(title)).child(row)
+        v_flex()
+            .w_full()
+            .gap(px(10.0))
+            .child(self.heading(id, title))
+            .child(row)
     }
 
     fn elements(&self, config: &Config) -> Div {
         let mut rows = v_flex()
             .gap(px(8.0))
-            .child(self.heading(t!("now_playing.customise-elements")));
+            .child(self.heading("customise-elements", t!("now_playing.customise-elements")));
         let element = |index: usize, part: Hidden| {
             self.toggle(
                 ("customise-element", index),
