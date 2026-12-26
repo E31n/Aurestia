@@ -62,9 +62,7 @@ pub(super) fn widget_row(widget: &PrivacyWidget, settings: &SettingsSlice, token
         .items_center()
         .justify_between()
         .gap_4()
-        .py_3()
-        .border_b_1()
-        .border_color(tokens.border)
+        .py_4()
         .child(
             div()
                 .flex_1()
@@ -74,13 +72,13 @@ pub(super) fn widget_row(widget: &PrivacyWidget, settings: &SettingsSlice, token
                 .gap_1()
                 .child(
                     div()
-                        .text_size(px(14.0))
+                        .text_size(px(15.0))
                         .text_color(tokens.ink)
                         .child(text!(widget.name.clone())),
                 )
                 .child(
                     div()
-                        .text_size(px(12.0))
+                        .text_size(px(13.0))
                         .text_color(tokens.ink_muted)
                         .child(text!(widget.help.clone())),
                 ),
@@ -90,12 +88,11 @@ pub(super) fn widget_row(widget: &PrivacyWidget, settings: &SettingsSlice, token
                 .flex()
                 .items_center()
                 .justify_end()
-                .max_w(px(520.0))
+                .max_w(px(110.))
                 .flex_shrink_0()
-                .opacity(if blocked { 0.5 } else { 1.0 })
                 .child(
                     div()
-                        .text_size(px(12.0))
+                        .text_size(px(13.0))
                         .text_color(tokens.ink_muted)
                         .child(text!(state)),
                 ),

@@ -5,7 +5,8 @@ use std::sync::Arc;
 use au_contracts::engine::{EngineApi, Intent, SettingKey, SettingsIntent, ShuffleRules, TranslateService};
 use au_contracts::lyrics::LyricLayers;
 use au_ui_kit::controls::{
-    ButtonVariants as _, Disableable as _, Selectable as _, SliderEvent, SliderState, button, field, slider,
+    ButtonVariants as _, Disableable as _, Selectable as _, Sizable as _, SliderEvent, SliderState, button, field,
+    slider, switch,
 };
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::input::InputState;
@@ -97,7 +98,13 @@ pub(super) fn make_shuffle<V: 'static>(
     )
 }
 
-pub(super) fn shuffle(shuffle: &ShuffleState, cx: &gpui_kit::App, blocked: bool, tokens: &Tokens) -> AnyElement {
+pub(super) fn shuffle(
+    shuffle: &ShuffleState,
+    compact: bool,
+    cx: &gpui_kit::App,
+    blocked: bool,
+    tokens: &Tokens,
+) -> AnyElement {
     let value = |slider: &Entity<SliderState>| slider.read(cx).value().end().round() as u32;
     let recency = value(&shuffle.recency);
     let rating = if value(&shuffle.rating) == 0 {
@@ -108,36 +115,40 @@ pub(super) fn shuffle(shuffle: &ShuffleState, cx: &gpui_kit::App, blocked: bool,
     let line =
         |index: usize, label_key: &'static str, state: &Entity<SliderState>, value: SharedString| -> AnyElement {
             let label = t!(label_key);
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .w_full()
-                .child(
-                    div()
-                        .w(px(164.0))
-                        .text_size(px(12.0))
-                        .text_color(tokens.ink_muted)
-                        .child(text!(id = ("shuffle-label", index), label.clone())),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(60.0))
-                        .child(slider(state, label).disabled(blocked)),
-                )
-                .child(
-                    div()
-                        .w(px(54.0))
-                        .text_right()
-                        .font_weight(gpui_kit::FontWeight::MEDIUM)
-                        .text_size(px(12.0))
-                        .text_color(tokens.ink)
-                        .child(text!(id = ("shuffle-value", index), value)),
-                )
-                .into_any_element()
+            let name = div()
+                .min_w_0()
+                .text_size(px(14.))
+                .text_color(tokens.ink)
+                .child(text!(id = ("shuffle-label", index), label.clone()));
+            let value = div()
+                .w(px(64.))
+                .flex_shrink_0()
+                .text_right()
+                .font_weight(gpui_kit::FontWeight::MEDIUM)
+                .text_size(px(14.))
+                .text_color(tokens.ink_muted)
+                .child(text!(id = ("shuffle-value", index), value));
+            let track = slider(state, label).disabled(blocked);
+            let row = div().flex().w_full().gap_3();
+            if compact {
+                row.flex_col()
+                    .child(div().flex().items_center().justify_between().child(name).child(value))
+                    .child(track)
+            } else {
+                row.items_center()
+                    .min_h(px(32.))
+                    .child(name.w(px(190.)))
+                    .child(div().flex_1().min_w_0().child(track))
+                    .child(value)
+            }
+            .into_any_element()
         };
-    let mut block = div().flex().flex_col().gap_2().w_full().py_1();
+    let mut block = div()
+        .flex()
+        .flex_col()
+        .gap(px(if compact { 20. } else { 10. }))
+        .w_full()
+        .py_2();
     block = block
         .child(line(
             0,
@@ -172,7 +183,7 @@ pub(super) fn layers(key: &SettingKey, engine: Arc<dyn EngineApi>, current: &Val
     div()
         .flex()
         .flex_col()
-        .gap_2()
+        .gap_4()
         .child(layer_switch(
             format!("switch-{key}-reading"),
             t!("settings.layers-reading"),
@@ -261,6 +272,8 @@ pub(super) fn translate(
         })
     };
     let mut row = div()
+        .min_w_0()
+        .max_w_full()
         .flex()
         .flex_wrap()
         .items_center()
@@ -271,7 +284,9 @@ pub(super) fn translate(
         row = row.child(
             field(url, t!("settings.translate-url-label"))
                 .id(format!("input-{key}"))
-                .w(px(220.0))
+                .w(px(280.))
+                .large()
+                .max_w_full()
                 .disabled(blocked),
         );
     }
@@ -329,9 +344,7 @@ fn layer_switch(
     field: LayerField,
     engine: Arc<dyn EngineApi>,
 ) -> Switch {
-    Switch::new(id)
-        .checked(on)
-        .label(label)
+    switch(id, label, on)
         .disabled(blocked)
         .on_change(move |next: &bool, _, _| {
             let key = key.clone();

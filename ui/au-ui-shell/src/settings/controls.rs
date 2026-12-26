@@ -2,13 +2,12 @@
 
 use au_contracts::engine::{Intent, Quality, SettingKey, SettingsIntent, ShuffleRules, TranslateService};
 use au_ui_kit::controls::{
-    Disableable as _, DropdownState, Entry, SliderEvent, SliderState, dropdown, dropdown_state, field, on_choose,
-    slider,
+    Disableable as _, DropdownState, Entry, Sizable as _, SliderEvent, SliderState, dropdown, dropdown_state, field,
+    on_choose, slider, switch_only,
 };
 use au_ui_kit::{Tokens, UiCx, follow_when, strings, t};
 use gpui_kit::base::A11yDisabledExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::switch::Switch;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, SharedString, Styled as _, Subscription, TestSupportExt as _, Window, div, px, text,
@@ -51,6 +50,10 @@ enum Kind {
 }
 
 impl KeyControl {
+    pub(super) fn is_switch(&self) -> bool {
+        matches!(self.kind, Kind::Bool)
+    }
+
     pub(super) fn new(
         key: SettingKey,
         label_key: &'static str,
@@ -221,6 +224,7 @@ impl KeyControl {
         label: &SharedString,
         blocked: bool,
         tokens: &Tokens,
+        compact: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         match &self.kind {
@@ -234,28 +238,31 @@ impl KeyControl {
             }
             Kind::Text { input } => field(input, label.clone())
                 .id(format!("input-{}", self.key))
-                .w(px(220.0))
+                .large()
+                .w(px(248.))
+                .max_w_full()
                 .disabled(blocked)
                 .into_any_element(),
             Kind::Dropdown { list } => dropdown(
                 format!("choices-{}", self.key),
                 list,
                 label.clone(),
-                px(220.0),
+                px(248.),
                 blocked,
                 cx,
             )
             .into_any_element(),
             Kind::Folder => self.folder_control(current, blocked, tokens, cx),
-            Kind::Contrast { slider } => self.contrast_control(slider, cx, label, blocked, tokens),
-            Kind::CacheLimit { slider } => self.cache_control(slider, cx, label, blocked, tokens),
+            Kind::Contrast { slider } | Kind::CacheLimit { slider } => {
+                self.slider_control(slider, cx, label, blocked, tokens)
+            }
             Kind::Layers => composites::layers(&self.key, self.ui.engine.clone(), current, blocked),
             Kind::TranslateService { url } => {
                 composites::translate(&self.key, self.ui.engine.clone(), current, url, blocked)
             }
-            Kind::Shuffle(shuffle) => composites::shuffle(shuffle, cx, blocked, tokens),
+            Kind::Shuffle(shuffle) => composites::shuffle(shuffle, compact, cx, blocked, tokens),
             Kind::Unsupported => div()
-                .text_size(px(12.0))
+                .text_size(px(13.0))
                 .text_color(tokens.ink_muted)
                 .child(text!(t!("settings.value-edited-elsewhere")))
                 .into_any_element(),
@@ -266,9 +273,7 @@ impl KeyControl {
         let on = current.as_bool().unwrap_or(false);
         let engine = self.ui.engine.clone();
         let key = self.key.clone();
-        Switch::new(format!("switch-{}", self.key))
-            .checked(on)
-            .accessibility_label(label.clone())
+        switch_only(format!("switch-{}", self.key), label.clone(), on)
             .disabled(blocked)
             .on_change(move |next: &bool, _, _| {
                 engine.dispatch(Intent::Settings(SettingsIntent::Set {
@@ -282,12 +287,20 @@ impl KeyControl {
     /// Where it is now, and the folder dialog of the system behind a button.
     fn folder_control(&self, current: &Value, blocked: bool, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let place = div()
-            .max_w(px(260.0))
-            .truncate()
-            .text_size(px(12.0))
+            .min_w_0()
+            .max_w_full()
+            .text_size(px(13.0))
             .text_color(tokens.ink_muted)
             .child(text!(format_value(&self.key, current)));
-        let row = div().flex().items_center().gap_2().child(place);
+        let row = div()
+            .w_full()
+            .min_w_0()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap_3()
+            .child(place);
         #[cfg(not(target_family = "wasm"))]
         let row = row.child(
             button("choose-folder", t!("settings.folder-choose"))
@@ -317,7 +330,7 @@ impl KeyControl {
         .detach();
     }
 
-    fn contrast_control(
+    fn slider_control(
         &self,
         slider_state: &Entity<SliderState>,
         cx: &App,
@@ -325,38 +338,12 @@ impl KeyControl {
         blocked: bool,
         tokens: &Tokens,
     ) -> AnyElement {
-        let value = slider_state.read(cx).value().end().round() as u8;
-        let shown = t!("settings.percent", value = value.to_string());
-        div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .w(px(270.0))
-            .max_w_full()
-            .child(
-                div()
-                    .w(px(180.0))
-                    .child(slider(slider_state, label.clone()).disabled(blocked)),
-            )
-            .child(
-                div()
-                    .w(px(50.0))
-                    .text_size(px(12.0))
-                    .text_color(tokens.ink_muted)
-                    .child(text!(shown)),
-            )
-            .into_any_element()
-    }
-
-    fn cache_control(
-        &self,
-        slider_state: &Entity<SliderState>,
-        cx: &App,
-        label: &SharedString,
-        blocked: bool,
-        tokens: &Tokens,
-    ) -> AnyElement {
-        let shown = format_value(&self.key, &cache_value(slider_state.read(cx).value().end()));
+        let value = slider_state.read(cx).value().end();
+        let shown = if self.key == SettingKey::CacheLimitBytes {
+            format_value(&self.key, &cache_value(value))
+        } else {
+            t!("settings.percent", value = value.round().to_string())
+        };
         div()
             .flex()
             .items_center()
@@ -365,13 +352,15 @@ impl KeyControl {
             .max_w_full()
             .child(
                 div()
-                    .w(px(190.0))
+                    .flex_1()
+                    .min_w_0()
                     .child(slider(slider_state, label.clone()).disabled(blocked)),
             )
             .child(
                 div()
-                    .w(px(80.0))
-                    .text_size(px(12.0))
+                    .w(px(80.))
+                    .text_right()
+                    .text_size(px(13.0))
                     .text_color(tokens.ink_muted)
                     .child(text!(shown)),
             )
@@ -395,7 +384,8 @@ impl Render for KeyControl {
         }
         let label = t!(self.label_key);
         let blocked = invalid_id || (slice.privacy_offline_only() && is_network_key(&self.key));
-        let inner = self.control(&current, &label, blocked, &tokens, cx);
+        let compact = window.viewport_size().width < px(520.);
+        let inner = self.control(&current, &label, blocked, &tokens, compact, cx);
         div()
             .id(format!("control-{}", self.key))
             .key_context("Input mode=setting")
@@ -403,7 +393,6 @@ impl Render for KeyControl {
             .flex()
             .items_center()
             .gap_2()
-            .opacity(if blocked { 0.6 } else { 1.0 })
             .child(inner)
             .test_support()
             .a11y_disabled(blocked)
