@@ -675,6 +675,37 @@ fn a_view_follows_a_slice(cx: &mut TestAppContext) {
     });
 }
 
+#[gpui_kit::test]
+fn filtered_views_skip_position_ticks(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let source = engine.clone();
+    let (view, cx) = open(cx, move |_, cx| {
+        cx.new(|cx| {
+            au_ui_kit::follow_when(
+                &source.slices().playback,
+                cx,
+                |old, new| old.play != new.play,
+                |view: &mut Following, slice, _| view.seen.push(slice.position_ms),
+            );
+            Following {
+                seen: Vec::new(),
+                drawn: 0,
+            }
+        })
+    });
+    let mut slice = PlaybackSlice {
+        position_ms: 10,
+        ..Default::default()
+    };
+    engine.set_playback(slice.clone());
+    cx.run_until_parked();
+    slice.play += 1;
+    slice.position_ms = 20;
+    engine.set_playback(slice);
+    cx.run_until_parked();
+    view.read_with(cx, |view, _| assert_eq!(view.seen, [20]));
+}
+
 struct Moving {
     preset: Preset,
     target: f32,

@@ -233,7 +233,12 @@ impl Render for Sound {
                 view.send(PlaybackIntent::SetEq { curve }, false, cx);
             },
         ));
-        let mut tools = h_flex().w_full().gap_3().child(switch).child(self.presets(cx));
+        let mut tools = h_flex()
+            .w_full()
+            .flex_wrap()
+            .gap_3()
+            .child(switch)
+            .child(self.presets(cx));
         if self.enabled {
             tools = tools.child(self.compare_button(cx));
         }

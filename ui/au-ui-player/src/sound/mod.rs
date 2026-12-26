@@ -10,7 +10,7 @@ use au_contracts::audio::{DspSettings, EqCurve};
 use au_contracts::engine::{Intent, PlaybackIntent, PlaybackSlice};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{SliderEvent, SliderState, field_state, slider_state};
-use au_ui_kit::{Control, Registry, SettingRow, SettingsPage, UiCx, follow};
+use au_ui_kit::{Control, Registry, SettingRow, SettingsPage, UiCx, follow, follow_when};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{AnyView, App, AppContext as _, Context, Entity, FocusHandle, Subscription, Task, Window};
 
@@ -126,7 +126,12 @@ fn open(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
                 view.flush();
             }),
         ];
-        follow(&ui.engine.slices().playback, cx, |view, play, _| view.sync(&play));
+        follow_when(
+            &ui.engine.slices().playback,
+            cx,
+            |old, new| old.dsp != new.dsp || old.output != new.output || old.format != new.format,
+            |view, play, _| view.sync(&play),
+        );
         follow(&ui.engine.slices().sound, cx, |_, _, _| {});
         Sound {
             ui,

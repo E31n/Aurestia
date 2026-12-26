@@ -16,7 +16,7 @@ use au_contracts::engine::Bookmark;
 use au_contracts::ids::TrackId;
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{SliderEvent, SliderState, slider_state};
-use au_ui_kit::{Playhead, Registry, UiCx, follow};
+use au_ui_kit::{Playhead, Registry, UiCx, follow, follow_when};
 use gpui_kit::{App, AppContext as _, Entity, FontFeatures, Subscription, Task, Window};
 
 pub fn register(reg: &mut Registry) {
@@ -86,8 +86,18 @@ impl NowPlaying {
                 }
             });
             follow(&playback, cx, |_: &mut Self, _, _| {});
-            follow(&queue, cx, |_: &mut Self, _, _| {});
-            follow(&lyrics, cx, |_: &mut Self, _, _| {});
+            follow_when(
+                &queue,
+                cx,
+                |old, new| (old.shuffle, old.repeat) != (new.shuffle, new.repeat),
+                |_: &mut Self, _, _| {},
+            );
+            follow_when(
+                &lyrics,
+                cx,
+                |old, new| (old.track, old.state) != (new.track, new.state),
+                |_: &mut Self, _, _| {},
+            );
             Self {
                 ui,
                 config,
