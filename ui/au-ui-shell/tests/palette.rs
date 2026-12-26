@@ -169,7 +169,7 @@ fn prefixes(cx: &mut TestAppContext) {
     assert!(engine.asked().iter().all(|q| !matches!(q, Query::Search { .. })));
     keys(cx, "enter");
     assert_eq!(cx.update(|_, cx| nav.current(cx).kind), RouteKind::Settings);
-    assert!(draw(cx).contains("Keep the music going"));
+    assert!(draw(cx).contains("Play similar songs when the queue ends."));
     let artists = search(cx, "@play");
     assert!(artists.contains("Play Quartet"));
     assert!(!artists.contains("Play later"));
