@@ -359,6 +359,22 @@
       "claimedAt": "2026-12-26T08:47:43Z",
       "updatedAt": "2026-12-26T08:47:43Z",
       "featureId": "LOBBY-MOTION"
+    },
+    "LOBBY-RENDER-26": {
+      "id": "LOBBY-RENDER-26",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_mLJ4cK0i2f_foI5SW8fM9LHL",
+      "runId": "run_b3ccdf291876c2d7",
+      "resources": [
+        "ui/au-ui-home/Cargo.toml",
+        "Cargo.lock"
+      ],
+      "claimedAt": "2026-12-26T08:53:09Z",
+      "updatedAt": "2026-12-26T08:53:09Z",
+      "featureId": "LOBBY-MOTION"
     }
   },
   "events": [
@@ -707,6 +723,19 @@
         "assets/operators.txt",
         "Cargo.toml",
         "plan/contracts/06-home.md"
+      ]
+    },
+    {
+      "at": "2026-12-26T08:53:09Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "LOBBY-RENDER-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_b3ccdf291876c2d7",
+      "resources": [
+        "ui/au-ui-home/Cargo.toml",
+        "Cargo.lock"
       ]
     }
   ]
