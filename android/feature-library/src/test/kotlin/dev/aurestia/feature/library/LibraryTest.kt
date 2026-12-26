@@ -1,0 +1,179 @@
+package dev.aurestia.feature.library
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import dev.aurestia.bridge.*
+import dev.aurestia.design.*
+import dev.aurestia.testing.FakeCore
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w412dp-h892dp")
+class LibraryTest {
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+    private val core = FakeCore()
+    private val visits = mutableListOf<Route>()
+    private fun show(route: Route) {
+        val registry = ScreenRegistry().also { registerLibrary(it) }
+        ui.setContent { AurestiaTheme(core.theme.value) { registry.Show(core, route, { visits.add(it) }, {}) } }
+    }
+
+    private fun tap(text: String) {
+        ui.onNodeWithText(text).assertIsDisplayed().performClick()
+        ui.waitForIdle()
+    }
+
+    private val song get() = core.tracks.first()
+    private fun expectPlay(target: PlayTarget, start: Start = Start.First) {
+        assertEquals(Intent.Queue(QueueIntent.Play(target, start, null)), core.intents.last())
+    }
+
+    @Test fun library() {
+        show(RouteKind.Tracks.route(text = "library"))
+        tap("Albums")
+        assertEquals(RouteKind.Albums.route(), visits.single())
+    }
+
+    @Test fun songs() {
+        show(RouteKind.Tracks.route())
+        tap(song.title)
+        expectPlay(PlayTarget.List(TrackFilter.All, TrackSort(TrackSortKey.Title, false)), Start.Song(song.id))
+    }
+
+    @Test fun albums() {
+        show(RouteKind.Albums.route())
+        tap(song.album!!.title)
+        assertEquals(RouteKind.Album.route(1), visits.single())
+    }
+
+    @Test fun album() {
+        show(RouteKind.Album.route(1))
+        tap(song.title)
+        expectPlay(PlayTarget.Album(1), Start.Song(song.id))
+    }
+
+    @Test fun artists() {
+        show(RouteKind.Artists.route())
+        tap(song.artists.first().name)
+        assertEquals(RouteKind.Artist.route(1), visits.single())
+    }
+
+    @Test fun artist() {
+        show(RouteKind.Artist.route(1))
+        ui.onAllNodesWithText(song.artists.first().name).onFirst().assertIsDisplayed()
+        ui.onNodeWithContentDescription("Play").performClick()
+        expectPlay(PlayTarget.Artist(1))
+    }
+
+    @Test fun liked_songs() {
+        show(RouteKind.Playlist.route())
+        tap(song.title)
+        expectPlay(PlayTarget.Liked, Start.Song(song.id))
+    }
+
+    private fun playlists() {
+        val list = Playlist(8, "Evening", PlaylistKind.Manual, 3, 1000, null, null, SyncState.LocalOnly, 0, null)
+        core.answer = { query ->
+            if (query == Query.Playlists) QueryResult.Playlists(listOf(list))
+            else QueryResult.Tracks(TrackPage(core.tracks, 3, 0))
+        }
+    }
+
+    @Test fun playlist_index() {
+        playlists()
+        show(RouteKind.Playlists.route())
+        ui.onNodeWithText("Evening").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Play").performClick()
+        expectPlay(PlayTarget.Playlist(8))
+    }
+
+    @Test fun playlist() {
+        playlists()
+        show(RouteKind.Playlist.route(8))
+        tap(song.title)
+        expectPlay(PlayTarget.Playlist(8), Start.Place(0))
+    }
+
+    @Test fun folders() {
+        val config = SourceConfig(1, SourceKind.Local, "Music", true, 0, null, null, kotlinx.serialization.json.JsonNull)
+        core.sources.value = SourcesSlice(listOf(SourceStatus(config, SourceState.Idle, 3, null, 1)), emptyList(), null)
+        core.answer = { QueryResult.Folder(FolderPage("", null, emptyList(), TrackPage(core.tracks, 3, 0))) }
+        show(RouteKind.Folders.route(1))
+        tap(song.title)
+        expectPlay(PlayTarget.Folder(1, ""), Start.Song(song.id))
+    }
+
+    @Test fun search() {
+        show(RouteKind.Search.route(text = "Window"))
+        ui.mainClock.advanceTimeBy(250)
+        tap(song.title)
+        assertTrue(core.intents.first() is Intent.Settings)
+        expectPlay(PlayTarget.Tracks(core.tracks.map { it.id }), Start.Song(song.id))
+    }
+
+    @Test fun versions() {
+        show(RouteKind.Tracks.route(song.id, "versions"))
+        tap("Use this version")
+        assertEquals(Intent.Playback(PlaybackIntent.SelectVersion(song.id, song.versions.first().id)), core.intents.single())
+    }
+
+    @Test fun downloads() {
+        val item = DownloadItem(song.id, 1, song.title, DownloadState.Running, 1, 9, null)
+        core.downloads.value = core.downloads.value.copy(items = listOf(item))
+        show(RouteKind.Downloads.route())
+        ui.onNodeWithText(song.title).assertIsDisplayed()
+        tap("Pause all")
+        assertEquals(Intent.Download(DownloadIntent.PauseAll), core.intents.single())
+    }
+
+    @Test fun multi_select_by_long_press() {
+        show(RouteKind.Tracks.route())
+        ui.onNodeWithText(song.title).performTouchInput { longClick() }
+        tap(core.tracks[1].title)
+        ui.onNodeWithContentDescription("Add to queue").performClick()
+        assertEquals(Intent.Queue(QueueIntent.Append(PlayTarget.Tracks(listOf(1L, 2L)))), core.intents.single())
+    }
+
+    @Test fun playlist_reorder_by_handle() {
+        playlists()
+        show(RouteKind.Playlist.route(8))
+        ui.onAllNodesWithContentDescription("Drag to reorder", useUnmergedTree = true)[0].performTouchInput {
+            swipe(center, center.copy(y = center.y + 90.dp.toPx()))
+        }
+        ui.waitForIdle()
+        assertEquals(Intent.Playlist(PlaylistIntent.Move(8, Spot(0, song.id), 1)), core.intents.single())
+    }
+
+    @Test fun disabled_swipes_do_not_dispatch() {
+        val off = kotlinx.serialization.json.JsonPrimitive(false)
+        core.settings.value = SettingsSlice(mapOf(SettingKey.Ui("swipeLike") to off, SettingKey.Ui("swipeQueue") to off), emptyList())
+        show(RouteKind.Tracks.route())
+        ui.onNodeWithText(song.title).performTouchInput { swipeRight(); swipeLeft() }
+        assertTrue(core.intents.isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h800dp-land")
+    fun tablet_keeps_album_browser_next_to_detail() {
+        show(RouteKind.Album.route(1))
+        ui.onNodeWithText("Albums").assertIsDisplayed()
+        ui.onNodeWithText(song.title).assertIsDisplayed()
+        tap(song.title)
+        expectPlay(PlayTarget.Album(1), Start.Song(song.id))
+    }
+
+    @Test fun swipes_dispatch() {
+        show(RouteKind.Tracks.route())
+        ui.onNodeWithText(song.title).performTouchInput { swipeRight() }
+        ui.onNodeWithText(core.tracks[1].title).performTouchInput { swipeLeft() }
+        assertEquals(Intent.Queue(QueueIntent.Append(song.target())), core.intents.first())
+        assertEquals(Intent.Library(LibraryIntent.SetLiked(core.tracks[1].target(), true)), core.intents.last())
+    }
+}

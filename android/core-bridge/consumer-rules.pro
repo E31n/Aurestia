@@ -1,0 +1,5 @@
+-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }
+-keep class dev.aurestia.bridge.Verifier { *; }
+-keep class uniffi.au_ffi.** { *; }
+-keep class com.sun.jna.** { *; }
+-keep class * extends com.sun.jna.Structure { *; }

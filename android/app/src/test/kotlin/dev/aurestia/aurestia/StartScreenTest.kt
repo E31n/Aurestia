@@ -10,9 +10,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+class TestApp : android.app.Application(), ScreenHost {
+    override val client = dev.aurestia.testing.FakeCore()
+}
+
 @RunWith(RobolectricTestRunner::class)
 // Run Robolectric on API 36: minor SDK 37.1 has no separate image, and API 36 is cached locally.
-@Config(sdk = [36])
+@Config(sdk = [36], application = TestApp::class)
 class StartScreenTest {
 
     @get:Rule

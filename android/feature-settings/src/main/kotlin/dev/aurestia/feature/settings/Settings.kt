@@ -1,0 +1,209 @@
+package dev.aurestia.feature.settings
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.aurestia.bridge.*
+import dev.aurestia.design.*
+
+fun registerSettings(registry: ScreenRegistry) {
+    registry.register(RouteKind.Sources) { core, _, _, back -> Sources(core, back) }
+    registry.register(RouteKind.Onboarding) { core, _, open, _ ->
+        Onboarding(core) { open(RouteKind.Home.route()) }
+    }
+    registry.register(RouteKind.Settings) { core, route, open, back ->
+        Settings(core, route.text, open, back)
+    }
+}
+
+private val Section.destination get() = when (this) {
+    Section.Sources -> RouteKind.Sources
+    Section.Sound -> RouteKind.Sound
+    Section.Connect -> RouteKind.Connect
+    else -> null
+}
+
+@Composable
+internal fun Settings(core: CoreClient, initial: String?, open: (Route) -> Unit, back: () -> Unit) {
+    var section by rememberSaveable(initial) { mutableStateOf(Section.entries.find { it.name.equals(initial, true) }) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    val matches = Section.entries.filter { page ->
+        context.getString(page.title).contains(query.trim(), true) || sections[page].orEmpty().any { row ->
+            context.getString(row.title).contains(query.trim(), true) ||
+                row.help?.let { context.getString(it).contains(query.trim(), true) } == true ||
+                composites[row.key].orEmpty().any { context.getString(it.title).contains(query.trim(), true) }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 840.dp
+        val current = section ?: if (wide) matches.firstOrNull { it.destination == null } else null
+        val close = { section = null }
+        BackHandler(section != null && !wide && initial == null, close)
+        Row {
+            if (wide || current == null) Column(Modifier.weight(if (wide) .4f else 1f)) {
+                PageHeader(stringResource(R.string.pref_settings), back)
+                Field(query, { query = it; section = null }, Modifier.fillMaxWidth().padding(16.dp),
+                    singleLine = true, label = { Text(stringResource(R.string.pref_search)) })
+                LazyColumn {
+                    if (matches.isEmpty()) item { Text(stringResource(R.string.pref_no_match), Modifier.padding(24.dp)) }
+                    items(matches) { page ->
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable {
+                            val destination = page.destination
+                            if (destination != null) open(destination.route()) else section = page
+                        }.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(page.title), Modifier.weight(1f), style = Tokens.type.titleMedium,
+                                color = if (page == current) Tokens.colors.accent else Tokens.colors.ink)
+                            AppIcon("alt-arrow-right", tint = Tokens.colors.inkMuted)
+                        }
+                    }
+                }
+            }
+            if (current != null) key(current) {
+                Column(Modifier.weight(if (wide) .6f else 1f)) {
+                    PageHeader(stringResource(current.title), if (wide) null else if (initial == null) close else back)
+                    SettingsDetail(core, current, open)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsDetail(core: CoreClient, page: Section, open: (Route) -> Unit) {
+    val settings by core.settings.collectAsState()
+    val sources by core.sources.collectAsState()
+    val widgets by core.widgets.collectAsState()
+    val system by core.system.collectAsState()
+    LazyColumn(Modifier.imePadding(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
+        items(sections[page].orEmpty(), key = { it.key }) { row -> PreferenceRow(row, settings, core) }
+        when (page) {
+            Section.Privacy -> {
+                item {
+                    Text(stringResource(R.string.pref_assets), color = Tokens.colors.inkMuted)
+                    Action(R.string.pref_links) { open(RouteKind.Sources.route()) }
+                }
+                items(sources.sources.filter { it.config.kind != SourceKind.Local }) { source ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(source.config.name, Modifier.weight(1f))
+                        Switch(source.config.enabled, { on ->
+                            core.dispatch(Intent.Source(SourceIntent.SetEnabled(source.config.id, on)))
+                        })
+                    }
+                }
+                items(widgets.installed) { widget ->
+                    val hosts = widget.grants.filterIsInstance<Permission.Net>().map { it.host }
+                    if (hosts.isNotEmpty()) Text(widget.name + " · " + hosts.joinToString())
+                }
+                items(sources.plugins) { plugin ->
+                    if (plugin.on && !plugin.reaches.isNullOrEmpty()) Text(plugin.name + " · " + plugin.reaches.orEmpty().joinToString())
+                }
+            }
+            Section.Home -> item {
+                Action(R.string.pref_look) { open(RouteKind.Customise.route()) }
+                Action(R.string.pref_widgets) { open(RouteKind.WidgetBuilder.route()) }
+            }
+            Section.Plugins -> {
+                if (sources.plugins.isEmpty()) item {
+                    Text(stringResource(R.string.pref_no_plugins))
+                    Action(R.string.pref_add) { open(RouteKind.Sources.route()) }
+                }
+                items(sources.plugins, key = { it.id }) { plugin -> PluginControls(core, plugin) }
+                if (sources.pluginFolder != null) item {
+                    Action(R.string.pref_reload) { core.dispatch(Intent.Source(SourceIntent.Plugin(PluginChange.Reload))) }
+                }
+            }
+            Section.Storage -> item { Action(R.string.pref_open_downloads) { open(RouteKind.Downloads.route()) } }
+            Section.Scrobbling -> {
+                item { Text(stringResource(R.string.pref_service_help_more), color = Tokens.colors.inkMuted) }
+                items(LoginService.entries) { service ->
+                    Login(core, service, settings.logins.find { it.service == service }?.state ?: LoginState.Off)
+                }
+                item { Action(R.string.pref_privacy) { open(RouteKind.Settings.route(text = "privacy")) } }
+            }
+            Section.About -> item {
+                Text(if (system.version.isBlank()) stringResource(R.string.pref_unknown)
+                    else stringResource(R.string.pref_version, system.version), style = Tokens.type.titleLarge)
+                Text(stringResource(R.string.pref_licenses), Modifier.padding(vertical = 16.dp))
+                Text(stringResource(R.string.pref_notice))
+                val context = LocalContext.current
+                var asset by remember { mutableStateOf<String?>(null) }
+                for (name in listOf("Solar-LICENSE.md", "Inter-LICENSE.txt")) {
+                    TextButton({ asset = name }) { Text(name.substringBefore('-')) }
+                }
+                asset?.let { file ->
+                    val text = remember(file) { runCatching { context.assets.open(file).bufferedReader().use { it.readText() } }.getOrNull() }
+                    AlertDialog({ asset = null }, confirmButton = { Action(R.string.pref_cancel) { asset = null } },
+                        text = { Text(text ?: stringResource(R.string.pref_no_licences), Modifier.verticalScroll(rememberScrollState())) })
+                }
+            }
+            else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun Login(core: CoreClient, service: LoginService, state: LoginState) {
+    var token by remember { mutableStateOf("") }
+    val title = when (service) {
+        LoginService.ListenBrainz -> R.string.pref_lb
+        LoginService.LastFm -> R.string.pref_lfm
+        LoginService.Translate -> R.string.pref_translation_key
+    }
+    Column(Modifier.padding(vertical = 16.dp)) {
+        Text(stringResource(title), style = Tokens.type.titleMedium)
+        when (state) {
+            is LoginState.On -> Text(state.name)
+            is LoginState.Waiting -> Text(stringResource(R.string.pref_wait))
+            is LoginState.Failed -> Text(stringResource(R.string.pref_sign_failed), color = Tokens.colors.danger)
+            LoginState.Off -> Unit
+        }
+        if (state is LoginState.On || state is LoginState.Waiting) {
+            Action(R.string.pref_logout) { core.dispatch(Intent.Settings(SettingsIntent.Logout(service))) }
+        } else {
+            if (service != LoginService.LastFm) SecretField(R.string.pref_token, token) { token = it }
+            Action(R.string.pref_login, service == LoginService.LastFm || token.isNotBlank()) {
+                core.dispatch(Intent.Settings(SettingsIntent.Login(service, token.takeIf { it.isNotBlank() }?.let { Secret(it) })))
+                token = ""
+            }
+        }
+    }
+}
+
+@Composable
+private fun PluginControls(core: CoreClient, plugin: PluginStatus) {
+    fun send(change: PluginChange) = core.dispatch(Intent.Source(SourceIntent.Plugin(change)))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(plugin.name, Modifier.weight(1f))
+        Switch(plugin.on, { send(PluginChange.Toggle(plugin.id, it)) })
+    }
+    Text(plugin.description, color = Tokens.colors.inkMuted)
+    if (plugin.state is PluginState.Failed) Text(stringResource(R.string.pref_error), color = Tokens.colors.danger)
+    for (option in plugin.options) key(option.key) {
+        fun save(input: String?) = send(PluginChange.Set(plugin.id, option.key, input?.let { Secret(it) }))
+        Text(option.label, style = Tokens.type.titleSmall)
+        when (val type = option.kind) {
+            PluginOptionKind.Switch -> Switch(option.value.toBoolean(), { save(it.toString()) })
+            is PluginOptionKind.Choice -> Dropdown(type.options, type.options.indexOf(option.value)) { save(type.options[it]) }
+            else -> {
+                var draft by remember(option.value) { mutableStateOf(option.value) }
+                if (type == PluginOptionKind.Secret) SecretField(R.string.pref_token, draft) { draft = it }
+                else Field(draft, { draft = it }, singleLine = true)
+                Action(R.string.pref_save) { save(draft); if (type == PluginOptionKind.Secret) draft = "" }
+            }
+        }
+        if (option.help.isNotEmpty()) Text(option.help, color = Tokens.colors.inkMuted)
+        if (option.kept) Action(R.string.pref_reset) { save(null) }
+    }
+}

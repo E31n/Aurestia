@@ -1,0 +1,123 @@
+package dev.aurestia.feature.lyrics
+
+import android.content.Context
+import android.os.Build
+import android.os.PowerManager
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.aurestia.bridge.*
+import dev.aurestia.design.*
+import dev.aurestia.live.*
+import kotlinx.coroutines.delay
+
+@Composable
+fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
+    val slice by core.lyrics.collectAsStateWithLifecycle()
+    val playback by core.playback.collectAsStateWithLifecycle()
+    val doc = slice.doc?.takeIf { slice.track == playback.track?.id }
+    if (doc == null || doc.lines.isEmpty()) {
+        when (slice.state) {
+            LyricsState.Loading -> EmptyState(stringResource(R.string.lyrics_loading), modifier = modifier)
+            LyricsState.Instrumental -> EmptyState(stringResource(R.string.lyrics_instrumental_title),
+                stringResource(R.string.lyrics_instrumental_help), modifier)
+            else -> EmptyState(stringResource(R.string.lyrics_not_found_title), modifier = modifier) {
+                TextButton({ core.dispatch(Intent.Lyrics(LyricsIntent.Refetch)) }) { Text(stringResource(R.string.lyrics_refetch)) }
+            }
+        }
+        return
+    }
+    val view = LocalView.current
+    LifecycleResumeEffect(view) {
+        val before = view.keepScreenOn
+        view.keepScreenOn = true
+        onPauseOrDispose { view.keepScreenOn = before }
+    }
+    val clock = rememberPlayhead(core, playback)
+    val active by remember(doc, slice.offsetMs, clock) {
+        derivedStateOf { doc.lineAt(clock.value + slice.offsetMs) }
+    }
+    val reduced = Tokens.reduceMotion
+    val power = LocalContext.current.getSystemService(Context.POWER_SERVICE) as PowerManager
+    val blur = Build.VERSION.SDK_INT >= 31 && !reduced && !power.isPowerSaveMode
+    val list = rememberLazyListState()
+    var manual by remember(doc) { mutableStateOf(false) }
+    val dragging by list.interactionSource.collectIsDraggedAsState()
+    val scrolling = list.isScrollInProgress
+    LaunchedEffect(dragging, scrolling, manual) {
+        if (dragging) manual = true
+        else if (manual && !scrolling) {
+            delay(4000)
+            manual = false
+        }
+    }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        LaunchedEffect(active, manual, doc, maxHeight) {
+            if (active >= 0 && !manual) {
+                if (reduced || !list.layoutInfo.visibleItemsInfo.any { it.index == active }) list.scrollToItem(active)
+                else list.animateScrollToItem(active)
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize().padding(top = 44.dp), state = list,
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp,
+                top = if (doc.sync == SyncLevel.None) 12.dp else (maxHeight * .4f - 44.dp).coerceAtLeast(0.dp), bottom = maxHeight * .6f)) {
+            itemsIndexed(doc.lines) { index, line ->
+                val bright = active == index || doc.sync == SyncLevel.None
+                val fade = when {
+                    bright || manual -> Modifier
+                    blur -> Modifier.blur(.65.dp)
+                    else -> Modifier.graphicsLayer { alpha = .74f }
+                }
+                SungLine(line, bright, slice.layers, { clock.value + slice.offsetMs },
+                    Modifier.clickable(enabled = doc.sync != SyncLevel.None, role = Role.Button) {
+                        manual = false
+                        core.seek(playback, line.startMs - slice.offsetMs)
+                    }.heightIn(min = 48.dp).padding(vertical = 12.dp).then(fade))
+            }
+        }
+        if (manual && doc.sync != SyncLevel.None) {
+            FilledTonalButton({ manual = false }, Modifier.align(Alignment.BottomCenter)) {
+                Text(stringResource(R.string.lyrics_back_to_now))
+            }
+        }
+        LayerMenu(core, slice, Modifier.align(Alignment.TopEnd))
+    }
+}
+
+@Composable
+private fun LayerMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        IconButton({ open = true }) { AppIcon("tuning-3", stringResource(R.string.lyrics_menu)) }
+        DropdownMenu(open, { open = false }) {
+            val layers = slice.layers
+            val options = listOf(
+                Triple(R.string.lyrics_layer_reading, layers.reading, layers.copy(reading = !layers.reading)),
+                Triple(R.string.lyrics_layer_romanized, layers.romanized, layers.copy(romanized = !layers.romanized)),
+                Triple(R.string.lyrics_layer_translation, layers.translation, layers.copy(translation = !layers.translation)),
+            )
+            for ((label, checked, changed) in options) {
+                DropdownMenuItem(text = { Text(stringResource(label)) }, trailingIcon = { Switch(checked, null) },
+                    onClick = {
+                        core.dispatch(Intent.Lyrics(LyricsIntent.SetLayers(changed)))
+                        if (!layers.translation && changed.translation && slice.doc?.lines?.none { it.translation != null } == true)
+                            core.dispatch(Intent.Lyrics(LyricsIntent.Translate))
+                    })
+            }
+        }
+    }
+}

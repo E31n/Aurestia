@@ -1,0 +1,81 @@
+package dev.aurestia.aurestia
+
+import android.net.Uri
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import dev.aurestia.bridge.*
+import dev.aurestia.design.route
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w412dp-h915dp", application = TestApp::class)
+class ShellTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    private val core get() = (ui.activity.application as TestApp).client
+
+    @Test fun registry_and_fallback() {
+        assertNotNull(screens()[RouteKind.Queue])
+        assertNotNull(screens()[RouteKind.Search])
+        core.requests.value = listOf(Waiting(1, UiRequest.Open(RouteKind.WidgetBuilder.route())))
+        ui.onNodeWithText("Not here yet").assertIsDisplayed()
+        assertTrue(core.requests.value.isEmpty())
+    }
+
+    @Test fun requests_are_carried_out() {
+        core.requests.value = listOf(Waiting(1, UiRequest.Browse(Private("about:blank"), true)),
+            Waiting(2, UiRequest.Open(RouteKind.Queue.route())))
+        ui.onNodeWithText("Open this address?").assertIsDisplayed()
+        ui.onNodeWithText("Cancel").performClick()
+        ui.onNodeWithText("Now playing").assertIsDisplayed()
+        assertTrue(core.requests.value.isEmpty())
+    }
+
+    @Test fun commands_require_their_specific_grant() {
+        val command = UiRequest.Command("like-song", listOf(Permission.Do("app")))
+        assertEquals(R.string.shell_command_refused, runCommand(core, command) {})
+        assertTrue(core.intents.isEmpty())
+        assertNull(runCommand(core, command.copy(grants = listOf(Permission.Do("library")))) {})
+        assertTrue(core.intents.single() is Intent.Library)
+        assertEquals(R.string.shell_command_unknown, runCommand(core, UiRequest.Command("window-close", null)) {})
+    }
+
+    @Test fun mini_player_expands_with_the_finger() {
+        assertTrue(settlePlayer(.5f, 0f))
+        assertFalse(settlePlayer(.4f, 0f))
+        assertTrue(settlePlayer(.2f, -900f))
+        ui.onNodeWithText("More").performClick()
+        ui.onNodeWithText(core.tracks.first().title).performTouchInput {
+            swipe(center, center.copy(y = center.y - height * 10f), durationMillis = 160)
+        }
+        ui.onNodeWithContentDescription("Minimise player").assertIsDisplayed()
+    }
+
+    @Test fun rotation_and_process_death_keep_the_place() {
+        ui.onNodeWithText("More").performClick()
+        ui.onNodeWithText("Queue").performClick()
+        ui.onNodeWithText("Now playing").assertIsDisplayed()
+        ui.activityRule.scenario.recreate()
+        ui.onNodeWithText("Now playing").assertIsDisplayed()
+    }
+
+    @Test fun opens_audio_files_and_links() {
+        assertEquals(RouteKind.Album.route(17), routeForLink(Uri.parse("aurestia://album/17")))
+        assertNull(routeForLink(Uri.parse("aurestia://album/invalid")))
+        val uri = Uri.parse("content://music/song")
+        val incoming = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, "audio/flac")
+        assertEquals(uri, ui.activity.incoming(incoming))
+    }
+
+    @Test @Config(qualifiers = "w900dp-h700dp-land")
+    fun edge_to_edge() {
+        ui.onNodeWithText("Aurestia").assertIsDisplayed()
+        ui.onNodeWithText("Search").assertIsDisplayed()
+        ui.onNodeWithText("More").performClick()
+        ui.onNodeWithText("Queue").assertIsDisplayed()
+    }
+}

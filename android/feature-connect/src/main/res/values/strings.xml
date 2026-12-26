@@ -1,0 +1,32 @@
+<resources>
+    <string name="conn_title">Devices and rooms</string>
+    <string name="conn_relay">Connect to a relay</string>
+    <string name="conn_network">Network and privacy</string>
+    <string name="conn_failure">Could not connect. Check your relay address and connection.</string>
+    <string name="conn_loading">Connecting…</string>
+    <string name="conn_empty">Pair another device to control playback or move music between devices.</string>
+    <string name="conn_pair">Pair device</string>
+    <string name="conn_make">Create pairing link</string>
+    <string name="conn_pair_label">Pairing link</string>
+    <string name="conn_room_label">Room link</string>
+    <string name="conn_enter">Paste a link</string>
+    <string name="conn_reveal">Show link</string>
+    <string name="conn_hide">Hide link</string>
+    <string name="conn_private">Only share this link with someone you trust.</string>
+    <string name="conn_control">Control</string>
+    <string name="conn_stop">Stop controlling</string>
+    <string name="conn_here">Play here</string>
+    <string name="conn_there">Play there</string>
+    <string name="conn_remove">Unpair</string>
+    <string name="conn_confirm">Unpair %1$s?</string>
+    <string name="conn_cancel">Cancel</string>
+    <string name="conn_offline">Offline</string>
+    <string name="conn_join">Join room</string>
+    <string name="conn_create">Create room</string>
+    <string name="conn_name">Room name</string>
+    <string name="conn_leave">Leave room</string>
+    <string name="conn_guests">Guests can add songs</string>
+    <string name="conn_audio">Share audio</string>
+    <string name="conn_new">New room</string>
+    <string name="conn_people">%1$d people</string>
+</resources>

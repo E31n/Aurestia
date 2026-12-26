@@ -1,0 +1,4 @@
+<resources>
+    <string name="like">Like</string>
+    <string name="unlike">Remove like</string>
+</resources>
