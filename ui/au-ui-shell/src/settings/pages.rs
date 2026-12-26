@@ -136,6 +136,11 @@ fn appearance() -> SettingsPage {
         50,
         vec![
             row(
+                "settings.appearance.home-label",
+                "settings.appearance.home-help",
+                Control::Custom(super::view::lobbies),
+            ),
+            row(
                 "settings.appearance.mode-label",
                 "settings.appearance.mode-help",
                 Control::Key(SettingKey::ThemeMode),

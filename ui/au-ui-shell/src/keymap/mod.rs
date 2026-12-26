@@ -56,6 +56,14 @@ pub fn register(reg: &mut Registry) {
         run: |ui, cx| ui.nav.go(nav::route(RouteKind::Search), cx),
     });
     reg.command(Command {
+        id: "lobbies",
+        title: "shell.page-customise",
+        section: "navigation",
+        keys: &[],
+        widgets: None,
+        run: |ui, cx| ui.nav.go(nav::route(RouteKind::Customise), cx),
+    });
+    reg.command(Command {
         id: "lobby",
         title: "palette.lobby",
         section: "navigation",

@@ -786,3 +786,14 @@ fn settings_looks_right() {
         });
     }
 }
+
+#[gpui_kit::test]
+fn appearance_opens_lobbies(cx: &mut TestAppContext) {
+    let cx = open(cx, FakeEngine::new());
+    click(cx, "settings-page-appearance");
+    click(cx, "settings-lobbies");
+    assert_eq!(
+        cx.update(|_, cx| UiCx::shared(cx).expect("shared UI").nav.current(cx).kind),
+        RouteKind::Customise
+    );
+}

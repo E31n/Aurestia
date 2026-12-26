@@ -398,3 +398,17 @@ fn row_matches(row: &RowData, query: &str) -> bool {
     let label = t!(row.label).to_lowercase();
     label.contains(query) || (!row.help.is_empty() && t!(row.help).to_lowercase().contains(query))
 }
+
+pub(super) fn lobbies(_: Route, ui: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|_| Lobbies(ui)).into()
+}
+
+struct Lobbies(UiCx);
+
+impl Render for Lobbies {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let nav = self.0.nav.clone();
+        au_ui_kit::controls::button("settings-lobbies", t!("shell.page-customise"))
+            .on_click(move |_, _, cx| nav.go(crate::nav::route(RouteKind::Customise), cx))
+    }
+}
