@@ -739,10 +739,9 @@
     "BUNDLE-29": {
       "id": "BUNDLE-29",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_5c_F-lz2KaF8owy1uP2WeTM0",
       "runId": "run_4a1af4a9cb501c38",
       "resources": [
         "crates/au-theme/build.rs",
@@ -756,8 +755,10 @@
         "ui/au-ui-shell/tests/settings.rs"
       ],
       "claimedAt": "2026-12-26T18:19:28Z",
-      "updatedAt": "2026-12-26T18:19:28Z",
-      "featureId": "LEAN-29"
+      "updatedAt": "2026-12-26T18:50:30Z",
+      "featureId": "LEAN-29",
+      "releasedAt": "2026-12-26T18:50:30Z",
+      "releaseReason": "Merged into develop at 8322d72"
     },
     "PRESENT-29": {
       "id": "PRESENT-29",
@@ -1714,6 +1715,15 @@
       "type": "release",
       "kind": "task",
       "id": "PRESENT-29",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 8322d72"
+    },
+    {
+      "at": "2026-12-26T18:50:30Z",
+      "type": "release",
+      "kind": "task",
+      "id": "BUNDLE-29",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 8322d72"
