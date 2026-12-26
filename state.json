@@ -667,10 +667,9 @@
     "BULK-28": {
       "id": "BULK-28",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_PsJFSJA6DnbLp89GCbnddnj8",
       "runId": "run_d3a737a7439cb0c8",
       "resources": [
         "ui/au-ui-kit/src/track_list/",
@@ -682,8 +681,10 @@
         "ui/au-ui-library/src/playlists/detail.rs"
       ],
       "claimedAt": "2026-12-26T12:52:27Z",
-      "updatedAt": "2026-12-26T12:52:27Z",
-      "featureId": "POLISH-28"
+      "updatedAt": "2026-12-26T13:25:38Z",
+      "featureId": "POLISH-28",
+      "releasedAt": "2026-12-26T13:25:38Z",
+      "releaseReason": "Merged into develop at 4fb1b5a"
     },
     "IMPORT-28": {
       "id": "IMPORT-28",
@@ -1519,6 +1520,15 @@
       "type": "release",
       "kind": "task",
       "id": "IMPORT-28",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 4fb1b5a"
+    },
+    {
+      "at": "2026-12-26T13:25:38Z",
+      "type": "release",
+      "kind": "task",
+      "id": "BULK-28",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 4fb1b5a"
