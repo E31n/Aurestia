@@ -203,14 +203,15 @@
     "UI-POLISH-02": {
       "id": "UI-POLISH-02",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_bSlHg9id4gdJQJh7UpxdkgYo",
       "runId": "run_dccf39ca220f31cd",
       "resources": [],
       "claimedAt": "2026-12-26T22:04:58Z",
-      "updatedAt": "2026-12-26T22:04:58Z"
+      "updatedAt": "2026-12-26T22:38:35Z",
+      "releasedAt": "2026-12-26T22:38:35Z",
+      "releaseReason": "completed"
     }
   },
   "tasks": {
@@ -2894,6 +2895,15 @@
       "type": "release",
       "kind": "task",
       "id": "SET-POLISH-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "completed"
+    },
+    {
+      "at": "2026-12-26T22:38:35Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "UI-POLISH-02",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "completed"
