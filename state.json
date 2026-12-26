@@ -1396,10 +1396,9 @@
     "KEYS-03": {
       "id": "KEYS-03",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_Wrwura1qy5IT5Pz2zOIQY9Gq",
       "runId": "run_00a798ea4b9e8414",
       "resources": [
         "ui/au-ui-shell/src/settings/shortcuts.rs",
@@ -1415,8 +1414,10 @@
         "crates/au-platform/src/hotkeys/"
       ],
       "claimedAt": "2026-12-26T22:57:16Z",
-      "updatedAt": "2026-12-26T22:57:16Z",
-      "featureId": "UI-REFINE-03"
+      "updatedAt": "2026-12-26T23:37:10Z",
+      "featureId": "UI-REFINE-03",
+      "releasedAt": "2026-12-26T23:37:10Z",
+      "releaseReason": "UI refinement integrated and verified"
     },
     "PARENT-03": {
       "id": "PARENT-03",
@@ -3405,6 +3406,15 @@
       "type": "release",
       "kind": "task",
       "id": "KEYS-MINI-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "UI refinement integrated and verified"
+    },
+    {
+      "at": "2026-12-26T23:37:10Z",
+      "type": "release",
+      "kind": "task",
+      "id": "KEYS-03",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "UI refinement integrated and verified"
