@@ -165,6 +165,20 @@ impl Queue {
         changed
     }
 
+    /// Fill missing durations without changing the order or replacing other per-entry metadata.
+    pub fn learn_length(&mut self, track: TrackId, duration_ms: u32) -> bool {
+        let mut changed = false;
+        if duration_ms > 0 {
+            for slot in self.slots.iter_mut().flatten() {
+                if slot.entry.track == track && slot.entry.duration_ms == 0 {
+                    slot.entry.duration_ms = duration_ms;
+                    changed = true;
+                }
+            }
+        }
+        changed
+    }
+
     /// The entry that is playing, if any.
     pub fn current(&self) -> Option<&Slot> {
         self.current.and_then(|ordinal| self.slot(ordinal))
