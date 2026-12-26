@@ -1,7 +1,0 @@
-{
-  "name": "aurestia-web-tests",
-  "private": true,
-  "type": "module",
-  "scripts": { "size_budget": "node size_budget.mjs", "test": "playwright test" },
-  "devDependencies": { "@playwright/test": "^1.57.0" }
-}
