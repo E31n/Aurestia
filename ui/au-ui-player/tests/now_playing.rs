@@ -10,7 +10,7 @@ use au_contracts::engine::{
     Bookmark, CoverData, EngineApi, Intent, LibraryIntent, Notice, PlayStatus, PlaybackIntent, PlaybackSlice, Query,
     QueryResult, SettingKey, SettingsIntent, SettingsSlice, Slices, ThemeSlice, UiRequest,
 };
-use au_contracts::error::CoreError;
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::home::Accent;
 use au_contracts::ids::{ArtistId, BookmarkId, CoverId, SourceId, TrackId, VersionId};
 use au_contracts::model::{
@@ -26,8 +26,8 @@ use au_ui_kit::controls::{field, field_state};
 use au_ui_kit::testing::{DESKTOP, shot, theme};
 use au_ui_kit::{Nav, Registry, UiCx, set_theme};
 use au_ui_player::nerds::{self, Facts};
-use gpui_kit::component::Root;
 use gpui_kit::component::input::InputState;
+use gpui_kit::component::{Root, WindowExt as _};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
     AnyView, App, AppContext, Bounds, Context, ElementId, Entity, IntoElement, ParentElement, Pixels, Render, Size,
@@ -560,15 +560,7 @@ fn hidden_elements_stay_hidden(cx: &mut TestAppContext) {
     let saved = {
         let (_, view) = open(cx, engine.clone(), true, |_| {});
         assert!(present(view, "now-playing-title"), "the title is there at first");
-        view.update(|window, cx| window.click("now-playing-more", cx));
-        frame(view);
-        frame(view);
-        // Move to "Customise" (Add bookmark -> Visualiser -> Customise).
-        view.simulate_keystrokes("down down down");
-        frame(view);
-        view.simulate_keystrokes("enter");
-        frame(view);
-        frame(view);
+        open_customise(view);
 
         let dialog = tree_nodes(view);
         assert!(
@@ -876,6 +868,98 @@ fn waveform_is_loaded_once_per_song(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn measured_peaks_are_visible_on_the_first_frame(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
+    let mut samples = vec![60; 400];
+    samples[200..].fill(245);
+    engine.answer(Query::Waveform { track: TrackId(7) }, QueryResult::Waveform(samples));
+    let (_, view) = open(cx, engine, false, |_| {});
+    let bar = bounds_of(view, "au-seek-waveform");
+    // Check the drawn contour, not just the presence of a slider. The animation clock has not advanced.
+    let (quiet, loud) = view.update(|window, _| {
+        let scale = window.scale_factor();
+        let mut quiet = 0;
+        let mut loud = 0;
+        for quad in window.painted_quads() {
+            let x = px(quad.bounds.origin.x.0 / scale);
+            let y = px(quad.bounds.origin.y.0 / scale);
+            let height = quad.bounds.size.height.0 / scale;
+            if (quad.bounds.size.width.0 / scale - 3.0).abs() > 0.5
+                || x < bar.left()
+                || x > bar.right()
+                || y < bar.top() - px(1.0)
+                || y > bar.bottom()
+            {
+                continue;
+            }
+            if x < bar.center().x && height < 12.0 {
+                quiet += 1;
+            }
+            if x > bar.center().x && height > 20.0 {
+                loud += 1;
+            }
+        }
+        (quiet, loud)
+    });
+    assert!(
+        quiet > 10 && loud > 10,
+        "expected short and tall bars, got {quiet} and {loud}"
+    );
+}
+
+#[gpui_kit::test]
+fn waveform_recovers_when_the_same_song_becomes_local(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    let mut track = covered_track("Morning Rain");
+    track.versions[0].availability = Availability::Online;
+    let query = Query::Waveform { track: track.id };
+    engine.answer(query.clone(), QueryResult::Waveform(Vec::new()));
+    engine.set_playback(slice_with(Some(track.clone())));
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    frame(view);
+    assert!(!present(view, "au-seek-waveform"));
+    assert_eq!(waveform_requests(&engine), [track.id]);
+
+    engine.answer(query, QueryResult::Waveform(vec![135; 400]));
+    track.versions[0].availability = Availability::Downloaded;
+    engine.set_playback(slice_with(Some(track.clone())));
+    frame(view);
+    frame(view);
+    assert!(present(view, "au-seek-waveform"));
+    let mut replay = slice_with(Some(track.clone()));
+    replay.play += 1;
+    engine.set_playback(replay);
+    frame(view);
+    assert_eq!(waveform_requests(&engine), [track.id, track.id]);
+}
+
+#[gpui_kit::test]
+fn waveform_failure_retries_on_replay_but_not_position_updates(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    let mut playback = slice_with(Some(covered_track("Morning Rain")));
+    let query = Query::Waveform { track: TrackId(7) };
+    engine.refuse(query.clone(), CoreError::new(ErrorCode::Timeout, "waveform"));
+    engine.set_playback(playback.clone());
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    frame(view);
+    playback.position_ms += 1_000;
+    engine.set_playback(playback.clone());
+    frame(view);
+    assert_eq!(waveform_requests(&engine), [TrackId(7)]);
+    engine.answer(query, QueryResult::Waveform(vec![90; 400]));
+    playback.play += 1;
+    engine.set_playback(playback);
+    frame(view);
+    frame(view);
+    assert!(present(view, "au-seek-waveform"));
+    assert_eq!(waveform_requests(&engine), [TrackId(7); 2]);
+}
+
+#[gpui_kit::test]
 fn only_a_visible_waveform_asks_for_samples(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     prepare(&engine);
@@ -907,6 +991,95 @@ fn only_a_visible_waveform_asks_for_samples(cx: &mut TestAppContext) {
     }
 }
 
+fn open_customise(view: &mut VisualTestContext) {
+    view.update(|window, cx| window.click("now-playing-more", cx));
+    frame(view);
+    frame(view);
+    // Add bookmark, Visualiser, Customise.
+    view.simulate_keystrokes("down down down");
+    frame(view);
+    view.simulate_keystrokes("enter");
+    frame(view);
+    frame(view);
+}
+
+#[gpui_kit::test]
+fn customise_can_retry_an_unavailable_waveform_without_changing_settings(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    open_customise(view);
+    assert!(present(view, "customise-retry"));
+    engine.answer(
+        Query::Waveform { track: TrackId(7) },
+        QueryResult::Waveform(vec![100; 400]),
+    );
+    let before = engine.intents().len();
+    view.update(|window, cx| window.click("customise-retry", cx));
+    frame(view);
+    frame(view);
+    assert!(!present(view, "customise-retry"));
+    assert!(present(view, "au-seek-waveform"));
+    assert_eq!(waveform_requests(&engine), [TrackId(7); 2]);
+    assert_eq!(engine.intents().len(), before);
+}
+
+#[gpui_kit::test]
+fn customise_saves_both_utility_switches_and_artwork_choices(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    open_customise(view);
+    for id in ["customise-cover-size", "customise-background"] {
+        view.update(|window, cx| window.within(id).click(1usize, cx));
+        frame(view);
+    }
+    for id in ["customise-quality-slot", "customise-visualiser-slot"] {
+        view.update(|window, cx| window.click(id, cx));
+        frame(view);
+    }
+    let Some(Intent::Settings(SettingsIntent::Set { value, .. })) = engine.intents().pop() else {
+        panic!("expected player settings");
+    };
+    assert_eq!(value["coverSmall"], true);
+    assert_eq!(value["background"], "plain");
+    assert_eq!(value["showQuality"], true);
+    assert_eq!(value["showVisualiser"], true);
+    assert!(present(view, "now-playing-nerds"));
+    assert!(present(view, "now-playing-visualiser"));
+}
+
+#[gpui_kit::test]
+fn customise_reflows_choices_and_keeps_done_on_screen(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
+    let (_, view) = open(cx, engine, true, |_| {});
+    open_customise(view);
+    let cover = bounds_of(view, "customise-cover-size");
+    let background = bounds_of(view, "customise-background");
+    assert!(cover.right() <= background.left());
+    assert!(cover.size.height >= px(60.0));
+    view.simulate_resize(Size {
+        width: px(360.0),
+        height: px(480.0),
+    });
+    frame(view);
+    frame(view);
+    let cover = bounds_of(view, "customise-cover-size");
+    let background = bounds_of(view, "customise-background");
+    assert!(cover.bottom() <= background.top());
+    let choices = bounds_of(view, "customise-seek-look");
+    assert!(choices.left() >= px(0.0) && choices.right() <= px(360.0));
+    let done = bounds_of(view, "customise-done-slot");
+    assert!(done.top() > choices.bottom() && done.bottom() <= px(480.0));
+    view.update(|window, cx| window.click("customise-done-slot", cx));
+    frame(view);
+    assert!(!view.update(|window, cx| window.has_active_dialog(cx)));
+}
+
 #[gpui_kit::test]
 fn customise_remembers_the_seek_look(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
@@ -914,14 +1087,7 @@ fn customise_remembers_the_seek_look(cx: &mut TestAppContext) {
     engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
     let saved = {
         let (_, view) = open(cx, engine.clone(), true, |_| {});
-        view.update(|window, cx| window.click("now-playing-more", cx));
-        frame(view);
-        frame(view);
-        view.simulate_keystrokes("down down down");
-        frame(view);
-        view.simulate_keystrokes("enter");
-        frame(view);
-        frame(view);
+        open_customise(view);
         view.update(|window, cx| window.within("customise-seek-look").click(1usize, cx));
         frame(view);
         assert!(present(view, "au-seek-wave"));

@@ -22,6 +22,55 @@ pub enum SeekLook {
     Waveform(Arc<[u8]>),
 }
 
+impl SeekLook {
+    /// A still example for a style picker. Shares the player's drawing without adding a slider or a clock.
+    pub fn preview(self) -> impl IntoElement {
+        canvas(
+            |_, _, _| (),
+            move |bounds, _, window, cx| {
+                let width = f32::from(bounds.size.width);
+                if width < 12.0 || bounds.is_empty() {
+                    return;
+                }
+                let plot = Plot {
+                    bounds,
+                    width,
+                    rtl: LayoutDirection::global(cx).is_rtl(),
+                    colors: *Tokens::get(cx),
+                    buffered: &[],
+                };
+                let played = 0.58;
+                match self {
+                    Self::Waveform(samples) if !samples.is_empty() => {
+                        plot.bars(&samples, played, 1.0, false, window);
+                    }
+                    Self::Wave => plot.wave(
+                        played,
+                        Wave {
+                            amplitude: 3.0,
+                            phase: 0.0,
+                        },
+                        window,
+                    ),
+                    _ => {
+                        let head = width * played;
+                        for (start, length, height, ink) in [
+                            (0.0, width, 4.0, plot.colors.ink.opacity(0.25)),
+                            (0.0, head, 4.0, plot.colors.accent),
+                            (head - 5.0, 10.0, 10.0, plot.colors.accent),
+                        ] {
+                            window
+                                .paint_quad(fill(plot.rect(start, length, height), ink).corner_radii(px(height / 2.0)));
+                        }
+                    }
+                }
+            },
+        )
+        .w_full()
+        .h(px(24.0))
+    }
+}
+
 /// The loudness of a song as it is drawn. Most songs are nearly equally loud all the way, and their true shape is a
 /// plain block. So the range between the quiet and the loud parts of this song fills the bar.
 pub fn waveform_shape(samples: &[u8]) -> Arc<[u8]> {
@@ -244,7 +293,8 @@ fn growth(id: EntityId, window: &mut Window, cx: &mut App) -> f32 {
         return 1.0;
     }
     window.request_animation_frame();
-    1.0 - (1.0 - t).powi(3)
+    // Already show the contour on the first paint, even before the next animation frame.
+    1.0 - 0.35 * (1.0 - t).powi(3)
 }
 
 #[derive(Clone, Copy)]
@@ -313,6 +363,7 @@ impl Plot<'_> {
 
     fn bars(&self, samples: &[u8], played: f32, growth: f32, active: bool, window: &mut Window) {
         let count = ((self.width + 2.0) / 5.0) as usize;
+        let height_limit = f32::from(self.bounds.size.height).clamp(3.0, 44.0);
         let margin = (self.width + 2.0 - count as f32 * 5.0) * 0.5;
         let head = played * self.width;
         window.paint_layer(|window| {
@@ -321,7 +372,7 @@ impl Plot<'_> {
                 let end = ((i + 1) * samples.len() / count).max(start + 1);
                 let part = &samples[start..end];
                 let level = part.iter().map(|&s| f32::from(s)).sum::<f32>() / part.len() as f32 / 255.0;
-                let height = 3.0 + 41.0 * growth * level;
+                let height = 3.0 + (height_limit - 3.0) * growth * level;
                 let x = margin + 5.0 * i as f32;
                 let bar = self.rect(x, 3.0, height);
                 let share = (x + 1.5) / self.width;
