@@ -25,6 +25,11 @@ tracing.workspace = true
 [target.'cfg(target_family = "wasm")'.dependencies]
 jiff = { workspace = true, features = ["js"] }
 
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+bytemuck.workspace = true
+pollster.workspace = true
+wgpu.workspace = true
+
 [dev-dependencies]
 au-testkit.workspace = true
 

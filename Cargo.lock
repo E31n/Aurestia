@@ -1266,13 +1266,16 @@ dependencies = [
  "au-theme",
  "au-ui-kit",
  "base64 0.23.1",
+ "bytemuck",
  "gpui-kit",
  "image",
  "jiff 1.1.1",
+ "pollster 0.4.0",
  "serde",
  "serde_json",
  "tokio",
  "tracing",
+ "wgpu",
 ]
 
 [[package]]

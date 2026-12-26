@@ -5,6 +5,7 @@
 mod atlas;
 mod binary;
 mod geometry;
+mod gpu;
 mod json;
 mod pack;
 mod pose;
@@ -246,6 +247,8 @@ pub(crate) struct Runtime {
     bounds: geometry::Bounds,
     pub clock: Clock,
     canvas: RgbaImage,
+    gpu: Option<Box<gpu::Renderer>>,
+    tried_gpu: bool,
 }
 
 impl Runtime {
@@ -268,6 +271,8 @@ impl Runtime {
             bounds,
             clock: Clock::default(),
             canvas: RgbaImage::new(0, 0),
+            gpu: None,
+            tried_gpu: false,
         })
     }
 
@@ -280,6 +285,16 @@ impl Runtime {
         let pose = self.clock.pose(&self.rig);
         let geometry = self.rig.geometry(&pose, &self.atlas)?;
         self.bounds.include(&geometry);
+        if height >= 320 && !self.tried_gpu {
+            self.tried_gpu = true;
+            self.gpu = gpu::Renderer::new(&self.atlas).map(Box::new);
+        }
+        if let Some(gpu) = self.gpu.as_mut() {
+            if let Some(image) = gpu.render(&self.atlas, &geometry, self.bounds, height) {
+                return Some(image);
+            }
+            self.gpu = None;
+        }
         raster::render(&mut self.canvas, &self.atlas, &geometry, self.bounds, height)
     }
 }

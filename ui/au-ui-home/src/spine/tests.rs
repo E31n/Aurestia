@@ -152,6 +152,7 @@ fn missing_action_stays_in_idle_and_prefixed_aliases_resolve() {
 fn frame_is_upright_bounded_and_not_double_drawn() {
     let rig = json::parse(&fixture()).expect("rig");
     let mut runtime = Runtime::new(rig, atlas()).expect("runtime");
+    runtime.tried_gpu = true;
     let image = runtime.draw(9000).expect("pixels");
     assert!(image.len() <= 4 * 1024 * 1024);
     let visible: Vec<_> = image.pixels().filter(|p| p[3] != 0).collect();
@@ -180,4 +181,90 @@ fn atlas_supports_all_quarter_turn_rotations() {
         })
         .is_none()
     );
+}
+
+#[test]
+#[ignore = "manual frame timing on a generated atlas"]
+fn synthetic_frame_time() {
+    use geometry::{Bounds, Draw};
+    let atlas = Atlas::parse("test.png\nbody\n  xy: 0,0\n  size: 2048,1536\n", true, |_, _| {
+        let image = RgbaImage::from_fn(2048, 1536, |x, y| Rgba([x as u8 & 127, y as u8 & 127, 64, 180]));
+        Some((image, [2048, 1536], 1))
+    })
+    .expect("atlas");
+    let region = &atlas.regions["body"];
+    let bounds = Bounds {
+        min: [0., 0.],
+        max: [2048., 1536.],
+    };
+    let mut draws: Vec<_> = (0..2)
+        .map(|i| Draw {
+            points: vec![[0., 0.], [2048., 0.], [2048., 1536.], [0., 1536.]],
+            uv: vec![[0., 0.], [2048., 0.], [2048., 1536.], [0., 1536.]],
+            triangles: &[0, 1, 2, 2, 3, 0],
+            region: Some(region),
+            color: WHITE,
+            blend: i,
+            clip: None,
+        })
+        .collect();
+    let mut canvas = RgbaImage::new(0, 0);
+    let mut gpu = gpu::Renderer::new(&atlas).expect("hardware adapter");
+    for height in [720, 1080] {
+        let mut timings = Vec::new();
+        for _ in 0..12 {
+            let start = std::time::Instant::now();
+            let image = gpu.render(&atlas, &draws, bounds, height).expect("GPU frame");
+            timings.push(start.elapsed());
+            assert_eq!(image.height(), height);
+            assert_eq!(image.get_pixel(0, 0)[3], 0);
+            assert_eq!(image.get_pixel(image.width() / 2, height / 2)[3], 255);
+        }
+        timings.sort();
+        eprintln!("GPU height {height}: {:.2} ms/frame", timings[6].as_secs_f64() * 1000.);
+        let mut timings = Vec::new();
+        for _ in 0..5 {
+            let start = std::time::Instant::now();
+            let image = raster::render(&mut canvas, &atlas, &draws, bounds, height).expect("frame");
+            std::hint::black_box(&image);
+            timings.push(start.elapsed());
+        }
+        timings.sort();
+        eprintln!(
+            "{:?}: {:.2} ms/frame",
+            canvas.dimensions(),
+            timings[2].as_secs_f64() * 1000.
+        );
+    }
+    // A concave mask cuts out the upper right corner. The next slot
+    // clears it and remains visible outside the clipped area.
+    draws.truncate(1);
+    draws[0].clip = Some(0);
+    draws.insert(
+        0,
+        Draw {
+            points: vec![
+                [0., 0.],
+                [2048., 0.],
+                [2048., 768.],
+                [1024., 768.],
+                [1024., 1536.],
+                [0., 1536.],
+            ],
+            region: None,
+            uv: vec![],
+            triangles: &[],
+            color: WHITE,
+            blend: 0,
+            clip: None,
+        },
+    );
+    let image = gpu.render(&atlas, &draws, bounds, 720).expect("clipped frame");
+    assert_eq!(image.get_pixel(800, 120)[3], 0);
+    let inside = image.get_pixel(800, 600);
+    assert_eq!(inside[3], 180);
+    assert!(inside[0].abs_diff(91) <= 1, "straight BGRA {inside:?}");
+    draws[1].clip = None;
+    let image = gpu.render(&atlas, &draws, bounds, 720).expect("unclipped frame");
+    assert_eq!(image.get_pixel(800, 120)[3], 180);
 }

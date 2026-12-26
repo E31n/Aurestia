@@ -28,6 +28,7 @@ unwrap_used = "warn"
 [workspace.dependencies]
 axum = "0.8.9"
 base64 = "0.23.1"
+bytemuck = "1.25.2"
 biquad = "0.6.0"
 bitflags = { version = "2.13.2", features = ["serde"] }
 bliss-audio = { version = "0.14.0", default-features = false, features = ["analysis"] }
@@ -65,6 +66,7 @@ raw-window-handle = "0.6.2"
 realfft = "3.5.1"
 reqwest = { version = "0.13.5", default-features = false, features = ["brotli", "charset", "form", "gzip", "http2", "json", "query", "rustls-no-provider", "stream", "system-proxy"] }
 png = "0.18.1"
+pollster = "0.4.0"
 rmp-serde = "1.3.1"
 rubato = "5.1.1"
 rupnp = "3.0.0"
@@ -101,6 +103,7 @@ wasm-bindgen-futures = "0.4.80"
 wasm-bindgen-test = "0.3.80"
 web-time = "1.1.0"
 web-sys = "0.3.107"
+wgpu = "=31.0.1"
 windows = "0.101.0"
 windows-core = "0.101.0"
 zbus = "5.19.0"
@@ -154,6 +157,8 @@ opt-level = "s"
 
 # Sound, pictures, text and the database are unusable without optimisation, also while developing.
 [profile.dev.package]
+# Animated lobby art is rasterized in this crate.
+au-ui-home.opt-level = 3
 biquad.opt-level = 3
 bliss-audio.opt-level = 3
 cosmic-text.opt-level = 3
