@@ -1,6 +1,19 @@
 {
   "schemaVersion": 1,
-  "features": {},
+  "features": {
+    "PLATFORM-FINISH": {
+      "id": "PLATFORM-FINISH",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_nj7m_Nyx9p_gq9et-LCTgY53",
+      "runId": "run_c3142bcd0f6ee494",
+      "resources": [],
+      "claimedAt": "2026-12-26T03:09:58Z",
+      "updatedAt": "2026-12-26T03:09:58Z"
+    }
+  },
   "tasks": {
     "FND-01": {
       "id": "FND-01",
@@ -357,6 +370,16 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "merged"
+    },
+    {
+      "at": "2026-12-26T03:09:58Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "PLATFORM-FINISH",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_c3142bcd0f6ee494",
+      "resources": []
     }
   ]
 }
