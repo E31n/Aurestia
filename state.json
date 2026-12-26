@@ -408,10 +408,9 @@
     "MOTION-LIFECYCLE": {
       "id": "MOTION-LIFECYCLE",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_-TcwQ1R9MH16KaceKhvUVK4k",
       "runId": "run_f50de17054e5cf6e",
       "resources": [
         "ui/au-ui-home/src/scene/",
@@ -419,8 +418,10 @@
         "ui/au-ui-home/tests/interactive_motion.rs"
       ],
       "claimedAt": "2026-12-26T03:54:37Z",
-      "updatedAt": "2026-12-26T03:54:37Z",
-      "featureId": "LOBBY-MOTION"
+      "updatedAt": "2026-12-26T20:53:22Z",
+      "featureId": "LOBBY-MOTION",
+      "releasedAt": "2026-12-26T20:53:22Z",
+      "releaseReason": "merged"
     },
     "MOTION-EDITOR": {
       "id": "MOTION-EDITOR",
@@ -2261,6 +2262,15 @@
         "Cargo.toml",
         "Cargo.lock"
       ]
+    },
+    {
+      "at": "2026-12-26T20:53:22Z",
+      "type": "release",
+      "kind": "task",
+      "id": "MOTION-LIFECYCLE",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "merged"
     }
   ]
 }
