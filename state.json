@@ -1305,18 +1305,19 @@
     "POLISH-BASELINE-02": {
       "id": "POLISH-BASELINE-02",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_9v9L3ZUEtJ5Ej1k09HdHwZWB",
       "runId": "run_f95753f0fc535395",
       "resources": [
         "ui/au-ui-home/tests/shots/blocks/",
         "ui/au-ui-library/tests/shots/smart/"
       ],
       "claimedAt": "2026-12-26T22:26:09Z",
-      "updatedAt": "2026-12-26T22:26:09Z",
-      "featureId": "UI-POLISH-02"
+      "updatedAt": "2026-12-26T22:38:15Z",
+      "featureId": "UI-POLISH-02",
+      "releasedAt": "2026-12-26T22:38:15Z",
+      "releaseReason": "completed"
     }
   },
   "events": [
@@ -2864,6 +2865,15 @@
       "type": "release",
       "kind": "task",
       "id": "POPUP-SHOTS-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "completed"
+    },
+    {
+      "at": "2026-12-26T22:38:15Z",
+      "type": "release",
+      "kind": "task",
+      "id": "POLISH-BASELINE-02",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "completed"
