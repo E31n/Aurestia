@@ -65,7 +65,7 @@ button:hover:enabled, #submit, #takeover { color: var(--paper); background: var(
   width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap;
 }
 #access { inset: auto 12px 94px auto }
-#sound { top: 12px; left: 50%; transform: translateX(-50%); white-space: nowrap }
+#sound { bottom: 84px; left: 50%; transform: translateX(-50%); white-space: nowrap }
 #title { margin: 0; font-size: 18px }
 #problem:empty { display: none }
 #now { color: var(--soft) }
