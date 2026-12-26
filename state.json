@@ -567,6 +567,21 @@
       "claimedAt": "2026-12-26T12:11:07Z",
       "updatedAt": "2026-12-26T12:11:07Z",
       "featureId": "MOTION-FIX-27"
+    },
+    "ROTATE-TEST-27": {
+      "id": "ROTATE-TEST-27",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_xGafs48JTWCFT4UvrC88dhoB",
+      "runId": "run_f4a1d9fcaa8f20ee",
+      "resources": [
+        "ui/au-ui-kit/tests/visualizer.rs"
+      ],
+      "claimedAt": "2026-12-26T12:11:52Z",
+      "updatedAt": "2026-12-26T12:11:52Z",
+      "featureId": "MOTION-FIX-27"
     }
   },
   "events": [
@@ -1202,6 +1217,18 @@
       "resources": [
         "ui/au-ui-kit/src/visualizer/",
         "ui/au-ui-home/tests/scene.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T12:11:52Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "ROTATE-TEST-27",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_f4a1d9fcaa8f20ee",
+      "resources": [
+        "ui/au-ui-kit/tests/visualizer.rs"
       ]
     }
   ]
