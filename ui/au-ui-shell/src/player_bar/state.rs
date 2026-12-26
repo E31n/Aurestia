@@ -177,9 +177,13 @@ impl PlayerBar {
         cx: &mut Context<Self>,
     ) {
         let speed = f64::from(slice.dsp.speed);
-        let at_end = slice.duration_ms > 0 && position >= slice.duration_ms && slice.loop_range.is_none();
+        // Neither unknown lengths nor unacknowledged seeks advance between slices.
+        // Re-arming a timer at e.g. 0:00.999 would otherwise wake every millisecond.
+        let at_end = position >= slice.duration_ms && slice.loop_range.is_none();
         let ticking = slice.status == PlayStatus::Playing
             && self.held_play.is_none()
+            && slice.duration_ms > 0
+            && position == slice.position_at(now)
             && speed > 0.0
             && window.visibility().is_visible()
             && !at_end;

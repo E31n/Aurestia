@@ -450,7 +450,8 @@ pub(super) fn classic_seek(view: &BarView<'_>) -> AnyElement {
 }
 
 pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32) -> AnyElement {
-    let height = if view.seek_hovered && !view.loading && view.slice.duration_ms > 0 && view.has_track {
+    let interactive = !view.loading && view.slice.duration_ms > 0 && view.has_track;
+    let height = if view.seek_hovered && interactive {
         6.0
     } else {
         base_height
@@ -462,8 +463,7 @@ pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32) -> AnyElement {
     } else {
         edge_slider_element(view, height)
     };
-    let weak = view.weak.clone();
-    div()
+    let slot = div()
         .id("shell-seek-slot")
         .key_context("Input mode=range")
         .test_support()
@@ -472,11 +472,15 @@ pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32) -> AnyElement {
         .left_0()
         .right_0()
         .h(px(10.0))
-        .cursor_pointer()
+        .child(bar);
+    if !interactive {
+        return slot.into_any_element();
+    }
+    let weak = view.weak.clone();
+    slot.cursor_pointer()
         .on_hover(move |hovered, _, cx| {
             let _ = weak.update(cx, |bar, cx| bar.set_seek_hovered(*hovered, cx));
         })
-        .child(bar)
         .into_any_element()
 }
 

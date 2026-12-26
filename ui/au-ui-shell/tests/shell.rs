@@ -1284,3 +1284,29 @@ fn volume_arrow_does_not_seek_the_song(cx: &mut TestAppContext) {
     }
     panic!("the volume slider should be reachable with Tab");
 }
+
+#[gpui_kit::test]
+fn changing_tracks_cancels_a_held_seek(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        engine.set_playback(paused_slice());
+    });
+    let at = center_of(cx, "shell-seek-slot");
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    frame(cx);
+    session.engine.set_playback(PlaybackSlice {
+        play: 5,
+        position_ms: 4_000,
+        ..paused_slice()
+    });
+    frame(cx);
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    frame(cx);
+    assert!(labelled(&tree_nodes(cx), "0:04"));
+    assert!(
+        !action_intents(&session.engine)
+            .iter()
+            .any(|intent| matches!(intent, Intent::Playback(PlaybackIntent::SeekTo { .. })))
+    );
+}
