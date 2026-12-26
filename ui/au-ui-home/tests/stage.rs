@@ -183,6 +183,18 @@ fn keyboard_walks_tiles(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn an_unavailable_decorative_character_does_not_block_a_tile(cx: &mut TestAppContext) {
+    let mut doc = pair();
+    doc.hero = Some(serde_json::from_value(json!({"art":{"kind":"builtin","id":"missing"}})).expect("hero"));
+    doc.layouts.landscape.hero_index = 2;
+    doc.layouts.landscape.tiles[0].rect.x = 70.;
+    let engine = engine(fixture(doc));
+    let (_, view) = open(cx, engine.clone());
+    view.simulate_click(point(px(640.), px(140.)), Modifiers::none());
+    assert_eq!(actions(&engine), ["second"]);
+}
+
+#[gpui_kit::test]
 fn missing_widget_is_a_quiet_tile(cx: &mut TestAppContext) {
     let engine = engine(fixture(pair()));
     engine.set_frame("a", WidgetFrame::default());

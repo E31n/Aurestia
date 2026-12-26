@@ -149,8 +149,11 @@ impl Stage {
                     last = next;
                     if stage
                         .update(cx, |stage, cx| {
-                            stage.invalidate();
-                            cx.notify();
+                            // A song change can change tempo or art, but must not swallow a press.
+                            if stage.ui.nav.current(cx).kind == RouteKind::Home {
+                                stage.rest = None;
+                                cx.notify();
+                            }
                         })
                         .is_err()
                     {
@@ -318,7 +321,18 @@ impl Stage {
             .as_ref()
             .filter(|area| area.bounds == bounds && area.window_zoom == zoom)
         {
-            area.clone()
+            // Only the pose and the editor's displayed bounds can change between solves.
+            // Reuse both vectors and their tile IDs unless a drag still owns this frame.
+            let mut frame = self.area.take().unwrap_or_else(|| area.clone());
+            let pose = Rc::make_mut(&mut frame);
+            pose.scene = area.scene;
+            pose.character = area.character;
+            if self.editor.loose {
+                for (tile, rest) in pose.tiles.iter_mut().zip(&area.tiles) {
+                    tile.bounds = rest.bounds;
+                }
+            }
+            frame
         } else {
             let area = Rc::new(StageArea::new(&home, bounds).zoomed(zoom));
             if active && !self.hidden {
@@ -352,9 +366,20 @@ impl Stage {
             window,
             cx,
         );
+        // Keep the editor's placeholder and intentional reactions, but never shield
+        // a tile with the empty rectangle of a missing decorative character.
+        if !self.editor.loose
+            && area.hero_image.is_none()
+            && home.doc.hero.as_ref().is_some_and(|hero| hero.reactions.is_empty())
+        {
+            Rc::make_mut(&mut area).character = None;
+        }
         if active
             && !self.hidden
             && !self.editor.loose
+            && home.doc.hero.as_ref().is_some_and(|hero| {
+                au_home::react::pick(&hero.reactions, au_contracts::home::Trigger::Tap, None).is_some()
+            })
             && let Some(group) = layers.character.take()
         {
             let page = cx.weak_entity();
@@ -390,7 +415,10 @@ impl Stage {
             }
             page = page.child(layer);
         }
-        input::listen(page, cx).into_any_element()
+        if active {
+            page = input::listen(page, cx);
+        }
+        page.into_any_element()
     }
 
     fn draw_content(
@@ -521,7 +549,8 @@ fn enter(
     } else {
         (placed.reading_order as f32 * 35.).min(280.) / 420.
     };
-    let (_, ease) = sampled_easing(SpringConfig::new(260., 28., 1.), 0.005);
+    static EASE: OnceLock<Box<dyn Fn(f32) -> f32 + Send + Sync>> = OnceLock::new();
+    let ease = EASE.get_or_init(|| Box::new(sampled_easing(SpringConfig::new(260., 28., 1.), 0.005).1));
     let animation = Animation::new(Duration::from_millis(duration))
         .with_easing(move |t| ease(((t - delay) / (1. - delay)).max(0.)).clamp(0., 1.));
     let offset = placed.bounds.origin - area.bounds.origin;

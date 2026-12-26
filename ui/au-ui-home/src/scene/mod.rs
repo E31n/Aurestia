@@ -119,7 +119,8 @@ impl State {
 
     pub(crate) fn pointer(&mut self, at: Point<Pixels>, ui: &UiCx) -> bool {
         let previous = self.pointer.replace(at);
-        let plucked = previous.is_some_and(|from| self.strings.pluck(from, at, ui.engine.mono_ms()));
+        let plucked = self.strings.strings.is_some()
+            && previous.is_some_and(|from| self.strings.pluck(from, at, ui.engine.mono_ms()));
         plucked || (self.follow && previous != Some(at))
     }
 
@@ -250,7 +251,10 @@ pub fn layer(
     let awake = matches!(status, PlayStatus::Playing | PlayStatus::Idle);
     let motion = MotionState::new(visible, reduced, awake, doc.motion.idle);
     // Also while paused. It costs nothing until the mouse moves.
-    state.follow = visible && !reduced && doc.motion.pointer > 0.;
+    state.follow = visible
+        && !reduced
+        && doc.motion.pointer > 0.
+        && (scene.parallax > 0. || doc.hero.as_ref().is_some_and(|hero| hero.parallax > 0.));
     let now = ui.engine.mono_ms();
     if visible {
         state.living.update(home, ui, cx);
