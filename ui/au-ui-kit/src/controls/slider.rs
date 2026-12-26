@@ -1,3 +1,4 @@
+use au_contracts::engine::{EngineApi, Intent, PlaybackIntent};
 use gpui_kit::component::slider::Slider as Inner;
 use gpui_kit::{
     App, AppContext, Entity, Hsla, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
@@ -15,12 +16,24 @@ pub fn slider_state(min: f32, max: f32, value: f32, cx: &mut App) -> Entity<Slid
     cx.new(|_| SliderState::new().min(min).max(max).step(0.0).default_value(value))
 }
 
+/// A user's volume adjustment should be audible. Set the new level before restoring sound.
+pub fn adjust_volume(engine: &dyn EngineApi, value: f32) {
+    let muted = engine.slices().playback.borrow().dsp.muted;
+    engine.dispatch(Intent::Playback(PlaybackIntent::SetVolume {
+        value: value.clamp(0.0, 1.0),
+    }));
+    if muted {
+        engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on: false }));
+    }
+}
+
 #[derive(IntoElement)]
 pub struct Slider {
     state: Entity<SliderState>,
     label: SharedString,
     buffered: Vec<(f32, f32)>,
     disabled: bool,
+    dimmed: bool,
     ink: Option<Hsla>,
 }
 
@@ -31,6 +44,7 @@ pub fn slider(state: &Entity<SliderState>, label: impl Into<SharedString>) -> Sl
         label: label.into(),
         buffered: Vec::new(),
         disabled: false,
+        dimmed: false,
         ink: None,
     }
 }
@@ -48,6 +62,12 @@ impl Slider {
         self
     }
 
+    /// Keep a muted level visible and adjustable, including by keyboard.
+    pub fn dimmed(mut self, dimmed: bool) -> Self {
+        self.dimmed = dimmed;
+        self
+    }
+
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
@@ -56,6 +76,7 @@ impl Slider {
 
 impl RenderOnce for Slider {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let rtl = gpui_kit::base::LayoutDirection::global(cx).is_rtl();
         let loaded = Tokens::get(cx).ink_subtle.opacity(0.45);
         let parts = self
             .buffered
@@ -67,7 +88,7 @@ impl RenderOnce for Slider {
                     .absolute()
                     .top_0()
                     .bottom_0()
-                    .left(relative(from))
+                    .left(relative(if rtl { 1.0 - to } else { from }))
                     .w(relative(to - from))
                     .rounded_full()
                     .bg(loaded)
@@ -83,7 +104,13 @@ impl RenderOnce for Slider {
             .id(("au-slider", self.state.entity_id()))
             .relative()
             .w_full()
-            .opacity(if self.disabled { 0.45 } else { 1.0 })
+            .opacity(if self.disabled {
+                0.45
+            } else if self.dimmed {
+                0.6
+            } else {
+                1.0
+            })
             .child(under)
             .child({
                 let bar = Inner::new(&self.state)

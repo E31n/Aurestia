@@ -1,6 +1,7 @@
 //! The bookmarks page: every saved moment, filtered by song, with add, edit, jump and undo.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::sync::Arc;
 
 use au_contracts::engine::{
@@ -9,16 +10,17 @@ use au_contracts::engine::{
 use au_contracts::ids::{BookmarkId, TrackId};
 use au_contracts::nav::Route;
 use au_ui_kit::controls::{ButtonVariants as _, Disableable as _, IconName, button, empty_state, field_state};
-use au_ui_kit::{Tokens, UiCx, follow, t};
+use au_ui_kit::{Tokens, UiCx, follow, follow_when, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, Focusable as _, FontWeight,
-    InteractiveElement as _, IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Task, TestSupportExt as _, Window, div, px, text,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, Subscription, Task,
+    TestSupportExt as _, Window, div, px, text, uniform_list,
 };
 
-use super::rows::{FocusPool, format_time, loading_rows};
+use super::rows::loading_rows;
+use crate::format_time;
 
 pub(super) fn open(_route: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
     let label_input = field_state(t!("bookmarks.label-placeholder"), window, cx);
@@ -65,7 +67,6 @@ pub(super) struct BookmarksView {
     pub(super) label_input: Entity<InputState>,
     pub(super) note_input: Entity<InputState>,
     pub(super) pending_seek: Option<PendingSeek>,
-    pub(super) focus: FocusPool,
     pub(super) _task: Option<Task<()>>,
     pub(super) _input: Subscription,
 }
@@ -97,7 +98,6 @@ impl BookmarksView {
             label_input,
             note_input,
             pending_seek: None,
-            focus: FocusPool::default(),
             _task: None,
             _input: events,
         };
@@ -109,14 +109,24 @@ impl BookmarksView {
             }
         });
         let playback = view.ui.engine.slices().playback.clone();
-        follow(&playback, cx, |view: &mut Self, slice, cx| view.on_playback(slice, cx));
+        follow_when(
+            &playback,
+            cx,
+            |old, new| old.play != new.play || old.track != new.track,
+            |view: &mut Self, slice, cx| view.on_playback(slice, cx),
+        );
         view.load(cx);
         view
     }
 
     fn on_playback(&mut self, slice: Arc<PlaybackSlice>, cx: &mut Context<Self>) {
         let mut changed = false;
-        if let Some(track) = &slice.track {
+        if let Some(track) = &slice.track
+            && self
+                .bookmarks
+                .as_ref()
+                .is_none_or(|marks| marks.iter().any(|mark| mark.track == track.id))
+        {
             let known = self
                 .titles
                 .get(&track.id)
@@ -143,6 +153,7 @@ impl BookmarksView {
             self.current_track = next_track;
             changed = true;
             if self.filter == Filter::Current {
+                self.bookmarks = None;
                 self.load(cx);
             }
         }
@@ -156,6 +167,7 @@ impl BookmarksView {
             return;
         }
         self.filter = filter;
+        self.bookmarks = None;
         self.load(cx);
         cx.notify();
     }
@@ -197,6 +209,8 @@ impl BookmarksView {
                 }
                 match marks {
                     Some(list) => {
+                        let ids: BTreeSet<_> = list.iter().map(|mark| mark.track).collect();
+                        view.titles.retain(|id, _| ids.contains(id));
                         if let Some(Ok(QueryResult::Tracks(page))) = tracks {
                             for track in page.items {
                                 view.titles.insert(track.id, track.title);
@@ -342,12 +356,9 @@ impl BookmarksView {
 }
 
 impl Render for BookmarksView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let count = self.bookmarks.as_ref().map(Vec::len).unwrap_or(0);
-        if let Some(list) = &self.bookmarks {
-            self.focus.ensure(list.len(), cx);
-        }
         let add_button = button("bookmarks-add", t!("bookmarks.add"))
             .primary()
             .icon(IconName::Bookmark)
@@ -364,6 +375,7 @@ impl Render for BookmarksView {
                     .w_full()
                     .flex_shrink_0()
                     .items_end()
+                    .flex_wrap()
                     .justify_between()
                     .gap_4()
                     .child(
@@ -393,13 +405,13 @@ impl Render for BookmarksView {
         if let Some(undo) = self.undo_bar(&tokens, cx) {
             page = page.child(undo);
         }
-        let body = self.body(&tokens, window, cx);
+        let body = self.body(cx);
         page.child(div().flex_1().min_h_0().w_full().child(body))
     }
 }
 
 impl BookmarksView {
-    fn body(&self, tokens: &Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         match &self.bookmarks {
             None => loading_rows(),
             Some(list) if list.is_empty() => empty_state(
@@ -408,21 +420,34 @@ impl BookmarksView {
                 t!("bookmarks.empty-help"),
             )
             .into_any_element(),
-            Some(list) => {
-                let mut rows = v_flex().id("bookmarks-list").test_support().w_full().gap_1().p(px(2.0));
-                for (index, mark) in list.iter().enumerate() {
-                    let focus = self.focus.get(index).clone();
-                    rows = rows.child(self.row(mark, focus, tokens, window, cx));
-                }
-                div()
-                    .id("bookmarks-scroll")
-                    .relative()
-                    .size_full()
-                    .w_full()
-                    .overflow_y_scroll()
-                    .child(rows)
-                    .into_any_element()
-            }
+            Some(list) => div()
+                .id("bookmarks-list")
+                .test_support()
+                .size_full()
+                .child(
+                    uniform_list(
+                        "bookmarks-scroll",
+                        list.len(),
+                        cx.processor(|view, range: Range<usize>, window, cx| {
+                            let tokens = *Tokens::get(cx);
+                            let Some(marks) = &view.bookmarks else {
+                                return Vec::new();
+                            };
+                            range
+                                .filter_map(|index| {
+                                    let mark = marks.get(index)?;
+                                    let focus =
+                                        window.use_keyed_state(("bookmark-focus", mark.id.0 as u64), cx, |_, cx| {
+                                            cx.focus_handle().tab_stop(true)
+                                        });
+                                    Some(view.row(mark, focus.read(cx).clone(), &tokens, window, cx))
+                                })
+                                .collect()
+                        }),
+                    )
+                    .size_full(),
+                )
+                .into_any_element(),
         }
     }
 }

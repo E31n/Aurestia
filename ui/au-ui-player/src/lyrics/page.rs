@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use au_contracts::engine::{LyricsSlice, PlayStatus, PlaybackSlice};
 use au_contracts::lyrics::{Cursor, LyricLayers, LyricLine, LyricsDoc, LyricsState, SyncLevel, Voice};
+use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::veil;
 use au_ui_kit::controls::{
     ButtonVariants as _, Disableable as _, IconSized as _, Sizable as _, button, empty_state, icon_button, skeleton,
@@ -40,7 +41,7 @@ impl Render for LyricsView {
         } else {
             f32::from(viewport.width)
         };
-        let reduce_motion = cx.reduce_motion();
+        let reduce_motion = cx.reduce_motion() || !window.is_visible();
         let now = self.ui.engine.mono_ms();
         let position = self.playhead.at(playback.as_ref(), now);
 
@@ -53,7 +54,7 @@ impl Render for LyricsView {
 
         let playing = playback.status == PlayStatus::Playing;
         let speed = f64::from(playback.dsp.speed);
-        let wait_ms = if visible && playing && slice.state == LyricsState::Ready {
+        let wait_ms = if visible && playing && playback.duration_ms > 0 && slice.state == LyricsState::Ready {
             match (doc.as_deref(), self.timing.as_ref()) {
                 (Some(doc), Some(timing)) => frame_wait_ms(doc, timing, position, slice.offset_ms, cursor, speed),
                 _ => None,
@@ -67,7 +68,12 @@ impl Render for LyricsView {
         }
 
         let content = match slice.state {
-            // Everywhere was looked, but the service could not be asked.
+            LyricsState::None if playback.track.is_none() => empty_state(
+                IconName::MusicNote,
+                t!("now_playing.empty-title"),
+                t!("now_playing.empty-help"),
+            )
+            .into_any_element(),
             LyricsState::None if slice.track.is_some() => self.render_not_found("lyrics.not-asked-help", &tokens),
             LyricsState::None | LyricsState::Loading => self.render_loading(&tokens, standalone, layout_width),
             LyricsState::NotFound => self.render_not_found("lyrics.not-found-help", &tokens),
@@ -158,12 +164,22 @@ impl LyricsView {
             return div()
                 .w_full()
                 .flex_shrink_0()
-                .px(px(pad_x))
-                .pt(px(8.0))
-                .pb(px(4.0))
+                .id("lyrics-panel-header")
+                .test_support()
+                .pl(px(16.0))
+                .pr(px(48.0))
+                .h(px(56.0))
                 .flex()
                 .items_center()
-                .justify_end()
+                .justify_between()
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(16.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(text!(t!("lyrics.title"))),
+                )
                 .child(menu_btn)
                 .into_any_element();
         }
@@ -293,20 +309,39 @@ impl LyricsView {
     }
 
     fn render_instrumental(&self, tokens: &Tokens) -> AnyElement {
+        let nav = self.ui.nav.clone();
         div()
             .id("lyrics-instrumental")
             .test_support()
             .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .p(px(24.0))
-            .text_color(tokens.ink_muted)
-            .child(empty_state(
-                IconName::MusicNote,
-                t!("lyrics.instrumental-title"),
-                t!("lyrics.instrumental-help"),
-            ))
+            .overflow_y_scroll()
+            .child(
+                div()
+                    .w_full()
+                    .min_h(gpui_kit::relative(1.0))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(12.0))
+                    .p(px(12.0))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(t!("lyrics.instrumental-title")))
+                    .child(
+                        button("lyrics-visualiser", t!("now_playing.open-visualiser"))
+                            .icon(IconName::Soundwave)
+                            .on_click(move |_, _, cx| {
+                                nav.go(
+                                    Route {
+                                        kind: RouteKind::Visualizer,
+                                        id: None,
+                                        text: None,
+                                    },
+                                    cx,
+                                )
+                            }),
+                    ),
+            )
             .into_any_element()
     }
 
@@ -552,7 +587,11 @@ impl LyricsView {
                 .aria_label(line.text.clone())
                 .cursor_pointer()
                 .hover(move |style| style.bg(hover_bg).opacity(1.0_f32.min(opacity + 0.25)))
-                .focus_visible(move |style| style.border_color(focus_border))
+                .active({
+                    let press = tokens.press;
+                    move |style| style.bg(press).opacity(1.0)
+                })
+                .focus_visible(move |style| style.border_color(focus_border).opacity(1.0))
                 .on_click(move |event, _, cx| {
                     let extend = event.modifiers().shift;
                     let _ = weak_click.update(cx, |view, cx| view.press_line(index, start_ms, extend, cx));

@@ -125,7 +125,9 @@ impl QueueView {
         }
         if active && !current && !selected {
             let hover = tokens.hover;
-            row = row.hover(move |style| style.bg(hover));
+            row = row
+                .hover(move |style| style.bg(hover))
+                .active(|style| style.bg(tokens.press));
         }
         if current {
             row = row.child(
@@ -180,6 +182,7 @@ impl QueueView {
         if active {
             let title = item.title.clone();
             row = row
+                .cursor_pointer()
                 .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
                     view.selected = Some(ordinal);
                     window.focus(&view.focus, cx);
@@ -270,36 +273,27 @@ impl QueueView {
         let key = event.keystroke.key.as_str();
         match key {
             "up" | "down" => {
-                let items: Vec<(usize, u32)> = self
-                    .rows
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(row_ix, row)| match row {
-                        Row::Item { item, .. } => Some((row_ix, item.ordinal)),
-                        _ => None,
-                    })
-                    .collect();
-                if items.is_empty() {
-                    return;
-                }
-                let position = self
+                let mut songs = self.rows.iter().enumerate().filter_map(|(row, entry)| match entry {
+                    Row::Item { item, .. } => Some((row, item.ordinal)),
+                    _ => None,
+                });
+                let current = self
                     .selected
-                    .and_then(|selected| items.iter().position(|(_, ordinal)| *ordinal == selected));
-                let next = match (key, position) {
-                    ("up", Some(pos)) if pos > 0 => items[pos - 1],
-                    ("up", Some(pos)) => items[pos],
-                    ("up", None) => items[items.len() - 1],
-                    ("down", Some(pos)) if pos + 1 < items.len() => items[pos + 1],
-                    ("down", Some(pos)) => items[pos],
-                    _ => items[0],
+                    .and_then(|selected| songs.clone().find(|&(_, id)| id == selected));
+                let next = match (key, current) {
+                    ("up", Some((at, _))) => songs.rfind(|&(row, _)| row < at),
+                    ("down", Some((at, _))) => songs.find(|&(row, _)| row > at),
+                    ("up", None) => songs.next_back(),
+                    _ => songs.next(),
                 };
+                let Some(next) = next.or(current) else { return };
                 self.selected = Some(next.1);
                 self.scroll.scroll_to_item(next.0, ScrollStrategy::Nearest);
                 window.prevent_default();
                 cx.stop_propagation();
                 cx.notify();
             }
-            "enter" if !event.is_held => {
+            "enter" | "space" if !event.is_held => {
                 if let Some(ordinal) = self.selected {
                     self.jump_to(ordinal);
                 }

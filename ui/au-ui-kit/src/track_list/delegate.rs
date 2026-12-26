@@ -341,8 +341,10 @@ impl TrackDelegate {
                             cx.notify();
                         }
                     }
-                    Ok(_) => {}
-                    Err(_) => tracing::debug!("a track page could not be loaded"),
+                    _ => {
+                        delegate.pager.failed(page, generation);
+                        tracing::debug!("a track page could not be loaded");
+                    }
                 }
             });
         });

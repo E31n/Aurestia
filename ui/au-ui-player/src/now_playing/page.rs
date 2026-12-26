@@ -12,30 +12,33 @@ use au_ui_kit::{IconName, Tokens, UiCx, t};
 use gpui_kit::base::LayoutDirection;
 use gpui_kit::{
     AnyElement, AnyView, Context, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
-    Render, Styled as _, TestSupportExt as _, WeakEntity, Window, div, px, text,
+    Render, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, WeakEntity, Window, canvas, div, px,
+    relative, text,
 };
 
 use super::NowPlaying;
 use super::layout::{BackgroundMode, Config, Hidden, Panel, SeekStyle};
-use super::metrics::{controls_width_px, cover_px, measure_title, play_radius, song_reveal, title_px};
+use super::metrics::{
+    controls_width_px, cover_px, fit_title, measure_title, play_radius, song_reveal, stage_gap, stage_pad, title_px,
+};
 use crate::nerds;
 
 /// Everything one frame of the page is built from.
-pub(super) struct Page {
+pub(super) struct Page<'a> {
     pub(super) tokens: Tokens,
     pub(super) ui: UiCx,
     pub(super) seek: Entity<SliderState>,
     pub(super) volume: Entity<SliderState>,
     pub(super) weak: WeakEntity<NowPlaying>,
-    pub(super) track: Track,
-    pub(super) slice: Arc<PlaybackSlice>,
+    pub(super) track: &'a Track,
+    pub(super) slice: &'a PlaybackSlice,
     pub(super) shuffle: ShuffleMode,
     pub(super) repeat: RepeatMode,
     pub(super) position: u32,
     pub(super) trimming: Option<super::trim::Trimming>,
-    pub(super) bookmarks: Vec<Bookmark>,
+    pub(super) bookmarks: &'a [Bookmark],
     pub(super) waveform: Option<Arc<[u8]>>,
-    pub(super) config: Config,
+    pub(super) config: &'a Config,
     pub(super) slot: Option<AnyView>,
     pub(super) split: bool,
     pub(super) slide: f32,
@@ -64,24 +67,28 @@ impl Render for NowPlaying {
             (queue.shuffle, queue.repeat)
         };
         let now = self.ui.engine.mono_ms();
-        let position = self.playhead.at(slice.as_ref(), now);
-        self.sync_seek(slice.as_ref(), position, window, cx);
-        self.sync_volume(slice.as_ref(), window, cx);
-        self.schedule_tick(slice.as_ref(), position, now, window, cx);
-        let track_id = slice.track.as_ref().map(|track| track.id);
-        self.sync_bookmarks(track_id, cx);
-
-        let size = window.viewport_size();
+        let viewport = window.viewport_size();
+        let size = self.area.unwrap_or(viewport);
         let width = f32::from(size.width);
         let height = f32::from(size.height);
-        let phone = width < 720.0;
         let panel = self.config.panel;
         let split = panel != Panel::None;
-        let show_waveform = self.config.seek_look == SeekStyle::Waveform
-            && (self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek))
-            && !(phone && split);
-        self.sync_waveform(track_id.filter(|_| show_waveform), cx);
-        let Some(track) = slice.track.clone() else {
+        let phone = f32::from(viewport.width) < 720.0 || width < if split { 648.0 } else { 500.0 };
+        let stage = !(phone && split) && slice.track.is_some();
+        let show_seek = stage && (self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek));
+        let show_quality = stage && self.config.show_quality && !self.config.hidden.contains(&Hidden::Nerds);
+        let seekable = show_seek && slice.duration_ms > 0 && slice.status != PlayStatus::Loading;
+        self.cancel_stale_drag(&slice, seekable, cx);
+        let position = self.playhead.at(&slice, now);
+        if seekable {
+            self.sync_seek(&slice, position, window, cx);
+        }
+        self.sync_volume(&slice, window, cx);
+        self.schedule_tick(&slice, position, now, show_seek || show_quality, window, cx);
+        let track_id = slice.track.as_ref().map(|track| track.id).filter(|_| seekable);
+        self.sync_bookmarks(track_id, cx);
+        self.sync_waveform(track_id.filter(|_| self.config.seek_look == SeekStyle::Waveform), cx);
+        let Some(track) = slice.track.as_ref() else {
             return empty_page(&self.ui, &tokens, self.config.background);
         };
 
@@ -89,11 +96,20 @@ impl Render for NowPlaying {
         let title_size = title_px(split, phone, width);
         let controls_w = controls_width_px(split, phone, width);
         // Reserve room for the Like button and its gap next to the title.
-        let title_available = (controls_w - 52.0).max(80.0);
-        let title_width = measure_title(window, &track.title, title_size);
-        let line = nerds::line(&nerds::Facts::of(&slice, &track, position));
-        let reduce_motion = cx.reduce_motion();
-        let animating = slice.status == PlayStatus::Playing;
+        let title_available = (controls_w - 54.0).max(80.0);
+        let title_width = if self.config.hidden.contains(&Hidden::Title) || (phone && split) {
+            0.0
+        } else {
+            f32::from(measure_title(window, &track.title, title_size))
+        };
+        let (title_size, title_width) = fit_title(title_size, title_width, title_available);
+        let line = if show_quality {
+            nerds::line(&nerds::Facts::of(&slice, track, position))
+        } else {
+            String::new()
+        };
+        let reduce_motion = cx.reduce_motion() || !window.visibility().is_visible();
+        let animating = slice.status == PlayStatus::Playing && window.visibility().is_visible();
         let playing = matches!(slice.status, PlayStatus::Playing | PlayStatus::Buffering);
         let play_size = if phone || split { 64.0 } else { 68.0 };
         let play_radius = play_radius(playing, play_size, window, cx);
@@ -105,14 +121,14 @@ impl Render for NowPlaying {
             volume: self.volume.clone(),
             weak: cx.weak_entity(),
             track,
-            slice,
+            slice: &slice,
             shuffle,
             repeat,
             position,
             trimming: self.trimming,
-            bookmarks: self.bookmarks.clone(),
+            bookmarks: &self.bookmarks,
             waveform: self.waveform.clone(),
-            config: self.config.clone(),
+            config: &self.config,
             slot,
             split,
             slide,
@@ -125,7 +141,7 @@ impl Render for NowPlaying {
             height,
             reduce_motion,
             animating,
-            title_width,
+            title_width: px(title_width),
             title_size,
             title_available,
         };
@@ -133,7 +149,7 @@ impl Render for NowPlaying {
     }
 }
 
-impl Page {
+impl Page<'_> {
     pub(super) fn render(&self) -> AnyElement {
         let mut root = div()
             .id("now-playing-page")
@@ -157,7 +173,7 @@ impl Page {
                     .child(self.side_panel())
                     .into_any_element()
             } else {
-                self.phone_stage()
+                self.stage()
             }
         } else if self.split {
             div()
@@ -165,17 +181,38 @@ impl Page {
                 .size_full()
                 .flex()
                 .items_stretch()
-                .gap(px(28.0))
-                .px(px(32.0))
-                .py(px(24.0))
-                .child(self.split_left())
+                .gap(px(20.0))
+                .px(px(stage_pad(self.width)))
+                .py(px(16.0))
+                .child(self.stage())
                 .child(div().flex_1().min_w_0().min_h_0().child(self.side_panel()))
                 .into_any_element()
         } else {
-            self.desktop_stage()
+            self.stage()
         };
 
-        root.child(content).into_any_element()
+        // The page shares its window with a resizable rail and the title bar.
+        let weak = self.weak.clone();
+        let size = gpui_kit::Size {
+            width: px(self.width),
+            height: px(self.height),
+        };
+        let measure = canvas(
+            move |bounds, window, cx| {
+                if bounds.size != size {
+                    window.defer(cx, move |_, cx| {
+                        let _ = weak.update(cx, |view, cx| {
+                            view.area = Some(bounds.size);
+                            cx.notify();
+                        });
+                    });
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .inset_0();
+        root.child(content).child(measure).into_any_element()
     }
 
     pub(super) fn shows(&self, part: Hidden) -> bool {
@@ -199,8 +236,6 @@ impl Page {
             .flex_shrink_0()
             .rounded(px(12.0))
             .overflow_hidden()
-            .border_1()
-            .border_color(self.tokens.sheet_edge)
             .child(cover(self.track.cover, px(size)))
             .into_any_element()
     }
@@ -220,55 +255,46 @@ impl Page {
         column.into_any_element()
     }
 
-    fn desktop_stage(&self) -> AnyElement {
-        let mut row = div()
+    fn stage(&self) -> AnyElement {
+        let stacked = self.split || self.phone;
+        let controls = controls_width_px(self.split, self.phone, self.width);
+        let mut stage = div()
+            .id("now-playing-stage")
             .relative()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(52.0))
-            .px(px(36.0))
-            .py(px(28.0));
-        if self.shows(Hidden::Cover) {
-            row = row.child(self.cover_element(self.cover_size()));
-        }
-        let controls_w = controls_width_px(false, false, self.width);
-        row.child(div().w(px(controls_w)).min_w_0().child(self.controls_column(22.0)))
-            .into_any_element()
-    }
-
-    fn split_left(&self) -> AnyElement {
-        let mut col = div()
-            .w(px(controls_width_px(true, false, self.width).max(300.0)))
-            .flex_shrink_0()
             .h_full()
+            .min_h_0()
+            .overflow_y_scroll();
+        stage = if self.split {
+            stage.w(px(controls)).flex_shrink_0()
+        } else {
+            stage.w_full()
+        };
+        let mut content = div()
+            .w_full()
+            .min_h(relative(1.0))
             .flex()
-            .flex_col()
             .items_center()
             .justify_center()
-            .gap(px(20.0));
+            .py(px(12.0));
+        content = if stacked {
+            content.flex_col().gap(px(20.0))
+        } else {
+            content.gap(px(stage_gap(self.width))).px(px(stage_pad(self.width)))
+        };
         if self.shows(Hidden::Cover) {
-            col = col.child(self.cover_element(self.cover_size()));
+            content = content.child(self.cover_element(self.cover_size()));
         }
-        col.child(self.controls_column(16.0)).into_any_element()
-    }
-
-    fn phone_stage(&self) -> AnyElement {
-        let mut col = div()
-            .relative()
-            .size_full()
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(20.0))
-            .px(px(20.0))
-            .py(px(16.0));
-        if self.shows(Hidden::Cover) {
-            col = col.child(self.cover_element(self.cover_size()));
-        }
-        col.child(self.controls_column(16.0)).into_any_element()
+        stage
+            .child(
+                content.child(
+                    div()
+                        .w(px(controls))
+                        .min_w_0()
+                        .flex_shrink_0()
+                        .child(self.controls_column(if stacked { 12.0 } else { 16.0 })),
+                ),
+            )
+            .into_any_element()
     }
 
     fn side_panel(&self) -> AnyElement {
@@ -286,26 +312,11 @@ impl Page {
             let _ = weak_close.update(cx, |view, cx| view.set_panel(Panel::None, cx));
         });
 
-        let header = div()
-            .w_full()
-            .h(px(54.0))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .justify_between()
-            .pl(px(22.0))
-            .pr(px(14.0))
-            .border_b_1()
-            .border_color(self.tokens.sheet_edge)
-            .child(
-                div()
-                    .text_size(px(15.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(self.tokens.ink)
-                    .child(text!(t!(panel.title_key()))),
-            )
-            .child(close);
-
+        // Embedded views own their heading and actions. Both reserve the final 48 px for Close.
+        let compact = panel == Panel::Lyrics && {
+            let lyrics = self.ui.engine.slices().lyrics.borrow();
+            lyrics.track == Some(self.track.id) && lyrics.state == au_contracts::lyrics::LyricsState::Instrumental
+        };
         let body: AnyElement = match &self.slot {
             Some(view) => div()
                 .size_full()
@@ -321,24 +332,32 @@ impl Page {
                 .p(px(24.0))
                 .text_size(px(14.0))
                 .text_color(self.tokens.ink_muted)
+                .flex_col()
+                .gap(px(8.0))
+                .child(text!(t!(panel.title_key())))
                 .child(text!(t!("now_playing.panel-missing")))
                 .into_any_element(),
         };
 
-        div()
+        let mut surface = div()
             .id(panel.id())
             .test_support()
             .relative()
             .size_full()
-            .flex()
-            .flex_col()
-            .rounded(px(24.0))
+            .rounded(px(20.0))
             .overflow_hidden()
-            .border_1()
-            .border_color(self.tokens.sheet_edge)
-            .child(frosted(FrostLevel::Strong).rounded(px(24.0)))
-            .child(header)
-            .child(div().flex_1().min_h_0().min_w_0().overflow_hidden().child(body))
+            .child(frosted(FrostLevel::Strong).rounded(px(20.0)))
+            .child(body)
+            .child(div().absolute().top(px(12.0)).right(px(12.0)).child(close));
+        if compact {
+            surface = surface.max_w(px(480.0)).max_h(px(320.0));
+        }
+        div()
+            .size_full()
+            .flex()
+            .justify_center()
+            .items_center()
+            .child(surface)
             .into_any_element()
     }
 }

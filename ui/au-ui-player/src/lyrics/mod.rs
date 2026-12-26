@@ -133,7 +133,9 @@ impl LyricsView {
     /// A press on a line: the song goes there, or while somebody practises, the line repeats.
     pub(super) fn press_line(&mut self, index: usize, start_ms: u32, extend: bool, cx: &mut Context<Self>) {
         let (Some(practice), Some(doc)) = (self.practice.clone(), self.doc_ptr.clone()) else {
-            return self.seek_to_line(start_ms, cx);
+            let heard = start_ms.saturating_add_signed(self.offset_ms.saturating_neg());
+            let duration = self.ui.engine.slices().playback.borrow().duration_ms;
+            return self.seek_to_line(if duration > 0 { heard.min(duration) } else { heard }, cx);
         };
         let offset = self.offset_ms;
         practice.update(cx, |practice, cx| practice.choose(index, extend, &doc, offset, cx));

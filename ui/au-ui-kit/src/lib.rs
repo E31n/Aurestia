@@ -33,7 +33,7 @@ use std::borrow::Cow;
 
 use gpui_kit::App;
 
-pub use self::follow::follow;
+pub use self::follow::{follow, follow_when};
 pub use self::icons::{Assets, IconName};
 pub use self::nav::{History, LONGEST, Nav, home};
 pub use self::picture::{picture, shrink, small_picture};

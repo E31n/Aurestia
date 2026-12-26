@@ -13,10 +13,18 @@ pub(super) fn handle(
     window: &mut Window,
     cx: &mut App,
 ) {
-    if window.window_handle() != window_handle || window.has_focused_input(cx) {
+    if window.window_handle() != window_handle
+        || window.has_focused_input(cx)
+        || window.has_active_dialog(cx)
+        || window.has_active_sheet(cx)
+    {
         return;
     }
-    if stroke.modifiers.modified() {
+    if stroke.modifiers.modified()
+        || view
+            .upgrade()
+            .is_none_or(|view| view.read(cx).ui.nav.current(cx).kind != au_contracts::nav::RouteKind::Player)
+    {
         return;
     }
     match stroke.key.as_str() {

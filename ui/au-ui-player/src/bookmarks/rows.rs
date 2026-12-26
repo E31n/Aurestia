@@ -5,41 +5,14 @@ use au_ui_kit::controls::{ButtonVariants as _, IconName, Sizable as _, button, c
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Context, FocusHandle, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
+    AnyElement, ClickEvent, Context, FocusHandle, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
     div, px, text,
 };
 
 use super::page::{BookmarksView, Filter, FormMode};
 
-#[derive(Default)]
-pub(super) struct FocusPool {
-    handles: Vec<FocusHandle>,
-}
-
-impl FocusPool {
-    pub(super) fn ensure(&mut self, count: usize, cx: &App) {
-        if self.handles.len() != count {
-            self.handles.resize_with(count, || cx.focus_handle());
-        }
-    }
-
-    pub(super) fn get(&self, index: usize) -> &FocusHandle {
-        &self.handles[index]
-    }
-}
-
-pub(super) fn format_time(ms: u32) -> String {
-    let total = u64::from(ms) / 1000;
-    let hours = total / 3600;
-    let minutes = (total % 3600) / 60;
-    let seconds = total % 60;
-    if hours > 0 {
-        format!("{hours}:{minutes:02}:{seconds:02}")
-    } else {
-        format!("{minutes}:{seconds:02}")
-    }
-}
+use crate::format_time;
 
 pub(super) fn loading_rows() -> AnyElement {
     v_flex()
@@ -113,12 +86,14 @@ impl BookmarksView {
                     .child(
                         field(&self.label_input, t!("bookmarks.label-field"))
                             .id("bookmark-label-input")
-                            .w(px(280.0)),
+                            .w(px(280.0))
+                            .max_w_full(),
                     )
                     .child(
                         field(&self.note_input, t!("bookmarks.note-field"))
                             .id("bookmark-note-input")
-                            .w(px(340.0)),
+                            .w(px(340.0))
+                            .max_w_full(),
                     )
                     .child(
                         button("bookmarks-form-save", t!("bookmarks.save"))
@@ -265,13 +240,14 @@ impl BookmarksView {
             .track_focus(&focus)
             .tab_index(0)
             .w_full()
-            .min_h(px(56.0))
+            .h(px(72.0))
             .px(px(8.0))
             .py(px(6.0))
             .gap_3()
             .items_center()
             .rounded(px(8.0))
-            .hover(|style| style.bg(tokens.surface))
+            .hover(|style| style.bg(tokens.hover))
+            .active(|style| style.bg(tokens.press))
             .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
                 window.focus(&click_focus, cx);
                 view.jump(&click_mark, cx);

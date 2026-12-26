@@ -169,6 +169,19 @@ fn answer_tracks(engine: &FakeEngine, ids: &[TrackId], tracks: &[Track]) {
 }
 
 #[gpui_kit::test]
+fn a_large_collection_only_draws_visible_bookmarks(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let marks = (1..=500)
+        .map(|id| mark(id, TrackId(1), id as u32 * 100, None, "Moment", ""))
+        .collect();
+    answer_bookmarks(&engine, None, marks);
+    answer_tracks(&engine, &[TrackId(1)], &[track(1, "Alpha")]);
+    let (_, view) = open(cx, engine);
+    assert!(view.update(|window, _| window.try_find(("bookmark-row", 1usize)).is_some()));
+    assert!(view.update(|window, _| window.try_find(("bookmark-row", 500usize)).is_none()));
+}
+
+#[gpui_kit::test]
 fn bookmark_list_and_edit(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_library(library(1));

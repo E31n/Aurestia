@@ -6,8 +6,9 @@ mod row;
 mod rows;
 mod switcher;
 
+use crate::tabular;
 use std::ops::Range;
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
 use au_contracts::engine::{Intent, Query, QueueIntent, QueueItem, QueueSlice};
 use au_contracts::ids::QueueId;
@@ -15,9 +16,8 @@ use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::empty_state;
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Context, Entity, FocusHandle, FontFeatures, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, Render, ScrollStrategy, Styled, Task, UniformListScrollHandle, Window, div,
-    uniform_list,
+    AnyElement, App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
+    ParentElement, Render, ScrollStrategy, Styled, Task, UniformListScrollHandle, Window, div, uniform_list,
 };
 
 const ROW_HEIGHT: f32 = 44.0;
@@ -349,18 +349,5 @@ pub(super) fn format_time(ms: u32) -> String {
         // Some sources only know it when the song plays.
         return "–".to_owned();
     }
-    let total = u64::from(ms) / 1000;
-    let hours = total / 3600;
-    let minutes = (total % 3600) / 60;
-    let seconds = total % 60;
-    if hours > 0 {
-        format!("{hours}:{minutes:02}:{seconds:02}")
-    } else {
-        format!("{minutes}:{seconds:02}")
-    }
-}
-
-pub(super) fn tabular() -> FontFeatures {
-    static TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
-    TABULAR.clone()
+    crate::format_time(ms)
 }

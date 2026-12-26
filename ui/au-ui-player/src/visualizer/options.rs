@@ -161,7 +161,7 @@ impl Visualizer {
         let state = state.1.clone();
         let target = amount.get(setup);
         // Another style, or the same as in the beginning. While a finger moves it, the value is rounded.
-        if (state.read(cx).value().end() - target).abs() > amount.range().2 {
+        if (state.read(cx).value().end() - target).abs() > amount.range().2 * 0.5 {
             state.update(cx, |state, cx| state.set_value(target, window, cx));
         }
         let label = amount.label();
@@ -242,6 +242,7 @@ impl Visualizer {
                 .children(amount.and_then(|amount| self.amount(amount, &setup, window, cx)));
         }
         let height = f32::from(window.viewport_size().height);
+        let reserved = if window.is_fullscreen() { 96.0 } else { 244.0 };
         Some(
             div()
                 .id("visualizer-options-panel")
@@ -249,10 +250,11 @@ impl Visualizer {
                 .track_focus(&options.focus)
                 .occlude()
                 .absolute()
-                .right(px(20.0))
+                .right(px(12.0))
                 .bottom(px(76.0))
                 .w(px(348.0))
-                .max_h(px((height - 240.0).max(200.0)))
+                .max_w(gpui_kit::relative(0.92))
+                .max_h(px((height - reserved).max(80.0)))
                 .overflow_y_scroll()
                 .p(px(16.0))
                 .bg(tokens.sheet_strong)
