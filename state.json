@@ -12,6 +12,18 @@
       "resources": [],
       "claimedAt": "2026-12-26T03:09:58Z",
       "updatedAt": "2026-12-26T03:09:58Z"
+    },
+    "LOBBY-MOTION": {
+      "id": "LOBBY-MOTION",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_M6JMqQPT3Pu-wBqDQFz0UYox",
+      "runId": "run_5e13f0a4c57e51e6",
+      "resources": [],
+      "claimedAt": "2026-12-26T03:54:30Z",
+      "updatedAt": "2026-12-26T03:54:30Z"
     }
   },
   "tasks": {
@@ -469,6 +481,16 @@
       "resources": [
         "android/app/src/main/kotlin/dev/aurestia/aurestia/Requests.kt"
       ]
+    },
+    {
+      "at": "2026-12-26T03:54:30Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "LOBBY-MOTION",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_5e13f0a4c57e51e6",
+      "resources": []
     }
   ]
 }
