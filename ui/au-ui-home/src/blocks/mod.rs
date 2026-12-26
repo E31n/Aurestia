@@ -151,7 +151,8 @@ impl<'a> BlockCx<'a> {
         let style = Appearance {
             instance: spec.tile.id.clone(),
             widget: spec.tile.widget.clone(),
-            unit: spec.content_unit.max(8.),
+            // Match the units used to choose the widget view, including zoom.
+            unit: spec.content_unit,
             look: look.clone(),
             fonts: spec.skin.fonts.clone(),
             cutout: spec.skin.cutout.clone().filter(|_| look.cutout),

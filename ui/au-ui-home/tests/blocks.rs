@@ -301,6 +301,30 @@ fn live_values_move_between_frames(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn timer_and_sign_fit_their_short_row(cx: &mut TestAppContext) {
+    let mut timer = text("0:59");
+    timer["role"] = json!("numeral");
+    timer["grow"] = json!(1);
+    let (preview, view) = open(
+        cx,
+        engine(),
+        frame(json!({
+            "kind":"row", "h":3, "gap":0, "align":"center", "justify":"start",
+            "children":[timer, {"kind":"emblem","size":6}]
+        })),
+    );
+    paint(view);
+    view.update(|_, cx| {
+        let tree = &preview.read(cx).tree;
+        for x in [16., 296.] {
+            let hit = tree.at(point(px(x), px(12.))).expect("row child");
+            assert_eq!(hit.path.len(), 1);
+            assert_eq!(hit.bounds.size.height, px(24.));
+        }
+    });
+}
+
+#[gpui_kit::test]
 fn sliders_and_toggles_send_the_right_intents(cx: &mut TestAppContext) {
     let engine = engine();
     let (_, view) = open(
