@@ -978,17 +978,18 @@
     "FFI-01": {
       "id": "FFI-01",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_pagKcKIwo12Irgqe2Xux2pxw",
       "runId": "run_9b5239ce87e095a3",
       "resources": [
         "crates/au-ffi/src/tests.rs"
       ],
       "claimedAt": "2026-12-26T20:21:10Z",
-      "updatedAt": "2026-12-26T20:21:10Z",
-      "featureId": "RELEASE-01"
+      "updatedAt": "2026-12-26T20:25:51Z",
+      "featureId": "RELEASE-01",
+      "releasedAt": "2026-12-26T20:25:51Z",
+      "releaseReason": "Release batch merged and tagged"
     }
   },
   "events": [
@@ -2118,6 +2119,15 @@
       "resources": [
         "crates/au-ffi/src/tests.rs"
       ]
+    },
+    {
+      "at": "2026-12-26T20:25:51Z",
+      "type": "release",
+      "kind": "task",
+      "id": "FFI-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Release batch merged and tagged"
     }
   ]
 }
