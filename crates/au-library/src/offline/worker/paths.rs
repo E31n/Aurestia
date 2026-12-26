@@ -62,16 +62,14 @@ impl Worker {
     }
 
     pub(super) fn is_download_path(&self, path: &str) -> bool {
-        let prefix = downloads_prefix(&self.shared.dirs).to_lowercase();
-        path.to_lowercase().starts_with(&prefix)
+        managed_child(path, &downloads_prefix(&self.shared.dirs))
     }
 
     pub(super) fn is_managed_path(&self, path: &str) -> bool {
         if self.is_download_path(path) {
             return true;
         }
-        let prefix = format!("{}/", cache_dir(&self.shared.dirs)).to_lowercase();
-        path.to_lowercase().starts_with(&prefix)
+        managed_child(path, &format!("{}/", cache_dir(&self.shared.dirs)))
     }
 
     pub(super) fn is_cache_path(&self, version: VersionId, path: &str) -> bool {
@@ -134,5 +132,35 @@ impl Worker {
             }
         }
         let _ = self.items_tx.send_replace(items);
+    }
+}
+
+fn managed_child(path: &str, prefix: &str) -> bool {
+    let path = path.to_lowercase();
+    let prefix = prefix.to_lowercase();
+    path.strip_prefix(&prefix).is_some_and(|relative| {
+        relative
+            .split('/')
+            .all(|part| !part.is_empty() && !part.ends_with(['.', ' ']) && !part.contains(['\\', ':']))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::managed_child;
+
+    #[test]
+    fn cleanup_only_accepts_children_of_the_managed_folder() {
+        let root = "/data/downloads/";
+        assert!(managed_child("/data/downloads/Artist/Album/Track.flac", root));
+        for path in [
+            "/data/downloads/../track",
+            "/data/downloads/a/.. /track",
+            "/data/downloads/a\\..\\track",
+            "/data/downloads/C:/track",
+            "/data/downloads//track",
+        ] {
+            assert!(!managed_child(path, root));
+        }
     }
 }
