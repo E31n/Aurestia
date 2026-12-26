@@ -18,14 +18,14 @@ mod native {
         name: String,
         cx: &mut Context<Lobbies>,
     ) -> Task<()> {
-        let suggested = format!("{}.auhome", file_stem(&name));
+        let suggested = format!("{}.aurepack", file_stem(&name));
         let directory = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         cx.spawn(async move |view, cx| {
             let bytes = match engine.query(Query::ExportPack { preset }).await {
                 Ok(QueryResult::Bytes(bytes)) => bytes,
                 Ok(_) => {
                     let _ = view.update(cx, |this, cx| {
-                        this.set_notice(t!("customise.share-failed", reason = "unexpected answer"), cx);
+                        this.set_notice(t!("customise.export-failed"), cx);
                     });
                     return;
                 }

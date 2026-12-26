@@ -212,6 +212,71 @@ fn a_press_opens_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn inspect_before_import_and_grant_only_selected_access(cx: &mut TestAppContext) {
+    use au_contracts::engine::FileInput;
+    use au_contracts::home::PackReview;
+    use au_contracts::widget::Permission;
+    let fake = sample(ThemeMode::Dark);
+    let (_, view) = open(cx, fake.clone());
+    let at = bounds(view, "lobbies-import").center();
+    click(view, at);
+    view.simulate_path_prompt_response(|_| Some(vec!["dusk.aurepack".into()]));
+    paint(view);
+    assert_eq!(
+        fake.intents(),
+        [Intent::Home(HomeIntent::ImportPack {
+            file: FileInput::Path("dusk.aurepack".into()),
+        })]
+    );
+    let mut home = (**fake.slices().home.borrow()).clone();
+    home.pending_import = Some(PackReview {
+        id: "reviewed".into(),
+        name: "Dusk".into(),
+        author: "Author".into(),
+        license: "CC0".into(),
+        art_hosts: vec!["example.invalid".into()],
+        widgets: vec![],
+        actions: vec![],
+        wants: vec![Permission::Storage],
+        has_skin: true,
+        warnings: vec![],
+    });
+    fake.set_home(home);
+    paint(view);
+    assert_eq!(fake.intents().len(), 1);
+    let storage = bounds(view, "pack-option-0").center();
+    click(view, storage);
+    let confirm = bounds(view, "pack-confirm").center();
+    click(view, confirm);
+    assert_eq!(
+        fake.intents().last(),
+        Some(&Intent::Home(HomeIntent::ConfirmImport {
+            review: "reviewed".into(),
+            grants: vec![Permission::Storage],
+            allow_hosts: vec![],
+        }))
+    );
+}
+
+#[gpui_kit::test]
+fn failed_preview_retries_without_leaving_the_gallery(cx: &mut TestAppContext) {
+    use au_contracts::error::{CoreError, ErrorCode};
+    let fake = sample(ThemeMode::Dark);
+    let query = Query::Lobby { preset: PresetId(2) };
+    fake.refuse(query.clone(), CoreError::new(ErrorCode::NotFound, "missing"));
+    let (ui, view) = open(cx, fake.clone());
+    paint(view);
+    let at = bounds(view, "lobby-card-2").center();
+    assert!(view.debug_bounds("lobby-duplicate-2").is_none());
+    fake.answer(query, QueryResult::Lobby(Box::new(preview_for(PresetId(2)))));
+    click(view, at);
+    paint(view);
+    assert!(fake.intents().is_empty());
+    assert!(view.debug_bounds("lobby-duplicate-2").is_some());
+    view.update(|_, cx| assert_eq!(ui.nav.current(cx).kind, RouteKind::Customise));
+}
+
+#[gpui_kit::test]
 fn rename_in_place(cx: &mut TestAppContext) {
     let fake = sample(ThemeMode::Dark);
     let (_, v) = open(cx, fake.clone());

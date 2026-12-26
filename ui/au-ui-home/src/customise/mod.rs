@@ -1,6 +1,8 @@
 //! The All lobbies page: every saved lobby as a calm 16:10 miniature card.
 
 mod card;
+#[cfg(not(target_family = "wasm"))]
+mod import;
 mod mini;
 mod share;
 
@@ -60,6 +62,8 @@ pub(super) struct Lobbies {
     notice: Option<SharedString>,
     #[cfg(not(target_family = "wasm"))]
     _share: Option<Task<()>>,
+    #[cfg(not(target_family = "wasm"))]
+    import: import::Import,
     _rename_sub: Subscription,
 }
 
@@ -126,11 +130,15 @@ impl Lobbies {
             notice: None,
             #[cfg(not(target_family = "wasm"))]
             _share: None,
+            #[cfg(not(target_family = "wasm"))]
+            import: import::Import::default(),
             _rename_sub: rename_sub,
         }
     }
 
     fn apply_home(&mut self, home: &HomeSlice) {
+        #[cfg(not(target_family = "wasm"))]
+        self.import.receive(home.pending_import.as_ref());
         // The current picture can finish loading without a document change.
         if let Some(active) = home.presets.iter().find(|p| p.active) {
             self.previews.remove(&active.id);
@@ -324,6 +332,10 @@ impl Lobbies {
 impl Render for Lobbies {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
+        #[cfg(not(target_family = "wasm"))]
+        if let Some(review) = self.review(cx) {
+            return review;
+        }
         let cols = self.columns;
         let page_handle = cx.weak_entity();
         let pending_id = self.pending_delete.as_ref().map(|p| p.preset);
@@ -334,6 +346,27 @@ impl Render for Lobbies {
             .cloned()
             .collect();
         let visible_count = visible.len();
+
+        let tools = h_flex().items_center().gap_2();
+        #[cfg(not(target_family = "wasm"))]
+        let tools = tools.child(
+            div().debug_selector(|| "lobbies-import".into()).child(
+                button("import-pack", t!("customise.import"))
+                    .ghost()
+                    .small()
+                    .on_click(cx.listener(|page, _, _, cx| page.choose_pack(cx))),
+            ),
+        );
+        let tools = tools.child(
+            div().flex_shrink_0().debug_selector(|| "lobbies-new".to_owned()).child(
+                button("lobbies-new-btn", t!("customise.new"))
+                    .ghost()
+                    .small()
+                    .rounded(px(12.0))
+                    .icon(Icon::new(IconName::Add))
+                    .on_click(cx.listener(|view, _, _, cx| view.create_new(cx))),
+            ),
+        );
 
         let header = h_flex()
             .flex_shrink_0()
@@ -349,16 +382,7 @@ impl Render for Lobbies {
                     .text_color(tokens.ink)
                     .child(text!(id = "lobbies-title", t!("customise.title"))),
             )
-            .child(
-                div().flex_shrink_0().debug_selector(|| "lobbies-new".to_owned()).child(
-                    button("lobbies-new-btn", t!("customise.new"))
-                        .ghost()
-                        .small()
-                        .rounded(px(12.0))
-                        .icon(Icon::new(IconName::Add))
-                        .on_click(cx.listener(|view, _, _, cx| view.create_new(cx))),
-                ),
-            );
+            .child(tools);
 
         let body: AnyElement = if visible.is_empty() {
             empty_state(
@@ -485,6 +509,6 @@ impl Render for Lobbies {
             );
         }
 
-        page
+        page.into_any_element()
     }
 }
