@@ -1,5 +1,6 @@
 //! Page-only services and the same shell and view factories as the desktop window.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -37,7 +38,7 @@ pub struct Browser {
     pub(crate) local_files: bool,
     _link: Receiver,
     output: Arc<WebOutput>,
-    media: Option<WebMediaSession>,
+    media: RefCell<Option<Rc<WebMediaSession>>>,
 }
 
 #[wasm_bindgen]
@@ -58,14 +59,20 @@ pub async fn browser(screen: MessagePort, platform: MessagePort, local_files: bo
         local_files,
         _link: link,
         output,
-        media,
+        media: RefCell::new(media.map(Rc::new)),
     })
 }
 
 #[wasm_bindgen]
 impl Browser {
     pub fn silence(&self) {
+        // A pending library query can outlive the tab's ownership of the media keys.
+        drop(self.media.take());
         let _ = self.output.node().disconnect();
+    }
+
+    pub fn audio_node(&self) -> JsValue {
+        self.output.node().clone().into()
     }
 
     pub fn rate(&self) -> u32 {
@@ -81,9 +88,11 @@ impl Browser {
         self.output.waiting_for_gesture()
     }
 
-    pub async fn activate(&self) {
-        if let Some(media) = &self.media {
-            let _ = media.activate_element().await;
+    pub async fn activate(&self) -> bool {
+        let media = self.media.borrow().clone();
+        match media {
+            Some(media) => media.activate_element().await.is_ok(),
+            None => true,
         }
     }
 
