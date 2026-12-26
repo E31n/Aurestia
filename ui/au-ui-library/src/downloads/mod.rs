@@ -4,7 +4,7 @@ mod error;
 mod format;
 mod rows;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use au_contracts::engine::{DownloadIntent, DownloadsSlice, Intent, Query, QueryResult};
@@ -34,56 +34,54 @@ fn open(_route: Route, ui: UiCx, _window: &mut Window, cx: &mut App) -> AnyView 
 pub(super) struct DownloadsView {
     ui: UiCx,
     covers: BTreeMap<TrackId, Option<CoverId>>,
-    resolved: BTreeSet<TrackId>,
+    loading: bool,
 }
 
 impl DownloadsView {
     fn new(ui: UiCx, cx: &mut Context<Self>) -> Self {
-        let mut view = Self {
+        follow(&ui.engine.slices().downloads, cx, |_: &mut Self, _, _| {});
+        follow(&ui.engine.slices().system, cx, |_: &mut Self, _, _| {});
+        follow(&ui.engine.slices().settings, cx, |_: &mut Self, _, _| {});
+        Self {
             ui,
             covers: BTreeMap::new(),
-            resolved: BTreeSet::new(),
-        };
-        let downloads = view.ui.engine.slices().downloads.clone();
-        follow(&downloads, cx, |view: &mut Self, slice, cx| {
-            view.load_covers(&slice, cx);
-        });
-        let system = view.ui.engine.slices().system.clone();
-        follow(&system, cx, |_: &mut Self, _, _| {});
-        let settings = view.ui.engine.slices().settings.clone();
-        follow(&settings, cx, |_: &mut Self, _, _| {});
-        let slice = view.ui.engine.slices().downloads.borrow().clone();
-        view.load_covers(&slice, cx);
-        view
+            loading: false,
+        }
     }
 
-    fn load_covers(&mut self, slice: &DownloadsSlice, cx: &mut Context<Self>) {
-        let mut missing: Vec<TrackId> = slice
-            .items
-            .iter()
-            .map(|item| item.track)
-            .filter(|track| !self.resolved.contains(track))
+    /// Resolve only the visible tracks. Progress updates can arrive many times a second.
+    fn load_covers(&mut self, slice: &DownloadsSlice, range: Range<usize>, cx: &mut Context<Self>) {
+        if self.loading {
+            return;
+        }
+        let visible = range.filter_map(|i| slice.items.get(i).map(|item| item.track));
+        let mut missing: Vec<_> = visible
+            .clone()
+            .filter(|track| !self.covers.contains_key(track))
             .collect();
-        missing.sort();
-        missing.dedup();
         if missing.is_empty() {
             return;
         }
-        for track in &missing {
-            self.resolved.insert(*track);
+        missing.sort_unstable();
+        missing.dedup();
+        if self.covers.len() + missing.len() > 256 {
+            let keep: std::collections::BTreeSet<_> = visible.collect();
+            self.covers.retain(|track, _| keep.contains(track));
         }
+        // Remember missing artwork too, so it does not cause another read every frame.
+        self.covers.extend(missing.iter().map(|&id| (id, None)));
+        self.loading = true;
         let engine = self.ui.engine.clone();
         cx.spawn(async move |view, cx| {
-            if let Ok(QueryResult::Tracks(page)) = engine.query(Query::TracksByIds { ids: missing }).await {
-                let covers: Vec<(TrackId, Option<CoverId>)> =
-                    page.items.into_iter().map(|track| (track.id, track.cover)).collect();
-                let _ = view.update(cx, move |view, cx| {
-                    for (track, cover) in covers {
-                        view.covers.insert(track, cover);
-                    }
-                    cx.notify();
-                });
-            }
+            let answer = engine.query(Query::TracksByIds { ids: missing }).await;
+            let _ = view.update(cx, move |view, cx| {
+                view.loading = false;
+                if let Ok(QueryResult::Tracks(page)) = answer {
+                    view.covers
+                        .extend(page.items.into_iter().map(|track| (track.id, track.cover)));
+                }
+                cx.notify();
+            });
         })
         .detach();
     }
@@ -181,8 +179,10 @@ impl Render for DownloadsView {
                 cx.processor(
                     |view: &mut DownloadsView,
                      range: Range<usize>,
-                     _window: &mut Window,
-                     cx: &mut Context<DownloadsView>| view.render_rows(range, cx),
+                     window: &mut Window,
+                     cx: &mut Context<DownloadsView>| {
+                        view.render_rows(range, crate::page::narrow(window), cx)
+                    },
                 ),
             )
             .size_full();

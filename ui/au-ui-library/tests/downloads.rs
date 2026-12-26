@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use au_contracts::engine::{
     DownloadIntent, DownloadItem, DownloadState, DownloadsSlice, Intent, LibraryIntent, PlayTarget, PlaybackIntent,
-    PlaybackSlice, Quality, SettingKey, SettingsIntent, SettingsSlice, SourceState, SourceStatus, SourcesSlice,
+    PlaybackSlice, Quality, Query, SettingKey, SettingsIntent, SettingsSlice, SourceState, SourceStatus, SourcesSlice,
     SystemSlice,
 };
 use au_contracts::error::{CoreError, ErrorCode};
@@ -675,4 +675,25 @@ fn version_sheet_in_dark() {
             cx.new(|_| SheetHost { track: song }).into()
         },
     );
+}
+
+#[gpui_kit::test]
+fn large_downloads_only_resolve_visible_covers(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut slice = sample_slice(None);
+    slice.items = (1..=50_000)
+        .map(|id| item(id, id, "Saved", DownloadState::Done, 1, Some(1), None))
+        .collect();
+    engine.set_downloads(slice);
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Downloads, None));
+    frame(cx);
+    let asked = engine.asked();
+    let total: usize = asked
+        .iter()
+        .filter_map(|query| match query {
+            Query::TracksByIds { ids } => Some(ids.len()),
+            _ => None,
+        })
+        .sum();
+    assert!((1..256).contains(&total), "requested {total} track records");
 }
