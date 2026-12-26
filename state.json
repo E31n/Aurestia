@@ -181,6 +181,21 @@
       "featureId": "F-FND",
       "releasedAt": "2026-12-25T05:44:24Z",
       "releaseReason": "merged"
+    },
+    "FINISH-WEB": {
+      "id": "FINISH-WEB",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_cOCXTM4eQlfk7nWwHG0vKeyq",
+      "runId": "run_4bfdf7b8db8a073b",
+      "resources": [
+        "apps/web/"
+      ],
+      "claimedAt": "2026-12-26T03:10:05Z",
+      "updatedAt": "2026-12-26T03:10:05Z",
+      "featureId": "PLATFORM-FINISH"
     }
   },
   "events": [
@@ -380,6 +395,18 @@
       "environment": "ThunderBlaze",
       "runId": "run_c3142bcd0f6ee494",
       "resources": []
+    },
+    {
+      "at": "2026-12-26T03:10:05Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "FINISH-WEB",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_4bfdf7b8db8a073b",
+      "resources": [
+        "apps/web/"
+      ]
     }
   ]
 }
