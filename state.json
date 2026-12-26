@@ -482,6 +482,31 @@
       "featureId": "ART-NOTICE-26",
       "releasedAt": "2026-12-26T10:18:14Z",
       "releaseReason": "Merged into develop at 9b82d3e"
+    },
+    "OUTFIT-RENDER-26": {
+      "id": "OUTFIT-RENDER-26",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_f6HEzc4E0-O1npuApymXiOvy",
+      "runId": "run_ee065ce93548ec4f",
+      "resources": [
+        "assets/presets/velvet.json",
+        "assets/presets/harvest.json",
+        "assets/presets/afterimage.json",
+        "assets/presets/snowline.json",
+        "assets/presets/orrery.json",
+        "assets/presets/night.json",
+        "assets/presets/radiograph.json",
+        "ui/au-ui-home/src/spine/",
+        "ui/au-ui-shell/src/mini/desktop.rs",
+        "ui/au-ui-shell/i18n/en/mini.ftl",
+        "ui/au-ui-shell/tests/mini.rs"
+      ],
+      "claimedAt": "2026-12-26T11:26:42Z",
+      "updatedAt": "2026-12-26T11:26:42Z",
+      "featureId": "OUTFIT-HD-26"
     }
   },
   "events": [
@@ -1014,6 +1039,28 @@
       "environment": "ThunderBlaze",
       "runId": "run_600b72c426f9256c",
       "resources": []
+    },
+    {
+      "at": "2026-12-26T11:26:42Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "OUTFIT-RENDER-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_ee065ce93548ec4f",
+      "resources": [
+        "assets/presets/velvet.json",
+        "assets/presets/harvest.json",
+        "assets/presets/afterimage.json",
+        "assets/presets/snowline.json",
+        "assets/presets/orrery.json",
+        "assets/presets/night.json",
+        "assets/presets/radiograph.json",
+        "ui/au-ui-home/src/spine/",
+        "ui/au-ui-shell/src/mini/desktop.rs",
+        "ui/au-ui-shell/i18n/en/mini.ftl",
+        "ui/au-ui-shell/tests/mini.rs"
+      ]
     }
   ]
 }
