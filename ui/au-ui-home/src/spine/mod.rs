@@ -7,6 +7,7 @@ mod binary;
 mod geometry;
 mod gpu;
 mod json;
+pub(crate) mod library;
 mod pack;
 mod pose;
 mod raster;

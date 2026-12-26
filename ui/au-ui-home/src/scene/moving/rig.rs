@@ -13,8 +13,14 @@ use crate::scene::finish::Surface;
 use crate::spine::{Role, Runtime};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+enum Once {
+    Cue(Cue),
+    Auto(u64),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct Request {
-    once: Option<Cue>,
+    once: Option<Once>,
     role: Role,
     height: u32,
     still: bool,
@@ -34,6 +40,8 @@ pub(super) struct Pack {
     failed: bool,
     missed: u8,
     running: bool,
+    auto_serial: u64,
+    auto_once: Option<(u64, Role)>,
 }
 
 impl Pack {
@@ -45,11 +53,20 @@ impl Pack {
         self.running
     }
 
+    pub fn trigger(&mut self, role: Role) -> bool {
+        if self.failed {
+            return false;
+        }
+        self.auto_serial = self.auto_serial.wrapping_add(1);
+        self.auto_once = Some((self.auto_serial, role));
+        true
+    }
+
     fn sample(
         &mut self,
         request: Request,
         screen: &mut Screen<'_>,
-    ) -> Result<(Option<Image>, Option<Cue>), ArtProblem> {
+    ) -> Result<(Option<Image>, Option<Once>), ArtProblem> {
         if self.failed {
             return Err(ArtProblem::NotAnImage);
         }
@@ -127,16 +144,31 @@ impl Player {
         {
             self.stage.finish(cue);
         }
-        let (cue, once) = match self.stage.showing() {
-            Showing::Once(cue) => (cue, Some(cue)),
-            Showing::Lasting(cue) => (cue, None),
-            Showing::Loop => {
+        let explicit = match self.stage.showing() {
+            Showing::Once(cue) => Some((cue, Some(cue))),
+            Showing::Lasting(cue) => Some((cue, None)),
+            Showing::Loop => None,
+        };
+        let mut cue_error = None;
+        let (path, mut once, mut role) = if let Some((cue, once)) = explicit {
+            let reaction = home.doc.hero.as_ref()?.reactions.get(cue.index)?;
+            let Some(path) = reaction.clip.as_ref().and_then(au_home::react::spine_path) else {
                 self.rig = None;
                 return None;
-            }
-        };
-        let reaction = home.doc.hero.as_ref()?.reactions.get(cue.index)?;
-        let Some(path) = reaction.clip.as_ref().and_then(au_home::react::spine_path) else {
+            };
+            cue_error = Some(cue);
+            (
+                path,
+                once.map(Once::Cue),
+                match reaction.when {
+                    Trigger::Hold => Role::Special,
+                    Trigger::Tap | Trigger::Double => Role::Touch,
+                    _ => Role::Idle,
+                },
+            )
+        } else if let Some(path) = screen.auto_rig.as_deref() {
+            (path, None, Role::Idle)
+        } else {
             self.rig = None;
             return None;
         };
@@ -145,17 +177,26 @@ impl Player {
         if self.rig.as_ref().is_some_and(|p| p.path != path) {
             self.rig = None;
         }
+        let path_owned = if self.rig.is_none() {
+            Some(path.to_owned())
+        } else {
+            None
+        };
         let pack = self.rig.get_or_insert_with(|| Pack {
-            path: path.to_owned(),
+            path: path_owned.unwrap_or_default(),
             ..Pack::default()
         });
+        if cue_error.is_none() {
+            if screen.rig_still {
+                pack.auto_once = None;
+            } else if let Some((id, auto_role)) = pack.auto_once {
+                once = Some(Once::Auto(id));
+                role = auto_role;
+            }
+        }
         let request = Request {
             once,
-            role: match reaction.when {
-                Trigger::Hold => Role::Special,
-                Trigger::Tap | Trigger::Double => Role::Touch,
-                _ => Role::Idle,
-            },
+            role,
             height: (bounds.size.height.as_f32() * screen.scale).round() as u32,
             still: screen.rig_still,
         };
@@ -163,17 +204,23 @@ impl Player {
             Ok(result) => result,
             Err(reason) => {
                 *pack = Pack {
-                    path: path.to_owned(),
+                    path: std::mem::take(&mut pack.path),
                     failed: true,
                     ..Pack::default()
                 };
-                self.problem = Some((cue.index, reason));
-                self.stage.finish(cue);
+                if let Some(cue) = cue_error {
+                    self.problem = Some((cue.index, reason));
+                    self.stage.finish(cue);
+                }
                 return Some(None);
             }
         };
-        if let Some(done) = finished {
-            self.stage.finish(done);
+        match finished {
+            Some(Once::Cue(done)) => self.stage.finish(done),
+            Some(Once::Auto(id)) if pack.auto_once.is_some_and(|(cur, _)| cur == id) => {
+                pack.auto_once = None;
+            }
+            _ => {}
         }
         if let Some(image) = &frame {
             let size = image.size(0);

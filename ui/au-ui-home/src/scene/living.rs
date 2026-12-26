@@ -63,6 +63,8 @@ pub(super) struct Living {
     wake: Option<(u64, Task<()>)>,
     contact: Option<Contact>,
     held: bool,
+    #[cfg(not(target_family = "wasm"))]
+    auto_hero: bool,
     pub focus: Option<FocusHandle>,
     pub frost: super::finish::Finish,
     pub sky: Player,
@@ -192,14 +194,22 @@ impl Living {
 
     fn dispatch(&mut self, when: Trigger, ui: &UiCx) -> bool {
         let Some(contact) = self.contact else { return false };
-        let Some((hero, _)) = self.doc.as_ref().and_then(|doc| contact.target(doc, when)) else {
-            return false;
-        };
-        self.fire(hero, when, Some(contact), ui)
+        if let Some((hero, _)) = self.doc.as_ref().and_then(|doc| contact.target(doc, when)) {
+            return self.fire(hero, when, Some(contact), ui);
+        }
+        #[cfg(not(target_family = "wasm"))]
+        if self.auto_hero && contact.hero.is_some() && matches!(when, Trigger::Tap | Trigger::Hold) {
+            return self.muse.trigger_rig(when == Trigger::Hold);
+        }
+        false
     }
 }
 
 impl State {
+    pub fn has_hero_rig(&self) -> bool {
+        self.living.muse.has_rig()
+    }
+
     /// Decode failures of resolved files. Fetch failures are already in HomeSlice::pictures.
     pub fn clip_problem(&self, hero: bool) -> Option<(usize, ArtProblem)> {
         if hero {
@@ -210,8 +220,17 @@ impl State {
     }
 
     pub(crate) fn enter(&mut self, hold: bool, ui: &UiCx) {
-        if !hold || !self.living.fire(true, Trigger::Hold, None, ui) {
-            self.living.fire(true, Trigger::Tap, None, ui);
+        if hold {
+            if !self.living.fire(true, Trigger::Hold, None, ui) {
+                #[cfg(not(target_family = "wasm"))]
+                if self.living.muse.trigger_rig(true) {
+                    return;
+                }
+                self.living.fire(true, Trigger::Tap, None, ui);
+            }
+        } else if !self.living.fire(true, Trigger::Tap, None, ui) {
+            #[cfg(not(target_family = "wasm"))]
+            let _ = self.living.muse.trigger_rig(false);
         }
     }
 
@@ -222,11 +241,16 @@ impl State {
         let Some(contact) = Contact::new(doc, area, at, true) else {
             return false;
         };
-        let Some((hero, _)) = contact.target(doc, Trigger::Hold) else {
-            return false;
-        };
-        self.cancel();
-        self.living.fire(hero, Trigger::Hold, Some(contact), ui)
+        if let Some((hero, _)) = contact.target(doc, Trigger::Hold) {
+            self.cancel();
+            return self.living.fire(hero, Trigger::Hold, Some(contact), ui);
+        }
+        #[cfg(not(target_family = "wasm"))]
+        if contact.hero.is_some() && self.living.muse.trigger_rig(true) {
+            self.cancel();
+            return true;
+        }
+        false
     }
 
     pub(crate) fn down(
@@ -248,11 +272,16 @@ impl State {
             focus.focus(window, cx);
         }
         if e.button == MouseButton::Right {
-            let Some((hero, _)) = contact.target(doc, Trigger::Hold) else {
-                return false;
-            };
-            self.cancel();
-            return self.living.fire(hero, Trigger::Hold, Some(contact), ui);
+            if let Some((hero, _)) = contact.target(doc, Trigger::Hold) {
+                self.cancel();
+                return self.living.fire(hero, Trigger::Hold, Some(contact), ui);
+            }
+            #[cfg(not(target_family = "wasm"))]
+            if contact.hero.is_some() && self.living.muse.trigger_rig(true) {
+                self.cancel();
+                return true;
+            }
+            return false;
         }
         // Press needs the availability of each trigger in one coordinate system.
         // Preserve the actual double target separately, including its picture.
@@ -267,6 +296,25 @@ impl State {
                 Some(answer)
             })
             .collect();
+        #[cfg(not(target_family = "wasm"))]
+        let candidates = {
+            let mut candidates = candidates;
+            live.auto_hero = contact.hero.is_some() && live.muse.has_rig();
+            if live.auto_hero && candidates.is_empty() {
+                for when in [Trigger::Tap, Trigger::Hold] {
+                    candidates.push(Reaction {
+                        when,
+                        spot: None,
+                        clip: None,
+                        gesture: None,
+                        say: None,
+                        sound: None,
+                        action: None,
+                    });
+                }
+            }
+            candidates
+        };
         let pending = live
             .press
             .down(&candidates, Point::default(), ui.engine.mono_ms(), repeat);
@@ -300,6 +348,10 @@ impl State {
         self.living.wake = None;
         self.living.held = false;
         self.living.contact = None;
+        #[cfg(not(target_family = "wasm"))]
+        {
+            self.living.auto_hero = false;
+        }
     }
 
     fn drag(&mut self, at: At) {

@@ -72,6 +72,32 @@ pub fn desktop(reg: &mut Registry) {
                 help: "mini.presence-help",
                 control: Control::Key(SettingKey::DiscordPresence),
             },
+            #[cfg(not(target_family = "wasm"))]
+            SettingRow {
+                label: "mini.l2d-dir",
+                help: "mini.l2d-dir-help",
+                control: Control::Custom(|_, ui, window, cx| {
+                    let input = field_state(t!("mini.l2d-dir"), window, cx);
+                    let saved = l2d_dir(&ui.engine.slices().settings.borrow()).to_owned();
+                    input.update(cx, |state, cx| state.set_value(saved.clone(), window, cx));
+                    cx.new(|cx| {
+                        follow(&ui.engine.slices().settings, cx, |_, _, _| {});
+                        cx.subscribe(&input, |_, _, event: &InputEvent, cx| {
+                            if matches!(event, InputEvent::Change) {
+                                cx.notify();
+                            }
+                        })
+                        .detach();
+                        L2dFolder {
+                            ui,
+                            input,
+                            saved,
+                            picker: None,
+                        }
+                    })
+                    .into()
+                }),
+            },
         ],
     });
 }
@@ -184,6 +210,121 @@ impl Render for ApplicationId {
                     .text_size(px(12.0))
                     .text_color(Tokens::get(cx).warning)
                     .child(text!(hint)),
+            );
+        }
+        column
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn l2d_key() -> SettingKey {
+    SettingKey::Ui("home.l2d_dir".into())
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn l2d_dir(settings: &SettingsSlice) -> &str {
+    match settings.values.get(&l2d_key()) {
+        Some(Value::String(dir)) => dir.trim(),
+        _ => "",
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+struct L2dFolder {
+    ui: UiCx,
+    input: Entity<InputState>,
+    saved: String,
+    picker: Option<gpui_kit::Task<()>>,
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl L2dFolder {
+    fn save(&self, raw: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let dir = raw.trim();
+        let intent = if dir.is_empty() {
+            SettingsIntent::Reset { key: l2d_key() }
+        } else {
+            SettingsIntent::Set {
+                key: l2d_key(),
+                value: json!(dir),
+            }
+        };
+        self.input
+            .update(cx, |state, cx| state.set_value(dir.to_owned(), window, cx));
+        self.ui.engine.dispatch(Intent::Settings(intent));
+        cx.notify();
+    }
+
+    fn browse(&mut self, cx: &mut Context<Self>) {
+        let picker = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some(t!("mini.l2d-dir")),
+        });
+        self.picker = Some(cx.spawn(async move |view, cx| {
+            let Ok(Ok(Some(mut paths))) = picker.await else {
+                return;
+            };
+            let Some(path) = paths.pop() else {
+                return;
+            };
+            let Some(text) = path.to_str().map(str::to_owned) else {
+                return;
+            };
+            let _ = view.update(cx, |view, cx| {
+                view.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
+                    key: l2d_key(),
+                    value: json!(text),
+                }));
+                cx.notify();
+            });
+        }));
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl Render for L2dFolder {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let settings = self.ui.engine.slices().settings.borrow();
+        let current = l2d_dir(&settings);
+        if current != self.saved {
+            self.saved = current.to_owned();
+            self.input
+                .update(cx, |state, cx| state.set_value(self.saved.clone(), window, cx));
+        }
+        let draft = self.input.read(cx).value();
+        let missing = !draft.trim().is_empty() && !std::path::Path::new(draft.trim()).is_dir();
+        let reset = t!("settings.reset", name = t!("mini.l2d-dir").to_string());
+        let mut column = div().flex().flex_col().gap_1().child(
+            div()
+                .flex()
+                .gap_2()
+                .items_center()
+                .child(field(&self.input, t!("mini.l2d-dir")).id("mini-l2d-input").w(px(220.0)))
+                .child(
+                    button("mini-l2d-browse", t!("mini.l2d-browse"))
+                        .on_click(cx.listener(|view, _, _, cx| view.browse(cx))),
+                )
+                .child(
+                    button("mini-l2d-save", t!("mini.save"))
+                        .disabled(missing)
+                        .on_click(cx.listener(|view, _, window, cx| {
+                            let draft = view.input.read(cx).value();
+                            view.save(&draft, window, cx);
+                        })),
+                )
+                .child(
+                    icon_button("mini-l2d-reset", IconName::UndoLeftRound, reset)
+                        .on_click(cx.listener(|view, _, window, cx| view.save("", window, cx))),
+                ),
+        );
+        if missing {
+            column = column.child(
+                div()
+                    .text_size(px(12.0))
+                    .text_color(Tokens::get(cx).warning)
+                    .child(text!(t!("mini.l2d-missing"))),
             );
         }
         column

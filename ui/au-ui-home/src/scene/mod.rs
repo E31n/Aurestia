@@ -306,11 +306,19 @@ pub fn layer(
     }
     // Size decoders before the transient gesture so a nod never restarts a clip.
     let (sky_frame, hero_frame) = if visible {
+        #[cfg(not(target_family = "wasm"))]
+        let auto_rig = crate::spine::library::lookup(
+            doc.hero.as_ref().map(|h| &h.art),
+            &ui.engine.slices().settings.borrow(),
+            cx,
+        );
         let mut screen = Screen {
             now,
             still: reduced,
             #[cfg(not(target_family = "wasm"))]
             rig_still: reduce_motion,
+            #[cfg(not(target_family = "wasm"))]
+            auto_rig,
             scale: window.scale_factor(),
             cx,
         };

@@ -57,6 +57,7 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
                 now,
                 still,
                 rig_still: still,
+                auto_rig: None,
                 scale: 1.,
                 cx,
             };
@@ -103,6 +104,7 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
             now: 950,
             still: true,
             rig_still: false,
+            auto_rig: None,
             scale: 1.,
             cx,
         };
@@ -171,6 +173,7 @@ fn frame(player: &mut Player, home: &HomeSlice, view: &TestAppContext, now: u64)
             now,
             still: false,
             rig_still: false,
+            auto_rig: None,
             scale: 1.,
             cx,
         };
@@ -241,4 +244,111 @@ fn one_shot_keeps_the_exact_idle_frame_across_pause_and_resume(view: &mut TestAp
     let fallback = frame(&mut player, &home, view, 360).expect("idle after a failed hold");
     assert!(Arc::ptr_eq(&fallback, &next));
     assert_eq!(player.problem, Some((3, ArtProblem::NotFound)));
+}
+
+#[gpui_kit::test]
+fn auto_rig_plays_in_loop_triggers_reactions_and_yields_to_explicit_clip(view: &mut TestAppContext) {
+    use std::fs;
+    let dir = std::env::temp_dir().join(format!("aurestia-auto-spine-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).expect("private fixture directory");
+    let path = dir.join("test.json");
+    let atlas = dir.join("test.atlas");
+    let page = dir.join("ink.png");
+    let data = json!({
+        "skeleton":{"spine":"3.8.99"},
+        "bones":[{"name":"root"}],
+        "slots":[{"name":"body","bone":"root","attachment":"ink"}],
+        "skins":[{"name":"default","attachments":{"body":{"ink":{"width":1,"height":1}}}}],
+        "animations":{
+            "idle":{"events":[{"time":1}]},
+            "interact":{"slots":{"body":{"color":[{"color":"ff0000ff"},{"time":0.2,"color":"ff0000ff"}]}}},
+            "special":{"slots":{"body":{"color":[{"color":"00ff00ff"},{"time":0.2,"color":"00ff00ff"}]}}}
+        }
+    });
+    fs::write(&path, data.to_string()).expect("skeleton");
+    fs::write(&atlas, "ink.png\nink\n  xy: 0,0\n  size: 2,2\n").expect("atlas");
+    RgbaImage::from_pixel(2, 2, Rgba([255; 4])).save(&page).expect("page");
+    let auto_path = path.to_str().expect("utf-8 path").to_owned();
+
+    let mut home = HomeSlice::default();
+    Arc::make_mut(&mut home.doc).hero = Some(
+        serde_json::from_value(json!({
+            "art":{"kind":"builtin","id":"muse-01"},
+            "reactions":[{"when":"like","gesture":"notes"}]
+        }))
+        .expect("hero"),
+    );
+    let mut player = Player::default();
+    let sample = |view: &TestAppContext, player: &mut Player, home: &HomeSlice, now, auto_rig: Option<String>| {
+        view.update(|cx| {
+            let mut bounds = Bounds::new(point(px(0.), px(0.)), size(px(16.), px(32.)));
+            let mut screen = Screen {
+                now,
+                still: false,
+                rig_still: false,
+                auto_rig,
+                scale: 1.,
+                cx,
+            };
+            let image = player.frame(home, true, &mut bounds, &mut screen)?;
+            let pixels = image.as_bytes(0)?;
+            Some(pixels.as_chunks::<4>().0.iter().find(|p| p[3] > 0)?.to_vec())
+        })
+    };
+    assert!(sample(view, &mut player, &home, 0, Some(auto_path.clone())).is_none());
+    assert!(player.has_rig());
+    view.run_until_parked();
+    assert_eq!(
+        sample(view, &mut player, &home, 0, Some(auto_path.clone())),
+        Some(vec![255; 4])
+    );
+
+    assert!(player.trigger_rig(false));
+    sample(view, &mut player, &home, 10, Some(auto_path.clone()));
+    view.run_until_parked();
+    assert_eq!(
+        sample(view, &mut player, &home, 10, Some(auto_path.clone())),
+        Some(vec![0, 0, 255, 255])
+    );
+
+    assert!(player.trigger_rig(true));
+    sample(view, &mut player, &home, 20, Some(auto_path.clone()));
+    view.run_until_parked();
+    assert_eq!(
+        sample(view, &mut player, &home, 20, Some(auto_path.clone())),
+        Some(vec![0, 255, 0, 255])
+    );
+
+    // Clearing the local L2D folder releases the rig cleanly.
+    assert!(sample(view, &mut player, &home, 30, None).is_none());
+    assert!(!player.has_rig());
+
+    // An explicit clip reaction takes precedence over the auto-matched rig.
+    let explicit = dir.join("explicit.json");
+    let explicit_atlas = dir.join("explicit.atlas");
+    let explicit_data = json!({
+        "skeleton":{"spine":"3.8.99"},
+        "bones":[{"name":"root"}],
+        "slots":[{"name":"body","bone":"root","attachment":"ink"}],
+        "skins":[{"name":"default","attachments":{"body":{"ink":{"width":1,"height":1}}}}],
+        "animations":{"idle":{"slots":{"body":{"color":[{"color":"0000ffff"},{"time":0.2,"color":"0000ffff"}]}}}}
+    });
+    fs::write(&explicit, explicit_data.to_string()).expect("explicit skeleton");
+    fs::write(&explicit_atlas, "ink.png\nink\n  xy: 0,0\n  size: 2,2\n").expect("explicit atlas");
+    Arc::make_mut(&mut home.doc).hero = Some(
+        serde_json::from_value(json!({
+            "art":{"kind":"builtin","id":"muse-01"},
+            "reactions":[{"when":"playing","clip":{"kind":"file","path":explicit}}]
+        }))
+        .expect("explicit hero"),
+    );
+    player
+        .stage
+        .fire(&home.doc.hero.as_ref().expect("hero").reactions, Trigger::Playing, None);
+    assert!(sample(view, &mut player, &home, 40, Some(auto_path)).is_none());
+    view.run_until_parked();
+    assert_eq!(sample(view, &mut player, &home, 40, None), Some(vec![255, 0, 0, 255]));
+
+    let _ = fs::remove_dir_all(&dir);
 }

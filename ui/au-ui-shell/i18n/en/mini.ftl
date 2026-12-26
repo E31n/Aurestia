@@ -20,3 +20,7 @@ save = Save
 bad-id = Enter a valid numeric ID or reset to the default.
 invalid-saved-id = Save a valid ID or reset it to enable sharing.
 presence-help = Show the song, artist and available cover art on Discord while playing.
+l2d-dir = Local L2D folder
+l2d-dir-help = Match presets and characters to local Spine 3.8 animation packs in this folder. Clear and save to disable.
+l2d-browse = Browse…
+l2d-missing = This folder does not exist. Save an existing folder or clear it to disable.

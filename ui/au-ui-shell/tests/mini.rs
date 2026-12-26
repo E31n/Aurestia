@@ -157,6 +157,84 @@ fn discord_settings_allow_opt_in_overrides_and_reset(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn l2d_folder_setting_validates_saves_and_resets(cx: &mut TestAppContext) {
+    fn draw(cx: &mut VisualTestContext) {
+        cx.run_until_parked();
+        cx.update(|window, cx| window.render_frame(cx));
+    }
+    fn click(cx: &mut VisualTestContext, id: &'static str) {
+        cx.update(|window, cx| window.click(id, cx));
+        draw(cx);
+    }
+    fn replace(cx: &mut VisualTestContext, value: &str) {
+        click(cx, "mini-l2d-input");
+        cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+            "cmd-a backspace"
+        } else {
+            "ctrl-a backspace"
+        });
+        if !value.is_empty() {
+            cx.simulate_input(value);
+        }
+        draw(cx);
+    }
+    cx.update(au_ui_kit::init);
+    let engine = FakeEngine::new();
+    let route = Route {
+        kind: RouteKind::Settings,
+        id: None,
+        text: Some("desktop".into()),
+    };
+    let ui = cx.update(|cx| {
+        let ui = UiCx {
+            engine: engine.clone(),
+            nav: Nav::new(route.clone(), cx),
+        };
+        ui.share(cx);
+        ui
+    });
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let mut registry = Registry::default();
+        au_ui_shell::mini::desktop(&mut registry);
+        au_ui_shell::register(&mut registry);
+        registry.install(cx);
+        Root::new(Registry::open(route, &ui, window, cx), window, cx)
+    });
+    cx.simulate_resize(au_ui_kit::testing::DESKTOP);
+    cx.simulate_accessibility_activation();
+    draw(cx);
+
+    let key = SettingKey::Ui("home.l2d_dir".into());
+    let dir = std::env::temp_dir();
+    let dir_text = dir.to_str().expect("temp dir utf-8");
+    let missing = dir.join(format!("aurestia-missing-l2d-{}", std::process::id()));
+    let before = engine.intents();
+    replace(cx, missing.to_str().expect("missing dir utf-8"));
+    click(cx, "mini-l2d-save");
+    assert_eq!(engine.intents(), before);
+
+    replace(cx, &format!(" {dir_text} "));
+    click(cx, "mini-l2d-save");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: key.clone(),
+            value: json!(dir_text),
+        }))
+    );
+    let mut settings = SettingsSlice::default();
+    Arc::make_mut(&mut settings.values).insert(key.clone(), json!(dir_text));
+    engine.set_settings(settings);
+    draw(cx);
+
+    click(cx, "mini-l2d-reset");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Reset { key }))
+    );
+}
+
+#[gpui_kit::test]
 fn mini_player_remembers_its_place(cx: &mut TestAppContext) {
     cx.update(au_ui_kit::init);
     let engine = FakeEngine::new();

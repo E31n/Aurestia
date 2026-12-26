@@ -422,6 +422,7 @@ impl Stage {
         // a tile with the empty rectangle of a missing decorative character.
         if !self.editor.loose
             && area.hero_image.is_none()
+            && !self.scene.has_hero_rig()
             && home.doc.hero.as_ref().is_some_and(|hero| hero.reactions.is_empty())
         {
             Rc::make_mut(&mut area).character = None;
@@ -429,9 +430,10 @@ impl Stage {
         if active
             && !self.hidden
             && !self.editor.loose
-            && home.doc.hero.as_ref().is_some_and(|hero| {
-                au_home::react::pick(&hero.reactions, au_contracts::home::Trigger::Tap, None).is_some()
-            })
+            && (self.scene.has_hero_rig()
+                || home.doc.hero.as_ref().is_some_and(|hero| {
+                    au_home::react::pick(&hero.reactions, au_contracts::home::Trigger::Tap, None).is_some()
+                }))
             && let Some(group) = layers.character.take()
         {
             let page = cx.weak_entity();

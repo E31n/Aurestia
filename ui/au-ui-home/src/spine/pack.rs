@@ -42,7 +42,7 @@ impl Runtime {
     }
 }
 
-fn read(path: &Path, limit: u64) -> Option<Vec<u8>> {
+pub(super) fn read(path: &Path, limit: u64) -> Option<Vec<u8>> {
     let file = File::open(path).ok()?;
     let meta = file.metadata().ok()?;
     if !meta.is_file() || meta.len() > limit {
@@ -95,6 +95,14 @@ fn model(dir: &Path) -> Option<Model> {
         return None;
     }
     Some(model)
+}
+
+pub(super) fn skeleton_path(model_json: &Path) -> Option<PathBuf> {
+    let dir = model_json.parent()?;
+    let root = dir.canonicalize().ok()?;
+    let meta = model(&root)?;
+    let file = dir.join(meta.skeleton.file);
+    within(&root, &file)
 }
 
 pub(crate) fn probe(path: &Path) -> Option<PathBuf> {

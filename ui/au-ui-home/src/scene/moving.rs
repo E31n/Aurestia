@@ -59,6 +59,8 @@ pub(super) struct Screen<'a> {
     pub still: bool,
     #[cfg(not(target_family = "wasm"))]
     pub rig_still: bool,
+    #[cfg(not(target_family = "wasm"))]
+    pub auto_rig: Option<String>,
     pub scale: f32,
     pub cx: &'a mut App,
 }
@@ -122,6 +124,17 @@ impl Movie {
 }
 
 impl Player {
+    #[cfg(not(target_family = "wasm"))]
+    pub fn trigger_rig(&mut self, special: bool) -> bool {
+        self.rig.as_mut().is_some_and(|pack| {
+            pack.trigger(if special {
+                crate::spine::Role::Special
+            } else {
+                crate::spine::Role::Touch
+            })
+        })
+    }
+
     pub fn has_rig(&self) -> bool {
         #[cfg(not(target_family = "wasm"))]
         return self.rig.as_ref().is_some_and(rig::Pack::available);
