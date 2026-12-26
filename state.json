@@ -341,10 +341,9 @@
     "LOBBY-ART-26": {
       "id": "LOBBY-ART-26",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_Zh_2F2X4FZgUGRG5UOQCSXh-",
       "runId": "run_6d129455c63d2a3c",
       "resources": [
         "ui/au-ui-home/src/editor/keys.rs",
@@ -357,8 +356,10 @@
         "plan/contracts/06-home.md"
       ],
       "claimedAt": "2026-12-26T08:47:43Z",
-      "updatedAt": "2026-12-26T08:47:43Z",
-      "featureId": "LOBBY-MOTION"
+      "updatedAt": "2026-12-26T09:06:54Z",
+      "featureId": "LOBBY-MOTION",
+      "releasedAt": "2026-12-26T09:06:54Z",
+      "releaseReason": "Merged into develop at 3da0d6c"
     },
     "LOBBY-RENDER-26": {
       "id": "LOBBY-RENDER-26",
@@ -737,6 +738,15 @@
         "ui/au-ui-home/Cargo.toml",
         "Cargo.lock"
       ]
+    },
+    {
+      "at": "2026-12-26T09:06:54Z",
+      "type": "release",
+      "kind": "task",
+      "id": "LOBBY-ART-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 3da0d6c"
     }
   ]
 }
