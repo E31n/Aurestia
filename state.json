@@ -1201,6 +1201,29 @@
       "claimedAt": "2026-12-26T22:05:24Z",
       "updatedAt": "2026-12-26T22:05:24Z",
       "featureId": "UI-POLISH-02"
+    },
+    "POLISH-INTEGRATION-02": {
+      "id": "POLISH-INTEGRATION-02",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_3BFdW6Bcd0_BxOUjVYnCeg3v",
+      "runId": "run_4ed978a217c41450",
+      "resources": [
+        "assets/widgets/visualizer/widget.json",
+        "ui/au-ui-home/src/tile_settings/",
+        "ui/au-ui-home/src/customise/import.rs",
+        "ui/au-ui-shell/src/sources/view.rs",
+        "ui/au-ui-home/tests/builtin_live.rs",
+        "ui/au-ui-kit/tests/shots/",
+        "ui/au-ui-shell/tests/shots/",
+        "ui/au-ui-player/tests/shots/",
+        "ui/au-ui-kit/src/theme.rs"
+      ],
+      "claimedAt": "2026-12-26T22:07:34Z",
+      "updatedAt": "2026-12-26T22:07:34Z",
+      "featureId": "UI-POLISH-02"
     }
   },
   "events": [
@@ -2604,6 +2627,26 @@
         "ui/au-ui-shell/src/player_bar/",
         "ui/au-ui-kit/src/motion.rs",
         "ui/au-ui-shell/tests/motion.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T22:07:34Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "POLISH-INTEGRATION-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_4ed978a217c41450",
+      "resources": [
+        "assets/widgets/visualizer/widget.json",
+        "ui/au-ui-home/src/tile_settings/",
+        "ui/au-ui-home/src/customise/import.rs",
+        "ui/au-ui-shell/src/sources/view.rs",
+        "ui/au-ui-home/tests/builtin_live.rs",
+        "ui/au-ui-kit/tests/shots/",
+        "ui/au-ui-shell/tests/shots/",
+        "ui/au-ui-player/tests/shots/",
+        "ui/au-ui-kit/src/theme.rs"
       ]
     }
   ]
