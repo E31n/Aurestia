@@ -43,7 +43,10 @@ pub fn follow(engine: &dyn EngineApi) {
                 };
                 playback(
                     track.map_or("", |track| &track.title),
-                    matches!(now.status, PlayStatus::Loading | PlayStatus::Playing | PlayStatus::Buffering),
+                    matches!(
+                        now.status,
+                        PlayStatus::Loading | PlayStatus::Playing | PlayStatus::Buffering
+                    ),
                     now.position_ms,
                     duration,
                     download,
