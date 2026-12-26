@@ -4,12 +4,16 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,7 +65,8 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
 @Composable
 fun Dropdown(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Box(modifier) {
+    // A bound of its own: in a row that scrolls sideways the label would otherwise get no room at all.
+    Box(modifier.widthIn(max = 280.dp)) {
         TextButton({ expanded = true }, enabled = options.isNotEmpty()) {
             Text(options.getOrNull(selected).orEmpty(), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
             AppIcon("alt-arrow-down")
@@ -78,3 +83,21 @@ fun Dropdown(options: List<String>, selected: Int, modifier: Modifier = Modifier
 
 @Composable
 fun Notices(state: SnackbarHostState, modifier: Modifier = Modifier) = SnackbarHost(state, modifier)
+
+/** A shaded text field without lines. It brightens while it has the keyboard. */
+@Composable
+fun Field(
+    value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, singleLine: Boolean = false,
+    label: (@Composable () -> Unit)? = null, placeholder: (@Composable () -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null, trailingIcon: (@Composable () -> Unit)? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+) = TextField(value, onChange, modifier, singleLine = singleLine, maxLines = maxLines, label = label,
+    placeholder = placeholder, leadingIcon = leadingIcon, trailingIcon = trailingIcon,
+    visualTransformation = visualTransformation, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+    shape = Tokens.shapes.large, colors = TextFieldDefaults.colors(
+        focusedContainerColor = Tokens.colors.accentSoft, unfocusedContainerColor = Tokens.colors.surfaceRaised,
+        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+    ))

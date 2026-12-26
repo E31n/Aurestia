@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.sp
 import dev.aurestia.bridge.ThemeSlice
 import dev.aurestia.bridge.ThemeTokens
 import kotlin.math.sqrt
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.ExperimentalTextApi
 
 // Wire colours put alpha last. Android's packed representation puts it first.
 internal fun rgba(value: String): Color {
@@ -80,11 +82,13 @@ object Tokens {
     }
 }
 
+// One file holds every weight. Without the axis setting Android draws all of them as regular.
+@OptIn(ExperimentalTextApi::class)
+private fun inter(weight: FontWeight) = Font(R.font.inter_variable, weight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+
 private val inter = FontFamily(
-    Font(R.font.inter_variable, FontWeight.Normal),
-    Font(R.font.inter_variable, FontWeight.Medium),
-    Font(R.font.inter_variable, FontWeight.SemiBold),
-    Font(R.font.inter_variable, FontWeight.Bold),
+    inter(FontWeight.Normal), inter(FontWeight.Medium), inter(FontWeight.SemiBold), inter(FontWeight.Bold),
 )
 
 private fun type(size: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(

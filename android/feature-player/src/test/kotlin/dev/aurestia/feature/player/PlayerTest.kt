@@ -2,6 +2,7 @@ package dev.aurestia.feature.player
 
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import dev.aurestia.bridge.*
 import dev.aurestia.design.AurestiaTheme
@@ -39,7 +40,7 @@ class PlayerTest {
     @Test fun layout_swipe_and_memory() {
         player()
         ui.onNodeWithText("Now playing").performTouchInput {
-            swipe(center, center.copy(x = center.x - width * 1.4f))
+            swipe(center, center.copy(x = center.x - 120.dp.toPx()))
         }
         ui.onNodeWithText("Verse").assertIsDisplayed()
         assertTrue(core.intents.last() is Intent.Settings)
@@ -56,7 +57,7 @@ class PlayerTest {
         ui.onNodeWithText("Now playing").assertIsDisplayed()
         ui.onNodeWithText("Next from the album or playlist").assertIsDisplayed()
         ui.onAllNodesWithContentDescription("Move song", useUnmergedTree = true)[1].performTouchInput {
-            swipe(center, center.copy(y = center.y + height * 1.7f))
+            swipe(center, center.copy(y = center.y + 90.dp.toPx()))
         }
         assertEquals(Intent.Queue(QueueIntent.Move(1, 1, null)), core.intents.last())
         ui.onNodeWithText(core.tracks[2].title).performTouchInput { swipeLeft() }

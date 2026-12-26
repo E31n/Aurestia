@@ -13,6 +13,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.aurestia.bridge.*
@@ -59,11 +61,17 @@ fun CoverCard(core: CoreClient, cover: CoverId?, title: String, subtitle: String
     }
 }
 
+/** The height of a song's row, loaded or not. With large text both grow, so nothing jumps while songs load. */
+@Composable
+fun trackRowHeight(): Dp = with(LocalDensity.current) {
+    maxOf(68.dp, 14.dp + Tokens.type.titleMedium.lineHeight.toDp() + Tokens.type.bodyMedium.lineHeight.toDp())
+}
+
 @Composable
 fun TrackRow(core: CoreClient, track: Track, onClick: () -> Unit, modifier: Modifier = Modifier,
              selected: Boolean = false, onLongClick: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
     val active = selected
-    Row(modifier.fillMaxWidth().heightIn(min = 68.dp)
+    Row(modifier.fillMaxWidth().heightIn(min = trackRowHeight())
         .then(if (selected) Modifier.background(Tokens.colors.selection) else Modifier)
         .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
         .semantics { this.selected = active }.padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
@@ -103,8 +111,8 @@ fun TrackList(core: CoreClient, count: Int, load: suspend (offset: Int, limit: I
         items(count) { index ->
             val track = pages[index / 64]?.getOrNull(index % 64)
             if (track != null) TrackRow(core, track, { onPlay(track, index) }) { trailing(track) }
-            else if (failed) TextButton({ retry++ }, Modifier.height(68.dp)) { Text(stringResource(R.string.design_retry)) }
-            else Spacer(Modifier.height(68.dp))
+            else if (failed) TextButton({ retry++ }, Modifier.height(trackRowHeight())) { Text(stringResource(R.string.design_retry)) }
+            else Spacer(Modifier.height(trackRowHeight()))
         }
     }
 }

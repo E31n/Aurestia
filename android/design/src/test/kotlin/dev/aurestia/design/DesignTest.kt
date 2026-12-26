@@ -41,7 +41,9 @@ class DesignTest {
         assertEquals(Color(0x80112233), rgba("#11223380"))
     }
 
-    @Test fun track_list_50k() {
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(fontScale = 1.8f)
+    fun track_list_50k() {
         val reads = mutableListOf<Int>()
         ui.setContent {
             AurestiaTheme(core.theme.value) {
@@ -68,8 +70,8 @@ class DesignTest {
                 }
             }
         }
-        ui.onNodeWithContentDescription("More").assertHasClickAction().assertHeightIsAtLeast(48.dp)
-        ui.onNodeWithContentDescription("Back").assertHasClickAction().assertWidthIsAtLeast(48.dp)
+        ui.onNodeWithContentDescription("More").assertHasClickAction().assertTouchHeightIsEqualTo(48.dp)
+        ui.onNodeWithContentDescription("Back").assertHasClickAction().assertTouchWidthIsEqualTo(48.dp)
         ui.onNodeWithText("Folk").assertHeightIsAtLeast(48.dp)
         ui.onNodeWithText(core.tracks.first().title).assertHasClickAction().assertHeightIsAtLeast(48.dp)
     }

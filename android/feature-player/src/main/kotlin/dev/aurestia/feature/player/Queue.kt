@@ -60,7 +60,7 @@ fun QueueScreen(core: CoreClient, modifier: Modifier = Modifier) {
             items(q.count) { index ->
                 val item = at(index)
                 if (item == null) {
-                    Spacer(Modifier.height(68.dp))
+                    Spacer(Modifier.height(trackRowHeight()))
                     return@items
                 }
                 val place = q.place ?: -1

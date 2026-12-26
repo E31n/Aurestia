@@ -2,6 +2,7 @@ package dev.aurestia.feature.library
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
@@ -66,7 +67,7 @@ class LibraryTest {
 
     @Test fun artist() {
         show(RouteKind.Artist.route(1))
-        ui.onNodeWithText(song.artists.first().name).assertIsDisplayed()
+        ui.onAllNodesWithText(song.artists.first().name).onFirst().assertIsDisplayed()
         ui.onNodeWithContentDescription("Play").performClick()
         expectPlay(PlayTarget.Artist(1))
     }
@@ -144,7 +145,7 @@ class LibraryTest {
         playlists()
         show(RouteKind.Playlist.route(8))
         ui.onAllNodesWithContentDescription("Drag to reorder", useUnmergedTree = true)[0].performTouchInput {
-            swipe(center, center.copy(y = center.y + height * 1.7f))
+            swipe(center, center.copy(y = center.y + 90.dp.toPx()))
         }
         ui.waitForIdle()
         assertEquals(Intent.Playlist(PlaylistIntent.Move(8, Spot(0, song.id), 1)), core.intents.single())

@@ -103,7 +103,7 @@ internal fun SongList(
                 }
                 items(count) { index ->
                     val track = song(index)
-                    if (track == null) Spacer(Modifier.height(68.dp)) else key(track.id) {
+                    if (track == null) Spacer(Modifier.height(trackRowHeight())) else key(track.id) {
                         if (discLabels && (index == 0 || song(index - 1)?.discNo != track.discNo)) {
                             Text(stringResource(R.string.lib_disc, track.discNo ?: 1), Modifier.padding(20.dp))
                         }
@@ -151,7 +151,8 @@ internal fun SongRow(model: LibraryModel, track: Track, swipes: Swipes, selectio
             contentAlignment = if (offset > 0) Alignment.CenterStart else Alignment.CenterEnd) {
             AppIcon(if (offset > 0) "list-plus" else "heart", tint = Tokens.colors.accentSoftInk)
         }
-        val gesture = if (selection.empty && (swipes.queue || swipes.like)) Modifier.pointerInput(track, swipes) {
+        // Also with both swipes off: a sideways movement must never count as a tap on the song.
+        val gesture = if (selection.empty) Modifier.pointerInput(track, swipes) {
             detectHorizontalDragGestures(onDragCancel = { offset = 0f }, onDragEnd = {
                 swipes.action(offset / density)?.let { model.swipe(it, track) }
                 offset = 0f
