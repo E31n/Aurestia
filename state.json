@@ -259,6 +259,25 @@
       "claimedAt": "2026-12-26T03:54:37Z",
       "updatedAt": "2026-12-26T03:54:37Z",
       "featureId": "LOBBY-MOTION"
+    },
+    "MOTION-EDITOR": {
+      "id": "MOTION-EDITOR",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_aSgV89u8WQKwoi677JRKnRek",
+      "runId": "run_d3de4380bf501ab0",
+      "resources": [
+        "ui/au-ui-home/src/editor/art.rs",
+        "ui/au-ui-home/src/editor/art/",
+        "ui/au-ui-home/src/editor/sheet/characters.rs",
+        "ui/au-ui-home/i18n/en/editor.ftl",
+        "ui/au-ui-kit/src/clip/mod.rs"
+      ],
+      "claimedAt": "2026-12-26T03:56:50Z",
+      "updatedAt": "2026-12-26T03:56:50Z",
+      "featureId": "LOBBY-MOTION"
     }
   },
   "events": [
@@ -521,6 +540,22 @@
         "ui/au-ui-home/src/scene/",
         "ui/au-ui-home/src/stage/",
         "ui/au-ui-home/tests/interactive_motion.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T03:56:50Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "MOTION-EDITOR",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_d3de4380bf501ab0",
+      "resources": [
+        "ui/au-ui-home/src/editor/art.rs",
+        "ui/au-ui-home/src/editor/art/",
+        "ui/au-ui-home/src/editor/sheet/characters.rs",
+        "ui/au-ui-home/i18n/en/editor.ftl",
+        "ui/au-ui-kit/src/clip/mod.rs"
       ]
     }
   ]
