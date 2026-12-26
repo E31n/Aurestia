@@ -811,6 +811,31 @@ async fn invalid_token_pauses_service_and_asks() {
 }
 
 #[tokio::test]
+async fn skipping_does_not_leave_a_timer_for_every_play() {
+    let kit = Kit::new().await;
+    let engine = kit.build(&[(SettingKey::ScrobbleListenbrainz, Value::Bool(true))]);
+    login_brainz(&kit, &engine, "good-token").await;
+    let source = kit.add_source("Local", SourceKind::Local);
+    let (track, version) = kit.seed(source, "song-a", "Song A", 200_000);
+    let tasks = || {
+        kit.rt
+            .tasks()
+            .into_iter()
+            .filter(|name| *name == Part::Scrobble.name())
+            .count()
+    };
+    let before = tasks();
+    for play in 1..=20 {
+        emit_play(&engine, play, track, version, START, 0);
+    }
+    settle(&kit).await;
+    assert_eq!(tasks(), before);
+    kit.rt.advance_ms(5_000);
+    settle(&kit).await;
+    assert!(lb_submits(&kit).is_empty());
+}
+
+#[tokio::test]
 async fn now_playing_after_five_seconds_is_never_queued() {
     let kit = Kit::new().await;
     let engine = kit.build(&[(SettingKey::ScrobbleListenbrainz, Value::Bool(true))]);
