@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "aurestia.flaming-dome",
+  "name": "Under the Flaming Dome",
+  "scene": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia@d1791f1a29f63f839292f5b5b667d8c33a5822ae/public/event-preview/bg_main_victoria_1/background.webp", "fallback": "dawn-relay"}, "fit": "cover", "focal": [0.5, 0.5], "dim": 0.46, "parallax": 0.02, "effects": [{"effect": "embers", "amount": 0.58}], "blur": 3},
+  "hero": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/Ines%20-%20Under%20the%20Flaming%20Dome.webp", "fallback": "muse-01"}, "anchor": [0.36, 1.19], "height": 1.36, "parallax": 0, "idle": "still", "reactions": []},
+  "skin": {"id": "aurestia.flaming-dome", "accent": "#FF905C"},
+  "motion": {"pointer": 1, "gyro": 1, "beat": 0.3},
+  "layouts": {
+    "landscape": { "tiles": [
+      {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 26, 6], "style": {"variant": "bare"}},
+      {"id": "status", "widget": "hud-status", "rect": [119, 3, 37, 5.5], "style": {"variant": "chip", "accent": "#FFFFFF"}},
+      {"id": "clock", "widget": "clock", "rect": [4, 14, 25, 11], "style": {"variant": "bare", "pad": 1}},
+      {"id": "ring", "widget": "ring", "rect": [8, 27, 16, 16], "style": {"variant": "gauge", "accent": "#FF9B66"}, "config": {"shows": "minutes"}},
+      {"id": "recent", "widget": "recent", "rect": [4, 55, 54, 12], "style": {"variant": "bubble"}},
+      {"id": "news", "widget": "news", "rect": [4, 69, 34.5, 18], "style": {"variant": "quiet", "pad": 2}},
+      {"id": "favourites", "widget": "favourites", "rect": [40, 69, 18, 8.4], "style": {"variant": "tile"}},
+      {"id": "bookmarks", "widget": "bookmarks", "rect": [40, 78.6, 18, 8.4], "style": {"variant": "tile"}},
+      {"id": "np", "widget": "now-playing", "rect": [87, 12, 69, 24], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+      {"id": "library", "widget": "library", "rect": [84, 38, 38, 15], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "tracks"}}}},
+      {"id": "queues", "widget": "queues", "rect": [124, 38, 32, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
+      {"id": "playlists", "widget": "playlists", "rect": [88, 55, 32, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "playlists"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [122, 55, 34, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "radio", "widget": "radio", "rect": [92, 72, 24, 15], "style": {"variant": "accent"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "sources", "widget": "sources", "rect": [118, 72, 22, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "sources"}}}},
+      {"id": "downloads", "widget": "downloads", "rect": [142, 72, 14, 15], "style": {"variant": "quiet"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}
+    ] },
+    "portrait": { "tiles": [
+      {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 40, 8], "style": {"variant": "bare"}},
+      {"id": "status", "widget": "hud-status", "rect": [46, 3, 41, 8], "style": {"variant": "chip", "accent": "#FFFFFF"}},
+      {"id": "clock", "widget": "clock", "rect": [55, 15, 32, 12], "style": {"variant": "bare", "pad": 1}},
+      {"id": "ring", "widget": "ring", "rect": [67, 29, 18, 18], "style": {"variant": "gauge", "accent": "#FF9B66"}, "config": {"shows": "minutes"}},
+      {"id": "np", "widget": "now-playing", "rect": [3, 77, 84, 27], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+      {"id": "library", "widget": "library", "rect": [3, 106, 42, 23], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "tracks"}}}},
+      {"id": "queues", "widget": "queues", "rect": [47, 106, 40, 23], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
+      {"id": "radio", "widget": "radio", "rect": [5, 131, 29, 25], "style": {"variant": "accent"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [36, 131, 32, 25], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "downloads", "widget": "downloads", "rect": [70, 131, 17, 25], "style": {"variant": "quiet"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}
+    ] }
+  }
+}

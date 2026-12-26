@@ -168,7 +168,15 @@ fn shapes_and_cutouts_are_read_and_checked() {
 #[test]
 fn walls_of_cards_keep_the_inks_they_were_given() {
     let skins = builtin_skins().expect("packed skins");
-    for name in ["samizdat", "radiograph", "afterimage", "witching", "orrery"] {
+    for name in [
+        "samizdat",
+        "radiograph",
+        "afterimage",
+        "witching",
+        "orrery",
+        "remnant",
+        "flaming-dome",
+    ] {
         let id = format!("aurestia.{name}");
         let skin = skins.iter().find(|skin| skin.id == id).expect(name);
         let resolved = ResolvedSkin::new(skin, &theme());

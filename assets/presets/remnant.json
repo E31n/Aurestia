@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "aurestia.remnant",
+  "name": "Remnant",
+  "scene": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia@d1791f1a29f63f839292f5b5b667d8c33a5822ae/public/event-preview/bg_kalts_1/background.webp", "fallback": "dawn-relay"}, "fit": "cover", "focal": [0.5, 0.5], "dim": 0.24, "parallax": 0.02, "effects": [{"effect": "dust", "amount": 0.36}], "blur": 6},
+  "hero": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/Kal%27tsit%20-%20Remnant.webp", "fallback": "muse-01"}, "anchor": [0.342, 1.18], "height": 1.32, "parallax": 0, "idle": "still", "reactions": []},
+  "skin": {"id": "aurestia.remnant", "accent": "#C2EA42"},
+  "motion": {"pointer": 1, "gyro": 1, "beat": 0.3},
+  "layouts": {
+    "landscape": { "tiles": [
+      {"id": "actions", "widget": "hud-actions", "rect": [2.5, 2.5, 26, 6], "style": {"variant": "chip"}},
+      {"id": "status", "widget": "hud-status", "rect": [120, 3, 37.5, 5.5], "style": {"variant": "chip", "accent": "#FFFFFF"}},
+      {"id": "ring", "widget": "ring", "rect": [5, 27, 16, 16], "style": {"variant": "gauge", "accent": "#FFE13D"}, "config": {"shows": "minutes"}},
+      {"id": "clock", "widget": "clock", "rect": [3, 44.5, 20, 9], "style": {"variant": "chip", "pad": 1}},
+      {"id": "recent", "widget": "recent", "rect": [3, 56.5, 54, 11], "style": {"variant": "bubble"}},
+      {"id": "news", "widget": "news", "rect": [3, 69, 34.5, 18], "style": {"variant": "tile", "pad": 2}},
+      {"id": "favourites", "widget": "favourites", "rect": [39, 69, 18, 8.4], "style": {"variant": "tile"}},
+      {"id": "bookmarks", "widget": "bookmarks", "rect": [39, 78.6, 18, 8.4], "style": {"variant": "quiet", "accent": "#263000"}},
+      {"id": "np", "widget": "now-playing", "rect": [90, 11, 67.5, 23], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+      {"id": "queues", "widget": "queues", "rect": [86.5, 35.6, 29, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
+      {"id": "library", "widget": "library", "rect": [117, 35.6, 36.5, 15], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "tracks"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [93, 52.2, 26, 15.5], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "radio", "widget": "radio", "rect": [119.5, 52.2, 38, 15.5], "style": {"variant": "accent", "accent": "#263000"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "playlists", "widget": "playlists", "rect": [89, 69.3, 25, 15.5], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "playlists"}}}},
+      {"id": "sources", "widget": "sources", "rect": [115.5, 69.3, 25, 15.5], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "sources"}}}},
+      {"id": "downloads", "widget": "downloads", "rect": [141, 69.3, 15, 15.5], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}
+    ] },
+    "portrait": { "tiles": [
+      {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 40, 8], "style": {"variant": "chip"}},
+      {"id": "status", "widget": "hud-status", "rect": [45, 3, 42, 8], "style": {"variant": "chip", "accent": "#FFFFFF"}},
+      {"id": "ring", "widget": "ring", "rect": [68, 41, 17, 17], "style": {"variant": "gauge", "accent": "#FFE13D"}, "config": {"shows": "minutes"}},
+      {"id": "clock", "widget": "clock", "rect": [58, 60, 29, 11], "style": {"variant": "chip", "pad": 1}},
+      {"id": "np", "widget": "now-playing", "rect": [4, 74, 83, 27], "style": {"variant": "hero"}, "actions": {"tap": {"name": "app.open", "args": {"page": "player"}}}},
+      {"id": "queues", "widget": "queues", "rect": [3, 103, 37, 24], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "queue"}}}},
+      {"id": "library", "widget": "library", "rect": [42, 103, 43, 24], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "tracks"}}}},
+      {"id": "mixes", "widget": "mixes", "rect": [5, 129, 32, 26], "style": {"variant": "banner"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "radio", "widget": "radio", "rect": [38, 129, 30, 26], "style": {"variant": "accent", "accent": "#263000"}, "actions": {"tap": {"name": "app.open", "args": {"page": "mixes"}}}},
+      {"id": "downloads", "widget": "downloads", "rect": [70, 129, 17, 26], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}}
+    ] }
+  }
+}

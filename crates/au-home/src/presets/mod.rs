@@ -4,7 +4,7 @@ use au_contracts::home::HomeDoc;
 use au_contracts::json::Problem;
 use sha2::{Digest as _, Sha256};
 
-const FILES: [&str; 11] = [
+const FILES: [&str; 13] = [
     include_str!("../../../../assets/presets/signal.json"),
     include_str!("../../../../assets/presets/snowline.json"),
     include_str!("../../../../assets/presets/velvet.json"),
@@ -16,6 +16,8 @@ const FILES: [&str; 11] = [
     include_str!("../../../../assets/presets/afterimage.json"),
     include_str!("../../../../assets/presets/witching.json"),
     include_str!("../../../../assets/presets/orrery.json"),
+    include_str!("../../../../assets/presets/remnant.json"),
+    include_str!("../../../../assets/presets/flaming-dome.json"),
 ];
 
 /// The lobbies that come with the app. The first one is what a new user sees.
