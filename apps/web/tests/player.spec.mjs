@@ -1,0 +1,84 @@
+import { test, expect } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const seek = page => page.getByRole("slider", { name: "Seek" });
+const position = page => expect.poll(() => seek(page).evaluate(e => e.valueAsNumber));
+
+async function open(page) {
+  await page.goto("/");
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await expect(page.locator("#controls")).toBeAttached();
+  await expect(page.locator("#splash")).toBeHidden();
+  await page.getByRole("searchbox").focus();
+}
+
+async function play(page) {
+  await open(page);
+  await expect(button(page, "Add folder")).toHaveCount(0);
+  await button(page, "Add server").click();
+  await page.getByLabel("Address").fill(process.env.AURESTIA_FIXTURE);
+  await page.getByLabel("Username").fill("listener");
+  await page.getByLabel("Password").fill(crypto.randomUUID());
+  await button(page, "Sign in").click();
+  await expect(page.locator("#library")).toHaveAttribute("data-tracks", "1");
+  await page.getByRole("searchbox").fill("Lantern");
+  await page.getByRole("searchbox").press("Enter");
+  await expect(page).toHaveURL(/#search/);
+  await button(page, "Glass Lantern").click();
+  await expect(button(page, "Pause")).toBeVisible();
+  await position(page).toBeGreaterThan(300);
+}
+
+test("log_in_search_play_seek", async ({ page }) => {
+  await play(page);
+  await seek(page).press("Home");
+  await seek(page).press("PageUp");
+  await position(page).toBeGreaterThan(2300);
+  await button(page, "Pause").click();
+  await expect(button(page, "Play")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/#sources/);
+  await page.goForward();
+  await expect(page).toHaveURL(/#search/);
+});
+
+test("reload_continues_where_it_was", async ({ page }) => {
+  await play(page);
+  await position(page).toBeGreaterThan(2000);
+  await button(page, "Pause").click();
+  await expect(button(page, "Play")).toBeVisible();
+  const saved = await seek(page).evaluate(e => e.valueAsNumber);
+  await page.reload();
+  await expect(page.locator("#now")).toContainText("Glass Lantern");
+  await expect.poll(async () => Math.abs((await seek(page).evaluate(e => e.valueAsNumber)) - saved)).toBeLessThan(700);
+  await expect(button(page, "Play")).toBeAttached();
+});
+
+test("second_tab_explains_itself", async ({ page, context }) => {
+  await open(page);
+  const next = await context.newPage();
+  await next.goto("/");
+  await expect(next.getByRole("status").first()).toContainText("another tab");
+  await button(next, "Take over").click();
+  await expect(next.locator("#splash")).toBeHidden();
+  await expect(button(page, "Take over")).toBeVisible();
+});
+
+test("works_offline_after_first_visit", async ({ page, context }) => {
+  await play(page);
+  await button(page, "Save offline").click();
+  await expect(page.locator("#saved")).toHaveText("Saved offline");
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator("#now")).toContainText("Glass Lantern");
+  await button(page, "Play").focus();
+  const start = await seek(page).evaluate(e => e.valueAsNumber);
+  await button(page, "Play").click();
+  await position(page).toBeGreaterThan(start + 400);
+});
+
+test("size_budget", () => {
+  execFileSync(process.execPath, ["size_budget.mjs"]);
+});
