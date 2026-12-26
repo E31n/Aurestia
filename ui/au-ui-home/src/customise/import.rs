@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 use au_contracts::engine::{FileInput, HomeIntent, Intent};
 use au_contracts::home::PackReview;
 use au_contracts::widget::Permission;
-use au_ui_kit::controls::{ButtonVariants as _, button};
+use au_ui_kit::controls::{ButtonVariants as _, button, switch_only};
 use au_ui_kit::{Tokens, t};
-use gpui_kit::component::{h_flex, switch::Switch, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions,
     SharedString, StatefulInteractiveElement as _, Styled as _, Task, div, px, text,
@@ -185,21 +185,18 @@ impl Lobbies {
             body = body.child(
                 h_flex()
                     .gap_3()
-                    .child(
-                        div().debug_selector(move || format!("pack-option-{index}")).child(
-                            Switch::new(("pack-access", index))
-                                .checked(checked)
-                                .accessibility_label(label.clone())
-                                .on_change(cx.listener(move |page, on: &bool, _, cx| {
-                                    if *on {
-                                        page.import.selected.insert(access.clone());
-                                    } else {
-                                        page.import.selected.remove(&access);
-                                    }
-                                    cx.notify();
-                                })),
-                        ),
-                    )
+                    .child(div().debug_selector(move || format!("pack-option-{index}")).child(
+                        switch_only(("pack-access", index), label.clone(), checked).on_change(cx.listener(
+                            move |page, on: &bool, _, cx| {
+                                if *on {
+                                    page.import.selected.insert(access.clone());
+                                } else {
+                                    page.import.selected.remove(&access);
+                                }
+                                cx.notify();
+                            },
+                        )),
+                    ))
                     .child(div().flex_1().min_w_0().child(text!(id = name(), label))),
             );
         }

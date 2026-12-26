@@ -1,8 +1,8 @@
 use au_ui_kit::controls::{
-    ButtonVariants as _, Disableable as _, button, dropdown, field, icon, icon_button, segmented, slider,
+    ButtonVariants as _, Disableable as _, button, dropdown, field, icon, icon_button, segmented, slider, switch_only,
 };
 use au_ui_kit::{IconName, Tokens, t};
-use gpui_kit::component::{switch::Switch, tooltip::Tooltip};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{
     AccessibleAction, AnyElement, BoxShadow, Context, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, point,
@@ -279,11 +279,11 @@ impl Cluster {
                 .aria_label(format!("{label} {note}"))
                 .text_color(Tokens::get(cx).ink_subtle)
                 .child(text!(note.clone())),
-            Control::Toggle(on) => base.child(Switch::new(id).checked(*on).accessibility_label(label).on_change(
-                cx.listener(move |s, value: &bool, _, cx| {
+            Control::Toggle(on) => base.child(switch_only(id, label, *on).on_change(cx.listener(
+                move |s, value: &bool, _, cx| {
                     s.change(Action::Set(key.clone(), Some(json!(value))), cx);
-                }),
-            )),
+                },
+            ))),
             Control::Text { .. } => {
                 let input = &self.inputs.get(&key)?.state;
                 base.w(px(176.))
