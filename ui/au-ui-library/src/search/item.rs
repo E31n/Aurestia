@@ -57,6 +57,24 @@ impl SearchView {
                     .child(highlighted(&subtitle, &item.query, tokens)),
             );
         }
+        let base = div()
+            .id(element_id)
+            .test_support()
+            .aria_label(label)
+            .h(px(ROW_HEIGHT))
+            .w_full()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_3();
+        if old {
+            // Never play or like a result under the next search's name.
+            return base
+                .opacity(0.6)
+                .child(item_cover(item))
+                .child(text_block)
+                .into_any_element();
+        }
         let click = {
             let key = item.key.clone();
             cx.listener(
@@ -70,22 +88,12 @@ impl SearchView {
                 },
             )
         };
-        let mut base = div()
-            .id(element_id)
-            .test_support()
+        let mut base = base
             .role(Role::Button)
-            .aria_label(label)
             .aria_selected(selected)
             .group(group.clone())
-            .h(px(ROW_HEIGHT))
-            .w_full()
-            .flex()
-            .items_center()
-            .gap_3()
-            .px_3()
             .hover(|style| if selected { style } else { style.bg(tokens.hover) })
             .when(selected, |this| this.bg(tokens.selection))
-            .when(old, |this| this.opacity(0.6))
             .child(self.picture(item, &title, group, cx))
             .child(text_block)
             .on_click(click);

@@ -1440,6 +1440,9 @@ fn escape_clears_the_text(cx: &mut TestAppContext) {
     key(cx, "ctrl-f");
     cx.simulate_input("x");
     frame(cx);
+    assert!(present(cx, ("search-track", 1u64)));
+    assert!(!present(cx, ("search-play-track", 1u64)));
+    assert!(!present(cx, ("search-like-track", 1u64)));
     let asked = engine.asked().len();
     wait(cx, 41);
     assert_eq!(

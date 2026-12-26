@@ -41,7 +41,11 @@ impl super::SearchView {
             return;
         }
         self.schedule_query(cx);
-        self.rebuild_rows();
+        // Keep the previous rows dimmed while typing. Rebuilding a filtered
+        // list here would clone the same results on every keystroke.
+        if self.selectable.is_empty() {
+            self.rebuild_rows();
+        }
         cx.notify();
     }
 
