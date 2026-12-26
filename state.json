@@ -321,10 +321,9 @@
     "DISCORD-ID-26": {
       "id": "DISCORD-ID-26",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_CMaxmDxII4C4NoxRRgtuQxuy",
       "runId": "run_c77b27dc58cfcb5e",
       "resources": [
         "crates/au-platform/src/discord/",
@@ -335,8 +334,10 @@
         "ui/au-ui-shell/tests/mini.rs"
       ],
       "claimedAt": "2026-12-26T08:46:37Z",
-      "updatedAt": "2026-12-26T08:46:37Z",
-      "featureId": "DISCORD-RP-26"
+      "updatedAt": "2026-12-26T09:07:08Z",
+      "featureId": "DISCORD-RP-26",
+      "releasedAt": "2026-12-26T09:07:08Z",
+      "releaseReason": "Merged into develop at 3da0d6c"
     },
     "LOBBY-ART-26": {
       "id": "LOBBY-ART-26",
@@ -754,6 +755,15 @@
       "type": "release",
       "kind": "task",
       "id": "LOBBY-RENDER-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 3da0d6c"
+    },
+    {
+      "at": "2026-12-26T09:07:08Z",
+      "type": "release",
+      "kind": "task",
+      "id": "DISCORD-ID-26",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 3da0d6c"
