@@ -1337,10 +1337,9 @@
     "QUEUE-03": {
       "id": "QUEUE-03",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_IxI9xqW-kOdCLLDUPl1-VEOz",
       "runId": "run_e1422931a06a3d20",
       "resources": [
         "ui/au-ui-player/src/queue/",
@@ -1348,8 +1347,10 @@
         "ui/au-ui-player/i18n/en/queue.ftl"
       ],
       "claimedAt": "2026-12-26T22:56:41Z",
-      "updatedAt": "2026-12-26T22:56:41Z",
-      "featureId": "UI-REFINE-03"
+      "updatedAt": "2026-12-26T23:36:57Z",
+      "featureId": "UI-REFINE-03",
+      "releasedAt": "2026-12-26T23:36:57Z",
+      "releaseReason": "UI refinement integrated and verified"
     },
     "NOW-03": {
       "id": "NOW-03",
@@ -3385,6 +3386,15 @@
       "type": "release",
       "kind": "task",
       "id": "NOW-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "UI refinement integrated and verified"
+    },
+    {
+      "at": "2026-12-26T23:36:57Z",
+      "type": "release",
+      "kind": "task",
+      "id": "QUEUE-03",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "UI refinement integrated and verified"
