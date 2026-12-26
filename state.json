@@ -391,6 +391,24 @@
       "featureId": "LOBBY-MOTION",
       "releasedAt": "2026-12-26T09:07:01Z",
       "releaseReason": "Merged into develop at 3da0d6c"
+    },
+    "CONTINUITY-FIX-26": {
+      "id": "CONTINUITY-FIX-26",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_wVdXNXLOFhlqWSzQ5HDWIuEk",
+      "runId": "run_d236e5acf201231d",
+      "resources": [
+        "crates/au-platform/src/discord/",
+        "crates/au-platform/tests/extras.rs",
+        "ui/au-ui-home/src/spine/",
+        "ui/au-ui-home/tests/living.rs"
+      ],
+      "claimedAt": "2026-12-26T09:29:59Z",
+      "updatedAt": "2026-12-26T09:29:59Z",
+      "featureId": "CONTINUITY-26"
     }
   },
   "events": [
@@ -799,6 +817,21 @@
       "environment": "ThunderBlaze",
       "runId": "run_64a5ec0c94780301",
       "resources": []
+    },
+    {
+      "at": "2026-12-26T09:29:59Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "CONTINUITY-FIX-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_d236e5acf201231d",
+      "resources": [
+        "crates/au-platform/src/discord/",
+        "crates/au-platform/tests/extras.rs",
+        "ui/au-ui-home/src/spine/",
+        "ui/au-ui-home/tests/living.rs"
+      ]
     }
   ]
 }
