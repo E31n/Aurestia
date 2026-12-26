@@ -1,0 +1,74 @@
+# Listening with Aurestia
+
+[Overview](../README.md) · [Install](INSTALL.md) · [Screenshots](SCREENSHOTS.md) · [Architecture](ARCHITECTURE.md)
+
+This guide follows the desktop interface in 0.1.0. Android has its own Compose screens and Media3 playback. Browser storage, filesystem access and audio controls depend on the browser. A feature in the shared engine does not guarantee the same controls on all three clients.
+
+## Build a lobby
+
+Open **Lobby** and select the sliders in the control strip. The edit toolbar lets you add a tile, choose a theme, change the background, undo an edit and finish. Editing a built-in layout creates a personal copy. Return to the original theme if you want to start again.
+
+- **Layout.** Drag tiles into position and resize them. Arrange the clock, playback controls, queue, recent albums, favourites, playlists and shortcuts around the space you want to leave open. Check the layout at the window size you actually use.
+- **Widgets.** Start from a tile in the picker or open the widget builder. Combine text, pictures, controls, rows, columns, plots and playback information. Bind each block to a value or action, then preview the result. A useful first widget pairs a cover and track title with a play button.
+- **Themes.** Try Signal for a palette that follows the cover. The other presets are Snowline, Velvet, Harvest, Shelf, Night watch, Samizdat, Radiograph, Afterimage, Witching Hour, Orrery, Remnant and Under the Flaming Dome. The presets include layout and typography. A linked portrait may need a network connection.
+- **Characters.** Select the portrait to adjust its size, position or orientation, or remove it. The picker accepts a local file or link. Desktop supports compatible Spine 3.8 skeleton, atlas and texture packs. Backdrops and particles depend on the supplied layers. The L2D label here refers to these animations. Cubism model files are a different format.
+- **Optional content.** If a matching catalog ships alongside the executable, the theme card offers an install button with the compressed size. Browsing does not download the animation library. Installed packs stay in the profile and can be reused offline. The standard source and release archives exclude third-party character models. See [pack preparation](../tools/README.md#desktop-animation-and-dictionary-packs).
+- **Comfort.** Use Appearance to change contrast, colour mode, accent, language or reduced motion. Turn on reduced motion when an animated lobby makes the controls harder to follow.
+
+## Bring in music
+
+Open a file directly, add a music folder, or enter the address and credentials of a Navidrome, OpenSubsonic or Jellyfin server under **Sources**. Test the connection before saving it. Use **Both** during setup if your library spans a local collection and a server.
+
+A source owns its files and remote IDs. Temporarily disable it when you want to leave it out of the library. A server's permissions determine whether Aurestia can write favourites and playlists. Adding music to the library does not transfer ownership or give another server access to it.
+
+**Songs** exposes sortable columns for title, artist, album, duration, date added, plays, rating and likes. Browse folders if you already organize your files by directory. Album artist grouping keeps a compilation together even when the track artists differ. When the library groups several recordings together, the version sheet lets you inspect their sources before choosing a copy.
+
+Press **Ctrl+K** to search or jump to a page. Use the song context menu for queue and playlist actions. For a new playlist, choose a destination first. Check the source next to an existing playlist before editing it.
+
+## Queues, playback and discovery
+
+Open the queue beside Now Playing. Played tracks, the current song, explicit requests and the remainder of an album or playlist appear in separate groups. Use **Play next** for a request that should interrupt the album order. Use **New queue** to start a second listening session without clearing the first. Switch back to resume it. Clearing a queue offers undo.
+
+- Change shuffle and repeat from the transport. Smart shuffle settings let you space out artists and albums, reduce the weight of recent plays, and skip short or low-rated tracks.
+- Use the seek bar to jump through a track. Seeking remotely depends on the server's range and transcoding support. Set the arrow-key seek step in Playback.
+- Open the technical readout to inspect the available codec, bitrate, sample rate, bit depth, output rate, buffering and transcoding information. Missing metadata stays unknown.
+- **Mixes** collects recent plays, additions and recommendations. The Statistics view summarizes listening history. Enable library analysis when you want features based on tempo, musical key or similarity. A first analysis can consume CPU and takes time on a large collection.
+- A **smart playlist** stores rules. For example, match a genre, require four stars or more, sort by least played and limit the result to 30 tracks. Preview the matches before saving. Tempo and key rules omit tracks whose values are unknown.
+
+## Lyrics, bookmarks and practice
+
+Aurestia looks for lyrics in embedded tags, a neighbouring LRC file, the music server and, when enabled, LRCLIB. A sidecar for `Blue Hours.flac` should be named `Blue Hours.lrc`. You can also search for another version or paste your own text.
+
+Select a timed line to seek. Word highlighting requires word timestamps. Plain text stays readable without synchronization. Use the earlier and later controls to correct an offset in tenths of a second. **Back to now** returns from manual scrolling to the current line.
+
+Choose which reading, romanization and translation layers to show. Japanese readings require dictionary data. When an IPADIC pack is offered under **Settings → Lyrics**, install it once. Translation requires a configured service and may send text to that service. Lyrics from a different recording may have different timings.
+
+For a difficult passage, set **From here** and **Up to here** in Practice. Adjust speed with `[` and `]` or pitch with `-` and `=`. Stop repeating to leave the loop. Save a trim range if you always want to skip an introduction or outro. Trimming changes playback, leaving the file intact. Bookmarks save a timestamp and a note so you can return later.
+
+## Sound and visuals
+
+Choose an output and adjust the equalizer. Start flat, try a preset or search for your headphones. Compare the adjusted curve with the original, lower the EQ gain if you see a clipping warning, then save the curve. Output-specific settings are useful when switching between speakers and headphones.
+
+Track ReplayGain uses the loudness of each song. Album gain preserves level differences within an album. Both depend on the available tags. Balance, crossfade, fade on pause, speed, pitch and silence skipping are separate controls. A crossfade deliberately overlaps songs. Leave it off when listening to an album with continuous transitions.
+
+The ambient mixer has independent levels for rain, brown noise, vinyl crackle, café, fire, wind, train and waves. **Turn all off** clears the ambient layer.
+
+The visualizer offers Bars, Mirror, Ring, Burst, Wave, Strings, Dots, ASCII, Spectrogram, Line, Fill and Text wave. Change styles with the arrow keys. Use **F** for fullscreen, **Esc** to leave it, **I** for song information, **L** for lyrics and **O** for options. Ring and Burst offer rotation controls. Adjust the art gap to leave room around the cover. Other controls depend on the selected style.
+
+## Downloads, privacy and integrations
+
+Use Downloads for music you want available without a connection. The playback cache is temporary and has a size limit. Use explicit downloads for a trip. Check the storage folder, download quality, metered-network permission and policies for keeping favourites and playlist songs before a large transfer.
+
+Wi-Fi and metered streaming quality are independent of download quality. Whether a requested bitrate is available depends on the source. A locally available track can avoid another network transfer.
+
+**Offline only** blocks outside services while keeping your configured music sources available. A configured server can still use the network. Disable remote sources as well if you want to work solely with local files.
+
+- Online lyrics and cover searches can disclose song identifiers or metadata to lookup services. Review the individual privacy toggles.
+- Scrobbling reports listening activity to services you configure, including ListenBrainz and Last.fm. You can listen without connecting either.
+- Desktop Discord presence is opt-in. It uses the running Discord client and can show title, artist, progress and a public cover link. Without a suitable public image the application artwork can be used. Local artwork is not uploaded to Discord.
+- The plugin system can extend sources. Check the origin and permissions of each plugin before installing it. YouTube Music is not a bundled provider.
+- The browser relay can serve the app and proxy configured sources. Follow the [deployment guide](../deploy/README.md) before exposing it to other devices.
+
+## Scope of the first release
+
+The desktop build is the reference for this guide. The command-line controller, casting, remote handoff and synchronized rooms are not advertised as working end-to-end in this version. Native media integration, device output choices, offline storage and background playback vary by client. See the [release notes](releases/v0.1.0.md) for what to test first.

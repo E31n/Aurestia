@@ -1,0 +1,66 @@
+# Install Aurestia
+
+[Downloads](https://github.com/E31n/Aurestia/releases) · [First steps](FEATURES.md) · [Screenshots](SCREENSHOTS.md)
+
+Choose a file listed under **Assets** for your operating system. Source code archives contain the project, not a runnable application. The first release is an early build. Keep a backup of any existing profile before testing it.
+
+## Check a download
+
+Compare the SHA-256 hash with the matching line of `SHA256SUMS` from the same release. A checksum detects an incomplete or different download.
+
+```powershell
+Get-FileHash .\aurestia-0.1.0-windows-x86_64.zip -Algorithm SHA256
+```
+
+```sh
+sha256sum aurestia-0.1.0-linux-x86_64.tar.gz
+# On macOS
+shasum -a 256 aurestia-0.1.0-macos-arm64.tar.gz
+```
+
+## Windows
+
+Extract the ZIP into a writable folder. Open `aurestia-desktop.exe`. No administrator privileges are needed. The executable has no Authenticode signature, so Windows may display a warning about an unknown publisher. Check the source and checksum before deciding whether to run it.
+
+By default the app uses your user profile. From the extracted folder you can select a different profile or pass music files directly.
+
+```powershell
+.\aurestia-desktop.exe --portable
+.\aurestia-desktop.exe --data-dir "D:\MusicProfile"
+.\aurestia-desktop.exe "D:\Music\Album\01.flac"
+```
+
+Portable mode stores application data beside the executable. Keep that folder when upgrading. A normal desktop launch uses the system profile.
+
+## Linux
+
+Extract the x86-64 archive and run `./aurestia/aurestia-desktop`. The archive targets a modern glibc desktop. Install ALSA, the XKB and XCB runtime libraries, and a Vulkan driver appropriate to your GPU. Run `ldd ./aurestia/aurestia-desktop` to diagnose missing shared libraries.
+
+For Arch Linux, see the [AUR packaging notes](../packaging/aur/README.md). Until there is an AUR listing, use the Linux archive or build the package locally.
+
+## macOS
+
+Choose `macos-arm64` on Apple silicon or `macos-x86_64` on Intel. Extract the archive and move `Aurestia.app` into Applications. These builds do not carry an Apple Developer ID or notarization. macOS may block the first launch. Keep the adjacent notices and relay if you use them.
+
+## Android
+
+Use only the signed `-android.apk` from the release. It targets Android 8.0 or newer on arm64-v8a and x86_64. Open the APK on the device and follow Android’s installer prompts. An existing debug installation uses a different key. Back up its data before uninstalling it. Updates require the same release signing key.
+
+The signing certificate SHA-256 fingerprint for this release line is
+`33:DF:94:54:BB:2B:23:5D:3A:89:ED:FE:F1:8D:1D:06:E5:9B:1A:E5:C2:32:E9:BC:10:E2:32:BE:AF:2A:0F:3C`.
+
+## Web and relay
+
+Extract the web ZIP and the desktop archive for the host operating system into the same parent folder. From the resulting `aurestia` directory run `./aurestia-relay --web-dir ./web` or `.\aurestia-relay.exe --web-dir .\web`. Open http://127.0.0.1:7700 in a browser. The relay serves runtime configuration as well as the static files. Opening `index.html` as a local file will not start the app.
+
+The relay has no built-in login. Keep it bound to loopback unless you have configured access controls. Read [server setup](../deploy/README.md) for Docker, allowed music servers, HTTPS and proxy headers.
+
+## Building from source
+
+Use the Rust version in [rust-toolchain.toml](../rust-toolchain.toml). Windows needs the Visual Studio C++ workload and Windows SDK. macOS needs Xcode command line tools. On Ubuntu, install the desktop dependencies before following the [build commands](../README.md#build-and-contribute).
+
+```sh
+sudo apt-get install build-essential pkg-config clang llvm libclang-dev libasound2-dev libxkbcommon-x11-dev libxcb1-dev libvulkan1 libwayland-dev libfontconfig1-dev
+```
+
+The [build environment guide](../tools/README.md) covers helper tools and build folders. See [release builds](RELEASING.md) for Android, web and platform archives.
