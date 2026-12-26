@@ -1,14 +1,57 @@
 //! Time, seeking, volume and bookmarks on the Now Playing page.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlaybackSlice, Query, QueryResult};
-use au_contracts::ids::TrackId;
+use au_contracts::ids::{TrackId, VersionId};
+use au_contracts::model::Availability;
 use au_ui_kit::controls::{SliderEvent, adjust_volume, waveform_shape};
-use gpui_kit::{Context, Window};
+use gpui_kit::{Context, Task, Window};
 
 use super::NowPlaying;
 use super::format_time;
+
+/// A stream can become a download without changing the song or restarting playback.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) struct Request {
+    track: TrackId,
+    play: u64,
+    version: Option<VersionId>,
+    local: Option<VersionId>,
+}
+
+impl Request {
+    fn from_slice(slice: &PlaybackSlice) -> Option<Self> {
+        let track = slice.track.as_ref()?;
+        let local = track
+            .versions
+            .iter()
+            .find(|version| matches!(version.availability, Availability::Local | Availability::Downloaded));
+        Some(Self {
+            track: track.id,
+            play: slice.play,
+            version: slice.version,
+            local: local.map(|v| v.id),
+        })
+    }
+}
+
+pub(super) enum Waveform {
+    Idle,
+    Pending { request: Request, _task: Task<()> },
+    Unavailable(Request),
+    Ready(TrackId, Arc<[u8]>),
+}
+
+impl Waveform {
+    pub(super) fn samples(&self) -> Option<Arc<[u8]>> {
+        match self {
+            Self::Ready(_, samples) => Some(samples.clone()),
+            _ => None,
+        }
+    }
+}
 
 impl NowPlaying {
     pub(super) fn seek_event(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
@@ -144,31 +187,35 @@ impl NowPlaying {
         }
     }
 
-    pub(super) fn sync_waveform(&mut self, track: Option<TrackId>, cx: &mut Context<Self>) {
-        if self.waveform_for == track {
-            return;
-        }
-        self.waveform_for = track;
-        self.waveform = None;
-        self._waveform = None;
-        let Some(id) = track else {
+    pub(super) fn sync_waveform(&mut self, slice: Option<&PlaybackSlice>, cx: &mut Context<Self>) {
+        let Some(request) = slice.and_then(Request::from_slice) else {
+            self.waveform = Waveform::Idle;
             return;
         };
+        // The engine caches peaks per song. Only an outstanding or unsuccessful
+        // query needs to be reconsidered when the playback source changes.
+        match &self.waveform {
+            Waveform::Ready(track, _) if *track == request.track => return,
+            Waveform::Pending { request: old, .. } | Waveform::Unavailable(old) if *old == request => return,
+            _ => {}
+        }
         let engine = self.ui.engine.clone();
-        self._waveform = Some(cx.spawn(async move |view, cx| {
-            let Ok(QueryResult::Waveform(samples)) = engine.query(Query::Waveform { track: id }).await else {
-                return;
+        let task = cx.spawn(async move |view, cx| {
+            let answer = engine.query(Query::Waveform { track: request.track }).await;
+            let result = match answer {
+                Ok(QueryResult::Waveform(samples)) if !samples.is_empty() => {
+                    Waveform::Ready(request.track, waveform_shape(&samples))
+                }
+                _ => Waveform::Unavailable(request),
             };
-            if samples.is_empty() {
-                return;
-            }
             let _ = view.update(cx, |view, cx| {
-                if view.waveform_for == Some(id) {
-                    view.waveform = Some(waveform_shape(&samples));
+                if matches!(view.waveform, Waveform::Pending { request: current, .. } if current == request) {
+                    view.waveform = result;
                     cx.notify();
                 }
             });
-        }));
+        });
+        self.waveform = Waveform::Pending { request, _task: task };
     }
 
     pub(super) fn sync_bookmarks(&mut self, track: Option<TrackId>, cx: &mut Context<Self>) {

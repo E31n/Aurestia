@@ -87,7 +87,10 @@ impl Render for NowPlaying {
         self.schedule_tick(&slice, position, now, show_seek || show_quality, window, cx);
         let track_id = slice.track.as_ref().map(|track| track.id).filter(|_| seekable);
         self.sync_bookmarks(track_id, cx);
-        self.sync_waveform(track_id.filter(|_| self.config.seek_look == SeekStyle::Waveform), cx);
+        self.sync_waveform(
+            (seekable && self.config.seek_look == SeekStyle::Waveform).then_some(&slice),
+            cx,
+        );
         let Some(track) = slice.track.as_ref() else {
             return empty_page(&self.ui, &tokens, self.config.background);
         };
@@ -127,7 +130,7 @@ impl Render for NowPlaying {
             position,
             trimming: self.trimming,
             bookmarks: &self.bookmarks,
-            waveform: self.waveform.clone(),
+            waveform: self.waveform.samples(),
             config: &self.config,
             slot,
             split,

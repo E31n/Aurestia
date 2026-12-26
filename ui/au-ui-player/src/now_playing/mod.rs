@@ -11,7 +11,6 @@ mod slots;
 mod trim;
 
 use crate::{format_time, tabular};
-use std::sync::Arc;
 
 use au_contracts::engine::Bookmark;
 use au_contracts::ids::TrackId;
@@ -109,9 +108,7 @@ impl NowPlaying {
                 bookmarks: Vec::new(),
                 bookmarks_for: None,
                 _bookmarks: None,
-                waveform: None,
-                waveform_for: None,
-                _waveform: None,
+                waveform: seek::Waveform::Idle,
                 _keys: listener,
             }
         })
@@ -138,8 +135,6 @@ struct NowPlaying {
     bookmarks: Vec<Bookmark>,
     bookmarks_for: Option<Option<TrackId>>,
     _bookmarks: Option<Task<()>>,
-    waveform: Option<Arc<[u8]>>,
-    waveform_for: Option<TrackId>,
-    _waveform: Option<Task<()>>,
+    waveform: seek::Waveform,
     _keys: Subscription,
 }
