@@ -1,5 +1,5 @@
-//! Composition for the two browser workers. No window, network credentials or JS handles
-//! cross between them. The backend sends resolved streams directly to the audio worker.
+//! Composition for the two browser workers. The backend sends resolved streams
+//! directly to the audio worker, away from the screen and its history.
 
 // These modules are private to desktop in compose/mod.rs. Compile the very same factories
 // here until the parent module exposes them on both targets.
@@ -16,6 +16,7 @@ use au_audio::decode::ByteSource;
 use au_audio::output_web::WebBackend;
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::SourceId;
+use au_contracts::library::Readings;
 use au_contracts::platform::{Network, Secret};
 use au_contracts::provider::{
     Capabilities, Health, MediaProvider, ScanBatch, ScanSink, SourceConfig, SourceKind, StreamRequest, StreamSource,
@@ -49,7 +50,12 @@ impl Web {
 
 /// Open the library only after the page has acquired its exclusive lock. An inaccessible
 /// library is an actionable startup failure. Never replace it with an empty volatile one.
-pub async fn web(platform: WebPlatform, audio: WebBackend, local_files: bool) -> Result<Web, CoreError> {
+pub async fn web(
+    platform: WebPlatform,
+    audio: WebBackend,
+    local_files: bool,
+    reading: Option<Arc<dyn Readings>>,
+) -> Result<Web, CoreError> {
     let rt: Arc<dyn Runtime> = Arc::new(WebRuntime);
     let config = DbConfig {
         location: DbLocation::Opfs("aurestia.db".into()),
@@ -75,7 +81,7 @@ pub async fn web(platform: WebPlatform, audio: WebBackend, local_files: bool) ->
             factories,
             hooks: Hooks {
                 likes: Some(likes.clone()),
-                reading: Some(Arc::new(readings::Embedded::default())),
+                reading: Some(reading.unwrap_or_else(|| Arc::new(readings::Embedded::default()))),
                 plugins: None,
             },
         }
@@ -274,7 +280,7 @@ impl MediaProvider for Folder {
 
     fn resolve<'a>(&'a self, item: &'a str, _: &'a StreamRequest) -> BoxFut<'a, Result<StreamSource, CoreError>> {
         Box::pin(async move {
-            if !item.split_once('/').is_some_and(|(root, _)| root == self.key) {
+            if item.split_once('/').is_none_or(|(root, _)| root != self.key) {
                 return Err(invalid());
             }
             Ok(StreamSource::Blob { key: item.to_owned() })

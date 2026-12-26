@@ -17,8 +17,19 @@ if (!moduleName || !binary) throw Error("Missing Trunk output");
 for (const file of ["manifest.webmanifest", "page.css", "boot.js", "controls.js", "history.js"]) {
   copyFileSync(join(here, file), output(file));
 }
+const dictionary = {};
+if (process.env.AURESTIA_IPADIC) {
+  mkdirSync(output("optional/ja"), {recursive: true});
+  for (const name of ["metadata.json", "char_def.bin", "unk.bin", "dict.trie", "dict.valsidx",
+                       "dict.vals", "dict.wordsidx", "dict.words", "matrix.mtx"]) {
+    const data = readFileSync(join(process.env.AURESTIA_IPADIC, name));
+    dictionary[name] = Array.from(createHash("sha256").update(data).digest());
+    write("optional/ja/" + name, data);
+  }
+}
 for (const file of ["page.js", "worker.js"]) {
-  write(file, read(file).replaceAll("BINDINGS.js", moduleName).replaceAll("BINARY.wasm", binary));
+  write(file, read(file).replaceAll("BINDINGS.js", moduleName).replaceAll("BINARY.wasm", binary)
+    .replace("IPADIC_FILES", JSON.stringify(dictionary)));
 }
 
 // Use the same logo as the desktop splash and the original 256px PNG from its icon.

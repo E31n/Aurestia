@@ -42,15 +42,24 @@ pub async fn library(
     commands: MessagePort,
     local_files: bool,
 ) -> Result<Library, JsValue> {
-    let app = web(WebPlatform::new(platform), WebBackend::new(commands), local_files)
-        .await
-        .map_err(|error| {
-            JsValue::from_str(if error.code == ErrorCode::Conflict {
-                "busy"
-            } else {
-                "storage"
-            })
-        })?;
+    #[cfg(feature = "japanese")]
+    let reading = crate::readings::optional();
+    #[cfg(not(feature = "japanese"))]
+    let reading = None;
+    let app = web(
+        WebPlatform::new(platform),
+        WebBackend::new(commands),
+        local_files,
+        reading,
+    )
+    .await
+    .map_err(|error| {
+        JsValue::from_str(if error.code == ErrorCode::Conflict {
+            "busy"
+        } else {
+            "storage"
+        })
+    })?;
     let engine = EngineSide::new(app.engine.clone(), Arc::new(Port(screen.clone())), Arc::new(WebRuntime));
     let link = Receiver::new(screen.clone(), move |bytes| engine.receive(bytes));
     // All initial slice publishers start in microtasks. Send a fence on the same ordered

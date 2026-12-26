@@ -7,6 +7,8 @@ mod bridge;
 mod controls;
 #[cfg(target_family = "wasm")]
 mod page;
+#[cfg(all(target_family = "wasm", feature = "japanese"))]
+mod readings;
 #[cfg(target_family = "wasm")]
 mod workers;
 

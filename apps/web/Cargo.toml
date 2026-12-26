@@ -7,7 +7,14 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+japanese = ["dep:au-lyrics", "dep:au-net", "dep:sha2", "dep:url"]
+
 [target.'cfg(target_family = "wasm")'.dependencies]
+au-lyrics = { workspace = true, optional = true, features = ["ja"] }
+au-net = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
 au-audio.workspace = true
 au-bridge.workspace = true
 au-contracts.workspace = true

@@ -1,5 +1,6 @@
 // One audio instance and one library instance. Queued ports keep early messages intact.
-globalThis.Aurestia = {};
+// Digest list is generated from the optional dictionary beside this build.
+globalThis.Aurestia = {dictionary: () => JSON.stringify({base: location.origin, files: IPADIC_FILES})};
 let owner;
 self.onmessage = async ({data}) => {
   try {
