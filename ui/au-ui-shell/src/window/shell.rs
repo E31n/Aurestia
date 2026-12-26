@@ -10,9 +10,9 @@ use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, set_theme, set_theme_paused, top_field};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
-    AnyView, App, AppContext, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement, MouseButton,
-    MouseDownEvent, NavigationDirection, ParentElement, Render, Styled, Subscription, Task, TestSupportExt as _,
-    Window, WindowAppearance, WindowOptions, div, px,
+    Animation, AnimationExt as _, AnyView, App, AppContext, ClickEvent, Context, Entity, InteractiveElement as _,
+    IntoElement, MouseButton, MouseDownEvent, NavigationDirection, ParentElement, Render, Styled, Subscription, Task,
+    TestSupportExt as _, Window, WindowAppearance, WindowOptions, div, px,
 };
 
 use super::frame::{self, Wide};
@@ -31,6 +31,7 @@ pub struct Shell {
     registry: Option<Registry>,
     page: Option<AnyView>,
     shown_route: Option<Route>,
+    page_gen: u64,
     player_bar: Option<Entity<PlayerBar>>,
     trail: Trail,
     pub(super) toasts: Toasts,
@@ -59,6 +60,7 @@ impl Shell {
             registry: Some(reg),
             page: None,
             shown_route: None,
+            page_gen: 0,
             player_bar: None,
             trail: Trail::default(),
             toasts: Toasts::default(),
@@ -271,9 +273,13 @@ impl Render for Shell {
         let phone = width < 720.0;
         top_field::host(!phone, cx);
         if self.shown_route.as_ref() != Some(&route) || self.page.is_none() {
+            let changing = self.shown_route.is_some() && self.shown_route.as_ref() != Some(&route);
             let page = Registry::open(route.clone(), &self.ui, window, cx);
             self.page = Some(page);
             self.shown_route = Some(route.clone());
+            if changing {
+                self.page_gen = self.page_gen.wrapping_add(1);
+            }
         }
         // The lobby reaches to the edges of the window: its frame is glass over the same blurred cover.
         let frosted_frame = matches!(route.kind, RouteKind::Player | RouteKind::Home);
@@ -296,9 +302,22 @@ impl Render for Shell {
         };
         let top = title_bar::draw(self, &route, frosted_frame, (!phone).then_some(wide), window, cx);
 
-        let mut page_area = div().flex_1().min_h_0().min_w_0().relative();
+        let mut page_area = div().flex_1().min_h_0().min_w_0().relative().overflow_hidden();
         if let Some(page) = page {
-            page_area = page_area.child(page);
+            if !still && self.page_gen > 0 {
+                let page_gen = self.page_gen;
+                let frame = div().relative().size_full().child(page);
+                page_area = page_area.child(frame.with_animation(
+                    ("shell-page-enter", page_gen),
+                    Animation::new(Duration::from_millis(240)),
+                    |el, progress| {
+                        let ease = 1.0 - (1.0 - progress).powi(3);
+                        el.top(px((1.0 - ease) * 14.0)).opacity(0.15 + 0.85 * ease)
+                    },
+                ));
+            } else {
+                page_area = page_area.child(page);
+            }
         }
 
         let mut root = div()
