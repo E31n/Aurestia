@@ -80,6 +80,7 @@ pub(crate) struct CommonDef {
     pub(crate) round: f32,
     pub(crate) opacity: Option<Amount>,
     pub(crate) enter: Enter,
+    pub(crate) key: Option<Template>,
     pub(crate) pulse: f32,
     pub(crate) label: Option<Template>,
 }
@@ -540,6 +541,7 @@ fn compile_common(fields: &Map<String, Value>) -> CommonDef {
         round: number(fields, "round", 0.0).max(0.0),
         opacity: Amount::read(fields, "opacity"),
         enter: enter(text(fields, "enter")),
+        key: fields.get("key").map(template_value),
         pulse: number(fields, "pulse", 0.0).clamp(0.0, 1.0),
         label: fields.get("label").map(template_value),
     }

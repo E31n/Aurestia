@@ -163,6 +163,12 @@ const DATA_FIELDS: &[DataField] = &[
     },
     DataField {
         topic: "queue",
+        key: "currentKey",
+        label: "Current queue entry",
+        list: false,
+    },
+    DataField {
+        topic: "queue",
         key: "next",
         label: "Next songs",
         list: true,

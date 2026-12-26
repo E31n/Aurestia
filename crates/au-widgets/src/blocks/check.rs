@@ -78,7 +78,7 @@ const BLOCK_KINDS: &[&str] = &[
 ];
 const COMMON_FIELDS: &[&str] = &[
     "kind", "if", "press", "hold", "grow", "w", "h", "dx", "dy", "turn", "lift", "pad", "fill", "round", "opacity",
-    "enter", "pulse", "label",
+    "enter", "key", "pulse", "label",
 ];
 
 pub(crate) fn check(manifest: &Value) -> Vec<Problem> {
@@ -464,6 +464,7 @@ impl Checker {
             self.problem(&self.at(path, "opacity"), "opacity must be a number from 0 to 1");
         }
         self.enum_field(fields, path, "enter", &["none", "fade", "slide", "type"]);
+        self.template(fields, path, "key");
         self.template(fields, path, "label");
     }
 

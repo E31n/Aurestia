@@ -41,7 +41,7 @@ Anything here can be shown in a widget: in blocks as `{playing.title}`, in scrip
 | Topic | Values |
 |---|---|
 | `playing` | `active`, `status`, `title`, `artist`, `album`, `cover`, `track`, `liked`, `rating`, `position`, `duration`, `left`, `progress`, `format` (the nerd line), `source`, `speed` |
-| `queue` | `name`, `count`, `left` (songs after this one), `leftTime`, `shuffle`, `repeat`, `next` (up to 50 entries: `id` names the entry, `track` the song, which can be there twice), `all` (every queue: `id`, `name`, `icon`, `count`, `title`) |
+| `queue` | `name`, `count`, `left` (songs after this one), `leftTime`, `shuffle`, `repeat`, `currentKey` (empty without a current entry), `next` (up to 50 entries: `id` names the entry, `key` matches its future `currentKey` until the queue is edited, `track` the song, which can be there twice), `all` (every queue: `id`, `name`, `icon`, `count`, `title`) |
 | `lyrics` | `state`, `line`, `next`, `translation`, `romanized`, `lines` (five around the current one) |
 | `library` | `tracks`, `albums`, `artists`, `hours`, and every list below |
 | `stats` | `today`, `week` (minutes), `streak`, `plays`, `topTracks`, `topArtists`, `topAlbums`, `days` (28 numbers), `hours` (24 numbers) |
@@ -128,7 +128,8 @@ Any app feature can be put on a tap, a double tap, a long press or the scroll wh
 | `toggle` | `of`: `shuffle`, `repeat`, `liked`, `muted`, `eq`, `autoplay`, `ambient:<sound>`; `icon`, `color` |
 | `space` | |
 
-- Every block also takes `if`, `press`, `hold`, `grow`, `w`, `h`, `dx`, `dy`, `turn`, `lift`, `pad`, `fill`, `round`, `opacity`, `enter` (`none`, `fade`, `slide`, `type`), `pulse` (0 to 1, follows the beat) and `label` (for screen readers).
+- Every block also takes `key`, `if`, `press`, `hold`, `grow`, `w`, `h`, `dx`, `dy`, `turn`, `lift`, `pad`, `fill`, `round`, `opacity`, `enter` (`none`, `fade`, `slide`, `type`), `pulse` (0 to 1, follows the beat) and `label` (for screen readers).
+- `key` is an optional text template for visual identity within one tile, at most 128 characters. Omitted or empty means no identity. Use unique keys for a cover or a stack of artwork and words. When a key changes places across frames, its old drawing can move to the new bounds while the two drawings crossfade. New keys fade in from 96% size. Keys never decide which action runs. Reduced motion swaps immediately. The older `slide` entrance now fades and settles in place.
 - `dx` and `dy` move the drawing without moving its neighbours, so things can overlap. `turn` lays a cover, picture or icon at an angle, in degrees. `lift` is how far a block rises under the pointer or with the focus.
 - `w`, `h`, `dx`, `dy`, `turn` and `opacity` may come from the data: `"h": "{item.duration|scale:120,360,10,18}"`, `"turn": "{index|scale:0,4,-14,14}"`.
 - Lengths are lobby units, inside a tile at least [8 px each](06-home.md#where-tiles-go). Fonts come from the skin by `role`, or from the tile's own style.
@@ -164,7 +165,7 @@ export default {
 pub struct WidgetFrame { pub root: Node, pub revision: u64 }
 pub struct Node { pub block: Block, pub common: Common }         // one JSON object; `kind` names the block
 pub struct Common { pub press: Option<String>, pub hold: Option<String> /* ids for WidgetIntent::Press */, pub grow: f32, pub w: Option<f32>, pub h: Option<f32>, pub dx: f32, pub dy: f32, pub turn: f32, pub lift: f32, pub pad: f32, pub fill: Option<Color>, pub round: f32, pub opacity: f32,
-                    pub enter: Enter, pub pulse: f32, pub label: Option<String> }
+                    pub enter: Enter, pub key: Option<String>, pub pulse: f32, pub label: Option<String> }
 pub enum Block { Column { gap: f32, align: Align, justify: Justify, children: Vec<Node> }, Row { gap: f32, align: Align, justify: Justify, children: Vec<Node> }, Stack { children: Vec<Node> }, Grid { columns: u8, gap: f32, children: Vec<Node> },
     Scroll { children: Vec<Node> }, Carousel { every_s: f32, children: Vec<Node> }, Text { value: TextValue, role: TextRole, color: Color, align: TextAlign, lines: u8, scale: f32 }, Cover { of: Option<CoverId>, size: f32 },
     Picture { art: ArtState, fit: Fit }, Icon { name: String, size: f32, color: Color }, Emblem { size: f32 }, Bar { value: NumberValue, color: Color, track: Color }, Ring { value: NumberValue, size: f32, width: f32, color: Color, track: Color, children: Vec<Node> },
