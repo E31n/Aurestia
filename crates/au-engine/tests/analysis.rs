@@ -251,6 +251,31 @@ fn server_path_is_never_opened_even_if_it_exists_here() {
 }
 
 #[test]
+fn a_failed_local_waveform_can_be_retried_during_the_same_play() {
+    let kit = Kit::new(SourceKind::Local, false, 1);
+    let cx = kit.engine.cx(Part::Discovery);
+    let song = kit.rt.block_on(cx.library().track(kit.ids[0])).unwrap();
+    cx.slices.playback.update(|slice| {
+        slice.version = Some(song.versions[0].id);
+        slice.track = Some(song);
+    });
+    kit.provider.go_offline(true);
+    let answer = Arc::new(std::sync::Mutex::new(None));
+    let output = answer.clone();
+    let query = kit.engine.query(kit.query(0));
+    let _request = kit.rt.spawn(
+        "ask",
+        Box::pin(async move {
+            *output.lock().unwrap() = Some(query.await.unwrap());
+        }),
+    );
+    kit.rt.advance_ms(5_000);
+    assert!(matches!(&*answer.lock().unwrap(), Some(QueryResult::Waveform(peaks)) if peaks.is_empty()));
+    kit.provider.go_offline(false);
+    assert_eq!(kit.waveform(0).len(), 400);
+}
+
+#[test]
 fn a_streamed_song_gets_its_waveform_when_all_of_it_is_here() {
     let kit = Kit::new(SourceKind::Subsonic, false, 2);
     let cx = kit.engine.cx(Part::Discovery);

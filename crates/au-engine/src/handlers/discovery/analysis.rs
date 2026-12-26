@@ -199,8 +199,20 @@ async fn streamed(cx: &EngineCx, repo: &MediaRepo, track: TrackId) -> Vec<u8> {
         if look && let Some(peaks) = stored(repo, track).await {
             return peaks;
         }
-        if playback.borrow_and_update().track.as_ref().map(|t| t.id) != Some(track) {
-            return Vec::new();
+        {
+            let current = playback.borrow_and_update();
+            // A failed local read will never produce StreamArrived. Let the player offer
+            // a retry instead of waiting until the user changes songs.
+            let streaming = current.track.as_ref().is_some_and(|song| {
+                song.id == track
+                    && song.versions.iter().any(|version| {
+                        version.availability == Availability::Online
+                            && current.version.is_none_or(|id| id == version.id)
+                    })
+            });
+            if !streaming {
+                return Vec::new();
+            }
         }
         tokio::select! {
             biased;
