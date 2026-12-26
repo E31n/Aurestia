@@ -97,7 +97,12 @@ impl Render for Mini {
         let tokens = *Tokens::get(cx);
         let song = self.ui.engine.slices().playback.borrow().clone();
         let playing = matches!(song.status, PlayStatus::Playing | PlayStatus::Buffering);
-        let loading = (song.status == PlayStatus::Loading).then(|| (tokens, cx.reduce_motion()));
+        let loading = (song.status == PlayStatus::Loading).then(|| {
+            (
+                tokens,
+                cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion,
+            )
+        });
         let track = song.track.as_ref();
         let title = track
             .map(|track| SharedString::from(track.title.clone()))
@@ -113,7 +118,7 @@ impl Render for Mini {
             })
             .unwrap_or_default();
         let position = self.playhead.at(&song, self.ui.engine.mono_ms());
-        let progress = (position as f32 / song.duration_ms.max(1) as f32).clamp(0.0, 1.0);
+        let progress = progress(position, song.duration_ms);
         let art = px(if self.tiny { 36.0 } else { 60.0 });
         let padding = px(if self.tiny { 8.0 } else { 12.0 });
         let drag = div()
@@ -184,5 +189,24 @@ impl Render for Mini {
                     .bg(tokens.surface_raised)
                     .child(div().h_full().w(relative(progress)).bg(tokens.accent)),
             )
+    }
+}
+
+fn progress(position: u32, duration: u32) -> f32 {
+    if duration == 0 {
+        return 0.0;
+    }
+    position.min(duration) as f32 / duration as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::progress;
+
+    #[test]
+    fn unknown_length_does_not_look_finished() {
+        assert_eq!(progress(42_000, 0), 0.0);
+        assert_eq!(progress(42_000, 84_000), 0.5);
+        assert_eq!(progress(42_000, 40_000), 1.0);
     }
 }

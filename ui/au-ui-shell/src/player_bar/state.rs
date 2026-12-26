@@ -3,12 +3,12 @@
 use std::time::Duration;
 
 use au_contracts::engine::{
-    CoverData, Intent, PlayStatus, PlaybackIntent, PlaybackSlice, Query, QueryResult, SettingKey, SettingsIntent,
+    CoverData, Intent, PlayStatus, PlaybackSlice, Query, QueryResult, SettingKey, SettingsIntent,
 };
 use au_contracts::ids::CoverId;
 use au_ui_kit::controls::{SliderEvent, SliderState, slider_state};
 use au_ui_kit::{Playhead, UiCx, follow};
-use gpui_kit::{Context, Entity, SharedString, Subscription, Task, Window};
+use gpui_kit::{Context, Entity, FocusHandle, SharedString, Subscription, Task, Window};
 
 use super::layout::{BarButton, BarLayout, BarStyle, SETTING};
 
@@ -18,8 +18,9 @@ pub struct PlayerBar {
     pub(super) seek: Entity<SliderState>,
     pub(super) volume: Entity<SliderState>,
     pub(super) seek_hovered: bool,
-    pub(super) playhead: Playhead,
-    holding: bool,
+    pub(super) edge_focus: FocusHandle,
+    playhead: Playhead,
+    held_play: Option<u64>,
     last_volume: f32,
     scheduled_for: Option<u64>,
     _tick: Option<Task<()>>,
@@ -50,9 +51,7 @@ impl PlayerBar {
             cx.subscribe(&volume_state, |bar: &mut Self, _, event: &SliderEvent, cx| {
                 if let SliderEvent::Change(value) = event {
                     let value = (value.end() / 100.0).clamp(0.0, 1.0);
-                    bar.ui
-                        .engine
-                        .dispatch(Intent::Playback(PlaybackIntent::SetVolume { value }));
+                    super::set_volume(&bar.ui, value);
                     cx.notify();
                 }
             }),
@@ -72,8 +71,9 @@ impl PlayerBar {
             seek,
             volume: volume_state,
             seek_hovered: false,
+            edge_focus: cx.focus_handle().tab_stop(true),
             playhead: Playhead::default(),
-            holding: false,
+            held_play: None,
             last_volume: slice.dsp.volume,
             scheduled_for: None,
             _tick: None,
@@ -97,25 +97,38 @@ impl PlayerBar {
         }
     }
 
+    pub(super) fn position(&mut self, slice: &PlaybackSlice, now: u64) -> u32 {
+        // A track change or buffering may remove the slider before it sends Release.
+        if let Some(play) = self.held_play
+            && (play != slice.play || !can_seek(slice))
+        {
+            self.held_play = None;
+            self.playhead = Playhead::default();
+        }
+        self.playhead.at(slice, now)
+    }
+
     fn seek_event(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
-        let duration = {
+        let (play, duration) = {
             let slice = self.ui.engine.slices().playback.borrow();
-            if slice.duration_ms == 0 || matches!(slice.status, PlayStatus::Loading | PlayStatus::Buffering) {
+            if !can_seek(&slice) {
                 return;
             }
-            slice.duration_ms as f32
+            (slice.play, slice.duration_ms as f32)
         };
         match event {
             SliderEvent::Change(value) => {
                 let ms = value.end().clamp(0.0, duration).round() as u32;
-                self.holding = true;
+                self.held_play = Some(play);
                 self.playhead.hold(ms);
                 self.scheduled_for = None;
                 self._tick = None;
             }
             SliderEvent::Release(value) => {
                 let ms = value.end().clamp(0.0, duration).round() as u32;
-                self.holding = false;
+                if self.held_play.take() != Some(play) {
+                    return;
+                }
                 self.playhead.let_go(ms, self.ui.engine.as_ref());
                 self.scheduled_for = None;
             }
@@ -134,7 +147,7 @@ impl PlayerBar {
         if (self.seek.read(cx).max_value() - max).abs() > 0.5 {
             self.seek.update(cx, |state, cx| state.set_max(max, window, cx));
         }
-        if !self.holding {
+        if self.held_play.is_none() {
             let target = if slice.duration_ms == 0 {
                 0.0
             } else {
@@ -164,9 +177,13 @@ impl PlayerBar {
         cx: &mut Context<Self>,
     ) {
         let speed = f64::from(slice.dsp.speed);
-        let at_end = slice.duration_ms > 0 && position >= slice.duration_ms && slice.loop_range.is_none();
+        // Neither unknown lengths nor unacknowledged seeks advance between slices.
+        // Re-arming a timer at e.g. 0:00.999 would otherwise wake every millisecond.
+        let at_end = position >= slice.duration_ms && slice.loop_range.is_none();
         let ticking = slice.status == PlayStatus::Playing
-            && !self.holding
+            && self.held_play.is_none()
+            && slice.duration_ms > 0
+            && position == slice.position_at(now)
             && speed > 0.0
             && window.visibility().is_visible()
             && !at_end;
@@ -234,9 +251,7 @@ impl PlayerBar {
         let current = self.ui.engine.slices().playback.borrow().dsp.volume;
         let value = (current + delta).clamp(0.0, 1.0);
         if (value - current).abs() > f32::EPSILON {
-            self.ui
-                .engine
-                .dispatch(Intent::Playback(PlaybackIntent::SetVolume { value }));
+            super::set_volume(&self.ui, value);
             cx.notify();
         }
     }
@@ -246,12 +261,6 @@ impl PlayerBar {
             return;
         }
         self.layout.style = style;
-        self.save_layout();
-        cx.notify();
-    }
-
-    pub(super) fn toggle_floating(&mut self, cx: &mut Context<Self>) {
-        self.layout.floating = !self.layout.floating;
         self.save_layout();
         cx.notify();
     }
@@ -290,4 +299,10 @@ impl PlayerBar {
             value,
         }));
     }
+}
+
+fn can_seek(slice: &PlaybackSlice) -> bool {
+    slice.track.is_some()
+        && slice.duration_ms > 0
+        && !matches!(slice.status, PlayStatus::Loading | PlayStatus::Buffering)
 }

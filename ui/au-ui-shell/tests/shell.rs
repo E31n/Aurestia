@@ -532,6 +532,12 @@ fn narrow_window_switches_layout(cx: &mut TestAppContext) {
     );
     assert!(!present(cx, "shell-volume-slot"), "the phone bar is compact");
     assert!(present(cx, "shell-like-slot"));
+    resize(cx, 360.0);
+    for i in 0..8_usize {
+        let button = bounds_of(cx, ("shell-nav-bottom", i));
+        assert!(width_of(button) >= 40.0);
+        assert!(button.origin.x >= px(0.0) && button.origin.x + button.size.width <= px(360.0));
+    }
 }
 
 #[gpui_kit::test]
@@ -873,6 +879,25 @@ fn window_place_is_restored_or_centred(cx: &mut TestAppContext) {
         "the same monitor puts it where it was"
     );
 
+    // The ID still exists after rearranging displays, but the old title bar is unreachable.
+    for (x, y) in [(5000.0, 0.0), (100.0, -500.0), (-995.0, 100.0)] {
+        put(serde_json::json!({"x": x, "y": y, "width": 1000.0, "height": 640.0, "display": display}));
+        cx.update(|cx| {
+            let expected = Bounds::centered(
+                None,
+                Size {
+                    width: px(1000.0),
+                    height: px(640.0),
+                },
+                cx,
+            );
+            assert_eq!(
+                window_options(&ui, cx).window_bounds,
+                Some(WindowBounds::Windowed(expected))
+            );
+        });
+    }
+
     put(serde_json::json!({
         "x": 5000.0,
         "y": 5000.0,
@@ -1045,6 +1070,14 @@ fn the_sidebar_opens_and_closes(cx: &mut TestAppContext) {
     frame(cx);
     assert!((width_of(bounds_of(cx, "shell-rail")) - 220.0).abs() < 1.0);
     assert!((settled(cx) - 220.0).abs() < 1.0);
+    cx.simulate_resize(Size {
+        width: px(900.0),
+        height: px(800.0),
+    });
+    frame(cx);
+    assert!((width_of(bounds_of(cx, "shell-rail")) - 56.0).abs() < 1.0);
+    cx.simulate_resize(DESKTOP);
+    frame(cx);
     press(cx, "Close the sidebar");
     assert!((settled(cx) - 56.0).abs() < 1.0);
 }
@@ -1094,7 +1127,8 @@ fn the_sidebar_holds_playlists_and_what_was_played(cx: &mut TestAppContext) {
         cx.executor().advance_clock(Duration::from_millis(16));
         frame(cx);
     }
-    let _ = tree_nodes(cx); // no two texts may have one name
+    let shown = tree_nodes(cx); // no two texts may have one name
+    assert!(labelled(&shown, "Recently played albums"));
     let newer = top_of(bounds_of(cx, ("shell-playlist", 2_u64)));
     assert!(
         newer < top_of(bounds_of(cx, ("shell-playlist", 1_u64))),
@@ -1182,4 +1216,97 @@ fn one_search_box_for_the_search_page(cx: &mut TestAppContext) {
     let name: gpui_kit::SharedString = t!("shell.search-bar");
     let tree = cx.update(|window, _| window.debug_a11y_tree_json()).unwrap_or_default();
     assert!(there(cx, "shell-search") && (tree.is_empty() || tree.contains(name.as_ref())));
+}
+
+#[gpui_kit::test]
+fn unknown_duration_keeps_elapsed_time_and_an_inactive_track(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (_, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        engine.set_playback(PlaybackSlice {
+            duration_ms: 0,
+            ..paused_slice()
+        });
+    });
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, "1:02"));
+    assert!(labelled(&shown, "–:––"));
+    assert!(bounds_of(cx, "shell-seek-empty").size.width > px(100.0));
+    assert!(slider(&shown, "Seek").is_none());
+}
+
+#[gpui_kit::test]
+fn moving_muted_volume_keeps_the_level_until_adjusted_then_unmutes(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        let mut slice = paused_slice();
+        slice.dsp.muted = true;
+        engine.set_playback(slice);
+    });
+    let shown = tree_nodes(cx);
+    let volume = slider(&shown, "Volume").expect("the volume slider");
+    assert_eq!(volume["aria"]["numeric_value"].as_f64(), Some(80.0));
+    let at = center_of(cx, "shell-volume-slot");
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    frame(cx);
+    let intents = action_intents(&session.engine);
+    assert!(intents.iter().any(
+        |intent| matches!(intent, Intent::Playback(PlaybackIntent::SetVolume { value }) if (value - 0.5).abs() < 0.05)
+    ));
+    assert!(intents.contains(&Intent::Playback(PlaybackIntent::SetMuted { on: false })));
+}
+
+#[gpui_kit::test]
+fn volume_arrow_does_not_seek_the_song(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    au_ui_shell::register(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        engine.set_playback(paused_slice());
+    });
+    for _ in 0..48 {
+        cx.update(|window, cx| window.focus_next(cx));
+        frame(cx);
+        let tree = tree(cx);
+        if let Some(active) = tree["gpui_focus"].as_str()
+            && tree["nodes"][active]["aria"]["role"] == "Slider"
+            && tree["nodes"][active]["aria"]["label"] == "Volume"
+        {
+            cx.simulate_keystrokes("right");
+            frame(cx);
+            assert!(
+                matches!(action_intents(&session.engine).as_slice(), [Intent::Playback(PlaybackIntent::SetVolume { value })] if *value > 0.8)
+            );
+            return;
+        }
+    }
+    panic!("the volume slider should be reachable with Tab");
+}
+
+#[gpui_kit::test]
+fn changing_tracks_cancels_a_held_seek(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        engine.set_playback(paused_slice());
+    });
+    let at = center_of(cx, "shell-seek-slot");
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    frame(cx);
+    session.engine.set_playback(PlaybackSlice {
+        play: 5,
+        position_ms: 4_000,
+        ..paused_slice()
+    });
+    frame(cx);
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    frame(cx);
+    assert!(labelled(&tree_nodes(cx), "0:04"));
+    assert!(
+        !action_intents(&session.engine)
+            .iter()
+            .any(|intent| matches!(intent, Intent::Playback(PlaybackIntent::SeekTo { .. })))
+    );
 }

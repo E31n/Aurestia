@@ -12,7 +12,7 @@ use au_ui_shell::mini;
 use au_ui_shell::window::{Shell, Splash, zoom};
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, AsyncApp, Context, Entity, IntoElement, ParentElement, Render, SharedString,
-    Styled, Window, div, px, text,
+    Styled, Task, Window, div, px, text,
 };
 
 fn route(kind: RouteKind) -> Route {
@@ -23,13 +23,23 @@ fn route(kind: RouteKind) -> Route {
     }
 }
 
+fn first_page(empty: bool, has_sources: bool, show_home: bool) -> RouteKind {
+    match (empty, has_sources, show_home) {
+        (true, false, _) => RouteKind::Onboarding,
+        (true, true, _) => RouteKind::Sources,
+        (false, _, true) => RouteKind::Home,
+        (false, _, false) => RouteKind::Tracks,
+    }
+}
+
 pub fn init(app: Arc<Desktop>, cx: &mut App) -> UiCx {
     au_ui_kit::init(cx);
-    let first = if app.engine.slices().library.borrow().tracks == 0 {
-        RouteKind::Sources
-    } else {
-        RouteKind::Home
-    };
+    let slices = app.engine.slices();
+    let first = first_page(
+        slices.library.borrow().tracks == 0,
+        !slices.sources.borrow().sources.is_empty(),
+        slices.settings.borrow().home_show_on_start(),
+    );
     let ui = UiCx {
         engine: app.engine.clone(),
         nav: Nav::new(route(first), cx),
@@ -69,12 +79,23 @@ pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -
             }
         })
         .detach();
+        cx.observe_window_visibility(window, |frame: &mut Frame, visibility, _, cx| {
+            frame.visible = visibility.is_visible();
+            frame.keep_awake(cx);
+        })
+        .detach();
+        cx.on_release(|frame: &mut Frame, _| {
+            if frame.awake {
+                awake::display(false);
+            }
+        })
+        .detach();
         cx.observe(ui.nav.history(), |frame: &mut Frame, _, cx| frame.keep_awake(cx))
             .detach();
         // Only when it starts or stops: the position comes four times a second.
         let mut playback = slices.playback.clone();
-        cx.spawn(async move |frame, cx| {
-            let mut before = playback.borrow_and_update().status;
+        let mut before = playback.borrow_and_update().status;
+        let watch = cx.spawn(async move |frame, cx| {
             while playback.changed().await.is_ok() {
                 let status = playback.borrow_and_update().status;
                 if status != before {
@@ -84,9 +105,10 @@ pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -
                     }
                 }
             }
-        })
-        .detach();
+        });
         Frame {
+            _playback: watch,
+            visible: window.is_visible(),
             awake: false,
             ui,
             shell,
@@ -139,6 +161,8 @@ fn hide(window: &Window) {
 pub struct Frame {
     /// Whether the display was asked to stay on.
     awake: bool,
+    visible: bool,
+    _playback: Task<()>,
     ui: UiCx,
     shell: Entity<Shell>,
     /// Over everything until the first page is there.
@@ -172,7 +196,7 @@ impl Frame {
             self.ui.nav.current(cx).kind,
             RouteKind::Visualizer | RouteKind::Lyrics | RouteKind::Player
         );
-        let on = watched && self.ui.engine.slices().playback.borrow().status == PlayStatus::Playing;
+        let on = self.visible && watched && self.ui.engine.slices().playback.borrow().status == PlayStatus::Playing;
         if on != self.awake {
             self.awake = on;
             awake::display(on);
@@ -230,5 +254,18 @@ impl Render for Frame {
             );
         }
         frame.relative().children(self.splash.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_page_respects_existing_sources_and_the_lobby_preference() {
+        assert_eq!(first_page(true, false, true), RouteKind::Onboarding);
+        assert_eq!(first_page(true, true, true), RouteKind::Sources);
+        assert_eq!(first_page(false, true, true), RouteKind::Home);
+        assert_eq!(first_page(false, true, false), RouteKind::Tracks);
     }
 }

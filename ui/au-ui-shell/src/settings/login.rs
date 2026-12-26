@@ -3,9 +3,9 @@
 use au_contracts::engine::{Intent, LoginService, LoginState, SettingsIntent};
 use au_contracts::nav::Route;
 use au_contracts::platform::Secret;
-use au_ui_kit::controls::{ButtonVariants, Disableable, button, field, field_state};
+use au_ui_kit::controls::{ButtonVariants, Disableable, button, field};
 use au_ui_kit::{Tokens, UiCx, follow, t};
-use gpui_kit::component::input::InputState;
+use gpui_kit::component::input::{InputContentType, InputState};
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Styled as _, Window, div, px, text,
@@ -27,8 +27,13 @@ struct LoginView {
 
 impl LoginView {
     fn new(service: LoginService, ui: UiCx, window: &mut Window, cx: &mut App) -> Entity<Self> {
-        let token = (service == LoginService::ListenBrainz)
-            .then(|| field_state(t!("settings.login.token-placeholder"), window, cx));
+        let token = (service == LoginService::ListenBrainz).then(|| {
+            cx.new(|cx| {
+                InputState::new(window, cx)
+                    .masked(true)
+                    .placeholder(t!("settings.login.token-placeholder"))
+            })
+        });
         cx.new(|cx| {
             follow(&ui.engine.slices().settings, cx, |_: &mut LoginView, _, cx| cx.notify());
             Self { ui, service, token }
@@ -69,7 +74,7 @@ impl LoginView {
 
     fn login_form(&self, error: Option<String>, blocked: bool, tokens: Tokens, cx: &mut Context<Self>) -> AnyElement {
         let suffix = self.suffix();
-        let mut form = div().flex().items_center().gap_2();
+        let mut form = div().flex().flex_wrap().items_center().gap_2();
         if let Some(message) = error {
             form = form.child(
                 div()
@@ -83,6 +88,7 @@ impl LoginView {
                 if let Some(token) = self.token.clone() {
                     let input = field(&token, t!("settings.login.token-label"))
                         .id(format!("{suffix}-token"))
+                        .content_type(InputContentType::Password)
                         .w(px(220.0))
                         .disabled(blocked);
                     let connect = button(format!("{suffix}-connect"), t!("settings.login.connect"))
