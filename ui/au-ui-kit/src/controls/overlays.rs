@@ -3,7 +3,7 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::component::sheet::Sheet;
 use gpui_kit::component::{Icon, Placement, Sizable as _, WindowExt};
-use gpui_kit::{App, ParentElement as _, SharedString, Styled as _, Window, div, px};
+use gpui_kit::{App, Entity, ParentElement as _, SharedString, Styled as _, Window, div, px};
 
 use crate::icons::IconName;
 use crate::registry::UiCx;
@@ -59,20 +59,39 @@ pub fn popup_menu(menu: PopupMenu, window: &Window) -> PopupMenu {
 
 /// The label supplies the row height. GPUI still owns focus, checkmarks, shortcuts and disabled states.
 pub fn menu_choice(label: impl Into<SharedString>) -> PopupMenuItem {
-    let label = label.into();
+    menu_label(label.into(), false)
+}
+
+fn menu_label(label: SharedString, native_size: bool) -> PopupMenuItem {
     let name = label.clone();
     PopupMenuItem::element(move |_, _| {
-        div()
-            .min_w_0()
+        let row = if native_size { div() } else { div().text_size(px(14.)) };
+        row.min_w_0()
             .flex_grow(1.)
             .min_h(px(38.))
             .flex()
             .items_center()
             .px(px(6.))
-            .text_size(px(14.))
             .child(div().min_w_0().truncate().child(label.clone()))
     })
     .accessibility_label(name)
+}
+
+/// Match GPUI's submenu text metrics for actions alongside the playlist submenu.
+pub fn track_menu_item(
+    label: impl Into<SharedString>,
+    icon: IconName,
+    run: impl Fn(&mut Window, &mut App) + 'static,
+) -> PopupMenuItem {
+    menu_label(label.into(), true)
+        .icon(Icon::new(icon).with_size(px(18.)))
+        .on_click(move |_, window, cx| run(window, cx))
+}
+
+/// A native submenu keeps keyboard navigation and hover opening. Its label is plain text,
+/// so the icon gutter supplies the same 38 px minimum height as `menu_choice`.
+pub fn menu_submenu(label: impl Into<SharedString>, icon: IconName, menu: Entity<PopupMenu>) -> PopupMenuItem {
+    PopupMenuItem::submenu(label, menu).icon(Icon::new(icon).with_size(px(18.)).my(px(10.)).mr(px(6.)))
 }
 
 /// One line of a menu. Menus open with `.dropdown_menu(…)` on a button and `.context_menu(…)` on anything else.

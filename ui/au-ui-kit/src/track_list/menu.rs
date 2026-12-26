@@ -7,9 +7,9 @@ use au_contracts::ids::{AlbumId, ArtistId, SourceId, TrackId};
 use au_contracts::model::{Playlist, Track};
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::provider::{Capabilities, SourceKind};
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::{Icon, WindowExt as _};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, SharedString, Styled as _, Subscription, TestSupportExt as _, Window, div, px, text,
@@ -18,8 +18,8 @@ use gpui_kit::{
 use super::delegate::MenuAction;
 use super::drag::DragTracks;
 use crate::controls::{
-    ButtonVariants as _, Disableable as _, IconName, PopupMenu, PopupMenuItem, button, field, field_state, menu_item,
-    popup_menu,
+    ButtonVariants as _, Disableable as _, IconName, PopupMenu, PopupMenuItem, button, field, field_state,
+    menu_submenu, popup_menu, track_menu_item,
 };
 use crate::registry::UiCx;
 use crate::t;
@@ -150,7 +150,7 @@ impl Menu {
             let origin = submenu_origin;
             let ui = submenu_ui;
             let waiting =
-                submenu.item(menu_item(t!("kit.menu.loading"), IconName::Playlist2, |_, _| {}).disabled(true));
+                submenu.item(track_menu_item(t!("kit.menu.loading"), IconName::Playlist2, |_, _| {}).disabled(true));
             cx.spawn_in(window, async move |menu, cx| {
                 let answer = ui.engine.query(Query::Playlists).await;
                 let playlists = match answer {
@@ -169,29 +169,33 @@ impl Menu {
             waiting
         });
         let submenu_label = t!("kit.menu.add-to-playlist");
-        menu = menu.item(PopupMenuItem::submenu(submenu_label, submenu).icon(Icon::new(IconName::ListPlus)));
+        menu = menu.item(menu_submenu(submenu_label, IconName::ListPlus, submenu));
 
         menu = menu.separator();
         menu = match info.and_then(|info| info.album) {
             Some(album) => {
                 let ui = self.ui.clone();
-                menu.item(menu_item(t!("kit.menu.go-to-album"), IconName::Vinyl, move |_, cx| {
-                    ui.nav.go(
-                        Route {
-                            kind: RouteKind::Album,
-                            id: Some(album.0),
-                            text: None,
-                        },
-                        cx,
-                    );
-                }))
+                menu.item(track_menu_item(
+                    t!("kit.menu.go-to-album"),
+                    IconName::Vinyl,
+                    move |_, cx| {
+                        ui.nav.go(
+                            Route {
+                                kind: RouteKind::Album,
+                                id: Some(album.0),
+                                text: None,
+                            },
+                            cx,
+                        );
+                    },
+                ))
             }
-            None => menu.item(menu_item(t!("kit.menu.go-to-album"), IconName::Vinyl, |_, _| {}).disabled(true)),
+            None => menu.item(track_menu_item(t!("kit.menu.go-to-album"), IconName::Vinyl, |_, _| {}).disabled(true)),
         };
         menu = match info.and_then(|info| info.artist) {
             Some(artist) => {
                 let ui = self.ui.clone();
-                menu.item(menu_item(
+                menu.item(track_menu_item(
                     t!("kit.menu.go-to-artist"),
                     IconName::UserSpeakRounded,
                     move |_, cx| {
@@ -206,9 +210,9 @@ impl Menu {
                     },
                 ))
             }
-            None => {
-                menu.item(menu_item(t!("kit.menu.go-to-artist"), IconName::UserSpeakRounded, |_, _| {}).disabled(true))
-            }
+            None => menu.item(
+                track_menu_item(t!("kit.menu.go-to-artist"), IconName::UserSpeakRounded, |_, _| {}).disabled(true),
+            ),
         };
         menu.separator().item(entry(
             t!("kit.menu.download"),
@@ -229,7 +233,7 @@ fn entry(
 ) -> PopupMenuItem {
     let origin = origin.clone();
     let ui = ui.clone();
-    menu_item(label, icon, move |window, cx| {
+    track_menu_item(label, icon, move |window, cx| {
         run_origin(origin.clone(), action, &ui, window, cx);
     })
 }
@@ -257,7 +261,7 @@ pub fn playlist_menu_label(playlist: &Playlist, ui: &UiCx) -> SharedString {
 fn playlist_entries(mut menu: PopupMenu, playlists: Vec<Playlist>, origin: Origin, ui: UiCx) -> PopupMenu {
     let create_origin = origin.clone();
     let create_ui = ui.clone();
-    menu = menu.item(menu_item(
+    menu = menu.item(track_menu_item(
         t!("kit.menu.new-playlist"),
         IconName::Add,
         move |window, cx| {
@@ -267,7 +271,7 @@ fn playlist_entries(mut menu: PopupMenu, playlists: Vec<Playlist>, origin: Origi
     if playlists.is_empty() {
         return menu
             .separator()
-            .item(menu_item(t!("kit.menu.no-playlists"), IconName::Playlist2, |_, _| {}).disabled(true));
+            .item(track_menu_item(t!("kit.menu.no-playlists"), IconName::Playlist2, |_, _| {}).disabled(true));
     }
     menu = menu.separator();
     for playlist in playlists {

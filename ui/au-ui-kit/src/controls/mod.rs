@@ -20,7 +20,7 @@ pub use self::buttons::{Chip, IconSized, IconToggle, button, chip, icon, icon_bu
 pub use self::choices::{Segmented, segmented, switch, switch_only};
 pub use self::dropdown::{DropdownState, Entry, dropdown, dropdown_state, on_choose};
 pub use self::field::{Field, field, field_state};
-pub use self::overlays::{menu_choice, menu_item, popup_menu, sheet, toast};
+pub use self::overlays::{menu_choice, menu_item, menu_submenu, popup_menu, sheet, toast, track_menu_item};
 pub use self::range_marks::{RangeHandle, RangeMarks, range_marks};
 pub use self::seek_bar::{SeekBar, SeekLook, seek_bar, waveform_shape};
 pub use self::slider::{Slider, SliderEvent, SliderState, adjust_volume, slider, slider_state};
