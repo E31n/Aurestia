@@ -1,14 +1,18 @@
 use au_contracts::engine::{EngineApi, Intent, SettingKey, SettingsIntent};
 use au_ui_kit::UiCx;
-use gpui_kit::{App, Bounds, Pixels, Point, WindowBounds, WindowKind, WindowOptions, point, px, size};
+use gpui_kit::{App, Bounds, Pixels, Point, Size, WindowBounds, WindowKind, WindowOptions, point, px, size};
 use serde_json::json;
 
-pub fn options(ui: &UiCx, tiny: bool, cx: &App) -> WindowOptions {
-    let size = if tiny {
+pub(super) fn dimensions(tiny: bool) -> Size<Pixels> {
+    if tiny {
         size(px(240.0), px(56.0))
     } else {
         size(px(320.0), px(96.0))
-    };
+    }
+}
+
+pub fn options(ui: &UiCx, tiny: bool, cx: &App) -> WindowOptions {
+    let size = dimensions(tiny);
     let saved = ui.engine.slices().settings.borrow().ui::<[f32; 2]>("mini");
     let bounds = saved
         .map(|[x, y]| Bounds::new(point(px(x), px(y)), size))

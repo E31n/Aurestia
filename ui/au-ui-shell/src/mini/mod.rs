@@ -3,14 +3,17 @@
 mod bar;
 mod desktop;
 mod place;
+mod previews;
+mod shortcuts;
 
 use au_ui_kit::{Command, Registry, UiCx};
 use gpui_kit::{AnyWindowHandle, App, AppContext as _, Global, open_window};
 
 pub use self::bar::Mini;
 pub(crate) use self::desktop::valid_application_id;
-pub use self::desktop::{ask, desktop, report};
+pub use self::desktop::{ask, desktop};
 pub use self::place::{options, remember};
+pub use self::shortcuts::{connect_shortcuts, sync_shortcuts, tray_ready};
 
 pub fn register(reg: &mut Registry) {
     if !reg.pages().iter().any(|page| page.id == "desktop") {
