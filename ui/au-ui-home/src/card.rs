@@ -1,36 +1,18 @@
 //! A card that is more than a rectangle: it leans, its edge is torn, or light runs along the inside of it. It is one
 //! drawing, so that border, material and shadow all follow the same shape.
 
-use std::collections::{HashMap, VecDeque};
 use std::fmt::Write as _;
-use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::io::Cursor;
-use std::sync::Arc;
 
 use au_contracts::home::{Corner, Point};
 use au_theme::skin::{DrawnPaint, DrawnTile};
+use au_ui_kit::drawing::{Drawing, slow_drawing};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use gpui_kit::{
-    App, Bounds, Div, Global, Image, ImageFormat, ObjectFit, ParentElement as _, Pixels, RenderImage, Styled as _,
-    StyledImage as _, Window, div, img, px,
-};
+use gpui_kit::{App, Bounds, Div, ParentElement as _, Pixels, Styled as _, Window, div, px, size};
 
 use crate::material::paint;
 
 type At = (f32, f32);
-
-/// More than the tiles of two lobbies.
-const KEPT: usize = 128;
-
-/// Finished cards by what is drawn, and the last picture of each look for as long as another size is being drawn.
-#[derive(Default)]
-struct Cards {
-    images: HashMap<u64, Arc<Image>>,
-    order: VecDeque<u64>,
-    last: HashMap<u64, Arc<RenderImage>>,
-}
-
-impl Global for Cards {}
 
 pub(crate) struct Texture<'a> {
     pub bytes: &'a [u8],
@@ -190,7 +172,7 @@ fn fill(look: &DrawnTile, w: f32, h: f32, defs: &mut String) -> (String, f32) {
     ("url(#g)".into(), 1.)
 }
 
-/// Where the data of the material goes. The key of a card is made without it: it is long and has a name.
+/// Where the data of the material goes.
 const DATA: &str = "@material";
 
 fn material(texture: &Texture, [x, y, w, h]: [f32; 4], defs: &mut String) -> String {
@@ -212,7 +194,7 @@ fn material(texture: &Texture, [x, y, w, h]: [f32; 4], defs: &mut String) -> Str
     format!(r#"<rect x="{x}" y="{y}" width="{w}" height="{h}" opacity="{opacity}" fill="url(#t)"/>"#)
 }
 
-fn drawing(look: &DrawnTile, w: f32, h: f32, unit: f32, texture: Option<&Texture>, density: f32) -> String {
+fn drawing(look: &DrawnTile, w: f32, h: f32, unit: f32, texture: Option<&Texture>) -> String {
     let shape = outline(look, w, h, unit);
     let space = margin(look, unit);
     let (wide, high) = (w + 2. * space, h + 2. * space);
@@ -259,42 +241,8 @@ fn drawing(look: &DrawnTile, w: f32, h: f32, unit: f32, texture: Option<&Texture
     }
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{}" height="{}" viewBox="{} {} {wide} {high}"><defs>{defs}</defs>{body}</g></svg>"#,
-        wide * density,
-        high * density,
-        -space,
-        -space
+        wide, high, -space, -space
     )
-}
-
-fn hash(parts: &[&str]) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    parts.hash(&mut hasher);
-    hasher.finish()
-}
-
-fn keep(key: u64, svg: &str, texture: Option<&Texture>, cx: &mut App) -> Arc<Image> {
-    if let Some(image) = cx.default_global::<Cards>().images.get(&key) {
-        return image.clone();
-    }
-    let data = texture.map_or_else(String::new, |t| {
-        format!("data:{};base64,{}", t.mime, STANDARD.encode(t.bytes))
-    });
-    let image = Arc::new(Image::from_bytes(
-        ImageFormat::Svg,
-        svg.replace(DATA, &data).into_bytes(),
-    ));
-    let cards = cx.default_global::<Cards>();
-    cards.images.insert(key, image.clone());
-    cards.order.push_back(key);
-    let old = if cards.order.len() > KEPT {
-        cards.order.pop_front().and_then(|key| cards.images.remove(&key))
-    } else {
-        None
-    };
-    if let Some(old) = old {
-        old.remove_asset(cx);
-    }
-    image
 }
 
 pub(crate) fn face(
@@ -307,31 +255,22 @@ pub(crate) fn face(
 ) -> Div {
     let w = bounds.size.width.as_f32().clamp(1., 4096.).round();
     let h = bounds.size.height.as_f32().clamp(1., 4096.).round();
-    // GPUI draws a picture of this kind twice as large as it says it is. No more than the screen can show.
-    let density = window.scale_factor() / 2.;
-    let svg = drawing(look, w, h, unit, texture, density);
-    let name = texture.map_or("", |t| t.name);
-    let key = hash(&[&svg, name]);
-    let image = keep(key, &svg, texture, cx);
-    let shown = format!("{:?}{:?}{:?}{name}", look.fill, look.lean, look.corner);
-    let slot = hash(&[&shown]);
-    let ready = image.use_render_image(window, cx);
-    let last = &mut cx.default_global::<Cards>().last;
-    let picture = if let Some(ready) = ready {
-        if last.len() > KEPT {
-            last.clear();
-        }
-        last.insert(slot, ready.clone());
-        Some(ready)
-    } else {
-        last.get(&slot).cloned()
+    let space = margin(look, unit);
+    let area = size(px(w + 2. * space), px(h + 2. * space));
+    let svg = |_, _| {
+        let data = texture.map_or_else(String::new, |t| {
+            format!("data:{};base64,{}", t.mime, STANDARD.encode(t.bytes))
+        });
+        drawing(look, w, h, unit, texture).replace(DATA, &data)
     };
-    let space = px(-margin(look, unit));
-    let mut face = div().absolute().left(space).right(space).top(space).bottom(space);
-    if let Some(picture) = picture {
-        face = face.child(img(picture).size_full().object_fit(ObjectFit::Fill));
-    }
-    face
+    // All that is drawn except the size of the tile and of a unit.
+    let name = texture.map_or("", |t| t.name);
+    let edges = (&look.lean, &look.corner, look.corner_size, look.shadow);
+    let identity = format!("{:?}{edges:?}{:?}{:?}{name}", look.fill, look.border, look.glow);
+    let picture = slow_drawing(identity, area, svg, window, cx);
+    let space = px(-space);
+    let face = div().absolute().left(space).right(space).top(space).bottom(space);
+    face.children(picture.map(Drawing::element))
 }
 
 #[cfg(test)]

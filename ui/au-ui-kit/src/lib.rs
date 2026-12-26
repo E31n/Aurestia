@@ -9,6 +9,7 @@ pub mod backdrop;
 pub mod clip;
 pub mod controls;
 pub mod cover;
+pub mod drawing;
 mod follow;
 pub mod grid;
 mod icons;

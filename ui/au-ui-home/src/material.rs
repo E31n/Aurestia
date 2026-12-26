@@ -8,6 +8,7 @@ use std::sync::Arc;
 use au_contracts::home::{Corner, Edge, FontRef};
 use au_contracts::theme::Rgba;
 use au_theme::skin::{DrawnPaint, DrawnTile, ResolvedSkin, packed_skins};
+use au_ui_kit::drawing::drawing;
 use au_ui_kit::visualizer::{DisplayFrame, Style, spectrum};
 use au_ui_kit::{Tokens, colour, font_family};
 use gpui_kit::{
@@ -154,7 +155,15 @@ pub(crate) fn surface(
             face = face.border(px(edge.width * unit)).border_color(colour(edge.color));
         }
     } else {
-        face = face.child(img(vector(look, bounds, unit)).size_full().object_fit(ObjectFit::Fill));
+        // Everything but the size, so that a tile which grows can show the last one until it stands still.
+        let identity = format!(
+            "{:?} {:?} {} {:?}",
+            look.fill, look.corner, look.corner_size, look.border
+        );
+        let svg = |_, _| String::from_utf8_lossy(vector(look, bounds, unit).bytes()).into_owned();
+        if let Some(drawing) = drawing(identity, bounds.size, svg, window, cx) {
+            face = face.child(drawing.element());
+        }
     }
     base = base.child(face);
     if let Some(texture) = &look.texture
