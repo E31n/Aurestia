@@ -100,3 +100,75 @@ impl Slot {
             .into_any_element()
     }
 }
+
+#[cfg(all(test, not(target_family = "wasm")))]
+mod tests {
+    use std::sync::Weak;
+
+    use gpui_kit::{Context, ParentElement as _, Render, RenderImage, TestAppContext, VisualTestContext, div, img};
+
+    use super::*;
+
+    struct Stage {
+        slot: Slot,
+        wanted: Option<Request>,
+    }
+
+    impl Render for Stage {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            self.slot.update(self.wanted.clone(), true, window, cx);
+            let shown = [&self.slot.previous, &self.slot.photo];
+            div()
+                .size_full()
+                .children(shown.into_iter().flatten().map(|photo| img(photo.image.clone())))
+        }
+    }
+
+    fn scene(name: &str) -> Request {
+        Request::picture(format!("{}/tests/shots/{name}.png", env!("CARGO_MANIFEST_DIR")))
+    }
+
+    #[gpui_kit::test]
+    fn ten_changes_of_the_scene_leave_one_picture(cx: &mut TestAppContext) {
+        let (stage, cx) = cx.add_window_view(|_, _| Stage {
+            slot: Slot::default(),
+            wanted: None,
+        });
+        let mut seen: Vec<(Weak<Photo>, Weak<RenderImage>)> = Vec::new();
+        for turn in 0..10 {
+            let name = ["lobby-1280x960", "lobby-412x915"][turn % 2];
+            stage.update(cx, |stage, cx| {
+                stage.wanted = Some(scene(name));
+                cx.notify();
+            });
+            cx.run_until_parked();
+            // The old one has faded out.
+            stage.update(cx, |stage, cx| {
+                let photo = stage.slot.photo.as_ref().expect("the picture is there");
+                seen.push((Arc::downgrade(photo), Arc::downgrade(&photo.image)));
+                stage.slot.finished = Some(Rc::new(Cell::new(true)));
+                cx.notify();
+            });
+            cx.run_until_parked();
+        }
+        let held = |seen: &[(Weak<Photo>, Weak<RenderImage>)]| {
+            let photos = seen.iter().filter(|(photo, _)| photo.strong_count() > 0).count();
+            let images = seen.iter().filter(|(_, image)| image.strong_count() > 0).count();
+            (photos, images)
+        };
+        assert_eq!(held(&seen), (1, 1));
+        let last = seen.last().and_then(|(_, image)| image.upgrade()).expect("it is shown");
+        let there = |cx: &mut VisualTestContext| cx.update(|window, _| window.has_image_atlas_entry(&last));
+        assert!(there(cx));
+
+        stage.update(cx, |stage, cx| {
+            stage.wanted = None;
+            stage.slot.release(cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(!there(cx), "the graphics card gives it back as well");
+        drop(last);
+        assert_eq!(held(&seen), (0, 0));
+    }
+}
