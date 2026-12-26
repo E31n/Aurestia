@@ -22,7 +22,7 @@ impl Render for FolderView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let header = self.header(&tokens, cx);
-        let content = self.content(&tokens, window, cx);
+        let content = self.content(window, cx);
         crate::page::page(window, &tokens)
             .text_size(px(14.0))
             .child(header)
@@ -104,7 +104,7 @@ impl FolderView {
         crumbs
     }
 
-    fn content(&self, tokens: &Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn content(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if self.source.is_none() {
             let action = button("folders-open-sources", t!("find.folders-add"))
                 .primary()
@@ -140,23 +140,26 @@ impl FolderView {
                 .child(v_flex().gap_3().children((0..6).map(|_| skeleton(px(260.0), px(14.0)))))
                 .into_any_element();
         }
-        if let Some(error) = &self.error
-            && self.folders.is_empty()
-            && self.tracks.is_empty()
-        {
+        if let Some(error) = &self.error {
             return div()
                 .size_full()
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(empty_state(
-                    IconName::DangerTriangle,
-                    t!("find.folder-error-title"),
-                    error_text(error),
-                ))
+                .child(
+                    empty_state(
+                        IconName::DangerTriangle,
+                        t!("find.folder-error-title"),
+                        error_text(error),
+                    )
+                    .action(
+                        button("folders-retry", t!("downloads.retry"))
+                            .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.load(cx))),
+                    ),
+                )
                 .into_any_element();
         }
-        let track_total = self.track_total.unwrap_or(self.tracks.len() as u32);
+        let track_total = self.track_total.unwrap_or_default();
         if !self.loading && self.folders.is_empty() && track_total == 0 && self.error.is_none() {
             return div()
                 .size_full()
@@ -170,17 +173,9 @@ impl FolderView {
                 ))
                 .into_any_element();
         }
-        let mut body = v_flex().size_full().min_h_0().gap_2().p_4();
-        if let Some(error) = &self.error {
-            body = body.child(
-                div()
-                    .text_size(px(13.0))
-                    .text_color(tokens.danger)
-                    .child(text!(error_text(error))),
-            );
-        }
+        let mut body = v_flex().size_full().min_h_0().gap_2();
         if !self.folders.is_empty() {
-            let visible = self.folders.len().min(5);
+            let visible = self.folders.len().min(if crate::page::narrow(window) { 3 } else { 5 });
             let height = px(ROW_HEIGHT * visible as f32);
             let list = uniform_list(
                 "folder-list",
@@ -195,12 +190,12 @@ impl FolderView {
             .h(height)
             .w_full()
             .track_scroll(&self.folder_scroll);
-            body = body.child(list);
+            body = body.child(if track_total == 0 { list.h_full() } else { list });
         }
-        if track_total > 0 || !self.tracks.is_empty() {
+        if track_total > 0 {
             let tracks = uniform_list(
                 "folder-track-list",
-                self.tracks.len(),
+                track_total as usize,
                 cx.processor(
                     move |view: &mut FolderView,
                           range: Range<usize>,

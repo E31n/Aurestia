@@ -1509,3 +1509,29 @@ fn search_start_shows_recent_additions_once(cx: &mut TestAppContext) {
     frame(cx);
     assert_eq!(engine.asked().iter().filter(|q| **q == query).count(), 1);
 }
+
+#[gpui_kit::test]
+fn opening_a_large_folder_reads_just_the_first_page(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let songs = (1..=FOLDER_PAGE).map(|id| track(i64::from(id), "Song")).collect();
+    answer_folder(&engine, SourceId(1), "", Vec::new(), songs, 50_000);
+    let (_, cx) = open(
+        cx,
+        engine.clone(),
+        Route {
+            kind: RouteKind::Folders,
+            id: Some(1),
+            text: None,
+        },
+    );
+    frame(cx);
+    assert!(present(cx, ("folder-track", 1u64)));
+    assert_eq!(
+        engine
+            .asked()
+            .iter()
+            .filter(|q| matches!(q, Query::Folder { .. }))
+            .count(),
+        1
+    );
+}
