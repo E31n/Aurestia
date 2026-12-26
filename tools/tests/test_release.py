@@ -27,6 +27,7 @@ class Distribution(unittest.TestCase):
                 names = archive.namelist()
                 self.assertIn("aurestia/aurestia-desktop.exe", names)
                 self.assertIn("aurestia/LICENSE", names)
+                self.assertIn("aurestia/notices/rquickjs-LICENSE.txt", names)
                 self.assertFalse(any(n.endswith(".p12") for n in names))
             release.pack("linux-x86_64", out, root)
             release.aur(out)

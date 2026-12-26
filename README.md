@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/brand/aurestia.svg" width="100" alt="Aurestia star">
+<img src="docs/icon.svg" width="100" alt="Aurestia star">
 
 # Aurestia
 

@@ -44,7 +44,7 @@ Choose `macos-arm64` on Apple silicon or `macos-x86_64` on Intel. Extract the ar
 
 ## Android
 
-Use only the signed `-android.apk` from the release. It targets Android 8.0 or newer on arm64-v8a and x86_64. Open the APK on the device and follow Android’s installer prompts. An existing debug installation uses a different key. Back up its data before uninstalling it. Updates require the same release signing key.
+Use an HTTPS server address for streaming. Use only the signed `-android.apk` from the release. It targets Android 8.0 or newer on arm64-v8a and x86_64. Open the APK on the device and follow Android’s installer prompts. An existing debug installation uses a different key. Back up its data before uninstalling it. Updates require the same release signing key.
 
 The signing certificate SHA-256 fingerprint for this release line is
 `33:DF:94:54:BB:2B:23:5D:3A:89:ED:FE:F1:8D:1D:06:E5:9B:1A:E5:C2:32:E9:BC:10:E2:32:BE:AF:2A:0F:3C`.

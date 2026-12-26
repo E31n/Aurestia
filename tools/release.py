@@ -43,6 +43,7 @@ def notices(dest):
                 shutil.copy2(path, copy)
     directory = dest / "notices"
     shutil.copy2(ROOT / "packaging/QuickJS-LICENSE.txt", directory)
+    shutil.copy2(ROOT / "packaging/rquickjs-LICENSE.txt", directory)
     registry = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "registry/src"
     caches = list(registry.glob("index.crates.io-*"))
     records = []
