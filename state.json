@@ -242,6 +242,23 @@
       "claimedAt": "2026-12-26T03:32:44Z",
       "updatedAt": "2026-12-26T03:32:44Z",
       "featureId": "PLATFORM-FINISH"
+    },
+    "MOTION-LIFECYCLE": {
+      "id": "MOTION-LIFECYCLE",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_-TcwQ1R9MH16KaceKhvUVK4k",
+      "runId": "run_f50de17054e5cf6e",
+      "resources": [
+        "ui/au-ui-home/src/scene/",
+        "ui/au-ui-home/src/stage/",
+        "ui/au-ui-home/tests/interactive_motion.rs"
+      ],
+      "claimedAt": "2026-12-26T03:54:37Z",
+      "updatedAt": "2026-12-26T03:54:37Z",
+      "featureId": "LOBBY-MOTION"
     }
   },
   "events": [
@@ -491,6 +508,20 @@
       "environment": "ThunderBlaze",
       "runId": "run_5e13f0a4c57e51e6",
       "resources": []
+    },
+    {
+      "at": "2026-12-26T03:54:37Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "MOTION-LIFECYCLE",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_f50de17054e5cf6e",
+      "resources": [
+        "ui/au-ui-home/src/scene/",
+        "ui/au-ui-home/src/stage/",
+        "ui/au-ui-home/tests/interactive_motion.rs"
+      ]
     }
   ]
 }
