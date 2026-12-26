@@ -175,10 +175,8 @@ fn queue(app: &dyn AppData) -> Value {
         slice.count
     };
     let key = |entry: &au_contracts::engine::QueueItem| {
-        format!(
-            "{}:{}:{}:{}",
-            slice.active.0, slice.revision, entry.ordinal, entry.track.0
-        )
+        // Without the revision: a card stays the same card when the queue moves on.
+        format!("{}:{}:{}", slice.active.0, entry.ordinal, entry.track.0)
     };
     let next: Vec<Value> = slice
         .next

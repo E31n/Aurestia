@@ -4,8 +4,10 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use au_contracts::ids::CoverId;
 use au_contracts::widget::{Block, Node, TextValue};
 use au_ui_kit::cover::cover;
+use au_ui_kit::motion::Preset;
 use gpui_kit::{
     AnyElement, App, AppContext as _, AvailableSpace, Bounds, Context, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, Render, StyleRefinement, Styled as _, Window, canvas, div, point, size,
@@ -52,24 +54,33 @@ struct Face {
     style: Rc<Appearance>,
 }
 
+/// The picture of a card. Only that travels: words on their way across other words cannot be read.
+fn art(node: &Node) -> Option<CoverId> {
+    match &node.block {
+        Block::Cover { of, .. } => *of,
+        block => children(block).iter().find_map(art),
+    }
+}
+
 impl Face {
-    fn draw(&self, pose: Pose, index: usize) -> AnyElement {
+    fn draw(&self, pose: Pose, round: f32, index: usize) -> AnyElement {
         let common = &self.node.common;
         let area = pose.rect.size;
+        let round = self.style.px(round);
         let mut face = div()
             .id(("outgoing", index))
             .relative()
             .w(area.width)
             .h(area.height)
             .overflow_hidden()
-            .rounded(self.style.px(common.round))
+            .rounded(round)
             .opacity(pose.alpha * common.opacity)
             .flex()
             .items_center()
             .justify_center();
-        if let Block::Cover { of, .. } = self.node.block {
+        if let Some(of) = art(&self.node) {
             let side = area.width.max(area.height);
-            face = face.child(cover(of, side).turned(common.turn).round(self.style.px(common.round)));
+            face = face.child(cover(Some(of), side).turned(common.turn).round(round));
         } else {
             face = face.child(layout::container(&self.node.block, &self.children, &self.style));
         }
@@ -86,8 +97,13 @@ pub(super) struct Departure {
 struct Flight {
     face: Rc<Face>,
     from: Pose,
-    target: Option<Slot>,
+    target: Option<Target>,
     last: Cell<Pose>,
+}
+
+struct Target {
+    slot: Slot,
+    round: f32,
 }
 
 pub(super) struct Overlay {
@@ -157,13 +173,16 @@ pub(super) fn capture(root: Option<&Entry>, cx: &App) -> Vec<Departure> {
     before
 }
 
-fn destination(root: &Entry, face: &Face) -> Option<Slot> {
+fn destination(root: &Entry, face: &Face) -> Option<Target> {
     let mut found = None;
     let mut duplicate = false;
     visit(root, &mut |entry| {
         if entry.node.common.key == face.node.common.key {
             duplicate |= found.is_some();
-            found = Some(entry.bounds.clone());
+            found = Some(Target {
+                slot: entry.bounds.clone(),
+                round: entry.node.common.round,
+            });
         }
     });
     if duplicate { None } else { found }
@@ -200,7 +219,7 @@ impl Overlay {
 }
 
 pub(super) fn compose(body: AnyElement, mut before: Vec<Departure>, root: &Entry, cx: &mut BlockCx) -> AnyElement {
-    if !cx.style.animate {
+    if !cx.style.moves {
         cx.tree.handoff = None;
         return body;
     }
@@ -236,7 +255,7 @@ pub(super) fn compose(body: AnyElement, mut before: Vec<Departure>, root: &Entry
 
 impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = self.phase.sample("handoff", window, cx);
+        let t = self.phase.sample("handoff", Preset::Smooth, window, cx);
         if t >= 1. {
             self.flights.clear();
         }
@@ -249,9 +268,11 @@ impl Render for Overlay {
                 // its own tiny layout and never contributes to the widget size.
                 canvas(
                     move |_, window, cx| {
-                        let pose = flight.from.towards(flight.target.as_ref().map(|slot| slot.get()), t);
+                        let pose = flight.from.towards(flight.target.as_ref().map(|to| to.slot.get()), t);
                         flight.last.set(pose);
-                        let mut face = flight.face.draw(pose, i);
+                        let round = flight.face.node.common.round;
+                        let round = round + (flight.target.as_ref().map_or(round, |to| to.round) - round) * t;
+                        let mut face = flight.face.draw(pose, round, i);
                         face.prepaint_as_root(
                             pose.rect.origin,
                             pose.rect.size.map(AvailableSpace::Definite),

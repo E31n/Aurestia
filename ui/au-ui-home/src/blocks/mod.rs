@@ -136,6 +136,7 @@ impl<'a> BlockCx<'a> {
             tokens: *Tokens::get(cx),
             tempo,
             animate,
+            moves: animate,
         };
         Self {
             ui,
@@ -168,6 +169,7 @@ impl<'a> BlockCx<'a> {
             tokens: *Tokens::get(cx),
             tempo: spec.tempo,
             animate: spec.animate,
+            moves: spec.moves,
         };
         Self {
             ui,
@@ -181,7 +183,7 @@ impl<'a> BlockCx<'a> {
 pub fn draw(frame: &WidgetFrame, area: Size<Pixels>, cx: &mut BlockCx<'_>) -> AnyElement {
     let restyle = cx.tree.appearance.as_ref() != Some(&cx.style);
     let old = cx.tree.root.take();
-    let before = if cx.style.animate && old.as_ref().is_some_and(|entry| entry.node.as_ref() != &frame.root) {
+    let before = if cx.style.moves && old.as_ref().is_some_and(|entry| entry.node.as_ref() != &frame.root) {
         handoff::capture(old.as_ref(), cx.cx)
     } else {
         Vec::new()
@@ -312,7 +314,7 @@ fn reconcile(mut old: Option<Entry>, node: &Node, path: &mut Vec<usize>, restyle
     };
     let view = if let Some(old) = old.filter(|e| render::compatible(&e.node.block, &node.block)) {
         old.child.view.update(cx.cx, |part, cx| {
-            part.blend.change(&part.data.node, &data.node, data.style.animate);
+            part.blend.change(&part.data.node, &data.node, data.style.moves);
             part.data = data;
             cx.notify();
         });

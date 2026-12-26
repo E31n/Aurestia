@@ -341,6 +341,7 @@ impl Stage {
                 tile,
                 tempo,
                 editing: self.editor.loose,
+                moves: visible && !reduced,
                 animate: visible && !reduced && matches!(status, PlayStatus::Playing | PlayStatus::Idle),
             };
             if let Some(body) = self.tiles.get(&placed.id) {

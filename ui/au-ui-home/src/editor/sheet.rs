@@ -90,7 +90,7 @@ impl Grid {
             size: size(px(36.), px(36.)),
         };
         let cols = (((w.as_f32() - 32. + 12.) / 232.).floor() as usize).max(1);
-        let rows = (((h.as_f32() - 60.) / 162.).floor() as usize).max(1);
+        let rows = (((h.as_f32() - 60.) / 132.).floor() as usize).max(1);
         Self {
             panel,
             field,
@@ -102,17 +102,15 @@ impl Grid {
 
     fn card(&self, index: usize) -> BoxPx {
         let stride = (self.panel.size.width - px(20.)) / self.cols as f32;
+        let pitch = (self.panel.size.height - px(60.)) / self.rows as f32;
         let origin = self.panel.origin
             + point(
                 px(16.) + stride * (index % self.cols) as f32,
-                px(60. + 162. * (index / self.cols) as f32),
+                px(60.) + pitch * (index / self.cols) as f32,
             );
         BoxPx {
             origin,
-            size: size(
-                (stride - px(12.)).max(px(1.)),
-                (self.panel.size.height - px(72.)).max(px(1.)).min(px(150.)),
-            ),
+            size: size((stride - px(12.)).max(px(1.)), (pitch - px(12.)).max(px(1.))),
         }
     }
 

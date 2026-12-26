@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use au_contracts::widget::{Block, Enter};
+use au_ui_kit::motion::Preset;
 use au_ui_kit::{colour, t};
 use gpui_kit::{
     AnyElement, Context, FocusHandle, HoverListenerMode, InteractiveElement as _, IntoElement as _, KeyDownEvent,
@@ -155,7 +156,7 @@ impl Part {
             && let Some(old) = self.pages.outgoing.filter(|&page| page != index)
             && let Some(child) = data.children.get(old)
         {
-            shown = self.pages.fade.sample("page", window, cx);
+            shown = self.pages.fade.sample("page", Preset::Smooth, window, cx);
             if shown < 1. {
                 // Keep the old headline and picture, without the page's press handler.
                 let old = &child.view.read(cx).data;
