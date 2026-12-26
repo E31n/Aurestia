@@ -278,6 +278,51 @@ fn backups(dir: &Path, db_name: &str) -> Vec<PathBuf> {
 }
 
 #[tokio::test]
+async fn empty_backup_does_not_hide_the_last_good_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let clock = FakeRuntime::new();
+    drop(open_file(&path, clock.clone()).await.unwrap());
+    std::fs::write(
+        dir.path().join(format!("library.db.backup.{}", au_testkit::START + 1)),
+        [],
+    )
+    .unwrap();
+    std::fs::write(&path, [0xa5; 4096]).unwrap();
+    let db = open_file(&path, clock).await.unwrap();
+    assert_eq!(
+        db.recovered(),
+        Some(Recovered::Backup {
+            from: au_testkit::START
+        })
+    );
+}
+
+#[tokio::test]
+async fn failed_restore_keeps_the_original_for_retry() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let clock = FakeRuntime::new();
+    drop(open_file(&path, clock.clone()).await.unwrap());
+    let damaged = [0xa5; 4096];
+    std::fs::write(&path, damaged).unwrap();
+    let part = dir
+        .path()
+        .join(format!("library.db.restore.{}.part", au_testkit::START));
+    std::fs::create_dir(&part).unwrap();
+    assert!(open_file(&path, clock.clone()).await.is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), damaged);
+    clock.advance_ms(1);
+    let db = open_file(&path, clock).await.unwrap();
+    assert_eq!(
+        db.recovered(),
+        Some(Recovered::Backup {
+            from: au_testkit::START
+        })
+    );
+}
+
+#[tokio::test]
 async fn corrupt_file_is_replaced() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("library.db");

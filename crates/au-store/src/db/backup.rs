@@ -26,7 +26,7 @@ pub(super) fn vacuum_into(conn: &Connection, to: &Path) -> Result<(), CoreError>
 pub(super) fn daily(conn: &Connection, path: &Path, now: UnixMs) -> Result<(), CoreError> {
     let existing = backups(path);
     let due = match existing.last() {
-        Some((latest, _)) => now >= *latest && now - *latest >= DAY_MS,
+        Some((latest, _)) => now.saturating_sub(*latest) >= DAY_MS,
         None => true,
     };
     if due {
@@ -48,13 +48,28 @@ pub(super) fn daily(conn: &Connection, path: &Path, now: UnixMs) -> Result<(), C
 
 /// Moves the damaged file and its sidecars aside and copies the newest good backup back.
 pub(super) fn recover(path: &Path, now: UnixMs) -> Result<Recovered, CoreError> {
-    move_aside(path, now)?;
     for (from, candidate) in backups(path).into_iter().rev() {
-        if is_good(&candidate) {
-            fs::copy(&candidate, path).map_err(map_io)?;
-            return Ok(Recovered::Backup { from });
+        if !is_good(&candidate) {
+            continue;
         }
+        // Finish the copy before disturbing the live file. A full disk must
+        // leave the next open able to retry recovery, not open an empty DB.
+        let part = with_suffix(path, &format!(".restore.{now}.part"));
+        let mut input = fs::File::open(candidate).map_err(map_io)?;
+        let mut output = fs::File::create_new(&part).map_err(map_io)?;
+        let copied = std::io::copy(&mut input, &mut output).and_then(|_| output.sync_all());
+        drop(output);
+        let result = copied
+            .map_err(map_io)
+            .and_then(|()| move_aside(path, now))
+            .and_then(|()| fs::rename(&part, path).map_err(map_io));
+        if let Err(error) = result {
+            let _ = fs::remove_file(&part);
+            return Err(error);
+        }
+        return Ok(Recovered::Backup { from });
     }
+    move_aside(path, now)?;
     Ok(Recovered::Empty)
 }
 
@@ -134,6 +149,10 @@ fn is_good(path: &Path) -> bool {
     let Ok(conn) = Connection::open_with_flags(path, flags) else {
         return false;
     };
+    // SQLite also considers a zero-byte file a healthy empty database.
+    if conn.prepare("SELECT key, value_json FROM settings LIMIT 0").is_err() {
+        return false;
+    }
     let Ok(mut stmt) = conn.prepare("PRAGMA integrity_check") else {
         return false;
     };
