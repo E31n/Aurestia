@@ -1,47 +1,55 @@
-# A tour of Aurestia
+# Four ways to set up your lobby
 
-[Overview](../README.md) · [Installation](INSTALL.md) · [Feature guide](FEATURES.md)
+[Overview](../README.md) · [Customize your lobby](FEATURES.md#build-a-lobby) · [Artwork credits](../NOTICE.md)
 
-These are Windows captures of Aurestia 0.1.0 in a fresh profile. The ten silent test tracks have fictional titles and use [Aurestia’s own materials](../assets/skins/SOURCES.md) as cover art. No personal library or third-party character art is included.
+These Windows captures show Aurestia during playback at 2304 × 1440. Each is a still frame from an animated lobby. Select a screenshot to open it at full resolution.
 
-## First launch
+## Snowline
 
-Pick a local folder, a server, or both. You can add another source later.
+SilverAsh the Reignfrost wears 雪覆伦城. The custom lyric tile follows *あなたは大切な人* by Superrichmimi. It keeps the Japanese line, its romanization and an English translation together below the player.
 
-![Welcome screen offering three ways to start](screenshots/start.png)
+[![Snowline with SilverAsh, a snowy mountain backdrop and three layers of lyrics](screenshots/snowline.webp)](screenshots/snowline.webp)
 
-## Library
+<details>
+<summary>How to set up the lyric tile</summary>
 
-Sort songs by album, play count, length, rating or date added. The accent at the left marks what’s playing.
+Enable romanization and translation in the lyrics settings. The song needs timed lyrics with the corresponding text layers. This capture uses a TTML excerpt with a Japanese line, a Latin reading and an English translation.
 
-![Songs in a sample library](screenshots/library.png)
+The [widget definition](examples/lyrics/widget.json) reads the current line from the player. In the landscape layout, the tile replaces Mixes and Radio. Its width is 62 units and its height is 15.6 units. The dark blue background uses `#07102EF7`, with white text at 1.43× scale and 2.6 units of padding.
 
-## Lobby
+</details>
 
-This layout uses the cover colours from *Paper Moons*. The portrait has been removed to leave space between the clock and the controls.
+## Afterimage
 
-![Dark rose lobby with queue, library, recently played and status tiles](screenshots/lobby.png)
+Virtuosa’s *Diversity Oneness* frames the cello in a ring of light. The monochrome tiles leave the cover art and the blue spectrum of SUPERARE’s *Idol* in color.
 
-## Editing
+[![Afterimage with Virtuosa, recent covers and the upcoming songs](screenshots/afterimage.webp)](screenshots/afterimage.webp)
 
-Search the tile picker and see what a widget will display before placing it.
+## Witching Hour
 
-![Tile picker showing ambient sounds, artists, bookmarks, clock and favourites](screenshots/tiles.png)
+Skadi the Corrupting Heart’s Elite 2 animation sits above the recent albums. The crimson ring responds to *Need You* by SUPERARE.
 
-## Now Playing
+[![Witching Hour with Skadi, deep blue light and crimson playback controls](screenshots/witching.webp)](screenshots/witching.webp)
 
-The same profile switches to teal for *Blue Hours*.
+## Remnant
 
-![Large cover and transport controls on the Now Playing screen](screenshots/player.png)
+Kal’tsit’s *Remnant* pairs a dark backdrop with lime controls. The player shows *Butterflies* by Zane Little alongside the next two tracks.
 
-## Queue
+[![Remnant with Kal’tsit, a lime spectrum and the queue](screenshots/remnant.webp)](screenshots/remnant.webp)
 
-Keep the player in view while checking what has played and which tracks are coming from the current album or playlist.
+## Recreating these setups
 
-![Queue beside Now Playing](screenshots/queue.png)
+Choose a preset and point the desktop character library to your local Spine 3.8 packs. The captures use optional packs from [Arkpedia](https://github.com/arkpedia/arkpedia-l2d-assets) with the backgrounds linked by the presets. Character positions can be adjusted independently. The [artwork notice](../NOTICE.md) covers the Arknights material shown here. Game artwork belongs to Hypergryph, Yostar and the respective rights holders.
 
-## Mixes and history
+The preview library uses eight recordings marked CC0 on Free Music Archive. Each link opens the artist’s release with its cover art. The preview uses locally transcribed and timed lyrics. The artist pages may not include synchronized lyrics.
 
-Jump back into a recent track, browse additions or open listening statistics.
-
-![Mixes page with recently played and added tracks](screenshots/mixes.png)
+| Song | Artist |
+| --- | --- |
+| [あなたは大切な人](https://freemusicarchive.org/music/superrichmimi/single/-18/) | Superrichmimi |
+| [Idol](https://freemusicarchive.org/music/superare/superficial/idol/) | SUPERARE |
+| [Butterflies](https://freemusicarchive.org/music/zane-little/-2/butterflies-1/) | Zane Little |
+| [Models](https://freemusicarchive.org/music/naishe/somewhere-on-earth/models/) | Naishe |
+| [넌 꼭 잘될 거야](https://freemusicarchive.org/music/superrichmimi/single/-21/) | Superrichmimi |
+| [Need You](https://freemusicarchive.org/music/superare/sacred/need-you-1/) | SUPERARE |
+| [Bubble Gum](https://freemusicarchive.org/music/sapio/sapio/bubble-gum/) | Sapio |
+| [YOU MOVED ON, I CAN'T](https://freemusicarchive.org/music/dj-endre/single/you-moved-on-i-cant/) | DJ Endre |

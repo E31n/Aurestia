@@ -16,23 +16,21 @@
 
 </div>
 
-![Aurestia playing Blue Hours with colours drawn from its cover](docs/screenshots/player.png)
+[![Witching Hour with Skadi the Corrupting Heart and the live spectrum around the cover of Need You](docs/screenshots/witching.webp)](docs/SCREENSHOTS.md#witching-hour)
 
 Aurestia brings folders, Navidrome and other OpenSubsonic servers, and Jellyfin into one music player. You can start with a single file. No Aurestia account or hosted library is required.
 
-**[Get the first release](https://github.com/E31n/Aurestia/releases/tag/v0.1.0)** · [What’s in 0.1.0](docs/releases/v0.1.0.md)
+[Build and install](docs/INSTALL.md) · [Release notes](docs/releases/v0.1.0.md)
 
 ## Make it yours
 
 Aurestia calls its home screen the **lobby**. Start with one of 13 themes. Keep a large player and a clock on one screen, then build a second around lyrics, playlists and a visualizer. Move the tiles, change their appearance or create your own widgets. The [customization guide](docs/FEATURES.md#build-a-lobby) walks through your first edit.
 
-| The lobby | Choosing a tile |
-| --- | --- |
-| ![Customized lobby with clock and playback controls](docs/screenshots/lobby.png) | ![Tile picker with live previews](docs/screenshots/tiles.png) |
-| **Library** | **Now Playing and queue** |
-| ![Song list with ratings and play counts](docs/screenshots/library.png) | ![Player beside a queue grouped by playback history](docs/screenshots/queue.png) |
+| [Snowline](docs/SCREENSHOTS.md#snowline) | [Afterimage](docs/SCREENSHOTS.md#afterimage) | [Remnant](docs/SCREENSHOTS.md#remnant) |
+| --- | --- | --- |
+| [![SilverAsh in the snow beside Japanese lyrics with romanization and translation](docs/screenshots/snowline.webp)](docs/screenshots/snowline.webp) | [![Virtuosa with her cello in the Afterimage lobby](docs/screenshots/afterimage.webp)](docs/screenshots/afterimage.webp) | [![Kal’tsit with lime playback controls in Remnant](docs/screenshots/remnant.webp)](docs/screenshots/remnant.webp) |
 
-[See the full gallery](docs/SCREENSHOTS.md) · Captured on Windows with a sample library.
+[Explore all four lobbies at full size](docs/SCREENSHOTS.md). These desktop captures use optional L2D packs and music from Free Music Archive. The character models and songs are separate downloads.
 
 ## When you press play
 

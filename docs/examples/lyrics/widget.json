@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "user.verse",
+  "name": "Lyrics",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "MIT",
+  "size": { "min": [18, 8], "default": [45, 16], "max": [80, 35] },
+  "uses": ["lyrics"],
+  "view": { "kind": "lyric", "lines": 1, "translation": true, "color": "ink" }
+}
