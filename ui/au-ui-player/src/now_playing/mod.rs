@@ -42,6 +42,7 @@ impl NowPlaying {
         };
         let playback = ui.engine.slices().playback.clone();
         let queue = ui.engine.slices().queue.clone();
+        let library = ui.engine.slices().library.clone();
         let lyrics = ui.engine.slices().lyrics.clone();
         let settings = ui.engine.slices().settings.clone();
         let handle = window.window_handle();
@@ -77,6 +78,12 @@ impl NowPlaying {
                 |_: &mut Self, _, _| {},
             );
             follow_when(
+                &library,
+                cx,
+                |old, new| old.revision != new.revision,
+                |view: &mut Self, _, _| view.bookmarks_for = None,
+            );
+            follow_when(
                 &lyrics,
                 cx,
                 |old, new| (old.track, old.state) != (new.track, new.state),
@@ -95,7 +102,7 @@ impl NowPlaying {
                 playhead: Playhead::default(),
                 trimming: None,
                 _history: history,
-                holding: false,
+                holding: None,
                 scheduled_for: None,
                 _tick: None,
                 _visibility: None,
@@ -124,7 +131,7 @@ struct NowPlaying {
     playhead: Playhead,
     trimming: Option<trim::Trimming>,
     _history: Subscription,
-    holding: bool,
+    holding: Option<u64>,
     scheduled_for: Option<u64>,
     _tick: Option<Task<()>>,
     _visibility: Option<Subscription>,

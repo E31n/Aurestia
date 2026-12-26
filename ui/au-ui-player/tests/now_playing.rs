@@ -357,6 +357,34 @@ fn unknown_length_has_elapsed_time_without_a_false_seek_target(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn releasing_an_old_drag_does_not_seek_the_next_play(cx: &mut TestAppContext) {
+    use gpui_kit::{Modifiers, MouseButton};
+
+    let engine = FakeEngine::new();
+    let mut playing = slice_with(Some(covered_track("Morning Rain")));
+    engine.set_playback(playing.clone());
+    prepare(&engine);
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    let at = bounds_of(view, "now-playing-track").center();
+    view.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    frame(view);
+    assert!(labelled(&tree_nodes(view), "2:00"));
+    playing.play += 1;
+    playing.position_ms = 5_000;
+    engine.set_playback(playing);
+    frame(view);
+    view.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    frame(view);
+    assert!(labelled(&tree_nodes(view), "0:05"));
+    assert!(
+        !engine
+            .intents()
+            .iter()
+            .any(|intent| matches!(intent, Intent::Playback(PlaybackIntent::SeekTo { .. })))
+    );
+}
+
+#[gpui_kit::test]
 fn player_is_simple(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
@@ -751,6 +779,20 @@ fn bookmarks_show_on_the_seek_bar(cx: &mut TestAppContext) {
             note: String::new(),
         })
     );
+
+    engine.answer(
+        Query::Bookmarks {
+            track: Some(TrackId(7)),
+        },
+        QueryResult::Bookmarks(Vec::new()),
+    );
+    engine.set_library(au_contracts::engine::LibrarySlice {
+        revision: 1,
+        ..Default::default()
+    });
+    frame(view);
+    frame(view);
+    assert!(!present(view, ("now-playing-bookmark", 0usize)));
 
     let mut second = covered_track("Second Song");
     second.id = TrackId(8);

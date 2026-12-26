@@ -67,26 +67,27 @@ impl Render for NowPlaying {
             (queue.shuffle, queue.repeat)
         };
         let now = self.ui.engine.mono_ms();
-        let position = self.playhead.at(slice.as_ref(), now);
-        self.sync_seek(slice.as_ref(), position, window, cx);
-        self.sync_volume(slice.as_ref(), window, cx);
-        self.schedule_tick(slice.as_ref(), position, now, window, cx);
-        let track_id = slice.track.as_ref().map(|track| track.id);
-        self.sync_bookmarks(track_id, cx);
-
         let viewport = window.viewport_size();
         let size = self.area.unwrap_or(viewport);
         let width = f32::from(size.width);
         let height = f32::from(size.height);
-        let phone =
-            f32::from(viewport.width) < 720.0 || width < if self.config.panel == Panel::None { 500.0 } else { 648.0 };
         let panel = self.config.panel;
         let split = panel != Panel::None;
-        let show_waveform = slice.duration_ms > 0
-            && self.config.seek_look == SeekStyle::Waveform
-            && (self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek))
-            && !(phone && split);
-        self.sync_waveform(track_id.filter(|_| show_waveform), cx);
+        let phone = f32::from(viewport.width) < 720.0 || width < if split { 648.0 } else { 500.0 };
+        let stage = !(phone && split) && slice.track.is_some();
+        let show_seek = stage && (self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek));
+        let show_quality = stage && self.config.show_quality && !self.config.hidden.contains(&Hidden::Nerds);
+        let seekable = show_seek && slice.duration_ms > 0 && slice.status != PlayStatus::Loading;
+        self.cancel_stale_drag(&slice, seekable, cx);
+        let position = self.playhead.at(&slice, now);
+        if seekable {
+            self.sync_seek(&slice, position, window, cx);
+        }
+        self.sync_volume(&slice, window, cx);
+        self.schedule_tick(&slice, position, now, show_seek || show_quality, window, cx);
+        let track_id = slice.track.as_ref().map(|track| track.id).filter(|_| seekable);
+        self.sync_bookmarks(track_id, cx);
+        self.sync_waveform(track_id.filter(|_| self.config.seek_look == SeekStyle::Waveform), cx);
         let Some(track) = slice.track.as_ref() else {
             return empty_page(&self.ui, &tokens, self.config.background);
         };
@@ -102,7 +103,7 @@ impl Render for NowPlaying {
             f32::from(measure_title(window, &track.title, title_size))
         };
         let (title_size, title_width) = fit_title(title_size, title_width, title_available);
-        let line = if self.config.show_quality && !self.config.hidden.contains(&Hidden::Nerds) {
+        let line = if show_quality {
             nerds::line(&nerds::Facts::of(&slice, track, position))
         } else {
             String::new()
@@ -197,9 +198,9 @@ impl Page<'_> {
             height: px(self.height),
         };
         let measure = canvas(
-            move |bounds, window, _| {
+            move |bounds, window, cx| {
                 if bounds.size != size {
-                    window.on_next_frame(move |_, cx| {
+                    window.defer(cx, move |_, cx| {
                         let _ = weak.update(cx, |view, cx| {
                             view.area = Some(bounds.size);
                             cx.notify();
