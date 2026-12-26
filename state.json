@@ -24,6 +24,25 @@
       "resources": [],
       "claimedAt": "2026-12-26T03:54:30Z",
       "updatedAt": "2026-12-26T03:54:30Z"
+    },
+    "DISCORD-RP-26": {
+      "id": "DISCORD-RP-26",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_gcnRLFj0qCRISy4vHQ3OuwIK",
+      "runId": "run_845c66a15cc0694e",
+      "resources": [
+        "crates/au-platform/src/discord/",
+        "crates/au-platform/tests/extras.rs",
+        "ui/au-ui-shell/src/mini/",
+        "ui/au-ui-shell/src/settings/controls.rs",
+        "ui/au-ui-shell/i18n/en/mini.ftl",
+        "ui/au-ui-shell/tests/mini.rs"
+      ],
+      "claimedAt": "2026-12-26T08:46:22Z",
+      "updatedAt": "2026-12-26T08:46:22Z"
     }
   },
   "tasks": {
@@ -593,6 +612,23 @@
         "assets/skins/flaming-dome/",
         "crates/au-home/src/presets/mod.rs",
         "crates/au-theme/tests/skin.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T08:46:22Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "DISCORD-RP-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_845c66a15cc0694e",
+      "resources": [
+        "crates/au-platform/src/discord/",
+        "crates/au-platform/tests/extras.rs",
+        "ui/au-ui-shell/src/mini/",
+        "ui/au-ui-shell/src/settings/controls.rs",
+        "ui/au-ui-shell/i18n/en/mini.ftl",
+        "ui/au-ui-shell/tests/mini.rs"
       ]
     }
   ]
