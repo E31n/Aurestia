@@ -663,6 +663,27 @@
       "claimedAt": "2026-12-26T12:49:38Z",
       "updatedAt": "2026-12-26T12:49:38Z",
       "featureId": "POLISH-28"
+    },
+    "BULK-28": {
+      "id": "BULK-28",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_PsJFSJA6DnbLp89GCbnddnj8",
+      "runId": "run_d3a737a7439cb0c8",
+      "resources": [
+        "ui/au-ui-kit/src/track_list/",
+        "ui/au-ui-kit/i18n/en/kit.ftl",
+        "ui/au-ui-kit/tests/lists.rs",
+        "ui/au-ui-library/src/playlists/list_rows.rs",
+        "ui/au-ui-library/src/playlists/row_actions.rs",
+        "ui/au-ui-library/src/playlists/rows.rs",
+        "ui/au-ui-library/src/playlists/detail.rs"
+      ],
+      "claimedAt": "2026-12-26T12:52:27Z",
+      "updatedAt": "2026-12-26T12:52:27Z",
+      "featureId": "POLISH-28"
     }
   },
   "events": [
@@ -1404,6 +1425,24 @@
         "ui/au-ui-kit/src/grid/state.rs",
         "ui/au-ui-shell/src/keymap/mod.rs",
         "ui/au-ui-shell/tests/shell.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T12:52:27Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "BULK-28",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_d3a737a7439cb0c8",
+      "resources": [
+        "ui/au-ui-kit/src/track_list/",
+        "ui/au-ui-kit/i18n/en/kit.ftl",
+        "ui/au-ui-kit/tests/lists.rs",
+        "ui/au-ui-library/src/playlists/list_rows.rs",
+        "ui/au-ui-library/src/playlists/row_actions.rs",
+        "ui/au-ui-library/src/playlists/rows.rs",
+        "ui/au-ui-library/src/playlists/detail.rs"
       ]
     }
   ]
