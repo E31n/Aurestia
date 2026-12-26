@@ -1,3 +1,13 @@
-//! Aurestia in the browser.
+//! Trunk loads the same stable Wasm module in three isolated realms. The host calls
+//! exactly one entry point in each realm, after acquiring the library lock on the page.
+
+#[cfg(target_family = "wasm")]
+mod bridge;
+#[cfg(target_family = "wasm")]
+mod controls;
+#[cfg(target_family = "wasm")]
+mod page;
+#[cfg(target_family = "wasm")]
+mod workers;
 
 fn main() {}
