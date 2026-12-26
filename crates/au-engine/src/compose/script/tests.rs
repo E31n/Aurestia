@@ -264,6 +264,21 @@ async fn what_it_keeps_is_there_in_every_instance() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn abandoning_a_call_does_not_free_its_busy_worker() {
+    let kit = load(MAIN).await.expect("it loads");
+    // Hold the submitted job until the caller is gone, just as a worker waiting for the network would.
+    let (sender, jobs) = mpsc::channel();
+    kit.plugin.keep(Worker(sender));
+    let mut call = Box::pin(kit.plugin.ask(json!({ "what": "refresh" })));
+    assert!(futures_util::poll!(&mut call).is_pending());
+    let job = jobs.try_recv().expect("a submitted call");
+    drop(call);
+    assert_eq!(kit.plugin.room.available_permits(), MOST_WORKERS - 1);
+    drop(job);
+    assert_eq!(kit.plugin.room.available_permits(), MOST_WORKERS);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_slow_site_holds_nobody_up() {
     let kit = load(MAIN).await.expect("it loads");
     let begun = Instant::now();
