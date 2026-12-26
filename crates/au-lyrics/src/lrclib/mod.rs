@@ -149,8 +149,17 @@ impl Lrclib {
             http.send(request).await?.json::<Vec<Entry>>()
         };
         let Ok(entries) = entries.await else { return false };
+        let artist = parse::normalize(&query.artist);
+        let title = parse::normalize(&title);
         entries.into_iter().any(|entry| {
-            let normal = !entry.track_name.as_deref().is_some_and(speed::is_changed)
+            let normal = entry
+                .track_name
+                .as_deref()
+                .is_some_and(|name| parse::normalize(name) == title)
+                && entry
+                    .artist_name
+                    .as_deref()
+                    .is_some_and(|name| parse::normalize(name) == artist)
                 && entry
                     .duration
                     .is_some_and(|length| speed::other_length(length, query.duration_ms));
