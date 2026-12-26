@@ -4,9 +4,9 @@
 
 # Aurestia
 
-**Your music library, with a home screen you can build yourself.**
+**One library for your files and music servers. A home screen you can build yourself.**
 
-[![Release](https://img.shields.io/github/v/release/E31n/Aurestia?style=flat-square&color=318477&label=download)](https://github.com/E31n/Aurestia/releases/latest)
+[![Version 0.1.0 preview](https://img.shields.io/badge/preview-0.1.0-318477?style=flat-square)](docs/releases/v0.1.0.md)
 [![Platforms](https://img.shields.io/badge/desktop-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-46516a?style=flat-square)](docs/INSTALL.md)
 [![Clients](https://img.shields.io/badge/clients-Android%20%C2%B7%20Web-356e7e?style=flat-square)](docs/INSTALL.md#android)
 [![GPL](https://img.shields.io/badge/license-GPL--3.0--only-694e80?style=flat-square)](LICENSE)
@@ -18,9 +18,11 @@
 
 [![Witching Hour with Skadi the Corrupting Heart and the live spectrum around the cover of Need You](docs/screenshots/witching.webp)](docs/SCREENSHOTS.md#witching-hour)
 
-Aurestia brings folders, Navidrome and other OpenSubsonic servers, and Jellyfin into one music player. You can start with a single file. No Aurestia account or hosted library is required.
+Aurestia is a music player for **Windows, Linux, macOS, Android and the web**. Open a local file, connect Navidrome or Jellyfin, or browse them together. No Aurestia account is required.
 
-[Build and install](docs/INSTALL.md) · [Release notes](docs/releases/v0.1.0.md)
+On desktop, switch between a custom lobby, a lyric sheet and a fullscreen visualizer without losing your place. The [platform guide](docs/FEATURES.md#scope-of-the-first-release) explains where the clients differ.
+
+[Lyrics](#follow-a-song-line-by-line) · [Visualizers](#see-the-sound) · [Queues](#keep-your-place-across-listening-sessions) · [Smart playlists & EQ](#build-a-playlist-and-tune-the-output) · [Plugins](#extend-your-library-with-plugins) · [Discord](#discord-rich-presence)
 
 ## Make it yours
 
@@ -30,22 +32,71 @@ Aurestia calls its home screen the **lobby**. Start with one of 13 themes. Keep 
 | --- | --- | --- |
 | [![SilverAsh in the snow beside Japanese lyrics with romanization and translation](docs/screenshots/snowline.webp)](docs/screenshots/snowline.webp) | [![Virtuosa with her cello in the Afterimage lobby](docs/screenshots/afterimage.webp)](docs/screenshots/afterimage.webp) | [![Kal’tsit with lime playback controls in Remnant](docs/screenshots/remnant.webp)](docs/screenshots/remnant.webp) |
 
-[Explore all four lobbies at full size](docs/SCREENSHOTS.md). These desktop captures use optional L2D packs and music from Free Music Archive. The character models and songs are separate downloads.
+[Explore all four lobbies at full size](docs/SCREENSHOTS.md). These desktop captures use optional L2D packs and music from Free Music Archive. The character models and songs are separate downloads. [Learn how to set up the animation and dictionary packs](tools/README.md#desktop-animation-and-dictionary-packs).
 
-## When you press play
+## Follow a song line by line
 
-- **Keep your place.** Switch between independent queues. Add a song next, space out artists in a shuffle, or return to a section with a timestamped bookmark.
-- **Find the recording you want.** Browse by folder, artist or album, search across sources, compare versions, build smart playlists and save albums for offline listening.
-- **Read along.** Seek from a lyric line, adjust the timing, show pronunciation and translation, or loop a passage while changing speed and pitch.
-- **Shape the sound.** Compare EQ curves, look up headphone presets, switch ReplayGain modes, adjust crossfade or mix in rain and other ambient sounds.
-- **Change the view.** Follow the cover palette or use a fixed colour scheme. Choose from 12 visualizer styles and tune the ring spacing, rotation and response.
-- **Choose what goes online.** Control optional artwork, lyrics, translation, scrobbling and Discord presence. The privacy settings distinguish your configured music sources from third-party services.
+[![Aurestia Now Playing with Japanese lyrics, romanization and an English translation beside the album cover](docs/screenshots/lyrics.webp)](docs/SCREENSHOTS.md#lyrics)
 
-See the [feature guide](docs/FEATURES.md) for controls, examples, dependencies and platform limitations.
+Click a line to hear it again. **Practice** loops a section between two points, with separate speed and pitch controls. Save a timestamped note to pick up at the same guitar solo tomorrow.
+
+Aurestia checks embedded lyrics, a neighbouring LRC file and your server before trying an optional LRCLIB lookup. Timed words light up as they’re sung. Show readings, romanization and translation together or keep just the original. You can correct the timing in tenths of a second.
+
+[Set up lyrics and practice mode](docs/FEATURES.md#lyrics-bookmarks-and-practice) · [See how the Japanese preview was made](docs/SCREENSHOTS.md#lyrics)
+
+## See the sound
+
+| Burst · *Idol* | Mirror · *Models* |
+| --- | --- |
+| [![Pink frequency bars radiating from the cover of Idol](docs/screenshots/burst.webp)](docs/screenshots/burst.webp) | [![Blue and violet mirrored bars responding to Models](docs/screenshots/mirror.webp)](docs/screenshots/mirror.webp) |
+
+Pick from **12 visualizers**. Try Ring or Burst around the cover, tune the gap and rotation, or switch to a [spectrogram or ASCII display](docs/SCREENSHOTS.md#visualizers). The palette can follow the cover as the track changes. Open the track information overlay to inspect the codec, bitrate, sample rate and playback source.
+
+Use **←** and **→** to change styles, **F** for fullscreen, **L** for lyrics, **I** for track information and **O** for options.
+
+## Keep your place across listening sessions
+
+[![Now Playing with album art, a seekable waveform, playback history, a queued request and the next album track](docs/screenshots/queue.webp)](docs/SCREENSHOTS.md#queue)
+
+**Play next** slips a request ahead of the rest of the album. **New queue** gives a different listening session its own place. Switch from a long mix to an album and come back without rebuilding either queue.
+
+- **One library.** Search local folders, OpenSubsonic, Navidrome and Jellyfin together. Browse by folder or album artist, keep compilations together and choose between versions of a track. Toggle sources individually.
+- **Fast controls.** Press **Ctrl+K** to search or jump to a page. Add a song to a playlist from its context menu and choose which source owns the playlist.
+- **Smarter shuffle.** Space out artists and albums, give recent plays less weight and skip short or low-rated tracks. Check Mixes and Statistics to see what you keep coming back to.
+- **Offline listening.** Download albums and playlists for a trip. Set a separate limit for the rolling playback cache and choose different streaming quality on Wi-Fi and metered connections.
+
+## Build a playlist and tune the output
+
+| Smart playlists | Equalizer and output |
+| --- | --- |
+| [![Fresh this month previews eight songs added in the last 30 days](docs/screenshots/smart-playlist.webp)](docs/screenshots/smart-playlist.webp) | [![Ten-band equalizer with the Loudness preset, crossfade, speed and pitch controls](docs/screenshots/equalizer.webp)](docs/screenshots/equalizer.webp) |
+| Preview the matches as you add rules. Save a rolling month of new music, or combine rating and play count to hear favourites you’ve overlooked. | Choose a headphone preset or adjust ten bands yourself. Compare the curve with the original and keep a different sound for each output. |
+
+Use **album ReplayGain** to preserve the volume changes between tracks, or **track ReplayGain** for a mixed playlist. Both use loudness tags when available. Set a crossfade, skip silence or trim a long intro without changing the audio file. Mix in rain, brown noise, vinyl crackle, café sounds, fire, wind, trains or waves at independent levels.
+
+[Explore playlists and queue controls](docs/FEATURES.md#queues-playback-and-discovery) · [Sound and visualizer settings](docs/FEATURES.md#sound-and-visuals)
+
+## Extend your library with plugins
+
+[![Plugins settings showing Monster Siren Records, Spotify and YouTube Music with individual switches and permitted sites](docs/screenshots/plugins.webp)](docs/SCREENSHOTS.md#plugins)
+
+Install an optional source by opening the plugin folder in **Settings → Plugins**, copying in the plugin directory and choosing **Look again**. Review the sites each plugin can contact before switching it on. The three plugins shown here are optional. Monster Siren Records adds a catalogue and lyrics. The Spotify plugin reads saved music and playlists and uses YouTube Music for playback. The standalone YouTube Music plugin offers search and related tracks.
+
+## Discord Rich Presence
+
+<p align="center">
+  <img src="docs/screenshots/discord.png" width="732" alt="Discord shows Listening to Aurestia, Bury the Light by Casey Edwards, cover art and progress at 6:50 of 9:40">
+</p>
+
+Enable this optional integration to show the song, artist, album and progress bar in Discord. Use Aurestia’s application ID or supply your own. Cover art uses a public image link when available. Local artwork stays on your device.
+
+ListenBrainz and Last.fm scrobbling are separate opt-ins. **Offline only** disables external lookups and integrations while leaving configured music servers available. You can disable those sources too.
+
+[Privacy and downloads](docs/FEATURES.md#downloads-privacy-and-integrations) · [Platform differences](docs/FEATURES.md#scope-of-the-first-release) · [Full screenshot gallery](docs/SCREENSHOTS.md)
 
 ## Build and contribute
 
-The shared engine is Rust. Desktop and web use GPUI, while Android uses Jetpack Compose and Media3. Start with the [architecture map](docs/ARCHITECTURE.md), [build environment](tools/README.md) and [release instructions](docs/RELEASING.md).
+The shared engine is Rust. Desktop and web use GPUI, while Android uses Jetpack Compose and Media3. Start with the [architecture map](docs/ARCHITECTURE.md), [build environment](tools/README.md) and [release instructions](docs/RELEASING.md). See the [0.1.0 release notes](docs/releases/v0.1.0.md) for packaging details.
 
 On Windows, run these in the same PowerShell session with Visual Studio C++ tools and Rust installed.
 

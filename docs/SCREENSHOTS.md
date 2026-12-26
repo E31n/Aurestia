@@ -1,8 +1,10 @@
-# Four ways to set up your lobby
+# Aurestia in pictures
 
 [Overview](../README.md) · [Customize your lobby](FEATURES.md#build-a-lobby) · [Artwork credits](../NOTICE.md)
 
-These Windows captures show Aurestia during playback at 2304 × 1440. Each is a still frame from an animated lobby. Select a screenshot to open it at full resolution.
+[Lobbies](#snowline) · [Lyrics](#lyrics) · [Queue](#queue) · [Visualizers](#visualizers) · [Smart playlists](#smart-playlists) · [Equalizer](#equalizer) · [Plugins](#plugins) · [Discord](#discord-rich-presence)
+
+Select a screenshot to open it at full resolution. These captures show the Windows desktop app. The first four are still frames from animated lobbies at 2304 × 1440.
 
 ## Snowline
 
@@ -36,6 +38,58 @@ Skadi the Corrupting Heart’s Elite 2 animation sits above the recent albums. T
 Kal’tsit’s *Remnant* pairs a dark backdrop with lime controls. The player shows *Butterflies* by Zane Little alongside the next two tracks.
 
 [![Remnant with Kal’tsit, a lime spectrum and the queue](screenshots/remnant.webp)](screenshots/remnant.webp)
+
+## Lyrics
+
+[![Japanese text with a Latin reading and English translation beside Superrichmimi’s cover](screenshots/lyrics.webp)](screenshots/lyrics.webp)
+
+The highlighted line follows playback. Select any timed line to jump there. This example uses a locally prepared TTML excerpt of *あなたは大切な人* with romanization and English translation. The source recording doesn’t have to contain all three layers. See [lyrics setup and practice controls](FEATURES.md#lyrics-bookmarks-and-practice).
+
+## Queue
+
+[![Models by Naishe with the played tracks above it, a request and the rest of the original queue below](screenshots/queue.webp)](screenshots/queue.webp)
+
+Here, *Models* is playing. *Butterflies* was requested with **Play next**. When it finishes, the original queue resumes with *Bubble Gum*. Use **New queue** to start a separate session.
+
+## Visualizers
+
+[![Pink radial spectrum around the cover of Idol in Burst mode](screenshots/burst.webp)](screenshots/burst.webp)
+
+**Burst** wraps the spectrum around the cover. Adjust rotation and the space between the artwork and the bars.
+
+[![The blue and lavender spectrum in Mirror mode](screenshots/mirror.webp)](screenshots/mirror.webp)
+
+**Mirror** reflects the frequency bars along a central line. The same track, *Models* by Naishe, drives the two displays below.
+
+| ASCII | Spectrogram |
+| --- | --- |
+| [![ASCII spectrum made of plus signs and dashes](screenshots/ascii.webp)](screenshots/ascii.webp) | [![Spectrogram with bands of blue and violet](screenshots/spectrogram.webp)](screenshots/spectrogram.webp) |
+
+[All 12 styles and keyboard shortcuts](FEATURES.md#sound-and-visuals)
+
+## Smart playlists
+
+[![The Fresh this month rule matches eight songs in the last 30 days](screenshots/smart-playlist.webp)](screenshots/smart-playlist.webp)
+
+**Fresh this month** uses a rolling 30-day window. Change the rule, sort order or limit to see the new matches before you save.
+
+## Equalizer
+
+[![Loudness preset with gain compensation and per-output controls](screenshots/equalizer.webp)](screenshots/equalizer.webp)
+
+The **Loudness** preset boosts the low and high ends. Hold the comparison control to hear the original signal. Save an adjustment for the current output to keep the headphones and speakers independent.
+
+## Plugins
+
+[![The desktop Plugins page with three installed, disabled plugins and their allowed sites](screenshots/plugins.webp)](screenshots/plugins.webp)
+
+This profile has Monster Siren Records, Spotify and YouTube Music installed. All three are switched off. Each plugin lists the sites it can contact. These are optional extensions, separate from the built-in local, OpenSubsonic and Jellyfin sources.
+
+## Discord Rich Presence
+
+![Listening to Aurestia in Discord with the album cover and elapsed and total time for Bury the Light](screenshots/discord.png)
+
+This separate Discord capture shows *Bury the Light* by Casey Edwards. It demonstrates the **Listening to Aurestia** activity and progress bar. Neither the recording nor the standalone album cover is included in Aurestia.
 
 ## Recreating these setups
 
