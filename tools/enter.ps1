@@ -43,6 +43,10 @@ function Find-Folder([string]$Setting, [string[]]$Probes, [string[]]$Defaults) {
 $root = Split-Path -Parent $PSScriptRoot
 $common = Invoke-Quietly { git -C $root rev-parse --path-format=absolute --git-common-dir }
 $main = if ($common) { Split-Path -Parent $common } else { $root }
+# Optional paths shared by this clone's worktrees. Never read executable paths from tracked files.
+function Get-LocalPath([string]$Key) {
+    if ($common) { Invoke-Quietly { git -C $root config --local --get "aurestia.$Key" } }
+}
 $target = Get-Setting 'AU_TARGET_DIR'
 if (!$target) { $target = Join-Path (Split-Path -Parent $main) 'au-target' }
 $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(($target -replace '^\\\\[?.]\\(?=[a-z]:)'))
@@ -67,15 +71,21 @@ function Import-VisualStudio {
     if ($own -and !(Test-Any $own)) { throw "AU_VCVARS is '$own', but there is no such file." }
     if ($env:VSCMD_ARG_TGT_ARCH -notin $null, '', 'x64') {
         $env:INCLUDE = $env:LIB = $env:LIBPATH = $null      # "Developer PowerShell for VS" is for 32-bit programs unless told otherwise
-    } elseif (Test-VisualStudio) { return }
-    $scripts = @($own)
+    } elseif (!$own -and (Test-VisualStudio)) { return }
+    $scripts = @(
+        if ($own) { $own }
+        Get-LocalPath 'vcvars'
+        if ($env:VSINSTALLDIR) { "$env:VSINSTALLDIR\VC\Auxiliary\Build\vcvarsall.bat" }
+    )
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    if (!(Test-Any $vswhere)) {
+        $vswhere = (Get-Command vswhere.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    }
     if (Test-Any $vswhere) {
         $scripts += Invoke-Quietly { & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath } |
             ForEach-Object { Join-Path $_ 'VC\Auxiliary\Build\vcvarsall.bat' }
     }
-    $scripts += 'E:\Visual Studio 2022\VC\Auxiliary\Build\vcvarsall.bat'      # the owner's, which vswhere does not know
-    $script = $scripts | Where-Object { $_ -and (Test-Any $_) } | Select-Object -First 1
+    $script = $scripts | Where-Object { $_ -and [IO.File]::Exists($_) } | Select-Object -First 1
     if (!$script) { throw 'No Visual Studio with C++ found. Install the "Desktop development with C++" tools, or set AU_VCVARS to vcvarsall.bat.' }
 
     $names = 'INCLUDE|LIB|LIBPATH|VSINSTALLDIR|VCINSTALLDIR|VCToolsInstallDir|VCToolsVersion|VisualStudioVersion|VSCMD_ARG_TGT_ARCH|WindowsSdkDir|WindowsSDKVersion|WindowsSDKLibVersion|WindowsSdkVerBinPath|UniversalCRTSdkDir|UCRTVersion'
@@ -88,13 +98,22 @@ function Import-VisualStudio {
 Import-VisualStudio
 
 # ---- Android, when it is there -----------------------------------------------------------------------
-$android = Find-Folder 'ANDROID_HOME' 'platform-tools', 'ndk', 'cmdline-tools' @((Get-Setting 'ANDROID_SDK_ROOT'), 'E:\Android\Sdk', "$env:LOCALAPPDATA\Android\Sdk")
+$android = Find-Folder 'ANDROID_HOME' 'platform-tools', 'ndk', 'cmdline-tools' @(
+    Get-Setting 'ANDROID_SDK_ROOT'
+    Get-LocalPath 'androidSdk'
+    if ($env:LOCALAPPDATA) { "$env:LOCALAPPDATA\Android\Sdk" }
+)
 $ndks = if ($android) {
     Get-ChildItem -Directory -LiteralPath "$android\ndk" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+(\.\d+){1,3}$' } |
         Sort-Object { [version]$_.Name } -Descending | ForEach-Object FullName
 }
 $ndk = Find-Folder 'ANDROID_NDK_HOME' 'source.properties' $ndks
-$java = Find-Folder 'JAVA_HOME' 'bin\java.exe' @('E:\Android\Android Studio\jbr', "$env:ProgramFiles\Android\Android Studio\jbr")
+$java = Find-Folder 'JAVA_HOME' 'bin\java.exe' @(
+    "$env:ProgramFiles\Android\Android Studio\jbr"
+    Get-Command javac.exe -CommandType Application -All -ErrorAction SilentlyContinue |
+        Where-Object { $_.Source -like '*\bin\javac.exe' } |
+        ForEach-Object { Split-Path -Parent (Split-Path -Parent $_.Source) }
+)
 
 # ---- LLVM for WebAssembly (SQLite) and command-line tools ----------------------------------------------
 # The NDK ships a host clang. Its compiler is for the browser here. Windows builds still use MSVC.
@@ -193,8 +212,8 @@ foreach ($drive in $folders.Values | ForEach-Object { [IO.Path]::GetPathRoot($_)
     try { $free[$drive] = [Math]::Round(([IO.DriveInfo]$drive).AvailableFreeSpace / 1GB, 1) } catch { continue }      # no such drive
     if ($free[$drive] -ge $limit) { continue }
     $holds = ($folders.Keys | Where-Object { [IO.Path]::GetPathRoot($folders[$_]) -eq $drive }) -join ' and '
-    Add-Warning ("$drive has only $($free[$drive]) GB free. It holds $holds. To move the downloads to another drive: " +
-        '[Environment]::SetEnvironmentVariable("CARGO_HOME", "D:\cache\cargo", "User"), the same with GRADLE_USER_HOME, then open a new shell.')
+    Add-Warning ("$drive has only $($free[$drive]) GB free. It holds $holds. " +
+        'Set CARGO_HOME and GRADLE_USER_HOME to cache folders on a drive with more space, then open a new shell.')
 }
 
 if ($Json) {

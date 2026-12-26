@@ -44,7 +44,7 @@ $cases.a_32_bit_developer_shell_becomes_64_bit = {
     Assert ($env:LIB -match '\\x64' -and $env:LIB -notmatch '\\x86' -and $env:VSCMD_ARG_TGT_ARCH -eq 'x64') "LIB is $env:LIB"
 }
 $cases.half_prepared_shell_is_completed = {
-    $env:INCLUDE = $env:LIB = 'D:\left\over'      # some programs leave these behind without the rest of Visual Studio
+    $env:INCLUDE = $env:LIB = "$root\left\over"      # some programs leave these behind without the rest of Visual Studio
     & ./tools/enter.ps1 | Out-Null
     Assert ((Get-Command link.exe).Source -match '\\VC\\Tools\\MSVC\\' -and $env:LIB -match '\\um\\x64') "LIB is $env:LIB"
     $env:LIB = ($env:LIB.Split(';') | Where-Object { $_ -notmatch '\\um\\x64' }) -join ';'
@@ -99,20 +99,20 @@ $cases.libclang_is_a_separate_library = {
     Assert ($facts.libclangPath -eq $expected) "wrong libclang path in JSON: $($facts.libclangPath)"
     if (!$expected) { Assert (!(Test-Path Env:LIBCLANG_PATH)) 'a missing optional DLL must leave LIBCLANG_PATH unset' }
     # The user can select a directory or the full path of the library. Never replace it.
-    $env:LIBCLANG_PATH = 'D:\my own\libclang.dll'
+    $env:LIBCLANG_PATH = "$root\my own\libclang.dll"
     & ./tools/enter.ps1 | Out-Null
-    Assert ($env:LIBCLANG_PATH -eq 'D:\my own\libclang.dll') 'LIBCLANG_PATH was overwritten'
+    Assert ($env:LIBCLANG_PATH -eq "$root\my own\libclang.dll") 'LIBCLANG_PATH was overwritten'
 }
 $cases.wasm_tools_respect_independent_overrides = {
     $env:CC_wasm32_unknown_unknown = $null
-    $env:AR_wasm32_unknown_unknown = 'D:\my own\ar.exe'
+    $env:AR_wasm32_unknown_unknown = "$root\my own\ar.exe"
     & ./tools/enter.ps1 | Out-Null
-    Assert ($env:AR_wasm32_unknown_unknown -eq 'D:\my own\ar.exe') "archiver overwritten: $env:AR_wasm32_unknown_unknown"
+    Assert ($env:AR_wasm32_unknown_unknown -eq "$root\my own\ar.exe") "archiver overwritten: $env:AR_wasm32_unknown_unknown"
     Assert ([bool]$env:CC_wasm32_unknown_unknown) 'compiler missing'
     $env:AR_wasm32_unknown_unknown = $null
-    $env:CC_wasm32_unknown_unknown = 'D:\my own\clang.exe'
+    $env:CC_wasm32_unknown_unknown = "$root\my own\clang.exe"
     & ./tools/enter.ps1 | Out-Null
-    Assert ($env:CC_wasm32_unknown_unknown -eq 'D:\my own\clang.exe') "compiler overwritten: $env:CC_wasm32_unknown_unknown"
+    Assert ($env:CC_wasm32_unknown_unknown -eq "$root\my own\clang.exe") "compiler overwritten: $env:CC_wasm32_unknown_unknown"
     Assert ([bool]$env:AR_wasm32_unknown_unknown) 'archiver missing'
 }
 $cases.c_builds_for_the_browser = {
@@ -127,15 +127,22 @@ $cases.c_builds_for_the_browser = {
         & $env:AR_wasm32_unknown_unknown rcs "$dir/one.a" "$dir/one.o"
         Assert (Test-Path "$dir/one.a") 'nothing was built'
     } finally { Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue }
-    $env:CC_wasm32_unknown_unknown = 'D:\my own\clang.exe'
+    $env:CC_wasm32_unknown_unknown = "$root\my own\clang.exe"
     & ./tools/enter.ps1 | Out-Null
-    Assert ($env:CC_wasm32_unknown_unknown -eq 'D:\my own\clang.exe') "the user's own compiler is ignored: $env:CC_wasm32_unknown_unknown"
+    Assert ($env:CC_wasm32_unknown_unknown -eq "$root\my own\clang.exe") "the user's own compiler is ignored: $env:CC_wasm32_unknown_unknown"
 }
 $cases.git_helpers_stay = {
     & ./tools/enter.ps1 | Out-Null
     Assert ([bool](Get-Command sh.exe -ErrorAction SilentlyContinue)) 'sh.exe is gone from PATH, git push needs it'
 }
-$cases.never_targets_c_drive = {
+$cases.system_drive_depends_on_checkout = {
+    $main = Split-Path -Parent (git rev-parse --path-format=absolute --git-common-dir)
+    if ([IO.Path]::GetPathRoot($main).TrimEnd('\', '/') -eq $env:SystemDrive) {
+        $env:AU_TARGET_DIR = Join-Path $main 'au-target'
+        & ./tools/enter.ps1 | Out-Null
+        Assert ($env:CARGO_TARGET_DIR -eq $env:AU_TARGET_DIR) 'a system-drive checkout needs no second drive'
+        return
+    }
     foreach ($way in "$env:SystemDrive/x", "\\?\$env:SystemDrive\x", "\\.\$($env:SystemDrive.ToLower())\x") {
         $env:AU_TARGET_DIR = $way
         $message = try { & ./tools/enter.ps1 | Out-Null; 'no error' } catch { "$_" }
@@ -185,21 +192,22 @@ $cases.json_says_what_was_found = {
     Assert (("$said" | ConvertFrom-Json).warnings[0] -match 'GB free') "said: $said"
 }
 $cases.wrong_settings_are_named = {
-    $env:AU_VCVARS = 'D:\does\not\exist.bat'
+    $missing = Join-Path $root "missing-tools-$PID"
+    $env:AU_VCVARS = "$missing\vcvarsall.bat"
     $message = try { & ./tools/enter.ps1 | Out-Null; 'no error' } catch { "$_" }
     Assert ($message -match 'AU_VCVARS') "AU_VCVARS with a wrong path: $message"
     Remove-Item env:AU_VCVARS
     # Rust builds do not need these two, so they must not stop them.
-    $env:ANDROID_HOME = $env:JAVA_HOME = 'D:\does\not\exist'
+    $env:ANDROID_HOME = $env:JAVA_HOME = $missing
     $said = & ./tools/enter.ps1 3>&1 | Out-String
     Assert ($said -match 'ANDROID_HOME is' -and $said -match 'JAVA_HOME is') "said: $said"
-    Assert ($env:LIB -and $env:ANDROID_HOME -notmatch 'not' -and $env:JAVA_HOME -notmatch 'not') "left: $env:ANDROID_HOME, $env:JAVA_HOME"
+    Assert ($env:LIB -and $env:ANDROID_HOME -ne $missing -and $env:JAVA_HOME -ne $missing) "left: $env:ANDROID_HOME, $env:JAVA_HOME"
 }
 $cases.absent_drives_and_quotes_do_not_stop_it = {
     $absent = [char[]](90..71) | Where-Object { !(Test-Path "${_}:\") } | Select-Object -First 1
     $env:ANDROID_HOME = $env:ANDROID_SDK_ROOT = $env:GRADLE_USER_HOME = "${absent}:\sdk"
     $env:ANDROID_NDK_HOME = "${absent}:\ndk"
-    $env:JAVA_HOME = '"C:\Program Files\Java"'
+    $env:JAVA_HOME = '"{0}\Java"' -f $env:ProgramFiles
     & ./tools/enter.ps1 3>&1 | Out-Null
     Assert ($env:LIB -and $env:CARGO_TARGET_DIR -and "$env:ANDROID_HOME$env:ANDROID_NDK_HOME$env:JAVA_HOME" -notmatch "${absent}:|`"") "left: $env:ANDROID_HOME, $env:ANDROID_NDK_HOME, $env:JAVA_HOME"
     # Quotes around a good path are a common slip on Windows. They do not make it wrong.
@@ -207,6 +215,35 @@ $cases.absent_drives_and_quotes_do_not_stop_it = {
     $plain, $env:AU_TARGET_DIR = $env:CARGO_TARGET_DIR, "`"$env:CARGO_TARGET_DIR`""
     & ./tools/enter.ps1 3>&1 | Out-Null
     Assert ($env:CARGO_TARGET_DIR -eq $plain) "target is $env:CARGO_TARGET_DIR"
+}
+$cases.discovers_tools_in_a_different_checkout = {
+    & ./tools/enter.ps1 | Out-Null
+    $checkout = Join-Path $env:CARGO_TARGET_DIR "enter portable $PID"
+    $sdk = Join-Path $checkout 'custom sdk'
+    $jdk = Join-Path $checkout 'custom jdk'
+    New-Item -ItemType Directory -Path $checkout | Out-Null
+    try {
+        [IO.Directory]::CreateDirectory("$checkout\tools") | Out-Null
+        Copy-Item -LiteralPath "$root\tools\enter.ps1" -Destination "$checkout\tools"
+        [IO.Directory]::CreateDirectory("$sdk\platform-tools") | Out-Null
+        [IO.Directory]::CreateDirectory("$jdk\bin") | Out-Null
+        foreach ($exe in 'java.exe', 'javac.exe') { [IO.File]::WriteAllText("$jdk\bin\$exe", '') }
+        git init -q --object-format=sha256 $checkout
+        git -C $checkout config --local aurestia.androidSdk $sdk
+        $env:ANDROID_HOME = $env:ANDROID_SDK_ROOT = $env:JAVA_HOME = $null
+        $env:VCToolsInstallDir = $null
+        $env:PATH = "$jdk\bin;$env:PATH"
+        $env:ProgramFiles = $checkout
+        $facts = & "$checkout\tools\enter.ps1" -Json | ConvertFrom-Json
+        Assert ($facts.android -eq $sdk) "wrong checkout's Android SDK: $($facts.android)"
+        Assert ($facts.java -eq $jdk) "JDK on PATH missed: $($facts.java)"
+        Assert ($env:VCToolsInstallDir -and $facts.link -match '\\VC\\Tools\\MSVC\\') 'VSINSTALLDIR was missed'
+        $env:ANDROID_HOME = $null
+        $env:ANDROID_SDK_ROOT = "$checkout\other sdk"
+        [IO.Directory]::CreateDirectory("$env:ANDROID_SDK_ROOT\ndk") | Out-Null
+        & "$checkout\tools\enter.ps1" | Out-Null
+        Assert ($env:ANDROID_HOME -eq $env:ANDROID_SDK_ROOT) 'local config overrode ANDROID_SDK_ROOT'
+    } finally { Remove-Item -Recurse -Force -LiteralPath $checkout }
 }
 $cases.finds_the_newest_complete_ndk = {
     & ./tools/enter.ps1 | Out-Null

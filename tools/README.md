@@ -25,10 +25,23 @@ What it sets:
 - **No incremental files and no debug info**, which would fill the disk, and 4 build jobs.
 - **`ANDROID_HOME`, `ANDROID_NDK_HOME`, `JAVA_HOME`** when they are found.
 - **A C compiler for the browser** (`CC_wasm32_unknown_unknown`) so SQLite can build. The script looks for Clang with the WebAssembly target.
-- **LLVM on Windows** from a standalone installation or the Android NDK. Run `& ./tools/enter.ps1 -Json` to see `llvmBin` for the command-line tools and `libclangPath` for Rust bindgen. See [Windows builds](../plan/COMMON.md#commands) for the local paths and how to restore the optional DLL.
+- **LLVM on Windows** from a standalone installation or the Android NDK. Run `& ./tools/enter.ps1 -Json` to see `llvmBin` for the command-line tools and `libclangPath` for Rust bindgen. See [Windows builds](../plan/COMMON.md#commands) for how to restore the optional DLL.
 - A warning when a drive it uses has less than 5 GB free.
 
 Your own settings win: `AU_TARGET_DIR`, `AU_VCVARS` (path of `vcvarsall.bat`), `AU_MIN_FREE_GB`, `ANDROID_HOME`, `ANDROID_NDK_HOME`, `JAVA_HOME`, `CC_wasm32_unknown_unknown`. Windows also respects `AU_LLVM_BIN`, `AR_wasm32_unknown_unknown` and `LIBCLANG_PATH`.
+
+### Custom Windows installations
+
+The script can reuse an x64 developer shell or locate Visual Studio through `VSINSTALLDIR` and `vswhere.exe`. It looks for the Android SDK in `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the standard location under `LOCALAPPDATA`. For Java it checks `JAVA_HOME`, Android Studio's bundled runtime and JDKs with `javac.exe` on `PATH`.
+
+If Visual Studio is unregistered or the SDK lives elsewhere, you can save the paths once for this clone and its linked worktrees. Set the environment variables above to your actual paths first, then run the relevant command.
+
+```powershell
+git config --local aurestia.vcvars $env:AU_VCVARS
+git config --local aurestia.androidSdk $env:ANDROID_HOME
+```
+
+Environment variables take precedence over these local settings. Git keeps them out of commits. Use `git config --local --unset aurestia.vcvars` or `git config --local --unset aurestia.androidSdk` to remove them.
 
 Tests: `powershell -NoProfile -File tools/tests/enter.test.ps1`. They take about half a minute.
 

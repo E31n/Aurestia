@@ -67,10 +67,9 @@ fn make_workdir() -> Result<WorkDir> {
             return fail("AU_TMP_DIR is empty");
         }
         PathBuf::from(env_base)
-    } else if Path::new("D:/Files/Projects/au-tmp").is_dir() {
-        PathBuf::from("D:/Files/Projects/au-tmp")
     } else {
         let out = std::process::Command::new("git")
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
             .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
             .output()?;
         if !out.status.success() {
@@ -82,7 +81,7 @@ fn make_workdir() -> Result<WorkDir> {
         })?;
         let candidate = main.parent().map(|p| p.join("au-tmp"));
         match candidate {
-            Some(path) if path.is_dir() => path,
+            Some(path) => path,
             _ => return fail("cannot find the shared au-tmp directory; set AU_TMP_DIR"),
         }
     };

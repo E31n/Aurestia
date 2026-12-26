@@ -21,13 +21,18 @@ pub fn find_bash() -> Result<PathBuf> {
         candidates.push(root.join("bin").join("bash.exe"));
         candidates.push(root.join("usr").join("bin").join("bash.exe"));
     }
-    for candidate in [
-        r"C:\Program Files\Git\bin\bash.exe",
-        r"C:\Program Files\Git\usr\bin\bash.exe",
-        r"E:\Git\bin\bash.exe",
-        r"E:\Git\usr\bin\bash.exe",
-    ] {
-        candidates.push(PathBuf::from(candidate));
+    if cfg!(windows) {
+        for folder in ["ProgramW6432", "ProgramFiles", "LOCALAPPDATA"] {
+            if let Some(base) = std::env::var_os(folder) {
+                let mut root = PathBuf::from(base);
+                if folder == "LOCALAPPDATA" {
+                    root.push("Programs");
+                }
+                candidates.push(root.join("Git/bin/bash.exe"));
+            }
+        }
+    } else if let Some(path) = std::env::var_os("PATH") {
+        candidates.extend(std::env::split_paths(&path).map(|dir| dir.join("bash")));
     }
     for candidate in candidates {
         if !candidate.is_file() {
@@ -43,7 +48,7 @@ pub fn find_bash() -> Result<PathBuf> {
             return Ok(candidate);
         }
     }
-    fail("no Git Bash with ffmpeg on PATH found (set BASH to bash.exe)")
+    fail("no Bash with ffmpeg on PATH found (set BASH to the Bash executable)")
 }
 
 pub fn run_fixtures(bash: &Path, dir: &Path) -> Result<()> {
