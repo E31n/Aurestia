@@ -1488,10 +1488,9 @@
     "WAVE-03": {
       "id": "WAVE-03",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_yHhTlGfPze8eEzcMom7LFmpJ",
       "runId": "run_2096f5ee9804e895",
       "resources": [
         "crates/au-engine/src/handlers/discovery/analysis.rs",
@@ -1499,8 +1498,10 @@
         "crates/au-analysis/src/jobs/measure.rs"
       ],
       "claimedAt": "2026-12-26T22:58:22Z",
-      "updatedAt": "2026-12-26T22:58:22Z",
-      "featureId": "UI-REFINE-03"
+      "updatedAt": "2026-12-26T23:37:17Z",
+      "featureId": "UI-REFINE-03",
+      "releasedAt": "2026-12-26T23:37:17Z",
+      "releaseReason": "UI refinement integrated and verified"
     },
     "KEYS-MINI-03": {
       "id": "KEYS-MINI-03",
@@ -3415,6 +3416,15 @@
       "type": "release",
       "kind": "task",
       "id": "KEYS-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "UI refinement integrated and verified"
+    },
+    {
+      "at": "2026-12-26T23:37:17Z",
+      "type": "release",
+      "kind": "task",
+      "id": "WAVE-03",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "UI refinement integrated and verified"
