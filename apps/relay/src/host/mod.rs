@@ -1,6 +1,6 @@
 //! Only the trusted web bundle is executable. Proxy responses get a separate policy.
 
-use std::{fs, path::PathBuf};
+use std::{fs, io::ErrorKind, path::PathBuf};
 
 use axum::{
     extract::{Request, State},
@@ -81,7 +81,7 @@ pub(crate) async fn file(State(mut files): State<ServeDir>, mut req: Request) ->
         .to_owned();
     // Preserve the original method and negotiation headers on deep links.
     let fallback = if !name.contains('.') && path != "/" {
-        let mut index = Request::default();
+        let mut index: Request = Request::default();
         *index.method_mut() = req.method().clone();
         *index.headers_mut() = req.headers().clone();
         *index.uri_mut() = Uri::from_static("/index.html");
@@ -92,19 +92,12 @@ pub(crate) async fn file(State(mut files): State<ServeDir>, mut req: Request) ->
     if path == "/" {
         *req.uri_mut() = Uri::from_static("/index.html");
     }
-    let mut response = files
-        .try_call(req)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut response = serve(&mut files, req).await?;
     if response.status() == StatusCode::NOT_FOUND
         && let Some(index) = fallback
     {
-        response = files
-            .try_call(index)
-            .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        response = serve(&mut files, index).await?;
     }
-    let mut response = response.into_response();
     if response.status().is_success() || response.status() == StatusCode::NOT_MODIFIED {
         let h = response.headers_mut();
         let worker = matches!(
@@ -138,4 +131,19 @@ pub(crate) async fn file(State(mut files): State<ServeDir>, mut req: Request) ->
         );
     }
     Ok(response)
+}
+
+async fn serve(files: &mut ServeDir, req: Request) -> Result<Response, StatusCode> {
+    match files.try_call(req).await {
+        Ok(response) => Ok(response.into_response()),
+        Err(e)
+            if matches!(
+                e.kind(),
+                ErrorKind::NotFound | ErrorKind::NotADirectory | ErrorKind::PermissionDenied
+            ) =>
+        {
+            Ok(StatusCode::NOT_FOUND.into_response())
+        }
+        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
+    }
 }

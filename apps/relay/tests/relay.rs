@@ -59,7 +59,7 @@ impl Host {
             .timeout(Duration::from_secs(5))
             .build()
             .unwrap();
-        Self { url, client, dir: dir }
+        Self { url, client, dir }
     }
 
     async fn get(&self, path: &str) -> Response {
@@ -153,6 +153,7 @@ async fn settings_are_public_but_server_credentials_are_never_configuration() {
         "music=https://user:secret@music.test",
         "music=https://music.test/?key=value",
         "name=file:///test",
+        "name=https://music.test;bad/",
     ] {
         assert!(
             Config::parse(

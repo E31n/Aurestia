@@ -79,5 +79,5 @@ fn safe_path(path: &str) -> bool {
         && !path.split('/').any(|part| matches!(part, "." | ".."))
         && !["%2e", "%2f", "%5c", "%25", "%00", "%3b"]
             .iter()
-            .any(|encoded| lower.contains(encoded))
+            .any(|encoded| lower.contains(*encoded))
 }

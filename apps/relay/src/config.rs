@@ -122,6 +122,9 @@ impl Config {
         let url = Url::parse(address).map_err(|_| "invalid server URL")?;
         if !matches!(url.scheme(), "http" | "https")
             || url.host().is_none()
+            || url
+                .domain()
+                .is_some_and(|host| !host.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)))
             || !url.username().is_empty()
             || url.password().is_some()
             || url.query().is_some()
