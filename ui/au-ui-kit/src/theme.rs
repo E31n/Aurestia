@@ -299,7 +299,8 @@ fn dress(tokens: &Tokens, cx: &mut App) {
         "colors": {
             "background": hex(tokens.background),
             "foreground": hex(tokens.ink),
-            "border": hex(if tokens.lined() { tokens.border_strong } else { tokens.border }),
+            // GPUI also uses this for menu group dividers. Inputs have a separate outline below.
+            "border": hex(if tokens.lined() { tokens.border_strong } else { tokens.ink.opacity(0.12) }),
             "input.border": hex(if tokens.lined() { tokens.border_strong } else { tokens.border }),
             "ring": hex(tokens.focus),
             "caret": hex(tokens.accent),
