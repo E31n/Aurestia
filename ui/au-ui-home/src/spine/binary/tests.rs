@@ -110,7 +110,7 @@ fn binary_loads_geometry_timing_deform_events_and_draw_order() {
     let pose = rig.pose(Some(0), 0.5);
     assert_eq!(pose.bones[0].rotation, 0.);
     let atlas = super::super::tests::atlas();
-    let draw = rig.geometry(&pose, &atlas).expect("geometry");
+    let draw = rig.geometry(&pose, &atlas.regions).expect("geometry");
     assert_eq!(draw.len(), 2);
     assert_eq!(draw[1].points[0], [2., 0.]);
     let pose = rig.pose(Some(0), 1.5);

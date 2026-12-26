@@ -27,17 +27,20 @@ stripe
   index: 0";
 
 pub(super) fn atlas() -> Atlas {
-    Atlas::parse(ATLAS, false, |name, _| {
+    Atlas::parse(ATLAS, false, |name, _, pma| {
         if name == "a.png" {
+            assert!(!pma);
             Some((
                 RgbaImage::from_fn(2, 2, |_, y| {
                     Rgba(if y == 0 { [255, 0, 0, 255] } else { [0, 0, 255, 255] })
-                }),
+                })
+                .into(),
                 [2, 2],
                 1,
             ))
         } else {
-            Some((RgbaImage::from_pixel(8, 8, Rgba([128, 0, 0, 128])), [8, 8], 1))
+            assert!(pma);
+            Some((RgbaImage::from_pixel(8, 8, Rgba([128, 0, 0, 128])).into(), [8, 8], 1))
         }
     })
     .expect("atlas")
@@ -55,8 +58,11 @@ fn atlas_preserves_trim_rotation_pages_and_pma() {
     assert_eq!(stripe.offset, [1., 3.]);
     assert_eq!(stripe.uv([0., 0.]), [1., 6.]);
     assert_eq!(stripe.uv([1., 1.]), [3., 2.]);
-    assert_eq!(pages.pages[1].get_pixel(0, 0).0, [128, 0, 0, 128]);
-    assert!(Atlas::parse("../x.png\nface\nsize:1,1", false, |_, _| panic!("escaped root")).is_none());
+    assert_eq!(
+        pages.pages[1].pixels().expect("page").get_pixel(0, 0).0,
+        [128, 0, 0, 128]
+    );
+    assert!(Atlas::parse("../x.png\nface\nsize:1,1", false, |_, _, _| panic!("escaped root")).is_none());
 }
 
 pub(super) fn fixture() -> Vec<u8> {
@@ -95,7 +101,7 @@ fn sample_json_named_linked_weighted_mesh_and_sparse_deform() {
     assert!((pose.bones[0].pos[0] - 2.).abs() < 0.01);
     assert_eq!(pose.order, [1, 0]);
     let pages = atlas();
-    let draw = rig.geometry(&pose, &pages).expect("geometry");
+    let draw = rig.geometry(&pose, &pages.regions).expect("geometry");
     assert_eq!(draw.len(), 2);
     assert!((draw[0].points[0][0] - 3.).abs() < 0.01);
     assert!((draw[0].points[1][0] - 4.).abs() < 0.01);
@@ -182,7 +188,7 @@ fn wide_lobby_art_keeps_the_requested_height_and_aspect_ratio() {
 #[test]
 fn atlas_supports_all_quarter_turn_rotations() {
     let text = "a.png\nr0\n  rotate: 0\n  xy: 0,0\n  size: 2,4\nr90\n  rotate: 90\n  xy: 0,0\n  size: 2,4\nr180\n  rotate: 180\n  xy: 0,0\n  size: 2,4\nr270\n  rotate: 270\n  xy: 0,0\n  size: 2,4\n";
-    let atlas = Atlas::parse(text, true, |_, _| Some((RgbaImage::new(4, 4), [4, 4], 1))).expect("atlas");
+    let atlas = Atlas::parse(text, true, |_, _, _| Some((RgbaImage::new(4, 4).into(), [4, 4], 1))).expect("atlas");
     assert_eq!(atlas.regions["r0"].packed(), [2., 4.]);
     assert_eq!(atlas.regions["r0"].uv([0., 0.]), [0., 0.]);
     assert_eq!(atlas.regions["r90"].packed(), [4., 2.]);
@@ -192,8 +198,8 @@ fn atlas_supports_all_quarter_turn_rotations() {
     assert_eq!(atlas.regions["r270"].packed(), [4., 2.]);
     assert_eq!(atlas.regions["r270"].uv([0., 0.]), [4., 0.]);
     assert!(
-        Atlas::parse("a.png\nbad\n  rotate: 45\n  xy: 0,0\n  size: 2,2\n", true, |_, _| {
-            Some((RgbaImage::new(4, 4), [4, 4], 1))
+        Atlas::parse("a.png\nbad\n  rotate: 45\n  xy: 0,0\n  size: 2,2\n", true, |_, _, _| {
+            Some((RgbaImage::new(4, 4).into(), [4, 4], 1))
         })
         .is_none()
     );
@@ -203,9 +209,9 @@ fn atlas_supports_all_quarter_turn_rotations() {
 #[ignore = "manual frame timing on a generated atlas"]
 fn synthetic_frame_time() {
     use geometry::{Bounds, Draw};
-    let atlas = Atlas::parse("test.png\nbody\n  xy: 0,0\n  size: 2048,1536\n", true, |_, _| {
+    let mut atlas = Atlas::parse("test.png\nbody\n  xy: 0,0\n  size: 2048,1536\n", true, |_, _, _| {
         let image = RgbaImage::from_fn(2048, 1536, |x, y| Rgba([x as u8 & 127, y as u8 & 127, 64, 180]));
-        Some((image, [2048, 1536], 1))
+        Some((image.into(), [2048, 1536], 1))
     })
     .expect("atlas");
     let region = &atlas.regions["body"];
@@ -227,8 +233,7 @@ fn synthetic_frame_time() {
             clip: None,
         })
         .collect();
-    let mut canvas = RgbaImage::new(0, 0);
-    let mut gpu = gpu::Renderer::new(&atlas).expect("hardware adapter");
+    let mut gpu = gpu::Renderer::new(&mut atlas.pages).expect("hardware adapter");
     for height in [720, 1080] {
         let mut timings = Vec::new();
         for _ in 0..12 {
@@ -244,14 +249,14 @@ fn synthetic_frame_time() {
         let mut timings = Vec::new();
         for _ in 0..5 {
             let start = std::time::Instant::now();
-            let image = raster::render(&mut canvas, &atlas, &draws, bounds, height).expect("frame");
+            let image = raster::render(&atlas, &draws, bounds, height).expect("frame");
             std::hint::black_box(&image);
             timings.push(start.elapsed());
         }
         timings.sort();
         eprintln!(
             "{:?}: {:.2} ms/frame",
-            canvas.dimensions(),
+            bounds.frame_size(height).expect("frame size"),
             timings[2].as_secs_f64() * 1000.
         );
     }

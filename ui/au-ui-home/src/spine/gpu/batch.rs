@@ -53,9 +53,9 @@ impl Batch {
                 .as_ref()
                 .filter(|(i, _)| Some(*i) == d.clip)
                 .map(|(_, range)| range.clone());
-            let page = atlas.pages.get(region.page)?;
-            let sx = 1. / (region.stride * page.width() as f32);
-            let sy = 1. / (region.stride * page.height() as f32);
+            let (width, height) = atlas.pages.get(region.page)?.dimensions();
+            let sx = 1. / (region.stride * width as f32);
+            let sy = 1. / (region.stride * height as f32);
             let mut pages = [region.page; 7];
             let mut material = 0;
             if let Some(fx) = &d.material {

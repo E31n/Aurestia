@@ -72,6 +72,7 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
     };
     assert!(sample(view, &mut player, 0, false).is_none());
     assert!(player.has_rig(), "pending frame suppresses the old theme portrait");
+    assert!(player.replaces_portrait());
     view.run_until_parked();
     assert_eq!(sample(view, &mut player, 0, false), Some(vec![255; 4]));
     for (start, when, expected) in [
@@ -80,6 +81,10 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
     ] {
         player.stage.fire(reactions, when, None);
         sample(view, &mut player, start, false);
+        assert!(
+            player.replaces_portrait(),
+            "one-shots on a loop keep the rig as the return picture"
+        );
         view.run_until_parked();
         assert_eq!(sample(view, &mut player, start, false), Some(expected.to_vec()));
         for t in [start + 100, start + 200] {
@@ -117,6 +122,13 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
     view.run_until_parked();
     assert!(sample(view, &mut player, 960, false).is_some());
     drop(player);
+    let mut transient = Player::default();
+    transient.stage.fire(reactions, Trigger::Tap, None);
+    assert!(sample(view, &mut transient, 0, false).is_none());
+    assert!(transient.has_rig());
+    assert!(!transient.replaces_portrait(), "a standalone cue returns to the still");
+    view.run_until_parked();
+    drop(transient);
     fs::remove_file(&page).expect("remove page");
     let mut broken = Player::default();
     broken.stage.fire(reactions, Trigger::Playing, None);
@@ -124,6 +136,7 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
     view.run_until_parked();
     assert!(sample(view, &mut broken, 5, false).is_none());
     assert!(!broken.has_rig(), "a broken pack allows the portrait fallback");
+    assert!(!broken.replaces_portrait());
     assert_eq!(broken.problem, Some((0, ArtProblem::NotAnImage)));
     // A second skeleton and metadata must not steal the primary illustration.
     let model = dir.join("model.json");
@@ -302,6 +315,7 @@ fn auto_rig_plays_in_loop_triggers_reactions_and_yields_to_explicit_clip(view: &
     };
     assert!(sample(view, &mut player, &home, 0, Some(auto_path.clone())).is_none());
     assert!(player.has_rig());
+    assert!(player.replaces_portrait());
     view.run_until_parked();
     assert_eq!(
         sample(view, &mut player, &home, 0, Some(auto_path.clone())),
@@ -310,6 +324,7 @@ fn auto_rig_plays_in_loop_triggers_reactions_and_yields_to_explicit_clip(view: &
 
     assert!(player.trigger_rig(false));
     sample(view, &mut player, &home, 10, Some(auto_path.clone()));
+    assert!(player.replaces_portrait(), "an automatic touch returns to the rig");
     view.run_until_parked();
     assert_eq!(
         sample(view, &mut player, &home, 10, Some(auto_path.clone())),
@@ -327,6 +342,7 @@ fn auto_rig_plays_in_loop_triggers_reactions_and_yields_to_explicit_clip(view: &
     // Clearing the local L2D folder releases the rig cleanly.
     assert!(sample(view, &mut player, &home, 30, None).is_none());
     assert!(!player.has_rig());
+    assert!(!player.replaces_portrait());
 
     // An explicit clip reaction takes precedence over the auto-matched rig.
     let explicit = dir.join("explicit.json");

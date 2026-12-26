@@ -12,6 +12,7 @@ pub(crate) mod library;
 mod pack;
 mod pose;
 mod raster;
+mod sheet;
 #[cfg(test)]
 mod tests;
 
@@ -254,7 +255,6 @@ pub(crate) struct Runtime {
     atlas: Atlas,
     bounds: geometry::Bounds,
     pub clock: Clock,
-    canvas: RgbaImage,
     gpu: Option<Box<gpu::Renderer>>,
     tried_gpu: bool,
     layers: Option<layers::Scene>,
@@ -269,18 +269,17 @@ impl Runtime {
         for i in rig.roles().into_iter().flatten() {
             for n in 0..=8 {
                 let pose = rig.pose(Some(i), rig.animations[i].duration * (n as f32 / 8.));
-                bounds.include(&rig.geometry(&pose, &atlas)?);
+                bounds.include(&rig.geometry(&pose, &atlas.regions)?);
             }
         }
         if !bounds.valid() {
-            bounds.include(&rig.geometry(&rig.pose(None, 0.), &atlas)?);
+            bounds.include(&rig.geometry(&rig.pose(None, 0.), &atlas.regions)?);
         }
         bounds.valid().then(|| Self {
             rig,
             atlas,
             bounds,
             clock: Clock::default(),
-            canvas: RgbaImage::new(0, 0),
             gpu: None,
             tried_gpu: false,
             layers: None,
@@ -295,23 +294,31 @@ impl Runtime {
 
     fn draw(&mut self, height: u32) -> Option<RgbaImage> {
         let pose = self.clock.pose(&self.rig);
-        let geometry = self.rig.geometry(&pose, &self.atlas)?;
+        let geometry = self.rig.geometry(&pose, &self.atlas.regions)?;
         let geometry = if let Some(scene) = &self.layers {
             scene.compose(&pose, &self.clock, geometry)
         } else {
             self.bounds.include(&geometry);
             geometry
         };
-        if height >= 320 && !self.tried_gpu {
+        let try_gpu = height >= 320 && !self.tried_gpu;
+        if try_gpu {
             self.tried_gpu = true;
-            self.gpu = gpu::Renderer::new(&self.atlas).map(Box::new);
+            self.gpu = gpu::Renderer::new(&mut self.atlas.pages).map(Box::new);
         }
-        if let Some(gpu) = self.gpu.as_mut() {
-            if let Some(image) = gpu.render(&self.atlas, &geometry, self.bounds, height) {
-                return Some(image);
-            }
+        if let Some(gpu) = self.gpu.as_mut()
+            && let Some(image) = gpu.render(&self.atlas, &geometry, self.bounds, height)
+        {
+            return Some(image);
+        }
+        if try_gpu || self.gpu.is_some() {
+            // Initialization can fail midway through the upload. Recover on
+            // this worker, just once, for both partial uploads and device loss.
             self.gpu = None;
+            for page in &mut self.atlas.pages {
+                page.use_cpu()?;
+            }
         }
-        raster::render(&mut self.canvas, &self.atlas, &geometry, self.bounds, height)
+        raster::render(&self.atlas, &geometry, self.bounds, height)
     }
 }

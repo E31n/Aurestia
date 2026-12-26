@@ -25,18 +25,9 @@ impl Runtime {
         let data = read(&within(&dir, &atlas)?, 2 << 20)?;
         let metadata = model(&dir).filter(|m| path.file_name() == Some(std::ffi::OsStr::new(&m.skeleton.file)));
         let pma = metadata.as_ref().is_some_and(|m| m.premultiplied_alpha);
-        let atlas = Atlas::parse(std::str::from_utf8(&data).ok()?, pma, |name, remaining| {
+        let atlas = Atlas::parse(std::str::from_utf8(&data).ok()?, pma, |name, remaining, pma| {
             let file = within(&dir, &dir.join(name))?;
-            let page = File::open(file).ok()?;
-            let meta = page.metadata().ok()?;
-            if !meta.is_file() || meta.len() > 32 << 20 {
-                return None;
-            }
-            if extension(Path::new(name), "webp") {
-                atlas::webp(page, remaining)
-            } else {
-                au_ui_kit::clip::atlas_page(std::io::BufReader::new(page), remaining)
-            }
+            sheet::Sheet::load(&file, name, remaining, pma)
         })?;
         let mut runtime = Self::new(rig, atlas)?;
         if metadata.is_some()
@@ -46,8 +37,10 @@ impl Runtime {
             runtime.layers = Some(scene);
         }
         // Clicks target solid parts of the idle character, never the surrounding effects.
-        if let Some(geometry) = runtime.rig.geometry(&runtime.clock.pose(&runtime.rig), &runtime.atlas)
-            && let Some(mut mask) = raster::render(&mut runtime.canvas, &runtime.atlas, &geometry, runtime.bounds, 160)
+        if let Some(geometry) = runtime
+            .rig
+            .geometry(&runtime.clock.pose(&runtime.rig), &runtime.atlas.regions)
+            && let Some(mut mask) = raster::render(&runtime.atlas, &geometry, runtime.bounds, 160)
         {
             // Some packs attach opaque scenery directly to skeleton slots.
             // Keep the outside margins of these illustrations click-through.

@@ -1,32 +1,13 @@
 use super::pack::extension;
+use super::sheet::{Page, Sheet};
 use super::*;
-use image::{ImageFormat, ImageReader};
-use std::fs::File;
-use std::io::{BufReader, Seek as _};
 use std::path::{Component, Path};
 
-type Page = (RgbaImage, [u32; 2], u32);
-
-// WebP needs its full decode buffer. Check the header against the remaining
-// atlas budget before allocating, even for lossless pages.
-pub(super) fn webp(mut file: File, remaining: usize) -> Option<Page> {
-    let (w, h) = ImageReader::with_format(BufReader::new(&mut file), ImageFormat::WebP)
-        .into_dimensions()
-        .ok()?;
-    if w.max(h) > 8192 || w.min(h) == 0 || (w * h * 4) as usize > remaining {
-        return None;
-    }
-    file.rewind().ok()?;
-    let image = ImageReader::with_format(BufReader::new(file), ImageFormat::WebP)
-        .decode()
-        .ok()?
-        .into_rgba8();
-    (image.dimensions() == (w, h)).then_some((image, [w, h], 1))
-}
+pub(super) type Regions = HashMap<String, Region>;
 
 pub(super) struct Atlas {
-    pub pages: Vec<RgbaImage>,
-    pub regions: HashMap<String, Region>,
+    pub pages: Vec<Sheet>,
+    pub regions: Regions,
 }
 
 #[derive(Default)]
@@ -89,7 +70,11 @@ fn pair(value: &str) -> Option<Point> {
 }
 
 impl Atlas {
-    pub fn parse(text: &str, default_pma: bool, mut load: impl FnMut(&str, usize) -> Option<Page>) -> Option<Self> {
+    pub fn parse(
+        text: &str,
+        default_pma: bool,
+        mut load: impl FnMut(&str, usize, bool) -> Option<Page>,
+    ) -> Option<Self> {
         let mut pages = Vec::new();
         let mut regions: HashMap<String, Region> = HashMap::new();
         let mut remaining = 32usize << 20;
@@ -113,16 +98,8 @@ impl Atlas {
                     pma = value.trim() == "true";
                 }
             }
-            let (mut image, [width, height], stride) = load(name, remaining)?;
-            remaining = remaining.checked_sub(image.len())?;
-            if !pma {
-                for pixel in image.pixels_mut() {
-                    let a = u16::from(pixel[3]);
-                    for c in &mut pixel.0[..3] {
-                        *c = ((u16::from(*c) * a + 127) / 255) as u8;
-                    }
-                }
-            }
+            let (image, [width, height], stride) = load(name, remaining, pma)?;
+            remaining = remaining.checked_sub(image.pixels()?.len())?;
             while let Some(name) = lines.next_if(|line| !line.is_empty()) {
                 let mut r = Region {
                     page: pages.len(),

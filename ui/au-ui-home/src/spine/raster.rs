@@ -133,19 +133,9 @@ fn clip(points: &[Point], w: u32, h: u32) -> Vec<u8> {
     mask
 }
 
-pub(super) fn render(
-    canvas: &mut RgbaImage,
-    atlas: &Atlas,
-    draw: &[Draw<'_>],
-    bounds: Bounds,
-    height: u32,
-) -> Option<RgbaImage> {
+pub(super) fn render(atlas: &Atlas, draw: &[Draw<'_>], bounds: Bounds, height: u32) -> Option<RgbaImage> {
     let (w, h, scale) = bounds.frame_size(height.min(LOBBY_HEIGHT))?;
-    if canvas.dimensions() != (w, h) {
-        *canvas = RgbaImage::new(w, h);
-    } else {
-        canvas.fill(0);
-    }
+    let mut canvas = RgbaImage::new(w, h);
     let screen = |[x, y]: Point| [1. + (x - bounds.min[0]) * scale, 1. + (bounds.max[1] - y) * scale];
     let mut mask = None;
     let mut budget = 48_000_000usize;
@@ -160,8 +150,8 @@ pub(super) fn render(
             continue;
         }
         let mut paint = Painter {
-            canvas,
-            page: atlas.pages.get(region.page)?,
+            canvas: &mut canvas,
+            page: atlas.pages.get(region.page)?.pixels()?,
             region,
             mask: mask
                 .as_ref()
@@ -177,12 +167,13 @@ pub(super) fn render(
             paint.triangle([points[a], points[b], points[c]], [d.uv[a], d.uv[b], d.uv[c]], d)?;
         }
     }
-    // GPUI owns the returned straight BGRA bytes. Reuse the scratch image.
-    Some(RgbaImage::from_fn(w, h, |x, y| {
-        let [r, g, b, a] = canvas.get_pixel(x, y).0;
+    // Transfer this allocation to GPUI instead of keeping a second full canvas.
+    for pixel in canvas.pixels_mut() {
+        let [r, g, b, a] = pixel.0;
         let straight = |c: u8| ((u32::from(c) * 255) / u32::from(a.max(1))).min(255) as u8;
-        Rgba([straight(b), straight(g), straight(r), a])
-    }))
+        *pixel = Rgba([straight(b), straight(g), straight(r), a]);
+    }
+    Some(canvas)
 }
 
 #[cfg(test)]

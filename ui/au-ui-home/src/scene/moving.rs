@@ -151,6 +151,13 @@ impl Player {
         false
     }
 
+    pub fn replaces_portrait(&self) -> bool {
+        #[cfg(not(target_family = "wasm"))]
+        return self.rig.as_ref().is_some_and(rig::Pack::replaces_portrait);
+        #[cfg(target_family = "wasm")]
+        false
+    }
+
     pub fn animating(&self) -> bool {
         #[cfg(not(target_family = "wasm"))]
         if let Some(pack) = &self.rig {

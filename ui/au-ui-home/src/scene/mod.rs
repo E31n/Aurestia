@@ -315,23 +315,10 @@ pub fn layer(
     }
     let source = Request::new(&scene.art, &home.scene, ui, None, scene.blur, window);
     state.sky.update(source, visible, window, cx);
-    let source = doc
-        .hero
-        .as_ref()
-        .and_then(|h| Request::new(&h.art, &home.hero, ui, Some((h.flip, h.idle)), 0., window));
-    state.muse.update(source, visible, window, cx);
     // The actual aspect ratio can differ from the document, especially for
     // covers, rotated camera pictures and a previous image awaiting a swap.
     if let Some(photo) = &state.sky.photo {
         area.scene = fit(scene, area.bounds, photo.dimensions);
-    }
-    if let Some(bounds) = &mut area.character
-        && !matches!(home.hero, ArtState::Ready { moving: true, .. })
-    {
-        let (w, h) = state.muse.photo.as_ref().map_or((3., 5.), |photo| photo.dimensions);
-        let width = bounds.size.height * (w / h);
-        bounds.origin.x += (bounds.size.width - width) * 0.5;
-        bounds.size.width = width;
     }
     // From the first frame on: the pose makes the picture larger, so it must not come and go with the music.
     if state.follow {
@@ -373,7 +360,7 @@ pub fn layer(
         {
             window.request_animation_frame();
         }
-        let flip = doc.hero.as_ref().is_some_and(|h| h.flip);
+        let flip = !state.living.muse.has_rig() && doc.hero.as_ref().is_some_and(|h| h.flip);
         let hero = state
             .living
             .muse
@@ -393,14 +380,31 @@ pub fn layer(
     } else {
         (None, None)
     };
+    // Resolve the rig first. Its permanent replacement needs neither the
+    // portrait nor the idle masks. A failed pack falls back in this same pass.
+    let replaced = state.living.muse.replaces_portrait();
+    let source = doc
+        .hero
+        .as_ref()
+        .filter(|_| !replaced)
+        .and_then(|h| Request::new(&h.art, &home.hero, ui, Some((h.flip, h.idle)), 0., window));
+    state.muse.update(source, visible && !replaced, window, cx);
+    if hero_frame.is_none()
+        && let Some(bounds) = &mut area.character
+        && !matches!(home.hero, ArtState::Ready { moving: true, .. })
+    {
+        let (w, h) = state.muse.photo.as_ref().map_or((3., 5.), |photo| photo.dimensions);
+        let width = bounds.size.height * (w / h);
+        bounds.origin.x += (bounds.size.width - width) * 0.5;
+        bounds.size.width = width;
+    }
     if sky_frame.is_some() {
         state.sky.end_blend(window, cx);
     }
     if hero_frame.is_some() {
         state.muse.end_blend(window, cx);
     }
-    // Never flash the theme portrait while the first rig frame (or its
-    // mirrored copy) is being prepared. Decode failures still use the portrait.
+    // Never flash the theme portrait while the first rig frame is being prepared.
     let preparing_rig = hero_frame.is_none() && state.living.muse.has_rig();
     area.hero_image = if preparing_rig {
         None
