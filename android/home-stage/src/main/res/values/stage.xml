@@ -1,0 +1,10 @@
+<resources>
+    <string name="stage_unavailable">%1$s is unavailable</string>
+    <string name="stage_loading">Loading %1$s</string>
+    <string name="stage_more">More actions</string>
+    <string name="stage_character">Lobby character</string>
+    <string name="stage_background">Lobby background</string>
+    <string name="stage_tap">Tap</string>
+    <string name="stage_double">Double tap</string>
+    <string name="stage_hold">Touch and hold</string>
+</resources>

@@ -1,0 +1,17 @@
+<resources>
+    <string name="block_volume">Volume</string>
+    <string name="block_position">Song position</string>
+    <string name="block_speed">Playback speed</string>
+    <string name="block_pitch">Pitch</string>
+    <string name="block_crossfade">Crossfade</string>
+    <string name="block_shuffle">Shuffle</string>
+    <string name="block_repeat">Repeat</string>
+    <string name="block_repeat_one">Repeat one</string>
+    <string name="block_like">Like song</string>
+    <string name="block_mute">Mute</string>
+    <string name="block_eq">Equalizer</string>
+    <string name="block_autoplay">Autoplay</string>
+    <string name="block_ambient">Ambient sound, %1$s</string>
+    <string name="block_rate">Rate %1$d out of 5</string>
+    <string name="block_percent">%1$d%%</string>
+</resources>
