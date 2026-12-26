@@ -7,7 +7,7 @@ use au_ui_kit::{IconName, Tokens, UiCx, small_picture, t};
 use gpui_kit::component::Icon;
 use gpui_kit::{
     AccessibleAction, Context, InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, Role,
-    StatefulInteractiveElement as _, Styled as _, StyledImage as _, Task, div, px, text,
+    StatefulInteractiveElement as _, Styled as _, StyledImage as _, Task, Window, div, px, text,
 };
 
 use super::{At, BoxPx, Search, Stage};
@@ -199,8 +199,8 @@ impl Gallery {
             .role(Role::Button)
             .aria_label(item.label.clone())
             .aria_selected(active)
-            .on_a11y_action(AccessibleAction::Click, move |_, _, cx| {
-                let _ = page.update(cx, |stage, cx| stage.choose_character(id, cx));
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                let _ = page.update(cx, |stage, cx| stage.choose_character(id, window, cx));
             })
             .cursor_pointer()
             .rounded(px(12.))
@@ -270,7 +270,12 @@ impl Card {
 }
 
 impl Stage {
-    pub(in crate::editor) fn press_character_card(&mut self, pos: At, cx: &mut Context<Self>) -> bool {
+    pub(in crate::editor) fn press_character_card(
+        &mut self,
+        pos: At,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(gallery) = &self.editor.sheet.gallery else {
             return false;
         };
@@ -279,12 +284,12 @@ impl Stage {
             .iter()
             .position(|c| c.bounds.is_some_and(|b| b.contains(&pos)))
         {
-            self.choose_character(id, cx);
+            self.choose_character(id, window, cx);
         }
         true
     }
 
-    pub(super) fn choose_character(&mut self, id: usize, cx: &mut Context<Self>) {
+    pub(super) fn choose_character(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(card) = self.editor.sheet.gallery.as_ref().and_then(|g| g.cards.get(id)) else {
             return;
         };
@@ -292,7 +297,7 @@ impl Stage {
         if matches!(source, Source::Lobby(_) | Source::Empty) {
             return;
         }
-        self.close_sheet(cx);
+        self.close_sheet(window, cx);
         match source {
             #[cfg(not(target_family = "wasm"))]
             Source::File => self.choose_character_file(cx),

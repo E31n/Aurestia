@@ -24,8 +24,8 @@ use gpui_kit::component::input::InputState;
 use gpui_kit::component::{Root, WindowExt as _};
 use gpui_kit::{
     AppContext as _, Bounds, Context, Entity, Focusable as _, IntoElement, KeyDownEvent, Keystroke, Modifiers,
-    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, PlatformInput, Point, Render, Subscription, TestAppContext,
-    TouchEvent, TouchId, TouchPhase, VisualTestContext, Window, point, px, size,
+    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _, Pixels, PlatformInput, Point, Render,
+    Subscription, TestAppContext, TouchEvent, TouchId, TouchPhase, VisualTestContext, Window, point, px, size,
 };
 use serde_json::json;
 use support::{engine, fixture, page, words};

@@ -90,7 +90,7 @@ impl Stage {
         let options = self.editor.settings.is_some();
         self.finish_settings(true, true, window, cx);
         self.editor.bars.blur();
-        self.close_sheet(cx);
+        self.close_sheet(window, cx);
         self.settle_hero(cx);
         match action {
             Done | Change => self.toggle(cx),

@@ -120,9 +120,9 @@ impl Grid {
 }
 
 impl Stage {
-    pub(crate) fn close_sheet(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn close_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.editor.sheet.open() {
-            self.editor.sheet.clear(&self.ui);
+            self.editor.sheet.clear_in(&self.ui, window, cx);
             self.editor.cancel();
             cx.notify();
         }
@@ -212,19 +212,24 @@ impl Stage {
         }
         match key {
             "escape" => {
-                sheet.clear(&self.ui);
+                sheet.clear_in(&self.ui, window, cx);
                 self.editor.cancel();
             }
-            "enter" | "space" if sheet.close => sheet.clear(&self.ui),
-            "enter" | "space" if key == "enter" || !typing => match choices.get(sheet.index) {
-                Some(Choice::Character(id)) => self.choose_character(*id, cx),
-                Some(Choice::Tile(i)) => {
-                    if let Some(area) = self.area.clone() {
-                        self.add(&area, &i.id.0, None, cx);
+            "enter" | "space" if sheet.close => sheet.clear_in(&self.ui, window, cx),
+            "enter" | "space" if key == "enter" || !typing => {
+                match choices.get(sheet.index) {
+                    Some(Choice::Character(id)) => self.choose_character(*id, window, cx),
+                    Some(Choice::Tile(i)) => {
+                        if let Some(area) = self.area.clone() {
+                            self.add(&area, &i.id.0, None, cx);
+                        }
                     }
+                    None => {}
                 }
-                None => {}
-            },
+                if !self.editor.sheet.open() && typing {
+                    window.blur(cx);
+                }
+            }
             "tab" | "left" | "right" | "up" | "down" => {
                 let tab = key == "tab";
                 let back = key == "left" || key == "up" || tab && k.modifiers.shift;
@@ -332,6 +337,18 @@ impl Sheet {
         self.visible.clear();
         self.trim(ui);
         *self = Self::default();
+    }
+
+    /// Close the sheet and release its search field's focus so lobby shortcuts resume immediately.
+    pub fn clear_in(&mut self, ui: &UiCx, window: &mut Window, cx: &mut gpui_kit::App) {
+        if self
+            .search
+            .as_ref()
+            .is_some_and(|s| s.input.focus_handle(cx).is_focused(window))
+        {
+            window.blur(cx);
+        }
+        self.clear(ui);
     }
 
     pub fn on_close(&self, view: BoxPx, pos: At) -> bool {
@@ -552,9 +569,9 @@ impl Sheet {
                 .aria_label(label.clone())
                 .cursor_pointer()
                 .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
-                .on_a11y_action(AccessibleAction::Click, move |_, _, cx| {
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
                     let _ = page.update(cx, |s, cx| {
-                        s.editor.sheet.clear(&s.ui);
+                        s.editor.sheet.clear_in(&s.ui, window, cx);
                         cx.notify();
                     });
                 })

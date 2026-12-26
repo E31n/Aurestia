@@ -331,7 +331,7 @@ pub(super) fn listen(root: Div, cx: &Context<Stage>) -> Div {
     root.child(gestures(cx))
         .on_mouse_down_out(cx.listener(|stage, _: &MouseDownEvent, window, cx| {
             stage.dismiss_menu(cx);
-            stage.close_sheet(cx);
+            stage.close_sheet(window, cx);
             stage.finish_settings(true, true, window, cx);
         }))
         .capture_any_mouse_down(cx.listener(|stage, e: &MouseDownEvent, window, cx| {

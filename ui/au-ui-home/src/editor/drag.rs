@@ -111,11 +111,11 @@ impl Stage {
             if self.editor.sheet.on_close(self.editor.viewport, pos)
                 || !self.editor.sheet.contains(self.editor.viewport, pos)
             {
-                self.editor.sheet.clear(&self.ui);
+                self.editor.sheet.clear_in(&self.ui, window, cx);
                 cx.notify();
                 return true;
             }
-            if self.press_character_card(pos, cx) || self.editor.sheet.at(pos).is_none() {
+            if self.press_character_card(pos, window, cx) || self.editor.sheet.at(pos).is_none() {
                 return true;
             }
         } else if self.press_chip(pos, cx) {
