@@ -56,7 +56,7 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
             let mut screen = Screen {
                 now,
                 still,
-                paused: false,
+                rig_still: still,
                 scale: 1.,
                 cx,
             };
@@ -69,6 +69,7 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
         })
     };
     assert!(sample(view, &mut player, 0, false).is_none());
+    assert!(player.has_rig(), "pending frame suppresses the old theme portrait");
     view.run_until_parked();
     assert_eq!(sample(view, &mut player, 0, false), Some(vec![255; 4]));
     for (start, when, expected) in [
@@ -87,10 +88,30 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
         assert!(matches!(player.stage.showing(), Showing::Lasting(_)));
     }
     player.stage.fire(reactions, Trigger::Tap, None);
-    sample(view, &mut player, 900, true);
+    assert!(
+        sample(view, &mut player, 900, true).is_some(),
+        "hold the previous frame until the still is ready"
+    );
     view.run_until_parked();
     assert_eq!(sample(view, &mut player, 901, true), Some(vec![255; 4]));
     assert!(!player.animating());
+    player.stage.fire(reactions, Trigger::Paused, None);
+    view.update(|cx| {
+        // The layout is steady in edit mode, but the character keeps its
+        // own idle loop, even if the music is paused.
+        let mut screen = Screen {
+            now: 950,
+            still: true,
+            rig_still: false,
+            scale: 1.,
+            cx,
+        };
+        let mut bounds = Bounds::new(point(px(0.), px(0.)), size(px(64.), px(96.)));
+        assert!(player.frame(&home, true, &mut bounds, &mut screen).is_some());
+        assert!(player.animating());
+    });
+    view.run_until_parked();
+    assert!(sample(view, &mut player, 960, false).is_some());
     drop(player);
     fs::remove_file(&page).expect("remove page");
     let mut broken = Player::default();
@@ -98,6 +119,7 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
     assert!(sample(view, &mut broken, 0, false).is_none());
     view.run_until_parked();
     assert!(sample(view, &mut broken, 5, false).is_none());
+    assert!(!broken.has_rig(), "a broken pack allows the portrait fallback");
     assert_eq!(broken.problem, Some((0, ArtProblem::NotAnImage)));
     // A second skeleton and metadata must not steal the primary illustration.
     let model = dir.join("model.json");
@@ -148,7 +170,7 @@ fn frame(player: &mut Player, home: &HomeSlice, view: &TestAppContext, now: u64)
         let mut screen = Screen {
             now,
             still: false,
-            paused: false,
+            rig_still: false,
             scale: 1.,
             cx,
         };

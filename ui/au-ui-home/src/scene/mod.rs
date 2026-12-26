@@ -145,6 +145,7 @@ impl State {
 pub struct Presentation {
     pub visible: bool,
     pub reduced: bool,
+    pub editing: bool,
     pub emblem: Option<Point<Pixels>>,
 }
 
@@ -255,9 +256,11 @@ pub fn layer(
 ) -> Layers {
     let Presentation {
         visible,
-        reduced,
+        reduced: reduce_motion,
+        editing,
         emblem,
     } = presentation;
+    let reduced = reduce_motion || editing;
     let doc = &home.doc;
     let scene = &doc.scene;
     let status = ui.engine.slices().playback.borrow().status;
@@ -307,7 +310,7 @@ pub fn layer(
             now,
             still: reduced,
             #[cfg(not(target_family = "wasm"))]
-            paused: status == PlayStatus::Paused,
+            rig_still: reduce_motion,
             scale: window.scale_factor(),
             cx,
         };
@@ -316,7 +319,12 @@ pub fn layer(
         let hero = character
             .as_mut()
             .and_then(|bounds| state.living.muse.frame(home, true, bounds, &mut screen));
-        if !reduced && (sky.is_some() || (hero.is_some() && state.living.muse.animating())) {
+        if (!reduced && sky.is_some())
+            || (!reduce_motion
+                && hero.is_some()
+                && state.living.muse.animating()
+                && (!editing || state.living.muse.has_rig()))
+        {
             window.request_animation_frame();
         }
         let flip = doc.hero.as_ref().is_some_and(|h| h.flip);
@@ -334,9 +342,16 @@ pub fn layer(
     if hero_frame.is_some() {
         state.muse.end_blend(window, cx);
     }
-    area.hero_image = hero_frame
-        .clone()
-        .or_else(|| state.muse.photo.as_ref().map(|p| p.image.clone()));
+    // Never flash the theme portrait while the first rig frame (or its
+    // mirrored copy) is being prepared. Decode failures still use the portrait.
+    let preparing_rig = hero_frame.is_none() && state.living.muse.has_rig();
+    area.hero_image = if preparing_rig {
+        None
+    } else {
+        hero_frame
+            .clone()
+            .or_else(|| state.muse.photo.as_ref().map(|p| p.image.clone()))
+    };
     let rest_scene = area.scene;
     let notes = state.living.feedback.pose(area, now, reduced, window);
     let reply = div()
@@ -412,6 +427,8 @@ pub fn layer(
                 .absolute()
                 .inset_0()
                 .child(at(bounds, area.bounds).child(raster(&frame)))
+        } else if preparing_rig {
+            div()
         } else {
             character(&state.muse, hero, area, bounds, motion, reduced)
         }

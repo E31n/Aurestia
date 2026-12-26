@@ -404,9 +404,9 @@ impl Stage {
         });
         let presentation = scene::Presentation {
             visible: visible && active,
-            // Drag and resize against a still pose. Do not decode a response
-            // or let a reaction that was playing resume after editing.
-            reduced: reduced || self.editor.loose,
+            // Keep layout effects steady while editing without stopping the rig.
+            reduced,
+            editing: self.editor.loose,
             emblem,
         };
         let mut layers = scene::layer(

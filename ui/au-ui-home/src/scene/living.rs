@@ -109,26 +109,45 @@ impl Living {
         self.fire(true, when, None, ui);
     }
 
-    pub fn update(&mut self, home: &HomeSlice, ui: &UiCx, cx: &App) {
-        if self
-            .doc
-            .as_ref()
-            .is_none_or(|d| !Arc::ptr_eq(d, &home.doc) && d != &home.doc)
+    // Placement, scale and widget edits create a fresh document. They must not
+    // drop the decoded atlas, current frame, in-flight job or animation clock.
+    fn set_document(&mut self, doc: &Arc<HomeDoc>) -> bool {
+        if self.doc.as_ref().is_some_and(|old| Arc::ptr_eq(old, doc)) {
+            return false;
+        }
+        let opened = self.doc.as_ref().is_none_or(|old| old.id != doc.id);
+        let same_character = !opened
+            && self.doc.as_ref().is_some_and(|old| {
+                old.hero.as_ref().map(|h| (&h.art, &h.reactions)) == doc.hero.as_ref().map(|h| (&h.art, &h.reactions))
+            });
+        if same_character
+            && self
+                .doc
+                .as_ref()
+                .is_some_and(|old| old.scene.art == doc.scene.art && old.scene.reactions == doc.scene.reactions)
         {
-            let opened = self.doc.as_ref().is_none_or(|d| d.id != home.doc.id);
-            *self = Self {
-                has_hover: [false, true].into_iter().any(|hero| {
-                    list(&home.doc, hero)
-                        .iter()
-                        .any(|reaction| reaction.when == Trigger::Hover)
-                }),
-                doc: Some(home.doc.clone()),
-                focus: self.focus.take(),
-                ..Default::default()
-            };
-            if opened {
-                self.automatic(Trigger::Open, ui);
-            }
+            self.doc = Some(doc.clone());
+            return false;
+        }
+        *self = Self {
+            has_hover: [false, true]
+                .into_iter()
+                .any(|hero| list(doc, hero).iter().any(|reaction| reaction.when == Trigger::Hover)),
+            doc: Some(doc.clone()),
+            focus: self.focus.take(),
+            muse: if same_character {
+                std::mem::take(&mut self.muse)
+            } else {
+                Player::default()
+            },
+            ..Default::default()
+        };
+        opened
+    }
+
+    pub fn update(&mut self, home: &HomeSlice, ui: &UiCx, cx: &App) {
+        if self.set_document(&home.doc) {
+            self.automatic(Trigger::Open, ui);
         }
         let next = playback(&ui.engine.slices().playback.borrow());
         let last = self.last.replace(next);
@@ -308,5 +327,36 @@ impl State {
         }
         live.hover = target;
         target.is_some_and(|(hero, _)| live.fire(hero, Trigger::Hover, contact, ui))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use au_home::react::Showing;
+
+    #[test]
+    fn editing_placement_keeps_the_active_character_until_media_changes() {
+        let mut doc = HomeSlice::default().doc;
+        Arc::make_mut(&mut doc).hero = Some(
+            serde_json::from_value(serde_json::json!({
+                "art":{"kind":"builtin","id":"muse-01"},
+                "reactions":[{"when":"playing","clip":{"kind":"file","path":"test.skel"}}]
+            }))
+            .expect("hero"),
+        );
+        let mut live = Living::default();
+        assert!(live.set_document(&doc));
+        live.muse.stage.fire(list(&doc, true), Trigger::Playing, None);
+        let cue = live.muse.stage.showing();
+        assert!(matches!(cue, Showing::Lasting(_)));
+        for h in [0.7, 1.1, 1.3] {
+            Arc::make_mut(&mut doc).hero.as_mut().expect("hero").height = h;
+            assert!(!live.set_document(&doc));
+            assert_eq!(live.muse.stage.showing(), cue);
+        }
+        Arc::make_mut(&mut doc).hero.as_mut().expect("hero").reactions.clear();
+        live.set_document(&doc);
+        assert!(matches!(live.muse.stage.showing(), Showing::Loop));
     }
 }

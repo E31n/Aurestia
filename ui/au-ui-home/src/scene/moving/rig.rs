@@ -17,11 +17,10 @@ struct Request {
     once: Option<Cue>,
     role: Role,
     height: u32,
-    paused: bool,
     still: bool,
 }
 
-type Output = Result<(Runtime, Image), ArtProblem>;
+type Output = Result<(Runtime, Option<Image>), ArtProblem>;
 
 #[derive(Default)]
 pub(super) struct Pack {
@@ -33,12 +32,17 @@ pub(super) struct Pack {
     request: Option<Request>,
     last: u64,
     failed: bool,
+    missed: u8,
     running: bool,
 }
 
 impl Pack {
+    pub fn available(&self) -> bool {
+        !self.failed
+    }
+
     pub fn animating(&self) -> bool {
-        self.running || self.failed
+        self.running
     }
 
     fn sample(
@@ -58,19 +62,24 @@ impl Pack {
                     finished = sent.once;
                 }
                 if sent.still == request.still {
-                    self.current = Some(Surface {
-                        image,
-                        app: screen.cx.to_async(),
-                    });
+                    if let Some(image) = image {
+                        self.missed = 0;
+                        self.current = Some(Surface {
+                            image,
+                            app: screen.cx.to_async(),
+                        });
+                    } else if self.current.is_some() && self.missed < 30 && !request.still {
+                        // A single undrawable pose must not end the entire idle loop.
+                        self.missed += 1;
+                    } else {
+                        return Err(ArtProblem::NotAnImage);
+                    }
                 }
             }
             self.runtime = Some(runtime);
         }
-        if request.still && self.request.is_some_and(|sent| !sent.still) {
-            self.current = None;
-        }
         let changed = self.request != Some(request);
-        self.running = !request.still && (!request.paused || request.once.is_some());
+        self.running = !request.still;
         let due = self.running && screen.now.saturating_sub(self.last) >= 33;
         if self.pending.is_none() && (changed || due || self.current.is_none()) {
             let restart = self.request.and_then(|r| r.once) != request.once;
@@ -90,10 +99,9 @@ impl Pack {
                         if restart {
                             runtime.clock.start(request.role);
                         }
-                        let pixels = runtime
-                            .frame(request.height, now, request.paused, request.still)
-                            .ok_or(ArtProblem::NotAnImage)?;
-                        let image = Arc::new(RenderImage::new([Frame::new(pixels)]));
+                        let image = runtime
+                            .frame(request.height, now, false, request.still)
+                            .map(|pixels| Arc::new(RenderImage::new([Frame::new(pixels)])));
                         Ok((runtime, image))
                     })
                     .await;
@@ -106,15 +114,15 @@ impl Pack {
 }
 
 impl Player {
-    // Outer None delegates to the ordinary clip player. A pending or failed
-    // pack instead falls straight through to the original portrait.
+    // Outer None delegates to the ordinary clip player. Only a failed pack
+    // should allow the original portrait to replace the animated character.
     pub(super) fn skeleton(
         &mut self,
         home: &HomeSlice,
         bounds: &mut Bounds<Pixels>,
         screen: &mut Screen<'_>,
     ) -> Option<Option<Image>> {
-        if screen.still
+        if screen.rig_still
             && let Showing::Once(cue) = self.stage.showing()
         {
             self.stage.finish(cue);
@@ -149,8 +157,7 @@ impl Player {
                 _ => Role::Idle,
             },
             height: (bounds.size.height.as_f32() * screen.scale).round() as u32,
-            paused: screen.paused,
-            still: screen.still,
+            still: screen.rig_still,
         };
         let (frame, finished) = match pack.sample(request, screen) {
             Ok(result) => result,

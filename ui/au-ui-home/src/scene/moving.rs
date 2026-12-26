@@ -58,7 +58,7 @@ pub(super) struct Screen<'a> {
     pub now: u64,
     pub still: bool,
     #[cfg(not(target_family = "wasm"))]
-    pub paused: bool,
+    pub rig_still: bool,
     pub scale: f32,
     pub cx: &'a mut App,
 }
@@ -122,6 +122,13 @@ impl Movie {
 }
 
 impl Player {
+    pub fn has_rig(&self) -> bool {
+        #[cfg(not(target_family = "wasm"))]
+        return self.rig.as_ref().is_some_and(rig::Pack::available);
+        #[cfg(target_family = "wasm")]
+        false
+    }
+
     pub fn animating(&self) -> bool {
         #[cfg(not(target_family = "wasm"))]
         if let Some(pack) = &self.rig {
@@ -142,6 +149,9 @@ impl Player {
                 base.clock.cover(screen.now);
             }
             return Some(answer);
+        }
+        if hero && self.has_rig() {
+            return None;
         }
         let base = if hero { &home.hero } else { &home.scene };
         if let ArtState::Ready { path, moving: true, .. } = base {
