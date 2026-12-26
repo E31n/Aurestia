@@ -12,6 +12,8 @@ use gpui_kit::{
 
 use super::{At, BoxPx, Search, Stage};
 use crate::editor::art::Picture;
+#[cfg(not(target_family = "wasm"))]
+use crate::editor::art::motion::Import;
 
 // Base filenames from the Git tree at this exact revision. Only names ship with the app.
 const ROOT: &str = "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/";
@@ -22,7 +24,7 @@ enum Source {
     #[cfg(not(target_family = "wasm"))]
     File,
     #[cfg(not(target_family = "wasm"))]
-    Animations,
+    Animations(Import),
     RemoveAnimations,
     Paste,
     Art(ArtRef),
@@ -88,7 +90,17 @@ impl Gallery {
         gallery.add(Source::Paste, t!("editor.paste-link").to_string());
         if let Some(hero) = &home.doc.hero {
             #[cfg(not(target_family = "wasm"))]
-            gallery.add(Source::Animations, t!("editor.animations").to_string());
+            {
+                gallery.add(Source::Animations(Import::Clips), t!("editor.animations").to_string());
+                gallery.add(
+                    Source::Animations(Import::Skeleton),
+                    t!("editor.spine-file").to_string(),
+                );
+                gallery.add(
+                    Source::Animations(Import::Folder),
+                    t!("editor.spine-folder").to_string(),
+                );
+            }
             if crate::editor::art::motion::attached(hero) {
                 gallery.add(Source::RemoveAnimations, t!("editor.remove-animations").to_string());
             }
@@ -181,15 +193,22 @@ impl Gallery {
                 #[cfg(not(target_family = "wasm"))]
                 Source::File => IconName::Folder,
                 #[cfg(not(target_family = "wasm"))]
-                Source::Animations => IconName::Play,
+                Source::Animations(Import::Folder) => IconName::Folder,
+                #[cfg(not(target_family = "wasm"))]
+                Source::Animations(_) => IconName::Play,
                 Source::RemoveAnimations => IconName::Pause,
                 Source::Paste => IconName::ClipboardPaste,
                 _ => IconName::Gallery,
             };
             preview = preview.text_color(t.ink_muted).child(Icon::new(icon).size(px(26.)));
             #[cfg(not(target_family = "wasm"))]
-            if matches!(item.source, Source::Animations) {
-                preview = preview.flex_col().gap_1().child(text!(t!("editor.animation-roles")));
+            if let Source::Animations(import) = item.source {
+                let hint = match import {
+                    Import::Clips => t!("editor.animation-roles"),
+                    Import::Skeleton => t!("editor.spine-files"),
+                    Import::Folder => t!("editor.spine-pages"),
+                };
+                preview = preview.flex_col().gap_1().child(text!(hint));
             }
         }
         let mut card = div()
@@ -302,7 +321,7 @@ impl Stage {
             #[cfg(not(target_family = "wasm"))]
             Source::File => self.choose_character_file(cx),
             #[cfg(not(target_family = "wasm"))]
-            Source::Animations => self.choose_animations(cx),
+            Source::Animations(import) => self.choose_animations(import, cx),
             Source::RemoveAnimations => self.remove_animations(cx),
             Source::Paste => self.paste_character_link(cx),
             Source::Art(art) => self.place(Picture::Saved(art), true, false, cx),

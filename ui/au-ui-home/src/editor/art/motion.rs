@@ -28,6 +28,7 @@ pub(in crate::editor) fn attached(hero: &Hero) -> bool {
     let Some(ArtRef::File { path: idle }) = &playing.clip else {
         return false;
     };
+    let spine = playing.clip.as_ref().and_then(au_home::react::spine_path).is_some();
     if playing.clip != paused.clip {
         return false;
     }
@@ -42,8 +43,12 @@ pub(in crate::editor) fn attached(hero: &Hero) -> bool {
                 && r.say.is_none()
                 && r.sound.is_none()
                 && r.action.is_none()
-                && matches!(&r.clip, Some(ArtRef::File { path })
-                    if role(Path::new(path)) == Some(index) && Path::new(path).parent() == Path::new(idle).parent())
+                && if spine {
+                    r.clip == playing.clip
+                } else {
+                    matches!(&r.clip, Some(ArtRef::File { path })
+                        if role(Path::new(path)) == Some(index) && Path::new(path).parent() == Path::new(idle).parent())
+                }
         })
 }
 
@@ -63,6 +68,14 @@ impl Stage {
             self.change_hero(&home.doc, hero, t!("editor.animations-removed"), cx);
         }
     }
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[derive(Clone, Copy)]
+pub(in crate::editor) enum Import {
+    Clips,
+    Skeleton,
+    Folder,
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -130,24 +143,37 @@ mod local {
         true
     }
 
+    fn inspect(import: Import, paths: &[PathBuf]) -> Result<[ArtRef; 3], ArtProblem> {
+        if matches!(import, Import::Clips) {
+            let [idle, touch, special] = ordered(paths).ok_or(ArtProblem::NotFound)?;
+            return Ok([probe(idle)?, probe(touch)?, probe(special)?]);
+        }
+        let [selected] = paths else {
+            return Err(ArtProblem::NotFound);
+        };
+        let file = crate::spine::probe(selected).ok_or(ArtProblem::NotAnImage)?;
+        let path = file.into_os_string().into_string().map_err(|_| ArtProblem::NotFound)?;
+        Ok(std::array::from_fn(|_| ArtRef::File { path: path.clone() }))
+    }
+
     impl Stage {
-        pub(in crate::editor) fn choose_animations(&mut self, cx: &mut Context<Self>) {
+        pub(in crate::editor) fn choose_animations(&mut self, import: Import, cx: &mut Context<Self>) {
             let original = self.ui.engine.slices().home.borrow().doc.clone();
+            let folder = matches!(import, Import::Folder);
             let picker = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
-                files: true,
-                directories: false,
-                multiple: true,
-                prompt: Some(t!("editor.pick-animations")),
+                files: !folder,
+                directories: folder,
+                multiple: matches!(import, Import::Clips),
+                prompt: Some(match import {
+                    Import::Clips => t!("editor.pick-animations"),
+                    Import::Skeleton => t!("editor.pick-spine"),
+                    Import::Folder => t!("editor.spine-folder"),
+                }),
             });
             let read = cx.background_executor().clone();
             self.editor.art.work = Some(cx.spawn(async move |stage, cx| {
                 let Ok(Ok(Some(paths))) = picker.await else { return };
-                let result = read
-                    .spawn(async move {
-                        let [idle, touch, special] = ordered(&paths).ok_or(ArtProblem::NotFound)?;
-                        Ok::<_, ArtProblem>([probe(idle)?, probe(touch)?, probe(special)?])
-                    })
-                    .await;
+                let result = read.spawn(async move { inspect(import, &paths) }).await;
                 let _ = stage.update(cx, |stage, cx| {
                     let home = stage.ui.engine.slices().home.borrow().clone();
                     if !stage.editor.loose || home.doc.id != original.id || home.doc.hero != original.hero {
@@ -159,11 +185,17 @@ mod local {
                     let message = match result {
                         Ok(clips) => {
                             if attach(&mut hero, clips) {
-                                stage.change_hero(&home.doc, hero, t!("editor.animations-added"), cx);
+                                let message = if matches!(import, Import::Clips) {
+                                    t!("editor.animations-added")
+                                } else {
+                                    t!("editor.spine-added")
+                                };
+                                stage.change_hero(&home.doc, hero, message, cx);
                                 return;
                             }
                             t!("editor.animation-conflict")
                         }
+                        Err(_) if !matches!(import, Import::Clips) => t!("editor.spine-format"),
                         Err(ArtProblem::TooLarge) => t!("editor.animation-limit"),
                         Err(ArtProblem::NotFound) => t!("editor.animation-files"),
                         Err(_) => t!("editor.animation-format"),
@@ -188,6 +220,30 @@ mod local {
             assert!(ordered(&paths[..2]).is_none());
             assert!(ordered(&["a/idle", "a/touch", "b/special"].map(PathBuf::from)).is_none());
             assert!(ordered(&["idle", "touch", "interact", "special"].map(PathBuf::from)).is_none());
+        }
+
+        #[test]
+        fn skeleton_references_round_trip_without_replacing_the_portrait() {
+            let doc = au_home::presets::builtin_presets().expect("presets").remove(0);
+            let original = doc.hero.expect("portrait");
+            let mut hero = original.clone();
+            for path in ["skin/hero.SKEL", "skin/rig.json"] {
+                let file = ArtRef::File { path: path.into() };
+                assert!(attach(&mut hero, [file.clone(), file.clone(), file.clone()]));
+                let data = serde_json::to_vec(&hero).expect("saved hero");
+                hero = serde_json::from_slice(&data).expect("restored hero");
+                assert!(attached(&hero));
+                assert_eq!(hero.art, original.art);
+                for when in TRIGGERS {
+                    let index = au_home::react::pick(&hero.reactions, when, None).expect("cue");
+                    assert_eq!(hero.reactions[index].clip.as_ref(), Some(&file));
+                }
+            }
+            let mut edited = hero.clone();
+            edited.reactions.last_mut().expect("hold").clip = None;
+            assert!(!attached(&edited));
+            detach(&mut hero);
+            assert_eq!(hero, original);
         }
 
         #[test]
