@@ -1093,6 +1093,25 @@
       "claimedAt": "2026-12-26T21:19:07Z",
       "updatedAt": "2026-12-26T21:19:07Z",
       "featureId": "SHOWCASE-01"
+    },
+    "BUILD-PATHS-01": {
+      "id": "BUILD-PATHS-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_6nfeQvXHnjk9w0wo807E4lfd",
+      "runId": "run_62abcfe66605fec4",
+      "resources": [
+        "tools/enter.ps1",
+        "tools/tests/enter.test.ps1",
+        "tools/README.md",
+        "plan/COMMON.md",
+        "spikes/SPK-04/src/"
+      ],
+      "claimedAt": "2026-12-26T21:46:11Z",
+      "updatedAt": "2026-12-26T21:46:11Z",
+      "featureId": "PORTABLE-01"
     }
   },
   "events": [
@@ -2382,6 +2401,22 @@
       "environment": "ThunderBlaze",
       "runId": "run_34791529b1680615",
       "resources": []
+    },
+    {
+      "at": "2026-12-26T21:46:11Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "BUILD-PATHS-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_62abcfe66605fec4",
+      "resources": [
+        "tools/enter.ps1",
+        "tools/tests/enter.test.ps1",
+        "tools/README.md",
+        "plan/COMMON.md",
+        "spikes/SPK-04/src/"
+      ]
     }
   ]
 }
