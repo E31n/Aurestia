@@ -1186,10 +1186,9 @@
     "MOTION-POLISH-02": {
       "id": "MOTION-POLISH-02",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_R8ut3HRMusHjG_-LMSCqNlBV",
       "runId": "run_d2abfd9aebcb33c1",
       "resources": [
         "ui/au-ui-shell/src/window/",
@@ -1199,8 +1198,10 @@
         "ui/au-ui-shell/tests/motion.rs"
       ],
       "claimedAt": "2026-12-26T22:05:24Z",
-      "updatedAt": "2026-12-26T22:05:24Z",
-      "featureId": "UI-POLISH-02"
+      "updatedAt": "2026-12-26T22:38:02Z",
+      "featureId": "UI-POLISH-02",
+      "releasedAt": "2026-12-26T22:38:02Z",
+      "releaseReason": "completed"
     },
     "POLISH-INTEGRATION-02": {
       "id": "POLISH-INTEGRATION-02",
@@ -2844,6 +2845,15 @@
       "type": "release",
       "kind": "task",
       "id": "POPUP-LIB-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "completed"
+    },
+    {
+      "at": "2026-12-26T22:38:02Z",
+      "type": "release",
+      "kind": "task",
+      "id": "MOTION-POLISH-02",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "completed"
