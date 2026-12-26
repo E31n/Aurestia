@@ -926,6 +926,22 @@
       "claimedAt": "2026-12-26T19:57:49Z",
       "updatedAt": "2026-12-26T19:57:49Z",
       "featureId": "RELEASE-01"
+    },
+    "PHONE-HTTPS-01": {
+      "id": "PHONE-HTTPS-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_J_bJb89CtHTcreKyA7xAgUPj",
+      "runId": "run_dadfdc64c1708541",
+      "resources": [
+        "android/feature-settings/src/main/kotlin/dev/aurestia/feature/settings/Sources.kt",
+        "android/feature-settings/src/main/res/values/strings.xml"
+      ],
+      "claimedAt": "2026-12-26T20:08:56Z",
+      "updatedAt": "2026-12-26T20:08:56Z",
+      "featureId": "RELEASE-01"
     }
   },
   "events": [
@@ -2003,6 +2019,19 @@
         "ui/au-ui-shell/src/settings/licences.txt",
         "tools/script-guest.ps1",
         "crates/au-script/guest.wasm"
+      ]
+    },
+    {
+      "at": "2026-12-26T20:08:56Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "PHONE-HTTPS-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_dadfdc64c1708541",
+      "resources": [
+        "android/feature-settings/src/main/kotlin/dev/aurestia/feature/settings/Sources.kt",
+        "android/feature-settings/src/main/res/values/strings.xml"
       ]
     }
   ]
