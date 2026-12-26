@@ -121,6 +121,23 @@ fn the_music_ends_where_it_shall() {
 }
 
 #[test]
+fn a_failed_last_song_cannot_restart_a_sleeping_queue() {
+    let world = World::new();
+    world.change(QueueIntent::SetRepeat { mode: RepeatMode::All });
+    world.play([1, 2]);
+    world.press(PlaybackIntent::Sleep {
+        mode: SleepMode::EndOfQueue,
+    });
+    world.finish();
+    assert_eq!(world.stands(), (PlayStatus::Playing, 2, 0));
+    world.fail(world.next_token(), ErrorCode::MediaUnplayable);
+    assert_eq!(world.stands(), (PlayStatus::Failed, 2, 0));
+    assert_eq!(world.queue().repeat, RepeatMode::All);
+    assert_eq!(world.now().sleep, None);
+    assert_eq!(world.told().last().unwrap(), "queue ends");
+}
+
+#[test]
 fn it_goes_on_by_itself() {
     let world = World::new();
     world.shelf.goes_on_with([7, 8]);
