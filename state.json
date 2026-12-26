@@ -1112,6 +1112,23 @@
       "claimedAt": "2026-12-26T21:46:11Z",
       "updatedAt": "2026-12-26T21:46:11Z",
       "featureId": "PORTABLE-01"
+    },
+    "BUILD-PATH-DOCS-01": {
+      "id": "BUILD-PATH-DOCS-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_0kATz9DsR04Vw8Jhc8xe06CA",
+      "runId": "run_9081a929de68fd24",
+      "resources": [
+        "plan/dependencies.md",
+        "plan/spikes/SPK-04.md",
+        "plan/tasks/FND-01.md"
+      ],
+      "claimedAt": "2026-12-26T21:51:14Z",
+      "updatedAt": "2026-12-26T21:51:14Z",
+      "featureId": "PORTABLE-01"
     }
   },
   "events": [
@@ -2416,6 +2433,20 @@
         "tools/README.md",
         "plan/COMMON.md",
         "spikes/SPK-04/src/"
+      ]
+    },
+    {
+      "at": "2026-12-26T21:51:14Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "BUILD-PATH-DOCS-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_9081a929de68fd24",
+      "resources": [
+        "plan/dependencies.md",
+        "plan/spikes/SPK-04.md",
+        "plan/tasks/FND-01.md"
       ]
     }
   ]
