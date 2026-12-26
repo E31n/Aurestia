@@ -18,11 +18,17 @@ foreach ($folder in 'vendor/wasi-libc', 'wasm-shim') {
     Copy-Item -LiteralPath "$sys/$folder/include" -Destination "$out/$folder" -Recurse -Force
 }
 $path = $out.Replace('\', '/')
-$env:CFLAGS_wasm32_unknown_unknown = "-isystem$path/vendor/wasi-libc/include -isystem$path/wasm-shim/include"
+$env:CFLAGS_wasm32_unknown_unknown = "-isystem$path/vendor/wasi-libc/include -isystem$path/wasm-shim/include -ffile-prefix-map=$out=/build"
 # 64 MiB is the most any script may have. The host lowers it for each one.
-$env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS = '-C link-arg=--max-memory=67108864'
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+$env:CARGO_ENCODED_RUSTFLAGS = @(
+    '-C', 'link-arg=--max-memory=67108864',
+    "--remap-path-prefix=$cargoHome=/cargo",
+    "--remap-path-prefix=$root=/aurestia",
+    "--remap-path-prefix=$out=/build"
+) -join [char]31
 $env:CARGO_TARGET_DIR = "$out/target"
-& cargo build --release --target wasm32-unknown-unknown --manifest-path "$guest/Cargo.toml"
+& cargo build --locked --release --target wasm32-unknown-unknown --manifest-path "$guest/Cargo.toml"
 if ($LASTEXITCODE) { throw 'Cannot build the script engine' }
 Copy-Item -LiteralPath "$out/target/wasm32-unknown-unknown/release/au_script_guest.wasm" -Destination "$root/crates/au-script/guest.wasm"
 Get-Item "$root/crates/au-script/guest.wasm" | Select-Object Length
