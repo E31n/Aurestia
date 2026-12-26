@@ -758,6 +758,23 @@
       "claimedAt": "2026-12-26T18:19:28Z",
       "updatedAt": "2026-12-26T18:19:28Z",
       "featureId": "LEAN-29"
+    },
+    "PRESENT-29": {
+      "id": "PRESENT-29",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_sEwZ5TH5SL36PWPWajHmwekl",
+      "runId": "run_3e8098adc3edd8e5",
+      "resources": [
+        "crates/au-store/src/settings/presets.rs",
+        "ui/au-ui-shell/src/settings/view.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl"
+      ],
+      "claimedAt": "2026-12-26T18:24:18Z",
+      "updatedAt": "2026-12-26T18:24:18Z",
+      "featureId": "LEAN-29"
     }
   },
   "events": [
@@ -1636,6 +1653,20 @@
         "Cargo.lock",
         "tools/theme_bundle.py",
         "ui/au-ui-shell/tests/settings.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T18:24:18Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "PRESENT-29",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_3e8098adc3edd8e5",
+      "resources": [
+        "crates/au-store/src/settings/presets.rs",
+        "ui/au-ui-shell/src/settings/view.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl"
       ]
     }
   ]
