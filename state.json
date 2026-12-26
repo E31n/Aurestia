@@ -525,18 +525,19 @@
     "LAYER-FX-26": {
       "id": "LAYER-FX-26",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_YFQR0LgV5UEjlZ5VjFPQ6jaU",
       "runId": "run_c4123db1792f5e50",
       "resources": [
         "ui/au-ui-home/src/spine/",
         "ui/au-ui-home/src/area.rs"
       ],
       "claimedAt": "2026-12-26T11:43:01Z",
-      "updatedAt": "2026-12-26T11:43:01Z",
-      "featureId": "LOBBY-FX-26"
+      "updatedAt": "2026-12-26T11:58:29Z",
+      "featureId": "LOBBY-FX-26",
+      "releasedAt": "2026-12-26T11:58:29Z",
+      "releaseReason": "Merged into develop"
     }
   },
   "events": [
@@ -1132,6 +1133,15 @@
         "ui/au-ui-home/src/spine/",
         "ui/au-ui-home/src/area.rs"
       ]
+    },
+    {
+      "at": "2026-12-26T11:58:29Z",
+      "type": "release",
+      "kind": "task",
+      "id": "LAYER-FX-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop"
     }
   ]
 }
