@@ -958,6 +958,22 @@
       "claimedAt": "2026-12-26T20:12:19Z",
       "updatedAt": "2026-12-26T20:12:19Z",
       "featureId": "RELEASE-01"
+    },
+    "DRAIN-01": {
+      "id": "DRAIN-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_-VtwjfsdWn38DtuQu7dWju96",
+      "runId": "run_3bbc858b6d9d6e6f",
+      "resources": [
+        "crates/au-engine/src/spine/tasks.rs",
+        "crates/au-engine/src/spine/engine.rs"
+      ],
+      "claimedAt": "2026-12-26T20:19:45Z",
+      "updatedAt": "2026-12-26T20:19:45Z",
+      "featureId": "RELEASE-01"
     }
   },
   "events": [
@@ -2061,6 +2077,19 @@
       "resources": [
         "crates/au-engine/src/compose/providers.rs",
         "crates/au-engine/src/spine/run.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T20:19:45Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "DRAIN-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_3bbc858b6d9d6e6f",
+      "resources": [
+        "crates/au-engine/src/spine/tasks.rs",
+        "crates/au-engine/src/spine/engine.rs"
       ]
     }
   ]
