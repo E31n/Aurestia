@@ -9,12 +9,11 @@ use au_contracts::platform::{Files, Service};
 use au_contracts::provider::{MediaProvider, Providers, StreamSource};
 use au_contracts::rt::{BoxFut, Runtime};
 use au_net::http::{Net, Request, Retry};
-use futures_util::StreamExt;
 use tokio::sync::mpsc::UnboundedSender;
 
 use self::helpers::{
-    FLUSH_BYTES, discard, flush_buffer, hide, partial, quality_request, report_progress, retry_after, room, save_error,
-    storage_error,
+    FLUSH_BYTES, discard, flush_buffer, hide, next_chunk, partial, progressed, quality_request, report_progress,
+    retry_after, room, save_error, storage_error,
 };
 use super::meta::{self, JobMeta};
 use super::worker::{Event, Outcome};
@@ -83,6 +82,7 @@ async fn execute(
     } else if part_len > 0 && meta.is_none() {
         remove_if_there(files, &spec.part_path).await;
     }
+    let mut furthest = part_len;
     let mut failures = 0u32;
     let mut restarts = 0u32;
     let mut auth_retried = false;
@@ -221,7 +221,6 @@ async fn execute(
             }
         }
         request.retry = Retry::NONE;
-        let mut attempt_start = part_len;
 
         let mut body = match net.open(request).await {
             Ok(body) => {
@@ -361,7 +360,6 @@ async fn execute(
             if part_len > 0 || meta.is_some() {
                 discard(files, spec, &mut part_len, &mut meta).await;
             }
-            attempt_start = 0;
             start_at = 0;
             let len = body.content_length();
             expected_end = len;
@@ -397,7 +395,7 @@ async fn execute(
         let mut at = start_at;
         let mut buffer: Vec<u8> = Vec::new();
         let mut interrupted: Option<CoreError> = None;
-        while let Some(item) = body.next().await {
+        while let Some(item) = next_chunk(rt, &mut body).await {
             let chunk = match item {
                 Ok(chunk) => chunk,
                 Err(error) => {
@@ -424,6 +422,7 @@ async fn execute(
                 report_progress(rt, events, spec, generation, &mut last_progress, at, new_total);
             }
         }
+        drop(body);
         if !buffer.is_empty() && !room(spec, buffer.len() as u64) {
             return Outcome::Paused {
                 error: storage_error("not enough free space while keeping the reserve"),
@@ -437,8 +436,9 @@ async fn execute(
         }
         report_progress(rt, events, spec, generation, &mut last_progress, at, new_total);
 
+        let advanced = progressed(&mut furthest, at);
         if let Some(error) = interrupted {
-            if let Some(outcome) = retry_after(rt, &mut failures, at > attempt_start, error, at, new_total).await {
+            if let Some(outcome) = retry_after(rt, &mut failures, advanced, error, at, new_total).await {
                 return outcome;
             }
             continue;
@@ -446,7 +446,7 @@ async fn execute(
         match expected_end {
             Some(end) if at < end => {
                 let error = CoreError::new(ErrorCode::Offline, "the download ended before its announced length");
-                if let Some(outcome) = retry_after(rt, &mut failures, at > attempt_start, error, at, new_total).await {
+                if let Some(outcome) = retry_after(rt, &mut failures, advanced, error, at, new_total).await {
                     return outcome;
                 }
                 continue;
@@ -463,7 +463,7 @@ async fn execute(
         if let Some(t) = new_total
             && at < t
         {
-            if at > attempt_start {
+            if advanced {
                 failures = 0;
                 continue;
             }
