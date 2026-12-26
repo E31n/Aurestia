@@ -3452,6 +3452,7 @@ data class Common(
     val round: Float = 0.0f,
     val opacity: Float = 1.0f,
     val enter: Enter = Enter.None,
+    val key: String? = null,
     val pulse: Float = 0.0f,
     val label: String? = null,
 )
