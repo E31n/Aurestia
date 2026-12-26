@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use au_contracts::nav::RouteKind;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
     Context, DispatchPhase, Div, DragMoveEvent, ExternalPaths, InteractiveElement as _, KeystrokeEvent, LongPressEvent,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point,
@@ -41,7 +42,8 @@ pub(super) fn restore_key(window: &Window, cx: &mut Context<Stage>) -> Subscript
     let handle = window.window_handle();
     let page = cx.weak_entity();
     cx.intercept_keystrokes(move |event, window, cx| {
-        if window.window_handle() == handle {
+        // The palette keeps Home mounted. Its dialog owns the keys, including Escape.
+        if window.window_handle() == handle && !window.has_active_dialog(cx) {
             let _ = page.update(cx, |stage, cx| {
                 if stage.ui.nav.current(cx).kind != RouteKind::Home {
                     return;

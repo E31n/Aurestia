@@ -6,7 +6,6 @@ mod folder;
 mod indexed;
 mod media;
 mod platform;
-mod reader;
 mod runtime;
 mod secrets;
 
@@ -18,7 +17,6 @@ pub use self::files::WebFiles;
 pub use self::folder::{PickedFiles, Selection, WebFolder};
 pub use self::media::WebMediaSession;
 pub use self::platform::{PageSide, WebPlatform};
-pub use self::reader::WorkerFile;
 pub use self::runtime::WebRuntime;
 pub use self::secrets::WebSecrets;
 

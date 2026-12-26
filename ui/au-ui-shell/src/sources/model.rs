@@ -223,6 +223,11 @@ pub(crate) fn build_server_options(kind: SourceKind, existing: &Value, cert_sha2
     let mut map = Map::new();
     if let Some(obj) = existing.as_object() {
         match kind {
+            SourceKind::HttpPlugin => {
+                if let Some(id) = obj.get("plugin").and_then(Value::as_str) {
+                    map.insert("plugin".to_owned(), Value::String(id.to_owned()));
+                }
+            }
             SourceKind::Subsonic => {
                 if let Some(api_key) = obj.get("apiKey").and_then(Value::as_bool) {
                     map.insert("apiKey".to_owned(), Value::Bool(api_key));

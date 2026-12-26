@@ -38,13 +38,6 @@ async function committed(handle) {
     if (!file.size) throw new DOMException("", "NotFoundError");
     return file;
 }
-export async function snapshot(path) {
-    return locked("shared", async root => {
-        const [dir, name] = await parent(root, path);
-        const file = await committed(await dir.getFileHandle(name));
-        return new File([file.slice(1)], name);
-    });
-}
 export async function read_bytes(path, start, length) {
     return locked("shared", async root => {
         const [dir, name] = await parent(root, path);
@@ -152,7 +145,6 @@ export async function music_list(root, path) {
 }
 "#)]
 extern "C" {
-    fn snapshot(path: &str) -> Promise;
     fn read_bytes(path: &str, start: f64, length: f64) -> Promise;
     fn store_bytes(path: &str, bytes: Uint8Array, append: bool) -> Promise;
     fn remove_entry(path: &str) -> Promise;
@@ -244,14 +236,6 @@ async fn store(raw: &str, bytes: Vec<u8>, append: bool) -> Result<u64, CoreError
 
 #[derive(Clone, Copy, Default)]
 pub struct WebFiles;
-
-impl WebFiles {
-    /// Open a committed download in a dedicated worker without buffering it in memory.
-    pub async fn open(raw: &str) -> Result<super::WorkerFile, CoreError> {
-        let file = snapshot(&path(raw, false)?).await.map_err(browser_error)?;
-        super::WorkerFile::new(&file.unchecked_into())
-    }
-}
 
 impl Files for WebFiles {
     fn read<'a>(&'a self, raw: &'a str) -> BoxFut<'a, Result<Vec<u8>, CoreError>> {

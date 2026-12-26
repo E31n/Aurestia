@@ -14,6 +14,8 @@ pub struct Sound {
     pub outputs: Vec<OutputDevice>,
     /// `None`: whatever the system uses.
     chosen: Option<String>,
+    /// Moving to zero clears the slider. Never restore a different output's level.
+    before_zero: Option<(Option<String>, f32)>,
 }
 
 impl Sound {
@@ -38,8 +40,27 @@ impl Player {
     pub(super) fn change_sound(&mut self, intent: PlaybackIntent) {
         let mut dsp = self.sound.dsp.clone();
         match intent {
-            PlaybackIntent::SetVolume { value } => dsp.volume = value.clamp(0.0, 1.0),
-            PlaybackIntent::SetMuted { on } => dsp.muted = on,
+            PlaybackIntent::SetVolume { value } => {
+                let value = value.clamp(0.0, 1.0);
+                if value == 0.0 && dsp.volume > 0.0 {
+                    self.sound.before_zero = Some((self.sound.output().map(|d| d.key.clone()), dsp.volume));
+                }
+                // Send the chosen level and unmute together so the old level never sounds first.
+                dsp.volume = value;
+                dsp.muted = false;
+            }
+            PlaybackIntent::SetMuted { on } => {
+                if !on && dsp.volume == 0.0 {
+                    let output = self.sound.output().map(|d| d.key.as_str());
+                    dsp.volume = self
+                        .sound
+                        .before_zero
+                        .as_ref()
+                        .filter(|(key, _)| key.as_deref() == output)
+                        .map_or(0.1, |(_, volume)| *volume);
+                }
+                dsp.muted = on;
+            }
             PlaybackIntent::SetSpeed { value } => dsp.speed = value.clamp(0.5, 2.0),
             PlaybackIntent::SetPitch { semitones } => dsp.pitch_semitones = semitones.clamp(-12.0, 12.0),
             PlaybackIntent::SetEq { .. } if self.sound.output().is_some_and(crate::handlers::sound::cast) => return,

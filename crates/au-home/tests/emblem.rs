@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use au_contracts::home::LayerMotion;
 use au_home::emblem::{MAX_BYTES, from_svg};
 
