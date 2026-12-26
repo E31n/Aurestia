@@ -188,9 +188,10 @@ internal fun TileContext.Lyric(block: Block.Lyric, modifier: Modifier) {
     }
     val count = block.lines.coerceIn(1, 5)
     BoxWithConstraints(modifier.fillMaxWidth()) {
+        val tall = maxHeight >= 54.dp
         Column(verticalArrangement = Arrangement.Center) {
             val active = doc.lines[current]
-            if (maxHeight >= 54.dp) {
+            if (tall) {
                 SungLine(active, true, lyrics.layers.copy(translation = block.translation), { head.value + offset })
             } else {
                 Text(active.text, color = color(block.color), style = Tokens.type.titleSmall,
