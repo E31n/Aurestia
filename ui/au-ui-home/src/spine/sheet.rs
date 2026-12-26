@@ -114,10 +114,11 @@ impl Sheet {
 // The same effect map can be bundled under dozens of names. Share only
 // identical layer files. Sampler wrap and material settings stay per slot.
 pub(super) fn layer(sheets: &mut Vec<Sheet>, bytes: Vec<u8>, remaining: &mut usize) -> Option<(usize, [u32; 2])> {
-    let id = match sheets
-        .iter()
-        .position(|s| s.backup.as_ref().is_some_and(|b| b.bytes.as_ref() == bytes.as_slice()))
-    {
+    let id = match sheets.iter().position(|s| {
+        s.backup
+            .as_ref()
+            .is_some_and(|b| b.pma && b.format == ImageFormat::WebP && b.bytes.as_ref() == bytes.as_slice())
+    }) {
         Some(id) => id,
         None => {
             // The shader consumes the original channels, including straight alpha.
@@ -181,6 +182,16 @@ mod tests {
             Some((1, [64, 64]))
         );
         assert_eq!(sheets.len(), 2);
+    }
+
+    #[test]
+    fn effects_never_reuse_an_atlas_page_with_modified_alpha() {
+        let bytes = encoded(ImageFormat::WebP, 128);
+        let (page, _, _) = Sheet::decode(bytes.clone(), ImageFormat::WebP, 65536, false).expect("decode");
+        let mut pages = vec![page];
+        let mut remaining = 65536;
+        assert_eq!(layer(&mut pages, bytes, &mut remaining), Some((1, [128, 128])));
+        assert_eq!(pages[1].pixels().unwrap().get_pixel(0, 0)[0], 200);
     }
 
     #[test]

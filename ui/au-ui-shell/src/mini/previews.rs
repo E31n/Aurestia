@@ -8,7 +8,7 @@ use au_ui_kit::{IconName, Tokens, UiCx, follow_when, t};
 use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::{
     AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    Styled as _, Window, div, px,
+    Styled as _, TestSupportExt as _, Window, div, px,
 };
 
 use super::{place::dimensions, toggle};
@@ -51,6 +51,7 @@ impl Render for Launch {
             let side = px(if tiny { 18. } else { 30. });
             let bar = div()
                 .id(preview)
+                .test_support()
                 .w(size.width / 2.)
                 .h(size.height / 2.)
                 .flex()

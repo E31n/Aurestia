@@ -15,7 +15,7 @@ use au_ui_kit::{Nav, Registry, UiCx};
 use au_ui_shell::mini;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{AppContext, TestAppContext, VisualTestContext};
+use gpui_kit::{TestAppContext, VisualTestContext};
 use serde_json::json;
 
 fn draw(cx: &mut VisualTestContext) {
