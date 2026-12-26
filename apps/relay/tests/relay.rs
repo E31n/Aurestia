@@ -29,7 +29,7 @@ async fn serve(app: Router) -> String {
 struct Host {
     url: String,
     client: Client,
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
 }
 
 impl Host {
@@ -59,7 +59,7 @@ impl Host {
             .timeout(Duration::from_secs(5))
             .build()
             .unwrap();
-        Self { url, client, _dir: dir }
+        Self { url, client, dir: dir }
     }
 
     async fn get(&self, path: &str) -> Response {
@@ -165,7 +165,7 @@ async fn settings_are_public_but_server_credentials_are_never_configuration() {
     let config = Config::parse(std::iter::empty(), |name| {
         Some(
             match name {
-                "AURESTIA_WEB_DIR" => ".",
+                "AURESTIA_WEB_DIR" => relay.dir.path().to_str().unwrap(),
                 "AURESTIA_LISTEN" => "127.0.0.1:8000",
                 "AURESTIA_LOCAL_FILES" => "on",
                 "AURESTIA_ART_HOST" => "art.test,other.test",
