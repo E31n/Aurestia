@@ -1,4 +1,5 @@
 //! Trimming on the player page through the same controls and clock as playback.
+#![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
 use std::sync::Arc;

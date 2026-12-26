@@ -14,9 +14,9 @@ use gpui_kit::component::{
     tooltip::Tooltip,
 };
 use gpui_kit::{
-    AccessibleAction, Context, Div, Entity, FocusHandle, Focusable as _, FontWeight, InteractiveElement as _, Keystroke,
-    ParentElement as _, Pixels, Role, StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div,
-    point, px, size, text,
+    AccessibleAction, Context, Div, Entity, FocusHandle, Focusable as _, FontWeight, InteractiveElement as _,
+    Keystroke, ParentElement as _, Pixels, Role, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
+    Window, div, point, px, size, text,
 };
 use serde_json::json;
 use std::collections::HashMap;
@@ -388,10 +388,11 @@ impl Sheet {
             }
         });
         let family = material::family(&look.font, folder.as_deref(), cx);
-        let mut body = div()
-            .size_full()
-            .relative()
-            .child(material::surface(&look, b, unit, folder.as_deref(), window, cx));
+        let mut body =
+            div()
+                .size_full()
+                .relative()
+                .child(material::surface(&look, b, unit, folder.as_deref(), window, cx));
         if mini.frame.revision != 0 {
             let space = size(b.size.width - pad * 2., b.size.height - pad * 2.);
             body = body.child(
@@ -559,9 +560,7 @@ impl Editor {
             let b = BoxPx::centered_at(d.to, size(px(r.w * u), px(r.h * u)));
             let preview = sheet.miniature(id, b, Size { w: r.w, h: r.h }, ui, window, cx);
             sheet.visible.push((id.clone(), b));
-            layer = layer.child(
-                at(b, v).child(preview),
-            );
+            layer = layer.child(at(b, v).child(preview));
         } else if sheet.open() {
             let widgets = ui.engine.slices().widgets.borrow().clone();
             let grid = Grid::new(v);
