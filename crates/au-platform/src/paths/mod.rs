@@ -49,6 +49,7 @@ impl Paths {
     }
 
     /// Whether these are the folders the system expects, not those of a portable copy or a second profile.
+    #[cfg(not(any(target_family = "wasm", target_os = "android")))]
     pub(crate) fn are_usual(&self) -> bool {
         Self::platform_defaults().is_ok_and(|usual| usual.config == self.config)
     }
