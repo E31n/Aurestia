@@ -270,7 +270,8 @@ async fn abandoning_a_call_does_not_free_its_busy_worker() {
     let (sender, jobs) = mpsc::channel();
     kit.plugin.keep(Worker(sender));
     let mut call = Box::pin(kit.plugin.ask(json!({ "what": "refresh" })));
-    assert!(futures_util::poll!(&mut call).is_pending());
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(call.as_mut().poll(&mut context).is_pending());
     let job = jobs.try_recv().expect("a submitted call");
     drop(call);
     assert_eq!(kit.plugin.room.available_permits(), MOST_WORKERS - 1);
