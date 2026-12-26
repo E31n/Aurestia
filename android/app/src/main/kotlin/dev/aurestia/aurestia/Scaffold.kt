@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -106,28 +107,28 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
         FrostedSurface(theme.backdrop != null) { source, sheet ->
             Box(Modifier.fillMaxSize().then(source)) {
                 if (theme.backdrop != null && android.os.Build.VERSION.SDK_INT >= 31) {
-                    Cover(core, theme.backdrop, Modifier.fillMaxSize(), px = 192)
+                    Cover(core, theme.backdrop, Modifier.fillMaxSize().blur(36.dp), px = 192)
                     Box(Modifier.matchParentSize().background(c.veil))
                 }
                 Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(
-                WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).padding(bottom = dockDp).background(c.background)
-                .then(if (expanded) Modifier.clearAndSetSemantics {} else Modifier)) {
-                val keys = listOf(root.name) + history.mapIndexed { i, route -> "$i/$route" }
-                NavDisplay(backStack = keys, onBack = { back() }, entryProvider = { key ->
-                    NavEntry(key) {
-                        val route = if ('/' in key) contractJson.decodeFromString<Route>(key.substringAfter('/')) else null
-                        Row(Modifier.fillMaxSize()) {
-                            if (wide && route != null && route.kind !in listOf(RouteKind.Album, RouteKind.Artist, RouteKind.Playlist, RouteKind.Settings)) Box(Modifier.width(320.dp)) {
-                                StartPage(core, root, registry, ::open, ::back)
-                            }
-                            Box(Modifier.weight(1f).fillMaxHeight()) {
-                                if (route == null) StartPage(core, root, registry, ::open, ::back)
-                                else registry.Show(core, route, ::open, ::back)
+                    WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).padding(bottom = dockDp).background(c.background)
+                    .then(if (expanded) Modifier.clearAndSetSemantics {} else Modifier)) {
+                    val keys = remember(root, history) { listOf(root.name) + history.mapIndexed { i, route -> "$i/$route" } }
+                    NavDisplay(backStack = keys, onBack = { back() }, entryProvider = { key ->
+                        NavEntry(key) {
+                            val route = if ('/' in key) contractJson.decodeFromString<Route>(key.substringAfter('/')) else null
+                            Row(Modifier.fillMaxSize()) {
+                                if (wide && route != null && route.kind !in listOf(RouteKind.Album, RouteKind.Artist, RouteKind.Playlist, RouteKind.Settings)) Box(Modifier.width(320.dp)) {
+                                    StartPage(core, root, registry, ::open, ::back)
+                                }
+                                Box(Modifier.weight(1f).fillMaxHeight()) {
+                                    if (route == null) StartPage(core, root, registry, ::open, ::back)
+                                    else registry.Show(core, route, ::open, ::back)
+                                }
                             }
                         }
-                    }
-                })
-            }
+                    })
+                }
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { dockHeight = it.height }
                 .then(sheet).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))

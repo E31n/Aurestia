@@ -70,7 +70,7 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
     BoxWithConstraints(modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c.accentSoft, c.background)))) {
         val wide = maxWidth >= 840.dp || (maxHeight < 480.dp && maxWidth > 550.dp)
         val compact = maxHeight < 620.dp
-        if (track?.cover != null && android.os.Build.VERSION.SDK_INT >= 31) {
+        if (track?.cover != null && android.os.Build.VERSION.SDK_INT >= 31 && !poster) {
             Cover(core, track.cover, Modifier.matchParentSize().blur(60.dp).graphicsLayer { alpha = .18f }, px = 192)
         }
         if (poster && track != null) {
@@ -113,7 +113,7 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
                     PlayerLayout.Focus -> if (track != null) {
                         Artwork(core, track, artModifier)
                     }
-                    PlayerLayout.Poster -> Unit
+                    PlayerLayout.Poster -> if (track != null) Artwork(core, track, artModifier, poster = true)
                 }
             }
             val controls: @Composable ColumnScope.() -> Unit = {
@@ -172,12 +172,12 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
 }
 
 @Composable
-private fun Artwork(core: CoreClient, track: Track, artModifier: Modifier) {
+private fun Artwork(core: CoreClient, track: Track, artModifier: Modifier, poster: Boolean = false) {
     val haptic = LocalHapticFeedback.current
     val reduced = Tokens.reduceMotion
     var x by remember(track.id) { mutableFloatStateOf(0f) }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-        Cover(core, track.cover, Modifier.size(minOf(maxWidth, maxHeight)).graphicsLayer {
+        val swipe = Modifier.size(minOf(maxWidth, maxHeight)).graphicsLayer {
             translationX = if (reduced) 0f else x * .55f
             rotationZ = if (reduced) 0f else 4 * x / size.width.coerceAtLeast(1f)
         }.clip(Tokens.shapes.large).pointerInput(track.id) {
@@ -193,6 +193,7 @@ private fun Artwork(core: CoreClient, track: Track, artModifier: Modifier) {
                 if (crossed && !armed) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 armed = crossed
             }
-        }.then(artModifier), track.album?.title ?: track.title, px = 1024)
+        }
+        if (poster) Box(swipe) else Cover(core, track.cover, swipe.then(artModifier), track.album?.title ?: track.title, px = 1024)
     }
 }

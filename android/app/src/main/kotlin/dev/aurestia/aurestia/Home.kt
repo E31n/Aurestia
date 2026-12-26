@@ -1,5 +1,6 @@
 package dev.aurestia.aurestia
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -91,13 +92,18 @@ internal fun Lobby(core: CoreClient, open: (Route) -> Unit) {
                     contentAlignment = Alignment.Center) {
                     val side = maxWidth
                     val cover = track?.cover ?: recent.firstOrNull()?.cover
+                    val angle = if (playing && !Tokens.reduceMotion) {
+                        rememberInfiniteTransition(label = "record").animateFloat(
+                            initialValue = 0f, targetValue = 360f,
+                            animationSpec = infiniteRepeatable(tween(18000, easing = LinearEasing)), label = "turn")
+                    } else null
                     Box(Modifier.size(side * .73f).offset(x = side * .21f), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.matchParentSize()) {
                             drawCircle(c.background)
                             for (i in 18..49) drawCircle(c.ink.copy(alpha = .13f), size.width * i / 100f, style = Stroke(1f))
                             drawCircle(Brush.sweepGradient(listOf(c.hover, c.press, c.hover, c.press, c.hover)))
                         }
-                        Cover(core, cover, Modifier.fillMaxSize(.34f).clip(CircleShape))
+                        Cover(core, cover, Modifier.fillMaxSize(.34f).graphicsLayer { rotationZ = angle?.value ?: 0f }.clip(CircleShape))
                     }
                     Cover(core, cover, Modifier.size(side * .62f).offset(x = -side * .13f)
                         .graphicsLayer { rotationZ = -5f; shadowElevation = 14.dp.toPx(); shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp) }

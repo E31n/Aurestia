@@ -62,10 +62,11 @@ fun CoverCard(core: CoreClient, cover: CoverId?, title: String, subtitle: String
 @Composable
 fun TrackRow(core: CoreClient, track: Track, onClick: () -> Unit, modifier: Modifier = Modifier,
              selected: Boolean = false, onLongClick: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
+    val active = selected
     Row(modifier.fillMaxWidth().heightIn(min = 68.dp)
         .then(if (selected) Modifier.background(Tokens.colors.selection) else Modifier)
         .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
-        .semantics { this.selected = selected }.padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        .semantics { this.selected = active }.padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Cover(core, track.cover, Modifier.size(48.dp))
         Column(Modifier.weight(1f)) {

@@ -68,8 +68,9 @@ fun Dropdown(options: List<String>, selected: Int, modifier: Modifier = Modifier
         }
         DropdownMenu(expanded, { expanded = false }) {
             options.forEachIndexed { i, label ->
+                val active = i == selected
                 DropdownMenuItem(text = { Text(label) }, onClick = { expanded = false; onSelect(i) },
-                    modifier = Modifier.semantics { this.selected = i == selected })
+                    modifier = Modifier.semantics { this.selected = active })
             }
         }
     }

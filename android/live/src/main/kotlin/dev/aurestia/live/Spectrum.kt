@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -18,7 +20,7 @@ enum class SpectrumStyle { Bars, Ring, Wave }
 
 data class SpectrumSettings(
     val style: SpectrumStyle = SpectrumStyle.Bars,
-    val bars: Int = 48,
+    val bars: Int = 64,
     val sensitivity: Float = 1f,
     val look: SpectrumLook = SpectrumLook(),
 )
@@ -73,7 +75,8 @@ fun Spectrum(playing: Boolean, settings: SpectrumSettings, modifier: Modifier = 
                             drawLine(colors[i], Offset(x, base - y), Offset(x, base - min(height, y + thick)), thick, cap)
                             y += thick * 1.6f
                         }
-                    } else drawLine(colors[i], Offset(x, base), Offset(x, base - height), thick, cap)
+                    } else drawRoundRect(colors[i], Offset(x - thick / 2, base - height), Size(thick, height),
+                        cornerRadius = CornerRadius(thick * look.rounding.coerceIn(0, 100) / 200f))
                     if (look.tips) drawCircle(colors[i], thick * .42f * look.tipSize / 100,
                         Offset(x, base - min(base, peaks[i] * gain * base) - thick))
                 }

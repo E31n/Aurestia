@@ -20,6 +20,29 @@ internal fun routeForLink(uri: Uri): Route? {
     return kind.route(id, if (kind == RouteKind.Search) uri.getQueryParameter("q") else null)
 }
 
+internal fun runCommand(core: CoreClient, request: UiRequest.Command, open: (Route) -> Unit): Int? {
+    val area = when (request.id) {
+        "play-pause", "next", "previous" -> "app"
+        "like-song" -> "library"
+        "lobby", "search", "mute" -> null
+        else -> return R.string.shell_command_unknown
+    }
+    val grants = request.grants
+    if (grants != null && (area == null || Permission.Do(area) !in grants)) return R.string.shell_command_refused
+    when (request.id) {
+        "lobby" -> open(RouteKind.Home.route())
+        "search" -> open(RouteKind.Search.route())
+        "play-pause" -> core.dispatch(Intent.Playback(PlaybackIntent.Toggle))
+        "next" -> core.dispatch(Intent.Playback(PlaybackIntent.Next))
+        "previous" -> core.dispatch(Intent.Playback(PlaybackIntent.Previous))
+        "mute" -> core.dispatch(Intent.Playback(PlaybackIntent.SetMuted(!core.playback.value.dsp.muted)))
+        "like-song" -> core.playback.value.track?.let {
+            core.dispatch(Intent.Library(LibraryIntent.SetLiked(PlayTarget.Tracks(listOf(it.id)), !it.state.liked)))
+        }
+    }
+    return null
+}
+
 @Composable
 internal fun Requests(core: CoreClient, messages: SnackbarHostState, open: (Route) -> Unit) {
     val context = LocalContext.current
@@ -61,8 +84,8 @@ internal fun Requests(core: CoreClient, messages: SnackbarHostState, open: (Rout
         when (request) {
             is UiRequest.Open -> open(request.route)
             is UiRequest.Command -> {
-                val message = if (request.grants != null) R.string.shell_command_refused else R.string.shell_command_unknown
-                messages.showSnackbar(context.getString(message))
+                val error = runCommand(core, request, open)
+                if (error != null) messages.showSnackbar(context.getString(error))
             }
             UiRequest.Raise -> context.startActivity(AndroidIntent(context, MainActivity::class.java)
                 .addFlags(AndroidIntent.FLAG_ACTIVITY_REORDER_TO_FRONT or AndroidIntent.FLAG_ACTIVITY_SINGLE_TOP))

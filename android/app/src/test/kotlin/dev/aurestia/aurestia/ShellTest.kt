@@ -27,12 +27,21 @@ class ShellTest {
     }
 
     @Test fun requests_are_carried_out() {
-        core.requests.value = listOf(Waiting(1, UiRequest.Browse(Private("https://example.invalid/music"), true)),
+        core.requests.value = listOf(Waiting(1, UiRequest.Browse(Private("about:blank"), true)),
             Waiting(2, UiRequest.Open(RouteKind.Queue.route())))
         ui.onNodeWithText("Open this address?").assertIsDisplayed()
         ui.onNodeWithText("Cancel").performClick()
         ui.onNodeWithText("Now playing").assertIsDisplayed()
         assertTrue(core.requests.value.isEmpty())
+    }
+
+    @Test fun commands_require_their_specific_grant() {
+        val command = UiRequest.Command("like-song", listOf(Permission.Do("app")))
+        assertEquals(R.string.shell_command_refused, runCommand(core, command) {})
+        assertTrue(core.intents.isEmpty())
+        assertNull(runCommand(core, command.copy(grants = listOf(Permission.Do("library")))) {})
+        assertTrue(core.intents.single() is Intent.Library)
+        assertEquals(R.string.shell_command_unknown, runCommand(core, UiRequest.Command("window-close", null)) {})
     }
 
     @Test fun mini_player_expands_with_the_finger() {
