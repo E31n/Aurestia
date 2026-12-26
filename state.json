@@ -1443,10 +1443,9 @@
     "LOBBY-03": {
       "id": "LOBBY-03",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_CbJD20q-nNeBlNphpqshcc1y",
       "runId": "run_75eb10c7995890b7",
       "resources": [
         "ui/au-ui-home/src/editor/bar.rs",
@@ -1458,8 +1457,10 @@
         "ui/au-ui-home/src/pickers/"
       ],
       "claimedAt": "2026-12-26T22:58:05Z",
-      "updatedAt": "2026-12-26T22:58:05Z",
-      "featureId": "UI-REFINE-03"
+      "updatedAt": "2026-12-26T23:36:24Z",
+      "featureId": "UI-REFINE-03",
+      "releasedAt": "2026-12-26T23:36:24Z",
+      "releaseReason": "UI refinement integrated and verified"
     },
     "MEM-03": {
       "id": "MEM-03",
@@ -3335,6 +3336,15 @@
       "type": "release",
       "kind": "task",
       "id": "MEM-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "UI refinement integrated and verified"
+    },
+    {
+      "at": "2026-12-26T23:36:24Z",
+      "type": "release",
+      "kind": "task",
+      "id": "LOBBY-03",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "UI refinement integrated and verified"
