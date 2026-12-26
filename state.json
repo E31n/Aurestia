@@ -942,6 +942,22 @@
       "claimedAt": "2026-12-26T20:08:56Z",
       "updatedAt": "2026-12-26T20:08:56Z",
       "featureId": "RELEASE-01"
+    },
+    "STOP-01": {
+      "id": "STOP-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_DeSJhSZrasFh34XVil8AvuXU",
+      "runId": "run_42ae12cf0f9b5b2e",
+      "resources": [
+        "crates/au-engine/src/compose/providers.rs",
+        "crates/au-engine/src/spine/run.rs"
+      ],
+      "claimedAt": "2026-12-26T20:12:19Z",
+      "updatedAt": "2026-12-26T20:12:19Z",
+      "featureId": "RELEASE-01"
     }
   },
   "events": [
@@ -2032,6 +2048,19 @@
       "resources": [
         "android/feature-settings/src/main/kotlin/dev/aurestia/feature/settings/Sources.kt",
         "android/feature-settings/src/main/res/values/strings.xml"
+      ]
+    },
+    {
+      "at": "2026-12-26T20:12:19Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "STOP-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_42ae12cf0f9b5b2e",
+      "resources": [
+        "crates/au-engine/src/compose/providers.rs",
+        "crates/au-engine/src/spine/run.rs"
       ]
     }
   ]
