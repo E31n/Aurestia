@@ -16,6 +16,7 @@ use super::{QueueView, format_time};
 
 impl QueueView {
     pub(super) fn render_header(&self, _tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let embedded = self.ui.nav.current(cx).kind == au_contracts::nav::RouteKind::Player;
         let show_clear = self.viewed == self.slice.active && self.slice.count > 0 && self.clear.is_none();
         let mut actions = h_flex().items_center().gap_2();
         if show_clear {
@@ -31,12 +32,15 @@ impl QueueView {
             .items_center()
             .justify_between()
             .gap_3()
-            .px(px(16.0))
-            .pt(px(16.0))
-            .pb(px(8.0))
+            .pl(px(16.0))
+            .pr(px(if embedded { 48.0 } else { 16.0 }))
+            .h(px(56.0))
+            .flex_shrink_0()
             .child(
                 div()
-                    .text_size(px(20.0))
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(if embedded { 16.0 } else { 20.0 }))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(text!(id = "queue-heading", t!("queue.title"))),
             )

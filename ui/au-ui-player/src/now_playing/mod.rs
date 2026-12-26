@@ -58,6 +58,7 @@ impl NowPlaying {
         };
         let playback = ui.engine.slices().playback.clone();
         let queue = ui.engine.slices().queue.clone();
+        let lyrics = ui.engine.slices().lyrics.clone();
         let settings = ui.engine.slices().settings.clone();
         let handle = window.window_handle();
         cx.new(|cx| {
@@ -84,8 +85,9 @@ impl NowPlaying {
                     cx.notify();
                 }
             });
-            follow(&playback, cx, |_: &mut Self, _, cx| cx.notify());
-            follow(&queue, cx, |_: &mut Self, _, cx| cx.notify());
+            follow(&playback, cx, |_: &mut Self, _, _| {});
+            follow(&queue, cx, |_: &mut Self, _, _| {});
+            follow(&lyrics, cx, |_: &mut Self, _, _| {});
             Self {
                 ui,
                 config,

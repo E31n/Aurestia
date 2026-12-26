@@ -199,7 +199,6 @@ impl Page {
         let measure = canvas(
             move |bounds, window, _| {
                 if bounds.size != size {
-                    let weak = weak.clone();
                     window.on_next_frame(move |_, cx| {
                         let _ = weak.update(cx, |view, cx| {
                             view.area = Some(bounds.size);
@@ -312,26 +311,11 @@ impl Page {
             let _ = weak_close.update(cx, |view, cx| view.set_panel(Panel::None, cx));
         });
 
-        let header = div()
-            .w_full()
-            .h(px(54.0))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .justify_between()
-            .pl(px(22.0))
-            .pr(px(14.0))
-            .border_b_1()
-            .border_color(self.tokens.sheet_edge)
-            .child(
-                div()
-                    .text_size(px(15.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(self.tokens.ink)
-                    .child(text!(t!(panel.title_key()))),
-            )
-            .child(close);
-
+        // Embedded views own their heading and actions. Both reserve the final 48 px for Close.
+        let compact = panel == Panel::Lyrics && {
+            let lyrics = self.ui.engine.slices().lyrics.borrow();
+            lyrics.track == Some(self.track.id) && lyrics.state == au_contracts::lyrics::LyricsState::Instrumental
+        };
         let body: AnyElement = match &self.slot {
             Some(view) => div()
                 .size_full()
@@ -347,24 +331,32 @@ impl Page {
                 .p(px(24.0))
                 .text_size(px(14.0))
                 .text_color(self.tokens.ink_muted)
+                .flex_col()
+                .gap(px(8.0))
+                .child(text!(t!(panel.title_key())))
                 .child(text!(t!("now_playing.panel-missing")))
                 .into_any_element(),
         };
 
-        div()
+        let mut surface = div()
             .id(panel.id())
             .test_support()
             .relative()
             .size_full()
-            .flex()
-            .flex_col()
-            .rounded(px(24.0))
+            .rounded(px(20.0))
             .overflow_hidden()
-            .border_1()
-            .border_color(self.tokens.sheet_edge)
-            .child(frosted(FrostLevel::Strong).rounded(px(24.0)))
-            .child(header)
-            .child(div().flex_1().min_h_0().min_w_0().overflow_hidden().child(body))
+            .child(frosted(FrostLevel::Strong).rounded(px(20.0)))
+            .child(body)
+            .child(div().absolute().top(px(12.0)).right(px(12.0)).child(close));
+        if compact {
+            surface = surface.max_w(px(480.0)).max_h(px(320.0));
+        }
+        div()
+            .size_full()
+            .flex()
+            .justify_center()
+            .items_center()
+            .child(surface)
             .into_any_element()
     }
 }

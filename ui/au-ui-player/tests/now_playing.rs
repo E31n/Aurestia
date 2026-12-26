@@ -421,6 +421,35 @@ fn player_is_simple(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn instrumental_panel_is_compact_and_keeps_the_actions_in_one_row(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(slice_with(Some(covered_track("Quiet hours"))));
+    engine.set_lyrics(au_contracts::engine::LyricsSlice {
+        track: Some(TrackId(7)),
+        state: au_contracts::lyrics::LyricsState::Instrumental,
+        ..Default::default()
+    });
+    prepare(&engine);
+    with_settings(&engine, serde_json::json!({ "panel": "lyrics" }));
+    let (_, view) = open(cx, engine.clone(), true, au_ui_player::lyrics::register);
+    assert!(present(view, "lyrics-instrumental"));
+    let panel = bounds_of(view, "now-playing-lyrics");
+    assert!(panel.size.height <= px(360.0));
+    let actions = bounds_of(view, "lyrics-panel-header");
+    assert_eq!(actions.top(), panel.top());
+    engine.set_lyrics(au_contracts::engine::LyricsSlice {
+        track: Some(TrackId(7)),
+        state: au_contracts::lyrics::LyricsState::NotFound,
+        ..Default::default()
+    });
+    frame(view);
+    assert!(bounds_of(view, "now-playing-lyrics").size.height > panel.size.height);
+    view.update(|window, cx| window.click("now-playing-panel-close", cx));
+    frame(view);
+    assert!(!present(view, "now-playing-lyrics"));
+}
+
+#[gpui_kit::test]
 fn lyrics_and_queue_open_beside_the_cover(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
