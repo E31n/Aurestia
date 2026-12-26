@@ -13,7 +13,7 @@ use gpui_kit::{App, Context, IntoElement, SharedString, Subscription, Task, Wind
 
 use super::cells;
 use super::columns::{Column, ColumnLayout};
-use super::menu::{Menu, TrackInfo, dispatch_action};
+use super::menu::{Menu, TrackInfo, dispatch_action, open_create_playlist_dialog};
 use super::pages::{PAGE_SIZE, Pager, Plan, SETTLE};
 use super::source::PageSource;
 use crate::controls::PopupMenu;
@@ -313,6 +313,76 @@ impl TrackDelegate {
             dispatch_action(&ui, action, PlayTarget::Tracks(ids), start);
         });
         task.detach();
+    }
+
+    pub(super) fn create_playlist_from(
+        &mut self,
+        chosen: Chosen,
+        window: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) {
+        let sort = self.layout.track_sort();
+        if chosen.all
+            && let Some(what) = self.source.target(sort)
+        {
+            open_create_playlist_dialog(what, self.ui.clone(), window, cx);
+            return;
+        }
+        if chosen.rows.is_empty() && !chosen.all {
+            return;
+        }
+        let target_rows: Vec<usize> = if chosen.all {
+            (0..self.pager.rows_count()).collect()
+        } else {
+            chosen.rows.clone()
+        };
+        let mut known: BTreeMap<usize, TrackId> = BTreeMap::new();
+        let mut missing_pages: Vec<u32> = Vec::new();
+        for &row in &target_rows {
+            if let Some(track) = self.pager.item(row) {
+                known.insert(row, track.id);
+            } else {
+                let page = (row / PAGE_SIZE as usize) as u32;
+                if !missing_pages.contains(&page) {
+                    missing_pages.push(page);
+                }
+            }
+        }
+        if missing_pages.is_empty() {
+            let ids: Vec<TrackId> = target_rows.iter().filter_map(|row| known.get(row).copied()).collect();
+            if !ids.is_empty() {
+                open_create_playlist_dialog(PlayTarget::Tracks(ids), self.ui.clone(), window, cx);
+            }
+            return;
+        }
+        let ui = self.ui.clone();
+        let source = self.source.clone();
+        cx.spawn_in(window, async move |_, cx| {
+            let mut extra: BTreeMap<usize, TrackId> = BTreeMap::new();
+            for page in missing_pages {
+                let query = source.query(sort, page * PAGE_SIZE, PAGE_SIZE);
+                let Ok(answer) = ui.engine.query(query).await else {
+                    continue;
+                };
+                if let QueryResult::Tracks(page_data) = answer {
+                    let base = page as usize * PAGE_SIZE as usize;
+                    for (offset, track) in page_data.items.iter().enumerate() {
+                        extra.insert(base + offset, track.id);
+                    }
+                }
+            }
+            let ids: Vec<TrackId> = target_rows
+                .iter()
+                .filter_map(|row| known.get(row).copied().or_else(|| extra.get(row).copied()))
+                .collect();
+            if ids.is_empty() {
+                return;
+            }
+            let _ = cx.update(|window, cx| {
+                open_create_playlist_dialog(PlayTarget::Tracks(ids), ui, window, cx);
+            });
+        })
+        .detach();
     }
 
     fn rest_elapsed(&mut self, cx: &mut Context<TableState<Self>>) {

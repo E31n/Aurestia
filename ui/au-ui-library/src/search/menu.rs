@@ -7,6 +7,7 @@ use au_contracts::ids::SourceId;
 use au_contracts::model::Playlist;
 use au_contracts::provider::RemoteTrack;
 use au_ui_kit::controls::{IconName, PopupMenu, PopupMenuItem, menu_item};
+use au_ui_kit::track_list::{open_create_playlist_dialog, playlist_menu_label};
 use au_ui_kit::{UiCx, t};
 use gpui_kit::component::Icon;
 use gpui_kit::{Context, SharedString, Window};
@@ -134,14 +135,27 @@ fn run(action: RemoteAction, what: &PlayTarget, ui: &UiCx) {
 }
 
 fn playlist_entries(mut menu: PopupMenu, playlists: Vec<Playlist>, what: PlayTarget, ui: UiCx) -> PopupMenu {
+    let create_what = what.clone();
+    let create_ui = ui.clone();
+    menu = menu.item(menu_item(
+        t!("kit.menu.new-playlist"),
+        IconName::Add,
+        move |window, cx| {
+            open_create_playlist_dialog(create_what.clone(), create_ui.clone(), window, cx);
+        },
+    ));
     if playlists.is_empty() {
-        return menu.item(menu_item(t!("kit.menu.no-playlists"), IconName::Playlist2, |_, _| {}).disabled(true));
+        return menu
+            .separator()
+            .item(menu_item(t!("kit.menu.no-playlists"), IconName::Playlist2, |_, _| {}).disabled(true));
     }
+    menu = menu.separator();
     for playlist in playlists {
         let id = playlist.id;
         let what = what.clone();
+        let label = playlist_menu_label(&playlist, &ui);
         let ui = ui.clone();
-        menu = menu.item(menu_item(playlist.name, IconName::Playlist2, move |_, _| {
+        menu = menu.item(menu_item(label, IconName::Playlist2, move |_, _| {
             ui.engine
                 .dispatch(Intent::Playlist(PlaylistIntent::Add { id, what: what.clone() }));
         }));

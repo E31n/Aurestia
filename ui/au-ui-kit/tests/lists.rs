@@ -8,13 +8,14 @@ use std::time::Duration;
 use au_contracts::audio::PcmTap;
 use au_contracts::engine::{
     AlbumFilter, AlbumPage, AlbumSort, DownloadIntent, EngineApi, Intent, LibraryIntent, Notice, PlayStatus,
-    PlayTarget, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent, Slices, Start, TrackFilter,
-    TrackPage, TrackSort, UiRequest,
+    PlayTarget, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent, Slices, SourceState,
+    SourceStatus, SourcesSlice, Start, TrackFilter, TrackPage, TrackSort, UiRequest,
 };
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::ids::{AlbumId, ArtistId, CoverId, PlaylistId, TrackId};
+use au_contracts::ids::{AlbumId, ArtistId, CoverId, PlaylistId, SourceId, TrackId};
 use au_contracts::model::{Album, AlbumRef, ArtistRef, Playlist, PlaylistKind, SyncState, Track, TrackState, Trim};
 use au_contracts::nav::{Route, RouteKind};
+use au_contracts::provider::{Capabilities, SourceConfig, SourceKind};
 use au_contracts::rt::BoxFut;
 use au_contracts::theme::ThemeMode;
 use au_contracts::widget::WidgetFrame;
@@ -22,7 +23,7 @@ use au_testkit::FakeEngine;
 use au_ui_kit::controls::ContextMenuExt;
 use au_ui_kit::grid::{AlbumSource, CoverGrid};
 use au_ui_kit::testing::{DESKTOP, shot, theme};
-use au_ui_kit::track_list::{Column, TrackList, TrackSource, track_menu};
+use au_ui_kit::track_list::{Column, TrackList, TrackSource, playlist_menu_label, track_menu};
 use au_ui_kit::{Nav, UiCx, home, set_theme};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt;
@@ -394,7 +395,13 @@ fn menu_dispatches_right_intents(cx: &mut TestAppContext) {
         }))
     );
 
-    choose_row_menu(cx, 1, 5, true);
+    // Skip "New playlist…" (first submenu entry) to select "Favourites · Local".
+    open_row_menu(cx, 1);
+    key(cx, "down down down down down");
+    key(cx, "right");
+    key(cx, "down");
+    key(cx, "enter");
+    frame(cx);
     assert_eq!(
         engine.intents().last(),
         Some(&Intent::Playlist(PlaylistIntent::Add {
@@ -495,6 +502,7 @@ fn standalone_track_menu_asks_for_the_track(cx: &mut TestAppContext) {
     frame(cx);
     key(cx, "down down down down down");
     key(cx, "right");
+    key(cx, "down");
     key(cx, "enter");
     assert_eq!(
         engine.intents().last(),
@@ -517,6 +525,124 @@ fn standalone_track_menu_asks_for_the_track(cx: &mut TestAppContext) {
             text: None,
         }
     );
+}
+
+fn source_status(id: i64, name: &str, kind: SourceKind, enabled: bool, caps: Capabilities) -> SourceStatus {
+    SourceStatus {
+        config: SourceConfig {
+            id: SourceId(id),
+            kind,
+            name: name.to_owned(),
+            enabled,
+            priority: 0,
+            base_url: None,
+            username: None,
+            options: serde_json::Value::Null,
+        },
+        state: SourceState::Idle,
+        tracks: 0,
+        last_sync_at: None,
+        capabilities: caps,
+    }
+}
+
+#[gpui_kit::test]
+fn playlist_menu_labels_and_create_dialog(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_sources(SourcesSlice {
+        sources: vec![
+            source_status(
+                1,
+                "Local folder",
+                SourceKind::Local,
+                true,
+                Capabilities::PLAYLISTS_WRITE,
+            ),
+            source_status(
+                9,
+                "Navidrome",
+                SourceKind::Subsonic,
+                true,
+                Capabilities::PLAYLISTS_WRITE,
+            ),
+            source_status(
+                10,
+                "Read only",
+                SourceKind::Jellyfin,
+                true,
+                Capabilities::PLAYLISTS_READ,
+            ),
+            source_status(
+                11,
+                "Disabled",
+                SourceKind::Subsonic,
+                false,
+                Capabilities::PLAYLISTS_WRITE,
+            ),
+        ],
+        ..SourcesSlice::default()
+    });
+    let ids = vec![TrackId(1), TrackId(2)];
+    engine.answer(
+        Query::TracksByIds { ids: ids.clone() },
+        QueryResult::Tracks(TrackPage {
+            items: vec![track(0)],
+            total: 1,
+            offset: 0,
+        }),
+    );
+    let mut remote_playlist = playlist(12, "Road trip");
+    remote_playlist.source = Some(SourceId(9));
+    engine.answer(
+        Query::Playlists,
+        QueryResult::Playlists(vec![playlist(7, "Favourites"), remote_playlist.clone()]),
+    );
+    let api: Arc<dyn EngineApi> = engine.clone();
+    let (view, cx) = open(cx, move |_, cx| {
+        let ui = UiCx {
+            engine: api,
+            nav: Nav::new(home(), cx),
+        };
+        ui.share(cx);
+        cx.new(|_| MenuHost { ui, ids })
+    });
+
+    let (local_label, remote_label) = cx.read(|cx| {
+        let ui = &view.read(cx).ui;
+        (
+            playlist_menu_label(&playlist(7, "Favourites"), ui),
+            playlist_menu_label(&remote_playlist, ui),
+        )
+    });
+    assert_eq!(local_label.as_ref(), "Favourites · Local");
+    assert_eq!(remote_label.as_ref(), "Road trip · Navidrome");
+
+    cx.update(|window, cx| window.right_click("menu-trigger", cx));
+    frame(cx);
+    frame(cx);
+    key(cx, "down down down down down");
+    key(cx, "right");
+    key(cx, "enter");
+    assert!(cx.update(|window, _| window.try_find("create-playlist-dialog").is_some()));
+    assert!(cx.update(|window, _| window.try_find(("create-playlist-source", 0usize)).is_some()));
+    assert!(cx.update(|window, _| window.try_find(("create-playlist-source", 1usize)).is_some()));
+    assert!(cx.update(|window, _| window.try_find(("create-playlist-source", 2usize)).is_none()));
+
+    cx.simulate_input("Late Night");
+    frame(cx);
+    cx.update(|window, cx| window.click(("create-playlist-source", 1usize), cx));
+    frame(cx);
+    cx.update(|window, cx| window.click("create-playlist-submit", cx));
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Playlist(PlaylistIntent::Create {
+            name: "Late Night".to_owned(),
+            what: Some(PlayTarget::Tracks(vec![TrackId(1), TrackId(2)])),
+            source: Some(SourceId(9)),
+        }))
+    );
+    assert!(cx.update(|window, _| window.try_find("create-playlist-dialog").is_none()));
 }
 
 #[gpui_kit::test]

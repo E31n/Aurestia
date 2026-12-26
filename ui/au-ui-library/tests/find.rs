@@ -907,6 +907,8 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
     right_click(cx, ("search-live", pack(10, 1)));
     key(cx, "down down down down down");
     key(cx, "right");
+    // Skip "New playlist…" (first submenu entry) to select the existing playlist.
+    key(cx, "down");
     key(cx, "enter");
     assert_eq!(
         engine.intents().last(),

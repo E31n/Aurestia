@@ -26,7 +26,7 @@ use crate::theme::Tokens;
 
 pub use self::columns::Column;
 pub use self::drag::DragTracks;
-pub use self::menu::{Menu, track_menu};
+pub use self::menu::{Menu, open_create_playlist_dialog, playlist_menu_label, playlist_source_label, track_menu};
 pub use self::source::{PageSource, PlaylistSource, TrackSource};
 
 pub fn register(_: &mut Registry) {}

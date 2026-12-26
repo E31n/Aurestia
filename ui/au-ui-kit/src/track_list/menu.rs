@@ -3,17 +3,26 @@
 use au_contracts::engine::{
     DownloadIntent, Intent, LibraryIntent, PlayTarget, PlaylistIntent, Query, QueryResult, QueueIntent, Start,
 };
-use au_contracts::ids::{AlbumId, ArtistId, TrackId};
+use au_contracts::ids::{AlbumId, ArtistId, SourceId, TrackId};
 use au_contracts::model::{Playlist, Track};
 use au_contracts::nav::{Route, RouteKind};
-use gpui_kit::component::Icon;
+use au_contracts::provider::{Capabilities, SourceKind};
+use gpui_kit::component::dialog::DialogEntrance;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::table::TableState;
-use gpui_kit::{App, Context, Entity, SharedString, Window};
+use gpui_kit::component::{Icon, WindowExt as _};
+use gpui_kit::{
+    App, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, SharedString, Styled as _, Subscription, TestSupportExt as _, Window, div, px, text,
+};
 
 use super::delegate::{Chosen, MenuAction, TrackDelegate};
-use crate::controls::{IconName, PopupMenu, PopupMenuItem, menu_item};
+use crate::controls::{
+    ButtonVariants as _, Disableable as _, IconName, PopupMenu, PopupMenuItem, button, field, field_state, menu_item,
+};
 use crate::registry::UiCx;
 use crate::t;
+use crate::theme::Tokens;
 
 /// The entries of a track menu. Add them with [`Menu::apply`] to a `PopupMenu`'s context or dropdown builder.
 #[derive(Clone)]
@@ -232,14 +241,47 @@ fn entry(
     })
 }
 
+/// Human-readable source label for a playlist (`Local` when `source` is `None`).
+pub fn playlist_source_label(source: Option<SourceId>, ui: &UiCx) -> SharedString {
+    let Some(id) = source else {
+        return t!("kit.menu.source-local");
+    };
+    let sources = ui.engine.slices().sources.borrow();
+    sources
+        .sources
+        .iter()
+        .find(|s| s.config.id == id)
+        .map(|s| SharedString::from(s.config.name.clone()))
+        .unwrap_or_else(|| SharedString::from(format!("#{}", id.0)))
+}
+
+/// Formats a playlist entry with its source so same-named playlists across sources stay distinct.
+pub fn playlist_menu_label(playlist: &Playlist, ui: &UiCx) -> SharedString {
+    let source = playlist_source_label(playlist.source, ui);
+    format!("{} · {source}", playlist.name).into()
+}
+
 fn playlist_entries(mut menu: PopupMenu, playlists: Vec<Playlist>, origin: Origin, ui: UiCx) -> PopupMenu {
+    let create_origin = origin.clone();
+    let create_ui = ui.clone();
+    menu = menu.item(menu_item(
+        t!("kit.menu.new-playlist"),
+        IconName::Add,
+        move |window, cx| {
+            open_create_from_origin(create_origin.clone(), create_ui.clone(), window, cx);
+        },
+    ));
     if playlists.is_empty() {
-        return menu.item(menu_item(t!("kit.menu.no-playlists"), IconName::Playlist2, |_, _| {}).disabled(true));
+        return menu
+            .separator()
+            .item(menu_item(t!("kit.menu.no-playlists"), IconName::Playlist2, |_, _| {}).disabled(true));
     }
+    menu = menu.separator();
     for playlist in playlists {
         let id = playlist.id;
+        let label = playlist_menu_label(&playlist, &ui);
         menu = menu.item(entry(
-            playlist.name,
+            label,
             IconName::Playlist2,
             &origin,
             &ui,
@@ -247,6 +289,157 @@ fn playlist_entries(mut menu: PopupMenu, playlists: Vec<Playlist>, origin: Origi
         ));
     }
     menu
+}
+
+fn open_create_from_origin(origin: Origin, ui: UiCx, window: &mut Window, cx: &mut App) {
+    match origin {
+        Origin::Ids { ids, .. } => {
+            if !ids.is_empty() {
+                open_create_playlist_dialog(PlayTarget::Tracks(ids), ui, window, cx);
+            }
+        }
+        Origin::Rows { table, chosen } => {
+            table.update(cx, |state, cx| {
+                state.delegate_mut().create_playlist_from(chosen, window, cx);
+            });
+        }
+    }
+}
+
+struct CreatePlaylistDialog {
+    ui: UiCx,
+    what: PlayTarget,
+    input: Entity<InputState>,
+    sources: Vec<(Option<SourceId>, SharedString)>,
+    selected: Option<SourceId>,
+    _events: Subscription,
+}
+
+impl CreatePlaylistDialog {
+    fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let name = self.input.read(cx).value().trim().to_owned();
+        if name.is_empty() {
+            return;
+        }
+        self.ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Create {
+            name,
+            what: Some(self.what.clone()),
+            source: self.selected,
+        }));
+        window.close_dialog(cx);
+    }
+}
+
+impl Render for CreatePlaylistDialog {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tokens = *Tokens::get(cx);
+        let can_create = !self.input.read(cx).value().trim().is_empty();
+        let mut source_row = div().flex().flex_wrap().gap_2();
+        for (index, (source, label)) in self.sources.iter().enumerate() {
+            let value = *source;
+            let active = self.selected == value;
+            let mut chip = button(("create-playlist-source", index), label.clone()).on_click(cx.listener(
+                move |dialog, _, _, cx| {
+                    dialog.selected = value;
+                    cx.notify();
+                },
+            ));
+            if active {
+                chip = chip.primary();
+            } else {
+                chip = chip.outline();
+            }
+            source_row = source_row.child(chip);
+        }
+        div()
+            .id("create-playlist-dialog")
+            .test_support()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .p_1()
+            .w(px(360.0))
+            .max_w(gpui_kit::relative(0.9))
+            .child(
+                div()
+                    .text_size(px(16.0))
+                    .text_color(tokens.ink)
+                    .child(text!(t!("kit.menu.new-playlist"))),
+            )
+            .child(field(&self.input, t!("kit.menu.playlist-name")).id("create-playlist-name"))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_size(px(12.5))
+                            .text_color(tokens.ink_muted)
+                            .child(text!(t!("kit.menu.playlist-source"))),
+                    )
+                    .child(source_row),
+            )
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_2()
+                    .pt_2()
+                    .child(
+                        button("create-playlist-cancel", t!("kit.menu.cancel"))
+                            .ghost()
+                            .on_click(|_, window, cx| window.close_dialog(cx)),
+                    )
+                    .child(
+                        button("create-playlist-submit", t!("kit.menu.create"))
+                            .primary()
+                            .disabled(!can_create)
+                            .on_click(cx.listener(|dialog, _, window, cx| dialog.submit(window, cx))),
+                    ),
+            )
+    }
+}
+
+/// Opens a dialog to create a playlist containing `what` on Local or any writable server source.
+pub fn open_create_playlist_dialog(what: PlayTarget, ui: UiCx, window: &mut Window, cx: &mut App) {
+    let mut sources = vec![(None, t!("kit.menu.source-local"))];
+    {
+        let list = ui.engine.slices().sources.borrow();
+        for status in &list.sources {
+            if status.config.enabled
+                && status.config.kind != SourceKind::Local
+                && status.capabilities.contains(Capabilities::PLAYLISTS_WRITE)
+            {
+                sources.push((Some(status.config.id), SharedString::from(status.config.name.clone())));
+            }
+        }
+    }
+    let input = field_state(t!("kit.menu.playlist-name"), window, cx);
+    let focus = input.focus_handle(cx);
+    let view = cx.new(|cx: &mut Context<CreatePlaylistDialog>| {
+        let events = cx.subscribe_in(
+            &input,
+            window,
+            |dialog, _, event: &InputEvent, window, cx| match event {
+                InputEvent::Change => cx.notify(),
+                InputEvent::PressEnter { .. } => dialog.submit(window, cx),
+                _ => {}
+            },
+        );
+        CreatePlaylistDialog {
+            ui,
+            what,
+            input,
+            sources,
+            selected: None,
+            _events: events,
+        }
+    });
+    window.open_dialog(cx, move |dialog, _, _| {
+        dialog.entrance(DialogEntrance::None).child(view.clone())
+    });
+    focus.focus(window, cx);
 }
 
 fn run_origin(origin: Origin, action: MenuAction, ui: &UiCx, cx: &mut App) {
