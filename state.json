@@ -704,18 +704,19 @@
     "VERIFY-28": {
       "id": "VERIFY-28",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_9HE4onw31kAQ8LDuvMeTXRy7",
       "runId": "run_69dc795472e4c098",
       "resources": [
         "ui/au-ui-shell/tests/palette.rs",
         "crates/au-widgets/src/blocks/eval.rs"
       ],
       "claimedAt": "2026-12-26T13:14:49Z",
-      "updatedAt": "2026-12-26T13:14:49Z",
-      "featureId": "POLISH-28"
+      "updatedAt": "2026-12-26T13:25:24Z",
+      "featureId": "POLISH-28",
+      "releasedAt": "2026-12-26T13:25:24Z",
+      "releaseReason": "Merged into develop at 4fb1b5a"
     }
   },
   "events": [
@@ -1502,6 +1503,15 @@
         "ui/au-ui-shell/tests/palette.rs",
         "crates/au-widgets/src/blocks/eval.rs"
       ]
+    },
+    {
+      "at": "2026-12-26T13:25:24Z",
+      "type": "release",
+      "kind": "task",
+      "id": "VERIFY-28",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 4fb1b5a"
     }
   ]
 }
