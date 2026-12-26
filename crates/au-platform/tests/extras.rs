@@ -1,19 +1,20 @@
 #![cfg(test)]
 #![cfg(not(any(target_family = "wasm", target_os = "android")))]
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use au_contracts::engine::{
     CloseAction, HomeIntent, Intent, PlayStatus, PlaybackSlice, SettingKey, SettingsSlice, UiRequest,
 };
 use au_contracts::error::ErrorCode;
 use au_contracts::home::Action;
-use au_contracts::ids::{ArtistId, CoverId, TrackId};
-use au_contracts::model::{ArtistRef, Track};
+use au_contracts::ids::{AlbumId, ArtistId, CoverId, TrackId};
+use au_contracts::model::{AlbumRef, ArtistRef, Track};
+use au_contracts::rt::BoxFut;
 use au_platform::{discord, hotkeys, tray};
 use au_testkit::{FakeEngine, FakeRuntime};
-use serde_json::json;
+use serde_json::{Value, json};
 
 #[test]
 fn closing_to_tray_is_a_choice() {
@@ -169,4 +170,292 @@ fn closed_to_tray_still_listens() {
     });
     assert!(matches!(rt.block_on(screen.next_request()), UiRequest::Command { .. }));
     assert_eq!(raises.load(Ordering::Relaxed), 2, "transport does not steal focus");
+}
+
+fn sample_song(id: u64, album: Option<&str>) -> PlaybackSlice {
+    PlaybackSlice {
+        status: PlayStatus::Playing,
+        track: Some(Track {
+            id: TrackId(id),
+            title: "Seabirds".into(),
+            artists: vec![ArtistRef {
+                id: ArtistId(2),
+                name: "Haze".into(),
+            }],
+            album: album.map(|title| AlbumRef {
+                id: AlbumId(3),
+                title: title.into(),
+            }),
+            disc_no: None,
+            track_no: None,
+            year: None,
+            genres: vec!["Hidden".into()],
+            duration_ms: 90_000,
+            cover: Some(CoverId(7)),
+            versions: vec![],
+            state: Default::default(),
+            trim: Default::default(),
+            bpm: None,
+            key: None,
+        }),
+        ..Default::default()
+    }
+}
+
+fn enabled_discord_settings() -> SettingsSlice {
+    let mut settings = SettingsSlice::default();
+    let values = Arc::make_mut(&mut settings.values);
+    values.insert(SettingKey::DiscordPresence, json!(true));
+    values.insert(SettingKey::Ui("discord.application_id".into()), json!("42"));
+    settings
+}
+
+#[derive(Clone)]
+struct FakeCovers {
+    calls: Arc<AtomicUsize>,
+    answer: Arc<Mutex<Option<String>>>,
+}
+
+impl discord::CoverUrl for FakeCovers {
+    fn cover_url(&self, _: TrackId) -> BoxFut<'_, Option<String>> {
+        let calls = self.calls.clone();
+        let answer = self.answer.clone();
+        Box::pin(async move {
+            calls.fetch_add(1, Ordering::Relaxed);
+            answer.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        })
+    }
+}
+
+#[test]
+fn discord_sends_https_cover_url_and_falls_back() {
+    let mut settings = enabled_discord_settings();
+    let with_album = sample_song(10, Some("Harbor"));
+    let without_album = sample_song(10, None);
+    let blank_album = sample_song(10, Some("   "));
+    let url = "https://coverartarchive.org/release-group/abc-123/front-1200";
+
+    let (_, payload) = discord::activity_with_cover(&settings, &with_album, Some(url)).expect("enabled");
+    assert_eq!(
+        payload,
+        json!({
+            "details": "Seabirds",
+            "state": "Haze",
+            "assets": {
+                "large_image": url,
+                "large_text": "Harbor",
+            }
+        })
+    );
+
+    let (_, payload) = discord::activity_with_cover(&settings, &without_album, Some(url)).expect("enabled");
+    assert_eq!(payload["assets"]["large_text"], json!("Seabirds"));
+    let (_, payload) = discord::activity_with_cover(&settings, &blank_album, Some(url)).expect("enabled");
+    assert_eq!(payload["assets"]["large_text"], json!("Seabirds"));
+
+    // No cover and no default asset key omits assets so Discord falls back to the app logo.
+    let (_, payload) = discord::activity_with_cover(&settings, &with_album, None).expect("enabled");
+    assert_eq!(payload, json!({"details": "Seabirds", "state": "Haze"}));
+
+    // Configurable Art Asset key is used only when no online HTTPS cover is available.
+    Arc::make_mut(&mut settings.values).insert(SettingKey::Ui("discord.default_image".into()), json!("aurestia_logo"));
+    let (_, payload) = discord::activity_with_cover(&settings, &with_album, None).expect("enabled");
+    assert_eq!(
+        payload["assets"],
+        json!({"large_image": "aurestia_logo", "large_text": "Harbor"})
+    );
+    let (_, payload) = discord::activity_with_cover(&settings, &with_album, Some(url)).expect("enabled");
+    assert_eq!(payload["assets"]["large_image"], json!(url));
+
+    let mut offline = settings.clone();
+    Arc::make_mut(&mut offline.values).insert(SettingKey::PrivacyOfflineOnly, json!(true));
+    assert!(discord::activity_with_cover(&offline, &with_album, Some(url)).is_none());
+
+    struct RecordingSession;
+    static PUBLISHED: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+    static CLEARS: AtomicUsize = AtomicUsize::new(0);
+    impl discord::Connection for RecordingSession {
+        async fn open(_: &str) -> std::io::Result<Self> {
+            Ok(Self)
+        }
+        async fn publish(&mut self, activity: &Value) -> std::io::Result<()> {
+            PUBLISHED
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(activity.clone());
+            Ok(())
+        }
+        async fn disconnected(&mut self) {
+            std::future::pending().await
+        }
+    }
+    impl Drop for RecordingSession {
+        fn drop(&mut self) {
+            CLEARS.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    let calls = Arc::new(AtomicUsize::new(0));
+    let answer = Arc::new(Mutex::new(Some(url.to_owned())));
+    let covers = FakeCovers {
+        calls: calls.clone(),
+        answer: answer.clone(),
+    };
+    let engine = FakeEngine::new();
+    let rt = FakeRuntime::new();
+    let mut song = with_album;
+    engine.set_playback(song.clone());
+    let task = discord::start_with_covers::<RecordingSession>(engine.as_ref(), rt.clone(), covers);
+    rt.run_until_idle();
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+    assert!(PUBLISHED.lock().unwrap_or_else(|e| e.into_inner()).is_empty());
+
+    engine.set_settings(settings.clone());
+    rt.run_until_idle();
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    {
+        let sent = PUBLISHED.lock().unwrap_or_else(|e| e.into_inner());
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0]["assets"], json!({"large_image": url, "large_text": "Harbor"}));
+    }
+
+    // Same track title change does not re-query cover art and still respects the 15 s interval.
+    song.track.as_mut().expect("track").title = "Fog".into();
+    engine.set_playback(song.clone());
+    rt.advance_ms(14_999);
+    assert_eq!(PUBLISHED.lock().unwrap_or_else(|e| e.into_inner()).len(), 1);
+    rt.advance_ms(1);
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    assert_eq!(PUBLISHED.lock().unwrap_or_else(|e| e.into_inner()).len(), 2);
+
+    // Next track with no online cover falls back to discord.default_image after the 15 s slot.
+    *answer.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    song.track.as_mut().expect("track").id = TrackId(11);
+    engine.set_playback(song.clone());
+    rt.advance_ms(14_999);
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    rt.advance_ms(1);
+    assert_eq!(calls.load(Ordering::Relaxed), 2);
+    {
+        let sent = PUBLISHED.lock().unwrap_or_else(|e| e.into_inner());
+        assert_eq!(sent.len(), 3);
+        assert_eq!(
+            sent[2]["assets"],
+            json!({"large_image": "aurestia_logo", "large_text": "Harbor"})
+        );
+    }
+
+    // Offline-only clears presence and performs no cover lookups.
+    engine.set_settings(offline);
+    rt.run_until_idle();
+    assert_eq!(CLEARS.load(Ordering::Relaxed), 1);
+    *answer.lock().unwrap_or_else(|e| e.into_inner()) = Some(url.to_owned());
+    song.track.as_mut().expect("track").id = TrackId(12);
+    engine.set_playback(song);
+    rt.advance_ms(15_000);
+    assert_eq!(calls.load(Ordering::Relaxed), 2);
+
+    drop(task);
+    assert!(rt.tasks().is_empty());
+}
+
+#[test]
+fn discord_rejects_private_and_non_https_cover_urls() {
+    let mut settings = enabled_discord_settings();
+    let song = sample_song(20, Some("Night"));
+    let too_long = format!("https://img.example/{}", "a".repeat(250));
+    let bad_urls = [
+        "",
+        "https://",
+        "http://coverartarchive.org/release-group/abc/front-1200",
+        "file:///C:/music/cover.jpg",
+        "javascript:alert(1)",
+        "https://user:pass@img.example/cover.jpg",
+        "https://localhost/cover.jpg",
+        "https://localhost:4533/rest/getCoverArt",
+        "https://sub.localhost/cover.jpg",
+        "https://nas.local/cover.jpg",
+        "https://music.internal/cover.jpg",
+        "https://jellyfin.lan/cover.jpg",
+        "https://media.home.arpa/cover.jpg",
+        "https://jellyfin/Items/1/Images/Primary",
+        "https://127.0.0.1/cover.jpg",
+        "https://10.0.0.5/cover.jpg",
+        "https://172.16.0.5/cover.jpg",
+        "https://192.168.1.10:8096/Items/1/Images/Primary",
+        "https://100.64.0.1/cover.jpg",
+        "https://169.254.1.1/cover.jpg",
+        "https://0x7f.0.0.1/cover.jpg",
+        "https://[::1]/cover.jpg",
+        "https://[fc00::1]/cover.jpg",
+        "https://img.example/cover.jpg ",
+        "https://img.example/cover\n.jpg",
+        "https://img.example\\@evil.example/cover.jpg",
+        "https://img.example:0/cover.jpg",
+        "https://img.example:abc/cover.jpg",
+        too_long.as_str(),
+    ];
+
+    for bad in bad_urls {
+        assert!(discord::valid_cover_url(bad).is_none(), "expected rejection: {bad:?}");
+        let (_, payload) = discord::activity_with_cover(&settings, &song, Some(bad)).expect("enabled");
+        assert!(payload.get("assets").is_none(), "assets must be omitted for {bad:?}");
+    }
+
+    for bad_key in [
+        "",
+        "http://192.168.1.1/a.png",
+        "file:///logo.png",
+        "../logo",
+        "a/b",
+        "key with space",
+    ] {
+        assert!(
+            discord::valid_asset_key(bad_key).is_none(),
+            "expected rejection: {bad_key:?}"
+        );
+        Arc::make_mut(&mut settings.values).insert(SettingKey::Ui("discord.default_image".into()), json!(bad_key));
+        let (_, payload) = discord::activity_with_cover(&settings, &song, None).expect("enabled");
+        assert!(
+            payload.get("assets").is_none(),
+            "assets must be omitted for {bad_key:?}"
+        );
+    }
+
+    struct CaptureSession;
+    static CAPTURED: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+    impl discord::Connection for CaptureSession {
+        async fn open(_: &str) -> std::io::Result<Self> {
+            Ok(Self)
+        }
+        async fn publish(&mut self, activity: &Value) -> std::io::Result<()> {
+            CAPTURED
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(activity.clone());
+            Ok(())
+        }
+        async fn disconnected(&mut self) {
+            std::future::pending().await
+        }
+    }
+
+    let engine = FakeEngine::new();
+    let rt = FakeRuntime::new();
+    engine.set_playback(song);
+    engine.set_settings(enabled_discord_settings());
+    let covers = FakeCovers {
+        calls: Arc::new(AtomicUsize::new(0)),
+        answer: Arc::new(Mutex::new(Some(
+            "https://192.168.1.10:8096/Items/1/Images/Primary".into(),
+        ))),
+    };
+    let task = discord::start_with_covers::<CaptureSession>(engine.as_ref(), rt.clone(), covers);
+    rt.run_until_idle();
+    let sent = CAPTURED.lock().unwrap_or_else(|e| e.into_inner());
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].get("assets").is_none());
+    drop(sent);
+    drop(task);
+    assert!(rt.tasks().is_empty());
 }

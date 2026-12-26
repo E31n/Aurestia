@@ -155,6 +155,11 @@ impl Desktop {
         )
     }
 
+    /// Resolves verified public HTTPS cover URLs for Discord presence without exposing private URLs.
+    pub fn discord_covers(&self) -> impl au_platform::discord::CoverUrl {
+        DiscordCovers(self.core.cx(Part::Covers))
+    }
+
     pub async fn shutdown(&self) {
         self.plugins.stop();
         self.core.shutdown().await;
@@ -322,5 +327,14 @@ impl CoverPath for Covers {
                 _ => None,
             }
         })
+    }
+}
+
+struct DiscordCovers(EngineCx);
+
+impl au_platform::discord::CoverUrl for DiscordCovers {
+    fn cover_url(&self, track: TrackId) -> BoxFut<'_, Option<String>> {
+        let cx = self.0.clone();
+        Box::pin(async move { crate::handlers::covers::playing_cover_url(&cx, track).await })
     }
 }

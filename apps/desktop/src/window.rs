@@ -128,13 +128,14 @@ pub async fn extras(handle: AnyWindowHandle, app: &Desktop, cx: &mut AsyncApp) -
         quit: t!("mini.quit").to_string(),
     };
     let engine = app.engine.clone();
-    let mut extras = match tray::Extras::start_on(engine.clone(), app.runtime().clone(), labels) {
-        Ok(extras) => extras,
-        Err(error) => {
-            cx.update(|cx| mini::report(false, vec![error], Default::default(), cx));
-            return None;
-        }
-    };
+    let mut extras =
+        match tray::Extras::start_with_covers(engine.clone(), app.runtime().clone(), labels, app.discord_covers()) {
+            Ok(extras) => extras,
+            Err(error) => {
+                cx.update(|cx| mini::report(false, vec![error], Default::default(), cx));
+                return None;
+            }
+        };
     let report = extras.ready().await?;
     let available = report.tray;
     let _ = handle.update(cx, |_, window, cx| {

@@ -93,6 +93,32 @@ WHERE +t.hidden = 0 AND t.album_id IS NULL AND t.cover_id IS NULL
 ORDER BY t.added_at DESC, t.id DESC
 "#;
 
+const TRACK_TARGET_SQL: &str = r#"
+SELECT t.album_id,
+       a.title,
+       a.year,
+       a.mbid,
+       a.match_key,
+       coalesce(nullif(aar.name, ''),
+                (SELECT ar2.name FROM artist_credits ac JOIN artists ar2 ON ar2.id = ac.artist_id
+                 WHERE ac.album_id = a.id AND ac.position = 0 ORDER BY ac.track_id LIMIT 1),
+                ''),
+       t.title,
+       t.year,
+       CASE WHEN instr(t.match_key, '#') > 0
+            THEN substr(t.match_key, 1, instr(t.match_key, '#') - 1)
+            ELSE t.match_key END AS base_key,
+       coalesce((SELECT ar.name FROM track_artists ta JOIN artists ar ON ar.id = ta.artist_id
+                 WHERE ta.track_id = t.id ORDER BY ta.position LIMIT 1), ''),
+       t.duration_ms,
+       t.added_at,
+       t.cover_id
+FROM tracks t
+LEFT JOIN albums a ON a.id = t.album_id
+LEFT JOIN artists aar ON aar.id = a.artist_id
+WHERE t.id = ?1 AND +t.hidden = 0
+"#;
+
 impl MediaRepo {
     /// Albums and albumless songs that show no cover and were not looked up within the last 30 days.
     pub fn albums_without_cover(&self, now: UnixMs) -> BoxFut<'static, Result<Vec<MissingCover>, CoreError>> {
@@ -152,6 +178,84 @@ impl MediaRepo {
                 }
                 missing.sort_by(|a, b| b.added_at.cmp(&a.added_at).then_with(|| a.match_key.cmp(&b.match_key)));
                 Ok(missing)
+            })
+            .await
+        })
+    }
+
+    /// Cover lookup metadata for one track (its album key if it has one, else its song key),
+    /// paired with whether the track currently lacks a displayed cover.
+    pub fn track_cover_target(
+        &self,
+        track: TrackId,
+    ) -> BoxFut<'static, Result<Option<(MissingCover, bool)>, CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            db.read(move |conn| {
+                conn.query_row(TRACK_TARGET_SQL, [track.0], |row| {
+                    let album_id: Option<i64> = row.get(0)?;
+                    let album_title: Option<String> = row.get(1)?;
+                    let album_year: Option<i64> = row.get(2)?;
+                    let album_mbid: Option<String> = row.get(3)?;
+                    let album_key: Option<String> = row.get(4)?;
+                    let album_artist: String = row.get(5)?;
+                    let title: String = row.get(6)?;
+                    let track_year: Option<i64> = row.get(7)?;
+                    let base_key: String = row.get(8)?;
+                    let track_artist: String = row.get(9)?;
+                    let duration_ms: i64 = row.get(10)?;
+                    let added_at: i64 = row.get(11)?;
+                    let cover_id: Option<i64> = row.get(12)?;
+
+                    let (match_key, album, track_opt, artist, album_title, year, mbid, duration_ms) =
+                        if let (Some(aid), Some(akey)) = (album_id, album_key) {
+                            let artist = if album_artist.is_empty() {
+                                track_artist
+                            } else {
+                                album_artist
+                            };
+                            let year = album_year.or(track_year).and_then(|value| u16::try_from(value).ok());
+                            (
+                                akey,
+                                Some(AlbumId(aid)),
+                                None,
+                                artist,
+                                album_title.unwrap_or_default(),
+                                year,
+                                album_mbid,
+                                None,
+                            )
+                        } else {
+                            let year = track_year.and_then(|value| u16::try_from(value).ok());
+                            (
+                                song_cover_key(&base_key),
+                                None,
+                                Some(track),
+                                track_artist,
+                                String::new(),
+                                year,
+                                None,
+                                u32::try_from(duration_ms).ok(),
+                            )
+                        };
+
+                    Ok((
+                        MissingCover {
+                            match_key,
+                            album,
+                            track: track_opt,
+                            artist,
+                            album_title,
+                            title,
+                            year,
+                            mbid,
+                            duration_ms,
+                            added_at,
+                        },
+                        cover_id.is_none(),
+                    ))
+                })
+                .optional()
             })
             .await
         })
