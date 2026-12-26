@@ -1205,10 +1205,9 @@
     "POLISH-INTEGRATION-02": {
       "id": "POLISH-INTEGRATION-02",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_3BFdW6Bcd0_BxOUjVYnCeg3v",
       "runId": "run_4ed978a217c41450",
       "resources": [
         "assets/widgets/visualizer/widget.json",
@@ -1222,8 +1221,10 @@
         "ui/au-ui-kit/src/theme.rs"
       ],
       "claimedAt": "2026-12-26T22:07:34Z",
-      "updatedAt": "2026-12-26T22:07:34Z",
-      "featureId": "UI-POLISH-02"
+      "updatedAt": "2026-12-26T22:37:35Z",
+      "featureId": "UI-POLISH-02",
+      "releasedAt": "2026-12-26T22:37:35Z",
+      "releaseReason": "completed"
     },
     "MENU-POLISH-02": {
       "id": "MENU-POLISH-02",
@@ -2807,6 +2808,15 @@
         "ui/au-ui-home/tests/shots/blocks/",
         "ui/au-ui-library/tests/shots/smart/"
       ]
+    },
+    {
+      "at": "2026-12-26T22:37:35Z",
+      "type": "release",
+      "kind": "task",
+      "id": "POLISH-INTEGRATION-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "completed"
     }
   ]
 }
