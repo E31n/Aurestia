@@ -521,6 +521,22 @@
       "featureId": "OUTFIT-HD-26",
       "releasedAt": "2026-12-26T11:37:23Z",
       "releaseReason": "Merged into develop at 6667515"
+    },
+    "LAYER-FX-26": {
+      "id": "LAYER-FX-26",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_YFQR0LgV5UEjlZ5VjFPQ6jaU",
+      "runId": "run_c4123db1792f5e50",
+      "resources": [
+        "ui/au-ui-home/src/spine/",
+        "ui/au-ui-home/src/area.rs"
+      ],
+      "claimedAt": "2026-12-26T11:43:01Z",
+      "updatedAt": "2026-12-26T11:43:01Z",
+      "featureId": "LOBBY-FX-26"
     }
   },
   "events": [
@@ -1103,6 +1119,19 @@
       "environment": "ThunderBlaze",
       "runId": "run_9cc0d58045b53871",
       "resources": []
+    },
+    {
+      "at": "2026-12-26T11:43:01Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "LAYER-FX-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_c4123db1792f5e50",
+      "resources": [
+        "ui/au-ui-home/src/spine/",
+        "ui/au-ui-home/src/area.rs"
+      ]
     }
   ]
 }
