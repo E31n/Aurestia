@@ -1,13 +1,9 @@
 //! What the library says about the songs on the screen. A queue only knows their ids.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::future::poll_fn;
-use std::task::Poll;
 
-use au_contracts::error::CoreError;
 use au_contracts::ids::TrackId;
 use au_contracts::model::Track;
-use au_contracts::rt::BoxFut;
 
 use crate::spine::EngineCx;
 
@@ -94,29 +90,17 @@ impl Songs {
     }
 }
 
-/// Asks for all of them at once: the database answers several questions at the same time.
+/// Read one page in a batch and put missing tracks back in their original positions.
 pub async fn read(cx: &EngineCx, ids: BTreeSet<TrackId>) -> Vec<(TrackId, Option<Track>)> {
-    type Answer<'a> = BoxFut<'a, Result<Track, CoreError>>;
-    let library = cx.library();
-    let mut asked: Vec<(TrackId, Answer<'_>)> = ids.into_iter().map(|id| (id, library.track(id))).collect();
-    let mut songs = Vec::with_capacity(asked.len());
-    poll_fn(|task| {
-        asked.retain_mut(|(id, answer)| match answer.as_mut().poll(task) {
-            Poll::Ready(song) => {
-                if let Err(error) = &song {
-                    tracing::debug!(track = id.0, code = ?error.code, "the library cannot tell about a song");
-                }
-                songs.push((*id, song.ok()));
-                false
-            }
-            Poll::Pending => true,
-        });
-        if asked.is_empty() {
-            Poll::Ready(())
-        } else {
-            Poll::Pending
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let mut found: BTreeMap<_, _> = match cx.library().available_tracks(ids.iter().copied().collect()).await {
+        Ok(tracks) => tracks.into_iter().map(|track| (track.id, track)).collect(),
+        Err(error) => {
+            tracing::debug!(code=?error.code,"queue metadata unavailable");
+            BTreeMap::new()
         }
-    })
-    .await;
-    songs
+    };
+    ids.into_iter().map(|id| (id, found.remove(&id))).collect()
 }

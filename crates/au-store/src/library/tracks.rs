@@ -285,6 +285,12 @@ impl LibraryRepo {
         })
     }
 
+    /// Batch-load a queue page, retaining the order of the tracks still present.
+    pub async fn available_tracks(&self, ids: Vec<TrackId>) -> Result<Vec<Track>, CoreError> {
+        let raw: Vec<_> = ids.into_iter().map(|id| id.0).collect();
+        self.db.read(move |conn| load_tracks(conn, &raw)).await
+    }
+
     pub fn tracks_by_ids(&self, ids: Vec<TrackId>) -> au_contracts::rt::BoxFut<'static, Result<Vec<Track>, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {

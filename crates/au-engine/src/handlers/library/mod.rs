@@ -46,6 +46,10 @@ struct Songs {
 }
 
 impl Library for Songs {
+    fn available_tracks(&self, ids: Vec<TrackId>) -> BoxFut<'_, Result<Vec<Track>, CoreError>> {
+        Box::pin(async move { LibraryRepo::new(self.cx.db()?.clone()).available_tracks(ids).await })
+    }
+
     fn expand(&self, what: &PlayTarget) -> BoxFut<'_, Result<Vec<QueueEntry>, CoreError>> {
         let what = what.clone();
         Box::pin(async move { expand::expand(&self.cx, &what).await })

@@ -19,6 +19,19 @@ pub trait Library: MaybeSend + MaybeSync {
     /// All songs of a target in the order in which they play. Those of `PlayTarget::Remote` are stored first.
     fn expand(&self, what: &PlayTarget) -> BoxFut<'_, Result<Vec<QueueEntry>, CoreError>>;
     fn track(&self, id: TrackId) -> BoxFut<'_, Result<Track, CoreError>>;
+    /// A page of songs. Missing tracks are omitted, so stale queue entries do
+    /// not hide the rest of the page. Test libraries can use individual reads.
+    fn available_tracks(&self, ids: Vec<TrackId>) -> BoxFut<'_, Result<Vec<Track>, CoreError>> {
+        Box::pin(async move {
+            let mut found = Vec::with_capacity(ids.len());
+            for id in ids {
+                if let Ok(track) = self.track(id).await {
+                    found.push(track);
+                }
+            }
+            Ok(found)
+        })
+    }
 }
 
 impl EngineCx {
@@ -81,5 +94,8 @@ impl Library for Careful {
 
     fn track(&self, id: TrackId) -> BoxFut<'_, Result<Track, CoreError>> {
         Box::pin(self.cx.answered(self.library.track(id)))
+    }
+    fn available_tracks(&self, ids: Vec<TrackId>) -> BoxFut<'_, Result<Vec<Track>, CoreError>> {
+        Box::pin(self.cx.answered(self.library.available_tracks(ids)))
     }
 }
