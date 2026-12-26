@@ -650,10 +650,9 @@
     "INTERACTION-28": {
       "id": "INTERACTION-28",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_62MEug-NMTBqw0H0V2h85yUT",
       "runId": "run_b25c200b19241504",
       "resources": [
         "ui/au-ui-kit/src/grid/state.rs",
@@ -661,8 +660,10 @@
         "ui/au-ui-shell/tests/shell.rs"
       ],
       "claimedAt": "2026-12-26T12:49:38Z",
-      "updatedAt": "2026-12-26T12:49:38Z",
-      "featureId": "POLISH-28"
+      "updatedAt": "2026-12-26T13:25:45Z",
+      "featureId": "POLISH-28",
+      "releasedAt": "2026-12-26T13:25:45Z",
+      "releaseReason": "Merged into develop at 4fb1b5a"
     },
     "BULK-28": {
       "id": "BULK-28",
@@ -1529,6 +1530,15 @@
       "type": "release",
       "kind": "task",
       "id": "BULK-28",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 4fb1b5a"
+    },
+    {
+      "at": "2026-12-26T13:25:45Z",
+      "type": "release",
+      "kind": "task",
+      "id": "INTERACTION-28",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 4fb1b5a"
