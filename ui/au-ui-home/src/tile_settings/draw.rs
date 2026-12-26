@@ -20,10 +20,10 @@ const ROW: f32 = 36.;
 const PAD: f32 = 12.;
 
 fn row_height(row: &Row) -> f32 {
-    if matches!(row.control, Control::Colours(_)) {
-        54.
-    } else {
-        ROW
+    match row.control {
+        Control::Colours(_) => 54.,
+        Control::Menu(_) | Control::Icon(_) => 48.,
+        _ => ROW,
     }
 }
 
@@ -318,7 +318,7 @@ impl Cluster {
                         .child(icon(name.name()).size(px(18.)));
                 }
                 base.w(px(176.))
-                    .h(px(32.))
+                    .h(px(42.))
                     .child(dropdown(id, menu, label, width, false, cx))
             }
             Control::Colours(items) => {
