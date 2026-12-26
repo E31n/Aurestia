@@ -244,6 +244,13 @@ impl Entries {
         }
     }
 
+    /// The library persists the measurement. Only the displayed queue needs refreshing.
+    pub fn learn_length(&mut self, track: TrackId, duration_ms: u32) {
+        if self.queue.learn_length(track, duration_ms) {
+            self.version += 1;
+        }
+    }
+
     /// A new list, from the entry at `start` on.
     pub fn replace(
         &mut self,

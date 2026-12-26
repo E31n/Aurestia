@@ -92,6 +92,7 @@ impl Player {
             && let Some(load) = self.loads.iter_mut().find(|load| load.token == token)
             && let Some(version) = load.unmeasured.take()
         {
+            self.entries.learn_length(load.track, duration_ms);
             self.out
                 .push(Effect::Tell(Event::LengthLearned { version, duration_ms }));
         }
