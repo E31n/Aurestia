@@ -453,6 +453,21 @@
       "featureId": "LISTENING-26",
       "releasedAt": "2026-12-26T09:59:48Z",
       "releaseReason": "Merged into develop at 588af03"
+    },
+    "ART-NOTICE-DOC-26": {
+      "id": "ART-NOTICE-DOC-26",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_rkpDKHVRSKZO-pzrb0MPg0Yk",
+      "runId": "run_f0969c0fcedad5bc",
+      "resources": [
+        "NOTICE.md"
+      ],
+      "claimedAt": "2026-12-26T10:17:20Z",
+      "updatedAt": "2026-12-26T10:17:20Z",
+      "featureId": "ART-NOTICE-26"
     }
   },
   "events": [
@@ -945,6 +960,18 @@
       "environment": "ThunderBlaze",
       "runId": "run_c121b842512fd831",
       "resources": []
+    },
+    {
+      "at": "2026-12-26T10:17:20Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "ART-NOTICE-DOC-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_f0969c0fcedad5bc",
+      "resources": [
+        "NOTICE.md"
+      ]
     }
   ]
 }
