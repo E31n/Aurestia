@@ -395,10 +395,9 @@
     "CONTINUITY-FIX-26": {
       "id": "CONTINUITY-FIX-26",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_wVdXNXLOFhlqWSzQ5HDWIuEk",
       "runId": "run_d236e5acf201231d",
       "resources": [
         "crates/au-platform/src/discord/",
@@ -407,8 +406,10 @@
         "ui/au-ui-home/tests/living.rs"
       ],
       "claimedAt": "2026-12-26T09:29:59Z",
-      "updatedAt": "2026-12-26T09:29:59Z",
-      "featureId": "CONTINUITY-26"
+      "updatedAt": "2026-12-26T09:40:22Z",
+      "featureId": "CONTINUITY-26",
+      "releasedAt": "2026-12-26T09:40:22Z",
+      "releaseReason": "Merged into develop at 97795ca"
     }
   },
   "events": [
@@ -832,6 +833,15 @@
         "ui/au-ui-home/src/spine/",
         "ui/au-ui-home/tests/living.rs"
       ]
+    },
+    {
+      "at": "2026-12-26T09:40:22Z",
+      "type": "release",
+      "kind": "task",
+      "id": "CONTINUITY-FIX-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 97795ca"
     }
   ]
 }
