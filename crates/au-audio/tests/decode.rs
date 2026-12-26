@@ -10,11 +10,11 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::model::{AudioFormat, Codec};
 use au_testkit::audio_files::{fixture, sine};
 
-struct MemorySource(Cursor<Vec<u8>>);
+struct MemorySource(Cursor<Vec<u8>>, bool);
 
 impl MemorySource {
     fn boxed(bytes: Vec<u8>) -> Box<dyn ByteSource> {
-        Box::new(Self(Cursor::new(bytes)))
+        Box::new(Self(Cursor::new(bytes), false))
     }
 }
 
@@ -32,11 +32,11 @@ impl Seek for MemorySource {
 
 impl ByteSource for MemorySource {
     fn len(&self) -> Option<u64> {
-        Some(self.0.get_ref().len() as u64)
+        (!self.1).then_some(self.0.get_ref().len() as u64)
     }
 
     fn is_live(&self) -> bool {
-        false
+        self.1
     }
 }
 
@@ -323,5 +323,18 @@ fn mp3_uses_the_frame_index_even_when_the_header_count_is_wrong() {
         assert_eq!(decode_all(&mut decoder).len(), 72_000);
         decoder.seek_frame(71_000).unwrap();
         assert_eq!(decode_all(&mut decoder).len(), 1_000);
+    }
+}
+
+#[test]
+fn streaming_mp3_plays_to_eof_and_trims_only_the_real_padding() {
+    let expected = decode_all(&mut open_fixture("sine-1.mp3", hint(Codec::Mp3)));
+    for count in [0, 8, 64, 500] {
+        let source = MemorySource(Cursor::new(mp3_with_reported_count(count)), true);
+        let mut decoder = Decoder::open(Box::new(source), hint(Codec::Mp3)).unwrap();
+        assert_eq!(decoder.frames(), None);
+        let samples = decode_all(&mut decoder);
+        assert_eq!(samples.len(), 72_000);
+        assert!(max_abs_diff(&samples, &expected) < 1e-5);
     }
 }
