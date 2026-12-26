@@ -930,18 +930,19 @@
     "PHONE-HTTPS-01": {
       "id": "PHONE-HTTPS-01",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_J_bJb89CtHTcreKyA7xAgUPj",
       "runId": "run_dadfdc64c1708541",
       "resources": [
         "android/feature-settings/src/main/kotlin/dev/aurestia/feature/settings/Sources.kt",
         "android/feature-settings/src/main/res/values/strings.xml"
       ],
       "claimedAt": "2026-12-26T20:08:56Z",
-      "updatedAt": "2026-12-26T20:08:56Z",
-      "featureId": "RELEASE-01"
+      "updatedAt": "2026-12-26T20:26:13Z",
+      "featureId": "RELEASE-01",
+      "releasedAt": "2026-12-26T20:26:13Z",
+      "releaseReason": "Release batch merged and tagged"
     },
     "STOP-01": {
       "id": "STOP-01",
@@ -2145,6 +2146,15 @@
       "type": "release",
       "kind": "task",
       "id": "STOP-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Release batch merged and tagged"
+    },
+    {
+      "at": "2026-12-26T20:26:13Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PHONE-HTTPS-01",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Release batch merged and tagged"
