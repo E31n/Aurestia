@@ -117,6 +117,9 @@ pub(super) fn lyric(ui: &UiCx, full: bool, tokens: &Tokens) -> Option<AnyElement
     let at = playback.position_at(ui.engine.mono_ms());
     let now = Timing::new(doc.clone(), lyrics.offset_ms).at(at);
     let line = doc.lines.get(now.line? as usize)?;
+    if line.end_ms > line.start_ms && i64::from(at) + i64::from(lyrics.offset_ms) >= i64::from(line.end_ms) {
+        return None;
+    }
     let look = SungLook {
         size: px(if full { 24.0 } else { 20.0 }),
         active: tokens.lyric_active,

@@ -1038,6 +1038,25 @@ fn slot_page(route: Route, _: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
 }
 
 #[gpui_kit::test]
+fn closing_lyrics_releases_practice_keys(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(slice_with(Some(covered_track("Quiet hours"))));
+    prepare(&engine);
+    with_settings(&engine, serde_json::json!({ "panel": "lyrics" }));
+    let (_, view) = open(cx, engine.clone(), true, au_ui_player::lyrics::register);
+    view.update(|window, cx| window.click("lyrics-practice", cx));
+    frame(view);
+    assert!(present(view, "practice-bar"));
+    view.simulate_keystrokes("escape");
+    frame(view);
+    assert!(!present(view, "practice-bar"));
+    let before = engine.intents().len();
+    view.simulate_keystrokes("[ ] - =");
+    frame(view);
+    assert_eq!(engine.intents().len(), before);
+}
+
+#[gpui_kit::test]
 fn shortcuts_wait_while_typing(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));

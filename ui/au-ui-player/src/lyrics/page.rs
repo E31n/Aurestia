@@ -41,7 +41,7 @@ impl Render for LyricsView {
         } else {
             f32::from(viewport.width)
         };
-        let reduce_motion = cx.reduce_motion();
+        let reduce_motion = cx.reduce_motion() || !window.is_visible();
         let now = self.ui.engine.mono_ms();
         let position = self.playhead.at(playback.as_ref(), now);
 
@@ -54,7 +54,7 @@ impl Render for LyricsView {
 
         let playing = playback.status == PlayStatus::Playing;
         let speed = f64::from(playback.dsp.speed);
-        let wait_ms = if visible && playing && slice.state == LyricsState::Ready {
+        let wait_ms = if visible && playing && playback.duration_ms > 0 && slice.state == LyricsState::Ready {
             match (doc.as_deref(), self.timing.as_ref()) {
                 (Some(doc), Some(timing)) => frame_wait_ms(doc, timing, position, slice.offset_ms, cursor, speed),
                 _ => None,
@@ -68,7 +68,6 @@ impl Render for LyricsView {
         }
 
         let content = match slice.state {
-            // Everywhere was looked, but the service could not be asked.
             LyricsState::None if playback.track.is_none() => empty_state(
                 IconName::MusicNote,
                 t!("now_playing.empty-title"),
