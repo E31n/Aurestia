@@ -490,10 +490,10 @@ fn sorting_is_only_a_view(cx: &mut TestAppContext) {
         "rows are sorted by title"
     );
 
-    click(cx, ("playlist-row", 0usize));
+    click(cx, ("playlist-row", 1usize));
     cx.update(|window, cx| {
         window.click_with_modifiers(
-            ("playlist-row", 1usize),
+            ("playlist-row", 2usize),
             Modifiers {
                 shift: true,
                 ..Default::default()
@@ -509,8 +509,8 @@ fn sorting_is_only_a_view(cx: &mut TestAppContext) {
             id: member.id,
             spots: vec![
                 Spot {
-                    index: 1,
-                    track: TrackId(2)
+                    index: 0,
+                    track: TrackId(1)
                 },
                 Spot {
                     index: 2,
