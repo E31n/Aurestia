@@ -4,10 +4,10 @@
 pub mod android;
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 pub mod desktop;
-// The web and Android take their servers from here too, once APP-02 and AND-02 put them together.
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 mod plugins;
-#[cfg(not(any(target_family = "wasm", target_os = "android")))]
+#[cfg(not(target_family = "wasm"))]
+#[cfg_attr(target_os = "android", allow(dead_code))] // Desktop streams use Sound, Android supplies Media3.
 mod providers;
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 mod readings;

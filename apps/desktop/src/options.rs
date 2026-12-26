@@ -17,15 +17,14 @@ pub struct Options {
 
 impl Options {
     /// Two copies may run beside each other when each has a folder of its own.
-    pub fn instance(&self) -> String {
-        let Some(directory) = &self.directory else {
-            return "aurestia".into();
-        };
+    pub fn instance(&self) -> Result<String, CoreError> {
+        if self.directory.is_none() && !self.portable {
+            return Ok("aurestia".into());
+        }
+        let directory = self.paths()?.data;
         let mut hasher = DefaultHasher::new();
-        std::path::absolute(directory)
-            .unwrap_or_else(|_| directory.clone())
-            .hash(&mut hasher);
-        format!("aurestia-{:x}", hasher.finish())
+        directory.canonicalize().unwrap_or(directory).hash(&mut hasher);
+        Ok(format!("aurestia-{:x}", hasher.finish()))
     }
 
     pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Self, CoreError> {
@@ -80,6 +79,16 @@ fn invalid() -> CoreError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn portable_files_are_not_forwarded_into_the_system_profile() {
+        let portable = Options::parse(["--portable".into()]).unwrap();
+        let installed = Options::parse([]).unwrap();
+        let exe = std::env::current_exe().unwrap();
+        let explicit = Options::parse(["--data-dir".into(), exe.parent().unwrap().as_os_str().to_owned()]).unwrap();
+        assert_ne!(portable.instance().unwrap(), installed.instance().unwrap());
+        assert_eq!(portable.instance().unwrap(), explicit.instance().unwrap());
+    }
 
     #[test]
     fn forwarded_arguments_keep_only_music_files() {

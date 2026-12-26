@@ -13,7 +13,9 @@ use au_provider_local::{LocalProvider, Root};
 use au_store::db::{Db, DbConfig, DbLocation};
 use serde::Deserialize;
 
-use crate::{Engine, EngineBuilder, Hooks, ProviderFactories, ProviderFactory};
+use super::providers;
+use crate::spine::Part;
+use crate::{Engine, EngineBuilder, Hooks, ProviderFactory};
 
 /// Run after setting up the platform verifier, on the engine runtime.
 pub async fn android(
@@ -32,7 +34,9 @@ pub async fn android(
         rt.clone(),
     )
     .await?;
-    let mut factories = ProviderFactories::new();
+    let net = Net::new(NetConfig::new(), rt.clone());
+    let (news, heard) = tokio::sync::mpsc::unbounded_channel();
+    let mut factories = providers::servers(&net, &rt, &news);
     factories.insert(
         SourceKind::Local,
         Arc::new(Folders {
@@ -45,12 +49,13 @@ pub async fn android(
         audio,
         files: Arc::new(DiskFiles::new(dirs)),
         db: Some(db),
-        net: Some(Net::new(NetConfig::new(), rt.clone())),
+        net: Some(net),
         rt,
         factories,
         hooks: Hooks::default(),
     }
     .build();
+    providers::follow(&engine.cx(Part::Sources), heard);
     engine.ready().await;
     Ok(engine)
 }
