@@ -55,38 +55,46 @@ private fun ServerForm(core: CoreClient, existing: SourceConfig?, done: () -> Un
         SecretField(if (plugin) R.string.pref_plugin_nick else R.string.pref_password, password) { password = it }
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.pref_name_optional)) })
-        if (config == null || insecure && !allowHttp || !plugin && (username.isBlank() ||
-                password.isEmpty() && (existing == null || existing.baseUrl != config.baseUrl || existing.username != config.username))) return@key
-        val secret = password.takeUnless { it.isEmpty() }?.let { Secret(it) }
-        var retry by remember { mutableIntStateOf(0) }
-        var health by remember(config, secret, retry) { mutableStateOf<Health?>(null) }
-        var error by remember(config, secret, retry) { mutableStateOf<Int?>(null) }
-        LaunchedEffect(config, secret, retry) {
-            delay(500)
-            try {
-                health = (core.query(Query.TestSource(config, secret)) as QueryResult.SourceHealth).value
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: CoreException) { error = problem(failure.code) }
-            catch (_: Exception) { error = R.string.pref_failed }
+        val needsPassword = password.isEmpty() &&
+            (existing == null || existing.baseUrl != config?.baseUrl || existing.username != config?.username)
+        val complete = (!insecure || allowHttp) && (plugin || username.isNotBlank() && !needsPassword)
+        if (config != null && complete) {
+            val secret = password.takeUnless { it.isEmpty() }?.let { Secret(it) }
+            CheckedServer(core, config, secret, labels[kinds.indexOf(kind)]) { password = ""; done() }
         }
-        val tested = health
-        val issue = error
-        when {
-            issue != null -> {
-                Text(stringResource(issue), color = Tokens.colors.danger)
-                Action(R.string.pref_retry) { retry++ }
-            }
-            tested == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            else -> {
-                val fallback = tested.serverName.ifBlank { labels[kinds.indexOf(kind)] }
-                Text(stringResource(R.string.pref_ready_named, fallback), color = Tokens.colors.positive)
-                tested.warning?.let { Text(it, color = Tokens.colors.warning) }
-                Button({
-                    core.saveSource(config.copy(name = config.name.ifBlank { fallback }), secret)
-                    password = ""
-                    done()
-                }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.pref_save)) }
-            }
+    }
+}
+
+/** Tries the server and offers to save it once it answers. */
+@Composable
+private fun CheckedServer(core: CoreClient, config: SourceConfig, secret: Secret?, kindName: String, saved: () -> Unit) {
+    var retry by remember { mutableIntStateOf(0) }
+    var health by remember(config, secret, retry) { mutableStateOf<Health?>(null) }
+    var error by remember(config, secret, retry) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(config, secret, retry) {
+        delay(500)
+        try {
+            health = (core.query(Query.TestSource(config, secret)) as QueryResult.SourceHealth).value
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (failure: CoreException) { error = problem(failure.code) }
+        catch (_: Exception) { error = R.string.pref_failed }
+    }
+    val tested = health
+    val issue = error
+    when {
+        issue != null -> {
+            Text(stringResource(issue), color = Tokens.colors.danger)
+            Action(R.string.pref_retry) { retry++ }
+        }
+        tested == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        else -> {
+            val fallback = tested.serverName.ifBlank { kindName }
+            Text(stringResource(R.string.pref_ready_named, fallback), color = Tokens.colors.positive)
+            tested.warning?.let { Text(it, color = Tokens.colors.warning) }
+            Button({
+                core.saveSource(config.copy(name = config.name.ifBlank { fallback }), secret)
+                saved()
+            }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.pref_save)) }
         }
     }
 }
