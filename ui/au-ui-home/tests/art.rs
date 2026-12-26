@@ -720,8 +720,8 @@ fn character_menu_opens_the_same_picker(cx: &mut TestAppContext) {
     press(v, replace.center());
     assert!(labels(v).contains("Amiya"));
     key(v, "escape");
-    let background = bounds(v, "editor-background");
-    press(v, background.center());
+    let character = bounds(v, "editor-character-menu");
+    press(v, character.center());
     let replace = bounds(v, "editor-replace");
     press(v, replace.center());
     assert!(labels(v).contains("Amiya"));
