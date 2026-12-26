@@ -103,6 +103,8 @@ impl RenderOnce for Cover {
         }
         let cached = cache::get(cx, &key);
         let state = window.use_keyed_state::<CoverState>(cover_key(key, false), cx, |window, cx| {
+            cx.on_release(|state: &mut CoverState, cx| cache::leave::<CacheKey>(state.image.take(), cx))
+                .detach();
             if let Some(image) = &cached {
                 CoverState {
                     image: Some(image.clone()),

@@ -108,7 +108,10 @@ fn find(
     }
     let whole = pixels(area, window.scale_factor());
     let id = hash(identity);
-    let kept = window.use_keyed_state(("drawing", id), cx, |_, _| Kept::default());
+    let kept = window.use_keyed_state(("drawing", id), cx, |_, cx| {
+        cx.on_release(|kept: &mut Kept, cx| kept.leave(cx)).detach();
+        Kept::default()
+    });
     kept.update(cx, |kept, cx| kept.get(id, whole, svg, at_once, cx))
 }
 
@@ -195,6 +198,15 @@ struct Shown {
 }
 
 impl Kept {
+    /// What stays in `Recent` needs no texture until it is shown again.
+    fn leave(&mut self, cx: &mut App) {
+        for shown in self.shown.drain(..) {
+            if let Some((image, _)) = &shown.drawing.image {
+                cx.drop_image(image.clone(), None);
+            }
+        }
+    }
+
     fn get(
         &mut self,
         id: u64,

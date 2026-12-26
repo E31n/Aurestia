@@ -2,10 +2,11 @@
 //! belongs to the painted image, never to the layout box.
 
 use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::sync::Arc;
 
 use au_contracts::engine::CoverData;
-use gpui_kit::{App, Bounds, EntityId, Global, IntoElement, Pixels, RenderImage, Styled, Window, canvas, fill, px};
+use gpui_kit::{App, Bounds, Global, IntoElement, Pixels, RenderImage, Styled, WeakEntity, Window, canvas, fill, px};
 use image::{Frame, ImageBuffer, Rgba, RgbaImage, imageops::interpolate_bilinear};
 
 use super::{CacheKey, Tokens, UiCx, cache, load};
@@ -26,11 +27,13 @@ struct Turn {
 }
 
 impl cache::Key for Turn {
-    const LIMIT: usize = 24 * 1024 * 1024;
+    const LIMIT: usize = 6 * 1024 * 1024;
 }
 
+struct Shown(Option<Arc<RenderImage>>);
+
 #[derive(Default)]
-struct Waiting(HashMap<Turn, HashSet<EntityId>>);
+struct Waiting(HashMap<Turn, HashSet<WeakEntity<Shown>>>);
 
 impl Global for Waiting {}
 
@@ -90,13 +93,25 @@ impl Turn {
         if self.width == 0 || self.height == 0 {
             return None;
         }
+        let mut hasher = DefaultHasher::new();
+        self.hash(&mut hasher);
+        let id = hasher.finish();
+        let shown = window.use_keyed_state::<Shown>(("turned", id), cx, |_, cx| {
+            cx.on_release(|shown: &mut Shown, cx| cache::leave::<Turn>(shown.0.take(), cx))
+                .detach();
+            Shown(None)
+        });
         if let Some(image) = cache::get(cx, &self) {
+            shown.update(cx, |shown, _| shown.0 = Some(image.clone()));
+            return Some(image);
+        }
+        if let Some(image) = shown.read(cx).0.clone() {
             return Some(image);
         }
         let ui = UiCx::shared(cx).cloned()?;
-        let views = cx.default_global::<Waiting>().0.entry(self.clone()).or_default();
-        let first = views.is_empty();
-        views.insert(window.current_view());
+        let waiting = cx.default_global::<Waiting>().0.entry(self.clone()).or_default();
+        let first = waiting.is_empty();
+        waiting.insert(shown.downgrade());
         if !first {
             return None;
         }
@@ -115,11 +130,14 @@ impl Turn {
                 None
             };
             cx.update(|cx| {
-                let views = cx.default_global::<Waiting>().0.remove(&self).unwrap_or_default();
+                let waiting = cx.default_global::<Waiting>().0.remove(&self).unwrap_or_default();
                 if let Some(image) = image {
-                    cache::insert(cx, self, image);
-                    for view in views {
-                        cx.notify(view);
+                    let image = cache::insert(cx, self, image);
+                    for shown in waiting {
+                        let _ = shown.update(cx, |shown, cx| {
+                            shown.0 = Some(image.clone());
+                            cx.notify();
+                        });
                     }
                 }
             });

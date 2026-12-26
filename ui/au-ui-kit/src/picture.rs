@@ -78,24 +78,21 @@ pub fn shrink(image: RgbaImage, limit: u32) -> RgbaImage {
 }
 
 /// GPUI keeps every file it has ever shown, decoded and as large as it is. Here they are only as large as somebody sees
-/// them, and those that were not drawn for longest go when there are too many. They are on the disk, and back in a moment.
+/// them, and of those that nobody shows only the last ones stay. They are on the disk, and back in a moment.
 #[cfg(not(target_family = "wasm"))]
 mod local {
     use std::collections::HashMap;
     use std::future::Future;
-    use std::hash::{Hash, Hasher};
+    use std::hash::{DefaultHasher, Hash, Hasher};
     use std::sync::Arc;
-    use std::time::Duration;
 
     use gpui_kit::{App, Asset, Global, Image, ImageCacheError, Img, RenderImage, SharedString, Window, img};
     use image::{Frame, RgbaImage};
 
     use super::shrink;
 
-    /// What is on screen may be more.
-    const LIMIT: usize = 16 << 20;
-    /// Until it looks again when all of it was on screen.
-    const AGAIN: Duration = Duration::from_secs(4);
+    /// For pictures that no element shows. The others always stay.
+    const LIMIT: usize = 8 << 20;
     /// Of a file. What is larger is no picture for a tile.
     const LONGEST: u64 = 32 << 20;
 
@@ -122,6 +119,12 @@ mod local {
     }
 
     impl Key {
+        fn number(&self) -> u64 {
+            let mut hasher = DefaultHasher::new();
+            self.hash(&mut hasher);
+            hasher.finish()
+        }
+
         fn read(&self) -> Result<Vec<u8>, ImageCacheError> {
             if let Some(bytes) = self.packed {
                 return Ok(bytes.to_vec());
@@ -165,42 +168,40 @@ mod local {
         Some(Arc::new(RenderImage::new([Frame::new(shrink(pixels, limit))])))
     }
 
-    struct Shown {
-        image: Arc<RenderImage>,
+    #[derive(Default)]
+    struct Picture {
+        /// Nothing while it is loading, or when it cannot be read.
+        image: Option<Arc<RenderImage>>,
         bytes: usize,
-        /// The round in which it was drawn last.
-        seen: u64,
+        /// How many show it.
+        elements: usize,
+        /// When the last one stopped.
+        left: u64,
     }
 
     #[derive(Default)]
     struct Kept {
-        shown: HashMap<Key, Shown>,
-        used: usize,
-        round: u64,
-        cleaning: bool,
+        pictures: HashMap<Key, Picture>,
+        now: u64,
     }
 
     impl Global for Kept {}
 
     impl Kept {
-        /// Takes out what was not drawn in this round, the oldest first, until the rest fits.
+        /// Takes out what nobody shows, the oldest first, until the rest of it fits.
         fn surplus(&mut self) -> Vec<(Key, Arc<RenderImage>)> {
-            let mut old: Vec<_> = self
-                .shown
-                .iter()
-                .filter(|(_, shown)| shown.seen < self.round)
-                .map(|(key, shown)| (shown.seen, key.clone()))
-                .collect();
-            old.sort_by_key(|(seen, _)| *seen);
+            let idle = self.pictures.iter().filter(|(_, picture)| picture.elements == 0);
+            let mut idle: Vec<_> = idle.map(|(key, p)| (p.left, p.bytes, key.clone())).collect();
+            idle.sort_unstable_by_key(|(left, ..)| *left);
+            let mut used: usize = idle.iter().map(|(_, bytes, _)| bytes).sum();
             let mut gone = Vec::new();
-            for (_, key) in old {
-                if self.used <= LIMIT {
+            for (_, bytes, key) in idle {
+                if used <= LIMIT {
                     break;
                 }
-                if let Some(shown) = self.shown.remove(&key) {
-                    self.used = self.used.saturating_sub(shown.bytes);
-                    gone.push((key, shown.image));
-                }
+                used -= bytes;
+                let image = self.pictures.remove(&key).and_then(|picture| picture.image);
+                gone.extend(image.map(|image| (key, image)));
             }
             gone
         }
@@ -231,6 +232,12 @@ mod local {
     }
 
     fn shown(key: &Key, window: &mut Window, cx: &mut App) -> Option<<File as Asset>::Output> {
+        // It lives as long as the element does, also while its view is only shown again and not drawn anew.
+        window.use_keyed_state(("picture", key.number()), cx, |_, cx| {
+            enter(key, cx);
+            cx.on_release(|key: &mut Key, cx| leave(key, cx)).detach();
+            key.clone()
+        });
         let result = window.use_asset::<File>(key, cx)?;
         if let Ok(image) = &result {
             keep(key, image, cx);
@@ -238,52 +245,48 @@ mod local {
         Some(result)
     }
 
+    fn enter(key: &Key, cx: &mut App) {
+        let kept = cx.default_global::<Kept>();
+        kept.pictures.entry(key.clone()).or_default().elements += 1;
+    }
+
     fn keep(key: &Key, image: &Arc<RenderImage>, cx: &mut App) {
         let kept = cx.default_global::<Kept>();
-        let seen = kept.round;
-        if let Some(shown) = kept.shown.get_mut(key) {
-            shown.seen = seen;
+        let picture = kept.pictures.entry(key.clone()).or_default();
+        if picture.image.is_some() {
             return;
         }
         let size = image.size(0);
-        let bytes = size.width.0.max(0) as usize * size.height.0.max(0) as usize * 4 * image.frame_count().max(1);
-        let image = image.clone();
-        kept.used += bytes;
-        kept.shown.insert(key.clone(), Shown { image, bytes, seen });
-        if kept.used <= LIMIT || std::mem::replace(&mut kept.cleaning, true) {
-            return;
-        }
-        clean(cx);
+        picture.bytes = size.width.0.max(0) as usize * size.height.0.max(0) as usize * 4 * image.frame_count().max(1);
+        picture.image = Some(image.clone());
     }
 
-    /// A view that has not changed is not drawn again, so nobody knows what is on screen. Everything is drawn once more,
-    /// and what was not among it can go. A page that shows more than the limit is left alone until it is closed.
-    fn clean(cx: &mut App) {
-        cx.spawn(async move |cx| {
-            loop {
-                cx.update(|cx| {
-                    cx.default_global::<Kept>().round += 1;
-                    cx.refresh_windows();
-                });
-                cx.background_executor().timer(Duration::from_millis(500)).await;
-                let done = cx.update(|cx| {
-                    let kept = cx.default_global::<Kept>();
-                    let gone = kept.surplus();
-                    kept.cleaning = kept.used > LIMIT;
-                    let done = !kept.cleaning;
-                    for (key, image) in gone {
-                        cx.remove_asset::<File>(&key);
-                        cx.drop_image(image, None);
-                    }
-                    done
-                });
-                if done {
-                    break;
-                }
-                cx.background_executor().timer(AGAIN).await;
-            }
-        })
-        .detach();
+    fn leave(key: &Key, cx: &mut App) {
+        let kept = cx.default_global::<Kept>();
+        kept.now += 1;
+        let Some(picture) = kept.pictures.get_mut(key) else {
+            return;
+        };
+        picture.elements = picture.elements.saturating_sub(1);
+        picture.left = kept.now;
+        if picture.elements > 0 {
+            return;
+        }
+        if let Some(image) = picture.image.clone() {
+            // The texture is as large as the picture itself, and made again at once.
+            cx.drop_image(image, None);
+            fit(cx);
+        } else {
+            kept.pictures.remove(key);
+            cx.remove_asset::<File>(key);
+        }
+    }
+
+    fn fit(cx: &mut App) {
+        for (key, image) in cx.default_global::<Kept>().surplus() {
+            cx.remove_asset::<File>(&key);
+            cx.drop_image(image, None);
+        }
     }
 
     #[cfg(test)]
@@ -314,48 +317,61 @@ mod local {
             }
         }
 
+        /// How many MB, and how many of them have a texture.
         fn used(cx: &mut gpui_kit::VisualTestContext) -> (usize, usize) {
-            cx.update(|_, cx| {
+            cx.update(|window, cx| {
                 let kept = cx.default_global::<Kept>();
-                (kept.used >> 20, kept.shown.len())
+                let images = kept.pictures.values().filter_map(|picture| picture.image.as_ref());
+                let textures = images.filter(|image| window.has_image_atlas_entry(image)).count();
+                let bytes: usize = kept.pictures.values().map(|picture| picture.bytes).sum();
+                (bytes >> 20, textures)
             })
         }
 
-        fn rest(cx: &mut gpui_kit::VisualTestContext) {
-            for _ in 0..4 {
-                cx.executor().advance_clock(AGAIN);
-                cx.run_until_parked();
-            }
-        }
-
-        #[gpui_kit::test]
-        fn what_is_on_screen_stays_and_the_rest_goes(cx: &mut TestAppContext) {
+        fn page(cx: &mut TestAppContext) -> (gpui_kit::Entity<Page>, &mut gpui_kit::VisualTestContext) {
             let mut png = std::io::Cursor::new(Vec::new());
             RgbaImage::new(SIDE, SIDE)
                 .write_to(&mut png, ImageFormat::Png)
                 .expect("a picture");
             let bytes: &'static [u8] = Box::leak(png.into_inner().into_boxed_slice());
-            let (page, cx) = cx.add_window_view(|_, _| Page { shown: 0..30, bytes });
-            cx.run_until_parked();
-            rest(cx);
-            assert_eq!(used(cx), (30, 30), "a full page is over the limit and still complete");
+            cx.add_window_view(|_, _| Page { shown: 0..0, bytes })
+        }
 
-            let show = |shown: std::ops::Range<usize>, cx: &mut gpui_kit::VisualTestContext| {
-                page.update(cx, |page, cx| {
-                    page.shown = shown;
-                    cx.notify();
-                });
-                cx.run_until_parked();
-                rest(cx);
-            };
-            show(0..2, cx);
-            assert_eq!(used(cx), (LIMIT >> 20, LIMIT >> 20), "the page is closed");
+        fn show(page: &gpui_kit::Entity<Page>, shown: std::ops::Range<usize>, cx: &mut gpui_kit::VisualTestContext) {
+            page.update(cx, |page, cx| {
+                page.shown = shown;
+                cx.notify();
+            });
+        }
+
+        #[gpui_kit::test]
+        fn what_is_on_screen_stays_and_the_rest_goes(cx: &mut TestAppContext) {
+            let limit = LIMIT >> 20;
+            let (page, cx) = page(cx);
             for turn in 0..10 {
-                show(turn * 30..turn * 30 + 20, cx);
-                assert_eq!(used(cx).0, 20, "turn {turn}");
-                show(0..2, cx);
-                assert!(used(cx).0 <= LIMIT >> 20, "turn {turn}");
+                show(&page, turn * 30..turn * 30 + 30, cx);
+                cx.run_until_parked();
+                let (all, textures) = used(cx);
+                assert_eq!(textures, 30, "all that is on screen, turn {turn}");
+                assert!(all <= 30 + limit, "{all} MB in turn {turn}");
+                show(&page, 0..2, cx);
+                cx.run_until_parked();
+                assert_eq!(used(cx), (2 + limit, 2), "the page is closed, turn {turn}");
             }
+        }
+
+        #[gpui_kit::test]
+        fn a_page_that_is_closed_while_it_loads_leaves_nothing(cx: &mut TestAppContext) {
+            let (page, cx) = page(cx);
+            show(&page, 0..5, cx);
+            assert_eq!(
+                cx.update(|_, cx| cx.default_global::<Kept>().pictures.len()),
+                5,
+                "asked for"
+            );
+            show(&page, 0..0, cx);
+            cx.run_until_parked();
+            assert_eq!(cx.update(|_, cx| cx.default_global::<Kept>().pictures.len()), 0);
         }
     }
 }
