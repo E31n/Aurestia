@@ -6,9 +6,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use au_contracts::engine::{
-    Intent, ItemOrigin, Query, QueryResult, QueueIntent, QueueItem, QueuePage, QueueSlice, QueueSummary,
+    Intent, ItemOrigin, Query, QueryResult, QueueIntent, QueueItem, QueuePage, QueueSlice, QueueSummary, TrackPage,
 };
-use au_contracts::ids::{QueueId, TrackId};
+use au_contracts::ids::{AlbumId, ArtistId, QueueId, TrackId};
+use au_contracts::model::{AlbumRef, ArtistRef, Track};
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::theme::ThemeMode;
 use au_testkit::FakeEngine;
@@ -791,4 +792,207 @@ fn ten_thousand_items(cx: &mut TestAppContext) {
     assert!(row_present(cx, 5001));
     assert!(!row_present(cx, 0), "rows out of view are not built");
     assert!(!row_present(cx, 9999));
+}
+
+fn metadata(id: i64, album: i64, title: &str, artists: &[(i64, &str)]) -> Track {
+    Track {
+        id: TrackId(id),
+        title: format!("Song {id}"),
+        artists: artists
+            .iter()
+            .map(|&(id, name)| ArtistRef {
+                id: ArtistId(id),
+                name: name.into(),
+            })
+            .collect(),
+        album: Some(AlbumRef {
+            id: AlbumId(album),
+            title: title.into(),
+        }),
+        disc_no: None,
+        track_no: None,
+        year: None,
+        genres: Vec::new(),
+        duration_ms: 180_000,
+        cover: None,
+        versions: Vec::new(),
+        state: Default::default(),
+        trim: Default::default(),
+        bpm: None,
+        key: None,
+    }
+}
+
+fn answer_metadata(engine: &FakeEngine, ids: Vec<TrackId>, tracks: Vec<Track>) {
+    engine.answer(
+        Query::TracksByIds { ids },
+        QueryResult::Tracks(TrackPage {
+            total: tracks.len() as u32,
+            offset: 0,
+            items: tracks,
+        }),
+    );
+}
+
+#[gpui_kit::test]
+fn groups_follow_queue_order_and_play_the_first_occurrence(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut all = items(3, ItemOrigin::Context);
+    all[0].ordinal = 77;
+    all[2].track = all[0].track;
+    engine.set_queue(queue_slice(
+        1,
+        4,
+        3,
+        Some(1),
+        Some(all[1].clone()),
+        vec![all[2].clone()],
+        vec![],
+    ));
+    answer_pages(&engine, None, &all, 4);
+    answer_metadata(
+        &engine,
+        vec![TrackId(1), TrackId(2)],
+        vec![
+            metadata(2, 1, "First alphabetically", &[(5, "Guest")]),
+            metadata(1, 8, "Second alphabetically", &[(7, "Lead"), (5, "Guest")]),
+        ],
+    );
+    let (_view, cx) = open(cx, engine.clone());
+    assert!(!engine.asked().iter().any(|q| matches!(q, Query::TracksByIds { .. })));
+    cx.simulate_resize(gpui_kit::size(px(300.0), px(600.0)));
+    click_id(cx, "queue-view-albums");
+    cx.update(|window, _| {
+        let tracks = window.find("queue-view-tracks").bounds();
+        let albums = window.find("queue-view-albums").bounds();
+        let artists = window.find("queue-view-artists").bounds();
+        assert!(tracks.left() >= px(0.0) && artists.right() <= px(300.0));
+        assert!(tracks.right() <= albums.left() && albums.right() <= artists.left());
+    });
+    let shown = nodes(cx);
+    assert!(labelled(&shown, "Second alphabetically"));
+    assert!(labelled(&shown, "2 songs"));
+    assert!(labelled(&shown, "1 song"));
+    assert!(!row_present(cx, 77));
+    click_id(cx, ("queue-play-group", 0usize));
+    assert_eq!(
+        engine.intents(),
+        vec![Intent::Queue(QueueIntent::JumpTo {
+            queue: QueueId(1),
+            ordinal: 77
+        })]
+    );
+    let before = engine.asked().len();
+    click_id(cx, "queue-view-artists");
+    let shown = nodes(cx);
+    assert!(labelled(&shown, "Lead"));
+    assert!(labelled(&shown, "Guest"));
+    assert!(labelled(&shown, "2 songs"));
+    assert_eq!(engine.asked().len(), before);
+    cx.simulate_keystrokes("down down enter");
+    frame(cx);
+    let route = cx.read(|cx| UiCx::shared(cx).expect("shared UI").nav.current(cx));
+    assert_eq!((route.kind, route.id), (RouteKind::Artist, Some(5)));
+    assert_eq!(engine.intents().len(), 1);
+}
+
+#[gpui_kit::test]
+fn groups_span_pages_and_refresh_on_revision(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut all = items(PAGE + 1, ItemOrigin::Context);
+    for entry in &mut all {
+        entry.track = TrackId(5);
+    }
+    engine.set_queue(queue_slice(1, 1, PAGE + 1, None, None, vec![], vec![]));
+    answer_pages(&engine, None, &all, 1);
+    answer_metadata(
+        &engine,
+        vec![TrackId(5)],
+        vec![metadata(5, 2, "Across pages", &[(4, "Artist")])],
+    );
+    let (_view, cx) = open(cx, engine.clone());
+    click_id(cx, "queue-view-albums");
+    assert!(queue_queries(&engine, 0).contains(&(None, PAGE)));
+    assert!(labelled(&nodes(cx), "Across pages"));
+    assert!(!buttons_with(&nodes(cx), "Across pages — 201 songs").is_empty());
+    assert!(!present(cx, ("queue-group", 1usize)));
+    let mut missing = item(42, " ", ItemOrigin::Context);
+    missing.artist.clear();
+    answer_pages(&engine, None, &[missing], 2);
+    answer_metadata(&engine, vec![TrackId(43)], vec![]);
+    engine.set_queue(queue_slice(1, 2, 1, None, None, vec![], vec![]));
+    frame(cx);
+    let shown = nodes(cx);
+    assert!(!labelled(&shown, "Across pages"));
+    assert!(labelled(&shown, "Unknown album"));
+    click_id(cx, "queue-view-artists");
+    assert!(labelled(&nodes(cx), "Unknown artist"));
+    click_id(cx, ("queue-group", 0usize));
+    assert!(row_present(cx, 42));
+    assert!(labelled(&nodes(cx), "Untitled track"));
+    assert!(engine.intents().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_stale_page_cannot_complete_a_group_or_enable_playback(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let all = items(PAGE + 1, ItemOrigin::Context);
+    engine.set_queue(queue_slice(1, 3, PAGE + 1, None, None, vec![], vec![]));
+    answer_pages(&engine, None, &all, 3);
+    answer_page(&engine, None, PAGE, vec![all[PAGE as usize].clone()], PAGE + 1, 2);
+    let (_view, cx) = open(cx, engine.clone());
+    click_id(cx, "queue-view-artists");
+    assert!(present(cx, "queue-retry-groups"));
+    assert!(!present(cx, ("queue-play-group", 0usize)));
+    cx.simulate_keystrokes("down space");
+    frame(cx);
+    assert!(engine.intents().is_empty());
+    answer_pages(&engine, None, &all, 3);
+    click_id(cx, "queue-retry-groups");
+    assert!(present(cx, ("queue-group", 0usize)));
+    assert!(!present(cx, ("queue-group", 200usize)), "only visible groups are drawn");
+    cx.simulate_keystrokes("end space");
+    frame(cx);
+    assert_eq!(
+        engine.intents(),
+        vec![Intent::Queue(QueueIntent::JumpTo {
+            queue: QueueId(1),
+            ordinal: PAGE
+        })]
+    );
+}
+
+#[gpui_kit::test]
+fn grouped_tabs_do_not_modify_a_preview_or_query_an_empty_queue(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_queue(queue_slice(
+        1,
+        1,
+        0,
+        None,
+        None,
+        vec![],
+        vec![
+            summary(1, "Main", "playlist", 0, None, 0),
+            summary(2, "Other", "playlist", 1, None, 0),
+        ],
+    ));
+    answer_pages(&engine, Some(QueueId(2)), &items(1, ItemOrigin::Context), 7);
+    answer_metadata(
+        &engine,
+        vec![TrackId(1)],
+        vec![metadata(1, 1, "Other album", &[(1, "Other artist")])],
+    );
+    let (_view, cx) = open(cx, engine.clone());
+    click_id(cx, "queue-view-albums");
+    assert!(labelled(&nodes(cx), "The queue is empty"));
+    assert!(engine.asked().is_empty());
+    click_id(cx, ("queue-tab", 2usize));
+    assert!(labelled(&nodes(cx), "Other album"));
+    assert!(!present(cx, ("queue-play-group", 0usize)));
+    assert!(!present(cx, "queue-clear"));
+    click_id(cx, "queue-view-artists");
+    cx.simulate_keystrokes("down space");
+    frame(cx);
+    assert!(engine.intents().is_empty());
 }

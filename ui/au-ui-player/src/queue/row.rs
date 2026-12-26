@@ -20,6 +20,7 @@ use super::{QueueView, ROW_HEIGHT, format_time, tabular};
 #[derive(Clone, Debug)]
 pub(super) struct DragEntry {
     queue: QueueId,
+    revision: u64,
     ordinal: u32,
     title: String,
 }
@@ -57,12 +58,14 @@ impl QueueView {
                     .id(("queue-header", row_ix))
                     .w_full()
                     .h(px(ROW_HEIGHT))
-                    .px(px(16.0))
+                    .px(px(12.0))
                     .flex()
                     .items_center()
                     .child(
                         div()
-                            .text_size(px(12.0))
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(13.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(tokens.ink_muted)
                             .child(text!(id = ("queue-header-text", row_ix), label)),
@@ -73,11 +76,12 @@ impl QueueView {
                 .id(("queue-skeleton", index))
                 .w_full()
                 .h(px(ROW_HEIGHT))
-                .px(px(16.0))
+                .px(px(12.0))
+                .overflow_hidden()
                 .flex()
                 .items_center()
                 .gap_3()
-                .child(skeleton(px(32.0), px(32.0)))
+                .child(skeleton(px(40.0), px(40.0)))
                 .child(
                     v_flex()
                         .gap_1()
@@ -94,11 +98,17 @@ impl QueueView {
         let active = viewed == self.slice.active;
         let ordinal = item.ordinal;
         let selected = self.selected == Some(ordinal);
-        let mut label = item.title.clone();
-        if !item.artist.is_empty() {
-            label.push_str(" — ");
-            label.push_str(&item.artist);
-        }
+        let title = if item.title.trim().is_empty() {
+            t!("queue.untitled").to_string()
+        } else {
+            item.title.clone()
+        };
+        let artist = if item.artist.trim().is_empty() {
+            t!("queue.unknown-artist").to_string()
+        } else {
+            item.artist.clone()
+        };
+        let mut label = format!("{title} — {artist}");
         if current {
             label.push_str(" — ");
             label.push_str(&t!("queue.section-now-playing"));
@@ -109,7 +119,7 @@ impl QueueView {
             .relative()
             .w_full()
             .h(px(ROW_HEIGHT))
-            .px(px(16.0))
+            .px(px(12.0))
             .rounded(px(10.0))
             .flex()
             .items_center()
@@ -143,12 +153,12 @@ impl QueueView {
         }
         let title_colour = if current { tokens.accent_soft_ink } else { tokens.ink };
         row = row
-            .child(cover::cover(item.cover, px(32.0)))
+            .child(cover::cover(item.cover, px(40.0)))
             .child(
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap_1()
+                    .gap(px(2.0))
                     .child(
                         div()
                             .min_w_0()
@@ -160,7 +170,7 @@ impl QueueView {
                                 FontWeight::MEDIUM
                             })
                             .text_color(title_colour)
-                            .child(text!(id = ("queue-title", ordinal), item.title.clone())),
+                            .child(text!(id = ("queue-title", ordinal), title.clone())),
                     )
                     .child(
                         div()
@@ -168,7 +178,7 @@ impl QueueView {
                             .truncate()
                             .text_size(px(12.5))
                             .text_color(tokens.ink_muted)
-                            .child(text!(id = ("queue-artist", ordinal), item.artist.clone())),
+                            .child(text!(id = ("queue-artist", ordinal), artist)),
                     ),
             )
             .child(
@@ -180,10 +190,13 @@ impl QueueView {
                     .child(text!(id = ("queue-duration", ordinal), format_time(item.duration_ms))),
             );
         if active {
-            let title = item.title.clone();
+            let revision = self.slice.revision;
             row = row
                 .cursor_pointer()
                 .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
+                    if view.viewed != viewed || view.slice.revision != revision || view.tab != super::Tab::Tracks {
+                        return;
+                    }
                     view.selected = Some(ordinal);
                     window.focus(&view.focus, cx);
                     view.jump_to(ordinal);
@@ -192,6 +205,7 @@ impl QueueView {
                 .on_drag(
                     DragEntry {
                         queue: viewed,
+                        revision,
                         ordinal,
                         title,
                     },
@@ -208,7 +222,14 @@ impl QueueView {
     }
 
     pub(super) fn drop_entry(&mut self, drag: &DragEntry, before: Option<u32>, cx: &mut Context<Self>) {
-        if drag.queue != self.viewed || self.viewed != self.slice.active || before == Some(drag.ordinal) {
+        if drag.queue != self.viewed
+            || self.viewed != self.slice.active
+            || self.tab != super::Tab::Tracks
+            || self.clear.is_some()
+            || drag.revision != self.slice.revision
+            || !self.is_current_revision(drag.queue, drag.revision)
+            || before == Some(drag.ordinal)
+        {
             return;
         }
         let mut slots: Vec<Option<Arc<QueueItem>>> = self
@@ -271,6 +292,14 @@ impl QueueView {
             return;
         }
         let key = event.keystroke.key.as_str();
+        if self.tab_key(key, event.is_held, window, cx) {
+            window.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
+        if self.tab != super::Tab::Tracks {
+            return;
+        }
         match key {
             "up" | "down" => {
                 let mut songs = self.rows.iter().enumerate().filter_map(|(row, entry)| match entry {
@@ -304,8 +333,11 @@ impl QueueView {
         }
     }
 
-    fn jump_to(&self, ordinal: u32) {
-        if self.viewed == self.slice.active {
+    pub(super) fn jump_to(&self, ordinal: u32) {
+        if self.viewed == self.slice.active
+            && self.clear.is_none()
+            && self.is_current_revision(self.viewed, self.slice.revision)
+        {
             self.ui.engine.dispatch(Intent::Queue(QueueIntent::JumpTo {
                 queue: self.viewed,
                 ordinal,
