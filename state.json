@@ -1260,6 +1260,26 @@
       "claimedAt": "2026-12-26T22:09:21Z",
       "updatedAt": "2026-12-26T22:09:21Z",
       "featureId": "UI-POLISH-02"
+    },
+    "POPUP-LIB-02": {
+      "id": "POPUP-LIB-02",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_DNbySwix-2m7gqC5sudF1t8Z",
+      "runId": "run_b82f8ade833120fe",
+      "resources": [
+        "ui/au-ui-kit/src/track_list/cells.rs",
+        "ui/au-ui-library/src/albums/page.rs",
+        "ui/au-ui-library/src/folders/rows.rs",
+        "ui/au-ui-library/src/playlists/header.rs",
+        "ui/au-ui-library/src/playlists/liked.rs",
+        "ui/au-ui-library/src/playlists/list_rows.rs"
+      ],
+      "claimedAt": "2026-12-26T22:11:24Z",
+      "updatedAt": "2026-12-26T22:11:24Z",
+      "featureId": "UI-POLISH-02"
     }
   },
   "events": [
@@ -2713,6 +2733,23 @@
         "ui/au-ui-kit/src/track_list/menu.rs",
         "ui/au-ui-player/src/now_playing/parts.rs",
         "ui/au-ui-library/src/search/menu.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T22:11:24Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "POPUP-LIB-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_b82f8ade833120fe",
+      "resources": [
+        "ui/au-ui-kit/src/track_list/cells.rs",
+        "ui/au-ui-library/src/albums/page.rs",
+        "ui/au-ui-library/src/folders/rows.rs",
+        "ui/au-ui-library/src/playlists/header.rs",
+        "ui/au-ui-library/src/playlists/liked.rs",
+        "ui/au-ui-library/src/playlists/list_rows.rs"
       ]
     }
   ]
