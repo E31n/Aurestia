@@ -46,11 +46,16 @@ impl Limiter {
         if samples.is_empty() || channels == 0 {
             return;
         }
-        if self.gain >= 1.0 {
-            let peak = samples.iter().fold(0.0_f32, |peak, &sample| peak.max(sample.abs()));
-            if peak <= CEILING {
-                return;
+        // An invalid sample in an overlay must neither reach the device nor drive the linked gain to zero.
+        let mut peak = 0.0_f32;
+        for sample in samples.iter_mut() {
+            if !sample.is_finite() {
+                *sample = 0.0;
             }
+            peak = peak.max(sample.abs());
+        }
+        if self.gain >= 1.0 && peak <= CEILING {
+            return;
         }
 
         let frames = samples.len() / channels;

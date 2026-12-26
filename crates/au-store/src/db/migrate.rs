@@ -1,6 +1,6 @@
 //! The schema files, applied in order and recorded in `user_version`.
 
-use rusqlite::{Connection, Transaction, TransactionBehavior};
+use rusqlite::{Connection, Transaction, TransactionBehavior, ffi};
 
 /// One `migrations/NNNN_name.sql` file. Applied files never change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,7 +24,20 @@ pub fn apply_migrations(conn: &Connection, migrations: &[Migration]) -> rusqlite
             continue;
         }
         let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+        // Another opener may have advanced the schema while we waited for the writer.
+        current = tx.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        if version <= current {
+            continue;
+        }
         tx.execute_batch(migration.sql)?;
+        // Table rebuilds run with enforcement off. Check the result before
+        // committing either the new schema or its version number.
+        if tx.prepare("PRAGMA foreign_key_check")?.exists([])? {
+            return Err(rusqlite::Error::SqliteFailure(
+                ffi::Error::new(ffi::SQLITE_CONSTRAINT_FOREIGNKEY),
+                Some("migration left a broken foreign key".to_owned()),
+            ));
+        }
         tx.pragma_update(None, "user_version", version)?;
         tx.commit()?;
         current = version;

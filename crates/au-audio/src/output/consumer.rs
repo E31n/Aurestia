@@ -106,13 +106,20 @@ impl DeviceConsumer {
         let fade_frames = self.fade_frames.max(1);
         if read != heard {
             let left = read.wrapping_sub(heard);
-            let gain = 1.0 - self.fade_in_remaining as f32 / fade_frames as f32;
+            // A second jump may interrupt a blend. Keep the part of the first
+            // tail that would still have played, in the same preallocated buffer.
+            let progressed = fade_frames - self.fade_in_remaining;
+            self.old.copy_within(progressed * channels.., 0);
             for (index, old) in self.old.iter_mut().enumerate() {
-                *old = if index < left {
-                    ring.sample(heard.wrapping_add(index)) * gain
+                let previous = self.fade_in_remaining.saturating_sub(index / channels);
+                let weight = previous as f32 / fade_frames as f32;
+                let sample = if index < left {
+                    ring.sample(heard.wrapping_add(index))
                 } else {
                     0.0
                 };
+                let clean = if sample.is_finite() { sample } else { 0.0 };
+                *old = clean * (1.0 - weight) + *old * weight;
             }
             self.fade_in_remaining = fade_frames;
         }
@@ -133,10 +140,12 @@ impl DeviceConsumer {
                     old = self.old.get(progressed * channels..);
                     fade_remaining -= 1;
                 }
-                let old_gain = 1.0 - gain;
+                let mut old_gain = 1.0 - gain;
                 if underrun && frame_index >= fade_start {
                     let step = (frame_index - fade_start + 1) as f32 / fade_out_frames as f32;
-                    gain *= (1.0 - step).clamp(0.0, 1.0);
+                    let fade = (1.0 - step).clamp(0.0, 1.0);
+                    gain *= fade;
+                    old_gain *= fade;
                 }
                 let base = read.wrapping_add(frame_index * channels);
                 for (channel, cell) in frame.iter_mut().enumerate() {
@@ -164,5 +173,39 @@ impl DeviceConsumer {
             self.fade_in_remaining = fade_remaining;
         }
         self.stats.record(frames, take);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn second_jump_continues_the_audible_blend() {
+        let ring = Ring::new(48_000, 2);
+        let mut device = DeviceConsumer::new(48_000, 2, Arc::default());
+        ring.push(&[0.75; 480]);
+        ring.begin_at(ring.end());
+        ring.push(&[0.0; 720]);
+        let mut first = [0.0_f32; 240];
+        device.fill(&ring, &mut first);
+        ring.begin_at(ring.end());
+        ring.push(&[-0.5; 482]);
+        let mut second = [0.0_f32; 482];
+        device.fill(&ring, &mut second);
+        assert!((first[239] - second[0]).abs() < 0.01);
+        assert_eq!(&second[480..], &[-0.5; 2]);
+    }
+
+    #[test]
+    fn underrun_fades_both_sides_of_a_jump() {
+        let ring = Ring::new(48_000, 2);
+        let mut device = DeviceConsumer::new(48_000, 2, Arc::default());
+        ring.push(&[f32::NAN, 0.5, 0.5, 0.5]);
+        ring.begin_at(ring.end());
+        ring.push(&[0.5; 4]);
+        let mut out = [0.0_f32; 6];
+        device.fill(&ring, &mut out);
+        assert_eq!(out, [0.0, 0.25, 0.0, 0.0, 0.0, 0.0]);
     }
 }

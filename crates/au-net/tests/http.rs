@@ -784,6 +784,23 @@ fn status_codes_map_in_one_place() {
 }
 
 #[test]
+fn a_login_body_never_follows_a_redirect_to_another_origin() {
+    for status in [307, 308] {
+        let rt = FakeRuntime::new();
+        let fake = Fake::new(rt.clone(), move |seen| {
+            reply(&seen, status, &[("Location", "https://b.example/login")], Vec::new())
+        });
+        let net = net_with(fake.clone(), rt.clone());
+        let mut req = request(Method::Post, "https://a.example/login", Service::Source(SourceId(7)));
+        req.body = Body::text("private input");
+        let error = rt.block_on(net.send(req)).unwrap_err();
+        assert_eq!(error.code, ErrorCode::PermissionDenied);
+        assert_eq!(fake.seen().len(), 1);
+        assert!(!error.message.contains("private input"));
+    }
+}
+
+#[test]
 fn redirects_are_followed_carefully() {
     // At most five redirects.
     let rt = FakeRuntime::new();

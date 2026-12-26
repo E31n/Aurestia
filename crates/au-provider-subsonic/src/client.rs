@@ -1,6 +1,6 @@
 //! One Subsonic API call: parameters, authentication, replies and errors.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::platform::Service;
@@ -18,12 +18,16 @@ const CLIENT_NAME: &str = "Aurestia";
 const MAX_RESPONSE_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_QUERY_BYTES: usize = 2048;
 
+// The store owns the library. This only saves a getSong round trip for recent items.
+const RECENT_TRACKS: usize = 256;
+
 pub(crate) struct State {
     pub(crate) extensions: Extensions,
     pub(crate) extensions_known: bool,
     pub(crate) capabilities: Capabilities,
     pub(crate) counter: u64,
-    pub(crate) tracks: BTreeMap<String, TrackInfo>,
+    tracks: BTreeMap<String, TrackInfo>,
+    insertion_order: VecDeque<String>,
 }
 
 impl Default for State {
@@ -34,6 +38,7 @@ impl Default for State {
             capabilities: server_capabilities(Extensions::default()),
             counter: 0,
             tracks: BTreeMap::new(),
+            insertion_order: VecDeque::new(),
         }
     }
 }
@@ -48,6 +53,22 @@ pub(crate) struct Extensions {
     pub(crate) song_lyrics_v2: bool,
     pub(crate) sonic_similarity: bool,
     pub(crate) playback_report: bool,
+}
+
+impl State {
+    fn remember(&mut self, song: &Song) {
+        if song.id.is_empty() || song.id.len() > MAX_QUERY_BYTES || song.suffix.as_ref().is_some_and(|s| s.len() > 64) {
+            return;
+        }
+        if self.tracks.insert(song.id.clone(), track_info(song)).is_none() {
+            self.insertion_order.push_back(song.id.clone());
+            if self.insertion_order.len() > RECENT_TRACKS
+                && let Some(oldest) = self.insertion_order.pop_front()
+            {
+                self.tracks.remove(&oldest);
+            }
+        }
+    }
 }
 
 impl Extensions {
@@ -170,9 +191,7 @@ impl SubsonicProvider {
     }
 
     pub(crate) fn remember_song(&self, song: &Song) {
-        if !song.id.is_empty() {
-            lock(&self.state).tracks.insert(song.id.clone(), track_info(song));
-        }
+        lock(&self.state).remember(song);
     }
 
     pub(crate) fn cached_track(&self, item: &str) -> Option<TrackInfo> {
@@ -422,4 +441,26 @@ fn encode_params(params: &[(String, String)]) -> String {
         serializer.append_pair(key.as_str(), value.as_str());
     }
     serializer.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{RECENT_TRACKS, Song, State};
+
+    #[test]
+    fn scan_keeps_only_recent_stream_hints() {
+        let mut state = State::default();
+        for n in 0..=RECENT_TRACKS {
+            let song = Song {
+                id: n.to_string(),
+                ..Song::default()
+            };
+            state.remember(&song);
+            state.remember(&song);
+        }
+        assert_eq!(state.tracks.len(), RECENT_TRACKS);
+        assert_eq!(state.insertion_order.len(), RECENT_TRACKS);
+        assert!(!state.tracks.contains_key("0"));
+        assert!(state.tracks.contains_key(&RECENT_TRACKS.to_string()));
+    }
 }

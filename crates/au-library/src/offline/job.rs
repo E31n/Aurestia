@@ -9,16 +9,15 @@ use au_contracts::platform::{Files, Service};
 use au_contracts::provider::{MediaProvider, Providers, StreamSource};
 use au_contracts::rt::{BoxFut, Runtime};
 use au_net::http::{Net, Request, Retry};
-use futures_util::StreamExt;
 use tokio::sync::mpsc::UnboundedSender;
 
 use self::helpers::{
-    FLUSH_BYTES, discard, flush_buffer, hide, partial, quality_request, report_progress, retry_after, room, save_error,
-    storage_error,
+    FLUSH_BYTES, discard, flush_buffer, hide, next_chunk, partial, progressed, quality_request, report_progress,
+    retry_after, room, save_error, storage_error,
 };
 use super::meta::{self, JobMeta};
 use super::worker::{Event, Outcome};
-use super::{FreeBytes, file_exists, file_len, remove_if_there};
+use super::{FreeBytes, file_len, remove_if_there};
 
 const MAX_RESTARTS: u32 = 3;
 
@@ -74,15 +73,13 @@ async fn execute(
 ) -> Outcome {
     let part_len = file_len(files, &spec.parts_dir, &spec.part_name).await.unwrap_or(0);
     let mut meta = meta::load(files, &spec.meta_path).await;
-    let empty_done = meta
-        .as_ref()
-        .is_some_and(|m| m.total == Some(0) && m.format.is_some() && m.quality == spec.quality);
-    if part_len == 0 && !empty_done {
+    if part_len == 0 {
         meta = None;
         remove_if_there(files, &spec.meta_path).await;
-    } else if part_len > 0 && meta.is_none() {
+    } else if meta.is_none() {
         remove_if_there(files, &spec.part_path).await;
     }
+    let mut furthest = part_len;
     let mut failures = 0u32;
     let mut restarts = 0u32;
     let mut auth_retried = false;
@@ -112,7 +109,7 @@ async fn execute(
             && m.quality == spec.quality
             && m.total == Some(part_len)
             && let Some(format) = m.format
-            && (part_len > 0 || file_exists(files, &spec.part_path).await)
+            && part_len > 0
         {
             return Outcome::Done {
                 bytes: part_len,
@@ -221,7 +218,6 @@ async fn execute(
             }
         }
         request.retry = Retry::NONE;
-        let mut attempt_start = part_len;
 
         let mut body = match net.open(request).await {
             Ok(body) => {
@@ -265,6 +261,13 @@ async fn execute(
                 return outcome;
             }
             continue;
+        }
+        if body.headers().is_html() {
+            return Outcome::Failed {
+                error: CoreError::new(ErrorCode::Corrupt, "the download returned a web page"),
+                bytes_done: part_len,
+                bytes_total: total,
+            };
         }
         if body
             .headers()
@@ -354,7 +357,6 @@ async fn execute(
             if part_len > 0 || meta.is_some() {
                 discard(files, spec, &mut part_len, &mut meta).await;
             }
-            attempt_start = 0;
             start_at = 0;
             let len = body.content_length();
             expected_end = len;
@@ -390,7 +392,7 @@ async fn execute(
         let mut at = start_at;
         let mut buffer: Vec<u8> = Vec::new();
         let mut interrupted: Option<CoreError> = None;
-        while let Some(item) = body.next().await {
+        while let Some(item) = next_chunk(rt, &mut body).await {
             let chunk = match item {
                 Ok(chunk) => chunk,
                 Err(error) => {
@@ -417,6 +419,7 @@ async fn execute(
                 report_progress(rt, events, spec, generation, &mut last_progress, at, new_total);
             }
         }
+        drop(body);
         if !buffer.is_empty() && !room(spec, buffer.len() as u64) {
             return Outcome::Paused {
                 error: storage_error("not enough free space while keeping the reserve"),
@@ -430,8 +433,9 @@ async fn execute(
         }
         report_progress(rt, events, spec, generation, &mut last_progress, at, new_total);
 
+        let advanced = progressed(&mut furthest, at);
         if let Some(error) = interrupted {
-            if let Some(outcome) = retry_after(rt, &mut failures, at > attempt_start, error, at, new_total).await {
+            if let Some(outcome) = retry_after(rt, &mut failures, advanced, error, at, new_total).await {
                 return outcome;
             }
             continue;
@@ -439,7 +443,7 @@ async fn execute(
         match expected_end {
             Some(end) if at < end => {
                 let error = CoreError::new(ErrorCode::Offline, "the download ended before its announced length");
-                if let Some(outcome) = retry_after(rt, &mut failures, at > attempt_start, error, at, new_total).await {
+                if let Some(outcome) = retry_after(rt, &mut failures, advanced, error, at, new_total).await {
                     return outcome;
                 }
                 continue;
@@ -456,7 +460,7 @@ async fn execute(
         if let Some(t) = new_total
             && at < t
         {
-            if at > attempt_start {
+            if advanced {
                 failures = 0;
                 continue;
             }
@@ -472,6 +476,13 @@ async fn execute(
             return Outcome::Failed {
                 error: CoreError::new(ErrorCode::Corrupt, "the download is longer than announced"),
                 bytes_done: at,
+                bytes_total: new_total,
+            };
+        }
+        if at == 0 {
+            return Outcome::Failed {
+                error: CoreError::new(ErrorCode::Corrupt, "the download was empty"),
+                bytes_done: 0,
                 bytes_total: new_total,
             };
         }

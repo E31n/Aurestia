@@ -96,6 +96,34 @@ async fn a_slowed_song_loses_the_times_of_the_normal_one() {
 }
 
 #[tokio::test]
+async fn unrelated_recordings_cannot_remove_word_or_line_times() {
+    let title = "Paper Lanterns (Slowed)";
+    let mut other = entry("Paper Lanterns", 200.0, 20.0);
+    other["artistName"] = json!("Another group");
+    let net = Net::new(vec![
+        ("/api/get", entry(title, 240.0, 20.0)),
+        ("/api/search", json!([other, entry("Another title", 200.0, 20.0)])),
+    ]);
+    assert_eq!(found(net.look(title, 240, true).await).doc.sync, SyncLevel::Line);
+}
+
+#[tokio::test]
+async fn a_partial_artist_name_cannot_select_another_recording() {
+    let net = Net::new(vec![
+        ("/api/search", json!([])),
+        (
+            "itunes.apple.com/search",
+            json!({"results": [{
+                "trackId": 4, "trackName": "Paper Lanterns", "artistName": "Harbor Trio Tribute",
+                "trackTimeMillis": 200_000, "primaryGenreName": "J-Pop"
+            }]}),
+        ),
+    ]);
+    assert!(matches!(net.look("Paper Lanterns", 200, true).await, Lookup::NotFound));
+    assert_eq!(net.asked().len(), 3);
+}
+
+#[tokio::test]
 async fn other_songs_cost_no_more_requests() {
     let net = Net::new(vec![("/api/get", entry("Paper Lanterns", 200.0, 20.0))]);
     assert_eq!(

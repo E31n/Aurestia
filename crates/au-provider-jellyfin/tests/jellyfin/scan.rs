@@ -399,6 +399,27 @@ fn maps_everything() {
 }
 
 #[test]
+fn incomplete_listings_never_finish_a_scan() {
+    for body in [
+        json!({}),
+        json!({"Items": [], "TotalRecordCount": 2}),
+        json!({"Items": [{"Name": "No id"}]}),
+        json!({"Items": [basic_item("one", "One")], "TotalRecordCount": 2}),
+    ] {
+        let (rt, fake, net) = fake_net(move |seen| match seen.path() {
+            "/UserViews" => Answer::json(music_views()),
+            "/Items" => Answer::json(body.clone()),
+            _ => Answer::status(404, Vec::new()),
+        });
+        let provider = token_provider(net, rt.clone());
+        let mut sink = FakeSink::new();
+        assert!(rt.block_on(provider.scan(None, &mut sink)).is_err());
+        assert!(fake.seen().len() <= 3);
+        assert!(sink.batches().iter().all(|batch| batch.removed.is_empty()));
+    }
+}
+
+#[test]
 fn cancellation_stops_before_a_cursor() {
     let (rt, _fake, net) = fake_net(|seen| match seen.path() {
         "/UserViews" => Answer::json(music_views()),

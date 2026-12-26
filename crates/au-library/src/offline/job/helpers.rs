@@ -7,6 +7,7 @@ use au_contracts::platform::Files;
 use au_contracts::provider::StreamRequest;
 use au_contracts::rt::Runtime;
 use au_net::http::{BodyStream, retry_delay_ms};
+use futures_util::StreamExt;
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::JobSpec;
@@ -14,6 +15,22 @@ use crate::offline::worker::{Event, Outcome};
 
 pub(super) const FLUSH_BYTES: usize = 256 * 1024;
 const MAX_FAILURES: u32 = 5;
+
+// A server that ignores Range can keep sending the same prefix forever.
+pub(super) fn progressed(furthest: &mut u64, at: u64) -> bool {
+    let advanced = at > *furthest;
+    *furthest = (*furthest).max(at);
+    advanced
+}
+
+// Net::open times out the response head. Match the player's idle timeout on the body.
+pub(super) async fn next_chunk(rt: &dyn Runtime, body: &mut BodyStream) -> Option<Result<Vec<u8>, CoreError>> {
+    tokio::select! {
+        biased;
+        chunk = body.next() => chunk,
+        () = rt.sleep_ms(20_000) => Some(Err(CoreError::new(ErrorCode::Timeout, "the download stalled"))),
+    }
+}
 
 pub(super) async fn discard(
     files: &dyn Files,
@@ -35,6 +52,20 @@ pub(super) async fn flush_buffer(
 ) -> Result<(), CoreError> {
     if buffer.is_empty() {
         return Ok(());
+    }
+    // Inspect the first buffered write so a split or mislabeled login page cannot become a saved song.
+    if *at == 0 {
+        let start = buffer
+            .strip_prefix(b"\xef\xbb\xbf")
+            .unwrap_or(buffer)
+            .trim_ascii_start();
+        if start.get(..5).is_some_and(|s| s.eq_ignore_ascii_case(b"<html"))
+            || start
+                .get(..14)
+                .is_some_and(|s| s.eq_ignore_ascii_case(b"<!doctype html"))
+        {
+            return Err(CoreError::new(ErrorCode::Corrupt, "the download returned a web page"));
+        }
     }
     let data = std::mem::take(buffer);
     let expected = at.saturating_add(data.len() as u64);
@@ -207,4 +238,49 @@ pub(super) fn partial(body: &BodyStream, at: u64) -> Result<(u64, Option<u64>), 
 
 fn invalid_range() -> CoreError {
     CoreError::new(ErrorCode::Corrupt, "invalid byte range in the download response")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use au_net::http::Headers;
+    use au_testkit::FakeRuntime;
+
+    #[test]
+    fn a_stalled_body_times_out() {
+        let rt = FakeRuntime::new();
+        let mut body = BodyStream::from_stream(
+            200,
+            "https://example.test/".parse().unwrap(),
+            Headers::new(),
+            futures_util::stream::pending(),
+        );
+        let error = rt.block_on(next_chunk(rt.as_ref(), &mut body)).unwrap().unwrap_err();
+        assert_eq!(error.code, ErrorCode::Timeout);
+        assert_eq!(rt.mono_ms(), 20_000);
+    }
+
+    #[test]
+    fn replaying_a_prefix_exhausts_the_retry_budget() {
+        let rt = FakeRuntime::new();
+        let mut furthest = 0;
+        let mut failures = 0;
+        for at in [100, 100, 50, 100, 90, 100, 100] {
+            let error = CoreError::new(ErrorCode::Offline, "interrupted");
+            let outcome = rt.block_on(retry_after(
+                rt.as_ref(),
+                &mut failures,
+                progressed(&mut furthest, at),
+                error,
+                at,
+                Some(200),
+            ));
+            if failures > MAX_FAILURES {
+                assert!(matches!(outcome, Some(Outcome::Failed { .. })));
+            } else {
+                assert!(outcome.is_none());
+            }
+        }
+        assert_eq!(failures, MAX_FAILURES + 1);
+    }
 }

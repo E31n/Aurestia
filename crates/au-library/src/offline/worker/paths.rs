@@ -15,27 +15,17 @@ use crate::offline::version::VersionInfo;
 use super::Worker;
 
 impl Worker {
-    pub(super) async fn pick_final_path(
-        &self,
-        version: VersionId,
-        info: &VersionInfo,
-        codec: Codec,
-        previous: &Option<String>,
-    ) -> Result<String, CoreError> {
+    pub(super) async fn pick_final_path(&self, info: &VersionInfo, codec: Codec) -> Result<String, CoreError> {
         let mut collide = 1u32;
         loop {
             let candidate = names::build_path(&self.shared.dirs.data, info, codec, collide);
             let lower = candidate.to_lowercase();
-            let claimed = self.entries.iter().any(|(other, entry)| {
-                *other != version && entry.path.as_deref().is_some_and(|path| path.to_lowercase() == lower)
-            });
-            let own_previous = previous.as_deref().is_some_and(|path| path.to_lowercase() == lower);
-            let exists = if claimed {
-                true
-            } else {
-                self.download_file_exists(&candidate).await?
-            };
-            if !claimed && (!exists || own_previous) {
+            // The previous download stays playable until its replacement is committed.
+            let claimed = self
+                .entries
+                .values()
+                .any(|entry| entry.path.as_deref().is_some_and(|path| path.to_lowercase() == lower));
+            if !claimed && !self.download_file_exists(&candidate).await? {
                 return Ok(candidate);
             }
             collide = collide.saturating_add(1);
@@ -62,16 +52,14 @@ impl Worker {
     }
 
     pub(super) fn is_download_path(&self, path: &str) -> bool {
-        let prefix = downloads_prefix(&self.shared.dirs).to_lowercase();
-        path.to_lowercase().starts_with(&prefix)
+        managed_child(path, &downloads_prefix(&self.shared.dirs))
     }
 
     pub(super) fn is_managed_path(&self, path: &str) -> bool {
         if self.is_download_path(path) {
             return true;
         }
-        let prefix = format!("{}/", cache_dir(&self.shared.dirs)).to_lowercase();
-        path.to_lowercase().starts_with(&prefix)
+        managed_child(path, &format!("{}/", cache_dir(&self.shared.dirs)))
     }
 
     pub(super) fn is_cache_path(&self, version: VersionId, path: &str) -> bool {
@@ -134,5 +122,35 @@ impl Worker {
             }
         }
         let _ = self.items_tx.send_replace(items);
+    }
+}
+
+fn managed_child(path: &str, prefix: &str) -> bool {
+    // Managed paths are built from this exact root, including on case-sensitive file systems.
+    path.strip_prefix(prefix).is_some_and(|relative| {
+        relative
+            .split('/')
+            .all(|part| !part.is_empty() && !part.ends_with(['.', ' ']) && !part.contains(['\\', ':']))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::managed_child;
+
+    #[test]
+    fn cleanup_only_accepts_children_of_the_managed_folder() {
+        let root = "/data/downloads/";
+        assert!(managed_child("/data/downloads/Artist/Album/Track.flac", root));
+        for path in [
+            "/data/Downloads/track",
+            "/data/downloads/../track",
+            "/data/downloads/a/.. /track",
+            "/data/downloads/a\\..\\track",
+            "/data/downloads/C:/track",
+            "/data/downloads//track",
+        ] {
+            assert!(!managed_child(path, root));
+        }
     }
 }

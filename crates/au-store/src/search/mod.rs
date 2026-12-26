@@ -75,9 +75,11 @@ impl SearchRepo {
             let cap = limit.saturating_mul(4).clamp(64, MAX_CANDIDATES);
             let expression = query.fts_expression();
             let fts_limit = i64::try_from(cap).unwrap_or(i64::MAX);
+            // Once warm, scan_index scores every title. Until then the FTS shortlist is the entire search.
+            let cold = !read_index(&shared).ready;
             let (fts_tracks, fts_lyrics) = db
                 .read(move |conn| {
-                    let tracks = fts_track_ids(conn, &expression, fts_limit)?;
+                    let tracks = fts_track_ids(conn, &expression, fts_limit, cold)?;
                     let lyrics = fts_lyric_ids(conn, &expression, fts_limit)?;
                     Ok((tracks, lyrics))
                 })
