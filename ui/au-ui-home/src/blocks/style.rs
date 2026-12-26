@@ -25,6 +25,7 @@ pub(super) struct Appearance {
     pub tokens: Tokens,
     pub tempo: Tempo,
     pub animate: bool,
+    pub moves: bool,
 }
 
 impl Appearance {

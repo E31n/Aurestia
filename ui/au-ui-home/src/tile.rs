@@ -88,7 +88,10 @@ pub(crate) struct Spec {
     pub broken: bool,
     pub name: String,
     pub tempo: Tempo,
+    /// What loops by itself, only while music plays.
     pub animate: bool,
+    /// What answers a change or a hand, also while the music is paused.
+    pub moves: bool,
     pub editing: bool,
 }
 

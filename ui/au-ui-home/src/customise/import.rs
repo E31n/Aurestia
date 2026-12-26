@@ -138,10 +138,18 @@ impl Lobbies {
             ("pack-line", line)
         };
         for widget in &pack.widgets {
-            body = body.child(text!(id = name(), t!("customise.widget", name = widget.info.name.as_str())));
+            body = body.child(text!(
+                id = name(),
+                t!("customise.widget", name = widget.info.name.as_str())
+            ));
             for permission in &widget.wants {
                 let access = Access::Grant(permission.clone());
-                body = body.child(div().pl_4().text_color(tokens.ink_muted).child(text!(id = name(), access.label())));
+                body = body.child(
+                    div()
+                        .pl_4()
+                        .text_color(tokens.ink_muted)
+                        .child(text!(id = name(), access.label())),
+                );
                 choices.insert(access);
             }
         }
@@ -157,7 +165,11 @@ impl Lobbies {
             }
         }
         for warning in &pack.warnings {
-            body = body.child(div().text_color(tokens.warning).child(text!(id = name(), warning.clone())));
+            body = body.child(
+                div()
+                    .text_color(tokens.warning)
+                    .child(text!(id = name(), warning.clone())),
+            );
         }
         if !choices.is_empty() {
             body = body.child(

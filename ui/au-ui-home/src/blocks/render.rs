@@ -9,8 +9,8 @@ use au_ui_kit::{UiCx, follow, t};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{
     AccessibleAction, AnyElement, Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent,
-    MouseButton, ParentElement as _, Pixels, Render, Role, Size, StatefulInteractiveElement as _, Styled as _, Subscription,
-    Task, Window, canvas, div, radians, relative,
+    MouseButton, ParentElement as _, Pixels, Render, Role, Size, StatefulInteractiveElement as _, Styled as _,
+    Subscription, Task, Window, canvas, div, radians, relative,
 };
 
 use super::bindings::Slider;
@@ -110,7 +110,7 @@ impl Part {
             matches!(data.node.common.enter, Enter::Slide | Enter::Fade)
         };
         Self {
-            blend: super::blend::Blend::new(entering && data.style.animate),
+            blend: super::blend::Blend::new(entering && data.style.moves),
             ui,
             data,
             slider: None,
@@ -350,7 +350,7 @@ impl Render for Part {
             }
             let raised = lift.hovered || lift.focus.contains_focused(window, cx);
             let target = if raised { c.lift } else { 0. };
-            let height = if style.animate {
+            let height = if style.moves {
                 spring("lift", target, Preset::Snappy, window, cx)
             } else {
                 target

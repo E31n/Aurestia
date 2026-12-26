@@ -20,7 +20,7 @@ impl Phase {
         self.running = true;
     }
 
-    pub fn sample(&mut self, name: &'static str, window: &mut Window, cx: &mut App) -> f32 {
+    pub fn sample(&mut self, name: &'static str, preset: Preset, window: &mut Window, cx: &mut App) -> f32 {
         if !self.running {
             return 1.;
         }
@@ -32,7 +32,7 @@ impl Phase {
             1.
         };
         let channel = ElementId::from((name, self.generation));
-        let t = spring(channel, target, Preset::Snappy, window, cx).clamp(0., 1.);
+        let t = spring(channel, target, preset, window, cx).clamp(0., 1.);
         self.running = t < 1.;
         t
     }
@@ -95,7 +95,7 @@ impl Blend {
     }
 
     pub fn sample(&mut self, window: &mut Window, cx: &mut App) {
-        self.shown = self.phase.sample("blend", window, cx);
+        self.shown = self.phase.sample("blend", Preset::Smooth, window, cx);
         if self.shown >= 1. {
             self.previous.clear();
         }
