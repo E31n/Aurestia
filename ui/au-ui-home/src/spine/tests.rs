@@ -161,3 +161,23 @@ fn frame_is_upright_bounded_and_not_double_drawn() {
     assert!(bottom[0] > bottom[2]);
     assert!(json::parse(b"{").is_none());
 }
+
+#[test]
+fn atlas_supports_all_quarter_turn_rotations() {
+    let text = "a.png\nr0\n  rotate: 0\n  xy: 0,0\n  size: 2,4\nr90\n  rotate: 90\n  xy: 0,0\n  size: 2,4\nr180\n  rotate: 180\n  xy: 0,0\n  size: 2,4\nr270\n  rotate: 270\n  xy: 0,0\n  size: 2,4\n";
+    let atlas = Atlas::parse(text, true, |_, _| Some((RgbaImage::new(4, 4), [4, 4], 1))).expect("atlas");
+    assert_eq!(atlas.regions["r0"].packed(), [2., 4.]);
+    assert_eq!(atlas.regions["r0"].uv([0., 0.]), [0., 0.]);
+    assert_eq!(atlas.regions["r90"].packed(), [4., 2.]);
+    assert_eq!(atlas.regions["r90"].uv([0., 0.]), [0., 2.]);
+    assert_eq!(atlas.regions["r180"].packed(), [2., 4.]);
+    assert_eq!(atlas.regions["r180"].uv([0., 0.]), [2., 4.]);
+    assert_eq!(atlas.regions["r270"].packed(), [4., 2.]);
+    assert_eq!(atlas.regions["r270"].uv([0., 0.]), [4., 0.]);
+    assert!(
+        Atlas::parse("a.png\nbad\n  rotate: 45\n  xy: 0,0\n  size: 2,2\n", true, |_, _| {
+            Some((RgbaImage::new(4, 4), [4, 4], 1))
+        })
+        .is_none()
+    );
+}

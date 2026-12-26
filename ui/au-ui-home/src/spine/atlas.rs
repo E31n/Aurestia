@@ -36,7 +36,7 @@ pub(super) struct Region {
     pub size: Point,
     pub original: Point,
     pub offset: Point,
-    pub rotate: bool,
+    pub rotate: u16,
     pub stride: f32,
     index: i32,
 }
@@ -46,15 +46,16 @@ impl Region {
     pub fn uv(&self, [u, v]: Point) -> Point {
         let [w, h] = self.size;
         let [x, y] = self.xy;
-        if self.rotate {
-            [x + v * h, y + (1. - u) * w]
-        } else {
-            [x + u * w, y + v * h]
+        match self.rotate {
+            90 => [x + v * h, y + (1. - u) * w],
+            180 => [x + (1. - u) * w, y + (1. - v) * h],
+            270 => [x + (1. - v) * h, y + u * w],
+            _ => [x + u * w, y + v * h],
         }
     }
 
     pub fn packed(&self) -> Point {
-        if self.rotate {
+        if matches!(self.rotate, 90 | 270) {
             [self.size[1], self.size[0]]
         } else {
             self.size
@@ -123,7 +124,15 @@ impl Atlas {
                     let (key, value) = line.split_once(':')?;
                     let value = value.trim();
                     match key {
-                        "rotate" => r.rotate = matches!(value, "true" | "90"),
+                        "rotate" => {
+                            r.rotate = match value {
+                                "false" | "0" => 0,
+                                "true" | "90" => 90,
+                                "180" => 180,
+                                "270" => 270,
+                                _ => return None,
+                            };
+                        }
                         "xy" => r.xy = pair(value)?,
                         "size" => r.size = pair(value)?,
                         "orig" => r.original = pair(value)?,
