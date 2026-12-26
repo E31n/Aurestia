@@ -54,7 +54,7 @@ listOf("debug", "release").forEach { variant ->
     val buildRust = tasks.register<Exec>("cargoNdk$suffix") {
         val output = nativeDir.get().asFile
         outputs.dir(output)
-        val args = listOf("ndk", "-t", "arm64-v8a", "-t", "x86_64", "-p", minSdk,
+        val args = listOf("ndk", "-t", "arm64-v8a", "-t", "x86_64", "-P", minSdk,
             "-o", output.absolutePath, "build", "--locked", "--lib", "-p", "au-ffi")
         if (variant == "release") {
             // Preserve the original .so here. AGP strips the copy packaged in the APK.
@@ -76,8 +76,9 @@ listOf("debug", "release").forEach { variant ->
             "--out-dir", output.absolutePath, library.absolutePath))
     }
     android.sourceSets.maybeCreate(variant).apply {
-        jniLibs.srcDir(nativeDir)
-        kotlin.srcDir(bindings)
+        // Plain paths: the source sets refuse providers. The order comes from the pre-build task below.
+        jniLibs.directories.add(nativeDir.get().asFile.path)
+        kotlin.directories.add(bindings.get().asFile.path)
     }
     tasks.matching { it.name == "pre${suffix}Build" }.configureEach { dependsOn(generate) }
 }
