@@ -78,7 +78,7 @@ fn fixture() -> DisplayFrame {
 #[test]
 fn each_style_with_a_fixed_frame() {
     let frame = Arc::new(fixture());
-    assert_eq!(Kind::ALL.len(), 12);
+    assert_eq!(Kind::ALL.len(), 18);
     for (width, height) in [(1920, 1080), (96, 64)] {
         let mut seen = std::collections::HashSet::new();
         for style in Kind::ALL {
@@ -115,7 +115,7 @@ fn each_style_with_a_fixed_frame() {
 }
 
 #[test]
-fn ring_and_burst_rotate_across_history_columns_only_when_enabled() {
+fn artwork_styles_rotate_across_history_columns_only_when_enabled() {
     // Hold the spectrum steady and advance by exactly one history column
     // per frame. Reusing the column timer would give every frame angle zero.
     let sound = Frame {
@@ -133,7 +133,8 @@ fn ring_and_burst_rotate_across_history_columns_only_when_enabled() {
         })
         .expect("render visualizer")
     };
-    for kind in [Kind::Ring, Kind::Burst] {
+    for kind in [Kind::Ring, Kind::Burst, Kind::Spokes, Kind::Halo] {
+        assert!(kind.around_art());
         assert!(render(kind, false, 40) == render(kind, false, 60), "{kind:?} drifted");
         assert!(
             render(kind, true, 40) != render(kind, true, 60),
@@ -143,6 +144,50 @@ fn ring_and_burst_rotate_across_history_columns_only_when_enabled() {
 }
 
 /// What a style offers changes its picture, and what it does not offer does not.
+#[test]
+fn new_styles_react_to_the_same_audio_in_a_small_tile() {
+    let active = Arc::new(fixture());
+    let rest = Arc::new(DisplayFrame::default());
+    for kind in [
+        Kind::Spokes,
+        Kind::Halo,
+        Kind::Ridges,
+        Kind::Matrix,
+        Kind::Led,
+        Kind::AsciiLine,
+    ] {
+        let render = |frame| {
+            draw(size(px(160.0), px(96.0)), ThemeMode::Dark, move |_, cx| {
+                cx.new(|_| Still(kind, frame)).into()
+            })
+            .expect("draw visualizer")
+        };
+        assert!(
+            render(active.clone()) != render(rest.clone()),
+            "{kind:?} ignored the frame"
+        );
+    }
+}
+
+#[test]
+fn ridges_retain_the_previous_spectrum_behind_the_live_edge() {
+    let render = |history: f32| {
+        let mut frame = DisplayFrame::default();
+        for tick in 0..48 {
+            let data = Frame {
+                bars: vec![if tick < 24 { history } else { 0.7 }; 128],
+                ..Frame::default()
+            };
+            frame.advance(Some(&data), 0.05, false);
+        }
+        draw(size(px(300.0), px(180.0)), ThemeMode::Dark, move |_, cx| {
+            cx.new(|_| Still(Kind::Ridges, Arc::new(frame))).into()
+        })
+        .expect("render ridges")
+    };
+    assert!(render(0.0) != render(1.0));
+}
+
 #[test]
 fn every_offered_part_changes_the_picture() {
     let frame = Arc::new(fixture());
@@ -355,6 +400,12 @@ fn every_style_is_named_and_round_trips() {
         "line",
         "fill",
         "text-wave",
+        "spokes",
+        "halo",
+        "ridges",
+        "matrix",
+        "led",
+        "ascii-line",
     ] {
         let style = Kind::named(expected).unwrap_or_else(|| panic!("missing style {expected}"));
         assert_eq!(style.name(), expected);
@@ -369,7 +420,7 @@ fn every_style_is_named_and_round_trips() {
 
 /// They answer to the music and never turn by themselves, so both sides stay the same.
 #[test]
-fn ring_and_burst_stand_still() {
+fn artwork_styles_stand_still() {
     let mut frame = fixture();
     let sound = Frame {
         bars: (0..128).map(|i| if i % 32 < 12 { 0.9 } else { 0.2 }).collect(),
@@ -382,7 +433,7 @@ fn ring_and_burst_stand_still() {
         frame.advance(Some(&sound), 0.02, false);
     }
     let frame = Arc::new(frame);
-    for style in [Kind::Ring, Kind::Burst] {
+    for style in Kind::ALL.into_iter().filter(|style| style.around_art()) {
         let frame = frame.clone();
         let picture = draw(size(px(200.0), px(200.0)), ThemeMode::Dark, move |_, cx| {
             cx.new(|_| Still(style, frame)).into()

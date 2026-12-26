@@ -103,7 +103,7 @@ pub(super) fn has_synced_lyrics(ui: &UiCx) -> bool {
 
 /// Active synced lyric line centred above the control pill, with reading or translation if present.
 /// Returns `None` when there are no synced lyrics or no active line at the current position.
-pub(super) fn lyric(ui: &UiCx, full: bool, tokens: &Tokens) -> Option<AnyElement> {
+pub(super) fn lyric(ui: &UiCx, full: bool, clearance: f32, tokens: &Tokens) -> Option<AnyElement> {
     let slices = ui.engine.slices();
     let lyrics = slices.lyrics.borrow();
     let doc = lyrics.doc.as_ref()?;
@@ -135,7 +135,7 @@ pub(super) fn lyric(ui: &UiCx, full: bool, tokens: &Tokens) -> Option<AnyElement
             .id("visualizer-lyric")
             .test_support()
             .absolute()
-            .bottom(px(80.0))
+            .bottom(px(80.0 + clearance))
             .left(px(28.0))
             .right(px(28.0))
             .flex()

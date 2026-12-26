@@ -1,8 +1,10 @@
 //! The floating control pill and options menu for the visualiser page.
 
-use au_ui_kit::controls::{IconSized as _, icon_button, icon_toggle};
+use au_ui_kit::controls::{ButtonVariants as _, IconSized as _, Sizable as _, icon_button, icon_toggle};
 use au_ui_kit::visualizer::Kind;
 use au_ui_kit::{IconName, Tokens, t};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{Icon, h_flex};
 use gpui_kit::{
     AnyElement, BoxShadow, Context, InteractiveElement as _, IntoElement as _, ParentElement as _, Styled as _,
     TestSupportExt as _, div, hsla, point, px, text,
@@ -61,40 +63,73 @@ impl Visualizer {
         let fullscreen = icon_button("visualizer-fullscreen", icon, action)
             .sized(px(36.0), px(18.0))
             .on_click(cx.listener(|view, _, window, cx| view.toggle(window, cx)));
+        let choose = Button::new("visualizer-select-style")
+            .ghost()
+            .w_full()
+            .h(px(36.0))
+            .rounded(px(18.0))
+            .accessibility_label(t!("visualizer.choose"))
+            .tooltip(t!("visualizer.choose"))
+            .toggled(self.choosing)
+            .on_click(cx.listener(|view, _, window, cx| view.toggle_chooser(window, cx)))
+            .child(
+                h_flex()
+                    .w_full()
+                    .justify_center()
+                    .gap(px(6.0))
+                    .child(
+                        div()
+                            .id(label)
+                            .test_support()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(14.0))
+                            .child(text!(t!(label))),
+                    )
+                    .child(Icon::new(IconName::AltArrowDown).with_size(px(14.0))),
+            );
+        let styles = h_flex()
+            .flex_1()
+            .min_w(px(208.0))
+            .child(previous)
+            .child(
+                div()
+                    .id("visualizer-choose")
+                    .test_support()
+                    .flex_1()
+                    .min_w_0()
+                    .child(choose),
+            )
+            .child(next);
+        let tools = h_flex()
+            .flex_shrink_0()
+            .gap(px(4.0))
+            .child(info)
+            .child(lyrics)
+            .child(options)
+            .child(fullscreen);
         div()
             .id("visualizer-controls")
             .w_full()
             .test_support()
             .flex()
+            .flex_shrink_0()
+            .flex_wrap()
+            .justify_center()
             .items_center()
-            .gap(px(2.0))
-            .px(px(7.0))
-            .py(px(5.0))
+            .gap(px(6.0))
+            .px(px(8.0))
+            .py(px(6.0))
             .bg(tokens.sheet_strong)
             .rounded(px(24.0))
             .shadow(pill_shadow(tokens))
-            .child(previous)
-            .child(
-                div()
-                    .id(label)
-                    .test_support()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_center()
-                    .text_size(px(14.0))
-                    .child(text!(t!(label))),
-            )
-            .child(next)
-            .child(info)
-            .child(lyrics)
-            .child(options)
-            .child(fullscreen)
+            .child(styles)
+            .child(tools)
             .into_any_element()
     }
 }
 
-fn style_label(style: Kind) -> &'static str {
+pub(super) fn style_label(style: Kind) -> &'static str {
     match style {
         Kind::Bars => "visualizer.bars",
         Kind::Mirror => "visualizer.mirror",
@@ -107,6 +142,12 @@ fn style_label(style: Kind) -> &'static str {
         Kind::Spectrogram => "visualizer.spectrogram",
         Kind::Line => "visualizer.line",
         Kind::Fill => "visualizer.fill",
+        Kind::Spokes => "visualizer.spokes",
+        Kind::Halo => "visualizer.halo",
+        Kind::Ridges => "visualizer.ridges",
+        Kind::Matrix => "visualizer.matrix",
+        Kind::Led => "visualizer.led",
+        Kind::AsciiLine => "visualizer.ascii-line",
         Kind::TextWave => "visualizer.text-wave",
     }
 }

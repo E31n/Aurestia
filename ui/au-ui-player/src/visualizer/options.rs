@@ -136,6 +136,7 @@ impl Options {
 
 impl Visualizer {
     pub(super) fn toggle_options(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.choosing = false;
         self.options = if self.options.is_some() {
             None
         } else {
@@ -247,7 +248,7 @@ impl Visualizer {
                 .children(self.part(*part, &setup, cx))
                 .children(amount.and_then(|amount| self.amount(amount, &setup, window, cx)));
         }
-        if matches!(self.style, Kind::Ring | Kind::Burst) {
+        if self.style.around_art() {
             rows = rows.children(self.amount(Amount::ArtGap, &setup, window, cx)).child(
                 h_flex().w_full().h(px(34.0)).child(
                     switch("visualizer-rotate", t!("visualizer.rotate"), setup.rotate).on_change(cx.listener(
@@ -259,20 +260,14 @@ impl Visualizer {
                 ),
             );
         }
-        let height = f32::from(window.viewport_size().height);
-        let reserved = if window.is_fullscreen() { 96.0 } else { 244.0 };
         Some(
             div()
                 .id("visualizer-options-panel")
                 .test_support()
                 .track_focus(&options.focus)
                 .occlude()
-                .absolute()
-                .right_0()
-                .bottom(px(58.0))
-                .w(px(348.0))
-                .max_w(gpui_kit::relative(0.92))
-                .max_h(px((height - reserved).max(80.0)))
+                .w_full()
+                .min_h_0()
                 .overflow_y_scroll()
                 .p(px(16.0))
                 .bg(tokens.sheet_strong)

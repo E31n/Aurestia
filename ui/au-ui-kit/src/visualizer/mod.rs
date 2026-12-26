@@ -33,11 +33,17 @@ pub enum Kind {
     Spectrogram,
     Line,
     Fill,
+    Spokes,
+    Halo,
+    Ridges,
+    Matrix,
+    Led,
+    AsciiLine,
     TextWave,
 }
 
 impl Kind {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 18] = [
         Self::Bars,
         Self::Mirror,
         Self::Ring,
@@ -49,8 +55,19 @@ impl Kind {
         Self::Spectrogram,
         Self::Line,
         Self::Fill,
+        Self::Spokes,
+        Self::Halo,
+        Self::Ridges,
+        Self::Matrix,
+        Self::Led,
+        Self::AsciiLine,
         Self::TextWave,
     ];
+
+    /// Styles with an opening for circular cover art and optional rotation.
+    pub fn around_art(self) -> bool {
+        matches!(self, Self::Ring | Self::Burst | Self::Spokes | Self::Halo)
+    }
 
     pub fn named(name: &str) -> Option<Self> {
         Self::ALL
@@ -71,6 +88,12 @@ impl Kind {
             Self::Spectrogram => "spectrogram",
             Self::Line => "line",
             Self::Fill => "fill",
+            Self::Spokes => "spokes",
+            Self::Halo => "halo",
+            Self::Ridges => "ridges",
+            Self::Matrix => "matrix",
+            Self::Led => "led",
+            Self::AsciiLine => "ascii-line",
             Self::TextWave => "text-wave",
         }
     }
@@ -101,8 +124,12 @@ impl Kind {
             Self::Mirror => &[
                 Bars, Thickness, Length, Rounding, Tips, Echo, Segments, Fade, Centred, Flip,
             ],
-            Self::Ring => &[Bars, Thickness, Length, Hole, Tips, Echo, Fade, Flip],
-            Self::Burst => &[Bars, Thickness, Length, Hole, Tips, Echo, Fade, Flip],
+            Self::Ring | Self::Burst => &[Bars, Thickness, Length, Hole, Tips, Echo, Fade, Flip],
+            Self::Spokes | Self::Halo => &[Bars, Thickness, Length, Hole, Fade, Flip],
+            Self::Ridges => &[Thickness, Length, Fade, Flip],
+            Self::Matrix => &[Bars, Thickness, Length, Fade, Centred],
+            Self::Led => &[Bars, Thickness, Length, Tips, Fade, Centred, Flip],
+            Self::AsciiLine => &[Bars, Thickness, Length, Centred, Flip],
             Self::Wave => &[Thickness, Length, Echo, Flip],
             Self::Strings => &[Thickness, Length, Flip],
             Self::Dots => &[Bars, Thickness, Length, Tips, Echo, Centred, Flip],
@@ -133,7 +160,7 @@ pub struct Looked {
 }
 
 impl Looked {
-    /// Slowly spins the ring and burst rays while audio is playing.
+    /// Slowly spins styles around the cover while audio is playing.
     pub fn rotate(mut self, rotate: bool) -> Self {
         self.rotate = rotate;
         self
