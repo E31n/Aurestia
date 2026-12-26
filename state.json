@@ -1295,6 +1295,22 @@
       "claimedAt": "2026-12-26T22:13:06Z",
       "updatedAt": "2026-12-26T22:13:06Z",
       "featureId": "UI-POLISH-02"
+    },
+    "POLISH-BASELINE-02": {
+      "id": "POLISH-BASELINE-02",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_9v9L3ZUEtJ5Ej1k09HdHwZWB",
+      "runId": "run_f95753f0fc535395",
+      "resources": [
+        "ui/au-ui-home/tests/shots/blocks/",
+        "ui/au-ui-library/tests/shots/smart/"
+      ],
+      "claimedAt": "2026-12-26T22:26:09Z",
+      "updatedAt": "2026-12-26T22:26:09Z",
+      "featureId": "UI-POLISH-02"
     }
   },
   "events": [
@@ -2777,6 +2793,19 @@
       "runId": "run_f81a19795eaa7e85",
       "resources": [
         "ui/au-ui-kit/tests/menus.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T22:26:09Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "POLISH-BASELINE-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_f95753f0fc535395",
+      "resources": [
+        "ui/au-ui-home/tests/shots/blocks/",
+        "ui/au-ui-library/tests/shots/smart/"
       ]
     }
   ]
