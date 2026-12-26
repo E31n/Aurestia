@@ -60,6 +60,8 @@ pub(super) struct Screen<'a> {
     #[cfg(not(target_family = "wasm"))]
     pub rig_still: bool,
     #[cfg(not(target_family = "wasm"))]
+    pub view: Option<gpui_kit::EntityId>,
+    #[cfg(not(target_family = "wasm"))]
     pub auto_rig: Option<String>,
     pub scale: f32,
     pub cx: &'a mut App,

@@ -354,6 +354,8 @@ pub fn layer(
             #[cfg(not(target_family = "wasm"))]
             rig_still: reduce_motion,
             #[cfg(not(target_family = "wasm"))]
+            view: Some(window.current_view()),
+            #[cfg(not(target_family = "wasm"))]
             auto_rig,
             scale: window.scale_factor(),
             cx,
@@ -372,11 +374,22 @@ pub fn layer(
             window.request_animation_frame();
         }
         let flip = doc.hero.as_ref().is_some_and(|h| h.flip);
-        let hero = state.living.muse.finish.apply(hero, flip, 0., cx);
+        let hero = state
+            .living
+            .muse
+            .finish
+            .apply(hero, flip, 0., window.current_view(), cx);
         if hero.is_some() {
             area.character = character;
         }
-        (state.living.sky.finish.apply(sky, false, scene.blur, cx), hero)
+        (
+            state
+                .living
+                .sky
+                .finish
+                .apply(sky, false, scene.blur, window.current_view(), cx),
+            hero,
+        )
     } else {
         (None, None)
     };
@@ -407,7 +420,7 @@ pub fn layer(
         .child(notes)
         .children(state.bubble(area, now, reduced, window, cx));
     let frost = if let Some(frame) = &sky_frame {
-        state.living.frost.poster(frame, cx)
+        state.living.frost.poster(frame, window.current_view(), cx)
     } else {
         state.living.frost = finish::Finish::default();
         state.sky.photo.as_ref().and_then(|p| p.frost.clone())

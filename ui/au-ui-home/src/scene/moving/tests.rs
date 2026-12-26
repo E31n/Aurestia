@@ -56,6 +56,7 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
             let mut screen = Screen {
                 now,
                 still,
+                view: None,
                 rig_still: still,
                 auto_rig: None,
                 scale: 1.,
@@ -103,6 +104,7 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
         let mut screen = Screen {
             now: 950,
             still: true,
+            view: None,
             rig_still: false,
             auto_rig: None,
             scale: 1.,
@@ -172,6 +174,7 @@ fn frame(player: &mut Player, home: &HomeSlice, view: &TestAppContext, now: u64)
         let mut screen = Screen {
             now,
             still: false,
+            view: None,
             rig_still: false,
             auto_rig: None,
             scale: 1.,
@@ -286,6 +289,7 @@ fn auto_rig_plays_in_loop_triggers_reactions_and_yields_to_explicit_clip(view: &
             let mut screen = Screen {
                 now,
                 still: false,
+                view: None,
                 rig_still: false,
                 auto_rig,
                 scale: 1.,

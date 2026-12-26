@@ -108,8 +108,7 @@ impl Pack {
             self.runtime = Some(runtime);
         }
         let changed = self.request != Some(request);
-        self.running = !request.still;
-        let due = self.running && screen.now.saturating_sub(self.last) >= 33;
+        let due = !request.still && screen.now.saturating_sub(self.last) >= 33;
         if self.pending.is_none() && (changed || due || self.current.is_none()) {
             let restart = self.request.and_then(|r| r.once) != request.once;
             self.request = Some(request);
@@ -118,6 +117,7 @@ impl Pack {
             let runtime = self.runtime.take();
             let path = self.path.clone();
             let next = self.next.clone();
+            let view = screen.view;
             self.pending = Some(screen.cx.spawn(async move |cx| {
                 let done = cx
                     .background_executor()
@@ -135,9 +135,16 @@ impl Pack {
                     })
                     .await;
                 *next.borrow_mut() = Some(done);
-                cx.refresh();
+                // Only the lobby consumes this image. Refreshing the whole app
+                // here re-rendered every open window at the rig frame rate.
+                if let Some(view) = view {
+                    cx.update(|cx| cx.notify(view));
+                }
             }));
         }
+        // The pending job wakes this view. Avoid repainting the same frame
+        // every vsync while it is being decoded or rendered.
+        self.running = !request.still && (self.pending.is_none() || screen.view.is_none());
         Ok((self.current.as_ref().map(|s| s.image.clone()), finished))
     }
 }
