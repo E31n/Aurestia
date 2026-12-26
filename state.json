@@ -96,6 +96,18 @@
       "updatedAt": "2026-12-26T11:37:29Z",
       "releasedAt": "2026-12-26T11:37:29Z",
       "releaseReason": "Merged into develop at 6667515"
+    },
+    "LOBBY-FX-26": {
+      "id": "LOBBY-FX-26",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_Dwgqzb5q18zoTZxGOnR3FwKx",
+      "runId": "run_9cc0d58045b53871",
+      "resources": [],
+      "claimedAt": "2026-12-26T11:42:53Z",
+      "updatedAt": "2026-12-26T11:42:53Z"
     }
   },
   "tasks": {
@@ -1081,6 +1093,16 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 6667515"
+    },
+    {
+      "at": "2026-12-26T11:42:53Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "LOBBY-FX-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_9cc0d58045b53871",
+      "resources": []
     }
   ]
 }
