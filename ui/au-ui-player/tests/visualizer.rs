@@ -178,18 +178,26 @@ fn keyboard_reveals_the_last_choice_on_a_phone(cx: &mut TestAppContext) {
     view.simulate_resize(gpui_kit::size(px(320.), px(480.)));
     view.simulate_keystrokes("s");
     draw(view);
+    assert_eq!(view.update(|window, _| window.find("ascii-line").focused()), Some(true));
     view.simulate_keystrokes("tab");
     draw(view);
     draw(view);
     view.update(|window, _| {
         let panel = window.find("visualizer-chooser").bounds();
+        assert_eq!(window.find("text-wave").focused(), Some(true));
         let last = window.find("text-wave").bounds();
         assert!(
             last.top() >= panel.top() && last.bottom() <= panel.bottom(),
             "{last:?} outside {panel:?}"
         );
     });
-    view.simulate_keystrokes("enter");
+    let keystroke = gpui_kit::Keystroke::parse("enter").unwrap();
+    view.simulate_event(gpui_kit::KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    view.simulate_event(gpui_kit::KeyUpEvent { keystroke });
     draw(view);
     assert!(!shown(view, "visualizer-chooser"));
     assert!(shown(view, "visualizer.text-wave"));
