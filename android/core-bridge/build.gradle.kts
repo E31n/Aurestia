@@ -16,6 +16,7 @@ val verifierVersion = lock.lineSequence().dropWhile { it != "name = \"rustls-pla
     .drop(1).first().substringAfter('"').substringBefore('"')
 
 dependencies {
+    api(libs.androidx.activity.base)
     api(libs.kotlinx.coroutines.android)
     api(libs.kotlinx.serialization.json)
     implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")
@@ -74,7 +75,7 @@ listOf("debug", "release").forEach { variant ->
             "uniffi-bindgen", "--", "generate", "--no-format", "--language", "kotlin",
             "--out-dir", output.absolutePath, library.absolutePath))
     }
-    android.sourceSets.getByName(variant) {
+    android.sourceSets.maybeCreate(variant).apply {
         jniLibs.srcDir(nativeDir)
         kotlin.srcDir(bindings)
     }

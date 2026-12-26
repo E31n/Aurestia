@@ -19,7 +19,7 @@ class CoreException(val error: CoreError) : Exception(error.message) {
     val code get() = error.code
 }
 
-private inline fun <T> crossing(block: () -> T): T = try {
+internal inline fun <T> crossing(block: () -> T): T = try {
     block()
 } catch (error: BridgeException.Core) {
     throw CoreException(contractJson.decodeFromString(error.json))
@@ -41,6 +41,18 @@ internal class Inbox<T>(private val ids: AtomicLong) {
     fun done(id: Long) = pending.update { it.filterNot { entry -> entry.id == id } }
 }
 
+internal fun <T> CoroutineScope.observeLatest(
+    initial: T,
+    next: suspend () -> T?,
+    release: () -> Unit,
+): StateFlow<T> {
+    val state = MutableStateFlow(initial)
+    launch {
+        while (isActive) state.value = next() ?: break
+    }.invokeOnCompletion { release() }
+    return state.asStateFlow()
+}
+
 class Core(context: Context, audio: AudioBackend, private val platform: Platform) : CoreClient, AutoCloseable {
     private val closed = AtomicBoolean()
     private val owner = SupervisorJob()
@@ -53,14 +65,15 @@ class Core(context: Context, audio: AudioBackend, private val platform: Platform
 
     private inline fun <reified T> observe(topic: String, instance: String? = null): StateFlow<T> {
         val sub = crossing { native.subscribe(topic, instance) }
-        val state = MutableStateFlow(contractJson.decodeFromString<T>(sub.initial()))
-        scope.launch {
-            while (isActive) {
-                val json = crossing { sub.changed() } ?: break
-                state.value = contractJson.decodeFromString<T>(json)
-            }
-        }.invokeOnCompletion { sub.close() }
-        return state.asStateFlow()
+        val initial = try {
+            contractJson.decodeFromString<T>(sub.initial())
+        } catch (failure: Exception) {
+            sub.close()
+            throw failure
+        }
+        return scope.observeLatest(initial, {
+            crossing { sub.changed() }?.let { contractJson.decodeFromString<T>(it) }
+        }, sub::close)
     }
 
     override val playback = observe<PlaybackSlice>("playback")

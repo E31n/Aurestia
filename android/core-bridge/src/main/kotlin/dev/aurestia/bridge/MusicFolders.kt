@@ -4,6 +4,11 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -14,6 +19,30 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
+
+/** Register during onCreate, then invoke the returned function from the add-folder button. */
+fun ComponentActivity.registerMusicFolderPicker(
+    core: CoreClient,
+    scope: CoroutineScope,
+    complete: (Result<Int>) -> Unit,
+): () -> Unit {
+    val app = applicationContext
+    val picker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) scope.launch {
+            val result = try {
+                Result.success(core.importMusicFolder(app, tree))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: IOException) {
+                Result.failure(failure)
+            } catch (failure: SecurityException) {
+                Result.failure(failure)
+            }
+            complete(result)
+        }
+    }
+    return { picker.launch(null) }
+}
 
 /** Pass the result of ActivityResultContracts.OpenDocumentTree while its grant is live. */
 suspend fun CoreClient.importMusicFolder(context: Context, tree: Uri): Int = withContext(Dispatchers.IO) {

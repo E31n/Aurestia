@@ -7,7 +7,7 @@ Use contractJson when serializing a contract. After changes to au-contracts run
 
 ## Local music
 
-Launch ActivityResultContracts.OpenDocumentTree from the add-folder button. On a non-null result,
+In onCreate register `val pick = registerMusicFolderPicker(core, lifecycleScope) { result -> … }` and invoke `pick()` from the add-folder button. If using a Compose OpenDocumentTree launcher instead, on a non-null result,
 call `core.importMusicFolder(applicationContext, uri)` from a coroutine while the read grant is valid.
 It returns the number of files imported. Handle IOException, SecurityException and cancellation.
 Explain the storage cost before launching the picker.

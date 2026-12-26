@@ -12,6 +12,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
 
             defaultConfig {
                 targetSdk = libs.intVersion("targetSdk")
+                ndk.abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
             }
 
             buildTypes {

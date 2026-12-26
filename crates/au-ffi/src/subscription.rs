@@ -6,16 +6,19 @@ use tokio::sync::{Mutex, watch};
 
 use crate::{BridgeError, invalid};
 
+type Next = dyn Fn() -> BoxFut<'static, Result<Option<String>, BridgeError>> + Send + Sync;
+
 #[derive(uniffi::Object)]
 pub struct Subscription {
-    initial: String,
-    next: Box<dyn Fn() -> BoxFut<'static, Result<Option<String>, BridgeError>> + Send + Sync>,
+    initial: std::sync::Mutex<String>,
+    next: Box<Next>,
 }
 
 #[uniffi::export]
 impl Subscription {
+    /// Consumed once before the change loop. Do not keep a second copy of a whole lobby.
     pub fn initial(&self) -> String {
-        self.initial.clone()
+        std::mem::take(&mut *self.initial.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
     }
     pub async fn changed(&self) -> Result<Option<String>, BridgeError> {
         (self.next)().await
@@ -29,7 +32,7 @@ fn watch_json<T: Send + Sync + 'static>(
     let first = rx.borrow_and_update().clone();
     let rx = Arc::new(Mutex::new(rx));
     Ok(Arc::new(Subscription {
-        initial: encode(&first)?,
+        initial: std::sync::Mutex::new(encode(&first)?),
         next: Box::new(move || {
             let rx = rx.clone();
             Box::pin(async move {
