@@ -1267,10 +1267,9 @@
     "POPUP-LIB-02": {
       "id": "POPUP-LIB-02",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_DNbySwix-2m7gqC5sudF1t8Z",
       "runId": "run_b82f8ade833120fe",
       "resources": [
         "ui/au-ui-kit/src/track_list/cells.rs",
@@ -1281,8 +1280,10 @@
         "ui/au-ui-library/src/playlists/list_rows.rs"
       ],
       "claimedAt": "2026-12-26T22:11:24Z",
-      "updatedAt": "2026-12-26T22:11:24Z",
-      "featureId": "UI-POLISH-02"
+      "updatedAt": "2026-12-26T22:37:55Z",
+      "featureId": "UI-POLISH-02",
+      "releasedAt": "2026-12-26T22:37:55Z",
+      "releaseReason": "completed"
     },
     "POPUP-SHOTS-02": {
       "id": "POPUP-SHOTS-02",
@@ -2834,6 +2835,15 @@
       "type": "release",
       "kind": "task",
       "id": "POPUP-POLISH-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "completed"
+    },
+    {
+      "at": "2026-12-26T22:37:55Z",
+      "type": "release",
+      "kind": "task",
+      "id": "POPUP-LIB-02",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "completed"
