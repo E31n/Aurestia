@@ -551,6 +551,22 @@
       "featureId": "LOBBY-FX-26",
       "releasedAt": "2026-12-26T11:58:29Z",
       "releaseReason": "Merged into develop"
+    },
+    "ROTATE-27": {
+      "id": "ROTATE-27",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_BKjZrpTCTZ6i1cLvEFS1QPVC",
+      "runId": "run_39e9f35d9ebfd7e8",
+      "resources": [
+        "ui/au-ui-kit/src/visualizer/",
+        "ui/au-ui-home/tests/scene.rs"
+      ],
+      "claimedAt": "2026-12-26T12:11:07Z",
+      "updatedAt": "2026-12-26T12:11:07Z",
+      "featureId": "MOTION-FIX-27"
     }
   },
   "events": [
@@ -1174,6 +1190,19 @@
       "environment": "ThunderBlaze",
       "runId": "run_625393103e01827f",
       "resources": []
+    },
+    {
+      "at": "2026-12-26T12:11:07Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "ROTATE-27",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_39e9f35d9ebfd7e8",
+      "resources": [
+        "ui/au-ui-kit/src/visualizer/",
+        "ui/au-ui-home/tests/scene.rs"
+      ]
     }
   ]
 }
