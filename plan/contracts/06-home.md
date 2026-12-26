@@ -88,7 +88,7 @@ pub enum ArtProblem { Offline, NotAnImage, TooLarge, Blocked, NotFound }
 pub struct ArtPreview { pub link: String, pub image_url: String, pub page: Option<String>, pub path: String, pub width: u32, pub height: u32, pub bytes: u64, pub has_alpha: bool }   // answer to Query::ArtPreview
 ```
 
-Replacing a character changes only `Hero.art` in one `SetHero` edit. Its feet stay at `anchor` even when the aspect ratio changes. The editor lists built-in characters, saved lobbies and the six-star base names in `assets/operators.txt` from the same pinned Arkpedia revision as the presets. It requests art only for visible choices. An explicit file or link choice always targets the character, even for opaque pictures.
+Replacing a character changes only `Hero.art` in one `SetHero` edit. Its feet stay at `anchor` even when the aspect ratio changes. The editor lists built-in characters, saved lobbies and searchable operator and outfit names in `assets/operators.txt` from the same pinned Arkpedia revision as the presets. The picker requests a remote preview only when a nonempty filter leaves one choice. Selecting a remote entry in a list first narrows the filter. An explicit file or link choice always targets the character, even for opaque pictures.
 
 People paste any of these in settings, and it works:
 

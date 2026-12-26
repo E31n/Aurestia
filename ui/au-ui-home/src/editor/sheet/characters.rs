@@ -1,5 +1,5 @@
-//! The sheet owns requests, never decoded images. A saved lobby is read only
-//! when its card becomes visible, since Query::Lobby also resolves its art.
+//! The gallery searches bundled names. A remote preview requires one filtered
+//! result, including saved lobbies whose queries can also resolve network art.
 use au_contracts::engine::{HomeSlice, Query, QueryResult};
 use au_contracts::home::{ArtRef, ArtState};
 use au_contracts::ids::PresetId;
@@ -15,8 +15,9 @@ use crate::editor::art::Picture;
 #[cfg(not(target_family = "wasm"))]
 use crate::editor::art::motion::Import;
 
-// Base filenames from the Git tree at this exact revision. Only names ship with the app.
-const ROOT: &str = "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/";
+// Outfit filenames from the Git tree at this exact revision. Only names ship with the app.
+const ROOT: &str =
+    "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/";
 const NAMES: &str = include_str!("../../../../../assets/operators.txt");
 
 #[derive(Clone)]
@@ -44,19 +45,20 @@ struct Card {
 #[derive(Default)]
 pub(super) struct Gallery {
     cards: Vec<Card>,
+    preview: bool,
 }
 
-fn operator(name: &str) -> ArtRef {
+fn operator(path: &str) -> ArtRef {
     let mut url = ROOT.to_owned();
-    for byte in name.bytes() {
-        if byte.is_ascii_alphanumeric() || byte == b'-' {
+    for byte in path.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'/' | b'.' | b'_' | b'~') {
             url.push(char::from(byte));
         } else {
             use std::fmt::Write as _;
             let _ = write!(url, "%{byte:02X}");
         }
     }
-    url.push_str("%20-%20Base.webp");
+    url.push_str(".webp");
     ArtRef::Link {
         url,
         fallback: "muse-01".into(),
@@ -70,7 +72,6 @@ fn name_for(art: &ArtRef, lobby: &str) -> String {
             .next()
             .unwrap_or(lobby)
             .trim_end_matches(".webp")
-            .trim_end_matches("%20-%20Base")
             .replace("%20", " ")
             .replace("%27", "'"),
         ArtRef::File { path } => std::path::Path::new(path)
@@ -117,8 +118,16 @@ impl Gallery {
         for preset in home.presets.iter().filter(|p| !p.builtin && !p.active) {
             gallery.add(Source::Lobby(preset.id), preset.name.clone());
         }
-        for name in NAMES.lines() {
-            gallery.add(Source::Art(operator(name)), name.to_owned());
+        // Some presets use another CDN or revision of the same outfit.
+        let mut known: std::collections::HashSet<_> = gallery.cards.iter()
+            .filter(|card| matches!(&card.source, Source::Art(ArtRef::Link{url,..}) if url.contains("arkpedia-skin-assets")))
+            .map(|card| card.label.to_lowercase()).collect();
+        for path in NAMES.lines() {
+            if let Some((_, label)) = path.split_once('/')
+                && known.insert(label.to_lowercase())
+            {
+                gallery.push(Source::Art(operator(path)), label.to_owned());
+            }
         }
         gallery
     }
@@ -132,6 +141,10 @@ impl Gallery {
         {
             return;
         }
+        self.push(source, label);
+    }
+
+    fn push(&mut self, source: Source, label: String) {
         self.cards.push(Card {
             source,
             search: label.to_lowercase(),
@@ -143,13 +156,20 @@ impl Gallery {
     }
 
     pub(super) fn matches<'a>(&'a self, query: &'a str) -> impl Iterator<Item = usize> + 'a {
-        self.cards
+        let exact = self
+            .cards
             .iter()
-            .enumerate()
-            .filter_map(move |(i, c)| (!matches!(c.source, Source::Empty) && c.search.contains(query)).then_some(i))
+            .position(|c| !matches!(c.source, Source::Empty) && !query.is_empty() && c.search == query);
+        let terms: Vec<_> = query.split_whitespace().collect();
+        self.cards.iter().enumerate().filter_map(move |(i, c)| {
+            (!matches!(c.source, Source::Empty)
+                && exact.map_or_else(|| terms.iter().all(|term| c.search.contains(term)), |id| id == i))
+            .then_some(i)
+        })
     }
 
-    pub(super) fn begin(&mut self) {
+    pub(super) fn begin(&mut self, preview: bool) {
+        self.preview = preview;
         for card in &mut self.cards {
             card.bounds = None;
         }
@@ -157,7 +177,7 @@ impl Gallery {
 
     pub(super) fn trim(&mut self) {
         for card in &mut self.cards {
-            if card.bounds.is_none() {
+            if card.bounds.is_none() || !self.preview {
                 card.request = None;
             }
         }
@@ -174,7 +194,7 @@ impl Gallery {
     ) -> impl IntoElement + use<> {
         let item = &mut self.cards[id];
         item.bounds = Some(b);
-        if item.request.is_none() && item.path.is_none() {
+        if self.preview && item.request.is_none() && item.path.is_none() {
             item.load(id, ui, cx);
         }
         let t = *Tokens::get(cx);
@@ -186,7 +206,9 @@ impl Gallery {
             .flex()
             .items_center()
             .justify_center();
-        if let Some(path) = &item.path {
+        if self.preview
+            && let Some(path) = &item.path
+        {
             preview = preview.child(small_picture(path.clone()).size_full().object_fit(ObjectFit::Contain));
         } else {
             let icon = match item.source {
@@ -211,6 +233,23 @@ impl Gallery {
                 preview = preview.flex_col().gap_1().child(text!(hint));
             }
         }
+        let label = if !self.preview
+            && let Some((name, skin)) = item.label.rsplit_once(" - ")
+        {
+            preview = div()
+                .absolute()
+                .inset(px(10.))
+                .bottom(px(32.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_center()
+                .text_size(px(15.))
+                .child(text!(name.to_owned()));
+            skin.to_owned()
+        } else {
+            item.label.clone()
+        };
         let mut card = div()
             .id(("character", id))
             .relative()
@@ -237,7 +276,7 @@ impl Gallery {
                     .right(px(10.))
                     .text_center()
                     .truncate()
-                    .child(text!(item.label.clone())),
+                    .child(text!(label)),
             );
         if active && let Some(search) = search {
             card = card.track_focus(&search.grid).border_2().border_color(t.focus);
@@ -257,9 +296,15 @@ impl Card {
             Source::Lobby(preset) => Query::Lobby { preset: *preset },
             _ => return,
         };
-        let answer = ui.engine.query(query);
+        let engine = ui.engine.clone();
         self.request = Some(cx.spawn(async move |stage, cx| {
-            let result = answer.await;
+            // Dropping the task during typing cancels before the network request starts.
+            if matches!(query, Query::ArtPreview { .. }) {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(300))
+                    .await;
+            }
+            let result = engine.query(query).await;
             let _ = stage.update(cx, |stage, cx| {
                 let Some(gallery) = &mut stage.editor.sheet.gallery else {
                     return;
@@ -312,6 +357,22 @@ impl Stage {
         let Some(card) = self.editor.sheet.gallery.as_ref().and_then(|g| g.cards.get(id)) else {
             return;
         };
+        if matches!(card.source, Source::Lobby(_) | Source::Art(ArtRef::Link { .. }))
+            && let Some(gallery) = &self.editor.sheet.gallery
+            && !gallery.preview
+            && let Some(search) = &self.editor.sheet.search
+        {
+            let label = card.label.clone();
+            self.editor.sheet.filter = label.clone();
+            self.editor.sheet.index = 0;
+            self.editor.sheet.first = 0;
+            search.input.update(cx, |input, cx| {
+                input.set_value(label, window, cx);
+                input.focus(window, cx);
+            });
+            cx.notify();
+            return;
+        }
         let source = card.source.clone();
         if matches!(source, Source::Lobby(_) | Source::Empty) {
             return;
@@ -337,9 +398,16 @@ mod tests {
     #[test]
     fn operators_share_the_pinned_paths_and_escape_names() {
         let gallery = Gallery::new(&HomeSlice::default());
-        assert_eq!(gallery.matches("the reignfrost").count(), 1);
-        assert_eq!(gallery.matches("amiya").count(), 1);
-        assert!(matches!(operator("Młynar"), ArtRef::Link {url, ..} if url.ends_with("/M%C5%82ynar%20-%20Base.webp")));
-        assert!(matches!(operator("Ch'en"), ArtRef::Link {url, ..} if url.ends_with("/Ch%27en%20-%20Base.webp")));
+        assert!(gallery.matches("the reignfrost").count() > 1);
+        assert!(gallery.matches("amiya").count() > 1);
+        assert_eq!(gallery.matches("ines flaming dome").count(), 1);
+        assert_eq!(gallery.matches("kal remnant").count(), 1);
+        assert_eq!(gallery.matches("amiya solo around").count(), 1);
+        assert!(
+            matches!(operator("six-star-skins/Młynar - Base"), ArtRef::Link {url, ..} if url.ends_with("/M%C5%82ynar%20-%20Base.webp"))
+        );
+        assert!(
+            matches!(operator("six-star-skins/Ch'en - Base"), ArtRef::Link {url, ..} if url.ends_with("/Ch%27en%20-%20Base.webp"))
+        );
     }
 }

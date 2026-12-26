@@ -301,6 +301,45 @@ fn a_tile_wins_over_the_character(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn character_size_buttons_keep_the_feet_and_reactions(cx: &mut TestAppContext) {
+    let doc = lobby();
+    let original = doc.hero.clone().expect("character");
+    let fake = engine(fixture(doc));
+    let v = open(cx, fake.clone());
+    key(v, "e");
+    press(v, chest());
+    let plus = bounds(v, "character-larger");
+    press(v, plus.center());
+    let bigger = new_hero(&fake, 0).expect("larger character");
+    assert!(bigger.height > original.height);
+    assert_eq!(bigger.anchor, original.anchor);
+    assert_eq!(bigger.reactions, original.reactions);
+    replay(v, &fake, 0);
+    let minus = bounds(v, "character-smaller");
+    press(v, minus.center());
+    let restored = new_hero(&fake, 1).expect("smaller character");
+    assert!((restored.height - original.height).abs() < 0.001);
+}
+
+#[gpui_kit::test]
+fn a_transient_single_skin_does_not_download(cx: &mut TestAppContext) {
+    let fake = engine(fixture(lobby()));
+    let v = open(cx, fake.clone());
+    key(v, "e");
+    press(v, chest());
+    let replace = bounds(v, "editor-replace");
+    press(v, replace.center());
+    key(v, "r e m n a n t");
+    assert!(labels(v).contains("Remnant"));
+    key(
+        v,
+        "backspace backspace backspace backspace backspace backspace backspace",
+    );
+    wait(v, 500);
+    assert!(!fake.asked().iter().any(|q| matches!(q, Query::ArtPreview { .. })));
+}
+
+#[gpui_kit::test]
 fn the_buttons_of_the_character_stay_clear_of_tiles(cx: &mut TestAppContext) {
     let fake = engine(fixture(lobby()));
     let v = open(cx, fake.clone());
@@ -577,8 +616,25 @@ fn replace_keeps_the_pose_in_one_edit(cx: &mut TestAppContext) {
         .into_iter()
         .filter(|q| matches!(q, Query::ArtPreview { .. }))
         .count();
-    assert!((1..=6).contains(&previews), "only the six visible pictures");
-    key(v, "s u r t r enter");
+    assert_eq!(previews, 0, "opening the gallery never downloads a grid");
+    key(v, "s u r t r");
+    wait(v, 500);
+    assert!(labels(v).contains("Prelude to Transcendence"));
+    assert!(!fake.asked().iter().any(|q| matches!(q, Query::ArtPreview { .. })));
+    key(v, "enter");
+    wait(v, 500);
+    assert!(changes(&fake).is_empty(), "first choice narrows the list");
+    let links: Vec<_> = fake
+        .asked()
+        .into_iter()
+        .filter_map(|q| match q {
+            Query::ArtPreview { link } => Some(link),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(links.len(), 1);
+    assert!(links[0].ends_with("/Surtr%20-%20Base.webp"));
+    key(v, "enter");
     let changed = new_hero(&fake, 0).expect("replacement");
     assert!(matches!(&changed.art, ArtRef::Link { url, .. } if url.ends_with("/Surtr%20-%20Base.webp")));
     expected.art = changed.art.clone();

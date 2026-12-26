@@ -313,7 +313,7 @@ impl Sheet {
     }
 
     fn choices<'a>(&self, widgets: &'a WidgetsSlice) -> Vec<Choice<'a>> {
-        let query = self.filter.to_lowercase();
+        let query = self.filter.trim().to_lowercase();
         if let Some(gallery) = &self.gallery {
             return gallery.matches(&query).map(Choice::Character).collect();
         }
@@ -634,7 +634,7 @@ impl Editor {
                 .overflow_hidden()
                 .child(sheet.header(&grid, cx));
             if let Some(gallery) = &mut sheet.gallery {
-                gallery.begin();
+                gallery.begin(!sheet.filter.trim().is_empty() && choices.len() == 1);
             }
             for (j, i) in choices.iter().skip(start).take(grid.cols * grid.rows).enumerate() {
                 let b = grid.card(j);

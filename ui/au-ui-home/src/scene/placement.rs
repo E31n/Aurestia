@@ -72,7 +72,7 @@ pub fn adjust_hero(hero: &Hero, area: &StageArea, start: At, end: At, factor: f3
     let feet = view.origin + point(view.size.width * hero.anchor.x, view.size.height * hero.anchor.y);
     let offset = end - view.origin + (feet - start) * (next.height / height);
     next.anchor.x = (offset.x / view.size.width).clamp(0., 1.);
-    next.anchor.y = (offset.y / view.size.height).clamp(0., 1.);
+    next.anchor.y = (offset.y / view.size.height).clamp(0., au_home::doc::MAX_FEET);
     next
 }
 

@@ -18,7 +18,7 @@ change = Change the lobby
 
 character = the character
 replace = Replace character
-search-characters = Search characters
+search-characters = Search characters and skins
 from-file = From a file…
 paste-link = Paste a link
 animations = Add animations…
@@ -38,6 +38,8 @@ animation-limit = Each clip must fit within 2048 px and 32 MB
 animation-conflict = This character already has custom reactions
 animations-added = Tap for touch or hold for special
 animations-removed = Removed character animations
+smaller = Make the character smaller (-)
+larger = Make the character larger (+)
 mirror = Mirror the character
 mirrored = Mirrored { $name }
 drop = Drop a picture here

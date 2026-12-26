@@ -67,6 +67,8 @@ impl Stage {
         } else {
             match k {
                 "delete" | "backspace" if self.editor.art.chosen => self.remove_hero(cx),
+                "-" | "_" if self.editor.art.chosen => self.resize_hero(false, cx),
+                "+" | "=" if self.editor.art.chosen => self.resize_hero(true, cx),
                 "up" | "down" | "left" | "right" if self.editor.art.chosen => self.nudge_hero(k, cx),
                 "h" => {
                     if !self.mirror_hero(cx) {
@@ -117,6 +119,7 @@ impl Stage {
             Remove => self.remove_selected(&area, cx),
             Replace => self.open_characters(window, cx),
             Paste => self.paste(cx),
+            Smaller | Larger => self.resize_hero(action == Larger, cx),
             Mirror => {
                 self.mirror_hero(cx);
             }

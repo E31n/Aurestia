@@ -32,6 +32,8 @@ pub(super) enum Action {
     Remove,
     Replace,
     Paste,
+    Smaller,
+    Larger,
     Mirror,
     RemoveHero,
     Edit,
@@ -62,6 +64,8 @@ impl Action {
             Remove => ("tile-remove", IconName::TrashBinMinimalistic, t!("editor.remove")),
             Replace => ("editor-replace", IconName::Refresh, t!("editor.replace")),
             Paste => ("background-paste", IconName::ClipboardPaste, t!("editor.paste")),
+            Smaller => ("character-smaller", IconName::Minus, t!("editor.smaller")),
+            Larger => ("character-larger", IconName::Add, t!("editor.larger")),
             Mirror => ("editor-mirror", IconName::FlipHorizontal, t!("editor.mirror")),
             RemoveHero => (
                 "background-remove",
@@ -351,7 +355,7 @@ impl Bars {
             Menu::Art => {
                 let mut items = vec![Replace, Paste];
                 if hero {
-                    items.extend([Mirror, RemoveHero]);
+                    items.extend([Smaller, Larger, Mirror, RemoveHero]);
                 }
                 (
                     point(
@@ -361,7 +365,7 @@ impl Bars {
                     items,
                 )
             }
-            Menu::Character(p) => (*p, vec![Replace, Mirror, RemoveHero]),
+            Menu::Character(p) => (*p, vec![Replace, Smaller, Larger, Mirror, RemoveHero]),
             Menu::Context(p, Some(id)) => {
                 locked = layout.tiles.iter().any(|t| t.id == *id && t.locked);
                 (*p, vec![Edit, Delete, Change])
@@ -475,7 +479,7 @@ impl Editor {
                 && let Some(hero) = self.art.hero(&home.doc)
                 && let Some(frame) = area.character.map(|b| b.intersect(&v)).filter(|b| !b.is_empty())
             {
-                let width = px(128.).min(v.size.width);
+                let width = px(208.).min(v.size.width);
                 let mut panel = BoxPx {
                     origin: point(
                         (frame.right() - width - px(8.)).max(v.origin.x),
@@ -503,8 +507,9 @@ impl Editor {
                 }
                 bars.plates.push(panel);
                 let mut row = plate(panel, v, &t).debug_selector(|| "character-bar".into());
-                let w = (width - px(8.)) / 3.;
-                for (i, action) in [Replace, Mirror, RemoveHero].into_iter().enumerate() {
+                let actions = [Smaller, Larger, Replace, Mirror, RemoveHero];
+                let w = (width - px(8.)) / actions.len() as f32;
+                for (i, action) in actions.into_iter().enumerate() {
                     let face = Face {
                         action,
                         bounds: BoxPx {

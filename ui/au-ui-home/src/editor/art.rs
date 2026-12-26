@@ -278,6 +278,21 @@ impl Stage {
         cx.notify();
     }
 
+    pub(super) fn resize_hero(&mut self, larger: bool, cx: &mut Context<Self>) {
+        if self.editor.drag.is_some() {
+            return;
+        }
+        let home = self.ui.engine.slices().home.borrow().clone();
+        let Some(mut hero) = self.editor.art.hero(&home.doc) else {
+            return;
+        };
+        let height = (if larger { hero.height * 1.1 } else { hero.height / 1.1 }).clamp(0.05, 16.);
+        if height != hero.height {
+            hero.height = height;
+            self.change_hero(&home.doc, hero, t!("editor.resized", name = name().as_str()), cx);
+        }
+    }
+
     pub(super) fn nudge_hero(&mut self, key: &str, cx: &mut Context<Self>) {
         if self.editor.drag.is_some() {
             return;
