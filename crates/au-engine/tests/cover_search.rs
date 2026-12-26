@@ -313,6 +313,20 @@ impl Kit {
         album: Option<&str>,
         mbid: Option<&str>,
     ) -> (TrackId, String) {
+        self.seed_with_cover(source, item, title, artist, album, mbid, None)
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "test fixture helper")]
+    fn seed_with_cover(
+        &self,
+        source: SourceId,
+        item: &str,
+        title: &str,
+        artist: &str,
+        album: Option<&str>,
+        mbid: Option<&str>,
+        cover_key: Option<&str>,
+    ) -> (TrackId, String) {
         let remote = RemoteTrack {
             item: item.into(),
             title: title.into(),
@@ -333,7 +347,7 @@ impl Kit {
             },
             size_bytes: Some(1_000),
             path: None,
-            cover_key: None,
+            cover_key: cover_key.map(str::to_owned),
             mbid_recording: None,
             mbid_album: mbid.map(str::to_owned),
             gain: ReplayGain::default(),
@@ -910,4 +924,151 @@ async fn video_site_song_finds_its_cover() {
     assert_eq!(asked[0].host, "itunes.apple.com");
     assert_eq!(asked[0].path, "/search");
     assert_eq!(asked[1].host, "img.example");
+}
+
+#[tokio::test]
+async fn discord_cover_uses_cache_and_keeps_local_cover() {
+    let kit = Kit::new(vec![Route::new("/caa", picture(500)).kind("image/png")]).await;
+    let engine = kit.build(&[
+        (SettingKey::LyricsOnline, Value::Bool(false)),
+        (SettingKey::DiscordPresence, Value::Bool(true)),
+    ]);
+    let source = kit.add_source();
+    let (track, key) = kit.seed_with_cover(
+        source,
+        "local.flac",
+        "Song With Cover",
+        "Artist",
+        Some("Album"),
+        Some("mbid-1"),
+        Some("local-cover.jpg"),
+    );
+    let local_cover = kit
+        .rt
+        .block_on(LibraryRepo::new(kit.db.clone()).track(track))
+        .expect("the track")
+        .cover
+        .expect("local cover id");
+
+    let url = drive(
+        &kit,
+        au_engine::handlers::covers::playing_cover_url(&engine.cx(Part::Covers), track),
+    )
+    .await;
+    assert_eq!(
+        url.as_deref(),
+        Some("https://coverartarchive.org/release-group/mbid-1/front-1200")
+    );
+    assert_eq!(
+        kit.rt
+            .block_on(LibraryRepo::new(kit.db.clone()).track(track))
+            .expect("the track")
+            .cover,
+        Some(local_cover),
+        "local cover is never replaced by the online cover"
+    );
+    let after_first = seen(&kit).len();
+    assert!(after_first > 0);
+    assert_eq!(
+        kit.found(&key).and_then(|found| found.url),
+        Some("https://coverartarchive.org/release-group/mbid-1/front-1200".into())
+    );
+
+    let cached = drive(
+        &kit,
+        au_engine::handlers::covers::playing_cover_url(&engine.cx(Part::Covers), track),
+    )
+    .await;
+    assert_eq!(cached, url);
+    assert_eq!(seen(&kit).len(), after_first, "cache hit incurs no extra HTTP request");
+}
+
+#[tokio::test]
+async fn discord_cover_caches_miss_and_respects_privacy() {
+    let kit = Kit::new(empty_album_routes()).await;
+    let engine = kit.build(&[
+        (SettingKey::LyricsOnline, Value::Bool(false)),
+        (SettingKey::DiscordPresence, Value::Bool(false)),
+    ]);
+    let source = kit.add_source();
+    let (track, key) = kit.seed_with_cover(
+        source,
+        "local.flac",
+        "Unknown Song",
+        "Unknown Artist",
+        Some("Unknown Album"),
+        None,
+        Some("local-cover.jpg"),
+    );
+
+    assert_eq!(
+        drive(
+            &kit,
+            au_engine::handlers::covers::playing_cover_url(&engine.cx(Part::Covers), track),
+        )
+        .await,
+        None
+    );
+    assert!(seen(&kit).is_empty(), "discord.presence off means no request");
+    assert!(kit.found(&key).is_none());
+
+    engine.dispatch(Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::DiscordPresence,
+        value: Value::Bool(true),
+    }));
+    engine.dispatch(Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::PrivacyOfflineOnly,
+        value: Value::Bool(true),
+    }));
+    settle(&kit).await;
+    assert_eq!(
+        drive(
+            &kit,
+            au_engine::handlers::covers::playing_cover_url(&engine.cx(Part::Covers), track),
+        )
+        .await,
+        None
+    );
+    assert!(seen(&kit).is_empty(), "offline-only blocks lookups");
+    assert!(kit.found(&key).is_none());
+
+    engine.dispatch(Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::PrivacyOfflineOnly,
+        value: Value::Bool(false),
+    }));
+    settle(&kit).await;
+    assert_eq!(
+        drive(
+            &kit,
+            au_engine::handlers::covers::playing_cover_url(&engine.cx(Part::Covers), track),
+        )
+        .await,
+        None
+    );
+    let after_miss = seen(&kit).len();
+    assert!(after_miss > 0, "first lookup searches online");
+    assert_eq!(kit.found(&key).and_then(|found| found.cover), None);
+    assert!(kit.found(&key).is_some(), "miss is remembered");
+
+    assert_eq!(
+        drive(
+            &kit,
+            au_engine::handlers::covers::playing_cover_url(&engine.cx(Part::Covers), track),
+        )
+        .await,
+        None
+    );
+    assert_eq!(seen(&kit).len(), after_miss, "cached miss skips extra HTTP requests");
+
+    kit.rt.advance_ms(30 * DAY_MS);
+    settle(&kit).await;
+    assert_eq!(
+        drive(
+            &kit,
+            au_engine::handlers::covers::playing_cover_url(&engine.cx(Part::Covers), track),
+        )
+        .await,
+        None
+    );
+    assert!(seen(&kit).len() > after_miss, "after 30 days the miss is retried");
 }

@@ -1,20 +1,84 @@
-//! Finds missing covers online after the app starts and after each scan.
+//! Finds missing covers online after the app starts, after each scan, and for Discord presence.
 
 use std::sync::Arc;
 
 use au_contracts::engine::{PlayStatus, PlaybackSlice, SettingsSlice};
 use au_contracts::error::CoreError;
+use au_contracts::ids::{TrackId, UnixMs};
 use au_contracts::platform::Network;
 use au_contracts::rt::TaskHandle;
 use au_net::cover_search::{CoverSearch, Found, Wanted};
 use au_store::db::Db;
-use au_store::media::{MediaRepo, MissingCover};
-use tokio::sync::{mpsc, watch};
+use au_store::media::{FOUND_COVER_TTL_MS, MediaRepo, MissingCover};
+use tokio::sync::{Mutex, mpsc, watch};
+use url::Url;
 
 use crate::spine::{EngineCx, Event};
 
 /// Wait this long after the app starts or a scan ends, so a busy startup settles first.
 const SETTLE_MS: u64 = 5_000;
+
+/// Serializes individual online lookups so the background sweep and Discord presence
+/// never duplicate the same request.
+#[derive(Default)]
+struct SearchLock(Mutex<()>);
+
+enum Cached {
+    Hit(String),
+    Miss,
+    Stale,
+}
+
+enum Saved {
+    Url(String),
+    Miss,
+    Stop,
+}
+
+/// Looks up a public HTTPS cover URL for the currently playing track when Discord presence is on.
+/// Checks `found_covers` first (including cached 30-day misses) and never returns local or server URLs.
+pub async fn playing_cover_url(cx: &EngineCx, track: TrackId) -> Option<String> {
+    if !discord_allowed(cx) {
+        return None;
+    }
+    let db = cx.db().ok()?.clone();
+    let repo = MediaRepo::new(db);
+    let (target, _) = repo.track_cover_target(track).await.ok()??;
+    match cached_outcome(&repo, &target.match_key, cx.rt.unix_ms()).await? {
+        Cached::Hit(url) => return Some(url),
+        Cached::Miss => return None,
+        Cached::Stale => {}
+    }
+    if !discord_search_allowed(cx) {
+        return None;
+    }
+    let net = Arc::clone(cx.net().ok()?);
+    let search = CoverSearch::new(net);
+    let lock = cx.state::<SearchLock>();
+    let _guard = tokio::select! {
+        biased;
+        () = cx.stopping() => return None,
+        guard = lock.0.lock() => guard,
+    };
+    match cached_outcome(&repo, &target.match_key, cx.rt.unix_ms()).await? {
+        Cached::Hit(url) => return Some(url),
+        Cached::Miss => return None,
+        Cached::Stale => {}
+    }
+    if !discord_search_allowed(cx) {
+        return None;
+    }
+    let wanted = wanted_for(&target);
+    let outcome = tokio::select! {
+        biased;
+        () = cx.stopping() => return None,
+        result = search.find(&wanted) => result,
+    };
+    match save_outcome(cx, &repo, &target.match_key, outcome).await {
+        Saved::Url(url) => Some(url),
+        Saved::Miss | Saved::Stop => None,
+    }
+}
 
 pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
     let db = cx.db().ok()?.clone();
@@ -97,6 +161,86 @@ fn allowed(cx: &EngineCx) -> bool {
     *cx.platform.network().borrow() != Network::Offline
 }
 
+fn discord_allowed(cx: &EngineCx) -> bool {
+    let settings = cx.slices.settings.get();
+    settings.discord_presence() && !settings.privacy_offline_only()
+}
+
+fn discord_search_allowed(cx: &EngineCx) -> bool {
+    discord_allowed(cx) && allowed(cx)
+}
+
+fn wanted_for(cover: &MissingCover) -> Wanted {
+    Wanted {
+        artist: cover.artist.clone(),
+        album: cover.album_title.clone(),
+        title: cover.title.clone(),
+        year: cover.year,
+        mbid: cover.mbid.clone(),
+        duration_ms: cover.duration_ms,
+    }
+}
+
+fn valid_https_url(link: &str) -> bool {
+    Url::parse(link).is_ok_and(|url| url.scheme() == "https" && url.host_str().is_some())
+}
+
+async fn cached_outcome(repo: &MediaRepo, match_key: &str, now: UnixMs) -> Option<Cached> {
+    let found = repo.found_cover(match_key).await.ok()?;
+    let Some(found) = found else {
+        return Some(Cached::Stale);
+    };
+    if let Some(url) = found.url {
+        return Some(if valid_https_url(&url) {
+            Cached::Hit(url)
+        } else {
+            Cached::Stale
+        });
+    }
+    Some(if found.searched_at > now.saturating_sub(FOUND_COVER_TTL_MS) {
+        Cached::Miss
+    } else {
+        Cached::Stale
+    })
+}
+
+async fn save_outcome(
+    cx: &EngineCx,
+    repo: &MediaRepo,
+    match_key: &str,
+    outcome: Result<Option<Found>, CoreError>,
+) -> Saved {
+    match outcome {
+        Ok(Some(found)) => {
+            if !valid_https_url(&found.url) {
+                return Saved::Miss;
+            }
+            let now = cx.rt.unix_ms();
+            match repo.save_found_cover(match_key, &found.url, now).await {
+                Ok(_) => {
+                    cx.slices.library.update(|slice| slice.revision += 1);
+                    Saved::Url(found.url)
+                }
+                Err(error) => {
+                    tracing::warn!(code = ?error.code, "a found cover could not be saved");
+                    Saved::Stop
+                }
+            }
+        }
+        Ok(None) => {
+            let now = cx.rt.unix_ms();
+            if let Err(error) = repo.mark_cover_not_found(match_key, now).await {
+                tracing::warn!(code = ?error.code, "a missing cover could not be remembered");
+            }
+            Saved::Miss
+        }
+        Err(error) => {
+            tracing::debug!(code = ?error.code, "cover search stopped for now");
+            Saved::Stop
+        }
+    }
+}
+
 async fn sweep(
     cx: &EngineCx,
     db: &Db,
@@ -117,69 +261,42 @@ async fn sweep(
     }
     prioritize_playing(cx, &mut missing);
     for cover in missing {
-        if !allowed(cx) || !wait_ready(cx, playback).await {
-            return;
-        }
-        let wanted = Wanted {
-            artist: cover.artist.clone(),
-            album: cover.album_title.clone(),
-            title: cover.title.clone(),
-            year: cover.year,
-            mbid: cover.mbid.clone(),
-            duration_ms: cover.duration_ms,
-        };
-        let Some(outcome) = lookup(cx, search, &wanted, settings, playback).await else {
-            return;
-        };
-        match outcome {
-            Ok(Some(found)) => {
-                let now = cx.rt.unix_ms();
-                match repo.save_found_cover(&cover.match_key, &found.url, now).await {
-                    Ok(_) => cx.slices.library.update(|slice| slice.revision += 1),
-                    Err(error) => {
-                        tracing::warn!(code = ?error.code, "a found cover could not be saved");
-                        return;
-                    }
-                }
-            }
-            Ok(None) => {
-                let now = cx.rt.unix_ms();
-                if let Err(error) = repo.mark_cover_not_found(&cover.match_key, now).await {
-                    tracing::warn!(code = ?error.code, "a missing cover could not be remembered");
-                }
-            }
-            Err(error) => {
-                tracing::debug!(code = ?error.code, "cover search stopped for now");
+        let wanted = wanted_for(&cover);
+        let outcome = loop {
+            if !allowed(cx) || !wait_ready(cx, playback).await {
                 return;
             }
-        }
-    }
-}
-
-async fn lookup(
-    cx: &EngineCx,
-    search: &CoverSearch,
-    wanted: &Wanted,
-    settings: &mut watch::Receiver<Arc<SettingsSlice>>,
-    playback: &mut watch::Receiver<Arc<PlaybackSlice>>,
-) -> Option<Result<Option<Found>, CoreError>> {
-    loop {
-        let finding = search.find(wanted);
-        tokio::pin!(finding);
-        let outcome = tokio::select! {
-            biased;
-            () = cx.stopping() => return None,
-            result = &mut finding => Some(result),
-            _ = wait_disabled(cx, settings) => None,
-            _ = wait_loading(playback) => None,
-        };
-        match outcome {
-            Some(result) => return Some(result),
-            None => {
-                if !allowed(cx) || !wait_ready(cx, playback).await {
-                    return None;
-                }
+            let lock = cx.state::<SearchLock>();
+            let _guard = tokio::select! {
+                biased;
+                () = cx.stopping() => return,
+                guard = lock.0.lock() => guard,
+            };
+            if !allowed(cx) {
+                return;
             }
+            if matches!(
+                cached_outcome(&repo, &cover.match_key, cx.rt.unix_ms()).await,
+                Some(Cached::Hit(_) | Cached::Miss)
+            ) {
+                break None;
+            }
+            let finding = search.find(&wanted);
+            tokio::pin!(finding);
+            let step = tokio::select! {
+                biased;
+                () = cx.stopping() => return,
+                result = &mut finding => Some(result),
+                _ = wait_disabled(cx, settings) => None,
+                _ = wait_loading(playback) => None,
+            };
+            if let Some(result) = step {
+                break Some(save_outcome(cx, &repo, &cover.match_key, result).await);
+            }
+            // Drop the lock before waiting for playback to leave `Loading`.
+        };
+        if matches!(outcome, Some(Saved::Stop)) {
+            return;
         }
     }
 }
