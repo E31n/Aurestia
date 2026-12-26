@@ -133,3 +133,22 @@ internal object SettingFieldWire : Wire<SettingField>("SettingField") {
         )
     }
 }
+
+internal object ActionWire : Wire<Action>("Action") {
+    private val empty = JsonObject(emptyMap())
+    override fun Json.write(value: Action) = buildJsonObject {
+        put("name", value.name)
+        if (value.args != empty) put("args", value.args)
+        value.grants?.let { put("grants", encodeToJsonElement(it)) }
+    }
+    override fun Json.read(element: JsonElement): Action {
+        if (element is JsonPrimitive) return Action(element.content)
+        val fields = element.jsonObject
+        require(fields.keys.all { it == "name" || it == "args" || it == "grants" })
+        return Action(
+            fields.getValue("name").jsonPrimitive.content,
+            fields["args"]?.takeUnless { it is JsonNull } ?: empty,
+            fields["grants"]?.let { decodeFromJsonElement<List<Permission>?>(it) },
+        )
+    }
+}
