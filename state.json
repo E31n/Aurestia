@@ -196,6 +196,25 @@
       "claimedAt": "2026-12-26T03:10:05Z",
       "updatedAt": "2026-12-26T03:10:05Z",
       "featureId": "PLATFORM-FINISH"
+    },
+    "FINISH-ANDROID": {
+      "id": "FINISH-ANDROID",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_UQivg6FoqoCRM5o-uNv6b0kH",
+      "runId": "run_6129683b9a7aba85",
+      "resources": [
+        "android/home-stage/",
+        "android/home-blocks/",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Home.kt",
+        "android/app/src/main/res/values/lobby.xml",
+        "android/app/build.gradle.kts"
+      ],
+      "claimedAt": "2026-12-26T03:10:13Z",
+      "updatedAt": "2026-12-26T03:10:13Z",
+      "featureId": "PLATFORM-FINISH"
     }
   },
   "events": [
@@ -406,6 +425,22 @@
       "runId": "run_4bfdf7b8db8a073b",
       "resources": [
         "apps/web/"
+      ]
+    },
+    {
+      "at": "2026-12-26T03:10:13Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "FINISH-ANDROID",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_6129683b9a7aba85",
+      "resources": [
+        "android/home-stage/",
+        "android/home-blocks/",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Home.kt",
+        "android/app/src/main/res/values/lobby.xml",
+        "android/app/build.gradle.kts"
       ]
     }
   ]
