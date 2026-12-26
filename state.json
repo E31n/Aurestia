@@ -1229,10 +1229,9 @@
     "MENU-POLISH-02": {
       "id": "MENU-POLISH-02",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_nq90U3-Otnm0XY8PrOC1ewO0",
       "runId": "run_863e8ee4d699be96",
       "resources": [
         "ui/au-ui-library/src/albums/tools.rs",
@@ -1242,8 +1241,10 @@
         "ui/au-ui-player/src/practice/mod.rs"
       ],
       "claimedAt": "2026-12-26T22:08:12Z",
-      "updatedAt": "2026-12-26T22:08:12Z",
-      "featureId": "UI-POLISH-02"
+      "updatedAt": "2026-12-26T22:37:41Z",
+      "featureId": "UI-POLISH-02",
+      "releasedAt": "2026-12-26T22:37:41Z",
+      "releaseReason": "completed"
     },
     "POPUP-POLISH-02": {
       "id": "POPUP-POLISH-02",
@@ -2814,6 +2815,15 @@
       "type": "release",
       "kind": "task",
       "id": "POLISH-INTEGRATION-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "completed"
+    },
+    {
+      "at": "2026-12-26T22:37:41Z",
+      "type": "release",
+      "kind": "task",
+      "id": "MENU-POLISH-02",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "completed"
