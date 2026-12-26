@@ -1,7 +1,8 @@
 package dev.aurestia.feature.settings
 
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import dev.aurestia.testing.FakeCore
@@ -13,9 +14,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [36], qualifiers = "w412dp-h892dp")
 class SettingsTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private val core = FakeCore()
     private val visits = mutableListOf<Route>()
     private fun show(route: Route) {
@@ -75,6 +76,15 @@ class SettingsTest {
     @Test fun music_permission_denied() {
         show(RouteKind.Onboarding.route())
         tap("On this phone")
+        tap("Allow music access")
+        val activity = ui.activity
+        ui.runOnIdle {
+            val shadow = org.robolectric.Shadows.shadowOf(activity as android.app.Activity)
+            val request = shadow.lastRequestedPermission
+            activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions,
+                intArrayOf(android.content.pm.PackageManager.PERMISSION_DENIED))
+        }
+        ui.onNodeWithText("Music access is off.", substring = true).assertIsDisplayed()
         ui.onNodeWithText("Choose a folder").assertIsDisplayed()
         ui.onNodeWithText("Import a folder").performScrollTo().assertIsDisplayed()
     }

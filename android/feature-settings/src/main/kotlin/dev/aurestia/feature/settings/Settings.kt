@@ -1,23 +1,21 @@
 package dev.aurestia.feature.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.serialization.json.*
 
 fun registerSettings(registry: ScreenRegistry) {
     registry.register(RouteKind.Sources) { core, _, _, back -> Sources(core, back) }
@@ -95,6 +93,14 @@ private fun SettingsDetail(core: CoreClient, page: Section, open: (Route) -> Uni
                 item {
                     Text(stringResource(R.string.pref_assets), color = Tokens.colors.inkMuted)
                     Action(R.string.pref_links) { open(RouteKind.Sources.route()) }
+                }
+                items(sources.sources.filter { it.config.kind != SourceKind.Local }) { source ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(source.config.name, Modifier.weight(1f))
+                        Switch(source.config.enabled, { on ->
+                            core.dispatch(Intent.Source(SourceIntent.SetEnabled(source.config.id, on)))
+                        })
+                    }
                 }
                 items(widgets.installed) { widget ->
                     val hosts = widget.grants.filterIsInstance<Permission.Net>().map { it.host }

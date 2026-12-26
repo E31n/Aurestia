@@ -1,24 +1,22 @@
 package dev.aurestia.feature.settings
 
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -45,7 +43,7 @@ private fun ServerForm(core: CoreClient, existing: SourceConfig?, done: () -> Un
         var allowHttp by remember(address) { mutableStateOf(false) }
         val insecure = config?.baseUrl?.startsWith("http://") == true
         val plugin = kind == SourceKind.HttpPlugin
-        OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), singleLine = true,
+        OutlinedTextField(address, { address = it; password = "" }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.pref_address)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
         if (address.isNotBlank() && config == null) Text(stringResource(R.string.pref_bad_address), color = Tokens.colors.danger)
         if (insecure) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -58,7 +56,7 @@ private fun ServerForm(core: CoreClient, existing: SourceConfig?, done: () -> Un
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.pref_name_optional)) })
         if (config == null || insecure && !allowHttp || !plugin && (username.isBlank() ||
-                password.isEmpty() && existing == null)) return@key
+                password.isEmpty() && (existing == null || existing.baseUrl != config.baseUrl || existing.username != config.username))) return@key
         val secret = password.takeUnless { it.isEmpty() }?.let { Secret(it) }
         var retry by remember { mutableIntStateOf(0) }
         var health by remember(config, secret, retry) { mutableStateOf<Health?>(null) }

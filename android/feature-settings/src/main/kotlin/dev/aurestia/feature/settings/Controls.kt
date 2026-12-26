@@ -1,20 +1,17 @@
 package dev.aurestia.feature.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
-import kotlinx.serialization.json.*
 import java.util.Locale
+import kotlinx.serialization.json.*
 
 @Composable
 internal fun Action(label: Int, enabled: Boolean = true, onClick: () -> Unit) {
@@ -23,17 +20,9 @@ internal fun Action(label: Int, enabled: Boolean = true, onClick: () -> Unit) {
 
 @Composable
 internal fun Choice(selected: String, options: List<String>, choose: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        TextButton({ expanded = true }, Modifier.heightIn(min = 48.dp)) {
-            Text(selected, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        DropdownMenu(expanded, { expanded = false }) {
-            options.forEachIndexed { index, label ->
-                DropdownMenuItem({ Text(label) }, { expanded = false; choose(index) })
-            }
-        }
-    }
+    val index = options.indexOf(selected)
+    if (index >= 0) Dropdown(options, index, onSelect = choose)
+    else Dropdown(listOf(selected) + options, 0) { if (it > 0) choose(it - 1) }
 }
 
 private fun json(value: Any?): JsonElement = when (value) {
