@@ -622,6 +622,44 @@ async fn server_track_is_not_scrobbled_twice() {
 }
 
 #[tokio::test]
+async fn a_slow_refusal_still_waits_for_retry_after() {
+    let kit = Kit::new().await;
+    let source = kit.add_source("Server", SourceKind::Subsonic);
+    let (track, version) = kit.seed(source, "song", "Song", 200_000);
+    let engine = kit.build(&[]);
+    let provider = Arc::new(
+        FakeProvider::with(Vec::new())
+            .id(source)
+            .capabilities(Capabilities::REPORT)
+            .latency(kit.rt.clone(), 7_000),
+    );
+    provider.fail_next(CoreError::new(
+        ErrorCode::RateLimited {
+            retry_after_ms: Some(12_000),
+        },
+        "wait before reporting again",
+    ));
+    let cx = engine.cx(Part::Playback);
+    cx.providers.put(provider.clone());
+    cx.emit(Event::PlayEnded {
+        play: 1,
+        track,
+        version,
+        started_at: START,
+        heard_ms: 100_000,
+        completed: true,
+    });
+    until(&kit, 5_000, |_| !provider.calls().is_empty()).await;
+    assert_eq!(provider.calls(), ["report song"]);
+    kit.rt.advance_ms(18_999);
+    settle(&kit).await;
+    assert_eq!(provider.calls(), ["report song"]);
+    kit.rt.advance_ms(1);
+    until(&kit, 1_000, |_| provider.calls().len() == 2).await;
+    assert_eq!(provider.calls(), ["report song", "report song"]);
+}
+
+#[tokio::test]
 async fn a_play_waits_for_its_server() {
     let kit = Kit::new().await;
     let source = kit.add_source("Server", SourceKind::Subsonic);
