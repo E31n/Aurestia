@@ -20,6 +20,24 @@ fn simple_and_repeated_stamps() {
 }
 
 #[test]
+fn repeated_enhanced_stamps_move_word_times_and_the_explicit_end() {
+    let doc = parse_lrc("[offset:200]\n[00:05][01:05]<00:05>A<00:05.50>B<00:06>");
+    assert_eq!(doc.lines.len(), 2);
+    let line = &doc.lines[1];
+    assert_eq!((line.start_ms, line.end_ms), (64_800, 65_800));
+    assert_eq!((line.words[0].start_ms, line.words[0].end_ms), (64_800, 65_300));
+    assert_eq!((line.words[1].start_ms, line.words[1].end_ms), (65_300, 65_800));
+}
+
+#[test]
+fn repeated_stamps_cannot_expand_a_small_file_without_limit() {
+    let body = format!("{}{}\n[00:10]last", "[00:01]".repeat(1024), "a".repeat(20_000));
+    let doc = parse_lrc(&body);
+    assert!(doc.lines.len() < 1024);
+    assert_eq!(doc.lines.last().unwrap().text, "last");
+}
+
+#[test]
 fn enhanced_words() {
     let doc = parse_lrc("[00:10.00]<00:10.00>Hel<00:10.40>lo <00:10.90>you");
     assert_eq!(doc.sync, SyncLevel::Word);
