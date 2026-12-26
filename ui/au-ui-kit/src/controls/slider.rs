@@ -6,8 +6,7 @@ use gpui_kit::{
 };
 
 /// `Change` comes with every movement, `Release` once at the end. A key does both at once.
-pub use au_contracts::engine::{EngineApi, Intent, PlaybackIntent};
-use gpui_kit::component::slider::{SliderEvent, SliderState};
+pub use gpui_kit::component::slider::{SliderEvent, SliderState};
 
 use crate::theme::Tokens;
 
@@ -77,6 +76,7 @@ impl Slider {
 
 impl RenderOnce for Slider {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let rtl = gpui_kit::base::LayoutDirection::global(cx).is_rtl();
         let loaded = Tokens::get(cx).ink_subtle.opacity(0.45);
         let parts = self
             .buffered
@@ -88,7 +88,7 @@ impl RenderOnce for Slider {
                     .absolute()
                     .top_0()
                     .bottom_0()
-                    .left(relative(from))
+                    .left(relative(if rtl { 1.0 - to } else { from }))
                     .w(relative(to - from))
                     .rounded_full()
                     .bg(loaded)

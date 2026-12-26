@@ -104,7 +104,7 @@ impl RenderOnce for Cover {
         let cached = cache::get(cx, &key);
         let ui = UiCx::shared(cx).cloned();
         let renderer = cx.svg_renderer();
-        let state = window.use_keyed_state::<CoverState>(cover_key(id, pixel_size), cx, move |window, cx| {
+        let state = window.use_keyed_state::<CoverState>(cover_key(key, false), cx, move |window, cx| {
             if let Some(image) = cached {
                 CoverState {
                     image: Some(image),
@@ -129,7 +129,7 @@ impl RenderOnce for Cover {
             None => cache::get(cx, &key),
         };
         let target: f32 = if image.is_some() { 1.0 } else { 0.0 };
-        let fade: ElementId = ("cover-fade", packed(id, pixel_size)).into();
+        let fade = cover_key(key, true);
         let shown = spring(fade, target, Preset::Smooth, window, cx);
         if let Some(image) = image {
             let picture = img(image)
@@ -168,10 +168,38 @@ fn target_px(size: Pixels, scale_factor: f32) -> u32 {
     1024
 }
 
-fn packed(id: CoverId, px: u32) -> u64 {
-    ((id.0 as u64) << 16) | u64::from(px)
+// A CoverId occupies all 64 bits. Packing the size into it used to alias different covers.
+fn cover_key(key: CacheKey, fade: bool) -> ElementId {
+    let mut bytes = *b"aucover.............";
+    bytes[7] = u8::from(fade);
+    bytes[8..16].copy_from_slice(&key.id.0.to_le_bytes());
+    bytes[16..].copy_from_slice(&key.px.to_le_bytes());
+    ElementId::OpaqueId(bytes)
 }
 
-fn cover_key(id: CoverId, px: u32) -> ElementId {
-    ("cover", packed(id, px)).into()
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn double_scale_uses_physical_cover_buckets() {
+        assert_eq!(target_px(px(32.0), 2.0), 64);
+        assert_eq!(target_px(px(32.5), 2.0), 128);
+        assert_eq!(target_px(px(560.0), 2.0), 1024);
+    }
+
+    #[test]
+    fn cover_state_preserves_the_entire_id_and_the_bucket() {
+        let key = CacheKey {
+            id: CoverId(17),
+            px: 64,
+        };
+        let high = CacheKey {
+            id: CoverId(17 + (1_i64 << 48)),
+            ..key
+        };
+        assert_ne!(cover_key(key, false), cover_key(high, false));
+        assert_ne!(cover_key(key, false), cover_key(CacheKey { px: 128, ..key }, false));
+        assert_ne!(cover_key(key, false), cover_key(key, true));
+    }
 }
