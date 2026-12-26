@@ -1,4 +1,4 @@
-//! Storing scanned items. One transaction per batch of 500, made by the caller.
+//! Storing scanned items. One transaction per batch, made by the caller.
 
 use au_contracts::library::{KeyedAlbum, KeyedTrack, UpsertStats};
 use au_contracts::provider::RemoteTrack;

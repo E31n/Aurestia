@@ -4,6 +4,8 @@
 
 mod support;
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,11 +17,15 @@ use au_contracts::widget::WidgetInfo;
 use au_home::edit::apply;
 use au_testkit::FakeEngine;
 use au_ui_home::editor::{fit, make_room, snap_with_spacing};
+use au_ui_kit::controls::{field, field_state};
 use au_ui_kit::{Registry, UiCx, set_theme, t, testing::shot};
-use gpui_kit::component::Root;
+use gpui_kit::component::dialog::DialogEntrance;
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::{Root, WindowExt as _};
 use gpui_kit::{
-    Bounds, KeyDownEvent, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, PlatformInput,
-    Point, TestAppContext, TouchEvent, TouchId, TouchPhase, VisualTestContext, point, px, size,
+    AppContext as _, Bounds, Context, Entity, Focusable as _, IntoElement, KeyDownEvent, Keystroke, Modifiers,
+    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, PlatformInput, Point, Render, Subscription, TestAppContext,
+    TouchEvent, TouchId, TouchPhase, VisualTestContext, Window, point, px, size,
 };
 use serde_json::json;
 use support::{engine, fixture, page, words};
@@ -138,6 +144,117 @@ fn replay(v: &mut VisualTestContext, fake: &FakeEngine, start: usize) -> Arc<Hom
     fake.set_home(home);
     paint(v);
     doc
+}
+
+struct PaletteDialog {
+    input: Entity<InputState>,
+    _keys: Subscription,
+}
+
+impl Render for PaletteDialog {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        field(&self.input, "Search").id("palette-dialog-input")
+    }
+}
+
+fn open_search_dialog(v: &mut VisualTestContext) -> (Entity<InputState>, Rc<RefCell<Vec<String>>>) {
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let recorded = seen.clone();
+    let input = v.update(|window, cx| {
+        let input = field_state("Search", window, cx);
+        let focus = input.focus_handle(cx);
+        let handle = window.window_handle();
+        let dialog_input = input.clone();
+        let dialog_focus = focus.clone();
+        let view = cx.new(|cx: &mut Context<PaletteDialog>| {
+            let keys = cx.intercept_keystrokes(move |event, window, cx| {
+                if window.window_handle() != handle || !dialog_focus.is_focused(window) {
+                    return;
+                }
+                let key = event.keystroke.key.as_str();
+                if !event.keystroke.modifiers.modified() && matches!(key, "up" | "down" | "enter" | "escape") {
+                    recorded.borrow_mut().push(key.to_owned());
+                    if key == "escape" {
+                        window.close_dialog(cx);
+                    }
+                    window.prevent_default();
+                    cx.stop_propagation();
+                }
+            });
+            PaletteDialog {
+                input: dialog_input,
+                _keys: keys,
+            }
+        });
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog.entrance(DialogEntrance::None).child(view.clone())
+        });
+        focus.focus(window, cx);
+        input
+    });
+    paint(v);
+    (input, seen)
+}
+
+#[gpui_kit::test]
+fn dialog_owns_lobby_keystrokes(cx: &mut TestAppContext) {
+    let fake = sample(lobby(), false);
+    let (ui, v) = open(cx, fake.clone());
+    v.update(|window, _| window.activate_window());
+
+    // Normal lobby: dialog owns text, editing, navigation and Escape.
+    let (input, seen) = open_search_dialog(v);
+    key(v, "e a f backspace left h");
+    assert_eq!(v.update(|_, cx| input.read(cx).value().to_string()), "eha");
+    key(v, "right backspace");
+    assert_eq!(v.update(|_, cx| input.read(cx).value().to_string()), "eh");
+    key(v, "ctrl-, up down enter ctrl-z");
+    assert!(v.update(|window, cx| window.has_active_dialog(cx)));
+    assert_eq!(v.update(|_, cx| ui.nav.current(cx).kind), RouteKind::Home);
+    assert!(v.debug_bounds("editor-one").is_none());
+    assert!(v.debug_bounds("editor-sheet").is_none());
+    assert!(edits(&fake).is_empty());
+    assert!(!fake.intents().contains(&Intent::Home(HomeIntent::Undo)));
+    key(v, "escape");
+    assert!(!v.update(|window, cx| window.has_active_dialog(cx)));
+    assert_eq!(*seen.borrow(), ["up", "down", "enter", "escape"]);
+
+    // Once dismissed, normal lobby shortcuts work again.
+    key(v, "e tab");
+    assert!(v.debug_bounds("editor-one").is_some());
+    assert!(v.debug_bounds("tile-bar").is_some());
+
+    // Edit mode with a selected tile: dialog still owns text, editing, navigation and Escape.
+    let (input, seen) = open_search_dialog(v);
+    key(v, "e a f h left right up down backspace delete");
+    assert_eq!(v.update(|_, cx| input.read(cx).value().to_string()), "eaf");
+    key(v, "ctrl-d ctrl-z enter");
+    assert!(v.update(|window, cx| window.has_active_dialog(cx)));
+    assert!(v.debug_bounds("editor-one").is_some());
+    assert!(v.debug_bounds("tile-bar").is_some());
+    assert!(v.debug_bounds("editor-sheet").is_none());
+    assert!(v.debug_bounds("tile-settings").is_none());
+    assert!(edits(&fake).is_empty());
+    assert!(!fake.intents().contains(&Intent::Home(HomeIntent::Undo)));
+    key(v, "escape");
+    assert!(!v.update(|window, cx| window.has_active_dialog(cx)));
+    assert!(v.debug_bounds("editor-one").is_some());
+    assert_eq!(*seen.borrow(), ["up", "down", "enter", "escape"]);
+    key(v, "escape escape");
+    assert!(v.debug_bounds("editor-one").is_none());
+
+    // Hidden tiles stay hidden while a dialog is open and restore after dismissal.
+    v.update(|_, cx| Registry::run("home.hideTiles", None, &ui, cx).expect("hide"));
+    paint(v);
+    assert!(v.debug_bounds("lobby-tile-one").is_none());
+    let (input, _) = open_search_dialog(v);
+    key(v, "e");
+    assert_eq!(v.update(|_, cx| input.read(cx).value().to_string()), "e");
+    assert!(v.debug_bounds("lobby-tile-one").is_none());
+    key(v, "escape");
+    assert!(v.debug_bounds("lobby-tile-one").is_none());
+    key(v, "e");
+    assert!(v.debug_bounds("lobby-tile-one").is_some());
 }
 
 #[gpui_kit::test]
