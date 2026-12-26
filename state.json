@@ -1182,6 +1182,25 @@
       "claimedAt": "2026-12-26T22:05:15Z",
       "updatedAt": "2026-12-26T22:05:15Z",
       "featureId": "UI-POLISH-02"
+    },
+    "MOTION-POLISH-02": {
+      "id": "MOTION-POLISH-02",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_R8ut3HRMusHjG_-LMSCqNlBV",
+      "runId": "run_d2abfd9aebcb33c1",
+      "resources": [
+        "ui/au-ui-shell/src/window/",
+        "ui/au-ui-shell/src/nav/",
+        "ui/au-ui-shell/src/player_bar/",
+        "ui/au-ui-kit/src/motion.rs",
+        "ui/au-ui-shell/tests/motion.rs"
+      ],
+      "claimedAt": "2026-12-26T22:05:24Z",
+      "updatedAt": "2026-12-26T22:05:24Z",
+      "featureId": "UI-POLISH-02"
     }
   },
   "events": [
@@ -2569,6 +2588,22 @@
         "ui/au-ui-kit/src/controls/",
         "ui/au-ui-shell/i18n/",
         "ui/au-ui-kit/tests/controls.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T22:05:24Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "MOTION-POLISH-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_d2abfd9aebcb33c1",
+      "resources": [
+        "ui/au-ui-shell/src/window/",
+        "ui/au-ui-shell/src/nav/",
+        "ui/au-ui-shell/src/player_bar/",
+        "ui/au-ui-kit/src/motion.rs",
+        "ui/au-ui-shell/tests/motion.rs"
       ]
     }
   ]
