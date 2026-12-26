@@ -762,10 +762,9 @@
     "PRESENT-29": {
       "id": "PRESENT-29",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_sEwZ5TH5SL36PWPWajHmwekl",
       "runId": "run_3e8098adc3edd8e5",
       "resources": [
         "crates/au-store/src/settings/presets.rs",
@@ -773,8 +772,10 @@
         "ui/au-ui-shell/i18n/en/settings.ftl"
       ],
       "claimedAt": "2026-12-26T18:24:18Z",
-      "updatedAt": "2026-12-26T18:24:18Z",
-      "featureId": "LEAN-29"
+      "updatedAt": "2026-12-26T18:50:23Z",
+      "featureId": "LEAN-29",
+      "releasedAt": "2026-12-26T18:50:23Z",
+      "releaseReason": "Merged into develop at 8322d72"
     },
     "VERIFY-29": {
       "id": "VERIFY-29",
@@ -1704,6 +1705,15 @@
       "type": "release",
       "kind": "task",
       "id": "VERIFY-29",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 8322d72"
+    },
+    {
+      "at": "2026-12-26T18:50:23Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PRESENT-29",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 8322d72"
