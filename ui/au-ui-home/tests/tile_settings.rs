@@ -345,6 +345,33 @@ fn a_gif_can_replace_the_tile_background(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_gif_can_replace_the_emblem_without_sending_a_path_to_the_widget(cx: &mut TestAppContext) {
+    let fake = sample(false);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    click(v, "tile-setting-look-emblem");
+    key(v, "down enter");
+    v.simulate_path_prompt_response(|_| Some(vec!["sign.gif".into()]));
+    paint(v);
+    let changed = replay(v, &fake, 0);
+    assert_eq!(changed.len(), 1);
+    assert!(matches!(&changed[0].style.picture, Some(au_contracts::home::ArtRef::File { path }) if path == "sign.gif"));
+    assert_eq!(changed[0].config, json!({"keep":1,"aurestia.emblem":"@picture"}));
+    for intent in fake.intents() {
+        if let Intent::Widget(WidgetIntent::Mount { instance, config, .. }) = intent
+            && instance == "one"
+        {
+            assert_eq!(config, json!({"keep":1}));
+        }
+    }
+    click(v, "tile-setting-look-picture");
+    key(v, "up up enter");
+    let cleared = replay(v, &fake, 1);
+    assert!(cleared[0].style.picture.is_none());
+    assert_eq!(cleared[0].config, json!({"keep":1}));
+}
+
+#[gpui_kit::test]
 fn styling_and_reset(cx: &mut TestAppContext) {
     let fake = sample(false);
     let v = open(cx, fake.clone());

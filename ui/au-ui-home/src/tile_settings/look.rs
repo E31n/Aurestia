@@ -160,13 +160,53 @@ fn pictures(tiles: &[Tile]) -> Control {
     #[cfg(not(target_family = "wasm"))]
     items.push(Item::new(
         t!("tile_settings.choose-picture"),
-        Action::PickPicture,
+        Action::PickPicture { emblem: false },
         false,
     ));
     Control::Menu(items)
 }
 
-pub(super) fn rows(rows: &mut Vec<Row>, tiles: &[Tile], t: &Tokens, fonts: &SkinFonts, families: &[String]) {
+fn emblems(tiles: &[Tile], skin: &au_contracts::home::Skin, widgets: &au_contracts::engine::WidgetsSlice) -> Control {
+    use crate::tile::{EMBLEM, PICTURE, emblem};
+    let option = |label, id: Option<&str>| {
+        let selected = tiles.iter().all(|tile| emblem(tile) == id);
+        Item::new(
+            label,
+            Action::Set(EMBLEM.into(), id.map(serde_json::Value::from)),
+            selected,
+        )
+    };
+    let mut items = vec![option(t!("tile_settings.skin"), None)];
+    if tiles.iter().all(|tile| tile.style.picture.is_some()) {
+        items.push(option(t!("tile_settings.picture"), Some(PICTURE)));
+    }
+    #[cfg(not(target_family = "wasm"))]
+    items.push(Item::new(
+        t!("tile_settings.choose-picture"),
+        Action::PickPicture { emblem: true },
+        false,
+    ));
+    let mut signs: Vec<_> = widgets
+        .installed
+        .iter()
+        .filter(|w| {
+            let sign = skin.emblems.get(&w.id.0).or(w.emblem.as_ref());
+            sign.is_some_and(|s| !s.layers.is_empty()) && !tiles.iter().all(|tile| tile.widget == w.id.0)
+        })
+        .collect();
+    signs.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    items.extend(signs.into_iter().map(|w| option(w.name.clone().into(), Some(&w.id.0))));
+    Control::Menu(items)
+}
+
+pub(super) fn rows(
+    rows: &mut Vec<Row>,
+    tiles: &[Tile],
+    t: &Tokens,
+    skin: &au_contracts::home::Skin,
+    families: &[String],
+    widgets: &au_contracts::engine::WidgetsSlice,
+) {
     let item = |label: SharedString, look: Look| Item::new(label, Action::Style(look), look.selected(tiles));
     rows.push(Row::new("look", t!("tile_settings.look"), Control::Heading));
     let variants = [
@@ -207,9 +247,14 @@ pub(super) fn rows(rows: &mut Vec<Row>, tiles: &[Tile], t: &Tokens, fonts: &Skin
     ));
     rows.push(Row::new("look-picture", t!("tile_settings.picture"), pictures(tiles)));
     rows.push(Row::new(
+        "look-emblem",
+        t!("tile_settings.emblem"),
+        emblems(tiles, skin, widgets),
+    ));
+    rows.push(Row::new(
         "look-font",
         t!("tile_settings.font"),
-        typefaces(tiles, fonts, families),
+        typefaces(tiles, &skin.fonts, families),
     ));
     rows.push(Row::new(
         "look-size",

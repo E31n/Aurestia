@@ -22,6 +22,7 @@ solid = Solid
 none = None
 font = Font
 picture = Tile picture
+emblem = Emblem
 cover = Album cover
 choose-picture = Choose a picture or GIF
 text-size = Text size

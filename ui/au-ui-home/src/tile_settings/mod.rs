@@ -35,7 +35,11 @@ enum Action {
     Font(Option<FontRef>),
     Picture(Option<ArtRef>),
     #[cfg(not(target_family = "wasm"))]
-    PickPicture,
+    EmblemPicture(ArtRef),
+    #[cfg(not(target_family = "wasm"))]
+    PickPicture {
+        emblem: bool,
+    },
     Reset,
 }
 
@@ -55,8 +59,18 @@ impl Action {
             Action::Style(look) => look.apply(&mut tile.style),
             Action::Font(font) => tile.style.font.clone_from(font),
             #[cfg(not(target_family = "wasm"))]
-            Action::PickPicture => {}
-            Action::Picture(picture) => tile.style.picture.clone_from(picture),
+            Action::PickPicture { .. } => {}
+            #[cfg(not(target_family = "wasm"))]
+            Action::EmblemPicture(art) => {
+                tile.style.picture = Some(art.clone());
+                Action::Set(crate::tile::EMBLEM.into(), Some(json!(crate::tile::PICTURE))).apply(tile);
+            }
+            Action::Picture(picture) => {
+                tile.style.picture.clone_from(picture);
+                if picture.is_none() && crate::tile::emblem(tile) == Some(crate::tile::PICTURE) {
+                    Action::Set(crate::tile::EMBLEM.into(), None).apply(tile);
+                }
+            }
             Action::Reset => {
                 tile.style = Default::default();
                 tile.config = json!({});
@@ -269,12 +283,13 @@ impl Stage {
     }
 
     #[cfg(not(target_family = "wasm"))]
-    fn pick_tile_picture(&mut self, cx: &mut Context<Self>) {
+    fn pick_tile_picture(&mut self, emblem: bool, cx: &mut Context<Self>) {
         let Some(settings) = &mut self.editor.settings else {
             return;
         };
         // Restore the actual choice even if the native picker is cancelled.
         settings.row_tokens = None;
+        settings.picture_error = false;
         cx.notify();
         let picker = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
             files: true,
@@ -293,7 +308,13 @@ impl Stage {
             });
             let _ = stage.update(cx, |stage, cx| {
                 if allowed && let Some(path) = path.to_str() {
-                    stage.change(Action::Picture(Some(ArtRef::File { path: path.to_owned() })), cx);
+                    let art = ArtRef::File { path: path.to_owned() };
+                    let action = if emblem {
+                        Action::EmblemPicture(art)
+                    } else {
+                        Action::Picture(Some(art))
+                    };
+                    stage.change(action, cx);
                 } else if let Some(s) = &mut stage.editor.settings {
                     s.picture_error = true;
                     cx.notify();
@@ -307,8 +328,8 @@ impl Stage {
             return;
         };
         #[cfg(not(target_family = "wasm"))]
-        if matches!(action, Action::PickPicture) {
-            self.pick_tile_picture(cx);
+        if let Action::PickPicture { emblem } = &action {
+            self.pick_tile_picture(*emblem, cx);
             return;
         }
         if matches!(action, Action::Picture(_))

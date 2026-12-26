@@ -40,6 +40,19 @@ use crate::area::at;
 
 pub fn register(_: &mut Registry) {}
 
+/// Keep the whole picture, including transparent margins, in the sign's square.
+pub(crate) fn sign_picture(state: Option<&ArtState>, animate: bool) -> Option<AnyElement> {
+    let ArtState::Ready { path, moving, .. } = state? else {
+        return None;
+    };
+    let image = picture(path.clone()).size_full().object_fit(ObjectFit::Contain);
+    Some(if *moving && animate {
+        image.id("tile-sign").into_any_element()
+    } else {
+        image.into_any_element()
+    })
+}
+
 pub(crate) fn art(
     state: Option<&ArtState>,
     source: &ArtRef,

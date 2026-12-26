@@ -175,8 +175,9 @@ impl Cluster {
             &mut rows,
             tiles,
             Tokens::get(cx),
-            &crate::stage::selected(&home).fonts,
+            crate::stage::selected(&home),
             &self.families,
+            &widgets,
         );
         if tiles.iter().any(|t| t.rect.w < 11. || t.rect.h < 11.) {
             rows.push(Row::new("warning", t!("tile_settings.warning"), Control::Warning));

@@ -143,10 +143,17 @@ impl Mini {
             .flex()
             .items_center()
             .justify_center();
-        if widget == "now-playing" {
+        let replacement = crate::tile::emblem(tile) == Some(crate::tile::PICTURE);
+        if replacement && let Some(ArtState::Ready { path, .. }) = self.home.pictures.get(&tile.id) {
+            content = content.child(
+                small_picture(path.clone())
+                    .size(px(side * 0.78))
+                    .object_fit(ObjectFit::Contain),
+            );
+        } else if widget == "now-playing" {
             content = content.justify_start().child(cover(cover_id, px(side.max(6.))));
         } else if side >= 12. {
-            let sign = self.skin.sign(widget, None, &look);
+            let sign = self.skin.sign(crate::tile::sign_widget(tile), None, &look);
             if !sign.is_empty() {
                 let span = side * 0.78;
                 let tempo = Tempo::new(false, true, false, 0., 120.);
@@ -160,7 +167,7 @@ impl Mini {
                 );
             }
         }
-        if let Some(ArtState::Ready { path, .. }) = self.home.pictures.get(&tile.id) {
+        if !replacement && let Some(ArtState::Ready { path, .. }) = self.home.pictures.get(&tile.id) {
             cell = cell.child(
                 div()
                     .absolute()
