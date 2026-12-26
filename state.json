@@ -1009,6 +1009,28 @@
       "featureId": "RELEASE-01",
       "releasedAt": "2026-12-26T20:25:51Z",
       "releaseReason": "Release batch merged and tagged"
+    },
+    "PROMO-01": {
+      "id": "PROMO-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_K9X3WD2vGYtIut8Yz4QYSuh_",
+      "runId": "run_d5f73a7a813a2041",
+      "resources": [
+        "docs/",
+        "README.md",
+        ".github/workflows/release.yml",
+        "tools/release.py",
+        "crates/au-platform/src/network/macos.rs",
+        "packaging/",
+        "Cargo.toml",
+        "Cargo.lock"
+      ],
+      "claimedAt": "2026-12-26T20:39:33Z",
+      "updatedAt": "2026-12-26T20:39:33Z",
+      "featureId": "SHOWCASE-01"
     }
   },
   "events": [
@@ -2220,6 +2242,25 @@
       "environment": "ThunderBlaze",
       "runId": "run_0db022fac08ca72e",
       "resources": []
+    },
+    {
+      "at": "2026-12-26T20:39:33Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "PROMO-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_d5f73a7a813a2041",
+      "resources": [
+        "docs/",
+        "README.md",
+        ".github/workflows/release.yml",
+        "tools/release.py",
+        "crates/au-platform/src/network/macos.rs",
+        "packaging/",
+        "Cargo.toml",
+        "Cargo.lock"
+      ]
     }
   ]
 }
