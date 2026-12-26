@@ -221,3 +221,6 @@ plugins-failed = Stopped: { $message }
 plugins-kept = Saved
 plugins-empty = Not set
 plugins-forget = Forget
+
+dictionary-label = Japanese readings
+dictionary-help = Install the IPADIC dictionary for Japanese lyrics and search. Works offline after installation.

@@ -1,27 +1,45 @@
 //! Desktop readings. Only Japanese needs a dictionary.
 
-#[cfg(feature = "ja-embedded")]
+#[cfg(feature = "ja")]
 use std::sync::OnceLock;
 
 use au_contracts::library::Readings;
 use au_contracts::lyrics::LyricsDoc;
 use au_lyrics::detect::{self, Lang};
-#[cfg(feature = "ja-embedded")]
+#[cfg(feature = "ja")]
 use au_lyrics::ja::{DictSource, Japanese};
 use au_lyrics::{ko, zh};
 
 #[derive(Default)]
 pub(super) struct Embedded {
-    #[cfg(feature = "ja-embedded")]
+    #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+    path: std::sync::Arc<OnceLock<std::path::PathBuf>>,
+    #[cfg(feature = "ja")]
     dictionary: OnceLock<Option<Japanese>>,
 }
 
-#[cfg(feature = "ja-embedded")]
 impl Embedded {
+    pub(super) fn new(_path: std::sync::Arc<std::sync::OnceLock<std::path::PathBuf>>) -> Self {
+        Self {
+            #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+            path: _path,
+            #[cfg(feature = "ja")]
+            dictionary: OnceLock::new(),
+        }
+    }
+
+    #[cfg(feature = "ja")]
     fn japanese(&self) -> Option<&Japanese> {
+        // Do not cache a miss before the user has installed the dictionary.
+        #[cfg(not(feature = "ja-embedded"))]
+        let path = self.path.get()?;
         self.dictionary
             .get_or_init(|| {
-                Japanese::load(DictSource::Embedded)
+                #[cfg(feature = "ja-embedded")]
+                let source = DictSource::Embedded;
+                #[cfg(not(feature = "ja-embedded"))]
+                let source = DictSource::Directory(path.clone());
+                Japanese::load(source)
                     .inspect_err(|error| tracing::warn!(code = ?error.code, "no Japanese readings"))
                     .ok()
             })
@@ -35,14 +53,14 @@ impl Readings for Embedded {
             // Han characters alone may be either language, and a title does not say which: both readings find it.
             Lang::Zh => {
                 let chinese = zh::for_search(text);
-                #[cfg(feature = "ja-embedded")]
+                #[cfg(feature = "ja")]
                 if let Some(japanese) = self.japanese() {
                     return format!("{} {chinese}", japanese.for_search(text)).trim().to_owned();
                 }
                 chinese
             }
             Lang::Ko => ko::for_search(text),
-            #[cfg(feature = "ja-embedded")]
+            #[cfg(feature = "ja")]
             Lang::Ja => self
                 .japanese()
                 .map(|japanese| japanese.for_search(text))
@@ -52,13 +70,13 @@ impl Readings for Embedded {
     }
 
     fn annotate(&self, doc: &mut LyricsDoc) {
-        #[cfg(feature = "ja-embedded")]
+        #[cfg(feature = "ja")]
         detect::annotate(doc, |line| {
             if let Some(japanese) = self.japanese() {
                 japanese.annotate_line(line);
             }
         });
-        #[cfg(not(feature = "ja-embedded"))]
+        #[cfg(not(feature = "ja"))]
         detect::annotate(doc, |_| {});
     }
 }

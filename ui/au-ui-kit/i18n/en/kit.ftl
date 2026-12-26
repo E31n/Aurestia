@@ -105,3 +105,11 @@ menu-go-to-artist = Go to artist
 menu-download = Download
 menu-loading = Loading…
 menu-no-playlists = No playlists yet
+
+pack-installed = Installed
+pack-busy = Installing…
+pack-retry = Retry · { $size } MB
+pack-install = Install · { $size } MB
+pack-download = Download · { $size } MB
+pack-install-animation = Install animation · { $size } MB
+pack-download-animation = Download animation · { $size } MB

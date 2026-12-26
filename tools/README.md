@@ -67,3 +67,34 @@ python tools/theme_bundle.py install ./out/themes/catalog.json snowline --data-d
 Restart the app. Only matching, complete packs appear. An existing theme directory is never overwritten. To disable an optional theme, move its folder out of the profile's `data/themes` directory while the app is closed. This preserves custom documents. The complete build ignores this directory. Keep the normal test suite in the complete configuration because its fixtures use every bundled skin.
 
 A first `cargo check --workspace` goes through about 1 100 libraries and took 5 minutes with two jobs on the owner's PC. With all tests the build folder grows to about 9 GB, and the browser adds 2.5 GB.
+
+## Desktop animation and dictionary packs
+
+The standard desktop build keeps every theme. Leave `AURESTIA_THEME_BUNDLE` unset.
+The `ja` feature, included in `full`, supports an external IPADIC dictionary. Use
+`--features full,ja-embedded` for a self-contained Japanese build.
+
+Prepare optional content from local files. Either input can be omitted. The model
+directory contains `manifest.json` and its model folders. The compiled Lindera
+IPADIC directory contains `dict.words`, the other tables and `NOTICE.txt`.
+Use the dictionary version that matches the build.
+
+```powershell
+python tools/optional_packs.py --models <models-directory> --dictionary <ipadic-directory> --out <exe-directory>/aurestia-packs
+python -m unittest tools.tests.test_optional_packs
+```
+
+Keep the trusted `aurestia-packs/catalog.json` beside the executable in its
+own directory. Keep the corresponding ZIPs there for local installs. To prepare a
+smaller distribution, pass `--cdn https://your-host.example/packs/`, host only
+the named ZIPs on that server and include only the catalog in the distribution.
+The tool never uploads files. Keep generated content outside the repository.
+Check redistribution permissions and include the applicable notices before publishing.
+
+The theme selector offers one animation per exact match. Settings > Lyrics offers
+the dictionary. An explicit install uses a local ZIP first. Remote installs respect
+offline-only mode. The installer checks size and SHA-256 and stages each directory
+under the profile's `data/packs` before publishing it. Installed packs can be used
+offline across restarts with the same catalog. An explicitly selected animation
+clip still takes priority. Remove a pack by moving its hash directory out of
+`data/packs` while the app is closed.

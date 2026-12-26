@@ -20,7 +20,7 @@ use crate::area::at;
 use crate::{StageArea, Tempo, decor, editor, material, stage};
 
 pub(super) struct Mini {
-    home: Arc<HomeSlice>,
+    pub(super) home: Arc<HomeSlice>,
     skin: ResolvedSkin,
 }
 

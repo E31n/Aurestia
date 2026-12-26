@@ -233,6 +233,16 @@ impl Lobbies {
             .child(card_button)
             .child(footer);
 
+        #[cfg(not(target_family = "wasm"))]
+        if preset.builtin
+            && let Some(Preview::Ready(mini)) = card.preview
+            && let Some(hero) = &mini.home.doc.hero
+            && let Some(id) = crate::spine::library::pack_id(&hero.art, cx)
+            && let Some(action) = au_ui_kit::optional::install_button(id, cx)
+        {
+            cell = cell.child(action);
+        }
+
         if let Some(reason) = error {
             cell = cell.child(
                 div()

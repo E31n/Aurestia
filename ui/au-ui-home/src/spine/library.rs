@@ -91,8 +91,14 @@ fn skin_label(art: &ArtRef) -> Option<String> {
     crate::scene::outfit_label(art).map(|label| label.to_ascii_lowercase())
 }
 
-/// Maps verified outfit labels to manifest skin IDs. Only confirmed IDs appear
-/// here; Base portraits of operators with dynamic Elite 2 art map to `#2`.
+/// Returns an exact outfit match in the local catalog without starting an install.
+pub(crate) fn pack_id(art: &ArtRef, cx: &App) -> Option<&'static str> {
+    skin_ids(&skin_label(art)?)
+        .iter()
+        .copied()
+        .find(|id| au_ui_kit::optional::available(id, cx))
+}
+
 fn skin_ids(label: &str) -> &'static [&'static str] {
     match label {
         "amiya (medic) - solo around the world" => &["char_1037_amiya3@sale#13"],
@@ -141,12 +147,17 @@ fn resolve_in(index: &Index, art: &ArtRef) -> Option<PathBuf> {
     None
 }
 
-/// Returns the matched local skeleton path for `art` when `home.l2d_dir` is set.
+/// Prefer installed packs, then check the optional user-configured library.
 /// Indexing runs once per configured directory on the background executor and
 /// refreshes the window when ready.
 pub(crate) fn lookup(art: Option<&ArtRef>, settings: &SettingsSlice, cx: &mut App) -> Option<String> {
     let art = art?;
     let label = skin_label(art)?;
+    for key in skin_ids(&label) {
+        if let Some(path) = au_ui_kit::optional::installed(key, cx) {
+            return path.join("skeleton.skel").to_str().map(str::to_owned);
+        }
+    }
     let dir = configured_dir(settings)?;
     let mut guard = cache().lock().ok()?;
     if guard.dir.as_deref() != Some(dir.as_str()) {
@@ -200,6 +211,28 @@ mod tests {
             ),
             fallback: "muse-01".into(),
         }
+    }
+
+    #[gpui_kit::test]
+    fn only_installed_exact_outfits_resolve_without_a_library(cx: &mut gpui_kit::TestAppContext) {
+        cx.update(|cx| {
+            let art = link("six-star-skins/Kal%27tsit%20-%20Remnant");
+            let other = link("six-star-skins/Ines%20-%20Under%20the%20Flaming%20Dome");
+            let root = PathBuf::from("installed");
+            let entries = [
+                ("char_003_kalts@boc#6".into(), 200, true, Some(root.clone())),
+                ("char_4087_ines@boc#8".into(), 150, false, None),
+            ];
+            au_ui_kit::optional::init(entries.into_iter(), |_| panic!("browsing must not install"), cx);
+            let settings = SettingsSlice::default();
+            assert_eq!(pack_id(&other, cx), Some("char_4087_ines@boc#8"));
+            assert!(lookup(Some(&other), &settings, cx).is_none());
+            assert_eq!(
+                lookup(Some(&art), &settings, cx).map(PathBuf::from),
+                Some(root.join("skeleton.skel"))
+            );
+            assert!(pack_id(&link("six-star-skins/Skadi%20-%20Base"), cx).is_none());
+        });
     }
 
     #[test]

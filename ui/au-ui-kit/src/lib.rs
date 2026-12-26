@@ -16,6 +16,7 @@ mod icons;
 pub mod loading;
 pub mod motion;
 mod nav;
+pub mod optional;
 mod picture;
 mod playhead;
 mod registry;

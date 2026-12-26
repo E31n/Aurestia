@@ -31,7 +31,10 @@ use crate::{Engine, EngineBuilder, Hooks, ProviderFactory};
 
 pub use au_net::http::install_crypto_provider;
 
+mod packs;
+
 pub struct Desktop {
+    pub packs: Arc<packs::Packs>,
     pub engine: Arc<dyn EngineApi>,
     core: Arc<Engine>,
     sources: EngineCx,
@@ -92,6 +95,7 @@ async fn compose(
         })
         .ok();
     let net = Net::new(NetConfig::new(), rt.clone());
+    let packs = packs::Packs::open(paths.data.join("packs"), net.clone(), rt.clone());
     let (news, heard) = mpsc::unbounded_channel();
     let mut factories = providers::servers(&net, &rt, &news);
     factories.insert(SourceKind::Local, Arc::new(Folders { rt: rt.clone(), news }));
@@ -116,7 +120,7 @@ async fn compose(
             factories,
             hooks: Hooks {
                 likes: likes.clone().map(|likes| Arc::new(likes) as _),
-                reading: Some(Arc::new(super::readings::Embedded::default())),
+                reading: Some(Arc::new(super::readings::Embedded::new(packs.dictionary.clone()))),
                 plugins: Some(plugins.clone()),
             },
         }
@@ -133,6 +137,7 @@ async fn compose(
     core.ready().await;
     plugins.reload(&sources).await;
     Ok(Desktop {
+        packs,
         engine: core.clone(),
         core,
         sources,

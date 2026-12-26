@@ -11,7 +11,8 @@ publish.workspace = true
 # `full` is what people get.
 analysis = ["au-engine/analysis"]
 cast = ["au-engine/cast"]
-ja = ["au-engine/ja-embedded"]
+ja = ["au-engine/ja"]
+ja-embedded = ["ja", "au-engine/ja-embedded"]
 full = ["analysis", "cast", "ja"]
 
 [dependencies]
