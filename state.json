@@ -216,14 +216,15 @@
     "UI-REFINE-03": {
       "id": "UI-REFINE-03",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_mBfPchtGAql5ZEaFJ9AgnF4I",
       "runId": "run_1d10908b4650d755",
       "resources": [],
       "claimedAt": "2026-12-26T22:56:34Z",
-      "updatedAt": "2026-12-26T22:56:34Z"
+      "updatedAt": "2026-12-26T23:37:23Z",
+      "releasedAt": "2026-12-26T23:37:23Z",
+      "releaseReason": "UI refinement integrated and verified"
     }
   },
   "tasks": {
@@ -3425,6 +3426,15 @@
       "type": "release",
       "kind": "task",
       "id": "WAVE-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "UI refinement integrated and verified"
+    },
+    {
+      "at": "2026-12-26T23:37:23Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "UI-REFINE-03",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "UI refinement integrated and verified"
