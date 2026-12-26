@@ -1,6 +1,6 @@
 //! Walks folders, reads what changed and hands batches to the sink.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
@@ -9,7 +9,7 @@ use std::thread::JoinHandle;
 
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::SourceId;
-use au_contracts::provider::{RemoteTrack, ScanBatch, ScanSink, SyncCursor};
+use au_contracts::provider::{RemoteTrack, ScanBatch, ScanSink, Stamp, SyncCursor};
 use tokio::sync::mpsc as tokio_mpsc;
 
 use crate::lock;
@@ -200,7 +200,7 @@ pub(crate) async fn run(
     };
 
     if !changed_indices.is_empty() {
-        read_folders(id, &folders, &changed_indices, &mut out).await?;
+        read_folders(id, &folders, &changed_indices, &known, &mut unchanged_items, &mut out).await?;
     }
     out.flush_rest().await?;
     out.send_unchanged(&unchanged_items).await?;
@@ -212,13 +212,15 @@ async fn read_folders(
     id: SourceId,
     folders: &[WalkedFolder],
     changed_indices: &[usize],
+    known: &BTreeMap<String, Stamp>,
+    unchanged_items: &mut Vec<String>,
     out: &mut Outgoing<'_>,
 ) -> Result<(), CoreError> {
     let cancel = Arc::new(AtomicBool::new(false));
     let _cancel_guard = CancelGuard(Arc::clone(&cancel));
     let (job_tx, job_rx) = mpsc::channel::<ReadJob>();
     let job_rx = Arc::new(Mutex::new(job_rx));
-    let (result_tx, mut result_rx) = tokio_mpsc::unbounded_channel::<ReadResult>();
+    let (result_tx, mut result_rx) = tokio_mpsc::channel::<ReadResult>(BATCH_SIZE);
     let mut handles: Vec<JoinHandle<()>> = Vec::with_capacity(WORKERS);
 
     for _ in 0..WORKERS {
@@ -237,10 +239,8 @@ async fn read_folders(
     }
     drop(result_tx);
 
-    let mut results: Vec<Vec<Option<FileOutcome>>> = changed_indices
-        .iter()
-        .map(|&index| (0..folders[index].files.len()).map(|_| None).collect())
-        .collect();
+    // Allocate metadata slots only for folders the workers are reading.
+    let mut results: Vec<Vec<Option<FileOutcome>>> = (0..changed_indices.len()).map(|_| Vec::new()).collect();
     let mut remaining: Vec<usize> = changed_indices
         .iter()
         .map(|&index| folders[index].files.len())
@@ -276,6 +276,9 @@ async fn read_folders(
             file,
             outcome,
         } = result;
+        if results[compact].is_empty() {
+            results[compact].resize_with(remaining[compact], || None);
+        }
         results[compact][file] = Some(outcome);
         remaining[compact] = remaining[compact].saturating_sub(1);
         if remaining[compact] != 0 {
@@ -303,6 +306,12 @@ async fn read_folders(
                     tracks.push(track);
                 }
                 Err(error) => {
+                    // A full scan infers removals from unseen items. Keep the
+                    // previous tags and stamp so a later scan retries the read.
+                    let item = &folder.files[file_index].item;
+                    if known.contains_key(item) {
+                        unchanged_items.push(item.clone());
+                    }
                     tracing::debug!(code = ?error.code, "skipping an unreadable audio file");
                     failed = failed.saturating_add(1);
                 }
@@ -325,7 +334,7 @@ async fn read_folders(
 
 fn worker_loop(
     jobs: &Arc<Mutex<Receiver<ReadJob>>>,
-    results: &tokio_mpsc::UnboundedSender<ReadResult>,
+    results: &tokio_mpsc::Sender<ReadResult>,
     cancel: &Arc<AtomicBool>,
 ) {
     loop {
@@ -348,7 +357,7 @@ fn worker_loop(
             file: job.file,
             outcome,
         };
-        if results.send(result).is_err() {
+        if results.blocking_send(result).is_err() {
             break;
         }
     }
