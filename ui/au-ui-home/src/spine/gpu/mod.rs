@@ -249,19 +249,21 @@ impl Renderer {
             })
             .ok()?;
         rx.recv_timeout(TIMEOUT).ok()?.ok()?;
-        let mut frame = RgbaImage::new(size.width, size.height);
+        let width = size.width as usize * 4;
+        let mut pixels = Vec::with_capacity(width * size.height as usize);
         {
             let bytes = target.readback.slice(..).get_mapped_range().ok()?;
-            let width = size.width as usize * 4;
-            for (out, row) in frame
-                .chunks_exact_mut(width)
-                .zip(bytes.chunks_exact(target.pitch as usize))
-            {
-                out.copy_from_slice(&row[..width]);
+            let pitch = target.pitch as usize;
+            if pitch == width {
+                pixels.extend_from_slice(&bytes);
+            } else {
+                for row in bytes.chunks_exact(pitch) {
+                    pixels.extend_from_slice(&row[..width]);
+                }
             }
         }
         target.readback.unmap();
-        Some(frame)
+        RgbaImage::from_raw(size.width, size.height, pixels)
     }
 }
 

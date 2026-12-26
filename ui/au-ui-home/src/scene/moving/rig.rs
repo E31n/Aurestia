@@ -35,6 +35,7 @@ pub(super) struct Pack {
     pub(super) hit: Option<[Image; 2]>,
     runtime: Option<Runtime>,
     pending: Option<Task<()>>,
+    wake: Option<Task<()>>,
     next: Rc<RefCell<Option<Output>>>,
     request: Option<Request>,
     last: u64,
@@ -108,7 +109,8 @@ impl Pack {
             self.runtime = Some(runtime);
         }
         let changed = self.request != Some(request);
-        let due = !request.still && screen.now.saturating_sub(self.last) >= 33;
+        let remaining = 33_u64.saturating_sub(screen.now.saturating_sub(self.last));
+        let due = !request.still && remaining == 0;
         if self.pending.is_none() && (changed || due || self.current.is_none()) {
             let restart = self.request.and_then(|r| r.once) != request.once;
             self.request = Some(request);
@@ -142,9 +144,22 @@ impl Pack {
                 }
             }));
         }
-        // The pending job wakes this view. Avoid repainting the same frame
-        // every vsync while it is being decoded or rendered.
-        self.running = !request.still && (self.pending.is_none() || screen.view.is_none());
+        // A worker wakes the view when a new frame is ready. Between frames,
+        // schedule one wake at the next deadline instead of polling every vsync.
+        // Dropping the pack on suspension cancels both tasks.
+        self.running = !request.still && screen.view.is_none();
+        if request.still || self.pending.is_some() {
+            self.wake = None;
+        } else if let Some(view) = screen.view
+            && self.wake.as_ref().is_none_or(Task::is_ready)
+        {
+            self.wake = Some(screen.cx.spawn(async move |cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(remaining))
+                    .await;
+                cx.update(|cx| cx.notify(view));
+            }));
+        }
         Ok((self.current.as_ref().map(|s| s.image.clone()), finished))
     }
 }
