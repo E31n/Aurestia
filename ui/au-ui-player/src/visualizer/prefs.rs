@@ -10,6 +10,20 @@ use serde::{Deserialize, Serialize};
 
 pub(super) const KEY: &str = "visualizer";
 
+pub(super) const DEFAULT_ART_GAP: u16 = 35;
+
+fn default_art_gap() -> u16 {
+    DEFAULT_ART_GAP
+}
+
+fn is_default_art_gap(gap: &u16) -> bool {
+    *gap == DEFAULT_ART_GAP
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 /// What was chosen before every style had a setup of its own. It is where a new setup begins.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -58,6 +72,12 @@ pub(super) struct Setup {
     pub(super) gain: u16,
     #[serde(default)]
     pub(super) look: SpectrumLook,
+    /// Rotate the ring and burst rays slowly while playing.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub(super) rotate: bool,
+    /// Gap between album art and ring/burst bars: 0 (snug) to 100 (wide).
+    #[serde(default = "default_art_gap", skip_serializing_if = "is_default_art_gap")]
+    pub(super) art_gap: u16,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -83,6 +103,8 @@ impl Prefs {
             bars: self.density.bars(),
             gain: self.sensitivity.percent(),
             look: SpectrumLook::default(),
+            rotate: false,
+            art_gap: DEFAULT_ART_GAP,
         }
     }
 

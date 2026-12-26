@@ -63,8 +63,7 @@ impl Visualizer {
             .on_click(cx.listener(|view, _, window, cx| view.toggle(window, cx)));
         div()
             .id("visualizer-controls")
-            .w(px(364.0))
-            .max_w(gpui_kit::relative(0.96))
+            .w_full()
             .test_support()
             .flex()
             .items_center()

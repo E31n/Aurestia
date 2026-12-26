@@ -116,7 +116,11 @@ impl Kind {
 
     /// The style as somebody has set it up.
     pub fn with(self, look: SpectrumLook) -> Looked {
-        Looked { kind: self, look }
+        Looked {
+            kind: self,
+            look,
+            rotate: false,
+        }
     }
 }
 
@@ -125,6 +129,15 @@ impl Kind {
 pub struct Looked {
     kind: Kind,
     look: SpectrumLook,
+    rotate: bool,
+}
+
+impl Looked {
+    /// Slowly spins the ring and burst rays while audio is playing.
+    pub fn rotate(mut self, rotate: bool) -> Self {
+        self.rotate = rotate;
+        self
+    }
 }
 
 /// A style paints into the caller's rectangle. It never reads the tap or schedules frames itself.

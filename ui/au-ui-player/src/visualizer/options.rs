@@ -25,10 +25,11 @@ enum Amount {
     Rounding,
     TipSize,
     Hole,
+    ArtGap,
 }
 
 impl Amount {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Bars,
         Self::Gain,
         Self::Thickness,
@@ -36,6 +37,7 @@ impl Amount {
         Self::Rounding,
         Self::TipSize,
         Self::Hole,
+        Self::ArtGap,
     ];
 
     /// The least, the most, and the step.
@@ -48,6 +50,7 @@ impl Amount {
             Self::Rounding => (0.0, 100.0, 5.0),
             Self::TipSize => (50.0, 400.0, 10.0),
             Self::Hole => (40.0, 160.0, 5.0),
+            Self::ArtGap => (0.0, 100.0, 5.0),
         }
     }
 
@@ -61,6 +64,7 @@ impl Amount {
             Self::Rounding => look.rounding,
             Self::TipSize => look.tip_size,
             Self::Hole => look.hole,
+            Self::ArtGap => setup.art_gap,
         })
     }
 
@@ -76,6 +80,7 @@ impl Amount {
             Self::Rounding => look.rounding = value,
             Self::TipSize => look.tip_size = value,
             Self::Hole => look.hole = value,
+            Self::ArtGap => setup.art_gap = value,
         }
     }
 
@@ -88,6 +93,7 @@ impl Amount {
             Self::Rounding => t!("visualizer.rounding"),
             Self::TipSize => t!("visualizer.tip-size"),
             Self::Hole => t!("visualizer.hole"),
+            Self::ArtGap => t!("visualizer.art-gap"),
         }
     }
 }
@@ -241,6 +247,18 @@ impl Visualizer {
                 .children(self.part(*part, &setup, cx))
                 .children(amount.and_then(|amount| self.amount(amount, &setup, window, cx)));
         }
+        if matches!(self.style, Kind::Ring | Kind::Burst) {
+            rows = rows.children(self.amount(Amount::ArtGap, &setup, window, cx)).child(
+                h_flex().w_full().h(px(34.0)).child(
+                    switch("visualizer-rotate", t!("visualizer.rotate"), setup.rotate).on_change(cx.listener(
+                        |view, on: &bool, _, cx| {
+                            let on = *on;
+                            view.change(true, cx, |setup| setup.rotate = on);
+                        },
+                    )),
+                ),
+            );
+        }
         let height = f32::from(window.viewport_size().height);
         let reserved = if window.is_fullscreen() { 96.0 } else { 244.0 };
         Some(
@@ -250,8 +268,8 @@ impl Visualizer {
                 .track_focus(&options.focus)
                 .occlude()
                 .absolute()
-                .right(px(12.0))
-                .bottom(px(76.0))
+                .right_0()
+                .bottom(px(58.0))
                 .w(px(348.0))
                 .max_w(gpui_kit::relative(0.92))
                 .max_h(px((height - reserved).max(80.0)))

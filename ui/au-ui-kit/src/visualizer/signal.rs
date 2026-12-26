@@ -100,6 +100,10 @@ impl DisplayFrame {
         &self.pulses
     }
 
+    pub(super) fn elapsed(&self) -> f32 {
+        self.elapsed
+    }
+
     /// Beat pulse in 0..=1: jumps on the analyzer's beat and falls in about 0.35 s.
     pub fn beat(&self) -> f32 {
         self.beat

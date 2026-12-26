@@ -21,6 +21,7 @@ struct Plot<'a> {
     gain: f32,
     colors: [Hsla; 3],
     look: SpectrumLook,
+    spin: f32,
 }
 
 impl Style for Kind {
@@ -63,6 +64,7 @@ impl Style for Looked {
             },
             colors,
             look: self.look.clone().clamped(),
+            spin: if self.rotate { frame.elapsed() * 0.22 } else { 0.0 },
         };
         match self.kind {
             Kind::Bars | Kind::Mirror => window.paint_layer(|window| plot.bars(window, self.kind == Kind::Mirror)),
@@ -262,8 +264,8 @@ impl Plot<'_> {
         let (inner, fits) = self.hole(side);
         let reach = 0.19 * self.length();
         let ray = |index: f32, radius: f32| {
-            // Half a step on, so that both sides are the same. The bass is at the top.
-            let (sin, cos) = ((index + 0.5) * step).sin_cos();
+            // Half a step on, so that both sides are the same. The bass is at the top unless rotating.
+            let (sin, cos) = ((index + 0.5) * step + self.spin).sin_cos();
             self.at(self.w * 0.5 + radius * sin, self.h * 0.5 - radius * cos)
         };
 
@@ -316,8 +318,8 @@ impl Plot<'_> {
         let (inner, fits) = self.hole(side);
         let reach = 0.19 * self.length();
         let ray = |index: f32, radius: f32| {
-            // Half a step on, so that both sides are the same. The bass is at the top.
-            let (sin, cos) = ((index + 0.5) * step).sin_cos();
+            // Half a step on, so that both sides are the same. The bass is at the top unless rotating.
+            let (sin, cos) = ((index + 0.5) * step + self.spin).sin_cos();
             self.at(self.w * 0.5 + radius * sin, self.h * 0.5 - radius * cos)
         };
 

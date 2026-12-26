@@ -340,3 +340,36 @@ fn unsynced_lyrics_show_no_lyric_overlay(cx: &mut TestAppContext) {
     assert!(shown(view, "visualizer-info"));
     assert!(!shown(view, "visualizer-lyric"));
 }
+
+#[gpui_kit::test]
+fn options_anchor_to_controls_and_ring_has_rotate_and_gap(cx: &mut TestAppContext) {
+    let (engine, view) = open_with(cx, Some("ring"), FakeEngine::new());
+    view.simulate_keystrokes("o");
+    draw(view);
+    let (controls, panel) = view.update(|window, _| {
+        (
+            window.find("visualizer-controls").bounds(),
+            window.find("visualizer-options-panel").bounds(),
+        )
+    });
+    assert!(panel.bottom() <= controls.top(), "{panel:?} above {controls:?}");
+    assert!(
+        (f32::from(panel.right()) - f32::from(controls.right())).abs() <= 2.0,
+        "panel right edge aligns with control pill: {panel:?} vs {controls:?}"
+    );
+    assert!(shown(view, "visualizer-rotate"));
+    view.update(|window, cx| window.click("visualizer-rotate", cx));
+    draw(view);
+    let saved = engine
+        .intents()
+        .into_iter()
+        .filter_map(|intent| match intent {
+            Intent::Settings(SettingsIntent::Set { value, .. }) => Some(value["setups"]["ring"].clone()),
+            _ => None,
+        })
+        .next_back()
+        .expect("saved ring setup");
+    assert_eq!(saved["rotate"], json!(true));
+    view.update(|window, cx| window.click("visualizer-reset", cx));
+    draw(view);
+}

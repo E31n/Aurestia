@@ -338,14 +338,18 @@ impl Render for Visualizer {
         let setup = self.prefs.setup(self.style);
         let hole = f32::from(setup.look.hole) / 100.0;
         let mut picture = div().relative().size_full().child(spectrum(
-            self.style.with(setup.look),
+            self.style.with(setup.look).rotate(setup.rotate && !cx.reduce_motion()),
             setup.bars,
             f32::from(setup.gain) / 100.0,
             None,
         ));
         if matches!(self.style, Kind::Ring | Kind::Burst) {
             let playback = self.ui.engine.slices().playback.borrow();
-            picture = picture.child(center_art(playback.track.as_ref().and_then(|t| t.cover), hole));
+            picture = picture.child(center_art(
+                playback.track.as_ref().and_then(|t| t.cover),
+                hole,
+                setup.art_gap,
+            ));
         }
         stage = stage.child(
             div()
@@ -403,9 +407,15 @@ impl Render for Visualizer {
                     .w_full()
                     .flex()
                     .justify_center()
-                    .child(self.controls(full, cx)),
+                    .child(
+                        div()
+                            .relative()
+                            .w(px(364.0))
+                            .max_w(gpui_kit::relative(0.96))
+                            .child(self.controls(full, cx))
+                            .children(self.options_panel(window, cx)),
+                    ),
             );
-            stage = stage.children(self.options_panel(window, cx));
         }
         if full {
             let viewport = window.viewport_size();
@@ -422,16 +432,19 @@ impl Render for Visualizer {
     }
 }
 
-/// The page can be much narrower than the window. Fit the round disc inside the ring and let it breathe with the bass.
-fn center_art(id: Option<CoverId>, hole: f32) -> impl IntoElement {
+/// The page can be much narrower than the window. Fit the round disc inside the ring and keep the chosen gap
+/// between the disc edge and the inner start of the bars at every bass level.
+fn center_art(id: Option<CoverId>, hole: f32, art_gap: u16) -> impl IntoElement {
     canvas(
         move |bounds, window, cx| {
-            let swell = if cx.reduce_motion() {
-                1.0
+            let bass = if cx.reduce_motion() {
+                0.0
             } else {
-                1.0 + au_ui_kit::visualizer::bass(cx) * 0.06
+                au_ui_kit::visualizer::bass(cx)
             };
-            let side = bounds.size.width.min(bounds.size.height) * 0.33 * hole * swell;
+            let bar_r = bounds.size.width.min(bounds.size.height) * (0.24 + bass * 0.03) * hole;
+            let share = 0.96 - 0.40 * (f32::from(art_gap.min(100)) / 100.0);
+            let side = bar_r * 2.0 * share;
             let center = bounds.center();
             let origin = point(center.x - side * 0.5, center.y - side * 0.5);
             let mut art = cover(id, side).round(side * 0.5).into_any_element();
