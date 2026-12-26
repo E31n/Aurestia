@@ -54,7 +54,7 @@ internal fun Settings(core: CoreClient, initial: String?, open: (Route) -> Unit,
         Row {
             if (wide || current == null) Column(Modifier.weight(if (wide) .4f else 1f)) {
                 PageHeader(stringResource(R.string.pref_settings), back)
-                OutlinedTextField(query, { query = it; section = null }, Modifier.fillMaxWidth().padding(16.dp),
+                Field(query, { query = it; section = null }, Modifier.fillMaxWidth().padding(16.dp),
                     singleLine = true, label = { Text(stringResource(R.string.pref_search)) })
                 LazyColumn {
                     if (matches.isEmpty()) item { Text(stringResource(R.string.pref_no_match), Modifier.padding(24.dp)) }
@@ -199,7 +199,7 @@ private fun PluginControls(core: CoreClient, plugin: PluginStatus) {
             else -> {
                 var draft by remember(option.value) { mutableStateOf(option.value) }
                 if (type == PluginOptionKind.Secret) SecretField(R.string.pref_token, draft) { draft = it }
-                else OutlinedTextField(draft, { draft = it }, singleLine = true)
+                else Field(draft, { draft = it }, singleLine = true)
                 Action(R.string.pref_save) { save(draft); if (type == PluginOptionKind.Secret) draft = "" }
             }
         }

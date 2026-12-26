@@ -39,7 +39,7 @@ internal fun Search(model: LibraryModel, initial: String) {
     }
     LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
     Column(Modifier.fillMaxSize().imePadding()) {
-        OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+        Field(input, { input = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
             .focusRequester(focus), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { keep() }),
             leadingIcon = { AppIcon("search", stringResource(R.string.lib_search)) },

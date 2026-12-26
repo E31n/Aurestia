@@ -22,7 +22,7 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun SecretField(label: Int, value: String, change: (String) -> Unit) {
-    OutlinedTextField(value, change, Modifier.fillMaxWidth(), singleLine = true,
+    Field(value, change, Modifier.fillMaxWidth(), singleLine = true,
         label = { Text(stringResource(label)) }, visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
 }
@@ -43,17 +43,17 @@ private fun ServerForm(core: CoreClient, existing: SourceConfig?, done: () -> Un
         var allowHttp by remember(address) { mutableStateOf(false) }
         val insecure = config?.baseUrl?.startsWith("http://") == true
         val plugin = kind == SourceKind.HttpPlugin
-        OutlinedTextField(address, { address = it; password = "" }, Modifier.fillMaxWidth(), singleLine = true,
+        Field(address, { address = it; password = "" }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.pref_address)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
         if (address.isNotBlank() && config == null) Text(stringResource(R.string.pref_bad_address), color = Tokens.colors.danger)
         if (insecure) Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(allowHttp, { allowHttp = it })
             Text(stringResource(R.string.pref_insecure), Modifier.weight(1f))
         }
-        if (!plugin) OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(),
+        if (!plugin) Field(username, { username = it }, Modifier.fillMaxWidth(),
             singleLine = true, label = { Text(stringResource(R.string.pref_username)) })
         SecretField(if (plugin) R.string.pref_plugin_nick else R.string.pref_password, password) { password = it }
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
+        Field(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.pref_name_optional)) })
         val needsPassword = password.isEmpty() &&
             (existing == null || existing.baseUrl != config?.baseUrl || existing.username != config?.username)

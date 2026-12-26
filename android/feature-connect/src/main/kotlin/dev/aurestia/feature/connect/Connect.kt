@@ -83,7 +83,7 @@ private fun Devices(core: CoreClient, incoming: String?, privacy: () -> Unit, ba
                 state.pairLink?.let { Link(it, R.string.conn_pair_label) }
             }
             item {
-                OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), singleLine = true,
+                Field(link, { link = it }, Modifier.fillMaxWidth(), singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), label = { Text(stringResource(R.string.conn_enter)) })
                 Row {
                     TextButton({ send(ConnectIntent.Pair(Private(link.trim()))); link = "" }, enabled = link.isNotBlank()) {
@@ -96,7 +96,7 @@ private fun Devices(core: CoreClient, incoming: String?, privacy: () -> Unit, ba
             val room = state.room
             if (room == null) item {
                 Text(stringResource(R.string.conn_new), style = Tokens.type.titleLarge)
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
+                Field(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(stringResource(R.string.conn_name)) })
                 TextButton({ send(ConnectIntent.CreateRoom(name.trim())); name = "" }, enabled = name.isNotBlank()) {
                     Text(stringResource(R.string.conn_create))

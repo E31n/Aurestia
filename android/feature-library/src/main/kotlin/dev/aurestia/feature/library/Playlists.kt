@@ -55,7 +55,7 @@ private fun NameDialog(close: () -> Unit, initial: String = "", save: (String) -
     AlertDialog(close, confirmButton = {
         Button({ save(input.trim()); close() }, enabled = input.isNotBlank()) { Text(stringResource(R.string.lib_save)) }
     }, dismissButton = { TextButton(close) { Text(stringResource(R.string.lib_cancel)) } }, text = {
-        OutlinedTextField(input, { input = it }, singleLine = true, label = { Text(stringResource(R.string.lib_name)) })
+        Field(input, { input = it }, singleLine = true, label = { Text(stringResource(R.string.lib_name)) })
     })
 }
 

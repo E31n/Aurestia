@@ -115,7 +115,7 @@ private fun ValueEditor(row: Preference, value: JsonElement, change: (JsonElemen
 @Composable
 private fun InputSetting(label: String, value: String, save: (String) -> Unit) {
     var input by remember(value) { mutableStateOf(value) }
-    OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(label) })
+    Field(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(label) })
     if (input != value) Action(R.string.pref_save) { save(input.trim()) }
 }
 

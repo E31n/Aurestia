@@ -89,8 +89,8 @@ private fun Presets(core: CoreClient, sound: SoundSlice, curve: EqCurve) {
             }
         }, text = {
             Column {
-                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.snd_name)) })
-                if (importing) OutlinedTextField(text, { text = it }, maxLines = 5,
+                Field(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.snd_name)) })
+                if (importing) Field(text, { text = it }, maxLines = 5,
                     label = { Text(stringResource(R.string.snd_text)) })
             }
         })
@@ -101,7 +101,7 @@ private fun Presets(core: CoreClient, sound: SoundSlice, curve: EqCurve) {
 private fun Headphones(core: CoreClient) {
     var query by rememberSaveable { mutableStateOf("") }
     var retry by remember { mutableIntStateOf(0) }
-    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+    Field(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
         label = { Text(stringResource(R.string.snd_search)) })
     if (query.isBlank()) return
     var hits by remember(query, retry) { mutableStateOf<List<HeadphoneHit>?>(null) }
