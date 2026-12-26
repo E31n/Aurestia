@@ -1280,6 +1280,21 @@
       "claimedAt": "2026-12-26T22:11:24Z",
       "updatedAt": "2026-12-26T22:11:24Z",
       "featureId": "UI-POLISH-02"
+    },
+    "POPUP-SHOTS-02": {
+      "id": "POPUP-SHOTS-02",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_NgP8fm-YOP62Ye4u4PYA-rly",
+      "runId": "run_f81a19795eaa7e85",
+      "resources": [
+        "ui/au-ui-kit/tests/menus.rs"
+      ],
+      "claimedAt": "2026-12-26T22:13:06Z",
+      "updatedAt": "2026-12-26T22:13:06Z",
+      "featureId": "UI-POLISH-02"
     }
   },
   "events": [
@@ -2750,6 +2765,18 @@
         "ui/au-ui-library/src/playlists/header.rs",
         "ui/au-ui-library/src/playlists/liked.rs",
         "ui/au-ui-library/src/playlists/list_rows.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T22:13:06Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "POPUP-SHOTS-02",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_f81a19795eaa7e85",
+      "resources": [
+        "ui/au-ui-kit/tests/menus.rs"
       ]
     }
   ]
