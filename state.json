@@ -1117,10 +1117,9 @@
     "BUILD-PATH-DOCS-01": {
       "id": "BUILD-PATH-DOCS-01",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_0kATz9DsR04Vw8Jhc8xe06CA",
       "runId": "run_9081a929de68fd24",
       "resources": [
         "plan/dependencies.md",
@@ -1128,8 +1127,10 @@
         "plan/tasks/FND-01.md"
       ],
       "claimedAt": "2026-12-26T21:51:14Z",
-      "updatedAt": "2026-12-26T21:51:14Z",
-      "featureId": "PORTABLE-01"
+      "updatedAt": "2026-12-26T21:52:36Z",
+      "featureId": "PORTABLE-01",
+      "releasedAt": "2026-12-26T21:52:36Z",
+      "releaseReason": "completed"
     }
   },
   "events": [
@@ -2455,6 +2456,15 @@
       "type": "release",
       "kind": "task",
       "id": "BUILD-PATHS-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "completed"
+    },
+    {
+      "at": "2026-12-26T21:52:36Z",
+      "type": "release",
+      "kind": "task",
+      "id": "BUILD-PATH-DOCS-01",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "completed"
