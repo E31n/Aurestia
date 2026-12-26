@@ -421,6 +421,19 @@ async fn panic_stays_with_the_one_who_asked() {
     let db = open_file(&dir.path().join("panic.db"), FakeRuntime::new())
         .await
         .unwrap();
+    check_panic_isolation(db).await;
+}
+
+#[tokio::test]
+async fn memory_jobs_also_isolate_panics() {
+    let cfg = DbConfig {
+        location: DbLocation::Memory,
+        readers: 0,
+    };
+    check_panic_isolation(Db::open(cfg, FakeRuntime::new()).await.unwrap()).await;
+}
+
+async fn check_panic_isolation(db: Db) {
     let broken = db.write::<()>("panics", |tx| {
         tx.execute("INSERT INTO settings(key, value_json) VALUES ('half', '1')", [])?;
         panic!("on purpose")
