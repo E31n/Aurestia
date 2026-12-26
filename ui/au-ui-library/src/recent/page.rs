@@ -14,7 +14,7 @@ use gpui_kit::{
 
 use crate::mixes::{DiscoverTab, discover_tabs};
 use crate::stats::time::format_date_ms;
-use crate::tracks::ui::{FocusPool, artists_line, format_duration_ms, page_header};
+use crate::tracks::ui::{FocusPool, artists_line, format_duration_ms};
 
 const RECENT_LIMIT: u32 = 24;
 
@@ -22,6 +22,7 @@ pub(super) fn open(_route: Route, ui: UiCx, _window: &mut Window, cx: &mut App) 
     cx.new(|cx| RecentView::new(ui, cx)).into()
 }
 
+#[derive(Default)]
 struct RecentData {
     added: Vec<RecentItem>,
     played: Vec<RecentItem>,
@@ -41,6 +42,7 @@ impl RecentData {
 struct RecentView {
     ui: UiCx,
     data: Option<RecentData>,
+    failed: bool,
     revision: u64,
     generation: u64,
     focus: FocusPool,
@@ -53,10 +55,10 @@ struct SectionSpec {
     empty_note: SharedString,
 }
 
-struct RowContext<'a> {
-    tokens: &'a Tokens,
-    window: &'a Window,
-    cx: &'a App,
+pub(super) struct RowContext<'a> {
+    pub(super) tokens: &'a Tokens,
+    pub(super) window: &'a Window,
+    pub(super) cx: &'a App,
 }
 
 impl RecentView {
@@ -65,6 +67,7 @@ impl RecentView {
         let mut view = Self {
             ui,
             data: None,
+            failed: false,
             revision,
             generation: 0,
             focus: FocusPool::default(),
@@ -108,26 +111,20 @@ impl RecentView {
                 if view.generation != generation {
                     return;
                 }
-                let ok_any = added.is_ok() || played.is_ok() || on_this_day.is_ok();
-                if !ok_any && view.data.is_some() {
-                    return;
+                let mut next = view.data.take().unwrap_or_default();
+                let mut answered = false;
+                for (reply, items) in [
+                    (added, &mut next.added),
+                    (played, &mut next.played),
+                    (on_this_day, &mut next.on_this_day),
+                ] {
+                    if let Ok(QueryResult::Recent(rows)) = reply {
+                        *items = rows;
+                        answered = true;
+                    }
                 }
-                let previous = view.data.as_ref();
-                let next = RecentData {
-                    added: match added {
-                        Ok(QueryResult::Recent(items)) => items,
-                        _ => previous.map(|d| d.added.clone()).unwrap_or_default(),
-                    },
-                    played: match played {
-                        Ok(QueryResult::Recent(items)) => items,
-                        _ => previous.map(|d| d.played.clone()).unwrap_or_default(),
-                    },
-                    on_this_day: match on_this_day {
-                        Ok(QueryResult::Recent(items)) => items,
-                        _ => previous.map(|d| d.on_this_day.clone()).unwrap_or_default(),
-                    },
-                };
-                view.data = Some(next);
+                view.failed = !answered && next.is_empty();
+                view.data = (!view.failed).then_some(next);
                 cx.notify();
             });
         });
@@ -142,6 +139,10 @@ impl Render for RecentView {
             self.focus.ensure(data.total(), cx);
         }
         let body: AnyElement = match &self.data {
+            None if self.failed => crate::page::retry("recent-retry", cx, |view, cx| {
+                view.failed = false;
+                view.load(cx);
+            }),
             None => loading_sections(),
             Some(data) if data.is_empty() => empty_state(
                 IconName::History,
@@ -205,14 +206,13 @@ impl Render for RecentView {
             }
         };
 
-        v_flex()
-            .size_full()
-            .gap_5()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
-            .child(discover_tabs(DiscoverTab::Recent, &self.ui, &tokens))
-            .child(page_header(t!("discover.recent-title"), t!("discover.recent-subtitle")))
+        crate::page::page(window, &tokens)
+            .child(crate::page::header(
+                t!("discover.recent-title"),
+                text!(t!("discover.recent-subtitle")),
+                Some(discover_tabs(DiscoverTab::Recent, &self.ui, &tokens)),
+                &tokens,
+            ))
             .child(div().flex_1().min_h_0().w_full().child(body))
     }
 }
@@ -249,7 +249,7 @@ impl RecentView {
             for (index, item) in items.iter().enumerate() {
                 let focus = self.focus.get(*focus_offset).clone();
                 *focus_offset += 1;
-                list = list.child(self.recent_row(key, index, item, focus, &row_context));
+                list = list.child(recent_row(&self.ui, key, index, item, focus, &row_context));
             }
             list.into_any_element()
         };
@@ -266,140 +266,140 @@ impl RecentView {
             .child(content)
             .into_any_element()
     }
+}
 
-    fn recent_row(
-        &self,
-        section: &'static str,
-        index: usize,
-        item: &RecentItem,
-        focus: FocusHandle,
-        context: &RowContext,
-    ) -> AnyElement {
-        let tokens = context.tokens;
-        let window = context.window;
-        let cx = context.cx;
-        let date = format_date_ms(item.at);
-        let (title, subtitle, cover_id, duration, action) = if let Some(track) = &item.track {
-            let artists = artists_line(&track.artists);
-            let sub = if artists.is_empty() {
-                date.clone()
-            } else {
-                format!("{artists} · {date}")
-            };
-            (
-                SharedString::from(track.title.clone()),
-                SharedString::from(sub),
-                track.cover,
-                Some(format_duration_ms(u64::from(track.duration_ms))),
-                RecentAction::PlayTrack(track.id),
-            )
-        } else if let Some(album) = &item.album {
-            let artist = album
-                .artist
-                .as_ref()
-                .map(|a| a.name.clone())
-                .unwrap_or_else(|| t!("library.various-artists").to_string());
-            let sub = format!("{artist} · {date}");
-            (
-                SharedString::from(album.title.clone()),
-                SharedString::from(sub),
-                album.cover,
-                None,
-                RecentAction::OpenAlbum(album.id),
-            )
+pub(super) fn recent_row(
+    ui: &UiCx,
+    section: &'static str,
+    index: usize,
+    item: &RecentItem,
+    focus: FocusHandle,
+    context: &RowContext,
+) -> AnyElement {
+    let tokens = context.tokens;
+    let window = context.window;
+    let cx = context.cx;
+    let date = format_date_ms(item.at);
+    let (title, subtitle, cover_id, duration, action) = if let Some(track) = &item.track {
+        let artists = artists_line(&track.artists);
+        let sub = if artists.is_empty() {
+            date.clone()
         } else {
-            (
-                t!("discover.recent-unknown-item"),
-                SharedString::from(date),
-                None,
-                None,
-                RecentAction::None,
-            )
+            format!("{artists} · {date}")
         };
+        (
+            SharedString::from(track.title.clone()),
+            SharedString::from(sub),
+            track.cover,
+            Some(format_duration_ms(u64::from(track.duration_ms))),
+            RecentAction::PlayTrack(track.id),
+        )
+    } else if let Some(album) = &item.album {
+        let artist = album
+            .artist
+            .as_ref()
+            .map(|a| a.name.clone())
+            .unwrap_or_else(|| t!("library.various-artists").to_string());
+        let sub = format!("{artist} · {date}");
+        (
+            SharedString::from(album.title.clone()),
+            SharedString::from(sub),
+            album.cover,
+            None,
+            RecentAction::OpenAlbum(album.id),
+        )
+    } else {
+        (
+            t!("discover.recent-unknown-item"),
+            SharedString::from(date),
+            None,
+            None,
+            RecentAction::None,
+        )
+    };
 
-        let label = format!("{title} — {subtitle}");
-        let engine = self.ui.engine.clone();
-        let nav = self.ui.nav.clone();
-        let key_engine = engine.clone();
-        let key_nav = nav.clone();
-        let click_focus = focus.clone();
-        let check_focus = focus.clone();
-        let click_action = action;
-        let key_action = action;
+    let label = format!("{title} — {subtitle}");
+    let engine = ui.engine.clone();
+    let nav = ui.nav.clone();
+    let key_engine = engine.clone();
+    let key_nav = nav.clone();
+    let click_focus = focus.clone();
+    let check_focus = focus.clone();
+    let click_action = action;
+    let key_action = action;
 
-        let mut row = h_flex()
-            .id(ElementId::NamedInteger(
-                format!("recent-item-{section}").into(),
-                index as u64,
-            ))
-            .test_support()
-            .relative()
-            .role(Role::Button)
-            .aria_label(SharedString::from(label))
-            .track_focus(&focus)
-            .tab_index(0)
-            .w_full()
-            .h(px(52.0))
-            .px(px(8.0))
-            .gap_3()
-            .items_center()
-            .rounded(px(8.0))
-            .hover(|style| style.bg(tokens.surface))
-            .on_click(move |_: &ClickEvent, window, cx| {
-                window.focus(&click_focus, cx);
-                run_action(click_action, &engine, &nav, cx);
-            })
-            .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                if event.is_held {
-                    return;
-                }
-                let key = event.keystroke.key.as_str();
-                let space = key == "space" || key == " " || event.keystroke.key_char.as_deref() == Some(" ");
-                if key == "enter" || space {
-                    run_action(key_action, &key_engine, &key_nav, cx);
-                    window.prevent_default();
-                    cx.stop_propagation();
-                }
-            })
-            .child(cover(cover_id, px(36.0)))
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(px(2.0))
-                    .child(div().w_full().truncate().text_size(px(14.0)).child(text!(
-                        id = ElementId::NamedInteger(format!("recent-title-{section}").into(), index as u64),
-                        title
-                    )))
-                    .child(
-                        div()
-                            .w_full()
-                            .truncate()
-                            .text_size(px(12.0))
-                            .text_color(tokens.ink_muted)
-                            .child(text!(
-                                id = ElementId::NamedInteger(format!("recent-sub-{section}").into(), index as u64),
-                                subtitle
-                            )),
-                    ),
-            );
-        if let Some(duration) = duration {
-            row = row.child(
-                div()
-                    .flex_shrink_0()
-                    .text_size(px(12.0))
-                    .text_color(tokens.ink_muted)
-                    .child(text!(
-                        id = ElementId::NamedInteger(format!("recent-dur-{section}").into(), index as u64),
-                        duration
-                    )),
-            );
-        }
-        if check_focus.is_focused(window) && window.last_input_was_keyboard() {
-            row = row.focus_ring_style(window, cx);
-        }
-        row.into_any_element()
+    let mut row = h_flex()
+        .id(ElementId::NamedInteger(
+            format!("recent-item-{section}").into(),
+            index as u64,
+        ))
+        .test_support()
+        .relative()
+        .role(Role::Button)
+        .aria_label(SharedString::from(label))
+        .track_focus(&focus)
+        .tab_index(0)
+        .w_full()
+        .h(px(52.0))
+        .px(px(8.0))
+        .gap_3()
+        .items_center()
+        .rounded(px(8.0))
+        .hover(|style| style.bg(tokens.surface))
+        .on_click(move |_: &ClickEvent, window, cx| {
+            window.focus(&click_focus, cx);
+            run_action(click_action, &engine, &nav, cx);
+        })
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            if event.is_held {
+                return;
+            }
+            let key = event.keystroke.key.as_str();
+            let space = key == "space" || key == " " || event.keystroke.key_char.as_deref() == Some(" ");
+            if key == "enter" || space {
+                run_action(key_action, &key_engine, &key_nav, cx);
+                window.prevent_default();
+                cx.stop_propagation();
+            }
+        })
+        .child(cover(cover_id, px(36.0)))
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .gap(px(2.0))
+                .child(div().w_full().truncate().text_size(px(14.0)).child(text!(
+                    id = ElementId::NamedInteger(format!("recent-title-{section}").into(), index as u64),
+                    title
+                )))
+                .child(
+                    div()
+                        .w_full()
+                        .truncate()
+                        .text_size(px(12.0))
+                        .text_color(tokens.ink_muted)
+                        .child(text!(
+                            id = ElementId::NamedInteger(format!("recent-sub-{section}").into(), index as u64),
+                            subtitle
+                        )),
+                ),
+        );
+    if let Some(duration) = duration {
+        row = row.child(
+            div()
+                .flex_shrink_0()
+                .text_size(px(12.0))
+                .text_color(tokens.ink_muted)
+                .child(text!(
+                    id = ElementId::NamedInteger(format!("recent-dur-{section}").into(), index as u64),
+                    duration
+                )),
+        );
     }
+    if check_focus.is_focused(window) && window.last_input_was_keyboard() {
+        row = row.focus_ring_style(window, cx);
+    }
+    row.into_any_element()
 }
 
 #[derive(Clone, Copy)]

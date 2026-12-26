@@ -20,12 +20,15 @@ impl super::SearchView {
             return;
         }
         self.text = text;
+        self.preview = None;
+        self.queries.clear();
         self.debounce = None;
         self.debouncing = false;
         self.generation = self.generation.wrapping_add(1);
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         if self.text.trim().is_empty() {
             self.requested.clear();
+            self.filter = Filter::All;
             self.library = LibraryState::default();
             for section in &mut self.live {
                 section.hits = None;
@@ -38,7 +41,11 @@ impl super::SearchView {
             return;
         }
         self.schedule_query(cx);
-        self.rebuild_rows();
+        // Keep the previous rows dimmed while typing. Rebuilding a filtered
+        // list here would clone the same results on every keystroke.
+        if self.selectable.is_empty() {
+            self.rebuild_rows();
+        }
         cx.notify();
     }
 
@@ -76,7 +83,7 @@ impl super::SearchView {
 
         let ui = self.ui.clone();
         let query_text = text.clone();
-        cx.spawn(async move |view, cx| {
+        self.queries.push(cx.spawn(async move |view, cx| {
             let answer = ui
                 .engine
                 .query(Query::Search {
@@ -106,8 +113,7 @@ impl super::SearchView {
                 view.rebuild_rows();
                 cx.notify();
             });
-        })
-        .detach();
+        }));
 
         let sources: Vec<SourceId> = self.live.iter().map(|section| section.source).collect();
         for source in sources {
@@ -120,7 +126,7 @@ impl super::SearchView {
     fn spawn_live(&mut self, source: SourceId, generation: u64, text: &str, cx: &mut Context<Self>) {
         let ui = self.ui.clone();
         let query_text = text.to_owned();
-        cx.spawn(async move |view, cx| {
+        self.queries.push(cx.spawn(async move |view, cx| {
             let answer = ui
                 .engine
                 .query(Query::SearchSource {
@@ -156,8 +162,7 @@ impl super::SearchView {
                 view.rebuild_rows();
                 cx.notify();
             });
-        })
-        .detach();
+        }));
     }
 
     pub(super) fn sync_sources(&mut self, sources: &SourcesSlice, cx: &mut Context<Self>) {
@@ -243,7 +248,10 @@ impl super::SearchView {
         let Some(key) = self.selected.clone() else {
             return false;
         };
-        if !self.selectable.contains(&key) {
+        if self.debouncing
+            || find_item(&self.rows, &key).is_some_and(|item| item.query.as_str() != self.text.trim())
+            || !self.selectable.contains(&key)
+        {
             return false;
         }
         self.activate(&key, cx);

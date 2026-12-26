@@ -10,48 +10,11 @@ use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, sk
 use au_ui_kit::{Tokens, UiCx, t};
 use gpui_kit::component::button::{Button, ButtonCustomVariant};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, ElementId, FocusHandle, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _,
-    Window, div, px, text,
+    AnyElement, App, ElementId, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px,
+    text,
 };
-
-/// A calm page header: a 28 px title and a 14 px muted second line.
-#[derive(IntoElement)]
-pub(crate) struct PageHeader {
-    title: SharedString,
-    subtitle: SharedString,
-}
-
-pub(crate) fn page_header(title: impl Into<SharedString>, subtitle: impl Into<SharedString>) -> PageHeader {
-    PageHeader {
-        title: title.into(),
-        subtitle: subtitle.into(),
-    }
-}
-
-impl RenderOnce for PageHeader {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = *Tokens::get(cx);
-        v_flex()
-            .flex_shrink_0()
-            .w_full()
-            .gap_1()
-            .child(
-                div()
-                    .text_size(px(28.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(text!(self.title)),
-            )
-            .child(
-                div()
-                    .text_size(px(14.0))
-                    .text_color(tokens.ink_muted)
-                    .child(text!(self.subtitle)),
-            )
-    }
-}
 
 /// Whether there is nothing to show and nothing on its way.
 pub(crate) fn library_is_empty(ui: &UiCx) -> bool {
@@ -158,6 +121,7 @@ pub(crate) enum Load<T> {
     Loading,
     Ready(T),
     Missing,
+    Failed,
 }
 
 /// A song of an album or an artist's top songs.
@@ -259,7 +223,7 @@ impl RenderOnce for SongRow {
             )
             .on_click(move |event, window, cx| {
                 window.focus(&click_focus, cx);
-                if event.click_count() == 2 {
+                if crate::page::activates_row(event) {
                     click_play();
                 }
             })
@@ -337,59 +301,6 @@ pub(crate) fn enabled_sources(ui: &UiCx) -> Vec<(SourceId, String)> {
         .collect()
 }
 
-/// A page header with quiet tools aligned to the right.
-#[derive(IntoElement)]
-pub(crate) struct PageHeaderWithTools {
-    title: SharedString,
-    subtitle: Option<SharedString>,
-    tools: AnyElement,
-}
-
-pub(crate) fn page_header_with_tools(
-    title: impl Into<SharedString>,
-    subtitle: Option<SharedString>,
-    tools: impl IntoElement,
-) -> PageHeaderWithTools {
-    PageHeaderWithTools {
-        title: title.into(),
-        subtitle,
-        tools: tools.into_any_element(),
-    }
-}
-
-impl RenderOnce for PageHeaderWithTools {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = *Tokens::get(cx);
-        h_flex()
-            .flex_shrink_0()
-            .w_full()
-            .items_end()
-            .justify_between()
-            .gap_4()
-            .flex_wrap()
-            .child(
-                v_flex()
-                    .min_w_0()
-                    .gap_1()
-                    .child(
-                        div()
-                            .text_size(px(28.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(text!(self.title)),
-                    )
-                    .when_some(self.subtitle, |this, subtitle| {
-                        this.child(
-                            div()
-                                .text_size(px(14.0))
-                                .text_color(tokens.ink_muted)
-                                .child(text!(subtitle)),
-                        )
-                    }),
-            )
-            .child(h_flex().flex_shrink_0().items_center().gap_2().child(self.tools))
-    }
-}
-
 /// A quiet 36 px menu button for header tools, muted until hovered or active.
 pub(crate) fn tool_button(
     id: impl Into<ElementId>,
@@ -408,6 +319,7 @@ pub(crate) fn tool_button(
     button(id, label)
         .custom(variant)
         .h(px(36.0))
+        .max_w(px(240.))
         .px(px(10.0))
         .rounded(px(8.0))
         .text_size(px(13.0))

@@ -8,7 +8,7 @@ use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::track_list::{Column, TrackList, TrackSource};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, t};
 use gpui_kit::{
-    AnyView, App, AppContext as _, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div,
+    AnyView, App, AppContext as _, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, text,
 };
 
 pub fn register(reg: &mut Registry) {
@@ -43,35 +43,42 @@ impl TracksView {
     }
 }
 
+/// Keep the desktop column widths and sort order intact across window resizes.
+/// The kit puts the artist below the title when there is no artist column.
+pub(crate) fn song_list(ui: &UiCx, name: String, filter: TrackFilter, layout: &str, narrow: bool) -> TrackList {
+    if narrow {
+        TrackList::new(
+            TrackSource::new(format!("{name}-narrow"), filter),
+            vec![Column::Title, Column::Duration, Column::Like],
+            ui,
+        )
+        .layout(format!("{layout}-narrow"))
+    } else {
+        TrackList::new(TrackSource::new(name, filter), Column::ALL.to_vec(), ui).layout(layout)
+    }
+}
+
 impl Render for TracksView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let count = self.ui.engine.slices().library.borrow().tracks;
         let empty = ui::library_is_empty(&self.ui);
         let arriving = !empty && ui::library_is_arriving(&self.ui);
-        let mut page = div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap_6()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink);
-        if empty || arriving {
-            page = page.child(ui::page_header(
-                t!("library.songs-title"),
-                t!("kit.songs", count = count),
-            ));
+        let mut page = crate::page::page(window, &tokens);
+        let tools = (!empty && !arriving).then(|| {
+            filter::tracks_filter_button(&self.ui, &self.filter, cx.entity().downgrade(), cx).into_any_element()
+        });
+        let subtitle = if self.filter == TrackFilter::All || empty || arriving {
+            t!("kit.songs", count = count)
         } else {
-            let subtitle: Option<SharedString> =
-                (self.filter == TrackFilter::All).then(|| t!("kit.songs", count = count));
-            let filter_button = filter::tracks_filter_button(&self.ui, &self.filter, cx.entity().downgrade(), cx);
-            page = page.child(ui::page_header_with_tools(
-                t!("library.songs-title"),
-                subtitle,
-                filter_button,
-            ));
-        }
+            SharedString::default()
+        };
+        page = page.child(crate::page::header(
+            t!("library.songs-title"),
+            text!(subtitle),
+            tools,
+            &tokens,
+        ));
         if empty {
             page = page.child(
                 div()
@@ -89,12 +96,13 @@ impl Render for TracksView {
                     .child(ui::arriving_library_state(&self.ui, cx)),
             );
         } else {
-            let list = TrackList::new(
-                TrackSource::new(filter::source_name(&self.filter), self.filter.clone()),
-                Column::ALL.to_vec(),
+            let list = song_list(
                 &self.ui,
-            )
-            .layout("tracks");
+                filter::source_name(&self.filter),
+                self.filter.clone(),
+                "tracks",
+                crate::page::narrow(window),
+            );
             page = page.child(div().flex_1().min_h_0().w_full().child(list));
         }
         page

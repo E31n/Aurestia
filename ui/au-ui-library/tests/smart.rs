@@ -449,6 +449,7 @@ fn playlist_entries_and_back(cx: &mut TestAppContext) {
     visit(cx);
     click(cx, ("playlist-row", 0usize));
     visit(cx);
+    assert!(shown(cx, "No songs match these rules"));
     click(cx, "playlist-edit-rules");
     visit(cx);
     assert!(shown(cx, "Jazz"));
@@ -484,4 +485,14 @@ fn pictures() {
             build(engine, Some(playlist(jazz())), window, cx).1
         });
     }
+}
+
+#[gpui_kit::test]
+fn uncapped_rules_do_not_advertise_a_hundred_song_limit(cx: &mut TestAppContext) {
+    let mut rules = jazz();
+    rules.limit = None;
+    let cx = open(cx, FakeEngine::new(), Some(playlist(rules)));
+    assert!(!shown(cx, "100 songs"));
+    click(cx, "smart-capped");
+    assert!(shown(cx, "100"));
 }

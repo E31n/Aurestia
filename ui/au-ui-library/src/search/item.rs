@@ -3,7 +3,7 @@
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
-use au_contracts::model::ArtistRef;
+use crate::tracks::ui::{artists_line, format_duration_ms};
 use au_ui_kit::controls::{ButtonVariants as _, ContextMenuExt as _, IconSized as _, icon_button, icon_toggle};
 use au_ui_kit::track_list::track_menu;
 use au_ui_kit::{IconName, Tokens, cover as kit_cover, t};
@@ -57,35 +57,43 @@ impl SearchView {
                     .child(highlighted(&subtitle, &item.query, tokens)),
             );
         }
+        let base = div()
+            .id(element_id)
+            .test_support()
+            .aria_label(label)
+            .h(px(ROW_HEIGHT))
+            .w_full()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_3();
+        if old {
+            // Never play or like a result under the next search's name.
+            return base
+                .opacity(0.6)
+                .child(item_cover(item))
+                .child(text_block)
+                .into_any_element();
+        }
         let click = {
             let key = item.key.clone();
             cx.listener(
                 move |view: &mut SearchView, event: &ClickEvent, window: &mut Window, cx: &mut Context<SearchView>| {
                     window.focus(&view.focus, cx);
                     view.selected = Some(key.clone());
-                    if event.click_count() >= 2 {
+                    if crate::page::activates_row(event) {
                         view.activate(&key, cx);
                     }
                     cx.notify();
                 },
             )
         };
-        let mut base = div()
-            .id(element_id)
-            .test_support()
+        let mut base = base
             .role(Role::Button)
-            .aria_label(label)
             .aria_selected(selected)
             .group(group.clone())
-            .h(px(ROW_HEIGHT))
-            .w_full()
-            .flex()
-            .items_center()
-            .gap_3()
-            .px_3()
             .hover(|style| if selected { style } else { style.bg(tokens.hover) })
             .when(selected, |this| this.bg(tokens.selection))
-            .when(old, |this| this.opacity(0.6))
             .child(self.picture(item, &title, group, cx))
             .child(text_block)
             .on_click(click);
@@ -112,7 +120,7 @@ impl SearchView {
                     .text_size(px(12.0))
                     .text_color(tokens.ink_muted)
                     .font_features(tabular())
-                    .when(ms > 0, |this| this.child(length_text(ms))),
+                    .when(ms > 0, |this| this.child(format_duration_ms(u64::from(ms)))),
             );
         }
         let has_menu = matches!(
@@ -260,26 +268,8 @@ fn item_length(item: &SearchItem) -> Option<u32> {
     }
 }
 
-fn length_text(ms: u32) -> String {
-    let total = ms / 1000;
-    let (hours, minutes, seconds) = (total / 3600, total % 3600 / 60, total % 60);
-    if hours > 0 {
-        format!("{hours}:{minutes:02}:{seconds:02}")
-    } else {
-        format!("{minutes}:{seconds:02}")
-    }
-}
-
 /// Digits of one width.
 fn tabular() -> FontFeatures {
     static TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
     TABULAR.clone()
-}
-
-fn artists_line(artists: &[ArtistRef]) -> String {
-    artists
-        .iter()
-        .map(|artist| artist.name.as_str())
-        .collect::<Vec<_>>()
-        .join(", ")
 }

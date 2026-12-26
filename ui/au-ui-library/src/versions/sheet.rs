@@ -215,6 +215,7 @@ fn version_row(
     let unavailable_text = t!("downloads.version-unavailable");
     h_flex()
         .id(("version-row", version.id.0 as u64))
+        .flex_wrap()
         .test_support()
         .w_full()
         .gap_3()
@@ -228,7 +229,7 @@ fn version_row(
         .child(
             v_flex()
                 .flex_1()
-                .min_w_0()
+                .min_w(px(156.))
                 .gap_1()
                 .child(
                     h_flex()
@@ -276,7 +277,15 @@ fn version_row(
                     )
                 }),
         )
-        .child(h_flex().flex_shrink_0().gap_2().items_center().child(pick).child(split))
+        .child(
+            h_flex()
+                .flex_wrap()
+                .max_w_full()
+                .gap_2()
+                .items_center()
+                .child(pick.h(px(44.)))
+                .child(split.h(px(44.))),
+        )
 }
 
 fn format_text(format: &AudioFormat) -> String {
