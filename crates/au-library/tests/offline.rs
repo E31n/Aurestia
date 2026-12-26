@@ -918,3 +918,32 @@ async fn random_cuts_still_finish() {
         drop(network_tx);
     }
 }
+
+#[tokio::test]
+async fn unreadable_queue_keeps_partial_downloads_for_recovery() {
+    let kit = Kit::new().await;
+    let (_, version) = kit
+        .add(remote("song", "Title", "Artist", "Album", None, Codec::Flac, 120_000))
+        .await;
+    let part = format!("/data/downloads/.parts/{}.part", version.0);
+    kit.files.write(&part, vec![1, 2, 3]).await.unwrap();
+    kit.db
+        .write("unknown-download-state", move |tx| {
+            tx.execute(
+                "INSERT INTO downloads(version_id, state, quality, created_at) VALUES (?1, 'unknown', 'original', 0)",
+                [version.0],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let provider = Arc::new(HttpProvider::new(
+        kit.source,
+        "https://example.test",
+        audio_format(Codec::Flac),
+    ));
+    let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
+    let offline = kit.offline(provider, network_rx, plain_limits());
+    offline.ready().await;
+    assert_eq!(kit.files.read(&part).await.unwrap(), [1, 2, 3]);
+}

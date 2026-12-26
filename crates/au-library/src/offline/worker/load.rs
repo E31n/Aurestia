@@ -33,9 +33,11 @@ impl Worker {
         }
         self.update_cache_bytes();
 
+        let mut complete = true;
         let records = match self.media.downloads().await {
             Ok(records) => records,
             Err(error) => {
+                complete = false;
                 tracing::warn!(code = ?error.code, "downloads could not be read");
                 Vec::new()
             }
@@ -56,6 +58,7 @@ impl Worker {
                     continue;
                 }
                 Err(error) => {
+                    complete = false;
                     tracing::warn!(code = ?error.code, "a download's version could not be read");
                     continue;
                 }
@@ -127,7 +130,10 @@ impl Worker {
             }
             self.entries.insert(version, entry);
         }
-        self.cleanup_parts(&dirs).await;
+        // A missing row in an incomplete snapshot is not evidence of an abandoned download.
+        if complete {
+            self.cleanup_parts(&dirs).await;
+        }
         self.update_storage_full();
         self.sync_shared_paths();
         self.publish();
