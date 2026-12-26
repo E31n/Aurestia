@@ -1,141 +1,97 @@
-use au_ui_kit::{IconName, Tokens, controls::field, t};
-use gpui_kit::component::{Icon, tooltip::Tooltip};
-use gpui_kit::{
-    AccessibleAction, AnyElement, Context, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
-    Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px, text,
+use au_ui_kit::controls::{
+    ButtonVariants as _, Disableable as _, button, dropdown, field, icon, icon_button, segmented, slider,
 };
+use au_ui_kit::{IconName, Tokens, t};
+use gpui_kit::component::{switch::Switch, tooltip::Tooltip};
+use gpui_kit::{
+    AccessibleAction, AnyElement, BoxShadow, Context, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, point,
+    px, size, text,
+};
+use serde_json::json;
 
-use super::{Action, BoxPx, Cluster};
-use crate::{StageArea, area::at, stage::Stage};
+use super::{
+    Action, BoxPx, Cluster,
+    fields::{Control, Item, Number, Row},
+};
+use crate::{StageArea, area::at, editor, stage::Stage};
 
-pub(super) struct Pill {
-    id: String,
-    label: Option<SharedString>,
-    value: SharedString,
-    spoken: SharedString,
-    pub(super) action: Action,
-    checked: Option<bool>,
-    swatch: Option<Hsla>,
-    icon: Option<IconName>,
-    compact: bool,
-    steps: Option<[Action; 2]>,
-    joined: bool,
-    heading: bool,
-    pub(super) new_row: bool,
-    pub(super) limit: Option<Pixels>,
+const ROW: f32 = 36.;
+const PAD: f32 = 16.;
+
+fn shadow(t: &Tokens) -> Vec<BoxShadow> {
+    vec![BoxShadow {
+        color: t.scrim.opacity(if t.background.l < 0.5 { 0.30 } else { 0.14 }),
+        offset: point(px(0.), px(8.)),
+        blur_radius: px(24.),
+        spread_radius: px(0.),
+        inset: false,
+    }]
 }
 
-impl Pill {
-    pub(super) fn new(id: impl Into<String>, value: impl Into<SharedString>, action: Action) -> Self {
-        let value = value.into();
-        Self {
-            id: format!("tile-setting-{}", id.into()),
-            spoken: value.clone(),
-            value,
-            action,
-            label: None,
-            checked: None,
-            swatch: None,
-            icon: None,
-            compact: false,
-            steps: None,
-            joined: false,
-            heading: false,
-            new_row: false,
-            limit: None,
+fn place(view: BoxPx, tiles: &[BoxPx], height: Pixels) -> Option<BoxPx> {
+    let group = tiles.iter().copied().reduce(|a, b| a.union(&b))?;
+    let gap = px(14.);
+    let w = px(340.).min(view.size.width);
+    let h = height.min((view.size.height - px(48.)).max(px(0.)));
+    if w <= px(0.) || h <= px(0.) {
+        return None;
+    }
+    let left = view.origin.x;
+    let top = view.origin.y;
+    let right = view.right() - w;
+    let bottom = view.bottom() - h;
+    let x = group.origin.x.max(left).min(right);
+    let y = group.origin.y.max(top).min(bottom);
+    let rect = |x, y| BoxPx {
+        origin: point(x, y),
+        size: size(w, h),
+    };
+    let mut sides = [
+        (view.right() - group.right(), group.right() + gap),
+        (group.origin.x - left, group.origin.x - gap - w),
+    ];
+    if sides[1].0 > sides[0].0 {
+        sides.swap(0, 1);
+    }
+    for (room, start) in sides {
+        if room >= w + gap {
+            return Some(rect(start.max(left).min(right), y));
         }
     }
-
-    /// Words at the beginning of a row, not something to press.
-    pub(super) fn heading(id: &str, words: SharedString) -> Self {
-        let mut pill = Self::new(id, words, Action::Quiet);
-        pill.heading = true;
-        pill.new_row = true;
-        pill
+    let below = view.bottom() - group.bottom() - gap;
+    let above = group.origin.y - top - gap;
+    if below >= h && below >= above {
+        return Some(rect(x, group.bottom() + gap));
     }
-
-    pub(super) fn label(mut self, label: &str) -> Self {
-        self.label = Some(label.to_owned().into());
-        self.spoken = format!("{label} {}", self.value).into();
-        self
+    if above >= h {
+        return Some(rect(x, group.origin.y - gap - h));
     }
-
-    pub(super) fn spoken(mut self, label: SharedString) -> Self {
-        self.spoken = label;
-        self
+    // A selection can surround a clear space, for instance at opposite corners.
+    if tiles.len() > 1 {
+        let xs = [left, right]
+            .into_iter()
+            .chain(tiles.iter().flat_map(|b| [b.right() + gap, b.origin.x - gap - w]));
+        for x in xs.filter(|x| *x >= left && *x <= right) {
+            for y in [top, bottom].into_iter().chain(tiles.iter().map(|b| b.bottom() + gap)) {
+                let card = rect(x, y);
+                if y >= top && y <= bottom && tiles.iter().all(|b| !b.intersects(&card)) {
+                    return Some(card);
+                }
+            }
+        }
     }
-
-    pub(super) fn stepper(mut self, decrease: Action, increase: Action) -> Self {
-        self.steps = Some([decrease, increase]);
-        self
+    // A short scroll view still leaves the tile visible on a phone.
+    if below.max(above) >= px(ROW + 2. * PAD) {
+        let mut card = rect(x, if below >= above { group.bottom() + gap } else { top });
+        card.size.height = below.max(above);
+        return Some(card);
     }
-
-    // Wrap a number as one pill, then give its two ends their own touch targets.
-    pub(super) fn place(mut self, b: BoxPx, visible: &mut Vec<(BoxPx, Self)>) {
-        let Some([decrease, increase]) = self.steps.take() else {
-            visible.push((b, self));
-            return;
-        };
-        let edge = px(34.).min(b.size.width / 3.);
-        let name = self.label.as_deref().unwrap_or_default();
-        let mut minus = Self::new("minus", t!("tile_settings.minus"), decrease)
-            .spoken(t!("tile_settings.decrease", name = name))
-            .compact();
-        let mut plus = Self::new("plus", t!("tile_settings.plus"), increase)
-            .spoken(t!("tile_settings.increase", name = name))
-            .compact();
-        minus.id = format!("{}-minus", self.id);
-        plus.id = format!("{}-plus", self.id);
-        minus.joined = true;
-        plus.joined = true;
-        self.joined = true;
-        let mut side = b;
-        side.size.width = edge;
-        visible.push((side, minus));
-        let mut middle = b;
-        middle.origin.x += edge;
-        middle.size.width -= edge * 2.;
-        visible.push((middle, self));
-        side.origin.x = b.right() - edge;
-        visible.push((side, plus));
-    }
-
-    pub(super) fn compact(mut self) -> Self {
-        self.compact = true;
-        self
-    }
-
-    pub(super) fn icon(mut self, icon: IconName) -> Self {
-        self.icon = Some(icon);
-        self.compact()
-    }
-
-    pub(super) fn swatch(mut self, color: Hsla) -> Self {
-        self.swatch = Some(color);
-        self.compact()
-    }
-
-    pub(super) fn checked(mut self, checked: bool) -> Self {
-        self.checked = Some(checked);
-        self
-    }
-
-    pub(super) fn width(&self) -> Pixels {
-        let letters = |words: &str| words.chars().count() as f32 * 7.5;
-        let width = if self.compact {
-            34.
-        } else if matches!(self.action, Action::Input) {
-            224.
-        } else if self.heading {
-            letters(&self.value).max(64.)
-        } else {
-            let label = self.label.as_ref().map_or(0., |l| letters(l) + 6.);
-            let check = if self.checked.is_some() { 16. } else { 0. };
-            (24. + label + letters(&self.value) + check).clamp(44., 260.)
-        };
-        let extra = if self.steps.is_some() { 68. } else { 0. };
-        px(width + extra).min(self.limit.unwrap_or(px(420.)))
-    }
+    let centre = group.center();
+    Some(rect(
+        if centre.x < view.center().x { right } else { left },
+        if centre.y < view.center().y { bottom } else { top },
+    ))
 }
 
 impl Stage {
@@ -158,153 +114,259 @@ impl Stage {
             .filter(|p| s.ids.contains(&p.id))
             .map(|p| p.bounds)
             .collect::<Vec<_>>();
-        let pills = s.pills(&tiles, &self.fields(&tiles), &self.ui, cx);
-        s.place(pills, self.editor.viewport, &avoid);
-        if s.visible.is_empty() {
+        let fields = self.fields(&tiles);
+        s.rows = s.build_rows(&tiles, &fields, &self.ui, cx);
+        let view = self.editor.viewport;
+        let content = px(2. * PAD + ROW * s.rows.len() as f32);
+        // Reserve the possible growth before positioning. Changing a style must not shift the controls.
+        let hidden = if tiles[0].widget == "visualizer" {
+            let widgets = self.ui.engine.slices().widgets.borrow().clone();
+            super::info(&widgets, &tiles[0].widget).map_or(0, |i| i.settings.len().saturating_sub(fields.len()))
+        } else {
+            0
+        };
+        // The bar under the lobby stays free.
+        let mut room = view;
+        room.size.height = (editor::bar::bottom(view).origin.y - view.origin.y - px(8.)).max(px(0.));
+        let Some(mut card) = place(room, &avoid, content + px(ROW * hidden as f32)) else {
             return Vec::new();
-        }
-        let elements = s.draw(self.editor.viewport, window, cx);
+        };
+        card.size.height = card.size.height.min(content);
+        s.card = Some(card);
+        s.prepare(window, cx);
+        let element = s.draw(card, view, window, cx);
         self.editor.settings = Some(s);
-        elements
+        vec![element]
     }
 }
 
 impl Cluster {
-    fn draw(&self, view: super::BoxPx, window: &Window, cx: &mut Context<Stage>) -> Vec<AnyElement> {
+    fn draw(&self, card: BoxPx, view: BoxPx, window: &Window, cx: &mut Context<Stage>) -> AnyElement {
         let t = *Tokens::get(cx);
-        let mut elements = Vec::new();
-        let chip = t.ink.opacity(0.08);
-        if let Some(plate) = self.plate {
-            let mut plate = at(plate, view)
-                .rounded(px(18.))
-                .shadow_lg()
-                .bg(t.surface_raised.opacity(1.));
-            if t.lined() {
-                plate = plate.border_1().border_color(t.border);
-            }
-            elements.push(plate.into_any_element());
-        }
-        for (b, pill) in &self.visible {
-            if pill.joined && !pill.compact {
-                let mut whole = *b;
-                let edge = px(34.).min(b.size.width);
-                whole.origin.x -= edge;
-                whole.size.width += edge * 2.;
-                elements.push(at(whole, view).rounded(px(12.)).bg(chip).into_any_element());
-            }
-        }
-        for (i, (b, pill)) in self.visible.iter().enumerate() {
-            let mut base = at(*b, view)
-                .debug_selector(|| pill.id.clone())
+        let mut list = div()
+            .id("tile-settings-scroll")
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll);
+        for row in &self.rows {
+            let mut line = div()
+                .id(format!("tile-row-{}", row.id))
+                .w_full()
+                .h(px(ROW))
                 .flex()
                 .items_center()
-                .gap(px(5.))
-                .rounded(px(12.))
-                .text_size(px(13.))
-                .text_color(t.ink);
-            if !pill.heading {
-                base = base.justify_center();
-                if !pill.joined && pill.swatch.is_none() {
-                    base = base.bg(chip);
+                .justify_between()
+                .gap(px(6.));
+            if let Some(handle) = self.focus.get(&row.id) {
+                line = line.track_focus(handle).tab_group();
+                if handle.is_focused(window) {
+                    line = line.rounded(px(8.)).bg(t.pressable(0.09));
                 }
             }
-            if matches!(pill.action, Action::Input)
-                && let Some(entry) = &self.input
-            {
-                let input = field(&entry.state, pill.spoken.clone())
-                    .id("tile-setting-edit")
-                    .quiet()
-                    .w_full()
-                    .h(px(34.))
-                    .rounded(px(12.))
-                    .text_size(px(13.));
-                elements.push(base.child(input).into_any_element());
-                continue;
-            }
-            let quiet = matches!(pill.action, Action::Quiet);
-            let current = self.index == i
-                && self.input.as_ref().is_none_or(|e| {
-                    use gpui_kit::Focusable as _;
-                    !e.state.focus_handle(cx).is_focused(window)
-                });
-            if current {
-                base = base.child(
-                    div()
-                        .absolute()
-                        .bottom(px(2.))
-                        .w(px(14.))
-                        .h(px(2.))
-                        .rounded_full()
-                        .bg(t.focus),
-                );
-            }
-            if let Some(color) = pill.swatch {
-                base = base.rounded_full().child(div().size(px(24.)).rounded_full().bg(color));
-            } else if let Some(icon) = pill.icon {
-                base = base.child(Icon::new(icon).size(px(18.)));
-            } else {
-                if let Some(label) = &pill.label {
-                    base = base.child(
-                        div()
-                            .whitespace_nowrap()
-                            .overflow_hidden()
-                            .text_color(t.ink_muted)
-                            .child(text!(label.clone())),
+            match &row.control {
+                Control::Head => {
+                    line = line
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(15.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(text!(row.label.clone())),
+                        )
+                        .child(
+                            div().debug_selector(|| "tile-setting-close".into()).child(
+                                icon_button("close-settings", IconName::CloseCircle, t!("tile_settings.close"))
+                                    .on_click(
+                                        cx.listener(|s, _, window, cx| s.finish_settings(true, true, window, cx)),
+                                    ),
+                            ),
+                        );
+                }
+                Control::Heading => {
+                    line = line
+                        .debug_selector(|| "tile-setting-look".into())
+                        .text_size(px(12.))
+                        .text_color(t.ink_subtle)
+                        .child(text!(row.label.clone()));
+                }
+                Control::Warning => {
+                    line = line
+                        .debug_selector(|| "tile-setting-warning".into())
+                        .justify_start()
+                        .text_color(t.ink_subtle)
+                        .role(Role::Note)
+                        .aria_label(row.label.clone())
+                        .child(icon("danger-triangle").size(px(16.)))
+                        .child(text!(row.label.clone()));
+                }
+                Control::Reset(enabled) => {
+                    line = line.child(
+                        div().debug_selector(|| "tile-setting-reset".into()).child(
+                            button("reset-settings", row.label.clone())
+                                .ghost()
+                                .disabled(!enabled)
+                                .on_click(cx.listener(|s, _, _, cx| s.change(Action::Reset, cx))),
+                        ),
                     );
                 }
-                base = base.child(
-                    div()
-                        .whitespace_nowrap()
-                        .overflow_hidden()
-                        .text_color(if quiet && (pill.compact || !pill.joined) {
-                            t.ink_muted
-                        } else {
-                            t.ink
-                        })
-                        .child(text!(pill.value.clone())),
-                );
-            }
-            if pill.checked == Some(true) {
-                let mut check = div().text_color(t.ink).child(text!(t!("tile_settings.check")));
-                if pill.compact {
-                    check = check
-                        .absolute()
-                        .bottom_0()
-                        .right_0()
-                        .size(px(16.))
-                        .rounded_full()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .bg(t.surface_raised);
-                }
-                base = base.child(check);
-            }
-            let mut control = base.id(pill.id.clone()).aria_label(pill.spoken.clone());
-            if quiet {
-                control = control.role(Role::Note);
-            } else {
-                let page = cx.weak_entity();
-                control = control
-                    .role(Role::Button)
-                    .cursor_pointer()
-                    .hover(|style| style.bg(t.pressable(0.14)))
-                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                        let _ = page.update(cx, |stage, cx| stage.activate_setting(i, window, cx));
-                    });
-                if pill.swatch.is_some() || pill.icon.is_some() {
-                    let label = pill.spoken.clone();
-                    control = control.tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx));
-                }
-                if current {
-                    control = control.track_focus(&self.focus);
-                }
-                if let Some(checked) = pill.checked {
-                    control = control.aria_toggled(checked.into());
+                _ => {
+                    line = line
+                        .child(div().flex_1().min_w_0().truncate().child(text!(row.label.clone())))
+                        .children(self.control(row, cx));
                 }
             }
-            elements.push(control.into_any_element());
+            list = list.child(line);
         }
-        elements
+        at(card, view)
+            .id("tile-settings")
+            .debug_selector(|| "tile-settings".into())
+            .role(Role::Group)
+            .aria_label(self.rows[0].label.clone())
+            .occlude()
+            .rounded(px(18.))
+            .p(px(PAD))
+            .bg(t.sheet_strong)
+            .shadow(shadow(&t))
+            .text_size(px(13.))
+            .text_color(t.ink)
+            .overflow_hidden()
+            .on_scroll(|_, _, cx| cx.stop_propagation())
+            .child(list)
+            .into_any_element()
     }
+
+    fn control(&self, row: &Row, cx: &mut Context<Stage>) -> Option<AnyElement> {
+        let key = row.id.clone();
+        let id = format!("tile-setting-{key}");
+        let label = row.label.clone();
+        let mut base = div()
+            .id(format!("control-{key}"))
+            .debug_selector(|| id.clone())
+            .flex_shrink_0();
+        let element = match &row.control {
+            Control::Note(note) => base
+                .role(Role::Note)
+                .aria_label(format!("{label} {note}"))
+                .text_color(Tokens::get(cx).ink_subtle)
+                .child(text!(note.clone())),
+            Control::Toggle(on) => base.child(Switch::new(id).checked(*on).accessibility_label(label).on_change(
+                cx.listener(move |s, value: &bool, _, cx| {
+                    s.change(Action::Set(key.clone(), Some(json!(value))), cx);
+                }),
+            )),
+            Control::Text { .. } => {
+                let input = &self.inputs.get(&key)?.state;
+                base.w(px(176.))
+                    .child(field(input, label).id(id).w_full().h(px(30.)).text_size(px(13.)))
+            }
+            Control::Number(number) => return self.amount(row, *number, cx),
+            Control::Segments(items) => {
+                let selected = items.iter().position(|i| i.selected).unwrap_or(items.len());
+                let actions = items.iter().map(|i| i.action.clone()).collect::<Vec<_>>();
+                let stage = cx.weak_entity();
+                base.child(
+                    segmented(id, label, items.iter().map(|i| i.label.clone()), selected).on_choose(
+                        move |index, _, cx| {
+                            if let Some(action) = actions.get(index) {
+                                let _ = stage.update(cx, |s, cx| s.change(action.clone(), cx));
+                            }
+                        },
+                    ),
+                )
+            }
+            Control::Menu(_) | Control::Icon(_) => {
+                let menu = &self.menus.get(&key)?.state;
+                base.w(px(176.))
+                    .h(px(32.))
+                    .child(dropdown(id, menu, label, px(176.), false, cx))
+            }
+            Control::Colours(items) => {
+                base = base.flex().items_center().role(Role::Group).aria_label(label);
+                for (index, item) in items.iter().enumerate() {
+                    base = base.child(swatch(&id, index, item, cx));
+                }
+                base
+            }
+            _ => return None,
+        };
+        Some(element.into_any_element())
+    }
+
+    fn amount(&self, row: &Row, number: Number, cx: &Context<Stage>) -> Option<AnyElement> {
+        let state = &self.sliders.get(&row.id)?.state;
+        let value = number.rounded(state.read(cx).value().end()).to_string();
+        let value: SharedString = if number.percent {
+            t!("tile_settings.percent", value = value)
+        } else {
+            value.into()
+        };
+        let spoken = format!("{} {value}", row.label);
+        let id = format!("tile-setting-{}", row.id);
+        Some(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .w(px(183.))
+                .flex_shrink_0()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .debug_selector(|| id.clone())
+                        .child(slider(state, spoken)),
+                )
+                .child(
+                    div()
+                        .w(px(48.))
+                        .debug_selector(|| format!("{id}-value"))
+                        .text_right()
+                        .text_color(Tokens::get(cx).ink_muted)
+                        .child(text!(value)),
+                )
+                .into_any_element(),
+        )
+    }
+}
+
+fn swatch(id: &str, index: usize, item: &Item, cx: &mut Context<Stage>) -> AnyElement {
+    let t = *Tokens::get(cx);
+    let name = item.label.clone();
+    let action = item.action.clone();
+    let stage = cx.weak_entity();
+    let selector = format!("{id}-{index}");
+    let mut dot = div()
+        .size(px(22.))
+        .rounded_full()
+        .bg(item.colour.unwrap_or(t.pressable(0.12)));
+    if item.colour.is_none() {
+        dot = dot
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(icon("undo-left").size(px(14.)));
+    }
+    if item.selected {
+        dot = dot.border_2().border_color(t.ink);
+    }
+    let click = item.action.clone();
+    div()
+        .debug_selector(|| selector.clone())
+        .id(selector)
+        .size(px(23.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .role(Role::Button)
+        .aria_label(name.clone())
+        .aria_toggled(item.selected.into())
+        .cursor_pointer()
+        .tooltip(move |window, cx| Tooltip::new(name.clone()).build(window, cx))
+        .on_click(cx.listener(move |s, _, _, cx| s.change(click.clone(), cx)))
+        .on_a11y_action(AccessibleAction::Click, move |_, _, cx| {
+            let _ = stage.update(cx, |s, cx| s.change(action.clone(), cx));
+        })
+        .child(dot)
+        .into_any_element()
 }

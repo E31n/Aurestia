@@ -9,7 +9,7 @@ use au_platform::zoom::Zoom;
 use au_platform::{awake, hotkeys, tray};
 use au_ui_kit::{Nav, Registry, Tokens, UiCx, follow, t};
 use au_ui_shell::mini;
-use au_ui_shell::window::{Shell, Splash, Zoomed, zoom};
+use au_ui_shell::window::{Shell, Splash, zoom};
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, AsyncApp, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Window, div, px, text,
@@ -192,7 +192,7 @@ impl Frame {
         }
         // The window answers at once, so nothing of the app may be borrowed then.
         cx.spawn(async move |_, cx| {
-            cx.update(|cx| cx.set_global(Zoomed(zoom)));
+            cx.update(|cx| cx.set_global(au_ui_kit::Zoomed(zoom)));
             handle.set(scale);
         })
         .detach();

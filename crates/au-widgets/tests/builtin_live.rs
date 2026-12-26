@@ -298,19 +298,47 @@ fn shortcut_runs_any_action() {
         Resolved::Screen(UiRequest::Open { route }) if route.kind == RouteKind::Stats));
 }
 
+/// The number beside the slider is the volume. The battery has a sign, and its number only where there is room.
 #[test]
 fn hud_battery_only_on_battery_devices() {
-    for size in [[26., 5.], PHONE] {
-        let device = |battery| with_system("hud-status", size, json!({"battery":battery}));
-        assert!(words(&device(Value::Null)).is_empty());
-        assert_eq!(words(&device(json!(0))), ["0%"]);
-        let charged = frame("hud-status", size, "normal", json!({}));
-        assert_eq!(words(&charged), ["73%"]);
+    let icons = |tile: &WidgetFrame| {
+        nodes(tile)
+            .into_iter()
+            .filter_map(|n| match &n.block {
+                Block::Icon { name, .. } if name.starts_with("battery") => Some(name.clone()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    for (size, number) in [([26., 5.], None), (PHONE, None), ([36., 5.], Some("%"))] {
+        let device =
+            |battery, charging| with_system("hud-status", size, json!({"battery":battery,"charging":charging}));
+        let none = device(Value::Null, false);
+        assert!(words(&none).is_empty() && icons(&none).is_empty());
+        for (level, charging, icon) in [
+            (0, false, "battery-low"),
+            (20, false, "battery-half"),
+            (73, false, "battery-full"),
+            (73, true, "battery-charge"),
+        ] {
+            let tile = device(json!(level), charging);
+            assert_eq!(icons(&tile), [icon]);
+            let shown: Vec<_> = number.iter().map(|unit| format!("{level}{unit}")).collect();
+            assert_eq!(words(&tile), shown);
+        }
+        let charged = nodes(&none);
         assert!(
-            nodes(&charged)
+            charged
                 .iter()
                 .any(|n| matches!(n.block, Block::Slider { of: Bind::Volume, .. }))
         );
+        assert!(charged.iter().any(|n| matches!(
+            n.block,
+            Block::Text {
+                value: TextValue::Live(Live::Volume),
+                ..
+            }
+        )));
     }
 }
 
@@ -380,6 +408,23 @@ fn clock_and_spectrum_settings() {
             .collect();
         assert_eq!(spectra, [("strings", count)]);
     }
+    let look = |config: Value| {
+        let tile = frame("visualizer", [40., 12.], "normal", config);
+        nodes(&tile)
+            .into_iter()
+            .find_map(|n| match &n.block {
+                Block::Spectrum { look, .. } => Some(look.clone()),
+                _ => None,
+            })
+            .expect("a spectrum")
+    };
+    assert!(look(json!({})).is_usual());
+    let own = look(json!({"thickness":60,"tips":false,"segments":true,"tipSize":9_000}));
+    assert_eq!(
+        (own.thickness, own.tips, own.segments, own.tip_size),
+        (60, false, true, 400)
+    );
+    assert!(own.echo && own.length == 100, "the rest stays as it was");
 }
 
 #[test]

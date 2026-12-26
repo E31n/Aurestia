@@ -85,7 +85,7 @@ impl StoredVersion {
             && self.disc_no == source_item.disc_no.map(i64::from)
             && self.track_no == source_item.track_no.map(i64::from)
             && self.year == source_item.year.map(i64::from)
-            && self.duration_ms == i64::from(source_item.duration_ms)
+            && (source_item.duration_ms == 0 || self.duration_ms == i64::from(source_item.duration_ms))
             && self.cover_id == cover_id
             && self.rg_track_db == source_item.gain.track_db.map(f64::from)
             && self.rg_track_peak == source_item.gain.track_peak.map(f64::from)

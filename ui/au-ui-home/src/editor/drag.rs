@@ -1,8 +1,9 @@
 //! Keep the point in the grabbed tile in window pixels. The proposed edit lives in canvas units.
 use std::rc::Rc;
 
+use super::snap_with_spacing;
 use au_contracts::home::{Hero, Layout, LayoutKind, Rect, TileMove};
-use au_home::edit::{Guide, snap};
+use au_home::edit::Guide;
 use gpui_kit::{Context, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Window, point, px};
 
 use super::{At, BoxPx, Edges, drag_scene, info, layout, make_room, room::canvas};
@@ -24,13 +25,13 @@ pub(super) struct Drag {
     pub to: At,
     pub source: Source,
     pub active: bool,
-    reopen: bool,
+    was_selected: bool,
     pub moves: Vec<TileMove>,
     pub guides: Vec<Guide>,
+    pub gaps: Vec<Rect>,
     pub give: At,
     pub lean: At,
     pub card: Option<Rect>,
-    pub return_zone: Vec<BoxPx>,
 }
 
 impl Drag {
@@ -52,7 +53,7 @@ pub(super) fn target(area: &StageArea, at: At, touch: bool) -> Option<(&TileArea
         .iter()
         .rev()
         .find(|t| t.bounds.contains(&at))
-        .or_else(|| area.tiles.iter().rev().find(|t| t.bounds.dilate(px(6.)).contains(&at)));
+        .or_else(|| area.tiles.iter().rev().find(|t| Edges::handle(t.bounds, at).is_some()));
     if let Some(tile) = tile {
         return Some((tile, Edges::hit(tile.bounds, at)));
     }
@@ -96,6 +97,9 @@ impl Stage {
     pub(crate) fn editor_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(area) = self.area.clone() else { return false };
         let pos = e.position;
+        if !self.editor.sheet.open() && self.press_bar(e, window, cx) {
+            return true;
+        }
         let open = self.editor.settings.is_some();
         if open && self.press_settings(e, window, cx) {
             return true;
@@ -103,17 +107,31 @@ impl Stage {
         if e.button != MouseButton::Left {
             return self.editor.loose;
         }
-        if self.press_chip(pos, cx) {
+        if self.editor.sheet.open() {
+            if self.editor.sheet.on_close(self.editor.viewport, pos)
+                || !self.editor.sheet.contains(self.editor.viewport, pos)
+            {
+                self.editor.sheet.clear(&self.ui);
+                cx.notify();
+                return true;
+            }
+            if self.editor.sheet.at(pos).is_none() {
+                return true;
+            }
+        } else if self.press_chip(pos, cx) {
             return true;
         }
         self.settle_hero(cx);
-        if self.editor.loose && self.editor.art.mirror.is_some_and(|b| b.contains(&pos)) {
+        if !self.editor.sheet.open() && self.editor.loose && self.editor.art.mirror.is_some_and(|b| b.contains(&pos)) {
             self.mirror_hero(cx);
             return true;
         }
-        if (self.editor.grip.is_some_and(|b| b.contains(&pos))
-            && (self.editor.loose || !matches!(area.hit(pos, window.last_input_was_touch()), Some(Hit::Tile { .. }))))
-            || (!self.editor.loose && e.click_count == 2 && area.hit(pos, false) == Some(Hit::Scene))
+        if !self.editor.sheet.open() && e.click_count == 2 && area.hit(pos, false) == Some(Hit::Scene) {
+            self.open_sheet(window, cx);
+            return true;
+        }
+        if self.editor.grip.is_some_and(|b| b.contains(&pos))
+            && !matches!(area.hit(pos, window.last_input_was_touch()), Some(Hit::Tile { .. }))
         {
             self.toggle(cx);
             return true;
@@ -121,20 +139,37 @@ impl Stage {
         if !self.editor.loose {
             return false;
         }
+        self.start_drag(area, e, open, window, cx)
+    }
+
+    fn start_drag(
+        &mut self,
+        area: Rc<StageArea>,
+        e: &MouseDownEvent,
+        open: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let pos = e.position;
         let home = self.ui.engine.slices().home.borrow().clone();
         let editor = &mut self.editor;
         editor.art.chosen = false;
-        let mut reopen = false;
-        let source = if let Some(id) = editor.hand.at(pos) {
+        let mut was_selected = false;
+        let source = if let Some(id) = editor.sheet.at(pos) {
             Source::Card(id.to_owned())
         } else {
-            editor.hand.lower();
             let touch = window.last_input_was_touch();
-            if let Some((tile, edges)) = target(&area, pos, touch) {
+            let handle = area
+                .tiles
+                .iter()
+                .rev()
+                .filter(|t| editor.selected.contains(&t.id))
+                .find_map(|t| Edges::handle(t.bounds, pos).map(|e| (t, e)));
+            if let Some((tile, edges)) = handle.or_else(|| target(&area, pos, touch)) {
                 if let Some(body) = self.tiles.get(&tile.id) {
                     body.read(cx).focus.clone().focus(window, cx);
                 }
-                reopen = !open && !e.modifiers.shift && editor.selected.contains(&tile.id);
+                was_selected = !open && !e.modifiers.shift && editor.selected.contains(&tile.id);
                 if e.modifiers.shift {
                     if editor.selected.contains(&tile.id) {
                         editor.selected.retain(|s| s != &tile.id);
@@ -164,6 +199,7 @@ impl Stage {
                 return true;
             } else {
                 if !e.modifiers.shift {
+                    was_selected = !editor.selected.is_empty();
                     editor.selected.clear();
                 }
                 Source::Sky(editor.selected.clone())
@@ -175,13 +211,13 @@ impl Stage {
             from: pos,
             to: pos,
             active: false,
-            reopen,
+            was_selected,
             moves: Vec::new(),
             guides: Vec::new(),
+            gaps: Vec::new(),
             give: At::default(),
             lean: At::default(),
             card: None,
-            return_zone: editor.hand.zones(),
         });
         cx.notify();
         true
@@ -200,7 +236,6 @@ impl Stage {
         }
         cx.notify();
         let Some(d) = &mut editor.drag else {
-            editor.hand.hover(pos);
             return;
         };
         let delta = pos - d.from;
@@ -238,17 +273,21 @@ impl Stage {
                 editor.art.show(&home.doc, hero, None);
             }
             Source::Card(widget) => {
+                if d.card.is_none() && editor.sheet.at(pos) == Some(widget.as_str()) {
+                    return;
+                }
                 if let Some(i) = info(&widgets, widget) {
                     let (w, h) = canvas(area.kind);
                     let local = pos - area.bounds.origin;
-                    let mut r = super::hand::default_rect(i, area.kind);
+                    let mut r = super::room::default_rect(i, area.kind);
                     r.x = local.x.as_f32() / u - r.w / 2.;
                     r.y = local.y.as_f32() / u - r.h / 2.;
-                    let (mut rect, guides) = snap(layout, &[], r, mods.alt);
+                    let (mut rect, guides, gaps) = snap_with_spacing(layout, &[], r, mods.alt);
                     rect.x = rect.x.clamp(0., w - rect.w);
                     rect.y = rect.y.clamp(0., h - rect.h);
                     d.card = Some(rect);
                     d.guides = guides;
+                    d.gaps = gaps;
                 }
             }
             Source::Tile(id, edges) => {
@@ -267,8 +306,9 @@ impl Stage {
                         y: r.y + delta.y.as_f32() / u,
                         ..r
                     };
-                    let (rect, guides) = snap(layout, &ids, raw, mods.alt);
+                    let (rect, guides, gaps) = snap_with_spacing(layout, &ids, raw, mods.alt);
                     d.guides = guides;
+                    d.gaps = gaps;
                     d.moves = translate(layout, area.kind, &editor.selected, rect.x - r.x, rect.y - r.y);
                 }
             }
@@ -282,31 +322,22 @@ impl Stage {
         self.editor_motion(e.position, e.modifiers, cx);
         let Some(d) = self.editor.drag.take() else { return };
         match d.source {
-            Source::Sky(_) if !d.active => self.toggle(cx),
+            Source::Sky(_) if !d.active && !d.was_selected => self.toggle(cx),
             Source::Sky(_) => {}
             Source::Hero(_) => self.settle_hero(cx),
             Source::Card(widget) => {
-                let delta = e.position - d.from;
-                if delta.x.abs() > px(36.) && delta.x.abs() > delta.y.abs() && e.position.y >= d.area.bounds.bottom() {
-                    let widgets = self.ui.engine.slices().widgets.borrow().clone();
-                    self.editor.hand.walk(&widgets, delta.x < px(0.));
+                if self.editor.inside(e.position) {
+                    self.add(&d.area, &widget, d.card, cx);
                 } else {
-                    if !d.active || e.position.y < d.area.bounds.bottom() {
-                        self.add(&d.area, &widget, d.card, cx);
-                    }
-                    self.editor.hand.lower();
+                    self.editor.sheet.clear(&self.ui);
                 }
             }
             Source::Tile(_, edges) => {
                 if !d.active {
-                    if d.reopen {
+                    if d.was_selected {
                         self.open_settings(cx);
                     }
-                } else if edges == Edges::default()
-                    && (e.position.y >= self.editor.viewport.bottom()
-                        || self.editor.hand.at(e.position).is_some()
-                        || d.return_zone.iter().any(|b| b.contains(&e.position)))
-                {
+                } else if edges == Edges::default() && super::bar::bottom(self.editor.viewport).contains(&e.position) {
                     let area = self.area.clone().unwrap_or(d.area);
                     self.remove_selected(&area, cx);
                 } else {

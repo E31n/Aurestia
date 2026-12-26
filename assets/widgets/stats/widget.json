@@ -51,8 +51,8 @@
       "kind": "column",
       "if": "stats.week > 0",
       "align": "stretch",
-      "gap": 0.38,
-      "pad": 0.45,
+      "gap": 0.8,
+      "pad": 1,
       "press": {
        "name": "app.open",
        "args": {
@@ -132,6 +132,7 @@
      },
      {
       "kind": "column",
+      "pad": 1,
       "align": "stretch",
       "justify": "center",
       "press": {
@@ -167,8 +168,8 @@
       "kind": "column",
       "if": "stats.week > 0",
       "align": "stretch",
-      "gap": 0.38,
-      "pad": 0.45,
+      "gap": 0.8,
+      "pad": 1,
       "press": {
        "name": "app.open",
        "args": {
@@ -248,6 +249,7 @@
      },
      {
       "kind": "column",
+      "pad": 1,
       "align": "stretch",
       "justify": "center",
       "press": {
@@ -293,8 +295,8 @@
        {
         "kind": "row",
         "align": "center",
-        "gap": 0.5,
-        "pad": 0.8,
+        "gap": 0.8,
+        "pad": 1,
         "children": [
          {
           "kind": "stack",
@@ -324,6 +326,7 @@
            },
            {
             "kind": "text",
+            "scale": 0.92,
             "value": "{stats.streak|plural:day,days} in a row",
             "role": "label",
             "lines": 1,
@@ -350,8 +353,8 @@
        {
         "kind": "row",
         "align": "center",
-        "gap": 0.5,
-        "pad": 0.8,
+        "gap": 0.8,
+        "pad": 1,
         "children": [
          {
           "kind": "stack",
@@ -381,6 +384,7 @@
            },
            {
             "kind": "text",
+            "scale": 0.92,
             "value": "minutes this week",
             "role": "label",
             "lines": 1,
@@ -404,8 +408,8 @@
       "kind": "column",
       "if": "stats.week > 0",
       "align": "stretch",
-      "gap": 0.16,
-      "pad": 0.15,
+      "gap": 0.8,
+      "pad": 1,
       "press": {
        "name": "app.open",
        "args": {
@@ -423,7 +427,7 @@
           "value": "{stats.week|hours}",
           "role": "numeral",
           "lines": 1,
-          "scale": 0.43
+          "scale": 0.38
          },
          {
           "kind": "text",
@@ -453,6 +457,7 @@
      },
      {
       "kind": "column",
+      "pad": 1,
       "align": "stretch",
       "justify": "center",
       "press": {

@@ -26,6 +26,8 @@ pub(crate) const TRANSLATE_KEY: &str = "login:translate";
 
 /// How far before the end of the playing song the next one is looked up.
 const PREPARE_BEFORE_END_MS: u32 = 20_000;
+/// How long the lookup waits for the player to tell the length of a song.
+const LENGTH_WAIT_MS: u64 = 5_000;
 
 #[derive(Default)]
 pub(super) struct State {

@@ -43,7 +43,7 @@
                       "justify": "end",
                       "pad": 0.55,
                       "children": [
-                        { "kind": "text", "value": "Just added", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                        { "kind": "text", "value": "Just added", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.5, "scale": 0.95, "round": 0.5 }
                       ]
                     }
                   ]
@@ -84,7 +84,7 @@
                       "justify": "end",
                       "pad": 0.55,
                       "children": [
-                        { "kind": "text", "value": "On this day", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                        { "kind": "text", "value": "On this day", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.5, "scale": 0.95, "round": 0.5 }
                       ]
                     }
                   ]
@@ -125,7 +125,7 @@
                       "justify": "end",
                       "pad": 0.55,
                       "children": [
-                        { "kind": "text", "value": "Last played", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                        { "kind": "text", "value": "Last played", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.5, "scale": 0.95, "round": 0.5 }
                       ]
                     }
                   ]
@@ -186,7 +186,7 @@
                       "justify": "end",
                       "pad": 0.55,
                       "children": [
-                        { "kind": "text", "value": "Just added", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                        { "kind": "text", "value": "Just added", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.5, "scale": 0.82, "round": 0.5 }
                       ]
                     }
                   ]
@@ -227,7 +227,7 @@
                       "justify": "end",
                       "pad": 0.55,
                       "children": [
-                        { "kind": "text", "value": "On this day", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                        { "kind": "text", "value": "On this day", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.5, "scale": 0.82, "round": 0.5 }
                       ]
                     }
                   ]
@@ -268,7 +268,7 @@
                       "justify": "end",
                       "pad": 0.55,
                       "children": [
-                        { "kind": "text", "value": "Last played", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                        { "kind": "text", "value": "Last played", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.5, "scale": 0.82, "round": 0.5 }
                       ]
                     }
                   ]
@@ -329,7 +329,7 @@
                       "justify": "end",
                       "pad": 0.55,
                       "children": [
-                        { "kind": "text", "value": "Just added", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                        { "kind": "text", "value": "Just added", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.5, "scale": 0.82, "round": 0.5 }
                       ]
                     }
                   ]
@@ -337,7 +337,7 @@
                 {
                   "kind": "column",
                   "grow": 1,
-                  "pad": 0.55,
+                  "pad": 1,
                   "align": "stretch",
                   "gap": 0.2,
                   "children": [
@@ -370,7 +370,7 @@
                       "justify": "end",
                       "pad": 0.55,
                       "children": [
-                        { "kind": "text", "value": "On this day", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                        { "kind": "text", "value": "On this day", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.5, "scale": 0.82, "round": 0.5 }
                       ]
                     }
                   ]
@@ -378,7 +378,7 @@
                 {
                   "kind": "column",
                   "grow": 1,
-                  "pad": 0.55,
+                  "pad": 1,
                   "align": "stretch",
                   "gap": 0.2,
                   "children": [
@@ -411,7 +411,7 @@
                       "justify": "end",
                       "pad": 0.55,
                       "children": [
-                        { "kind": "text", "value": "Last played", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                        { "kind": "text", "value": "Last played", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.5, "scale": 0.82, "round": 0.5 }
                       ]
                     }
                   ]
@@ -419,7 +419,7 @@
                 {
                   "kind": "column",
                   "grow": 1,
-                  "pad": 0.55,
+                  "pad": 1,
                   "align": "stretch",
                   "gap": 0.2,
                   "children": [
@@ -474,7 +474,7 @@
                   "children": [
                     {
                       "kind": "column",
-                      "pad": 0.12,
+                      "pad": 1,
                       "align": "stretch",
                       "fill": "scrim",
                       "children": [
@@ -484,9 +484,9 @@
                     },
                     {
                       "kind": "row",
-                      "pad": 0,
+                      "pad": 0.5,
                       "children": [
-                        { "kind": "text", "value": "Just added", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                        { "kind": "text", "value": "Just added", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.5, "scale": 0.82, "round": 0.5 }
                       ]
                     },
                     { "kind": "space", "h": 1.1 }
@@ -520,7 +520,7 @@
                   "children": [
                     {
                       "kind": "column",
-                      "pad": 0.12,
+                      "pad": 1,
                       "align": "stretch",
                       "fill": "scrim",
                       "children": [
@@ -530,9 +530,9 @@
                     },
                     {
                       "kind": "row",
-                      "pad": 0,
+                      "pad": 0.5,
                       "children": [
-                        { "kind": "text", "value": "On this day", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                        { "kind": "text", "value": "On this day", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.5, "scale": 0.82, "round": 0.5 }
                       ]
                     },
                     { "kind": "space", "h": 1.1 }
@@ -566,7 +566,7 @@
                   "children": [
                     {
                       "kind": "column",
-                      "pad": 0.12,
+                      "pad": 1,
                       "align": "stretch",
                       "fill": "scrim",
                       "children": [
@@ -576,9 +576,9 @@
                     },
                     {
                       "kind": "row",
-                      "pad": 0,
+                      "pad": 0.5,
                       "children": [
-                        { "kind": "text", "value": "Last played", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.23, "round": 0.5 }
+                        { "kind": "text", "value": "Last played", "role": "label", "lines": 1, "fill": "accent", "color": "accentInk", "pad": 0.5, "scale": 0.82, "round": 0.5 }
                       ]
                     },
                     { "kind": "space", "h": 1.1 }

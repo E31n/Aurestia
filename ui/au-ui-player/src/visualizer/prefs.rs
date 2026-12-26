@@ -1,12 +1,16 @@
 //! Saved preferences for the visualiser page, stored under one `SettingKey::Ui("visualizer")` JSON object.
 
+use std::collections::BTreeMap;
+
 use au_contracts::engine::{EngineApi, Intent, SettingKey, SettingsIntent};
+use au_contracts::widget::SpectrumLook;
 use au_ui_kit::UiCx;
 use au_ui_kit::visualizer::Kind;
 use serde::{Deserialize, Serialize};
 
 pub(super) const KEY: &str = "visualizer";
 
+/// What was chosen before every style had a setup of its own. It is where a new setup begins.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(super) enum Sensitivity {
@@ -17,21 +21,11 @@ pub(super) enum Sensitivity {
 }
 
 impl Sensitivity {
-    pub(super) const ALL: [Self; 3] = [Self::Calm, Self::Normal, Self::Strong];
-
-    pub(super) fn gain(self) -> f32 {
+    fn percent(self) -> u16 {
         match self {
-            Self::Calm => 0.7,
-            Self::Normal => 1.0,
-            Self::Strong => 1.45,
-        }
-    }
-
-    pub(super) fn label_key(self) -> &'static str {
-        match self {
-            Self::Calm => "visualizer.sensitivity-calm",
-            Self::Normal => "visualizer.sensitivity-normal",
-            Self::Strong => "visualizer.sensitivity-strong",
+            Self::Calm => 70,
+            Self::Normal => 100,
+            Self::Strong => 145,
         }
     }
 }
@@ -46,33 +40,63 @@ pub(super) enum Density {
 }
 
 impl Density {
-    pub(super) const ALL: [Self; 3] = [Self::Few, Self::Normal, Self::Many];
-
-    pub(super) fn bars(self) -> u8 {
+    fn bars(self) -> u8 {
         match self {
             Self::Few => 32,
             Self::Normal => 64,
             Self::Many => 96,
         }
     }
-
-    pub(super) fn label_key(self) -> &'static str {
-        match self {
-            Self::Few => "visualizer.bars-few",
-            Self::Normal => "visualizer.bars-normal",
-            Self::Many => "visualizer.bars-many",
-        }
-    }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// How one style was set up.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Setup {
+    pub(super) bars: u8,
+    /// How strongly it answers to the music, in percent.
+    pub(super) gain: u16,
+    #[serde(default)]
+    pub(super) look: SpectrumLook,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct Prefs {
     pub(super) style: String,
     pub(super) info: bool,
     pub(super) lyrics: bool,
-    pub(super) sensitivity: Sensitivity,
-    pub(super) density: Density,
+    sensitivity: Sensitivity,
+    density: Density,
+    /// By the name of the style.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    setups: BTreeMap<String, Setup>,
+}
+
+impl Prefs {
+    pub(super) fn setup(&self, style: Kind) -> Setup {
+        self.setups.get(style.name()).cloned().unwrap_or_else(|| self.usual())
+    }
+
+    fn usual(&self) -> Setup {
+        Setup {
+            bars: self.density.bars(),
+            gain: self.sensitivity.percent(),
+            look: SpectrumLook::default(),
+        }
+    }
+
+    pub(super) fn is_usual(&self, style: Kind) -> bool {
+        !self.setups.contains_key(style.name())
+    }
+
+    /// `None`: as it was in the beginning.
+    pub(super) fn set_up(&mut self, style: Kind, setup: Option<Setup>) {
+        match setup.filter(|setup| *setup != self.usual()) {
+            Some(setup) => self.setups.insert(style.name().to_owned(), setup),
+            None => self.setups.remove(style.name()),
+        };
+    }
 }
 
 impl Default for Prefs {
@@ -83,6 +107,7 @@ impl Default for Prefs {
             lyrics: true,
             sensitivity: Sensitivity::default(),
             density: Density::default(),
+            setups: BTreeMap::new(),
         }
     }
 }

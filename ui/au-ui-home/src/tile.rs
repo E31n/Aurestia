@@ -42,12 +42,12 @@ pub(crate) struct Spec {
 
 impl Spec {
     fn mount(&self) -> WidgetIntent {
-        let unit = self.content_unit;
+        let units = |length: Pixels| (length.as_f32() / self.content_unit * 10.).round() / 10.;
         WidgetIntent::Mount {
             instance: self.tile.id.clone(),
             id: WidgetId(self.tile.widget.clone()),
-            width: self.bounds.size.width.as_f32() / unit,
-            height: self.bounds.size.height.as_f32() / unit,
+            width: units(self.bounds.size.width),
+            height: units(self.bounds.size.height),
             config: self.tile.config.clone(),
         }
     }
@@ -405,11 +405,18 @@ impl Render for TileBody {
             Press::Flash => accent.opacity(0.3),
             _ => tokens.press,
         };
+        // As round as the tile, or its corners would light up beside it.
+        let round = if look.corner == au_contracts::home::Corner::Round {
+            look.corner_size * spec.unit
+        } else {
+            0.
+        };
         body.child(content)
             .child(
                 div()
                     .absolute()
                     .inset_0()
+                    .rounded(px(round))
                     .id("feedback")
                     .hover(|s| s.bg(tokens.hover))
                     .active(|s| s.bg(feedback)),

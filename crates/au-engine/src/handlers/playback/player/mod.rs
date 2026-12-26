@@ -72,6 +72,8 @@ struct Loaded {
     format: AudioFormat,
     /// `None`: a server has made it smaller.
     original: Option<VersionId>,
+    /// The library does not know how long this version is.
+    unmeasured: Option<VersionId>,
 }
 
 #[derive(Default)]

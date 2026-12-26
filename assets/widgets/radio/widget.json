@@ -141,7 +141,7 @@
         "align": "center",
         "gap": 1,
         "h": 2.5,
-        "pad": 0.6,
+        "pad": 1,
         "children": [
          {
           "kind": "space",
@@ -180,7 +180,7 @@
            {
             "kind": "row",
             "align": "center",
-            "gap": 0.6,
+            "gap": 0.8,
             "grow": 1,
             "label": "From this song",
             "press": {
@@ -193,7 +193,7 @@
             "children": [
              {
               "kind": "stack",
-              "w": 7.6,
+              "w": "{size.w|scale:30,42,4.5,7.5}",
               "h": 7.6,
               "children": [
                {
@@ -222,7 +222,7 @@
                 "role": "label",
                 "lines": 2,
                 "color": "inkMuted",
-                "scale": 0.94
+                "scale": 0.86
                }
               ]
              }
@@ -231,7 +231,7 @@
            {
             "kind": "row",
             "align": "center",
-            "gap": 0.6,
+            "gap": 0.8,
             "grow": 1,
             "label": "Choose a song",
             "press": {
@@ -244,7 +244,7 @@
             "children": [
              {
               "kind": "stack",
-              "w": 7.6,
+              "w": "{size.w|scale:30,42,4.5,7.5}",
               "h": 7.6,
               "children": [
                {
@@ -273,7 +273,7 @@
                 "role": "label",
                 "lines": 2,
                 "color": "inkMuted",
-                "scale": 0.94
+                "scale": 0.86
                }
               ]
              }
@@ -289,7 +289,7 @@
            {
             "kind": "row",
             "align": "center",
-            "gap": 0.6,
+            "gap": 0.8,
             "grow": 1,
             "label": "Shuffle everything",
             "press": {
@@ -302,7 +302,7 @@
             "children": [
              {
               "kind": "stack",
-              "w": 6.8,
+              "w": "{size.w|scale:30,42,4.5,7.5}",
               "h": 9,
               "children": [
                {
@@ -333,7 +333,7 @@
                 "role": "label",
                 "lines": 2,
                 "color": "inkMuted",
-                "scale": 0.94
+                "scale": 0.86
                }
               ]
              }
@@ -355,7 +355,7 @@
            {
             "kind": "row",
             "align": "center",
-            "gap": 0.6,
+            "gap": 0.8,
             "grow": 1,
             "label": "From this song",
             "press": {
@@ -368,7 +368,7 @@
             "children": [
              {
               "kind": "stack",
-              "w": 7.6,
+              "w": "{size.w|scale:30,42,4.5,7.5}",
               "h": 7.6,
               "children": [
                {
@@ -397,7 +397,7 @@
                 "role": "label",
                 "lines": 2,
                 "color": "inkMuted",
-                "scale": 0.94
+                "scale": 0.86
                }
               ]
              }
@@ -406,7 +406,7 @@
            {
             "kind": "row",
             "align": "center",
-            "gap": 0.6,
+            "gap": 0.8,
             "grow": 1,
             "label": "Choose a song",
             "press": {
@@ -419,7 +419,7 @@
             "children": [
              {
               "kind": "stack",
-              "w": 7.6,
+              "w": "{size.w|scale:30,42,4.5,7.5}",
               "h": 7.6,
               "children": [
                {
@@ -448,7 +448,7 @@
                 "role": "label",
                 "lines": 2,
                 "color": "inkMuted",
-                "scale": 0.94
+                "scale": 0.86
                }
               ]
              }
@@ -464,7 +464,7 @@
            {
             "kind": "row",
             "align": "center",
-            "gap": 0.6,
+            "gap": 0.8,
             "grow": 1,
             "label": "Shuffle everything",
             "press": {
@@ -477,7 +477,7 @@
             "children": [
              {
               "kind": "stack",
-              "w": 6.8,
+              "w": "{size.w|scale:30,42,4.5,7.5}",
               "h": 9,
               "children": [
                {
@@ -508,7 +508,7 @@
                 "role": "label",
                 "lines": 2,
                 "color": "inkMuted",
-                "scale": 0.94
+                "scale": 0.86
                }
               ]
              }
@@ -541,7 +541,7 @@
      {
       "kind": "column",
       "if": "library.tracks",
-      "gap": 0.3,
+      "gap": 0.8,
       "pad": 1.2,
       "align": "stretch",
       "children": [
@@ -624,7 +624,7 @@
             "kind": "row",
             "align": "center",
             "justify": "center",
-            "gap": 0,
+            "gap": 1.9,
             "round": 0.7,
             "fill": "hover",
             "grow": 1,
@@ -658,7 +658,7 @@
             "kind": "row",
             "align": "center",
             "justify": "center",
-            "gap": 0,
+            "gap": 1.9,
             "round": 0.7,
             "fill": "hover",
             "grow": 1,
@@ -688,7 +688,7 @@
           "kind": "row",
           "align": "center",
           "justify": "center",
-          "gap": 0,
+          "gap": 1.9,
           "round": 0.7,
           "fill": "hover",
           "grow": 1,
@@ -729,7 +729,7 @@
             "kind": "row",
             "align": "center",
             "justify": "center",
-            "gap": 0,
+            "gap": 1.9,
             "round": 0.7,
             "fill": "hover",
             "grow": 1,
@@ -763,7 +763,7 @@
             "kind": "row",
             "align": "center",
             "justify": "center",
-            "gap": 0,
+            "gap": 1.9,
             "round": 0.7,
             "fill": "hover",
             "grow": 1,
@@ -793,7 +793,7 @@
           "kind": "row",
           "align": "center",
           "justify": "center",
-          "gap": 0,
+          "gap": 1.9,
           "round": 0.7,
           "fill": "hover",
           "grow": 1,
@@ -861,8 +861,8 @@
      {
       "kind": "column",
       "if": "library.tracks",
-      "gap": 0.4,
-      "pad": 0.3,
+      "gap": 0.8,
+      "pad": 1,
       "align": "stretch",
       "children": [
        {
@@ -881,7 +881,7 @@
             "kind": "column",
             "align": "center",
             "justify": "center",
-            "gap": 0.4,
+            "gap": 0.8,
             "round": 0.7,
             "fill": "hover",
             "grow": 1,
@@ -911,7 +911,7 @@
             "kind": "column",
             "align": "center",
             "justify": "center",
-            "gap": 0.4,
+            "gap": 0.8,
             "round": 0.7,
             "fill": "hover",
             "grow": 1,
@@ -937,7 +937,7 @@
           "kind": "column",
           "align": "center",
           "justify": "center",
-          "gap": 0.4,
+          "gap": 0.8,
           "round": 0.7,
           "fill": "hover",
           "grow": 1,
@@ -974,7 +974,7 @@
             "kind": "column",
             "align": "center",
             "justify": "center",
-            "gap": 0.4,
+            "gap": 0.8,
             "round": 0.7,
             "fill": "hover",
             "grow": 1,
@@ -1004,7 +1004,7 @@
             "kind": "column",
             "align": "center",
             "justify": "center",
-            "gap": 0.4,
+            "gap": 0.8,
             "round": 0.7,
             "fill": "hover",
             "grow": 1,
@@ -1030,7 +1030,7 @@
           "kind": "column",
           "align": "center",
           "justify": "center",
-          "gap": 0.4,
+          "gap": 0.8,
           "round": 0.7,
           "fill": "hover",
           "grow": 1,

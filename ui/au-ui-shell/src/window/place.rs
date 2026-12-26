@@ -8,8 +8,6 @@ use gpui_kit::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::frame::Zoomed;
-
 /// The size a window opens at when nothing was remembered.
 pub const DEFAULT_SIZE: Size<Pixels> = Size {
     width: px(1280.0),
@@ -35,7 +33,7 @@ impl WindowPlace {
     ///
     /// They are kept as they are without zoom, because the window opens before it is zoomed.
     pub(super) fn of(window: &Window, cx: &App) -> Option<Self> {
-        let zoom = cx.try_global::<Zoomed>().map_or(1.0, |zoomed| zoomed.0);
+        let zoom = au_ui_kit::Zoomed::now(cx);
         let (bounds, maximized) = match window.window_bounds() {
             WindowBounds::Windowed(bounds) => (bounds, false),
             WindowBounds::Maximized(bounds) => (bounds, true),

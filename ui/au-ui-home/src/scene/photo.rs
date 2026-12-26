@@ -7,8 +7,8 @@ use std::sync::Arc;
 use au_contracts::engine::{CoverData, Query, QueryResult};
 use au_contracts::home::{ArtRef, ArtState, Idle};
 use au_contracts::ids::CoverId;
-use au_ui_kit::UiCx;
-use gpui_kit::{App, Asset, RenderImage};
+use au_ui_kit::{UiCx, shrink};
+use gpui_kit::{App, Asset, RenderImage, Window};
 use image::{DynamicImage, Frame, ImageDecoder as _, ImageFormat, ImageReader, RgbaImage, imageops};
 use tokio::sync::oneshot;
 
@@ -27,10 +27,19 @@ pub(super) struct Request {
     flip: bool,
     masks: bool,
     blur: u8,
+    /// The longer side, in pixels. More than the window has is only a burden.
+    limit: u32,
 }
 
 impl Request {
-    pub fn new(art: &ArtRef, state: &ArtState, ui: &UiCx, hero: Option<(bool, Idle)>, blur: f32) -> Option<Self> {
+    pub fn new(
+        art: &ArtRef,
+        state: &ArtState,
+        ui: &UiCx,
+        hero: Option<(bool, Idle)>,
+        blur: f32,
+        window: &Window,
+    ) -> Option<Self> {
         let source = if *art == ArtRef::Cover {
             let id = ui.engine.slices().playback.borrow().track.as_ref()?.cover?;
             Source::Cover(id)
@@ -53,8 +62,19 @@ impl Request {
             flip: hero.is_some_and(|(flip, _)| flip),
             masks: hero.is_some_and(|(_, idle)| idle != Idle::Still),
             blur: blur.ceil().clamp(0., 64.) as u8,
+            limit: longest(window),
         })
     }
+}
+
+/// In steps, so that a window that is made larger does not ask for the picture again and again.
+fn longest(window: &Window) -> u32 {
+    let size = window.viewport_size();
+    let wanted = size.width.max(size.height).as_f32() * window.scale_factor();
+    [1280, 1920, 2560, 3200]
+        .into_iter()
+        .find(|step| *step as f32 >= wanted)
+        .unwrap_or(3840)
 }
 
 pub(super) struct Photo {
@@ -138,7 +158,7 @@ fn decode(bytes: &[u8], request: &Request) -> Option<Photo> {
     let orientation = decoder.orientation().ok()?;
     let mut image = DynamicImage::from_decoder(decoder).ok()?;
     image.apply_orientation(orientation);
-    let mut pixels = image.into_rgba8();
+    let mut pixels = shrink(image.into_rgba8(), request.limit);
     let (w, h) = pixels.dimensions();
     let opaque = pixels.pixels().all(|p| p[3] == 255);
     if request.flip {

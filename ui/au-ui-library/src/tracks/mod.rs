@@ -93,7 +93,8 @@ impl Render for TracksView {
                 TrackSource::new(filter::source_name(&self.filter), self.filter.clone()),
                 Column::ALL.to_vec(),
                 &self.ui,
-            );
+            )
+            .layout("tracks");
             page = page.child(div().flex_1().min_h_0().w_full().child(list));
         }
         page

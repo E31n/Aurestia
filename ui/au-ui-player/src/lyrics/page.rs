@@ -67,8 +67,10 @@ impl Render for LyricsView {
         }
 
         let content = match slice.state {
+            // Everywhere was looked, but the service could not be asked.
+            LyricsState::None if slice.track.is_some() => self.render_not_found("lyrics.not-asked-help", &tokens),
             LyricsState::None | LyricsState::Loading => self.render_loading(&tokens, standalone, layout_width),
-            LyricsState::NotFound => self.render_not_found(&tokens),
+            LyricsState::NotFound => self.render_not_found("lyrics.not-found-help", &tokens),
             LyricsState::Instrumental => self.render_instrumental(&tokens),
             LyricsState::Ready => match doc {
                 Some(doc) if !doc.lines.is_empty() => self.render_ready(
@@ -82,7 +84,7 @@ impl Render for LyricsView {
                     window,
                     cx,
                 ),
-                _ => self.render_not_found(&tokens),
+                _ => self.render_not_found("lyrics.not-found-help", &tokens),
             },
             _ => self.render_loading(&tokens, standalone, layout_width),
         };
@@ -251,7 +253,7 @@ impl LyricsView {
         col.into_any_element()
     }
 
-    fn render_not_found(&self, tokens: &Tokens) -> AnyElement {
+    fn render_not_found(&self, help: &'static str, tokens: &Tokens) -> AnyElement {
         let weak_search = self.weak.clone();
         let search = button("lyrics-search", t!("lyrics.search-action"))
             .primary()
@@ -286,14 +288,7 @@ impl LyricsView {
             .items_center()
             .justify_center()
             .p(px(24.0))
-            .child(
-                empty_state(
-                    IconName::ChatSquareQuote,
-                    t!("lyrics.not-found-title"),
-                    t!("lyrics.not-found-help"),
-                )
-                .action(actions),
-            )
+            .child(empty_state(IconName::ChatSquareQuote, t!("lyrics.not-found-title"), t!(help)).action(actions))
             .into_any_element()
     }
 

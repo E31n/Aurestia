@@ -1,16 +1,14 @@
 //! The floating control pill and options menu for the visualiser page.
 
-use au_ui_kit::controls::{DropdownMenu as _, IconSized as _, PopupMenu, PopupMenuItem, icon_button, icon_toggle};
+use au_ui_kit::controls::{IconSized as _, icon_button, icon_toggle};
 use au_ui_kit::visualizer::Kind;
 use au_ui_kit::{IconName, Tokens, t};
-use gpui_kit::component::Side;
 use gpui_kit::{
-    Anchor, AnyElement, BoxShadow, Context, InteractiveElement as _, IntoElement as _, ParentElement as _, Styled as _,
-    TestSupportExt as _, WeakEntity, div, hsla, point, px, text,
+    AnyElement, BoxShadow, Context, InteractiveElement as _, IntoElement as _, ParentElement as _, Styled as _,
+    TestSupportExt as _, div, hsla, point, px, text,
 };
 
 use super::Visualizer;
-use super::prefs::{Density, Sensitivity};
 
 impl Visualizer {
     pub(super) fn controls(&self, full: bool, cx: &Context<Self>) -> AnyElement {
@@ -49,16 +47,16 @@ impl Visualizer {
             .icon_size(px(18.0))
             .on_click(cx.listener(|view, _, window, cx| view.toggle_lyrics(window, cx))),
         );
-        let weak = cx.weak_entity();
-        let sensitivity = self.prefs.sensitivity;
-        let density = self.prefs.density;
         let options = div().id("visualizer-options-slot").test_support().child(
-            icon_button("visualizer-options", IconName::Settings, t!("visualizer.options"))
-                .sized(px(36.0), px(18.0))
-                .text_color(tokens.ink_muted)
-                .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
-                    populate_options_menu(menu, sensitivity, density, weak.clone())
-                }),
+            icon_toggle(
+                "visualizer-options",
+                IconName::Settings,
+                t!("visualizer.options"),
+                self.options.is_some(),
+            )
+            .with_size(px(36.0))
+            .icon_size(px(18.0))
+            .on_click(cx.listener(|view, _, window, cx| view.toggle_options(window, cx))),
         );
         let fullscreen = icon_button("visualizer-fullscreen", icon, action)
             .sized(px(36.0), px(18.0))
@@ -113,38 +111,7 @@ fn style_label(style: Kind) -> &'static str {
     }
 }
 
-fn populate_options_menu(
-    mut menu: PopupMenu,
-    sensitivity: Sensitivity,
-    density: Density,
-    weak: WeakEntity<Visualizer>,
-) -> PopupMenu {
-    menu = menu.check_side(Side::Right).label(t!("visualizer.sensitivity"));
-    for option in Sensitivity::ALL {
-        let weak = weak.clone();
-        menu = menu.item(
-            PopupMenuItem::new(t!(option.label_key()))
-                .checked(sensitivity == option)
-                .on_click(move |_, _, cx| {
-                    let _ = weak.update(cx, |view, cx| view.set_sensitivity(option, cx));
-                }),
-        );
-    }
-    menu = menu.separator().label(t!("visualizer.bars-count"));
-    for option in Density::ALL {
-        let weak = weak.clone();
-        menu = menu.item(
-            PopupMenuItem::new(t!(option.label_key()))
-                .checked(density == option)
-                .on_click(move |_, _, cx| {
-                    let _ = weak.update(cx, |view, cx| view.set_density(option, cx));
-                }),
-        );
-    }
-    menu
-}
-
-fn pill_shadow(tokens: &Tokens) -> Vec<BoxShadow> {
+pub(super) fn pill_shadow(tokens: &Tokens) -> Vec<BoxShadow> {
     let alpha = if tokens.background.l < 0.5 { 0.30 } else { 0.14 };
     vec![BoxShadow {
         color: hsla(0.0, 0.0, 0.0, alpha),

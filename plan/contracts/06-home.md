@@ -56,11 +56,14 @@ A document that is built in, newer than the app or had parts left out is never w
 
 - The canvas is 160 × 90 units in landscape and 90 × 160 in portrait. Portrait is used when the window is taller than wide.
 - One unit is `min(width / canvas width, height / canvas height)`, so every tile always fits.
-- **Inside a tile a unit is never smaller than 8 px.** On a phone or in a small window a tile therefore has room for fewer units than its `rect` says. Its widget gets that size and shows the version made for it ([`views`](07-widgets.md#manifest)): fewer things, never tiny ones.
 - On a touch screen every press area is at least 44 × 44 px where there is room: it grows into free space, never over a neighbour, and between two the nearer one gets the touch. The editor marks tiles that would be smaller than that on a phone of 360 × 640.
 - Tiles at most 3 units apart form a **block** and move together.
-- Windows usually have room left over in one direction. A block moves to the edge it is nearer to. If both edges are about equally far (within 10 % of the width or 15 % of the height), it is centred.
-- `pin` overrides this for one tile and takes it out of its block. `Stretch` lets it grow with the window.
+- Each block follows the nearer edge on each axis. It stays centred if the two distances differ by at most 10 % of the canvas width or 15 % of its height.
+- On the short axis, split spare room evenly between the two edges up to 15 % of the scaled canvas length. Only the rest follows the block's edge. This keeps rows together in landscape and columns together in portrait. On the long axis, all spare room follows the block's edge.
+- An explicit `pin` takes a tile out of its block. Its pin applies to all spare room on both axes. `Stretch` adds that room to the tile's size.
+- Zoom scales every tile and the canvas unit by one factor. Left blocks scale from the left window edge, right blocks from the right edge and central blocks from the middle. All use the vertical middle of the stage.
+- Zooming out always applies in full. Zooming in stops at the largest factor up to the requested zoom that preserves each tile's distance to the nearest window edge and the gaps between tiles.
+- Inside a tile, a unit is at least 6 px in landscape and 8 px in portrait. Above 100 % zoom, divide that minimum by the window zoom. The widget gets its width and height in these units, rounded to a tenth. This keeps its [view](07-widgets.md#manifest) stable through small resizes.
 - Scene and hero are placed relative to the window, not the canvas.
 - `heroIndex` counts the tile entries drawn before the hero. It defaults to zero and is capped at the length of the list when drawing. Hidden tiles keep their position in the count. Hits follow the same order from front to back.
 

@@ -39,7 +39,7 @@ impl BarStyle {
 
     pub(super) const fn height(self) -> f32 {
         match self {
-            Self::Classic => 84.0,
+            Self::Classic => 92.0,
             Self::Line => 68.0,
             Self::Compact => 52.0,
         }

@@ -4,7 +4,7 @@
     "children": [
       {
         "kind": "column",
-        "gap": 0.4,
+        "gap": 0.8,
         "align": "stretch",
         "justify": "start",
         "children": [
@@ -22,7 +22,7 @@
                 "children": [
                   {
                     "kind": "column",
-                    "gap": 0.4,
+                    "gap": 0.8,
                     "align": "center",
                     "justify": "center",
                     "children": [
@@ -56,7 +56,7 @@
               },
               {
                 "kind": "column",
-                "gap": 0.4,
+                "gap": 0.8,
                 "align": "center",
                 "justify": "center",
                 "children": [
@@ -89,7 +89,7 @@
             "grow": 1.0
           }
         ],
-        "pad": 0.3
+        "pad": 1.0
       }
     ],
     "press": "{\"args\":{\"page\":\"mixes\"},\"name\":\"app.open\"}",

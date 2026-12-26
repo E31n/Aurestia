@@ -1,6 +1,7 @@
 //! The first launch and arguments forwarded from later launches use the same parser.
 
 use std::ffi::OsString;
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::path::PathBuf;
 
 use au_contracts::error::{CoreError, ErrorCode};
@@ -15,6 +16,18 @@ pub struct Options {
 }
 
 impl Options {
+    /// Two copies may run beside each other when each has a folder of its own.
+    pub fn instance(&self) -> String {
+        let Some(directory) = &self.directory else {
+            return "aurestia".into();
+        };
+        let mut hasher = DefaultHasher::new();
+        std::path::absolute(directory)
+            .unwrap_or_else(|_| directory.clone())
+            .hash(&mut hasher);
+        format!("aurestia-{:x}", hasher.finish())
+    }
+
     pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Self, CoreError> {
         let mut options = Self {
             portable: false,

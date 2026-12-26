@@ -49,6 +49,64 @@ impl Offer {
 }
 
 impl Chip {
+    fn place(&mut self, v: BoxPx, avoid: &[BoxPx]) -> Option<(BoxPx, Option<BoxPx>)> {
+        let letters = |words: &str| words.chars().count() as f32 * 7.;
+        let frame = if self.undo { 94. } else { 28. };
+        let width = px(frame + letters(&self.message)).min(v.size.width - px(16.));
+        let height = px(44.);
+        let gap = px(8.);
+        let other = self.offer.as_ref().map(|offer| px(30. + letters(&offer.label())));
+        // Side by side, or one above the other on a phone.
+        let stacked = other.is_some_and(|other| width + gap + other > v.size.width - px(24.));
+        let whole = match other {
+            Some(other) if stacked => size(width.max(other), height * 2. + gap),
+            Some(other) => size(width + gap + other, height),
+            None => size(width, height),
+        };
+        self.bounds = None;
+        if let Some(offer) = &mut self.offer {
+            offer.bounds = None;
+        }
+        let mut place = None;
+        for y in [
+            v.bottom() - whole.height - px(12.),
+            v.origin.y + px(12.),
+            v.center().y - whole.height / 2.,
+        ] {
+            for x in [v.origin.x + px(12.), v.right() - whole.width - px(12.)] {
+                let b = BoxPx {
+                    origin: point(x, y),
+                    size: whole,
+                };
+                if !avoid.iter().any(|r| r.intersects(&b)) {
+                    place = Some(b);
+                    break;
+                }
+            }
+            if place.is_some() {
+                break;
+            }
+        }
+        let place = place?;
+        let mut b = BoxPx {
+            origin: place.origin,
+            size: size(width, height),
+        };
+        if stacked {
+            b.origin.y += height + gap;
+        }
+        self.bounds = Some(b);
+        let offer = other.map(|width| BoxPx {
+            origin: if stacked {
+                place.origin
+            } else {
+                point(b.right() + gap, b.origin.y)
+            },
+            size: size(width, height),
+        });
+        Some((b, offer))
+    }
+
     pub fn boxes(&self) -> impl Iterator<Item = BoxPx> {
         let offer = self.offer.as_ref().and_then(|offer| offer.bounds);
         self.bounds.into_iter().chain(offer)
@@ -148,52 +206,9 @@ impl Editor {
             return Vec::new();
         };
         let v = self.viewport;
-        let letters = |words: &str| words.chars().count() as f32 * 7.;
-        let frame = if chip.undo { 94. } else { 28. };
-        let width = px(frame + letters(&chip.message)).min(v.size.width - px(16.));
-        let height = px(44.);
-        let gap = px(8.);
-        let other = chip.offer.as_ref().map(|offer| px(30. + letters(&offer.label())));
-        // Side by side, or one above the other on a phone.
-        let stacked = other.is_some_and(|other| width + gap + other > v.size.width - px(24.));
-        let whole = match other {
-            Some(other) if stacked => size(width.max(other), height * 2. + gap),
-            Some(other) => size(width + gap + other, height),
-            None => size(width, height),
+        let Some((b, offer_box)) = chip.place(v, avoid) else {
+            return Vec::new();
         };
-        chip.bounds = None;
-        if let Some(offer) = &mut chip.offer {
-            offer.bounds = None;
-        }
-        let mut place = None;
-        for y in [
-            v.bottom() - whole.height - px(12.),
-            v.origin.y + px(12.),
-            v.center().y - whole.height / 2.,
-        ] {
-            for x in [v.origin.x + px(12.), v.right() - whole.width - px(12.)] {
-                let b = BoxPx {
-                    origin: point(x, y),
-                    size: whole,
-                };
-                if !avoid.iter().any(|r| r.intersects(&b)) {
-                    place = Some(b);
-                    break;
-                }
-            }
-            if place.is_some() {
-                break;
-            }
-        }
-        let Some(place) = place else { return Vec::new() };
-        let mut b = BoxPx {
-            origin: place.origin,
-            size: size(width, height),
-        };
-        if stacked {
-            b.origin.y += height + gap;
-        }
-        chip.bounds = Some(b);
         let page = cx.weak_entity();
         let t = *Tokens::get(cx);
         let pill = |b: BoxPx| {
@@ -244,16 +259,8 @@ impl Editor {
                     .into_any_element(),
             );
         }
-        if let (Some(offer), Some(other)) = (&chip.offer, other) {
+        if let (Some(offer), Some(b)) = (&chip.offer, offer_box) {
             let label = offer.label();
-            let b = BoxPx {
-                origin: if stacked {
-                    place.origin
-                } else {
-                    point(b.right() + gap, b.origin.y)
-                },
-                size: size(other, height),
-            };
             drawn.push(
                 pill(b)
                     .justify_center()

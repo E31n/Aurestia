@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use au_contracts::audio::{AudioEvent, PlayItem, PlayToken, Span};
 use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::model::AudioFormat;
 use au_contracts::rt::BoxFut;
 use tokio::sync::watch;
 
@@ -123,10 +124,13 @@ impl Song {
         Ok(())
     }
 
-    pub fn prepare_next(&mut self, rate: u32) {
-        if !self.prepared {
-            self.reset_next(rate);
+    /// Its format and length, when this is the moment it was opened.
+    pub fn prepare_next(&mut self, rate: u32) -> Option<(AudioFormat, u32)> {
+        if self.prepared {
+            return None;
         }
+        self.reset_next(rate);
+        self.prepared.then_some((self.item.format, self.item.duration_ms))
     }
 
     pub fn reset_next(&mut self, rate: u32) {

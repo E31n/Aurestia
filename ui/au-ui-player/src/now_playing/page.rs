@@ -32,6 +32,7 @@ pub(super) struct Page {
     pub(super) shuffle: ShuffleMode,
     pub(super) repeat: RepeatMode,
     pub(super) position: u32,
+    pub(super) trimming: Option<super::trim::Trimming>,
     pub(super) bookmarks: Vec<Bookmark>,
     pub(super) waveform: Option<Arc<[u8]>>,
     pub(super) config: Config,
@@ -77,7 +78,7 @@ impl Render for NowPlaying {
         let panel = self.config.panel;
         let split = panel != Panel::None;
         let show_waveform = self.config.seek_look == SeekStyle::Waveform
-            && !self.config.hidden.contains(&Hidden::Seek)
+            && (self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek))
             && !(phone && split);
         self.sync_waveform(track_id.filter(|_| show_waveform), cx);
         let Some(track) = slice.track.clone() else {
@@ -108,6 +109,7 @@ impl Render for NowPlaying {
             shuffle,
             repeat,
             position,
+            trimming: self.trimming,
             bookmarks: self.bookmarks.clone(),
             waveform: self.waveform.clone(),
             config: self.config.clone(),
@@ -208,7 +210,7 @@ impl Page {
         if let Some(header) = self.header_row() {
             column = column.child(header);
         }
-        if self.shows(Hidden::Seek) {
+        if self.trimming.is_some() || self.shows(Hidden::Seek) {
             column = column.child(self.seek_block());
         }
         if self.shows(Hidden::Transport) {

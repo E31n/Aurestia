@@ -112,13 +112,14 @@
        "children": [
         {
          "kind": "text",
+         "scale": 0.86,
          "value": "{item.name}",
          "role": "title",
          "lines": 1,
          "fill": "cover",
          "color": "coverInk",
          "round": 0.7,
-         "pad": 0.45,
+         "pad": 1,
          "h": 4
         },
         {
@@ -204,13 +205,14 @@
        "children": [
         {
          "kind": "text",
+         "scale": 0.86,
          "value": "{item.name}",
          "role": "title",
          "lines": 1,
          "fill": "cover",
          "color": "coverInk",
          "round": 0.7,
-         "pad": 0.45,
+         "pad": 1,
          "h": 4
         },
         {
@@ -300,7 +302,7 @@
             "kind": "row",
             "if": "index < config.rows",
             "h": 4,
-            "gap": 0.65,
+            "gap": 0.8,
             "pad": 0.32,
             "align": "center",
             "label": "Play {item.title}",
@@ -361,13 +363,14 @@
        "children": [
         {
          "kind": "text",
+         "scale": 0.86,
          "value": "{item.name}",
          "role": "title",
          "lines": 1,
          "fill": "cover",
          "color": "coverInk",
          "round": 0.7,
-         "pad": 0.45,
+         "pad": 1,
          "h": 4
         },
         {
@@ -457,7 +460,7 @@
             "kind": "row",
             "if": "index < config.rows",
             "h": 4,
-            "gap": 0.65,
+            "gap": 0.8,
             "pad": 0.32,
             "align": "center",
             "label": "Play {item.title}",
@@ -551,13 +554,14 @@
        "children": [
         {
          "kind": "text",
+         "scale": 0.86,
          "value": "{item.name}",
          "role": "title",
          "lines": 1,
          "fill": "cover",
          "color": "coverInk",
          "round": 0.7,
-         "pad": 0.45,
+         "pad": 1,
          "h": 4
         },
         {
@@ -643,13 +647,14 @@
        "children": [
         {
          "kind": "text",
+         "scale": 0.86,
          "value": "{item.name}",
          "role": "title",
          "lines": 1,
          "fill": "cover",
          "color": "coverInk",
          "round": 0.7,
-         "pad": 0.45,
+         "pad": 1,
          "h": 4
         },
         {
@@ -749,13 +754,14 @@
        "children": [
         {
          "kind": "text",
+         "scale": 0.86,
          "value": "{item.name}",
          "role": "title",
          "lines": 1,
          "fill": "cover",
          "color": "coverInk",
          "round": 0.7,
-         "pad": 0.45,
+         "pad": 1,
          "h": 4
         },
         {
@@ -875,7 +881,7 @@
       "show": {
        "kind": "row",
        "align": "center",
-       "gap": 0.6,
+       "gap": 0.8,
        "pad": 1,
        "if": "item.id == config.playlist",
        "label": "Open {item.name}",
@@ -907,7 +913,7 @@
            "role": "title",
            "lines": 1,
            "align": "end",
-           "scale": 0.86
+           "scale": 0.8
           },
           {
            "kind": "text",
@@ -938,7 +944,7 @@
       "show": {
        "kind": "row",
        "align": "center",
-       "gap": 0.6,
+       "gap": 0.8,
        "pad": 1,
        "if": "item.id == config.playlist.id",
        "label": "Open {item.name}",
@@ -970,7 +976,7 @@
            "role": "title",
            "lines": 1,
            "align": "end",
-           "scale": 0.86
+           "scale": 0.8
           },
           {
            "kind": "text",
@@ -1012,7 +1018,7 @@
          {
           "kind": "row",
           "align": "center",
-          "gap": 0.6,
+          "gap": 0.8,
           "pad": 1,
           "children": [
            {
@@ -1194,7 +1200,7 @@
                 "role": "title",
                 "lines": 1,
                 "align": "end",
-                "scale": 0.86
+                "scale": 0.8
                },
                {
                 "kind": "text",
@@ -1228,7 +1234,7 @@
                 "role": "title",
                 "lines": 1,
                 "align": "end",
-                "scale": 0.86
+                "scale": 0.8
                },
                {
                 "kind": "text",
@@ -1289,13 +1295,14 @@
        "children": [
         {
          "kind": "text",
+         "scale": 0.82,
          "value": "{item.name}",
          "role": "body",
          "lines": 1,
          "fill": "cover",
          "color": "coverInk",
          "round": 0.7,
-         "pad": 0.32,
+         "pad": 1,
          "h": 2.75
         },
         {
@@ -1307,7 +1314,7 @@
          "children": [
           {
            "kind": "space",
-           "w": 0.5
+           "w": 0.25
           },
           {
            "kind": "text",
@@ -1363,13 +1370,14 @@
        "children": [
         {
          "kind": "text",
+         "scale": 0.82,
          "value": "{item.name}",
          "role": "body",
          "lines": 1,
          "fill": "cover",
          "color": "coverInk",
          "round": 0.7,
-         "pad": 0.32,
+         "pad": 1,
          "h": 2.75
         },
         {
@@ -1381,7 +1389,7 @@
          "children": [
           {
            "kind": "space",
-           "w": 0.5
+           "w": 0.25
           },
           {
            "kind": "text",
@@ -1437,13 +1445,14 @@
        "children": [
         {
          "kind": "text",
+         "scale": 0.82,
          "value": "{item.name}",
          "role": "body",
          "lines": 1,
          "fill": "cover",
          "color": "coverInk",
          "round": 0.7,
-         "pad": 0.32,
+         "pad": 1,
          "h": 2.75
         },
         {
@@ -1455,7 +1464,7 @@
          "children": [
           {
            "kind": "space",
-           "w": 0.5
+           "w": 0.25
           },
           {
            "kind": "text",

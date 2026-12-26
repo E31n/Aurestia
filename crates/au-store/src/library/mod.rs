@@ -170,6 +170,17 @@ impl LibraryRepo {
         })
     }
 
+    /// Keep how long a version is when its source did not say. False: it was known already.
+    pub fn learn_length(&self, version: VersionId, duration_ms: u32) -> BoxFut<'static, Result<bool, CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            db.write("library-length", move |tx| {
+                mutate::learn_length(tx, version.0, duration_ms)
+            })
+            .await
+        })
+    }
+
     /// Save the cut for subsequent loads. The caller validates it against the song's length.
     pub fn set_trim(&self, track: TrackId, trim: Trim) -> BoxFut<'static, Result<(), CoreError>> {
         let db = self.db.clone();

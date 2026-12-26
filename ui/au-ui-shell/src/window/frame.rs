@@ -11,12 +11,6 @@ pub(super) struct Wide(pub bool);
 
 impl Global for Wide {}
 
-/// The zoom the window is drawn in at this moment, set by the app that owns the window.
-#[derive(Clone, Copy)]
-pub struct Zoomed(pub f32);
-
-impl Global for Zoomed {}
-
 const STEPS: [f32; 11] = [0.5, 0.67, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5];
 
 /// How large the user wants everything, 1 is as the system says.

@@ -455,6 +455,37 @@ async fn next_song_is_prepared() {
     assert_eq!(provider.calls_for("second"), 1, "the next song needed no second lookup");
 }
 
+/// The search on the internet needs the length, so it waits until the player has opened the song.
+#[tokio::test]
+async fn a_song_without_a_length_waits_for_it() {
+    let kit = Kit::new().await;
+    let provider = TestProvider::new(kit.source, SourceKind::Subsonic, kit.rt.clone());
+    provider.reply("open", Reply::ok(0, word_lyrics("open")));
+    provider.reply("closed", Reply::ok(0, word_lyrics("closed")));
+    let open = kit.seed(kit.source, "open", "Open Song", 0, 1);
+    let closed = kit.seed(kit.source, "closed", "Closed Song", 0, 2);
+    let engine = kit.engine(std::slice::from_ref(&provider));
+
+    play(&kit, &engine, Some(open)).await;
+    assert_eq!(lyrics(&engine).state, LyricsState::Loading);
+    assert_eq!(provider.calls_for("open"), 0);
+    let playback = |ms| {
+        engine
+            .cx(Part::Playback)
+            .slices
+            .playback
+            .update(|slice| slice.duration_ms = ms)
+    };
+    playback(215_000);
+    until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
+
+    // One that nobody opens is looked up all the same.
+    play(&kit, &engine, Some(closed)).await;
+    assert_eq!(provider.calls_for("closed"), 0);
+    kit.rt.advance_ms(5_000);
+    until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
+}
+
 #[tokio::test]
 async fn late_answer_is_dropped() {
     let kit = Kit::new().await;

@@ -236,6 +236,7 @@ impl Player {
             track: found.track.id,
             format: found.format(),
             original: (!found.transcoded).then_some(found.version.id),
+            unmeasured: (found.track.duration_ms == 0).then_some(found.version.id),
         });
         token
     }

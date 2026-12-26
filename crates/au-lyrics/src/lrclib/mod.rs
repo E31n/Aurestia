@@ -34,6 +34,7 @@ pub struct Query {
     pub artist: String,
     pub title: String,
     pub album: Option<String>,
+    /// 0: not known.
     pub duration_ms: u32,
 }
 
@@ -160,6 +161,10 @@ impl Lrclib {
 
     /// `GET /api/get`, and after a 404 one `GET /api/search` checked by the match rules.
     async fn look(&self, http: &dyn HttpClient, query: &Query) -> Result<Lookup, CoreError> {
+        // `/api/get` refuses a song without a length.
+        if query.duration_ms == 0 {
+            return self.search_after_miss(http, query).await;
+        }
         let request = Self::request(self.get_url(query)?);
         match http.send(request).await {
             Ok(response) => {

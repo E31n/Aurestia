@@ -5,6 +5,7 @@ mod draw;
 mod signal;
 mod wave;
 
+use au_contracts::widget::SpectrumLook;
 use gpui_kit::{AnyElement, App, Bounds, ContentMask, Hsla, IntoElement as _, Pixels, Styled as _, Window, canvas};
 
 pub use self::signal::DisplayFrame;
@@ -73,6 +74,57 @@ impl Kind {
             Self::TextWave => "text-wave",
         }
     }
+}
+
+/// Something about a style that can be changed, beside the number of bars.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    Bars,
+    Thickness,
+    Length,
+    Rounding,
+    Segments,
+    Tips,
+    Echo,
+    Hole,
+    Flip,
+    Centred,
+    Fade,
+}
+
+impl Kind {
+    /// What makes a difference for this style, in the order it is offered.
+    pub fn parts(self) -> &'static [Part] {
+        use Part::{Bars, Centred, Echo, Fade, Flip, Hole, Length, Rounding, Segments, Thickness, Tips};
+        match self {
+            Self::Bars => &[Bars, Thickness, Length, Rounding, Tips, Segments, Fade, Centred, Flip],
+            Self::Mirror => &[
+                Bars, Thickness, Length, Rounding, Tips, Echo, Segments, Fade, Centred, Flip,
+            ],
+            Self::Ring => &[Bars, Thickness, Length, Hole, Tips, Echo, Fade, Flip],
+            Self::Burst => &[Bars, Thickness, Length, Hole, Tips, Echo, Fade, Flip],
+            Self::Wave => &[Thickness, Length, Echo, Flip],
+            Self::Strings => &[Thickness, Length, Flip],
+            Self::Dots => &[Bars, Thickness, Length, Tips, Echo, Centred, Flip],
+            Self::Ascii => &[Bars, Thickness, Length, Centred, Flip],
+            Self::Spectrogram => &[Flip],
+            Self::Line => &[Bars, Thickness, Length, Echo, Centred, Flip],
+            Self::Fill => &[Bars, Thickness, Length, Echo, Fade, Centred, Flip],
+            Self::TextWave => &[Bars, Thickness, Length, Echo, Centred, Flip],
+        }
+    }
+
+    /// The style as somebody has set it up.
+    pub fn with(self, look: SpectrumLook) -> Looked {
+        Looked { kind: self, look }
+    }
+}
+
+/// A style and what was changed about it.
+#[derive(Clone, Debug)]
+pub struct Looked {
+    kind: Kind,
+    look: SpectrumLook,
 }
 
 /// A style paints into the caller's rectangle. It never reads the tap or schedules frames itself.

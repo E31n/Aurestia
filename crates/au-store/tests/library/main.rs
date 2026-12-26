@@ -45,6 +45,11 @@ async fn same_song_from_two_sources_is_one_track() {
 }
 
 #[tokio::test]
+async fn a_learned_length_stays() {
+    cases::a_learned_length_stays().await;
+}
+
+#[tokio::test]
 async fn different_length_stays_apart() {
     cases::different_length_stays_apart().await;
 }

@@ -1,5 +1,8 @@
 //! Find the closest point in the free space of the canvas. No history from a previous mouse move.
-use au_contracts::home::{Layout, LayoutKind, Rect, TileMove};
+use au_contracts::home::{Layout, LayoutKind, Rect, Size, TileMove};
+
+use au_contracts::widget::WidgetInfo;
+use au_home::edit::place_free;
 
 pub(super) fn canvas(kind: LayoutKind) -> (f32, f32) {
     if kind == LayoutKind::Portrait {
@@ -76,4 +79,34 @@ pub fn make_room(layout: &Layout, kind: LayoutKind, moving: &[TileMove]) -> Vec<
         }
     }
     displaced
+}
+
+pub(super) fn default_rect(i: &WidgetInfo, kind: LayoutKind) -> Rect {
+    let (w, h) = canvas(kind);
+    Rect {
+        x: 0.,
+        y: 0.,
+        w: i.default.w.clamp(6., w),
+        h: i.default.h.clamp(5., h),
+    }
+}
+
+pub(super) fn unique_id(layout: &Layout, widget: &str) -> String {
+    let mut n = 1;
+    while layout.tiles.iter().any(|t| t.id == format!("{widget}-{n}")) {
+        n += 1;
+    }
+    format!("{widget}-{n}")
+}
+
+pub(super) fn free(layout: &Layout, kind: LayoutKind, r: Rect) -> Rect {
+    let p = place_free(layout, Size { w: r.w, h: r.h });
+    let (w, h) = canvas(kind);
+    let wanted = Rect {
+        x: p.x.min(w - r.w),
+        y: p.y.min(h - r.h),
+        ..r
+    };
+    let occupied: Vec<_> = layout.tiles.iter().map(|t| t.rect).collect();
+    nearest(kind, wanted, &occupied).unwrap_or(wanted)
 }

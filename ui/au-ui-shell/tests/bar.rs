@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use au_contracts::engine::{Intent, PlayStatus, PlaybackSlice, SettingKey, SettingsIntent, SettingsSlice, ThemeIntent};
+use au_contracts::engine::{
+    Intent, PlayStatus, PlaybackSlice, SettingKey, SettingsIntent, SettingsSlice, SleepMode, SleepState, ThemeIntent,
+};
 use au_contracts::ids::{ArtistId, TrackId};
 use au_contracts::model::{ArtistRef, Track, TrackState, Trim};
 use au_contracts::nav::{Route, RouteKind};
@@ -232,6 +234,30 @@ fn hidden_buttons_are_gone(cx: &mut TestAppContext) {
     assert!(!present(cx, "shell-speed-slot"));
     assert!(!present(cx, "shell-sleep-slot"));
     assert!(!present(cx, "shell-mini-slot"));
+}
+
+#[gpui_kit::test]
+fn the_sleep_menu_says_what_is_left(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, |engine| {
+        engine.set_mono_ms(60_000);
+        engine.set_playback(PlaybackSlice {
+            sleep: Some(SleepState {
+                mode: SleepMode::After { minutes: 30 },
+                ends_at_mono_ms: Some(60_000 + 11 * 60_000 + 5_000),
+            }),
+            ..paused_slice()
+        });
+        engine.set_settings(settings_with_bar(json!({ "buttons": ["sleep"] })));
+    });
+    let at = center_of(cx, "shell-sleep-slot");
+    cx.simulate_click(at, Modifiers::default());
+    frame(cx);
+    let nodes = tree_nodes(cx);
+    let found = nodes
+        .iter()
+        .filter_map(|n| n["aria"]["label"].as_str())
+        .collect::<Vec<_>>();
+    assert!(found.contains(&"12 min left"), "{found:?}");
 }
 
 #[gpui_kit::test]

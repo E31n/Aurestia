@@ -4,13 +4,13 @@
     "children": [
       {
         "kind": "column",
-        "gap": 0.5,
+        "gap": 0.8,
         "align": "stretch",
         "justify": "start",
         "children": [
           {
             "kind": "row",
-            "gap": 0.0,
+            "gap": 0.8,
             "align": "center",
             "justify": "start",
             "children": [
@@ -52,7 +52,7 @@
                 "children": [
                   {
                     "kind": "row",
-                    "gap": 0.7,
+                    "gap": 0.8,
                     "align": "center",
                     "justify": "start",
                     "children": [
@@ -108,7 +108,7 @@
                   },
                   {
                     "kind": "row",
-                    "gap": 0.7,
+                    "gap": 0.8,
                     "align": "center",
                     "justify": "start",
                     "children": [
@@ -164,7 +164,7 @@
                   },
                   {
                     "kind": "row",
-                    "gap": 0.7,
+                    "gap": 0.8,
                     "align": "center",
                     "justify": "start",
                     "children": [
@@ -220,7 +220,7 @@
                   },
                   {
                     "kind": "row",
-                    "gap": 0.7,
+                    "gap": 0.8,
                     "align": "center",
                     "justify": "start",
                     "children": [
@@ -276,7 +276,7 @@
                   },
                   {
                     "kind": "row",
-                    "gap": 0.7,
+                    "gap": 0.8,
                     "align": "center",
                     "justify": "start",
                     "children": [
@@ -332,7 +332,7 @@
                   },
                   {
                     "kind": "row",
-                    "gap": 0.7,
+                    "gap": 0.8,
                     "align": "center",
                     "justify": "start",
                     "children": [

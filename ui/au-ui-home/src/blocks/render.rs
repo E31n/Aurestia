@@ -154,7 +154,8 @@ impl Part {
                 style: kind,
                 bars,
                 color,
-            } => media::visualizer(kind, *bars, style.color(color, window, cx), style),
+                look,
+            } => media::visualizer(kind, look.clone(), *bars, style.color(color, window, cx), style),
             Block::Lyric {
                 lines,
                 translation,

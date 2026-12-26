@@ -10,7 +10,7 @@ use gpui_kit::{Anchor, App, IntoElement, SharedString, WeakEntity};
 use super::TracksView;
 use crate::tracks::ui::{enabled_sources, tool_button};
 
-/// `TrackList` keys both its state and saved columns by name, so each filter needs its own.
+/// `TrackList` keeps its songs under this name, so each filter needs its own. The columns are the same for all.
 pub(super) fn source_name(filter: &TrackFilter) -> String {
     match filter {
         TrackFilter::All => "tracks".to_owned(),

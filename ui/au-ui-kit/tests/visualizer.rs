@@ -8,16 +8,36 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use au_contracts::audio::{PcmTap, TapInfo};
 use au_contracts::engine::{PlayStatus, PlaybackSlice};
 use au_contracts::theme::ThemeMode;
+use au_contracts::widget::SpectrumLook;
 use au_dsp::spectrum::Frame;
 use au_testkit::FakeEngine;
 use au_ui_kit::testing::draw;
-use au_ui_kit::visualizer::{DisplayFrame, Kind, Style, spectrum, steady_wave};
+use au_ui_kit::visualizer::{DisplayFrame, Kind, Looked, Part, Style, spectrum, steady_wave};
 use au_ui_kit::{Nav, Tokens, UiCx, home};
 use gpui_kit::component::Root;
 use gpui_kit::{
     AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext,
     VisualTestContext, Window, WindowVisibility, canvas, div, point, px, size,
 };
+
+struct Set(Looked, Arc<DisplayFrame>);
+
+impl Render for Set {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (style, frame) = (self.0.clone(), self.1.clone());
+        let theme = *Tokens::get(cx);
+        div().size_full().bg(theme.background).child(
+            canvas(
+                |_, _, _| (),
+                move |bounds, (), window, _| {
+                    let ink = [theme.viz1, theme.viz2, theme.viz3];
+                    style.paint(&frame, bounds, 48, 1.0, ink, window);
+                },
+            )
+            .size_full(),
+        )
+    }
+}
 
 struct Still(Kind, Arc<DisplayFrame>);
 
@@ -91,6 +111,51 @@ fn each_style_with_a_fixed_frame() {
                     .expect("save picture");
             }
         }
+    }
+}
+
+/// What a style offers changes its picture, and what it does not offer does not.
+#[test]
+fn every_offered_part_changes_the_picture() {
+    let frame = Arc::new(fixture());
+    let drawn = |kind: Kind, look: SpectrumLook| {
+        let frame = frame.clone();
+        draw(size(px(240.0), px(135.0)), ThemeMode::Dark, move |_, cx| {
+            cx.new(|_| Set(kind.with(look), frame)).into()
+        })
+        .expect("draw the visualiser")
+    };
+    type Change = fn(&mut SpectrumLook);
+    let changes: [(Part, Change); 10] = [
+        (Part::Thickness, |look| look.thickness = 40),
+        (Part::Length, |look| look.length = 40),
+        (Part::Rounding, |look| look.rounding = 100),
+        (Part::Segments, |look| look.segments = true),
+        (Part::Tips, |look| look.tips = false),
+        (Part::Echo, |look| look.echo = false),
+        (Part::Hole, |look| look.hole = 60),
+        (Part::Flip, |look| look.flip = true),
+        (Part::Centred, |look| look.centred = true),
+        (Part::Fade, |look| look.fade = false),
+    ];
+    for kind in Kind::ALL {
+        let usual = drawn(kind, SpectrumLook::default());
+        let mut all = SpectrumLook::default();
+        for (part, change) in changes {
+            let mut look = SpectrumLook::default();
+            change(&mut look);
+            let differs = drawn(kind, look) != usual;
+            // The second layer of the burst are the rings of a beat, and nothing beats here.
+            if (kind, part) != (Kind::Burst, Part::Echo) {
+                assert_eq!(differs, kind.parts().contains(&part), "{kind:?} {part:?}");
+            }
+            if part != Part::Flip {
+                change(&mut all);
+            }
+        }
+        let picture = drawn(kind, all);
+        let background = picture.get_pixel(0, 0);
+        assert!(picture.pixels().any(|pixel| pixel != background), "{kind:?} is empty");
     }
 }
 
@@ -274,6 +339,38 @@ fn every_style_is_named_and_round_trips() {
     }
 }
 
+/// They answer to the music and never turn by themselves, so both sides stay the same.
+#[test]
+fn ring_and_burst_stand_still() {
+    let mut frame = fixture();
+    let sound = Frame {
+        bars: (0..128).map(|i| if i % 32 < 12 { 0.9 } else { 0.2 }).collect(),
+        wave: vec![0.5; 128],
+        level: 0.6,
+        low: 0.8,
+        beat: 0.0,
+    };
+    for _ in 0..200 {
+        frame.advance(Some(&sound), 0.02, false);
+    }
+    let frame = Arc::new(frame);
+    for style in [Kind::Ring, Kind::Burst] {
+        let frame = frame.clone();
+        let picture = draw(size(px(200.0), px(200.0)), ThemeMode::Dark, move |_, cx| {
+            cx.new(|_| Still(style, frame)).into()
+        })
+        .expect("draw a round style");
+        let (w, h) = picture.dimensions();
+        let ground = picture.get_pixel(0, 0);
+        let ink = |x: u32, y: u32| picture.get_pixel(x, y) != ground;
+        let uneven = (0..h)
+            .flat_map(|y| (0..w / 2).map(move |x| (x, y)))
+            .filter(|&(x, y)| ink(x, y) != ink(w - 1 - x, y))
+            .count() as u32;
+        assert!(uneven < w * h / 100, "{style:?}: {uneven} of {} differ", w * h / 2);
+    }
+}
+
 #[test]
 fn small_tile_120_by_60_draws_every_style() {
     let frame = Arc::new(fixture());
@@ -291,7 +388,7 @@ fn small_tile_120_by_60_draws_every_style() {
 }
 
 #[test]
-fn beat_bass_energy_turn_and_accelerating_fall() {
+fn beat_bass_energy_and_accelerating_fall() {
     let mut frame = DisplayFrame::default();
     let sound = Frame {
         bars: (0..128).map(|i| if i < 16 { 0.9 } else { 0.3 }).collect(),
@@ -304,8 +401,6 @@ fn beat_bass_energy_turn_and_accelerating_fall() {
     assert!((frame.beat() - 1.0).abs() < 0.001);
     assert!(frame.bass() > 0.0 && frame.bass() <= 1.0);
     assert!(frame.energy() > 0.0 && frame.energy() <= 1.0);
-    let turned = frame.turn();
-    assert!(turned > 0.0);
 
     // Beat falls to rest in about 0.35 s.
     let quiet = Frame {
@@ -319,14 +414,6 @@ fn beat_bass_energy_turn_and_accelerating_fall() {
         frame.advance(Some(&quiet), 0.02, false);
     }
     assert!(frame.beat() < 0.05);
-
-    // Reduced motion and pause keep the rotation still.
-    let mut calm = DisplayFrame::default();
-    calm.advance(Some(&sound), 0.1, true);
-    assert_eq!(calm.turn(), 0.0);
-    let before_pause = frame.turn();
-    frame.advance(None, 0.1, false);
-    assert_eq!(frame.turn(), before_pause);
 
     // Bars accelerate as they fall.
     let mut fall = DisplayFrame::default();

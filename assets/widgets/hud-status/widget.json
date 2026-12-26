@@ -15,16 +15,17 @@
   },
   "views": [
     {
-      "from": [19, 0],
+      "from": [31, 0],
       "view": {
         "kind": "row",
         "align": "center",
         "gap": 0.45,
         "children": [
-          { "kind": "toggle", "if": "!sound.muted", "of": "muted", "icon": "volume-loud", "color": "accent", "label": "Mute or unmute", "w": 4 },
-          { "kind": "toggle", "if": "sound.muted", "of": "muted", "icon": "volume-cross", "color": "accent", "label": "Mute or unmute", "w": 4 },
-          { "kind": "slider", "of": "volume", "grow": 1, "color": "accent", "label": "Volume" },
-          { "kind": "space", "fill": "borderStrong", "w": 0.12, "h": 2.2 },
+          {"kind": "toggle", "if": "!sound.muted", "of": "muted", "icon": "volume-loud", "color": "accent", "label": "Mute or unmute", "w": 4},
+          {"kind": "toggle", "if": "sound.muted", "of": "muted", "icon": "volume-cross", "color": "accent", "label": "Mute or unmute", "w": 4},
+          {"kind": "slider", "of": "volume", "grow": 1, "color": "accent", "label": "Volume"},
+          {"kind": "text", "value": "{live.volume}", "role": "numeral", "lines": 1, "align": "center", "scale": 0.38, "w": 4.7},
+          {"kind": "space", "fill": "borderStrong", "w": 0.12, "h": 2.2},
           {
             "kind": "row",
             "if": "system.battery >= 0",
@@ -33,31 +34,107 @@
             "label": "Battery {system.battery}%",
             "children": [
               {
-                "kind": "text",
-                "value": "{system.battery}%",
-                "role": "numeral",
-                "lines": 1,
-                "align": "center",
-                "scale": 0.38,
-                "w": 4.7
+                "kind": "stack",
+                "w": 2.2,
+                "h": 2.2,
+                "children": [
+                  {"kind": "icon", "name": "battery-charge", "size": 2.0, "if": "system.charging"},
+                  {
+                    "kind": "stack",
+                    "if": "!system.charging",
+                    "children": [
+                      {"kind": "icon", "name": "battery-full", "size": 2.0, "if": "system.battery >= 60"},
+                      {
+                        "kind": "stack",
+                        "if": "system.battery < 60",
+                        "children": [
+                          {"kind": "icon", "name": "battery-half", "size": 2.0, "if": "system.battery >= 20"},
+                          {"kind": "icon", "name": "battery-low", "size": 2.0, "if": "system.battery < 20"}
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {"kind": "text", "value": "{system.battery}%", "role": "numeral", "lines": 1, "align": "center", "scale": 0.34, "w": 4.4}
+            ]
+          },
+          {
+            "kind": "stack",
+            "press": {"name": "app.open", "args": {"page": "sound"}},
+            "label": "Audio output, {sound.output}",
+            "w": 3.7,
+            "h": 4,
+            "children": [
+              {"kind": "icon", "name": "headphones-round", "size": 2.2, "if": "sound.output == 'headphones'"},
+              {"kind": "icon", "name": "bluetooth", "size": 2.2, "if": "sound.output == 'bluetooth'"},
+              {
+                "kind": "stack",
+                "if": "sound.output != 'headphones'",
+                "children": [{"kind": "icon", "name": "boombox", "size": 2.2, "if": "sound.output != 'bluetooth'"}]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "from": [19, 0],
+      "view": {
+        "kind": "row",
+        "align": "center",
+        "gap": 0.45,
+        "children": [
+          {"kind": "toggle", "if": "!sound.muted", "of": "muted", "icon": "volume-loud", "color": "accent", "label": "Mute or unmute", "w": 4},
+          {"kind": "toggle", "if": "sound.muted", "of": "muted", "icon": "volume-cross", "color": "accent", "label": "Mute or unmute", "w": 4},
+          {"kind": "slider", "of": "volume", "grow": 1, "color": "accent", "label": "Volume"},
+          {"kind": "text", "value": "{live.volume}", "role": "numeral", "lines": 1, "align": "center", "scale": 0.38, "w": 4.7},
+          {"kind": "space", "fill": "borderStrong", "w": 0.12, "h": 2.2},
+          {
+            "kind": "row",
+            "if": "system.battery >= 0",
+            "align": "center",
+            "gap": 0.1,
+            "label": "Battery {system.battery}%",
+            "children": [
+              {
+                "kind": "stack",
+                "w": 2.4,
+                "h": 2.4,
+                "children": [
+                  {"kind": "icon", "name": "battery-charge", "size": 2.2, "if": "system.charging"},
+                  {
+                    "kind": "stack",
+                    "if": "!system.charging",
+                    "children": [
+                      {"kind": "icon", "name": "battery-full", "size": 2.2, "if": "system.battery >= 60"},
+                      {
+                        "kind": "stack",
+                        "if": "system.battery < 60",
+                        "children": [
+                          {"kind": "icon", "name": "battery-half", "size": 2.2, "if": "system.battery >= 20"},
+                          {"kind": "icon", "name": "battery-low", "size": 2.2, "if": "system.battery < 20"}
+                        ]
+                      }
+                    ]
+                  }
+                ]
               }
             ]
           },
           {
             "kind": "stack",
-            "press": { "name": "app.open", "args": {"page":"sound"} },
+            "press": {"name": "app.open", "args": {"page": "sound"}},
             "label": "Audio output, {sound.output}",
             "w": 3.7,
             "h": 4,
             "children": [
-              { "kind": "icon", "name": "headphones-round", "size": 2.2, "if": "sound.output == 'headphones'" },
-              { "kind": "icon", "name": "bluetooth", "size": 2.2, "if": "sound.output == 'bluetooth'" },
+              {"kind": "icon", "name": "headphones-round", "size": 2.2, "if": "sound.output == 'headphones'"},
+              {"kind": "icon", "name": "bluetooth", "size": 2.2, "if": "sound.output == 'bluetooth'"},
               {
                 "kind": "stack",
                 "if": "sound.output != 'headphones'",
-                "children": [
-                  { "kind": "icon", "name": "boombox", "size": 2.2, "if": "sound.output != 'bluetooth'" }
-                ]
+                "children": [{"kind": "icon", "name": "boombox", "size": 2.2, "if": "sound.output != 'bluetooth'"}]
               }
             ]
           }
@@ -71,9 +148,10 @@
         "gap": 0.12,
         "pad": 0.2,
         "children": [
-          { "kind": "icon", "if": "!sound.muted", "name": "volume-loud", "size": 1.7, "label": "Volume" },
-          { "kind": "icon", "if": "sound.muted", "name": "volume-cross", "size": 1.7, "label": "Muted" },
-          { "kind": "slider", "of": "volume", "grow": 1, "color": "accent", "label": "Volume" },
+          {"kind": "icon", "name": "volume-loud", "size": 1.7, "if": "!sound.muted", "label": "Volume"},
+          {"kind": "icon", "name": "volume-cross", "size": 1.7, "if": "sound.muted", "label": "Muted"},
+          {"kind": "slider", "of": "volume", "grow": 1, "color": "accent", "label": "Volume"},
+          {"kind": "text", "value": "{live.volume}", "role": "numeral", "lines": 1, "align": "center", "scale": 0.36, "w": 4.4},
           {
             "kind": "row",
             "if": "system.battery >= 0",
@@ -81,24 +159,44 @@
             "gap": 0.1,
             "label": "Battery {system.battery}%",
             "children": [
-              { "kind": "text", "value": "{system.battery}%", "role": "numeral", "lines": 1, "scale": 0.36, "align": "center", "w": 4.6 }
+              {
+                "kind": "stack",
+                "w": 1.9,
+                "h": 1.9,
+                "children": [
+                  {"kind": "icon", "name": "battery-charge", "size": 1.7, "if": "system.charging"},
+                  {
+                    "kind": "stack",
+                    "if": "!system.charging",
+                    "children": [
+                      {"kind": "icon", "name": "battery-full", "size": 1.7, "if": "system.battery >= 60"},
+                      {
+                        "kind": "stack",
+                        "if": "system.battery < 60",
+                        "children": [
+                          {"kind": "icon", "name": "battery-half", "size": 1.7, "if": "system.battery >= 20"},
+                          {"kind": "icon", "name": "battery-low", "size": 1.7, "if": "system.battery < 20"}
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
             ]
           },
           {
             "kind": "stack",
-            "press": { "name": "app.open", "args": {"page":"sound"} },
+            "press": {"name": "app.open", "args": {"page": "sound"}},
             "label": "Audio output, {sound.output}",
             "w": 2.4,
             "h": 4,
             "children": [
-              { "kind": "icon", "name": "headphones-round", "size": 2.2, "if": "sound.output == 'headphones'" },
-              { "kind": "icon", "name": "bluetooth", "size": 2.2, "if": "sound.output == 'bluetooth'" },
+              {"kind": "icon", "name": "headphones-round", "size": 2.2, "if": "sound.output == 'headphones'"},
+              {"kind": "icon", "name": "bluetooth", "size": 2.2, "if": "sound.output == 'bluetooth'"},
               {
                 "kind": "stack",
                 "if": "sound.output != 'headphones'",
-                "children": [
-                  { "kind": "icon", "name": "boombox", "size": 2.2, "if": "sound.output != 'bluetooth'" }
-                ]
+                "children": [{"kind": "icon", "name": "boombox", "size": 2.2, "if": "sound.output != 'bluetooth'"}]
               }
             ]
           }

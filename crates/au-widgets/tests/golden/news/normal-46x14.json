@@ -34,8 +34,8 @@
                     "color": "accentInk",
                     "align": "start",
                     "lines": 1,
-                    "scale": 1.0,
-                    "pad": 0.23,
+                    "scale": 0.82,
+                    "pad": 0.5,
                     "fill": "accent",
                     "round": 0.5
                   }
@@ -116,8 +116,8 @@
                     "color": "accentInk",
                     "align": "start",
                     "lines": 1,
-                    "scale": 1.0,
-                    "pad": 0.23,
+                    "scale": 0.82,
+                    "pad": 0.5,
                     "fill": "accent",
                     "round": 0.5
                   }
@@ -198,8 +198,8 @@
                     "color": "accentInk",
                     "align": "start",
                     "lines": 1,
-                    "scale": 1.0,
-                    "pad": 0.23,
+                    "scale": 0.82,
+                    "pad": 0.5,
                     "fill": "accent",
                     "round": 0.5
                   }

@@ -251,6 +251,26 @@ fn stale_tokens_never_appear() {
     assert_eq!(loaded, PlayToken(token));
 }
 
+/// It is heard without another load, and a source does not always say how long its songs are.
+#[test]
+fn the_next_song_tells_its_length_too() {
+    let rig = Rig::new();
+    let unknown = |id| {
+        let mut item = song(id);
+        item.duration_ms = 0;
+        item
+    };
+    rig.audio.load(unknown(1), 0, true);
+    rig.audio.preload_next(Some(unknown(2)));
+    let events = rig.after(1_000);
+    for id in [1, 2] {
+        let told = events.iter().filter(
+            |event| matches!(event, AudioEvent::Loaded { token: PlayToken(of), duration_ms: 1_500, .. } if *of == id),
+        );
+        assert_eq!(told.count(), 1, "song {id}");
+    }
+}
+
 #[test]
 fn preload_can_be_replaced() {
     let rig = Rig::new();

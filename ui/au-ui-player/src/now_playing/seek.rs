@@ -12,6 +12,7 @@ use super::format_time;
 
 impl NowPlaying {
     pub(super) fn seek_event(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
+        self.stop_preview();
         let duration = self.ui.engine.slices().playback.borrow().duration_ms.max(1) as f32;
         match event {
             SliderEvent::Change(value) => {
@@ -80,6 +81,7 @@ impl NowPlaying {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let preview_end = self.preview_end(slice, position);
         let speed = f64::from(slice.dsp.speed);
         let at_end = slice.duration_ms > 0 && position >= slice.duration_ms && slice.loop_range.is_none();
         let ticking = slice.status == PlayStatus::Playing
@@ -94,7 +96,8 @@ impl NowPlaying {
         }
         let pos = f64::from(position);
         let next_second = (pos / 1000.0).floor() * 1000.0 + 1000.0;
-        let wait_ms = ((next_second - pos).max(0.5) / speed).ceil().max(1.0) as u64;
+        let next = preview_end.map_or(next_second, |end| next_second.min(f64::from(end)));
+        let wait_ms = ((next - pos).max(0.5) / speed).ceil().max(1.0) as u64;
         let due = now.saturating_add(wait_ms);
         if self.scheduled_for == Some(due) {
             return;

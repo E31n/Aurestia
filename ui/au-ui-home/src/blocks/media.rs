@@ -1,4 +1,5 @@
 use au_contracts::home::{ArtState, Fit};
+use au_contracts::widget::SpectrumLook;
 use au_ui_kit::cover::turned_picture;
 use au_ui_kit::visualizer::{DisplayFrame, Kind, Style as _, spectrum};
 use au_ui_kit::{IconName, colour, picture};
@@ -60,8 +61,8 @@ pub(super) fn image(art: &ArtState, fit: Fit, skin: &Appearance, turn: f32, radi
     }
 }
 
-pub(super) fn visualizer(style: &str, bars: u8, ink: Hsla, skin: &Appearance) -> AnyElement {
-    let kind = Kind::named(style).unwrap_or_default();
+pub(super) fn visualizer(style: &str, look: SpectrumLook, bars: u8, ink: Hsla, skin: &Appearance) -> AnyElement {
+    let kind = Kind::named(style).unwrap_or_default().with(look);
     let palette = [ink, skin.tokens.viz2, skin.tokens.viz3];
     if skin.animate {
         spectrum(kind, bars, 1., Some(palette))

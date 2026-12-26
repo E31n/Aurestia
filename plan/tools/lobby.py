@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "contracts" / "golden" / "signal-lobby.json"
 GOLDEN = ROOT / "contracts" / "golden" / "layout.json"
 CANVAS = {"landscape": (160, 90), "portrait": (90, 160)}
+SHARED = .15         # centre the first part of the spare room on the short axis
 GAP = 3.0            # tiles closer than this belong to one block
 VIEWPORTS = [(1920, 1080), (2560, 1080), (1366, 768), (1280, 960), (1000, 700), (412, 915), (360, 640), (820, 1180)]
 
@@ -51,6 +52,8 @@ def solve(layout: dict, name: str, w: float, h: float) -> dict[str, list[float]]
     cw, ch = CANVAS[name]
     u = min(w / cw, h / ch)
     extra = {"x": w - cw * u, "y": h - ch * u}
+    tight = "x" if cw < ch else "y"
+    shared = min(extra[tight], SHARED * min(cw, ch) * u)
     placed = {}
     for block in blocks([t for t in layout["tiles"] if not t.get("hidden")]):
         x0, y0 = min(t["rect"][0] for t in block), min(t["rect"][1] for t in block)
@@ -58,9 +61,13 @@ def solve(layout: dict, name: str, w: float, h: float) -> dict[str, list[float]]
         pin = block[0].get("pin") or {"x": edge(x0, cw - x1, cw, .10, ("left", "center", "right")),
                                       "y": edge(y0, ch - y1, ch, .15, ("top", "middle", "bottom"))}
         shift = {"left": 0, "top": 0, "stretch": 0, "center": .5, "middle": .5, "right": 1, "bottom": 1}
+        offset = {}
+        for axis, room in extra.items():
+            together = shared if axis == tight and "pin" not in block[0] else 0
+            offset[axis] = together / 2 + (room - together) * shift[pin[axis]]
         for t in block:
             x, y, tw, th = (v * u for v in t["rect"])
-            placed[t["id"]] = [x + extra["x"] * shift[pin["x"]], y + extra["y"] * shift[pin["y"]],
+            placed[t["id"]] = [x + offset["x"], y + offset["y"],
                                tw + (extra["x"] if pin["x"] == "stretch" else 0), th + (extra["y"] if pin["y"] == "stretch" else 0)]
     return placed
 

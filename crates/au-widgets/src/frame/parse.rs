@@ -5,8 +5,8 @@ use au_contracts::ids::{CoverId, TrackId};
 use au_contracts::json::Problem;
 use au_contracts::theme::Rgba;
 use au_contracts::widget::{
-    Align, Bind, Block, ButtonLook, ChartStyle, Color, Common, Enter, Justify, Live, Node, NumberValue, TextAlign,
-    TextRole, TextValue, WidgetFrame,
+    Align, Bind, Block, ButtonLook, ChartStyle, Color, Common, Enter, Justify, Live, Node, NumberValue, SpectrumLook,
+    TextAlign, TextRole, TextValue, WidgetFrame,
 };
 use serde_json::{Map, Value};
 
@@ -153,6 +153,11 @@ impl Builder<'_> {
                 style: cut(text(obj, "style").unwrap_or("bars"), self.limits.max_text),
                 bars: unsigned(obj, "bars", 32).clamp(1, 255) as u8,
                 color: color(text(obj, "color"), "accent"),
+                look: obj
+                    .get("look")
+                    .and_then(Value::as_object)
+                    .map(spectrum_look)
+                    .unwrap_or_default(),
             },
             "lyric" => Block::Lyric {
                 lines: unsigned(obj, "lines", 1).clamp(1, 5) as u8,
@@ -299,6 +304,25 @@ fn unsigned(obj: &Map<String, Value>, key: &str, fallback: u64) -> u64 {
 
 fn boolean(obj: &Map<String, Value>, key: &str, fallback: bool) -> bool {
     obj.get(key).and_then(Value::as_bool).unwrap_or(fallback)
+}
+
+fn spectrum_look(obj: &Map<String, Value>) -> SpectrumLook {
+    let usual = SpectrumLook::default();
+    let size = |key: &str, usual: u16| u16::try_from(unsigned(obj, key, usual.into())).unwrap_or(u16::MAX);
+    SpectrumLook {
+        thickness: size("thickness", usual.thickness),
+        length: size("length", usual.length),
+        rounding: size("rounding", usual.rounding),
+        segments: boolean(obj, "segments", usual.segments),
+        tips: boolean(obj, "tips", usual.tips),
+        tip_size: size("tipSize", usual.tip_size),
+        echo: boolean(obj, "echo", usual.echo),
+        hole: size("hole", usual.hole),
+        flip: boolean(obj, "flip", usual.flip),
+        centred: boolean(obj, "centred", usual.centred),
+        fade: boolean(obj, "fade", usual.fade),
+    }
+    .clamped()
 }
 
 fn cover_id(value: &Value) -> Option<CoverId> {
