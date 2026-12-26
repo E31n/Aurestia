@@ -1,0 +1,134 @@
+name: Release builds
+run-name: Release ${{ inputs.tag }} · ${{ inputs.target }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing lightweight release tag matching the workspace version
+        required: true
+        type: string
+      target:
+        description: Build all products or retry one
+        type: choice
+        required: true
+        default: all
+        options: [all, linux-x86_64, windows-x86_64, macos-arm64, macos-x86_64, web, android]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag }}-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      commit: ${{ steps.select.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: select
+        env:
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ inputs.target }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$GITHUB_REF" = refs/heads/critical
+          python -c 'import os, tools.release as r; assert r.TAG == os.environ["TAG"]'
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)
+          test "$sha" = "$GITHUB_SHA"
+          echo "commit=$sha" >> "$GITHUB_OUTPUT"
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          from tools.release import PLATFORMS
+          runners = {"windows-x86_64":"windows-2025","macos-arm64":"macos-15","macos-x86_64":"macos-15-intel"}
+          matrix = [{"target":p, "os":runners.get(p, "ubuntu-24.04")} for p in PLATFORMS if os.environ["TARGET"] in ("all", p)]
+          assert matrix
+          print("matrix=" + json.dumps({"include":matrix}))
+          PY
+          python -m unittest tools.tests.test_release
+          python tools/ci/check_layers.py
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      TARGET: ${{ matrix.target }}
+      CARGO_INCREMENTAL: "0"
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libxkbcommon-x11-dev libxcb1-dev libvulkan1 libwayland-dev libfontconfig1-dev libclang-dev clang llvm
+      - name: Compile desktop and relay
+        if: runner.os != 'Windows' && matrix.target != 'web' && matrix.target != 'android'
+        run: |
+          . tools/enter.sh
+          cargo build --locked --profile dist -p aurestia-desktop -p aurestia-relay --features aurestia-desktop/full
+          python tools/release.py pack "$TARGET" --out artifacts
+      - name: Compile Windows and relay
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & ./tools/enter.ps1
+          cargo build --locked --profile dist -p aurestia-desktop -p aurestia-relay --features aurestia-desktop/full
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/release.py pack $env:TARGET --out artifacts
+      - name: Build web bundle
+        if: matrix.target == 'web'
+        run: |
+          cargo install --locked trunk --version 0.22.3
+          (cd apps/web && CC_wasm32_unknown_unknown=clang AR_wasm32_unknown_unknown=llvm-ar trunk build --release --dist dist && node size_budget.mjs)
+          python tools/release.py pack web --out artifacts
+      - name: Build unsigned Android APK
+        if: matrix.target == 'android'
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.1' 'ndk;28.2.13676358' 'build-tools;36.1.0'
+          cargo install --locked cargo-ndk --version 4.1.2
+          (cd android && bash gradlew --no-daemon --max-workers=2 :app:assembleRelease)
+          python tools/release.py pack android --out artifacts
+      - name: Prepare Arch package
+        if: matrix.target == 'linux-x86_64'
+        run: |
+          python tools/release.py aur --out artifacts
+          docker run --rm -v "$PWD/artifacts:/artifacts" archlinux:base-devel bash -euc '
+            useradd -m builder
+            cd /artifacts/aurestia-bin
+            runuser -u builder -- makepkg --printsrcinfo > .SRCINFO
+            cp -r . /home/builder/build
+            cp /artifacts/*.tar.gz /home/builder/build/
+            chown -R builder /home/builder/build
+            cd /home/builder/build
+            runuser -u builder -- makepkg --nodeps --noconfirm
+          '
+          tar -C artifacts -czf artifacts/aur.tar.gz aurestia-bin
+          mv artifacts/aurestia-bin "$RUNNER_TEMP/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.tag }}-${{ matrix.target }}
+          path: artifacts/*
+          retention-days: 14
+          if-no-files-found: error
