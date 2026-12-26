@@ -17,7 +17,8 @@ impl SettingsView {
         let tokens = *Tokens::get(cx);
         let pages = div().id("settings-pages").flex().gap_1().min_h_0();
         let mut pages = if narrow {
-            pages.w_full().h(px(50.)).pb_2().overflow_x_scrollbar()
+            // Leave the scrollbar its own strip below the 42 px category buttons.
+            pages.w_full().h(px(60.)).pb(px(18.)).overflow_x_scrollbar()
         } else {
             pages.flex_col().flex_1().pr_2().overflow_y_scrollbar()
         };
