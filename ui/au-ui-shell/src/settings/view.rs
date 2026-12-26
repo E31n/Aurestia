@@ -150,6 +150,13 @@ impl SettingsView {
                 self.controls.get(key).map(|view| view.clone().into_any_element())
             }
             RowControl::Custom(_) => {
+                stacked |= matches!(
+                    row.label,
+                    "settings.about.licences-label"
+                        | "settings.shortcuts.row-label"
+                        | "settings.scrobble.listenbrainz-label"
+                        | "settings.scrobble.lastfm-label"
+                );
                 let view = self.custom.get(row.label).cloned();
                 if row.help.is_empty() {
                     return div().w_full().children(view).into_any_element();
@@ -217,6 +224,15 @@ impl Render for SettingsView {
         let query = self.query.trim().to_lowercase();
         let width = f32::from(window.viewport_size().width);
         let narrow = width < 960.0;
+        // Reserve room for the app rail and the section list before laying out a row.
+        let rail = if width < 720.0 {
+            0.0
+        } else if width < 1100.0 {
+            56.0
+        } else {
+            220.0
+        };
+        let stacked = width - rail - if narrow { 56.0 } else { 324.0 } < 540.0;
         let widget_rows = if !query.is_empty() || self.active == "privacy" {
             privacy_widgets(widgets.as_ref())
         } else {
@@ -358,12 +374,7 @@ impl Render for SettingsView {
                     .px_4()
                     .py_1();
                 for row in &section.rows {
-                    rows = rows.child(self.row_element(
-                        row,
-                        settings.as_ref(),
-                        width < 720.0 || (960.0..1100.0).contains(&width),
-                        cx,
-                    ));
+                    rows = rows.child(self.row_element(row, settings.as_ref(), stacked, cx));
                 }
                 for widget in &section.widgets {
                     rows = rows.child(widget_row(widget, settings.as_ref(), tokens));

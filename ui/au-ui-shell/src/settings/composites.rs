@@ -258,7 +258,13 @@ pub(super) fn translate(
             }
         })
     };
-    let mut row = div().flex().items_center().gap_2().child(my).child(libre_button);
+    let mut row = div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap_2()
+        .child(my)
+        .child(libre_button);
     if libre {
         row = row.child(
             field(url, t!("settings.translate-url-label"))

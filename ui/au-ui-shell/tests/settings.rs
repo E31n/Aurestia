@@ -520,6 +520,10 @@ fn logins(cx: &mut TestAppContext) {
     click(cx, "listenbrainz-token");
     cx.simulate_input("lb-token-123");
     frame(cx);
+    assert!(
+        !format!("{:?}", tree_nodes(cx)).contains("lb-token-123"),
+        "the token stays masked"
+    );
     click(cx, "listenbrainz-connect");
     assert_eq!(
         engine.intents().last(),

@@ -153,7 +153,7 @@ pub(super) fn accent(
             }
         },
     );
-    let mut row = div().flex().items_center().gap_2().child(choices);
+    let mut row = div().flex().flex_wrap().items_center().gap_2().child(choices);
     if own {
         row = row.child(
             field(input, t!("settings.accent-field"))

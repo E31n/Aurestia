@@ -321,6 +321,7 @@ impl KeyControl {
             .items_center()
             .gap_2()
             .w(px(270.0))
+            .max_w_full()
             .child(
                 div()
                     .w(px(180.0))
@@ -350,6 +351,7 @@ impl KeyControl {
             .items_center()
             .gap_2()
             .w(px(300.0))
+            .max_w_full()
             .child(
                 div()
                     .w(px(190.0))
