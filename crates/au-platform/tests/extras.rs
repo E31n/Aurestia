@@ -108,7 +108,7 @@ fn discord_off_by_default() {
     assert!(discord::activity(&settings, &song).is_none());
     Arc::make_mut(&mut settings.values).insert(SettingKey::DiscordPresence, json!(true));
     let (_, activity) = discord::activity(&settings, &song).expect("enabled for the test");
-    assert_eq!(activity, json!({"details": "Seabirds", "state": "Haze"}));
+    assert_eq!(activity, json!({"type": 2, "details": "Seabirds", "state": "Haze"}));
     struct Session;
     static ATTEMPTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
     static UPDATES: AtomicUsize = AtomicUsize::new(0);
@@ -250,6 +250,73 @@ fn enabled_discord_settings() -> SettingsSlice {
 }
 
 #[test]
+fn listening_bar_follows_the_playback_clock_without_publishing_each_tick() {
+    use au_contracts::rt::Runtime;
+    static SENT: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+    struct Capture;
+    impl discord::Connection for Capture {
+        async fn open(_: &str) -> std::io::Result<Self> {
+            Ok(Self)
+        }
+        async fn publish(&mut self, data: &Value) -> std::io::Result<()> {
+            SENT.lock().expect("capture").push(data.clone());
+            Ok(())
+        }
+        async fn disconnected(&mut self) {
+            std::future::pending().await
+        }
+    }
+    let engine = FakeEngine::new();
+    let rt = FakeRuntime::new();
+    let now = rt.unix_ms() / 1_000;
+    let mut song = sample_song(5, None);
+    song.position_ms = 7_000;
+    engine.set_settings(enabled_discord_settings());
+    engine.set_playback(song.clone());
+    let _task = discord::start_with::<Capture>(engine.as_ref(), rt.clone());
+    rt.run_until_idle();
+    let sent = || SENT.lock().expect("capture").clone();
+    assert_eq!(sent()[0]["type"], 2);
+    // Only the track metadata has a duration so far.
+    assert_eq!(sent()[0]["timestamps"], json!({"start": now - 7, "end": now + 83}));
+    for _ in 0..80 {
+        rt.advance_ms(250);
+        song.at_mono_ms += 250;
+        song.position_ms += 250;
+        engine.set_playback(song.clone());
+        rt.run_until_idle();
+    }
+    assert_eq!(sent().len(), 1);
+    song.position_ms = 60_000;
+    song.seek_sequence += 1;
+    engine.set_playback(song.clone());
+    rt.run_until_idle();
+    assert_eq!(sent()[1]["timestamps"], json!({"start": now - 40, "end": now + 50}));
+
+    song.dsp.speed = 2.;
+    song.duration_ms = 120_000;
+    engine.set_playback(song.clone());
+    rt.advance_ms(14_999);
+    assert_eq!(sent().len(), 2);
+    rt.advance_ms(1);
+    assert_eq!(sent()[2]["timestamps"], json!({"start": now - 10, "end": now + 50}));
+
+    // Repeating the same track resets its bar despite unchanged metadata.
+    song.play += 1;
+    song.position_ms = 0;
+    song.at_mono_ms = rt.mono_ms();
+    engine.set_playback(song.clone());
+    rt.advance_ms(15_000);
+    assert_eq!(sent()[3]["timestamps"], json!({"start": now + 35, "end": now + 95}));
+    song.duration_ms = 0;
+    song.track.as_mut().expect("track").duration_ms = 0;
+    engine.set_playback(song);
+    rt.advance_ms(15_000);
+    assert_eq!(sent()[4]["type"], 2);
+    assert!(sent()[4].get("timestamps").is_none());
+}
+
+#[test]
 fn position_ticks_do_not_cancel_cover_lookup_or_discord_handshake() {
     use au_contracts::rt::Runtime;
     static READY: tokio::sync::Notify = tokio::sync::Notify::const_new();
@@ -340,6 +407,7 @@ fn discord_sends_https_cover_url_and_falls_back() {
     assert_eq!(
         payload,
         json!({
+            "type": 2,
             "details": "Seabirds",
             "state": "Haze",
             "assets": {
@@ -356,7 +424,7 @@ fn discord_sends_https_cover_url_and_falls_back() {
 
     // No cover and no default asset key omits assets so Discord falls back to the app logo.
     let (_, payload) = discord::activity_with_cover(&settings, &with_album, None).expect("enabled");
-    assert_eq!(payload, json!({"details": "Seabirds", "state": "Haze"}));
+    assert_eq!(payload, json!({"type": 2, "details": "Seabirds", "state": "Haze"}));
 
     // Configurable Art Asset key is used only when no online HTTPS cover is available.
     Arc::make_mut(&mut settings.values).insert(SettingKey::Ui("discord.default_image".into()), json!("aurestia_logo"));

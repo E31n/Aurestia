@@ -1,6 +1,7 @@
 //! Rich presence over Discord's local IPC only. Dropping the task also drops its session.
 
 mod pipe;
+mod timeline;
 
 use std::io;
 use std::sync::Arc;
@@ -9,6 +10,7 @@ use au_contracts::engine::{EngineApi, PlayStatus, PlaybackSlice, SettingKey, Set
 use au_contracts::ids::TrackId;
 use au_contracts::rt::{BoxFut, Runtime, TaskHandle};
 use serde_json::{Value, json};
+use timeline::Timeline;
 
 const INTERVAL: u64 = 15_000;
 const COVER_TIMEOUT_MS: u64 = 10_000;
@@ -161,7 +163,8 @@ pub fn activity_with_cover(
         .collect::<Vec<_>>()
         .join(", ");
     let limit = |text: &str| text.chars().take(128).collect::<String>();
-    let mut payload = json!({"details": limit(&track.title)});
+    // Discord RPC defaults to Playing. Type 2 selects Listening.
+    let mut payload = json!({"type": 2, "details": limit(&track.title)});
     if !artist.trim().is_empty() {
         payload["state"] = json!(limit(&artist));
     }
@@ -214,6 +217,7 @@ pub fn start_with_covers<C: Connection>(
         Box::pin(async move {
             let mut connection: Option<C> = None;
             let mut published: Option<(String, Value)> = None;
+            let mut published_time = None;
             let mut resolved: Option<(TrackId, Option<String>)> = None;
             let mut deferred = None;
             let mut next = 0_u64;
@@ -244,7 +248,10 @@ pub fn start_with_covers<C: Connection>(
                 let wanted = activity_with_cover(&current_settings, &current_playback, cached_cover);
                 let needs_cover =
                     wanted.is_some() && track_id.is_some() && resolved.as_ref().map(|(tid, _)| *tid) != track_id;
-                let pending = wanted != published || needs_cover;
+                let timeline = Timeline::from_playback(&current_playback);
+                let pending = wanted != published
+                    || needs_cover
+                    || (wanted.is_some() && Timeline::changed(published_time, timeline));
                 let delay = next.saturating_sub(clock.mono_ms());
                 if needs_cover
                     && delay == 0
@@ -281,7 +288,12 @@ pub fn start_with_covers<C: Connection>(
                             connection = Some(C::open(id).await?);
                         }
                         if let Some(session) = &mut connection {
-                            session.publish(data).await?;
+                            // Keep the comparison payload independent of the wall clock.
+                            let mut activity = data.clone();
+                            if let Some(time) = timeline {
+                                activity["timestamps"] = time.timestamps(clock.as_ref());
+                            }
+                            session.publish(&activity).await?;
                         }
                         Ok::<_, std::io::Error>(())
                     };
@@ -313,6 +325,7 @@ pub fn start_with_covers<C: Connection>(
                     next = clock.mono_ms().saturating_add(INTERVAL);
                     if sent {
                         published = wanted;
+                        published_time = timeline;
                     } else {
                         connection = None;
                         published = None;
@@ -325,7 +338,10 @@ pub fn start_with_covers<C: Connection>(
                         deferred = None;
                         if result.is_err() { break; }
                     },
-                    result = playback.wait_for(|p| p.status != current_playback.status || p.track != current_playback.track) => if result.is_err() { break; },
+                    result = playback.wait_for(|p| {
+                        p.status != current_playback.status || p.track != current_playback.track
+                            || (wanted.is_some() && Timeline::changed(timeline, Timeline::from_playback(p)))
+                    }) => if result.is_err() { break; },
                     (id, url) = async {
                         if let Some((id, request, deadline)) = &mut deferred {
                             let url = tokio::select! {
