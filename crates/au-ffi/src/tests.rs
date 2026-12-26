@@ -123,5 +123,16 @@ async fn process_death_and_return() {
         }
         engine.shutdown().await;
     }
-    std::fs::remove_dir_all(root).unwrap();
+    // Keep the restart above immediate. Only cleanup can wait for Windows
+    // to release SQLite handles as the background runtime exits.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+    loop {
+        match std::fs::remove_dir_all(&root) {
+            Ok(()) => break,
+            Err(err) if cfg!(windows) && err.raw_os_error() == Some(32) && std::time::Instant::now() < deadline => {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            Err(err) => panic!("profile cleanup failed after shutdown: {err}"),
+        }
+    }
 }

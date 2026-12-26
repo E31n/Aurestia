@@ -56,7 +56,11 @@ impl EngineCx {
             if let Err(Broke) = caught(task).await {
                 cx.broke();
             }
-            cx.shared.tasks.leave(id);
+            // Release the listener's database and other resources before
+            // waking shutdown. A different thread can immediately reopen it.
+            let shared = cx.shared.clone();
+            drop(cx);
+            shared.tasks.leave(id);
         };
         self.shared.tasks.keep(id, self.rt.spawn(name, Box::pin(running)));
         let shared = Arc::downgrade(&self.shared);
