@@ -172,7 +172,7 @@ fn closed_to_tray_still_listens() {
     assert_eq!(raises.load(Ordering::Relaxed), 2, "transport does not steal focus");
 }
 
-fn sample_song(id: u64, album: Option<&str>) -> PlaybackSlice {
+fn sample_song(id: i64, album: Option<&str>) -> PlaybackSlice {
     PlaybackSlice {
         status: PlayStatus::Playing,
         track: Some(Track {
