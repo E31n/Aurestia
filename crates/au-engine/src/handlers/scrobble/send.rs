@@ -67,7 +67,6 @@ pub(super) async fn lastfm(cx: EngineCx, state: Arc<State>, queue: Queue) {
 
 async fn service(cx: EngineCx, state: Arc<State>, queue: Queue, target: Service) {
     let login_service = target.login();
-    let lane = target.lane();
     let batch = target.batch();
     let mut wake = state.watch();
     let mut settings = cx.slices.settings.watch();
@@ -99,7 +98,8 @@ async fn service(cx: EngineCx, state: Arc<State>, queue: Queue, target: Service)
             }
         };
         let now = cx.rt.unix_ms();
-        let due = match queue.due_plays(lane, now, batch).await {
+        let lane = super::account_lane(target.lane(), &account);
+        let due = match queue.due_plays(&lane, now, batch).await {
             Ok(due) => due,
             Err(error) => {
                 tracing::warn!(code = ?error.code, "the scrobble outbox could not be read");
@@ -110,7 +110,7 @@ async fn service(cx: EngineCx, state: Arc<State>, queue: Queue, target: Service)
             }
         };
         if due.is_empty() {
-            let wait = match queue.next_due_ms(lane, now, IDLE_WAIT_MS).await {
+            let wait = match queue.next_due_ms(&lane, now, IDLE_WAIT_MS).await {
                 Ok(wait) => wait,
                 Err(error) => {
                     tracing::warn!(code = ?error.code, "the scrobble outbox could not be read");
@@ -120,6 +120,14 @@ async fn service(cx: EngineCx, state: Arc<State>, queue: Queue, target: Service)
             if rest(&cx, &mut wake, &mut settings, wait).await {
                 break;
             }
+            continue;
+        }
+        let current = || {
+            state
+                .account(login_service)
+                .is_some_and(|a| a.name() == account.name() && a.secret() == account.secret())
+        };
+        if state.is_paused(login_service) || !current() || !target.enabled(&cx.slices.settings.get()) {
             continue;
         }
         let plays: Vec<Play> = due.iter().map(|entry| entry.payload.clone()).collect();
@@ -141,9 +149,11 @@ async fn service(cx: EngineCx, state: Arc<State>, queue: Queue, target: Service)
                     }
                 }
             }
-            Err(error) => {
+            // A late rejection must not sign out a replacement session.
+            Err(error) if current() => {
                 failed(&cx, &state, &queue, target, &due, error).await;
             }
+            Err(_) => {}
         }
     }
 }

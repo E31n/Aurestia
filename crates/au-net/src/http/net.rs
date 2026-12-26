@@ -99,6 +99,18 @@ impl Net {
         self.offline_only.store(on, Ordering::Relaxed);
     }
 
+    fn check_access(&self, service: &Service, url: &url::Url) -> Result<(), CoreError> {
+        if self.offline_only.load(Ordering::Relaxed) && !matches!(service, Service::Source(_)) {
+            let error = CoreError::new(
+                ErrorCode::PermissionDenied,
+                "offline only: this service may not use the network",
+            );
+            tracing::warn!(url = %diagnostic_url(url, service), code = ?error.code, "request refused");
+            return Err(error);
+        }
+        Ok(())
+    }
+
     /// The accepted certificate fingerprints, as configured by source options.
     pub fn certificates(&self) -> Arc<CertificateRules> {
         self.certificates.clone()
@@ -143,14 +155,7 @@ impl Net {
         } = req;
         let mut redirects: u32 = 0;
         loop {
-            if self.offline_only.load(Ordering::Relaxed) && !matches!(&service, Service::Source(_)) {
-                let error = CoreError::new(
-                    ErrorCode::PermissionDenied,
-                    "offline only: this service may not use the network",
-                );
-                tracing::warn!(url = %diagnostic_url(&url, &service), code = ?error.code, "request refused");
-                return Err(error);
-            }
+            self.check_access(&service, &url)?;
             validate_url(&url)?;
             if matches!(service, Service::Art) && (!url.username().is_empty() || url.password().is_some()) {
                 return Err(invalid_input("an art address may not carry credentials"));
@@ -171,6 +176,8 @@ impl Net {
             let mut attempts: u8 = 0;
             let (status, location) = loop {
                 let permit = self.limiter.acquire(self.rt.as_ref(), &host, &service).await?;
+                // Policy may change during host throttling or retry backoff.
+                self.check_access(&service, &url)?;
                 let spec = HopSpec {
                     method,
                     url: &url,

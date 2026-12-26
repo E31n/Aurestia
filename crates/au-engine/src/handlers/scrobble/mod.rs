@@ -15,6 +15,19 @@ use crate::spine::EngineCx;
 
 pub use self::keys::LastFmKeys;
 
+/// A service can have multiple accounts over the lifetime of the database.
+/// Never assign an old unscoped outbox to whoever happens to sign in next.
+/// The stable name comes from the service, never from a token or form field.
+fn account_lane(service: &str, account: &au_scrobble::Account) -> String {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+    let mut lane = format!("{service}:");
+    for byte in Sha256::digest(account.name().as_bytes()) {
+        let _ = write!(lane, "{byte:02x}");
+    }
+    lane
+}
+
 pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
     let db = cx.db().ok()?.clone();
     cx.net().ok()?;

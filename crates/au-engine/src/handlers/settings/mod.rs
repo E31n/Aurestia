@@ -22,6 +22,9 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
             match SettingsRepo::new(db.clone()).all().await {
                 Ok(values) => own.slices.settings.update(|settings| {
                     settings.values = Arc::new(values);
+                    if let Ok(net) = own.net() {
+                        net.set_offline_only(settings.privacy_offline_only());
+                    }
                 }),
                 Err(error) => tracing::warn!(%error, "the settings could not be read"),
             }
@@ -52,6 +55,11 @@ async fn set(cx: &EngineCx, key: SettingKey, value: Value) -> Result<(), CoreErr
         let mut values = (*settings.values).clone();
         values.insert(key.clone(), stored);
         settings.values = Arc::new(values);
+        if key == SettingKey::PrivacyOfflineOnly
+            && let Ok(net) = cx.net()
+        {
+            net.set_offline_only(settings.privacy_offline_only());
+        }
     });
     if shows_other_songs {
         library::shown_again(cx).await;

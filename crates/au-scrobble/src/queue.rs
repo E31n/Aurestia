@@ -39,11 +39,12 @@ impl Queue {
     }
 
     /// Queues one play for ListenBrainz or Last.fm. A second copy of the same play replaces the first.
-    pub fn push_play(&self, lane: &'static str, play: Play, now: UnixMs) -> BoxFut<'static, Result<i64, CoreError>> {
+    pub fn push_play(&self, lane: &str, play: Play, now: UnixMs) -> BoxFut<'static, Result<i64, CoreError>> {
+        let lane = lane.to_owned();
         let outbox = self.outbox.clone();
         Box::pin(async move {
             let key = play.dedupe_key();
-            outbox.push(lane, Some(&key), None, &play, now).await
+            outbox.push(&lane, Some(&key), None, &play, now).await
         })
     }
 
@@ -61,13 +62,14 @@ impl Queue {
     /// The plays of one service that may be tried at `now`, oldest first.
     pub fn due_plays(
         &self,
-        lane: &'static str,
+        lane: &str,
         now: UnixMs,
         limit: u32,
     ) -> BoxFut<'static, Result<Vec<Pending<Play>>, CoreError>> {
+        let lane = lane.to_owned();
         let outbox = self.outbox.clone();
         Box::pin(async move {
-            let entries = outbox.due(lane, now, limit).await?;
+            let entries = outbox.due(&lane, now, limit).await?;
             decode(entries)
         })
     }
@@ -82,15 +84,11 @@ impl Queue {
     }
 
     /// How long until the next entry of `lane` is due, at most `cap_ms`. `None`: nothing waits in that lane.
-    pub fn next_due_ms(
-        &self,
-        lane: &'static str,
-        now: UnixMs,
-        cap_ms: u64,
-    ) -> BoxFut<'static, Result<Option<u64>, CoreError>> {
+    pub fn next_due_ms(&self, lane: &str, now: UnixMs, cap_ms: u64) -> BoxFut<'static, Result<Option<u64>, CoreError>> {
+        let lane = lane.to_owned();
         let outbox = self.outbox.clone();
         Box::pin(async move {
-            let entries = outbox.due(lane, UnixMs::MAX, u32::MAX).await?;
+            let entries = outbox.due(&lane, UnixMs::MAX, u32::MAX).await?;
             let next = entries.iter().map(|entry| entry.next_attempt_at).min();
             Ok(next.map(|next| {
                 let wait = u64::try_from(next.saturating_sub(now).max(1)).unwrap_or(u64::MAX);
@@ -112,10 +110,11 @@ impl Queue {
     }
 
     /// Removes every entry of `lane`, for a logout.
-    pub fn clear_lane(&self, lane: &'static str) -> BoxFut<'static, Result<(), CoreError>> {
+    pub fn clear_lane(&self, lane: &str) -> BoxFut<'static, Result<(), CoreError>> {
+        let lane = lane.to_owned();
         let outbox = self.outbox.clone();
         Box::pin(async move {
-            for entry in outbox.due(lane, UnixMs::MAX, u32::MAX).await? {
+            for entry in outbox.due(&lane, UnixMs::MAX, u32::MAX).await? {
                 outbox.succeed(entry.id).await?;
             }
             Ok(())

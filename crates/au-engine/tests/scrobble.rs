@@ -96,6 +96,7 @@ impl FakeTransport {
         let host = url.host_str().unwrap_or_default();
         if host == "api.listenbrainz.org" {
             return Ok(match url.path() {
+                "/1/validate-token" if auth.as_deref() == Some("Token other-token") => "/lb_other",
                 "/1/validate-token" if auth.as_deref() == Some("Token good-token") => "/lb_valid",
                 "/1/validate-token" => "/lb_invalid",
                 "/1/submit-listens" if !state.lb_revoked && auth.as_deref() == Some("Token good-token") => "/lb_ok",
@@ -137,6 +138,7 @@ impl Transport for FakeTransport {
 
 fn routes() -> Vec<Route> {
     vec![
+        Route::new("/lb_other", br#"{"valid":true,"user_name":"other-user"}"#.to_vec()).kind("application/json"),
         Route::new("/lb_valid", br#"{"valid":true,"user_name":"lb-user"}"#.to_vec()).kind("application/json"),
         Route::new("/lb_invalid", br#"{"valid":false}"#.to_vec()).kind("application/json"),
         Route::new("/lb_ok", br#"{"status":"ok"}"#.to_vec()).kind("application/json"),
@@ -800,10 +802,32 @@ async fn invalid_token_pauses_service_and_asks() {
     assert_eq!(lb_submits(&kit).len(), 1);
 
     set_state(&kit, |state| state.lb_revoked = false);
+    emit_play(&engine, 2, track, version, START + 200_000, 100_000);
+    settle(&kit).await;
+    login_brainz(&kit, &engine, "other-token").await;
+    kit.rt.advance_ms(60_000);
+    settle(&kit).await;
+    assert_eq!(
+        lb_submits(&kit).len(),
+        1,
+        "another account cannot drain the refused account's plays"
+    );
+    engine.dispatch(Intent::Settings(SettingsIntent::Logout {
+        service: LoginService::ListenBrainz,
+    }));
+    until(&kit, 5_000, |_| {
+        matches!(login_state(&engine, LoginService::ListenBrainz), Some(LoginState::Off))
+    })
+    .await;
     login_brainz(&kit, &engine, "good-token").await;
     until(&kit, 5_000, |kit| lb_submits(kit).len() >= 2).await;
     settle(&kit).await;
     assert_eq!(lb_submits(&kit).len(), 2);
+    assert_eq!(
+        listen_body(&lb_submits(&kit)[1])["payload"].as_array().unwrap().len(),
+        1,
+        "signed-out plays are excluded"
+    );
     assert!(matches!(
         login_state(&engine, LoginService::ListenBrainz),
         Some(LoginState::On { .. })
@@ -873,4 +897,43 @@ async fn now_playing_after_five_seconds_is_never_queued() {
     assert!(queued.is_empty(), "now playing is never queued");
     let queued_fm = kit.rt.block_on(outbox.due(LASTFM_LANE, UnixMs::MAX, 100)).unwrap();
     assert!(queued_fm.is_empty());
+}
+
+#[tokio::test]
+async fn offline_setting_blocks_transport_at_startup_and_after_changes() {
+    use au_contracts::platform::Service;
+    let kit = Kit::new().await;
+    let engine = kit.build(&[(SettingKey::PrivacyOfflineOnly, Value::Bool(true))]);
+    until(&kit, 5000, |_| engine.slices().settings.borrow().privacy_offline_only()).await;
+    let cx = engine.cx(Part::Scrobble);
+    let attempts = || {
+        requests(&kit)
+            .into_iter()
+            .filter(|r| r.url.path() == "/1/validate-token")
+            .count()
+    };
+    let send = || async {
+        let url = Url::parse("https://api.listenbrainz.org/1/validate-token").unwrap();
+        let mut request = Request::get(url, Service::ListenBrainz);
+        request.retry = Retry::NONE;
+        cx.net().unwrap().send(request).await
+    };
+    assert_eq!(send().await.err().unwrap().code, ErrorCode::PermissionDenied);
+    assert!(requests(&kit).is_empty());
+    engine.dispatch(Intent::Settings(SettingsIntent::Reset {
+        key: SettingKey::PrivacyOfflineOnly,
+    }));
+    until(&kit, 5000, |_| {
+        !engine.slices().settings.borrow().privacy_offline_only()
+    })
+    .await;
+    send().await.unwrap();
+    assert_eq!(attempts(), 1);
+    engine.dispatch(Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::PrivacyOfflineOnly,
+        value: Value::Bool(true),
+    }));
+    until(&kit, 5000, |_| engine.slices().settings.borrow().privacy_offline_only()).await;
+    assert_eq!(send().await.err().unwrap().code, ErrorCode::PermissionDenied);
+    assert_eq!(attempts(), 1);
 }

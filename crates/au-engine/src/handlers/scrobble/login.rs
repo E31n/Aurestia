@@ -62,6 +62,7 @@ async fn logout(cx: &EngineCx, service: LoginService) -> Result<(), CoreError> {
     if service == LoginService::LastFm {
         state.cancel_poll();
     }
+    let owner = state.account(service).map(|a| super::account_lane(lane, &a));
     state.pause(service);
     state.set_account(service, None);
     state.wake();
@@ -83,7 +84,11 @@ async fn logout(cx: &EngineCx, service: LoginService) -> Result<(), CoreError> {
         }
     }
     // Discard queued plays even if the keychain is locked.
-    Queue::new(cx.db()?.clone()).clear_lane(lane).await?;
+    let queue = Queue::new(cx.db()?.clone());
+    if let Some(owner) = owner {
+        queue.clear_lane(&owner).await?;
+    }
+    queue.clear_lane(lane).await?;
     deleted
 }
 

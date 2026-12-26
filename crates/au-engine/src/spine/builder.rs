@@ -74,6 +74,13 @@ impl EngineBuilder {
             part: Part::System,
             shared: Arc::new(Shared::new(modules)),
         };
+        // Background modules start concurrently with the settings read.
+        // Keep outside services blocked until that read succeeds.
+        if cx.db.is_some()
+            && let Some(net) = &cx.net
+        {
+            net.set_offline_only(true);
+        }
         for domain in Domain::ALL {
             cx.serve(*domain);
         }

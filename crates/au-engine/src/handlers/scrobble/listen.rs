@@ -50,6 +50,7 @@ pub(super) async fn run(
     state.wake();
     let mut now_playing: Option<Announcement> = None;
     let mut last_ended: Option<u64> = None;
+    let mut audience = None;
     let mut stopping = pin!(cx.stopping());
     loop {
         tokio::select! {
@@ -59,9 +60,10 @@ pub(super) async fn run(
                 let Some(event) = event else { break };
                 match event {
                     Event::PlayStarted { play, track, version, at } => {
+                        audience = Some((play, Audience::capture(&state)));
                         now_playing = started(&cx, play, track, version, at).await;
                     }
-                    Event::PlayEnded { play, track, version, started_at, heard_ms, .. } => {
+                    event @ Event::PlayEnded { play, .. } => {
                         if now_playing.as_ref().is_some_and(|next| next.listen.play == play) {
                             now_playing = None;
                         }
@@ -69,7 +71,9 @@ pub(super) async fn run(
                             continue;
                         }
                         last_ended = Some(play);
-                        if ended(&cx, &queue, play, track, version, started_at, heard_ms).await {
+                        let recipients = audience.as_ref().filter(|(id, _)| *id == play)
+                            .map(|(_, a)| a.clone()).unwrap_or_default();
+                        if ended(&cx, &queue, event, recipients).await {
                             state.wake();
                         }
                     }
@@ -77,8 +81,10 @@ pub(super) async fn run(
                 }
             }
             () = due(&mut now_playing) => {
-                if let Some(next) = now_playing.take() {
-                    now_playing_send(&cx, &state, next.listen);
+                if let Some(next) = now_playing.take()
+                    && let Some((_, recipients)) = &audience
+                {
+                    now_playing_send(&cx, &state, next.listen, recipients.clone());
                 }
             }
         }
@@ -99,16 +105,39 @@ async fn started(cx: &EngineCx, play: u64, track: TrackId, version: VersionId, a
     })
 }
 
+#[derive(Default, Clone)]
+struct Audience {
+    lb: Option<String>,
+    fm: Option<String>,
+}
+impl Audience {
+    fn capture(state: &State) -> Self {
+        let name = |service| {
+            state
+                .account(service)
+                .filter(|_| !state.is_paused(service))
+                .map(|a| a.name().to_owned())
+        };
+        Self {
+            lb: name(LoginService::ListenBrainz),
+            fm: name(LoginService::LastFm),
+        }
+    }
+}
+
 /// Whether something waits to be sent now.
-async fn ended(
-    cx: &EngineCx,
-    queue: &Queue,
-    play: u64,
-    track: TrackId,
-    version: VersionId,
-    started_at: UnixMs,
-    heard_ms: u32,
-) -> bool {
+async fn ended(cx: &EngineCx, queue: &Queue, event: Event, recipients: Audience) -> bool {
+    let Event::PlayEnded {
+        play,
+        track,
+        version,
+        started_at,
+        heard_ms,
+        ..
+    } = event
+    else {
+        return false;
+    };
     let Ok(db) = cx.db() else { return false };
     let full = match LibraryRepo::new(db.clone()).track(track).await {
         Ok(track) => track,
@@ -128,14 +157,36 @@ async fn ended(
     let offline = settings.privacy_offline_only();
     let now = cx.rt.unix_ms();
     let mut queued = false;
-    if !offline && settings.scrobble_listenbrainz() {
-        match queue.push_play(LISTENBRAINZ_LANE, song.play.clone(), now).await {
+    let state = super::state::of(cx);
+    if !offline
+        && settings.scrobble_listenbrainz()
+        && !state.is_paused(LoginService::ListenBrainz)
+        && let Some(account) = state.account(LoginService::ListenBrainz)
+        && recipients.lb.as_deref() == Some(account.name())
+    {
+        match queue
+            .push_play(
+                &super::account_lane(LISTENBRAINZ_LANE, &account),
+                song.play.clone(),
+                now,
+            )
+            .await
+        {
             Ok(_) => queued = true,
             Err(error) => tracing::warn!(code = ?error.code, "a ListenBrainz listen could not be queued"),
         }
     }
-    if !offline && settings.scrobble_lastfm() && keys::of(cx).get().is_some() {
-        match queue.push_play(LASTFM_LANE, song.play.clone(), now).await {
+    if !offline
+        && settings.scrobble_lastfm()
+        && keys::of(cx).get().is_some()
+        && !state.is_paused(LoginService::LastFm)
+        && let Some(account) = state.account(LoginService::LastFm)
+        && recipients.fm.as_deref() == Some(account.name())
+    {
+        match queue
+            .push_play(&super::account_lane(LASTFM_LANE, &account), song.play.clone(), now)
+            .await
+        {
             Ok(_) => queued = true,
             Err(error) => tracing::warn!(code = ?error.code, "a Last.fm scrobble could not be queued"),
         }
@@ -201,7 +252,7 @@ fn song_of(track: &Track, version: VersionId, started_at: UnixMs, play: u64) -> 
     })
 }
 
-fn now_playing_send(cx: &EngineCx, state: &Arc<State>, listen: Play) {
+fn now_playing_send(cx: &EngineCx, state: &Arc<State>, listen: Play, recipients: Audience) {
     let own = cx.clone();
     let watched = state.clone();
     cx.spawn(async move {
@@ -216,6 +267,7 @@ fn now_playing_send(cx: &EngineCx, state: &Arc<State>, listen: Play) {
         if settings.scrobble_listenbrainz()
             && !watched.is_paused(LoginService::ListenBrainz)
             && let Some(account) = watched.account(LoginService::ListenBrainz)
+            && recipients.lb.as_deref() == Some(account.name())
             && let Err(error) = ListenBrainz::new(net.clone())
                 .playing_now(account.secret(), &listen)
                 .await
@@ -226,6 +278,7 @@ fn now_playing_send(cx: &EngineCx, state: &Arc<State>, listen: Play) {
             && !watched.is_paused(LoginService::LastFm)
             && let Some(app) = keys::of(&own).get()
             && let Some(account) = watched.account(LoginService::LastFm)
+            && recipients.fm.as_deref() == Some(account.name())
             && let Err(error) = LastFm::new(app, net.clone())
                 .update_now_playing(account.secret(), &listen)
                 .await
