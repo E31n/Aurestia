@@ -1,18 +1,20 @@
 //! The All lobbies page: every saved lobby as a calm 16:10 miniature card.
 
 mod card;
+#[cfg(not(target_family = "wasm"))]
+mod import;
 mod mini;
 mod share;
 
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use au_contracts::engine::{HomeIntent, HomeSlice, Intent, Query, QueryResult};
-use au_contracts::home::{HomeDoc, LobbyPreview, PresetSummary};
+use au_contracts::home::PresetSummary;
 use au_contracts::ids::{CoverId, PresetId};
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::backdrop::veil;
 use au_ui_kit::controls::{ButtonVariants as _, Sizable as _, button, empty_state, field_state};
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -23,7 +25,7 @@ use gpui_kit::{
     Task, Window, div, px, text,
 };
 
-use self::card::{Card, columns_for, id_eq};
+use self::card::{Card, columns_for};
 
 const UNDO_WINDOW: Duration = Duration::from_secs(6);
 
@@ -33,9 +35,8 @@ pub fn register(reg: &mut Registry) {
     });
 }
 
-pub(super) enum Preview {
-    Loading,
-    Ready(Arc<LobbyPreview>),
+enum Preview {
+    Ready(Rc<mini::Mini>),
     Failed(String),
 }
 
@@ -48,19 +49,21 @@ struct PendingDelete {
 pub(super) struct Lobbies {
     pub(super) ui: UiCx,
     presets: Vec<PresetSummary>,
-    active_doc: Arc<HomeDoc>,
+    columns: usize,
+    _playback: Task<()>,
     cover: Option<CoverId>,
     previews: HashMap<PresetId, Preview>,
     queries: HashMap<PresetId, Task<()>>,
     focus_cards: HashMap<PresetId, FocusHandle>,
     focus_groups: HashMap<PresetId, FocusHandle>,
-    hovered: Option<PresetId>,
     renaming: Option<PresetId>,
     rename_input: Entity<InputState>,
     pending_delete: Option<PendingDelete>,
     notice: Option<SharedString>,
     #[cfg(not(target_family = "wasm"))]
     _share: Option<Task<()>>,
+    #[cfg(not(target_family = "wasm"))]
+    import: import::Import,
     _rename_sub: Subscription,
 }
 
@@ -75,14 +78,31 @@ impl Lobbies {
         let slices = ui.engine.slices();
         let initial_home = slices.home.borrow().clone();
         let cover = slices.playback.borrow().track.as_ref().and_then(|t| t.cover);
-        let home_rx = slices.home.clone();
-        let playback_rx = slices.playback.clone();
-
-        follow(&home_rx, cx, |view: &mut Self, slice, cx| {
-            view.apply_home(slice, cx);
-        });
-        follow(&playback_rx, cx, |view: &mut Self, slice, _| {
-            view.cover = slice.track.as_ref().and_then(|t| t.cover);
+        follow(&slices.home, cx, |view: &mut Self, slice, _| view.apply_home(&slice));
+        follow(&slices.theme, cx, |view: &mut Self, _, _| view.previews.clear());
+        let mut playback = slices.playback.clone();
+        let watch = cx.spawn(async move |view, cx| {
+            let mut last = cover;
+            while playback.changed().await.is_ok() {
+                let next = playback
+                    .borrow_and_update()
+                    .track
+                    .as_ref()
+                    .and_then(|track| track.cover);
+                if last == next {
+                    continue;
+                }
+                last = next;
+                if view
+                    .update(cx, |this: &mut Self, cx| {
+                        this.cover = next;
+                        cx.notify();
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
         });
 
         cx.on_release(|view: &mut Self, _| {
@@ -94,86 +114,88 @@ impl Lobbies {
         })
         .detach();
 
-        let mut view = Self {
+        Self {
             ui,
             presets: initial_home.presets.clone(),
-            active_doc: initial_home.doc.clone(),
+            columns: columns_for(window.viewport_size().width),
+            _playback: watch,
             cover,
             previews: HashMap::new(),
             queries: HashMap::new(),
             focus_cards: HashMap::new(),
             focus_groups: HashMap::new(),
-            hovered: None,
             renaming: None,
             rename_input,
             pending_delete: None,
             notice: None,
             #[cfg(not(target_family = "wasm"))]
             _share: None,
+            #[cfg(not(target_family = "wasm"))]
+            import: import::Import::default(),
             _rename_sub: rename_sub,
-        };
-        let ids: Vec<PresetId> = view.presets.iter().map(|p| p.id).collect();
-        for id in ids {
-            view.fetch_preview(id, cx);
         }
-        view
     }
 
-    fn apply_home(&mut self, home: Arc<HomeSlice>, cx: &mut Context<Self>) {
-        let old_presets = std::mem::replace(&mut self.presets, home.presets.clone());
-        let doc_changed = home.doc != self.active_doc;
-        if doc_changed {
-            self.active_doc = home.doc.clone();
+    fn apply_home(&mut self, home: &HomeSlice) {
+        #[cfg(not(target_family = "wasm"))]
+        self.import.receive(home.pending_import.as_ref());
+        // The current picture can finish loading without a document change.
+        if let Some(active) = home.presets.iter().find(|p| p.active) {
+            self.previews.remove(&active.id);
         }
-        let presets_changed = self.presets != old_presets;
-        if !presets_changed && !doc_changed {
+        if self.presets == home.presets {
             return;
         }
-        self.previews
-            .retain(|id, _| self.presets.iter().any(|preset| preset.id == *id));
-        self.queries
-            .retain(|id, _| self.presets.iter().any(|preset| preset.id == *id));
+        let unchanged = |id: &PresetId| home.presets.iter().any(|p| p.id == *id && self.presets.contains(p));
+        self.previews.retain(|id, _| unchanged(id));
+        self.queries.retain(|id, _| unchanged(id));
+        self.presets.clone_from(&home.presets);
         self.focus_cards
             .retain(|id, _| self.presets.iter().any(|preset| preset.id == *id));
         self.focus_groups
             .retain(|id, _| self.presets.iter().any(|preset| preset.id == *id));
-        if let Some(id) = self.hovered
-            && !self.presets.iter().any(|preset| preset.id == id)
-        {
-            self.hovered = None;
-        }
         if let Some(id) = self.renaming
             && !self.presets.iter().any(|preset| preset.id == id)
         {
             self.renaming = None;
         }
-
-        let to_fetch: Vec<PresetId> = self
-            .presets
-            .iter()
-            .filter(|preset| {
-                let missing = !self.previews.contains_key(&preset.id);
-                let changed = old_presets.iter().find(|old| old.id == preset.id) != Some(*preset);
-                missing || changed || (doc_changed && preset.active)
-            })
-            .map(|preset| preset.id)
-            .collect();
-        for id in to_fetch {
-            self.fetch_preview(id, cx);
-        }
     }
 
-    fn fetch_preview(&mut self, preset: PresetId, cx: &mut Context<Self>) {
-        self.previews.entry(preset).or_insert(Preview::Loading);
+    fn visibility(&mut self, preset: PresetId, visible: bool, cx: &mut Context<Self>) {
+        if !visible {
+            self.previews.remove(&preset);
+            self.queries.remove(&preset);
+            return;
+        }
+        if self.previews.contains_key(&preset) || self.queries.contains_key(&preset) {
+            return;
+        }
+        if self.presets.iter().any(|p| p.id == preset && p.active) {
+            let home = self.ui.engine.slices().home.borrow().clone();
+            self.previews
+                .insert(preset, Preview::Ready(mini::Mini::new(home, &self.ui)));
+            cx.notify();
+            return;
+        }
         let engine = self.ui.engine.clone();
         let task = cx.spawn(async move |view, cx| {
             let answer = engine.query(Query::Lobby { preset }).await;
             let _ = view.update(cx, |this, cx| {
                 let next = match answer {
-                    Ok(QueryResult::Lobby(preview)) => Preview::Ready(Arc::new(*preview)),
-                    Ok(_) => Preview::Failed("unexpected answer".to_owned()),
+                    Ok(QueryResult::Lobby(preview)) => {
+                        let home = HomeSlice {
+                            doc: Arc::new(preview.doc),
+                            scene: preview.scene,
+                            hero: preview.hero,
+                            skins: this.ui.engine.slices().home.borrow().skins.clone(),
+                            ..HomeSlice::default()
+                        };
+                        Preview::Ready(mini::Mini::new(Arc::new(home), &this.ui))
+                    }
+                    Ok(_) => Preview::Failed(t!("customise.unavailable").to_string()),
                     Err(error) => Preview::Failed(error.message),
                 };
+                this.queries.remove(&preset);
                 this.previews.insert(preset, next);
                 cx.notify();
             });
@@ -192,7 +214,13 @@ impl Lobbies {
         );
     }
 
-    pub(super) fn open(&self, preset: PresetId, cx: &mut Context<Self>) {
+    pub(super) fn open(&mut self, preset: PresetId, cx: &mut Context<Self>) {
+        if matches!(self.previews.get(&preset), Some(Preview::Failed(_))) {
+            self.previews.remove(&preset);
+            self.visibility(preset, true, cx);
+            cx.notify();
+            return;
+        }
         self.ui.engine.dispatch(Intent::Home(HomeIntent::Apply { preset }));
         self.go_home(cx);
     }
@@ -264,9 +292,8 @@ impl Lobbies {
             name,
             _timer: timer,
         });
-        if self.hovered == Some(preset) {
-            self.hovered = None;
-        }
+        self.previews.remove(&preset);
+        self.queries.remove(&preset);
         if self.renaming == Some(preset) {
             self.renaming = None;
         }
@@ -291,18 +318,6 @@ impl Lobbies {
         cx.notify();
     }
 
-    pub(super) fn set_hovered(&mut self, preset: PresetId, hovered: bool, cx: &mut Context<Self>) {
-        if hovered {
-            if self.hovered != Some(preset) {
-                self.hovered = Some(preset);
-                cx.notify();
-            }
-        } else if self.hovered == Some(preset) {
-            self.hovered = None;
-            cx.notify();
-        }
-    }
-
     fn focus_handles(&mut self, id: PresetId, cx: &mut Context<Self>) -> (FocusHandle, FocusHandle) {
         let group = self
             .focus_groups
@@ -317,7 +332,12 @@ impl Lobbies {
 impl Render for Lobbies {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let cols = columns_for(window.viewport_size().width);
+        #[cfg(not(target_family = "wasm"))]
+        if let Some(review) = self.review(cx) {
+            return review;
+        }
+        let cols = self.columns;
+        let page_handle = cx.weak_entity();
         let pending_id = self.pending_delete.as_ref().map(|p| p.preset);
         let visible: Vec<PresetSummary> = self
             .presets
@@ -327,30 +347,42 @@ impl Render for Lobbies {
             .collect();
         let visible_count = visible.len();
 
+        let tools = h_flex().items_center().gap_2();
+        #[cfg(not(target_family = "wasm"))]
+        let tools = tools.child(
+            div().debug_selector(|| "lobbies-import".into()).child(
+                button("import-pack", t!("customise.import"))
+                    .ghost()
+                    .small()
+                    .on_click(cx.listener(|page, _, _, cx| page.choose_pack(cx))),
+            ),
+        );
+        let tools = tools.child(
+            div().flex_shrink_0().debug_selector(|| "lobbies-new".to_owned()).child(
+                button("lobbies-new-btn", t!("customise.new"))
+                    .ghost()
+                    .small()
+                    .rounded(px(12.0))
+                    .icon(Icon::new(IconName::Add))
+                    .on_click(cx.listener(|view, _, _, cx| view.create_new(cx))),
+            ),
+        );
+
         let header = h_flex()
+            .flex_shrink_0()
             .w_full()
-            .items_center()
+            .flex_wrap()
+            .items_end()
             .justify_between()
             .gap_4()
             .child(
                 div()
-                    .text_size(px(24.0))
+                    .text_size(px(28.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(tokens.ink)
                     .child(text!(id = "lobbies-title", t!("customise.title"))),
             )
-            .child(
-                div().flex_shrink_0().debug_selector(|| "lobbies-new".to_owned()).child(
-                    button("lobbies-new-btn", t!("customise.new"))
-                        .ghost()
-                        .small()
-                        .rounded(px(12.0))
-                        .border_1()
-                        .border_color(tokens.sheet_edge)
-                        .icon(Icon::new(IconName::Add))
-                        .on_click(cx.listener(|view, _, _, cx| view.create_new(cx))),
-                ),
-            );
+            .child(tools);
 
         let body: AnyElement = if visible.is_empty() {
             empty_state(
@@ -360,29 +392,46 @@ impl Render for Lobbies {
             )
             .into_any_element()
         } else {
-            let mut rows = v_flex().w_full().gap(px(24.0));
-            for chunk in visible.chunks(cols) {
-                let mut row = h_flex().w_full().items_start().gap(px(24.0));
-                for preset in chunk {
-                    let (group_focus, card_focus) = self.focus_handles(preset.id, cx);
-                    let card = Card {
-                        preset,
-                        preview: self.previews.get(&preset.id),
-                        cover_id: self.cover,
-                        can_delete: !preset.builtin && visible_count > 1,
-                        hovered: id_eq(self.hovered, preset.id),
-                        renaming: id_eq(self.renaming, preset.id),
-                        rename_input: &self.rename_input,
-                        group_focus,
-                        card_focus,
-                        tokens,
-                    };
-                    row = row.child(self.draw_card(card, window, cx));
+            let mut rows = v_flex().w_full().gap_4().flex_shrink_0();
+            for builtin in [false, true] {
+                let group: Vec<_> = visible.iter().filter(|p| p.builtin == builtin).collect();
+                if group.is_empty() {
+                    continue;
                 }
-                for _ in chunk.len()..cols {
-                    row = row.child(div().flex_1().min_w_0());
+                let title = if builtin {
+                    t!("customise.built-in")
+                } else {
+                    t!("customise.yours")
+                };
+                rows = rows.child(
+                    div()
+                        .text_size(px(15.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(tokens.ink_muted)
+                        .child(text!(id = ("lobbies-group", usize::from(builtin)), title)),
+                );
+                for chunk in group.chunks(cols) {
+                    let mut row = h_flex().w_full().items_start().gap(px(24.0));
+                    for preset in chunk {
+                        let (group_focus, card_focus) = self.focus_handles(preset.id, cx);
+                        let card = Card {
+                            preset,
+                            preview: self.previews.get(&preset.id),
+                            cover_id: self.cover,
+                            can_delete: !preset.builtin && visible_count > 1,
+                            renaming: self.renaming == Some(preset.id),
+                            rename_input: &self.rename_input,
+                            group_focus,
+                            card_focus,
+                            tokens,
+                        };
+                        row = row.child(self.draw_card(card, window, cx));
+                    }
+                    for _ in chunk.len()..cols {
+                        row = row.child(div().flex_1().min_w_0());
+                    }
+                    rows = rows.child(row.flex_shrink_0());
                 }
-                rows = rows.child(row);
             }
             div()
                 .id("lobbies-scroll")
@@ -396,10 +445,20 @@ impl Render for Lobbies {
         let mut page = v_flex()
             .relative()
             .size_full()
-            .p(px(24.0))
-            .gap(px(24.0))
+            .p_6()
+            .gap_6()
+            .bg(tokens.background)
             .text_color(tokens.ink)
-            .child(veil())
+            .on_children_prepainted(move |children, _, cx| {
+                let Some(header) = children.first() else { return };
+                let count = columns_for(header.size.width);
+                if count != cols {
+                    let _ = page_handle.update(cx, |view, cx| {
+                        view.columns = count;
+                        cx.notify();
+                    });
+                }
+            })
             .child(div().relative().w_full().child(header))
             .child(div().relative().flex_1().min_h_0().w_full().child(body));
 
@@ -450,6 +509,6 @@ impl Render for Lobbies {
             );
         }
 
-        page
+        page.into_any_element()
     }
 }

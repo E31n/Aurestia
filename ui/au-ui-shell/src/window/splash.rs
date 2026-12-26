@@ -41,9 +41,14 @@ pub struct Pour {
 
 impl Pour {
     pub fn step(&mut self, seconds: f32, ready: bool, still: bool) {
-        // A slow first picture must not swallow the whole pouring.
+        // Patience is elapsed time, even after a pause or on a slow display.
+        self.time += seconds.max(0.0);
+        if self.time >= PATIENCE + 2.0 {
+            self.level = 1.0;
+            self.full = 1.0;
+            return;
+        }
         let seconds = seconds.clamp(0.0, 0.05);
-        self.time += seconds;
         if self.level >= 1.0 {
             self.full += seconds;
         } else {
@@ -162,8 +167,13 @@ impl Render for Splash {
         let still = theme.reduce_motion || cx.reduce_motion();
         let now = self.ui.engine.mono_ms();
         let passed = now.saturating_sub(self.last_ms.replace(now).unwrap_or(now)) as f32 / 1000.0;
-        let ready = ready(&self.ui, window, cx);
+        let ready = self.pour.level >= 1.0 || self.pour.time >= PATIENCE || ready(&self.ui, window, cx);
         self.pour.step(passed, ready, still);
+        if self.pour.done() {
+            // The desktop host drops this view when it receives the completion notification.
+            cx.notify();
+            return div().into_any_element();
+        }
         if !still {
             self.water.step(passed);
         }
@@ -245,6 +255,9 @@ fn paint(star: Bounds<Pixels>, pour: Pour, water: &Water, ink: Hsla, window: &mu
         return draw(ink, window);
     }
     draw(ink.opacity(0.5), window);
+    if pour.level <= 0.0 {
+        return;
+    }
 
     let side = star.size.width.as_f32();
     let (left, top) = (star.origin.x.as_f32(), star.origin.y.as_f32());

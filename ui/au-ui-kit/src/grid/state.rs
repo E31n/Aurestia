@@ -210,10 +210,7 @@ impl GridState {
     }
 
     fn on_revision(&mut self, revision: u64, cx: &mut Context<Self>) {
-        if let Some(mut plan) = self.pager.set_revision(revision) {
-            if plan.pages.is_empty() && self.pager.total() == Some(0) {
-                plan.pages.push(0);
-            }
+        if let Some(plan) = self.pager.set_revision(revision) {
             self.apply_plan(plan, cx);
         }
     }
@@ -245,20 +242,18 @@ impl GridState {
         let source = self.source.clone();
         let source_key = self.source_key.clone();
         let task = cx.spawn(async move |grid, cx| {
-            let answer = ui.engine.query(query).await;
-            let Ok(answer) = answer else {
-                tracing::debug!("a cover page could not be loaded");
-                return;
-            };
-            let Some(page_data) = source.page(answer) else {
-                return;
-            };
-            let total = page_data.total;
-            let items = page_data.items;
+            let answer = ui.engine.query(query).await.ok().and_then(|answer| source.page(answer));
             let _ = grid.update(cx, |grid, cx| {
                 if grid.source_key != source_key {
                     return;
                 }
+                let Some(page_data) = answer else {
+                    grid.pager.failed(page, generation);
+                    tracing::debug!("a cover page could not be loaded");
+                    return;
+                };
+                let total = page_data.total;
+                let items = page_data.items;
                 if grid.pager.on_page_answer(page, generation, revision, items, total) {
                     grid.clamp_selection();
                     if let Some(on_total) = grid.on_total.clone() {
@@ -311,18 +306,18 @@ impl GridState {
         if total == 0 {
             return;
         }
-        let Some(current) = self.selected else {
-            self.selected = Some(0);
-            cx.notify();
-            return;
-        };
         let cols = self.cols.max(1);
-        let next = match key {
-            "left" => current.saturating_sub(1),
-            "right" => (current + 1).min(total - 1),
-            "up" => current.saturating_sub(cols),
-            "down" => (current + cols).min(total - 1),
-            _ => return,
+        let next = match (self.selected, key) {
+            (_, "home") => 0,
+            (_, "end") => total - 1,
+            (None, _) => self.visible.start.min(total - 1),
+            (Some(current), key) => match key {
+                "left" => current.saturating_sub(1),
+                "right" => (current + 1).min(total - 1),
+                "up" => current.saturating_sub(cols),
+                "down" => current.saturating_add(cols).min(total - 1),
+                _ => return,
+            },
         };
         self.selected = Some(next);
         self.scroll.scroll_to_item(next / cols, ScrollStrategy::Nearest);
@@ -335,7 +330,7 @@ impl GridState {
         }
         let key = event.keystroke.key.as_str();
         match key {
-            "left" | "right" | "up" | "down" => {
+            "left" | "right" | "up" | "down" | "home" | "end" => {
                 self.move_selection(key, cx);
                 window.prevent_default();
                 cx.stop_propagation();
@@ -424,13 +419,16 @@ impl Render for GridState {
                         let mut row = h_flex().w_full().h(px(row_height)).gap(px(GAP)).items_start();
                         for col_ix in 0..cols {
                             let index = row_ix * cols + col_ix;
-                            if !known || index >= total {
+                            if known && index >= total {
+                                break;
+                            }
+                            if !known {
                                 row =
                                     row.child(div().w(px(tile)).h(px(tile)).rounded(px(8.0)).bg(tokens.surface_raised));
                             } else if let Some(item) = grid.pager.item(index) {
                                 let GridItem {
                                     cover, title, second, ..
-                                } = item.clone();
+                                } = item;
                                 let selected = grid.selected == Some(index);
                                 let click = cx.listener(
                                     move |grid: &mut GridState,
@@ -450,23 +448,37 @@ impl Render for GridState {
                                     .aria_label(label)
                                     .aria_selected(selected)
                                     .when(selected, |this| this.aria_active_descendant())
-                                    .child(crate::cover::cover(cover, px(tile)))
-                                    .child(div().truncate().text_size(px(13.0)).text_color(tokens.ink).child(title))
+                                    .relative()
+                                    .rounded(px(10.0))
+                                    .cursor_pointer()
+                                    .hover(move |style| style.bg(tokens.hover))
+                                    .active(move |style| style.bg(tokens.press))
+                                    .child(crate::cover::cover(*cover, px(tile)))
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_size(px(13.0))
+                                            .text_color(tokens.ink)
+                                            .child(title.clone()),
+                                    )
                                     .child(
                                         div()
                                             .truncate()
                                             .text_size(px(12.0))
                                             .text_color(tokens.ink_muted)
-                                            .child(second),
+                                            .child(second.clone()),
                                     )
                                     .on_click(click)
                                     .test_support();
                                 let tile_element = if selected {
-                                    tile_element
-                                        .rounded(px(10.0))
-                                        .p(px(2.0))
-                                        .border_2()
-                                        .border_color(tokens.focus)
+                                    tile_element.child(
+                                        div()
+                                            .absolute()
+                                            .inset_0()
+                                            .rounded(px(10.0))
+                                            .border_2()
+                                            .border_color(tokens.focus),
+                                    )
                                 } else {
                                     tile_element
                                 };

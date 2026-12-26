@@ -99,6 +99,13 @@ fn tiles_do_not_cover_each_other() {
 }
 
 #[test]
+fn cards_stand_upright() {
+    for doc in presets() {
+        assert!(tiles(&doc).all(|tile| tile.style.lean.is_none()), "{}", doc.name);
+    }
+}
+
+#[test]
 fn no_lobby_shows_lyrics_or_a_greeting() {
     for doc in presets() {
         assert!(tiles(&doc).all(|tile| !["lyrics", "greeting"].contains(&tile.widget.as_str())));

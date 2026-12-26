@@ -62,12 +62,10 @@ impl ScreenSide {
 
     /// Handles one message from the engine. Malformed messages are logged and dropped.
     pub fn receive(&self, message: &[u8]) {
-        let decoded: Down = match protocol::decode(message) {
-            Ok(decoded) => decoded,
-            Err(why) => {
-                tracing::error!(bytes = message.len(), error = %why, "refusing a message that cannot be read");
-                return;
-            }
+        // A decoder error can quote the contents of the message.
+        let Ok(decoded) = protocol::decode::<Down>(message) else {
+            tracing::error!(bytes = message.len(), "refusing a message that cannot be read");
+            return;
         };
 
         match decoded {
@@ -268,7 +266,10 @@ impl EngineApi for ScreenSide {
             let mut queries = lock(&self.queries);
             queries.insert(id, sender);
         }
-        protocol::send(&self.outbox, &Up::Query { id, query }, "query");
+        if !protocol::send(&self.outbox, &Up::Query { id, query }, "query") {
+            lock(&self.queries).remove(&id);
+            return Box::pin(async { Err(CoreError::new(ErrorCode::InvalidInput, "cannot encode the query")) });
+        }
         let waiting = Waiting {
             id,
             outbox: self.outbox.clone(),

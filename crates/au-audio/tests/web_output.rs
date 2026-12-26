@@ -91,6 +91,18 @@ fn song(id: u64) -> PlayItem {
 }
 
 #[wasm_bindgen_test]
+async fn invalid_pcm_does_not_mute_the_other_channel() {
+    let input = [f32::NAN, 0.5, 0.25, f32::INFINITY];
+    let output = offline(
+        include_str!("../src/output_web/worklet.js"),
+        Float32Array::from(&input[..]),
+    )
+    .await
+    .expect("render");
+    assert_eq!(Float32Array::new(&output).to_vec(), [0.0, 0.25, 0.5, 0.0]);
+}
+
+#[wasm_bindgen_test]
 async fn gapless_in_browser() {
     // Offline rendering can outrun the producer. Prepare both songs through AUD-03 before starting the graph.
     let clock = FakeRuntime::new();

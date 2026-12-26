@@ -43,6 +43,7 @@ impl Render for ShortcutsView {
                     .id(("settings-shortcut", index))
                     .flex()
                     .items_center()
+                    .flex_wrap()
                     .justify_between()
                     .gap_4()
                     .w_full()

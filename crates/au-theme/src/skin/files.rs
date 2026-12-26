@@ -36,6 +36,12 @@ pub fn packed_skins() -> &'static [PackedSkin] {
 
 /// Report mistakes in bundled data rather than silently shipping a different look.
 pub fn builtin_skins() -> Result<Vec<Skin>, Vec<SkinProblem>> {
+    let (skins, problems) = readable_skins();
+    if problems.is_empty() { Ok(skins) } else { Err(problems) }
+}
+
+/// Every bundled skin that opens, and what is wrong with the bundle. One bad skin must not cost a person the others.
+pub fn readable_skins() -> (Vec<Skin>, Vec<SkinProblem>) {
     let mut skins = Vec::new();
     let mut problems = Vec::new();
     for folder in packed_skins() {
@@ -51,7 +57,7 @@ pub fn builtin_skins() -> Result<Vec<Skin>, Vec<SkinProblem>> {
             problems.push(error);
         }
     }
-    if problems.is_empty() { Ok(skins) } else { Err(problems) }
+    (skins, problems)
 }
 
 /// File operations on the contract type. Editors should use [SkinIo::load_with_notes].
@@ -160,12 +166,20 @@ pub(super) fn references(
         ));
         None
     };
-    for (role, font) in [
-        ("display", &mut skin.fonts.display),
-        ("body", &mut skin.fonts.body),
-        ("numeral", &mut skin.fonts.numeral),
-    ] {
-        let at = format!("fonts.{role}.file");
+    let mut fonts = vec![
+        ("fonts.display".to_owned(), &mut skin.fonts.display),
+        ("fonts.body".to_owned(), &mut skin.fonts.body),
+        ("fonts.numeral".to_owned(), &mut skin.fonts.numeral),
+    ];
+    fonts.extend(skin.fonts.label.as_mut().map(|font| ("fonts.label".to_owned(), font)));
+    let pieces = skin.cutout.iter_mut().flat_map(|cutout| cutout.pieces.iter_mut());
+    fonts.extend(
+        pieces
+            .enumerate()
+            .map(|(i, piece)| (format!("cutout.pieces[{i}].font"), &mut piece.font)),
+    );
+    for (role, font) in fonts {
+        let at = format!("{role}.file");
         if let Some(file) = &font.file
             && check(file, &at) == Some(false)
         {

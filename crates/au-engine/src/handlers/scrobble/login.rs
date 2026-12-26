@@ -62,17 +62,29 @@ async fn logout(cx: &EngineCx, service: LoginService) -> Result<(), CoreError> {
     if service == LoginService::LastFm {
         state.cancel_poll();
     }
-    let secrets = cx.platform.secrets();
-    if let Err(error) = secrets.delete(key(service)?).await {
-        tracing::warn!(code = ?error.code, "a login could not be removed from the keychain");
-    }
-    state.set_account(service, None);
     state.pause(service);
-    set_login(cx, service, LoginState::Off);
-    // Nothing that waited for this service is sent after logging out.
-    Queue::new(cx.db()?.clone()).clear_lane(lane).await?;
+    state.set_account(service, None);
     state.wake();
-    Ok(())
+    let deleted = cx.platform.secrets().delete(key(service)?).await;
+    // A saved login will come back on restart. Keep the sign-out button available for another try.
+    match &deleted {
+        Ok(()) => set_login(cx, service, LoginState::Off),
+        Err(error) => {
+            let signed_in = cx
+                .slices
+                .settings
+                .get()
+                .logins
+                .iter()
+                .any(|login| login.service == service && matches!(login.state, LoginState::On { .. }));
+            if !signed_in {
+                set_login(cx, service, LoginState::Failed { error: error.clone() });
+            }
+        }
+    }
+    // Discard queued plays even if the keychain is locked.
+    Queue::new(cx.db()?.clone()).clear_lane(lane).await?;
+    deleted
 }
 
 /// Reads the saved logins at start.

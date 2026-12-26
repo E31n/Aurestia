@@ -27,7 +27,7 @@ const BROWSE: [(RouteKind, IconName, &str); 7] = [
 ];
 
 impl SearchView {
-    pub(super) fn idle(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn idle(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let slices = self.ui.engine.slices();
         let no_library = slices.library.borrow().tracks == 0;
         let no_source = slices.sources.borrow().sources.is_empty();
@@ -37,19 +37,29 @@ impl SearchView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(empty_state(
-                    IconName::Search,
-                    t!("find.search-empty-title"),
-                    t!("find.search-empty-help"),
-                ))
+                .child(
+                    empty_state(
+                        IconName::Search,
+                        t!("find.search-empty-title"),
+                        t!("find.search-empty-help"),
+                    )
+                    .action(add_source(&self.ui)),
+                )
                 .into_any_element();
         }
         let tokens = *Tokens::get(cx);
-        let mut page = v_flex().p_4().gap_6();
+        let mut page = v_flex().w_full().gap_6();
         if !self.recent.is_empty() {
             page = page.child(self.recent_part(&tokens, cx));
         }
-        page = page.child(self.browse_part(&tokens)).child(self.places_part(&tokens));
+        page = page.child(self.browse_part(&tokens));
+        if !no_library {
+            let preview = self
+                .preview
+                .get_or_insert_with(|| crate::recent::Preview::mount(&self.ui, cx));
+            page = page.child(preview.clone());
+        }
+        page = page.child(self.places_part(&tokens));
         div()
             .id("search-idle")
             .size_full()
@@ -89,6 +99,9 @@ impl SearchView {
         let tiles = BROWSE.into_iter().enumerate().map(|(index, (kind, icon, name))| {
             let ui = self.ui.clone();
             button(("search-browse", index), t!(name))
+                .h(px(44.))
+                .flex_1()
+                .min_w(px(114.))
                 .icon(Icon::new(icon))
                 .on_click(move |_, _, cx| go(&ui, kind, cx))
         });
@@ -117,10 +130,19 @@ impl SearchView {
                             .with_size(Size::Size(px(16.0)))
                             .text_color(tokens.ink_muted),
                     )
-                    .child(text!(id = ("search-place", index), name))
+                    .min_w_0()
+                    .max_w_full()
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(text!(id = ("search-place", index), name)),
+                    )
             });
-        v_flex()
+        h_flex()
+            .flex_wrap()
             .gap_2()
+            .text_color(tokens.ink_muted)
             .child(heading("search-places-title", t!("find.places-title"), tokens))
             .child(
                 h_flex()

@@ -55,7 +55,7 @@ types! {
     home: HomeDoc, Point, Size, Rect, Scene, Hero, Fit, Idle, Effect, EffectKind, Reaction, Trigger, Gesture,
         SkinRef, Accent, Motion, Layouts, Layout, Tile, Pin, PinX, PinY, TileActions, Action, TileStyle,
         Variant, ArtRef, SoundRef, ArtState, ArtProblem, ArtPreview, Skin, SkinBase, Emblem, Layer, LayerMotion,
-        Ornament, TileLook, Paint, Stop, Corner, Stroke, Texture, SkinFonts, FontRef, IconStyle, AccentBar,
+        Ornament, Cutout, Piece, TileLook, Paint, Stop, Corner, Stroke, Texture, SkinFonts, FontRef, IconStyle, AccentBar,
         Edge, BadgeStyle, GaugeStyle, SkinMotion, Entrance, Press, LayoutKind, EditOp, TileMove, EditError,
         PresetSummary, LobbyPreview, PackReview;
     json: Problem;

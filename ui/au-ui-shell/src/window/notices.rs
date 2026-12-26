@@ -13,11 +13,32 @@ use gpui_kit::{Context, IntoElement, ParentElement, Styled, Task, WeakEntity, Wi
 use super::shell::Shell;
 
 const MAX_TOASTS: usize = 3;
+/// Match the engine's queue when three persistent messages block delivery.
+const MAX_WAITING: usize = 16;
 
 #[derive(Default)]
 pub(super) struct Toasts {
     waiting: VecDeque<Notice>,
     shown: usize,
+}
+
+fn stays(notice: &Notice) -> bool {
+    notice.level == NoticeLevel::Error || notice.action.is_some()
+}
+
+impl Toasts {
+    fn enqueue(&mut self, notice: Notice) {
+        if self.waiting.len() == MAX_WAITING {
+            if let Some(index) = self.waiting.iter().position(|old| !stays(old)) {
+                self.waiting.remove(index);
+            } else if stays(&notice) {
+                self.waiting.pop_front();
+            } else {
+                return;
+            }
+        }
+        self.waiting.push_back(notice);
+    }
 }
 
 pub(super) fn run(engine: Arc<dyn EngineApi>, window: &mut Window, cx: &mut Context<Shell>) -> Task<()> {
@@ -36,7 +57,7 @@ pub(super) fn run(engine: Arc<dyn EngineApi>, window: &mut Window, cx: &mut Cont
 
 impl Shell {
     pub(super) fn queue_notice(&mut self, notice: Notice, window: &mut Window, cx: &mut Context<Self>) {
-        self.toasts.waiting.push_back(notice);
+        self.toasts.enqueue(notice);
         self.drain_notices(window, cx);
     }
 
@@ -78,7 +99,7 @@ fn push_toast(notice: Notice, ui: &UiCx, me: WeakEntity<Shell>, window: &mut Win
         _ => NotificationType::Info,
     };
     let message = strings::notice(&notice.key, &notice.args);
-    let stays = notice.level == NoticeLevel::Error || notice.action.is_some();
+    let stays = stays(&notice);
     let mut toast = Notification::new()
         .with_type(kind)
         .autohide(!stays)
@@ -89,7 +110,7 @@ fn push_toast(notice: Notice, ui: &UiCx, me: WeakEntity<Shell>, window: &mut Win
                 shell.drain_notices(window, cx);
             });
         });
-    if let Some(intent) = notice.action.clone() {
+    if let Some(intent) = notice.action {
         let engine = ui.engine.clone();
         let label = strings::notice_action(&notice.key).unwrap_or_else(|| t!("shell.undo"));
         toast = toast.action(move |_, _, cx| {
@@ -104,4 +125,26 @@ fn push_toast(notice: Notice, ui: &UiCx, me: WeakEntity<Shell>, window: &mut Win
         });
     }
     window.push_notification(toast, cx);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_flood_of_updates_does_not_displace_waiting_errors() {
+        let mut toasts = Toasts::default();
+        let notice = |level| Notice {
+            level,
+            key: String::new(),
+            args: BTreeMap::new(),
+            action: None,
+        };
+        toasts.enqueue(notice(NoticeLevel::Error));
+        for _ in 0..MAX_WAITING * 2 {
+            toasts.enqueue(notice(NoticeLevel::Info));
+        }
+        assert_eq!(toasts.waiting.len(), MAX_WAITING);
+        assert_eq!(toasts.waiting[0].level, NoticeLevel::Error);
+    }
 }

@@ -230,6 +230,9 @@ impl Builder<'_> {
             round: number(obj, "round", 0.0).max(0.0),
             opacity: number(obj, "opacity", 1.0).clamp(0.0, 1.0),
             enter: enter(text(obj, "enter"), Enter::None),
+            key: text(obj, "key")
+                .map(|s| cut(s, self.limits.max_text.min(128)))
+                .filter(|s| !s.is_empty()),
             pulse: number(obj, "pulse", 0.0).clamp(0.0, 1.0),
             label: text(obj, "label").map(|s| cut(s, self.limits.max_text)),
         }

@@ -94,6 +94,8 @@ document! {
         pub round: f32 = 0.0,
         pub opacity: f32 = 1.0,
         pub enter: Enter = Enter::None,
+        /// Visual identity within one widget, independent of the press target.
+        pub key: Option<String> = None,
         /// 0 to 1, how much it follows the beat.
         pub pulse: f32 = 0.0,
         /// For screen readers.

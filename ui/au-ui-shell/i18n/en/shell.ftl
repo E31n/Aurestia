@@ -44,7 +44,8 @@ sidebar-open = Open the sidebar
 sidebar-close = Close the sidebar
 
 rail-playlists = Playlists
-rail-played = Played lately
+rail-played = Recently played albums
+rail-item = { $title } · { $detail }
 rail-songs = { $count ->
     [one] { $count } song
    *[other] { $count } songs

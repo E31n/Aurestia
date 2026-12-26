@@ -54,6 +54,11 @@ last-read-days = Read { $count ->
    *[other] { $count } days ago
 }
 
+show-details = Show details for { $name }
+hide-details = Hide details for { $name }
+sign-in = Sign in
+fix = Check settings
+unencrypted = Unencrypted connection
 toggle-label = Enable { $name }
 menu-label = Actions for { $name }
 menu-rescan = Scan again

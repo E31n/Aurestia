@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use au_contracts::engine::{
     DownloadIntent, DownloadItem, DownloadState, DownloadsSlice, Intent, LibraryIntent, PlayTarget, PlaybackIntent,
-    PlaybackSlice, Quality, SettingKey, SettingsIntent, SettingsSlice, SourceState, SourceStatus, SourcesSlice,
+    PlaybackSlice, Quality, Query, SettingKey, SettingsIntent, SettingsSlice, SourceState, SourceStatus, SourcesSlice,
     SystemSlice,
 };
 use au_contracts::error::{CoreError, ErrorCode};
@@ -324,6 +324,16 @@ fn sample_track() -> Track {
         bpm: None,
         key: None,
     }
+}
+
+#[gpui_kit::test]
+fn empty_downloads_offer_music_without_a_pause_action(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, FakeEngine::new(), at(RouteKind::Downloads, None));
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, t!("downloads.downloads-label").as_str()));
+    assert!(contains_text(&shown, t!("downloads.empty-title").as_str()));
+    assert!(named(&shown, "Button", t!("downloads.empty-action").as_str()));
+    assert!(!named(&shown, "Button", t!("downloads.pause-all").as_str()));
 }
 
 #[gpui_kit::test]
@@ -665,4 +675,25 @@ fn version_sheet_in_dark() {
             cx.new(|_| SheetHost { track: song }).into()
         },
     );
+}
+
+#[gpui_kit::test]
+fn large_downloads_only_resolve_visible_covers(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut slice = sample_slice(None);
+    slice.items = (1..=50_000)
+        .map(|id| item(id, id, "Saved", DownloadState::Done, 1, Some(1), None))
+        .collect();
+    engine.set_downloads(slice);
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Downloads, None));
+    frame(cx);
+    let asked = engine.asked();
+    let total: usize = asked
+        .iter()
+        .filter_map(|query| match query {
+            Query::TracksByIds { ids } => Some(ids.len()),
+            _ => None,
+        })
+        .sum();
+    assert!((1..256).contains(&total), "requested {total} track records");
 }

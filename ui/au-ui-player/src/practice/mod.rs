@@ -10,7 +10,7 @@ use au_ui_kit::controls::{
     ButtonVariants as _, Disableable as _, DropdownMenu as _, IconSized as _, PopupMenuItem, Sizable as _, button,
     icon_button,
 };
-use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, t};
+use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow_when, t};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -32,6 +32,7 @@ pub(crate) struct Practice {
     ui: UiCx,
     /// A start that has no end yet.
     start: Option<u32>,
+    play: u64,
     /// The line a part begins with, for Shift and a press on another one.
     line: Option<usize>,
     /// Of the two marks, so that the arrow keys move the one that was just set.
@@ -49,15 +50,40 @@ impl Practice {
     pub(crate) fn new(ui: UiCx, window: &mut Window, cx: &mut App) -> Entity<Self> {
         let handle = window.window_handle();
         cx.new(|cx| {
-            follow(&ui.engine.slices().playback, cx, |_: &mut Self, _, cx| cx.notify());
+            follow_when(
+                &ui.engine.slices().playback,
+                cx,
+                |old, new| {
+                    old.play != new.play
+                        || old.loop_range != new.loop_range
+                        || old.dsp.speed != new.dsp.speed
+                        || old.dsp.pitch_semitones != new.dsp.pitch_semitones
+                        || old.track != new.track
+                        || old.duration_ms != new.duration_ms
+                },
+                |view: &mut Self, slice, _| {
+                    if view.play != slice.play {
+                        view.play = slice.play;
+                        view.line = None;
+                        view.start = None;
+                    }
+                },
+            );
             let weak = cx.weak_entity();
             let keys = cx.intercept_keystrokes(move |event, window, cx| {
                 let stroke = &event.keystroke;
-                if window.window_handle() != handle || stroke.modifiers.modified() || window.has_focused_input(cx) {
+                if window.window_handle() != handle
+                    || stroke.modifiers.modified()
+                    || window.has_focused_input(cx)
+                    || window.has_active_dialog(cx)
+                    || window.has_active_sheet(cx)
+                {
                     return;
                 }
                 let done = weak.update(cx, |view, cx| {
-                    if !matches!(view.ui.nav.current(cx).kind, RouteKind::Lyrics | RouteKind::Player) {
+                    if !view.focus[0].is_rendered(window)
+                        || !matches!(view.ui.nav.current(cx).kind, RouteKind::Lyrics | RouteKind::Player)
+                    {
                         return false;
                     }
                     match stroke.key.as_str() {
@@ -74,8 +100,10 @@ impl Practice {
                     cx.stop_propagation();
                 }
             });
+            let play = ui.engine.slices().playback.borrow().play;
             Self {
                 ui,
+                play,
                 start: None,
                 line: None,
                 focus: [cx.focus_handle().tab_stop(true), cx.focus_handle().tab_stop(true)],

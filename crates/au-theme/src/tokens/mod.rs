@@ -160,6 +160,16 @@ pub fn contrast_ratio(a: Rgb, b: Rgb) -> f32 {
     (first.max(second) + 0.05) / (first.min(second) + 0.05)
 }
 
+/// White words on a strong colour, dark ones where white could not be read.
+pub fn words_on(fill: Rgba) -> Rgba {
+    let [r, g, b, _] = fill.0.to_be_bytes();
+    if contrast_ratio(Rgb::new(255, 255, 255), Rgb::new(r, g, b)) >= 4.5 {
+        Rgba(0xFFFF_FFFF)
+    } else {
+        Rgba(0x1111_14FF)
+    }
+}
+
 /// Moves `fg` towards black or white until it reaches `min` against `bg`.
 pub fn ensure_contrast(fg: Rgb, bg: Rgb, min: f32) -> Rgb {
     if !min.is_finite() || min <= 1.0 || contrast_ratio(fg, bg) >= min {

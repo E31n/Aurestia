@@ -490,6 +490,37 @@ fn sorting_is_only_a_view(cx: &mut TestAppContext) {
         "rows are sorted by title"
     );
 
+    click(cx, ("playlist-row", 1usize));
+    cx.update(|window, cx| {
+        window.click_with_modifiers(
+            ("playlist-row", 2usize),
+            Modifiers {
+                shift: true,
+                ..Default::default()
+            },
+            cx,
+        )
+    });
+    frame(cx);
+    key(cx, "delete");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Playlist(PlaylistIntent::Remove {
+            id: member.id,
+            spots: vec![
+                Spot {
+                    index: 0,
+                    track: TrackId(1)
+                },
+                Spot {
+                    index: 2,
+                    track: TrackId(3)
+                }
+            ],
+        })),
+        "Shift selects neighbouring visible rows but removal addresses their original places"
+    );
+
     drag_between(cx, ("playlist-row", 0usize), ("playlist-row", 2usize));
     assert!(
         moves_since(&engine, 0).is_empty(),
@@ -621,4 +652,17 @@ fn deleting_asks_first(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.press("enter", cx));
     frame(cx);
     assert_eq!(engine.intents().last(), Some(&delete));
+}
+
+#[gpui_kit::test]
+fn first_playlist_keeps_likes_and_a_way_to_find_music(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    answer_playlists(&engine, &[]);
+    answer_liked_count(&engine, 3);
+    let (ui, cx) = open(cx, engine, at(RouteKind::Playlists, None));
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, t!("playlists.no-playlists-title").as_ref()));
+    assert!(contains_text(&shown, t!("kit.songs", count = 3).as_ref()));
+    click(cx, "playlists-start");
+    assert_eq!(cx.update(|_, cx| ui.nav.current(cx)).kind, RouteKind::Tracks);
 }

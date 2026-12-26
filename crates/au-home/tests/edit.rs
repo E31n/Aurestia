@@ -841,6 +841,8 @@ fn style_overrides_survive_a_skin_change() {
             weight: 600,
         }),
         text_scale: Some(1.2),
+        lean: Some([Point { x: 0.5, y: -1.0 }; 4]),
+        mirror: Some(true),
     };
 
     let mut custom = tile("custom", [4.0, 4.0, 30.0, 14.0]);

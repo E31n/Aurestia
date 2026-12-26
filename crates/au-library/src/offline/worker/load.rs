@@ -7,7 +7,7 @@ use au_contracts::platform::{Dirs, Files};
 
 use crate::offline::{CACHE_KIND, file_exists, file_len, meta_path, part_name, parts_dir, remove_if_there};
 
-use super::{CachedFile, Entry, Worker};
+use super::{CachedFile, DownloadRecord, Entry, Worker, version};
 
 impl Worker {
     pub(super) async fn load(&mut self) {
@@ -33,18 +33,46 @@ impl Worker {
         }
         self.update_cache_bytes();
 
+        let mut complete = true;
         let records = match self.media.downloads().await {
             Ok(records) => records,
             Err(error) => {
+                complete = false;
                 tracing::warn!(code = ?error.code, "downloads could not be read");
                 Vec::new()
             }
         };
+        let mut records = records.into_iter();
+        while !records.as_slice().is_empty() {
+            let batch = records.by_ref().take(500).collect();
+            complete &= self.restore_batch(batch).await;
+        }
+        // A missing row in an incomplete snapshot is not evidence of an abandoned download.
+        if complete {
+            self.cleanup_parts(&self.shared.dirs).await;
+        }
+        self.update_storage_full();
+        self.sync_shared_paths();
+        self.publish();
+        self.evict_cache().await;
+        let _ = self.loaded_tx.send_replace(true);
+        self.schedule().await;
+    }
+
+    async fn restore_batch(&mut self, records: Vec<DownloadRecord>) -> bool {
+        let mut complete = true;
         let dirs = self.shared.dirs.clone();
+        let ids: Vec<_> = records.iter().map(|record| record.version.0).collect();
+        let mut versions = version::lookup_many(&self.db, &ids).await;
         for record in records {
             let version = record.version;
             let record_path = record.path.clone();
-            let info = match self.lookup(version).await {
+            // A single unreadable row must not prevent recovery of the other downloads.
+            let found = match &mut versions {
+                Ok(batch) => Ok(batch.remove(&version)),
+                Err(_) => self.lookup(version).await,
+            };
+            let info = match found {
                 Ok(Some(info)) => info,
                 Ok(None) => {
                     let _ = self.media.remove_download(version).await;
@@ -56,6 +84,7 @@ impl Worker {
                     continue;
                 }
                 Err(error) => {
+                    complete = false;
                     tracing::warn!(code = ?error.code, "a download's version could not be read");
                     continue;
                 }
@@ -127,13 +156,7 @@ impl Worker {
             }
             self.entries.insert(version, entry);
         }
-        self.cleanup_parts(&dirs).await;
-        self.update_storage_full();
-        self.sync_shared_paths();
-        self.publish();
-        self.evict_cache().await;
-        let _ = self.loaded_tx.send_replace(true);
-        self.schedule().await;
+        complete
     }
 
     async fn persist(&self, entry: &Entry) {

@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use au_contracts::engine::{EngineApi, Query, Slices};
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::rt::{BoxFut, MaybeSend, MaybeSync, Runtime, TaskHandle};
 use tokio::sync::watch;
 
@@ -145,12 +146,10 @@ impl EngineSide {
 
     /// Handles one message from a screen. Malformed messages are logged and dropped.
     pub fn receive(&self, message: &[u8]) {
-        let decoded: Up = match protocol::decode(message) {
-            Ok(decoded) => decoded,
-            Err(why) => {
-                tracing::error!(bytes = message.len(), error = %why, "refusing a message that cannot be read");
-                return;
-            }
+        // A decoder error can quote the contents of the message.
+        let Ok(decoded) = protocol::decode::<Up>(message) else {
+            tracing::error!(bytes = message.len(), "refusing a message that cannot be read");
+            return;
         };
 
         match decoded {
@@ -178,7 +177,10 @@ impl EngineSide {
         let outbox = self.outbox.clone();
         let task: BoxFut<'static, ()> = Box::pin(async move {
             let result = query_future.await;
-            protocol::send(&outbox, &Down::Answer { id, result }, "answer");
+            if !protocol::send(&outbox, &Down::Answer { id, result }, "answer") {
+                let result = Err(CoreError::new(ErrorCode::Internal, "cannot encode the query result"));
+                protocol::send(&outbox, &Down::Answer { id, result }, "answer");
+            }
             task_done.store(true, Ordering::Release);
         });
         let handle = self.rt.spawn("au-bridge-query", task);
@@ -271,9 +273,9 @@ async fn forward<T, F>(
     let mut seq = 0u64;
     loop {
         seq = seq.wrapping_add(1);
-        let message = build(seq, current.clone());
-        protocol::send(&outbox, &message, kind);
-        ack.wait_for(seq).await;
+        if protocol::send(&outbox, &build(seq, current.clone()), kind) {
+            ack.wait_for(seq).await;
+        }
         match next_value(&mut receiver, &current).await {
             Some(next) => current = next,
             None => return,

@@ -1,8 +1,9 @@
-//! Page state survives changes to the widget frame. Only the current page is rendered.
+//! Page state survives changes to the widget frame. Only the current page can receive input.
 
 use std::time::Duration;
 
-use au_contracts::widget::Block;
+use au_contracts::widget::{Block, Enter};
+use au_ui_kit::motion::Preset;
 use au_ui_kit::{colour, t};
 use gpui_kit::{
     AnyElement, Context, FocusHandle, HoverListenerMode, InteractiveElement as _, IntoElement as _, KeyDownEvent,
@@ -10,7 +11,7 @@ use gpui_kit::{
     Styled as _, Task, TouchPhase, Window, div, point, px,
 };
 
-use super::render::Part;
+use super::{blend::Phase, handoff::passive, layout, render::Part};
 
 #[derive(Default)]
 pub(super) struct Pages {
@@ -19,6 +20,8 @@ pub(super) struct Pages {
     hovered: bool,
     moved: bool,
     timer: Option<Task<()>>,
+    outgoing: Option<usize>,
+    fade: Phase,
 }
 
 impl Part {
@@ -26,7 +29,20 @@ impl Part {
         let count = self.data.children.len();
         if count != 0 {
             let page = self.data.page.get() as isize;
-            self.data.page.set((page + delta).rem_euclid(count as isize) as usize);
+            let next = (page + delta).rem_euclid(count as isize) as usize;
+            if next != page as usize
+                && self.data.style.animate
+                && let Some(old) = self.data.children.get(page as usize)
+                && matches!(old.node.common.enter, Enter::Fade | Enter::Slide)
+                && matches!(&old.node.block, Block::Row { children, .. } | Block::Column { children, .. }
+                    | Block::Stack { children } if children.iter().all(passive))
+            {
+                self.pages.outgoing = Some(page as usize);
+                self.pages.fade.start();
+            } else {
+                self.pages.outgoing = None;
+            }
+            self.data.page.set(next);
             self.pages.timer = None;
             cx.notify();
         }
@@ -135,8 +151,30 @@ impl Part {
                 }
                 cx.notify();
             }));
+        let mut shown = 1.;
+        if data.style.animate
+            && let Some(old) = self.pages.outgoing.filter(|&page| page != index)
+            && let Some(child) = data.children.get(old)
+        {
+            shown = self.pages.fade.sample("page", Preset::Smooth, window, cx);
+            if shown < 1. {
+                // Keep the old headline and picture, without the page's press handler.
+                let old = &child.view.read(cx).data;
+                base = base.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .opacity(1. - shown)
+                        .p(data.style.px(old.node.common.pad))
+                        .child(layout::container(&old.node.block, &old.children, &data.style)),
+                );
+            }
+        }
+        if shown >= 1. {
+            self.pages.outgoing = None;
+        }
         if let Some(child) = data.children.get(index) {
-            base = base.child(child.overlay());
+            base = base.child(child.overlay().opacity(shown));
         }
         if count > 1 {
             let u = data.style.unit;

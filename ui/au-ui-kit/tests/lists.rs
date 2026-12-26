@@ -676,6 +676,9 @@ fn cover_cancels_when_scrolled_away(cx: &mut TestAppContext) {
     frame(cx);
     assert!(probe.waiting() > 0, "the covers of the visible rows are asked for");
     assert!(!probe.cancelled_ids().contains(&CoverId(1000)));
+    let pending = probe.waiting();
+    frame(cx);
+    assert_eq!(probe.waiting(), pending, "redrawing keeps pending cover requests");
 
     click_row(cx, 0, Modifiers::default());
     key(cx, "end");
@@ -738,6 +741,11 @@ fn grid_moves_and_opens_on_enter(cx: &mut TestAppContext) {
 
     cx.update(|window, cx| window.click(("grid-tile", 0usize), cx));
     frame(cx);
+    assert_eq!(tile_selected(cx, 0), Some(true));
+
+    key(cx, "end");
+    assert_eq!(tile_selected(cx, 29), Some(true));
+    key(cx, "home");
     assert_eq!(tile_selected(cx, 0), Some(true));
 
     key(cx, "right");

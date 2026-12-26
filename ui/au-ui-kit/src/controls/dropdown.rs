@@ -81,5 +81,11 @@ pub fn dropdown(
     if !tokens.lined() {
         select = select.bg(tokens.pressable(0.07)).border_color(tokens.border);
     }
-    div().id(id.into()).w(width).child(select).test_support()
+    div()
+        .id(id.into())
+        .w(width)
+        .max_w_full()
+        .min_w_0()
+        .child(select)
+        .test_support()
 }

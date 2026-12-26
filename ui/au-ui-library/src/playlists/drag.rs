@@ -1,5 +1,7 @@
 //! Songs carried inside a playlist to a new place.
 
+use std::rc::Rc;
+
 use au_contracts::engine::Spot;
 use au_contracts::ids::PlaylistId;
 use au_ui_kit::{Tokens, t};
@@ -8,7 +10,7 @@ use gpui_kit::{Context, IntoElement, ParentElement, Render, Styled, Window, div,
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct PlaylistDrag {
     pub id: PlaylistId,
-    pub spots: Vec<Spot>,
+    pub spots: Rc<[Spot]>,
 }
 
 pub(super) struct PlaylistDragPreview {

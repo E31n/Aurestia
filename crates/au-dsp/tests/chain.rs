@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
@@ -488,4 +490,26 @@ fn no_allocation_in_process() {
         }
     });
     assert_eq!(allocations, 0, "the audio path allocated {allocations} times");
+}
+
+#[test]
+fn invalid_overlay_samples_do_not_mute_the_other_channel() {
+    let mut chain = Chain::new(
+        &DspSettings {
+            volume: 1.0,
+            ..Default::default()
+        },
+        RATE,
+        2,
+    );
+    let mut samples = [0.0; 4];
+    chain.process_with(
+        Block {
+            samples: &mut samples,
+            channels: 2,
+            sample_rate: RATE,
+        },
+        |block| block.samples.copy_from_slice(&[f32::NAN, 0.5, 0.25, f32::INFINITY]),
+    );
+    assert_eq!(samples, [0.0, 0.5, 0.25, 0.0]);
 }

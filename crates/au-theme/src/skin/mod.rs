@@ -6,6 +6,7 @@ mod color;
 mod files;
 mod path;
 mod resolve;
+mod shape;
 
 use au_contracts::home::{SkinBase, Variant};
 use au_contracts::json::read_tolerant;
@@ -14,8 +15,9 @@ use serde_json::Value;
 pub use au_contracts::home::Skin;
 pub use au_contracts::json::Problem as SkinProblem;
 pub use color::{DrawnPaint, DrawnStop};
-pub use files::{PackedSkin, SkinIo, builtin_skins, packed_skins};
+pub use files::{PackedSkin, SkinIo, builtin_skins, packed_skins, readable_skins};
 pub use resolve::{DrawnBadge, DrawnGauge, DrawnLayer, DrawnOrnament, DrawnStroke, DrawnTile, ResolvedSkin};
+pub use shape::{DrawnCutout, DrawnPiece};
 
 use crate::palette::BRAND_SEED;
 use crate::tokens::{ResolvedMode, tokens};
@@ -98,4 +100,5 @@ fn check_colors(skin: &Skin, problems: &mut Vec<SkinProblem>) {
     check_text("badge", &skin.badge.fill, &skin.badge.ink, problems);
     color::checked(&skin.gauge.fill, &t, "gauge.fill", problems);
     color::checked(&skin.gauge.track, &t, "gauge.track", problems);
+    shape::check(skin, &t, problems);
 }

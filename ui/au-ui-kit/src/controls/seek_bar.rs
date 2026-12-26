@@ -173,9 +173,22 @@ impl RenderOnce for SeekBar {
                 .w_full()
                 .h(px(height))
                 .child(SliderIndicator::new(&self.state).size_full());
+            let ring = if focused && window.last_input_was_keyboard() {
+                Some(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(6.0))
+                        .border_2()
+                        .border_color(Tokens::get(cx).focus),
+                )
+            } else {
+                None
+            };
             root = root
                 .opacity(if disabled { 0.45 } else { 1.0 })
-                .child(div().id(name).test_support().w_full().child(base.w_full().child(track)));
+                .child(div().id(name).test_support().w_full().child(base.w_full().child(track)))
+                .children(ring);
         }
 
         let played = self.state.read(cx).percentage().end.clamp(0.0, 1.0);

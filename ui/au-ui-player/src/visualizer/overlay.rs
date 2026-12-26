@@ -29,7 +29,7 @@ pub(super) fn bottom_scrim(tokens: &Tokens) -> AnyElement {
 }
 
 /// Bottom-left song title, artists and audio quality line. Returns `None` when nothing is loaded.
-pub(super) fn info(ui: &UiCx, tokens: &Tokens) -> Option<AnyElement> {
+pub(super) fn info(ui: &UiCx, tokens: &Tokens, narrow: bool) -> Option<AnyElement> {
     let playback = ui.engine.slices().playback.borrow();
     let track = playback.track.as_ref()?;
     let position = playback.position_at(ui.engine.mono_ms());
@@ -74,19 +74,17 @@ pub(super) fn info(ui: &UiCx, tokens: &Tokens) -> Option<AnyElement> {
             div()
                 .truncate()
                 .text_size(px(12.0))
-                .text_color(tokens.ink_subtle)
+                .text_color(tokens.ink_muted)
                 .child(text!(quality)),
         );
     }
 
-    Some(
-        div()
-            .absolute()
-            .bottom(px(24.0))
-            .left(px(28.0))
-            .child(column)
-            .into_any_element(),
-    )
+    let position = if narrow {
+        div().absolute().top(px(12.0)).left(px(16.0)).right(px(16.0))
+    } else {
+        div().absolute().bottom(px(24.0)).left(px(28.0))
+    };
+    Some(position.child(column).into_any_element())
 }
 
 /// True when the current track has synced lyrics loaded.
@@ -119,6 +117,9 @@ pub(super) fn lyric(ui: &UiCx, full: bool, tokens: &Tokens) -> Option<AnyElement
     let at = playback.position_at(ui.engine.mono_ms());
     let now = Timing::new(doc.clone(), lyrics.offset_ms).at(at);
     let line = doc.lines.get(now.line? as usize)?;
+    if line.end_ms > line.start_ms && i64::from(at) + i64::from(lyrics.offset_ms) >= i64::from(line.end_ms) {
+        return None;
+    }
     let look = SungLook {
         size: px(if full { 24.0 } else { 20.0 }),
         active: tokens.lyric_active,

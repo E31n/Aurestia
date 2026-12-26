@@ -1302,7 +1302,7 @@
          "fill": "cover",
          "color": "coverInk",
          "round": 0.7,
-         "pad": 1,
+         "pad": 0.4,
          "h": 2.75
         },
         {
@@ -1377,7 +1377,7 @@
          "fill": "cover",
          "color": "coverInk",
          "round": 0.7,
-         "pad": 1,
+         "pad": 0.4,
          "h": 2.75
         },
         {
@@ -1452,7 +1452,7 @@
          "fill": "cover",
          "color": "coverInk",
          "round": 0.7,
-         "pad": 1,
+         "pad": 0.4,
          "h": 2.75
         },
         {

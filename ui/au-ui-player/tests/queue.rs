@@ -268,6 +268,33 @@ fn release(cx: &mut VisualTestContext, at: Point<Pixels>) {
 }
 
 #[gpui_kit::test]
+fn arrows_skip_section_labels_and_space_plays_the_selection(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let all = items(4, ItemOrigin::Context);
+    engine.set_queue(queue_slice(
+        1,
+        1,
+        4,
+        Some(0),
+        Some(all[0].clone()),
+        all[1..].to_vec(),
+        vec![summary(1, "Main queue", "playlist", 4, Some("One"), 0)],
+    ));
+    answer_page(&engine, None, 0, all, 4, 1);
+    let (_view, cx) = open(cx, engine.clone());
+    click_id(cx, ("queue-item", 0u32));
+    cx.simulate_keystrokes("down space");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::JumpTo {
+            queue: QueueId(1),
+            ordinal: 1
+        }))
+    );
+}
+
+#[gpui_kit::test]
 fn drag_reorders(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let all = vec![

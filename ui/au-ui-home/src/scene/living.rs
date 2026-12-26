@@ -58,6 +58,7 @@ pub(super) struct Living {
     doc: Option<Arc<HomeDoc>>,
     last: Option<(bool, u64, bool)>,
     hover: Option<(bool, usize)>,
+    has_hover: bool,
     press: Press,
     wake: Option<(u64, Task<()>)>,
     contact: Option<Contact>,
@@ -116,6 +117,11 @@ impl Living {
         {
             let opened = self.doc.as_ref().is_none_or(|d| d.id != home.doc.id);
             *self = Self {
+                has_hover: [false, true].into_iter().any(|hero| {
+                    list(&home.doc, hero)
+                        .iter()
+                        .any(|reaction| reaction.when == Trigger::Hover)
+                }),
                 doc: Some(home.doc.clone()),
                 focus: self.focus.take(),
                 ..Default::default()
@@ -249,6 +255,10 @@ impl State {
         live.held || flushed
     }
 
+    pub(crate) fn awaiting_hold(&self) -> bool {
+        self.living.held && self.living.press.deadline().is_some()
+    }
+
     pub(crate) fn up(&mut self, at: At, ui: &UiCx) -> bool {
         self.drag(at);
         let live = &mut self.living;
@@ -286,6 +296,9 @@ impl State {
         self.drag(at);
         let live = &mut self.living;
         let Some(doc) = live.doc.as_deref() else { return false };
+        if !live.has_hover {
+            return false;
+        }
         let contact = Contact::new(doc, area, at, false);
         let target = contact.and_then(|c| c.target(doc, Trigger::Hover));
         if live.hover == target {

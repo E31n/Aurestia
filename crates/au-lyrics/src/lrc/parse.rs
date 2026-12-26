@@ -16,6 +16,8 @@ pub fn parse_lrc(body: &str) -> LyricsDoc {
     let body = body.strip_prefix('\u{feff}').unwrap_or(body);
     let mut meta = Metadata::default();
     let mut timed: Vec<TimedLine> = Vec::new();
+    // A small file can repeat a large suffix thousands of times on one line.
+    let mut repeat_budget = 16 * 1024 * 1024_usize;
     let mut plain: Vec<String> = Vec::new();
 
     for raw in body.split(['\n', '\r']) {
@@ -28,8 +30,22 @@ pub fn parse_lrc(body: &str) -> LyricsDoc {
             continue;
         }
         if let Some((stamps, suffix)) = split_stamps(line) {
-            for stamp in stamps {
-                timed.push(build_line(stamp, suffix));
+            let Some((&first, repeats)) = stamps.split_first() else {
+                continue;
+            };
+            let index = timed.len();
+            let original = build_line(first, suffix);
+            let cost = size_of::<TimedLine>() + original.text.len() + std::mem::size_of_val(original.words.as_slice());
+            timed.push(original);
+            for &stamp in repeats {
+                let Some(left) = repeat_budget.checked_sub(cost) else {
+                    break;
+                };
+                repeat_budget = left;
+                // Enhanced stamps are absolute times for the first occurrence.
+                let mut repeated = timed[index].clone();
+                shift_line(&mut repeated, i64::from(first) - i64::from(stamp));
+                timed.push(repeated);
             }
         } else {
             plain.push(line.to_owned());
@@ -168,6 +184,7 @@ impl Metadata {
     }
 }
 
+#[derive(Clone)]
 struct TimedLine {
     start_ms: u32,
     text: String,

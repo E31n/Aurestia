@@ -287,6 +287,21 @@ fn secrets_cross_but_stay_out_of_logs() {
 }
 
 #[test]
+fn unreadable_messages_do_not_echo_private_text() {
+    let harness = Harness::new(FakeEngine::new(), FakeRuntime::new());
+    let (capture, logs) = capture();
+    let private = "private-message-text";
+    let message = rmp_serde::to_vec_named(&private).unwrap();
+    tracing::subscriber::with_default(capture, || {
+        harness.receive_on_engine(&message);
+        harness.screen.receive(&message);
+    });
+    let logs = lock(&logs);
+    assert_eq!(logs.len(), 2);
+    assert!(logs.iter().all(|line| !line.contains(private)));
+}
+
+#[test]
 fn nonsense_is_refused() {
     const TOTAL: usize = 10_000;
     let rt = FakeRuntime::new();

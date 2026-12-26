@@ -6,7 +6,7 @@ mod support;
 
 use std::sync::Arc;
 
-use au_contracts::engine::{EngineApi as _, HomeIntent, Intent, WidgetsSlice};
+use au_contracts::engine::{EngineApi as _, HomeIntent, Intent, WidgetIntent, WidgetsSlice};
 use au_contracts::home::{EditOp, HomeDoc, LayoutKind, Paint, Tile};
 use au_contracts::widget::WidgetInfo;
 use au_home::edit::apply;
@@ -224,12 +224,49 @@ fn one_edit_per_drag(cx: &mut TestAppContext) {
         assert!(edits(&fake).is_empty());
         assert_eq!(bounds(v, "tile-settings"), card);
     }
+    assert_eq!(
+        last_mount(&fake)["rows"],
+        5,
+        "preview reached the widget before release"
+    );
     v.simulate_mouse_up(at(0.97), MouseButton::Left, Modifiers::none());
     paint(v);
     let changed = replay(v, &fake, 0);
     assert_eq!(changed.len(), 1);
     assert_eq!(changed[0].config, json!({"keep":1,"rows":5}));
     assert_eq!(bounds(v, "tile-settings"), card);
+}
+
+fn last_mount(fake: &FakeEngine) -> serde_json::Value {
+    fake.intents()
+        .into_iter()
+        .rev()
+        .find_map(|intent| match intent {
+            Intent::Widget(WidgetIntent::Mount { instance, config, .. }) if instance == "one" => Some(config),
+            _ => None,
+        })
+        .expect("mounted tile")
+}
+
+#[gpui_kit::test]
+fn cancelling_a_slider_restores_the_widget_without_an_edit(cx: &mut TestAppContext) {
+    let fake = sample(false);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    let track = bounds(v, "tile-setting-rows");
+    let end = point(track.right() - px(2.), track.center().y);
+    v.simulate_mouse_down(track.center(), MouseButton::Left, Modifiers::none());
+    // The first movement only begins the drag.
+    for x in [track.center().x + px(6.), end.x] {
+        v.simulate_mouse_move(point(x, end.y), MouseButton::Left, Modifiers::none());
+        paint(v);
+    }
+    assert_eq!(last_mount(&fake)["rows"], 5);
+    key(v, "escape");
+    v.simulate_mouse_up(end, MouseButton::Left, Modifiers::none());
+    paint(v);
+    assert_eq!(last_mount(&fake), json!({"keep":1}));
+    assert!(edits(&fake).is_empty());
 }
 
 #[gpui_kit::test]
@@ -272,6 +309,93 @@ fn blur_saves_before_the_next_control(cx: &mut TestAppContext) {
     assert_eq!(changed[0].config, json!({"keep":1,"controls":true,"greeting":"hi"}));
     click(v, "tile-setting-controls");
     assert_eq!(replay(v, &fake, 2)[0].config["controls"], false);
+}
+
+#[gpui_kit::test]
+fn font_and_background_belong_to_one_tile(cx: &mut TestAppContext) {
+    let fake = sample(false);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    click(v, "tile-setting-look-font");
+    key(v, "down enter");
+    let first = replay(v, &fake, 0);
+    assert_eq!(first[0].style.font, Some(Default::default()));
+    click(v, "tile-setting-look-picture");
+    key(v, "down enter");
+    let next = replay(v, &fake, 1);
+    assert_eq!(next[0].style.picture, Some(au_contracts::home::ArtRef::Cover));
+    assert_eq!(next[0].style.font, first[0].style.font);
+    assert_eq!(next[0].id, "one");
+    assert_eq!(next[0].config, json!({"keep":1}));
+    click(v, "tile-setting-look-font");
+    key(v, "up enter");
+    assert_eq!(replay(v, &fake, 2)[0].style.font, None);
+}
+
+#[gpui_kit::test]
+fn retry_a_picture_without_editing_the_tile(cx: &mut TestAppContext) {
+    use au_contracts::home::{ArtProblem, ArtRef, ArtState};
+    let fake = sample(false);
+    let mut home = (**fake.slices().home.borrow()).clone();
+    Arc::make_mut(&mut home.doc).layouts.landscape.tiles[0].style.picture = Some(ArtRef::File {
+        path: "missing.png".into(),
+    });
+    home.pictures.insert(
+        "one".into(),
+        ArtState::Fallback {
+            id: "dawn-relay".into(),
+            reason: ArtProblem::NotFound,
+        },
+    );
+    fake.set_home(home);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    click(v, "tile-setting-look-picture");
+    key(v, "down enter");
+    assert!(fake.intents().contains(&Intent::Home(HomeIntent::RetryArt)));
+    assert!(edits(&fake).is_empty());
+}
+
+#[gpui_kit::test]
+fn a_gif_can_replace_the_tile_background(cx: &mut TestAppContext) {
+    let fake = sample(false);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    click(v, "tile-setting-look-picture");
+    key(v, "down down enter");
+    v.simulate_path_prompt_response(|_| Some(vec!["paper.gif".into()]));
+    paint(v);
+    let changed = replay(v, &fake, 0);
+    assert!(
+        matches!(&changed[0].style.picture, Some(au_contracts::home::ArtRef::File { path }) if path == "paper.gif")
+    );
+}
+
+#[gpui_kit::test]
+fn a_gif_can_replace_the_emblem_without_sending_a_path_to_the_widget(cx: &mut TestAppContext) {
+    let fake = sample(false);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    click(v, "tile-setting-look-emblem");
+    key(v, "down enter");
+    v.simulate_path_prompt_response(|_| Some(vec!["sign.gif".into()]));
+    paint(v);
+    let changed = replay(v, &fake, 0);
+    assert_eq!(changed.len(), 1);
+    assert!(matches!(&changed[0].style.picture, Some(au_contracts::home::ArtRef::File { path }) if path == "sign.gif"));
+    assert_eq!(changed[0].config, json!({"keep":1,"aurestia.emblem":"@picture"}));
+    for intent in fake.intents() {
+        if let Intent::Widget(WidgetIntent::Mount { instance, config, .. }) = intent
+            && instance == "one"
+        {
+            assert_eq!(config, json!({"keep":1}));
+        }
+    }
+    click(v, "tile-setting-look-picture");
+    key(v, "up up enter");
+    let cleared = replay(v, &fake, 1);
+    assert!(cleared[0].style.picture.is_none());
+    assert_eq!(cleared[0].config, json!({"keep":1}));
 }
 
 #[gpui_kit::test]

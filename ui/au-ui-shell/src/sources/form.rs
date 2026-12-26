@@ -192,7 +192,9 @@ impl SourceForm {
                                     form.trusted_cert = None;
                                 }
                             }
-                            form.schedule_probe(cx);
+                            // Saving must never combine an earlier test with later input.
+                            form.submitting = false;
+                            form.probe(true, cx);
                         }
                         InputEvent::PressEnter {
                             secondary: false,
@@ -240,7 +242,7 @@ impl SourceForm {
                 _subs: subs,
             };
             if is_server && !form.last_address.trim().is_empty() {
-                form.schedule_probe(cx);
+                form.probe(true, cx);
             }
             form
         })
@@ -305,7 +307,7 @@ impl SourceForm {
         }
     }
 
-    fn schedule_probe(&mut self, cx: &mut Context<Self>) {
+    fn probe(&mut self, debounce: bool, cx: &mut Context<Self>) {
         if self.kind == SourceKind::Local || self.submitting {
             return;
         }
@@ -324,7 +326,9 @@ impl SourceForm {
         let secret = self.read_secret(cx);
         let engine = self.ui.engine.clone();
         self.probe_task = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(PROBE_DEBOUNCE).await;
+            if debounce {
+                cx.background_executor().timer(PROBE_DEBOUNCE).await;
+            }
             let alive = this
                 .update(cx, |form, cx| {
                     if form.probe_gen != turn {
@@ -363,49 +367,9 @@ impl SourceForm {
         cx.notify();
     }
 
-    fn run_probe_now(&mut self, cx: &mut Context<Self>) {
-        if self.kind == SourceKind::Local || self.submitting {
-            return;
-        }
-        let raw = self.current_address_raw(cx);
-        let Ok(normalized) = normalize_url(&raw) else {
-            return;
-        };
-        self.probe_gen += 1;
-        let turn = self.probe_gen;
-        self.probe = ProbeState::Testing;
-        let config = self.build_server_config(normalized.url, None, cx);
-        let secret = self.read_secret(cx);
-        let engine = self.ui.engine.clone();
-        self.probe_task = Some(cx.spawn(async move |this, cx| {
-            let result = engine.query(Query::TestSource { config, secret }).await;
-            let _ = this.update(cx, |form, cx| {
-                if form.probe_gen != turn {
-                    return;
-                }
-                match result {
-                    Ok(QueryResult::SourceHealth(health)) => {
-                        form.probe = ProbeState::Ready(health);
-                    }
-                    Ok(_) => {
-                        form.probe = ProbeState::Failed(CoreError::new(ErrorCode::Corrupt, "unexpected test response"));
-                    }
-                    Err(error) if error.code == ErrorCode::Cancelled => {
-                        form.probe = ProbeState::Idle;
-                    }
-                    Err(error) => {
-                        form.probe = ProbeState::Failed(error);
-                    }
-                }
-                cx.notify();
-            });
-        }));
-        cx.notify();
-    }
-
     fn trust_certificate(&mut self, sha256: String, cx: &mut Context<Self>) {
         self.trusted_cert = Some(sha256);
-        self.run_probe_now(cx);
+        self.probe(false, cx);
     }
 
     #[cfg(not(target_family = "wasm"))]
@@ -976,7 +940,7 @@ impl SourceForm {
                     box_el = box_el.child(div().flex().child(
                         au_ui_kit::controls::button("source-test-again", t!("sources.form-test-again")).on_click(
                             cx.listener(|form, _: &ClickEvent, _, cx| {
-                                form.run_probe_now(cx);
+                                form.probe(false, cx);
                             }),
                         ),
                     ));

@@ -8,12 +8,15 @@ use std::sync::Arc;
 use au_contracts::home::{Corner, Edge, FontRef};
 use au_contracts::theme::Rgba;
 use au_theme::skin::{DrawnPaint, DrawnTile, ResolvedSkin, packed_skins};
+use au_ui_kit::drawing::drawing;
 use au_ui_kit::visualizer::{DisplayFrame, Style, spectrum};
 use au_ui_kit::{Tokens, colour, font_family};
 use gpui_kit::{
     App, Bounds, BoxShadow, Div, Global, Image, ImageFormat, ObjectFit, ParentElement as _, Pixels, Styled as _,
     StyledImage as _, Window, canvas, div, img, linear_color_stop, linear_gradient, point, px, size,
 };
+
+use crate::card;
 
 #[derive(Default)]
 struct Fonts(HashSet<(&'static str, String)>);
@@ -38,7 +41,7 @@ pub(crate) fn family(font: &FontRef, folder: Option<&str>, cx: &mut App) -> Stri
     }
 }
 
-fn paint(color: Rgba) -> (String, f32) {
+pub(crate) fn paint(color: Rgba) -> (String, f32) {
     (format!("#{:06x}", color.0 >> 8), (color.0 & 255) as f32 / 255.)
 }
 
@@ -95,6 +98,23 @@ fn vector(look: &DrawnTile, bounds: Bounds<Pixels>, unit: f32) -> Arc<Image> {
     Arc::new(Image::from_bytes(ImageFormat::Svg, data.into_bytes()))
 }
 
+/// The material of a card with a shape of its own.
+fn texture<'a>(look: &'a DrawnTile, folder: Option<&str>) -> Option<card::Texture<'a>> {
+    let texture = look.texture.as_ref()?;
+    let skin = packed_skins().iter().find(|skin| Some(skin.folder) == folder)?;
+    Some(card::Texture {
+        bytes: skin.file(&texture.file)?,
+        mime: match texture.file.rsplit('.').next() {
+            Some("jpg" | "jpeg") => "image/jpeg",
+            Some("webp") => "image/webp",
+            _ => "image/png",
+        },
+        name: &texture.file,
+        opacity: texture.opacity,
+        tile: texture.tile,
+    })
+}
+
 pub(crate) fn surface(
     look: &DrawnTile,
     bounds: Bounds<Pixels>,
@@ -103,6 +123,10 @@ pub(crate) fn surface(
     window: &mut Window,
     cx: &mut App,
 ) -> Div {
+    if card::special(look) {
+        let texture = texture(look, folder);
+        return card::face(look, bounds, unit, texture.as_ref(), window, cx);
+    }
     let radius = px(if look.corner == Corner::Round {
         look.corner_size * unit
     } else {
@@ -131,7 +155,15 @@ pub(crate) fn surface(
             face = face.border(px(edge.width * unit)).border_color(colour(edge.color));
         }
     } else {
-        face = face.child(img(vector(look, bounds, unit)).size_full().object_fit(ObjectFit::Fill));
+        // Everything but the size, so that a tile which grows can show the last one until it stands still.
+        let identity = format!(
+            "{:?} {:?} {} {:?}",
+            look.fill, look.corner, look.corner_size, look.border
+        );
+        let svg = |_, _| String::from_utf8_lossy(vector(look, bounds, unit).bytes()).into_owned();
+        if let Some(drawing) = drawing(identity, bounds.size, svg, window, cx) {
+            face = face.child(drawing.element());
+        }
     }
     base = base.child(face);
     if let Some(texture) = &look.texture

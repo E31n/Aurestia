@@ -194,6 +194,11 @@ fn now_playing_grows() {
     let record = frame("now-playing", [65.5, 23.], "normal", json!({}));
     assert_eq!(covers(&record), [1, 2, 3], "what plays and the two after it");
     assert_eq!(actions(&record, "queue.jump").len(), 2);
+    let keys: Vec<_> = nodes(&record)
+        .into_iter()
+        .filter_map(|n| n.common.key.as_deref())
+        .collect();
+    assert_eq!(keys, ["1:101:1", "1:102:2", "1:103:3"]);
 
     let large = frame("now-playing", [80., 40.], "normal", json!({}));
     assert_eq!(covers(&large), [1, 2, 3, 4, 5, 6]);

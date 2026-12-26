@@ -187,16 +187,12 @@ pub(crate) async fn run(
             }
         };
     }
-    let albums = provider.list_albums().await?;
-    let mut current_ids: BTreeSet<String> = BTreeSet::new();
+    let mut current_ids = BTreeSet::new();
+    let albums = provider.list_albums(sink, &mut current_ids).await?;
     let mut new_albums: BTreeMap<String, CursorAlbum> = BTreeMap::new();
     let mut unchanged_items: Vec<String> = Vec::new();
     let mut fetch_jobs: Vec<FetchJob> = Vec::new();
     for album in albums {
-        if album.id.is_empty() {
-            continue;
-        }
-        current_ids.insert(album.id.clone());
         let fingerprint = album_fingerprint(&album);
         match old.as_ref().and_then(|data| data.albums.get(&album.id)) {
             Some(previous) if previous.fingerprint == fingerprint => {
@@ -258,8 +254,11 @@ pub(crate) async fn run(
             let mut item_ids = Vec::with_capacity(detail.song.len());
             let mut tracks = Vec::with_capacity(detail.song.len());
             for song in &detail.song {
-                if song.id.is_empty() {
-                    continue;
+                if song.id.trim().is_empty() {
+                    return Err(
+                        CoreError::new(ErrorCode::Corrupt, "the server returned a song without an id")
+                            .from_source(provider.id),
+                    );
                 }
                 item_ids.push(song.id.clone());
                 provider.remember_song(song);
@@ -313,10 +312,13 @@ impl SubsonicProvider {
         Ok(reply.scan_status.unwrap_or_default())
     }
 
-    async fn list_albums(&self) -> Result<Vec<Album>, CoreError> {
+    async fn list_albums(&self, sink: &mut dyn ScanSink, ids: &mut BTreeSet<String>) -> Result<Vec<Album>, CoreError> {
         let mut albums: Vec<Album> = Vec::new();
         let mut offset: u32 = 0;
         loop {
+            if sink.cancelled() {
+                return Err(cancelled(self.id));
+            }
             let offset_text = offset.to_string();
             let reply = self
                 .api_json(
@@ -328,7 +330,21 @@ impl SubsonicProvider {
                     ],
                 )
                 .await?;
-            let page = reply.album_list2.map(|list| list.album).unwrap_or_default();
+            let page = reply
+                .album_list2
+                .ok_or_else(|| {
+                    CoreError::new(ErrorCode::Corrupt, "the server omitted the album list").from_source(self.id)
+                })?
+                .album;
+            // A repeated page or a missing id makes the removal list unreliable.
+            for album in &page {
+                if album.id.trim().is_empty() || !ids.insert(album.id.clone()) {
+                    return Err(
+                        CoreError::new(ErrorCode::Corrupt, "invalid or repeated album in the listing")
+                            .from_source(self.id),
+                    );
+                }
+            }
             let len = page.len();
             albums.extend(page);
             if len < PAGE_SIZE {

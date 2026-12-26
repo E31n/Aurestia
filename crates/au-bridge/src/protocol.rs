@@ -17,7 +17,12 @@ use crate::outbox::Outbox;
 
 /// Largest message accepted from the other side. A page of 500 songs is under 0.5 MiB; the largest documents and
 /// pictures the contracts allow stay below this.
+#[cfg(not(test))]
 pub(crate) const MAX_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
+
+// Exercise both ends of the bridge without allocating multi-megabyte fixtures in unit tests.
+#[cfg(test)]
+pub(crate) const MAX_MESSAGE_BYTES: usize = 64 * 1024;
 
 /// Deepest nesting accepted. Widget frames are limited to depth 12 and documents are shallow; anything deeper is
 /// nonsense or an attack.
@@ -239,14 +244,16 @@ pub(crate) fn decode<T: DeserializeOwned>(message: &[u8]) -> Result<T, String> {
 
 /// Writes a message and logs only what kind it was and how long it was. Never a message or an intent as `Debug`,
 /// because both can hold passwords, private text or settings.
-pub(crate) fn send<T: Serialize>(outbox: &Outbox, message: &T, kind: &'static str) {
+pub(crate) fn send<T: Serialize>(outbox: &Outbox, message: &T, kind: &'static str) -> bool {
     match encode(message) {
         Ok(bytes) => {
             tracing::trace!(kind = kind, bytes = bytes.len(), "sending a message");
             outbox.send(bytes);
+            true
         }
-        Err(error) => {
-            tracing::error!(kind = kind, error = %error, "could not write a message");
+        Err(_) => {
+            tracing::error!(kind = kind, "could not write a message");
+            false
         }
     }
 }
@@ -254,6 +261,81 @@ pub(crate) fn send<T: Serialize>(outbox: &Outbox, message: &T, kind: &'static st
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{EngineSide, Link, ScreenSide, lock};
+    use au_contracts::engine::EngineApi;
+    use au_contracts::error::ErrorCode;
+    use au_testkit::{FakeEngine, FakeRuntime};
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    struct Wire(Mutex<Vec<Vec<u8>>>);
+
+    impl Link for Wire {
+        fn send(&self, message: Vec<u8>) {
+            lock(&self.0).push(message);
+        }
+    }
+
+    impl Wire {
+        fn deliver(&self, mut receive: impl FnMut(&[u8])) {
+            let messages = std::mem::take(&mut *lock(&self.0));
+            for message in messages {
+                receive(&message);
+            }
+        }
+    }
+
+    #[test]
+    fn oversized_queries_and_answers_finish_with_an_error() {
+        let rt = FakeRuntime::new();
+        let fake = FakeEngine::new();
+        let up = Arc::new(Wire::default());
+        let down = Arc::new(Wire::default());
+        let screen = ScreenSide::new(up.clone(), rt.clone(), None);
+        let engine = EngineSide::new(fake.clone(), down.clone(), rt.clone());
+
+        let huge = Query::Search {
+            text: "x".repeat(MAX_MESSAGE_BYTES),
+            limit: 1,
+        };
+        assert_eq!(
+            rt.block_on(screen.query(huge)).unwrap_err().code,
+            ErrorCode::InvalidInput
+        );
+        assert!(lock(&up.0).is_empty());
+
+        let query = Query::Blob { path: "cover".into() };
+        fake.answer(query.clone(), QueryResult::Bytes(vec![0; MAX_MESSAGE_BYTES]));
+        let answer = screen.query(query);
+        up.deliver(|bytes| engine.receive(bytes));
+        rt.run_until_idle();
+        down.deliver(|bytes| screen.receive(bytes));
+        assert_eq!(rt.block_on(answer).unwrap_err().code, ErrorCode::Internal);
+    }
+
+    #[test]
+    fn an_oversized_slice_does_not_block_the_next_update() {
+        let rt = FakeRuntime::new();
+        let fake = FakeEngine::new();
+        let down = Arc::new(Wire::default());
+        let screen = ScreenSide::new(Arc::new(Wire::default()), rt.clone(), None);
+        fake.set_sources(SourcesSlice {
+            plugin_folder: Some("x".repeat(MAX_MESSAGE_BYTES)),
+            ..SourcesSlice::default()
+        });
+        let _engine = EngineSide::new(fake.clone(), down.clone(), rt.clone());
+        rt.run_until_idle();
+        fake.set_sources(SourcesSlice {
+            plugin_folder: Some("plugins".into()),
+            ..SourcesSlice::default()
+        });
+        rt.run_until_idle();
+        down.deliver(|bytes| screen.receive(bytes));
+        assert_eq!(
+            screen.slices().sources.borrow().plugin_folder.as_deref(),
+            Some("plugins")
+        );
+    }
 
     #[test]
     fn a_message_longer_than_the_limit_is_refused_before_it_is_read() {

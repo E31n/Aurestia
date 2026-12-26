@@ -70,6 +70,7 @@ next = Next song
 repeat = Repeat
 volume = Volume
 mute = Mute
+unmute = Unmute
 lyrics = Lyrics
 queue = Queue
 close-panel = Close

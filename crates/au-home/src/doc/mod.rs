@@ -279,6 +279,26 @@ fn check_tile_style(tile: &mut Tile, path: &str, notes: &mut Vec<Problem>) {
         "padding",
         notes,
     );
+    check_lean(&mut tile.style.lean, path, notes);
+}
+
+/// Further than this a card would lie on its neighbours.
+const LEAN: f32 = 8.0;
+
+fn check_lean(lean: &mut Option<[Point; 4]>, path: &str, notes: &mut Vec<Problem>) {
+    let Some(corners) = lean else { return };
+    let fixed = corners.map(|corner| Point {
+        x: finite_or(corner.x, 0.0).clamp(-LEAN, LEAN),
+        y: finite_or(corner.y, 0.0).clamp(-LEAN, LEAN),
+    });
+    if fixed != *corners {
+        *corners = fixed;
+        note(
+            notes,
+            format!("{path}.style.lean"),
+            format!("a corner was moved by more than {LEAN} units; clamped"),
+        );
+    }
 }
 
 fn check_style_value(field: &mut Option<f32>, low: f32, high: f32, path: String, name: &str, notes: &mut Vec<Problem>) {

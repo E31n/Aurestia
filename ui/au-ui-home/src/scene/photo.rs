@@ -67,6 +67,20 @@ impl Request {
     }
 }
 
+#[cfg(test)]
+impl Request {
+    pub fn picture(path: String) -> Self {
+        Self {
+            source: Source::Path(path),
+            hero: false,
+            flip: false,
+            masks: false,
+            blur: 0,
+            limit: 320,
+        }
+    }
+}
+
 /// In steps, so that a window that is made larger does not ask for the picture again and again.
 fn longest(window: &Window) -> u32 {
     let size = window.viewport_size();

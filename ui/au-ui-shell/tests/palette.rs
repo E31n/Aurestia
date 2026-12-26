@@ -366,3 +366,11 @@ fn text_fields_win(cx: &mut TestAppContext) {
         ]
     );
 }
+
+#[gpui_kit::test]
+fn lobbies_opens_the_editor_from_the_palette(cx: &mut TestAppContext) {
+    let (_, nav, cx) = open(cx);
+    search(cx, ">Lobbies");
+    keys(cx, "enter");
+    assert_eq!(cx.update(|_, cx| nav.current(cx).kind), RouteKind::Customise);
+}

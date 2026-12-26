@@ -1,9 +1,12 @@
 //! Retained GPUI views and the hit map for one widget instance.
 
 mod bindings;
+mod blend;
 mod button;
 mod chart;
 mod gauge;
+mod handoff;
+mod headline;
 mod layout;
 mod live;
 mod lyric;
@@ -37,6 +40,7 @@ pub fn register(_: &mut Registry) {}
 #[derive(Default)]
 pub struct BlockTree {
     root: Option<Entry>,
+    handoff: Option<gpui_kit::Entity<handoff::Overlay>>,
     appearance: Option<Rc<Appearance>>,
     builds: usize,
 }
@@ -123,13 +127,16 @@ impl<'a> BlockCx<'a> {
             unit: unit.max(8.),
             look: skin.tile(&TileStyle::default()),
             fonts: skin.fonts.clone(),
+            cutout: None,
             override_font: false,
             folder: home.skin.id.strip_prefix("aurestia.").map(str::to_owned),
             emblem: skin.emblem(widget, own),
+            sign_picture: None,
             gauge: skin.gauge.clone(),
             tokens: *Tokens::get(cx),
             tempo,
             animate,
+            moves: animate,
         };
         Self {
             ui,
@@ -149,16 +156,20 @@ impl<'a> BlockCx<'a> {
         let style = Appearance {
             instance: spec.tile.id.clone(),
             widget: spec.tile.widget.clone(),
-            unit: spec.content_unit.max(8.),
+            // Match the units used to choose the widget view, including zoom.
+            unit: spec.content_unit,
             look: look.clone(),
             fonts: spec.skin.fonts.clone(),
+            cutout: spec.skin.cutout.clone().filter(|_| look.cutout),
             override_font: spec.tile.style.font.is_some(),
             folder: spec.folder.clone(),
             emblem: spec.emblem.clone(),
+            sign_picture: spec.sign_picture().cloned(),
             gauge: spec.skin.gauge.clone(),
             tokens: *Tokens::get(cx),
             tempo: spec.tempo,
             animate: spec.animate,
+            moves: spec.moves,
         };
         Self {
             ui,
@@ -172,6 +183,11 @@ impl<'a> BlockCx<'a> {
 pub fn draw(frame: &WidgetFrame, area: Size<Pixels>, cx: &mut BlockCx<'_>) -> AnyElement {
     let restyle = cx.tree.appearance.as_ref() != Some(&cx.style);
     let old = cx.tree.root.take();
+    let before = if cx.style.moves && old.as_ref().is_some_and(|entry| entry.node.as_ref() != &frame.root) {
+        handoff::capture(old.as_ref(), cx.cx)
+    } else {
+        Vec::new()
+    };
     let root = reconcile(old, &frame.root, &mut Vec::new(), restyle, cx);
     let mut style = StyleRefinement::default().w(area.width).h(area.height);
     if let Some(w) = frame.root.common.w {
@@ -181,6 +197,7 @@ pub fn draw(frame: &WidgetFrame, area: Size<Pixels>, cx: &mut BlockCx<'_>) -> An
         style = style.h(cx.style.px(h));
     }
     let element = root.child.view.clone().cached(style).into_any_element();
+    let element = handoff::compose(element, before, &root, cx);
     cx.tree.root = Some(root);
     cx.tree.appearance = Some(cx.style.clone());
     element
@@ -261,6 +278,10 @@ fn reconcile(mut old: Option<Entry>, node: &Node, path: &mut Vec<usize>, restyle
     if !restyle && let Some(entry) = old.take_if(|e| e.node.as_ref() == node) {
         return entry;
     }
+    let mounting = cx.tree.appearance.is_none();
+    // A different identity gets fresh bindings. The outgoing visual holds
+    // only its passive children, never an old press or focus target.
+    old = old.filter(|e| e.node.common.key == node.common.key);
     cx.tree.builds += 1;
     let mut previous = old
         .as_mut()
@@ -280,7 +301,7 @@ fn reconcile(mut old: Option<Entry>, node: &Node, path: &mut Vec<usize>, restyle
     let parts: Vec<_> = children.iter().map(|child| child.child.clone()).collect();
     let natural = layout::measure(node, &parts, &cx.style);
     let node = Rc::new(node.clone());
-    let bounds = Rc::default();
+    let bounds = old.as_ref().map(|entry| entry.bounds.clone()).unwrap_or_default();
     let sample = Rc::default();
     let page = old.as_ref().map(|e| e.page.clone()).unwrap_or_default();
     let data = render::Data {
@@ -293,12 +314,13 @@ fn reconcile(mut old: Option<Entry>, node: &Node, path: &mut Vec<usize>, restyle
     };
     let view = if let Some(old) = old.filter(|e| render::compatible(&e.node.block, &node.block)) {
         old.child.view.update(cx.cx, |part, cx| {
+            part.blend.change(&part.data.node, &data.node, data.style.moves);
             part.data = data;
             cx.notify();
         });
         old.child.view
     } else {
-        cx.cx.new(|app| Part::new(cx.ui.clone(), data, app))
+        cx.cx.new(|app| Part::new(cx.ui.clone(), data, mounting, app))
     };
     let child = Child {
         view,

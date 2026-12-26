@@ -31,12 +31,12 @@
         "color": "ink",
         "align": "center",
         "lines": 1,
-        "scale": 0.36,
-        "w": 4.4
+        "scale": 0.32,
+        "w": 3.6
       },
       {
-        "kind": "row",
-        "gap": 0.1,
+        "kind": "column",
+        "gap": 0.0,
         "align": "center",
         "justify": "start",
         "children": [
@@ -57,6 +57,19 @@
             ],
             "w": 1.9,
             "h": 1.9
+          },
+          {
+            "kind": "text",
+            "value": {
+              "kind": "fixed",
+              "value": "73%"
+            },
+            "role": "numeral",
+            "color": "ink",
+            "align": "center",
+            "lines": 1,
+            "scale": 0.28,
+            "w": 3.2
           }
         ],
         "label": "Battery 73%"
@@ -65,21 +78,16 @@
         "kind": "stack",
         "children": [
           {
-            "kind": "stack",
-            "children": [
-              {
-                "kind": "icon",
-                "name": "boombox",
-                "size": 2.2,
-                "color": "ink"
-              }
-            ]
+            "kind": "icon",
+            "name": "tuning-2",
+            "size": 2.2,
+            "color": "ink"
           }
         ],
         "press": "{\"args\":{\"page\":\"sound\"},\"name\":\"app.open\"}",
         "w": 2.4,
         "h": 4.0,
-        "label": "Audio output, system"
+        "label": "Sound settings"
       }
     ],
     "pad": 0.2

@@ -99,6 +99,8 @@ lyrics-translate-to-help = The language you want to read lyrics in.
 lyrics-layers-label = Lyrics layers
 lyrics-layers-help = Show readings, romanisation and translation under the original lines.
 
+appearance-home-label = Home screen
+appearance-home-help = Choose a lobby or edit your lobbies.
 appearance-mode-label = Colour mode
 appearance-mode-help = Follow the system, or choose light, dark or black.
 appearance-accent-label = Colours
