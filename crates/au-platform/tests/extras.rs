@@ -249,6 +249,68 @@ fn enabled_discord_settings() -> SettingsSlice {
     settings
 }
 
+#[test]
+fn position_ticks_do_not_cancel_cover_lookup_or_discord_handshake() {
+    use au_contracts::rt::Runtime;
+    static READY: tokio::sync::Notify = tokio::sync::Notify::const_new();
+    static OPENS: AtomicUsize = AtomicUsize::new(0);
+    static SENT: AtomicUsize = AtomicUsize::new(0);
+    struct Slow;
+    impl discord::Connection for Slow {
+        async fn open(_: &str) -> std::io::Result<Self> {
+            OPENS.fetch_add(1, Ordering::Relaxed);
+            READY.notified().await;
+            Ok(Self)
+        }
+        async fn publish(&mut self, data: &Value) -> std::io::Result<()> {
+            let index = SENT.fetch_add(1, Ordering::Relaxed);
+            assert_eq!(data.get("assets").is_some(), index == 1);
+            Ok(())
+        }
+        async fn disconnected(&mut self) {
+            std::future::pending().await
+        }
+    }
+    struct Covers(Arc<FakeRuntime>, Arc<AtomicUsize>);
+    impl discord::CoverUrl for Covers {
+        fn cover_url(&self, _: TrackId) -> BoxFut<'_, Option<String>> {
+            self.1.fetch_add(1, Ordering::Relaxed);
+            Box::pin(async {
+                self.0.sleep_ms(1_100).await;
+                Some("https://coverartarchive.org/release/abc/front-1200".into())
+            })
+        }
+    }
+    let engine = FakeEngine::new();
+    let rt = FakeRuntime::new();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let mut song = sample_song(1, None);
+    engine.set_settings(enabled_discord_settings());
+    engine.set_playback(song.clone());
+    let _task = discord::start_with_covers::<Slow>(engine.as_ref(), rt.clone(), Covers(rt.clone(), calls.clone()));
+    rt.run_until_idle();
+    for _ in 0..8 {
+        rt.advance_ms(100);
+        song.position_ms += 100;
+        engine.set_playback(song.clone());
+        rt.run_until_idle();
+    }
+    READY.notify_one();
+    rt.run_until_idle();
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    assert_eq!(OPENS.load(Ordering::Relaxed), 1);
+    assert_eq!(SENT.load(Ordering::Relaxed), 1);
+    rt.advance_ms(14_999);
+    assert_eq!(SENT.load(Ordering::Relaxed), 1);
+    rt.advance_ms(1);
+    assert_eq!(
+        SENT.load(Ordering::Relaxed),
+        2,
+        "use the late cover at the next allowed update"
+    );
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
 #[derive(Clone)]
 struct FakeCovers {
     calls: Arc<AtomicUsize>,

@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 const INTERVAL: u64 = 15_000;
 const COVER_TIMEOUT_MS: u64 = 10_000;
+const COVER_GRACE_MS: u64 = 250;
 const MAX_COVER_URL_LEN: usize = 256;
 const MAX_ASSET_KEY_LEN: usize = 128;
 const DEFAULT_APPLICATION_ID: &str = "1586247275464630294";
@@ -160,7 +161,10 @@ pub fn activity_with_cover(
         .collect::<Vec<_>>()
         .join(", ");
     let limit = |text: &str| text.chars().take(128).collect::<String>();
-    let mut payload = json!({"details": limit(&track.title), "state": limit(&artist)});
+    let mut payload = json!({"details": limit(&track.title)});
+    if !artist.trim().is_empty() {
+        payload["state"] = json!(limit(&artist));
+    }
     let default_image = settings.ui::<String>("discord.default_image");
     let large_image = cover_url
         .and_then(valid_cover_url)
@@ -211,18 +215,27 @@ pub fn start_with_covers<C: Connection>(
             let mut connection: Option<C> = None;
             let mut published: Option<(String, Value)> = None;
             let mut resolved: Option<(TrackId, Option<String>)> = None;
+            let mut deferred = None;
             let mut next = 0_u64;
             loop {
                 let current_settings = settings.borrow_and_update().clone();
                 let current_playback = playback.borrow_and_update().clone();
                 let base = activity(&current_settings, &current_playback);
                 let track_id = current_playback.track.as_ref().map(|track| track.id);
+                // Position/buffer updates can be faster than a single IPC handshake.
+                // Consume those ticks without dropping the in-flight request.
+                let interrupted = |p: &Arc<PlaybackSlice>| {
+                    p.status != PlayStatus::Playing || p.track.as_ref().map(|t| t.id) != track_id
+                };
                 if base.is_none() || published.as_ref().map(|(id, _)| id) != base.as_ref().map(|(id, _)| id) {
                     connection = None;
                     published = None;
                 }
                 if !current_settings.discord_presence() || current_settings.privacy_offline_only() {
                     resolved = None;
+                }
+                if base.is_none() || resolved.as_ref().map(|(id, _)| *id) != track_id {
+                    deferred = None;
                 }
                 let cached_cover = resolved
                     .as_ref()
@@ -237,18 +250,23 @@ pub fn start_with_covers<C: Connection>(
                     && delay == 0
                     && let Some(tid) = track_id
                 {
+                    // Use cached art immediately. Slow artwork must not hold up presence.
+                    let mut request = covers.cover_url(tid);
                     let lookup = tokio::select! {
                         biased;
                         result = settings.changed() => {
                             if result.is_err() { break; }
                             continue;
                         }
-                        result = playback.changed() => {
+                        result = playback.wait_for(interrupted) => {
                             if result.is_err() { break; }
                             continue;
                         }
-                        url = covers.cover_url(tid) => url,
-                        _ = clock.sleep_ms(COVER_TIMEOUT_MS) => None,
+                        url = &mut request => url,
+                        _ = clock.sleep_ms(COVER_GRACE_MS) => {
+                            deferred = Some((tid, request, clock.sleep_ms(COVER_TIMEOUT_MS - COVER_GRACE_MS)));
+                            None
+                        },
                     };
                     let safe = lookup.and_then(|url| valid_cover_url(&url).map(str::to_owned));
                     resolved = Some((tid, safe));
@@ -275,14 +293,22 @@ pub fn start_with_covers<C: Connection>(
                             published = None;
                             continue;
                         }
-                        result = playback.changed() => {
+                        result = playback.wait_for(|p| interrupted(p) || p.track != current_playback.track) => {
                             if result.is_err() { break; }
                             connection = None;
                             published = None;
                             continue;
                         }
-                        result = send => result.is_ok(),
-                        _ = clock.sleep_ms(1_000) => false,
+                        result = send => {
+                            if let Err(error) = &result {
+                                tracing::warn!(kind = ?error.kind(), "Discord presence update failed");
+                            }
+                            result.is_ok()
+                        },
+                        _ = clock.sleep_ms(5_000) => {
+                            tracing::warn!("Discord presence update timed out");
+                            false
+                        },
                     };
                     next = clock.mono_ms().saturating_add(INTERVAL);
                     if sent {
@@ -294,8 +320,26 @@ pub fn start_with_covers<C: Connection>(
                     continue;
                 }
                 tokio::select! {
-                    result = settings.changed() => if result.is_err() { break; },
-                    result = playback.changed() => if result.is_err() { break; },
+                    biased;
+                    result = settings.changed() => {
+                        deferred = None;
+                        if result.is_err() { break; }
+                    },
+                    result = playback.wait_for(|p| p.status != current_playback.status || p.track != current_playback.track) => if result.is_err() { break; },
+                    (id, url) = async {
+                        if let Some((id, request, deadline)) = &mut deferred {
+                            let url = tokio::select! {
+                                url = request => url,
+                                _ = deadline => None,
+                            };
+                            (*id, url)
+                        } else {
+                            std::future::pending().await
+                        }
+                    } => {
+                        deferred = None;
+                        resolved = Some((id, url.and_then(|s| valid_cover_url(&s).map(str::to_owned))));
+                    }
                     _ = clock.sleep_ms(delay), if pending => {},
                     _ = async {
                         match &mut connection {

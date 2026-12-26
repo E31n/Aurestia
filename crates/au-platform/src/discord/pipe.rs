@@ -58,26 +58,59 @@ pub(super) struct Session {
     nonce: u64,
 }
 
-impl super::Connection for Session {
-    async fn open(id: &str) -> io::Result<Self> {
-        let mut stream = connect().await?;
-        stream.write_all(&handshake(id)).await?;
+// Only a matching acknowledgement establishes that Discord accepted the update.
+// Never log the response body: it can contain account or listening information.
+async fn reply(
+    stream: &mut (impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin),
+    nonce: Option<u64>,
+) -> io::Result<()> {
+    let expected = nonce.map(|n| n.to_string());
+    loop {
         let op = stream.read_u32_le().await?;
         let len = stream.read_u32_le().await?;
-        if op != 1 || len > 64 * 1024 {
+        if len > 64 * 1024 {
             return Err(ErrorKind::InvalidData.into());
         }
         let mut bytes = vec![0; len as usize];
         stream.read_exact(&mut bytes).await?;
-        if serde_json::from_slice::<Value>(&bytes)?["evt"] != "READY" {
-            return Err(ErrorKind::NotConnected.into());
+        match op {
+            1 => {}
+            3 => {
+                stream.write_u32_le(4).await?;
+                stream.write_u32_le(len).await?;
+                stream.write_all(&bytes).await?;
+                continue;
+            }
+            4 => continue,
+            _ => return Err(ErrorKind::NotConnected.into()),
         }
+        let event = serde_json::from_slice::<Value>(&bytes)?;
+        if event["evt"] == "ERROR" {
+            tracing::warn!(code = ?event["data"]["code"].as_i64(), "Discord rejected IPC request");
+            return Err(ErrorKind::InvalidData.into());
+        }
+        if let Some(ref expected) = expected {
+            if event["cmd"] == "SET_ACTIVITY" && event["nonce"].as_str() == Some(expected.as_str()) {
+                return Ok(());
+            }
+        } else if event["evt"] == "READY" {
+            return Ok(());
+        }
+    }
+}
+
+impl super::Connection for Session {
+    async fn open(id: &str) -> io::Result<Self> {
+        let mut stream = connect().await?;
+        stream.write_all(&handshake(id)).await?;
+        reply(&mut stream, None).await?;
         Ok(Self { stream, nonce: 0 })
     }
 
     async fn publish(&mut self, activity: &Value) -> io::Result<()> {
         self.nonce += 1;
-        self.stream.write_all(&command(activity, self.nonce)).await
+        self.stream.write_all(&command(activity, self.nonce)).await?;
+        reply(&mut self.stream, Some(self.nonce)).await
     }
     async fn disconnected(&mut self) {
         let mut buf = [0; 1024];
@@ -95,6 +128,37 @@ impl Drop for Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn acknowledgement_checks_nonce_and_rejection() {
+        let (mut client, mut peer) = tokio::io::duplex(2048);
+        for event in [
+            json!({"cmd":"SET_ACTIVITY", "nonce":"1"}),
+            json!({"cmd":"SET_ACTIVITY", "nonce":"2", "evt":"ERROR", "data":{"code":4000}}),
+            json!({"cmd":"SET_ACTIVITY", "nonce":"3", "evt":null}),
+        ] {
+            peer.write_all(&frame(1, event)).await.expect("send response");
+        }
+        drop(peer);
+        assert_eq!(
+            reply(&mut client, Some(2)).await.expect_err("rejected").kind(),
+            ErrorKind::InvalidData
+        );
+        reply(&mut client, Some(3)).await.expect("accepted");
+    }
+
+    #[tokio::test]
+    #[ignore = "requires a running Discord desktop client"]
+    async fn local_discord_accepts_clear_for_test_process() {
+        use super::super::Connection;
+        let mut session = Session::open(super::super::DEFAULT_APPLICATION_ID)
+            .await
+            .expect("READY");
+        session
+            .publish(&Value::Null)
+            .await
+            .expect("SET_ACTIVITY acknowledgement");
+    }
 
     fn decode(bytes: &[u8]) -> Value {
         let len = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize;
