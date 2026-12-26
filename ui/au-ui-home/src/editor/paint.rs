@@ -330,8 +330,7 @@ impl Stage {
             }
             layer = layer
                 .cursor(cursor)
-                .children(editor.draw_character(&home.doc, area, &t, cx));
-            avoid.extend(editor.art.mirror);
+                .children(editor.draw_character(&home.doc, area, &t));
             for p in &area.tiles {
                 let mut marks = at(p.bounds, view).debug_selector(|| format!("editor-{}", p.id));
                 if layout

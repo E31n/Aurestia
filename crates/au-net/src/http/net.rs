@@ -239,6 +239,13 @@ impl Net {
             };
             let next = redirect::follow(&url, status, &location, method, &service)?;
             if next.strip_sensitive {
+                // Login payloads can contain a password even without an Authorization header.
+                if !next.drop_body && !body.is_empty() {
+                    return Err(CoreError::new(
+                        ErrorCode::PermissionDenied,
+                        "cannot forward a request body to another origin",
+                    ));
+                }
                 redirect::strip_sensitive(&mut headers);
                 if matches!(service, Service::Art) {
                     // The account name is only for the origin the user chose.

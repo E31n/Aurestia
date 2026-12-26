@@ -27,7 +27,10 @@ fn invalid() -> CoreError {
 }
 
 pub(super) async fn load(cx: &EngineCx) -> Result<Arc<Vec<Skin>>, CoreError> {
-    let mut skins = skin::builtin_skins().map_err(|_| invalid())?;
+    let (mut skins, problems) = skin::readable_skins();
+    if !problems.is_empty() {
+        tracing::error!(?problems, "a built-in skin has a mistake");
+    }
     let root = folder(cx);
     let entries = match cx.files.list(&root).await {
         Ok(entries) => entries,

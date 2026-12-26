@@ -11,8 +11,8 @@ pub(crate) const RAIL: [(RouteKind, IconName); 8] = [
     (RouteKind::Tracks, IconName::MusicLibrary2),
     (RouteKind::Playlists, IconName::Playlist2),
     (RouteKind::Search, IconName::Search),
-    (RouteKind::Mixes, IconName::StarsMinimalistic),
-    (RouteKind::Downloads, IconName::CloudDownload),
+    (RouteKind::Mixes, IconName::Shuffle),
+    (RouteKind::Downloads, IconName::Download),
     (RouteKind::Sources, IconName::Server),
     (RouteKind::Settings, IconName::Settings),
 ];

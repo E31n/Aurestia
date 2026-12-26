@@ -48,6 +48,7 @@ enum Link {
     Normal,
     Stall,
     Sequential,
+    Html,
     Expire,
     Replace,
     Resize,
@@ -72,6 +73,9 @@ impl Transport for Paced {
             self.rt.sleep_ms(80).await;
             let body = self.socket.wait(self.net.open(req)).await?;
             let mut headers = body.headers().clone();
+            if self.link == Link::Html {
+                headers.insert("content-type", "application/xhtml+xml");
+            }
             if again && self.link == Link::Replace {
                 headers.insert("etag", "\"second\"");
             }
@@ -451,6 +455,18 @@ async fn what_a_jump_left_out_follows() {
     let done = stored(&events);
     assert_eq!(done.len(), 1, "{events:?}");
     assert_eq!(fs::read(&done[0].1).expect("stored"), file);
+}
+
+#[tokio::test]
+async fn html_response_is_rejected_before_caching() {
+    let player = Player::new(b"<html></html>".to_vec(), Codec::Wav, Link::Html).await;
+    let events = player.after(1_000).await;
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, AudioEvent::Failed { error, .. } if error.code == ErrorCode::Corrupt))
+    );
+    assert!(stored(&events).is_empty());
 }
 
 #[tokio::test]

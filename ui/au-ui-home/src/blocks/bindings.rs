@@ -61,7 +61,7 @@ pub(super) fn on(engine: &dyn EngineApi, of: &Bind) -> bool {
         Bind::Shuffle => slices.queue.borrow().shuffle != ShuffleMode::Off,
         Bind::Repeat => slices.queue.borrow().repeat != RepeatMode::Off,
         Bind::Liked => play.track.as_ref().is_some_and(|t| t.state.liked),
-        Bind::Muted => play.dsp.muted,
+        Bind::Muted => play.dsp.muted || play.dsp.volume <= 0.0,
         Bind::Eq => play.dsp.eq.is_some(),
         Bind::Autoplay => slices.settings.borrow().autoplay(),
         Bind::Ambient { sound } => play.ambient.iter().any(|layer| &layer.sound == sound),
@@ -248,10 +248,14 @@ impl Part {
         let style = &self.data.style;
         let ink = match colour(style.gauge.fill) {
             fill if fill == style.tokens.accent => colour(style.look.accent),
+            // A white gauge is made for dark cards. On a white one it could not be seen.
+            fill if fill.l > 0.8 && colour(style.look.ink).l < 0.5 => colour(style.look.accent),
             fill => fill,
         };
         div()
             .w_full()
+            // The kit centres a one-rem thumb on both endpoints.
+            .px_2()
             .child(slider(&slider_state.state, label).ink(ink).disabled(!allowed))
     }
 }

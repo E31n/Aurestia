@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use au_contracts::nav::RouteKind;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
     Context, DispatchPhase, Div, DragMoveEvent, ExternalPaths, InteractiveElement as _, KeystrokeEvent, LongPressEvent,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point,
@@ -41,7 +42,8 @@ pub(super) fn restore_key(window: &Window, cx: &mut Context<Stage>) -> Subscript
     let handle = window.window_handle();
     let page = cx.weak_entity();
     cx.intercept_keystrokes(move |event, window, cx| {
-        if window.window_handle() == handle {
+        // The palette keeps Home mounted. Its dialog owns the keys, including Escape.
+        if window.window_handle() == handle && !window.has_active_dialog(cx) {
             let _ = page.update(cx, |stage, cx| {
                 if stage.ui.nav.current(cx).kind != RouteKind::Home {
                     return;
@@ -84,11 +86,27 @@ impl Stage {
     }
 
     fn editor_press(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.hidden
-            || self.editor.in_search(e.position)
-            || self.in_setting_input(e.position)
-            || !self.editor_down(e, window, cx)
-        {
+        if self.hidden || self.editor.in_search(e.position) || self.in_setting_input(e.position) {
+            return false;
+        }
+        // The editor offers a context menu only if the content has no hold action.
+        let handled = !self.editor.loose
+            && e.button == MouseButton::Right
+            && self
+                .area
+                .as_ref()
+                .is_some_and(|area| match area.hit(e.position, false) {
+                    Some(Hit::Tile { id, .. }) => self
+                        .tiles
+                        .get(id)
+                        .is_some_and(|body| body.read(cx).activate(PressKind::Hold, Some(e.position))),
+                    Some(Hit::Scene | Hit::Character) => self.scene.down(area, e, &self.ui, window, cx),
+                    None => false,
+                });
+        if handled {
+            self.dismiss_menu(cx);
+            cx.notify();
+        } else if !self.editor_down(e, window, cx) {
             return false;
         }
         self.input.cancel_hold();
@@ -115,26 +133,21 @@ impl Stage {
             cx.stop_propagation();
             return;
         }
-        if self.editor.loose {
+        if self.editor.loose || e.button != MouseButton::Left {
             return;
         }
         let Some(id) = self
             .target(e.position, window.last_input_was_touch())
             .map(str::to_owned)
         else {
-            if e.button == MouseButton::Left
-                && self
-                    .area
-                    .as_ref()
-                    .is_some_and(|a| a.hit(e.position, false) == Some(Hit::Scene))
-            {
-                self.sky_hold(e.position, cx);
-            }
-            if let Some(area) = &self.area
-                && self.scene.down(area, e, &self.ui, window, cx)
-            {
-                cx.notify();
-                cx.stop_propagation();
+            if let Some(area) = &self.area {
+                if self.scene.down(area, e, &self.ui, window, cx) {
+                    cx.notify();
+                    cx.stop_propagation();
+                }
+                if !self.scene.awaiting_hold() && area.hit(e.position, false) == Some(Hit::Scene) {
+                    self.sky_hold(e.position, cx);
+                }
             }
             return;
         };
@@ -277,6 +290,7 @@ fn gestures(cx: &Context<Stage>) -> impl gpui_kit::IntoElement + use<> {
                     if stage.editor.loose || !stage.editor.inside(e.start_position) {
                         return;
                     }
+                    stage.input.cancel_hold();
                     if !stage.hidden
                         && let Some(area) = &stage.area
                         && stage.scene.hold(area, e.start_position, &stage.ui)

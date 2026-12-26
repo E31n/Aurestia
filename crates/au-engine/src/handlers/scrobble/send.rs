@@ -142,7 +142,7 @@ async fn service(cx: EngineCx, state: Arc<State>, queue: Queue, target: Service)
                 }
             }
             Err(error) => {
-                failed(&cx, &state, &queue, target, &due, error, now).await;
+                failed(&cx, &state, &queue, target, &due, error).await;
             }
         }
     }
@@ -155,7 +155,6 @@ async fn failed(
     target: Service,
     pending: &[Pending<Play>],
     error: CoreError,
-    now: UnixMs,
 ) {
     let login_service = target.login();
     let offline_only = cx.slices.settings.get().privacy_offline_only();
@@ -175,8 +174,9 @@ async fn failed(
                 code = ?error.code,
                 "scrobbles wait for another try"
             );
+            let now = cx.rt.unix_ms();
             for entry in pending {
-                let retry = retry_at(now, entry.attempts.saturating_add(1));
+                let retry = next_attempt(now, entry.attempts, &error);
                 match queue.fail(entry.id, retry).await {
                     Ok(FailOutcome::Dropped(_)) => dropped_notice(cx, login::label(login_service)),
                     Ok(_) => {}
@@ -248,12 +248,12 @@ pub(super) async fn server(cx: EngineCx, state: Arc<State>, queue: Queue) {
             continue;
         }
         for entry in &due {
-            send_server(&cx, &queue, entry, now).await;
+            send_server(&cx, &queue, entry).await;
         }
     }
 }
 
-async fn send_server(cx: &EngineCx, queue: &Queue, entry: &Pending<au_scrobble::ServerPlay>, now: UnixMs) {
+async fn send_server(cx: &EngineCx, queue: &Queue, entry: &Pending<au_scrobble::ServerPlay>) {
     let play = &entry.payload;
     let provider = cx.providers.get(play.source);
     if provider
@@ -285,7 +285,7 @@ async fn send_server(cx: &EngineCx, queue: &Queue, entry: &Pending<au_scrobble::
             let _ = queue.succeed(entry.id).await;
         }
         Err(error) => {
-            let retry = retry_at(now, entry.attempts.saturating_add(1));
+            let retry = next_attempt(cx.rt.unix_ms(), entry.attempts, &error);
             match queue.fail(entry.id, retry).await {
                 Ok(FailOutcome::Dropped(_)) => dropped_notice(cx, "the server"),
                 Ok(_) => {}
@@ -294,6 +294,17 @@ async fn send_server(cx: &EngineCx, queue: &Queue, entry: &Pending<au_scrobble::
                 }
             }
         }
+    }
+}
+
+/// Count from the reply, even when the request itself took longer than the backoff.
+fn next_attempt(now: UnixMs, attempts: u32, error: &CoreError) -> UnixMs {
+    let retry = retry_at(now, attempts.saturating_add(1));
+    match &error.code {
+        ErrorCode::RateLimited {
+            retry_after_ms: Some(delay),
+        } => retry.max(now.saturating_add_unsigned(*delay)),
+        _ => retry,
     }
 }
 

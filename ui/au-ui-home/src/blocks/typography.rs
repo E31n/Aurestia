@@ -1,19 +1,19 @@
-use std::cell::Cell;
-use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-use au_contracts::widget::{Block, Enter, TextAlign, TextRole, TextValue};
+use au_contracts::widget::{Block, Enter, Node, TextAlign, TextRole, TextValue};
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::sung_line::is_rtl;
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, App, Bounds, Font, FontFeatures, FontWeight, IntoElement as _,
-    ParentElement as _, Pixels, SharedString, Styled as _, TextRun, Window, canvas, div, px, text,
+    Animation, AnimationExt as _, AnyElement, App, Font, FontFeatures, FontWeight, IntoElement as _,
+    ParentElement as _, Pixels, SharedString, Styled as _, TextRun, Window, div, px, text,
 };
 
+use super::headline::headline;
 use super::live;
 use super::render::Part;
-use crate::material;
+use super::style::Appearance;
+use crate::tile;
 
 pub(super) fn units(role: TextRole) -> f32 {
     match role {
@@ -23,6 +23,39 @@ pub(super) fn units(role: TextRole) -> f32 {
         TextRole::Numeral => 4.4,
         _ => 1.65,
     }
+}
+
+/// On a mirrored tile the words change sides together with the rows.
+fn side(align: TextAlign, mirror: bool, words: &str) -> gpui_kit::TextAlign {
+    if align == TextAlign::Center {
+        gpui_kit::TextAlign::Center
+    } else if (align == TextAlign::End) != (mirror != is_rtl(words)) {
+        gpui_kit::TextAlign::Right
+    } else {
+        gpui_kit::TextAlign::Left
+    }
+}
+
+/// Whether these words are a title of cut-out letters.
+pub(super) fn cut_out(role: TextRole, lines: u8, skin: &Appearance) -> bool {
+    role == TextRole::Title && lines == 1 && !skin.override_font && skin.cutout.is_some()
+}
+
+/// What the skin adds to the size of these words.
+pub(super) fn scale(role: TextRole, lines: u8, skin: &Appearance) -> f32 {
+    match &skin.cutout {
+        Some(cut) if cut_out(role, lines, skin) => cut.scale,
+        _ if role == TextRole::Label && skin.fonts.label.is_some() => skin.fonts.label_scale,
+        _ => 1.,
+    }
+}
+
+/// About how wide a letter is, in parts of its size. A label face may be all capitals with room between them.
+pub(super) fn wide(role: TextRole, skin: &Appearance) -> f32 {
+    if role != TextRole::Label || skin.fonts.label.is_none() {
+        return 0.62;
+    }
+    (if skin.fonts.caps { 0.7 } else { 0.62 }) + skin.fonts.tracking.max(0.)
 }
 
 /// Smaller than this words do not get. Then they are cut like all others.
@@ -59,20 +92,6 @@ fn fitting(words: &str, face: Font, em: Pixels, room: Pixels, window: &Window) -
     ((room - px(1.)) / wide).min(1.)
 }
 
-/// Finds out how wide the words may be, and draws them again when that changes.
-fn measure(room: Rc<Cell<Pixels>>) -> impl gpui_kit::IntoElement {
-    canvas(
-        move |area: Bounds<Pixels>, window, _| {
-            if (room.replace(area.size.width) - area.size.width).abs() > px(0.5) {
-                window.request_animation_frame();
-            }
-        },
-        |_, (), _, _| {},
-    )
-    .absolute()
-    .inset_0()
-}
-
 #[derive(Default)]
 pub(super) struct Roll {
     shown: Option<String>,
@@ -81,8 +100,7 @@ pub(super) struct Roll {
 }
 
 impl Part {
-    pub fn words(&mut self, window: &mut Window, cx: &mut App) -> AnyElement {
-        let node = &self.data.node;
+    pub fn words(&mut self, node: &Node, window: &mut Window, cx: &mut App) -> AnyElement {
         let Block::Text {
             role,
             value,
@@ -109,12 +127,29 @@ impl Part {
             match role {
                 TextRole::Title | TextRole::Display => &style.fonts.display,
                 TextRole::Numeral | TextRole::Mono => &style.fonts.numeral,
+                TextRole::Label => style.fonts.label.as_ref().unwrap_or(&style.fonts.body),
                 _ => &style.fonts.body,
             }
         };
-        let family = material::family(font, style.folder.as_deref(), cx);
+        let family = tile::family(font, style.override_font, style.folder.as_deref(), cx);
         let weight = FontWeight(f32::from(font.weight));
-        let mut em = style.px(units(*role) * scale * style.look.text_scale);
+        let mut em = style.px(units(*role) * scale * style.look.text_scale * self::scale(*role, *lines, style));
+        let room = self.room.get();
+        if room.height > px(0.) && *lines != 0 {
+            let line = if cut_out(*role, *lines, style) {
+                super::headline::TALL
+            } else {
+                1.25
+            };
+            em = em.min(room.height / (line * f32::from(*lines)));
+        }
+        let side = side(*align, style.look.mirror, &s);
+        if cut_out(*role, *lines, style)
+            && let Some(cut) = &style.cutout
+            && let Some(title) = headline(&s, cut, style.folder.as_deref(), (em, side), room.width, window, cx)
+        {
+            return title;
+        }
         let even = matches!(role, TextRole::Mono | TextRole::Numeral);
         let shrinks = *lines == 1 && smallest(*role) < 1.;
         if shrinks {
@@ -124,7 +159,7 @@ impl Part {
             if even {
                 face.features = tabular();
             }
-            em *= fitting(&s, face, em, self.room.get(), window).max(smallest(*role));
+            em *= fitting(&s, face, em, room.width, window).max(smallest(*role));
         }
         let step = em * 1.25;
         let mut body = div()
@@ -135,21 +170,12 @@ impl Part {
             .text_color(style.color(color, window, cx))
             .text_size(em)
             .line_height(step);
-        body = if *align == TextAlign::Center {
-            body.text_center()
-        } else if (*align == TextAlign::End) != is_rtl(&s) {
-            body.text_right()
-        } else {
-            body.text_left()
-        };
+        body = body.text_align(side);
         body = match *lines {
             0 => body,
             1 => body.truncate(),
             n => body.line_clamp(usize::from(n)).text_ellipsis(),
         };
-        if shrinks {
-            body = body.relative().child(measure(self.room.clone()));
-        }
         if even {
             body = body.font_features(tabular());
         }
@@ -163,7 +189,7 @@ impl Part {
                 })
                 .into_any_element();
         }
-        if *role == TextRole::Numeral && style.animate {
+        if *role == TextRole::Numeral && style.animate && matches!(value, TextValue::Live(_)) {
             let roll = &mut self.roll;
             if roll.shown.as_ref() != Some(&s)
                 && let Some(old) = roll.shown.replace(s.clone())
@@ -177,22 +203,8 @@ impl Part {
                     .relative()
                     .h(step)
                     .overflow_hidden()
-                    .child(
-                        div()
-                            .absolute()
-                            .w_full()
-                            .top(step * (left - 1.))
-                            .opacity(left)
-                            .child(roll.old.clone()),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .w_full()
-                            .top(step * left)
-                            .opacity(1. - left)
-                            .child(text!(s)),
-                    )
+                    .child(div().absolute().w_full().top_0().opacity(left).child(roll.old.clone()))
+                    .child(div().absolute().w_full().top_0().opacity(1. - left).child(text!(s)))
                     .into_any_element();
             }
         }

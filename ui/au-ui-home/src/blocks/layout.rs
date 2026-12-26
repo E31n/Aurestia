@@ -7,7 +7,7 @@ use gpui_kit::{AnyElement, Div, Entity, IntoElement as _, ParentElement as _, St
 
 use super::render::Part;
 use super::style::Appearance;
-use super::typography;
+use super::{headline, typography};
 
 #[derive(Clone)]
 pub(super) struct Child {
@@ -21,6 +21,9 @@ impl Child {
     pub fn overlay(&self) -> Div {
         let mut style = StyleRefinement::default().size_full();
         let (w, h) = self.natural;
+        if matches!(self.node.block, Block::Emblem { .. } | Block::Text { .. }) {
+            style = style.max_w_full().max_h_full();
+        }
         if self.node.common.w.is_some() || square(&self.node.block) {
             style = style.w(px(w));
         }
@@ -40,6 +43,10 @@ impl Child {
         let c = &self.node.common;
         let (w, h) = self.natural;
         let mut style = StyleRefinement::default().min_w_0().min_h_0().max_w_full();
+        // A centred child may otherwise be taller than the row that clips it.
+        if row && !scrolling {
+            style = style.max_h_full();
+        }
         let stretch_w = !row
             && c.w.is_none()
             && !square(&self.node.block)
@@ -113,12 +120,19 @@ pub(super) fn measure(node: &Node, children: &[Child], skin: &Appearance) -> (f3
             scale,
             ..
         } => {
-            let em = typography::units(*role) * scale * u * skin.look.text_scale;
+            let em =
+                typography::units(*role) * scale * u * skin.look.text_scale * typography::scale(*role, *lines, skin);
+            let wide = typography::wide(*role, skin);
+            let line = if typography::cut_out(*role, *lines, skin) {
+                headline::TALL
+            } else {
+                1.25
+            };
             let count = match value {
-                TextValue::Fixed(s) => s.chars().map(|ch| if ch.is_ascii() { 0.62 } else { 1. }).sum::<f32>(),
+                TextValue::Fixed(s) => s.chars().map(|ch| if ch.is_ascii() { wide } else { 1. }).sum::<f32>(),
                 _ => 6.,
             };
-            (em * count.ceil(), em * 1.25 * f32::from((*lines).max(1)))
+            (em * count.ceil(), em * line * f32::from((*lines).max(1)))
         }
         Block::Bar { .. } => (8. * u, skin.gauge.width.max(0.25) * u),
         Block::Button { text, .. } => (text.as_ref().map_or(4., |t| t.chars().count() as f32 + 6.) * u, 4. * u),
@@ -151,7 +165,11 @@ pub(super) fn container(block: &Block, items: &[Child], skin: &Appearance) -> Di
         } => {
             let row = matches!(block, Block::Row { .. });
             let base = base.flex().gap(skin.px(*gap));
-            let base = if row { base.flex_row() } else { base.flex_col() };
+            let base = match (row, skin.look.mirror) {
+                (true, false) => base.flex_row(),
+                (true, true) => base.flex_row_reverse(),
+                _ => base.flex_col(),
+            };
             let base = match align {
                 Align::Center => base.items_center(),
                 Align::End => base.items_end(),

@@ -2,7 +2,6 @@
 
 use std::sync::{Arc, LazyLock};
 
-use au_contracts::audio::OutputDevice;
 use au_contracts::engine::{
     Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, QueueIntent, RepeatMode, ShuffleMode,
     SleepMode,
@@ -18,10 +17,9 @@ use au_ui_kit::{IconName, Registry, Tokens, UiCx, t};
 use gpui_kit::base::{Slider as BaseSlider, SliderIndicator, SliderTrack};
 use gpui_kit::component::Side;
 use gpui_kit::{
-    Anchor, AnyElement, App, Axis, BoxShadow, ClickEvent, Context, Entity, FontFeatures, FontWeight, Hsla,
+    Anchor, AnyElement, App, Axis, ClickEvent, Context, Entity, FontFeatures, FontWeight, Hsla,
     InteractiveElement as _, IntoElement, ParentElement, Role, ScrollEvent, SharedString,
-    StatefulInteractiveElement as _, Styled, TestSupportExt as _, WeakEntity, Window, div, hsla, point, px, relative,
-    text,
+    StatefulInteractiveElement as _, Styled, TestSupportExt as _, WeakEntity, Window, div, px, relative, text,
 };
 
 use super::layout::{BarButton, BarLayout, BarStyle};
@@ -49,17 +47,6 @@ pub(super) fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {
         a: between(from.a, to.a),
     }
     .into()
-}
-
-pub(super) fn floating_shadow(tokens: &Tokens) -> Vec<BoxShadow> {
-    let alpha = if tokens.background.l < 0.5 { 0.28 } else { 0.12 };
-    vec![BoxShadow {
-        color: hsla(0.0, 0.0, 0.0, alpha),
-        offset: point(px(0.0), px(8.0)),
-        blur_radius: px(24.0),
-        spread_radius: px(0.0),
-        inset: false,
-    }]
 }
 
 pub(super) fn format_time(ms: u32) -> String {
@@ -114,6 +101,7 @@ pub(super) struct BarView<'a> {
     pub(super) seek: &'a Entity<SliderState>,
     pub(super) volume: &'a Entity<SliderState>,
     pub(super) seek_hovered: bool,
+    pub(super) edge_focus: &'a gpui_kit::FocusHandle,
     pub(super) cover_path: Option<&'a SharedString>,
 }
 
@@ -384,11 +372,7 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
 }
 
 pub(super) fn elapsed_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
-    let label = if view.loading && view.slice.duration_ms == 0 {
-        SharedString::from(UNKNOWN_TIME)
-    } else {
-        SharedString::from(format_time(view.position))
-    };
+    let label = SharedString::from(format_time(view.position));
     let mut el = div()
         .id("shell-time-elapsed")
         .test_support()
@@ -408,11 +392,7 @@ pub(super) fn elapsed_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement
 pub(super) fn right_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
     let duration = view.slice.duration_ms;
     let (label, aria) = if duration == 0 {
-        if view.loading {
-            (SharedString::from(UNKNOWN_TIME), t!("bar.time-duration"))
-        } else {
-            (SharedString::from(""), t!("bar.time-duration"))
-        }
+        (SharedString::from(UNKNOWN_TIME), t!("bar.time-duration"))
     } else if view.layout.remaining {
         let left = duration.saturating_sub(view.position);
         (
@@ -443,10 +423,7 @@ pub(super) fn right_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
                 let _ = weak.update(cx, |bar, cx| bar.toggle_remaining(cx));
             });
     }
-    if !label.is_empty() {
-        el = el.child(text!(label));
-    }
-    el.into_any_element()
+    el.child(text!(label)).into_any_element()
 }
 
 pub(super) fn classic_seek(view: &BarView<'_>) -> AnyElement {
@@ -462,6 +439,7 @@ pub(super) fn classic_seek(view: &BarView<'_>) -> AnyElement {
     };
     div()
         .id("shell-seek-slot")
+        .key_context("Input mode=range")
         .test_support()
         .flex()
         .flex_1()
@@ -472,7 +450,8 @@ pub(super) fn classic_seek(view: &BarView<'_>) -> AnyElement {
 }
 
 pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32) -> AnyElement {
-    let height = if view.seek_hovered && !view.loading && view.slice.duration_ms > 0 && view.has_track {
+    let interactive = !view.loading && view.slice.duration_ms > 0 && view.has_track;
+    let height = if view.seek_hovered && interactive {
         6.0
     } else {
         base_height
@@ -484,22 +463,24 @@ pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32) -> AnyElement {
     } else {
         edge_slider_element(view, height)
     };
-    // The corners of a floating strip are round, and a line across them would stick out.
-    let inset = px(if view.layout.floating { 16.0 } else { 0.0 });
-    let weak = view.weak.clone();
-    div()
+    let slot = div()
         .id("shell-seek-slot")
+        .key_context("Input mode=range")
         .test_support()
         .absolute()
         .top_0()
-        .left(inset)
-        .right(inset)
+        .left_0()
+        .right_0()
         .h(px(10.0))
-        .cursor_pointer()
+        .child(bar);
+    if !interactive {
+        return slot.into_any_element();
+    }
+    let weak = view.weak.clone();
+    slot.cursor_pointer()
         .on_hover(move |hovered, _, cx| {
             let _ = weak.update(cx, |bar, cx| bar.set_seek_hovered(*hovered, cx));
         })
-        .child(bar)
         .into_any_element()
 }
 
@@ -517,8 +498,13 @@ fn edge_slider_element(view: &BarView<'_>, height: f32) -> AnyElement {
             .w(relative(to - from))
             .bg(loaded)
     });
-    BaseSlider::new(view.seek)
-        .axis(Axis::Horizontal)
+    let base = BaseSlider::new(view.seek);
+    let base = if view.has_track {
+        base.track_focus(view.edge_focus)
+    } else {
+        base
+    };
+    base.axis(Axis::Horizontal)
         .disabled(!view.has_track)
         .accessibility_label(t!("shell.seek"))
         .w_full()
@@ -584,11 +570,15 @@ fn loading_band(height: f32, radius: f32, tokens: &Tokens, reduce_motion: bool) 
 fn empty_seek_track(height: f32, radius: f32, tokens: &Tokens) -> AnyElement {
     div()
         .id("shell-seek-empty")
+        .test_support()
+        .flex()
+        .items_center()
         .w_full()
         .h(px(height))
         .rounded(px(radius))
-        .bg(tokens.accent.opacity(0.2))
-        .role(Role::Slider)
+        .bg(tokens.ink_muted.opacity(0.25))
+        .child(div().size(px(height + 2.0)).rounded_full().bg(tokens.ink_muted))
+        .role(Role::ProgressIndicator)
         .aria_label(t!("shell.seek"))
         .into_any_element()
 }
@@ -603,7 +593,7 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
         (IconName::VolumeLoud, t!("bar.mute"))
     };
     let engine = view.ui.engine.clone();
-    let next_muted = !view.slice.dsp.muted;
+    let next_muted = !muted;
     let mute = icon_button("shell-mute", icon_name, label)
         .sized(px(28.0), px(16.0))
         .text_color(if muted {
@@ -616,11 +606,15 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
         });
     let slider_slot = slot(
         "shell-volume-slot",
-        div().w(px(96.0)).child(slider(view.volume, t!("shell.volume"))),
+        div()
+            .w(px(96.0))
+            .opacity(if view.slice.dsp.muted { 0.45 } else { 1.0 })
+            .child(slider(view.volume, t!("shell.volume"))),
     );
     let weak = view.weak.clone();
     div()
         .id("shell-volume-group")
+        .key_context("Input mode=range")
         .flex()
         .flex_shrink_0()
         .items_center()
@@ -638,35 +632,27 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
 }
 
 pub(super) fn output_button(view: &BarView<'_>) -> AnyElement {
-    let outputs = view.slice.outputs.clone();
-    let current = view.slice.output.as_ref().map(|device| device.key.clone());
-    let engine = view.ui.engine.clone();
-    let nav_ui = view.ui.nav.clone();
+    let ui = view.ui.clone();
     slot(
         "shell-output-slot",
         icon_button("shell-output", IconName::Speaker, t!("shell.output"))
             .sized(px(30.0), px(18.0))
-            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
-                populate_output_menu(menu, &outputs, current.as_deref(), &engine, &nav_ui)
-            }),
+            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| populate_output_menu(menu, &ui)),
     )
 }
 
-fn populate_output_menu(
-    menu: PopupMenu,
-    outputs: &[OutputDevice],
-    current: Option<&str>,
-    engine: &Arc<dyn au_contracts::engine::EngineApi>,
-    nav_ui: &au_ui_kit::Nav,
-) -> PopupMenu {
-    let system_engine = engine.clone();
+// Read devices only when the menu opens. A position tick should not copy their names.
+fn populate_output_menu(menu: PopupMenu, ui: &UiCx) -> PopupMenu {
+    let slice = ui.engine.slices().playback.borrow().clone();
+    let current = slice.output.as_ref().map(|device| device.key.as_str());
+    let system_engine = ui.engine.clone();
     let system_item = menu_item(t!("shell.output-system"), IconName::Monitor, move |_, _| {
         system_engine.dispatch(Intent::Playback(PlaybackIntent::SelectOutput { device: None }));
     })
     .checked(current.is_none());
     let mut menu = menu.check_side(Side::Right).item(system_item);
-    for device in outputs {
-        let dev_engine = engine.clone();
+    for device in &slice.outputs {
+        let dev_engine = ui.engine.clone();
         let key = device.key.clone();
         let selected = current == Some(device.key.as_str());
         let item = menu_item(device.name.clone(), IconName::Speaker, move |_, _| {
@@ -677,8 +663,8 @@ fn populate_output_menu(
         .checked(selected);
         menu = menu.item(item);
     }
-    let sound_nav = nav_ui.clone();
-    let ambient_nav = nav_ui.clone();
+    let sound_nav = ui.nav.clone();
+    let ambient_nav = ui.nav.clone();
     menu.separator()
         .item(menu_item(t!("shell.output-sound"), IconName::Settings, move |_, cx| {
             sound_nav.go(nav::route(RouteKind::Sound), cx);
@@ -837,8 +823,6 @@ pub(super) struct MenuSnapshot {
     pub(super) ui: UiCx,
     pub(super) layout: BarLayout,
     pub(super) overflow: Vec<BarButton>,
-    pub(super) outputs: Vec<OutputDevice>,
-    pub(super) current_output: Option<String>,
     pub(super) speed: f32,
     pub(super) sleep: SleepMode,
     pub(super) muted: bool,
@@ -851,11 +835,9 @@ impl MenuSnapshot {
             ui: view.ui.clone(),
             layout: view.layout.clone(),
             overflow,
-            outputs: view.slice.outputs.clone(),
-            current_output: view.slice.output.as_ref().map(|device| device.key.clone()),
             speed: view.slice.dsp.speed,
             sleep: view.slice.sleep.map(|state| state.mode).unwrap_or(SleepMode::Off),
-            muted: view.slice.dsp.muted,
+            muted: view.slice.dsp.muted || view.slice.dsp.volume <= 0.0,
         }
     }
 }
@@ -897,15 +879,6 @@ pub(super) fn build_bar_menu(
                 }),
         );
     }
-
-    let weak_floating = snapshot.weak.clone();
-    menu = menu.item(
-        PopupMenuItem::new(t!("bar.floating"))
-            .checked(snapshot.layout.floating)
-            .on_click(move |_, _, cx| {
-                let _ = weak_floating.update(cx, |bar, cx| bar.toggle_floating(cx));
-            }),
-    );
 
     let weak_tint = snapshot.weak.clone();
     menu = menu.item(
@@ -956,16 +929,13 @@ fn add_overflow_item(
             }))
         }
         BarButton::Output => {
-            let outputs = snapshot.outputs.clone();
-            let current = snapshot.current_output.clone();
-            let engine = snapshot.ui.engine.clone();
-            let nav_ui = snapshot.ui.nav.clone();
+            let ui = snapshot.ui.clone();
             menu.submenu_with_icon(
                 Some(gpui_kit::component::Icon::new(IconName::Speaker)),
                 t!("shell.output"),
                 window,
                 cx,
-                move |sub, _, _| populate_output_menu(sub, &outputs, current.as_deref(), &engine, &nav_ui),
+                move |sub, _, _| populate_output_menu(sub, &ui),
             )
         }
         BarButton::Queue => {

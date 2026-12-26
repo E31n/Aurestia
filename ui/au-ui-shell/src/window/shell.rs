@@ -5,7 +5,7 @@ use std::time::Duration;
 use au_contracts::engine::{Intent, SettingKey, SettingsIntent, ThemeIntent};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
-use au_ui_kit::controls::{Selectable, icon_button};
+use au_ui_kit::controls::{IconSized as _, Selectable, icon_button};
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, set_theme, set_theme_paused, top_field};
 use gpui_kit::component::WindowExt as _;
@@ -48,6 +48,7 @@ pub struct Shell {
     shelf: Option<Entity<Shelf>>,
     _loops: Vec<Task<()>>,
     _save: Option<Task<()>>,
+    pending_place: Option<serde_json::Value>,
     placed: Option<WindowPlace>,
 }
 
@@ -73,6 +74,7 @@ impl Shell {
             shelf: None,
             _loops: Vec::new(),
             _save: None,
+            pending_place: None,
             placed: None,
         }
     }
@@ -97,6 +99,7 @@ impl Shell {
             shell.trail.moved();
             cx.notify();
         }));
+        cx.on_release(|shell, _| shell.save_place()).detach();
         self._bounds = Some(cx.observe_window_bounds(window, |shell, window, cx| {
             shell.place_changed(window, cx);
         }));
@@ -188,17 +191,20 @@ impl Shell {
             }
         };
         self.placed = Some(place);
-        let engine = self.ui.engine.clone();
+        self.pending_place = Some(value);
         self._save = Some(cx.spawn(async move |shell, cx| {
             cx.background_executor().timer(Duration::from_millis(300)).await;
-            if shell.update(cx, |_, _| {}).is_err() {
-                return;
-            }
-            engine.dispatch(Intent::Settings(SettingsIntent::Set {
+            let _ = shell.update(cx, |shell, _| shell.save_place());
+        }));
+    }
+
+    fn save_place(&mut self) {
+        if let Some(value) = self.pending_place.take() {
+            self.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
                 key: SettingKey::Ui("window".into()),
                 value,
             }));
-        }));
+        }
     }
 
     fn bottom_nav(
@@ -206,6 +212,7 @@ impl Shell {
         route: &Route,
         frosted_frame: bool,
         tokens: &Tokens,
+        width: f32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let edge = tokens.border;
@@ -220,7 +227,6 @@ impl Shell {
             .justify_around()
             .w_full()
             .h(px(56.0))
-            .px_2()
             .border_t_1()
             .border_color(edge);
         if frosted_frame {
@@ -228,6 +234,7 @@ impl Shell {
         } else {
             bar = bar.bg(tokens.surface);
         }
+        let target = px((width / nav::RAIL.len() as f32).min(48.0));
         for (index, (kind, icon)) in nav::RAIL.into_iter().enumerate() {
             let selected = nav::rail_place(route.kind) == kind;
             let label = nav::rail_label(kind);
@@ -237,6 +244,7 @@ impl Shell {
                 tokens.ink_muted
             };
             let mut item = icon_button(("shell-nav-bottom", index), icon, label)
+                .sized(target, px(20.0))
                 .rounded(px(999.0))
                 .text_color(fg)
                 .selected(selected)
@@ -259,7 +267,8 @@ impl Render for Shell {
         backdrop::sync(window, cx);
         let tokens = *Tokens::get(cx);
         let route = self.ui.nav.current(cx);
-        let phone = f32::from(window.viewport_size().width) < 720.0;
+        let width = f32::from(window.viewport_size().width);
+        let phone = width < 720.0;
         top_field::host(!phone, cx);
         if self.shown_route.as_ref() != Some(&route) || self.page.is_none() {
             let page = Registry::open(route.clone(), &self.ui, window, cx);
@@ -277,13 +286,13 @@ impl Render for Shell {
         }
         let bar = self.player_bar.clone();
         let page = self.page.clone();
-        let wide = frame::wide(cx);
-        let target = if wide { 220.0 } else { 56.0 };
+        let wide = width >= 1100.0 && frame::wide(cx);
+        let target: f32 = if wide { 220.0 } else { 56.0 };
         let still = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
-        let rail_width = if still {
+        let rail_width = if still || width < 1100.0 {
             target
         } else {
-            spring("shell-rail-width", target, Preset::Snappy, window, cx)
+            spring("shell-rail-width", target, Preset::Snappy, window, cx).clamp(56.0, 220.0)
         };
         let top = title_bar::draw(self, &route, frosted_frame, (!phone).then_some(wide), window, cx);
 
@@ -321,7 +330,7 @@ impl Render for Shell {
             if let Some(bar) = bar {
                 root = root.child(bar);
             }
-            root = root.child(self.bottom_nav(&route, frosted_frame, &tokens, cx));
+            root = root.child(self.bottom_nav(&route, frosted_frame, &tokens, width, cx));
         } else {
             let shelf = self
                 .shelf

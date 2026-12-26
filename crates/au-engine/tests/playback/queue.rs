@@ -1,5 +1,6 @@
 //! The queue: what comes when, and what the screens see of it.
 
+use au_contracts::audio::AudioEvent;
 use au_contracts::engine::{
     EngineApi, PlayStatus, PlayTarget, PlaybackIntent, Query, QueryResult, QueueIntent, QueuePage, RepeatMode,
     ShuffleMode, Start, TrackFilter, TrackSort,
@@ -24,6 +25,29 @@ fn page(world: &World, offset: u32, limit: u32) -> QueuePage {
 
 fn songs(page: &QueuePage) -> Vec<i64> {
     page.items.iter().map(|item| item.track.0).collect()
+}
+
+#[test]
+fn a_measured_preload_updates_every_queue_occurrence_without_moving_it() {
+    let world = World::new();
+    world.shelf.edit(2, |track| track.duration_ms = 0);
+    world.play([1, 2, 2]);
+    let revision = world.queue().revision;
+    world.hear(AudioEvent::Loaded {
+        token: world.next_token(),
+        format: song(2).versions[0].format,
+        duration_ms: 215_000,
+    });
+
+    let queue = world.queue();
+    assert_eq!(queue.revision, revision);
+    assert_eq!(queue.after_current_ms, 430_000);
+    assert_eq!(queue.next, page(&world, 1, 2).items);
+    assert!(queue.next.iter().all(|item| item.duration_ms == 215_000));
+    world.finish();
+    assert_eq!(world.now().duration_ms, 215_000);
+    assert_eq!(world.queue().current.as_ref().unwrap().duration_ms, 215_000);
+    assert_eq!(world.queue().after_current_ms, 215_000);
 }
 
 #[test]

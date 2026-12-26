@@ -23,6 +23,6 @@ pub use self::field::{Field, field, field_state};
 pub use self::overlays::{menu_item, sheet, toast};
 pub use self::range_marks::{RangeHandle, RangeMarks, range_marks};
 pub use self::seek_bar::{SeekBar, SeekLook, seek_bar, waveform_shape};
-pub use self::slider::{Slider, SliderEvent, SliderState, slider, slider_state};
+pub use self::slider::{Slider, SliderEvent, SliderState, adjust_volume, slider, slider_state};
 pub use self::surfaces::{EmptyState, card, empty_state, skeleton};
 pub use crate::icons::IconName;

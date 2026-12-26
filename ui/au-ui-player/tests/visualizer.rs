@@ -131,6 +131,36 @@ fn shown(view: &mut VisualTestContext, id: &'static str) -> bool {
 }
 
 #[gpui_kit::test]
+fn controls_and_options_fit_a_phone(cx: &mut TestAppContext) {
+    let view = open(cx);
+    view.simulate_resize(gpui_kit::size(px(320.0), px(560.0)));
+    view.simulate_keystrokes("o");
+    draw(view);
+    for id in ["visualizer-controls", "visualizer-options-panel"] {
+        let bounds = view.update(|window, _| window.find(id).bounds());
+        assert!(bounds.left() >= px(0.0) && bounds.right() <= px(320.0));
+    }
+    view.simulate_keystrokes("o");
+    draw(view);
+    assert!(!shown(view, "visualizer-options-panel"));
+}
+
+#[gpui_kit::test]
+fn seeking_while_paused_updates_the_lyric_overlay(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(sample_playback());
+    engine.set_lyrics(sample_lyrics(SyncLevel::Line));
+    let (engine, view) = open_with(cx, None, engine);
+    assert!(shown(view, "visualizer-lyric"));
+    engine.set_playback(PlaybackSlice {
+        position_ms: 20_000,
+        ..sample_playback()
+    });
+    draw(view);
+    assert!(!shown(view, "visualizer-lyric"));
+}
+
+#[gpui_kit::test]
 fn fullscreen_hides_pointer_and_controls(cx: &mut TestAppContext) {
     let view = open(cx);
     view.simulate_keystrokes("f");

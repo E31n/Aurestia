@@ -1,4 +1,4 @@
-//! Decoded covers, kept for the whole app.
+//! Decoded covers, kept for the whole app. They are on the disk, so only a few of those that nobody shows stay here.
 
 use std::collections::{BTreeMap, HashMap};
 use std::hash::Hash;
@@ -10,6 +10,7 @@ use gpui_kit::{App, Global, RenderImage};
 /// Each kind of image has its own budget, so rotating never pushes
 /// the original covers out of the cache.
 pub(super) trait Key: Clone + Eq + Hash + 'static {
+    /// For images that no element shows. The others are held by their elements, and always stay.
     const LIMIT: usize;
 }
 
@@ -20,7 +21,8 @@ pub(super) struct CacheKey {
 }
 
 impl Key for CacheKey {
-    const LIMIT: usize = 40 * 1024 * 1024;
+    /// The rows above a page of large covers, so that scrolling back does not read them again.
+    const LIMIT: usize = 12 * 1024 * 1024;
 }
 
 struct Entry {
@@ -33,7 +35,6 @@ struct ImageCache<K> {
     entries: HashMap<K, Entry>,
     /// Least recently used first.
     order: BTreeMap<u64, K>,
-    used: usize,
     tick: u64,
 }
 
@@ -42,7 +43,6 @@ impl<K> Default for ImageCache<K> {
         Self {
             entries: HashMap::new(),
             order: BTreeMap::new(),
-            used: 0,
             tick: 0,
         }
     }
@@ -55,17 +55,27 @@ pub(super) fn get<K: Key>(cx: &mut App, key: &K) -> Option<Arc<RenderImage>> {
     cx.default_global::<ImageCache<K>>().get(key)
 }
 
-/// Keeps a decoded cover and gives back the covers that no longer fit. Their textures are released.
+/// Keeps a decoded cover. Of those that nobody shows the oldest go when there are too many.
 pub(super) fn insert<K: Key>(cx: &mut App, key: K, image: Arc<RenderImage>) -> Arc<RenderImage> {
-    let (stored, evicted) = cx.default_global::<ImageCache<K>>().put(key, image);
-    if !evicted.is_empty() {
-        for old in evicted {
-            cx.drop_image(old, None);
-        }
-        // A view that is not drawn anew would go on showing the place where it was.
-        cx.refresh_windows();
-    }
+    let stored = cx.default_global::<ImageCache<K>>().put(key, image);
+    fit::<K>(cx);
     stored
+}
+
+/// An element that showed it is gone, and the texture with it, unless another one shows it. The cover itself can stay
+/// here: when it is shown again, it is there in the same frame.
+pub(super) fn leave<K: Key>(image: Option<Arc<RenderImage>>, cx: &mut App) {
+    if let Some(image) = image {
+        cx.drop_image(image, None);
+        fit::<K>(cx);
+    }
+}
+
+fn fit<K: Key>(cx: &mut App) {
+    // Where one is still on screen, its texture stays until it is not: see tests/textures.rs.
+    for old in cx.default_global::<ImageCache<K>>().surplus() {
+        cx.drop_image(old, None);
+    }
 }
 
 impl<K: Key> ImageCache<K> {
@@ -83,39 +93,42 @@ impl<K: Key> ImageCache<K> {
         Some(image)
     }
 
-    fn put(&mut self, key: K, image: Arc<RenderImage>) -> (Arc<RenderImage>, Vec<Arc<RenderImage>>) {
-        self.tick += 1;
-        let tick = self.tick;
-        if let Some(entry) = self.entries.get_mut(&key) {
-            let old_tick = entry.tick;
-            entry.tick = tick;
-            let stored = entry.image.clone();
-            self.order.remove(&old_tick);
-            self.order.insert(tick, key);
-            return (stored, Vec::new());
+    fn put(&mut self, key: K, image: Arc<RenderImage>) -> Arc<RenderImage> {
+        if let Some(stored) = self.get(&key) {
+            return stored;
         }
-        let bytes = bytes_of(&image);
-        self.entries.insert(
-            key.clone(),
-            Entry {
-                image: image.clone(),
-                bytes,
-                tick,
-            },
-        );
-        self.order.insert(tick, key);
-        self.used += bytes;
-        let mut evicted = Vec::new();
-        while self.used > K::LIMIT && self.entries.len() > 1 {
-            let Some((_, old_key)) = self.order.pop_first() else {
+        self.tick += 1;
+        let entry = Entry {
+            image: image.clone(),
+            bytes: bytes_of(&image),
+            tick: self.tick,
+        };
+        self.entries.insert(key.clone(), entry);
+        self.order.insert(self.tick, key);
+        image
+    }
+
+    fn surplus(&mut self) -> Vec<Arc<RenderImage>> {
+        let idle = |entry: &&Entry| Arc::strong_count(&entry.image) == 1;
+        let mut used: usize = self.entries.values().filter(idle).map(|entry| entry.bytes).sum();
+        if used <= K::LIMIT {
+            return Vec::new();
+        }
+        let mut gone = Vec::new();
+        let oldest: Vec<_> = self.order.iter().map(|(tick, key)| (*tick, key.clone())).collect();
+        for (tick, key) in oldest {
+            if used <= K::LIMIT {
                 break;
-            };
-            if let Some(old) = self.entries.remove(&old_key) {
-                self.used = self.used.saturating_sub(old.bytes);
-                evicted.push(old.image);
+            }
+            if self.entries.get(&key).as_ref().is_some_and(idle)
+                && let Some(old) = self.entries.remove(&key)
+            {
+                self.order.remove(&tick);
+                used -= old.bytes;
+                gone.push(old.image);
             }
         }
-        (image, evicted)
+        gone
     }
 }
 
@@ -124,4 +137,47 @@ fn bytes_of(image: &RenderImage) -> usize {
     let width = size.width.0.max(0) as usize;
     let height = size.height.0.max(0) as usize;
     width * height * 4 * image.frame_count().max(1)
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::TestAppContext;
+    use image::{Frame, RgbaImage};
+
+    use super::*;
+
+    /// 1 MB each.
+    fn picture() -> Arc<RenderImage> {
+        Arc::new(RenderImage::new([Frame::new(RgbaImage::new(512, 512))]))
+    }
+
+    fn key(id: i64) -> CacheKey {
+        CacheKey {
+            id: CoverId(id),
+            px: 512,
+        }
+    }
+
+    #[gpui_kit::test]
+    fn what_is_shown_stays_and_of_the_rest_only_the_last(cx: &mut TestAppContext) {
+        let limit = (CacheKey::LIMIT >> 20) as i64;
+        cx.update(|cx| {
+            let shown: Vec<_> = (0..40).map(|id| insert(cx, key(id), picture())).collect();
+            for id in 40..100 {
+                insert(cx, key(id), picture());
+            }
+            fit::<CacheKey>(cx);
+            assert!((0..40).all(|id| get(cx, &key(id)).is_some()), "all that is on screen");
+            assert!((40..100 - limit).all(|id| get(cx, &key(id)).is_none()), "the oldest go");
+            assert!(
+                (100 - limit..100).all(|id| get(cx, &key(id)).is_some()),
+                "the last ones stay"
+            );
+            for image in shown {
+                leave::<CacheKey>(Some(image), cx);
+            }
+            assert_eq!(cx.default_global::<ImageCache<CacheKey>>().entries.len() as i64, limit);
+            assert_eq!(cx.default_global::<ImageCache<CacheKey>>().order.len() as i64, limit);
+        });
+    }
 }

@@ -1,6 +1,7 @@
 //! Where queries run. Native threads live in the `threads` module; the browser and in-memory
 //! databases use [`DirectExecutor`].
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, PoisonError};
 
 use au_contracts::error::CoreError;
@@ -29,13 +30,14 @@ impl DirectExecutor {
 impl Executor for DirectExecutor {
     fn read(&self, job: ReadJob) -> Result<(), CoreError> {
         let conn = self.conn.lock().unwrap_or_else(PoisonError::into_inner);
-        job(&conn);
+        // As on a worker thread, dropping the reply reports Internal to the caller.
+        let _ = catch_unwind(AssertUnwindSafe(|| job(&conn)));
         Ok(())
     }
 
     fn write(&self, job: WriteJob) -> Result<(), CoreError> {
         let mut conn = self.conn.lock().unwrap_or_else(PoisonError::into_inner);
-        job(&mut conn);
+        let _ = catch_unwind(AssertUnwindSafe(|| job(&mut conn)));
         Ok(())
     }
 }

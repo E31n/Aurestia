@@ -145,6 +145,50 @@ impl Kit {
 }
 
 #[test]
+fn setting_volume_unmutes_at_the_requested_level_in_one_step() {
+    let k = Kit::new();
+    k.play(PlaybackIntent::SetVolume { value: 0.67 });
+    for value in [0.67, 0.23] {
+        k.play(PlaybackIntent::SetMuted { on: true });
+        let from = k.audio.calls().len();
+        k.play(PlaybackIntent::SetVolume { value });
+        assert!(!k.dsp().muted);
+        assert_eq!(k.dsp().volume, value);
+        assert_eq!(&k.audio.calls()[from..], &[AudioCall::Dsp(k.dsp())]);
+    }
+}
+
+#[test]
+fn unmute_remembers_the_last_positive_level_and_handles_a_silent_start() {
+    let k = Kit::new();
+    k.play(PlaybackIntent::SetVolume { value: 0.34 });
+    k.play(PlaybackIntent::SetMuted { on: true });
+    k.play(PlaybackIntent::SetMuted { on: false });
+    assert_eq!(k.dsp().volume, 0.34);
+    k.play(PlaybackIntent::SetVolume { value: 0.0 });
+    assert_eq!(k.dsp().volume, 0.0);
+    k.play(PlaybackIntent::SetMuted { on: false });
+    assert_eq!(k.dsp().volume, 0.34);
+    k.play(PlaybackIntent::SetVolume { value: 0.0 });
+    let k = k.restart("desk");
+    assert_eq!(k.dsp().volume, 0.0);
+    k.play(PlaybackIntent::SetMuted { on: false });
+    assert_eq!(k.dsp().volume, 0.1);
+    assert!(!k.dsp().muted);
+}
+
+#[test]
+fn unmute_does_not_restore_the_previous_outputs_volume() {
+    let k = Kit::new();
+    k.play(PlaybackIntent::SetVolume { value: 0.85 });
+    k.play(PlaybackIntent::SetVolume { value: 0.0 });
+    k.select("phones");
+    assert_eq!(k.dsp().volume, 0.0);
+    k.play(PlaybackIntent::SetMuted { on: false });
+    assert_eq!(k.dsp().volume, 0.1);
+}
+
+#[test]
 fn profile_applies_before_the_first_sound() {
     let k = Kit::new();
     k.select("phones");

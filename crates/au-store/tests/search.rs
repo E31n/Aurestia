@@ -515,3 +515,19 @@ async fn warm_and_reindex_keep_the_list_current() {
     let back = repo.search("radiohead", 20).await.unwrap();
     assert!(back.tracks.iter().any(|track| track.title == "Search Fixture"));
 }
+
+#[tokio::test]
+async fn cold_search_finds_a_short_title_beyond_the_first_batch() {
+    let db = open_memory().await;
+    db.write("seed-late-title", |tx| {
+        seed_tx(tx, 100)?;
+        let source = tx.query_row("SELECT id FROM sources LIMIT 1", [], |row| row.get(0))?;
+        let artist = ensure_artist(tx, "Solo", "solo")?;
+        add_track(tx, source, artist, "Solo", None, "Generated", "", "", 120_000, false)?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let hits = SearchRepo::new(db).search("generated", 1).await.unwrap();
+    assert_eq!(hits.tracks.first().map(|track| track.title.as_str()), Some("Generated"));
+}

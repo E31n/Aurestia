@@ -1005,10 +1005,12 @@ fn instrumental_is_a_quiet_page(cx: &mut TestAppContext) {
         ..LyricsSlice::default()
     });
     prepare_cover(&engine);
-    let (_, view) = open(cx, engine, true);
+    let (ui, view) = open(cx, engine, true);
 
     assert!(present(view, "lyrics-instrumental"));
     assert!(has_label(&tree_nodes(view), "Instrumental"));
+    view.update(|window, cx| window.click("lyrics-visualiser", cx));
+    assert_eq!(view.update(|_, cx| ui.nav.current(cx).kind), RouteKind::Visualizer);
 }
 
 #[gpui_kit::test]

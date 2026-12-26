@@ -10,8 +10,8 @@ use au_contracts::audio::PcmTap;
 use au_contracts::engine::{
     DownloadIntent, EngineApi, FolderEntry, FolderPage, Intent, LibraryIntent, LibrarySlice, LiveHit, LyricHit, Notice,
     PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent,
-    SearchHits, SettingKey, SettingsIntent, SettingsSlice, Slices, SourceState, SourceStatus, SourcesSlice, Start,
-    TrackPage, UiRequest,
+    RecentItem, RecentKind, SearchHits, SettingKey, SettingsIntent, SettingsSlice, Slices, SourceState, SourceStatus,
+    SourcesSlice, Start, TrackPage, UiRequest,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{AlbumId, ArtistId, PlaylistId, SourceId, TrackId};
@@ -1440,6 +1440,9 @@ fn escape_clears_the_text(cx: &mut TestAppContext) {
     key(cx, "ctrl-f");
     cx.simulate_input("x");
     frame(cx);
+    assert!(present(cx, ("search-track", 1u64)));
+    assert!(!present(cx, ("search-play-track", 1u64)));
+    assert!(!present(cx, ("search-like-track", 1u64)));
     let asked = engine.asked().len();
     wait(cx, 41);
     assert_eq!(
@@ -1481,5 +1484,57 @@ fn the_cover_plays_at_once(cx: &mut TestAppContext) {
         cx.read(|cx| host.read(cx).ui.nav.current(cx)),
         home(),
         "it plays without opening the album"
+    );
+}
+
+#[gpui_kit::test]
+fn search_start_shows_recent_additions_once(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 50_000,
+        ..Default::default()
+    });
+    let query = Query::Recent {
+        what: RecentKind::Added,
+        limit: 5,
+    };
+    engine.answer(
+        query.clone(),
+        QueryResult::Recent(vec![RecentItem {
+            at: 0,
+            album: Some(album(7, "New arrival")),
+            track: None,
+        }]),
+    );
+    let (_, cx) = open(cx, engine.clone(), search_route(None));
+    frame(cx);
+    assert!(has_text(&tree(cx), "New arrival"));
+    frame(cx);
+    assert_eq!(engine.asked().iter().filter(|q| **q == query).count(), 1);
+}
+
+#[gpui_kit::test]
+fn opening_a_large_folder_reads_just_the_first_page(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let songs = (1..=FOLDER_PAGE).map(|id| track(i64::from(id), "Song")).collect();
+    answer_folder(&engine, SourceId(1), "", Vec::new(), songs, 50_000);
+    let (_, cx) = open(
+        cx,
+        engine.clone(),
+        Route {
+            kind: RouteKind::Folders,
+            id: Some(1),
+            text: None,
+        },
+    );
+    frame(cx);
+    assert!(present(cx, ("folder-track", 1u64)));
+    assert_eq!(
+        engine
+            .asked()
+            .iter()
+            .filter(|q| matches!(q, Query::Folder { .. }))
+            .count(),
+        1
     );
 }

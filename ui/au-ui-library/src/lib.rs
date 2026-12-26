@@ -5,6 +5,7 @@ pub mod artists;
 pub mod downloads;
 pub mod folders;
 pub mod mixes;
+mod page;
 pub mod playlists;
 pub mod recent;
 pub mod search;

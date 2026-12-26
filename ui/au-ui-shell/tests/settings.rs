@@ -520,6 +520,10 @@ fn logins(cx: &mut TestAppContext) {
     click(cx, "listenbrainz-token");
     cx.simulate_input("lb-token-123");
     frame(cx);
+    assert!(
+        !format!("{:?}", tree_nodes(cx)).contains("lb-token-123"),
+        "the token stays masked"
+    );
     click(cx, "listenbrainz-connect");
     assert_eq!(
         engine.intents().last(),
@@ -785,4 +789,31 @@ fn settings_looks_right() {
             picture(window, cx, engine)
         });
     }
+}
+
+#[gpui_kit::test]
+fn appearance_opens_lobbies(cx: &mut TestAppContext) {
+    let cx = open(cx, FakeEngine::new());
+    click(cx, "settings-page-appearance");
+    click(cx, "settings-lobbies");
+    assert_eq!(
+        cx.update(|_, cx| UiCx::shared(cx).expect("shared UI").nav.current(cx).kind),
+        RouteKind::Customise
+    );
+}
+
+#[gpui_kit::test]
+fn quality_dropdown_uses_the_stored_quality_value(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let cx = open(cx, engine.clone());
+    click(cx, "choices-playback.quality.wifi");
+    cx.simulate_keystrokes("down enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: SettingKey::PlaybackQualityWifi,
+            value: serde_json::to_value(Quality::Kbps320).expect("a quality"),
+        }))
+    );
 }

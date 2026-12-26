@@ -25,6 +25,8 @@ document! {
         /// By widget. They win over the widget's own.
         pub emblems: BTreeMap<String, Emblem> = BTreeMap::new(),
         pub ornaments: BTreeMap<Variant, Vec<Ornament>> = BTreeMap::new(),
+        /// How titles are set on the looks that ask for it with `cutout`.
+        pub cutout: Option<Cutout> = None,
         /// `press`, `open`, `back`, `swap` → a file of the skin.
         pub sfx: BTreeMap<String, String> = BTreeMap::new(),
     }
@@ -43,6 +45,10 @@ impl Default for Skin {
             texture: None,
             frosted: false,
             shadow: 0.0,
+            lean: None,
+            glow: None,
+            cutout: false,
+            mirror: false,
         };
         Self {
             id: "plain".into(),
@@ -59,6 +65,7 @@ impl Default for Skin {
             motion: SkinMotion::default(),
             emblems: BTreeMap::new(),
             ornaments: BTreeMap::new(),
+            cutout: None,
             sfx: BTreeMap::new(),
         }
     }
@@ -139,6 +146,46 @@ document! {
         pub texture: Option<Texture> = None,
         pub frosted: bool = false,
         pub shadow: f32 = 0.0,
+        /// How far each corner is moved: top left, top right, bottom right, bottom left. The content stays upright.
+        pub lean: Option<[Point; 4]> = None,
+        /// Light along the inside of the edge. The width is how far it reaches.
+        pub glow: Option<Stroke> = None,
+        /// Titles of one line are cut out of a newspaper, see `Skin::cutout`.
+        pub cutout: bool = false,
+        /// Rows run from right to left and words change sides, so a sign stands on the other side of its title.
+        pub mirror: bool = false,
+    }
+}
+
+document! {
+    /// A title of letters cut out of a newspaper. Which piece a letter gets depends only on its place.
+    pub struct Cutout {
+        /// The first one is for the first letter, the others take turns.
+        pub pieces: Vec<Piece>,
+        /// Size of the title compared with an ordinary one.
+        pub scale: f32 = 1.0,
+        /// Runs from letter to letter. Its width is in parts of the size of the letters.
+        pub thread: Option<Stroke> = None,
+        /// Heads of pins where the thread turns.
+        pub pins: bool = false,
+    }
+}
+
+document! {
+    /// One letter and the scrap it is printed on.
+    pub struct Piece {
+        pub font: FontRef = FontRef::default(),
+        pub ink: String,
+        /// `None`: the letter lies on the tile itself.
+        pub fill: Option<String> = None,
+        pub edge: Option<String> = None,
+        /// A second print beside the first, a little off.
+        pub shade: Option<String> = None,
+        /// Of the scrap, in degrees.
+        pub turn: f32 = 0.0,
+        /// In parts of the size of the letters.
+        pub rise: f32 = 0.0,
+        pub scale: f32 = 1.0,
     }
 }
 
@@ -166,6 +213,8 @@ pub enum Corner {
     #[default]
     Round,
     Cut,
+    /// A ragged edge. The corner size is how rough it is.
+    Torn,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -190,7 +239,12 @@ document! {
         pub numeral: FontRef = FontRef::default(),
         /// Labels in capitals.
         pub caps: bool = false,
+        /// Space between the letters of labels, in parts of their size. The face brings it along; this is for measuring.
         pub tracking: f32 = 0.0,
+        /// Of the small line under a title. `None`: as `body`.
+        pub label: Option<FontRef> = None,
+        /// Size of that line compared with an ordinary one, for faces that are small or wide.
+        pub label_scale: f32 = 1.0,
     }
 }
 

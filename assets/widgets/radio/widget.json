@@ -141,7 +141,7 @@
         "align": "center",
         "gap": 1,
         "h": 2.5,
-        "pad": 1,
+        "pad": 0.4,
         "children": [
          {
           "kind": "space",

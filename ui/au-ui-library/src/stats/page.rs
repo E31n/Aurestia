@@ -15,7 +15,7 @@ use crate::mixes::{DiscoverTab, discover_tabs};
 use crate::stats::heatmap::heatmap;
 use crate::stats::lists::{RankCard, RankedKind, TOP_ROWS, stat_cards};
 use crate::stats::share::share_picture;
-use crate::tracks::ui::{FocusPool, page_header};
+use crate::tracks::ui::FocusPool;
 
 const RANGES: [StatsRange; 4] = [StatsRange::Week, StatsRange::Month, StatsRange::Year, StatsRange::All];
 
@@ -27,6 +27,7 @@ struct StatsView {
     ui: UiCx,
     range: StatsRange,
     report: Option<StatsReport>,
+    failed: bool,
     revision: u64,
     generation: u64,
     share_open: bool,
@@ -43,6 +44,7 @@ impl StatsView {
             ui,
             range: StatsRange::Week,
             report: None,
+            failed: false,
             revision,
             generation: 0,
             share_open: false,
@@ -67,6 +69,9 @@ impl StatsView {
             return;
         }
         self.range = range;
+        self.report = None;
+        self.share_open = false;
+        self.failed = false;
         self.load(cx);
         cx.notify();
     }
@@ -82,13 +87,11 @@ impl StatsView {
                 if view.generation != generation {
                     return;
                 }
-                match answer {
-                    Ok(QueryResult::Stats(report)) => view.report = Some(report),
-                    Ok(_) | Err(_) => {
-                        if view.report.is_none() {
-                            view.report = Some(StatsReport::default());
-                        }
-                    }
+                if let Ok(QueryResult::Stats(report)) = answer {
+                    view.report = Some(report);
+                    view.failed = false;
+                } else {
+                    view.failed = view.report.is_none();
                 }
                 cx.notify();
             });
@@ -99,6 +102,7 @@ impl StatsView {
     fn range_selector(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut row = h_flex()
             .id("stats-ranges")
+            .flex_wrap()
             .test_support()
             .role(Role::Group)
             .aria_label(t!("discover.stats-range-label"))
@@ -111,11 +115,17 @@ impl StatsView {
                     .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| view.set_range(range, cx))),
             );
         }
-        div().flex_shrink_0().child(row).into_any_element()
+        div().max_w_full().child(row).into_any_element()
     }
 
     fn body(&self, tokens: &Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(report) = self.report.as_ref() else {
+            if self.failed {
+                return crate::page::retry("stats-retry", cx, |view, cx| {
+                    view.failed = false;
+                    view.load(cx);
+                });
+            }
             return loading_body();
         };
         if report_is_empty(report) {
@@ -210,28 +220,13 @@ impl Render for StatsView {
             }));
         let selector = self.range_selector(cx);
         let body = self.body(&tokens, window, cx);
-        v_flex()
-            .size_full()
-            .gap_4()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
-            .child(discover_tabs(DiscoverTab::Stats, &self.ui, &tokens))
-            .child(
-                h_flex()
-                    .w_full()
-                    .flex_shrink_0()
-                    .items_end()
-                    .justify_between()
-                    .gap_4()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(page_header(t!("discover.stats-title"), t!("discover.stats-subtitle"))),
-                    )
-                    .child(share_button),
-            )
+        crate::page::page(window, &tokens)
+            .child(crate::page::header(
+                t!("discover.stats-title"),
+                text!(t!("discover.stats-subtitle")),
+                Some(discover_tabs(DiscoverTab::Stats, &self.ui, &tokens)),
+                &tokens,
+            ))
             .child(
                 h_flex()
                     .w_full()
@@ -245,7 +240,15 @@ impl Render for StatsView {
                             .text_color(tokens.ink_muted)
                             .child(text!(id = "stats-local-note", t!("discover.stats-local-note"))),
                     )
-                    .child(selector),
+                    .flex_wrap()
+                    .child(
+                        h_flex().max_w_full().flex_wrap().gap_2().child(selector).children(
+                            self.report
+                                .as_ref()
+                                .filter(|report| !report_is_empty(report))
+                                .map(|_| share_button),
+                        ),
+                    ),
             )
             .child(div().flex_1().min_h_0().w_full().child(body))
     }

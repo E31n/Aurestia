@@ -4,7 +4,7 @@ mod error;
 mod format;
 mod rows;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use au_contracts::engine::{DownloadIntent, DownloadsSlice, Intent, Query, QueryResult};
@@ -12,7 +12,7 @@ use au_contracts::ids::{CoverId, TrackId};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, t};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::h_flex;
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, SharedString, Styled, Window, div, px, text, uniform_list,
@@ -34,56 +34,54 @@ fn open(_route: Route, ui: UiCx, _window: &mut Window, cx: &mut App) -> AnyView 
 pub(super) struct DownloadsView {
     ui: UiCx,
     covers: BTreeMap<TrackId, Option<CoverId>>,
-    resolved: BTreeSet<TrackId>,
+    loading: bool,
 }
 
 impl DownloadsView {
     fn new(ui: UiCx, cx: &mut Context<Self>) -> Self {
-        let mut view = Self {
+        follow(&ui.engine.slices().downloads, cx, |_: &mut Self, _, _| {});
+        follow(&ui.engine.slices().system, cx, |_: &mut Self, _, _| {});
+        follow(&ui.engine.slices().settings, cx, |_: &mut Self, _, _| {});
+        Self {
             ui,
             covers: BTreeMap::new(),
-            resolved: BTreeSet::new(),
-        };
-        let downloads = view.ui.engine.slices().downloads.clone();
-        follow(&downloads, cx, |view: &mut Self, slice, cx| {
-            view.load_covers(&slice, cx);
-        });
-        let system = view.ui.engine.slices().system.clone();
-        follow(&system, cx, |_: &mut Self, _, _| {});
-        let settings = view.ui.engine.slices().settings.clone();
-        follow(&settings, cx, |_: &mut Self, _, _| {});
-        let slice = view.ui.engine.slices().downloads.borrow().clone();
-        view.load_covers(&slice, cx);
-        view
+            loading: false,
+        }
     }
 
-    fn load_covers(&mut self, slice: &DownloadsSlice, cx: &mut Context<Self>) {
-        let mut missing: Vec<TrackId> = slice
-            .items
-            .iter()
-            .map(|item| item.track)
-            .filter(|track| !self.resolved.contains(track))
+    /// Resolve only the visible tracks. Progress updates can arrive many times a second.
+    fn load_covers(&mut self, slice: &DownloadsSlice, range: Range<usize>, cx: &mut Context<Self>) {
+        if self.loading {
+            return;
+        }
+        let visible = range.filter_map(|i| slice.items.get(i).map(|item| item.track));
+        let mut missing: Vec<_> = visible
+            .clone()
+            .filter(|track| !self.covers.contains_key(track))
             .collect();
-        missing.sort();
-        missing.dedup();
         if missing.is_empty() {
             return;
         }
-        for track in &missing {
-            self.resolved.insert(*track);
+        missing.sort_unstable();
+        missing.dedup();
+        if self.covers.len() + missing.len() > 256 {
+            let keep: std::collections::BTreeSet<_> = visible.collect();
+            self.covers.retain(|track, _| keep.contains(track));
         }
+        // Remember missing artwork too, so it does not cause another read every frame.
+        self.covers.extend(missing.iter().map(|&id| (id, None)));
+        self.loading = true;
         let engine = self.ui.engine.clone();
         cx.spawn(async move |view, cx| {
-            if let Ok(QueryResult::Tracks(page)) = engine.query(Query::TracksByIds { ids: missing }).await {
-                let covers: Vec<(TrackId, Option<CoverId>)> =
-                    page.items.into_iter().map(|track| (track.id, track.cover)).collect();
-                let _ = view.update(cx, move |view, cx| {
-                    for (track, cover) in covers {
-                        view.covers.insert(track, cover);
-                    }
-                    cx.notify();
-                });
-            }
+            let answer = engine.query(Query::TracksByIds { ids: missing }).await;
+            let _ = view.update(cx, move |view, cx| {
+                view.loading = false;
+                if let Ok(QueryResult::Tracks(page)) = answer {
+                    view.covers
+                        .extend(page.items.into_iter().map(|track| (track.id, track.cover)));
+                }
+                cx.notify();
+            });
         })
         .detach();
     }
@@ -115,39 +113,21 @@ impl DownloadsView {
             used = cache_used.as_str(),
             limit = cache_limit.as_str()
         );
-        let mut stats = h_flex().flex_1().min_w_0().items_center().gap_6();
-        stats = stats
-            .child(stat(
-                "downloads-stat-used",
-                t!("downloads.downloads-label"),
-                SharedString::from(used),
-                tokens,
-            ))
-            .child(stat(
-                "downloads-stat-cache",
-                t!("downloads.cache-label"),
-                cache_text,
-                tokens,
-            ));
+        let mut stats = h_flex()
+            .flex_wrap()
+            .gap_x_4()
+            .gap_y_1()
+            .child(div().id("downloads-stat-used").child(text!(SharedString::from(used))))
+            .child(stat("downloads-stat-cache", t!("downloads.cache-label"), cache_text));
         if let Some(free) = slice.free_bytes {
             stats = stats.child(stat(
                 "downloads-stat-free",
                 t!("downloads.free-label"),
-                SharedString::from(format_bytes(free)),
-                tokens,
+                format_bytes(free).into(),
             ));
         }
-        h_flex()
-            .flex_shrink_0()
-            .items_center()
-            .gap_6()
-            .px_6()
-            .py_4()
-            .bg(tokens.surface)
-            .border_b_1()
-            .border_color(tokens.border)
-            .child(stats)
-            .child(toggle)
+        let action = (paused || !slice.items.is_empty()).then(|| toggle.into_any_element());
+        crate::page::header(t!("downloads.downloads-label"), stats, action, tokens)
     }
 
     fn empty_placeholder(&self) -> impl IntoElement {
@@ -174,21 +154,12 @@ impl DownloadsView {
     }
 }
 
-fn stat(id: &'static str, label: SharedString, value: SharedString, tokens: &Tokens) -> impl IntoElement {
-    v_flex()
-        .id(id)
-        .gap_0p5()
-        .child(
-            div()
-                .text_size(px(12.0))
-                .text_color(tokens.ink_muted)
-                .child(text!(label)),
-        )
-        .child(div().text_size(px(16.0)).text_color(tokens.ink).child(text!(value)))
+fn stat(id: &'static str, label: SharedString, value: SharedString) -> impl IntoElement {
+    h_flex().id(id).gap_1().child(text!(label)).child(text!(value))
 }
 
 impl Render for DownloadsView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let slice = self.ui.engine.slices().downloads.borrow().clone();
         let bar = self.bar(&slice, &tokens);
@@ -208,19 +179,16 @@ impl Render for DownloadsView {
                 cx.processor(
                     |view: &mut DownloadsView,
                      range: Range<usize>,
-                     _window: &mut Window,
-                     cx: &mut Context<DownloadsView>| view.render_rows(range, cx),
+                     window: &mut Window,
+                     cx: &mut Context<DownloadsView>| {
+                        view.render_rows(range, crate::page::narrow(window), cx)
+                    },
                 ),
             )
             .size_full();
             div().size_full().child(list).into_any_element()
         };
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
+        crate::page::page(window, &tokens)
             .text_size(px(14.0))
             .child(bar)
             .child(div().flex_1().min_h_0().relative().child(body))

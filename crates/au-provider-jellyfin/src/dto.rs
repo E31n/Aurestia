@@ -35,7 +35,6 @@ pub(crate) struct UserDto {
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub(crate) struct ItemsResult {
-    #[serde(default)]
     pub(crate) items: Vec<ItemDto>,
     pub(crate) total_record_count: Option<u32>,
 }

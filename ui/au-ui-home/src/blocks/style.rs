@@ -1,7 +1,7 @@
 use au_contracts::home::SkinFonts;
 use au_contracts::ids::CoverId;
 use au_contracts::widget::Color;
-use au_theme::skin::{DrawnGauge, DrawnLayer, DrawnTile};
+use au_theme::skin::{DrawnCutout, DrawnGauge, DrawnLayer, DrawnTile};
 use au_ui_kit::cover::tint;
 use au_ui_kit::{Tokens, colour};
 use gpui_kit::{App, Hsla, Pixels, Window, px};
@@ -15,13 +15,17 @@ pub(super) struct Appearance {
     pub unit: f32,
     pub look: DrawnTile,
     pub fonts: SkinFonts,
+    /// For titles of one line, if this tile wants them cut out.
+    pub cutout: Option<DrawnCutout>,
     pub override_font: bool,
     pub folder: Option<String>,
     pub emblem: Vec<DrawnLayer>,
+    pub sign_picture: Option<au_contracts::home::ArtState>,
     pub gauge: DrawnGauge,
     pub tokens: Tokens,
     pub tempo: Tempo,
     pub animate: bool,
+    pub moves: bool,
 }
 
 impl Appearance {

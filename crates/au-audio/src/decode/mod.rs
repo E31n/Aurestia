@@ -109,7 +109,7 @@ impl Decoder {
             if rate == 0 || channels == 0 {
                 return Err(CoreError::new(ErrorCode::Corrupt, "MPEG audio has no channel layout"));
             }
-            let (stream, total) = Mp3Stream::open(source.at_start(), params, track_id, num_frames, delay)?;
+            let (stream, total) = Mp3Stream::open(source.at_start(), params, track_id, delay, track.padding)?;
             let actual = AudioFormat {
                 codec,
                 sample_rate_hz: Some(rate),
@@ -148,7 +148,10 @@ impl Decoder {
         } else {
             (0, 0)
         };
-        let total_frames = if let Some(tag) = &aac_tag {
+        // Only progressive MP3 reaches the generic reader. A stale Xing count is not an end marker.
+        let total_frames = if params.codec == CODEC_ID_MP3 {
+            None
+        } else if let Some(tag) = &aac_tag {
             Some(tag.original)
         } else if is_opus {
             num_frames.map(|frames| frames.saturating_sub(u64::from(delay.unwrap_or(0))))
@@ -171,6 +174,11 @@ impl Decoder {
             total_frames,
             cap_to_total,
             initial_skip,
+            mp3_padding: if params.codec == CODEC_ID_MP3 {
+                track.padding.unwrap_or(0)
+            } else {
+                0
+            },
         };
         let stream = ReaderStream::new(config);
         let actual = AudioFormat {

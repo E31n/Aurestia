@@ -40,6 +40,19 @@ use crate::area::at;
 
 pub fn register(_: &mut Registry) {}
 
+/// Keep the whole picture, including transparent margins, in the sign's square.
+pub(crate) fn sign_picture(state: Option<&ArtState>, animate: bool) -> Option<AnyElement> {
+    let ArtState::Ready { path, moving, .. } = state? else {
+        return None;
+    };
+    let image = picture(path.clone()).size_full().object_fit(ObjectFit::Contain);
+    Some(if *moving && animate {
+        image.id("tile-sign").into_any_element()
+    } else {
+        image.into_any_element()
+    })
+}
+
 pub(crate) fn art(
     state: Option<&ArtState>,
     source: &ArtRef,
@@ -119,7 +132,8 @@ impl State {
 
     pub(crate) fn pointer(&mut self, at: Point<Pixels>, ui: &UiCx) -> bool {
         let previous = self.pointer.replace(at);
-        let plucked = previous.is_some_and(|from| self.strings.pluck(from, at, ui.engine.mono_ms()));
+        let plucked = self.strings.strings.is_some()
+            && previous.is_some_and(|from| self.strings.pluck(from, at, ui.engine.mono_ms()));
         plucked || (self.follow && previous != Some(at))
     }
 
@@ -250,7 +264,10 @@ pub fn layer(
     let awake = matches!(status, PlayStatus::Playing | PlayStatus::Idle);
     let motion = MotionState::new(visible, reduced, awake, doc.motion.idle);
     // Also while paused. It costs nothing until the mouse moves.
-    state.follow = visible && !reduced && doc.motion.pointer > 0.;
+    state.follow = visible
+        && !reduced
+        && doc.motion.pointer > 0.
+        && (scene.parallax > 0. || doc.hero.as_ref().is_some_and(|hero| hero.parallax > 0.));
     let now = ui.engine.mono_ms();
     if visible {
         state.living.update(home, ui, cx);
@@ -289,18 +306,23 @@ pub fn layer(
         let mut screen = Screen {
             now,
             still: reduced,
-            window,
+            scale: window.scale_factor(),
             cx,
         };
-        let sky = state.living.sky.frame(home, false, area.scene, &mut screen);
-        let hero = area
-            .character
+        let sky = state.living.sky.frame(home, false, &mut area.scene, &mut screen);
+        let mut character = area.character;
+        let hero = character
+            .as_mut()
             .and_then(|bounds| state.living.muse.frame(home, true, bounds, &mut screen));
+        if !reduced && (sky.is_some() || hero.is_some()) {
+            window.request_animation_frame();
+        }
         let flip = doc.hero.as_ref().is_some_and(|h| h.flip);
-        (
-            state.living.sky.finish.apply(sky, false, scene.blur, cx),
-            state.living.muse.finish.apply(hero, flip, 0., cx),
-        )
+        let hero = state.living.muse.finish.apply(hero, flip, 0., cx);
+        if hero.is_some() {
+            area.character = character;
+        }
+        (state.living.sky.finish.apply(sky, false, scene.blur, cx), hero)
     } else {
         (None, None)
     };

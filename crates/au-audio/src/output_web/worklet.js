@@ -79,6 +79,8 @@ class Aurestia extends AudioWorkletProcessor {
                 const block = this.blocks[0];
                 l = block[this.at++];
                 r = block[this.at++];
+                if (!Number.isFinite(l)) l = 0;
+                if (!Number.isFinite(r)) r = 0;
                 if (this.at === block.length) {
                     this.blocks.shift();
                     this.at = 0;

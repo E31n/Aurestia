@@ -48,7 +48,7 @@ struct LicencesView;
 impl Render for LicencesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let mut block = div().flex().flex_col().gap_1().w(px(480.0));
+        let mut block = div().flex().flex_col().gap_1().w_full();
         for (index, line) in LICENCES
             .lines()
             .map(str::trim_end)

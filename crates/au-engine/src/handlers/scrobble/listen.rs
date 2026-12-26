@@ -7,6 +7,7 @@ use au_contracts::engine::LoginService;
 use au_contracts::ids::{SourceId, TrackId, UnixMs, VersionId};
 use au_contracts::model::Track;
 use au_contracts::provider::{Capabilities, Providers};
+use au_contracts::rt::BoxFut;
 use au_scrobble::{LASTFM_LANE, LISTENBRAINZ_LANE, LastFm, ListenBrainz, Play, Queue, ScrobbleRule, ServerPlay};
 use au_store::library::LibraryRepo;
 use tokio::sync::mpsc;
@@ -25,6 +26,18 @@ struct Song {
     item: String,
 }
 
+struct Announcement {
+    listen: Play,
+    delay: BoxFut<'static, ()>,
+}
+
+async fn due(next: &mut Option<Announcement>) {
+    match next {
+        Some(next) => next.delay.as_mut().await,
+        None => std::future::pending().await,
+    }
+}
+
 pub(super) async fn run(
     cx: EngineCx,
     state: Arc<State>,
@@ -35,8 +48,7 @@ pub(super) async fn run(
     login::restore(&cx, &state).await;
     drop(hold);
     state.wake();
-    let (timer_tx, mut timers) = mpsc::unbounded_channel::<u64>();
-    let mut now_playing: Option<(u64, Play)> = None;
+    let mut now_playing: Option<Announcement> = None;
     let mut last_ended: Option<u64> = None;
     let mut stopping = pin!(cx.stopping());
     loop {
@@ -47,11 +59,10 @@ pub(super) async fn run(
                 let Some(event) = event else { break };
                 match event {
                     Event::PlayStarted { play, track, version, at } => {
-                        now_playing = None;
-                        started(&cx, play, track, version, at, &timer_tx, &mut now_playing).await;
+                        now_playing = started(&cx, play, track, version, at).await;
                     }
                     Event::PlayEnded { play, track, version, started_at, heard_ms, .. } => {
-                        if now_playing.as_ref().is_some_and(|(id, _)| *id == play) {
+                        if now_playing.as_ref().is_some_and(|next| next.listen.play == play) {
                             now_playing = None;
                         }
                         if last_ended.is_some_and(|seen| play <= seen) {
@@ -65,45 +76,27 @@ pub(super) async fn run(
                     _ => {}
                 }
             }
-            Some(play) = timers.recv() => {
-                if now_playing.as_ref().is_some_and(|(id, _)| *id == play)
-                    && let Some((_, listen)) = now_playing.take()
-                {
-                    now_playing_send(&cx, &state, listen);
+            () = due(&mut now_playing) => {
+                if let Some(next) = now_playing.take() {
+                    now_playing_send(&cx, &state, next.listen);
                 }
             }
         }
     }
 }
 
-async fn started(
-    cx: &EngineCx,
-    play: u64,
-    track: TrackId,
-    version: VersionId,
-    at: UnixMs,
-    timer_tx: &mpsc::UnboundedSender<u64>,
-    now_playing: &mut Option<(u64, Play)>,
-) {
+async fn started(cx: &EngineCx, play: u64, track: TrackId, version: VersionId, at: UnixMs) -> Option<Announcement> {
     let settings = cx.slices.settings.get();
-    if settings.privacy_offline_only() {
-        return;
-    }
     let lastfm = settings.scrobble_lastfm() && keys::of(cx).get().is_some();
-    if !settings.scrobble_listenbrainz() && !lastfm {
-        return;
+    if settings.privacy_offline_only() || (!settings.scrobble_listenbrainz() && !lastfm) {
+        return None;
     }
-    let Some(song) = load_song(cx, track, version, at, play).await else {
-        return;
-    };
-    let own = cx.clone();
-    let tx = timer_tx.clone();
-    let timer = cx.spawn(async move {
-        own.rt.sleep_ms(NOW_PLAYING_AFTER_MS).await;
-        let _ = tx.send(play);
-    });
-    timer.detach();
-    *now_playing = Some((play, song.play));
+    let delay = cx.rt.sleep_ms(NOW_PLAYING_AFTER_MS);
+    let song = load_song(cx, track, version, at, play).await?;
+    Some(Announcement {
+        listen: song.play,
+        delay,
+    })
 }
 
 /// Whether something waits to be sent now.

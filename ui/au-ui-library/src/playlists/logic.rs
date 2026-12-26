@@ -1,7 +1,5 @@
 //! Pure parts of playlists: drop positions and view sorting.
 
-use std::cmp::Ordering;
-
 use au_contracts::engine::Spot;
 use au_contracts::ids::TrackId;
 use au_contracts::model::Track;
@@ -105,12 +103,13 @@ impl PlaylistSort {
         }
     }
 
-    pub(super) fn compare(self, a: &Track, b: &Track) -> Ordering {
+    /// Stable sorting preserves the playlist order when keys match.
+    pub(super) fn order(self, items: &mut [&PItem]) {
         match self {
-            Self::Title => lower(&a.title).cmp(&lower(&b.title)),
-            Self::Artist => artists_key(a).cmp(&artists_key(b)),
-            Self::Album => album_key(a).cmp(&album_key(b)),
-            Self::Length => a.duration_ms.cmp(&b.duration_ms),
+            Self::Title => items.sort_by_cached_key(|item| lower(&item.track.title)),
+            Self::Artist => items.sort_by_cached_key(|item| artists_key(&item.track)),
+            Self::Album => items.sort_by_cached_key(|item| album_key(&item.track)),
+            Self::Length => items.sort_by_key(|item| item.track.duration_ms),
         }
     }
 }

@@ -151,8 +151,11 @@ fn two_lines_make_a_loop(cx: &mut TestAppContext) {
     let cx = open(cx, RouteKind::Lyrics, engine.clone());
     press(cx, ("lyrics-line", 1_usize), false);
     assert!(
-        matches!(last(&engine), Some(Intent::Playback(PlaybackIntent::SeekTo { .. }))),
-        "a press goes there"
+        matches!(
+            last(&engine),
+            Some(Intent::Playback(PlaybackIntent::SeekTo { ms: 8_800, .. }))
+        ),
+        "a press seeks to the line at the chosen offset"
     );
 
     press(cx, "lyrics-practice", false);

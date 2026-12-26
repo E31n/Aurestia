@@ -366,6 +366,34 @@ fn double_click_plays_from_here(cx: &mut TestAppContext) {
     assert_eq!(saved["sort"]["descending"].as_bool(), Some(true));
 }
 
+#[gpui_kit::test]
+fn narrow_songs_keep_the_title_when_desktop_sorts_by_artist(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 1,
+        ..LibrarySlice::default()
+    });
+    engine.set_settings(SettingsSlice {
+        values: Arc::new(
+            [(
+                SettingKey::Ui("tracks".into()),
+                serde_json::json!({"sort": {"column": "artist", "descending": true}}),
+            )]
+            .into(),
+        ),
+        ..SettingsSlice::default()
+    });
+    answer_tracks_page_with(&engine, &[track(1, "Alpha", (1, "The Testers"))]);
+    let (_, cx) = open(cx, engine, at(RouteKind::Tracks, None));
+    cx.simulate_resize(Size {
+        width: px(390.),
+        height: px(800.),
+    });
+    frame(cx);
+    frame(cx);
+    assert!(row_label(cx, 0).is_some_and(|label| label.contains("Alpha")));
+}
+
 /// Whoever has arranged the columns finds them the same under every filter.
 #[gpui_kit::test]
 fn every_filter_of_the_songs_has_the_same_columns(cx: &mut TestAppContext) {
@@ -482,6 +510,22 @@ fn album_groups_by_disc(cx: &mut TestAppContext) {
     assert!(!contains_text(&shown, "Disc 2"), "one disc has no header: {shown:?}");
     assert!(contains_text(&shown, "First Light"));
     assert!(contains_text(&shown, "Afterglow"));
+}
+
+#[gpui_kit::test]
+fn long_album_only_draws_visible_tracks(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut detail = sample_album_detail();
+    detail
+        .discs
+        .push((6..=1000).map(|id| track(id, "Later", (1, "Ensemble"))).collect());
+    engine.answer(Query::Album { id: AlbumId(1) }, QueryResult::Album(detail));
+    let (_, cx) = open(cx, engine, at(RouteKind::Album, Some(1)));
+    frame(cx);
+    cx.update(|window, _| {
+        assert!(window.try_find(("album-track-1", 0usize)).is_some());
+        assert!(window.try_find(("album-track-1000", 999usize)).is_none());
+    });
 }
 
 #[gpui_kit::test]

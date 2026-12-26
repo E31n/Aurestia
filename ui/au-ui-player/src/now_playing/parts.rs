@@ -26,7 +26,7 @@ use super::{format_time, tabular};
 
 const SEEK_HEIGHT: f32 = 44.0;
 
-impl Page {
+impl Page<'_> {
     pub(super) fn header_row(&self) -> Option<AnyElement> {
         let title = self.shows(Hidden::Title);
         let artist = self.shows(Hidden::Artist);
@@ -92,7 +92,8 @@ impl Page {
         let size = self.title_size;
         let available = self.title_available;
         let text: SharedString = self.track.title.clone().into();
-        let overflows = f32::from(self.title_width) > available + 0.5;
+        let overflows = f32::from(self.title_width) > available * 2.0;
+        let rtl = au_ui_kit::sung_line::is_rtl(&text);
         let base = div()
             .id("now-playing-title")
             .test_support()
@@ -105,18 +106,31 @@ impl Page {
             .line_height(relative(1.25))
             .text_color(self.tokens.ink);
         if !overflows || self.reduce_motion || !self.animating {
+            let base = if rtl { base.text_right() } else { base };
             return base
-                .child(div().w_full().min_w_0().truncate().child(text!(text)))
+                .child(
+                    div()
+                        .w_full()
+                        .min_w_0()
+                        .line_clamp(2)
+                        .text_ellipsis()
+                        .child(text!(text)),
+                )
                 .into_any_element();
         }
         let overflow = (f32::from(self.title_width) - available).max(1.0);
-        let moving = div().relative().whitespace_nowrap().child(text!(text)).with_animation(
-            "now-playing-title-text",
-            Animation::new(Duration::from_secs(7))
-                .repeat()
-                .with_easing(marquee_ease),
-            move |this, phase| this.left(px(-overflow * phase)),
-        );
+        let moving = div()
+            .relative()
+            .w(self.title_width)
+            .whitespace_nowrap()
+            .child(text!(text))
+            .with_animation(
+                "now-playing-title-text",
+                Animation::new(Duration::from_secs(7))
+                    .repeat()
+                    .with_easing(marquee_ease),
+                move |this, phase| this.left(px(-overflow * if rtl { 1.0 - phase } else { phase })),
+            );
         base.child(
             div()
                 .id("now-playing-title-marquee")
@@ -153,11 +167,15 @@ impl Page {
                 text: None,
             };
             let name = div()
+                .min_w_0()
+                .truncate()
                 .text_size(px(15.0))
                 .text_color(self.tokens.ink_muted)
                 .child(artist.name.clone());
             let link = Button::new(("now-playing-artist", index))
                 .text()
+                .max_w_full()
+                .min_w_0()
                 .accessibility_label(artist.name.clone())
                 .child(name)
                 .on_click(move |_, _, cx| {
@@ -239,13 +257,21 @@ impl Page {
         let loading = self.slice.status == PlayStatus::Loading;
         let track: AnyElement = if loading {
             loading_line(
-                "now-playing-loading",
+                "now-playing-loading-rail",
                 t!("now_playing.loading"),
                 4.0,
                 2.0,
                 &self.tokens,
                 self.reduce_motion,
             )
+        } else if duration == 0 {
+            // Until there is a scale there is no meaningful position for a thumb.
+            div()
+                .w_full()
+                .h(px(4.0))
+                .rounded_full()
+                .bg(self.tokens.ink_subtle.opacity(0.35))
+                .into_any_element()
         } else {
             let look = match self.config.seek_look {
                 SeekStyle::Waveform => self.waveform.clone().map_or(SeekLook::Line, SeekLook::Waveform),
@@ -269,7 +295,6 @@ impl Page {
             .flex_shrink_0()
             .flex()
             .flex_col()
-            .gap(px(6.0))
             .child(
                 div()
                     .id("now-playing-track")
@@ -298,7 +323,7 @@ impl Page {
                     .child(text!(format_time(self.position)))
                     .child(text!(if duration == 0 {
                         // Not known before the song has begun.
-                        "–:––".to_owned()
+                        "—".to_owned()
                     } else {
                         format_time(duration)
                     })),
@@ -396,7 +421,7 @@ impl Page {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(8.0))
+            .gap(px(2.0))
             .child(div().id("now-playing-shuffle-slot").test_support().child(shuffle))
             .child(div().id("now-playing-previous-slot").test_support().child(previous))
             .child(div().id("now-playing-play-slot").test_support().child(play))
@@ -415,22 +440,30 @@ impl Page {
             IconName::VolumeLoud
         };
         let mute_engine = self.ui.engine.clone();
-        let next_muted = !self.slice.dsp.muted;
-        let mute = icon_button("now-playing-mute", volume_icon, t!("now_playing.mute"))
-            .sized(px(36.0), px(18.0))
-            .text_color(if muted {
-                self.tokens.accent
+        let next_muted = !muted;
+        let mute = icon_button(
+            "now-playing-mute",
+            volume_icon,
+            if next_muted {
+                t!("now_playing.mute")
             } else {
-                self.tokens.ink_muted
-            })
-            .on_click(move |_, _, _| {
-                mute_engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on: next_muted }));
-            });
+                t!("now_playing.unmute")
+            },
+        )
+        .sized(px(36.0), px(18.0))
+        .text_color(if muted {
+            self.tokens.accent
+        } else {
+            self.tokens.ink_muted
+        })
+        .on_click(move |_, _, _| {
+            mute_engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on: next_muted }));
+        });
 
         let volume_group = div()
             .flex()
             .flex_1()
-            .min_w_0()
+            .min_w(px(106.0))
             .max_w(px(if self.phone { 140.0 } else { 170.0 }))
             .items_center()
             .gap(px(6.0))
@@ -441,7 +474,7 @@ impl Page {
                     .test_support()
                     .flex_1()
                     .min_w(px(64.0))
-                    .child(slider(&self.volume, t!("now_playing.volume"))),
+                    .child(slider(&self.volume, t!("now_playing.volume")).dimmed(self.slice.dsp.muted)),
             );
 
         let lyrics_active = self.config.panel == Panel::Lyrics;
@@ -517,8 +550,8 @@ impl Page {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(12.0))
-            .pt(px(4.0))
+            .gap(px(8.0))
+            .flex_wrap()
             .child(volume_group)
             .child(actions)
             .into_any_element()

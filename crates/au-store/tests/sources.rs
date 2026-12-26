@@ -52,6 +52,48 @@ async fn a_source_is_kept_as_it_was_given() {
 }
 
 #[tokio::test]
+async fn a_managed_plugin_has_one_source_even_when_the_port_changes() {
+    let (_, repo) = open().await;
+    let mut plugin = server("Radio");
+    plugin.options = json!({"plugin":"radio"});
+    let id = repo.add(plugin.clone(), 1).await.unwrap();
+    plugin.base_url = Some("https://music.test:1234".to_owned());
+    assert_eq!(repo.add(plugin.clone(), 2).await.unwrap_err().code, ErrorCode::Conflict);
+    plugin.id = id;
+    repo.update(plugin).await.unwrap();
+    // The same display name or host alone says nothing about the plugin's identity.
+    repo.add(server("Radio"), 3).await.unwrap();
+    let mut other = server("Radio");
+    other.options = json!({"plugin":"another"});
+    repo.add(other, 4).await.unwrap();
+    assert_eq!(repo.list().await.unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn old_plugin_duplicates_keep_the_populated_source_without_erasing_data() {
+    let (db, repo) = open().await;
+    let empty = repo.add(server("Radio"), 1).await.unwrap();
+    let populated = repo.add(server("Radio"), 2).await.unwrap();
+    db.write("old duplicate registrations", move |tx| {
+        tx.execute("UPDATE sources SET options_json = ?1", [r#"{"plugin":"radio"}"#])?;
+        tx.execute_batch("INSERT INTO tracks(id, title, sort_title, duration_ms, match_key, added_at) VALUES (1, 'song', 't', 1, 'k', 0)")?;
+        tx.execute(
+            "INSERT INTO track_versions(track_id, source_id, item, title, duration_ms, meta_json, codec, joined)
+             VALUES (1, ?1, 'item', 'song', 1, '{}', 'mp3', 1)",
+            [populated.0],
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let listed = repo.list().await.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].config.id, populated);
+    assert_eq!(repo.get(empty).await.unwrap().tracks, 0);
+    assert_eq!(repo.get(populated).await.unwrap().tracks, 1);
+}
+
+#[tokio::test]
 async fn another_address_scans_from_the_beginning() {
     let (_, repo) = open().await;
     let id = repo.add(server("One"), 10).await.unwrap();

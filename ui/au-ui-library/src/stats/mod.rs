@@ -1,7 +1,7 @@
 //! Statistics.
 
 mod heatmap;
-mod lists;
+pub(crate) mod lists;
 mod page;
 mod share;
 pub(crate) mod time;

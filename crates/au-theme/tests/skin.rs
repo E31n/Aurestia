@@ -5,10 +5,10 @@
 use std::fs;
 use std::path::Path;
 
-use au_contracts::home::{ArtRef, Corner, Emblem, FontRef, Paint, Stroke, TileStyle, Variant};
+use au_contracts::home::{ArtRef, Corner, Emblem, FontRef, LayerMotion, Paint, Point, Stroke, TileStyle, Variant};
 use au_contracts::theme::{Rgba, ThemeTokens};
 use au_theme::palette::{BRAND_SEED, Rgb};
-use au_theme::skin::{DrawnPaint, DrawnStroke, ResolvedSkin, Skin, SkinIo, builtin_skins, open};
+use au_theme::skin::{DrawnPaint, DrawnStroke, ResolvedSkin, Skin, SkinIo, builtin_skins, open, readable_skins};
 use au_theme::tokens::{ResolvedMode, contrast_ratio, tokens};
 use serde_json::{Value, json};
 
@@ -18,6 +18,12 @@ fn theme() -> ThemeTokens {
 
 fn plain() -> Value {
     json!({"id":"user.test","name":"Test","looks":{"tile":{"fill":"#101010","ink":"#EEEEEE","inkMuted":"#CCCCCC"}}})
+}
+
+#[test]
+fn every_packed_skin_can_be_read_whatever_is_wrong_with_another() {
+    let (skins, _) = readable_skins();
+    assert_eq!(skins.len(), au_theme::skin::packed_skins().len());
 }
 
 #[test]
@@ -97,6 +103,111 @@ fn tile_style_overrides_the_skin() {
     };
     check!(font, font.clone(), font);
     check!(text_scale, 1.25, 1.25);
+    check!(mirror, true, true);
+    let lean = [Point { x: 0.5, y: -1.0 }; 4];
+    let style = TileStyle {
+        lean: Some(lean),
+        ..TileStyle::default()
+    };
+    assert_eq!(resolved.tile(&style).lean, Some(lean));
+}
+
+#[test]
+fn shapes_and_cutouts_are_read_and_checked() {
+    let mut doc = plain();
+    let tile = &mut doc["looks"]["tile"];
+    tile["corner"] = json!("torn");
+    tile["lean"] = json!([[0, -1], [0, 1], [0, 1], [0, -1]]);
+    tile["glow"] = json!({"color":"accent","width":1.5});
+    tile["cutout"] = json!(true);
+    doc["fonts"] = json!({"label":{"family":"Typewriter","weight":400},"labelScale":1.2});
+    doc["ornaments"] = json!({"tile":[{"at":{"x":"left","y":"top"},"size":[1,1],"layers":[{"path":"M1 2L3 4"}]}]});
+    doc["cutout"] = json!({"thread":{"color":"#FF0000","width":0.05},"pins":true,"pieces":[
+        {"ink":"#111111","fill":"#FFFFFF","turn":-4,"scale":1.2},
+        {"ink":"#FFFFFF","rise":0.1},
+        {"ink":"#EEEEEE","fill":"#222222","shade":"accent"}]});
+    let skin = open(doc.clone()).expect("valid").skin;
+    let resolved = ResolvedSkin::new(&skin, &theme());
+    let drawn = resolved.tile(&TileStyle::default());
+    assert_eq!(drawn.corner, Corner::Torn);
+    assert_eq!(drawn.lean, skin.looks[&Variant::Tile].lean);
+    assert_eq!(drawn.ornaments[0].lean, drawn.lean, "ornaments follow the edges");
+    assert_eq!(drawn.glow.expect("light").color, theme().accent);
+    let cut = resolved.cutout.expect("pieces");
+    let places: Vec<_> = (0..6).map(|letter| cut.place(letter)).collect();
+    assert_eq!(
+        places,
+        [0, 1, 2, 1, 2, 1],
+        "the first scrap is only for the first letter"
+    );
+
+    for (at, value, path) in [
+        (
+            "/looks/tile/lean",
+            json!([[0, 0], [0, 0], [9, 0], [0, 0]]),
+            "looks.tile.lean",
+        ),
+        ("/looks/tile/glow/width", json!(-1), "looks.tile.glow.width"),
+        ("/fonts/labelScale", json!(5), "fonts.labelScale"),
+        ("/cutout/pieces", json!([]), "cutout.pieces"),
+        ("/cutout/pieces/0/ink", json!("#CCCCCC"), "cutout.pieces[0].ink"),
+        ("/cutout/pieces/1/ink", json!("#333333"), "cutout.pieces[1].ink"),
+        ("/cutout/pieces/1/rise", json!(2), "cutout.pieces[1]"),
+        ("/cutout/thread/width", json!(3), "cutout.thread.width"),
+    ] {
+        let mut wrong = doc.clone();
+        *wrong.pointer_mut(at).expect("a field") = value;
+        let errors = open(wrong).expect_err(path);
+        assert!(errors.iter().any(|p| p.path == path), "{path}: {errors:?}");
+    }
+    doc.as_object_mut().expect("a skin").remove("cutout");
+    let errors = open(doc).expect_err("nothing to cut from");
+    assert!(errors.iter().any(|p| p.path == "looks.tile.cutout"), "{errors:?}");
+}
+
+#[test]
+fn walls_of_cards_keep_the_inks_they_were_given() {
+    let skins = builtin_skins().expect("packed skins");
+    for name in [
+        "samizdat",
+        "radiograph",
+        "afterimage",
+        "witching",
+        "orrery",
+        "remnant",
+        "flaming-dome",
+    ] {
+        let id = format!("aurestia.{name}");
+        let skin = skins.iter().find(|skin| skin.id == id).expect(name);
+        let resolved = ResolvedSkin::new(skin, &theme());
+        for (variant, look) in &skin.looks {
+            let drawn = &resolved.looks[variant];
+            assert!(drawn.warnings.is_empty(), "{name} {variant:?} {:?}", drawn.warnings);
+            // Another colour here means that the chosen one could not be read on this card.
+            assert_eq!(Ok(drawn.ink), look.ink.parse::<Rgba>(), "{name} {variant:?}");
+            assert_eq!(
+                Ok(drawn.ink_muted),
+                look.ink_muted.parse::<Rgba>(),
+                "{name} {variant:?}"
+            );
+        }
+        for widget in [
+            "queues",
+            "library",
+            "radio",
+            "sources",
+            "downloads",
+            "bookmarks",
+            "favourites",
+        ] {
+            let layers = resolved.emblem(widget, None);
+            assert!((4..=16).contains(&layers.len()), "{name} {widget}: {}", layers.len());
+            assert!(
+                layers.iter().any(|item| item.layer.motion != LayerMotion::Still),
+                "{name} {widget} moves"
+            );
+        }
+    }
 }
 
 #[test]
@@ -384,4 +495,12 @@ fn only_drawable_ornaments_spend_the_shared_budget() {
     ] {
         assert!(read.notes.iter().any(|p| p.path == path), "{path}: {:?}", read.notes);
     }
+}
+
+#[test]
+fn words_on_a_strong_colour_can_be_read() {
+    use au_contracts::theme::Rgba;
+    use au_theme::tokens::words_on;
+    assert_eq!(words_on(Rgba(0x0000_FFFF)), Rgba(0xFFFF_FFFF), "white on pure blue");
+    assert_eq!(words_on(Rgba(0x2ADC_D0FF)), Rgba(0x1111_14FF), "dark on turquoise");
 }

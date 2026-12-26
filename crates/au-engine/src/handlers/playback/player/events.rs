@@ -92,6 +92,7 @@ impl Player {
             && let Some(load) = self.loads.iter_mut().find(|load| load.token == token)
             && let Some(version) = load.unmeasured.take()
         {
+            self.entries.learn_length(load.track, duration_ms);
             self.out
                 .push(Effect::Tell(Event::LengthLearned { version, duration_ms }));
         }
@@ -157,8 +158,10 @@ impl Player {
         let Some(load) = self.load_of(token) else { return false };
         load.heard_ms = heard_ms;
         let heard_before = self.play.as_ref().map_or(0, |play| play.heard_ms);
-        let is_far_from_its_end = self.clock.at(self.around.mono_ms) + NEARLY_OVER_MS < self.clock.end_ms;
-        if heard_ms == 0 && heard_before == 0 && is_far_from_its_end {
+        let position = self.clock.at(self.around.mono_ms);
+        // An unknown length is not evidence that a silent stream reached its end.
+        let near_end = self.clock.end_ms != 0 && self.clock.end_ms.saturating_sub(position) <= NEARLY_OVER_MS;
+        if heard_ms == 0 && heard_before == 0 && !near_end {
             // The file opens, but nothing is in it. When all of them are like that, nobody wants to run through the whole
             // queue, or in circles.
             self.load_failed(CoreError::new(ErrorCode::MediaUnplayable, "it ends without a sound"));

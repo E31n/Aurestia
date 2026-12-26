@@ -53,6 +53,8 @@ impl RenderOnce for Segmented {
         // The bar takes no name of its own.
         div()
             .id(self.id)
+            .max_w_full()
+            .min_w_0()
             .flex()
             .role(Role::Group)
             .aria_label(self.label)

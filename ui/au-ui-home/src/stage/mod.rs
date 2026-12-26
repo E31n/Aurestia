@@ -14,8 +14,8 @@ use au_contracts::nav::{Route, RouteKind};
 use au_contracts::theme::{ThemeMode, ThemeTokens};
 use au_contracts::widget::WidgetState;
 use au_theme::palette::BRAND_SEED;
-use au_theme::skin::{ResolvedSkin, Skin, builtin_skins};
-use au_theme::tokens::{NEUTRAL_SEED, ResolvedMode, tokens as palette};
+use au_theme::skin::{ResolvedSkin, Skin, readable_skins};
+use au_theme::tokens::{NEUTRAL_SEED, ResolvedMode, tokens as palette, words_on};
 use au_ui_kit::controls::{ButtonVariants as _, button, empty_state};
 use au_ui_kit::{Command, IconName, Registry, Tokens, UiCx, Zoomed, follow, t};
 use gpui_kit::{
@@ -79,6 +79,7 @@ pub(crate) struct Stage {
     pub(crate) scene: scene::State,
     pub(crate) tiles: HashMap<String, Entity<TileBody>>,
     frames: Frames,
+    resolved: Option<Rc<ResolvedSkin>>,
     hidden: bool,
     returning: bool,
     pub(crate) input: input::Input,
@@ -92,22 +93,38 @@ fn playback(slice: &PlaybackSlice) -> (PlayStatus, Option<f32>, Option<au_contra
 }
 
 /// During startup the document can arrive before the engine's resolved skin and palette.
-fn selected(home: &HomeSlice) -> &Skin {
+pub(crate) fn selected(home: &HomeSlice) -> &Skin {
     if home.skin.id == home.doc.skin.id || home.skin.id != Skin::default().id {
         return &home.skin;
     }
     static BUNDLED: OnceLock<Vec<Skin>> = OnceLock::new();
-    let bundled = BUNDLED.get_or_init(|| {
-        builtin_skins().unwrap_or_else(|issues| {
-            tracing::warn!(count = issues.len(), "could not load bundled lobby skins");
-            Vec::new()
-        })
-    });
+    let bundled = BUNDLED.get_or_init(|| readable_skins().0);
     home.skins
         .iter()
         .chain(bundled)
         .find(|skin| skin.id == home.doc.skin.id)
         .unwrap_or(&home.skin)
+}
+
+pub(crate) fn resolve(home: &HomeSlice, theme: &au_contracts::engine::ThemeSlice) -> ResolvedSkin {
+    let mode = match theme.mode {
+        ThemeMode::Light => ResolvedMode::Light,
+        ThemeMode::Amoled => ResolvedMode::Amoled,
+        _ => ResolvedMode::Dark,
+    };
+    let mut tokens = *theme.tokens;
+    if tokens == ThemeTokens::default() {
+        tokens = palette(BRAND_SEED, mode, theme.contrast);
+    }
+    match home.doc.skin.accent {
+        Accent::Fixed { color } => {
+            tokens.accent = color;
+            tokens.accent_ink = words_on(color);
+        }
+        Accent::Neutral => tokens.accent = palette(NEUTRAL_SEED, mode, theme.contrast).accent,
+        _ => {}
+    }
+    ResolvedSkin::new(selected(home), &tokens)
 }
 
 impl Stage {
@@ -149,8 +166,11 @@ impl Stage {
                     last = next;
                     if stage
                         .update(cx, |stage, cx| {
-                            stage.invalidate();
-                            cx.notify();
+                            // A song change can change tempo or art, but must not swallow a press.
+                            if stage.ui.nav.current(cx).kind == RouteKind::Home {
+                                stage.rest = None;
+                                cx.notify();
+                            }
                         })
                         .is_err()
                     {
@@ -189,6 +209,7 @@ impl Stage {
             scene: scene::State::default(),
             tiles: HashMap::new(),
             frames,
+            resolved: None,
             hidden: false,
             returning,
             input: input::Input::default(),
@@ -197,8 +218,23 @@ impl Stage {
         }
     }
 
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) fn accepts_sign(&self, sign: &au_contracts::home::Emblem) -> bool {
+        let check = |skin: &ResolvedSkin| skin.emblem(crate::tile::VECTOR, Some(sign)).len() == sign.layers.len();
+        if let Some(skin) = &self.resolved {
+            return check(skin);
+        }
+        // A native file picker may have hidden the window and invalidated the skin.
+        let slices = self.ui.engine.slices();
+        check(&resolve(&slices.home.borrow(), &slices.theme.borrow()))
+    }
+
     fn invalidate(&mut self) {
         self.input = input::Input::default();
+        if let Some(settings) = &mut self.editor.settings {
+            settings.row_tokens = None;
+        }
+        self.resolved = None;
         self.area = None;
         self.rest = None;
     }
@@ -207,6 +243,7 @@ impl Stage {
         self.hidden = hidden;
         self.invalidate();
         if hidden {
+            self.scene.cancel();
             self.unmount();
         }
         cx.notify();
@@ -221,28 +258,20 @@ impl Stage {
         }
     }
 
-    fn sync(&mut self, home: &HomeSlice, area: &StageArea, visible: bool, cx: &mut Context<Self>) {
+    fn sync(&mut self, home: &HomeSlice, area: &StageArea, visible: bool, preview: bool, cx: &mut Context<Self>) {
         let slices = self.ui.engine.slices();
         let theme = slices.theme.borrow().clone();
         let widgets = slices.widgets.borrow().clone();
-        let mode = match theme.mode {
-            ThemeMode::Light => ResolvedMode::Light,
-            ThemeMode::Amoled => ResolvedMode::Amoled,
-            _ => ResolvedMode::Dark,
-        };
-        let mut tokens = *theme.tokens;
-        if tokens == ThemeTokens::default() {
-            tokens = palette(BRAND_SEED, mode, theme.contrast);
-        }
-        match home.doc.skin.accent {
-            Accent::Fixed { color } => tokens.accent = color,
-            Accent::Neutral => tokens.accent = palette(NEUTRAL_SEED, mode, theme.contrast).accent,
-            _ => {}
-        }
         let source = selected(home);
-        let skin = Rc::new(ResolvedSkin::new(source, &tokens));
-        self.scene
-            .skin(skin.clone(), source.id.strip_prefix("aurestia.").map(str::to_owned));
+        let skin = if let Some(skin) = &self.resolved {
+            skin.clone()
+        } else {
+            let skin = Rc::new(resolve(home, &theme));
+            self.scene
+                .skin(skin.clone(), source.id.strip_prefix("aurestia.").map(str::to_owned));
+            self.resolved = Some(skin.clone());
+            skin
+        };
         let (status, bpm, _) = playback(&slices.playback.borrow());
         let playing = status == PlayStatus::Playing;
         let motion = &home.doc.motion;
@@ -255,32 +284,46 @@ impl Stage {
             &home.doc.layouts.landscape
         };
         let engine = &self.ui.engine;
-        self.frames.borrow_mut().retain(|id, (widget, _)| {
-            home.doc
-                .layouts
-                .landscape
-                .tiles
-                .iter()
-                .chain(&home.doc.layouts.portrait.tiles)
-                .any(|tile| &tile.id == id && tile.widget == *widget)
-        });
-        self.tiles.retain(|id, body| {
-            let keep = layout
-                .tiles
-                .iter()
-                .any(|tile| !tile.hidden && &tile.id == id && tile.widget == body.read(cx).widget());
-            if !keep {
-                engine.dispatch(Intent::Widget(WidgetIntent::Unmount { instance: id.clone() }));
-            }
-            keep
-        });
+        if !preview {
+            self.frames.borrow_mut().retain(|id, (widget, _)| {
+                home.doc
+                    .layouts
+                    .landscape
+                    .tiles
+                    .iter()
+                    .chain(&home.doc.layouts.portrait.tiles)
+                    .any(|tile| &tile.id == id && tile.widget == *widget)
+            });
+            self.tiles.retain(|id, body| {
+                let keep = layout
+                    .tiles
+                    .iter()
+                    .any(|tile| !tile.hidden && &tile.id == id && tile.widget == body.read(cx).widget());
+                if !keep {
+                    engine.dispatch(Intent::Widget(WidgetIntent::Unmount { instance: id.clone() }));
+                }
+                keep
+            });
+        }
         for placed in &area.tiles {
+            if preview && !self.editor.selected.contains(&placed.id) {
+                continue;
+            }
             let Some(tile) = layout.tiles.iter().find(|t| t.id == placed.id) else {
                 continue;
             };
             let info = widgets.installed.iter().find(|item| item.id.0 == tile.widget);
+            let mut tile = tile.clone();
+            if let Some(settings) = &self.editor.settings {
+                settings.preview(&mut tile);
+            }
+            let sign = crate::tile::sign_widget(&tile);
+            let sign_info = if sign == tile.widget {
+                info
+            } else {
+                widgets.installed.iter().find(|item| item.id.0 == sign)
+            };
             let spec = Spec {
-                tile: tile.clone(),
                 bounds: placed.bounds,
                 unit: area.solved.unit,
                 content_unit: area.content_unit(),
@@ -288,22 +331,25 @@ impl Stage {
                 skin: skin.clone(),
                 folder: source.id.strip_prefix("aurestia.").map(str::to_owned),
                 picture: home.pictures.get(&tile.id).cloned(),
-                emblem: skin.sign(
-                    &tile.widget,
-                    info.and_then(|i| i.emblem.as_ref()),
+                emblem: crate::tile::layers(
+                    &tile,
+                    &skin,
+                    sign_info.and_then(|i| i.emblem.as_ref()),
                     &skin.tile(&tile.style),
                 ),
                 broken: info.is_some_and(|i| !matches!(&i.state, WidgetState::Ready)),
                 name: info.map_or_else(|| tile.widget.clone(), |i| i.name.clone()),
+                tile,
                 tempo,
                 editing: self.editor.loose,
+                moves: visible && !reduced,
                 animate: visible && !reduced && matches!(status, PlayStatus::Playing | PlayStatus::Idle),
             };
-            if let Some(body) = self.tiles.get(&tile.id) {
+            if let Some(body) = self.tiles.get(&placed.id) {
                 body.update(cx, |body, cx| body.configure(spec, cx));
             } else {
                 let body = cx.new(|cx| TileBody::new(spec, self.ui.clone(), self.frames.clone(), cx));
-                self.tiles.insert(tile.id.clone(), body);
+                self.tiles.insert(placed.id.clone(), body);
             }
         }
     }
@@ -313,23 +359,41 @@ impl Stage {
         let visible = window.is_visible();
         let active = self.ui.nav.current(cx).kind == RouteKind::Home;
         let zoom = Zoomed::now(cx);
+        let mut layout_changed = false;
         let mut area = if let Some(area) = self
             .rest
             .as_ref()
             .filter(|area| area.bounds == bounds && area.window_zoom == zoom)
         {
-            area.clone()
+            // Only the pose and the editor's displayed bounds can change between solves.
+            // Reuse both vectors and their tile IDs unless a drag still owns this frame.
+            let mut frame = self.area.take().unwrap_or_else(|| area.clone());
+            let pose = Rc::make_mut(&mut frame);
+            pose.scene = area.scene;
+            pose.character = area.character;
+            if self.editor.loose {
+                for (tile, rest) in pose.tiles.iter_mut().zip(&area.tiles) {
+                    tile.bounds = rest.bounds;
+                }
+            }
+            frame
         } else {
             let area = Rc::new(StageArea::new(&home, bounds).zoomed(zoom));
-            if active && !self.hidden {
-                self.sync(&home, &area, visible, cx);
-            }
+            layout_changed = true;
             self.rest = Some(area.clone());
             area
         };
         let reduced = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
         let animate = visible && active && !reduced;
         self.editor.prepare(&area, bounds);
+        let preview = self
+            .editor
+            .settings
+            .as_mut()
+            .is_some_and(|s| std::mem::take(&mut s.preview_dirty));
+        if active && !self.hidden && (layout_changed || preview) {
+            self.sync(&home, &area, visible, !layout_changed, cx);
+        }
         self.editor.preview(&home.doc, Rc::make_mut(&mut area), cx);
         if active && self.editor.loose {
             self.project(Rc::make_mut(&mut area), animate, window, cx);
@@ -340,7 +404,9 @@ impl Stage {
         });
         let presentation = scene::Presentation {
             visible: visible && active,
-            reduced,
+            // Drag and resize against a still pose. Do not decode a response
+            // or let a reaction that was playing resume after editing.
+            reduced: reduced || self.editor.loose,
             emblem,
         };
         let mut layers = scene::layer(
@@ -352,18 +418,29 @@ impl Stage {
             window,
             cx,
         );
+        // Keep the editor's placeholder and intentional reactions, but never shield
+        // a tile with the empty rectangle of a missing decorative character.
+        if !self.editor.loose
+            && area.hero_image.is_none()
+            && home.doc.hero.as_ref().is_some_and(|hero| hero.reactions.is_empty())
+        {
+            Rc::make_mut(&mut area).character = None;
+        }
         if active
             && !self.hidden
             && !self.editor.loose
+            && home.doc.hero.as_ref().is_some_and(|hero| {
+                au_home::react::pick(&hero.reactions, au_contracts::home::Trigger::Tap, None).is_some()
+            })
             && let Some(group) = layers.character.take()
         {
             let page = cx.weak_entity();
             let button = self.scene.button(
                 &area,
                 &home.doc.name,
-                move |cx| {
+                move |hold, cx| {
                     let _ = page.update(cx, |stage, cx| {
-                        stage.scene.enter(&stage.ui);
+                        stage.scene.enter(hold, &stage.ui);
                         cx.notify();
                     });
                 },
@@ -390,7 +467,10 @@ impl Stage {
             }
             page = page.child(layer);
         }
-        input::listen(page, cx).into_any_element()
+        if active {
+            page = input::listen(page, cx);
+        }
+        page.into_any_element()
     }
 
     fn draw_content(
@@ -521,7 +601,8 @@ fn enter(
     } else {
         (placed.reading_order as f32 * 35.).min(280.) / 420.
     };
-    let (_, ease) = sampled_easing(SpringConfig::new(260., 28., 1.), 0.005);
+    static EASE: OnceLock<Box<dyn Fn(f32) -> f32 + Send + Sync>> = OnceLock::new();
+    let ease = EASE.get_or_init(|| Box::new(sampled_easing(SpringConfig::new(260., 28., 1.), 0.005).1));
     let animation = Animation::new(Duration::from_millis(duration))
         .with_easing(move |t| ease(((t - delay) / (1. - delay)).max(0.)).clamp(0., 1.));
     let offset = placed.bounds.origin - area.bounds.origin;

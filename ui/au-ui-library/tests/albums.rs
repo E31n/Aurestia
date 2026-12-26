@@ -659,3 +659,37 @@ fn songs_filter_queries_liked_and_source(cx: &mut TestAppContext) {
         )
     }));
 }
+
+#[gpui_kit::test]
+fn album_list_retries_a_failed_first_page(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 1,
+        albums: 1,
+        ..Default::default()
+    });
+    engine.set_settings(with_albums_pref(json!({ "layout": "list" })));
+    let sort = AlbumSort::default();
+    engine.refuse(
+        Query::Albums {
+            filter: AlbumFilter::All,
+            sort,
+            offset: 0,
+            limit: 200,
+        },
+        au_contracts::error::CoreError::new(au_contracts::error::ErrorCode::Offline, "offline"),
+    );
+    let (_, cx) = open(cx, engine.clone(), route(RouteKind::Albums));
+    frame(cx);
+    assert!(contains_text(&tree_nodes(cx), t!("discover.load-failed").as_ref()));
+    answer_albums(
+        &engine,
+        AlbumFilter::All,
+        sort,
+        vec![make_album(1, "Available again", None, None, 1)],
+    );
+    cx.update(|window, cx| window.click("albums-retry", cx));
+    frame(cx);
+    frame(cx);
+    assert!(contains_text(&tree_nodes(cx), "Available again"));
+}

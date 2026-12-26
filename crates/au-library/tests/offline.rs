@@ -568,6 +568,40 @@ async fn full_disk_pauses_with_reason() {
 }
 
 #[tokio::test]
+async fn successful_login_page_is_not_saved_as_music() {
+    expect_corrupt_download(Route::new("/song", "<html></html>").kind("Text/HTML; charset=utf-8")).await;
+}
+
+#[tokio::test]
+async fn mislabeled_page_or_empty_response_is_not_saved_as_music() {
+    expect_corrupt_download(Route::new("/song", "\u{feff}  <!DOCTYPE HTML><html>").kind("audio/flac")).await;
+    expect_corrupt_download(Route::new("/song", "").kind("audio/flac")).await;
+}
+
+async fn expect_corrupt_download(route: Route) {
+    let kit = Kit::new().await;
+    let (_, version) = kit
+        .add(remote("song", "Title", "Artist", "Album", None, Codec::Flac, 120_000))
+        .await;
+    let server = FixtureServer::start(vec![route]).await;
+    let provider = Arc::new(HttpProvider::new(kit.source, &server.url(), audio_format(Codec::Flac)));
+    let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
+    let offline = kit.offline(provider, network_rx, plain_limits());
+    offline.ready().await;
+    offline.enqueue(vec![version], Quality::Original);
+    let mut items = offline.items();
+    let failed = tokio::time::timeout(
+        Duration::from_secs(5),
+        wait_state(&mut items, version, DownloadState::Failed),
+    )
+    .await
+    .unwrap();
+    assert_eq!(failed.error.unwrap().code, ErrorCode::Corrupt);
+    assert_eq!(failed.bytes_done, 0);
+    assert!(offline.local_path(version).is_none());
+}
+
+#[tokio::test]
 async fn downloaded_plays_offline() {
     let kit = Kit::new().await;
     let source_b = add_source(&kit.db, "Second").await;
@@ -883,4 +917,148 @@ async fn random_cuts_still_finish() {
         );
         drop(network_tx);
     }
+}
+
+#[tokio::test]
+async fn unreadable_queue_keeps_partial_downloads_for_recovery() {
+    let kit = Kit::new().await;
+    let (_, version) = kit
+        .add(remote("song", "Title", "Artist", "Album", None, Codec::Flac, 120_000))
+        .await;
+    let part = format!("/data/downloads/.parts/{}.part", version.0);
+    kit.files.write(&part, vec![1, 2, 3]).await.unwrap();
+    kit.db
+        .write("unknown-download-state", move |tx| {
+            tx.execute(
+                "INSERT INTO downloads(version_id, state, quality, created_at) VALUES (?1, 'unknown', 'original', 0)",
+                [version.0],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let provider = Arc::new(HttpProvider::new(
+        kit.source,
+        "https://example.test",
+        audio_format(Codec::Flac),
+    ));
+    let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
+    let offline = kit.offline(provider, network_rx, plain_limits());
+    offline.ready().await;
+    assert_eq!(kit.files.read(&part).await.unwrap(), [1, 2, 3]);
+}
+
+#[tokio::test]
+async fn saved_downloads_are_restored_across_metadata_batches() {
+    let kit = Kit::new().await;
+    let (_, first) = kit
+        .add(remote("song", "Title", "Artist", "Album", None, Codec::Flac, 120_000))
+        .await;
+    kit.db
+        .write("saved-downloads", move |tx| {
+            tx.execute(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<500)
+             INSERT INTO track_versions(track_id,source_id,item,title,duration_ms,meta_json,codec,joined)
+             SELECT track_id,source_id,'copy-'||i,'Copy '||i,duration_ms,meta_json,codec,joined
+             FROM track_versions CROSS JOIN n WHERE id=?1",
+                [first.0],
+            )?;
+            tx.execute(
+                "INSERT INTO downloads(version_id,state,quality,created_at)
+            SELECT id,'paused','original',0 FROM track_versions",
+                [],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let provider = Arc::new(HttpProvider::new(
+        kit.source,
+        "https://example.test",
+        audio_format(Codec::Flac),
+    ));
+    let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
+    let offline = kit.offline(provider, network_rx, plain_limits());
+    offline.ready().await;
+    let items = offline.items();
+    let saved = items.borrow();
+    assert_eq!(saved.len(), 501);
+    assert!(saved.iter().any(|item| item.version == first && item.title == "Title"));
+    assert!(saved.iter().any(|item| item.title == "Copy 500"));
+}
+
+#[tokio::test]
+async fn failed_cache_promotion_keeps_the_existing_download() {
+    failed_replacement(true).await;
+}
+
+#[tokio::test]
+async fn failed_file_replacement_keeps_the_existing_download() {
+    failed_replacement(false).await;
+}
+
+async fn failed_replacement(from_cache: bool) {
+    let kit = Kit::new().await;
+    let (_, version) = kit
+        .add(remote("song", "Title", "Artist", "Album", None, Codec::Flac, 120_000))
+        .await;
+    let old = "/data/downloads/Artist/Album/Title.flac";
+    let cached = "/cache/playback/new.flac";
+    kit.files.write(old, vec![1, 2, 3]).await.unwrap();
+
+    let media = MediaRepo::new(kit.db.clone());
+    media
+        .save_download(au_store::media::DownloadRecord {
+            version,
+            state: DownloadState::Done,
+            quality: Quality::Original,
+            path: Some(old.into()),
+            bytes_done: 3,
+            bytes_total: Some(3),
+            error: None,
+            created_at: START,
+        })
+        .await
+        .unwrap();
+    if from_cache {
+        kit.files.write(cached, vec![4, 5]).await.unwrap();
+        media
+            .cache_touch(CACHE_KIND, &version.0.to_string(), cached, 2, START)
+            .await
+            .unwrap();
+    }
+    kit.db
+        .write("reject-replacement", |tx| {
+            tx.execute_batch(
+                "CREATE TRIGGER reject_replacement BEFORE UPDATE ON downloads WHEN NEW.state = 'done'
+            BEGIN SELECT RAISE(ABORT, 'write failed'); END;",
+            )
+        })
+        .await
+        .unwrap();
+    let server = FixtureServer::start(vec![Route::new("/song", vec![4, 5])]).await;
+    let provider = Arc::new(HttpProvider::new(kit.source, &server.url(), audio_format(Codec::Flac)));
+    let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
+    let offline = kit.offline(provider, network_rx, plain_limits());
+    offline.ready().await;
+    let mut items = offline.items();
+    offline.enqueue(vec![version], Quality::Kbps128);
+    let failed = tokio::time::timeout(
+        Duration::from_secs(5),
+        wait_state(&mut items, version, DownloadState::Failed),
+    )
+    .await
+    .unwrap();
+    if from_cache {
+        assert_eq!(failed.bytes_done, 3);
+    } else {
+        assert_eq!(failed.bytes_done, 0);
+        assert_eq!(kit.files.paths(), [old]);
+    }
+    assert_eq!(offline.local_path(version).as_deref(), Some(old));
+    assert_eq!(kit.files.read(old).await.unwrap(), [1, 2, 3]);
+    assert_eq!(
+        media.download(version).await.unwrap().unwrap().path.as_deref(),
+        Some(old)
+    );
 }

@@ -95,6 +95,7 @@ impl Editor {
         self.bars = bar::Bars::default();
         self.cancel();
         self.send_unsent(ui);
+        self.art.cancel_import();
         self.art.chosen = false;
         self.selected.clear();
         self.departing.clear();

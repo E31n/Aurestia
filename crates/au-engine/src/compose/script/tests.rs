@@ -65,6 +65,8 @@ impl Transport for Web {
                         .collect();
                     (200, Value::from(songs).to_string())
                 }
+                "/cached" if request.url.query() == Some("fail") => (503, "busy".to_owned()),
+                "/cached" => (200, nth.to_string()),
                 "/slow" => {
                     // The first one hangs. Only a second request finds a quick server.
                     let wait = if nth == 0 { 30_000 } else { 5 };
@@ -261,6 +263,54 @@ async fn what_it_keeps_is_there_in_every_instance() {
         .flatten()
         .collect();
     assert_eq!(files.len(), 1, "{files:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn abandoning_a_call_does_not_free_its_busy_worker() {
+    let kit = load(MAIN).await.expect("it loads");
+    // Hold the submitted job until the caller is gone, just as a worker waiting for the network would.
+    let (sender, jobs) = mpsc::channel();
+    kit.plugin.keep(Worker(sender));
+    let mut call = Box::pin(kit.plugin.ask(json!({ "what": "refresh" })));
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(call.as_mut().poll(&mut context).is_pending());
+    let job = jobs.try_recv().expect("a submitted call");
+    drop(call);
+    assert_eq!(kit.plugin.room.available_permits(), MOST_WORKERS - 1);
+    drop(job);
+    assert_eq!(kit.plugin.room.available_permits(), MOST_WORKERS);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_successful_answers_are_kept_for_the_requested_time() {
+    let kit = load(
+        r#"
+        export default {
+          track({id}) {
+            const keepMs = id === "short" ? 1 : 60000;
+            const reply = aurestia.http("https://api.example.com/cached?" + id, {keepMs});
+            return {id, title: reply.text()};
+          }
+        }
+    "#,
+    )
+    .await
+    .expect("it loads");
+    for _ in 0..2 {
+        assert_eq!(kit.get("/tracks/fail").await.1["title"], "busy");
+    }
+    assert_eq!(kit.asked.load(Ordering::SeqCst), 2);
+    assert_eq!(kit.get("/tracks/short").await.1["title"], "2");
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    assert_eq!(kit.get("/tracks/short").await.1["title"], "3");
+    for _ in 0..2 {
+        assert_eq!(kit.get("/tracks/long").await.1["title"], "4");
+    }
+    assert_eq!(kit.asked.load(Ordering::SeqCst), 5);
+    for index in 0..=MOST_WORKERS {
+        assert_eq!(kit.get(&format!("/tracks/{index}")).await.0, 200);
+    }
+    assert_eq!(kit.plugin.world.remembered.lock().unwrap().len(), MOST_WORKERS);
 }
 
 #[tokio::test(flavor = "multi_thread")]

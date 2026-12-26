@@ -19,7 +19,7 @@ use gpui_kit::{
 use self::columns::ColumnLayout;
 use self::delegate::{SelectionSnapshot, TrackDelegate};
 use self::pages::Pager;
-use crate::follow::follow;
+use crate::follow::{follow, follow_when};
 use crate::registry::{Registry, UiCx};
 use crate::t;
 use crate::theme::Tokens;
@@ -117,9 +117,10 @@ impl RenderOnce for TrackList {
                 },
             );
             state.delegate_mut().listen(events, selection);
-            follow(
+            follow_when(
                 &ui.engine.slices().playback,
                 cx,
+                |old, new| old.track.as_ref().map(|t| t.id) != new.track.as_ref().map(|t| t.id),
                 |state: &mut TableState<TrackDelegate>, slice, cx| {
                     let id = slice.track.as_ref().map(|track| track.id);
                     state.delegate_mut().set_playing(id, cx);

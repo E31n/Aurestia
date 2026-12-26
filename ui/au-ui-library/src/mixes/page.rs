@@ -8,12 +8,12 @@ use au_ui_kit::cover::cover;
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, FocusHandle, FontWeight, InteractiveElement as _,
+    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _,
     IntoElement, KeyDownEvent, ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _,
     Styled as _, Task, TestSupportExt as _, Window, div, px, text,
 };
 
-use crate::tracks::ui::{FocusPool, page_header};
+use crate::tracks::ui::FocusPool;
 
 use super::{DiscoverTab, discover_tabs};
 
@@ -24,6 +24,9 @@ pub(super) fn open(_route: Route, ui: UiCx, _window: &mut Window, cx: &mut App) 
 struct MixesView {
     ui: UiCx,
     cards: Option<Vec<MixCard>>,
+    width: f32,
+    preview: Entity<crate::recent::Preview>,
+    failed: bool,
     revision: u64,
     generation: u64,
     focus: FocusPool,
@@ -34,8 +37,11 @@ impl MixesView {
     fn new(ui: UiCx, cx: &mut Context<Self>) -> Self {
         let revision = ui.engine.slices().library.borrow().revision;
         let mut view = Self {
+            preview: crate::recent::Preview::mount(&ui, cx),
             ui,
             cards: None,
+            width: 0.,
+            failed: false,
             revision,
             generation: 0,
             focus: FocusPool::default(),
@@ -62,13 +68,11 @@ impl MixesView {
                 if view.generation != generation {
                     return;
                 }
-                match answer {
-                    Ok(QueryResult::Mixes(list)) => view.cards = Some(list),
-                    Ok(_) | Err(_) => {
-                        if view.cards.is_none() {
-                            view.cards = Some(Vec::new());
-                        }
-                    }
+                if let Ok(QueryResult::Mixes(list)) = answer {
+                    view.cards = Some(list);
+                    view.failed = false;
+                } else {
+                    view.failed = view.cards.is_none();
                 }
                 cx.notify();
             });
@@ -96,6 +100,10 @@ impl Render for MixesView {
             self.focus.ensure(list.len(), cx);
         }
         let body: AnyElement = match &self.cards {
+            None if self.failed => crate::page::retry("mixes-retry", cx, |view, cx| {
+                view.failed = false;
+                view.load(cx);
+            }),
             None => loading_grid(),
             Some(list) if list.is_empty() => empty_state(
                 IconName::MagicWand2,
@@ -104,30 +112,47 @@ impl Render for MixesView {
             )
             .into_any_element(),
             Some(list) => {
-                let mut grid = h_flex().w_full().flex_wrap().items_stretch().gap_4().p(px(2.0));
+                let width = (self.width - 4.).max(1.);
+                let (columns, tile) = crate::page::grid_size(width, 220.);
+                let side = if self.width <= 4. {
+                    220.
+                } else if columns > list.len() {
+                    ((width + 16.) / list.len() as f32 - 16.).min(520.)
+                } else {
+                    tile
+                };
+                let mut grid = h_flex().w_full().flex_wrap().items_stretch().gap(px(16.)).p(px(2.0));
                 for (index, card) in list.iter().enumerate() {
-                    let focus = self.focus.get(index).clone();
-                    grid = grid.child(self.mix_card(index, card, focus, &tokens, window, cx));
+                    grid = grid.child(self.mix_card(index, card, side, &tokens, window, cx));
                 }
                 div()
                     .id("mixes-scroll")
                     .relative()
                     .size_full()
                     .overflow_y_scroll()
-                    .child(grid)
+                    .child(v_flex().w_full().gap_6().child(grid).child(self.preview.clone()))
                     .into_any_element()
             }
         };
 
-        v_flex()
-            .size_full()
-            .gap_5()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
-            .child(discover_tabs(DiscoverTab::Mixes, &self.ui, &tokens))
-            .child(page_header(t!("discover.mixes-title"), subtitle))
-            .child(div().flex_1().min_h_0().w_full().child(body))
+        crate::page::page(window, &tokens)
+            .child(crate::page::header(
+                t!("discover.mixes-title"),
+                text!(subtitle),
+                Some(discover_tabs(DiscoverTab::Mixes, &self.ui, &tokens)),
+                &tokens,
+            ))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .relative()
+                    .child(crate::page::measure_width(self.width, cx, |view, width| {
+                        view.width = width
+                    }))
+                    .child(body),
+            )
     }
 }
 
@@ -136,11 +161,12 @@ impl MixesView {
         &self,
         index: usize,
         card: &MixCard,
-        focus: FocusHandle,
+        side: f32,
         tokens: &Tokens,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let focus = self.focus.get(index).clone();
         let title = mix_title(card.kind);
         let reason = mix_reason(card.kind, card.because.as_deref());
         let songs = t!("kit.songs", count = card.count);
@@ -155,7 +181,7 @@ impl MixesView {
             t!("discover.mix-play", name = title.to_string()),
         )
         .primary()
-        .sized(px(32.0), px(16.0))
+        .sized(px(if crate::page::narrow(window) { 44. } else { 36. }), px(16.0))
         .on_click(move |_: &ClickEvent, _, cx| {
             cx.stop_propagation();
             play_engine.dispatch(Intent::Queue(QueueIntent::Play {
@@ -171,7 +197,14 @@ impl MixesView {
             .on_click(|_: &ClickEvent, _, cx| cx.stop_propagation())
             .child(play_button);
 
-        let mut tile = v_flex()
+        let wide = side >= 330.;
+        let art = if wide {
+            (side * 0.36).min(180.)
+        } else {
+            (side - 24.).max(1.)
+        };
+        let layout = if wide { h_flex().items_center() } else { v_flex() };
+        let mut tile = layout
             .id(("mix-card", index))
             .test_support()
             .relative()
@@ -179,13 +212,11 @@ impl MixesView {
             .aria_label(SharedString::from(label))
             .track_focus(&focus)
             .tab_index(0)
-            .w(px(220.0))
-            .p_3()
+            .w(px(side))
+            .p(px(12.))
             .gap_3()
             .rounded(px(12.0))
             .bg(tokens.surface)
-            .border_1()
-            .border_color(tokens.border)
             .hover(|style| style.bg(tokens.surface_raised))
             .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
                 window.focus(&click_focus, cx);
@@ -203,42 +234,48 @@ impl MixesView {
                     cx.stop_propagation();
                 }
             }))
-            .child(mix_collage(&card.covers, 196.0))
+            .child(mix_collage(&card.covers, art))
             .child(
-                v_flex()
-                    .w_full()
+                (if wide { v_flex().flex_1() } else { v_flex().w_full() })
                     .min_w_0()
-                    .gap_1()
-                    .child(
-                        div()
-                            .w_full()
-                            .truncate()
-                            .text_size(px(15.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(text!(id = ("mix-title", index), title)),
-                    )
-                    .child(
-                        div()
-                            .w_full()
-                            .text_size(px(12.0))
-                            .text_color(tokens.ink_muted)
-                            .child(text!(id = ("mix-reason", index), reason)),
-                    ),
-            )
-            .child(
-                h_flex()
-                    .w_full()
-                    .items_center()
-                    .justify_between()
                     .gap_2()
-                    .pt_1()
                     .child(
-                        div()
-                            .text_size(px(12.0))
-                            .text_color(tokens.ink_subtle)
-                            .child(text!(id = ("mix-count", index), songs)),
+                        v_flex()
+                            .w_full()
+                            .min_w_0()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .w_full()
+                                    .truncate()
+                                    .text_size(px(15.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(text!(id = ("mix-title", index), title)),
+                            )
+                            .child(
+                                div()
+                                    .w_full()
+                                    .text_size(px(12.0))
+                                    .text_color(tokens.ink_muted)
+                                    .truncate()
+                                    .child(text!(id = ("mix-reason", index), reason)),
+                            ),
                     )
-                    .child(play_wrap),
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .pt_1()
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .text_color(tokens.ink_subtle)
+                                    .child(text!(id = ("mix-count", index), songs)),
+                            )
+                            .child(play_wrap),
+                    ),
             );
         if check_focus.is_focused(window) && window.last_input_was_keyboard() {
             tile = tile.focus_ring_style(window, cx);

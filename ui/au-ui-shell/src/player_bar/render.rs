@@ -1,4 +1,4 @@
-//! Rendering of the classic, line, compact, floating and phone player strips.
+//! Rendering of the classic, line, compact and phone player strips.
 
 use au_contracts::engine::PlayStatus;
 use au_ui_kit::Tokens;
@@ -10,10 +10,9 @@ use gpui_kit::{
 
 use super::layout::{BarButton, BarLayout, BarStyle};
 use super::parts::{
-    BarView, MenuSnapshot, build_bar_menu, classic_seek, cover_art, edge_seek, elapsed_time, floating_shadow,
-    like_button, lyrics_button, mini_button, mix, more_button, next_button, output_button, play_button,
-    previous_button, queue_button, repeat_button, right_time, shuffle_button, sleep_button, speed_button, track_meta,
-    volume_control,
+    BarView, MenuSnapshot, build_bar_menu, classic_seek, cover_art, edge_seek, elapsed_time, like_button,
+    lyrics_button, mini_button, mix, more_button, next_button, output_button, play_button, previous_button,
+    queue_button, repeat_button, right_time, shuffle_button, sleep_button, speed_button, track_meta, volume_control,
 };
 use super::state::PlayerBar;
 
@@ -24,7 +23,7 @@ impl Render for PlayerBar {
         let slice = self.ui.engine.slices().playback.borrow().clone();
         let queue = self.ui.engine.slices().queue.borrow().clone();
         let now = self.ui.engine.mono_ms();
-        let position = self.playhead.at(slice.as_ref(), now);
+        let position = self.position(&slice, now);
         self.sync_sliders(slice.as_ref(), position, window, cx);
         self.schedule_tick(slice.as_ref(), position, now, window, cx);
         self.sync_cover(slice.track.as_ref().and_then(|track| track.cover), cx);
@@ -55,6 +54,7 @@ impl Render for PlayerBar {
             seek: &self.seek,
             volume: &self.volume,
             seek_hovered: self.seek_hovered,
+            edge_focus: &self.edge_focus,
             cover_path: self.cover_path.as_ref(),
         };
 
@@ -69,8 +69,7 @@ impl Render for PlayerBar {
         }
 
         let style = self.layout.style;
-        let floating = self.layout.floating;
-        let inner_w = width - 32.0 - if floating { 24.0 } else { 0.0 };
+        let inner_w = width - 32.0;
         let centre_w = if roomy {
             (inner_w - 520.0).clamp(280.0, 560.0)
         } else {
@@ -182,22 +181,10 @@ impl Render for PlayerBar {
             }
         };
 
-        let bar = if floating {
-            bar.rounded(px(16.0))
-                .border_1()
-                .border_color(tokens.border)
-                .shadow(floating_shadow(&tokens))
-                .overflow_hidden()
-        } else {
-            bar.border_t_1().border_color(tokens.border)
-        };
-
-        let bar = bar.context_menu(move |menu, window, cx| build_bar_menu(menu, &menu_snapshot, window, cx));
-        if floating {
-            div().w_full().flex_shrink_0().p(px(12.0)).child(bar).into_any_element()
-        } else {
-            bar.into_any_element()
-        }
+        bar.border_t_1()
+            .border_color(tokens.border)
+            .context_menu(move |menu, window, cx| build_bar_menu(menu, &menu_snapshot, window, cx))
+            .into_any_element()
     }
 }
 
@@ -223,9 +210,9 @@ fn render_phone(
             .flex_shrink_0()
             .items_center()
             .gap_1()
-            .child(previous_button(view, 32.0))
+            .child(previous_button(view, 40.0))
             .child(play_button(view, 40.0, window, cx))
-            .child(next_button(view, 32.0)),
+            .child(next_button(view, 40.0)),
     );
     let seek_group = div()
         .flex()

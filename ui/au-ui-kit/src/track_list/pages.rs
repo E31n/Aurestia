@@ -177,7 +177,7 @@ impl<T> Pager<T> {
         }
         let needed = self.visible_pages();
         let mut missing = self.missing_pages(&needed);
-        if missing.is_empty() && needed.is_empty() && self.total.is_none() && self.pages.is_empty() {
+        if missing.is_empty() && needed.is_empty() && self.pages.is_empty() {
             missing.push(0);
         }
         Some(Plan {
@@ -207,6 +207,17 @@ impl<T> Pager<T> {
         self.trim(page);
     }
 
+    /// A failed query may be retried when the page comes back into view.
+    pub fn failed(&mut self, page: u32, generation: u64) {
+        if self
+            .in_flight
+            .get(&page)
+            .is_some_and(|flight| flight.generation == generation)
+        {
+            self.cancel_page(page);
+        }
+    }
+
     /// Takes an answer if it still belongs to the current request of `page`.
     pub fn on_page_answer(&mut self, page: u32, generation: u64, revision: u64, items: Vec<T>, total: u32) -> bool {
         let Some(flight) = self.in_flight.get(&page) else {
@@ -216,6 +227,7 @@ impl<T> Pager<T> {
             return false;
         }
         self.in_flight.remove(&page);
+        self.tasks.remove(&page);
         if revision != self.revision {
             return false;
         }
@@ -337,5 +349,30 @@ impl<T> Pager<T> {
         } else {
             0
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_import_refreshes_an_empty_list() {
+        let mut pager = Pager::<u32>::new(1);
+        let generation = pager.next_generation(0, 1);
+        assert!(pager.on_page_answer(0, generation, 1, vec![], 0));
+        assert_eq!(pager.set_revision(2).expect("new library").pages, [0]);
+    }
+
+    #[test]
+    fn a_failed_request_can_be_retried_without_cancelling_its_replacement() {
+        let mut pager = Pager::<u32>::new(1);
+        let first = pager.next_generation(0, 1);
+        pager.failed(0, first);
+        assert_eq!(pager.begin(), [0]);
+        let next = pager.next_generation(0, 1);
+        pager.failed(0, first);
+        assert!(pager.on_page_answer(0, next, 1, vec![42], 1));
+        assert_eq!(pager.item(0), Some(&42));
     }
 }

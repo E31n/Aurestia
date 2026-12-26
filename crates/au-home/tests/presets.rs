@@ -46,6 +46,29 @@ fn presets_are_valid_without_fixes() {
 }
 
 #[test]
+fn lower_left_cards_leave_room_for_the_cover_and_titles() {
+    for doc in presets() {
+        let landscape = &doc.layouts.landscape.tiles;
+        for card in landscape.iter().filter(|tile| {
+            tile.rect.x < 10.0 && tile.rect.y > 60.0 && matches!(tile.widget.as_str(), "news" | "top" | "artists")
+        }) {
+            let r = card.rect;
+            assert!(r.w >= 34.0, "{}: {}", doc.name, card.id);
+            if card.widget == "news" {
+                // The medium carousel uses a 14-unit square for every cover.
+                assert_eq!(card.style.pad, Some((r.h - 14.0) / 2.0), "{}", doc.name);
+            }
+            for other in landscape {
+                let b = other.rect;
+                if b.x > r.x && b.y < r.y + r.h && b.y + b.h > r.y {
+                    assert!(b.x >= r.x + r.w + 1.0, "{}: {} too close", doc.name, other.id);
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn every_link_is_checked_art_with_a_fallback() {
     // Only hosts that answer quickly and never change what is behind an address.
     let check = |name: &str, url: &str| {
@@ -95,6 +118,13 @@ fn tiles_do_not_cover_each_other() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn cards_stand_upright() {
+    for doc in presets() {
+        assert!(tiles(&doc).all(|tile| tile.style.lean.is_none()), "{}", doc.name);
     }
 }
 

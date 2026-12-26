@@ -4,9 +4,11 @@ mod logic;
 mod render;
 mod rows;
 
+use std::collections::BTreeMap;
+
 use au_contracts::engine::FolderEntry;
 use au_contracts::error::CoreError;
-use au_contracts::ids::{SourceId, TrackId};
+use au_contracts::ids::SourceId;
 use au_contracts::model::Track;
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::provider::Capabilities;
@@ -34,9 +36,9 @@ pub(super) struct FolderView {
     pub(super) loading: bool,
     pub(super) error: Option<CoreError>,
     pub(super) folders: Vec<FolderEntry>,
-    pub(super) tracks: Vec<Track>,
+    pub(super) tracks: BTreeMap<usize, Vec<Track>>,
     pub(super) track_total: Option<u32>,
-    pub(super) selected_track: Option<TrackId>,
+    pub(super) selected_track: Option<usize>,
     pub(super) tracks_focus: FocusHandle,
     pub(super) folder_scroll: UniformListScrollHandle,
     pub(super) tracks_scroll: UniformListScrollHandle,
@@ -64,7 +66,7 @@ impl FolderView {
                 loading: false,
                 error: None,
                 folders: Vec::new(),
-                tracks: Vec::new(),
+                tracks: BTreeMap::new(),
                 track_total: None,
                 selected_track: None,
                 tracks_focus,
@@ -85,6 +87,9 @@ impl FolderView {
                         let source = pick_source(slice.as_ref());
                         if view.source != source {
                             view.source = source;
+                            view.path.clear();
+                            view.history = vec![String::new()];
+                            view.at = 0;
                             view.load(cx);
                         }
                     }

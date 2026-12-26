@@ -42,7 +42,13 @@ impl Deliver {
         if take == 0 {
             return 0;
         }
-        out.extend_from_slice(&chunk[start * self.channels..(start + take) * self.channels]);
+        // A single non-finite float must not enter resampler or EQ history.
+        let samples = &chunk[start * self.channels..(start + take) * self.channels];
+        out.extend(
+            samples
+                .iter()
+                .map(|&sample| if sample.is_finite() { sample } else { 0.0 }),
+        );
         take
     }
 
@@ -76,4 +82,18 @@ pub(super) fn copy_interleaved(
     scratch.resize(samples, 0.0);
     buffer.copy_to_slice_interleaved(&mut scratch[..samples]);
     Ok(frames)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Deliver;
+
+    #[test]
+    fn invalid_samples_are_silent_without_moving_frames() {
+        let mut delivery = Deliver::new(2, 1, Some(2));
+        let mut out = vec![0.25, -0.25];
+        let input = [0.5, 0.5, f32::NAN, 0.4, f32::INFINITY, f32::NEG_INFINITY, 0.2, 0.2];
+        assert_eq!(delivery.take(&input, &mut out), 2);
+        assert_eq!(out, [0.25, -0.25, 0.0, 0.4, 0.0, 0.0]);
+    }
 }

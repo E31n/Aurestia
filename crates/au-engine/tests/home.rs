@@ -104,7 +104,7 @@ impl Kit {
     }
 }
 
-const BUILT_IN: usize = 6;
+const BUILT_IN: usize = 13;
 
 fn home(engine: &Engine) -> Arc<HomeSlice> {
     engine.slices().home.borrow().clone()
