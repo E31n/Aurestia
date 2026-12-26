@@ -3,7 +3,8 @@
 use au_contracts::audio::{AudioEvent, OutputDevice, OutputKind};
 use au_contracts::engine::{PlayStatus, PlaybackIntent, QueueIntent, RepeatMode};
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::ids::TrackId;
+use au_contracts::ids::{SourceId, TrackId};
+use au_engine::handlers::playback;
 
 use crate::shelf::{LENGTH_MS, tracks, version};
 use crate::world::{NOTHING, World};
@@ -154,6 +155,23 @@ fn nobody_waits_for_a_server_forever() {
     assert_eq!(world.servers[0].calls().len(), questions, "nobody asks it any more");
     world.press(PlaybackIntent::Play);
     assert_eq!(world.asked(), ["load 1a at 60000", "next 2a"]);
+}
+
+#[test]
+fn a_source_switched_off_while_resolving_cannot_start_a_new_stream() {
+    let world = World::slow(1, 100);
+    world.shelf.edit(1, |song| song.versions.push(version(1, 2)));
+    world.play([1]);
+    assert_eq!(world.servers[0].calls(), ["resolve 1a"]);
+    let cx = world.cx();
+    cx.providers.remove(SourceId(1));
+    playback::look_again(&cx);
+    world.rest();
+    world.wait(100);
+    assert_eq!(world.asked(), NOTHING);
+    world.wait(100);
+    assert_eq!(world.asked(), ["load 1b at 0"]);
+    assert_eq!(world.stands(), (PlayStatus::Playing, 1, 0));
 }
 
 #[test]
