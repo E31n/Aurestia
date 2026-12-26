@@ -11,6 +11,7 @@ page-shortcuts = Shortcuts
 page-about = About
 
 modified = Modified
+modified-count = Modified settings ({ $count })
 modified-empty = No modified settings
 modified-empty-help = Settings you change from their defaults will appear here.
 clear-search = Clear search

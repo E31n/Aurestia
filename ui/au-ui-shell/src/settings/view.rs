@@ -317,7 +317,7 @@ impl Render for SettingsView {
         let changed_label = t!("settings.modified");
         let modified = Button::new("settings-modified")
             .ghost()
-            .accessibility_label(changed_label.clone())
+            .accessibility_label(t!("settings.modified-count", count = count.to_string()))
             .selected(self.modified)
             .aria_selected(self.modified)
             .h(px(if narrow { 40. } else { 34. }))

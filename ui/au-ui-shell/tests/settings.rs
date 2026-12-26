@@ -207,6 +207,42 @@ fn search_finds_by_label_and_help_text(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn keyboard_can_find_and_toggle_modified_settings(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_settings(settings(&[(SettingKey::PlaybackAutoplay, json!(true))], Vec::new()));
+    let cx = open(cx, engine);
+    let label = t!("settings.modified-count", count = "1");
+    assert!(
+        tree_nodes(cx)
+            .iter()
+            .any(|node| node["aria"]["label"] == label.as_str())
+    );
+    let mut reached = false;
+    for _ in 0..32 {
+        cx.update(|window, cx| window.focus_next(cx));
+        frame(cx);
+        let tree: Value = serde_json::from_str(&cx.update(|window, _| window.debug_a11y_tree_json()).unwrap()).unwrap();
+        if let Some(id) = tree["gpui_focus"].as_str()
+            && tree["nodes"][id]["aria"]["label"] == label.as_str()
+        {
+            reached = true;
+            break;
+        }
+    }
+    assert!(reached, "Modified is reachable with Tab");
+    let key = gpui_kit::Keystroke::parse("enter").unwrap();
+    cx.simulate_event(gpui_kit::KeyDownEvent {
+        keystroke: key.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    cx.simulate_event(gpui_kit::KeyUpEvent { keystroke: key });
+    frame(cx);
+    assert_eq!(element(cx, "settings-modified").and_then(|e| e.selected()), Some(true));
+    assert!(!labelled(&tree_nodes(cx), t!("settings.playback.automix-label")));
+}
+
+#[gpui_kit::test]
 fn modified_combines_with_search_and_updates_after_reset(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_settings(settings(
