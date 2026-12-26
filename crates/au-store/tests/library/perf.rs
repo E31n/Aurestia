@@ -1,13 +1,13 @@
 //! Paging stability, budgets and index plans on generated libraries.
 
 use std::collections::BTreeSet;
-use std::time::{Duration, Instant};
 
 use au_contracts::engine::{AlbumFilter, AlbumSort, TrackFilter, TrackSort, TrackSortKey};
 use au_contracts::library::{KeyedAlbum, KeyedName, KeyedTrack};
 use au_store::db::Db;
 use rusqlite::params_from_iter;
 use rusqlite::types::Value;
+use web_time::{Duration, Instant};
 
 use super::harness;
 
@@ -39,7 +39,7 @@ fn keyed_from_remote(remote: au_contracts::provider::RemoteTrack) -> KeyedTrack 
     }
 }
 
-fn generated(count: usize) -> Vec<KeyedTrack> {
+pub(super) fn generated(count: usize) -> Vec<KeyedTrack> {
     au_testkit::library(7, count)
         .into_iter()
         .map(keyed_from_remote)
