@@ -1504,10 +1504,9 @@
     "KEYS-MINI-03": {
       "id": "KEYS-MINI-03",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_mBZCBIc6lrdEXfDXPNRaAHvk",
       "runId": "run_a45c09b2464ec9bc",
       "resources": [
         "ui/au-ui-shell/src/mini/",
@@ -1516,8 +1515,10 @@
         "ui/au-ui-shell/src/palette/"
       ],
       "claimedAt": "2026-12-26T22:58:37Z",
-      "updatedAt": "2026-12-26T22:58:37Z",
-      "featureId": "UI-REFINE-03"
+      "updatedAt": "2026-12-26T23:37:04Z",
+      "featureId": "UI-REFINE-03",
+      "releasedAt": "2026-12-26T23:37:04Z",
+      "releaseReason": "UI refinement integrated and verified"
     },
     "WAVE-DEFAULT-03": {
       "id": "WAVE-DEFAULT-03",
@@ -3395,6 +3396,15 @@
       "type": "release",
       "kind": "task",
       "id": "QUEUE-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "UI refinement integrated and verified"
+    },
+    {
+      "at": "2026-12-26T23:37:04Z",
+      "type": "release",
+      "kind": "task",
+      "id": "KEYS-MINI-03",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "UI refinement integrated and verified"
