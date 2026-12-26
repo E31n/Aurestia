@@ -142,7 +142,7 @@ fn cover_fit_and_focal_point() {
 }
 
 #[test]
-fn parallax_order() {
+fn pointer_moves_the_backdrop_but_keeps_the_character_and_tiles_fixed() {
     let mut home = fixture(document());
     home.scene = ready(1600, 900);
     for (w, h) in SIZES {
@@ -152,8 +152,8 @@ fn parallax_order() {
             let mut moved = still.clone();
             scene::parallax(&mut moved, &home.doc, at);
             let far = (moved.scene.origin.x - still.scene.origin.x).abs();
-            let near = (moved.character.expect("hero").origin.x - still.character.expect("hero").origin.x).abs();
-            assert!(far > px(0.) && near > far);
+            assert!(far > px(0.));
+            assert_eq!(moved.character.expect("hero"), still.character.expect("hero"));
             assert_eq!(moved.tiles[0].bounds, still.tiles[0].bounds);
             assert!(moved.scene.origin.x <= bounds.origin.x && moved.scene.origin.y <= bounds.origin.y);
             assert!(moved.scene.right() >= bounds.right() && moved.scene.bottom() >= bounds.bottom());

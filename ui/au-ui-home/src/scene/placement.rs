@@ -122,7 +122,7 @@ impl Lean {
     }
 }
 
-/// Apply once to the rest pose. Keep the document, tile placements and the solver untouched.
+/// Only the backdrop follows the pointer. Keep character art and hit targets anchored.
 pub fn parallax(area: &mut StageArea, doc: &HomeDoc, pointer: At) {
     let view = area.bounds;
     if view.is_empty() {
@@ -181,9 +181,6 @@ pub fn parallax(area: &mut StageArea, doc: &HomeDoc, pointer: At) {
                     ),
                 );
         }
-    }
-    if let (Some(hero), Some(bounds)) = (&doc.hero, &mut area.character) {
-        bounds.origin += shift(reach * hero.parallax.clamp(0., 0.25));
     }
 }
 

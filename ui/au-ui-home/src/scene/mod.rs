@@ -306,10 +306,7 @@ pub fn layer(
     let awake = matches!(status, PlayStatus::Playing | PlayStatus::Idle);
     let motion = MotionState::new(visible, reduced, awake, doc.motion.idle);
     // Also while paused. It costs nothing until the mouse moves.
-    state.follow = visible
-        && !reduced
-        && doc.motion.pointer > 0.
-        && (scene.parallax > 0. || doc.hero.as_ref().is_some_and(|hero| hero.parallax > 0.));
+    state.follow = visible && !reduced && doc.motion.pointer > 0. && scene.parallax > 0.;
     let now = ui.engine.mono_ms();
     if visible {
         state.living.update(home, ui, cx);
