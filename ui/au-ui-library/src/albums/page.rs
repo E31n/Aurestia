@@ -64,7 +64,8 @@ impl AlbumView {
             let answer = engine.query(Query::Album { id }).await;
             let loaded = match answer {
                 Ok(QueryResult::Album(detail)) => Load::Ready(detail),
-                _ => Load::Missing,
+                Err(error) if error.code == au_contracts::error::ErrorCode::NotFound => Load::Missing,
+                _ => Load::Failed,
             };
             let _ = view.update(cx, move |view, cx| {
                 if view.id == Some(id) {
@@ -88,6 +89,10 @@ impl Render for AlbumView {
         self.focus.ensure(rows, cx);
         let body: AnyElement = match &self.state {
             Load::Loading => detail_loading(),
+            Load::Failed => crate::page::retry("album-retry", cx, |view, cx| {
+                view.state = Load::Loading;
+                view.load(cx);
+            }),
             Load::Missing => div()
                 .size_full()
                 .child(empty_state(
@@ -150,6 +155,7 @@ fn album_page(ui: &UiCx, focus: &FocusPool, detail: &AlbumDetail, narrow: bool, 
             let artist_id = artist.id;
             button("album-artist", SharedString::from(artist.name.clone()))
                 .link()
+                .max_w_full()
                 .on_click(move |_, _, cx| {
                     nav.go(
                         Route {
@@ -185,6 +191,7 @@ fn album_page(ui: &UiCx, focus: &FocusPool, detail: &AlbumDetail, narrow: bool, 
     let info = info
         .child(
             div()
+                .truncate()
                 .text_size(px(28.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(text!(SharedString::from(album.title.clone()))),
@@ -213,7 +220,7 @@ fn album_page(ui: &UiCx, focus: &FocusPool, detail: &AlbumDetail, narrow: bool, 
             .flex_shrink_0()
             .items_start()
             .gap_4()
-            .child(cover(album.cover, px(232.0)))
+            .child(cover(album.cover, px(112.0)))
             .child(info)
             .into_any_element()
     } else {

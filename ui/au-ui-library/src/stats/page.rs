@@ -121,19 +121,10 @@ impl StatsView {
     fn body(&self, tokens: &Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(report) = self.report.as_ref() else {
             if self.failed {
-                return empty_state(
-                    IconName::DangerTriangle,
-                    t!("discover.load-failed"),
-                    t!("discover.load-help"),
-                )
-                .action(button("stats-retry", t!("downloads.retry")).on_click(cx.listener(
-                    |view, _: &ClickEvent, _, cx| {
-                        view.failed = false;
-                        view.load(cx);
-                        cx.notify();
-                    },
-                )))
-                .into_any_element();
+                return crate::page::retry("stats-retry", cx, |view, cx| {
+                    view.failed = false;
+                    view.load(cx);
+                });
             }
             return loading_body();
         };

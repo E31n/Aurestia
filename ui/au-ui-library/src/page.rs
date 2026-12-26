@@ -1,10 +1,11 @@
 //! Shared page margins and a stable second line for counts and actions.
 
-use au_ui_kit::Tokens;
+use au_ui_kit::controls::{IconName, button, empty_state};
+use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _, Window, canvas,
-    div, px, text,
+    AnyElement, ClickEvent, Context, Div, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _,
+    Window, canvas, div, px, text,
 };
 
 pub(crate) fn narrow(window: &Window) -> bool {
@@ -51,6 +52,26 @@ pub(crate) fn header(title: SharedString, detail: impl IntoElement, tools: Optio
                 )
                 .children(tools),
         )
+}
+
+/// Failed reads and successful empty results need different actions.
+pub(crate) fn retry<V: 'static>(
+    id: &'static str,
+    cx: &mut Context<V>,
+    reload: fn(&mut V, &mut Context<V>),
+) -> AnyElement {
+    empty_state(
+        IconName::DangerTriangle,
+        t!("discover.load-failed"),
+        t!("discover.load-help"),
+    )
+    .action(
+        button(id, t!("downloads.retry")).on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
+            reload(view, cx);
+            cx.notify();
+        })),
+    )
+    .into_any_element()
 }
 
 /// Measure the content column, excluding the shell and the page margins.

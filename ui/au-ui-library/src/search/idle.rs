@@ -56,7 +56,7 @@ impl SearchView {
         if !no_library {
             let preview = self
                 .preview
-                .get_or_insert_with(|| crate::recent::Preview::new(&self.ui, cx));
+                .get_or_insert_with(|| crate::recent::Preview::mount(&self.ui, cx));
             page = page.child(preview.clone());
         }
         page = page.child(self.places_part(&tokens));

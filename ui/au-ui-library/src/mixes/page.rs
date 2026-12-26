@@ -37,7 +37,7 @@ impl MixesView {
     fn new(ui: UiCx, cx: &mut Context<Self>) -> Self {
         let revision = ui.engine.slices().library.borrow().revision;
         let mut view = Self {
-            preview: crate::recent::Preview::new(&ui, cx),
+            preview: crate::recent::Preview::mount(&ui, cx),
             ui,
             cards: None,
             width: 0.,
@@ -100,21 +100,10 @@ impl Render for MixesView {
             self.focus.ensure(list.len(), cx);
         }
         let body: AnyElement = match &self.cards {
-            None if self.failed => empty_state(
-                IconName::DangerTriangle,
-                t!("discover.load-failed"),
-                t!("discover.load-help"),
-            )
-            .action(
-                au_ui_kit::controls::button("mixes-retry", t!("downloads.retry")).on_click(cx.listener(
-                    |view, _: &ClickEvent, _, cx| {
-                        view.failed = false;
-                        view.load(cx);
-                        cx.notify();
-                    },
-                )),
-            )
-            .into_any_element(),
+            None if self.failed => crate::page::retry("mixes-retry", cx, |view, cx| {
+                view.failed = false;
+                view.load(cx);
+            }),
             None => loading_grid(),
             Some(list) if list.is_empty() => empty_state(
                 IconName::MagicWand2,

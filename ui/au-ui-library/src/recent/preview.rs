@@ -23,7 +23,7 @@ pub(crate) struct Preview {
 }
 
 impl Preview {
-    pub(crate) fn new<V: 'static>(ui: &UiCx, cx: &mut Context<V>) -> Entity<Self> {
+    pub(crate) fn mount<V: 'static>(ui: &UiCx, cx: &mut Context<V>) -> Entity<Self> {
         cx.new(|cx| {
             let mut view = Self {
                 ui: ui.clone(),

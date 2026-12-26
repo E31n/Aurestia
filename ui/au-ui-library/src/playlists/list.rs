@@ -98,7 +98,7 @@ impl PlaylistsView {
                 }
                 view.playlists = match lists {
                     Ok(QueryResult::Playlists(list)) => Load::Ready(list),
-                    _ => Load::Missing,
+                    _ => Load::Failed,
                 };
                 view.liked_total = match liked {
                     Ok(QueryResult::Tracks(page)) => Some(page.total),
@@ -191,7 +191,7 @@ impl Render for PlaylistsView {
         }
         let body: AnyElement = match &self.playlists {
             Load::Loading => skeleton_rows().into_any_element(),
-            Load::Missing => empty_state(
+            Load::Missing | Load::Failed => empty_state(
                 IconName::DangerTriangle,
                 t!("playlists.load-failed"),
                 t!("playlists.load-help"),

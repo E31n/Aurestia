@@ -40,7 +40,7 @@ pub(super) struct AlbumList {
     direction_down: bool,
     revision: u64,
     generation: u64,
-    started: bool,
+    failed: BTreeSet<u32>,
     selected: Option<usize>,
     focus_handle: FocusHandle,
     scroll: UniformListScrollHandle,
@@ -77,7 +77,7 @@ impl AlbumList {
             direction_down: true,
             revision,
             generation: 0,
-            started: true,
+            failed: BTreeSet::new(),
             selected: None,
             focus_handle: cx.focus_handle().tab_stop(true),
             scroll: UniformListScrollHandle::new(),
@@ -98,13 +98,13 @@ impl AlbumList {
         self.revision = self.ui.engine.slices().library.borrow().revision;
         self.total = None;
         self.pages.clear();
+        self.failed.clear();
         self.in_flight.clear();
         self.tasks.clear();
         self.visible = 0..0;
         self.direction_down = true;
         self.selected = None;
         self.rest = None;
-        self.started = true;
         self.scroll.0.borrow().base_handle.set_offset(point(px(0.0), px(0.0)));
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         self.request_page(0, cx);
@@ -138,6 +138,7 @@ impl AlbumList {
         }
         self.revision = revision;
         self.pages.clear();
+        self.failed.clear();
         self.in_flight.clear();
         self.tasks.clear();
         self.rest = None;
@@ -172,24 +173,16 @@ impl AlbumList {
         if missing.is_empty() {
             return;
         }
-        self.rest = None;
-        if !self.started {
-            self.started = true;
-            for page in missing {
-                self.request_page(page, cx);
-            }
-        } else {
-            self.rest = Some(cx.spawn(async move |list, cx| {
-                cx.background_executor().timer(SETTLE).await;
-                let _ = list.update(cx, |list, cx| {
-                    let needed = list.needed_pages();
-                    list.cancel_unneeded(&needed);
-                    for page in list.missing_pages(&needed) {
-                        list.request_page(page, cx);
-                    }
-                });
-            }));
-        }
+        self.rest = Some(cx.spawn(async move |list, cx| {
+            cx.background_executor().timer(SETTLE).await;
+            let _ = list.update(cx, |list, cx| {
+                let needed = list.needed_pages();
+                list.cancel_unneeded(&needed);
+                for page in list.missing_pages(&needed) {
+                    list.request_page(page, cx);
+                }
+            });
+        }));
     }
 
     fn request_page(&mut self, page: u32, cx: &mut Context<Self>) {
@@ -214,12 +207,7 @@ impl AlbumList {
         };
         let engine = self.ui.engine.clone();
         let task = cx.spawn(async move |list, cx| {
-            let Ok(QueryResult::Albums(page_data)) = engine.query(query).await else {
-                tracing::debug!("an album page could not be loaded");
-                return;
-            };
-            let total = page_data.total;
-            let items = page_data.items;
+            let answer = engine.query(query).await;
             let _ = list.update(cx, |list, cx| {
                 let matches = list.in_flight.get(&page).is_some_and(|flight| {
                     flight.generation == generation && flight.query_gen == query_gen && flight.revision == revision
@@ -231,7 +219,13 @@ impl AlbumList {
                 if query_gen != list.query_gen || revision != list.revision {
                     return;
                 }
-                list.pages.insert(page, items);
+                let Ok(QueryResult::Albums(data)) = answer else {
+                    list.failed.insert(page);
+                    cx.notify();
+                    return;
+                };
+                let total = data.total;
+                list.pages.insert(page, data.items);
                 list.total = Some(total);
                 let page_count = total.div_ceil(PAGE_SIZE);
                 let obsolete: Vec<u32> = list.pages.keys().copied().filter(|old| *old >= page_count).collect();
@@ -284,7 +278,9 @@ impl AlbumList {
         needed
             .iter()
             .copied()
-            .filter(|page| !self.pages.contains_key(page) && !self.in_flight.contains_key(page))
+            .filter(|page| {
+                !self.failed.contains(page) && !self.pages.contains_key(page) && !self.in_flight.contains_key(page)
+            })
             .collect()
     }
 
@@ -402,6 +398,12 @@ impl AlbumList {
 impl Render for AlbumList {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
+        if self.failed.contains(&0) && self.total.is_none() {
+            return crate::page::retry("albums-retry", cx, |list, cx| {
+                list.failed.remove(&0);
+                list.request_page(0, cx);
+            });
+        }
         let row_count = match self.total {
             Some(total) => total as usize,
             None => 8,
@@ -410,10 +412,11 @@ impl Render for AlbumList {
             "album-list-rows",
             row_count,
             cx.processor(
-                move |list: &mut AlbumList, range: Range<usize>, _window: &mut Window, cx: &mut Context<AlbumList>| {
+                move |list: &mut AlbumList, range: Range<usize>, window: &mut Window, cx: &mut Context<AlbumList>| {
                     list.visible_rows(range.clone(), cx);
                     let tokens = *Tokens::get(cx);
                     let mut rows = Vec::with_capacity(range.len());
+                    let mut offered_retry = false;
                     for index in range {
                         if let Some(album) = list.item(index) {
                             let title = SharedString::from(album.title.clone());
@@ -470,7 +473,9 @@ impl Render for AlbumList {
                                                 .child(text!(artist)),
                                         ),
                                 );
-                            if let Some(year) = year {
+                            if !crate::page::narrow(window)
+                                && let Some(year) = year
+                            {
                                 row = row.child(
                                     div()
                                         .flex()
@@ -495,6 +500,28 @@ impl Render for AlbumList {
                                 );
                             }
                             rows.push(row.into_any_element());
+                        } else if list.failed.contains(&((index / PAGE_SIZE as usize) as u32)) {
+                            let page = (index / PAGE_SIZE as usize) as u32;
+                            if offered_retry {
+                                rows.push(div().h(px(ROW_HEIGHT)).into_any_element());
+                                continue;
+                            }
+                            offered_retry = true;
+                            let retry = au_ui_kit::controls::button(("album-retry", index), t!("downloads.retry"))
+                                .on_click(cx.listener(move |list, _: &ClickEvent, _, cx| {
+                                    list.failed.remove(&page);
+                                    list.request_page(page, cx);
+                                    cx.notify();
+                                }));
+                            rows.push(
+                                h_flex()
+                                    .w_full()
+                                    .h(px(ROW_HEIGHT))
+                                    .gap_2()
+                                    .child(text!(t!("discover.load-failed")))
+                                    .child(retry)
+                                    .into_any_element(),
+                            );
                         } else {
                             rows.push(
                                 h_flex()
@@ -544,7 +571,7 @@ impl Render for AlbumList {
         if self.focus_handle.is_focused(window) && window.last_input_was_keyboard() {
             outer = outer.focus_ring_style(window, cx);
         }
-        outer
+        outer.into_any_element()
     }
 }
 

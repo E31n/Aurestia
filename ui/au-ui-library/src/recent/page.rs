@@ -22,6 +22,7 @@ pub(super) fn open(_route: Route, ui: UiCx, _window: &mut Window, cx: &mut App) 
     cx.new(|cx| RecentView::new(ui, cx)).into()
 }
 
+#[derive(Default)]
 struct RecentData {
     added: Vec<RecentItem>,
     played: Vec<RecentItem>,
@@ -41,6 +42,7 @@ impl RecentData {
 struct RecentView {
     ui: UiCx,
     data: Option<RecentData>,
+    failed: bool,
     revision: u64,
     generation: u64,
     focus: FocusPool,
@@ -65,6 +67,7 @@ impl RecentView {
         let mut view = Self {
             ui,
             data: None,
+            failed: false,
             revision,
             generation: 0,
             focus: FocusPool::default(),
@@ -108,26 +111,20 @@ impl RecentView {
                 if view.generation != generation {
                     return;
                 }
-                let ok_any = added.is_ok() || played.is_ok() || on_this_day.is_ok();
-                if !ok_any && view.data.is_some() {
-                    return;
+                let mut next = view.data.take().unwrap_or_default();
+                let mut answered = false;
+                for (reply, items) in [
+                    (added, &mut next.added),
+                    (played, &mut next.played),
+                    (on_this_day, &mut next.on_this_day),
+                ] {
+                    if let Ok(QueryResult::Recent(rows)) = reply {
+                        *items = rows;
+                        answered = true;
+                    }
                 }
-                let previous = view.data.as_ref();
-                let next = RecentData {
-                    added: match added {
-                        Ok(QueryResult::Recent(items)) => items,
-                        _ => previous.map(|d| d.added.clone()).unwrap_or_default(),
-                    },
-                    played: match played {
-                        Ok(QueryResult::Recent(items)) => items,
-                        _ => previous.map(|d| d.played.clone()).unwrap_or_default(),
-                    },
-                    on_this_day: match on_this_day {
-                        Ok(QueryResult::Recent(items)) => items,
-                        _ => previous.map(|d| d.on_this_day.clone()).unwrap_or_default(),
-                    },
-                };
-                view.data = Some(next);
+                view.failed = !answered && next.is_empty();
+                view.data = (!view.failed).then_some(next);
                 cx.notify();
             });
         });
@@ -142,6 +139,10 @@ impl Render for RecentView {
             self.focus.ensure(data.total(), cx);
         }
         let body: AnyElement = match &self.data {
+            None if self.failed => crate::page::retry("recent-retry", cx, |view, cx| {
+                view.failed = false;
+                view.load(cx);
+            }),
             None => loading_sections(),
             Some(data) if data.is_empty() => empty_state(
                 IconName::History,

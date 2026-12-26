@@ -121,6 +121,7 @@ pub(crate) enum Load<T> {
     Loading,
     Ready(T),
     Missing,
+    Failed,
 }
 
 /// A song of an album or an artist's top songs.
@@ -318,6 +319,7 @@ pub(crate) fn tool_button(
     button(id, label)
         .custom(variant)
         .h(px(36.0))
+        .max_w(px(240.))
         .px(px(10.0))
         .rounded(px(8.0))
         .text_size(px(13.0))

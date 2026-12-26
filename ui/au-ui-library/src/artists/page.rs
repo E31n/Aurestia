@@ -66,7 +66,8 @@ impl ArtistView {
             let answer = engine.query(Query::Artist { id }).await;
             let loaded = match answer {
                 Ok(QueryResult::Artist(detail)) => Load::Ready(detail),
-                _ => Load::Missing,
+                Err(error) if error.code == au_contracts::error::ErrorCode::NotFound => Load::Missing,
+                _ => Load::Failed,
             };
             let _ = view.update(cx, move |view, cx| {
                 if view.id == Some(id) {
@@ -91,6 +92,10 @@ impl Render for ArtistView {
         self.appears_focus.ensure(appears, cx);
         let body: AnyElement = match &self.state {
             Load::Loading => detail_loading(),
+            Load::Failed => crate::page::retry("artist-retry", cx, |view, cx| {
+                view.state = Load::Loading;
+                view.load(cx);
+            }),
             Load::Missing => div()
                 .size_full()
                 .child(empty_state(
@@ -136,23 +141,17 @@ fn artist_page(
         });
     let albums_count = t!("kit.albums", count = artist.album_count);
     let songs_count = t!("kit.songs", count = artist.track_count);
-    let header = v_flex()
+    let header = h_flex()
         .flex_shrink_0()
         .w_full()
-        .gap_3()
-        .child(
-            div()
-                .text_size(px(40.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(text!(SharedString::from(artist.name.clone()))),
-        )
-        .child(
-            div()
-                .text_size(px(14.0))
-                .text_color(tokens.ink_muted)
-                .child(text!(format!("{albums_count} · {songs_count}"))),
-        )
-        .child(h_flex().child(play));
+        .gap_4()
+        .child(cover(artist.cover, px(80.)).round(px(40.)))
+        .child(div().flex_1().min_w_0().child(crate::page::header(
+            SharedString::from(artist.name.clone()),
+            text!(format!("{albums_count} · {songs_count}")),
+            Some(play.into_any_element()),
+            tokens,
+        )));
 
     let top_content: AnyElement = if detail.top.is_empty() {
         hint(t!("library.no-top-songs"), tokens).into_any_element()

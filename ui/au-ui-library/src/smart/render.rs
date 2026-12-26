@@ -161,6 +161,8 @@ impl Editor {
             .child(self.operator(i, &row, cx));
         if !matches!(row.field, F::Liked | F::Lossless) {
             let mut values = h_flex()
+                .max_w_full()
+                .flex_wrap()
                 .items_center()
                 .gap_1()
                 .child(self.value(i, &row, false, window, cx));
@@ -245,7 +247,7 @@ impl Editor {
                 |draft, sort| draft.sort = sort,
                 cx,
             ));
-        let mut limit = h_flex().items_center().gap_2().child(
+        let mut limit = h_flex().flex_wrap().items_center().gap_2().child(
             switch("smart-capped", t!("smart.at-most"), self.draft.limit.is_some()).on_change(cx.listener(
                 |view, on: &bool, _, cx| {
                     view.draft.limit = on.then(|| "100".to_owned());
@@ -259,9 +261,6 @@ impl Editor {
             limit = limit
                 .child(field(&input, t!("smart.limit")).id("smart-limit").small().w(px(76.)))
                 .child(text!(t!("smart.songs", count = count)));
-        } else {
-            let muted = Tokens::get(cx).ink_muted;
-            limit = limit.child(div().text_color(muted).child(text!(t!("kit.songs", count = 100))));
         }
         h_flex()
             .w_full()
