@@ -879,6 +879,25 @@ fn window_place_is_restored_or_centred(cx: &mut TestAppContext) {
         "the same monitor puts it where it was"
     );
 
+    // The ID still exists after rearranging displays, but the old title bar is unreachable.
+    for (x, y) in [(5000.0, 0.0), (100.0, -500.0), (-995.0, 100.0)] {
+        put(serde_json::json!({"x": x, "y": y, "width": 1000.0, "height": 640.0, "display": display}));
+        cx.update(|cx| {
+            let expected = Bounds::centered(
+                None,
+                Size {
+                    width: px(1000.0),
+                    height: px(640.0),
+                },
+                cx,
+            );
+            assert_eq!(
+                window_options(&ui, cx).window_bounds,
+                Some(WindowBounds::Windowed(expected))
+            );
+        });
+    }
+
     put(serde_json::json!({
         "x": 5000.0,
         "y": 5000.0,

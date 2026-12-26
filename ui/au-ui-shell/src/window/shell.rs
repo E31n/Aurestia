@@ -48,6 +48,7 @@ pub struct Shell {
     shelf: Option<Entity<Shelf>>,
     _loops: Vec<Task<()>>,
     _save: Option<Task<()>>,
+    pending_place: Option<serde_json::Value>,
     placed: Option<WindowPlace>,
 }
 
@@ -73,6 +74,7 @@ impl Shell {
             shelf: None,
             _loops: Vec::new(),
             _save: None,
+            pending_place: None,
             placed: None,
         }
     }
@@ -97,6 +99,7 @@ impl Shell {
             shell.trail.moved();
             cx.notify();
         }));
+        cx.on_release(|shell, _| shell.save_place()).detach();
         self._bounds = Some(cx.observe_window_bounds(window, |shell, window, cx| {
             shell.place_changed(window, cx);
         }));
@@ -188,17 +191,20 @@ impl Shell {
             }
         };
         self.placed = Some(place);
-        let engine = self.ui.engine.clone();
+        self.pending_place = Some(value);
         self._save = Some(cx.spawn(async move |shell, cx| {
             cx.background_executor().timer(Duration::from_millis(300)).await;
-            if shell.update(cx, |_, _| {}).is_err() {
-                return;
-            }
-            engine.dispatch(Intent::Settings(SettingsIntent::Set {
+            let _ = shell.update(cx, |shell, _| shell.save_place());
+        }));
+    }
+
+    fn save_place(&mut self) {
+        if let Some(value) = self.pending_place.take() {
+            self.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
                 key: SettingKey::Ui("window".into()),
                 value,
             }));
-        }));
+        }
     }
 
     fn bottom_nav(
