@@ -165,14 +165,15 @@
     "RELEASE-01": {
       "id": "RELEASE-01",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_Zclr05RFt0i8CcxMrUTskZjx",
       "runId": "run_229c9d96b4c36eb9",
       "resources": [],
       "claimedAt": "2026-12-26T19:48:04Z",
-      "updatedAt": "2026-12-26T19:48:04Z"
+      "updatedAt": "2026-12-26T20:26:41Z",
+      "releasedAt": "2026-12-26T20:26:41Z",
+      "releaseReason": "Release batch merged and tagged"
     }
   },
   "tasks": {
@@ -2185,6 +2186,15 @@
       "type": "release",
       "kind": "task",
       "id": "DIST-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Release batch merged and tagged"
+    },
+    {
+      "at": "2026-12-26T20:26:41Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "RELEASE-01",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Release batch merged and tagged"
