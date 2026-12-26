@@ -15,11 +15,12 @@ RUN cargo build --locked --release -p aurestia-relay && strip target/release/aur
 RUN if [ ! -f apps/web/dist/index.html ]; then \
         set -eu; \
         test -f apps/web/index.html || { echo 'Supply apps/web/dist or the web app source with its Trunk index.html.' >&2; exit 1; }; \
-        apt-get update; apt-get install -y --no-install-recommends clang llvm python3; \
+        apt-get update; apt-get install -y --no-install-recommends clang llvm nodejs python3; \
         rustup target add wasm32-unknown-unknown; \
         cargo install --locked trunk --version 0.22.3; \
         cd apps/web; \
         CC_wasm32_unknown_unknown=clang AR_wasm32_unknown_unknown=llvm-ar trunk build --release --dist dist; \
+        node size_budget.mjs; \
         test -s dist/index.html; \
     fi
 

@@ -22,6 +22,7 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET" || request.headers.has("range")) return;
   const url = new URL(request.url);
   if (url.origin !== location.origin) return;
+  url.hash = ""; // Chrome keeps the page after # in a navigation.
   if (request.mode === "navigate" && url.pathname === "/") {
     url.pathname = "/index.html";
     url.search = "";

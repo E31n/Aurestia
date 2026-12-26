@@ -24,7 +24,7 @@ html, body { margin: 0; height: 100%; overflow: hidden }
 canvas { display: block; touch-action: none }
 #splash {
   position: fixed; inset: 0; z-index: 10000;
-  display: grid; justify-items: center; align-content: center;
+  display: grid; justify-items: center; align-content: safe center; overflow: auto;
   background: var(--paper); text-align: center; padding: 24px;
   transition: opacity .24s ease;
 }
@@ -56,24 +56,54 @@ button { cursor: pointer }
 button:disabled { cursor: default; opacity: .55 }
 button:hover:enabled, #submit, #takeover { color: var(--paper); background: var(--ink) }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
-#controls, #access, #sound {
-  position: fixed; z-index: 9000; background: var(--paper);
+#actions, #controls { position: fixed; z-index: 9000 }
+#actions {
+  right: 12px; bottom: calc(104px + env(safe-area-inset-bottom));
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: end; max-width: calc(100% - 24px);
+  pointer-events: none;
+}
+#actions button { pointer-events: auto }
+#controls, :where(#actions) button {
+  background: var(--paper);
   box-shadow: 0 6px 36px #1112; border-radius: 14px;
 }
-#controls { top: 8px; left: 8px; padding: 16px; max-width: min(720px, 100% - 16px); max-height: 90dvh; overflow: auto }
+#controls {
+  top: calc(8px + var(--viewport-top, 0px)); left: 8px; padding: 16px;
+  width: min(720px, 100% - 16px); max-height: calc(var(--viewport-height, 100dvh) - 16px);
+  overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; scroll-padding: 12px;
+}
 #controls:not(:focus-within):not(.open), #access:not(:focus-visible):not(.show) {
   width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap;
 }
-#access { inset: auto 12px 94px auto }
-#sound { top: 12px; left: 50%; transform: translateX(-50%); white-space: nowrap }
+#access[aria-expanded="true"] { display: none }
+#controls header { display: flex; justify-content: space-between; align-items: center; gap: 8px }
+#controls #sound { margin-top: 10px }
 #title { margin: 0; font-size: 18px }
 #problem:empty { display: none }
 #now { color: var(--soft) }
-.row, form, #results { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px }
-#results:empty { display: none }
-#login label { display: grid; gap: 4px; flex: 1 1 240px }
-#seek { flex: 1; padding: 0; accent-color: var(--focus) }
-#words { flex: 1; min-width: 100px }
+.row, form, #results, #folders { display: flex; flex-wrap: wrap; align-items: center; gap: 10px }
+.row, form, #results { margin-top: 12px }
+#results:empty, #folders:empty, #saved:empty { display: none }
+#login label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; flex: 1 1 240px; min-width: 0 }
+#seek { flex: 1 1 120px; padding: 0; accent-color: var(--focus); touch-action: pan-y }
+#words { flex: 1; min-width: 0 }
+@media (any-pointer: coarse), (max-width: 720px) {
+  #access:not(:focus-visible):not(.show) { width: auto; height: auto; padding: 9px 13px; clip-path: none; white-space: normal }
+  #controls input, #controls select { font-size: 16px }
+  button, input, select { min-height: 44px }
+}
+@media (max-width: 719px) {
+  /* Leave the shell's 72px transport and 56px bottom navigation tappable. */
+  #actions { bottom: calc(140px + env(safe-area-inset-bottom)) }
+}
+@media (max-width: 540px) {
+  #controls { padding: 12px }
+  #transport { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+  #transport button { padding-inline: 4px }
+  #seek, #saved { grid-column: 1 / -1; width: 100%; margin: 0 }
+  #save { grid-column: 1 / -1 }
+  #results button { width: 100%; text-align: start }
+}
 @media (prefers-reduced-motion: reduce) {
   #splash, .mark div, #line div, .mark div::before { animation: none; transition: none }
 }

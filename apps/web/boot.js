@@ -1,5 +1,5 @@
 // This script runs before Trunk's module, including on browsers that cannot load Wasm.
-globalThis.Aurestia = {};
+globalThis.Aurestia = {worklet: "/worklet.js"};
 globalThis.started = new Promise(resolve => {
   const failed = () => resolve(null);
   addEventListener("unhandledrejection", failed, {once:true});

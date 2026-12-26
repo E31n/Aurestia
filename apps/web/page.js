@@ -8,11 +8,12 @@ const errors = {
   graphics: "Turn on hardware acceleration or try a browser with WebGL 2.",
   storage: "Aurestia needs space for your library. Allow site storage and try again outside private browsing.",
   busy: "Aurestia is open in another tab. Take over to listen here instead.",
+  locked: "Your library is still in use. Close any other Aurestia tabs and try again.",
   worker: "The player could not start. Reload the page to try again.",
   audio: "This browser could not open its audio output. Check your sound settings and try again.",
 };
 let library, audio, screen, tabs, release, timeout;
-let stopped = false;
+let stopped = false, handingOver = false;
 
 function progress(level, message) {
   splash.style.setProperty("--level", (100 - level) + "%");
@@ -26,14 +27,14 @@ function ready() {
   setTimeout(() => {
     if (stopped) return;
     splash.classList.add("finished");
-    el("controls").hidden = el("access").hidden = false;
-    el("sound").hidden = !screen.waiting();
+    el("actions").hidden = el("controls").hidden = el("access").hidden = false;
     setTimeout(() => { if (!stopped) splash.hidden = true; }, 260);
   }, 280);
 }
 
 function failure(reason) {
   if (stopped) return;
+  if (handingOver) reason = "busy";
   stopped = true;
   clearTimeout(timeout);
   library?.terminate();
@@ -46,18 +47,28 @@ function failure(reason) {
   splash.hidden = false;
   splash.className = "stopped";
   el("controls").hidden = el("access").hidden = el("sound").hidden = true;
+  el("password").value = "";
+  for (const input of document.querySelectorAll("canvas, body > textarea")) input.inert = true;
   el("status").textContent = errors[reason] || errors.worker;
   el("takeover").hidden = reason !== "busy";
   el("retry").hidden = reason === "busy";
+  el(reason === "busy" ? "takeover" : "retry").focus({preventScroll:true});
 }
 
 Object.assign(Aurestia, {ready, failure, listen, locationChanged});
 el("retry").onclick = () => location.reload();
 el("takeover").onclick = () => {
   // A retired GPUI window must not be started a second time in the same JS realm.
-  if (stopped) {
-    sessionStorage.setItem("aurestia-takeover", "yes");
+  if (!stopped) return;
+  try {
+    // Use this history entry only. A new tab can inherit a copy of sessionStorage.
+    history.replaceState({...history.state, takeover:true}, "");
     location.reload();
+  } catch {
+    el("status").textContent = errors.locked;
+    el("takeover").hidden = true;
+    el("retry").hidden = false;
+    el("retry").focus();
   }
 };
 
@@ -81,7 +92,9 @@ function launch(worker, options, transfer) {
     worker.onmessage = ({data}) => {
       if (data === "ready") resolve();
       else if (data === "closed") failure("busy");
-      else { reject(data); failure(data); }
+      // We already hold the tab lock. A busy OPFS handle needs a retry, not
+      // another takeover request to a tab that has already given up ownership.
+      else { reject(data); failure(data === "busy" ? "locked" : data); }
     };
     worker.postMessage({type:"start", ...options}, transfer);
   });
@@ -128,10 +141,11 @@ async function start() {
   progress(90, "Opening your music…");
   Aurestia.host = Object.freeze({localFiles:config.local, server:config.server});
   bind(screen, library, config);
+  if (stopped) return;
   // GPUI reports initialization failure before the window callback can run.
   clearTimeout(timeout);
   timeout = setTimeout(() => failure("graphics"), 30000);
-  window.addEventListener("focus", () => { if (!stopped) library.postMessage({type:"focus"}); });
+  window.addEventListener("focus", () => { if (!stopped && !handingOver) library.postMessage({type:"focus"}); });
   screen.draw(initial(), new URLSearchParams(location.search).has("webgl"));
 }
 
@@ -140,32 +154,38 @@ async function open() {
       !window.BroadcastChannel || !window.MessageChannel || !window.BigInt) return failure("old");
   if (!navigator.locks || !navigator.storage?.getDirectory || !window.indexedDB) return failure("storage");
   if (!AbortSignal.timeout || !window.crypto?.subtle || !window.crypto?.randomUUID) return failure("old");
+  const {takeover, ...state} = history.state || {};
+  if (takeover) history.replaceState(state, "");
+  timeout = setTimeout(() => failure("storage"), 15000);
+  try { await navigator.storage.getDirectory(); } catch { return failure("storage"); }
+  clearTimeout(timeout);
+  if (stopped) return;
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {
       el("problem").textContent = "Offline start is unavailable. Allow site storage and reload.";
     });
   }
-  try { await navigator.storage.getDirectory(); } catch { return failure("storage"); }
-  const takeover = sessionStorage.getItem("aurestia-takeover") === "yes";
-  sessionStorage.removeItem("aurestia-takeover");
   tabs = new BroadcastChannel("aurestia-tabs");
   const options = takeover ? {signal:AbortSignal.timeout(8000)} : {ifAvailable:true};
   const owner = navigator.locks.request("aurestia-library", options, async lock => {
     if (!lock) return failure("busy");
     const end = new Promise(resolve => { release = resolve; });
     tabs.onmessage = ({data}) => {
-      if (data !== "takeover" || stopped) return;
+      if (data !== "takeover" || stopped || handingOver) return;
+      handingOver = true;
       if (!library) return failure("busy");
       library.postMessage({type:"stop"});
       setTimeout(() => failure("busy"), 2500);
     };
     addEventListener("pagehide", () => failure("busy"), {once:true});
     addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
-    try { await start(); } catch (reason) { failure(reason); }
+    // Terminated workers may never answer a pending startup request. The lock
+    // lifetime must depend only on retirement, even during a partial startup.
+    start().catch(failure);
     await end;
   });
   if (takeover) tabs.postMessage("takeover");
   await owner;
 }
 
-open().catch(error => failure(error?.name === "TimeoutError" ? "busy" : "storage"));
+open().catch(error => failure(["TimeoutError", "AbortError"].includes(error?.name) ? "locked" : "storage"));

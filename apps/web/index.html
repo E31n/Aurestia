@@ -22,24 +22,31 @@
     <button id="takeover" hidden>Take over</button>
     <button id="retry" hidden>Try again</button>
   </main>
+  <div id="actions" hidden>
+    <button id="sound" hidden>Tap to enable sound</button>
+    <button id="access" aria-controls="controls" aria-expanded="false" hidden>Music controls</button>
+  </div>
   <aside id="controls" aria-label="Music controls" hidden>
-    <h1 id="title">Aurestia</h1>
+    <header>
+      <h1 id="title">Aurestia</h1>
+      <button id="close">Back to player</button>
+    </header>
     <div id="now" aria-live="polite"></div>
-    <div class="row">
+    <div class="row" id="transport">
       <button id="previous">Previous</button><button id="toggle">Play</button><button id="next">Next</button>
       <input type="range" aria-label="Seek" id="seek" step="100" min="0" value="0" disabled>
       <button id="save" disabled>Save offline</button><span id="saved" role="status"></span>
     </div>
     <form id="search" role="search">
-      <input type="search" id="words" aria-label="Search music" placeholder="Search music" enterkeyhint="search">
+      <input type="search" id="words" aria-label="Search music" aria-controls="results"
+        placeholder="Search music" enterkeyhint="search" autocomplete="off">
       <button>Search</button>
     </form>
     <div id="results" aria-live="polite"></div>
     <div class="row" id="library">
-      <button id="add">Add server</button>
+      <button id="add" aria-controls="login" aria-expanded="false">Add server</button>
       <button id="pick" hidden>Add folder</button>
       <span id="folders"></span>
-      <button id="close">Back to player</button>
     </div>
     <form id="login" hidden>
       <label>Service <select id="service">
@@ -47,15 +54,13 @@
         <option value="jellyfin">Jellyfin</option>
         <option value="plugin">HTTP plugin</option>
       </select></label>
-      <label>Address <input id="address" inputmode="url" required autocomplete="off"></label>
-      <label id="user">Username <input id="username" autocomplete="username"></label>
+      <label>Address <input id="address" inputmode="url" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <label id="user">Username <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
       <label>Password <input type="password" id="password" autocomplete="current-password"></label>
       <button id="submit">Sign in</button>
     </form>
     <p role="alert" id="problem"></p>
   </aside>
-  <button id="sound" hidden>Tap to enable sound</button>
-  <button id="access" hidden>Music controls</button>
   <script type="module" src="/page.js"></script>
 </body>
 </html>

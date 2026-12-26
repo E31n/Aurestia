@@ -4,7 +4,7 @@ use au_contracts::engine::{
     DownloadIntent, DownloadState, EngineApi, Intent, PlayStatus, PlayTarget, PlaybackIntent, Quality, Query,
     QueryResult, QueueIntent, SourceIntent, Start,
 };
-use au_contracts::error::ErrorCode;
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId};
 use au_contracts::platform::Secret;
 use au_contracts::provider::{SourceConfig, SourceKind};
@@ -17,7 +17,7 @@ use crate::page::Browser;
 
 #[wasm_bindgen(js_namespace = Aurestia)]
 extern "C" {
-    fn playback(title: &str, playing: bool, position: u32, duration: u32, saved: bool);
+    fn playback(title: &str, playing: bool, position: u32, duration: u32, download: &str, play: u64);
     fn catalogue(tracks: u32, folders: &str);
     #[wasm_bindgen(js_name = confirmCopy)]
     fn confirm_copy(size: f64) -> bool;
@@ -34,18 +34,20 @@ pub fn follow(engine: &dyn EngineApi) {
             {
                 let now = player.borrow_and_update();
                 let files = downloads.borrow_and_update();
-                let saved = now.track.as_ref().is_some_and(|track| {
-                    files
-                        .items
-                        .iter()
-                        .any(|item| item.track == track.id && item.state == DownloadState::Done)
-                });
+                let track = now.track.as_ref();
+                let download = track.map_or("", |track| download_state(&files.items, track.id));
+                let duration = if now.duration_ms == 0 {
+                    track.map_or(0, |track| track.duration_ms)
+                } else {
+                    now.duration_ms
+                };
                 playback(
-                    now.track.as_ref().map_or("", |track| &track.title),
-                    matches!(now.status, PlayStatus::Playing | PlayStatus::Buffering),
+                    track.map_or("", |track| &track.title),
+                    matches!(now.status, PlayStatus::Loading | PlayStatus::Playing | PlayStatus::Buffering),
                     now.position_ms,
-                    now.duration_ms,
-                    saved,
+                    duration,
+                    download,
+                    now.play,
                 );
             }
             let next = tokio::select! {
@@ -84,21 +86,50 @@ pub fn follow(engine: &dyn EngineApi) {
     });
 }
 
+fn download_state(items: &[au_contracts::engine::DownloadItem], track: TrackId) -> &'static str {
+    let mut state = "";
+    for item in items.iter().filter(|item| item.track == track) {
+        match item.state {
+            DownloadState::Done => return "saved",
+            DownloadState::Running | DownloadState::Queued => state = "saving",
+            DownloadState::Paused | DownloadState::Failed if state.is_empty() => {
+                state = match item.error.as_ref().map(|error| &error.code) {
+                    Some(ErrorCode::StorageFull) => "full",
+                    None if item.state == DownloadState::Paused => "paused",
+                    _ => "failed",
+                };
+            }
+            _ => {}
+        }
+    }
+    state
+}
+
+fn folder_error(error: CoreError) -> JsValue {
+    match error.code {
+        ErrorCode::StorageFull => "full".into(),
+        _ => "folder".into(),
+    }
+}
+
 #[wasm_bindgen]
 impl Browser {
-    pub fn transport(&self, action: &str, ms: u32) {
+    pub fn transport(&self, action: &str) {
         let intent = match action {
             "toggle" => PlaybackIntent::Toggle,
             "next" => PlaybackIntent::Next,
             "previous" => PlaybackIntent::Previous,
-            "seek" => PlaybackIntent::SeekTo {
-                ms,
-                play: self.engine.slices().playback.borrow().play,
-                sequence: self.engine.next_seek_sequence(),
-            },
             _ => return,
         };
         self.engine.dispatch(Intent::Playback(intent));
+    }
+
+    pub fn seek(&self, play: u64, ms: u32) {
+        self.engine.dispatch(Intent::Playback(PlaybackIntent::SeekTo {
+            ms,
+            play,
+            sequence: self.engine.next_seek_sequence(),
+        }));
     }
 
     pub fn save(&self) {
@@ -181,10 +212,10 @@ impl Browser {
                 if !confirm_copy(files.bytes() as f64) {
                     return Ok(());
                 }
-                files.copy_into(key).await.map_err(|_| JsValue::from_str("folder"))?;
+                files.copy_into(key).await.map_err(folder_error)?;
             }
             Err(e) if e.code == ErrorCode::Cancelled => return Ok(()),
-            Err(_) => return Err("folder".into()),
+            Err(error) => return Err(folder_error(error)),
         }
         self.platform.first_import();
         let config = SourceConfig {
