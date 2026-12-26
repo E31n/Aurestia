@@ -907,6 +907,25 @@
       "claimedAt": "2026-12-26T19:56:45Z",
       "updatedAt": "2026-12-26T19:56:45Z",
       "featureId": "RELEASE-01"
+    },
+    "FIXDIST-01": {
+      "id": "FIXDIST-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_0sCrQuJ9L1ZpcD988gIc4cfh",
+      "runId": "run_30fd1dc9a7bd8b1a",
+      "resources": [
+        "apps/desktop/src/options.rs",
+        "apps/desktop/src/main.rs",
+        "ui/au-ui-shell/src/settings/licences.txt",
+        "tools/script-guest.ps1",
+        "crates/au-script/guest.wasm"
+      ],
+      "claimedAt": "2026-12-26T19:57:49Z",
+      "updatedAt": "2026-12-26T19:57:49Z",
+      "featureId": "RELEASE-01"
     }
   },
   "events": [
@@ -1968,6 +1987,22 @@
       "resources": [
         "crates/au-engine/src/compose/mod.rs",
         "crates/au-engine/src/compose/android.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T19:57:49Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "FIXDIST-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_30fd1dc9a7bd8b1a",
+      "resources": [
+        "apps/desktop/src/options.rs",
+        "apps/desktop/src/main.rs",
+        "ui/au-ui-shell/src/settings/licences.txt",
+        "tools/script-guest.ps1",
+        "crates/au-script/guest.wasm"
       ]
     }
   ]
