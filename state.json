@@ -807,6 +807,37 @@
       "featureId": "LEAN-29",
       "releasedAt": "2026-12-26T18:50:15Z",
       "releaseReason": "Merged into develop at 8322d72"
+    },
+    "CONTENT-30": {
+      "id": "CONTENT-30",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_DJioXkV9x5FW9Yrwu_g2M3Lk",
+      "runId": "run_b2cbc811ed9a39c7",
+      "resources": [
+        "Cargo.lock",
+        "apps/desktop/Cargo.toml",
+        "apps/desktop/src/window.rs",
+        "crates/au-engine/src/compose/desktop.rs",
+        "crates/au-engine/src/compose/desktop/",
+        "crates/au-engine/src/compose/readings.rs",
+        "crates/au-engine/Cargo.toml",
+        "ui/au-ui-kit/src/lib.rs",
+        "ui/au-ui-kit/src/optional.rs",
+        "ui/au-ui-kit/i18n/en/kit.ftl",
+        "ui/au-ui-home/src/customise/",
+        "ui/au-ui-home/src/spine/library.rs",
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "tools/README.md",
+        "tools/optional_packs.py",
+        "tools/tests/test_optional_packs.py"
+      ],
+      "claimedAt": "2026-12-26T19:02:38Z",
+      "updatedAt": "2026-12-26T19:02:38Z",
+      "featureId": "PACKS-30"
     }
   },
   "events": [
@@ -1759,6 +1790,34 @@
       "environment": "ThunderBlaze",
       "runId": "run_81531099fb270c8b",
       "resources": []
+    },
+    {
+      "at": "2026-12-26T19:02:38Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "CONTENT-30",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_b2cbc811ed9a39c7",
+      "resources": [
+        "Cargo.lock",
+        "apps/desktop/Cargo.toml",
+        "apps/desktop/src/window.rs",
+        "crates/au-engine/src/compose/desktop.rs",
+        "crates/au-engine/src/compose/desktop/",
+        "crates/au-engine/src/compose/readings.rs",
+        "crates/au-engine/Cargo.toml",
+        "ui/au-ui-kit/src/lib.rs",
+        "ui/au-ui-kit/src/optional.rs",
+        "ui/au-ui-kit/i18n/en/kit.ftl",
+        "ui/au-ui-home/src/customise/",
+        "ui/au-ui-home/src/spine/library.rs",
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "tools/README.md",
+        "tools/optional_packs.py",
+        "tools/tests/test_optional_packs.py"
+      ]
     }
   ]
 }
