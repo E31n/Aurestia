@@ -2,7 +2,9 @@
 
 use au_contracts::engine::{AlbumFilter, AlbumSort, AlbumSortKey, Intent, SettingKey, SettingsIntent};
 use au_contracts::ids::SourceId;
-use au_ui_kit::controls::{DropdownMenu as _, IconName, IconSized as _, PopupMenu, PopupMenuItem, icon_button};
+use au_ui_kit::controls::{
+    DropdownMenu as _, IconName, IconSized as _, PopupMenu, icon_button, menu_choice, popup_menu,
+};
 use au_ui_kit::{Tokens, UiCx, t};
 use gpui_kit::component::button::{ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::{Side, h_flex};
@@ -132,7 +134,8 @@ pub(super) fn albums_tools(ui: &UiCx, prefs: &AlbumsPrefs, weak: WeakEntity<Albu
         cx,
     )
     .icon(sort_icon)
-    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, _| {
+        let menu = popup_menu(menu, window);
         populate_sort_menu(menu, sort, sort_weak.clone())
     });
 
@@ -146,7 +149,8 @@ pub(super) fn albums_tools(ui: &UiCx, prefs: &AlbumsPrefs, weak: WeakEntity<Albu
         filter_active,
         cx,
     )
-    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, _| {
+        let menu = popup_menu(menu, window);
         populate_filter_menu(menu, &filter, &filter_sources, filter_weak.clone())
     });
 
@@ -176,13 +180,9 @@ fn populate_sort_menu(menu: PopupMenu, current: AlbumSort, weak: WeakEntity<Albu
             by: key,
             descending: default_descending(key),
         };
-        menu = menu.item(
-            PopupMenuItem::new(label)
-                .checked(current.by == key)
-                .on_click(move |_, _, cx| {
-                    let _ = weak.update(cx, |view, cx| view.set_sort(next, cx));
-                }),
-        );
+        menu = menu.item(menu_choice(label).checked(current.by == key).on_click(move |_, _, cx| {
+            let _ = weak.update(cx, |view, cx| view.set_sort(next, cx));
+        }));
     }
     let reversed = current.descending != default_descending(current.by);
     let reverse_sort = AlbumSort {
@@ -190,7 +190,7 @@ fn populate_sort_menu(menu: PopupMenu, current: AlbumSort, weak: WeakEntity<Albu
         descending: !current.descending,
     };
     menu.separator().item(
-        PopupMenuItem::new(t!("library.albums-sort-reverse"))
+        menu_choice(t!("library.albums-sort-reverse"))
             .checked(reversed)
             .on_click(move |_, _, cx| {
                 let _ = weak.update(cx, |view, cx| view.set_sort(reverse_sort, cx));
@@ -209,14 +209,14 @@ fn populate_filter_menu(
     let mut menu = menu
         .check_side(Side::Right)
         .item(
-            PopupMenuItem::new(t!("library.albums-filter-all"))
+            menu_choice(t!("library.albums-filter-all"))
                 .checked(*current == AlbumFilter::All)
                 .on_click(move |_, _, cx| {
                     let _ = all_weak.update(cx, |view, cx| view.set_filter(AlbumFilter::All, cx));
                 }),
         )
         .item(
-            PopupMenuItem::new(t!("library.albums-filter-compilations"))
+            menu_choice(t!("library.albums-filter-compilations"))
                 .checked(*current == AlbumFilter::Compilations)
                 .on_click(move |_, _, cx| {
                     let _ = comp_weak.update(cx, |view, cx| view.set_filter(AlbumFilter::Compilations, cx));
@@ -228,7 +228,7 @@ fn populate_filter_menu(
             let source_id = *id;
             let weak = weak.clone();
             menu = menu.item(
-                PopupMenuItem::new(name.clone())
+                menu_choice(name.clone())
                     .checked(*current == AlbumFilter::Source(source_id))
                     .on_click(move |_, _, cx| {
                         let _ = weak.update(cx, |view, cx| view.set_filter(AlbumFilter::Source(source_id), cx));

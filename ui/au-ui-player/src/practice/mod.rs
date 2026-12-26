@@ -7,8 +7,8 @@ use au_contracts::model::Trim;
 use au_contracts::nav::RouteKind;
 use au_lyrics::timing::loop_of_lines;
 use au_ui_kit::controls::{
-    ButtonVariants as _, Disableable as _, DropdownMenu as _, IconSized as _, PopupMenuItem, Sizable as _, button,
-    icon_button,
+    ButtonVariants as _, Disableable as _, DropdownMenu as _, IconSized as _, Sizable as _, button, icon_button,
+    menu_choice, popup_menu,
 };
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow_when, t};
 use gpui_kit::component::WindowExt as _;
@@ -286,20 +286,21 @@ impl Practice {
         let engine = self.ui.engine.clone();
         let menu = icon_button("practice-more", IconName::MenuDots, t!("practice.more"))
             .sized(px(28.0), px(16.0))
-            .dropdown_menu(move |mut menu, _, _| {
+            .dropdown_menu(move |menu, window, _| {
+                let mut menu = popup_menu(menu, window);
                 if let Some(span) = part {
                     let engine = engine.clone();
                     let trim = Trim {
                         start_ms: span.start_ms,
                         end_ms: Some(span.end_ms),
                     };
-                    menu = menu.item(PopupMenuItem::new(t!("practice.trim")).on_click(move |_, _, _| {
+                    menu = menu.item(menu_choice(t!("practice.trim")).on_click(move |_, _, _| {
                         engine.dispatch(Intent::Library(LibraryIntent::SetTrim { track: id, trim }));
                     }));
                 }
                 if trimmed {
                     let engine = engine.clone();
-                    menu = menu.item(PopupMenuItem::new(t!("practice.untrim")).on_click(move |_, _, _| {
+                    menu = menu.item(menu_choice(t!("practice.untrim")).on_click(move |_, _, _| {
                         let trim = Trim::default();
                         engine.dispatch(Intent::Library(LibraryIntent::SetTrim { track: id, trim }));
                     }));

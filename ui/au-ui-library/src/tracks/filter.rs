@@ -2,7 +2,7 @@
 
 use au_contracts::engine::TrackFilter;
 use au_contracts::ids::SourceId;
-use au_ui_kit::controls::{DropdownMenu as _, PopupMenu, PopupMenuItem};
+use au_ui_kit::controls::{DropdownMenu as _, PopupMenu, menu_choice, popup_menu};
 use au_ui_kit::{UiCx, t};
 use gpui_kit::component::Side;
 use gpui_kit::{Anchor, App, IntoElement, SharedString, WeakEntity};
@@ -50,7 +50,8 @@ pub(super) fn tracks_filter_button(
         active,
         cx,
     )
-    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, _| {
+        let menu = popup_menu(menu, window);
         populate_filter_menu(menu, &current, &menu_sources, weak.clone())
     })
 }
@@ -66,14 +67,14 @@ fn populate_filter_menu(
     let mut menu = menu
         .check_side(Side::Right)
         .item(
-            PopupMenuItem::new(t!("library.songs-filter-all"))
+            menu_choice(t!("library.songs-filter-all"))
                 .checked(*current == TrackFilter::All)
                 .on_click(move |_, _, cx| {
                     let _ = all_weak.update(cx, |view, cx| view.set_filter(TrackFilter::All, cx));
                 }),
         )
         .item(
-            PopupMenuItem::new(t!("library.songs-filter-liked"))
+            menu_choice(t!("library.songs-filter-liked"))
                 .checked(*current == TrackFilter::Liked)
                 .on_click(move |_, _, cx| {
                     let _ = liked_weak.update(cx, |view, cx| view.set_filter(TrackFilter::Liked, cx));
@@ -85,7 +86,7 @@ fn populate_filter_menu(
             let source_id = *id;
             let weak = weak.clone();
             menu = menu.item(
-                PopupMenuItem::new(name.clone())
+                menu_choice(name.clone())
                     .checked(*current == TrackFilter::Source(source_id))
                     .on_click(move |_, _, cx| {
                         let _ = weak.update(cx, |view, cx| view.set_filter(TrackFilter::Source(source_id), cx));
