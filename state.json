@@ -427,18 +427,19 @@
     "LISTENING-BAR-26": {
       "id": "LISTENING-BAR-26",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_RtRk4mN7EO19cGksUZ2QXrsF",
       "runId": "run_8c1bc67864b32321",
       "resources": [
         "crates/au-platform/src/discord/",
         "crates/au-platform/tests/extras.rs"
       ],
       "claimedAt": "2026-12-26T09:55:34Z",
-      "updatedAt": "2026-12-26T09:55:34Z",
-      "featureId": "LISTENING-26"
+      "updatedAt": "2026-12-26T09:59:48Z",
+      "featureId": "LISTENING-26",
+      "releasedAt": "2026-12-26T09:59:48Z",
+      "releaseReason": "Merged into develop at 588af03"
     }
   },
   "events": [
@@ -903,6 +904,15 @@
         "crates/au-platform/src/discord/",
         "crates/au-platform/tests/extras.rs"
       ]
+    },
+    {
+      "at": "2026-12-26T09:59:48Z",
+      "type": "release",
+      "kind": "task",
+      "id": "LISTENING-BAR-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 588af03"
     }
   ]
 }
