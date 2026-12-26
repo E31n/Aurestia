@@ -12,8 +12,8 @@ use au_ui_kit::{Tokens, t};
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Entity, IntoElement, ParentElement as _, SharedString, Styled as _,
-    Subscription, div, px, text,
+    AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Styled as _, Subscription, TestSupportExt as _, div, px, text,
 };
 use serde_json::Value;
 
@@ -121,34 +121,44 @@ pub(super) fn shuffle(
                 .text_color(tokens.ink)
                 .child(text!(id = ("shuffle-label", index), label.clone()));
             let value = div()
-                .w(px(64.))
+                .id(("shuffle-readout", index))
+                .test_support()
+                .min_w(px(64.))
                 .flex_shrink_0()
                 .text_right()
                 .font_weight(gpui_kit::FontWeight::MEDIUM)
                 .text_size(px(14.))
                 .text_color(tokens.ink_muted)
                 .child(text!(id = ("shuffle-value", index), value));
-            let track = slider(state, label).disabled(blocked);
-            let row = div().flex().w_full().gap_3();
+            let track = div()
+                .id(("shuffle-track", index))
+                .test_support()
+                .min_w_0()
+                .child(slider(state, label).comfortable().disabled(blocked));
+            let row = div().flex().w_full().flex_shrink_0();
             if compact {
                 row.flex_col()
-                    .child(div().flex().items_center().justify_between().child(name).child(value))
-                    .child(track)
+                    .gap_1()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_3()
+                            .child(name)
+                            .child(value),
+                    )
+                    .child(track.w_full())
             } else {
                 row.items_center()
-                    .min_h(px(32.))
-                    .child(name.w(px(190.)))
-                    .child(div().flex_1().min_w_0().child(track))
+                    .gap_4()
+                    .child(name.w(px(184.)))
+                    .child(track.flex_1())
                     .child(value)
             }
             .into_any_element()
         };
-    let mut block = div()
-        .flex()
-        .flex_col()
-        .gap(px(if compact { 20. } else { 10. }))
-        .w_full()
-        .py_2();
+    let mut block = div().flex().flex_col().gap(px(16.)).w_full().py_2();
     block = block
         .child(line(
             0,

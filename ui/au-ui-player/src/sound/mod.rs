@@ -35,6 +35,7 @@ pub fn register(reg: &mut Registry) {
 
 struct Sound {
     ui: UiCx,
+    embedded: bool,
     previous: DspSettings,
     output: Option<String>,
     enabled: bool,
@@ -60,7 +61,7 @@ struct Sound {
     _subscriptions: Vec<Subscription>,
 }
 
-fn open(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
+fn open(route: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
     let play = ui.engine.slices().playback.borrow().clone();
     let dsp = &play.dsp;
     let curve = dsp.eq.clone().unwrap_or_else(EqCurve::flat);
@@ -135,6 +136,7 @@ fn open(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
         follow(&ui.engine.slices().sound, cx, |_, _, _| {});
         Sound {
             ui,
+            embedded: route.kind == RouteKind::Settings,
             previous: dsp.clone(),
             output: play.output.as_ref().map(|d| d.key.clone()),
             enabled: dsp.eq.is_some(),

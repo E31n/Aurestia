@@ -300,12 +300,16 @@ impl Sound {
             .size(px(0.0))
             .child(target);
         if active {
+            // Align the same fraction of the readout and plot, even on the middle bands.
+            const WIDTH: f32 = 200.;
             anchor = anchor.child(
                 div()
+                    .id("sound-band-value")
+                    .test_support()
                     .absolute()
-                    .left(px(if u > 0.5 { -172.0 } else { -12.0 }))
+                    .left(px(-u * WIDTH))
                     .top(px(if v < 0.25 { 18.0 } else { -44.0 }))
-                    .w(px(184.0))
+                    .w(px(WIDTH))
                     .h(px(28.0))
                     .flex()
                     .items_center()
@@ -347,7 +351,7 @@ impl Sound {
                     .absolute()
                     .right_0()
                     .top(relative(0.5))
-                    .mt(px(-18.0))
+                    .mt(px(-28.0))
                     .child(t!("sound.zero")),
             )
             .child(
@@ -381,6 +385,8 @@ impl Sound {
             area = area.child(self.handle(i, band, window, cx));
         }
         div()
+            .id("sound-graph")
+            .test_support()
             .relative()
             .w_full()
             .h(px(280.0))
