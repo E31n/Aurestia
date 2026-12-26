@@ -32,15 +32,15 @@ impl QueueView {
             .items_center()
             .justify_between()
             .gap_3()
-            .pl(px(16.0))
-            .pr(px(if embedded { 48.0 } else { 16.0 }))
-            .h(px(56.0))
+            .pl(px(20.0))
+            .pr(px(if embedded { 48.0 } else { 20.0 }))
+            .h(px(if embedded { 56.0 } else { 68.0 }))
             .flex_shrink_0()
             .child(
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(if embedded { 16.0 } else { 20.0 }))
+                    .text_size(px(if embedded { 16.0 } else { 23.0 }))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(text!(id = "queue-heading", t!("queue.title"))),
             )
@@ -50,8 +50,15 @@ impl QueueView {
 
     pub(super) fn render_switcher(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let slice = &self.slice;
-        let mut panel = v_flex().w_full().gap_2().px(px(16.0)).pb(px(8.0));
-        let mut row = h_flex().w_full().flex_wrap().items_center().justify_end().gap_2();
+        let mut panel = v_flex()
+            .w_full()
+            .flex_shrink_0()
+            .gap_3()
+            .px(px(16.0))
+            .pb(px(12.0))
+            .border_b_1()
+            .border_color(tokens.sheet_edge);
+        let mut row = h_flex().min_w_0().flex_wrap().items_center().justify_end().gap_2();
         if slice.queues.len() >= 2 {
             // Tabs can wrap independently of the actions in a narrow Now Playing panel.
             let mut tabs = h_flex()
@@ -139,7 +146,17 @@ impl QueueView {
             .icon(IconName::Add)
             .on_click(cx.listener(|view, _: &ClickEvent, _, _| view.create_queue()));
         row = row.child(div().id("queue-new").test_support().flex().child(new_queue));
-        panel.child(row).into_any_element()
+        panel
+            .child(
+                h_flex()
+                    .w_full()
+                    .flex_wrap()
+                    .gap_2()
+                    .justify_between()
+                    .child(self.render_tabs(tokens, cx))
+                    .child(row),
+            )
+            .into_any_element()
     }
 
     pub(super) fn render_undo_bar(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -178,9 +195,9 @@ impl QueueView {
         let mut footer = div()
             .id("queue-drop-end")
             .w_full()
-            .h(px(32.0))
+            .h(px(40.0))
             .flex_shrink_0()
-            .px(px(16.0))
+            .px(px(20.0))
             .flex()
             .items_center()
             .border_t_1()
@@ -188,7 +205,12 @@ impl QueueView {
             .text_size(px(12.0))
             .text_color(tokens.ink_muted)
             .child(text!(id = "queue-footer-count", t!("queue.songs", count = count)));
-        if active {
+        if self.tab != super::Tab::Tracks && self.groups.loading() {
+            footer = footer
+                .justify_between()
+                .child(text!(id = "queue-loading", t!("queue.loading")));
+        }
+        if active && self.tab == super::Tab::Tracks {
             footer = footer.on_drop(cx.listener(|view, drag: &DragEntry, _, cx| {
                 view.drop_entry(drag, None, cx);
             }));
@@ -210,6 +232,7 @@ impl QueueView {
         }
         let revision = if id == active { Some(self.slice.revision) } else { None };
         self.viewed = id;
+        self.groups = Default::default();
         self.selected = None;
         self.optimistic = None;
         self.pager.reset(revision, id != active);

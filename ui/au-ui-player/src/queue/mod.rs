@@ -1,12 +1,15 @@
 //! The queue panel: what plays now, what comes next, and every queue there is.
 
 mod clear;
+mod groups;
 mod pager;
 mod row;
 mod rows;
 mod switcher;
+mod tabs;
 
 use crate::tabular;
+use groups::{Groups, Tab};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -17,10 +20,10 @@ use au_ui_kit::controls::empty_state;
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, Render, ScrollStrategy, Styled, Task, UniformListScrollHandle, Window, div, uniform_list,
+    ParentElement, Render, ScrollStrategy, Styled, Task, UniformListScrollHandle, Window, div, px, uniform_list,
 };
 
-const ROW_HEIGHT: f32 = 44.0;
+const ROW_HEIGHT: f32 = 56.0;
 
 pub fn register(reg: &mut Registry) {
     reg.view(RouteKind::Queue, |_route, ui, _window, cx| {
@@ -35,6 +38,8 @@ pub struct QueueView {
     pinned: Option<QueueId>,
     viewed: QueueId,
     pager: pager::QueuePager,
+    tab: Tab,
+    groups: Groups,
     rows: Vec<rows::Row>,
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
@@ -77,6 +82,8 @@ impl QueueView {
             pinned: None,
             viewed,
             pager,
+            tab: Tab::Tracks,
+            groups: Groups::default(),
             rows: Vec::new(),
             scroll,
             focus,
@@ -125,6 +132,12 @@ impl QueueView {
         let now_active = new_viewed == next.active;
         self.slice = next.clone();
         self.on_queue_clear(&old, &next);
+        if new_viewed != old_viewed
+            || was_active != now_active
+            || (now_active && (next.revision != old.revision || next.count != old.count))
+        {
+            self.groups = Groups::default();
+        }
         let mut reload = false;
         if new_viewed != old_viewed || was_active != now_active {
             self.viewed = new_viewed;
@@ -174,6 +187,8 @@ impl QueueView {
                 .find(|queue| queue.id == new_viewed)
                 .map(|queue| queue.count);
             if old_count != new_count {
+                self.groups = Groups::default();
+                self.pager.reset(None, true);
                 self.rebuild_rows();
                 self.sanitize_selection();
                 reload = true;
@@ -193,6 +208,9 @@ impl QueueView {
     }
 
     fn request_missing(&mut self, cx: &mut Context<Self>) {
+        if self.tab != Tab::Tracks {
+            return;
+        }
         let pages = self.pager.missing_visible();
         for page in pages {
             self.request_page(page, cx);
@@ -228,10 +246,7 @@ impl QueueView {
             self.rebuild_rows();
             self.sanitize_selection();
         }
-        let pages = self.pager.missing_visible();
-        for page in pages {
-            self.request_page(page, cx);
-        }
+        self.request_missing(cx);
         cx.notify();
     }
 
@@ -266,7 +281,7 @@ impl Drop for QueueView {
         }) = self.clear.take()
         {
             drop(task);
-            if !fired && self.can_clear(queue, base_revision) {
+            if !fired && self.is_current_revision(queue, base_revision) {
                 self.ui.engine.dispatch(Intent::Queue(QueueIntent::Clear { queue }));
             }
         }
@@ -283,12 +298,15 @@ impl Render for QueueView {
             .is_some_and(|clear| clear.queue == self.viewed && !clear.fired);
         let mut root = div()
             .size_full()
+            .min_w_0()
+            .overflow_hidden()
             .flex()
             .flex_col()
             .text_color(tokens.ink)
             .child(self.render_header(&tokens, cx))
             .child(self.render_switcher(&tokens, cx));
         if clear_shown {
+            self.pause_groups();
             if show_undo {
                 root = root.child(self.render_undo_bar(&tokens, cx));
             }
@@ -297,33 +315,44 @@ impl Render for QueueView {
         if self.rows.is_empty() {
             return root.child(self.empty_view());
         }
-        if let Some(target) = self.pending_scroll.take()
+        if self.tab != Tab::Tracks {
+            self.load_groups(cx);
+        } else if let Some(target) = self.pending_scroll.take()
             && target < self.rows.len()
         {
             self.scroll.scroll_to_item(target, ScrollStrategy::Top);
         }
         let focused = self.focus.is_focused(window) && window.last_input_was_keyboard();
-        let list = uniform_list(
-            "queue-rows",
-            self.rows.len(),
-            cx.processor(
-                move |view: &mut QueueView, range: Range<usize>, _window: &mut Window, cx: &mut Context<QueueView>| {
-                    view.visible_rows(range.clone(), cx);
-                    let tokens = *Tokens::get(cx);
-                    let mut items = Vec::with_capacity(range.len());
-                    for row_ix in range {
-                        items.push(view.render_row(row_ix, &tokens, cx));
-                    }
-                    items
-                },
-            ),
-        )
-        .size_full()
-        .track_scroll(&self.scroll);
+        let list = if self.tab == Tab::Tracks {
+            uniform_list(
+                "queue-rows",
+                self.rows.len(),
+                cx.processor(
+                    move |view: &mut QueueView,
+                          range: Range<usize>,
+                          _window: &mut Window,
+                          cx: &mut Context<QueueView>| {
+                        view.visible_rows(range.clone(), cx);
+                        let tokens = *Tokens::get(cx);
+                        let mut items = Vec::with_capacity(range.len());
+                        for row_ix in range {
+                            items.push(view.render_row(row_ix, &tokens, cx));
+                        }
+                        items
+                    },
+                ),
+            )
+            .size_full()
+            .track_scroll(&self.scroll)
+            .into_any_element()
+        } else {
+            self.render_groups(&tokens, cx)
+        };
         let mut area = div()
             .id("queue-list-area")
             .flex_1()
             .min_h_0()
+            .mx(px(8.0))
             .relative()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|view, event: &KeyDownEvent, window, cx| view.on_key(event, window, cx)))

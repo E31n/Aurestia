@@ -29,7 +29,10 @@ impl QueueView {
     }
 
     pub(super) fn begin_clear(&mut self, cx: &mut Context<Self>) {
-        if self.clear.is_some() || self.viewed != self.slice.active || self.slice.count == 0 {
+        if self.clear.is_some()
+            || self.viewed != self.slice.active
+            || !self.is_current_revision(self.viewed, self.slice.revision)
+        {
             return;
         }
         let queue = self.viewed;
@@ -48,7 +51,7 @@ impl QueueView {
     }
 
     // The engine may have published a change that the panel has not rendered yet.
-    pub(super) fn can_clear(&self, queue: QueueId, revision: u64) -> bool {
+    pub(super) fn is_current_revision(&self, queue: QueueId, revision: u64) -> bool {
         let slices = self.ui.engine.slices();
         let latest = slices.queue.borrow();
         latest.active == queue && latest.revision == revision && latest.count > 0
@@ -61,7 +64,7 @@ impl QueueView {
         if clear.queue != queue || clear.fired {
             return;
         }
-        if self.can_clear(queue, clear.base_revision) {
+        if self.is_current_revision(queue, clear.base_revision) {
             if let Some(clear) = &mut self.clear {
                 clear.fired = true;
             }

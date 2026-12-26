@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::sync::Arc;
 
-use au_contracts::engine::QueueItem;
+use au_contracts::engine::{QueueItem, QueuePage};
 use gpui_kit::Task;
 
 pub(super) const PAGE_SIZE: u32 = 200;
@@ -73,6 +73,19 @@ impl QueuePager {
 
     pub(super) fn total(&self) -> Option<u32> {
         self.total
+    }
+
+    pub(super) fn cached_page(&self, offset: u32) -> Option<QueuePage> {
+        if !offset.is_multiple_of(PAGE_SIZE) {
+            return None;
+        }
+        let page = self.pages.get(&(offset / PAGE_SIZE))?;
+        Some(QueuePage {
+            revision: self.revision?,
+            total: self.total?,
+            offset,
+            items: page.items.iter().map(|item| item.as_ref().clone()).collect(),
+        })
     }
 
     pub(super) fn item(&self, index: u32) -> Option<Arc<QueueItem>> {

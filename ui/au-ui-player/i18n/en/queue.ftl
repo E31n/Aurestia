@@ -1,6 +1,16 @@
 # The queue panel.
 
 title = Queue
+tracks = Tracks
+albums = Albums
+artists = Artists
+unknown-album = Unknown album
+unknown-artist = Unknown artist
+untitled = Untitled track
+play-group = Play first queued track from { $name }
+show-in-queue = Show in Tracks
+loading = Loading queue…
+retry = Retry loading queue
 new-queue = New queue
 new-name = New queue
 clear = Clear queue
