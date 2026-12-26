@@ -1368,6 +1368,27 @@
       "claimedAt": "2026-12-26T22:56:50Z",
       "updatedAt": "2026-12-26T22:56:50Z",
       "featureId": "UI-REFINE-03"
+    },
+    "SOUND-03": {
+      "id": "SOUND-03",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_NmDYSJobvtZIOUjvajanL_AT",
+      "runId": "run_e0f8295abb796d6e",
+      "resources": [
+        "ui/au-ui-player/src/sound/",
+        "ui/au-ui-player/tests/sound.rs",
+        "ui/au-ui-shell/src/settings/view/rows.rs",
+        "ui/au-ui-shell/src/settings/composites.rs",
+        "ui/au-ui-kit/src/controls/slider.rs",
+        "ui/au-ui-shell/tests/settings.rs",
+        "ui/au-ui-player/i18n/en/sound.ftl"
+      ],
+      "claimedAt": "2026-12-26T22:57:00Z",
+      "updatedAt": "2026-12-26T22:57:00Z",
+      "featureId": "UI-REFINE-03"
     }
   },
   "events": [
@@ -2992,6 +3013,24 @@
         "ui/au-ui-player/tests/now_playing.rs",
         "ui/au-ui-player/i18n/en/now_playing.ftl",
         "ui/au-ui-kit/src/controls/seek_bar.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T22:57:00Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SOUND-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_e0f8295abb796d6e",
+      "resources": [
+        "ui/au-ui-player/src/sound/",
+        "ui/au-ui-player/tests/sound.rs",
+        "ui/au-ui-shell/src/settings/view/rows.rs",
+        "ui/au-ui-shell/src/settings/composites.rs",
+        "ui/au-ui-kit/src/controls/slider.rs",
+        "ui/au-ui-shell/tests/settings.rs",
+        "ui/au-ui-player/i18n/en/sound.ftl"
       ]
     }
   ]
