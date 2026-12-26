@@ -1,5 +1,5 @@
 //! The same rectangles drive pointer capture, keyboard traversal and drawing.
-use super::{At, BoxPx, Editor, layout};
+use super::{At, BoxPx, Editor, art::Layer, layout};
 use crate::{Hit, StageArea, area::at, stage::Stage};
 use au_contracts::engine::HomeSlice;
 use au_contracts::home::Layout;
@@ -20,7 +20,7 @@ use gpui_kit::{
 pub(super) enum Action {
     Add,
     Themes,
-    Background,
+    Artwork(Layer),
     Undo,
     Redo,
     Done,
@@ -31,7 +31,10 @@ pub(super) enum Action {
     Lock,
     Remove,
     Replace,
-    Paste,
+    Paste(Layer),
+    #[cfg(not(target_family = "wasm"))]
+    BackgroundFile,
+    ResetBackground,
     Smaller,
     Larger,
     Mirror,
@@ -48,7 +51,8 @@ impl Action {
         match self {
             Add => ("editor-add", IconName::WidgetPlus, t!("editor.add")),
             Themes => ("editor-themes", IconName::Palette, t!("editor.themes")),
-            Background => ("editor-background", IconName::Gallery, t!("editor.background")),
+            Artwork(Layer::Character) => ("editor-character-menu", IconName::User, t!("editor.character-menu")),
+            Artwork(Layer::Background) => ("editor-background", IconName::Gallery, t!("editor.background")),
             Undo => ("bar-undo", IconName::UndoLeft, t!("editor.undo")),
             Redo => ("bar-redo", IconName::UndoRight, t!("editor.redo")),
             Done => ("editor-done", IconName::Check, t!("editor.done")),
@@ -63,12 +67,16 @@ impl Action {
             ),
             Remove => ("tile-remove", IconName::TrashBinMinimalistic, t!("editor.remove")),
             Replace => ("editor-replace", IconName::Refresh, t!("editor.replace")),
-            Paste => ("background-paste", IconName::ClipboardPaste, t!("editor.paste")),
+            Paste(Layer::Character) => ("character-paste", IconName::ClipboardPaste, t!("editor.paste")),
+            Paste(Layer::Background) => ("background-paste", IconName::ClipboardPaste, t!("editor.paste")),
+            #[cfg(not(target_family = "wasm"))]
+            BackgroundFile => ("background-file", IconName::Folder, t!("editor.from-file")),
+            ResetBackground => ("background-reset", IconName::History, t!("editor.reset-background")),
             Smaller => ("character-smaller", IconName::Minus, t!("editor.smaller")),
             Larger => ("character-larger", IconName::Add, t!("editor.larger")),
             Mirror => ("editor-mirror", IconName::FlipHorizontal, t!("editor.mirror")),
             RemoveHero => (
-                "background-remove",
+                "character-remove",
                 IconName::TrashBinMinimalistic,
                 t!("editor.remove-character"),
             ),
@@ -87,7 +95,7 @@ struct Control {
 
 pub(super) enum Menu {
     Context(At, Option<String>),
-    Art,
+    Art(Layer),
     Character(At),
 }
 
@@ -97,10 +105,12 @@ pub(super) struct Bars {
     plates: Vec<BoxPx>,
     controls: Vec<Control>,
     current: Option<Action>,
+    // Keep the other art button clickable while keyboard focus is confined to the popup.
+    switch_art: Option<(BoxPx, Layer)>,
 }
 
 pub(crate) fn bottom(view: BoxPx) -> BoxPx {
-    let width = if view.size.width < px(760.) { 280. } else { 540. };
+    let width = if view.size.width < px(760.) { 320. } else { 668. };
     let w = px(width).min((view.size.width - px(12.)).max(px(1.)));
     BoxPx {
         origin: point(view.center().x - w / 2., view.bottom() - px(64.)),
@@ -236,7 +246,7 @@ impl Bars {
         if action == Mirror {
             button = button.aria_keyshortcuts("H");
         }
-        if matches!(action, Lock | Options | Background | Add | Mirror) {
+        if matches!(action, Lock | Options | Artwork(_) | Add | Mirror) {
             button = button.aria_toggled(on.into());
         }
         if words && panel.size.height > px(48.) {
@@ -267,23 +277,33 @@ impl Bars {
     }
 
     fn main_bar(&mut self, b: BoxPx, home: &HomeSlice, adding: bool, old: &[Control], cx: &mut Context<Stage>) -> Div {
-        let compact = b.size.width < px(540.);
+        let compact = b.size.width < px(668.);
         let mut row = div().absolute().inset_0();
         let mut x = b.origin.x + px(6.);
         let widths = if compact {
-            [40., 40., 40., 40., 40., 68.]
+            [40., 40., 40., 40., 40., 40., 68.]
         } else {
-            [122., 112., 138., 40., 40., 76.]
+            [122., 112., 128., 138., 40., 40., 76.]
         };
-        for (action, w) in [Add, Themes, Background, Undo, Redo, Done].into_iter().zip(widths) {
-            let width = px(w) * ((b.size.width.as_f32() - 12.) / if compact { 268. } else { 528. });
+        let scale = (b.size.width.as_f32() - 12.) / widths.iter().sum::<f32>();
+        let actions = [
+            Add,
+            Themes,
+            Artwork(Layer::Character),
+            Artwork(Layer::Background),
+            Undo,
+            Redo,
+            Done,
+        ];
+        for (action, w) in actions.into_iter().zip(widths) {
+            let width = px(w) * scale;
             let face = Face {
                 action,
                 bounds: BoxPx {
                     origin: point(x, b.origin.y + px(6.)),
                     size: size(width, px(36.)),
                 },
-                words: action == Done || !compact && matches!(action, Add | Themes | Background),
+                words: action == Done || !compact && matches!(action, Add | Themes | Artwork(_)),
                 enabled: match action {
                     Undo => home.can_undo,
                     Redo => home.can_redo,
@@ -291,7 +311,7 @@ impl Bars {
                 },
                 on: match action {
                     Add => adding,
-                    Background => matches!(self.menu, Some(Menu::Art)),
+                    Artwork(layer) => matches!(self.menu, Some(Menu::Art(active)) if active == layer),
                     _ => false,
                 },
             };
@@ -351,17 +371,41 @@ impl Bars {
         cx: &mut Context<Stage>,
     ) -> Option<Div> {
         let mut locked = false;
+        let w = px(if matches!(self.menu, Some(Menu::Art(_))) {
+            272.
+        } else {
+            252.
+        })
+        .min(v.size.width);
+        self.switch_art = None;
         let (p, actions) = match self.menu.as_ref()? {
-            Menu::Art => {
-                let mut items = vec![Replace, Paste];
-                if hero {
-                    items.extend([Smaller, Larger, Mirror, RemoveHero]);
-                }
+            Menu::Art(layer) => {
+                self.switch_art = self.controls.iter().find_map(|c| match c.action {
+                    Artwork(other) if other != *layer => Some((c.bounds, other)),
+                    _ => None,
+                });
+                let items = match layer {
+                    Layer::Character => {
+                        let mut items = vec![Replace, Paste(*layer)];
+                        if hero {
+                            items.extend([Smaller, Larger, Mirror, RemoveHero]);
+                        }
+                        items
+                    }
+                    Layer::Background => vec![
+                        #[cfg(not(target_family = "wasm"))]
+                        BackgroundFile,
+                        Paste(*layer),
+                        ResetBackground,
+                    ],
+                };
+                let center = self
+                    .controls
+                    .iter()
+                    .find(|c| c.action == Artwork(*layer))
+                    .map_or(v.center().x, |c| c.bounds.center().x);
                 (
-                    point(
-                        v.center().x - px(92.),
-                        bottom(v).origin.y - px(20. + 36. * items.len() as f32),
-                    ),
+                    point(center - w / 2., bottom(v).origin.y - px(20. + 36. * items.len() as f32)),
                     items,
                 )
             }
@@ -372,7 +416,6 @@ impl Bars {
             }
             Menu::Context(p, None) => (*p, vec![Change, Add, Themes]),
         };
-        let w = px(252.).min(v.size.width);
         let h = px(12. + 36. * actions.len() as f32);
         let origin = point(
             p.x.min(v.right() - w).max(v.origin.x),
@@ -579,6 +622,11 @@ impl Stage {
         {
             let action = c.action;
             self.run_control(action, window, cx);
+        } else if e.button == MouseButton::Left
+            && let Some((bounds, layer)) = bars.switch_art
+            && bounds.contains(&pos)
+        {
+            self.run_control(Artwork(layer), window, cx);
         } else {
             self.dismiss_menu(cx);
         }
@@ -589,6 +637,15 @@ impl Stage {
         let k = key.key.as_str();
         let bars = &mut self.editor.bars;
         let menu = bars.menu.is_some();
+        if k == "v"
+            && (key.modifiers.control || key.modifiers.platform)
+            && !key.modifiers.shift
+            && !key.modifiers.alt
+            && let Some(Menu::Art(layer)) = bars.menu
+        {
+            self.run_control(Paste(layer), window, cx);
+            return true;
+        }
         if menu && k == "escape" {
             self.dismiss_menu(cx);
             return true;

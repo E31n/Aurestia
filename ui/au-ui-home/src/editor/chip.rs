@@ -7,7 +7,10 @@ use gpui_kit::{
 };
 use std::time::Duration;
 
-use super::{At, BoxPx, Editor, art::Picture};
+use super::{
+    At, BoxPx, Editor,
+    art::{Layer, Picture},
+};
 use crate::{area::at, stage::Stage};
 
 pub(super) struct Chip {
@@ -23,27 +26,26 @@ pub(super) struct Chip {
 /// The same picture on the other plane.
 pub(super) struct Offer {
     pub picture: Picture,
-    pub character: bool,
+    pub layer: Layer,
     /// Placing it was an edit, which has to go first.
     pub undo: bool,
     bounds: Option<BoxPx>,
 }
 
 impl Offer {
-    pub fn new(picture: Picture, character: bool, undo: bool) -> Self {
+    pub fn new(picture: Picture, layer: Layer, undo: bool) -> Self {
         Self {
             picture,
-            character,
+            layer,
             undo,
             bounds: None,
         }
     }
 
     fn label(&self) -> SharedString {
-        if self.character {
-            t!("editor.use-character")
-        } else {
-            t!("editor.use-background")
+        match self.layer {
+            Layer::Character => t!("editor.use-character"),
+            Layer::Background => t!("editor.use-background"),
         }
     }
 }
