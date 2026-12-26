@@ -1418,10 +1418,9 @@
     "PARENT-03": {
       "id": "PARENT-03",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_azVGR0lgy7djawjBiqPuZkU-",
       "runId": "run_422fa7c8317e0d14",
       "resources": [
         "ui/au-ui-shell/src/settings/about.rs",
@@ -1437,8 +1436,10 @@
         "ui/au-ui-home/tests/shots/"
       ],
       "claimedAt": "2026-12-26T22:57:31Z",
-      "updatedAt": "2026-12-26T22:57:31Z",
-      "featureId": "UI-REFINE-03"
+      "updatedAt": "2026-12-26T23:36:38Z",
+      "featureId": "UI-REFINE-03",
+      "releasedAt": "2026-12-26T23:36:38Z",
+      "releaseReason": "UI refinement integrated and verified"
     },
     "LOBBY-03": {
       "id": "LOBBY-03",
@@ -3355,6 +3356,15 @@
       "type": "release",
       "kind": "task",
       "id": "WAVE-DEFAULT-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "UI refinement integrated and verified"
+    },
+    {
+      "at": "2026-12-26T23:36:38Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PARENT-03",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "UI refinement integrated and verified"
