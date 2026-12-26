@@ -989,6 +989,15 @@ async fn saved_downloads_are_restored_across_metadata_batches() {
 
 #[tokio::test]
 async fn failed_cache_promotion_keeps_the_existing_download() {
+    failed_replacement(true).await;
+}
+
+#[tokio::test]
+async fn failed_file_replacement_keeps_the_existing_download() {
+    failed_replacement(false).await;
+}
+
+async fn failed_replacement(from_cache: bool) {
     let kit = Kit::new().await;
     let (_, version) = kit
         .add(remote("song", "Title", "Artist", "Album", None, Codec::Flac, 120_000))
@@ -996,7 +1005,7 @@ async fn failed_cache_promotion_keeps_the_existing_download() {
     let old = "/data/downloads/Artist/Album/Title.flac";
     let cached = "/cache/playback/new.flac";
     kit.files.write(old, vec![1, 2, 3]).await.unwrap();
-    kit.files.write(cached, vec![4, 5]).await.unwrap();
+
     let media = MediaRepo::new(kit.db.clone());
     media
         .save_download(au_store::media::DownloadRecord {
@@ -1011,24 +1020,24 @@ async fn failed_cache_promotion_keeps_the_existing_download() {
         })
         .await
         .unwrap();
-    media
-        .cache_touch(CACHE_KIND, &version.0.to_string(), cached, 2, START)
-        .await
-        .unwrap();
+    if from_cache {
+        kit.files.write(cached, vec![4, 5]).await.unwrap();
+        media
+            .cache_touch(CACHE_KIND, &version.0.to_string(), cached, 2, START)
+            .await
+            .unwrap();
+    }
     kit.db
         .write("reject-replacement", |tx| {
             tx.execute_batch(
-                "CREATE TRIGGER reject_replacement BEFORE UPDATE ON downloads
+                "CREATE TRIGGER reject_replacement BEFORE UPDATE ON downloads WHEN NEW.state = 'done'
             BEGIN SELECT RAISE(ABORT, 'write failed'); END;",
             )
         })
         .await
         .unwrap();
-    let provider = Arc::new(HttpProvider::new(
-        kit.source,
-        "https://example.test",
-        audio_format(Codec::Flac),
-    ));
+    let server = FixtureServer::start(vec![Route::new("/song", vec![4, 5])]).await;
+    let provider = Arc::new(HttpProvider::new(kit.source, &server.url(), audio_format(Codec::Flac)));
     let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
     let offline = kit.offline(provider, network_rx, plain_limits());
     offline.ready().await;
@@ -1040,7 +1049,12 @@ async fn failed_cache_promotion_keeps_the_existing_download() {
     )
     .await
     .unwrap();
-    assert_eq!(failed.bytes_done, 3);
+    if from_cache {
+        assert_eq!(failed.bytes_done, 3);
+    } else {
+        assert_eq!(failed.bytes_done, 0);
+        assert_eq!(kit.files.paths(), [old]);
+    }
     assert_eq!(offline.local_path(version).as_deref(), Some(old));
     assert_eq!(kit.files.read(old).await.unwrap(), [1, 2, 3]);
     assert_eq!(

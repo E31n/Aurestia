@@ -15,27 +15,17 @@ use crate::offline::version::VersionInfo;
 use super::Worker;
 
 impl Worker {
-    pub(super) async fn pick_final_path(
-        &self,
-        version: VersionId,
-        info: &VersionInfo,
-        codec: Codec,
-        previous: &Option<String>,
-    ) -> Result<String, CoreError> {
+    pub(super) async fn pick_final_path(&self, info: &VersionInfo, codec: Codec) -> Result<String, CoreError> {
         let mut collide = 1u32;
         loop {
             let candidate = names::build_path(&self.shared.dirs.data, info, codec, collide);
             let lower = candidate.to_lowercase();
-            let claimed = self.entries.iter().any(|(other, entry)| {
-                *other != version && entry.path.as_deref().is_some_and(|path| path.to_lowercase() == lower)
-            });
-            let own_previous = previous.as_deref().is_some_and(|path| path.to_lowercase() == lower);
-            let exists = if claimed {
-                true
-            } else {
-                self.download_file_exists(&candidate).await?
-            };
-            if !claimed && (!exists || own_previous) {
+            // The previous download stays playable until its replacement is committed.
+            let claimed = self
+                .entries
+                .values()
+                .any(|entry| entry.path.as_deref().is_some_and(|path| path.to_lowercase() == lower));
+            if !claimed && !self.download_file_exists(&candidate).await? {
                 return Ok(candidate);
             }
             collide = collide.saturating_add(1);
@@ -136,9 +126,8 @@ impl Worker {
 }
 
 fn managed_child(path: &str, prefix: &str) -> bool {
-    let path = path.to_lowercase();
-    let prefix = prefix.to_lowercase();
-    path.strip_prefix(&prefix).is_some_and(|relative| {
+    // Managed paths are built from this exact root, including on case-sensitive file systems.
+    path.strip_prefix(prefix).is_some_and(|relative| {
         relative
             .split('/')
             .all(|part| !part.is_empty() && !part.ends_with(['.', ' ']) && !part.contains(['\\', ':']))
@@ -154,6 +143,7 @@ mod tests {
         let root = "/data/downloads/";
         assert!(managed_child("/data/downloads/Artist/Album/Track.flac", root));
         for path in [
+            "/data/Downloads/track",
             "/data/downloads/../track",
             "/data/downloads/a/.. /track",
             "/data/downloads/a\\..\\track",
