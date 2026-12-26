@@ -1,7 +1,5 @@
 //! Native HTML controls are clients of the same EngineApi as the canvas.
 
-use std::sync::Arc;
-
 use au_contracts::engine::{
     DownloadIntent, DownloadState, EngineApi, Intent, PlayStatus, PlayTarget, PlaybackIntent, Quality, Query,
     QueryResult, QueueIntent, SourceIntent, Start,
@@ -25,7 +23,7 @@ extern "C" {
     fn confirm_copy(size: f64) -> bool;
 }
 
-pub fn follow(engine: Arc<dyn EngineApi>) {
+pub fn follow(engine: &dyn EngineApi) {
     let slices = engine.slices();
     let mut player = slices.playback.clone();
     let mut downloads = slices.downloads.clone();

@@ -37,6 +37,8 @@ test("log_in_search_play_seek", async ({ page }) => {
   await position(page).toBeGreaterThan(2300);
   await button(page, "Pause").click();
   await expect(button(page, "Play")).toBeVisible();
+  await seek(page).fill("18000");
+  await expect.poll(() => seek(page).evaluate(e => e.valueAsNumber)).toBeGreaterThanOrEqual(17900);
   await page.goBack();
   await expect(page).toHaveURL(/#sources/);
   await page.goForward();
@@ -77,6 +79,24 @@ test("works_offline_after_first_visit", async ({ page, context }) => {
   const start = await seek(page).evaluate(e => e.valueAsNumber);
   await button(page, "Play").click();
   await position(page).toBeGreaterThan(start + 400);
+});
+
+test("storage_blocked_explains_how_to_recover", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "storage", {value: null}));
+  await page.goto("/");
+  await expect(page.locator("#status")).toContainText("Allow site storage");
+  await expect(button(page, "Try again")).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+});
+
+test("folder_access_requires_host_opt_in", async ({ page }) => {
+  await page.route("**/aurestia.json", route => route.fulfill({
+    json: {localFiles:true, server:process.env.AURESTIA_FIXTURE},
+  }));
+  await open(page);
+  await expect(button(page, "Add folder")).toBeVisible();
+  await button(page, "Add server").click();
+  await expect(page.getByLabel("Address")).toHaveValue(process.env.AURESTIA_FIXTURE);
 });
 
 test("size_budget", () => {

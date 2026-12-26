@@ -39,6 +39,8 @@ function failure(reason) {
   library?.terminate();
   audio?.terminate();
   tabs?.close();
+  document.dispatchEvent(new Event("retire"));
+  screen?.silence();
   screen?.free();
   release?.();
   splash.hidden = false;
@@ -123,7 +125,11 @@ async function start() {
   ]);
   if (stopped) return;
   progress(90, "Opening your music…");
+  Aurestia.host = Object.freeze({localFiles:config.local, server:config.server});
   bind(screen, library, config);
+  // GPUI reports initialization failure before the window callback can run.
+  clearTimeout(timeout);
+  timeout = setTimeout(() => failure("graphics"), 30000);
   window.addEventListener("focus", () => { if (!stopped) library.postMessage({type:"focus"}); });
   screen.draw(initial(), new URLSearchParams(location.search).has("webgl"));
 }
@@ -137,6 +143,7 @@ async function open() {
       el("problem").textContent = "Offline start is unavailable. Allow site storage and reload.";
     });
   }
+  try { await navigator.storage.getDirectory(); } catch { return failure("storage"); }
   const takeover = sessionStorage.getItem("aurestia-takeover") === "yes";
   sessionStorage.removeItem("aurestia-takeover");
   tabs = new BroadcastChannel("aurestia-tabs");

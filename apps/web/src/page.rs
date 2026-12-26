@@ -10,7 +10,7 @@ use au_contracts::nav::{Route, RouteKind};
 use au_platform::web::{PageSide, WebMediaSession, WebRuntime};
 use au_ui_kit::{Assets, Nav, Registry, UiCx, top_field};
 use au_ui_shell::window::Shell;
-use gpui_kit::component::input::InputEvent;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::web::{CanvasFontFallback, WebBackendPreference, WebPlatform};
 use gpui_kit::{App, AppContext, Application, WindowOptions, open_window};
 use wasm_bindgen::prelude::*;
@@ -64,6 +64,10 @@ pub async fn browser(screen: MessagePort, platform: MessagePort, local_files: bo
 
 #[wasm_bindgen]
 impl Browser {
+    pub fn silence(&self) {
+        let _ = self.output.node().disconnect();
+    }
+
     pub fn rate(&self) -> u32 {
         self.output.sample_rate_hz()
     }
@@ -111,7 +115,7 @@ impl Browser {
                     nav: Nav::new(first, cx),
                 };
                 ui.share(cx);
-                controls::follow(ui.engine.clone());
+                controls::follow(ui.engine.as_ref());
                 navigation(ui.nav.clone(), cx);
                 let mut registry = Registry::default();
                 au_ui_kit::register(&mut registry);
@@ -119,13 +123,12 @@ impl Browser {
                 au_ui_library::register(&mut registry);
                 au_ui_player::register(&mut registry);
                 au_ui_home::register(&mut registry);
-                let nav = ui.nav.clone();
+                watch_search(ui.nav.clone(), cx);
                 let opening = open_window(WindowOptions::default(), cx, move |_, cx| {
                     cx.new(|_| Shell::new(ui, registry))
                 });
-                cx.spawn(async move |cx| {
+                cx.spawn(async move |_| {
                     if opening.await.is_ok() {
-                        cx.update(|cx| watch_search(&nav, cx));
                         ready();
                     } else {
                         failure("graphics");
@@ -140,8 +143,6 @@ fn navigation(nav: Nav, cx: &mut App) {
     let changed = nav.clone();
     cx.observe(nav.history(), move |_, cx| {
         show(&changed, cx);
-        let current = changed.clone();
-        cx.defer(move |cx| watch_search(&current, cx));
     })
     .detach();
     show(&nav, cx);
@@ -167,15 +168,23 @@ fn show(nav: &Nav, cx: &App) {
     }
 }
 
-fn watch_search(nav: &Nav, cx: &mut App) {
-    if nav.current(cx).kind == RouteKind::Search
-        && let Some((input, _)) = top_field::offered(cx)
-    {
-        cx.subscribe(&input, |input, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                search_changed(input.read(cx).value().as_ref());
+// Navigation fires before the next view is constructed. Subscribe at construction,
+// then check that the changing input is the actual search field, never a login field.
+fn watch_search(nav: Nav, cx: &App) {
+    cx.observe_new::<InputState>(move |_, _, cx| {
+        if nav.current(cx).kind != RouteKind::Search {
+            return;
+        }
+        let nav = nav.clone();
+        cx.subscribe_self(move |input, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change)
+                && nav.current(cx).kind == RouteKind::Search
+                && top_field::offered(cx).is_some_and(|(field, _)| field.entity_id() == cx.entity_id())
+            {
+                search_changed(input.value().as_ref());
             }
         })
         .detach();
-    }
+    })
+    .detach();
 }

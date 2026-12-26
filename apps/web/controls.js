@@ -82,16 +82,19 @@ export function bind(screen, library, config) {
   Object.assign(Aurestia, {playback, catalogue, searchChanged,
     confirmCopy: bytes => confirm("Copy " + (bytes / 1048576).toFixed(1) + " MB of music into this browser?")});
   window.addEventListener("keydown", shortcuts, true);
-  const enable = () => {
+  const enable = event => {
+    if (!event.isTrusted) return;
     screen.activate().catch(() => {});
     const check = () => {
-      if (screen.waiting()) return;
+      if (gestures.signal.aborted || screen.waiting()) return;
       el("sound").hidden = true;
-      for (const event of ["click","pointerup","keydown"]) window.removeEventListener(event, enable, true);
+      gestures.abort();
     };
     setTimeout(check, 100);
   };
-  for (const event of ["click","pointerup","keydown"]) window.addEventListener(event, enable, true);
+  const gestures = new AbortController();
+  document.addEventListener("retire", () => gestures.abort(), {once:true});
+  for (const event of ["click","pointerup","keydown"]) window.addEventListener(event, enable, {capture:true,signal:gestures.signal});
   for (const action of ["previous","toggle","next"]) el(action).onclick = () => screen.transport(action, 0);
   seek.onpointerdown = () => { dragging = true; };
   seek.onpointercancel = seek.onpointerup = () => { dragging = false; };
@@ -104,8 +107,8 @@ export function bind(screen, library, config) {
   }, true);
   el("close").onclick = () => {
     controls.classList.remove("open");
-    document.querySelector("canvas")?.focus();
     document.activeElement?.blur();
+    document.querySelector("canvas")?.focus();
   };
   controls.onkeydown = e => { if (e.key === "Escape") el("close").click(); };
   document.addEventListener("route", ({detail}) => {
@@ -116,8 +119,9 @@ export function bind(screen, library, config) {
   el("search").onsubmit = e => {
     e.preventDefault();
     const query = words.value.trim();
+    const before = generation;
     search(query);
-    if (!results.childElementCount) find(query);
+    if (before === generation) find(query);
   };
   el("address").value = config.server;
   el("add").onclick = () => {
@@ -141,6 +145,6 @@ export function bind(screen, library, config) {
   };
   if (config.local) {
     el("pick").hidden = false;
-    el("pick").onclick = () => screen.pick(crypto.randomUUID(), "My music").catch(problem);
+    Aurestia.pickFolder = el("pick").onclick = () => screen.pick(crypto.randomUUID(), "My music").catch(problem);
   }
 }
