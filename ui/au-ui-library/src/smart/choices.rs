@@ -3,9 +3,8 @@ use std::rc::Rc;
 
 use au_contracts::engine::{RuleField as F, RuleOp as Op, TrackSort, TrackSortKey as Sort};
 use au_contracts::model::Codec;
-use au_ui_kit::controls::{ButtonVariants as _, DropdownMenu as _, Sizable as _, button};
+use au_ui_kit::controls::{ButtonVariants as _, DropdownMenu as _, Sizable as _, button, menu_choice, popup_menu};
 use au_ui_kit::t;
-use gpui_kit::component::menu::PopupMenuItem;
 use gpui_kit::{AnyElement, Context, ElementId, IntoElement, SharedString, Styled, px};
 
 use super::Editor;
@@ -174,8 +173,8 @@ impl Editor {
             .secondary()
             .small()
             .max_w(px(252.))
-            .dropdown_menu(move |menu, _, _| {
-                let mut menu = menu.scrollable(true).max_h(px(320.)).max_w(px(300.));
+            .dropdown_menu(move |menu, window, _| {
+                let mut menu = popup_menu(menu, window);
                 if choices.is_empty() {
                     return menu.label(t!("smart.no-options"));
                 }
@@ -183,7 +182,7 @@ impl Editor {
                     let editor = editor.clone();
                     let change = change.clone();
                     let selected = value.clone();
-                    menu = menu.item(PopupMenuItem::new(label.clone()).checked(value == &current).on_click(
+                    menu = menu.item(menu_choice(label.clone()).checked(value == &current).on_click(
                         move |_, _, cx| {
                             let _ = editor.update(cx, |view, cx| {
                                 change(&mut view.draft, selected.clone());

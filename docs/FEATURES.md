@@ -53,7 +53,14 @@ Track ReplayGain uses the loudness of each song. Album gain preserves level diff
 
 The ambient mixer has independent levels for rain, brown noise, vinyl crackle, café, fire, wind, train and waves. **Turn all off** clears the ambient layer.
 
-The visualizer offers Bars, Mirror, Ring, Burst, Wave, Strings, Dots, ASCII, Spectrogram, Line, Fill and Text wave. Change styles with the arrow keys. Use **F** for fullscreen, **Esc** to leave it, **I** for song information, **L** for lyrics and **O** for options. Ring and Burst offer rotation controls. Adjust the art gap to leave room around the cover. Other controls depend on the selected style.
+Press **S** to browse live previews of all 18 visualizers or use the arrow keys to cycle through them. Press **F** for fullscreen, **Esc** to leave it, **I** for song information, **L** for lyrics and **O** for options. Each style remembers its own settings. The same styles are available for lobby tiles.
+
+| What you want to see | Styles |
+| --- | --- |
+| Motion around the cover, with adjustable rotation and space for the artwork | Ring, Burst, Spokes, Halo |
+| Levels across the frequency range | Bars, Mirror, LED, Floating dots, Dots |
+| Curves and overlapping traces | Wave, Strings, Line, Fill, Ridges |
+| Frequency history or a text display | Spectrogram, ASCII bars, ASCII line, Text wave |
 
 ## Downloads, privacy and integrations
 

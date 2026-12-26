@@ -85,4 +85,4 @@ Checked and refused: `symphonia-adapter-fdk-aac` (Fraunhofer licence, not GPL-co
 | Tests: JUnit / Robolectric / AndroidX Test runner and rules / `ext:junit` | 4.13.2 / 4.18.1 / 1.7.0 / 1.3.0 |
 | `cargo-ndk` | 4.1.2 |
 
-`compileSdk` 37.1, `minSdk` 26, NDK 28.2.13676358, Java 21 (Android Studio's own). All present on the owner's PC under `E:\Android` except `cargo-ndk` and the 37.1 platform, which FND-06 installs. The NDK's `clang` also builds SQLite for the browser; `tools/enter` finds it.
+`compileSdk` 37.1, `minSdk` 26, NDK 28.2.13676358, Java 21. FND-06 covers `cargo-ndk` and the 37.1 platform. The [setup script](../tools/README.md#custom-windows-installations) can also use the NDK's `clang` to build SQLite for the browser.

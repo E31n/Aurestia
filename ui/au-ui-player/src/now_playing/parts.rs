@@ -8,7 +8,8 @@ use au_contracts::engine::{
 };
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{
-    ButtonVariants, DropdownMenu, IconSized as _, SeekLook, icon_button, icon_toggle, menu_item, seek_bar, slider,
+    ButtonVariants, DropdownMenu, IconSized as _, SeekLook, icon_button, icon_toggle, menu_item, popup_menu, seek_bar,
+    slider,
 };
 use au_ui_kit::loading::{loading_button, loading_line};
 use au_ui_kit::{IconName, t};
@@ -572,7 +573,8 @@ impl Page<'_> {
                     .sized(px(38.0), px(20.0))
                     .rounded(px(999.0))
                     .text_color(self.tokens.ink_muted)
-                    .dropdown_menu(move |mut menu, _window, _cx| {
+                    .dropdown_menu(move |menu, window, _cx| {
+                        let mut menu = popup_menu(menu, window);
                         let weak_bookmark = weak_bookmark.clone();
                         menu = menu.item(menu_item(
                             t!("now_playing.bookmark"),

@@ -1,6 +1,6 @@
-use gpui_kit::component::IndexPath;
 use gpui_kit::component::searchable_list::{SearchableListItem, SearchableVec};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
+use gpui_kit::component::{IndexPath, Sizable as _};
 use gpui_kit::{
     App, AppContext, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, SharedString,
     Styled as _, Subscription, TestSupportExt as _, Window, div,
@@ -75,6 +75,7 @@ pub fn dropdown(
 ) -> impl IntoElement {
     let tokens = Tokens::get(cx);
     let mut select = Select::new(state)
+        .large()
         .accessibility_label(label)
         .search_placeholder(t!("kit.dropdown-search"))
         .disabled(disabled);
@@ -84,6 +85,7 @@ pub fn dropdown(
     div()
         .id(id.into())
         .w(width)
+        .h_11()
         .max_w_full()
         .min_w_0()
         .child(select)

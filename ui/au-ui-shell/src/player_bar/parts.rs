@@ -8,11 +8,11 @@ use au_contracts::engine::{
 };
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{
-    ButtonVariants, Disableable, DropdownMenu, IconSized as _, PopupMenu, PopupMenuItem, SliderState, icon,
-    icon_button, icon_toggle, menu_item, slider,
+    ButtonVariants, Disableable, DropdownMenu, IconSized as _, PopupMenu, SliderState, icon, icon_button, icon_toggle,
+    menu_choice, menu_item, popup_menu, slider,
 };
 use au_ui_kit::loading::{loading_button, loading_line, loading_ring};
-use au_ui_kit::motion::{Preset, spring};
+use au_ui_kit::motion::{Preset, spring_with_travel};
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, t};
 use gpui_kit::base::{Slider as BaseSlider, SliderIndicator, SliderTrack};
 use gpui_kit::component::Side;
@@ -98,6 +98,7 @@ pub(super) struct BarView<'a> {
     pub(super) playing: bool,
     pub(super) has_track: bool,
     pub(super) reduce_motion: bool,
+    pub(super) song_left: f32,
     pub(super) seek: &'a Entity<SliderState>,
     pub(super) volume: &'a Entity<SliderState>,
     pub(super) seek_hovered: bool,
@@ -106,18 +107,21 @@ pub(super) struct BarView<'a> {
 }
 
 pub(super) fn cover_art(view: &BarView<'_>, size: f32, radius: f32) -> AnyElement {
+    // Let the artwork grow inside its button. Neighbouring controls and the
+    // target under the pointer keep their final geometry throughout.
+    let side = size * (1.0 - 0.14 * view.song_left);
     let inner: AnyElement = match view.cover_path {
         Some(path) => div()
             .flex_shrink_0()
-            .size(px(size))
+            .size(px(side))
             .rounded(px(radius))
             .overflow_hidden()
-            .child(au_ui_kit::picture(path.clone()).size(px(size)))
+            .child(au_ui_kit::picture(path.clone()).size(px(side)))
             .into_any_element(),
         None => div()
             .flex()
             .flex_shrink_0()
-            .size(px(size))
+            .size(px(side))
             .items_center()
             .justify_center()
             .rounded(px(radius))
@@ -131,6 +135,10 @@ pub(super) fn cover_art(view: &BarView<'_>, size: f32, radius: f32) -> AnyElemen
     div()
         .id("shell-open-player")
         .test_support()
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(size))
         .flex_shrink_0()
         .cursor_pointer()
         .role(Role::Button)
@@ -177,6 +185,9 @@ pub(super) fn track_meta(view: &BarView<'_>, single_line: bool, phone: bool, roo
     let mut meta = div()
         .id("shell-open-player-meta")
         .test_support()
+        .relative()
+        .top(px(5.0 * view.song_left))
+        .opacity(1.0 - 0.7 * view.song_left * view.song_left)
         .flex()
         .min_w_0()
         .cursor_pointer()
@@ -323,11 +334,14 @@ pub(super) fn next_button(view: &BarView<'_>, size: f32) -> AnyElement {
 pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx: &mut App) -> AnyElement {
     let active = view.playing || view.loading;
     let target_radius = if active { 12.0_f32 } else { size * 0.5 };
-    let radius = if view.reduce_motion {
-        target_radius
-    } else {
-        spring("shell-play-radius", target_radius, Preset::Smooth, window, cx)
-    };
+    let radius = spring_with_travel(
+        "shell-play-radius",
+        target_radius,
+        Preset::Smooth,
+        !view.reduce_motion,
+        window,
+        cx,
+    );
     if view.slice.status == PlayStatus::Loading {
         let label = t!("shell.loading-song");
         let button = loading_button("shell-play", label, size, radius, view.tokens, view.reduce_motion);
@@ -637,7 +651,9 @@ pub(super) fn output_button(view: &BarView<'_>) -> AnyElement {
         "shell-output-slot",
         icon_button("shell-output", IconName::Speaker, t!("shell.output"))
             .sized(px(30.0), px(18.0))
-            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| populate_output_menu(menu, &ui)),
+            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, window, _| {
+                populate_output_menu(popup_menu(menu, window), &ui)
+            }),
     )
 }
 
@@ -710,7 +726,8 @@ pub(super) fn speed_button(view: &BarView<'_>) -> AnyElement {
             } else {
                 view.tokens.ink_muted
             })
-            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
+            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, window, _| {
+                let menu = popup_menu(menu, window);
                 populate_speed_menu(menu, current, &engine)
             }),
     )
@@ -722,7 +739,7 @@ fn populate_speed_menu(menu: PopupMenu, current: f32, engine: &Arc<dyn au_contra
         let speed_engine = engine.clone();
         let label = format!("{speed}×");
         let checked = (current - speed).abs() < 0.01;
-        menu = menu.item(PopupMenuItem::new(label).checked(checked).on_click(move |_, _, _| {
+        menu = menu.item(menu_choice(label).checked(checked).on_click(move |_, _, _| {
             speed_engine.dispatch(Intent::Playback(PlaybackIntent::SetSpeed { value: speed }));
         }));
     }
@@ -743,7 +760,8 @@ pub(super) fn sleep_button(view: &BarView<'_>) -> AnyElement {
             } else {
                 view.tokens.ink_muted
             })
-            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
+            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, window, _| {
+                let menu = popup_menu(menu, window);
                 populate_sleep_menu(menu, mode, &engine, &nav_ui)
             }),
     )
@@ -762,10 +780,10 @@ fn populate_sleep_menu(
     if let Some(left) = ends.and_then(|at| at.checked_sub(engine.mono_ms())) {
         // Not a heading: those are never read out.
         let left = t!("bar.sleep-left", minutes = left.div_ceil(60_000).max(1));
-        menu = menu.item(PopupMenuItem::new(left).disabled(true));
+        menu = menu.item(menu_choice(left).disabled(true));
     }
     menu = menu.item(
-        PopupMenuItem::new(t!("bar.sleep-off"))
+        menu_choice(t!("bar.sleep-off"))
             .checked(current == SleepMode::Off)
             .on_click(move |_, _, _| {
                 off_engine.dispatch(Intent::Playback(PlaybackIntent::Sleep { mode: SleepMode::Off }));
@@ -775,7 +793,7 @@ fn populate_sleep_menu(
         let timer_engine = engine.clone();
         let checked = current == SleepMode::After { minutes };
         menu = menu.item(
-            PopupMenuItem::new(t!("bar.sleep-minutes", minutes = minutes))
+            menu_choice(t!("bar.sleep-minutes", minutes = minutes))
                 .checked(checked)
                 .on_click(move |_, _, _| {
                     timer_engine.dispatch(Intent::Playback(PlaybackIntent::Sleep {
@@ -789,13 +807,9 @@ fn populate_sleep_menu(
         (SleepMode::EndOfQueue, t!("bar.sleep-end-of-queue")),
     ] {
         let engine = engine.clone();
-        menu = menu.item(
-            PopupMenuItem::new(label)
-                .checked(current == mode)
-                .on_click(move |_, _, _| {
-                    engine.dispatch(Intent::Playback(PlaybackIntent::Sleep { mode }));
-                }),
-        );
+        menu = menu.item(menu_choice(label).checked(current == mode).on_click(move |_, _, _| {
+            engine.dispatch(Intent::Playback(PlaybackIntent::Sleep { mode }));
+        }));
     }
     // What people fall asleep to is next to when it ends.
     let nav_ui = nav_ui.clone();
@@ -859,7 +873,7 @@ pub(super) fn build_bar_menu(
     window: &mut Window,
     cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
-    let mut menu = menu.check_side(Side::Right);
+    let mut menu = popup_menu(menu, window).check_side(Side::Right);
 
     if !snapshot.overflow.is_empty() {
         for button in &snapshot.overflow {
@@ -872,7 +886,7 @@ pub(super) fn build_bar_menu(
     for style in BarStyle::ALL {
         let weak = snapshot.weak.clone();
         menu = menu.item(
-            PopupMenuItem::new(t!(style.label_key()))
+            menu_choice(t!(style.label_key()))
                 .checked(snapshot.layout.style == style)
                 .on_click(move |_, _, cx| {
                     let _ = weak.update(cx, |bar, cx| bar.set_style(style, cx));
@@ -882,7 +896,7 @@ pub(super) fn build_bar_menu(
 
     let weak_tint = snapshot.weak.clone();
     menu = menu.item(
-        PopupMenuItem::new(t!("bar.tint"))
+        menu_choice(t!("bar.tint"))
             .checked(snapshot.layout.tint)
             .on_click(move |_, _, cx| {
                 let _ = weak_tint.update(cx, |bar, cx| bar.toggle_tint(cx));
@@ -893,7 +907,7 @@ pub(super) fn build_bar_menu(
     for button in BarButton::ALL {
         let weak = snapshot.weak.clone();
         menu = menu.item(
-            PopupMenuItem::new(t!(button.label_key()))
+            menu_choice(t!(button.label_key()))
                 .checked(snapshot.layout.shows(button))
                 .on_click(move |_, _, cx| {
                     let _ = weak.update(cx, |bar, cx| bar.toggle_button(button, cx));
@@ -903,7 +917,7 @@ pub(super) fn build_bar_menu(
 
     let weak_reset = snapshot.weak.clone();
     menu.separator()
-        .item(PopupMenuItem::new(t!("bar.reset")).on_click(move |_, _, cx| {
+        .item(menu_choice(t!("bar.reset")).on_click(move |_, _, cx| {
             let _ = weak_reset.update(cx, |bar, cx| bar.reset_layout(cx));
         }))
 }
@@ -935,7 +949,7 @@ fn add_overflow_item(
                 t!("shell.output"),
                 window,
                 cx,
-                move |sub, _, _| populate_output_menu(sub, &ui),
+                move |sub, window, _| populate_output_menu(popup_menu(sub, window), &ui),
             )
         }
         BarButton::Queue => {
@@ -962,7 +976,7 @@ fn add_overflow_item(
                 t!("bar.speed"),
                 window,
                 cx,
-                move |sub, _, _| populate_speed_menu(sub, speed, &engine),
+                move |sub, window, _| populate_speed_menu(popup_menu(sub, window), speed, &engine),
             )
         }
         BarButton::Sleep => {
@@ -974,7 +988,7 @@ fn add_overflow_item(
                 t!("bar.sleep"),
                 window,
                 cx,
-                move |sub, _, _| populate_sleep_menu(sub, sleep, &engine, &nav_ui),
+                move |sub, window, _| populate_sleep_menu(popup_menu(sub, window), sleep, &engine, &nav_ui),
             )
         }
         BarButton::Mini => {

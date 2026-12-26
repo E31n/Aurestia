@@ -62,8 +62,8 @@ impl PlaylistView {
         let sort = button("playlist-sort", label)
             .ghost()
             .icon(IconName::Sort)
-            .dropdown_menu(move |menu, _, _| {
-                let mut menu = menu;
+            .dropdown_menu(move |menu, window, _| {
+                let mut menu = au_ui_kit::controls::popup_menu(menu, window);
                 let choices = std::iter::once(None::<PlaylistSort>).chain(PlaylistSort::ALL.into_iter().map(Some));
                 for choice in choices {
                     let label = choice
@@ -90,8 +90,9 @@ impl PlaylistView {
         let ui = self.ui.clone();
         let quality = self.ui.engine.slices().settings.borrow().downloads_quality();
         let name = playlist.name.clone();
-        let more =
-            icon_button("playlist-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(move |menu, _, _| {
+        let more = icon_button("playlist-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(
+            move |menu, window, _| {
+                let menu = au_ui_kit::controls::popup_menu(menu, window);
                 let engine_next = engine.clone();
                 let engine_append = engine.clone();
                 let engine_download = engine.clone();
@@ -156,7 +157,8 @@ impl PlaylistView {
                     IconName::TrashBinTrash,
                     move |window, cx| ask_delete(&ui_delete, id, &name_delete, window, cx),
                 ))
-            });
+            },
+        );
 
         let mut info = v_flex().min_w_0().gap_2();
         if narrow {

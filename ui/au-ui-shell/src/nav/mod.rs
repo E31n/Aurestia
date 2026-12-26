@@ -1,9 +1,12 @@
 //! Going from page to page.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use au_contracts::nav::{Route, RouteKind};
+use au_ui_kit::motion::{Preset, Reveal};
 use au_ui_kit::{IconName, Registry, UiCx, t};
-use gpui_kit::App;
-use gpui_kit::SharedString;
+use gpui_kit::{App, SharedString, Window};
 
 /// The places of the rail, in their order.
 pub(crate) const RAIL: [(RouteKind, IconName); 8] = [
@@ -80,6 +83,37 @@ pub(crate) fn title(kind: RouteKind) -> SharedString {
         RouteKind::Onboarding => t!("shell.page-onboarding"),
         RouteKind::Connect => t!("shell.page-connect"),
         _ => t!("shell.app-title"),
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct PageMotion {
+    reveal: Reveal,
+    offset: (f32, f32),
+}
+
+impl PageMotion {
+    pub(crate) fn visit(&mut self, previous: Option<&Route>, route: &Route, ui: &UiCx, cx: &mut App) {
+        // Back restores a visit. Following the same link again creates a fresh one.
+        let visited: Rc<Cell<bool>> = ui.nav.keep("shell-visited", cx);
+        let back = visited.replace(true);
+        let Some(previous) = previous else { return };
+        self.reveal.advance();
+        self.offset = match (previous.kind, route.kind) {
+            (_, RouteKind::Player) => (0.0, 28.0),
+            (RouteKind::Player, _) => (0.0, -14.0),
+            // The rail's destinations are peers. Only navigation within a section
+            // or to a detail page suggests a horizontal direction.
+            (from, to) if rail_place(from) != rail_place(to) && RAIL.iter().any(|&(kind, _)| kind == to) => (0.0, 0.0),
+            _ => (if back { -22.0 } else { 22.0 }, 0.0),
+        };
+    }
+
+    pub(crate) fn sample(&mut self, travel: bool, window: &mut Window, cx: &mut App) -> (f32, f32, f32) {
+        let left = self.reveal.remaining("shell-page", Preset::Smooth, travel, window, cx);
+        // Keep the replacement readable even on the first frame, then finish
+        // the fade before the last few pixels settle.
+        (self.offset.0 * left, self.offset.1 * left, 1.0 - 0.55 * left * left)
     }
 }
 

@@ -19,6 +19,7 @@ use super::delegate::MenuAction;
 use super::drag::DragTracks;
 use crate::controls::{
     ButtonVariants as _, Disableable as _, IconName, PopupMenu, PopupMenuItem, button, field, field_state, menu_item,
+    popup_menu,
 };
 use crate::registry::UiCx;
 use crate::t;
@@ -111,7 +112,7 @@ impl Menu {
     }
 
     fn build(&self, mut menu: PopupMenu, window: &mut Window, cx: &mut App, info: Option<TrackInfo>) -> PopupMenu {
-        menu = menu
+        menu = popup_menu(menu, window)
             .item(entry(
                 t!("kit.menu.play"),
                 IconName::Play,
@@ -145,6 +146,7 @@ impl Menu {
         let submenu_origin = self.origin.clone();
         let submenu_ui = self.ui.clone();
         let submenu = PopupMenu::build(window, cx, move |submenu, window, cx| {
+            let submenu = popup_menu(submenu, window);
             let origin = submenu_origin;
             let ui = submenu_ui;
             let waiting =
@@ -157,7 +159,9 @@ impl Menu {
                 };
                 let _ = cx.update(|window, cx| {
                     let _ = menu.update(cx, |menu, cx| {
-                        menu.rebuild(window, cx, |menu, _, _| playlist_entries(menu, playlists, origin, ui));
+                        menu.rebuild(window, cx, |menu, window, _| {
+                            playlist_entries(popup_menu(menu, window), playlists, origin, ui)
+                        });
                     });
                 });
             })

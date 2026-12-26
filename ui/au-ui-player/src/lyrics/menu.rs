@@ -2,7 +2,9 @@
 
 use au_contracts::engine::{Intent, LyricsIntent, LyricsSlice, SettingKey, SettingsIntent};
 use au_contracts::lyrics::{LyricLayers, LyricsChoice, LyricsDoc, SyncLevel};
-use au_ui_kit::controls::{DropdownMenu as _, IconSized as _, PopupMenu, PopupMenuItem, icon_button, menu_item};
+use au_ui_kit::controls::{
+    DropdownMenu as _, IconSized as _, PopupMenu, icon_button, menu_choice, menu_item, popup_menu,
+};
 use au_ui_kit::{IconName, Tokens, strings, t};
 use gpui_kit::component::Side;
 use gpui_kit::{AnyElement, IntoElement, Styled as _, WeakEntity, px};
@@ -27,7 +29,8 @@ pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tok
         .sized(px(32.0), px(18.0))
         .rounded(px(999.0))
         .text_color(tokens.ink_muted)
-        .dropdown_menu(move |mut menu, _window, cx| {
+        .dropdown_menu(move |menu, window, cx| {
+            let mut menu = popup_menu(menu, window);
             if doc.as_deref().is_some_and(|doc| !AvailableLayers::of(doc).translation)
                 && let Some(view) = weak.upgrade()
             {
@@ -38,28 +41,24 @@ pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tok
                     t!("lyrics.translate", language = strings::language(&target).as_ref())
                 };
                 let request = weak.clone();
-                menu = menu.item(
-                    PopupMenuItem::new(label)
-                        .disabled(translating)
-                        .on_click(move |_, _, cx| {
-                            let _ = request.update(cx, |view, cx| {
-                                // The menu might still be open after the player moved to another song.
-                                if view
-                                    .ui
-                                    .engine
-                                    .slices()
-                                    .playback
-                                    .borrow()
-                                    .track
-                                    .as_ref()
-                                    .map(|song| song.id)
-                                    == track
-                                {
-                                    view.dispatch_lyrics(LyricsIntent::Translate, cx);
-                                }
-                            });
-                        }),
-                );
+                menu = menu.item(menu_choice(label).disabled(translating).on_click(move |_, _, cx| {
+                    let _ = request.update(cx, |view, cx| {
+                        // The menu might still be open after the player moved to another song.
+                        if view
+                            .ui
+                            .engine
+                            .slices()
+                            .playback
+                            .borrow()
+                            .track
+                            .as_ref()
+                            .map(|song| song.id)
+                            == track
+                        {
+                            view.dispatch_lyrics(LyricsIntent::Translate, cx);
+                        }
+                    });
+                }));
             }
             let size = weak
                 .upgrade()
@@ -89,7 +88,7 @@ fn build_menu(
                 let mut next = layers;
                 next.reading = !next.reading;
                 menu = menu.item(
-                    PopupMenuItem::new(t!("lyrics.layer-reading"))
+                    menu_choice(t!("lyrics.layer-reading"))
                         .checked(layers.reading)
                         .on_click(move |_, _, cx| {
                             let _ = weak_toggle.update(cx, |view, cx| {
@@ -103,7 +102,7 @@ fn build_menu(
                 let mut next = layers;
                 next.romanized = !next.romanized;
                 menu = menu.item(
-                    PopupMenuItem::new(t!("lyrics.layer-romanized"))
+                    menu_choice(t!("lyrics.layer-romanized"))
                         .checked(layers.romanized)
                         .on_click(move |_, _, cx| {
                             let _ = weak_toggle.update(cx, |view, cx| {
@@ -117,7 +116,7 @@ fn build_menu(
                 let mut next = layers;
                 next.translation = !next.translation;
                 menu = menu.item(
-                    PopupMenuItem::new(t!("lyrics.layer-translation"))
+                    menu_choice(t!("lyrics.layer-translation"))
                         .checked(layers.translation)
                         .on_click(move |_, _, cx| {
                             let _ = weak_toggle.update(cx, |view, cx| {
@@ -139,33 +138,29 @@ fn build_menu(
     ];
     for (percent, label) in SIZE_PERCENT.into_iter().zip(labels) {
         let select = weak.clone();
-        menu = menu.item(
-            PopupMenuItem::new(label)
-                .checked(size == percent)
-                .on_click(move |_, _, cx| {
-                    let _ = select.update(cx, |view, cx| {
-                        let mut settings = view.ui.engine.slices().settings.clone();
-                        let previous = size_percent(&settings.borrow_and_update());
-                        if previous == percent {
-                            return;
+        menu = menu.item(menu_choice(label).checked(size == percent).on_click(move |_, _, cx| {
+            let _ = select.update(cx, |view, cx| {
+                let mut settings = view.ui.engine.slices().settings.clone();
+                let previous = size_percent(&settings.borrow_and_update());
+                if previous == percent {
+                    return;
+                }
+                view.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
+                    key: SettingKey::Ui("lyrics-size".into()),
+                    value: percent.into(),
+                }));
+                // A paused view has no playback ticks to redraw it after the engine replies.
+                cx.spawn(async move |this, cx| {
+                    while settings.changed().await.is_ok() {
+                        if size_percent(&settings.borrow_and_update()) != previous {
+                            let _ = this.update(cx, |_, cx| cx.notify());
+                            break;
                         }
-                        view.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
-                            key: SettingKey::Ui("lyrics-size".into()),
-                            value: percent.into(),
-                        }));
-                        // A paused view has no playback ticks to redraw it after the engine replies.
-                        cx.spawn(async move |this, cx| {
-                            while settings.changed().await.is_ok() {
-                                if size_percent(&settings.borrow_and_update()) != previous {
-                                    let _ = this.update(cx, |_, cx| cx.notify());
-                                    break;
-                                }
-                            }
-                        })
-                        .detach();
-                    });
-                }),
-        );
+                    }
+                })
+                .detach();
+            });
+        }));
     }
     menu = menu.separator();
 
@@ -182,7 +177,7 @@ fn build_menu(
             let weak_select = weak.clone();
             let selected = active_key == Some(choice.key.as_str());
             menu = menu.item(
-                PopupMenuItem::new(choice_label(choice))
+                menu_choice(choice_label(choice))
                     .checked(selected)
                     .on_click(move |_, _, cx| {
                         let _ = weak_select.update(cx, |view, cx| {

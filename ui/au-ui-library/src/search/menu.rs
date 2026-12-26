@@ -6,7 +6,7 @@ use au_contracts::engine::{
 use au_contracts::ids::SourceId;
 use au_contracts::model::Playlist;
 use au_contracts::provider::RemoteTrack;
-use au_ui_kit::controls::{IconName, PopupMenu, PopupMenuItem, menu_item};
+use au_ui_kit::controls::{IconName, PopupMenu, PopupMenuItem, menu_item, popup_menu};
 use au_ui_kit::track_list::{open_create_playlist_dialog, playlist_menu_label};
 use au_ui_kit::{UiCx, t};
 use gpui_kit::component::Icon;
@@ -25,7 +25,7 @@ pub(super) fn remote_menu(
         source,
         items: vec![track],
     };
-    menu = menu
+    menu = popup_menu(menu, window)
         .item(entry(
             t!("kit.menu.play"),
             IconName::Play,
@@ -59,6 +59,7 @@ pub(super) fn remote_menu(
     let submenu_what = what.clone();
     let submenu_ui = ui.clone();
     let submenu = PopupMenu::build(window, cx, move |submenu, window, cx| {
+        let submenu = popup_menu(submenu, window);
         let what = submenu_what.clone();
         let ui = submenu_ui.clone();
         let waiting = submenu.item(menu_item(t!("kit.menu.loading"), IconName::Playlist2, |_, _| {}).disabled(true));
@@ -70,7 +71,9 @@ pub(super) fn remote_menu(
             };
             let _ = cx.update(|window, cx| {
                 let _ = menu.update(cx, |menu, cx| {
-                    menu.rebuild(window, cx, |menu, _, _| playlist_entries(menu, playlists, what, ui));
+                    menu.rebuild(window, cx, |menu, window, _| {
+                        playlist_entries(popup_menu(menu, window), playlists, what, ui)
+                    });
                 });
             });
         })

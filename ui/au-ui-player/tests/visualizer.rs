@@ -146,6 +146,95 @@ fn controls_and_options_fit_a_phone(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn chooser_fits_a_phone_and_dismisses_before_fullscreen(cx: &mut TestAppContext) {
+    let view = open(cx);
+    view.simulate_resize(gpui_kit::size(px(320.0), px(480.0)));
+    view.simulate_keystrokes("f");
+    draw(view);
+    view.update(|window, cx| window.click("visualizer-choose", cx));
+    draw(view);
+    view.executor().advance_clock(Duration::from_secs(3));
+    draw(view);
+    let (panel, controls) = view.update(|window, _| {
+        (
+            window.find("visualizer-chooser").bounds(),
+            window.find("visualizer-controls").bounds(),
+        )
+    });
+    assert!(panel.left() >= px(0.0) && panel.right() <= px(320.0));
+    assert!(panel.top() >= px(0.0) && panel.bottom() <= controls.top());
+    let choice = view.update(|window, _| window.find("ring").bounds());
+    assert!(choice.size.height >= px(36.0) && choice.bottom() <= panel.bottom());
+    assert!(choice.left() >= panel.left() && choice.right() <= panel.right());
+    view.simulate_keystrokes("escape");
+    draw(view);
+    assert!(!shown(view, "visualizer-chooser"));
+    assert!(view.update(|window, _| window.is_fullscreen()));
+}
+
+#[gpui_kit::test]
+fn keyboard_reveals_the_last_choice_on_a_phone(cx: &mut TestAppContext) {
+    let (_, view) = open_with(cx, Some("ascii-line"), FakeEngine::new());
+    view.simulate_resize(gpui_kit::size(px(320.), px(480.)));
+    view.simulate_keystrokes("s");
+    draw(view);
+    view.update(|window, _| {
+        let viewport = window.find("visualizer-choices").bounds();
+        let selected = window.find("ascii-line");
+        assert_eq!(selected.focused(), Some(true));
+        let row = selected.bounds();
+        assert!(
+            row.top() >= viewport.top() && row.bottom() <= viewport.bottom(),
+            "{row:?} outside {viewport:?}"
+        );
+    });
+    view.simulate_keystrokes("tab");
+    draw(view);
+    draw(view);
+    view.update(|window, _| {
+        let panel = window.find("visualizer-choices").bounds();
+        assert_eq!(window.find("text-wave").focused(), Some(true));
+        let last = window.find("text-wave").bounds();
+        assert!(
+            last.top() >= panel.top() && last.bottom() <= panel.bottom(),
+            "{last:?} outside {panel:?}"
+        );
+    });
+    let keystroke = gpui_kit::Keystroke::parse("enter").unwrap();
+    view.simulate_event(gpui_kit::KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    view.simulate_event(gpui_kit::KeyUpEvent { keystroke });
+    draw(view);
+    assert!(!shown(view, "visualizer-chooser"));
+    assert!(shown(view, "visualizer.text-wave"));
+}
+
+#[gpui_kit::test]
+fn chooser_selects_and_saves_a_style_and_keeps_panels_exclusive(cx: &mut TestAppContext) {
+    let (engine, view) = open_with(cx, None, FakeEngine::new());
+    view.simulate_keystrokes("o");
+    draw(view);
+    view.update(|window, cx| window.click("visualizer-choose", cx));
+    draw(view);
+    assert!(!shown(view, "visualizer-options-panel"));
+    assert!(shown(view, "visualizer-chooser"));
+    view.update(|window, cx| window.click("halo", cx));
+    draw(view);
+    assert!(shown(view, "visualizer.halo"));
+    assert!(!shown(view, "visualizer-chooser"));
+    assert!(engine.intents().iter().any(|intent| matches!(intent,
+        Intent::Settings(SettingsIntent::Set {key, value})
+            if *key == SettingKey::Ui("visualizer".into()) && value["style"] == "halo"
+    )));
+    view.simulate_keystrokes("o");
+    draw(view);
+    assert!(shown(view, "visualizer-rotate"));
+}
+
+#[gpui_kit::test]
 fn seeking_while_paused_updates_the_lyric_overlay(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_playback(sample_playback());

@@ -5,13 +5,13 @@ use au_contracts::ids::SourceId;
 use au_contracts::provider::{Capabilities, SourceConfig, SourceKind};
 use au_ui_kit::controls::{
     ButtonVariants as _, DropdownMenu as _, IconSized as _, Sizable as _, button, empty_state, icon_button, menu_item,
+    popup_menu, switch_only,
 };
 use au_ui_kit::{IconName, Tokens, UiCx, follow, t};
 #[cfg(not(target_family = "wasm"))]
 use gpui_kit::PathPromptOptions;
 use gpui_kit::component::Icon;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::switch::Switch;
 use gpui_kit::{
     Anchor, AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _,
     IntoElement, Length, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
@@ -408,12 +408,11 @@ impl SourcesView {
 
         let switch_label = t!("sources.toggle-label", name = name.to_string());
         let engine_toggle = self.ui.engine.clone();
-        let toggle = Switch::new(format!("source-toggle-{}", id.0))
-            .checked(status.config.enabled)
-            .accessibility_label(switch_label)
-            .on_change(move |next: &bool, _, _| {
+        let toggle = switch_only(format!("source-toggle-{}", id.0), switch_label, status.config.enabled).on_change(
+            move |next: &bool, _, _| {
                 engine_toggle.dispatch(Intent::Source(SourceIntent::SetEnabled { id, on: *next }));
-            });
+            },
+        );
 
         let menu_label = t!("sources.menu-label", name = name.to_string());
         let edit_cfg = status.config.clone();
@@ -422,7 +421,8 @@ impl SourcesView {
         let engine_menu = self.ui.engine.clone();
         let menu = icon_button(format!("source-menu-{}", id.0), IconName::MenuDots, menu_label)
             .sized(px(40.0), px(18.0))
-            .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
+            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, _| {
+                let mut menu = popup_menu(menu, window);
                 let mut had_items = false;
                 if indexable {
                     let e1 = engine_menu.clone();
@@ -477,10 +477,12 @@ impl SourcesView {
                 let weak_remove = weak.clone();
                 let remove_name = remove_name.clone();
                 menu.item(
-                    menu_item(t!("sources.menu-remove"), IconName::TrashBinTrash, move |_, cx| {
-                        let _ = weak_remove.update(cx, |view, cx| view.ask_remove(id, remove_name.clone(), cx));
-                    })
-                    .danger(),
+                    au_ui_kit::controls::PopupMenuItem::new(t!("sources.menu-remove"))
+                        .icon(Icon::new(IconName::TrashBinTrash))
+                        .danger()
+                        .on_click(move |_, _, cx| {
+                            let _ = weak_remove.update(cx, |view, cx| view.ask_remove(id, remove_name.clone(), cx));
+                        }),
                 )
             });
 

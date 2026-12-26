@@ -201,7 +201,21 @@ impl Cluster {
         let control = match &field.kind {
             FieldKind::Toggle => Control::Toggle(same && value.as_bool().unwrap_or(false)),
             FieldKind::Choice { options } => {
-                let items = options.iter().map(|name| option(title(name), json!(name))).collect();
+                let items = options
+                    .iter()
+                    .map(|name| {
+                        // The original "dots" and "ascii" names are stable IDs in saved layouts.
+                        let label = match (tiles[0].widget.as_str(), key.as_str(), name.as_str()) {
+                            ("visualizer", "style", "dots") => "Floating dots".into(),
+                            ("visualizer", "style", "matrix") => "Dots".into(),
+                            ("visualizer", "style", "ascii") => "ASCII bars".into(),
+                            ("visualizer", "style", "ascii-line") => "ASCII line".into(),
+                            ("visualizer", "style", "led") => "LED".into(),
+                            _ => title(name),
+                        };
+                        option(label, json!(name))
+                    })
+                    .collect();
                 if options.len() <= 3 && options.iter().map(|s| s.chars().count()).sum::<usize>() <= 20 {
                     Control::Segments(items)
                 } else {

@@ -22,7 +22,7 @@ use au_ui_kit::testing::{DESKTOP, shot, theme};
 use au_ui_kit::{Control, Nav, Registry, UiCx, set_theme, t};
 use gpui_kit::component::Root;
 use gpui_kit::test::{ElementSnapshot, TestWindowExt as _};
-use gpui_kit::{AnyView, App, ElementId, TestAppContext, VisualTestContext, Window};
+use gpui_kit::{AnyView, App, ElementId, TestAppContext, VisualTestContext, Window, px, size};
 use serde_json::{Value, json};
 
 fn route(kind: RouteKind) -> Route {
@@ -151,6 +151,27 @@ fn widget(id: &str, name: &str, host: Option<&str>) -> WidgetInfo {
         emblem: None,
         state: WidgetState::Ready,
     }
+}
+
+#[gpui_kit::test]
+fn settings_rows_have_space_and_reflow_on_a_phone(cx: &mut TestAppContext) {
+    let cx = open(cx, FakeEngine::new());
+    let bounds = |cx: &mut VisualTestContext, id: &'static str| cx.update(|window, _| window.find(id).bounds());
+    let wifi = bounds(cx, "choices-playback.quality.wifi");
+    let metered = bounds(cx, "choices-playback.quality.metered");
+    let toggle = bounds(cx, "switch-playback.autoplay");
+    assert!(wifi.size.height >= px(36.));
+    assert_eq!(wifi.right(), metered.right());
+    assert!(metered.top() - wifi.bottom() >= px(28.));
+    assert!(toggle.size.width >= px(44.) && toggle.size.height >= px(24.));
+    assert!(bounds(cx, "settings-page-playback").size.height >= px(40.));
+
+    cx.simulate_resize(size(px(320.), px(640.)));
+    frame(cx);
+    let narrow = bounds(cx, "choices-playback.quality.wifi");
+    assert!(narrow.left() >= px(12.) && narrow.right() <= px(308.));
+    assert!(narrow.left() < px(48.), "the picker moves below the description");
+    assert!(bounds(cx, "choices-playback.quality.metered").top() > narrow.bottom());
 }
 
 #[gpui_kit::test]

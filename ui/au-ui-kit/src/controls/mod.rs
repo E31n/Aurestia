@@ -17,10 +17,10 @@ pub use gpui_kit::component::menu::{ContextMenuExt, DropdownMenu, PopupMenu, Pop
 pub use gpui_kit::component::{Disableable, Selectable, Sizable};
 
 pub use self::buttons::{Chip, IconSized, IconToggle, button, chip, icon, icon_button, icon_toggle};
-pub use self::choices::{Segmented, segmented, switch};
+pub use self::choices::{Segmented, segmented, switch, switch_only};
 pub use self::dropdown::{DropdownState, Entry, dropdown, dropdown_state, on_choose};
 pub use self::field::{Field, field, field_state};
-pub use self::overlays::{menu_item, sheet, toast};
+pub use self::overlays::{menu_choice, menu_item, popup_menu, sheet, toast};
 pub use self::range_marks::{RangeHandle, RangeMarks, range_marks};
 pub use self::seek_bar::{SeekBar, SeekLook, seek_bar, waveform_shape};
 pub use self::slider::{Slider, SliderEvent, SliderState, adjust_volume, slider, slider_state};
