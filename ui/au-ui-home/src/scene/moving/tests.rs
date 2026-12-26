@@ -20,8 +20,9 @@ fn movie(path: &str, cue: Option<Cue>) -> Movie {
         let mut gif = GifEncoder::new(&mut bytes);
         for red in [10, 20] {
             let pixels = RgbaImage::from_pixel(4, 4, Rgba([red, 128, 255, 255]));
-            gif.encode_frame(Frame::from_parts(pixels, 0, 0, Delay::from_numer_denom_ms(100, 1)))
-                .expect("encode frame");
+            let frame = Frame::from_parts(pixels, 0, 0, Delay::from_numer_denom_ms(100, 1));
+            let result = gif.encode_frame(frame);
+            assert!(result.is_ok(), "encode frame: {result:?}");
         }
     }
     Movie {
