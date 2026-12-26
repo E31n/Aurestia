@@ -1,8 +1,10 @@
 //! The window: the shell with every page, and a line for what the library is busy with.
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use au_contracts::engine::{CloseAction, PlayStatus, SourceState, SystemWarning};
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::nav::{Route, RouteKind};
 use au_engine::compose::desktop::Desktop;
 use au_platform::zoom::Zoom;
@@ -65,7 +67,9 @@ pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -
         let slices = ui.engine.slices();
         follow(&slices.system, cx, |_: &mut Frame, _, _| {});
         follow(&slices.sources, cx, |_: &mut Frame, _, _| {});
-        follow(&slices.settings, cx, |_: &mut Frame, _, _| {});
+        follow(&slices.settings, cx, |_: &mut Frame, settings, cx| {
+            mini::sync_shortcuts(&settings, cx)
+        });
         // Another display has another scale, and the zoom comes on top of it.
         cx.observe_window_bounds(window, |_: &mut Frame, _, cx| cx.notify())
             .detach();
@@ -130,18 +134,31 @@ pub async fn extras(handle: AnyWindowHandle, app: &Desktop, cx: &mut AsyncApp) -
         quit: t!("mini.quit").to_string(),
     };
     let engine = app.engine.clone();
+    // GPUI owns the event loop that also delivers settings changes. Claim the
+    // native manager here before starting the standalone tray fallback.
+    let registration = hotkeys::Registered::start(&engine)
+        .and_then(|manager| manager.ok_or_else(|| CoreError::new(ErrorCode::Unsupported, "global shortcuts")))
+        .map(Rc::new);
+    let check = registration.clone();
+    cx.update(|cx| {
+        mini::connect_shortcuts(
+            false,
+            &engine.slices().settings.borrow(),
+            hotkeys::defaults(),
+            move |chord, others| check.as_ref().map_err(Clone::clone)?.check(chord, others),
+            move |keys| match &registration {
+                Ok(manager) => manager.apply(keys),
+                Err(error) => vec![error.clone()],
+            },
+            cx,
+        );
+    });
     let mut extras =
-        match tray::Extras::start_with_covers(engine.clone(), app.runtime().clone(), labels, app.discord_covers()) {
-            Ok(extras) => extras,
-            Err(error) => {
-                cx.update(|cx| mini::report(false, vec![error], Default::default(), cx));
-                return None;
-            }
-        };
+        tray::Extras::start_with_covers(engine.clone(), app.runtime().clone(), labels, app.discord_covers()).ok()?;
     let report = extras.ready().await?;
     let available = report.tray;
     let _ = handle.update(cx, |_, window, cx| {
-        mini::report(available, report.errors, hotkeys::bindings(engine.as_ref()), cx);
+        mini::tray_ready(available, cx);
         window.on_window_should_close(cx, move |window, cx| {
             let choice = tray::on_close(&engine.slices().settings.borrow(), available);
             match choice {

@@ -99,6 +99,12 @@ fn discord_settings_allow_opt_in_overrides_and_reset(cx: &mut TestAppContext) {
     cx.simulate_resize(au_ui_kit::testing::DESKTOP);
     cx.simulate_accessibility_activation();
     draw(cx);
+    for (id, width, height) in [("mini-standard-preview", 160., 48.), ("mini-tiny-preview", 120., 28.)] {
+        assert_eq!(
+            cx.update(|window, _| window.find(id).bounds().size),
+            size(px(width), px(height))
+        );
+    }
     let blocked = |cx: &mut VisualTestContext| {
         cx.update(|window, _| window.find("control-discord.presence").disabled().unwrap_or(false))
     };
