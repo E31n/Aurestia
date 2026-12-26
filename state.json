@@ -337,6 +337,28 @@
       "claimedAt": "2026-12-26T08:46:37Z",
       "updatedAt": "2026-12-26T08:46:37Z",
       "featureId": "DISCORD-RP-26"
+    },
+    "LOBBY-ART-26": {
+      "id": "LOBBY-ART-26",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_Zh_2F2X4FZgUGRG5UOQCSXh-",
+      "runId": "run_6d129455c63d2a3c",
+      "resources": [
+        "ui/au-ui-home/src/editor/keys.rs",
+        "ui/au-ui-home/src/editor/bar.rs",
+        "ui/au-ui-home/src/editor/sheet.rs",
+        "ui/au-ui-home/src/spine/",
+        "ui/au-ui-home/tests/art.rs",
+        "assets/operators.txt",
+        "Cargo.toml",
+        "plan/contracts/06-home.md"
+      ],
+      "claimedAt": "2026-12-26T08:47:43Z",
+      "updatedAt": "2026-12-26T08:47:43Z",
+      "featureId": "LOBBY-MOTION"
     }
   },
   "events": [
@@ -666,6 +688,25 @@
         "ui/au-ui-shell/src/settings/controls.rs",
         "ui/au-ui-shell/i18n/en/mini.ftl",
         "ui/au-ui-shell/tests/mini.rs"
+      ]
+    },
+    {
+      "at": "2026-12-26T08:47:43Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "LOBBY-ART-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_6d129455c63d2a3c",
+      "resources": [
+        "ui/au-ui-home/src/editor/keys.rs",
+        "ui/au-ui-home/src/editor/bar.rs",
+        "ui/au-ui-home/src/editor/sheet.rs",
+        "ui/au-ui-home/src/spine/",
+        "ui/au-ui-home/tests/art.rs",
+        "assets/operators.txt",
+        "Cargo.toml",
+        "plan/contracts/06-home.md"
       ]
     }
   ]
