@@ -77,7 +77,8 @@ impl Render for NowPlaying {
         let phone = width < 720.0;
         let panel = self.config.panel;
         let split = panel != Panel::None;
-        let show_waveform = self.config.seek_look == SeekStyle::Waveform
+        let show_waveform = slice.duration_ms > 0
+            && self.config.seek_look == SeekStyle::Waveform
             && (self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek))
             && !(phone && split);
         self.sync_waveform(track_id.filter(|_| show_waveform), cx);

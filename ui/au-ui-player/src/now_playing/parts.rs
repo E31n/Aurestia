@@ -239,13 +239,21 @@ impl Page {
         let loading = self.slice.status == PlayStatus::Loading;
         let track: AnyElement = if loading {
             loading_line(
-                "now-playing-loading",
+                "now-playing-loading-rail",
                 t!("now_playing.loading"),
                 4.0,
                 2.0,
                 &self.tokens,
                 self.reduce_motion,
             )
+        } else if duration == 0 {
+            // Until there is a scale there is no meaningful position for a thumb.
+            div()
+                .w_full()
+                .h(px(4.0))
+                .rounded_full()
+                .bg(self.tokens.ink_subtle.opacity(0.35))
+                .into_any_element()
         } else {
             let look = match self.config.seek_look {
                 SeekStyle::Waveform => self.waveform.clone().map_or(SeekLook::Line, SeekLook::Waveform),
@@ -298,7 +306,7 @@ impl Page {
                     .child(text!(format_time(self.position)))
                     .child(text!(if duration == 0 {
                         // Not known before the song has begun.
-                        "–:––".to_owned()
+                        "—".to_owned()
                     } else {
                         format_time(duration)
                     })),
@@ -416,16 +424,24 @@ impl Page {
         };
         let mute_engine = self.ui.engine.clone();
         let next_muted = !self.slice.dsp.muted;
-        let mute = icon_button("now-playing-mute", volume_icon, t!("now_playing.mute"))
-            .sized(px(36.0), px(18.0))
-            .text_color(if muted {
-                self.tokens.accent
+        let mute = icon_button(
+            "now-playing-mute",
+            volume_icon,
+            if next_muted {
+                t!("now_playing.mute")
             } else {
-                self.tokens.ink_muted
-            })
-            .on_click(move |_, _, _| {
-                mute_engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on: next_muted }));
-            });
+                t!("now_playing.unmute")
+            },
+        )
+        .sized(px(36.0), px(18.0))
+        .text_color(if muted {
+            self.tokens.accent
+        } else {
+            self.tokens.ink_muted
+        })
+        .on_click(move |_, _, _| {
+            mute_engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on: next_muted }));
+        });
 
         let volume_group = div()
             .flex()
@@ -441,7 +457,7 @@ impl Page {
                     .test_support()
                     .flex_1()
                     .min_w(px(64.0))
-                    .child(slider(&self.volume, t!("now_playing.volume"))),
+                    .child(slider(&self.volume, t!("now_playing.volume")).dimmed(self.slice.dsp.muted)),
             );
 
         let lyrics_active = self.config.panel == Panel::Lyrics;

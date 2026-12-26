@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 
 use au_contracts::audio::{OutputDevice, OutputKind, PcmTap, Span};
 use au_contracts::engine::{
-    Bookmark, CoverData, EngineApi, Intent, LibraryIntent, Notice, PlayStatus, PlaybackSlice, Query, QueryResult,
-    SettingKey, SettingsIntent, SettingsSlice, Slices, ThemeSlice, UiRequest,
+    Bookmark, CoverData, EngineApi, Intent, LibraryIntent, Notice, PlayStatus, PlaybackIntent, PlaybackSlice, Query,
+    QueryResult, SettingKey, SettingsIntent, SettingsSlice, Slices, ThemeSlice, UiRequest,
 };
 use au_contracts::error::CoreError;
 use au_contracts::home::Accent;
@@ -300,6 +300,60 @@ fn format(codec: Codec, depth: Option<u8>, rate: Option<u32>, bitrate: Option<u3
         channels: None,
         bitrate_kbps: bitrate,
     })
+}
+
+#[gpui_kit::test]
+fn muted_volume_keeps_its_level_and_moving_it_unmutes(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut playback = slice_with(Some(covered_track("Morning Rain")));
+    playback.dsp.muted = true;
+    playback.dsp.volume = 0.6;
+    engine.set_playback(playback);
+    prepare(&engine);
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    let nodes = tree_nodes(view);
+    assert!(button(&nodes, "Unmute").is_some());
+    let volume = nodes
+        .iter()
+        .find(|node| node["aria"]["role"] == "Slider" && node["aria"]["label"] == "Volume")
+        .expect("volume stays adjustable");
+    assert!((volume["aria"]["numeric_value"].as_f64().expect("level") - 60.0).abs() < 0.01);
+    let at = bounds_of(view, "now-playing-volume").center();
+    view.simulate_click(at, gpui_kit::Modifiers::none());
+    frame(view);
+    let sent = engine.intents();
+    assert!(sent.iter().any(
+        |intent| matches!(intent, Intent::Playback(PlaybackIntent::SetVolume { value }) if (*value - 0.5).abs() < 0.02)
+    ));
+    assert!(sent.contains(&Intent::Playback(PlaybackIntent::SetMuted { on: false })));
+}
+
+#[gpui_kit::test]
+fn unknown_length_has_elapsed_time_without_a_false_seek_target(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut playback = slice_with(Some(covered_track("Morning Rain")));
+    playback.duration_ms = 0;
+    engine.set_playback(playback.clone());
+    prepare(&engine);
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    let nodes = tree_nodes(view);
+    assert!(labelled(&nodes, "1:02"));
+    assert!(
+        !nodes
+            .iter()
+            .any(|node| node["aria"]["role"] == "Slider" && node["aria"]["label"] == "Seek")
+    );
+    assert!(waveform_requests(&engine).is_empty());
+    playback.duration_ms = 240_000;
+    engine.set_playback(playback);
+    frame(view);
+    let nodes = tree_nodes(view);
+    assert!(labelled(&nodes, "4:00"));
+    assert!(
+        nodes
+            .iter()
+            .any(|node| node["aria"]["label"] == "Seek" && node["aria"]["numeric_value"].as_f64() == Some(62_000.0))
+    );
 }
 
 #[gpui_kit::test]
