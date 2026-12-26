@@ -65,6 +65,8 @@ impl Transport for Web {
                         .collect();
                     (200, Value::from(songs).to_string())
                 }
+                "/cached" if request.url.query() == Some("fail") => (503, "busy".to_owned()),
+                "/cached" => (200, nth.to_string()),
                 "/slow" => {
                     // The first one hangs. Only a second request finds a quick server.
                     let wait = if nth == 0 { 30_000 } else { 5 };
@@ -277,6 +279,38 @@ async fn abandoning_a_call_does_not_free_its_busy_worker() {
     assert_eq!(kit.plugin.room.available_permits(), MOST_WORKERS - 1);
     drop(job);
     assert_eq!(kit.plugin.room.available_permits(), MOST_WORKERS);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_successful_answers_are_kept_for_the_requested_time() {
+    let kit = load(
+        r#"
+        export default {
+          track({id}) {
+            const keepMs = id === "short" ? 1 : 60000;
+            const reply = aurestia.http("https://api.example.com/cached?" + id, {keepMs});
+            return {id, title: reply.text()};
+          }
+        }
+    "#,
+    )
+    .await
+    .expect("it loads");
+    for _ in 0..2 {
+        assert_eq!(kit.get("/tracks/fail").await.1["title"], "busy");
+    }
+    assert_eq!(kit.asked.load(Ordering::SeqCst), 2);
+    assert_eq!(kit.get("/tracks/short").await.1["title"], "2");
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    assert_eq!(kit.get("/tracks/short").await.1["title"], "3");
+    for _ in 0..2 {
+        assert_eq!(kit.get("/tracks/long").await.1["title"], "4");
+    }
+    assert_eq!(kit.asked.load(Ordering::SeqCst), 5);
+    for index in 0..=MOST_WORKERS {
+        assert_eq!(kit.get(&format!("/tracks/{index}")).await.0, 200);
+    }
+    assert_eq!(kit.plugin.world.remembered.lock().unwrap().len(), MOST_WORKERS);
 }
 
 #[tokio::test(flavor = "multi_thread")]
