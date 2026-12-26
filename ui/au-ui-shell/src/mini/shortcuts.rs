@@ -74,7 +74,13 @@ pub fn sync_shortcuts(settings: &SettingsSlice, cx: &mut App) {
 pub(super) fn view(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
     let input = field_state(t!("mini.chord"), window, cx);
     cx.new(|cx: &mut Context<Editor>| {
-        cx.observe_global::<Status>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<Status>(|editor, cx| {
+            if editor.pending.as_ref() == Some(&cx.global::<Status>().keys) {
+                editor.pending = None;
+            }
+            cx.notify();
+        })
+        .detach();
         cx.subscribe_in(&input, window, |this, _, event: &InputEvent, _, cx| match event {
             InputEvent::PressEnter { .. } => this.save(cx),
             InputEvent::Change => {
@@ -87,6 +93,7 @@ pub(super) fn view(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> Any
         Editor {
             ui,
             input,
+            pending: None,
             editing: None,
             error: None,
         }
@@ -102,10 +109,10 @@ struct Row {
 }
 
 impl Status {
-    fn rows(&self) -> Vec<Row> {
+    fn rows(&self, draft: Option<&Keys>) -> Vec<Row> {
         // Keep cleared built-ins editable. Retain extra bindings, even when two
         // chords point at the same action or carry different widget grants.
-        let mut remaining = self.keys.clone();
+        let mut remaining = draft.unwrap_or(&self.keys).clone();
         let mut rows = Vec::new();
         for (default, action) in &self.defaults {
             let chord = if remaining.get(default) == Some(action) {
@@ -130,8 +137,13 @@ impl Status {
         rows
     }
 
-    fn change(&self, row: &Row, replacement: Option<&str>) -> Result<SettingsIntent, SharedString> {
-        let mut keys = self.keys.clone();
+    fn change(
+        &self,
+        draft: Option<&Keys>,
+        row: &Row,
+        replacement: Option<&str>,
+    ) -> Result<(Keys, SettingsIntent), SharedString> {
+        let mut keys = draft.unwrap_or(&self.keys).clone();
         if let Some(old) = &row.chord {
             if keys.get(old) != Some(&row.action) {
                 return Err(t!("mini.changed"));
@@ -147,11 +159,11 @@ impl Status {
         }
         let key = SettingKey::Ui(SETTING.into());
         if keys == self.defaults {
-            return Ok(SettingsIntent::Reset { key });
+            return Ok((keys, SettingsIntent::Reset { key }));
         }
         let value = json!(keys);
         key.check(&value).map_err(|_| t!("palette.full"))?;
-        Ok(SettingsIntent::Set { key, value })
+        Ok((keys, SettingsIntent::Set { key, value }))
     }
 }
 
@@ -182,6 +194,9 @@ fn title(action: &Action, cx: &App) -> SharedString {
 struct Editor {
     ui: UiCx,
     input: Entity<InputState>,
+    // Compose consecutive edits locally while the store is writing. Only the
+    // confirmed settings snapshot is allowed to change native registrations.
+    pending: Option<Keys>,
     editing: Option<Row>,
     error: Option<SharedString>,
 }
@@ -208,8 +223,9 @@ impl Editor {
     }
 
     fn change(&mut self, row: &Row, replacement: Option<&str>, cx: &mut Context<Self>) {
-        match cx.global::<Status>().change(row, replacement) {
-            Ok(intent) => {
+        match cx.global::<Status>().change(self.pending.as_ref(), row, replacement) {
+            Ok((draft, intent)) => {
+                self.pending = Some(draft);
                 self.ui.engine.dispatch(Intent::Settings(intent));
                 self.finish(cx);
             }
@@ -316,7 +332,7 @@ impl Render for Editor {
         if !status.tray {
             column = column.child(div().text_color(tokens.warning).child(text!(t!("mini.no-tray"))));
         }
-        for (i, row) in status.rows().into_iter().enumerate() {
+        for (i, row) in status.rows(self.pending.as_ref()).into_iter().enumerate() {
             column = column.child(self.row(row, i, cx));
         }
         if let Some(row) = &self.editing {
@@ -340,6 +356,7 @@ impl Render for Editor {
         } else {
             column = column.child(div().flex().flex_wrap().gap_2().pt_1().child(self.add(cx)).child(
                 button("global-reset", t!("mini.reset")).on_click(cx.listener(|editor, _, _, cx| {
+                    editor.pending = Some(cx.global::<Status>().defaults.clone());
                     editor.ui.engine.dispatch(Intent::Settings(SettingsIntent::Reset {
                         key: SettingKey::Ui(SETTING.into()),
                     }));

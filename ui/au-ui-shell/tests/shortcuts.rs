@@ -129,6 +129,15 @@ fn global_shortcuts_edit_clear_and_reset_without_overwriting_other_actions(cx: &
             value: json!({"Ctrl+Alt+B": other})
         }))
     );
+    // Clear another row before the first change has reached the settings slice.
+    click(cx, "global-clear-1");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: key.clone(),
+            value: json!({})
+        }))
+    );
     click(cx, "global-reset");
     assert_eq!(
         engine.intents().last(),
