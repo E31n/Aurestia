@@ -875,10 +875,9 @@
     "DIST-01": {
       "id": "DIST-01",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_iThG5g4PiwzwtJkTLIjIU9TD",
       "runId": "run_61387a2ed12a0bcd",
       "resources": [
         "README.md",
@@ -889,8 +888,10 @@
         "packaging/"
       ],
       "claimedAt": "2026-12-26T19:48:13Z",
-      "updatedAt": "2026-12-26T19:48:13Z",
-      "featureId": "RELEASE-01"
+      "updatedAt": "2026-12-26T20:26:34Z",
+      "featureId": "RELEASE-01",
+      "releasedAt": "2026-12-26T20:26:34Z",
+      "releaseReason": "Release batch merged and tagged"
     },
     "ANDROID-DIST-01": {
       "id": "ANDROID-DIST-01",
@@ -2175,6 +2176,15 @@
       "type": "release",
       "kind": "task",
       "id": "ANDROID-DIST-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Release batch merged and tagged"
+    },
+    {
+      "at": "2026-12-26T20:26:34Z",
+      "type": "release",
+      "kind": "task",
+      "id": "DIST-01",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Release batch merged and tagged"
