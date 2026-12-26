@@ -186,6 +186,18 @@
       "resources": [],
       "claimedAt": "2026-12-26T20:38:49Z",
       "updatedAt": "2026-12-26T20:38:49Z"
+    },
+    "PORTABLE-01": {
+      "id": "PORTABLE-01",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_uzcFvO4e3PBAdObhbCsT6hSx",
+      "runId": "run_34791529b1680615",
+      "resources": [],
+      "claimedAt": "2026-12-26T21:46:02Z",
+      "updatedAt": "2026-12-26T21:46:02Z"
     }
   },
   "tasks": {
@@ -2360,6 +2372,16 @@
       "resources": [
         "crates/au-platform/src/paths/win_acl.rs"
       ]
+    },
+    {
+      "at": "2026-12-26T21:46:02Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "PORTABLE-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_34791529b1680615",
+      "resources": []
     }
   ]
 }
