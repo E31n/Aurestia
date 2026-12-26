@@ -13,8 +13,11 @@ use super::photo::{Photo, Request};
 pub const FADE_MS: u64 = 240;
 
 pub fn fade(elapsed_ms: u64, reduced: bool) -> f32 {
-    let duration = if reduced { FADE_MS / 2 } else { FADE_MS };
-    (elapsed_ms as f32 / duration as f32).min(1.)
+    if reduced {
+        return 1.;
+    }
+    let t = (elapsed_ms as f32 / FADE_MS as f32).min(1.);
+    t * t * (3. - 2. * t)
 }
 
 #[derive(Default)]
@@ -89,8 +92,12 @@ impl Slot {
         let Some(finished) = self.finished.clone() else {
             return layer.into_any_element();
         };
-        let ms = if reduced { FADE_MS / 2 } else { FADE_MS };
-        let animation = Animation::new(Duration::from_millis(ms)).with_steps(12);
+        if reduced {
+            finished.set(true);
+            return layer.opacity(if incoming { 1. } else { 0. }).into_any_element();
+        }
+        let ms = FADE_MS;
+        let animation = Animation::new(Duration::from_millis(ms));
         layer
             .with_animation((name, self.generation), animation, move |layer, t| {
                 let opacity = fade((t * ms as f32).round() as u64, reduced);

@@ -17,6 +17,10 @@ no-match = No match for { $query }
 change = Change the lobby
 
 character = the character
+replace = Replace character
+search-characters = Search characters
+from-file = From a file…
+paste-link = Paste a link
 mirror = Mirror the character
 mirrored = Mirrored { $name }
 drop = Drop a picture here

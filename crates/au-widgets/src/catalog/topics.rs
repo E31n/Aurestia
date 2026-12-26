@@ -174,12 +174,19 @@ fn queue(app: &dyn AppData) -> Value {
     } else {
         slice.count
     };
+    let key = |entry: &au_contracts::engine::QueueItem| {
+        format!(
+            "{}:{}:{}:{}",
+            slice.active.0, slice.revision, entry.ordinal, entry.track.0
+        )
+    };
     let next: Vec<Value> = slice
         .next
         .iter()
         .map(|entry| {
             json!({
                 "id": entry.ordinal,
+                "key": key(entry),
                 "track": entry.track.0,
                 "title": entry.title,
                 "name": entry.title,
@@ -209,6 +216,7 @@ fn queue(app: &dyn AppData) -> Value {
         "leftTime": slice.after_current_ms as f64 / 1000.0,
         "shuffle": json_name(&slice.shuffle),
         "repeat": json_name(&slice.repeat),
+        "currentKey": slice.current.as_ref().map(key).unwrap_or_default(),
         "next": next,
         "all": all,
     })

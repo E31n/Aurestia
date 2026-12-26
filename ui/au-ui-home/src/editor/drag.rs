@@ -115,17 +115,13 @@ impl Stage {
                 cx.notify();
                 return true;
             }
-            if self.editor.sheet.at(pos).is_none() {
+            if self.press_character_card(pos, cx) || self.editor.sheet.at(pos).is_none() {
                 return true;
             }
         } else if self.press_chip(pos, cx) {
             return true;
         }
         self.settle_hero(cx);
-        if !self.editor.sheet.open() && self.editor.loose && self.editor.art.mirror.is_some_and(|b| b.contains(&pos)) {
-            self.mirror_hero(cx);
-            return true;
-        }
         if !self.editor.sheet.open() && e.click_count == 2 && area.hit(pos, false) == Some(Hit::Scene) {
             self.open_sheet(window, cx);
             return true;

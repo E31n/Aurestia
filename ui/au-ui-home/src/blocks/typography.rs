@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-use au_contracts::widget::{Block, Enter, TextAlign, TextRole, TextValue};
+use au_contracts::widget::{Block, Enter, Node, TextAlign, TextRole, TextValue};
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::sung_line::is_rtl;
 use gpui_kit::{
@@ -116,8 +116,7 @@ pub(super) struct Roll {
 }
 
 impl Part {
-    pub fn words(&mut self, window: &mut Window, cx: &mut App) -> AnyElement {
-        let node = &self.data.node;
+    pub fn words(&mut self, node: &Node, window: &mut Window, cx: &mut App) -> AnyElement {
         let Block::Text {
             role,
             value,
@@ -200,7 +199,7 @@ impl Part {
                 })
                 .into_any_element();
         }
-        if *role == TextRole::Numeral && style.animate {
+        if *role == TextRole::Numeral && style.animate && matches!(value, TextValue::Live(_)) {
             let roll = &mut self.roll;
             if roll.shown.as_ref() != Some(&s)
                 && let Some(old) = roll.shown.replace(s.clone())
@@ -214,22 +213,8 @@ impl Part {
                     .relative()
                     .h(step)
                     .overflow_hidden()
-                    .child(
-                        div()
-                            .absolute()
-                            .w_full()
-                            .top(step * (left - 1.))
-                            .opacity(left)
-                            .child(roll.old.clone()),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .w_full()
-                            .top(step * left)
-                            .opacity(1. - left)
-                            .child(text!(s)),
-                    )
+                    .child(div().absolute().w_full().top_0().opacity(left).child(roll.old.clone()))
+                    .child(div().absolute().w_full().top_0().opacity(1. - left).child(text!(s)))
                     .into_any_element();
             }
         }

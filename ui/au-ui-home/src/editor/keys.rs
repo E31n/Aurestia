@@ -115,6 +115,7 @@ impl Stage {
             Copy => self.duplicate(&area, cx),
             Front | Behind | Lock => self.arrange(&area, action, cx),
             Remove => self.remove_selected(&area, cx),
+            Replace => self.open_characters(window, cx),
             Paste => self.paste(cx),
             Mirror => {
                 self.mirror_hero(cx);

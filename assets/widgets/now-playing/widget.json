@@ -518,6 +518,7 @@
           "kind": "cover",
           "of": "{playing.cover}",
           "size": 13,
+          "key": "{queue.currentKey}",
           "round": 6.5,
           "enter": "fade"
          },
@@ -699,6 +700,7 @@
             "w": 14.5,
             "grow": 1,
             "if": "queue.next.0",
+            "key": "{queue.next.0.key}",
             "lift": 0.5,
             "label": "Play {queue.next.0.title}",
             "press": {
@@ -752,6 +754,7 @@
               "w": 14.5,
               "grow": 1,
               "if": "queue.next.1",
+              "key": "{queue.next.1.key}",
               "lift": 0.5,
               "label": "Play {queue.next.1.title}",
               "press": {
@@ -831,6 +834,7 @@
           "kind": "cover",
           "of": "{playing.cover}",
           "size": 13,
+          "key": "{queue.currentKey}",
           "round": 6.5,
           "enter": "fade"
          },

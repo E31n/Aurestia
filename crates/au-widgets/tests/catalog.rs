@@ -1326,6 +1326,8 @@ fn queue_entries_have_their_own_id() {
     assert_eq!(next[0]["track"], json!(10));
     assert_eq!(next[1]["track"], json!(10));
     assert_ne!(next[0]["id"], next[1]["id"]);
+    assert_ne!(next[0]["key"], next[1]["key"]);
+    assert_ne!(queue["currentKey"], next[0]["key"]);
     let first_id = next[0]["id"].as_i64().expect("id");
     let second_id = next[1]["id"].as_i64().expect("id");
     for (id, expected) in [(first_id, 12u32), (second_id, 13u32)] {

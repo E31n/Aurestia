@@ -30,6 +30,14 @@ use super::{
 };
 use crate::{StageArea, area::at, blocks, material, stage::Stage};
 
+mod characters;
+use characters::Gallery;
+
+enum Choice<'a> {
+    Tile(&'a WidgetInfo),
+    Character(usize),
+}
+
 struct Mini {
     frame: Arc<WidgetFrame>,
     tree: blocks::BlockTree,
@@ -40,6 +48,7 @@ struct Mini {
 #[derive(Default)]
 pub(super) struct Sheet {
     search: Option<Search>,
+    gallery: Option<Gallery>,
     first: usize,
     scroll: f32,
     close: bool,
@@ -154,7 +163,23 @@ impl Stage {
         self.finish_settings(true, true, window, cx);
         self.editor.cancel();
         self.editor.bars.blur();
-        let input = field_state(t!("editor.search"), window, cx);
+        self.editor.sheet.clear(&self.ui);
+        self.start_search(window, cx);
+    }
+
+    pub(super) fn open_characters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.editor.loose {
+            self.toggle(cx);
+        }
+        self.editor.cancel();
+        self.editor.sheet.clear(&self.ui);
+        self.editor.art.cancel_import();
+        self.editor.sheet.gallery = Some(Gallery::new(&self.ui.engine.slices().home.borrow()));
+        self.start_search(window, cx);
+    }
+
+    fn start_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let input = field_state(self.editor.sheet.prompt(), window, cx);
         let change = cx.subscribe_in(&input, window, |stage, state, event: &InputEvent, _, cx| {
             if matches!(event, InputEvent::Change) {
                 let sheet = &mut stage.editor.sheet;
@@ -193,13 +218,15 @@ impl Stage {
                 self.editor.cancel();
             }
             "enter" | "space" if sheet.close => sheet.clear(&self.ui),
-            "enter" | "space" if key == "enter" || !typing => {
-                if let Some(area) = self.area.clone()
-                    && let Some(i) = choices.get(sheet.index)
-                {
-                    self.add(&area, &i.id.0, None, cx);
+            "enter" | "space" if key == "enter" || !typing => match choices.get(sheet.index) {
+                Some(Choice::Character(id)) => self.choose_character(*id, cx),
+                Some(Choice::Tile(i)) => {
+                    if let Some(area) = self.area.clone() {
+                        self.add(&area, &i.id.0, None, cx);
+                    }
                 }
-            }
+                None => {}
+            },
             "tab" | "left" | "right" | "up" | "down" => {
                 let tab = key == "tab";
                 let back = key == "left" || key == "up" || tab && k.modifiers.shift;
@@ -274,13 +301,29 @@ impl Stage {
 }
 
 impl Sheet {
-    fn choices<'a>(&self, widgets: &'a WidgetsSlice) -> Vec<&'a WidgetInfo> {
+    fn prompt(&self) -> gpui_kit::SharedString {
+        if self.gallery.is_some() {
+            t!("editor.search-characters")
+        } else {
+            t!("editor.search")
+        }
+    }
+
+    fn choices<'a>(&self, widgets: &'a WidgetsSlice) -> Vec<Choice<'a>> {
         let query = self.filter.to_lowercase();
+        if let Some(gallery) = &self.gallery {
+            return gallery.matches(&query).map(Choice::Character).collect();
+        }
         widgets
             .installed
             .iter()
             .filter(|i| i.name.to_lowercase().contains(&query))
+            .map(Choice::Tile)
             .collect()
+    }
+
+    pub fn adding(&self) -> bool {
+        self.open() && self.gallery.is_none()
     }
 
     pub fn open(&self) -> bool {
@@ -528,7 +571,7 @@ impl Sheet {
                 close = close.bg(t.accent_soft);
             }
             header = header
-                .child(at(grid.field, grid.panel).child(field(&search.input, t!("editor.search")).w_full()))
+                .child(at(grid.field, grid.panel).child(field(&search.input, self.prompt()).w_full()))
                 .child(close);
         }
         header
@@ -575,11 +618,28 @@ impl Editor {
                 .bg(t.sheet_strong)
                 .overflow_hidden()
                 .child(sheet.header(&grid, cx));
+            if let Some(gallery) = &mut sheet.gallery {
+                gallery.begin();
+            }
             for (j, i) in choices.iter().skip(start).take(grid.cols * grid.rows).enumerate() {
                 let b = grid.card(j);
-                sheet.visible.push((i.id.0.clone(), b));
                 let active = !sheet.close && start + j == sheet.index;
-                panel = panel.child(at(b, grid.panel).child(sheet.card(i, b, active, ui, window, cx)));
+                let slot = at(b, grid.panel);
+                match i {
+                    Choice::Tile(i) => {
+                        sheet.visible.push((i.id.0.clone(), b));
+                        panel = panel.child(slot.child(sheet.card(i, b, active, ui, window, cx)));
+                    }
+                    Choice::Character(id) => {
+                        if let Some(gallery) = &mut sheet.gallery {
+                            panel =
+                                panel.child(slot.child(gallery.card(*id, b, active, sheet.search.as_ref(), ui, cx)));
+                        }
+                    }
+                }
+            }
+            if let Some(gallery) = &mut sheet.gallery {
+                gallery.trim();
             }
             if choices.is_empty() {
                 panel = panel.child(

@@ -5,11 +5,10 @@ use std::time::Duration;
 use au_contracts::engine::{HomeIntent, Intent, Query, QueryResult};
 use au_contracts::home::{ArtProblem, ArtRef, EditOp, Hero, HomeDoc, Idle, LayoutKind, Point as Place, Scene};
 use au_contracts::nav::RouteKind;
-use au_ui_kit::{IconName, Tokens, UiCx, t};
-use gpui_kit::component::{Icon, tooltip::Tooltip};
+use au_ui_kit::{Tokens, UiCx, t};
 use gpui_kit::{
-    AccessibleAction, App, ClipboardEntry, ClipboardItem, Context, Div, InteractiveElement as _, ParentElement as _,
-    Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Task, div, point, px, size, text,
+    App, ClipboardEntry, ClipboardItem, Context, Div, InteractiveElement as _, ParentElement as _, Pixels,
+    SharedString, Styled as _, Task, div, point, px, text,
 };
 use image::{DynamicImage, GenericImageView as _, ImageDecoder as _, ImageFormat, ImageReader};
 
@@ -30,8 +29,6 @@ const LONGEST_SIDE: u32 = 8192;
 #[derive(Default)]
 pub(super) struct Art {
     pub chosen: bool,
-    /// The button in the frame, as it was last drawn.
-    pub mirror: Option<BoxPx>,
     live: Option<Live>,
     /// What is being dragged over the lobby from outside.
     files: Option<Vec<PathBuf>>,
@@ -51,11 +48,13 @@ struct Live {
 pub(super) enum Picture {
     File(String),
     Link(String),
+    Saved(ArtRef),
 }
 
 impl Picture {
     fn art(&self, character: bool) -> ArtRef {
         match self {
+            Self::Saved(art) => art.clone(),
             Self::File(path) => ArtRef::File { path: path.clone() },
             Self::Link(url) => ArtRef::Link {
                 url: url.clone(),
@@ -80,6 +79,10 @@ impl Art {
             sent: false,
             _rest: rest,
         });
+    }
+
+    pub fn cancel_import(&mut self) {
+        self.work = None;
     }
 
     pub fn forget(&mut self) {
@@ -161,15 +164,8 @@ impl Editor {
         self.art.files.take().filter(|_| cx.has_active_drag())
     }
 
-    pub(super) fn draw_character(
-        &mut self,
-        doc: &HomeDoc,
-        area: &StageArea,
-        t: &Tokens,
-        cx: &mut Context<Stage>,
-    ) -> Option<Div> {
-        self.art.mirror = None;
-        let hero = doc.hero.as_ref()?;
+    pub(super) fn draw_character(&self, doc: &HomeDoc, area: &StageArea, t: &Tokens) -> Option<Div> {
+        doc.hero.as_ref()?;
         let view = self.viewport;
         // Many characters are higher than the window. The corners stay where one can see them.
         let frame = area.character?.intersect(&view);
@@ -185,60 +181,12 @@ impl Editor {
                     .border_color(t.ink.opacity(0.4))
             });
         }
-        let side = px(44.);
-        let gap = px(8.);
-        let mut b = BoxPx {
-            origin: point(
-                (frame.right() - side - gap).max(view.origin.x + gap),
-                (frame.origin.y + gap).min(view.bottom() - side - gap),
-            ),
-            size: size(side, side),
-        };
-        if let Some(grip) = self.grip.filter(|grip| grip.intersects(&b)) {
-            b.origin.x = grip.right() + gap;
-        }
-        self.art.mirror = Some(b);
-        let page = cx.weak_entity();
-        let label = t!("editor.mirror");
-        let button = at(b, view)
-            .id("editor-mirror")
-            .debug_selector(|| "editor-mirror".into())
-            .role(Role::Button)
-            .aria_label(label.clone())
-            .aria_toggled(hero.flip.into())
-            .aria_keyshortcuts("H")
-            .on_a11y_action(AccessibleAction::Click, move |_, _, cx| {
-                let _ = page.update(cx, |stage, cx| stage.mirror_hero(cx));
-            })
-            .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
-            .cursor_pointer()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .size(px(32.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(12.))
-                    .shadow_md()
-                    .bg(t.sheet_strong)
-                    .text_color(t.ink)
-                    .child(Icon::new(IconName::FlipHorizontal).size(px(18.))),
-            );
         Some(
-            div()
-                .absolute()
-                .inset_0()
-                .child(
-                    at(frame, view)
-                        .debug_selector(|| "editor-character".into())
-                        .rounded(px(8.))
-                        .border_2()
-                        .border_color(t.accent),
-                )
-                .child(button),
+            at(frame, view)
+                .debug_selector(|| "editor-character".into())
+                .rounded(px(8.))
+                .border_2()
+                .border_color(t.accent),
         )
     }
 }
@@ -371,17 +319,13 @@ impl Stage {
         self.edit_art(EditOp::SetHero { hero: None }, message, cx);
     }
 
-    fn place(&mut self, picture: Picture, character: bool, offer: bool, cx: &mut Context<Self>) {
+    pub(super) fn place(&mut self, picture: Picture, character: bool, offer: bool, cx: &mut Context<Self>) {
         self.settle_hero(cx);
         let home = self.ui.engine.slices().home.borrow().clone();
         let art = picture.art(character);
         let (op, message) = if character {
             let hero = match self.editor.art.hero(&home.doc) {
-                Some(old) => Hero {
-                    art,
-                    flip: false,
-                    ..old
-                },
+                Some(old) => Hero { art, ..old },
                 None => Hero {
                     art,
                     anchor: Place { x: 0.4, y: 1. },
@@ -447,6 +391,48 @@ impl Stage {
         }));
     }
 
+    #[cfg(not(target_family = "wasm"))]
+    pub(super) fn choose_character_file(&mut self, cx: &mut Context<Self>) {
+        let picker = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(t!("editor.replace")),
+        });
+        let read = cx.background_executor().clone();
+        self.editor.art.work = Some(cx.spawn(async move |stage, cx| {
+            let Ok(Ok(Some(mut paths))) = picker.await else { return };
+            let Some(path) = paths.pop() else { return };
+            let result = read
+                .spawn(async move {
+                    clear_corners(&path)?;
+                    path.into_os_string().into_string().map_err(|_| ArtProblem::NotFound)
+                })
+                .await;
+            let _ = stage.update(cx, |stage, cx| match result {
+                Ok(path) => stage.place(Picture::File(path), true, false, cx),
+                Err(reason) => stage.note(problem(reason), cx),
+            });
+        }));
+    }
+
+    pub(super) fn paste_character_link(&mut self, cx: &mut Context<Self>) {
+        let read = cx.read_from_clipboard_async();
+        self.editor.art.work = Some(cx.spawn(async move |stage, cx| {
+            let item = read.await.ok().flatten();
+            let url = item.as_ref().and_then(|item| {
+                item.entries().iter().find_map(|entry| match entry {
+                    ClipboardEntry::String(words) => link(words.text()),
+                    _ => None,
+                })
+            });
+            let _ = stage.update(cx, |stage, cx| match url {
+                Some(url) => stage.take_link(url.to_string(), true, cx),
+                None => stage.note(t!("editor.nothing-to-paste"), cx),
+            });
+        }));
+    }
+
     pub(super) fn paste(&mut self, cx: &mut Context<Self>) {
         // Everywhere but in the browser the answer is there at once.
         let read = cx.read_from_clipboard_async();
@@ -466,7 +452,7 @@ impl Stage {
                 }
                 ClipboardEntry::String(words) => {
                     if let Some(link) = link(words.text()) {
-                        self.take_link(link.to_owned(), cx);
+                        self.take_link(link.to_owned(), false, cx);
                         return;
                     }
                 }
@@ -481,14 +467,19 @@ impl Stage {
         self.note(message, cx);
     }
 
-    fn take_link(&mut self, link: String, cx: &mut Context<Self>) {
+    fn take_link(&mut self, link: String, character: bool, cx: &mut Context<Self>) {
         self.note(t!("editor.checking"), cx);
         let answer = self.ui.engine.query(Query::ArtPreview { link });
         self.editor.art.work = Some(cx.spawn(async move |stage, cx| {
             let answer = answer.await;
             let _ = stage.update(cx, |stage, cx| match answer {
                 Ok(QueryResult::ArtPreview(Ok(found))) => {
-                    stage.place(Picture::Link(found.image_url), found.has_alpha, true, cx);
+                    stage.place(
+                        Picture::Link(found.image_url),
+                        character || found.has_alpha,
+                        !character,
+                        cx,
+                    );
                 }
                 Ok(QueryResult::ArtPreview(Err(reason))) => stage.note(problem(reason), cx),
                 _ => stage.note(t!("editor.art-failed"), cx),
