@@ -130,7 +130,35 @@ fn typefaces(tiles: &[Tile], fonts: &SkinFonts, families: &[String]) -> Control 
     Control::Menu(items)
 }
 
-fn pictures(tiles: &[Tile]) -> Control {
+fn failed_picture(tiles: &[Tile], home: &au_contracts::engine::HomeSlice) -> bool {
+    if tiles.iter().any(|tile| {
+        matches!(
+            home.pictures.get(&tile.id),
+            Some(au_contracts::home::ArtState::Fallback { .. })
+        )
+    }) {
+        return true;
+    }
+    // The engine keeps a previous good picture visible if its replacement fails.
+    // In that case the document path is the only indication of the failure.
+    if home.problems.is_empty() {
+        return false;
+    }
+    let layouts = &home.doc.layouts;
+    for (name, layout) in [("landscape", &layouts.landscape), ("portrait", &layouts.portrait)] {
+        for (i, item) in layout.tiles.iter().enumerate() {
+            if item.style.picture.is_some() && tiles.iter().any(|tile| tile.id == item.id) {
+                let path = format!("layouts.{name}.tiles[{i}].style.picture");
+                if home.problems.iter().any(|p| p.path == path) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn pictures(tiles: &[Tile], failed: bool) -> Control {
     let all = |picture| tiles.iter().all(|tile| tile.style.picture == picture);
     let mut items = vec![
         Item::new(t!("tile_settings.none"), Action::Picture(None), all(None)),
@@ -155,6 +183,13 @@ fn pictures(tiles: &[Tile]) -> Control {
             label.unwrap_or_else(|| t!("tile_settings.picture")),
             Action::Picture(Some(art.clone())),
             true,
+        ));
+    }
+    if failed {
+        items.push(Item::new(
+            t!("tile_settings.retry-picture"),
+            Action::RetryPicture,
+            false,
         ));
     }
     #[cfg(not(target_family = "wasm"))]
@@ -214,10 +249,11 @@ pub(super) fn rows(
     rows: &mut Vec<Row>,
     tiles: &[Tile],
     t: &Tokens,
-    skin: &au_contracts::home::Skin,
+    home: &au_contracts::engine::HomeSlice,
     families: &[String],
     widgets: &au_contracts::engine::WidgetsSlice,
 ) {
+    let skin = crate::stage::selected(home);
     let item = |label: SharedString, look: Look| Item::new(label, Action::Style(look), look.selected(tiles));
     rows.push(Row::new("look", t!("tile_settings.look"), Control::Heading));
     let variants = [
@@ -256,7 +292,13 @@ pub(super) fn rows(
             item(t!("tile_settings.none"), Look::Ground(Ground::None)),
         ]),
     ));
-    rows.push(Row::new("look-picture", t!("tile_settings.picture"), pictures(tiles)));
+    let failed = failed_picture(tiles, home);
+    let label = if failed {
+        t!("tile_settings.failed-picture")
+    } else {
+        t!("tile_settings.picture")
+    };
+    rows.push(Row::new("look-picture", label, pictures(tiles, failed)));
     rows.push(Row::new(
         "look-emblem",
         t!("tile_settings.emblem"),

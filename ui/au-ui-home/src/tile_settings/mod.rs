@@ -34,6 +34,7 @@ enum Action {
     Style(Look),
     Font(Option<FontRef>),
     Picture(Option<ArtRef>),
+    RetryPicture,
     #[cfg(not(target_family = "wasm"))]
     EmblemPicture(ArtRef),
     #[cfg(not(target_family = "wasm"))]
@@ -56,6 +57,7 @@ impl Action {
                     config.remove(key);
                 }
             }
+            Action::RetryPicture => {}
             Action::Style(look) => look.apply(&mut tile.style),
             Action::Font(font) => tile.style.font.clone_from(font),
             #[cfg(not(target_family = "wasm"))]
@@ -355,6 +357,17 @@ impl Stage {
         let Some(kind) = self.area.as_ref().map(|a| a.kind) else {
             return;
         };
+        if matches!(action, Action::RetryPicture) {
+            if let Some(s) = &mut self.editor.settings {
+                s.row_tokens = None;
+                s.picture_error = None;
+            }
+            self.ui.engine.dispatch(au_contracts::engine::Intent::Home(
+                au_contracts::engine::HomeIntent::RetryArt,
+            ));
+            cx.notify();
+            return;
+        }
         #[cfg(not(target_family = "wasm"))]
         if let Action::PickPicture { emblem } = &action {
             self.pick_tile_picture(*emblem, cx);

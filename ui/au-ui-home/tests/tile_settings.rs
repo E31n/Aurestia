@@ -330,6 +330,30 @@ fn font_and_background_belong_to_one_tile(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn retry_a_picture_without_editing_the_tile(cx: &mut TestAppContext) {
+    use au_contracts::home::{ArtProblem, ArtRef, ArtState};
+    let fake = sample(false);
+    let mut home = (**fake.slices().home.borrow()).clone();
+    Arc::make_mut(&mut home.doc).layouts.landscape.tiles[0].style.picture = Some(ArtRef::File {
+        path: "missing.png".into(),
+    });
+    home.pictures.insert(
+        "one".into(),
+        ArtState::Fallback {
+            id: "dawn-relay".into(),
+            reason: ArtProblem::NotFound,
+        },
+    );
+    fake.set_home(home);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    click(v, "tile-setting-look-picture");
+    key(v, "down enter");
+    assert!(fake.intents().contains(&Intent::Home(HomeIntent::RetryArt)));
+    assert!(edits(&fake).is_empty());
+}
+
+#[gpui_kit::test]
 fn a_gif_can_replace_the_tile_background(cx: &mut TestAppContext) {
     let fake = sample(false);
     let v = open(cx, fake.clone());
