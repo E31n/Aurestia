@@ -18,10 +18,9 @@ use au_ui_kit::{IconName, Registry, Tokens, UiCx, t};
 use gpui_kit::base::{Slider as BaseSlider, SliderIndicator, SliderTrack};
 use gpui_kit::component::Side;
 use gpui_kit::{
-    Anchor, AnyElement, App, Axis, BoxShadow, ClickEvent, Context, Entity, FontFeatures, FontWeight, Hsla,
+    Anchor, AnyElement, App, Axis, ClickEvent, Context, Entity, FontFeatures, FontWeight, Hsla,
     InteractiveElement as _, IntoElement, ParentElement, Role, ScrollEvent, SharedString,
-    StatefulInteractiveElement as _, Styled, TestSupportExt as _, WeakEntity, Window, div, hsla, point, px, relative,
-    text,
+    StatefulInteractiveElement as _, Styled, TestSupportExt as _, WeakEntity, Window, div, px, relative, text,
 };
 
 use super::layout::{BarButton, BarLayout, BarStyle};
@@ -49,17 +48,6 @@ pub(super) fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {
         a: between(from.a, to.a),
     }
     .into()
-}
-
-pub(super) fn floating_shadow(tokens: &Tokens) -> Vec<BoxShadow> {
-    let alpha = if tokens.background.l < 0.5 { 0.28 } else { 0.12 };
-    vec![BoxShadow {
-        color: hsla(0.0, 0.0, 0.0, alpha),
-        offset: point(px(0.0), px(8.0)),
-        blur_radius: px(24.0),
-        spread_radius: px(0.0),
-        inset: false,
-    }]
 }
 
 pub(super) fn format_time(ms: u32) -> String {
@@ -384,11 +372,7 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
 }
 
 pub(super) fn elapsed_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
-    let label = if view.loading && view.slice.duration_ms == 0 {
-        SharedString::from(UNKNOWN_TIME)
-    } else {
-        SharedString::from(format_time(view.position))
-    };
+    let label = SharedString::from(format_time(view.position));
     let mut el = div()
         .id("shell-time-elapsed")
         .test_support()
@@ -408,11 +392,7 @@ pub(super) fn elapsed_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement
 pub(super) fn right_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
     let duration = view.slice.duration_ms;
     let (label, aria) = if duration == 0 {
-        if view.loading {
-            (SharedString::from(UNKNOWN_TIME), t!("bar.time-duration"))
-        } else {
-            (SharedString::from(""), t!("bar.time-duration"))
-        }
+        (SharedString::from(UNKNOWN_TIME), t!("bar.time-duration"))
     } else if view.layout.remaining {
         let left = duration.saturating_sub(view.position);
         (
@@ -443,10 +423,7 @@ pub(super) fn right_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
                 let _ = weak.update(cx, |bar, cx| bar.toggle_remaining(cx));
             });
     }
-    if !label.is_empty() {
-        el = el.child(text!(label));
-    }
-    el.into_any_element()
+    el.child(text!(label)).into_any_element()
 }
 
 pub(super) fn classic_seek(view: &BarView<'_>) -> AnyElement {
@@ -484,16 +461,14 @@ pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32) -> AnyElement {
     } else {
         edge_slider_element(view, height)
     };
-    // The corners of a floating strip are round, and a line across them would stick out.
-    let inset = px(if view.layout.floating { 16.0 } else { 0.0 });
     let weak = view.weak.clone();
     div()
         .id("shell-seek-slot")
         .test_support()
         .absolute()
         .top_0()
-        .left(inset)
-        .right(inset)
+        .left_0()
+        .right_0()
         .h(px(10.0))
         .cursor_pointer()
         .on_hover(move |hovered, _, cx| {
@@ -584,17 +559,21 @@ fn loading_band(height: f32, radius: f32, tokens: &Tokens, reduce_motion: bool) 
 fn empty_seek_track(height: f32, radius: f32, tokens: &Tokens) -> AnyElement {
     div()
         .id("shell-seek-empty")
+        .test_support()
+        .flex()
+        .items_center()
         .w_full()
         .h(px(height))
         .rounded(px(radius))
-        .bg(tokens.accent.opacity(0.2))
-        .role(Role::Slider)
+        .bg(tokens.ink_muted.opacity(0.25))
+        .child(div().size(px(height + 2.0)).rounded_full().bg(tokens.ink_muted))
+        .role(Role::ProgressIndicator)
         .aria_label(t!("shell.seek"))
         .into_any_element()
 }
 
 pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
-    let muted = view.slice.dsp.muted || view.slice.dsp.volume <= 0.0;
+    let muted = view.slice.dsp.muted;
     let (icon_name, label) = if muted {
         (IconName::VolumeCross, t!("bar.unmute"))
     } else if view.slice.dsp.volume < 0.45 {
@@ -616,7 +595,10 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
         });
     let slider_slot = slot(
         "shell-volume-slot",
-        div().w(px(96.0)).child(slider(view.volume, t!("shell.volume"))),
+        div()
+            .w(px(96.0))
+            .opacity(if view.slice.dsp.muted { 0.45 } else { 1.0 })
+            .child(slider(view.volume, t!("shell.volume"))),
     );
     let weak = view.weak.clone();
     div()
@@ -897,15 +879,6 @@ pub(super) fn build_bar_menu(
                 }),
         );
     }
-
-    let weak_floating = snapshot.weak.clone();
-    menu = menu.item(
-        PopupMenuItem::new(t!("bar.floating"))
-            .checked(snapshot.layout.floating)
-            .on_click(move |_, _, cx| {
-                let _ = weak_floating.update(cx, |bar, cx| bar.toggle_floating(cx));
-            }),
-    );
 
     let weak_tint = snapshot.weak.clone();
     menu = menu.item(

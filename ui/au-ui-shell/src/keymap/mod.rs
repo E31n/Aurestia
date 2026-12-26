@@ -74,8 +74,7 @@ fn seek(ui: &UiCx, direction: i32) {
 
 fn volume(ui: &UiCx, delta: f32) {
     let value = (ui.engine.slices().playback.borrow().dsp.volume + delta).clamp(0.0, 1.0);
-    ui.engine
-        .dispatch(Intent::Playback(PlaybackIntent::SetVolume { value }));
+    crate::player_bar::set_volume(ui, value);
 }
 
 pub(crate) fn handle(

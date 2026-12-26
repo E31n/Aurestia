@@ -1183,3 +1183,43 @@ fn one_search_box_for_the_search_page(cx: &mut TestAppContext) {
     let tree = cx.update(|window, _| window.debug_a11y_tree_json()).unwrap_or_default();
     assert!(there(cx, "shell-search") && (tree.is_empty() || tree.contains(name.as_ref())));
 }
+
+#[gpui_kit::test]
+fn unknown_duration_keeps_elapsed_time_and_an_inactive_track(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (_, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        engine.set_playback(PlaybackSlice {
+            duration_ms: 0,
+            ..paused_slice()
+        });
+    });
+    let shown = tree_nodes(cx);
+    assert!(labelled(&shown, "1:02"));
+    assert!(labelled(&shown, "–:––"));
+    assert!(bounds_of(cx, "shell-seek-empty").size.width > px(100.0));
+    assert!(slider(&shown, "Seek").is_none());
+}
+
+#[gpui_kit::test]
+fn moving_muted_volume_keeps_the_level_until_adjusted_then_unmutes(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        let mut slice = paused_slice();
+        slice.dsp.muted = true;
+        engine.set_playback(slice);
+    });
+    let shown = tree_nodes(cx);
+    let volume = slider(&shown, "Volume").expect("the volume slider");
+    assert_eq!(volume["aria"]["numeric_value"].as_f64(), Some(80.0));
+    let at = center_of(cx, "shell-volume-slot");
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    frame(cx);
+    let intents = action_intents(&session.engine);
+    assert!(intents.iter().any(
+        |intent| matches!(intent, Intent::Playback(PlaybackIntent::SetVolume { value }) if (value - 0.5).abs() < 0.05)
+    ));
+    assert!(intents.contains(&Intent::Playback(PlaybackIntent::SetMuted { on: false })));
+}
