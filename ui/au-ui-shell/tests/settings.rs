@@ -873,6 +873,14 @@ fn about_shows_licences(cx: &mut TestAppContext) {
     let shown = tree_nodes(cx);
     assert!(labelled(&shown, t!("settings.about.version-label")));
     assert!(labelled(&shown, "0.1.0"));
+    click(cx, "about-copy");
+    let copied = cx
+        .update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()))
+        .unwrap();
+    assert_eq!(
+        copied,
+        format!("Aurestia 0.1.0 ({} · {})", std::env::consts::OS, std::env::consts::ARCH)
+    );
     const LICENCES: &str = include_str!("../src/settings/licences.txt");
     for line in LICENCES.lines().map(str::trim_end).filter(|line| !line.is_empty()) {
         assert!(labelled(&shown, line), "the licence line {line:?} is shown");

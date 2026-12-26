@@ -354,7 +354,7 @@ impl KeyControl {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(slider(slider_state, label.clone()).disabled(blocked)),
+                    .child(slider(slider_state, label.clone()).comfortable().disabled(blocked)),
             )
             .child(
                 div()
