@@ -1518,10 +1518,9 @@
     "WAVE-DEFAULT-03": {
       "id": "WAVE-DEFAULT-03",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_hTEsxMCs-DjN8ou94EN56SfQ",
       "runId": "run_dd60b32d37e6d2c2",
       "resources": [
         "apps/desktop/Cargo.toml",
@@ -1529,8 +1528,10 @@
         "ui/au-ui-kit/src/controls/mod.rs"
       ],
       "claimedAt": "2026-12-26T23:01:22Z",
-      "updatedAt": "2026-12-26T23:01:22Z",
-      "featureId": "UI-REFINE-03"
+      "updatedAt": "2026-12-26T23:36:31Z",
+      "featureId": "UI-REFINE-03",
+      "releasedAt": "2026-12-26T23:36:31Z",
+      "releaseReason": "UI refinement integrated and verified"
     },
     "EDITOR-CHIP-03": {
       "id": "EDITOR-CHIP-03",
@@ -3345,6 +3346,15 @@
       "type": "release",
       "kind": "task",
       "id": "LOBBY-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "UI refinement integrated and verified"
+    },
+    {
+      "at": "2026-12-26T23:36:31Z",
+      "type": "release",
+      "kind": "task",
+      "id": "WAVE-DEFAULT-03",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "UI refinement integrated and verified"
