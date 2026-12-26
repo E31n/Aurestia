@@ -576,7 +576,11 @@ fn action_id(def: &ActionDef, scope: &Scope<'_, '_>) -> Option<String> {
             let mut map = Map::new();
             map.insert("name".to_string(), Value::String(name.to_string()));
             map.insert("args".to_string(), args);
-            serde_json::to_string(&Value::Object(map)).ok()
+            // Other workspace crates may enable serde_json's preserve_order.
+            // The same action must keep the same ID in every build.
+            let mut value = Value::Object(map);
+            value.sort_all_objects();
+            serde_json::to_string(&value).ok()
         }
     }
 }
