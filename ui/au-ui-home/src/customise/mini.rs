@@ -59,8 +59,9 @@ fn draw_stage(preview: &LobbyPreview, cover_id: Option<CoverId>, bounds: Bounds<
     if preview.doc.scene.art != ArtRef::Cover
         && let ArtState::Ready { path, .. } = &preview.scene
     {
-        root = root
-            .child(at(area.scene, area.bounds).child(small_picture(path.clone()).size_full().object_fit(ObjectFit::Cover)));
+        root = root.child(
+            at(area.scene, area.bounds).child(small_picture(path.clone()).size_full().object_fit(ObjectFit::Cover)),
+        );
     }
     let dim = preview.doc.scene.dim.clamp(0.0, 1.0);
     if dim > 0.0 {
@@ -101,7 +102,11 @@ fn draw_hero(path: Option<&str>, bounds: Option<Bounds<Pixels>>, parent: Bounds<
     let bounds = bounds?;
     Some(
         at(bounds, parent)
-            .child(small_picture(path.to_owned()).size_full().object_fit(ObjectFit::Contain))
+            .child(
+                small_picture(path.to_owned())
+                    .size_full()
+                    .object_fit(ObjectFit::Contain),
+            )
             .into_any_element(),
     )
 }

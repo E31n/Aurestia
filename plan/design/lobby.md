@@ -114,9 +114,10 @@ The settings page "Lobby" has no layout controls. It holds what is not a thing o
 | Velvet | Curtain folds, gold corners, one silver tile | IM Fell English SC | Theatre at night |
 | Harvest | Rice paper, indigo waves, jade, an ear of wheat | Federo | Warm, wide |
 | Samizdat | Torn paper, letters cut out of newspapers, red thread, halftone posters | Russo One, Oswald, Courier Prime | Forbidden records in the snow |
-| Radiograph | Teal X-ray glass lit at the edge, organs that hear and beat | Cinzel, Sacramento | Records on old X-ray film |
+| Radiograph | Teal X-ray glass lit at the edge, organs that hear and beat | Cinzel, Sacramento for the song | Records on old X-ray film |
 | Afterimage | White card with halftone and pencil, slate, one pure blue | Jost | A dark stage, very quiet |
 | Witching Hour | Night-blue linen, moons, one crimson banner, paper figures | Gloock | Midnight |
+| Orrery | Charcoal with orbit rings, three-coloured stripes, misprinted titles, cream cards | Outfit | Music of the spheres, a space programme of the seventies |
 | Afterglow | Smoked glass, amber edge light | Saira Condensed | Late night |
 | Glacier | Frosted pale blue, hairlines | Exo 2 | Cold, clean |
 | Vinyl | Matte black, groove rings, paper labels | Oswald | Record shop |
@@ -129,6 +130,6 @@ Each skin restyles tiles, icons, badges, gauges and press feedback, not only col
 ## Default art
 
 - The app draws no figure of its own. While a picture loads, or when it cannot be had, the ground is a quiet gradient in the colours of the theme and nobody stands there (2026-12-25). `dawn-relay` and `muse-01` are only the names of that state.
-- Built-in presets may link official character art from the Arknights wiki or art from Zerochan (owner's choice). They hold the link and that backup. The ten that come with the app show Amiya, Rosmontis, Phantom, SilverAsh, Lappland, Shu, Zima, Aphrissa, Virtuosa and Skadi, from arkpedia.net or its files on jsDelivr, always at a fixed revision.
+- Built-in presets may link official character art from the Arknights wiki or art from Zerochan (owner's choice). They hold the link and that backup. The eleven that come with the app show Amiya, Rosmontis, Phantom, SilverAsh, Lappland, Shu, Zima, Aphrissa, Virtuosa, Skadi and Dorothy, from arkpedia.net or its files on jsDelivr, always at a fixed revision.
 - Transparent character art suits the hero slot. Full illustrations suit the scene slot.
 - Only links that a person checked: the right character, safe for work, correct page.

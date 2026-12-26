@@ -1,4 +1,5 @@
 //! Handle movement is relative to the point grabbed, including beyond the bar.
+#![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
 use au_ui_kit::controls::{RangeHandle, range_marks};
