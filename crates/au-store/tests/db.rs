@@ -91,6 +91,22 @@ async fn migrates_from_empty_and_is_idempotent() {
 }
 
 #[test]
+fn orphaned_rows_roll_back_the_migration_with_enforcement_off() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch("PRAGMA foreign_keys = OFF; CREATE TABLE parent(id INTEGER PRIMARY KEY);")
+        .unwrap();
+    let migration = Migration {
+        version: 1,
+        name: "orphan",
+        sql: "CREATE TABLE child(ref_id INTEGER REFERENCES parent(id)); INSERT INTO child VALUES(1);",
+    };
+    let error = apply_migrations(&conn, &[migration]).unwrap_err();
+    assert!(error.to_string().contains("foreign key"));
+    assert_eq!(user_version(&conn), 0);
+    assert!(table_columns(&conn, "child").is_empty());
+}
+
+#[test]
 fn failed_migration_changes_nothing() {
     let conn = Connection::open_in_memory().unwrap();
     apply_migrations(&conn, MIGRATIONS).unwrap();
