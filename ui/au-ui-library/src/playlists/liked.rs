@@ -185,7 +185,7 @@ impl LikedView {
                     .child(more),
             )
             .into_any_element();
-        cover_and_info(heart_tile(px(232.0), tokens), info, narrow)
+        cover_and_info(heart_tile(px(if narrow { 112. } else { 232. }), tokens), info, narrow)
     }
 }
 

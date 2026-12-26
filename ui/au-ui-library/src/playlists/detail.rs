@@ -1,8 +1,10 @@
 //! One playlist: its cover and facts, its conflict banner, then its songs.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
-use au_contracts::engine::{Intent, PlaylistIntent, Query, QueryResult};
+use au_contracts::engine::{Intent, PlaylistIntent, Query, QueryResult, Spot};
 use au_contracts::ids::{CoverId, PlaylistId};
 use au_contracts::model::{Playlist, SyncState};
 use au_contracts::nav::{Route, RouteKind};
@@ -11,12 +13,12 @@ use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::v_flex;
 use gpui_kit::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled, Subscription, Task, TestSupportExt as _, UniformListScrollHandle, Window, div,
-    px, text, uniform_list,
+    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, FocusHandle, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, Styled, Subscription, Task, TestSupportExt as _, UniformListScrollHandle,
+    Window, div, px, text, uniform_list,
 };
 
-use crate::tracks::ui::{FocusPool, Load, detail_loading};
+use crate::tracks::ui::{Load, detail_loading};
 
 use super::common::conflict_banner;
 use super::logic::{PAGE_SIZE, PItem, PlaylistSort};
@@ -35,15 +37,16 @@ pub(super) struct PlaylistView {
     pub(super) generation: u64,
     pub(super) total: Option<u32>,
     pub(super) pages: BTreeMap<u32, Vec<PItem>>,
-    /// Pages of the current library state; the others are shown until their new ones arrive.
-    fresh: BTreeSet<u32>,
     pub(super) in_flight: BTreeSet<u32>,
     pub(super) _tasks: BTreeMap<u32, Task<()>>,
     pub(super) _meta_task: Option<Task<()>>,
     pub(super) sort: Option<PlaylistSort>,
     pub(super) selected: BTreeSet<u32>,
     pub(super) anchor: Option<u32>,
-    pub(super) focus: FocusPool,
+    pub(super) focus: BTreeMap<usize, FocusHandle>,
+    pub(super) sorted: Vec<u32>,
+    pub(super) selection: OnceCell<Rc<[Spot]>>,
+    failed: bool,
     pub(super) scroll: UniformListScrollHandle,
     pub(super) input: Entity<InputState>,
     pub(super) renaming: bool,
@@ -66,14 +69,16 @@ impl PlaylistView {
             generation: 0,
             total: None,
             pages: BTreeMap::new(),
-            fresh: BTreeSet::new(),
             in_flight: BTreeSet::new(),
             _tasks: BTreeMap::new(),
             _meta_task: None,
             sort: None,
             selected: BTreeSet::new(),
             anchor: None,
-            focus: FocusPool::default(),
+            focus: BTreeMap::new(),
+            sorted: Vec::new(),
+            selection: OnceCell::new(),
+            failed: false,
             scroll: UniformListScrollHandle::new(),
             input,
             renaming: false,
@@ -96,12 +101,15 @@ impl PlaylistView {
         self._tasks.clear();
         self._meta_task = None;
         self.in_flight.clear();
-        self.fresh.clear();
+        self.pages.clear();
+        self.failed = false;
+        self.sorted.clear();
+        self.selection.take();
         self.selected.clear();
         self.anchor = None;
         let id = self.id;
         let engine = self.ui.engine.clone();
-        self.request_page(0, generation, cx);
+        self.total = None;
         let task = cx.spawn(async move |view, cx| {
             let answer = engine.query(Query::Playlists).await;
             let _ = view.update(cx, move |view, cx| {
@@ -110,17 +118,25 @@ impl PlaylistView {
                 }
                 let found = match answer {
                     Ok(QueryResult::Playlists(list)) => list.into_iter().find(|playlist| playlist.id == id),
-                    _ => None,
+                    _ => {
+                        view.failed = true;
+                        cx.notify();
+                        return;
+                    }
                 };
                 match found {
                     Some(playlist) => {
                         let total = playlist.track_count;
                         view.playlist = Load::Ready(playlist);
-                        view.total = Some(total);
+                        if !view.pages.contains_key(&0) {
+                            view.total = Some(total);
+                            view.request_page(0, generation, cx);
+                        }
+                        view.selection.take();
                         view.selected.clear();
                         view.anchor = None;
                         if total > 0 && view.sort.is_some() {
-                            view.request_all_pages(generation, cx);
+                            view.fill_pages(generation, cx);
                         }
                     }
                     None => {
@@ -135,7 +151,8 @@ impl PlaylistView {
     }
 
     pub(super) fn request_page(&mut self, page: u32, generation: u64, cx: &mut Context<Self>) {
-        if self.fresh.contains(&page) || self.in_flight.contains(&page) {
+        if self.failed || self.pages.contains_key(&page) || self.in_flight.contains(&page) || self.in_flight.len() >= 4
+        {
             return;
         }
         self.in_flight.insert(page);
@@ -155,7 +172,16 @@ impl PlaylistView {
                 }
                 view.in_flight.remove(&page);
                 if let Ok(QueryResult::Tracks(data)) = answer {
+                    if data.offset != offset
+                        || data.items.len() != data.total.saturating_sub(offset).min(PAGE_SIZE) as usize
+                    {
+                        view.failed = true;
+                        cx.notify();
+                        return;
+                    }
                     view.total = Some(data.total);
+                    view.selection.take();
+                    view.sorted.clear();
                     let items = data
                         .items
                         .into_iter()
@@ -166,11 +192,10 @@ impl PlaylistView {
                         })
                         .collect();
                     view.pages.insert(page, items);
-                    view.fresh.insert(page);
                     view.pages.retain(|page, _| page * PAGE_SIZE < data.total.max(1));
-                    if view.sort.is_some() {
-                        view.request_all_pages(generation, cx);
-                    }
+                    view.fill_pages(generation, cx);
+                } else {
+                    view.failed = true;
                 }
                 cx.notify();
             });
@@ -178,11 +203,27 @@ impl PlaylistView {
         self._tasks.insert(page, task);
     }
 
-    fn request_all_pages(&mut self, generation: u64, cx: &mut Context<Self>) {
+    /// Sorting needs the whole playlist. A range selection only needs the
+    /// pages containing its spots. Keep a small number of reads in flight.
+    pub(super) fn fill_pages(&mut self, generation: u64, cx: &mut Context<Self>) {
+        if self.failed || (self.sort.is_none() && self.selected.is_empty()) {
+            return;
+        }
         let total = self.total.unwrap_or(0);
-        let count = total.div_ceil(PAGE_SIZE);
-        for page in 0..count {
-            self.request_page(page, generation, cx);
+        for page in 0..total.div_ceil(PAGE_SIZE) {
+            if self.in_flight.len() >= 4 {
+                break;
+            }
+            let first = page * PAGE_SIZE;
+            if self.sort.is_some()
+                || self
+                    .selected
+                    .range(first..first.saturating_add(PAGE_SIZE))
+                    .next()
+                    .is_some()
+            {
+                self.request_page(page, generation, cx);
+            }
         }
     }
 
@@ -202,19 +243,17 @@ impl PlaylistView {
         out
     }
 
-    fn all_pages_loaded(&self, total: u32) -> bool {
-        let count = total.div_ceil(PAGE_SIZE);
-        (0..count).all(|page| self.pages.contains_key(&page))
-    }
-
-    fn sorted_items(&self, total: u32) -> Vec<PItem> {
-        let mut items: Vec<PItem> = (0..total)
-            .filter_map(|index| self.item_at_index(index).cloned())
-            .collect();
-        if let Some(sort) = self.sort {
-            items.sort_by(|a, b| sort.compare(&a.track, &b.track).then_with(|| a.index.cmp(&b.index)));
+    fn prepare_order(&mut self, total: u32, sort: PlaylistSort) -> bool {
+        if self.sorted.len() == total as usize {
+            return true;
         }
-        items
+        if !(0..total.div_ceil(PAGE_SIZE)).all(|page| self.pages.contains_key(&page)) {
+            return false;
+        }
+        let mut items: Vec<_> = self.pages.values().flatten().take(total as usize).collect();
+        sort.order(&mut items);
+        self.sorted = items.into_iter().map(|item| item.index).collect();
+        self.sorted.len() == total as usize
     }
 
     pub(super) fn set_sort(&mut self, sort: Option<PlaylistSort>, cx: &mut Context<Self>) {
@@ -222,11 +261,13 @@ impl PlaylistView {
             return;
         }
         self.sort = sort;
+        self.sorted.clear();
+        self.selection.take();
         self.selected.clear();
         self.anchor = None;
         if sort.is_some() {
             let generation = self.generation;
-            self.request_all_pages(generation, cx);
+            self.fill_pages(generation, cx);
         }
         cx.notify();
     }
@@ -248,7 +289,25 @@ impl PlaylistView {
         cx.notify();
     }
 
+    fn retry(&self, cx: &mut Context<Self>) -> AnyElement {
+        empty_state(
+            IconName::DangerTriangle,
+            t!("playlists.load-failed"),
+            t!("playlists.load-help"),
+        )
+        .action(
+            button("playlist-retry", t!("downloads.retry")).on_click(cx.listener(|view, _: &ClickEvent, _, cx| {
+                view.refresh(cx);
+                cx.notify();
+            })),
+        )
+        .into_any_element()
+    }
+
     fn list_area(&mut self, total: u32, cx: &mut Context<Self>) -> AnyElement {
+        if self.failed {
+            return self.retry(cx);
+        }
         if total == 0 {
             let nav = self.ui.nav.clone();
             let action = button("playlist-find-songs", t!("playlists.empty-action"))
@@ -271,29 +330,12 @@ impl PlaylistView {
             .action(action)
             .into_any_element();
         }
-        if self.sort.is_some() && !self.all_pages_loaded(total) {
+        if let Some(sort) = self.sort
+            && !self.prepare_order(total, sort)
+        {
             return rows::loading_rows();
         }
-        if self.sort.is_some() {
-            let items = self.sorted_items(total);
-            let count = items.len();
-            let list = uniform_list(
-                "playlist-tracks",
-                count,
-                cx.processor(
-                    move |view: &mut PlaylistView,
-                          range: std::ops::Range<usize>,
-                          window: &mut Window,
-                          cx: &mut Context<PlaylistView>| {
-                        view.render_sorted_rows(&items, range, window, cx)
-                    },
-                ),
-            )
-            .size_full()
-            .track_scroll(&self.scroll);
-            return div().size_full().relative().child(list).into_any_element();
-        }
-        let count = total as usize + 1;
+        let count = total as usize + usize::from(self.sort.is_none());
         let list = uniform_list(
             "playlist-tracks",
             count,
@@ -301,7 +343,7 @@ impl PlaylistView {
                 move |view: &mut PlaylistView,
                       range: std::ops::Range<usize>,
                       window: &mut Window,
-                      cx: &mut Context<PlaylistView>| view.render_order_rows(range, window, cx),
+                      cx: &mut Context<PlaylistView>| view.render_rows(range, window, cx),
             ),
         )
         .size_full()
@@ -320,7 +362,6 @@ impl Render for PlaylistView {
         };
         let body: AnyElement = if let Some(playlist) = loaded {
             let total = self.total.unwrap_or(playlist.track_count);
-            self.focus.ensure(total as usize, cx);
             let header = self.header(&playlist, narrow, &tokens, cx);
             let mut page = v_flex().size_full().gap_6().child(header);
             if playlist.sync == SyncState::Conflict {
@@ -341,6 +382,8 @@ impl Render for PlaylistView {
             let area = self.list_area(total, cx);
             page = page.child(div().flex_1().min_h_0().w_full().relative().child(area));
             page.into_any_element()
+        } else if self.failed {
+            self.retry(cx)
         } else if matches!(&self.playlist, Load::Loading) {
             detail_loading()
         } else {

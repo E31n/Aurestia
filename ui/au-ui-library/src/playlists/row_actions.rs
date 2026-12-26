@@ -1,5 +1,7 @@
 //! What dragging, selecting and the keyboard do to the rows of a playlist.
 
+use std::rc::Rc;
+
 use au_contracts::engine::{Intent, PlayTarget, PlaylistIntent, QueueIntent, Spot, Start};
 use au_contracts::ids::TrackId;
 use au_ui_kit::track_list::DragTracks;
@@ -10,16 +12,22 @@ use super::drag::PlaylistDrag;
 use super::logic::{Placed, plan_moves};
 
 impl PlaylistView {
-    pub(super) fn selected_spots(&self) -> Vec<Spot> {
-        self.selected
-            .iter()
-            .filter_map(|index| {
-                self.item_at_index(*index).map(|item| Spot {
-                    index: *index,
-                    track: item.track.id,
+    /// Never remove or drag just the loaded part of a Shift selection.
+    pub(super) fn selected_spots(&self) -> Rc<[Spot]> {
+        Rc::clone(self.selection.get_or_init(|| {
+            self.selected
+                .iter()
+                .map(|&index| {
+                    let item = self.item_at_index(index)?;
+                    Some(Spot {
+                        index,
+                        track: item.track.id,
+                    })
                 })
-            })
-            .collect()
+                .collect::<Option<Vec<_>>>()
+                .unwrap_or_default()
+                .into()
+        }))
     }
 
     pub(super) fn drop_reorder(&mut self, drag: &PlaylistDrag, gap: usize, cx: &mut Context<Self>) {
@@ -44,6 +52,7 @@ impl PlaylistView {
             }));
         }
         self.selected.clear();
+        self.selection.take();
         self.anchor = None;
         cx.notify();
     }
@@ -71,20 +80,18 @@ impl PlaylistView {
         let mods = window.modifiers();
         let shift = mods.shift;
         let secondary = mods.secondary(cx);
-        if shift && self.sort.is_none() {
-            match self.anchor {
-                Some(anchor) => {
-                    let (low, high) = if anchor <= spot { (anchor, spot) } else { (spot, anchor) };
-                    self.selected.clear();
-                    for index in low..=high {
-                        self.selected.insert(index);
-                    }
+        self.selection.take();
+        if shift && let Some(anchor) = self.anchor {
+            self.selected.clear();
+            if self.sort.is_some() {
+                let start = self.sorted.iter().position(|&index| index == anchor);
+                let end = self.sorted.iter().position(|&index| index == spot);
+                if let (Some(a), Some(b)) = (start, end) {
+                    self.selected.extend(&self.sorted[a.min(b)..=a.max(b)]);
                 }
-                None => {
-                    self.selected.clear();
-                    self.selected.insert(spot);
-                    self.anchor = Some(spot);
-                }
+            } else {
+                self.selected.extend(anchor.min(spot)..=anchor.max(spot));
+                self.fill_pages(self.generation, cx);
             }
         } else if secondary {
             let was_selected = self.selected.remove(&spot);
@@ -108,6 +115,7 @@ impl PlaylistView {
             .engine
             .dispatch(Intent::Playlist(PlaylistIntent::Remove { id: self.id, spots }));
         self.selected.clear();
+        self.selection.take();
         self.anchor = None;
         cx.notify();
     }
@@ -155,6 +163,7 @@ impl PlaylistView {
         }
         let before = placed.iter().filter(|item| (item.index as usize) < gap).count();
         let start = gap.saturating_sub(before);
+        self.selection.take();
         self.selected = (start..start + placed.len()).map(|index| index as u32).collect();
         self.anchor = Some(start as u32);
         cx.notify();

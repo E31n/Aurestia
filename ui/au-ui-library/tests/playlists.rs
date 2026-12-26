@@ -490,6 +490,37 @@ fn sorting_is_only_a_view(cx: &mut TestAppContext) {
         "rows are sorted by title"
     );
 
+    click(cx, ("playlist-row", 0usize));
+    cx.update(|window, cx| {
+        window.click_with_modifiers(
+            ("playlist-row", 1usize),
+            Modifiers {
+                shift: true,
+                ..Default::default()
+            },
+            cx,
+        )
+    });
+    frame(cx);
+    key(cx, "delete");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Playlist(PlaylistIntent::Remove {
+            id: member.id,
+            spots: vec![
+                Spot {
+                    index: 1,
+                    track: TrackId(2)
+                },
+                Spot {
+                    index: 2,
+                    track: TrackId(3)
+                }
+            ],
+        })),
+        "Shift selects neighbouring visible rows but removal addresses their original places"
+    );
+
     drag_between(cx, ("playlist-row", 0usize), ("playlist-row", 2usize));
     assert!(
         moves_since(&engine, 0).is_empty(),
