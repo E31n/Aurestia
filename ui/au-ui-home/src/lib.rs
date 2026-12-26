@@ -10,6 +10,8 @@ pub mod editor;
 mod material;
 pub mod pickers;
 pub mod scene;
+#[cfg(not(target_family = "wasm"))]
+mod spine;
 mod stage;
 mod tile;
 pub mod tile_settings;

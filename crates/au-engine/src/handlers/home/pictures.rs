@@ -285,6 +285,11 @@ fn sources(doc: &HomeDoc) -> BTreeMap<Slot, (&ArtRef, String)> {
     ] {
         for (i, reaction) in reactions.iter().enumerate() {
             if let Some(clip) = &reaction.clip {
+                // A native skeleton is a multi-file pack. Sending each cue to
+                // the image loader would report four spurious decode errors.
+                if name == "hero" && au_home::react::spine_path(clip).is_some() {
+                    continue;
+                }
                 map.insert(
                     Slot::Picture(format!("{name}/{i}")),
                     (clip, format!("{name}.reactions[{i}].clip")),

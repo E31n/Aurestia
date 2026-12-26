@@ -306,6 +306,8 @@ pub fn layer(
         let mut screen = Screen {
             now,
             still: reduced,
+            #[cfg(not(target_family = "wasm"))]
+            paused: status == PlayStatus::Paused,
             scale: window.scale_factor(),
             cx,
         };
@@ -314,7 +316,7 @@ pub fn layer(
         let hero = character
             .as_mut()
             .and_then(|bounds| state.living.muse.frame(home, true, bounds, &mut screen));
-        if !reduced && (sky.is_some() || hero.is_some()) {
+        if !reduced && (sky.is_some() || (hero.is_some() && state.living.muse.animating())) {
             window.request_animation_frame();
         }
         let flip = doc.hero.as_ref().is_some_and(|h| h.flip);
