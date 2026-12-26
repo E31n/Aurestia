@@ -1,5 +1,6 @@
 //! The queue that plays, and the names of its entries.
 
+use std::cell::Cell;
 use std::collections::BTreeSet;
 
 use au_contracts::engine::{QueueEntry, RepeatMode, ShuffleMode, ShuffleRules};
@@ -25,6 +26,13 @@ pub struct Entries {
     names: u32,
     revision: u64,
     version: u64,
+    preview: Cell<Preview>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Preview {
+    version: u64,
+    next: Option<(u32, TrackId)>,
 }
 
 impl Default for Entries {
@@ -37,6 +45,7 @@ impl Default for Entries {
             names: 0,
             revision: 0,
             version: 0,
+            preview: Cell::default(),
         }
     }
 }
@@ -98,13 +107,27 @@ impl Entries {
         self.queue.in_play_order().map(|slot| slot.entry.track).collect()
     }
 
+    /// At the end of a repeating shuffle, peeking draws the whole next cycle.
+    /// Remember only its first entry until the order, modes or current entry change.
+    fn preview(&self) -> Option<(u32, TrackId)> {
+        let old = self.preview.get();
+        if old.version == self.version {
+            return old.next;
+        }
+        let next = self.queue.peek_next().map(|slot| (self.name(slot), slot.entry.track));
+        self.preview.set(Preview {
+            version: self.version,
+            next,
+        });
+        next
+    }
+
     /// What follows by itself when the current song ends and nobody can play the entries in `but`. Without any, this is
     /// where [`finish`](Self::finish) goes.
     pub fn next_but(&self, but: &[u32]) -> Option<(u32, TrackId)> {
-        let next = self.queue.peek_next()?;
-        let named = |slot: &Slot| (self.name(slot), slot.entry.track);
-        if !but.contains(&self.name(next)) {
-            return Some(named(next));
+        let next = self.preview()?;
+        if !but.contains(&next.0) {
+            return Some(next);
         }
         if self.queue.repeat() == RepeatMode::One {
             return None; // it is always the same one
@@ -120,7 +143,7 @@ impl Entries {
             .skip(behind)
             .chain(self.queue.in_play_order().take(from_the_start))
             .find(|slot| !but.contains(&self.name(slot)))
-            .map(named)
+            .map(|slot| (self.name(slot), slot.entry.track))
     }
 
     pub fn page(&self, offset: u32, limit: u32) -> Page {
@@ -208,7 +231,7 @@ impl Entries {
     /// The song came to its end, and this is what [`next_but`](Self::next_but) has named.
     pub fn go_to(&mut self, name: u32) {
         let ordinal = self.ordinal(name);
-        if self.queue.peek_next().is_some_and(|next| next.ordinal == ordinal) {
+        if self.preview().is_some_and(|(next, _)| next == name) {
             self.finish();
         } else {
             self.version += 1;
@@ -340,7 +363,10 @@ impl Entries {
     }
 
     pub fn set_repeat(&mut self, mode: RepeatMode) {
-        self.change(|queue| queue.set_repeat(mode));
+        if self.queue.repeat() != mode {
+            self.queue.set_repeat(mode);
+            self.version += 1;
+        }
     }
 
     /// The revision only counts what really moved: a song that is dropped where it was is no news.
@@ -348,8 +374,41 @@ impl Entries {
         let before = self.order();
         change(&mut self.queue);
         self.version += 1;
-        if self.order() != before {
+        if self.queue.in_play_order().map(|slot| slot.ordinal).ne(before) {
             self.revision += 1;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_preview_follows_edits_and_moves_even_with_the_same_revision() {
+        let mut entries = Entries::default();
+        let song = |id| QueueEntry {
+            track: TrackId(id),
+            album: None,
+            artist: None,
+            duration_ms: 1_000,
+            origin: Default::default(),
+            rating: None,
+            last_played_at: None,
+        };
+        entries.append(vec![song(1), song(2), song(3)]);
+        let revision = entries.revision();
+        assert_eq!(entries.next_but(&[]), Some((1, TrackId(2))));
+        assert_eq!(entries.next_but(&[1]), Some((2, TrackId(3))));
+        entries.set_repeat(RepeatMode::One);
+        assert_eq!(entries.next_but(&[]), Some((0, TrackId(1))));
+        entries.set_repeat(RepeatMode::All);
+        entries.go_to(1);
+        assert_eq!(entries.next_but(&[]), Some((2, TrackId(3))));
+        assert!(entries.skip());
+        assert_eq!(entries.next_but(&[]), Some((0, TrackId(1))));
+        assert_eq!(entries.revision(), revision);
+        entries.play_next(vec![song(4)]);
+        assert_eq!(entries.next_but(&[]), Some((3, TrackId(4))));
     }
 }
