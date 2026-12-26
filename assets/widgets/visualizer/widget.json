@@ -19,7 +19,12 @@
       "kind": "choice",
       "label": "Style",
       "default": "bars",
-      "options": ["bars", "mirror", "ring", "burst", "wave", "strings", "dots", "ascii", "spectrogram", "line", "fill", "text-wave"]
+      "options": [
+        "bars", "mirror", "led", "dots", "matrix",
+        "ring", "burst", "spokes", "halo",
+        "wave", "strings", "line", "fill", "ridges",
+        "spectrogram", "ascii", "ascii-line", "text-wave"
+      ]
     },
     { "key": "bars", "kind": "number", "label": "Bars", "default": 48, "min": 8, "max": 128, "step": 4 },
     { "key": "thickness", "kind": "number", "label": "Thickness %", "default": 100, "min": 10, "max": 200, "step": 10 },
