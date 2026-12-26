@@ -1,0 +1,79 @@
+@font-face {
+  font-family: "Aurestia CJK";
+  src: url("/optional/NotoSansCJKJP-Regular.otf") format("opentype");
+  unicode-range: U+3000-30FF, U+3400-9FFF, U+AC00-D7AF, U+F900-FAFF;
+  font-display: swap;
+}
+:root {
+  color-scheme: light dark;
+  --paper: #f7f7f5;
+  --ink: #202127;
+  --soft: #626572;
+  --shade: #e9eaec;
+  --focus: #485cb4;
+  font: 15px/1.5 system-ui, "Aurestia CJK", sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #141418; --ink: #fff; --soft: #b3b4bf; --shade: #292a31; --focus: #bfccff }
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { margin: 0; height: 100%; overflow: hidden }
+canvas { display: block; touch-action: none }
+#splash {
+  position: fixed; inset: 0; z-index: 10000;
+  display: grid; justify-items: center; align-content: center;
+  background: var(--paper); text-align: center; padding: 24px;
+  transition: opacity .24s ease;
+}
+#status { max-width: 34ch; color: var(--soft); margin: 1rem 0 }
+.mark {
+  position: relative; width: clamp(100px, 18vmin, 158px); aspect-ratio: 1;
+  background: var(--shade); mask: url("/aurestia.svg") center / contain no-repeat;
+}
+.mark div {
+  position: absolute; inset: 0; background: var(--ink);
+  transform: translateY(var(--level, 92%)); transition: transform .6s ease;
+}
+.mark div::before {
+  content: ""; position: absolute; width: 190%; height: 36%; bottom: 90%; left: -55%;
+  border-radius: 50%; background: inherit; animation: tide 2.8s ease-in-out infinite alternate;
+}
+@keyframes tide { from { transform: rotate(-8deg) } to { transform: rotate(8deg) } }
+#line { margin-top: 32px; width: 164px; height: 2px; background: var(--shade); overflow: hidden }
+#line div { height: 100%; width: 100%; background: var(--ink); transform: translateX(calc(-1 * var(--level,92%))); transition: transform .6s ease }
+#splash.finished { opacity: 0 }
+#splash.stopped .mark div { transform: none }
+#splash.stopped #line { visibility: hidden }
+#splash.stopped .mark div::before { animation: none }
+button, input, select {
+  border: 0; border-radius: 10px; padding: 9px 13px; font: inherit;
+  background: var(--shade); color: inherit; min-height: 42px; max-width: 100%;
+}
+button { cursor: pointer }
+button:disabled { cursor: default; opacity: .55 }
+button:hover:enabled, #submit, #takeover { color: var(--paper); background: var(--ink) }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+#controls, #access, #sound {
+  position: fixed; z-index: 9000; background: var(--paper);
+  box-shadow: 0 6px 36px #1112; border-radius: 14px;
+}
+#controls { top: 8px; left: 8px; padding: 16px; max-width: min(720px, 100% - 16px); max-height: 90dvh; overflow: auto }
+#controls:not(:focus-within):not(.open), #access:not(:focus-visible):not(.show) {
+  width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap;
+}
+#access { inset: auto 12px 94px auto }
+#sound { top: 12px; left: 50%; transform: translateX(-50%); white-space: nowrap }
+#title { margin: 0; font-size: 18px }
+#problem:empty { display: none }
+#now { color: var(--soft) }
+.row, form, #results { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px }
+#results:empty { display: none }
+#login label { display: grid; gap: 4px; flex: 1 1 240px }
+#seek { flex: 1; padding: 0; accent-color: var(--focus) }
+#words { flex: 1; min-width: 100px }
+@media (prefers-reduced-motion: reduce) {
+  #splash, .mark div, #line div, .mark div::before { animation: none; transition: none }
+}
