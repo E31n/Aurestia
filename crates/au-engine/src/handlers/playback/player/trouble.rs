@@ -88,8 +88,9 @@ impl Player {
             return self.enter(|_| Stage::Failed(error));
         }
         self.end_play(Over::Left);
-        let stops_here = self.around.until.this_song;
-        let goes_on = !stops_here && self.entries.skip();
+        let until = self.around.until;
+        let can_skip = !until.this_song && (!until.this_queue || self.entries.behind().next().is_some());
+        let goes_on = can_skip && self.entries.skip();
         let key = if key == "playback.skipped" && !goes_on {
             "playback.unplayable"
         } else {
@@ -103,7 +104,7 @@ impl Player {
         if let Some(play) = &mut self.play {
             play.error = Some(error);
         }
-        if stops_here {
+        if until.this_song {
             self.rest();
         } else {
             self.enter(|_| Stage::RunningOut);

@@ -683,6 +683,16 @@ fn toggle_and_reorder_sources(cx: &mut TestAppContext) {
     // Tall enough for all five cards.
     cx.simulate_resize(size(px(1280.0), px(1600.0)));
     frame(cx);
+    let collapsed = tree_nodes(cx);
+    assert!(labelled(&collapsed, "My Folders"));
+    assert!(labelled(&collapsed, t!("sources.state-needs-login")));
+    assert!(element(cx, "source-fix-3").is_some());
+    assert!(element(cx, "source-fix-4").is_some());
+    assert!(!labelled(&collapsed, "D:/Music"));
+    assert!(!labelled(&collapsed, "https://navidrome.example.test"));
+    for id in 1..=5 {
+        click(cx, format!("source-details-{id}"));
+    }
     let nodes = tree_nodes(cx);
     for expected in [
         "My Folders",
@@ -1020,4 +1030,28 @@ fn onboarding_and_sources_look_right() {
             Registry::open(route(RouteKind::Sources), &ui, window, cx)
         },
     );
+}
+
+#[gpui_kit::test]
+fn editing_connection_during_save_cancels_the_old_submission(cx: &mut TestAppContext) {
+    let (tx, rx) = oneshot::channel();
+    let mut pending = Some(rx);
+    let engine = ScriptedEngine::new(move |_| {
+        let rx = pending.take().expect("only the final check has started");
+        Box::pin(async move { rx.await.expect("server responds") })
+    });
+    let (_, cx) = open(cx, engine.clone(), RouteKind::Sources);
+    click(cx, "sources-add-button");
+    click(cx, "sources-add-plugin");
+    type_into(cx, "source-address", "music.example.test");
+    click(cx, "source-form-submit");
+    assert_eq!(test_source_queries(&engine).len(), 1);
+    type_into(cx, "source-password", "changed");
+    let _ = tx.send(Ok(QueryResult::SourceHealth(sample_health(
+        "Previous",
+        Capabilities::LIVE_SEARCH,
+    ))));
+    frame(cx);
+    assert!(engine.intents().is_empty());
+    assert!(element(cx, "source-form-submit").is_some());
 }

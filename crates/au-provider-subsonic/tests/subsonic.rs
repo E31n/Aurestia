@@ -486,6 +486,27 @@ async fn api_key_or_token() {
 }
 
 #[tokio::test]
+async fn incomplete_or_repeating_album_pages_stop_the_scan() {
+    let full = (0..500).map(|n| json!({"id": n.to_string()})).collect();
+    for response in [ok_reply(json!({})), album_list_reply(full)] {
+        let server = FixtureServer::start(vec![
+            json_route(EXTENSIONS, extensions_reply(&[])),
+            json_route(SCAN_STATUS, scan_status_reply(false)),
+            json_route(ALBUM_LIST2, response),
+        ])
+        .await;
+        let provider = make_provider(config(&server.url(), Some("listener")), Some("fixture"));
+        let mut sink = FakeSink::new();
+        let result = tokio::time::timeout(Duration::from_secs(5), provider.scan(None, &mut sink))
+            .await
+            .unwrap();
+        assert_eq!(result.unwrap_err().code, ErrorCode::Corrupt);
+        assert!(sink.batches().is_empty());
+        assert!(requests_to(&server, ALBUM_LIST2).len() <= 2);
+    }
+}
+
+#[tokio::test]
 async fn incremental_scan() {
     let list_album = album_value("al-1", "First Light", "2024-01-01T00:00:00Z", 2);
     let detail = album_detail_reply(

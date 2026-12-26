@@ -91,6 +91,22 @@ async fn migrates_from_empty_and_is_idempotent() {
 }
 
 #[test]
+fn orphaned_rows_roll_back_the_migration_with_enforcement_off() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch("PRAGMA foreign_keys = OFF; CREATE TABLE parent(id INTEGER PRIMARY KEY);")
+        .unwrap();
+    let migration = Migration {
+        version: 1,
+        name: "orphan",
+        sql: "CREATE TABLE child(ref_id INTEGER REFERENCES parent(id)); INSERT INTO child VALUES(1);",
+    };
+    let error = apply_migrations(&conn, &[migration]).unwrap_err();
+    assert!(error.to_string().contains("foreign key"));
+    assert_eq!(user_version(&conn), 0);
+    assert!(table_columns(&conn, "child").is_empty());
+}
+
+#[test]
 fn failed_migration_changes_nothing() {
     let conn = Connection::open_in_memory().unwrap();
     apply_migrations(&conn, MIGRATIONS).unwrap();
@@ -278,6 +294,51 @@ fn backups(dir: &Path, db_name: &str) -> Vec<PathBuf> {
 }
 
 #[tokio::test]
+async fn empty_backup_does_not_hide_the_last_good_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let clock = FakeRuntime::new();
+    drop(open_file(&path, clock.clone()).await.unwrap());
+    std::fs::write(
+        dir.path().join(format!("library.db.backup.{}", au_testkit::START + 1)),
+        [],
+    )
+    .unwrap();
+    std::fs::write(&path, [0xa5; 4096]).unwrap();
+    let db = open_file(&path, clock).await.unwrap();
+    assert_eq!(
+        db.recovered(),
+        Some(Recovered::Backup {
+            from: au_testkit::START
+        })
+    );
+}
+
+#[tokio::test]
+async fn failed_restore_keeps_the_original_for_retry() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let clock = FakeRuntime::new();
+    drop(open_file(&path, clock.clone()).await.unwrap());
+    let damaged = [0xa5; 4096];
+    std::fs::write(&path, damaged).unwrap();
+    let part = dir
+        .path()
+        .join(format!("library.db.restore.{}.part", au_testkit::START));
+    std::fs::create_dir(&part).unwrap();
+    assert!(open_file(&path, clock.clone()).await.is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), damaged);
+    clock.advance_ms(1);
+    let db = open_file(&path, clock).await.unwrap();
+    assert_eq!(
+        db.recovered(),
+        Some(Recovered::Backup {
+            from: au_testkit::START
+        })
+    );
+}
+
+#[tokio::test]
 async fn corrupt_file_is_replaced() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("library.db");
@@ -376,6 +437,19 @@ async fn panic_stays_with_the_one_who_asked() {
     let db = open_file(&dir.path().join("panic.db"), FakeRuntime::new())
         .await
         .unwrap();
+    check_panic_isolation(db).await;
+}
+
+#[tokio::test]
+async fn memory_jobs_also_isolate_panics() {
+    let cfg = DbConfig {
+        location: DbLocation::Memory,
+        readers: 0,
+    };
+    check_panic_isolation(Db::open(cfg, FakeRuntime::new()).await.unwrap()).await;
+}
+
+async fn check_panic_isolation(db: Db) {
     let broken = db.write::<()>("panics", |tx| {
         tx.execute("INSERT INTO settings(key, value_json) VALUES ('half', '1')", [])?;
         panic!("on purpose")

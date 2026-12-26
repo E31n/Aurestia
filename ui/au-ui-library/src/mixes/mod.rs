@@ -3,7 +3,7 @@
 mod page;
 
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::controls::{ButtonVariants as _, Selectable as _, Sizable as _, button};
+use au_ui_kit::controls::{ButtonVariants as _, Selectable as _, button};
 use au_ui_kit::{Registry, Tokens, UiCx, t};
 use gpui_kit::component::h_flex;
 use gpui_kit::{
@@ -72,21 +72,20 @@ pub(crate) fn discover_tabs(active: DiscoverTab, ui: &UiCx, tokens: &Tokens) -> 
         .test_support()
         .role(Role::Group)
         .aria_label(t!("discover.tabs-label"))
-        .flex_shrink_0()
+        .max_w_full()
+        .flex_wrap()
         .items_center()
         .gap_1()
-        .p(px(4.0))
+        .p(px(2.0))
         .rounded(px(10.0))
-        .bg(tokens.surface)
-        .border_1()
-        .border_color(tokens.border);
+        .bg(tokens.surface);
     for tab in DiscoverTab::all() {
         let selected = tab == active;
         let nav = ui.nav.clone();
         let route = tab.route();
         let label = tab.label();
         let mut item = button(tab.button_id(), label.clone())
-            .small()
+            .h(px(36.))
             .ghost()
             .selected(selected)
             .aria_selected(selected)
@@ -95,23 +94,13 @@ pub(crate) fn discover_tabs(active: DiscoverTab, ui: &UiCx, tokens: &Tokens) -> 
                 nav.go(route.clone(), cx);
             });
         if selected {
-            item = item
-                .bg(tokens.accent_soft)
-                .text_color(tokens.accent_soft_ink)
-                .border_1()
-                .border_color(tokens.accent);
+            item = item.bg(tokens.accent_soft).text_color(tokens.accent_soft_ink);
         } else {
             item = item.text_color(tokens.ink_muted);
         }
         row = row.child(div().id(tab.id()).test_support().flex().child(item));
     }
-    div()
-        .w_full()
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .child(row)
-        .into_any_element()
+    row.into_any_element()
 }
 
 pub(crate) fn with_alpha(colour: Hsla, alpha: f32) -> Hsla {

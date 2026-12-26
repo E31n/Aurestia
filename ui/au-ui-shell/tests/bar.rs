@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use au_contracts::audio::{OutputDevice, OutputKind};
 use au_contracts::engine::{
     Intent, PlayStatus, PlaybackSlice, SettingKey, SettingsIntent, SettingsSlice, SleepMode, SleepState, ThemeIntent,
 };
@@ -253,7 +254,10 @@ fn the_sleep_menu_says_what_is_left(cx: &mut TestAppContext) {
     cx.simulate_click(at, Modifiers::default());
     frame(cx);
     let nodes = tree_nodes(cx);
-    let found = nodes.iter().filter_map(|n| n["aria"]["label"].as_str()).collect::<Vec<_>>();
+    let found = nodes
+        .iter()
+        .filter_map(|n| n["aria"]["label"].as_str())
+        .collect::<Vec<_>>();
     assert!(found.contains(&"12 min left"), "{found:?}");
 }
 
@@ -337,5 +341,27 @@ fn the_centre_is_centred(cx: &mut TestAppContext) {
     assert!(
         (play_center_x - 640.0).abs() <= 2.0,
         "expected play button centred at 640 px, got {play_center_x}"
+    );
+}
+
+#[gpui_kit::test]
+fn output_menu_lists_the_current_devices(cx: &mut TestAppContext) {
+    let (session, cx) = open(cx, |engine| engine.set_playback(paused_slice()));
+    let mut slice = paused_slice();
+    slice.outputs.push(OutputDevice {
+        key: "phones".into(),
+        name: "Studio headphones".into(),
+        kind: OutputKind::Headphones,
+        is_default: false,
+        sample_rate_hz: None,
+    });
+    session.engine.set_playback(slice);
+    let at = center_of(cx, "shell-output-slot");
+    cx.simulate_click(at, Modifiers::none());
+    frame(cx);
+    assert!(
+        tree_nodes(cx)
+            .iter()
+            .any(|node| node["aria"]["label"] == "Studio headphones")
     );
 }

@@ -234,6 +234,26 @@ fn broken_clip_keeps_the_loop(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn background_hold_wins_over_the_settings_shortcut(cx: &mut TestAppContext) {
+    let mut slice = lobby(Vec::new());
+    Arc::make_mut(&mut slice.doc).scene.reactions =
+        serde_json::from_value(json!([{"when":"hold","action":"hold"}])).expect("scene hold");
+    let engine = engine(slice);
+    let view = open(cx, engine.clone(), true);
+    let at = point(px(20.), px(90.));
+    for button in [gpui_kit::MouseButton::Right, gpui_kit::MouseButton::Left] {
+        view.simulate_mouse_down(at, button, Modifiers::none());
+        if button == gpui_kit::MouseButton::Left {
+            engine.set_mono_ms(700);
+            view.executor().advance_clock(std::time::Duration::from_millis(700));
+            paint(view);
+        }
+        view.simulate_mouse_up(at, button, Modifiers::none());
+    }
+    assert_eq!(actions(&engine), ["hold", "hold"]);
+}
+
+#[gpui_kit::test]
 fn flipped_spots_and_scene_fallback(cx: &mut TestAppContext) {
     let movie = Movie::new();
     let mut slice = lobby(vec![

@@ -536,6 +536,120 @@ fn mirror(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn replace_keeps_the_pose_in_one_edit(cx: &mut TestAppContext) {
+    let mut doc = lobby();
+    let hero = doc.hero.as_mut().expect("character");
+    hero.flip = true;
+    let mut expected = hero.clone();
+    let fake = engine(fixture(doc));
+    let v = open(cx, fake.clone());
+    key(v, "e");
+    press(v, chest());
+    let replace = bounds(v, "editor-replace");
+    press(v, replace.center());
+    assert!(labels(v).contains(t!("editor.paste-link").as_str()));
+    let previews = fake
+        .asked()
+        .into_iter()
+        .filter(|q| matches!(q, Query::ArtPreview { .. }))
+        .count();
+    assert!((1..=6).contains(&previews), "only the six visible pictures");
+    key(v, "s u r t r enter");
+    let changed = new_hero(&fake, 0).expect("replacement");
+    assert!(matches!(&changed.art, ArtRef::Link { url, .. } if url.ends_with("/Surtr%20-%20Base.webp")));
+    expected.art = changed.art.clone();
+    assert_eq!(changed, expected);
+    assert!(v.debug_bounds("editor-sheet").is_none());
+}
+
+#[gpui_kit::test]
+fn explicit_paste_keeps_an_opaque_picture_on_the_character(cx: &mut TestAppContext) {
+    let fake = engine(fixture(lobby()));
+    let v = open(cx, fake.clone());
+    fake.answer(
+        Query::ArtPreview { link: LINK.into() },
+        QueryResult::ArtPreview(Ok(ArtPreview {
+            link: LINK.into(),
+            image_url: LINK.into(),
+            page: None,
+            path: String::new(),
+            width: 40,
+            height: 60,
+            bytes: 900,
+            has_alpha: false,
+        })),
+    );
+    v.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(LINK.into())));
+    key(v, "e");
+    press(v, chest());
+    let replace = bounds(v, "editor-replace");
+    press(v, replace.center());
+    key(v, "right enter");
+    let hero = new_hero(&fake, 0).expect("character");
+    assert!(matches!(hero.art, ArtRef::Link { url, .. } if url == LINK));
+    assert!(v.debug_bounds("editor-offer").is_none());
+}
+
+#[gpui_kit::test]
+fn saved_character_is_loaded_only_when_its_card_is_visible(cx: &mut TestAppContext) {
+    use au_contracts::home::{LobbyPreview, PresetSummary};
+    use au_contracts::ids::PresetId;
+
+    let mut home = fixture(lobby());
+    let preset = PresetId(45);
+    home.presets.push(PresetSummary {
+        id: preset,
+        name: "Cobalt".into(),
+        builtin: false,
+        active: false,
+        skin: home.doc.skin.id.clone(),
+    });
+    let mut saved = lobby();
+    let art = ArtRef::Link {
+        url: LINK.into(),
+        fallback: "muse-01".into(),
+    };
+    saved.hero.as_mut().expect("saved hero").art = art.clone();
+    let answer = LobbyPreview {
+        doc: saved,
+        scene: home.scene.clone(),
+        hero: home.hero.clone(),
+    };
+    let fake = engine(home);
+    let query = Query::Lobby { preset };
+    fake.answer(query.clone(), QueryResult::Lobby(Box::new(answer)));
+    let v = open(cx, fake.clone());
+    key(v, "e");
+    press(v, chest());
+    let replace = bounds(v, "editor-replace");
+    press(v, replace.center());
+    assert!(!fake.asked().contains(&query));
+    key(v, "c o b a l t");
+    assert!(fake.asked().contains(&query));
+    key(v, "enter");
+    assert_eq!(new_hero(&fake, 0).expect("character").art, art);
+}
+
+#[gpui_kit::test]
+fn character_menu_opens_the_same_picker(cx: &mut TestAppContext) {
+    let fake = engine(fixture(lobby()));
+    let v = open(cx, fake.clone());
+    v.simulate_mouse_down(chest(), MouseButton::Right, Modifiers::none());
+    v.simulate_mouse_up(chest(), MouseButton::Right, Modifiers::none());
+    let replace = bounds(v, "editor-replace");
+    press(v, replace.center());
+    assert!(labels(v).contains("Amiya"));
+    key(v, "escape");
+    let background = bounds(v, "editor-background");
+    press(v, background.center());
+    let replace = bounds(v, "editor-replace");
+    press(v, replace.center());
+    assert!(labels(v).contains("Amiya"));
+    key(v, "escape");
+    assert!(changes(&fake).is_empty());
+}
+
+#[gpui_kit::test]
 fn ctrl_minus_is_not_ours(cx: &mut TestAppContext) {
     let fake = engine(fixture(lobby()));
     let v = open(cx, fake.clone());

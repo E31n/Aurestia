@@ -95,6 +95,9 @@ impl Remote {
             CoreError::new(error.code, message)
         })?;
         let headers = body.headers();
+        if headers.is_html() {
+            return Err(CoreError::new(ErrorCode::Corrupt, "the stream returned a web page"));
+        }
         let identity = Identity {
             etag: headers.get("etag").map(str::to_owned),
             modified: headers.get("last-modified").map(str::to_owned),

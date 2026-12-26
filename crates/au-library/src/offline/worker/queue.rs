@@ -5,7 +5,7 @@ use au_contracts::error::ErrorCode;
 use au_contracts::ids::VersionId;
 use au_contracts::platform::Dirs;
 
-use crate::offline::{file_exists, file_len, meta_path, part_name, part_path, parts_dir, remove_if_there};
+use crate::offline::{file_exists, file_len, hide_error, meta_path, part_name, part_path, parts_dir, remove_if_there};
 
 use super::{Entry, Worker};
 
@@ -152,20 +152,26 @@ impl Worker {
             self.sync_shared_paths();
             return false;
         }
-        let old_path = self.entries.get(&version).and_then(|entry| entry.path.clone());
         let Some(entry) = self.entries.get_mut(&version) else {
             return false;
         };
+        let old_path = entry.path.replace(cached.path.clone());
+        let old_bytes = (entry.bytes_done, entry.bytes_total);
         entry.state = DownloadState::Done;
         entry.quality = quality;
-        entry.path = Some(cached.path.clone());
         entry.bytes_done = cached.bytes;
         entry.bytes_total = Some(cached.bytes);
         entry.error = None;
         entry.generation = 0;
+        if !self.save_version(version).await {
+            if let Some(entry) = self.entries.get_mut(&version) {
+                entry.path = old_path;
+                (entry.bytes_done, entry.bytes_total) = old_bytes;
+            }
+            return true;
+        }
         self.cleanup_files(version).await;
-        if self.save_version(version).await
-            && let Some(old) = old_path
+        if let Some(old) = old_path
             && old != cached.path
             && self.is_download_path(&old)
             && !self.is_cache_path(version, &old)
@@ -188,7 +194,11 @@ impl Worker {
             }
             Err(error) => {
                 tracing::debug!(code = ?error.code, "a download was not saved");
-                true
+                if let Some(entry) = self.entries.get_mut(&version) {
+                    entry.state = DownloadState::Failed;
+                    entry.error = Some(hide_error(error, "the download could not be saved"));
+                }
+                false
             }
         }
     }

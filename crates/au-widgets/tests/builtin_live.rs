@@ -298,7 +298,7 @@ fn shortcut_runs_any_action() {
         Resolved::Screen(UiRequest::Open { route }) if route.kind == RouteKind::Stats));
 }
 
-/// The number beside the slider is the volume. The battery has a sign, and its number only where there is room.
+/// The battery has a separate reading even on the narrow layout. The other control opens Sound.
 #[test]
 fn hud_battery_only_on_battery_devices() {
     let icons = |tile: &WidgetFrame| {
@@ -310,7 +310,7 @@ fn hud_battery_only_on_battery_devices() {
             })
             .collect::<Vec<_>>()
     };
-    for (size, number) in [([26., 5.], None), (PHONE, None), ([36., 5.], Some("%"))] {
+    for size in [[26., 5.], PHONE, [36., 5.]] {
         let device =
             |battery, charging| with_system("hud-status", size, json!({"battery":battery,"charging":charging}));
         let none = device(Value::Null, false);
@@ -323,8 +323,23 @@ fn hud_battery_only_on_battery_devices() {
         ] {
             let tile = device(json!(level), charging);
             assert_eq!(icons(&tile), [icon]);
-            let shown: Vec<_> = number.iter().map(|unit| format!("{level}{unit}")).collect();
-            assert_eq!(words(&tile), shown);
+            assert_eq!(words(&tile), [format!("{level}%")]);
+            let battery = format!("Battery {level}%");
+            assert!(
+                nodes(&tile)
+                    .iter()
+                    .any(|node| node.common.label.as_deref() == Some(battery.as_str()))
+            );
+            assert!(
+                nodes(&tile)
+                    .iter()
+                    .any(|node| node.common.label.as_deref() == Some("Sound settings") && node.common.press.is_some())
+            );
+            assert!(
+                nodes(&tile)
+                    .iter()
+                    .any(|node| matches!(&node.block, Block::Icon { name, .. } if name == "tuning-2"))
+            );
         }
         let charged = nodes(&none);
         assert!(

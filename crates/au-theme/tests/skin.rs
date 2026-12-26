@@ -8,7 +8,7 @@ use std::path::Path;
 use au_contracts::home::{ArtRef, Corner, Emblem, FontRef, LayerMotion, Paint, Point, Stroke, TileStyle, Variant};
 use au_contracts::theme::{Rgba, ThemeTokens};
 use au_theme::palette::{BRAND_SEED, Rgb};
-use au_theme::skin::{DrawnPaint, DrawnStroke, ResolvedSkin, Skin, SkinIo, builtin_skins, open};
+use au_theme::skin::{DrawnPaint, DrawnStroke, ResolvedSkin, Skin, SkinIo, builtin_skins, open, readable_skins};
 use au_theme::tokens::{ResolvedMode, contrast_ratio, tokens};
 use serde_json::{Value, json};
 
@@ -18,6 +18,12 @@ fn theme() -> ThemeTokens {
 
 fn plain() -> Value {
     json!({"id":"user.test","name":"Test","looks":{"tile":{"fill":"#101010","ink":"#EEEEEE","inkMuted":"#CCCCCC"}}})
+}
+
+#[test]
+fn every_packed_skin_can_be_read_whatever_is_wrong_with_another() {
+    let (skins, _) = readable_skins();
+    assert_eq!(skins.len(), au_theme::skin::packed_skins().len());
 }
 
 #[test]
@@ -481,4 +487,12 @@ fn only_drawable_ornaments_spend_the_shared_budget() {
     ] {
         assert!(read.notes.iter().any(|p| p.path == path), "{path}: {:?}", read.notes);
     }
+}
+
+#[test]
+fn words_on_a_strong_colour_can_be_read() {
+    use au_contracts::theme::Rgba;
+    use au_theme::tokens::words_on;
+    assert_eq!(words_on(Rgba(0x0000_FFFF)), Rgba(0xFFFF_FFFF), "white on pure blue");
+    assert_eq!(words_on(Rgba(0x2ADC_D0FF)), Rgba(0x1111_14FF), "dark on turquoise");
 }

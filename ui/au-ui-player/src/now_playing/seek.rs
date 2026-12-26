@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlaybackIntent, PlaybackSlice, Query, QueryResult};
+use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlaybackSlice, Query, QueryResult};
 use au_contracts::ids::TrackId;
-use au_ui_kit::controls::{SliderEvent, waveform_shape};
+use au_ui_kit::controls::{SliderEvent, adjust_volume, waveform_shape};
 use gpui_kit::{Context, Window};
 
 use super::NowPlaying;
@@ -12,19 +12,26 @@ use super::format_time;
 
 impl NowPlaying {
     pub(super) fn seek_event(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
+        let (duration, play) = {
+            let slice = self.ui.engine.slices().playback.borrow();
+            (slice.duration_ms, slice.play)
+        };
+        if duration == 0 || self.holding.is_some_and(|start| start != play) {
+            return;
+        }
         self.stop_preview();
-        let duration = self.ui.engine.slices().playback.borrow().duration_ms.max(1) as f32;
+        let duration = duration as f32;
         match event {
             SliderEvent::Change(value) => {
                 let ms = value.end().clamp(0.0, duration).round() as u32;
-                self.holding = true;
+                self.holding = Some(play);
                 self.playhead.hold(ms);
                 self.scheduled_for = None;
                 self._tick = None;
             }
             SliderEvent::Release(value) => {
                 let ms = value.end().clamp(0.0, duration).round() as u32;
-                self.holding = false;
+                self.holding = None;
                 self.playhead.let_go(ms, self.ui.engine.as_ref());
                 self.scheduled_for = None;
             }
@@ -33,14 +40,23 @@ impl NowPlaying {
     }
 
     pub(super) fn volume_event(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
-        let value = match event {
-            SliderEvent::Change(value) | SliderEvent::Release(value) => (value.end() / 100.0).clamp(0.0, 1.0),
-        };
-        self.last_volume = value;
-        self.ui
-            .engine
-            .dispatch(Intent::Playback(PlaybackIntent::SetVolume { value }));
-        cx.notify();
+        if let SliderEvent::Change(value) = event {
+            adjust_volume(self.ui.engine.as_ref(), value.end() / 100.0);
+            cx.notify();
+        }
+    }
+
+    /// A slider can lose its mouse-up when the track or layout changes.
+    pub(super) fn cancel_stale_drag(&mut self, slice: &PlaybackSlice, visible: bool, cx: &mut Context<Self>) {
+        if self.holding.is_some_and(|play| play != slice.play || !visible) {
+            self.holding = None;
+            self.playhead = au_ui_kit::Playhead::default();
+            // Discard the old gesture as well as its preview, so further moves cannot seek the new song.
+            self.seek = au_ui_kit::controls::slider_state(0.0, slice.duration_ms.max(1) as f32, 0.0, cx);
+            self._seek = cx.subscribe(&self.seek, |view, _, event: &SliderEvent, cx| {
+                view.seek_event(event, cx)
+            });
+        }
     }
 
     pub(super) fn sync_seek(
@@ -54,7 +70,7 @@ impl NowPlaying {
         if (self.seek.read(cx).max_value() - max).abs() > 0.5 {
             self.seek.update(cx, |state, cx| state.set_max(max, window, cx));
         }
-        if !self.holding {
+        if self.holding.is_none() {
             let target = position.min(slice.duration_ms) as f32;
             if (self.seek.read(cx).value().end() - target).abs() >= 0.5 {
                 self.seek.update(cx, |state, cx| state.set_value(target, window, cx));
@@ -63,7 +79,7 @@ impl NowPlaying {
     }
 
     pub(super) fn sync_volume(&mut self, slice: &PlaybackSlice, window: &mut Window, cx: &mut Context<Self>) {
-        let shown = if slice.dsp.muted { 0.0 } else { slice.dsp.volume };
+        let shown = slice.dsp.volume;
         if (self.last_volume - shown).abs() > f32::EPSILON {
             self.last_volume = shown;
             let target = (shown * 100.0).clamp(0.0, 100.0);
@@ -78,14 +94,17 @@ impl NowPlaying {
         slice: &PlaybackSlice,
         position: u32,
         now: u64,
+        show_time: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let preview_end = self.preview_end(slice, position);
         let speed = f64::from(slice.dsp.speed);
         let at_end = slice.duration_ms > 0 && position >= slice.duration_ms && slice.loop_range.is_none();
-        let ticking = slice.status == PlayStatus::Playing
-            && !self.holding
+        let ticking = (show_time || preview_end.is_some())
+            && slice.status == PlayStatus::Playing
+            && slice.duration_ms > 0
+            && self.holding.is_none()
             && speed > 0.0
             && window.visibility().is_visible()
             && !at_end;

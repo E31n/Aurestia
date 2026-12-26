@@ -206,10 +206,13 @@ pub enum ThemeIntent {
     },
 }
 
+#[allow(
+    clippy::large_enum_variant,
+    reason = "a saved skin is large, but nobody sends many; how large depends on the features of serde_json"
+)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[non_exhaustive]
-#[expect(clippy::large_enum_variant, reason = "a saved skin is large, but nobody sends many")]
 pub enum HomeIntent {
     Apply {
         preset: PresetId,

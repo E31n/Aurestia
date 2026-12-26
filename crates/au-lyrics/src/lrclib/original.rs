@@ -37,7 +37,8 @@ struct Song {
 /// The same question with the names from home. `None` when there is nothing better to ask.
 pub(super) async fn at_home(http: &dyn HttpClient, query: &Query) -> Result<Option<Query>, CoreError> {
     let title = normalize(&query.title);
-    if query.duration_ms == 0 || title.is_empty() || !title.is_ascii() {
+    let artist = normalize(&query.artist);
+    if query.duration_ms == 0 || title.is_empty() || !title.is_ascii() || artist.is_empty() {
         return Ok(None);
     }
     let term = format!("{} {}", query.artist, query.title);
@@ -47,10 +48,10 @@ pub(super) async fn at_home(http: &dyn HttpClient, query: &Query) -> Result<Opti
         &[("term", &term), ("entity", "song"), ("limit", "10"), ("country", "US")],
     )
     .await?;
-    let artist = normalize(&query.artist);
     let Some(song) = abroad.into_iter().find(|song| {
-        normalize(&song.track_name) == title
-            && normalize(&song.artist_name).contains(&artist)
+        song.track_id != 0
+            && normalize(&song.track_name) == title
+            && normalize(&song.artist_name) == artist
             && song.track_time_millis.abs_diff(query.duration_ms) <= TOLERANCE_MS
     }) else {
         return Ok(None);

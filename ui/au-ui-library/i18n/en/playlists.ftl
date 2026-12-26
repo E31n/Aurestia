@@ -25,7 +25,9 @@ save = Save
 cancel = Cancel
 
 no-playlists-title = No playlists yet
-no-playlists-help = Use New playlist to make one.
+no-playlists-help = Pick songs from your library and choose Add to playlist, or start with a smart playlist that updates itself.
+load-failed = Couldn’t load playlists
+load-help = Check your sources and try again.
 
 liked-empty-title = No liked songs yet
 liked-empty-help = Press the heart on a song to keep it here.
@@ -35,6 +37,8 @@ not-found-help = It may have been deleted.
 
 empty-title = No songs here
 empty-help = Drag songs here or add them from your library.
+smart-empty-title = No songs match these rules
+smart-empty-help = Edit the rules to include more songs.
 empty-action = Find songs
 
 remove = Remove from playlist

@@ -18,7 +18,7 @@ use axum::http::{Method, Response, StatusCode, header};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
-use tokio::sync::{Notify, Semaphore, oneshot};
+use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, oneshot};
 use url::form_urlencoded;
 
 use self::world::Door;
@@ -49,12 +49,14 @@ pub(super) struct Plugin {
     main: String,
     token: String,
     idle: Mutex<Vec<Worker>>,
-    room: Semaphore,
+    room: Arc<Semaphore>,
     /// Somebody was on one of its pages, maybe to sign in.
     pub(super) visited: Notify,
 }
 
-type Job = (String, oneshot::Sender<Result<String, Stop>>);
+// The caller may leave while the thread is still starting or running a call.
+type Place = Arc<OwnedSemaphorePermit>;
+type Job = (String, oneshot::Sender<Result<String, Stop>>, Place);
 
 /// A thread with one instance. It ends when nobody has its sender any more.
 struct Worker(mpsc::Sender<Job>);
@@ -75,10 +77,10 @@ impl Plugin {
             main,
             token,
             idle: Mutex::default(),
-            room: Semaphore::new(MOST_WORKERS),
+            room: Arc::new(Semaphore::new(MOST_WORKERS)),
             visited: Notify::new(),
         };
-        let worker = plugin.worker().await.map_err(|stop| {
+        let worker = plugin.worker(plugin.place().await?).await.map_err(|stop| {
             tracing::warn!(plugin = %plugin.world.id, %stop, "a plugin cannot be loaded");
             stop.brief()
         })?;
@@ -102,7 +104,16 @@ impl Plugin {
         }
     }
 
-    async fn worker(&self) -> Result<Worker, Stop> {
+    async fn place(&self) -> Result<Place, String> {
+        self.room
+            .clone()
+            .acquire_owned()
+            .await
+            .map(Arc::new)
+            .map_err(|error| error.to_string())
+    }
+
+    async fn worker(&self, starting: Place) -> Result<Worker, Stop> {
         let (sender, jobs) = mpsc::channel::<Job>();
         let (ready, started) = oneshot::channel();
         let (world, main) = (self.world.clone(), self.main.clone());
@@ -111,8 +122,9 @@ impl Plugin {
                 Ok(script) => script,
                 Err(stop) => return drop(ready.send(Err(stop))),
             };
+            drop(starting);
             let _ = ready.send(Ok(()));
-            while let Ok((call, answer)) = jobs.recv() {
+            while let Ok((call, answer, _place)) = jobs.recv() {
                 let _ = answer.send(script.call(&call));
                 if !script.is_alive() {
                     break;
@@ -140,16 +152,19 @@ impl Plugin {
             tracing::warn!(plugin = %self.world.id, %stop, "a plugin was stopped");
             stop.to_string()
         };
-        let _place = self.room.acquire().await.map_err(|error| error.to_string())?;
+        let place = self.place().await?;
         let idle = self.idle.lock().unwrap_or_else(PoisonError::into_inner).pop();
         let worker = match idle {
             Some(worker) => worker,
-            None => self.worker().await.map_err(failed)?,
+            None => self.worker(place.clone()).await.map_err(failed)?,
         };
         let (tell, answer) = oneshot::channel();
         let gone = || "the plugin has gone".to_owned();
-        worker.0.send((call.to_string(), tell)).map_err(|_| gone())?;
-        // Whoever gives up waiting takes the worker with it, and the next call gets a new one.
+        worker
+            .0
+            .send((call.to_string(), tell, place.clone()))
+            .map_err(|_| gone())?;
+        // Cancellation drops the sender. The job keeps its place until the thread finishes the call.
         let text = match answer.await.map_err(|_| gone())? {
             Ok(text) => text,
             Err(stop @ Stop::Killed(_)) => return Err(failed(stop)),

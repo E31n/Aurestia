@@ -2,9 +2,9 @@
 
 use std::ops::Range;
 
+use crate::tracks::ui::{artists_line, format_duration_ms};
 use au_contracts::engine::{Intent, PlayTarget, QueueIntent, Start};
-use au_contracts::model::ArtistRef;
-use au_ui_kit::controls::{ButtonVariants as _, ContextMenuExt as _, IconName, Sizable as _, menu_item};
+use au_ui_kit::controls::{ButtonVariants as _, ContextMenuExt as _, IconName, Sizable as _, menu_item, skeleton};
 use au_ui_kit::track_list::track_menu;
 use au_ui_kit::{Tokens, cover, t};
 use gpui_kit::component::button::Button;
@@ -93,15 +93,22 @@ impl FolderView {
         let focus = self.tracks_focus.clone();
         let mut rows = Vec::with_capacity(range.len());
         for index in range {
-            let Some(track) = self.tracks.get(index) else {
+            let Some(track) = self.track(index) else {
+                self.request_page(index / super::FOLDER_PAGE as usize, cx);
+                rows.push(
+                    h_flex()
+                        .h(px(ROW_HEIGHT))
+                        .child(skeleton(px(180.), px(12.)))
+                        .into_any_element(),
+                );
                 continue;
             };
             let id = track.id;
-            let selected = self.selected_track == Some(id);
+            let selected = self.selected_track == Some(index);
             let label = Self::track_row_label(&track.title, &track.artists);
             let title = track.title.clone();
             let artists = artists_line(&track.artists);
-            let duration = fmt_duration(track.duration_ms);
+            let duration = format_duration_ms(u64::from(track.duration_ms));
             let cover_id = track.cover;
             let liked = track.state.liked;
             let click = {
@@ -112,7 +119,7 @@ impl FolderView {
                           window: &mut Window,
                           cx: &mut Context<FolderView>| {
                         window.focus(&focus, cx);
-                        view.click_track(id, event.click_count() >= 2, cx);
+                        view.click_track(index, crate::page::activates_row(event), cx);
                     },
                 )
             };
@@ -157,25 +164,5 @@ impl FolderView {
             rows.push(row.into_any_element());
         }
         rows
-    }
-}
-
-pub(super) fn artists_line(artists: &[ArtistRef]) -> String {
-    artists
-        .iter()
-        .map(|artist| artist.name.as_str())
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-fn fmt_duration(ms: u32) -> String {
-    let total = u64::from(ms) / 1000;
-    let hours = total / 3600;
-    let minutes = (total % 3600) / 60;
-    let seconds = total % 60;
-    if hours > 0 {
-        format!("{hours}:{minutes:02}:{seconds:02}")
-    } else {
-        format!("{minutes}:{seconds:02}")
     }
 }

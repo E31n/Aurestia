@@ -67,7 +67,22 @@ pub fn read_file(path: &Path) -> Result<FileMeta, CoreError> {
         path: Some(path_string),
         modified_at,
     };
-    read_source(&mut file, &name, info)
+    let meta = read_source(&mut file, &name, info)?;
+    check_unchanged(path, &metadata)?;
+    Ok(meta)
+}
+
+// Reopen the path for the final stamp. A tag editor can replace the file while the old handle remains valid.
+#[cfg(not(target_family = "wasm"))]
+fn check_unchanged(path: &Path, before: &std::fs::Metadata) -> Result<(), CoreError> {
+    let after = std::fs::metadata(path).map_err(|error| map_io_error(&error))?;
+    if before.len() != after.len() || before.modified().ok() != after.modified().ok() {
+        return Err(CoreError::new(
+            ErrorCode::Conflict,
+            "audio file changed while reading tags",
+        ));
+    }
+    Ok(())
 }
 
 fn read_source(src: &mut dyn ReadSeek, name: &str, mut info: SourceInfo) -> Result<FileMeta, CoreError> {
@@ -212,4 +227,16 @@ pub fn mark_compilations(folder: &mut [RemoteTrack]) {
             }
         }
     }
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+#[test]
+fn changed_file_is_retried_instead_of_saving_stale_tags() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("track.flac");
+    std::fs::write(&path, b"before").unwrap();
+    let before = std::fs::metadata(&path).unwrap();
+    check_unchanged(&path, &before).unwrap();
+    std::fs::write(&path, b"updated").unwrap();
+    assert_eq!(check_unchanged(&path, &before).unwrap_err().code, ErrorCode::Conflict);
 }

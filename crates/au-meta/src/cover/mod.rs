@@ -50,7 +50,7 @@ pub fn read_cover(path: &Path) -> Result<Option<CoverImage>, CoreError> {
         .map_err(|error| map_io_error(&error))
         .and_then(|probe| probe.read().map_err(map_lofty_error));
     match parsed {
-        Ok(tagged) => match best_embedded_cover(&tagged) {
+        Ok(tagged) => match best_embedded_cover(tagged, MAX_COVER_BYTES) {
             Some(cover) => Ok(Some(cover)),
             None => Ok(folder_cover(path)),
         },
@@ -62,18 +62,22 @@ pub fn read_cover(path: &Path) -> Result<Option<CoverImage>, CoreError> {
 }
 
 #[cfg(not(target_family = "wasm"))]
-fn best_embedded_cover(tagged: &TaggedFile) -> Option<CoverImage> {
-    let mut fallback: Option<&Picture> = None;
-    for tag in tagged.tags() {
-        for picture in tag.pictures() {
-            if picture.data().is_empty() {
-                continue;
-            }
+fn best_embedded_cover(mut tagged: TaggedFile, max_bytes: u64) -> Option<CoverImage> {
+    let mut fallback = None;
+    while let Some(first) = tagged.first_tag() {
+        let mut tag = tagged.remove(first.tag_type())?;
+        let best = tag
+            .pictures()
+            .iter()
+            .enumerate()
+            .filter(|(_, picture)| (1..=max_bytes).contains(&(picture.data().len() as u64)))
+            .min_by_key(|(_, picture)| picture.pic_type() != PictureType::CoverFront);
+        if let Some((index, picture)) = best {
             if picture.pic_type() == PictureType::CoverFront {
-                return Some(cover_from_picture(picture));
+                return Some(cover_from_picture(tag.remove_picture(index)));
             }
             if fallback.is_none() {
-                fallback = Some(picture);
+                fallback = Some(tag.remove_picture(index));
             }
         }
     }
@@ -81,13 +85,13 @@ fn best_embedded_cover(tagged: &TaggedFile) -> Option<CoverImage> {
 }
 
 #[cfg(not(target_family = "wasm"))]
-fn cover_from_picture(picture: &Picture) -> CoverImage {
-    let data = picture.data().to_vec();
+fn cover_from_picture(picture: Picture) -> CoverImage {
     let tagged_mime = picture
         .mime_type()
         .map(|mime| mime.as_str())
         .filter(|mime| mime.starts_with("image/") && mime.len() > "image/".len())
         .map(str::to_owned);
+    let data = picture.into_data();
     let mime = sniff_mime(&data)
         .map(str::to_owned)
         .or(tagged_mime)
@@ -214,4 +218,20 @@ fn read_cover_file(path: &Path) -> Option<CoverImage> {
         .or_else(|| mime_from_extension(path))
         .unwrap_or_else(|| "application/octet-stream".to_string());
     Some(CoverImage { data, mime })
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+#[test]
+fn oversized_front_cover_falls_back_to_the_original_smaller_buffer() {
+    use lofty::file::FileType;
+    use lofty::tag::{Tag, TagType};
+
+    let mut tag = Tag::new(TagType::VorbisComments);
+    tag.push_picture(Picture::unchecked(vec![9; 5]).pic_type(PictureType::CoverFront).build());
+    tag.push_picture(Picture::unchecked(vec![1; 4]).pic_type(PictureType::Other).build());
+    let original = tag.pictures()[1].data().as_ptr();
+    let file = TaggedFile::new(FileType::Flac, Default::default(), vec![tag]);
+    let cover = best_embedded_cover(file, 4).unwrap();
+    assert_eq!(cover.data, [1; 4]);
+    assert_eq!(cover.data.as_ptr(), original);
 }

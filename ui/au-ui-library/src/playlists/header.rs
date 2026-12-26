@@ -30,7 +30,7 @@ impl PlaylistView {
         let meta = format!("{songs} · {length}");
 
         let covers = self.first_covers();
-        let art = playlist_cover(playlist, &covers, px(232.0));
+        let art = playlist_cover(playlist, &covers, px(if narrow { 112. } else { 232. }));
 
         let engine = self.ui.engine.clone();
         let play = button("playlist-play", t!("library.play"))
@@ -183,6 +183,7 @@ impl PlaylistView {
         let mut info = info
             .child(
                 div()
+                    .truncate()
                     .text_size(px(28.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(text!(SharedString::from(playlist.name.clone()))),
@@ -203,6 +204,7 @@ impl PlaylistView {
         if self.renaming {
             let form = h_flex()
                 .id("playlist-rename-form")
+                .flex_wrap()
                 .test_support()
                 .pt_1()
                 .items_center()
@@ -210,7 +212,8 @@ impl PlaylistView {
                 .child(
                     field(&self.input, t!("playlists.name-label"))
                         .id("playlist-rename-input")
-                        .w(px(260.0)),
+                        .w(px(260.0))
+                        .max_w_full(),
                 )
                 .child(
                     button("playlist-rename-save", t!("playlists.save"))

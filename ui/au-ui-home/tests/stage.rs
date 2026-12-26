@@ -146,6 +146,20 @@ fn actions_reach_the_app(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn right_click_prefers_hold_and_falls_back_to_the_menu(cx: &mut TestAppContext) {
+    let engine = engine(fixture(pair()));
+    let (_, view) = open(cx, engine.clone());
+    for (x, menu) in [(160., false), (380., true)] {
+        let at = point(px(x), px(140.));
+        view.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+        view.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+        paint(view);
+        assert_eq!(actions(&engine), ["hold"]);
+        assert_eq!(view.debug_bounds("menu-edit").is_some(), menu);
+    }
+}
+
+#[gpui_kit::test]
 fn keyboard_walks_tiles(cx: &mut TestAppContext) {
     let engine = engine(fixture(pair()));
     let (_, view) = open(cx, engine.clone());
@@ -166,6 +180,18 @@ fn keyboard_walks_tiles(cx: &mut TestAppContext) {
         paint(view);
     }
     assert_eq!(actions(&engine), ["first", "hold", "second"]);
+}
+
+#[gpui_kit::test]
+fn an_unavailable_decorative_character_does_not_block_a_tile(cx: &mut TestAppContext) {
+    let mut doc = pair();
+    doc.hero = Some(serde_json::from_value(json!({"art":{"kind":"builtin","id":"missing"}})).expect("hero"));
+    doc.layouts.landscape.hero_index = 2;
+    doc.layouts.landscape.tiles[0].rect.x = 70.;
+    let engine = engine(fixture(doc));
+    let (_, view) = open(cx, engine.clone());
+    view.simulate_click(point(px(640.), px(140.)), Modifiers::none());
+    assert_eq!(actions(&engine), ["second"]);
 }
 
 #[gpui_kit::test]

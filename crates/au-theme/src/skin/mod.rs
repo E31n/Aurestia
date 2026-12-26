@@ -15,7 +15,7 @@ use serde_json::Value;
 pub use au_contracts::home::Skin;
 pub use au_contracts::json::Problem as SkinProblem;
 pub use color::{DrawnPaint, DrawnStop};
-pub use files::{PackedSkin, SkinIo, builtin_skins, packed_skins};
+pub use files::{PackedSkin, SkinIo, builtin_skins, packed_skins, readable_skins};
 pub use resolve::{DrawnBadge, DrawnGauge, DrawnLayer, DrawnOrnament, DrawnStroke, DrawnTile, ResolvedSkin};
 pub use shape::{DrawnCutout, DrawnPiece};
 

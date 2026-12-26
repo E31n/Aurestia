@@ -21,7 +21,8 @@ const TIMEOUT_MS: u32 = 8_000;
 const MOST_TIMEOUT_MS: u32 = 60_000;
 /// All files of one plugin together.
 const MOST_KEPT: u64 = 32 << 20;
-const MOST_REMEMBERED: usize = 200;
+/// Up to one 8 MiB response per worker, including requests whose caller timed out.
+const MOST_REMEMBERED: usize = super::MOST_WORKERS;
 
 pub(in crate::compose) struct World {
     pub id: String,
@@ -36,12 +37,15 @@ pub(in crate::compose) struct World {
     pub data: PathBuf,
     /// How often each file was written since the start.
     pub written: Mutex<HashMap<String, u64>>,
-    pub remembered: Mutex<HashMap<String, Remembered>>,
+    pub remembered: Mutex<HashMap<[u8; 32], Remembered>>,
 }
 
+type Reply = watch::Receiver<Option<Result<Value, Refused>>>;
+
 pub(in crate::compose) struct Remembered {
-    until: u64,
-    answer: watch::Receiver<Option<Result<Value, Refused>>>,
+    /// An in-flight request must stay in the map until it finishes.
+    until: Option<u64>,
+    answer: Reply,
 }
 
 #[derive(Clone, Debug)]
@@ -179,14 +183,14 @@ impl World {
     async fn http(self: Arc<Self>, ask: Http) -> Result<Value, Refused> {
         let request = self.request(&ask)?;
         let patience = u64::from(request.timeout_ms);
-        let Some(keep) = ask.keep_ms.filter(|_| request.method == Method::Get) else {
+        let Some(keep) = ask.keep_ms.filter(|keep| *keep > 0 && request.method == Method::Get) else {
             return self.fetch(request, ask.second_after_ms).await;
         };
-        let mut answer = self.clone().remembered(request, ask.second_after_ms, keep);
         let late = || Refused {
             retry_after_ms: Some(3_000),
             ..Refused::new("unavailable", "the site is very slow right now")
         };
+        let mut answer = self.remembered(request, ask.second_after_ms, keep).ok_or_else(late)?;
         tokio::select! {
             () = self.rt.sleep_ms(patience) => Err(late()),
             there = answer.wait_for(Option::is_some) => match there {
@@ -197,37 +201,51 @@ impl World {
     }
 
     /// One request for all who ask the same.
-    fn remembered(
-        self: Arc<Self>,
-        mut request: Request,
-        second: Option<u32>,
-        keep: u32,
-    ) -> watch::Receiver<Option<Result<Value, Refused>>> {
+    fn remembered(self: &Arc<Self>, mut request: Request, second: Option<u32>, keep: u32) -> Option<Reply> {
+        // Header iteration order varies between calls. Keep no credentials or full URLs in the index.
+        let mut headers: Vec<_> = request.headers.iter().collect();
+        headers.sort_unstable();
+        let mut hash = Sha256::new();
+        hash.update(format!("{}\n{headers:?}\n", request.url));
+        hash.update(request.body.as_bytes());
+        let key: [u8; 32] = hash.finalize().into();
         let now = self.rt.mono_ms();
-        let key = format!("{}\n{:?}", request.url, request.headers.iter().collect::<Vec<_>>());
         let mut known = lock(&self.remembered);
-        known.retain(|_, one| one.until > now);
-        if let Some(one) = known.get(&key)
-            && !matches!(&*one.answer.borrow(), Some(Err(_)))
-        {
-            return one.answer.clone();
+        known.retain(|_, one| one.until.map_or_else(|| !one.answer.is_closed(), |until| until > now));
+        if let Some(one) = known.get(&key) {
+            return Some(one.answer.clone());
         }
         if known.len() >= MOST_REMEMBERED {
-            known.clear();
+            // Evict a completed reply. If all are busy, do not start another background task.
+            let (_, first) = known.iter().filter_map(|(key, one)| Some((one.until?, *key))).min()?;
+            known.remove(&first);
         }
         let (tell, answer) = watch::channel(None);
-        let one = Remembered {
-            until: now + u64::from(MOST_TIMEOUT_MS.max(keep)),
-            answer: answer.clone(),
-        };
-        known.insert(key, one);
+        known.insert(
+            key,
+            Remembered {
+                until: None,
+                answer: answer.clone(),
+            },
+        );
         drop(known);
         request.timeout_ms = MOST_TIMEOUT_MS;
         let world = self.clone();
         self.tokio.spawn(async move {
-            let _ = tell.send(Some(world.fetch(request, second).await));
+            let reply = world.fetch(request, second).await;
+            let success = reply
+                .as_ref()
+                .is_ok_and(|value| matches!(value["status"].as_u64(), Some(200..=299)));
+            let mut known = lock(&world.remembered);
+            if success && let Some(one) = known.get_mut(&key) {
+                one.until = Some(world.rt.mono_ms().saturating_add(u64::from(keep)));
+            } else {
+                known.remove(&key);
+            }
+            drop(known);
+            let _ = tell.send(Some(reply));
         });
-        answer
+        Some(answer)
     }
 
     async fn fetch(&self, request: Request, second: Option<u32>) -> Result<Value, Refused> {

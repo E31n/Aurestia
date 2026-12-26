@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use au_ui_kit::{UiCx, t};
 use gpui_kit::{
-    App, Bounds, Pixels, PlatformDisplay, Point, Size, TitlebarOptions, Window, WindowBounds, WindowOptions, point, px,
+    App, Bounds, Pixels, PlatformDisplay, Size, TitlebarOptions, Window, WindowBounds, WindowOptions, point, px,
 };
 use serde::{Deserialize, Serialize};
 
@@ -110,16 +110,16 @@ fn restore(saved: Option<WindowPlace>, cx: &App) -> WindowBounds {
         width: px(width),
         height: px(height),
     };
-    let bounds = if place.x.is_finite() && place.y.is_finite() {
-        let origin = point(px(place.x), px(place.y));
-        if display_present(&place, origin, wanted, cx) {
-            Bounds::new(origin, wanted)
-        } else {
-            // The monitor is gone: open in the middle of the main one.
-            Bounds::centered(None, wanted, cx)
-        }
-    } else {
-        Bounds::centered(None, wanted, cx)
+    let saved = Bounds::new(point(px(place.x), px(place.y)), wanted);
+    let display = cx.displays().into_iter().find(|display| match &place.display {
+        Some(id) => display.uuid().is_ok_and(|uuid| uuid.to_string() == *id),
+        None => reachable(saved, display.visible_bounds()),
+    });
+    let bounds = match display {
+        Some(display) if reachable(saved, display.visible_bounds()) => saved,
+        // The same display may now be on the other side or at another scale.
+        Some(display) => Bounds::centered(Some(display.id()), wanted, cx),
+        None => Bounds::centered(None, wanted, cx),
     };
     if place.maximized {
         WindowBounds::Maximized(bounds)
@@ -128,24 +128,18 @@ fn restore(saved: Option<WindowPlace>, cx: &App) -> WindowBounds {
     }
 }
 
-fn display_present(place: &WindowPlace, origin: Point<Pixels>, size: Size<Pixels>, cx: &App) -> bool {
-    match place.display.as_deref() {
-        Some(wanted) => cx
-            .displays()
-            .into_iter()
-            .any(|display| display.uuid().ok().is_some_and(|id| id.to_string() == wanted)),
-        None => {
-            let (left, top) = (f32::from(origin.x), f32::from(origin.y));
-            let (right, bottom) = (left + f32::from(size.width), top + f32::from(size.height));
-            cx.displays().into_iter().any(|display| {
-                let visible = display.visible_bounds();
-                let (d_left, d_top) = (f32::from(visible.origin.x), f32::from(visible.origin.y));
-                let (d_right, d_bottom) = (
-                    d_left + f32::from(visible.size.width),
-                    d_top + f32::from(visible.size.height),
-                );
-                left < d_right && right > d_left && top < d_bottom && bottom > d_top
-            })
-        }
+/// Leave enough of the title bar to drag. A sliver at the bottom is not enough.
+fn reachable(saved: Bounds<Pixels>, screen: Bounds<Pixels>) -> bool {
+    if !f32::from(saved.origin.x).is_finite() || !f32::from(saved.origin.y).is_finite() {
+        return false;
     }
+    let title = Bounds::new(
+        saved.origin,
+        Size {
+            width: saved.size.width,
+            height: px(48.0),
+        },
+    );
+    let visible = title.intersect(&screen);
+    visible.size.width >= px(160.0) && visible.size.height >= px(32.0)
 }

@@ -1,9 +1,7 @@
 //! One saved lobby card: a button holding the miniature, with its name and sibling action buttons underneath.
 
-use std::sync::Arc;
-
-use au_contracts::home::{LobbyPreview, PresetSummary};
-use au_contracts::ids::{CoverId, PresetId};
+use au_contracts::home::PresetSummary;
+use au_contracts::ids::CoverId;
 use au_ui_kit::controls::{IconSized as _, field, icon_button};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::component::input::InputState;
@@ -22,7 +20,6 @@ pub(super) struct Card<'a> {
     pub preview: Option<&'a Preview>,
     pub cover_id: Option<CoverId>,
     pub can_delete: bool,
-    pub hovered: bool,
     pub renaming: bool,
     pub rename_input: &'a Entity<InputState>,
     pub group_focus: FocusHandle,
@@ -38,17 +35,17 @@ impl Lobbies {
         let name = preset.name.clone();
         let active = preset.active;
         let tokens = card.tokens;
-        let focused = card.group_focus.contains_focused(window, cx);
-        let lifted = card.hovered || focused;
-        let show_actions = (card.hovered || focused) && !card.renaming;
-
-        let (preview_doc, error): (Option<Arc<LobbyPreview>>, Option<String>) = match card.preview {
-            Some(Preview::Ready(doc)) => (Some(doc.clone()), None),
-            Some(Preview::Failed(reason)) => (None, Some(reason.clone())),
-            Some(Preview::Loading) | None => (None, None),
+        let error = match card.preview {
+            Some(Preview::Failed(reason)) => Some(reason),
+            _ => None,
         };
-
-        let card_label: SharedString = if active {
+        let preview = match card.preview {
+            Some(Preview::Ready(mini)) => Some(mini.clone()),
+            _ => None,
+        };
+        let card_label: SharedString = if error.is_some() {
+            t!("customise.retry")
+        } else if active {
             t!("customise.open-active", name = name.as_str())
         } else {
             SharedString::from(name.clone())
@@ -59,8 +56,8 @@ impl Lobbies {
             .debug_selector(move || format!("lobby-card-{key}"))
             .role(Role::Button)
             .aria_label(card_label)
-            .track_focus(&card.card_focus)
-            .tab_index(0)
+            .aria_selected(active)
+            .track_focus(&card.card_focus.clone().tab_stop(true))
             .w_full()
             .rounded(px(12.0))
             .cursor_pointer()
@@ -80,7 +77,7 @@ impl Lobbies {
                     cx.stop_propagation();
                 }
             }))
-            .child(miniature(preview_doc, card.cover_id, tokens));
+            .child(miniature(id, preview, card.cover_id, error.is_some(), cx));
         if card.card_focus.is_focused(window) && window.last_input_was_keyboard() {
             card_button = card_button.focus_ring_style(window, cx);
         }
@@ -128,7 +125,7 @@ impl Lobbies {
         };
 
         let mut actions = h_flex().flex_shrink_0().items_center().gap_1();
-        if show_actions {
+        if !card.renaming {
             if !preset.builtin {
                 let rename_name = name.clone();
                 actions = actions.child(
@@ -151,44 +148,48 @@ impl Lobbies {
                         ),
                 );
             }
-            let dup_name = name.clone();
-            actions = actions.child(
-                div()
-                    .flex_shrink_0()
-                    .debug_selector(move || format!("lobby-duplicate-{key}"))
-                    .child(
-                        icon_button(
-                            ("lobby-duplicate-btn", key),
-                            IconName::Copy,
-                            t!("customise.duplicate", name = name.as_str()),
-                        )
-                        .sized(px(28.0), px(15.0))
-                        .text_color(tokens.ink_muted)
-                        .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
-                            view.duplicate(id, &dup_name, cx);
-                        })),
-                    ),
-            );
-            #[cfg(not(target_family = "wasm"))]
-            {
-                let share_name = name.clone();
+            if error.is_none() {
+                let dup_name = name.clone();
                 actions = actions.child(
                     div()
                         .flex_shrink_0()
-                        .debug_selector(move || format!("lobby-share-{key}"))
+                        .debug_selector(move || format!("lobby-duplicate-{key}"))
                         .child(
                             icon_button(
-                                ("lobby-share-btn", key),
-                                IconName::Share,
-                                t!("customise.share", name = name.as_str()),
+                                ("lobby-duplicate-btn", key),
+                                IconName::Copy,
+                                t!("customise.duplicate", name = name.as_str()),
                             )
                             .sized(px(28.0), px(15.0))
                             .text_color(tokens.ink_muted)
                             .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
-                                view.share(id, &share_name, cx);
+                                view.duplicate(id, &dup_name, cx);
                             })),
                         ),
                 );
+                #[cfg(not(target_family = "wasm"))]
+                {
+                    let share_name = name.clone();
+                    actions = actions.child(
+                        div()
+                            .flex_shrink_0()
+                            .debug_selector(move || format!("lobby-share-{key}"))
+                            .child(
+                                icon_button(
+                                    ("lobby-share-btn", key),
+                                    IconName::Share,
+                                    t!("customise.share", name = name.as_str()),
+                                )
+                                .sized(px(28.0), px(15.0))
+                                .text_color(tokens.ink_muted)
+                                .on_click(cx.listener(
+                                    move |view, _: &ClickEvent, _, cx| {
+                                        view.share(id, &share_name, cx);
+                                    },
+                                )),
+                            ),
+                    );
+                }
             }
             if card.can_delete {
                 let del_name = name.clone();
@@ -229,9 +230,6 @@ impl Lobbies {
             .gap_2()
             .track_focus(&card.group_focus)
             .tab_stop(false)
-            .on_hover(cx.listener(move |view, hovered: &bool, _, cx| {
-                view.set_hovered(id, *hovered, cx);
-            }))
             .child(card_button)
             .child(footer);
 
@@ -249,25 +247,10 @@ impl Lobbies {
             );
         }
 
-        if lifted {
-            cell = cell.top(px(-2.0));
-        }
-
         cell.into_any_element()
     }
 }
 
 pub(super) fn columns_for(width: gpui_kit::Pixels) -> usize {
-    let w = width.as_f32();
-    if w < 720.0 {
-        1
-    } else if w < 1080.0 {
-        2
-    } else {
-        3
-    }
-}
-
-pub(super) fn id_eq(a: Option<PresetId>, b: PresetId) -> bool {
-    a == Some(b)
+    (((width.as_f32() + 24.) / 384.).floor() as usize).clamp(1, 6)
 }

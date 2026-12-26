@@ -9,7 +9,7 @@ use au_contracts::provider::{RemoteTrack, ScanBatch, ScanSink, SyncCursor};
 use crate::JellyfinProvider;
 use crate::auth::AuthInfo;
 use crate::client::{ItemQuery, MinDate, attach};
-use crate::dto::ItemDto;
+use crate::dto::{ItemDto, ItemsResult};
 use crate::invalid;
 use crate::map::map_track;
 use crate::time::{cursor_from_ms, is_cursor};
@@ -59,6 +59,7 @@ async fn full(
     for view in views {
         let view_id = view.id.as_deref().unwrap_or_default();
         let mut start: u32 = 0;
+        let mut first_ids = BTreeSet::new();
         loop {
             if sink.cancelled() {
                 return Err(cancelled(id));
@@ -79,6 +80,7 @@ async fn full(
             if sink.cancelled() {
                 return Err(cancelled(id));
             }
+            check_page(id, start, &page, &mut first_ids)?;
             let returned = page.items.len();
             let upserts: Vec<RemoteTrack> = page.items.iter().filter_map(map_track).collect();
             send_upserts(sink, id, upserts, &mut done).await?;
@@ -108,6 +110,7 @@ async fn incremental(
     for view in views {
         let view_id = view.id.as_deref().unwrap_or_default();
         let mut start: u32 = 0;
+        let mut first_ids = BTreeSet::new();
         loop {
             if sink.cancelled() {
                 return Err(cancelled(id));
@@ -125,6 +128,7 @@ async fn incremental(
                     },
                 )
                 .await?;
+            check_page(id, start, &page, &mut first_ids)?;
             let returned = page.items.len();
             for item in &page.items {
                 if let Some(item_id) = item.id.as_deref().map(str::trim).filter(|value| !value.is_empty()) {
@@ -195,6 +199,7 @@ async fn changed(
     for view in views {
         let view_id = view.id.as_deref().unwrap_or_default();
         let mut start: u32 = 0;
+        let mut first_ids = BTreeSet::new();
         loop {
             if sink.cancelled() {
                 return Err(cancelled(id));
@@ -212,6 +217,7 @@ async fn changed(
                     },
                 )
                 .await?;
+            check_page(id, start, &page, &mut first_ids)?;
             let returned = page.items.len();
             let mut upserts = Vec::new();
             for track in page.items.iter().filter_map(map_track) {
@@ -253,6 +259,23 @@ async fn send_upserts(
             total: None,
         };
         sink.batch(batch).await.map_err(|error| attach(error, id))?;
+    }
+    Ok(())
+}
+
+// A partial listing must not mark the rest of the library as removed.
+// A server ignoring startIndex can also repeat a full page indefinitely.
+fn check_page(id: SourceId, start: u32, page: &ItemsResult, first_ids: &mut BTreeSet<String>) -> Result<(), CoreError> {
+    if page.items.is_empty() && page.total_record_count.is_some_and(|total| start < total) {
+        return Err(invalid(id, "Jellyfin ended the listing before its reported total"));
+    }
+    for (index, item) in page.items.iter().enumerate() {
+        let Some(key) = item.id.as_deref().map(str::trim).filter(|key| !key.is_empty()) else {
+            return Err(invalid(id, "Jellyfin returned a song without an id"));
+        };
+        if index == 0 && !first_ids.insert(key.to_owned()) {
+            return Err(invalid(id, "Jellyfin repeated a page of songs"));
+        }
     }
     Ok(())
 }

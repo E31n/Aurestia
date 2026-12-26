@@ -42,7 +42,8 @@ pub fn sheet(
 ) {
     let title = title.into();
     window.open_sheet_at(Placement::Right, cx, move |sheet, window, cx| {
-        fill(sheet.title(title.clone()).size(px(420.0)), window, cx)
+        let width = window.viewport_size().width.min(px(420.0));
+        fill(sheet.title(title.clone()).size(width), window, cx)
     });
 }
 

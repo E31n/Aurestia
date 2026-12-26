@@ -12,6 +12,7 @@ use super::art::{EMBLEM_LIMIT, issues};
 use super::color::{DrawnPaint, checked, lookup, paint};
 use super::shape::{DrawnCutout, cutout};
 use super::{Skin, SkinProblem, problem};
+use crate::tokens::words_on;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrawnStroke {
@@ -252,7 +253,9 @@ impl ResolvedSkin {
         let mut t = self.tokens;
         if let Some(name) = &style.accent {
             tile.accent = checked(name, &t, "style.accent", &mut tile.warnings);
-            tile.accent_ink = t.accent_ink;
+            // The usual words, as long as they can be read on the chosen colour.
+            let usual = DrawnPaint::Solid(tile.accent).readable(t.accent_ink, t.background);
+            tile.accent_ink = if usual { t.accent_ink } else { words_on(tile.accent) };
             t.accent = tile.accent;
         }
         if let Some(fill) = &style.fill {

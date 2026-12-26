@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 
 use au_contracts::audio::{OutputDevice, OutputKind, PcmTap, Span};
 use au_contracts::engine::{
-    Bookmark, CoverData, EngineApi, Intent, LibraryIntent, Notice, PlayStatus, PlaybackSlice, Query, QueryResult,
-    SettingKey, SettingsIntent, SettingsSlice, Slices, ThemeSlice, UiRequest,
+    Bookmark, CoverData, EngineApi, Intent, LibraryIntent, Notice, PlayStatus, PlaybackIntent, PlaybackSlice, Query,
+    QueryResult, SettingKey, SettingsIntent, SettingsSlice, Slices, ThemeSlice, UiRequest,
 };
 use au_contracts::error::CoreError;
 use au_contracts::home::Accent;
@@ -303,6 +303,88 @@ fn format(codec: Codec, depth: Option<u8>, rate: Option<u32>, bitrate: Option<u3
 }
 
 #[gpui_kit::test]
+fn muted_volume_keeps_its_level_and_moving_it_unmutes(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut playback = slice_with(Some(covered_track("Morning Rain")));
+    playback.dsp.muted = true;
+    playback.dsp.volume = 0.6;
+    engine.set_playback(playback);
+    prepare(&engine);
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    let nodes = tree_nodes(view);
+    assert!(button(&nodes, "Unmute").is_some());
+    let volume = nodes
+        .iter()
+        .find(|node| node["aria"]["role"] == "Slider" && node["aria"]["label"] == "Volume")
+        .expect("volume stays adjustable");
+    assert!((volume["aria"]["numeric_value"].as_f64().expect("level") - 60.0).abs() < 0.01);
+    let at = bounds_of(view, "now-playing-volume").center();
+    view.simulate_click(at, gpui_kit::Modifiers::none());
+    frame(view);
+    let sent = engine.intents();
+    assert!(sent.iter().any(
+        |intent| matches!(intent, Intent::Playback(PlaybackIntent::SetVolume { value }) if (*value - 0.5).abs() < 0.02)
+    ));
+    assert!(sent.contains(&Intent::Playback(PlaybackIntent::SetMuted { on: false })));
+}
+
+#[gpui_kit::test]
+fn unknown_length_has_elapsed_time_without_a_false_seek_target(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut playback = slice_with(Some(covered_track("Morning Rain")));
+    playback.duration_ms = 0;
+    engine.set_playback(playback.clone());
+    prepare(&engine);
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    let nodes = tree_nodes(view);
+    assert!(labelled(&nodes, "1:02"));
+    assert!(
+        !nodes
+            .iter()
+            .any(|node| node["aria"]["role"] == "Slider" && node["aria"]["label"] == "Seek")
+    );
+    assert!(waveform_requests(&engine).is_empty());
+    playback.duration_ms = 240_000;
+    engine.set_playback(playback);
+    frame(view);
+    let nodes = tree_nodes(view);
+    assert!(labelled(&nodes, "4:00"));
+    assert!(
+        nodes
+            .iter()
+            .any(|node| node["aria"]["label"] == "Seek" && node["aria"]["numeric_value"].as_f64() == Some(62_000.0))
+    );
+}
+
+#[gpui_kit::test]
+fn releasing_an_old_drag_does_not_seek_the_next_play(cx: &mut TestAppContext) {
+    use gpui_kit::{Modifiers, MouseButton};
+
+    let engine = FakeEngine::new();
+    let mut playing = slice_with(Some(covered_track("Morning Rain")));
+    engine.set_playback(playing.clone());
+    prepare(&engine);
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    let at = bounds_of(view, "now-playing-track").center();
+    view.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    frame(view);
+    assert!(labelled(&tree_nodes(view), "2:00"));
+    playing.play += 1;
+    playing.position_ms = 5_000;
+    engine.set_playback(playing);
+    frame(view);
+    view.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    frame(view);
+    assert!(labelled(&tree_nodes(view), "0:05"));
+    assert!(
+        !engine
+            .intents()
+            .iter()
+            .any(|intent| matches!(intent, Intent::Playback(PlaybackIntent::SeekTo { .. })))
+    );
+}
+
+#[gpui_kit::test]
 fn player_is_simple(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
@@ -364,6 +446,35 @@ fn player_is_simple(cx: &mut TestAppContext) {
             "More menu should contain {item}: {menu:#?}"
         );
     }
+}
+
+#[gpui_kit::test]
+fn instrumental_panel_is_compact_and_keeps_the_actions_in_one_row(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(slice_with(Some(covered_track("Quiet hours"))));
+    engine.set_lyrics(au_contracts::engine::LyricsSlice {
+        track: Some(TrackId(7)),
+        state: au_contracts::lyrics::LyricsState::Instrumental,
+        ..Default::default()
+    });
+    prepare(&engine);
+    with_settings(&engine, serde_json::json!({ "panel": "lyrics" }));
+    let (_, view) = open(cx, engine.clone(), true, au_ui_player::lyrics::register);
+    assert!(present(view, "lyrics-instrumental"));
+    let panel = bounds_of(view, "now-playing-lyrics");
+    assert!(panel.size.height <= px(360.0));
+    let actions = bounds_of(view, "lyrics-panel-header");
+    assert_eq!(actions.top(), panel.top());
+    engine.set_lyrics(au_contracts::engine::LyricsSlice {
+        track: Some(TrackId(7)),
+        state: au_contracts::lyrics::LyricsState::NotFound,
+        ..Default::default()
+    });
+    frame(view);
+    assert!(bounds_of(view, "now-playing-lyrics").size.height > panel.size.height);
+    view.update(|window, cx| window.click("now-playing-panel-close", cx));
+    frame(view);
+    assert!(!present(view, "now-playing-lyrics"));
 }
 
 #[gpui_kit::test]
@@ -669,6 +780,29 @@ fn bookmarks_show_on_the_seek_bar(cx: &mut TestAppContext) {
         })
     );
 
+    engine.answer(
+        Query::Bookmarks {
+            track: Some(TrackId(7)),
+        },
+        QueryResult::Bookmarks(vec![Bookmark {
+            id: BookmarkId(3),
+            track: TrackId(7),
+            start_ms: 62_000,
+            end_ms: None,
+            label: "1:02".into(),
+            note: String::new(),
+            created_at: 0,
+        }]),
+    );
+    engine.set_library(au_contracts::engine::LibrarySlice {
+        revision: 1,
+        ..Default::default()
+    });
+    frame(view);
+    frame(view);
+    assert!(present(view, ("now-playing-bookmark", 0usize)));
+    assert!(!present(view, ("now-playing-bookmark", 1usize)));
+
     let mut second = covered_track("Second Song");
     second.id = TrackId(8);
     engine.answer(
@@ -886,6 +1020,27 @@ fn late_waveform_does_not_replace_the_new_song(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn mixed_direction_title_wraps_clear_of_like_on_a_phone(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let title = "\u{627}\u{62e}\u{62a}\u{628}\u{627}\u{631} Sample 123 Sample 456 Sample 789";
+    engine.set_playback(slice_with(Some(covered_track(title))));
+    prepare(&engine);
+    let (_, view) = open(cx, engine, true, |_| {});
+    view.simulate_resize(Size {
+        width: px(360.0),
+        height: px(640.0),
+    });
+    frame(view);
+    frame(view);
+    let heading = bounds_of(view, "now-playing-title");
+    let like = bounds_of(view, "now-playing-like-slot");
+    assert!(heading.size.height > px(33.0) && heading.size.height <= px(66.0));
+    assert!(heading.right() <= like.left() && like.right() <= px(360.0));
+    assert!(!present(view, "now-playing-title-marquee"));
+    assert!(labelled(&tree_nodes(view), title));
+}
+
+#[gpui_kit::test]
 fn long_titles_scroll(cx: &mut TestAppContext) {
     let long = "A Very Long Song Title That Will Not Fit Inside The Column Of The Now Playing Page, Not Even Close";
     {
@@ -952,6 +1107,25 @@ fn slot_page(route: Route, _: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
         _ => "Panel slot",
     };
     cx.new(|_| SlotPage { heading }).into()
+}
+
+#[gpui_kit::test]
+fn closing_lyrics_releases_practice_keys(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(slice_with(Some(covered_track("Quiet hours"))));
+    prepare(&engine);
+    with_settings(&engine, serde_json::json!({ "panel": "lyrics" }));
+    let (_, view) = open(cx, engine.clone(), true, au_ui_player::lyrics::register);
+    view.update(|window, cx| window.click("lyrics-practice", cx));
+    frame(view);
+    assert!(present(view, "practice-bar"));
+    view.simulate_keystrokes("escape");
+    frame(view);
+    assert!(!present(view, "practice-bar"));
+    let before = engine.intents().len();
+    view.simulate_keystrokes("[ ] - =");
+    frame(view);
+    assert_eq!(engine.intents().len(), before);
 }
 
 #[gpui_kit::test]

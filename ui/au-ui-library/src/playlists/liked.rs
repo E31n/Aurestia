@@ -7,7 +7,6 @@ use au_contracts::nav::Route;
 use au_ui_kit::controls::{
     ButtonVariants as _, DropdownMenu as _, IconName, button, empty_state, icon_button, menu_item,
 };
-use au_ui_kit::track_list::{Column, TrackList, TrackSource};
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
@@ -185,14 +184,14 @@ impl LikedView {
                     .child(more),
             )
             .into_any_element();
-        cover_and_info(heart_tile(px(232.0), tokens), info, narrow)
+        cover_and_info(heart_tile(px(if narrow { 112. } else { 232. }), tokens), info, narrow)
     }
 }
 
 impl Render for LikedView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let narrow = f32::from(window.viewport_size().width) < 560.0;
+        let narrow = crate::page::narrow(window);
         let empty = self.loaded && self.total == Some(0);
         let body: AnyElement = if empty {
             empty_state(
@@ -204,19 +203,16 @@ impl Render for LikedView {
         } else {
             div()
                 .size_full()
-                .child(TrackList::new(
-                    TrackSource::new("liked", TrackFilter::Liked),
-                    Column::ALL.to_vec(),
+                .child(crate::tracks::song_list(
                     &self.ui,
+                    "liked".into(),
+                    TrackFilter::Liked,
+                    "liked",
+                    narrow,
                 ))
                 .into_any_element()
         };
-        v_flex()
-            .size_full()
-            .gap_6()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
+        crate::page::page(window, &tokens)
             .child(self.header(&tokens, narrow))
             .child(div().flex_1().min_h_0().w_full().relative().child(body))
     }

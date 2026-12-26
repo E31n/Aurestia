@@ -5,7 +5,10 @@
 // Share the stage painters without making them public for the screenshot harness.
 #[path = "../src/card.rs"]
 mod card;
+// Only its ornaments are drawn here.
+#[allow(dead_code)]
 #[path = "../src/decor.rs"]
+#[expect(dead_code, reason = "the tiles use more of it than this picture does")]
 mod decor;
 #[path = "../src/material.rs"]
 mod material;

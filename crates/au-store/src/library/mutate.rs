@@ -1,8 +1,10 @@
 //! Scans, expiries, switching sources, and joining or splitting songs by hand.
 
+use std::collections::{HashMap, HashSet};
+
 use au_contracts::ids::{TrackId, VersionId};
 use au_contracts::library::UpsertStats;
-use rusqlite::{OptionalExtension, Transaction, params};
+use rusqlite::{OptionalExtension, ToSql, Transaction, params, params_from_iter};
 
 use super::choose::{ChooseInput, ChooseSql, choose};
 use super::not_found;
@@ -70,11 +72,15 @@ pub(super) fn missing(tx: &Transaction<'_>, source_id: i64, items: &[String], be
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?
     };
-    for (old, new) in &pairs {
-        let old_count = pairs.iter().filter(|(candidate, _)| candidate == old).count();
-        let new_count = pairs.iter().filter(|(_, candidate)| candidate == new).count();
-        if old_count == 1 && new_count == 1 {
-            let _ = unite(tx, *old, *new)?;
+    let mut old_counts = HashMap::new();
+    let mut new_counts = HashMap::new();
+    for &(old, new) in &pairs {
+        *old_counts.entry(old).or_insert(0usize) += 1;
+        *new_counts.entry(new).or_insert(0usize) += 1;
+    }
+    for (old, new) in pairs {
+        if old_counts.get(&old) == Some(&1) && new_counts.get(&new) == Some(&1) {
+            let _ = unite(tx, old, new)?;
         }
     }
     let tracks: Vec<i64> = {
@@ -93,8 +99,25 @@ pub(super) fn missing(tx: &Transaction<'_>, source_id: i64, items: &[String], be
 /// An item the scan found unchanged. A missing item is only known again when rule 2 still allows its song.
 pub(super) fn unchanged(tx: &Transaction<'_>, source_id: i64, items: &[String]) -> rusqlite::Result<()> {
     let mut scratch = UpsertStats::default();
+    // Most rescans only confirm present files. Fetch full metadata only for
+    // returning versions, in the original scan order for matching.
+    let mut returning = HashSet::new();
+    for batch in items.chunks(500) {
+        let sql = format!(
+            "SELECT item FROM track_versions WHERE source_id = ? AND item IN ({}) AND missing_since IS NOT NULL",
+            super::marks(batch.len())
+        );
+        let args = std::iter::once(&source_id as &dyn ToSql).chain(batch.iter().map(|item| item as &dyn ToSql));
+        let mut stmt = tx.prepare_cached(&sql)?;
+        for row in stmt.query_map(params_from_iter(args), |row| row.get::<_, String>(0))? {
+            returning.insert(row?);
+        }
+    }
     let choose_sql = ChooseSql::new();
     for item in items {
+        if !returning.remove(item) {
+            continue;
+        }
         let Some(stored) = load(tx, source_id, item)? else {
             continue;
         };

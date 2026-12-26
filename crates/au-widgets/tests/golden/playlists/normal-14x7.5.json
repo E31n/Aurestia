@@ -20,7 +20,7 @@
             "lines": 1,
             "scale": 0.82,
             "h": 2.75,
-            "pad": 1.0,
+            "pad": 0.4,
             "fill": "cover:1",
             "round": 0.7
           },

@@ -46,6 +46,33 @@ fn generated(count: usize) -> Vec<KeyedTrack> {
         .collect()
 }
 
+#[tokio::test]
+async fn unchanged_batches_only_reload_returning_versions() {
+    let (db, repo) = harness::open().await;
+    let source = harness::add_source(&db, "Local", "local").await;
+    let tracks = generated(503);
+    let items: Vec<_> = tracks.iter().map(|track| track.remote.item.clone()).collect();
+    repo.upsert(source, tracks).await.unwrap();
+    harness::missing(&repo, source, &[&items[0], &items[502]], 10).await;
+    // Invalid UTF-8 in a present row would fail an unnecessary metadata read.
+    harness::exec(
+        &db,
+        "UPDATE track_versions SET meta_json = CAST(x'ff' AS TEXT) WHERE item = ?1",
+        vec![Value::Text(items[1].clone())],
+    )
+    .await;
+    repo.unchanged(source, items).await.unwrap();
+    assert_eq!(
+        harness::scalar(
+            &db,
+            "SELECT count(*) FROM track_versions WHERE missing_since IS NOT NULL",
+            vec![]
+        )
+        .await,
+        0
+    );
+}
+
 async fn vary_state(db: &Db) {
     harness::exec(
         db,

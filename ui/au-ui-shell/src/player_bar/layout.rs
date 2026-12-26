@@ -154,7 +154,8 @@ impl BarButton {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct BarLayout {
     pub(super) style: BarStyle,
-    pub(super) floating: bool,
+    // Retain the old preference on round-trip. The strip is always docked.
+    floating: bool,
     pub(super) tint: bool,
     pub(super) remaining: bool,
     pub(super) buttons: Vec<BarButton>,

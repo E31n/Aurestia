@@ -193,6 +193,28 @@ async fn long_and_unicode_paths() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn unreadable_known_file_is_still_present_and_retried() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("one.flac");
+    copy_fixture("sine-1.flac", &path);
+    let provider = provider(vec![Root {
+        id: "music".into(),
+        path: dir.path().to_path_buf(),
+    }]);
+    let mut sink = FakeSink::new();
+    provider.scan(None, &mut sink).await.unwrap();
+    let initial = sink.known().await.unwrap();
+    assert!(initial.contains_key("music/one.flac"));
+    fs::write(&path, [0; 16 * 1024]).unwrap();
+    for _ in 0..2 {
+        provider.scan(None, &mut sink).await.unwrap();
+    }
+    assert_eq!(sink.seen(), ["music/one.flac", "music/one.flac"]);
+    assert_eq!(sink.known().await.unwrap(), initial);
+    assert!(removed(&sink, 0).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn unchanged_folders_are_not_reread() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("root");

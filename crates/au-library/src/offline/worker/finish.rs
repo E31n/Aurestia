@@ -167,7 +167,7 @@ impl Worker {
         } else {
             format.codec
         };
-        let final_path = match self.pick_final_path(version, &info, codec, &previous).await {
+        let final_path = match self.pick_final_path(&info, codec).await {
             Ok(path) => path,
             Err(error) => {
                 self.set_state(version, DownloadState::Failed, Some(error), bytes, Some(bytes))
@@ -244,11 +244,12 @@ impl Worker {
                 self.publish();
             }
             Err(error) => {
+                remove_if_there(self.files.as_ref(), &final_path).await;
                 self.set_state(
                     version,
                     DownloadState::Failed,
                     Some(hide_error(error, "the download could not be saved")),
-                    bytes,
+                    0,
                     Some(bytes),
                 )
                 .await;

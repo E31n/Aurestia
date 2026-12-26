@@ -515,6 +515,12 @@ impl<'a> Evaluate<'a> {
         if !matches!(common.enter, Enter::None) {
             map.insert("enter".to_string(), Value::String(enter_name(common.enter).to_string()));
         }
+        if let Some(key) = &common.key {
+            let key = key.eval(scope).display_limited(self.limits.max_text.min(128));
+            if !key.is_empty() {
+                map.insert("key".to_string(), Value::String(key));
+            }
+        }
         if common.pulse != 0.0 {
             map.insert("pulse".to_string(), f32_value(common.pulse));
         }

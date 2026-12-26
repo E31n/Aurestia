@@ -36,6 +36,12 @@ pub fn packed_skins() -> &'static [PackedSkin] {
 
 /// Report mistakes in bundled data rather than silently shipping a different look.
 pub fn builtin_skins() -> Result<Vec<Skin>, Vec<SkinProblem>> {
+    let (skins, problems) = readable_skins();
+    if problems.is_empty() { Ok(skins) } else { Err(problems) }
+}
+
+/// Every bundled skin that opens, and what is wrong with the bundle. One bad skin must not cost a person the others.
+pub fn readable_skins() -> (Vec<Skin>, Vec<SkinProblem>) {
     let mut skins = Vec::new();
     let mut problems = Vec::new();
     for folder in packed_skins() {
@@ -51,7 +57,7 @@ pub fn builtin_skins() -> Result<Vec<Skin>, Vec<SkinProblem>> {
             problems.push(error);
         }
     }
-    if problems.is_empty() { Ok(skins) } else { Err(problems) }
+    (skins, problems)
 }
 
 /// File operations on the contract type. Editors should use [SkinIo::load_with_notes].

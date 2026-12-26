@@ -190,3 +190,11 @@ fn pictures() {
         );
     }
 }
+
+#[test]
+fn a_stalled_frame_does_not_restart_the_wait() {
+    let mut pour = Pour::default();
+    pour.step(0.04, false, false);
+    pour.step(6.0, false, false);
+    assert!(pour.done());
+}

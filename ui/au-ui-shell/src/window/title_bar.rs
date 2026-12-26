@@ -36,7 +36,8 @@ pub(super) fn draw(
     cx: &mut Context<Shell>,
 ) -> AnyElement {
     let tokens = *Tokens::get(cx);
-    let rail = wide.map(|wide| {
+    let width = f32::from(window.viewport_size().width);
+    let rail = wide.filter(|_| width >= 1100.0).map(|wide| {
         let label = if wide {
             t!("shell.sidebar-close")
         } else {
@@ -96,7 +97,7 @@ pub(super) fn draw(
             .flex()
             .flex_shrink(1.0)
             .min_w_0()
-            .w(px(420.0))
+            .w(px((width - 480.0).clamp(180.0, 420.0)))
             .child(match page_field {
                 Some((input, label)) => page_search(&input, label, &tokens).into_any_element(),
                 None => search_bar(shell, frosted_frame, &tokens, cx).into_any_element(),
@@ -113,8 +114,6 @@ pub(super) fn draw(
     {
         right = right.child(window_buttons(&tokens, window));
     }
-    #[cfg(not(target_os = "windows"))]
-    let _ = window;
     let content = div()
         .flex()
         .size_full()

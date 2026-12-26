@@ -56,6 +56,14 @@ pub fn register(reg: &mut Registry) {
         run: |ui, cx| ui.nav.go(nav::route(RouteKind::Search), cx),
     });
     reg.command(Command {
+        id: "lobbies",
+        title: "shell.page-customise",
+        section: "navigation",
+        keys: &[],
+        widgets: None,
+        run: |ui, cx| ui.nav.go(nav::route(RouteKind::Customise), cx),
+    });
+    reg.command(Command {
         id: "lobby",
         title: "palette.lobby",
         section: "navigation",
@@ -74,8 +82,7 @@ fn seek(ui: &UiCx, direction: i32) {
 
 fn volume(ui: &UiCx, delta: f32) {
     let value = (ui.engine.slices().playback.borrow().dsp.volume + delta).clamp(0.0, 1.0);
-    ui.engine
-        .dispatch(Intent::Playback(PlaybackIntent::SetVolume { value }));
+    crate::player_bar::set_volume(ui, value);
 }
 
 pub(crate) fn handle(

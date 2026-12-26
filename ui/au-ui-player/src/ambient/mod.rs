@@ -5,7 +5,7 @@ use au_contracts::engine::{Intent, PlaybackIntent};
 use au_contracts::nav::RouteKind;
 use au_dsp::ambient::SOUNDS;
 use au_ui_kit::controls::{ButtonVariants as _, SliderEvent, SliderState, button, icon, slider, slider_state};
-use au_ui_kit::{Registry, Tokens, UiCx, follow, t};
+use au_ui_kit::{Registry, Tokens, UiCx, follow_when, t};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
@@ -42,15 +42,21 @@ fn look(sound: &str) -> &'static str {
 impl Ambient {
     fn new(ui: UiCx, cx: &mut App) -> Entity<Self> {
         cx.new(|cx| {
-            follow(&ui.engine.slices().playback, cx, |_: &mut Self, _, cx| cx.notify());
+            follow_when(
+                &ui.engine.slices().playback,
+                cx,
+                |old, new| old.ambient != new.ambient,
+                |_: &mut Self, _, _| {},
+            );
             let levels: Vec<_> = SOUNDS.iter().map(|_| slider_state(0.0, 1.0, FIRST, cx)).collect();
             let subs = levels
                 .iter()
                 .zip(SOUNDS)
                 .map(|(state, sound)| {
                     cx.subscribe(state, move |view: &mut Self, _, event: &SliderEvent, _| {
-                        let (SliderEvent::Change(value) | SliderEvent::Release(value)) = event;
-                        view.set(sound, Some(value.end().clamp(0.0, 1.0)));
+                        if let SliderEvent::Change(value) = event {
+                            view.set(sound, Some(value.end().clamp(0.0, 1.0)));
+                        }
                     })
                 })
                 .collect();
@@ -121,10 +127,13 @@ impl Ambient {
             .cursor_pointer()
             .text_color(ink)
             .hover(move |style| style.bg(hover))
-            .focus_visible(move |style| style.bg(focus.opacity(0.25)))
+            .active(|style| style.bg(tokens.press))
+            .border_2()
+            .border_color(focus.opacity(0.0))
+            .focus_visible(move |style| style.border_color(focus))
             .on_click(cx.listener(move |view, _, _, cx| view.toggle(at, cx)))
             .on_key_down(cx.listener(move |view, event: &KeyDownEvent, window, cx| {
-                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
                     view.toggle(at, cx);
                     window.prevent_default();
                     cx.stop_propagation();
@@ -175,6 +184,8 @@ impl Render for Ambient {
             .flex()
             .items_center()
             .justify_between()
+            .flex_wrap()
+            .gap(px(8.0))
             .min_h(px(36.0))
             .text_size(px(13.0))
             .text_color(tokens.ink_muted)

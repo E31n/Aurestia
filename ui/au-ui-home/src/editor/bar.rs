@@ -30,6 +30,7 @@ pub(super) enum Action {
     Behind,
     Lock,
     Remove,
+    Replace,
     Paste,
     Mirror,
     RemoveHero,
@@ -59,8 +60,9 @@ impl Action {
                 t!("editor.lock"),
             ),
             Remove => ("tile-remove", IconName::TrashBinMinimalistic, t!("editor.remove")),
+            Replace => ("editor-replace", IconName::Refresh, t!("editor.replace")),
             Paste => ("background-paste", IconName::ClipboardPaste, t!("editor.paste")),
-            Mirror => ("background-mirror", IconName::FlipHorizontal, t!("editor.mirror")),
+            Mirror => ("editor-mirror", IconName::FlipHorizontal, t!("editor.mirror")),
             RemoveHero => (
                 "background-remove",
                 IconName::TrashBinMinimalistic,
@@ -82,6 +84,7 @@ struct Control {
 pub(super) enum Menu {
     Context(At, Option<String>),
     Art,
+    Character(At),
 }
 
 #[derive(Default)]
@@ -226,7 +229,10 @@ impl Bars {
             .items_center()
             .gap(px(7.))
             .whitespace_nowrap();
-        if matches!(action, Lock | Options | Background | Add) {
+        if action == Mirror {
+            button = button.aria_keyshortcuts("H");
+        }
+        if matches!(action, Lock | Options | Background | Add | Mirror) {
             button = button.aria_toggled(on.into());
         }
         if words && panel.size.height > px(48.) {
@@ -343,7 +349,7 @@ impl Bars {
         let mut locked = false;
         let (p, actions) = match self.menu.as_ref()? {
             Menu::Art => {
-                let mut items = vec![Paste];
+                let mut items = vec![Replace, Paste];
                 if hero {
                     items.extend([Mirror, RemoveHero]);
                 }
@@ -355,6 +361,7 @@ impl Bars {
                     items,
                 )
             }
+            Menu::Character(p) => (*p, vec![Replace, Mirror, RemoveHero]),
             Menu::Context(p, Some(id)) => {
                 locked = layout.tiles.iter().any(|t| t.id == *id && t.locked);
                 (*p, vec![Edit, Delete, Change])
@@ -455,12 +462,48 @@ impl Editor {
                 }
                 main = main.child(bin);
             } else {
-                main = main.child(bars.main_bar(b, home, self.sheet.open(), &old, cx));
+                main = main.child(bars.main_bar(b, home, self.sheet.adding(), &old, cx));
             }
             layer = layer.child(main);
             let avoid: Vec<_> = std::iter::once(b)
                 .chain(self.settings.iter().flat_map(|s| s.boxes()))
                 .collect();
+            if self.art.chosen
+                && !self.sheet.open()
+                && bars.menu.is_none()
+                && !self.drag.as_ref().is_some_and(|d| d.active)
+                && let Some(hero) = self.art.hero(&home.doc)
+                && let Some(frame) = area.character.map(|b| b.intersect(&v)).filter(|b| !b.is_empty())
+            {
+                let width = px(128.).min(v.size.width);
+                let mut panel = BoxPx {
+                    origin: point(
+                        (frame.right() - width - px(8.)).max(v.origin.x),
+                        (frame.origin.y + px(8.)).min(b.origin.y - px(48.)).max(v.origin.y),
+                    ),
+                    size: size(width, px(40.)),
+                };
+                if self.grip.is_some_and(|g| g.intersects(&panel)) {
+                    panel.origin.x = (frame.center().x - width / 2.).max(v.origin.x).min(v.right() - width);
+                }
+                bars.plates.push(panel);
+                let mut row = plate(panel, v, &t).debug_selector(|| "character-bar".into());
+                let w = (width - px(8.)) / 3.;
+                for (i, action) in [Replace, Mirror, RemoveHero].into_iter().enumerate() {
+                    let face = Face {
+                        action,
+                        bounds: BoxPx {
+                            origin: panel.origin + point(px(4.) + w * i as f32, px(4.)),
+                            size: size(w, px(32.)),
+                        },
+                        words: false,
+                        enabled: true,
+                        on: action == Mirror && hero.flip,
+                    };
+                    row = row.child(bars.button(face, panel, &old, cx));
+                }
+                layer = layer.child(row);
+            }
             if visible && let Some(b) = toolbar(v, &selected, &avoid) {
                 bars.plates.push(b);
                 let locked = doc
@@ -493,17 +536,18 @@ impl Stage {
         let pos = e.position;
         let bars = &mut self.editor.bars;
         bars.blur();
-        if e.button == MouseButton::Right && !self.editor.loose {
+        if e.button == MouseButton::Right {
             let Some(hit) = self.area.as_ref().and_then(|a| a.hit(pos, false)) else {
                 return false;
             };
-            let tile = match hit {
-                Hit::Tile { id, .. } => Some(id.to_owned()),
-                Hit::Scene => None,
+            let menu = match hit {
+                Hit::Character => Menu::Character(pos),
+                Hit::Tile { id, .. } if !self.editor.loose => Menu::Context(pos, Some(id.to_owned())),
+                Hit::Scene if !self.editor.loose => Menu::Context(pos, None),
                 _ => return false,
             };
             self.scene.cancel();
-            bars.menu = Some(Menu::Context(pos, tile));
+            bars.menu = Some(menu);
             cx.notify();
             return true;
         }

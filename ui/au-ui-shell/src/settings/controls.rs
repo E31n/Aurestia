@@ -1,6 +1,6 @@
 //! The control for one `SettingKey`: the right one for its type, with undo handled by the row.
 
-use au_contracts::engine::{Intent, SettingKey, SettingsIntent, ShuffleRules, TranslateService};
+use au_contracts::engine::{Intent, Quality, SettingKey, SettingsIntent, ShuffleRules, TranslateService};
 use au_ui_kit::controls::{
     Disableable as _, DropdownState, Entry, SliderEvent, SliderState, dropdown, dropdown_state, field, on_choose,
     slider,
@@ -34,7 +34,6 @@ pub(super) struct KeyControl {
 
 enum Kind {
     Bool,
-    Quality,
     SeekStep,
     CloseAction,
     ThemeMode,
@@ -42,7 +41,7 @@ enum Kind {
     Accent { input: Entity<InputState> },
     Contrast { slider: Entity<SliderState> },
     Text { input: Entity<InputState> },
-    Language { list: Entity<DropdownState> },
+    Dropdown { list: Entity<DropdownState> },
     Folder,
     CacheLimit { slider: Entity<SliderState> },
     Layers,
@@ -80,9 +79,6 @@ impl KeyControl {
                 | SettingKey::HomeShowOnStart
                 | SettingKey::DiscordPresence
                 | SettingKey::PrivacyOfflineOnly => Kind::Bool,
-                SettingKey::PlaybackQualityWifi | SettingKey::PlaybackQualityMetered | SettingKey::DownloadsQuality => {
-                    Kind::Quality
-                }
                 SettingKey::PlaybackSeekStep => Kind::SeekStep,
                 SettingKey::DesktopCloseAction => Kind::CloseAction,
                 SettingKey::ThemeMode => Kind::ThemeMode,
@@ -120,14 +116,18 @@ impl KeyControl {
                     subs.push(subscribe_text(cx, window, &url, key.clone()));
                     Kind::TranslateService { url }
                 }
-                SettingKey::LyricsTranslateTo | SettingKey::AppLanguage => {
+                SettingKey::PlaybackQualityWifi
+                | SettingKey::PlaybackQualityMetered
+                | SettingKey::DownloadsQuality
+                | SettingKey::LyricsTranslateTo
+                | SettingKey::AppLanguage => {
                     let chosen = initial.as_str().unwrap_or_default();
-                    let list = dropdown_state(languages(&key, chosen), chosen, window, cx);
+                    let list = dropdown_state(entries(&key, chosen), chosen, window, cx);
                     let set = key.clone();
                     subs.push(on_choose(&list, cx, move |ctl: &mut Self, tag, _| {
                         ctl.dispatch_set(set.clone(), Value::from(tag.as_ref()));
                     }));
-                    Kind::Language { list }
+                    Kind::Dropdown { list }
                 }
                 SettingKey::DownloadsFolder => Kind::Folder,
                 SettingKey::ArtZerochanUser | SettingKey::ConnectRelay | SettingKey::ConnectDeviceName => {
@@ -164,9 +164,9 @@ impl KeyControl {
                 let text = current.as_str().unwrap_or_default().to_owned();
                 sync_text(input, &text, window, cx);
             }
-            Kind::Language { list } => {
+            Kind::Dropdown { list } => {
                 let tag = current.as_str().unwrap_or_default().to_owned();
-                let entries = languages(&self.key, &tag);
+                let entries = entries(&self.key, &tag);
                 list.update(cx, |list, cx| {
                     list.set_items(entries.into(), window, cx);
                     list.set_selected_value(&tag.into(), window, cx);
@@ -194,7 +194,6 @@ impl KeyControl {
                 set_slider(&shuffle.rating, f32::from(rules.skip_rating_at_most), window, cx);
             }
             Kind::Bool
-            | Kind::Quality
             | Kind::SeekStep
             | Kind::CloseAction
             | Kind::ThemeMode
@@ -215,7 +214,6 @@ impl KeyControl {
     ) -> AnyElement {
         match &self.kind {
             Kind::Bool => self.bool_control(current, label, blocked),
-            Kind::Quality => choices::quality(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::SeekStep => choices::seek_step(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::CloseAction => choices::close(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::ThemeMode => choices::mode(&self.key, self.ui.engine.clone(), current, label, blocked),
@@ -228,7 +226,7 @@ impl KeyControl {
                 .w(px(220.0))
                 .disabled(blocked)
                 .into_any_element(),
-            Kind::Language { list } => dropdown(
+            Kind::Dropdown { list } => dropdown(
                 format!("choices-{}", self.key),
                 list,
                 label.clone(),
@@ -323,6 +321,7 @@ impl KeyControl {
             .items_center()
             .gap_2()
             .w(px(270.0))
+            .max_w_full()
             .child(
                 div()
                     .w(px(180.0))
@@ -352,6 +351,7 @@ impl KeyControl {
             .items_center()
             .gap_2()
             .w(px(300.0))
+            .max_w_full()
             .child(
                 div()
                     .w(px(190.0))
@@ -390,6 +390,8 @@ impl Render for KeyControl {
         let inner = self.control(&current, &label, blocked, &tokens, cx);
         div()
             .id(format!("control-{}", self.key))
+            .key_context("Input mode=setting")
+            .min_w_0()
             .flex()
             .items_center()
             .gap_2()
@@ -400,9 +402,27 @@ impl Render for KeyControl {
     }
 }
 
-/// The entries for a language setting. One that is set and not among them stays to be seen.
-fn languages(key: &SettingKey, chosen: &str) -> Vec<Entry> {
+/// Dropdown values are the same strings the settings store uses.
+fn entries(key: &SettingKey, chosen: &str) -> Vec<Entry> {
     let mut entries = match key {
+        SettingKey::PlaybackQualityWifi | SettingKey::PlaybackQualityMetered | SettingKey::DownloadsQuality => {
+            return [
+                Quality::Original,
+                Quality::Kbps320,
+                Quality::Kbps256,
+                Quality::Kbps192,
+                Quality::Kbps128,
+                Quality::Kbps96,
+            ]
+            .into_iter()
+            .filter_map(|quality| {
+                let Value::String(tag) = serde_json::to_value(quality).ok()? else {
+                    return None;
+                };
+                Some(Entry::new(tag, super::format::quality_label(quality)))
+            })
+            .collect();
+        }
         // The app itself speaks only English so far.
         SettingKey::AppLanguage => vec![
             Entry::new("", t!("settings.language-system")),

@@ -34,9 +34,10 @@ enum Action {
 }
 
 impl DownloadsView {
-    pub(super) fn render_rows(&mut self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn render_rows(&mut self, range: Range<usize>, narrow: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let tokens = *Tokens::get(cx);
         let slice = self.ui.engine.slices().downloads.borrow().clone();
+        self.load_covers(&slice, range.clone(), cx);
         let metered_blocked = {
             let system = self.ui.engine.slices().system.borrow();
             let settings = self.ui.engine.slices().settings.borrow();
@@ -48,12 +49,19 @@ impl DownloadsView {
             let Some(item) = slice.items.get(index) else {
                 continue;
             };
-            rows.push(self.render_row(item, metered_blocked, quality, &tokens));
+            rows.push(self.render_row(item, metered_blocked, quality, narrow, &tokens));
         }
         rows
     }
 
-    fn render_row(&self, item: &DownloadItem, metered_blocked: bool, quality: Quality, tokens: &Tokens) -> AnyElement {
+    fn render_row(
+        &self,
+        item: &DownloadItem,
+        metered_blocked: bool,
+        quality: Quality,
+        narrow: bool,
+        tokens: &Tokens,
+    ) -> AnyElement {
         let state_word = state_word(item.state);
         let state_colour = state_colour(item, tokens);
         let reason = reason(item, metered_blocked);
@@ -113,7 +121,12 @@ impl DownloadsView {
                     ),
             );
         }
-        let mut right = h_flex().flex_shrink_0().items_center().gap_3();
+        let mut right = (if narrow {
+            v_flex().items_end().gap_1()
+        } else {
+            h_flex().items_center().gap_3()
+        })
+        .flex_shrink_0();
         if let Some(detail) = detail {
             right = right.child(
                 div()
@@ -122,20 +135,18 @@ impl DownloadsView {
                     .child(text!(detail)),
             );
         }
-        right = right.child(action);
+        right = right.child(if narrow { action.h(px(44.)) } else { action });
         div()
             .id(("download-row", item.version.0 as u64))
             .test_support()
             .role(Role::ListItem)
             .w_full()
-            .h(px(ROW_HEIGHT))
+            .h(px(if narrow { 96. } else { ROW_HEIGHT }))
             .flex()
             .items_center()
             .gap_3()
-            .px_6()
-            .border_b_1()
-            .border_color(tokens.border)
-            .child(cover(cover_id, px(40.0)))
+            .px_1()
+            .when(!narrow, |this| this.child(cover(cover_id, px(40.0))))
             .child(content)
             .child(right)
             .into_any_element()

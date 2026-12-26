@@ -3,7 +3,8 @@
 use au_contracts::audio::{AudioEvent, OutputDevice, OutputKind};
 use au_contracts::engine::{PlayStatus, PlaybackIntent, QueueIntent, RepeatMode};
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::ids::TrackId;
+use au_contracts::ids::{SourceId, TrackId};
+use au_engine::handlers::playback;
 
 use crate::shelf::{LENGTH_MS, tracks, version};
 use crate::world::{NOTHING, World};
@@ -157,6 +158,23 @@ fn nobody_waits_for_a_server_forever() {
 }
 
 #[test]
+fn a_source_switched_off_while_resolving_cannot_start_a_new_stream() {
+    let world = World::slow(1, 100);
+    world.shelf.edit(1, |song| song.versions.push(version(1, 2)));
+    world.play([1]);
+    assert_eq!(world.servers[0].calls(), ["resolve 1a"]);
+    let cx = world.cx();
+    cx.providers.remove(SourceId(1));
+    playback::look_again(&cx);
+    world.rest();
+    world.wait(100);
+    assert_eq!(world.asked(), NOTHING);
+    world.wait(100);
+    assert_eq!(world.asked(), ["load 1b at 0"]);
+    assert_eq!(world.stands(), (PlayStatus::Playing, 1, 0));
+}
+
+#[test]
 fn bad_version_falls_back() {
     let world = World::new();
     world.shelf.edit(1, |song| song.versions.push(version(1, 2)));
@@ -226,6 +244,22 @@ fn three_failures_stop() {
     assert_eq!(world.asked(), ["load 4a at 0", "next 5a"]);
     assert_eq!(world.stands(), (PlayStatus::Playing, 4, 0));
     assert_eq!(world.now().error, None);
+}
+
+#[test]
+fn an_empty_stream_with_unknown_length_cannot_repeat_forever() {
+    let world = World::new();
+    world.shelf.edit(1, |song| song.duration_ms = 0);
+    world.change(QueueIntent::SetRepeat { mode: RepeatMode::All });
+    world.play([1]);
+    for _ in 0..3 {
+        world.hear(AudioEvent::Ended {
+            token: world.token(),
+            heard_ms: 0,
+        });
+    }
+    assert_eq!(world.stands(), (PlayStatus::Failed, 1, 0));
+    assert_eq!(world.now().error.as_ref().unwrap().code, ErrorCode::MediaUnplayable);
 }
 
 /// These files can be opened, but nothing is in them.

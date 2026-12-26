@@ -54,6 +54,7 @@ pub(super) struct ReaderConfig {
     pub total_frames: Option<u64>,
     pub cap_to_total: bool,
     pub initial_skip: u64,
+    pub mp3_padding: u32,
 }
 
 struct PendingSeek {
@@ -78,6 +79,8 @@ pub(super) struct ReaderStream {
     deliver: Deliver,
     pending_seek: Option<PendingSeek>,
     scratch: Vec<f32>,
+    padding_samples: usize,
+    tail: Vec<f32>,
     finished: bool,
     consecutive_demux_errors: u32,
 }
@@ -102,6 +105,8 @@ impl ReaderStream {
             deliver: Deliver::new(config.channels, config.initial_skip, remaining_frames),
             pending_seek: None,
             scratch: Vec::new(),
+            padding_samples: config.mp3_padding as usize * config.channels,
+            tail: Vec::new(),
             finished: false,
             consecutive_demux_errors: 0,
         }
@@ -120,7 +125,15 @@ impl ReaderStream {
                 self.finished = true;
                 return Ok(Decoded::End);
             }
-            let appended = self.deliver.take(&self.scratch, out);
+            let appended = if self.padding_samples == 0 {
+                self.deliver.take(&self.scratch, out)
+            } else {
+                // Keep only the encoder padding until the next packet proves these samples are music.
+                self.deliver.take(&self.scratch, &mut self.tail);
+                let ready = self.tail.len().saturating_sub(self.padding_samples);
+                out.extend(self.tail.drain(..ready));
+                ready / self.channels
+            };
             if appended > 0 {
                 return Ok(Decoded::Frames(appended));
             }
@@ -179,7 +192,7 @@ impl ReaderStream {
 
     fn decode_chunk(&mut self) -> Result<bool, CoreError> {
         loop {
-            let packet = match self.format.next_packet() {
+            let mut packet = match self.format.next_packet() {
                 Ok(Some(packet)) => packet,
                 Ok(None) => return Ok(false),
                 Err(SymError::ResetRequired) => {
@@ -221,6 +234,10 @@ impl ReaderStream {
                     return Err(CoreError::new(ErrorCode::Internal, "seek landed after its target"));
                 }
                 self.deliver.skip_frames = (pending.desired_raw - effective) as u64;
+            }
+            if self.codec_id == CODEC_ID_MP3 {
+                // The demuxer derives this trim from the unverified frame count in the header.
+                packet.trim_end = Duration::ZERO;
             }
             match self.decoder.decode(&packet) {
                 Ok(buffer) => {

@@ -1,5 +1,7 @@
 //! From a song to something that can be played: the policy picks a version, and its source says where the sound is.
 
+use std::sync::Arc;
+
 use au_contracts::audio::{MixPlan, PlayItem, PlayToken};
 use au_contracts::engine::{SourceState, SourceStatus};
 use au_contracts::error::{CoreError, ErrorCode};
@@ -117,11 +119,19 @@ pub async fn find(cx: &EngineCx, search: Search, known: impl Fn(&Track)) -> Resu
 }
 
 async fn resolve(cx: &EngineCx, version: &TrackVersion, request: &StreamRequest) -> Result<StreamSource, CoreError> {
-    let Some(provider) = cx.providers.get(version.source) else {
-        let error = CoreError::new(ErrorCode::NotFound, "this source is switched off");
-        return Err(error.from_source(version.source));
-    };
-    provider.resolve(&version.item, request).await
+    let unavailable = || CoreError::new(ErrorCode::NotFound, "source no longer active").from_source(version.source);
+    let provider = cx.providers.get(version.source).ok_or_else(unavailable)?;
+    let result = provider.resolve(&version.item, request).await;
+    // A source can be removed or replaced while its old provider is still answering.
+    if cx
+        .providers
+        .get(version.source)
+        .is_some_and(|active| Arc::ptr_eq(&active, &provider))
+    {
+        result
+    } else {
+        Err(unavailable())
+    }
 }
 
 fn env(cx: &EngineCx, prefer: Option<VersionId>) -> PlayEnv {

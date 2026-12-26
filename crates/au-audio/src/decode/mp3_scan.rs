@@ -111,20 +111,6 @@ fn is_metadata_frame(bytes: &[u8], header: &Mp3Header) -> bool {
     false
 }
 
-fn frame_trims(pts: i64, block: i64, end_pts: Option<i64>) -> (u64, u64) {
-    let block_u64 = block.max(0) as u64;
-    let negative = if pts < 0 { (-pts) as u64 } else { 0 };
-    let trim_start = negative.min(block_u64);
-    let mut trim_end = 0u64;
-    if let Some(end) = end_pts
-        && let Some(packet_end) = pts.checked_add(block)
-        && packet_end > end
-    {
-        trim_end = (packet_end - end) as u64;
-    }
-    (trim_start, trim_end)
-}
-
 pub(super) fn id3v2_end(reader: &mut BufReader<SourceHandle>, len: Option<u64>) -> Result<u64, CoreError> {
     reader.seek(SeekFrom::Start(0)).map_err(io_corrupt)?;
     let mut header = [0u8; 10];
@@ -183,8 +169,12 @@ pub(super) struct Mp3Frame {
     pub(super) len: u32,
     pub(super) pts: i64,
     pub(super) spf: u16,
-    pub(super) clean_start: u64,
-    pub(super) clean_dur: u32,
+}
+
+impl Mp3Frame {
+    pub(super) fn end(self) -> i64 {
+        self.pts.saturating_add(i64::from(self.spf))
+    }
 }
 
 pub(super) fn scan_frames(
@@ -194,7 +184,6 @@ pub(super) fn scan_frames(
     channels: usize,
     start: u64,
     delay: i64,
-    end_pts: Option<i64>,
 ) -> Result<Vec<Mp3Frame>, CoreError> {
     let mut scanner = Scanner { reader, len };
     let mut frames = Vec::new();
@@ -202,7 +191,6 @@ pub(super) fn scan_frames(
     scanner.reader.seek(SeekFrom::Start(pos)).map_err(io_corrupt)?;
     let mut word = scanner.read_word().map_err(io_corrupt)?;
     let mut raw_pts = -delay;
-    let mut clean_cursor = 0u64;
 
     while let Some(current) = word {
         let Some(header) = parse_header(current) else {
@@ -253,18 +241,12 @@ pub(super) fn scan_frames(
             scanner.reader.seek(SeekFrom::Start(back_to)).map_err(io_corrupt)?;
         }
         if !skip_frame {
-            let (trim_start, trim_end) = frame_trims(raw_pts, i64::from(header.samples), end_pts);
-            let block = u64::from(header.samples);
-            let clean_dur = block.saturating_sub(trim_start).saturating_sub(trim_end) as u32;
             frames.push(Mp3Frame {
                 offset: pos,
                 len: header.total_len,
                 pts: raw_pts,
                 spf: header.samples,
-                clean_start: clean_cursor,
-                clean_dur,
             });
-            clean_cursor = clean_cursor.saturating_add(u64::from(clean_dur));
             raw_pts = raw_pts.saturating_add(i64::from(header.samples));
         }
         pos = next_pos;

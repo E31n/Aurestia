@@ -154,6 +154,13 @@ fn shift_y(pin: PinY) -> f64 {
 
 /// Places every visible tile of `layout` in a `w` × `h` window.
 pub fn solve(layout: &Layout, kind: LayoutKind, w: f32, h: f32) -> Solved {
+    if !w.is_finite() || !h.is_finite() || w <= 0. || h <= 0. {
+        return Solved {
+            unit: 0.,
+            tiles: Vec::new(),
+            offsets: Vec::new(),
+        };
+    }
     let (cw, ch) = canvas(kind);
     let u = (f64::from(w) / cw).min(f64::from(h) / ch);
     let extra_x = f64::from(w) - cw * u;
@@ -202,6 +209,9 @@ pub fn solve(layout: &Layout, kind: LayoutKind, w: f32, h: f32) -> Solved {
 
 /// Converts a point in the window back to canvas units for the block it belongs to.
 pub fn to_canvas(solved: &Solved, block: u16, x: f32, y: f32) -> Point {
+    if solved.unit <= 0. {
+        return Point::default();
+    }
     let [offset_x, offset_y] = solved.offsets.get(usize::from(block)).copied().unwrap_or([0.0, 0.0]);
     let unit = f64::from(solved.unit);
     Point {

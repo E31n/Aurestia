@@ -153,7 +153,8 @@ pub(super) fn albums_tools(ui: &UiCx, prefs: &AlbumsPrefs, weak: WeakEntity<Albu
     let switch = layout_switch(prefs.layout, weak, cx);
 
     h_flex()
-        .flex_shrink_0()
+        .max_w_full()
+        .flex_wrap()
         .items_center()
         .gap_2()
         .child(sort_btn)

@@ -301,6 +301,30 @@ fn live_values_move_between_frames(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn timer_and_sign_fit_their_short_row(cx: &mut TestAppContext) {
+    let mut timer = text("0:59");
+    timer["role"] = json!("numeral");
+    timer["grow"] = json!(1);
+    let (preview, view) = open(
+        cx,
+        engine(),
+        frame(json!({
+            "kind":"row", "h":3, "gap":0, "align":"center", "justify":"start",
+            "children":[timer, {"kind":"emblem","size":6}]
+        })),
+    );
+    paint(view);
+    view.update(|_, cx| {
+        let tree = &preview.read(cx).tree;
+        for x in [16., 296.] {
+            let hit = tree.at(point(px(x), px(12.))).expect("row child");
+            assert_eq!(hit.path.len(), 1);
+            assert_eq!(hit.bounds.size.height, px(24.));
+        }
+    });
+}
+
+#[gpui_kit::test]
 fn sliders_and_toggles_send_the_right_intents(cx: &mut TestAppContext) {
     let engine = engine();
     let (_, view) = open(
@@ -518,6 +542,43 @@ fn accessibility_tree(cx: &mut TestAppContext) {
     let nodes = tree["nodes"].as_object().expect("nodes");
     for name in ["Queue", "Options", "Start", "Gain"] {
         assert!(nodes.values().any(|n| n["aria"]["label"] == name), "{name}: {nodes:?}");
+    }
+}
+
+#[gpui_kit::test]
+fn moving_art_leaves_actions_in_their_new_slots(cx: &mut TestAppContext) {
+    let queue = |a: &str, b: &str| {
+        frame(json!({
+            "kind":"grid","columns":2,"gap":0,
+            "children":[
+                {"kind":"stack","key":a,"press":a,"children":[text(a)]},
+                {"kind":"stack","key":b,"press":b,"children":[text(b)]}
+            ]
+        }))
+    };
+    let engine = engine();
+    let mut moving = theme(ThemeMode::Dark);
+    moving.reduce_motion = false;
+    engine.set_theme(moving);
+    let (preview, view) = open(cx, engine, queue("one", "two"));
+    // The colours fade in first, and a new colour is a reason to build again.
+    for _ in 0..4 {
+        view.executor().advance_clock(Duration::from_millis(500));
+        paint(view);
+    }
+    for (a, b) in [("two", "three"), ("one", "two"), ("new", "list")] {
+        view.update(|_, cx| replace(&preview, queue(a, b), cx));
+        paint(view);
+        let builds = view.update(|_, cx| preview.read(cx).tree.builds());
+        paint(view);
+        view.executor().advance_clock(Duration::from_millis(75));
+        paint(view);
+        view.update(|_, cx| {
+            let tree = &preview.read(cx).tree;
+            assert_eq!(tree.action(point(px(80.), px(80.)), false), Some(a));
+            assert_eq!(tree.action(point(px(240.), px(80.)), false), Some(b));
+            assert_eq!(tree.builds(), builds);
+        });
     }
 }
 
