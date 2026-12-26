@@ -11,7 +11,7 @@ use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{Icon, ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, ClickEvent, Context, Div, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
-    Render, Styled, TestSupportExt as _, Window, div, px, text, uniform_list,
+    Render, Styled, TestSupportExt as _, Window, div, px, uniform_list,
 };
 
 use super::FolderView;

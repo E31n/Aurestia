@@ -87,21 +87,16 @@
         "kind": "stack",
         "children": [
           {
-            "kind": "stack",
-            "children": [
-              {
-                "kind": "icon",
-                "name": "boombox",
-                "size": 2.2,
-                "color": "ink"
-              }
-            ]
+            "kind": "icon",
+            "name": "tuning-2",
+            "size": 2.2,
+            "color": "ink"
           }
         ],
         "press": "{\"args\":{\"page\":\"sound\"},\"name\":\"app.open\"}",
         "w": 3.7,
         "h": 4.0,
-        "label": "Audio output, system"
+        "label": "Sound settings"
       }
     ]
   },

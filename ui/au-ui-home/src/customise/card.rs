@@ -1,7 +1,7 @@
 //! One saved lobby card: a button holding the miniature, with its name and sibling action buttons underneath.
 
 use au_contracts::home::PresetSummary;
-use au_contracts::ids::{CoverId, PresetId};
+use au_contracts::ids::CoverId;
 use au_ui_kit::controls::{IconSized as _, field, icon_button};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::component::input::InputState;
