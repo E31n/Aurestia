@@ -555,18 +555,19 @@
     "ROTATE-27": {
       "id": "ROTATE-27",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_BKjZrpTCTZ6i1cLvEFS1QPVC",
       "runId": "run_39e9f35d9ebfd7e8",
       "resources": [
         "ui/au-ui-kit/src/visualizer/",
         "ui/au-ui-home/tests/scene.rs"
       ],
       "claimedAt": "2026-12-26T12:11:07Z",
-      "updatedAt": "2026-12-26T12:11:07Z",
-      "featureId": "MOTION-FIX-27"
+      "updatedAt": "2026-12-26T12:15:48Z",
+      "featureId": "MOTION-FIX-27",
+      "releasedAt": "2026-12-26T12:15:48Z",
+      "releaseReason": "Merged into develop"
     },
     "ROTATE-TEST-27": {
       "id": "ROTATE-TEST-27",
@@ -1237,6 +1238,15 @@
       "type": "release",
       "kind": "task",
       "id": "ROTATE-TEST-27",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop"
+    },
+    {
+      "at": "2026-12-26T12:15:48Z",
+      "type": "release",
+      "kind": "task",
+      "id": "ROTATE-27",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop"
