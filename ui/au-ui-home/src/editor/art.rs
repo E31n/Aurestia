@@ -1,18 +1,18 @@
 //! The two pictures behind the tiles: the character is placed by hand, and both can be dropped or pasted.
+mod import;
 pub(super) mod motion;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
-use au_contracts::engine::{HomeIntent, Intent, Query, QueryResult};
-use au_contracts::home::{ArtProblem, ArtRef, EditOp, Hero, HomeDoc, Idle, LayoutKind, Point as Place, Scene};
+use au_contracts::engine::{HomeIntent, Intent};
+use au_contracts::home::{ArtRef, EditOp, Hero, HomeDoc, Idle, LayoutKind, Point as Place, Scene};
 use au_contracts::nav::RouteKind;
 use au_ui_kit::{Tokens, UiCx, t};
 use gpui_kit::{
-    App, ClipboardEntry, ClipboardItem, Context, Div, InteractiveElement as _, ParentElement as _, Pixels,
-    SharedString, Styled as _, Task, div, point, px, text,
+    App, Context, Div, InteractiveElement as _, ParentElement as _, Pixels, SharedString, Styled as _, Task, div,
+    point, px, text,
 };
-use image::{DynamicImage, GenericImageView as _, ImageDecoder as _, ImageFormat, ImageReader};
 
 use super::{
     At, BoxPx, Editor,
@@ -26,7 +26,21 @@ use crate::{Hit, StageArea, area::at, stage::Stage};
 const WHEEL_RESTS: Duration = Duration::from_millis(300);
 /// The stage draws nothing larger.
 const MOST_BYTES: u64 = 32 << 20;
-const LONGEST_SIDE: u32 = 8192;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Layer {
+    Character,
+    Background,
+}
+
+impl Layer {
+    fn other(self) -> Self {
+        match self {
+            Self::Character => Self::Background,
+            Self::Background => Self::Character,
+        }
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Art {
@@ -54,13 +68,17 @@ pub(super) enum Picture {
 }
 
 impl Picture {
-    fn art(&self, character: bool) -> ArtRef {
+    fn art(&self, layer: Layer) -> ArtRef {
         match self {
             Self::Saved(art) => art.clone(),
             Self::File(path) => ArtRef::File { path: path.clone() },
             Self::Link(url) => ArtRef::Link {
                 url: url.clone(),
-                fallback: if character { "muse-01" } else { "dawn-relay" }.into(),
+                fallback: match layer {
+                    Layer::Character => "muse-01",
+                    Layer::Background => "dawn-relay",
+                }
+                .into(),
             },
         }
     }
@@ -330,17 +348,28 @@ impl Stage {
 
     pub(super) fn remove_hero(&mut self, cx: &mut Context<Self>) {
         self.editor.cancel();
+        self.editor.art.cancel_import();
         self.editor.art.forget();
         self.editor.art.chosen = false;
         let message = t!("editor.removed", name = name().as_str());
         self.edit_art(EditOp::SetHero { hero: None }, message, cx);
     }
 
-    pub(super) fn place(&mut self, picture: Picture, character: bool, offer: bool, cx: &mut Context<Self>) {
+    pub(super) fn reset_background(&mut self, cx: &mut Context<Self>) {
+        self.editor.art.cancel_import();
+        let home = self.ui.engine.slices().home.borrow().clone();
+        let scene = Scene {
+            art: Scene::default().art,
+            ..home.doc.scene.clone()
+        };
+        self.edit_art(EditOp::SetScene { scene }, t!("editor.background-reset"), cx);
+    }
+
+    pub(super) fn place(&mut self, picture: Picture, layer: Layer, inferred: bool, cx: &mut Context<Self>) {
         self.settle_hero(cx);
         let home = self.ui.engine.slices().home.borrow().clone();
-        let art = picture.art(character);
-        let (op, message) = if character {
+        let art = picture.art(layer);
+        let (op, message) = if layer == Layer::Character {
             let hero = match self.editor.art.hero(&home.doc) {
                 Some(mut old) => {
                     if old.art != art {
@@ -363,7 +392,7 @@ impl Stage {
             let old = &home.doc.scene;
             let scene = Scene {
                 art,
-                dim: old.dim.max(0.25),
+                dim: if inferred { old.dim.max(0.25) } else { old.dim },
                 ..old.clone()
             };
             (EditOp::SetScene { scene }, t!("editor.new-background"))
@@ -373,14 +402,14 @@ impl Stage {
             // It was there already. There is nothing to undo, but the other choice is still open.
             self.note(message, cx);
         }
-        if offer {
-            self.offer(Offer::new(picture, !character, sent), cx);
+        if inferred {
+            self.offer(Offer::new(picture, layer.other(), sent), cx);
         }
         if !self.editor.loose && self.ui.nav.current(cx).kind == RouteKind::Home {
             self.toggle(cx);
         }
         self.editor.selected.clear();
-        self.editor.art.chosen = character;
+        self.editor.art.chosen = layer == Layer::Character;
         cx.notify();
     }
 
@@ -391,181 +420,6 @@ impl Stage {
         if offer.undo {
             self.ui.engine.dispatch(Intent::Home(HomeIntent::Undo));
         }
-        self.place(offer.picture, offer.character, false, cx);
+        self.place(offer.picture, offer.layer, false, cx);
     }
-
-    pub(crate) fn take_files(&mut self, files: &[PathBuf], cx: &mut Context<Self>) {
-        let Some(path) = files.iter().find(|path| is_picture(path)).cloned() else {
-            self.note(problem(ArtProblem::NotAnImage), cx);
-            return;
-        };
-        let look = cx.background_executor().spawn(async move {
-            let clear = clear_corners(&path)?;
-            let path = path.to_str().ok_or(ArtProblem::NotFound)?;
-            Ok::<_, ArtProblem>((path.to_owned(), clear))
-        });
-        self.editor.art.work = Some(cx.spawn(async move |stage, cx| {
-            let seen = look.await;
-            let _ = stage.update(cx, |stage, cx| match seen {
-                Ok((path, clear)) => stage.place(Picture::File(path), clear, true, cx),
-                Err(reason) => stage.note(problem(reason), cx),
-            });
-        }));
-    }
-
-    #[cfg(not(target_family = "wasm"))]
-    pub(super) fn choose_character_file(&mut self, cx: &mut Context<Self>) {
-        let picker = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some(t!("editor.replace")),
-        });
-        let read = cx.background_executor().clone();
-        self.editor.art.work = Some(cx.spawn(async move |stage, cx| {
-            let Ok(Ok(Some(mut paths))) = picker.await else { return };
-            let Some(path) = paths.pop() else { return };
-            let result = read
-                .spawn(async move {
-                    clear_corners(&path)?;
-                    path.into_os_string().into_string().map_err(|_| ArtProblem::NotFound)
-                })
-                .await;
-            let _ = stage.update(cx, |stage, cx| match result {
-                Ok(path) => stage.place(Picture::File(path), true, false, cx),
-                Err(reason) => stage.note(problem(reason), cx),
-            });
-        }));
-    }
-
-    pub(super) fn paste_character_link(&mut self, cx: &mut Context<Self>) {
-        let read = cx.read_from_clipboard_async();
-        self.editor.art.work = Some(cx.spawn(async move |stage, cx| {
-            let item = read.await.ok().flatten();
-            let url = item.as_ref().and_then(|item| {
-                item.entries().iter().find_map(|entry| match entry {
-                    ClipboardEntry::String(words) => link(words.text()),
-                    _ => None,
-                })
-            });
-            let _ = stage.update(cx, |stage, cx| match url {
-                Some(url) => stage.take_link(url.to_string(), true, cx),
-                None => stage.note(t!("editor.nothing-to-paste"), cx),
-            });
-        }));
-    }
-
-    pub(super) fn paste(&mut self, cx: &mut Context<Self>) {
-        // Everywhere but in the browser the answer is there at once.
-        let read = cx.read_from_clipboard_async();
-        self.editor.art.work = Some(cx.spawn(async move |stage, cx| {
-            let item = read.await.ok().flatten();
-            let _ = stage.update(cx, |stage, cx| stage.take_item(item.as_ref(), cx));
-        }));
-    }
-
-    fn take_item(&mut self, item: Option<&ClipboardItem>, cx: &mut Context<Self>) {
-        let entries = item.map(ClipboardItem::entries).unwrap_or_default();
-        for entry in entries {
-            match entry {
-                ClipboardEntry::ExternalPaths(files) => {
-                    self.take_files(files.paths(), cx);
-                    return;
-                }
-                ClipboardEntry::String(words) => {
-                    if let Some(link) = link(words.text()) {
-                        self.take_link(link.to_owned(), false, cx);
-                        return;
-                    }
-                }
-                ClipboardEntry::Image(_) => {}
-            }
-        }
-        let message = if entries.iter().any(|entry| matches!(entry, ClipboardEntry::Image(_))) {
-            t!("editor.save-first")
-        } else {
-            t!("editor.nothing-to-paste")
-        };
-        self.note(message, cx);
-    }
-
-    fn take_link(&mut self, link: String, character: bool, cx: &mut Context<Self>) {
-        self.note(t!("editor.checking"), cx);
-        let answer = self.ui.engine.query(Query::ArtPreview { link });
-        self.editor.art.work = Some(cx.spawn(async move |stage, cx| {
-            let answer = answer.await;
-            let _ = stage.update(cx, |stage, cx| match answer {
-                Ok(QueryResult::ArtPreview(Ok(found))) => {
-                    stage.place(
-                        Picture::Link(found.image_url),
-                        character || found.has_alpha,
-                        !character,
-                        cx,
-                    );
-                }
-                Ok(QueryResult::ArtPreview(Err(reason))) => stage.note(problem(reason), cx),
-                _ => stage.note(t!("editor.art-failed"), cx),
-            });
-        }));
-    }
-}
-
-fn problem(reason: ArtProblem) -> SharedString {
-    match reason {
-        ArtProblem::Offline => t!("editor.art-offline"),
-        ArtProblem::NotAnImage => t!("editor.art-not-an-image"),
-        ArtProblem::TooLarge => t!("editor.art-too-large"),
-        ArtProblem::Blocked => t!("editor.art-blocked"),
-        ArtProblem::NotFound => t!("editor.art-not-found"),
-        _ => t!("editor.art-failed"),
-    }
-}
-
-fn link(words: &str) -> Option<&str> {
-    let words = words.trim();
-    let (scheme, rest) = words.split_once("://")?;
-    let web = scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http");
-    (web && !rest.is_empty() && !words.contains(char::is_whitespace)).then_some(words)
-}
-
-fn is_picture(path: &Path) -> bool {
-    let kind = path.extension().and_then(|kind| kind.to_str()).unwrap_or_default();
-    ["png", "jpg", "jpeg", "webp", "gif"]
-        .iter()
-        .any(|known| kind.eq_ignore_ascii_case(known))
-}
-
-/// Somebody who was cut out leaves the corners empty, but may be cut off below and fill the lower two.
-fn clear_corners(path: &Path) -> Result<bool, ArtProblem> {
-    let file = std::fs::metadata(path).map_err(|_| ArtProblem::NotFound)?;
-    if !file.is_file() {
-        return Err(ArtProblem::NotAnImage);
-    }
-    if file.len() > MOST_BYTES {
-        return Err(ArtProblem::TooLarge);
-    }
-    let reader = ImageReader::open(path)
-        .and_then(|reader| reader.with_guessed_format())
-        .map_err(|_| ArtProblem::NotFound)?;
-    if !matches!(
-        reader.format(),
-        Some(ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::Gif | ImageFormat::WebP)
-    ) {
-        return Err(ArtProblem::NotAnImage);
-    }
-    let decoder = reader.into_decoder().map_err(|_| ArtProblem::NotAnImage)?;
-    let (w, h) = decoder.dimensions();
-    if w == 0 || h == 0 {
-        return Err(ArtProblem::NotAnImage);
-    }
-    if w.max(h) > LONGEST_SIDE {
-        return Err(ArtProblem::TooLarge);
-    }
-    if !decoder.color_type().has_alpha() {
-        return Ok(false);
-    }
-    let image = DynamicImage::from_decoder(decoder).map_err(|_| ArtProblem::NotAnImage)?;
-    let corners = [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)];
-    let clear = corners.iter().filter(|(x, y)| image.get_pixel(*x, *y)[3] < 16).count();
-    Ok(clear >= 2)
 }

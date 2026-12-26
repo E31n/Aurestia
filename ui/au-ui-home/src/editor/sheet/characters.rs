@@ -11,9 +11,9 @@ use gpui_kit::{
 };
 
 use super::{At, BoxPx, Search, Stage};
-use crate::editor::art::Picture;
 #[cfg(not(target_family = "wasm"))]
 use crate::editor::art::motion::Import;
+use crate::editor::art::{Layer, Picture};
 
 // Outfit filenames from the Git tree at this exact revision. Only names ship with the app.
 const ROOT: &str =
@@ -374,12 +374,12 @@ impl Stage {
         self.close_sheet(window, cx);
         match source {
             #[cfg(not(target_family = "wasm"))]
-            Source::File => self.choose_character_file(cx),
+            Source::File => self.choose_art_file(Layer::Character, cx),
             #[cfg(not(target_family = "wasm"))]
             Source::Animations(import) => self.choose_animations(import, cx),
             Source::RemoveAnimations => self.remove_animations(cx),
-            Source::Paste => self.paste_character_link(cx),
-            Source::Art(art) => self.place(Picture::Saved(art), true, false, cx),
+            Source::Paste => self.paste(Some(Layer::Character), cx),
+            Source::Art(art) => self.place(Picture::Saved(art), Layer::Character, false, cx),
             _ => {}
         }
     }

@@ -9,8 +9,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use au_contracts::engine::{EngineApi as _, HomeIntent, Intent, WidgetIntent, WidgetsSlice};
-use au_contracts::home::{EditOp, HomeDoc, LayoutKind, Rect, TileMove};
+use au_contracts::engine::{EngineApi as _, HomeIntent, Intent, Query, QueryResult, WidgetIntent, WidgetsSlice};
+use au_contracts::home::{ArtPreview, ArtRef, EditOp, HomeDoc, LayoutKind, Rect, Scene, TileMove};
 use au_contracts::nav::RouteKind;
 use au_contracts::theme::ThemeMode;
 use au_contracts::widget::WidgetInfo;
@@ -23,8 +23,8 @@ use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{Root, WindowExt as _};
 use gpui_kit::{
-    AppContext as _, Bounds, Context, Entity, Focusable as _, IntoElement, KeyDownEvent, Keystroke, Modifiers,
-    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _, Pixels, PlatformInput, Point, Render,
+    AppContext as _, Bounds, ClipboardItem, Context, Entity, Focusable as _, IntoElement, KeyDownEvent, Keystroke,
+    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _, Pixels, PlatformInput, Point, Render,
     Subscription, TestAppContext, TouchEvent, TouchId, TouchPhase, VisualTestContext, Window, point, px, size,
 };
 use serde_json::json;
@@ -539,6 +539,95 @@ fn grid_and_click_to_add(cx: &mut TestAppContext) {
 fn press(v: &mut VisualTestContext, id: &'static str) {
     let button = bounds(v, id);
     click(v, button.center());
+}
+
+fn copy_picture(v: &mut VisualTestContext, fake: &FakeEngine, link: &str, has_alpha: bool) {
+    fake.answer(
+        Query::ArtPreview { link: link.into() },
+        QueryResult::ArtPreview(Ok(ArtPreview {
+            link: link.into(),
+            image_url: link.into(),
+            page: None,
+            path: String::new(),
+            width: 40,
+            height: 60,
+            bytes: 900,
+            has_alpha,
+        })),
+    );
+    v.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(link.into())));
+}
+
+#[gpui_kit::test]
+fn background_only_changes_the_scene_picture(cx: &mut TestAppContext) {
+    let mut doc = lobby();
+    let mut hero = support::document().hero.expect("reference character");
+    hero.flip = true;
+    hero.reactions = ["playing", "paused", "tap", "hold"]
+        .into_iter()
+        .map(|when| {
+            serde_json::from_value(json!({"when":when,"clip":{"kind":"file","path":"portrait.skel"}}))
+                .expect("skin reaction")
+        })
+        .collect();
+    doc.hero = Some(hero);
+    doc.scene.dim = 0.12;
+    doc.scene.focal.x = 0.3;
+    let fake = sample(doc.clone(), false);
+    let (_, v) = open(cx, fake.clone());
+    key(v, "e");
+    let link = "https://pictures.example/transparent.png";
+    copy_picture(v, &fake, link, true);
+    press(v, "editor-character-menu");
+    assert!(v.debug_bounds("editor-mirror").is_some());
+    press(v, "editor-background");
+    assert!(v.debug_bounds("background-file").is_some());
+    assert!(v.debug_bounds("editor-replace").is_none());
+    assert!(v.debug_bounds("editor-mirror").is_none());
+    press(v, "background-paste");
+    assert!(matches!(edits(&fake).as_slice(), [EditOp::SetScene { .. }]));
+    assert!(v.debug_bounds("editor-offer").is_none());
+    let changed = replay(v, &fake, 0);
+    doc.scene.art = ArtRef::Link {
+        url: link.into(),
+        fallback: "dawn-relay".into(),
+    };
+    assert_eq!(*changed, doc);
+
+    press(v, "editor-background");
+    press(v, "background-reset");
+    doc.scene.art = Scene::default().art;
+    assert_eq!(*replay(v, &fake, 1), doc);
+    press(v, "editor-undo");
+    assert!(fake.intents().contains(&Intent::Home(HomeIntent::Undo)));
+}
+
+#[gpui_kit::test]
+fn compact_character_menu_keeps_an_opaque_picture_off_the_background(cx: &mut TestAppContext) {
+    let mut doc = lobby();
+    doc.scene.art = ArtRef::Cover;
+    let fake = sample(doc.clone(), false);
+    let (_, v) = open(cx, fake.clone());
+    v.simulate_resize(size(px(320.), px(640.)));
+    key(v, "e");
+    let character = bounds(v, "editor-character-menu");
+    assert!(character.right() <= bounds(v, "editor-background").origin.x);
+    let link = "https://pictures.example/opaque.jpg";
+    copy_picture(v, &fake, link, false);
+    press(v, "editor-character-menu");
+    assert!(v.debug_bounds("editor-replace").is_some());
+    assert!(v.debug_bounds("background-reset").is_none());
+    assert!(v.debug_bounds("character-remove").is_none());
+    press(v, "character-paste");
+    assert!(matches!(edits(&fake).as_slice(), [EditOp::SetHero { hero: Some(_) }]));
+    assert!(v.debug_bounds("editor-offer").is_none());
+    let changed = replay(v, &fake, 0);
+    let hero = changed.hero.as_ref().expect("new character");
+    assert!(matches!(&hero.art, ArtRef::Link { url, .. } if url == link));
+    assert_eq!(changed.scene, doc.scene);
+    press(v, "editor-character-menu");
+    press(v, "character-remove");
+    assert_eq!(*replay(v, &fake, 1), doc);
 }
 
 #[gpui_kit::test]

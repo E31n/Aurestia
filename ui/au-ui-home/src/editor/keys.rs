@@ -32,7 +32,7 @@ impl Stage {
             return true;
         }
         if command && k == "v" && !m.shift && !m.alt {
-            self.paste(cx);
+            self.paste(None, cx);
             return true;
         }
         if !command && !m.alt && k == "escape" && self.editor.loose {
@@ -107,7 +107,7 @@ impl Stage {
                     cx,
                 );
             }
-            Background => self.editor.bars.menu = Some(Menu::Art),
+            Artwork(layer) => self.editor.bars.menu = Some(Menu::Art(layer)),
             Undo | Redo => self.history(action == Redo, cx),
             Options => {
                 if !options {
@@ -118,7 +118,10 @@ impl Stage {
             Front | Behind | Lock => self.arrange(&area, action, cx),
             Remove => self.remove_selected(&area, cx),
             Replace => self.open_characters(window, cx),
-            Paste => self.paste(cx),
+            Paste(layer) => self.paste(Some(layer), cx),
+            #[cfg(not(target_family = "wasm"))]
+            BackgroundFile => self.choose_art_file(super::art::Layer::Background, cx),
+            ResetBackground => self.reset_background(cx),
             Smaller | Larger => self.resize_hero(action == Larger, cx),
             Mirror => {
                 self.mirror_hero(cx);
