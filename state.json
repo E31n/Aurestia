@@ -364,18 +364,19 @@
     "LOBBY-RENDER-26": {
       "id": "LOBBY-RENDER-26",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_mLJ4cK0i2f_foI5SW8fM9LHL",
       "runId": "run_b3ccdf291876c2d7",
       "resources": [
         "ui/au-ui-home/Cargo.toml",
         "Cargo.lock"
       ],
       "claimedAt": "2026-12-26T08:53:09Z",
-      "updatedAt": "2026-12-26T08:53:09Z",
-      "featureId": "LOBBY-MOTION"
+      "updatedAt": "2026-12-26T09:07:01Z",
+      "featureId": "LOBBY-MOTION",
+      "releasedAt": "2026-12-26T09:07:01Z",
+      "releaseReason": "Merged into develop at 3da0d6c"
     }
   },
   "events": [
@@ -744,6 +745,15 @@
       "type": "release",
       "kind": "task",
       "id": "LOBBY-ART-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 3da0d6c"
+    },
+    {
+      "at": "2026-12-26T09:07:01Z",
+      "type": "release",
+      "kind": "task",
+      "id": "LOBBY-RENDER-26",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 3da0d6c"
