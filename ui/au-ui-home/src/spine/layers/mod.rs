@@ -264,23 +264,16 @@ impl Scene {
                 return None;
             }
             let path = pack::within(dir, &dir.join(name))?;
-            let file = std::fs::File::open(path).ok()?;
-            let meta = file.metadata().ok()?;
-            if !meta.is_file() || meta.len() > 32 << 20 {
-                return None;
-            }
-            let (image, [w, h], _) = atlas::webp(file, remaining)?;
-            remaining = remaining.checked_sub(image.len())?;
+            let (page, [w, h]) = sheet::layer(&mut images, pack::read(&path, 32 << 20)?, &mut remaining)?;
             let wrap = |i: usize| match item["wrap"][i].as_str() {
                 Some("repeat") => 1.,
                 Some("mirror") => 2.,
                 _ => 0.,
             };
             textures.push(Page {
-                region: Region::full(atlas.pages.len() + i, [w as f32, h as f32]),
+                region: Region::full(atlas.pages.len() + page, [w as f32, h as f32]),
                 wrap: wrap(0) + 4. * wrap(1),
             });
-            images.push(image);
         }
         let particles = particles::Systems::read(&mut systems, rig);
         atlas.pages.extend(images);

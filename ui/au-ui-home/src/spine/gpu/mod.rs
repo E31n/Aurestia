@@ -51,7 +51,7 @@ fn texture(device: &Device, size: Extent3d, usage: TextureUsages, levels: u32) -
 }
 
 impl Renderer {
-    pub(super) fn new(atlas: &Atlas) -> Option<Self> {
+    pub(super) fn new(sheets: &mut [super::sheet::Sheet]) -> Option<Self> {
         let instance = Instance::default();
         let adapter = pollster::block_on(instance.request_adapter(&RequestAdapterOptions {
             power_preference: PowerPreference::LowPower,
@@ -69,7 +69,8 @@ impl Renderer {
         .ok()?;
         let pipelines = pipeline::Pipelines::new(&device);
         let mut pages = Vec::new();
-        for page in &atlas.pages {
+        for sheet in sheets {
+            let page = sheet.pixels()?;
             let (w, h) = page.dimensions();
             if w.max(h) > device.limits().max_texture_dimension_2d {
                 return None;
@@ -110,6 +111,8 @@ impl Renderer {
                 }
             }
             pages.push(image.create_view(&Default::default()));
+            // write_texture has copied every mip level into staging memory.
+            sheet.uploaded();
         }
         let vertices = buffer(&device, 65536, BufferUsages::VERTEX | BufferUsages::COPY_DST);
         Some(Self {

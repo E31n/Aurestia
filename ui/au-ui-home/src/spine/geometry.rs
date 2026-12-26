@@ -141,9 +141,9 @@ impl Rig {
             .find_map(|(s, (_, skin))| Some((s, skin.get(&slot)?.get(key)?)))
     }
 
-    pub(super) fn geometry<'a>(&'a self, pose: &Pose<'_>, atlas: &'a Atlas) -> Option<Vec<Draw<'a>>> {
+    pub(super) fn geometry<'a>(&'a self, pose: &Pose<'_>, regions: &'a atlas::Regions) -> Option<Vec<Draw<'a>>> {
         let bones = Self::matrices(pose)?;
-        self.attachments(pose, atlas, &bones)
+        self.attachments(pose, regions, &bones)
     }
 
     pub(super) fn matrices(pose: &Pose<'_>) -> Option<Vec<Matrix>> {
@@ -158,7 +158,12 @@ impl Rig {
         Some(bones)
     }
 
-    fn attachments<'a>(&'a self, pose: &Pose<'_>, atlas: &'a Atlas, bones: &[Matrix]) -> Option<Vec<Draw<'a>>> {
+    fn attachments<'a>(
+        &'a self,
+        pose: &Pose<'_>,
+        regions: &'a atlas::Regions,
+        bones: &[Matrix],
+    ) -> Option<Vec<Draw<'a>>> {
         let mut draw = Vec::new();
         let mut clip = None;
         let mut budget = 500_000usize;
@@ -215,7 +220,7 @@ impl Rig {
                 draw.push(d);
                 continue;
             }
-            let Some(r) = atlas.regions.get(part.path.as_ref()) else {
+            let Some(r) = regions.get(part.path.as_ref()) else {
                 continue;
             };
             d.region = Some(r);

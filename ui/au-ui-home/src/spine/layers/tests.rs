@@ -29,7 +29,7 @@ fn overlays_follow_the_current_slot_order_and_keep_stencil_indices() {
     let rig = json::parse(&super::super::tests::fixture()).unwrap();
     let atlas = super::super::tests::atlas();
     let pose = rig.pose(rig.roles()[1], 0.);
-    let mut draw = rig.geometry(&pose, &atlas).unwrap();
+    let mut draw = rig.geometry(&pose, &atlas.regions).unwrap();
     assert_eq!(draw.len(), 2);
     assert_eq!(draw[0].slot, 1);
     draw[0].region = None;
