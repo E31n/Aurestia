@@ -10,36 +10,20 @@ mod seek;
 mod slots;
 mod trim;
 
-use std::sync::{Arc, LazyLock};
+use crate::{format_time, tabular};
+use std::sync::Arc;
 
 use au_contracts::engine::Bookmark;
 use au_contracts::ids::TrackId;
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{SliderEvent, SliderState, slider_state};
 use au_ui_kit::{Playhead, Registry, UiCx, follow, follow_when};
-use gpui_kit::{App, AppContext as _, Entity, FontFeatures, Subscription, Task, Window};
+use gpui_kit::{App, AppContext as _, Entity, Subscription, Task, Window};
 
 pub fn register(reg: &mut Registry) {
     reg.view(RouteKind::Player, |_route, ui, window, cx| {
         NowPlaying::new(ui, window, cx).into()
     });
-}
-
-pub(super) fn format_time(ms: u32) -> String {
-    let total = u64::from(ms) / 1000;
-    let hours = total / 3600;
-    let minutes = (total % 3600) / 60;
-    let seconds = total % 60;
-    if hours > 0 {
-        format!("{hours}:{minutes:02}:{seconds:02}")
-    } else {
-        format!("{minutes}:{seconds:02}")
-    }
-}
-
-pub(super) fn tabular() -> FontFeatures {
-    static TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
-    TABULAR.clone()
 }
 
 impl NowPlaying {

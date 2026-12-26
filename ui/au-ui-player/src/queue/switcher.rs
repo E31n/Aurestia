@@ -69,7 +69,7 @@ impl QueueView {
                     .current_title
                     .clone()
                     .unwrap_or_else(|| t!("queue.nothing-playing").to_string());
-                let position = format_time(summary.position_ms);
+                let position = crate::format_time(summary.position_ms);
                 let is_viewed = summary.id == self.viewed;
                 let is_active = summary.id == slice.active;
                 let mut label = format!("{} — {} — {}", summary.name, song, position);
