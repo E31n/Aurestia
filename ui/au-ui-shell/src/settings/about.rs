@@ -33,7 +33,7 @@ impl Render for VersionView {
         };
         div()
             .id("about-version")
-            .text_size(px(13.0))
+            .text_size(px(14.0))
             .text_color(tokens.ink_muted)
             .child(text!(value))
     }
@@ -48,7 +48,7 @@ struct LicencesView;
 impl Render for LicencesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let mut block = div().flex().flex_col().gap_1().w_full();
+        let mut block = div().flex().flex_col().gap_2().min_w_0().w_full();
         for (index, line) in LICENCES
             .lines()
             .map(str::trim_end)
@@ -57,7 +57,8 @@ impl Render for LicencesView {
         {
             block = block.child(
                 div()
-                    .text_size(px(12.0))
+                    .text_size(px(13.))
+                    .line_height(px(20.))
                     .text_color(tokens.ink_muted)
                     .child(text!(id = ("settings-licences-line", index), line)),
             );

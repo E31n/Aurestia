@@ -153,12 +153,21 @@ pub(super) fn accent(
             }
         },
     );
-    let mut row = div().flex().flex_wrap().items_center().gap_2().child(choices);
+    let mut row = div()
+        .flex()
+        .min_w_0()
+        .max_w_full()
+        .flex_wrap()
+        .items_center()
+        .gap_2()
+        .child(choices);
     if own {
         row = row.child(
             field(input, t!("settings.accent-field"))
                 .id("input-theme.accent")
-                .w(px(110.0))
+                .large()
+                .w(px(124.0))
+                .max_w_full()
                 .disabled(blocked),
         );
     }
@@ -215,7 +224,8 @@ fn choices_control(
 ) -> AnyElement {
     let bar = TabBar::new(format!("bar-{id}"))
         .segmented()
-        .small()
+        .max_w_full()
+        .min_w_0()
         .selected_index(chosen)
         .on_click(move |index: &usize, window: &mut Window, cx: &mut App| {
             on_choose(*index, window, cx);
@@ -223,6 +233,8 @@ fn choices_control(
         .children(labels.into_iter().map(|text| Tab::new().label(text).disabled(disabled)));
     div()
         .id(id)
+        .min_w_0()
+        .max_w_full()
         .flex()
         .role(Role::Group)
         .aria_label(label)

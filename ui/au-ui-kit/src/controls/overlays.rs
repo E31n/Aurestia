@@ -1,9 +1,9 @@
 use au_contracts::engine::{Notice, NoticeLevel};
-use gpui_kit::component::menu::PopupMenuItem;
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::component::sheet::Sheet;
-use gpui_kit::component::{Icon, Placement, WindowExt};
-use gpui_kit::{App, SharedString, Window, px};
+use gpui_kit::component::{Icon, Placement, Sizable as _, WindowExt};
+use gpui_kit::{App, ParentElement as _, SharedString, Styled as _, Window, div, px};
 
 use crate::icons::IconName;
 use crate::registry::UiCx;
@@ -47,13 +47,41 @@ pub fn sheet(
     });
 }
 
+/// Allow even a short list to scroll when the window is shorter than its rows.
+pub fn popup_menu(menu: PopupMenu, window: &Window) -> PopupMenu {
+    let viewport = window.viewport_size();
+    let width = (viewport.width - px(24.)).clamp(px(1.), px(440.));
+    menu.min_w(width.min(px(224.)))
+        .max_w(width)
+        .max_h((viewport.height - px(48.)).clamp(px(40.), px(480.)))
+        .scrollable(true)
+}
+
+/// The label supplies the row height. GPUI still owns focus, checkmarks, shortcuts and disabled states.
+pub fn menu_choice(label: impl Into<SharedString>) -> PopupMenuItem {
+    let label = label.into();
+    let name = label.clone();
+    PopupMenuItem::element(move |_, _| {
+        div()
+            .min_w_0()
+            .flex_grow(1.)
+            .min_h(px(38.))
+            .flex()
+            .items_center()
+            .px(px(6.))
+            .text_size(px(14.))
+            .child(div().min_w_0().truncate().child(label.clone()))
+    })
+    .accessibility_label(name)
+}
+
 /// One line of a menu. Menus open with `.dropdown_menu(…)` on a button and `.context_menu(…)` on anything else.
 pub fn menu_item(
     label: impl Into<SharedString>,
     icon: IconName,
     run: impl Fn(&mut Window, &mut App) + 'static,
 ) -> PopupMenuItem {
-    PopupMenuItem::new(label)
-        .icon(Icon::new(icon))
+    menu_choice(label)
+        .icon(Icon::new(icon).with_size(px(18.)))
         .on_click(move |_, window, cx| run(window, cx))
 }

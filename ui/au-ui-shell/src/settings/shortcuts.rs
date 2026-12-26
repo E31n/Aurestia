@@ -30,7 +30,7 @@ impl Render for ShortcutsView {
         let edit = button("settings-edit-shortcuts", t!("palette.edit")).on_click(move |_, window, cx| {
             palette::open(&ui, palette::Recent::default(), true, window, cx);
         });
-        let mut list = div().flex().flex_col().gap_2().w_full().child(edit);
+        let mut list = div().flex().flex_col().w_full().child(div().flex().pb_3().child(edit));
         let registry = Registry::get(cx);
         for (index, command) in keymap::shortcuts(registry).enumerate() {
             let title = t!(command.title);
@@ -45,17 +45,27 @@ impl Render for ShortcutsView {
                     .items_center()
                     .flex_wrap()
                     .justify_between()
-                    .gap_4()
+                    .gap_2()
+                    .py_3()
+                    .border_t_1()
+                    .border_color(tokens.border)
                     .w_full()
                     .child(
                         div()
-                            .text_size(px(13.0))
+                            .text_size(px(14.0))
                             .child(text!(id = ("settings-shortcut-title", index), title)),
                     )
                     .child(
                         div()
-                            .text_size(px(12.0))
-                            .text_color(tokens.ink_muted)
+                            .min_w_0()
+                            .text_size(px(13.))
+                            .text_color(tokens.ink)
+                            .rounded(px(7.))
+                            .border_1()
+                            .border_color(tokens.border)
+                            .bg(tokens.pressable(0.06))
+                            .px_2()
+                            .py_1()
                             .child(text!(id = ("settings-shortcut-keys", index), keys)),
                     ),
             );

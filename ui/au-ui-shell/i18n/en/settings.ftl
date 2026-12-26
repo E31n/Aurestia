@@ -23,6 +23,7 @@ group-characters = Animated characters
 group-window = Window and mini player
 group-network = Connections
 group-services = Online services
+group-widgets = Widgets with network access
 group-access = Service access
 group-downloads = Downloads
 group-cache = Playback cache

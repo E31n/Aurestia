@@ -10,10 +10,10 @@ use au_contracts::nav::Route;
 use au_contracts::platform::Secret;
 use au_ui_kit::controls::{
     ButtonVariants as _, Sizable as _, button, card, empty_state, field, field_state, icon, icon_button, segmented,
+    switch_only,
 };
 use au_ui_kit::{IconName, Tokens, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::switch::Switch;
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, SharedString, Styled as _, Subscription, TestSupportExt as _, Window, div,
@@ -62,6 +62,7 @@ impl PluginsView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let tokens = *Tokens::get(cx);
+        let compact = window.viewport_size().width < px(620.);
         let id = plugin.id.clone();
         let readable =
             !plugin.icon.is_empty() || !plugin.version.is_empty() || plugin.state == PluginState::Off || plugin.on;
@@ -79,24 +80,27 @@ impl PluginsView {
         }
         let line = |id: &'static str, place: usize, words: SharedString, ink| {
             div()
-                .text_size(px(12.5))
+                .min_w_0()
+                .text_size(px(13.5))
+                .line_height(px(20.))
                 .text_color(ink)
                 .child(text!(id = (id, place), words))
         };
-        let mut words = div().flex().flex_1().min_w_0().flex_col().gap(px(3.0)).child(
+        let mut words = div().flex().flex_1().min_w_0().flex_col().gap(px(5.)).child(
             div()
                 .flex()
                 .items_baseline()
+                .flex_wrap()
                 .gap_2()
                 .child(
                     div()
-                        .text_size(px(14.5))
+                        .text_size(px(16.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(text!(SharedString::from(plugin.name.clone()))),
                 )
                 .child(
                     div()
-                        .text_size(px(12.0))
+                        .text_size(px(13.0))
                         .text_color(tokens.ink_subtle)
                         .child(about.join("  ")),
                 ),
@@ -142,19 +146,23 @@ impl PluginsView {
             )),
             _ => words,
         };
-        let mut actions = div().flex().flex_shrink_0().items_center().gap_2();
+        let mut actions = div()
+            .flex()
+            .flex_wrap()
+            .max_w_full()
+            .flex_shrink_0()
+            .items_center()
+            .gap_3();
         if matches!(plugin.state, PluginState::Failed { .. }) {
             actions = actions.child(
                 button(("plugin-again", index), t!("settings.plugins.again"))
                     .ghost()
-                    .small()
                     .on_click(cx.listener(|view, _: &ClickEvent, _, _| view.change(PluginChange::Reload))),
             );
         }
         if let Some(page) = plugin.page.clone() {
             actions = actions.child(
                 button(("plugin-page", index), t!("settings.plugins.page"))
-                    .small()
                     .on_click(move |_, _, cx| cx.open_url(&page)),
             );
         }
@@ -181,7 +189,7 @@ impl PluginsView {
             let engine = self.ui.engine.clone();
             let label = t!("settings.plugins.switch", name = plugin.name.clone());
             actions = actions.child(div().id(("plugin-switch-slot", index)).test_support().child(
-                only_switch(("plugin-switch", index), label, plugin.on).on_change(move |on, _, _| {
+                switch_only(("plugin-switch", index), label, plugin.on).on_change(move |on, _, _| {
                     engine.dispatch(Intent::Source(SourceIntent::Plugin {
                         change: PluginChange::Toggle {
                             id: of.clone(),
@@ -215,36 +223,35 @@ impl PluginsView {
                     })
                     .child(sign.with_size(px(20.0))),
             )
-            .child(words)
-            .child(actions);
+            .child(words);
+        let head = if compact {
+            div().flex().flex_col().gap_3().child(head).child(actions)
+        } else {
+            head.child(actions)
+        };
         let mut whole = card(cx)
             .id(("plugin", index))
             .flex()
             .flex_col()
-            .gap_3()
-            .p(px(14.0))
+            .gap_4()
+            .p(px(if compact { 12. } else { 18. }))
             .child(head);
         if open {
             let mut options = div()
                 .flex()
                 .flex_col()
-                .gap_3()
-                .pt_3()
+                .gap_4()
+                .pt_4()
                 .border_t_1()
                 .border_color(tokens.border);
             for (place, option) in plugin.options.iter().enumerate() {
                 let control = self.option(&id, index * 100 + place, option, window, cx);
-                let mut said =
-                    div()
-                        .flex()
-                        .flex_1()
-                        .min_w_0()
-                        .flex_col()
-                        .gap(px(2.0))
-                        .child(div().text_size(px(13.5)).child(text!(
-                            id = ("plugin-option-label", place),
-                            SharedString::from(option.label.clone())
-                        )));
+                let mut said = div().flex().min_w_0().flex_col().gap_1().child(
+                    div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(text!(
+                        id = ("plugin-option-label", place),
+                        SharedString::from(option.label.clone())
+                    )),
+                );
                 if !option.help.is_empty() {
                     said = said.child(line(
                         "plugin-option-help",
@@ -253,7 +260,13 @@ impl PluginsView {
                         tokens.ink_muted,
                     ));
                 }
-                options = options.child(div().flex().items_center().gap_4().child(said).child(control));
+                let row = div().flex().min_w_0().gap_3();
+                let row = if compact && option.kind != PluginOptionKind::Switch {
+                    row.flex_col().child(said)
+                } else {
+                    row.items_center().child(said.flex_1())
+                };
+                options = options.child(row.child(control));
             }
             whole = whole.child(options);
         }
@@ -273,7 +286,7 @@ impl PluginsView {
         match &option.kind {
             PluginOptionKind::Switch => {
                 let weak = cx.weak_entity();
-                only_switch(("plugin-option", index), label, option.value == "true")
+                switch_only(("plugin-option", index), label, option.value == "true")
                     .on_change(move |on, _, cx| {
                         let value = if *on { "true" } else { "false" };
                         let _ = weak.update(cx, |view, _| view.set(&id, &key, value));
@@ -326,9 +339,16 @@ impl PluginsView {
                     });
                     self.fields.insert(place.clone(), (state, events));
                 }
-                let mut row = div().flex().items_center().gap_1();
+                let mut row = div().flex().min_w_0().max_w_full().items_center().gap_2();
                 if let Some((state, _)) = self.fields.get(&place) {
-                    row = row.child(field(state, label).id(("plugin-option", index)).w(px(260.0)));
+                    row = row.child(
+                        field(state, label)
+                            .id(("plugin-option", index))
+                            .large()
+                            .min_w_0()
+                            .max_w_full()
+                            .w(px(260.0)),
+                    );
                 }
                 if secret && option.kept {
                     let (id, key) = place;
@@ -359,11 +379,6 @@ impl PluginsView {
     }
 }
 
-/// Its words stand beside it already.
-fn only_switch(id: (&'static str, usize), label: SharedString, on: bool) -> Switch {
-    Switch::new(id).accessibility_label(label).checked(on)
-}
-
 impl Render for PluginsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
@@ -375,7 +390,7 @@ impl Render for PluginsView {
                 .child(text!(t!("settings.plugins.not-here")))
                 .into_any_element();
         };
-        let mut page = div().w_full().flex().flex_col().gap_3().child(
+        let mut page = div().w_full().flex().flex_col().gap_4().child(
             div()
                 .max_w(px(640.0))
                 .text_size(px(13.0))
@@ -385,6 +400,7 @@ impl Render for PluginsView {
         page = page.child(
             div()
                 .flex()
+                .flex_wrap()
                 .items_center()
                 .gap_2()
                 .child(

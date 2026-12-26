@@ -65,8 +65,10 @@ impl RenderOnce for Segmented {
 /// On or off, at once and without an "apply".
 pub fn switch(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Switch {
     let label = label.into();
-    Switch::new(id)
-        .accessibility_label(label.clone())
-        .label(label)
-        .checked(on)
+    switch_only(id, label.clone(), on).label(label)
+}
+
+/// A switch whose visible text is already part of the surrounding row.
+pub fn switch_only(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Switch {
+    Switch::new(id).large().accessibility_label(label).checked(on)
 }
