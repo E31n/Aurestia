@@ -22,7 +22,7 @@ const PAD: f32 = 12.;
 fn row_height(row: &Row) -> f32 {
     match row.control {
         Control::Colours(_) => 54.,
-        Control::Menu(_) | Control::Icon(_) => 48.,
+        Control::Menu(_) | Control::Icon(_) => 42.,
         _ => ROW,
     }
 }
@@ -159,9 +159,12 @@ impl Stage {
 impl Cluster {
     fn draw(&self, card: BoxPx, view: BoxPx, window: &Window, cx: &mut Context<Stage>) -> AnyElement {
         let t = *Tokens::get(cx);
+        let mut footer = None;
         let mut list = div()
             .id("tile-settings-scroll")
-            .size_full()
+            .w_full()
+            .flex_1()
+            .min_h_0()
             .overflow_y_scroll()
             .track_scroll(&self.scroll);
         for row in &self.rows {
@@ -233,6 +236,12 @@ impl Cluster {
                                 .on_click(cx.listener(|s, _, _, cx| s.change(Action::Reset, cx))),
                         ),
                     );
+                    // Keep the last action within reach as the options above it grow.
+                    // On very short cards let everything scroll together instead.
+                    if card.size.height >= px(ROW * 4. + PAD * 2.) {
+                        footer = Some(line);
+                        continue;
+                    }
                 }
                 _ => {
                     let label = if self.picture_error == Some(row.id.as_str()) {
@@ -253,6 +262,8 @@ impl Cluster {
             .role(Role::Group)
             .aria_label(self.rows[0].label.clone())
             .occlude()
+            .flex()
+            .flex_col()
             .rounded(px(18.))
             .p(px(PAD))
             .bg(t.sheet_strong)
@@ -262,6 +273,7 @@ impl Cluster {
             .overflow_hidden()
             .on_scroll(|_, _, cx| cx.stop_propagation())
             .child(list)
+            .children(footer)
             .into_any_element()
     }
 
@@ -318,7 +330,7 @@ impl Cluster {
                         .child(icon(name.name()).size(px(18.)));
                 }
                 base.w(px(176.))
-                    .h(px(42.))
+                    .h(px(40.))
                     .child(dropdown(id, menu, label, width, false, cx))
             }
             Control::Colours(items) => {
