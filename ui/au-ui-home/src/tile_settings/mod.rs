@@ -86,6 +86,7 @@ struct Range {
 pub(crate) struct Cluster {
     ids: Vec<String>,
     playlists: Vec<(Value, String)>,
+    families: Vec<String>,
     loading: bool,
     _query: Option<Task<()>>,
     #[cfg(not(target_family = "wasm"))]
@@ -224,7 +225,12 @@ impl Stage {
                 });
             })
         });
+        let mut families = cx.text_system().all_font_names();
+        families.retain(|name| !name.is_empty() && !name.starts_with('@') && name != au_ui_kit::font_family());
+        families.sort_unstable();
+        families.dedup();
         self.editor.settings = Some(Cluster {
+            families,
             ids: self.editor.selected.clone(),
             playlists: Vec::new(),
             loading,

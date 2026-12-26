@@ -21,6 +21,20 @@ use crate::area::at;
 use crate::blocks;
 use crate::{Tempo, card, decor, material, scene};
 
+/// An explicit tile choice may name a locally installed family without a skin file.
+pub(crate) fn family(
+    font: &au_contracts::home::FontRef,
+    explicit: bool,
+    folder: Option<&str>,
+    cx: &mut gpui_kit::App,
+) -> String {
+    if explicit && font.file.is_none() && !font.family.is_empty() {
+        font.family.clone()
+    } else {
+        material::family(font, folder, cx)
+    }
+}
+
 pub(crate) type Frames = Rc<RefCell<HashMap<String, (String, Arc<WidgetFrame>)>>>;
 
 pub(crate) struct Spec {
@@ -318,7 +332,7 @@ impl Render for TileBody {
         let label = self.label();
         let tokens = *Tokens::get(cx);
         let (area, sign) = self.content();
-        let family = material::family(&look.font, spec.folder.as_deref(), cx);
+        let family = family(&look.font, spec.tile.style.font.is_some(), spec.folder.as_deref(), cx);
         let weak = cx.weak_entity();
         let mut body = div()
             .id(spec.tile.id.clone())

@@ -13,7 +13,7 @@ use super::headline::headline;
 use super::live;
 use super::render::Part;
 use super::style::Appearance;
-use crate::material;
+use crate::tile;
 
 pub(super) fn units(role: TextRole) -> f32 {
     match role {
@@ -132,7 +132,7 @@ impl Part {
                 _ => &style.fonts.body,
             }
         };
-        let family = material::family(font, style.folder.as_deref(), cx);
+        let family = tile::family(font, style.override_font, style.folder.as_deref(), cx);
         let weight = FontWeight(f32::from(font.weight));
         let mut em = style.px(units(*role) * scale * style.look.text_scale * self::scale(*role, *lines, style));
         let room = self.room.get();

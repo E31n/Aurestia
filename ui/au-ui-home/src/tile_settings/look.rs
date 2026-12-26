@@ -84,7 +84,7 @@ pub(super) fn colours(t: &Tokens, choose: impl Fn(Option<&'static str>) -> (Acti
     Control::Colours(items)
 }
 
-fn typefaces(tiles: &[Tile], fonts: &SkinFonts) -> Control {
+fn typefaces(tiles: &[Tile], fonts: &SkinFonts, families: &[String]) -> Control {
     let item = |label, font| {
         let selected = tiles.iter().all(|tile| tile.style.font == font);
         Item::new(label, Action::Font(font), selected)
@@ -109,6 +109,23 @@ fn typefaces(tiles: &[Tile], fonts: &SkinFonts) -> Control {
             au_ui_kit::font_family()
         };
         items.push(item(format!("{name} {}", font.weight).into(), Some(font.clone())));
+    }
+    for family in families {
+        items.push(item(
+            family.clone().into(),
+            Some(FontRef {
+                family: family.clone(),
+                ..FontRef::default()
+            }),
+        ));
+    }
+    // An imported lobby can name a face that is absent on this machine.
+    if !items.iter().any(|i| i.selected)
+        && let Some(font) = &tiles[0].style.font
+        && !font.family.is_empty()
+        && tiles.iter().all(|tile| tile.style.font.as_ref() == Some(font))
+    {
+        items.push(item(font.family.clone().into(), Some(font.clone())));
     }
     Control::Menu(items)
 }
@@ -149,7 +166,7 @@ fn pictures(tiles: &[Tile]) -> Control {
     Control::Menu(items)
 }
 
-pub(super) fn rows(rows: &mut Vec<Row>, tiles: &[Tile], t: &Tokens, fonts: &SkinFonts) {
+pub(super) fn rows(rows: &mut Vec<Row>, tiles: &[Tile], t: &Tokens, fonts: &SkinFonts, families: &[String]) {
     let item = |label: SharedString, look: Look| Item::new(label, Action::Style(look), look.selected(tiles));
     rows.push(Row::new("look", t!("tile_settings.look"), Control::Heading));
     let variants = [
@@ -189,7 +206,11 @@ pub(super) fn rows(rows: &mut Vec<Row>, tiles: &[Tile], t: &Tokens, fonts: &Skin
         ]),
     ));
     rows.push(Row::new("look-picture", t!("tile_settings.picture"), pictures(tiles)));
-    rows.push(Row::new("look-font", t!("tile_settings.font"), typefaces(tiles, fonts)));
+    rows.push(Row::new(
+        "look-font",
+        t!("tile_settings.font"),
+        typefaces(tiles, fonts, families),
+    ));
     rows.push(Row::new(
         "look-size",
         t!("tile_settings.text-size"),
@@ -221,4 +242,29 @@ pub(super) fn rows(rows: &mut Vec<Row>, tiles: &[Tile], t: &Tokens, fonts: &Skin
             opacity: true,
         }),
     ));
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+mod tests {
+    use super::*;
+    use gpui_kit::TestAppContext;
+
+    #[gpui_kit::test]
+    fn installed_font_is_a_tile_override(cx: &mut TestAppContext) {
+        cx.update(au_ui_kit::init);
+        let mut tile: Tile =
+            serde_json::from_value(serde_json::json!({"id":"one","widget":"queues","rect":[0,0,20,12]})).expect("tile");
+        let families = ["Test Family".to_owned()];
+        let fonts = SkinFonts::default();
+        let Control::Menu(items) = typefaces(std::slice::from_ref(&tile), &fonts, &families) else {
+            panic!("font menu")
+        };
+        items.last().expect("local font").action.apply(&mut tile);
+        let font = tile.style.font.as_ref().expect("saved font");
+        assert_eq!(font.family, "Test Family");
+        assert!(font.file.is_none());
+        cx.update(|cx| assert_eq!(crate::tile::family(font, true, None, cx), font.family));
+        items[0].action.apply(&mut tile);
+        assert_eq!(tile.style.font, None);
+    }
 }

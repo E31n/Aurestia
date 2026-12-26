@@ -171,7 +171,13 @@ impl Cluster {
             rows.push(self.setting(tiles, field, ui, cx));
         }
         let home = ui.engine.slices().home.borrow().clone();
-        look::rows(&mut rows, tiles, Tokens::get(cx), &crate::stage::selected(&home).fonts);
+        look::rows(
+            &mut rows,
+            tiles,
+            Tokens::get(cx),
+            &crate::stage::selected(&home).fonts,
+            &self.families,
+        );
         if tiles.iter().any(|t| t.rect.w < 11. || t.rect.h < 11.) {
             rows.push(Row::new("warning", t!("tile_settings.warning"), Control::Warning));
         }
