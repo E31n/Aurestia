@@ -486,10 +486,9 @@
     "OUTFIT-RENDER-26": {
       "id": "OUTFIT-RENDER-26",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_f6HEzc4E0-O1npuApymXiOvy",
       "runId": "run_ee065ce93548ec4f",
       "resources": [
         "assets/presets/velvet.json",
@@ -505,8 +504,10 @@
         "ui/au-ui-shell/tests/mini.rs"
       ],
       "claimedAt": "2026-12-26T11:26:42Z",
-      "updatedAt": "2026-12-26T11:26:42Z",
-      "featureId": "OUTFIT-HD-26"
+      "updatedAt": "2026-12-26T11:37:23Z",
+      "featureId": "OUTFIT-HD-26",
+      "releasedAt": "2026-12-26T11:37:23Z",
+      "releaseReason": "Merged into develop at 6667515"
     }
   },
   "events": [
@@ -1061,6 +1062,15 @@
         "ui/au-ui-shell/i18n/en/mini.ftl",
         "ui/au-ui-shell/tests/mini.rs"
       ]
+    },
+    {
+      "at": "2026-12-26T11:37:23Z",
+      "type": "release",
+      "kind": "task",
+      "id": "OUTFIT-RENDER-26",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 6667515"
     }
   ]
 }
