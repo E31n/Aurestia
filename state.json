@@ -1066,6 +1066,21 @@
       "claimedAt": "2026-12-26T21:16:49Z",
       "updatedAt": "2026-12-26T21:16:49Z",
       "featureId": "SHOWCASE-01"
+    },
+    "SINGLE-SID-01": {
+      "id": "SINGLE-SID-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_F3zPCuQ2ha_E3W-LDlXUV-pc",
+      "runId": "run_7efde9d332e69672",
+      "resources": [
+        "crates/au-platform/src/paths/win_acl.rs"
+      ],
+      "claimedAt": "2026-12-26T21:19:07Z",
+      "updatedAt": "2026-12-26T21:19:07Z",
+      "featureId": "SHOWCASE-01"
     }
   },
   "events": [
@@ -2332,6 +2347,18 @@
         "apps/desktop/src/",
         "apps/desktop/tests/",
         "crates/au-platform/src/instance/"
+      ]
+    },
+    {
+      "at": "2026-12-26T21:19:07Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SINGLE-SID-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_7efde9d332e69672",
+      "resources": [
+        "crates/au-platform/src/paths/win_acl.rs"
       ]
     }
   ]
