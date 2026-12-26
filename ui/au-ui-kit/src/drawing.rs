@@ -109,7 +109,8 @@ fn find(
     let whole = pixels(area, window.scale_factor());
     let id = hash(identity);
     let kept = window.use_keyed_state(("drawing", id), cx, |_, cx| {
-        cx.on_release(|kept: &mut Kept, cx| kept.leave(cx)).detach();
+        cx.on_release(|kept: &mut Kept, cx| kept.release_where(|_| true, cx))
+            .detach();
         Kept::default()
     });
     kept.update(cx, |kept, cx| kept.get(id, whole, svg, at_once, cx))
@@ -199,8 +200,8 @@ struct Shown {
 
 impl Kept {
     /// What stays in `Recent` needs no texture until it is shown again.
-    fn leave(&mut self, cx: &mut App) {
-        for shown in self.shown.drain(..) {
+    fn release_where(&mut self, unused: impl FnMut(&mut Shown) -> bool, cx: &mut App) {
+        for shown in self.shown.extract_if(.., unused) {
             if let Some((image, _)) = &shown.drawing.image {
                 cx.drop_image(image.clone(), None);
             }
@@ -216,7 +217,7 @@ impl Kept {
         cx: &mut Context<Self>,
     ) -> Option<Arc<Drawing>> {
         self.now += 1;
-        if let Some(found) = self.exact(whole) {
+        if let Some(found) = self.exact(whole, cx) {
             return Some(found);
         }
         if let Some(found) = Shared::get(cx, id, whole) {
@@ -262,11 +263,11 @@ impl Kept {
     }
 
     /// Whatever nobody asked for since this one was asked for last is of a size that is gone.
-    fn exact(&mut self, whole: Side) -> Option<Arc<Drawing>> {
+    fn exact(&mut self, whole: Side, cx: &mut App) -> Option<Arc<Drawing>> {
         let found = self.shown.iter_mut().find(|s| s.drawing.whole == whole)?;
         let last = std::mem::replace(&mut found.used, self.now);
         let drawing = found.drawing.clone();
-        self.shown.retain(|s| s.used >= last);
+        self.release_where(|shown| shown.used < last, cx);
         Some(drawing)
     }
 
@@ -360,6 +361,44 @@ fn crop(image: Arc<RenderImage>, (w, h): Side) -> Option<(Arc<RenderImage>, [u32
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui_kit::test]
+    fn resizing_releases_the_old_texture_even_if_the_pixels_are_cached(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::{ParentElement as _, Render, div};
+
+        struct Tile(f32);
+
+        impl Render for Tile {
+            fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let area = size(px(self.0), px(self.0));
+                let svg = |w, h| {
+                    format!(
+                        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"><rect width="8" height="8"/></svg>"#
+                    )
+                };
+                let drawing = slow_drawing("tile", area, svg, window, cx);
+                div().size(px(self.0)).children(drawing.map(|d| d.element()))
+            }
+        }
+
+        let (tile, cx) = cx.add_window_view(|_, _| Tile(40.));
+        cx.run_until_parked();
+        let old = cx
+            .update(|_, cx| cx.default_global::<Recent>().0.front().cloned())
+            .expect("drawn");
+        let (image, _) = old.image.as_ref().expect("painted");
+        assert!(cx.update(|window, _| window.has_image_atlas_entry(image)));
+        tile.update(cx, |tile, cx| {
+            tile.0 = 80.;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.executor().advance_clock(SETTLE * 2);
+        cx.run_until_parked();
+        tile.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        assert!(!cx.update(|window, _| window.has_image_atlas_entry(image)));
+    }
 
     #[test]
     fn only_what_was_made_for_the_size_is_not_stretched() {
