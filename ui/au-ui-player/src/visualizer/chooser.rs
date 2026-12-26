@@ -4,10 +4,10 @@ use au_ui_kit::controls::{ButtonVariants as _, icon_button};
 use au_ui_kit::visualizer::{Kind, spectrum};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{h_flex, scroll::ScrollableElement as _, v_flex};
 use gpui_kit::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, px, text,
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _, Styled as _,
+    TestSupportExt as _, Window, div, px, text,
 };
 
 use super::Visualizer;
@@ -40,6 +40,9 @@ impl Visualizer {
     pub(super) fn toggle_chooser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.options = None;
         self.choosing = !self.choosing;
+        if self.choosing {
+            window.focus(&self.selected_choice, cx);
+        }
         self.reveal(window, cx);
         cx.notify();
     }
@@ -81,6 +84,11 @@ impl Visualizer {
             .text_color(if selected { tokens.accent_soft_ink } else { tokens.ink })
             .child(content)
             .on_click(cx.listener(move |view, _, window, cx| view.choose(style, window, cx)));
+        let choice = if selected {
+            choice.track_focus(&self.selected_choice)
+        } else {
+            choice
+        };
         div().flex_1().min_w_0().child(choice).into_any_element()
     }
 
@@ -146,7 +154,7 @@ impl Visualizer {
                         .id("visualizer-choices")
                         .w_full()
                         .min_h_0()
-                        .overflow_y_scroll()
+                        .overflow_y_scrollbar()
                         .child(list),
                 )
                 .into_any_element(),

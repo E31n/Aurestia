@@ -173,6 +173,29 @@ fn chooser_fits_a_phone_and_dismisses_before_fullscreen(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
+fn keyboard_reveals_the_last_choice_on_a_phone(cx: &mut TestAppContext) {
+    let (_, view) = open_with(cx, Some("ascii-line"), FakeEngine::new());
+    view.simulate_resize(gpui_kit::size(px(320.), px(480.)));
+    view.simulate_keystrokes("s");
+    draw(view);
+    view.simulate_keystrokes("tab");
+    draw(view);
+    draw(view);
+    view.update(|window, _| {
+        let panel = window.find("visualizer-chooser").bounds();
+        let last = window.find("text-wave").bounds();
+        assert!(
+            last.top() >= panel.top() && last.bottom() <= panel.bottom(),
+            "{last:?} outside {panel:?}"
+        );
+    });
+    view.simulate_keystrokes("enter");
+    draw(view);
+    assert!(!shown(view, "visualizer-chooser"));
+    assert!(shown(view, "visualizer.text-wave"));
+}
+
+#[gpui_kit::test]
 fn chooser_selects_and_saves_a_style_and_keeps_panels_exclusive(cx: &mut TestAppContext) {
     let (engine, view) = open_with(cx, None, FakeEngine::new());
     view.simulate_keystrokes("o");
