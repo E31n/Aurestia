@@ -483,8 +483,23 @@ impl Editor {
                     ),
                     size: size(width, px(40.)),
                 };
-                if self.grip.is_some_and(|g| g.intersects(&panel)) {
-                    panel.origin.x = (frame.center().x - width / 2.).max(v.origin.x).min(v.right() - width);
+                let taken = |x| {
+                    let place = BoxPx {
+                        origin: point(x, panel.origin.y),
+                        size: panel.size,
+                    };
+                    self.grip
+                        .iter()
+                        .chain(area.tiles.iter().map(|t| &t.bounds))
+                        .any(|b| b.intersects(&place))
+                };
+                let left = frame.origin.x.max(v.origin.x);
+                let steps = ((panel.origin.x - left) / px(8.)).max(0.) as usize;
+                if let Some(x) = (0..=steps)
+                    .map(|i| panel.origin.x - px(8.) * i as f32)
+                    .find(|x| !taken(*x))
+                {
+                    panel.origin.x = x;
                 }
                 bars.plates.push(panel);
                 let mut row = plate(panel, v, &t).debug_selector(|| "character-bar".into());

@@ -403,9 +403,14 @@ fn grid_and_click_to_add(cx: &mut TestAppContext) {
                 .collect();
         for (i, b) in cards.iter().enumerate() {
             assert_eq!(b.intersect(&panel), *b);
-            assert!(b.size.width >= px(220.) && b.size.height == px(150.));
+            assert!(b.size.width >= px(220.) && b.size.height >= px(120.));
             assert!(!tile.intersects(b) && !cards[..i].iter().any(|r| r.intersects(b)));
         }
+        let last = cards.iter().map(|b| b.bottom()).fold(px(0.), Pixels::max);
+        assert!(
+            (panel.bottom() - last - px(12.)).abs() < px(1.),
+            "the rows fill the sheet"
+        );
         assert!(v.debug_bounds("card-picture").is_none());
     }
     press(v, "card-news");

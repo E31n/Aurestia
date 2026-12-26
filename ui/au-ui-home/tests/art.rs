@@ -301,6 +301,30 @@ fn a_tile_wins_over_the_character(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_buttons_of_the_character_stay_clear_of_tiles(cx: &mut TestAppContext) {
+    let fake = engine(fixture(lobby()));
+    let v = open(cx, fake.clone());
+    key(v, "e");
+    press(v, chest());
+    let usual = bounds(v, "character-bar");
+    let mut doc = lobby();
+    let unit = bounds(v, "editor-two").size.width.as_f32() / 20.;
+    let corner = bounds(v, "editor-two").origin - p(40. * unit, 10. * unit);
+    let there = usual.center() - corner;
+    let tiles = &mut doc.layouts.landscape.tiles;
+    tiles[1].rect.x = (there.x.as_f32() / unit).round();
+    tiles[1].rect.y = (there.y.as_f32() / unit - 6.).round().max(0.);
+    let mut home = (**fake.slices().home.borrow()).clone();
+    home.doc = Arc::new(doc);
+    fake.set_home(home);
+    paint(v);
+    let tile = bounds(v, "editor-two");
+    assert!(tile.intersects(&usual), "the tile lies where the buttons were");
+    let bar = bounds(v, "character-bar");
+    assert!(!bar.intersects(&tile) && !bar.intersects(&bounds(v, "editor-one")));
+}
+
+#[gpui_kit::test]
 fn a_transparent_picture_becomes_the_character(cx: &mut TestAppContext) {
     let fake = engine(fixture(lobby()));
     let v = open(cx, fake.clone());
