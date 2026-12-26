@@ -14,6 +14,115 @@ fn reaction_frames_leave_room_for_both_decoders() {
     assert!((w as f32 / h as f32 - 9. / 16.).abs() < 0.001);
 }
 
+#[gpui_kit::test]
+fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &mut TestAppContext) {
+    use std::fs;
+    let dir = std::env::temp_dir().join(format!("aurestia-spine-{}", std::process::id()));
+    fs::create_dir(&dir).expect("private fixture directory");
+    let path = dir.join("test.json");
+    let atlas = dir.join("test.atlas");
+    let page = dir.join("ink.png");
+    let data = json!({
+        "skeleton":{"spine":"3.8.99"},
+        "bones":[{"name":"root"}],
+        "slots":[{"name":"body","bone":"root","attachment":"ink"}],
+        "skins":[{"name":"default","attachments":{"body":{"ink":{"width":1,"height":1}}}}],
+        "animations":{
+            "idle":{"events":[{"time":1}]},
+            "tap":{"slots":{"body":{"color":[{"color":"ff0000ff"},{"time":0.2,"color":"ff0000ff"}]}}},
+            "burst":{"slots":{"body":{"color":[{"color":"00ff00ff"},{"time":0.2,"color":"00ff00ff"}]}}}
+        }
+    });
+    fs::write(&path, data.to_string()).expect("skeleton");
+    fs::write(&atlas, "ink.png\nink\n  xy: 0,0\n  size: 2,2\n").expect("atlas");
+    RgbaImage::from_pixel(2, 2, Rgba([255; 4])).save(&page).expect("page");
+    assert_eq!(crate::spine::probe(&dir).as_ref(), Some(&path));
+    let mut home = HomeSlice::default();
+    let reactions: Vec<_> = ["playing", "paused", "tap", "hold"]
+        .map(|when| json!({"when":when,"clip":{"kind":"file","path":path}}))
+        .into();
+    Arc::make_mut(&mut home.doc).hero = Some(
+        serde_json::from_value(json!({
+            "art":{"kind":"builtin","id":"muse-01"},"reactions":reactions
+        }))
+        .expect("portrait"),
+    );
+    let reactions = &home.doc.hero.as_ref().expect("hero").reactions;
+    let mut player = Player::default();
+    player.stage.fire(reactions, Trigger::Playing, None);
+    let sample = |view: &TestAppContext, player: &mut Player, now, still| {
+        view.update(|cx| {
+            let mut bounds = Bounds::new(point(px(0.), px(0.)), size(px(16.), px(32.)));
+            let mut screen = Screen {
+                now,
+                still,
+                paused: false,
+                scale: 1.,
+                cx,
+            };
+            let image = player.frame(&home, true, &mut bounds, &mut screen)?;
+            assert_eq!(bounds.center().x, px(8.));
+            assert!(crate::scene::hero_hit(bounds, bounds.center(), Some(&image)));
+            assert!(!crate::scene::hero_hit(bounds, bounds.origin, Some(&image)));
+            let pixels = image.as_bytes(0)?;
+            Some(pixels.chunks_exact(4).find(|p| p[3] > 0)?.to_vec())
+        })
+    };
+    assert!(sample(view, &mut player, 0, false).is_none());
+    view.run_until_parked();
+    assert_eq!(sample(view, &mut player, 0, false), Some(vec![255; 4]));
+    for (start, when, expected) in [
+        (10, Trigger::Tap, [0, 0, 255, 255]),
+        (500, Trigger::Hold, [0, 255, 0, 255]),
+    ] {
+        player.stage.fire(reactions, when, None);
+        sample(view, &mut player, start, false);
+        view.run_until_parked();
+        assert_eq!(sample(view, &mut player, start, false), Some(expected.to_vec()));
+        for t in [start + 100, start + 200] {
+            sample(view, &mut player, t, false);
+            view.run_until_parked();
+        }
+        assert_eq!(sample(view, &mut player, start + 200, false), Some(vec![255; 4]));
+        assert!(matches!(player.stage.showing(), Showing::Lasting(_)));
+    }
+    player.stage.fire(reactions, Trigger::Tap, None);
+    sample(view, &mut player, 900, true);
+    view.run_until_parked();
+    assert_eq!(sample(view, &mut player, 901, true), Some(vec![255; 4]));
+    assert!(!player.animating());
+    drop(player);
+    fs::remove_file(&page).expect("remove page");
+    let mut broken = Player::default();
+    broken.stage.fire(reactions, Trigger::Playing, None);
+    assert!(sample(view, &mut broken, 0, false).is_none());
+    view.run_until_parked();
+    assert!(sample(view, &mut broken, 5, false).is_none());
+    assert_eq!(broken.problem, Some((0, ArtProblem::NotAnImage)));
+    // A second skeleton and metadata must not steal the primary illustration.
+    let model = dir.join("model.json");
+    let entrance = dir.join("entrance.skel");
+    let webp = dir.join("page0.webp");
+    fs::write(&model, r#"{"skeleton":{"file":"test.json"},"premultipliedAlpha":true}"#).expect("metadata");
+    fs::write(&entrance, b"unused").expect("entrance");
+    fs::write(&atlas, "page0.webp\nink\n  xy: 0,0\n  size: 2,2\n").expect("webp atlas");
+    RgbaImage::from_pixel(2, 2, Rgba([128, 0, 0, 128]))
+        .save(&webp)
+        .expect("webp");
+    for selection in [&dir, &model] {
+        assert_eq!(crate::spine::probe(selection).as_ref(), Some(&path));
+    }
+    let mut runtime = crate::spine::Runtime::open(&path).expect("webp pack");
+    let still = runtime.frame(32, 0, false, true).expect("still");
+    assert_eq!(still.get_pixel(9, 11).0, [0, 0, 255, 128]);
+    fs::remove_file(webp).expect("remove webp");
+    fs::remove_file(entrance).expect("remove entrance");
+    fs::remove_file(model).expect("remove metadata");
+    fs::remove_file(atlas).expect("remove atlas");
+    fs::remove_file(path).expect("remove skeleton");
+    fs::remove_dir(dir).expect("empty fixture directory");
+}
+
 fn movie(path: &str, cue: Option<Cue>) -> Movie {
     let mut bytes = Vec::new();
     {
@@ -39,6 +148,7 @@ fn frame(player: &mut Player, home: &HomeSlice, view: &TestAppContext, now: u64)
         let mut screen = Screen {
             now,
             still: false,
+            paused: false,
             scale: 1.,
             cx,
         };

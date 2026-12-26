@@ -8,6 +8,8 @@ use au_home::react::{Cue, Showing, Stage};
 use au_ui_kit::clip::Clip;
 use gpui_kit::{App, Bounds, Pixels, RenderImage};
 
+#[cfg(not(target_family = "wasm"))]
+mod rig;
 #[cfg(all(test, not(target_family = "wasm")))]
 mod tests;
 
@@ -20,6 +22,8 @@ pub(super) struct Player {
     base: Option<Movie>,
     idle: Option<Movie>,
     answer: Option<Movie>,
+    #[cfg(not(target_family = "wasm"))]
+    rig: Option<rig::Pack>,
     pub problem: Option<(usize, ArtProblem)>,
 }
 
@@ -53,6 +57,8 @@ impl Clock {
 pub(super) struct Screen<'a> {
     pub now: u64,
     pub still: bool,
+    #[cfg(not(target_family = "wasm"))]
+    pub paused: bool,
     pub scale: f32,
     pub cx: &'a mut App,
 }
@@ -116,6 +122,14 @@ impl Movie {
 }
 
 impl Player {
+    pub fn animating(&self) -> bool {
+        #[cfg(not(target_family = "wasm"))]
+        if let Some(pack) = &self.rig {
+            return pack.animating();
+        }
+        true
+    }
+
     pub fn frame(
         &mut self,
         home: &HomeSlice,
@@ -147,6 +161,10 @@ impl Player {
         bounds: &mut Bounds<Pixels>,
         screen: &mut Screen<'_>,
     ) -> Option<Image> {
+        #[cfg(not(target_family = "wasm"))]
+        if hero && let Some(frame) = self.skeleton(home, bounds, screen) {
+            return frame;
+        }
         // Reduced motion preserves the first frame of the regular picture.
         if screen.still {
             self.answer = None;

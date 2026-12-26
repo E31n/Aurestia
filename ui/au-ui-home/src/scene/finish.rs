@@ -12,9 +12,9 @@ use super::photo::blurred;
 
 type Image = Arc<RenderImage>;
 
-struct Surface {
-    image: Image,
-    app: AsyncApp,
+pub(super) struct Surface {
+    pub image: Image,
+    pub app: AsyncApp,
 }
 
 impl Drop for Surface {

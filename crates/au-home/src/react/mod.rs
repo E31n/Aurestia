@@ -2,9 +2,18 @@
 
 mod press;
 
-use au_contracts::home::{Point, Reaction, Rect, Trigger};
+use au_contracts::home::{ArtRef, Point, Reaction, Rect, Trigger};
 
 pub use press::Press;
+
+/// Desktop skin packs keep the still in hero.art. The playing, paused,
+/// tap and hold reactions reference the same local skeleton file. Its
+/// sibling atlas and pages are resolved by the scene's skeleton player.
+pub fn spine_path(clip: &ArtRef) -> Option<&str> {
+    let ArtRef::File { path } = clip else { return None };
+    let ext = std::path::Path::new(path).extension()?;
+    (ext.eq_ignore_ascii_case("skel") || ext.eq_ignore_ascii_case("json")).then_some(path)
+}
 
 fn inside(p: Point) -> bool {
     (0.0..=1.0).contains(&p.x) && (0.0..=1.0).contains(&p.y)

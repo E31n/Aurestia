@@ -285,6 +285,11 @@ fn sources(doc: &HomeDoc) -> BTreeMap<Slot, (&ArtRef, String)> {
     ] {
         for (i, reaction) in reactions.iter().enumerate() {
             if let Some(clip) = &reaction.clip {
+                // A native skeleton is a multi-file pack. Sending each cue to
+                // the image loader would report four spurious decode errors.
+                if name == "hero" && au_home::react::spine_path(clip).is_some() {
+                    continue;
+                }
                 map.insert(
                     Slot::Picture(format!("{name}/{i}")),
                     (clip, format!("{name}.reactions[{i}].clip")),
@@ -304,6 +309,23 @@ fn sources(doc: &HomeDoc) -> BTreeMap<Slot, (&ArtRef, String)> {
         }
     }
     map
+}
+
+#[test]
+fn local_spine_cues_bypass_image_decode_but_portraits_and_movie_cues_do_not() {
+    let mut doc = au_home::presets::builtin_presets().expect("presets").remove(0);
+    let hero = doc.hero.as_mut().expect("portrait");
+    hero.reactions = serde_json::from_value(serde_json::json!([
+        {"when":"playing","clip":{"kind":"file","path":"hero.skel"}},
+        {"when":"paused","clip":{"kind":"file","path":"hero.JSON"}},
+        {"when":"tap","clip":{"kind":"file","path":"touch.webp"}}
+    ]))
+    .expect("cues");
+    let sources = sources(&doc);
+    assert!(sources.contains_key(&Slot::Hero));
+    assert!(!sources.contains_key(&Slot::Picture("hero/0".into())));
+    assert!(!sources.contains_key(&Slot::Picture("hero/1".into())));
+    assert!(sources.contains_key(&Slot::Picture("hero/2".into())));
 }
 
 fn loading(source: &ArtRef) -> ArtState {
