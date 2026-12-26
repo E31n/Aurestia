@@ -563,6 +563,74 @@ fn replace_keeps_the_pose_in_one_edit(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn explicit_paste_keeps_an_opaque_picture_on_the_character(cx: &mut TestAppContext) {
+    let fake = engine(fixture(lobby()));
+    let v = open(cx, fake.clone());
+    fake.answer(
+        Query::ArtPreview { link: LINK.into() },
+        QueryResult::ArtPreview(Ok(ArtPreview {
+            link: LINK.into(),
+            image_url: LINK.into(),
+            page: None,
+            path: String::new(),
+            width: 40,
+            height: 60,
+            bytes: 900,
+            has_alpha: false,
+        })),
+    );
+    v.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(LINK.into())));
+    key(v, "e");
+    press(v, chest());
+    let replace = bounds(v, "editor-replace");
+    press(v, replace.center());
+    key(v, "right enter");
+    let hero = new_hero(&fake, 0).expect("character");
+    assert!(matches!(hero.art, ArtRef::Link { url, .. } if url == LINK));
+    assert!(v.debug_bounds("editor-offer").is_none());
+}
+
+#[gpui_kit::test]
+fn saved_character_is_loaded_only_when_its_card_is_visible(cx: &mut TestAppContext) {
+    use au_contracts::home::{LobbyPreview, PresetSummary};
+    use au_contracts::ids::PresetId;
+
+    let mut home = fixture(lobby());
+    let preset = PresetId(45);
+    home.presets.push(PresetSummary {
+        id: preset,
+        name: "Cobalt".into(),
+        builtin: false,
+        active: false,
+        skin: home.doc.skin.id.clone(),
+    });
+    let mut saved = lobby();
+    let art = ArtRef::Link {
+        url: LINK.into(),
+        fallback: "muse-01".into(),
+    };
+    saved.hero.as_mut().expect("saved hero").art = art.clone();
+    let answer = LobbyPreview {
+        doc: saved,
+        scene: home.scene.clone(),
+        hero: home.hero.clone(),
+    };
+    let fake = engine(home);
+    let query = Query::Lobby { preset };
+    fake.answer(query.clone(), QueryResult::Lobby(Box::new(answer)));
+    let v = open(cx, fake.clone());
+    key(v, "e");
+    press(v, chest());
+    let replace = bounds(v, "editor-replace");
+    press(v, replace.center());
+    assert!(!fake.asked().contains(&query));
+    key(v, "c o b a l t");
+    assert!(fake.asked().contains(&query));
+    key(v, "enter");
+    assert_eq!(new_hero(&fake, 0).expect("character").art, art);
+}
+
+#[gpui_kit::test]
 fn character_menu_opens_the_same_picker(cx: &mut TestAppContext) {
     let fake = engine(fixture(lobby()));
     let v = open(cx, fake.clone());

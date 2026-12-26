@@ -173,6 +173,7 @@ impl Stage {
         }
         self.editor.cancel();
         self.editor.sheet.clear(&self.ui);
+        self.editor.art.cancel_import();
         self.editor.sheet.gallery = Some(Gallery::new(&self.ui.engine.slices().home.borrow()));
         self.start_search(window, cx);
     }

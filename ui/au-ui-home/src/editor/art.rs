@@ -81,6 +81,10 @@ impl Art {
         });
     }
 
+    pub fn cancel_import(&mut self) {
+        self.work = None;
+    }
+
     pub fn forget(&mut self) {
         self.live = None;
     }
@@ -160,7 +164,7 @@ impl Editor {
         self.art.files.take().filter(|_| cx.has_active_drag())
     }
 
-    pub(super) fn draw_character(&mut self, doc: &HomeDoc, area: &StageArea, t: &Tokens) -> Option<Div> {
+    pub(super) fn draw_character(&self, doc: &HomeDoc, area: &StageArea, t: &Tokens) -> Option<Div> {
         doc.hero.as_ref()?;
         let view = self.viewport;
         // Many characters are higher than the window. The corners stay where one can see them.
