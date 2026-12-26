@@ -1032,6 +1032,23 @@
       "claimedAt": "2026-12-26T20:39:33Z",
       "updatedAt": "2026-12-26T20:39:33Z",
       "featureId": "SHOWCASE-01"
+    },
+    "SCENES-01": {
+      "id": "SCENES-01",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_a9lXGlxS0pFSxSaSuCMoV--h",
+      "runId": "run_99cd3fe8ad4e8c60",
+      "resources": [
+        "ui/au-ui-home/src/scene/",
+        "assets/presets/witching.json",
+        "assets/brand/"
+      ],
+      "claimedAt": "2026-12-26T20:53:29Z",
+      "updatedAt": "2026-12-26T20:53:29Z",
+      "featureId": "SHOWCASE-01"
     }
   },
   "events": [
@@ -2271,6 +2288,20 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "merged"
+    },
+    {
+      "at": "2026-12-26T20:53:29Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SCENES-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_99cd3fe8ad4e8c60",
+      "resources": [
+        "ui/au-ui-home/src/scene/",
+        "assets/presets/witching.json",
+        "assets/brand/"
+      ]
     }
   ]
 }
