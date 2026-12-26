@@ -61,9 +61,10 @@ impl Visualizer {
         let fullscreen = icon_button("visualizer-fullscreen", icon, action)
             .sized(px(36.0), px(18.0))
             .on_click(cx.listener(|view, _, window, cx| view.toggle(window, cx)));
-        let divider = || div().mx(px(4.0)).h(px(16.0)).w(px(1.0)).bg(tokens.ink.opacity(0.12));
         div()
             .id("visualizer-controls")
+            .w(px(364.0))
+            .max_w(gpui_kit::relative(0.96))
             .test_support()
             .flex()
             .items_center()
@@ -78,17 +79,17 @@ impl Visualizer {
                 div()
                     .id(label)
                     .test_support()
-                    .w(px(116.0))
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
                     .text_center()
                     .text_size(px(14.0))
                     .child(text!(t!(label))),
             )
             .child(next)
-            .child(divider())
             .child(info)
             .child(lyrics)
             .child(options)
-            .child(divider())
             .child(fullscreen)
             .into_any_element()
     }

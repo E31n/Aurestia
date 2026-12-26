@@ -44,6 +44,7 @@ struct PlaybackKey {
     output_rate: Option<u32>,
     transcoded: bool,
     status: PlayStatus,
+    still_position: Option<u32>,
 }
 
 impl PlaybackKey {
@@ -55,6 +56,7 @@ impl PlaybackKey {
             output_rate: slice.output.as_ref().and_then(|d| d.sample_rate_hz),
             transcoded: slice.transcoded,
             status: slice.status,
+            still_position: (slice.status != PlayStatus::Playing).then_some(slice.position_ms),
         }
     }
 }
@@ -89,7 +91,11 @@ impl Visualizer {
                 cx.stop_propagation();
                 return;
             }
-            if key.modifiers.modified() || window.has_focused_input(cx) {
+            if key.modifiers.modified()
+                || window.has_focused_input(cx)
+                || window.has_active_dialog(cx)
+                || window.has_active_sheet(cx)
+            {
                 return;
             }
             let handled = weak.update(cx, |view, cx| {
@@ -103,8 +109,8 @@ impl Visualizer {
                     .is_some_and(|options| options.focus.contains_focused(window, cx));
                 match key.key.as_str() {
                     "escape" if view.options.is_some() => view.toggle_options(window, cx),
-                    _ if inside => return false,
                     "o" => view.toggle_options(window, cx),
+                    _ if inside => return false,
                     "left" => view.step(false, window, cx),
                     "right" => view.step(true, window, cx),
                     "f" => view.toggle(window, cx),
@@ -149,7 +155,9 @@ impl Visualizer {
                             || next.format != old.format
                             || next.output_rate != old.output_rate
                             || next.transcoded != old.transcoded);
-                    if window.is_visible() && (cover_moved || info_moved) {
+                    let lyrics_moved =
+                        view.prefs.lyrics && (next.still_position != old.still_position || next.track != old.track);
+                    if window.is_visible() && (cover_moved || info_moved || lyrics_moved || next.track != old.track) {
                         cx.notify();
                     }
                 });
@@ -206,9 +214,11 @@ impl Visualizer {
                         view.lyric_tick = None;
                         return false;
                     }
-                    if view.ui.nav.current(cx).kind == RouteKind::Visualizer {
-                        cx.notify();
+                    if view.ui.nav.current(cx).kind != RouteKind::Visualizer {
+                        view.lyric_tick = None;
+                        return false;
                     }
+                    cx.notify();
                     true
                 });
                 if !matches!(keep, Ok(true)) {
@@ -324,6 +334,7 @@ impl Render for Visualizer {
         } else {
             70.0
         };
+        let narrow = window.viewport_size().width < px(if full { 1180.0 } else { 1400.0 });
         let setup = self.prefs.setup(self.style);
         let hole = f32::from(setup.look.hole) / 100.0;
         let mut picture = div().relative().size_full().child(spectrum(
@@ -341,13 +352,19 @@ impl Render for Visualizer {
                 .absolute()
                 .inset_0()
                 .px(px(24.0))
-                .pt(px(if full { 16.0 } else { 70.0 }))
+                .pt(px(if narrow && self.prefs.info {
+                    88.0
+                } else if full {
+                    16.0
+                } else {
+                    70.0
+                }))
                 .pb(px(bottom))
                 .child(picture),
         );
 
         let info = if self.prefs.info {
-            overlay::info(&self.ui, &tokens)
+            overlay::info(&self.ui, &tokens, narrow)
         } else {
             None
         };
@@ -356,7 +373,7 @@ impl Render for Visualizer {
         } else {
             None
         };
-        if info.is_some() || lyric.is_some() {
+        if (info.is_some() && !narrow) || lyric.is_some() {
             stage = stage.child(overlay::bottom_scrim(&tokens));
         }
         if let Some(info) = info {
@@ -366,6 +383,18 @@ impl Render for Visualizer {
             stage = stage.child(lyric);
         }
 
+        if self.ui.engine.slices().playback.borrow().track.is_none() {
+            stage = stage.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_color(tokens.ink_muted)
+                    .child(gpui_kit::text!(au_ui_kit::t!("now_playing.empty-title"))),
+            );
+        }
         if !self.hidden {
             stage = stage.child(
                 div()
