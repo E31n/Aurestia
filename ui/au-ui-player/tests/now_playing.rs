@@ -303,6 +303,42 @@ fn format(codec: Codec, depth: Option<u8>, rate: Option<u32>, bitrate: Option<u3
 }
 
 #[gpui_kit::test]
+fn muted_volume_keeps_its_position_and_accepts_a_single_click(cx: &mut TestAppContext) {
+    use au_contracts::engine::PlaybackIntent;
+    use gpui_kit::{Modifiers, MouseButton, point};
+
+    let engine = FakeEngine::new();
+    let mut playback = slice_with(Some(covered_track("Morning Rain")));
+    playback.dsp.volume = 0.65;
+    playback.dsp.muted = true;
+    engine.set_playback(playback);
+    prepare(&engine);
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    let nodes = tree_nodes(view);
+    assert!(
+        nodes
+            .iter()
+            .any(|node| node["aria"]["numeric_value"].as_f64() == Some(65.0))
+    );
+    let bar = bounds_of(view, "now-playing-volume");
+    let thumb = point(bar.origin.x + bar.size.width * 0.65, bar.center().y);
+    view.simulate_mouse_up(thumb, MouseButton::Left, Modifiers::none());
+    view.run_until_parked();
+    let unmute = Intent::Playback(PlaybackIntent::SetMuted { on: false });
+    assert!(!engine.intents().contains(&unmute));
+    view.simulate_click(thumb, Modifiers::none());
+    view.run_until_parked();
+    assert!(engine.intents().contains(&unmute));
+    let at = point(bar.origin.x + bar.size.width * 0.3, bar.center().y);
+    view.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    view.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    view.run_until_parked();
+    assert!(engine.intents().iter().any(|intent| matches!(
+        intent, Intent::Playback(PlaybackIntent::SetVolume { value }) if (value - 0.3).abs() < 0.05
+    )));
+}
+
+#[gpui_kit::test]
 fn player_is_simple(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));

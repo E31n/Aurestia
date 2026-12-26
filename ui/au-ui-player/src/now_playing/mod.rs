@@ -46,7 +46,7 @@ impl NowPlaying {
     pub(super) fn new(ui: UiCx, window: &mut Window, cx: &mut App) -> Entity<Self> {
         let slice = ui.engine.slices().playback.borrow().clone();
         let position = slice.position_at(ui.engine.mono_ms()).min(slice.duration_ms) as f32;
-        let last_volume = if slice.dsp.muted { 0.0 } else { slice.dsp.volume };
+        let last_volume = slice.dsp.volume;
         let seek = slider_state(0.0, slice.duration_ms.max(1) as f32, position, cx);
         let volume = slider_state(0.0, 100.0, (last_volume * 100.0).clamp(0.0, 100.0), cx);
         let config = {

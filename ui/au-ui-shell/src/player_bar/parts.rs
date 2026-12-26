@@ -10,7 +10,7 @@ use au_contracts::engine::{
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{
     ButtonVariants, Disableable, DropdownMenu, IconSized as _, PopupMenu, PopupMenuItem, SliderState, icon,
-    icon_button, icon_toggle, menu_item, slider,
+    icon_button, icon_toggle, menu_item, slider, volume_slider,
 };
 use au_ui_kit::loading::{loading_button, loading_line, loading_ring};
 use au_ui_kit::motion::{Preset, spring};
@@ -603,7 +603,7 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
         (IconName::VolumeLoud, t!("bar.mute"))
     };
     let engine = view.ui.engine.clone();
-    let next_muted = !view.slice.dsp.muted;
+    let next_muted = !muted;
     let mute = icon_button("shell-mute", icon_name, label)
         .sized(px(28.0), px(16.0))
         .text_color(if muted {
@@ -616,7 +616,9 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
         });
     let slider_slot = slot(
         "shell-volume-slot",
-        div().w(px(96.0)).child(slider(view.volume, t!("shell.volume"))),
+        div()
+            .w(px(96.0))
+            .child(volume_slider(view.volume, t!("shell.volume"), view.ui)),
     );
     let weak = view.weak.clone();
     div()
@@ -855,7 +857,7 @@ impl MenuSnapshot {
             current_output: view.slice.output.as_ref().map(|device| device.key.clone()),
             speed: view.slice.dsp.speed,
             sleep: view.slice.sleep.map(|state| state.mode).unwrap_or(SleepMode::Off),
-            muted: view.slice.dsp.muted,
+            muted: view.slice.dsp.muted || view.slice.dsp.volume <= 0.0,
         }
     }
 }

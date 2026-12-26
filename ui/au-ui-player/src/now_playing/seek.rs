@@ -63,7 +63,7 @@ impl NowPlaying {
     }
 
     pub(super) fn sync_volume(&mut self, slice: &PlaybackSlice, window: &mut Window, cx: &mut Context<Self>) {
-        let shown = if slice.dsp.muted { 0.0 } else { slice.dsp.volume };
+        let shown = slice.dsp.volume;
         if (self.last_volume - shown).abs() > f32::EPSILON {
             self.last_volume = shown;
             let target = (shown * 100.0).clamp(0.0, 100.0);

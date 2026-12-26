@@ -22,7 +22,10 @@ pub fn register(reg: &mut Registry) {
             widgets: None,
         };
     reg.command(command("mute", "palette.mute", &["m"], |ui, _| {
-        let on = !ui.engine.slices().playback.borrow().dsp.muted;
+        let on = {
+            let playback = ui.engine.slices().playback.borrow();
+            !playback.dsp.muted && playback.dsp.volume > 0.0
+        };
         ui.engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on }));
     }));
     reg.command(command("seek-back", "palette.seek-back", &["left"], |ui, _| {

@@ -8,7 +8,8 @@ use au_contracts::engine::{
 };
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{
-    ButtonVariants, DropdownMenu, IconSized as _, SeekLook, icon_button, icon_toggle, menu_item, seek_bar, slider,
+    ButtonVariants, DropdownMenu, IconSized as _, SeekLook, icon_button, icon_toggle, menu_item, seek_bar,
+    volume_slider,
 };
 use au_ui_kit::loading::{loading_button, loading_line};
 use au_ui_kit::{IconName, t};
@@ -415,7 +416,7 @@ impl Page {
             IconName::VolumeLoud
         };
         let mute_engine = self.ui.engine.clone();
-        let next_muted = !self.slice.dsp.muted;
+        let next_muted = !muted;
         let mute = icon_button("now-playing-mute", volume_icon, t!("now_playing.mute"))
             .sized(px(36.0), px(18.0))
             .text_color(if muted {
@@ -441,7 +442,7 @@ impl Page {
                     .test_support()
                     .flex_1()
                     .min_w(px(64.0))
-                    .child(slider(&self.volume, t!("now_playing.volume"))),
+                    .child(volume_slider(&self.volume, t!("now_playing.volume"), &self.ui)),
             );
 
         let lyrics_active = self.config.panel == Panel::Lyrics;
