@@ -3,6 +3,9 @@ package dev.aurestia.feature.library
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,11 +16,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 fun registerLibrary(registry: ScreenRegistry) {
     for (kind in listOf(RouteKind.Tracks, RouteKind.Albums, RouteKind.Album, RouteKind.Artists,
@@ -118,7 +118,7 @@ private fun LibraryHome(model: LibraryModel) {
                 model.go(RouteKind.Downloads)
             }
         }
-        if (slice.tracks == 0) item { model.Empty() }
+        if (slice.tracks == 0) item { model.Empty(kind = RouteKind.Onboarding) }
         else items(listOf(RecentKind.Added, RecentKind.Played)) { kind ->
             Link(stringResource(if (kind == RecentKind.Added) R.string.lib_recent else R.string.lib_history), "history") {
                 model.go(RouteKind.Recent, text = kind.name)

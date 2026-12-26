@@ -1,7 +1,7 @@
 package dev.aurestia.feature.library
 
-import androidx.compose.runtime.*
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 
@@ -23,13 +23,13 @@ internal class Pages<T>(private val read: suspend (Int) -> Batch<T>) {
         val center = index.coerceAtLeast(0) / PAGE
         failed = false
         try {
+            pages.keys.toList().filter { it !in center - 2..center + 2 }.forEach { pages.remove(it) }
             for (page in listOf(center, center + 1, center - 1)) {
                 if (page < 0 || page in pages || page * PAGE >= (total ?: Int.MAX_VALUE)) continue
                 val result = read(page * PAGE)
                 total = result.total
                 pages[page] = result.items
             }
-            pages.keys.toList().filter { it !in center - 2..center + 2 }.forEach { pages.remove(it) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

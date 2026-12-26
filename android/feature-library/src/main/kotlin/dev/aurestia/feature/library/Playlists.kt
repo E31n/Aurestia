@@ -9,7 +9,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
@@ -90,7 +89,7 @@ internal fun AddToPlaylist(model: LibraryModel, target: PlayTarget, close: () ->
 internal fun PlaylistDetail(model: LibraryModel, id: Long?, back: () -> Unit) {
     if (id == null) {
         PagedSongs(model, stringResource(R.string.lib_liked),
-            PlayTarget.List(TrackFilter.Liked, TrackSort(TrackSortKey.Title, false)), back)
+            PlayTarget.Liked, back)
         return
     }
     model.Read(Query.Playlists) { result ->
@@ -158,7 +157,7 @@ internal fun Folder(model: LibraryModel, route: Route, back: () -> Unit) {
         val scope = rememberCoroutineScope()
         if (pages.failed) Retry { scope.launch { pages.show(state.firstVisibleItemIndex.coerceAtLeast(1) - 1) } }
         else SongList(model, path.ifBlank { active.config.name }, back, target,
-            folder.tracks.total, { pages[it] }, state, header = {
+            folder.tracks.total, { pages[it] }, state, showEmpty = folder.folders.isEmpty(), header = {
                 folder.parent?.let { parent ->
                     Link(stringResource(R.string.lib_parent), "arrow-up") { model.go(RouteKind.Folders, source, parent) }
                 }

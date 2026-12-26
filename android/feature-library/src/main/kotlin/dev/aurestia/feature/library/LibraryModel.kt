@@ -23,6 +23,7 @@ internal class LibraryModel(val core: CoreClient, val open: (Route) -> Unit) {
 
     suspend fun batch(target: PlayTarget, offset: Int, limit: Int = PAGE): Batch<Track> {
         val q = when (target) {
+            PlayTarget.Liked -> Query.Tracks(TrackFilter.Liked, TrackSort(TrackSortKey.Title, false), offset, limit)
             is PlayTarget.List -> Query.Tracks(target.filter, target.sort, offset, limit)
             is PlayTarget.Playlist -> Query.PlaylistItems(target.value, offset, limit)
             is PlayTarget.Folder -> Query.Folder(target.source, target.path, offset, limit)

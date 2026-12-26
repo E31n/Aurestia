@@ -1,8 +1,8 @@
 package dev.aurestia.feature.library
 
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
-import kotlinx.coroutines.test.runTest
 
 class InteractionsTest {
     @Test fun swipe_right_queues_swipe_left_likes() {
@@ -37,6 +37,23 @@ class InteractionsTest {
         assertEquals(5, firstLetter(names.size, 'T') { names[it] })
         assertEquals(0, firstLetter(names.size, '#') { names[it] })
         assertEquals(5, firstLetter(names.size, 'Z') { names[it] })
+    }
+
+    @Test fun viewport_discards_distant_pages_and_allows_retry() = runTest {
+        var offline = true
+        val pages = Pages<Int> { offset ->
+            if (offline) error("offline")
+            Batch(List(PAGE) { offset + it }, 20 * PAGE)
+        }
+        pages.show(0)
+        assertTrue(pages.failed)
+        offline = false
+        pages.show(0)
+        assertFalse(pages.failed)
+        assertEquals(9, pages[9])
+        pages.show(10 * PAGE)
+        assertNull(pages[9])
+        assertEquals(10 * PAGE, pages[10 * PAGE])
     }
 
     @Test fun recent_searches_are_unique_and_bounded() {

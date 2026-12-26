@@ -32,7 +32,6 @@
     <string name="lib_up">Move up</string>
     <string name="lib_down">Move down</string>
     <string name="lib_reorder">Drag to reorder</string>
-    <string name="lib_position">Move to %1$d</string>
     <string name="lib_selected">%1$d selected</string>
     <string name="lib_add_queue">Add to queue</string>
     <string name="lib_next">Play next</string>
@@ -64,7 +63,6 @@
     <string name="lib_sort_year">Year</string>
     <string name="lib_reverse">Reverse order</string>
     <string name="lib_jump">Jump to a letter</string>
-    <string name="lib_select">Select songs</string>
     <string name="lib_search_hint">Songs, albums, artists or words from lyrics</string>
     <string name="lib_search_history">Recent searches</string>
     <string name="lib_clear">Clear</string>
@@ -76,7 +74,6 @@
     <string name="lib_no_live">Add a source with live search.</string>
     <string name="lib_sources">Sources</string>
     <string name="lib_no_files">No downloads yet</string>
-    <string name="lib_storage">Downloads and storage</string>
     <string name="lib_size">Saved · %1$s</string>
     <string name="lib_space">Free · %1$s</string>
     <string name="lib_cache">Cache · %1$s of %2$s</string>
@@ -91,24 +88,10 @@
     <string name="lib_storage_settings">Storage settings</string>
     <string name="lib_appears">Appears on</string>
     <string name="lib_top">Top songs</string>
-    <string name="lib_all">All songs</string>
     <string name="lib_parent">Parent folder</string>
-    <string name="lib_this_folder">Play folder</string>
-    <string name="lib_open">Open</string>
-    <string name="lib_change">Switch source</string>
     <string name="lib_no_likes">Like songs to find them here.</string>
-    <string name="lib_track">Song</string>
     <string name="lib_empty_folder">This folder is empty.</string>
-    <string name="lib_artists_empty">No artists yet</string>
-    <string name="lib_albums_empty">No albums yet</string>
-    <string name="lib_close">Close</string>
     <string name="lib_album">Album</string>
     <string name="lib_artist">Artist</string>
-    <string name="lib_filter">Filter</string>
-    <string name="lib_sort">Sort by</string>
-    <string name="lib_quality">Audio quality</string>
-    <string name="lib_settings">Settings</string>
-    <string name="lib_choose_album">Choose an album</string>
-    <string name="lib_choose_artist">Choose an artist</string>
     <string name="lib_choose_playlist">Choose a playlist</string>
 </resources>

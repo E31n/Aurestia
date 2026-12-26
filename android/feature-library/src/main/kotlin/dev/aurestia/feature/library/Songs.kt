@@ -1,32 +1,31 @@
 package dev.aurestia.feature.library
 
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import dev.aurestia.bridge.*
-import dev.aurestia.design.*
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
+import androidx.compose.ui.zIndex
+import dev.aurestia.bridge.*
+import dev.aurestia.design.*
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun Songs(model: LibraryModel, back: () -> Unit) {
@@ -65,7 +64,7 @@ internal fun SongList(
     model: LibraryModel, title: String, back: () -> Unit, target: PlayTarget,
     count: Int, song: (Int) -> Track?, state: LazyListState = rememberLazyListState(),
     editable: Long? = null, tools: @Composable RowScope.() -> Unit = {},
-    header: @Composable ColumnScope.() -> Unit = {}, discLabels: Boolean = false,
+    header: @Composable ColumnScope.() -> Unit = {}, discLabels: Boolean = false, showEmpty: Boolean = true,
 ) {
     val revision by model.core.library.collectAsState()
     val selection = remember(target, revision.revision) { Selection<Long>() }
@@ -94,12 +93,11 @@ internal fun SongList(
         Row(Modifier.weight(1f)) {
             LazyColumn(Modifier.weight(1f), state) {
                 item { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, content = header) }
-                if (count == 0) item {
+                if (count == 0 && showEmpty) item {
                     when (target) {
                         is PlayTarget.Playlist -> model.Empty(R.string.lib_none, R.string.lib_empty_playlist, RouteKind.Search)
                         is PlayTarget.Folder -> Link(stringResource(R.string.lib_empty_folder), "folder") { back() }
-                        is PlayTarget.List -> if (target.filter == TrackFilter.Liked)
-                            model.Empty(R.string.lib_no_likes, R.string.lib_pick, RouteKind.Search) else model.Empty()
+                        PlayTarget.Liked -> model.Empty(R.string.lib_no_likes, R.string.lib_pick, RouteKind.Search)
                         else -> model.Empty()
                     }
                 }
@@ -115,7 +113,7 @@ internal fun SongList(
                         var rowHeight by remember { mutableIntStateOf(1) }
                         var movement by remember { mutableFloatStateOf(0f) }
                         SongRow(model, track, swipes, selection, index, { add = it },
-                            Modifier.onSizeChanged { rowHeight = it.height }.graphicsLayer { translationY = movement },
+                            Modifier.zIndex(if (movement == 0f) 0f else 1f).onSizeChanged { rowHeight = it.height }.graphicsLayer { translationY = movement },
                             { model.play(target, start) }) {
                             if (editable != null && selection.empty) {
                                 Reorder(index, count, rowHeight, movement, { movement = it }) { to ->

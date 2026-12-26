@@ -1,7 +1,8 @@
 package dev.aurestia.feature.library
 
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import dev.aurestia.testing.FakeCore
@@ -13,9 +14,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [36], qualifiers = "w412dp-h892dp")
 class LibraryTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private val core = FakeCore()
     private val visits = mutableListOf<Route>()
     private fun show(route: Route) {
@@ -73,7 +74,7 @@ class LibraryTest {
     @Test fun liked_songs() {
         show(RouteKind.Playlist.route())
         tap(song.title)
-        expectPlay(PlayTarget.List(TrackFilter.Liked, TrackSort(TrackSortKey.Title, false)), Start.Song(song.id))
+        expectPlay(PlayTarget.Liked, Start.Song(song.id))
     }
 
     private fun playlists() {
@@ -137,6 +138,34 @@ class LibraryTest {
         tap(core.tracks[1].title)
         ui.onNodeWithContentDescription("Add to queue").performClick()
         assertEquals(Intent.Queue(QueueIntent.Append(PlayTarget.Tracks(listOf(1L, 2L)))), core.intents.single())
+    }
+
+    @Test fun playlist_reorder_by_handle() {
+        playlists()
+        show(RouteKind.Playlist.route(8))
+        ui.onAllNodesWithContentDescription("Drag to reorder", useUnmergedTree = true)[0].performTouchInput {
+            swipe(center, center.copy(y = center.y + height * 1.7f))
+        }
+        ui.waitForIdle()
+        assertEquals(Intent.Playlist(PlaylistIntent.Move(8, Spot(0, song.id), 1)), core.intents.single())
+    }
+
+    @Test fun disabled_swipes_do_not_dispatch() {
+        val off = kotlinx.serialization.json.JsonPrimitive(false)
+        core.settings.value = SettingsSlice(mapOf(SettingKey.Ui("swipeLike") to off, SettingKey.Ui("swipeQueue") to off), emptyList())
+        show(RouteKind.Tracks.route())
+        ui.onNodeWithText(song.title).performTouchInput { swipeRight(); swipeLeft() }
+        assertTrue(core.intents.isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h800dp-land")
+    fun tablet_keeps_album_browser_next_to_detail() {
+        show(RouteKind.Album.route(1))
+        ui.onNodeWithText("Albums").assertIsDisplayed()
+        ui.onNodeWithText(song.title).assertIsDisplayed()
+        tap(song.title)
+        expectPlay(PlayTarget.Album(1), Start.Song(song.id))
     }
 
     @Test fun swipes_dispatch() {
