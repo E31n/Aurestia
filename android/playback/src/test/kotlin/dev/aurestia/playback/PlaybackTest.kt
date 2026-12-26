@@ -79,19 +79,22 @@ class PlaybackTest {
             player.play()
             main.idle()
             val focus = manager.lastAudioFocusRequest.listener
+            // The player handles the focus on its own thread and reports back to this one.
+            fun until(done: () -> Boolean) {
+                val end = System.nanoTime() + 5_000_000_000
+                while (!done() && System.nanoTime() < end) { main.idle(); Thread.sleep(5) }
+                assertTrue(done())
+            }
             focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
-            main.idle()
-            assertNotEquals(Player.PLAYBACK_SUPPRESSION_REASON_NONE, player.playbackSuppressionReason)
+            until { player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE }
             focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
-            main.idle()
+            until { player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE }
             assertTrue(player.playWhenReady)
-            assertEquals(Player.PLAYBACK_SUPPRESSION_REASON_NONE, player.playbackSuppressionReason)
             focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
             main.idle()
             assertTrue(player.playWhenReady)
             app.sendBroadcast(Broadcast(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
-            main.idle()
-            assertFalse(player.playWhenReady)
+            until { !player.playWhenReady }
         } finally {
             backend.close()
             main.idle()
@@ -108,11 +111,11 @@ class PlaybackTest {
             received += mono.take(count)
         }
         val pcm = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder())
-            .putShort(16384).putShort(16384).putShort(-8192).putShort(8192).flip()
+            .putShort(16384).putShort(16384).putShort(-8192).putShort(8192).apply { flip() }
         processor.queueInput(pcm)
         assertEquals(listOf(.5f, 0f), received)
         processor.listener = null
-        processor.queueInput(pcm.rewind())
+        processor.queueInput(pcm.apply { rewind() })
         assertEquals(2, received.size)
     }
 
