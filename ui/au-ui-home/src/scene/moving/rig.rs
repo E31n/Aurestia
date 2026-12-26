@@ -197,7 +197,7 @@ impl Player {
         let request = Request {
             once,
             role,
-            height: (bounds.size.height.as_f32() * screen.scale).round() as u32,
+            height: ((bounds.size.height.as_f32() * screen.scale).round() as u32).max(crate::spine::LOBBY_HEIGHT),
             still: screen.rig_still,
         };
         let (frame, finished) = match pack.sample(request, screen) {

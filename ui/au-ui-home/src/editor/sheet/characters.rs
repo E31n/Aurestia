@@ -67,13 +67,7 @@ fn operator(path: &str) -> ArtRef {
 
 fn name_for(art: &ArtRef, lobby: &str) -> String {
     match art {
-        ArtRef::Link { url, .. } if url.contains("/arkpedia-skin-assets") => url
-            .rsplit('/')
-            .next()
-            .unwrap_or(lobby)
-            .trim_end_matches(".webp")
-            .replace("%20", " ")
-            .replace("%27", "'"),
+        ArtRef::Link { .. } => crate::scene::outfit_label(art).unwrap_or_else(|| lobby.to_owned()),
         ArtRef::File { path } => std::path::Path::new(path)
             .file_stem()
             .and_then(|s| s.to_str())

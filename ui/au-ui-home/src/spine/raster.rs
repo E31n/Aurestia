@@ -130,17 +130,7 @@ pub(super) fn render(
     bounds: Bounds,
     height: u32,
 ) -> Option<RgbaImage> {
-    if !bounds.valid() {
-        return None;
-    }
-    let width = bounds.max[0] - bounds.min[0];
-    let tall = bounds.max[1] - bounds.min[1];
-    let scale = ((height.clamp(4, 1024) - 2) as f32 / tall).min(1022. / width);
-    if !scale.is_finite() {
-        return None;
-    }
-    let w = ((width * scale).ceil() as u32 + 2).min(1024);
-    let h = ((tall * scale).ceil() as u32 + 2).min(1024);
+    let (w, h, scale) = bounds.frame_size(height.min(LOBBY_HEIGHT))?;
     if canvas.dimensions() != (w, h) {
         *canvas = RgbaImage::new(w, h);
     } else {

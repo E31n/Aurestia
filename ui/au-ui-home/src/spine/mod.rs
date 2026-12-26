@@ -15,6 +15,8 @@ mod raster;
 mod tests;
 
 pub(crate) use pack::probe;
+/// Minimum backing height of a displayed lobby rig. Import probes stay small.
+pub(crate) const LOBBY_HEIGHT: u32 = 1200;
 use std::collections::HashMap;
 use std::sync::Arc;
 

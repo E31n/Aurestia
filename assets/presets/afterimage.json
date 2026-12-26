@@ -3,7 +3,7 @@
   "id": "aurestia.afterimage",
   "name": "Afterimage",
   "scene": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia@d1791f1a29f63f839292f5b5b667d8c33a5822ae/public/event-preview/bg_rogue_4/background.webp", "fallback": "dawn-relay"}, "fit": "cover", "focal": [0.5, 0.5], "dim": 0.16, "parallax": 0.02, "effects": [{"effect": "dust", "amount": 0.5}]},
-  "hero": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/Virtuosa%20-%20Base.webp", "fallback": "muse-01"}, "anchor": [0.385, 1.44], "height": 1.42, "parallax": 0.05, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
+  "hero": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/Virtuosa%20-%20Diversity%20Oneness.webp", "fallback": "muse-01"}, "anchor": [0.385, 1.44], "height": 1.42, "parallax": 0.05, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
   "skin": {"id": "aurestia.afterimage", "accent": "#0000FF"},
   "motion": {"pointer": 1, "gyro": 1, "beat": 0.3},
   "layouts": {

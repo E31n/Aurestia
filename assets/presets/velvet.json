@@ -3,7 +3,7 @@
   "id": "aurestia.velvet",
   "name": "Velvet",
   "scene": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-image-assets@9036787cf6b7b182ac5d2b9e166b8b63f53620e1/content-art/integrated-strategies/cg/24_rl02.webp", "fallback": "dawn-relay"}, "fit": "cover", "focal": [0.5, 0.5], "dim": 0, "parallax": 0.02, "effects": [{"effect": "embers", "amount": 0.5}]},
-  "hero": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/Lappland%20the%20Decadenza%20-%20Base.webp", "fallback": "muse-01"}, "anchor": [0.325, 1.12], "height": 1.16, "parallax": 0.05, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
+  "hero": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/Lappland%20the%20Decadenza%20-%20Unruly%20Humbleness.webp", "fallback": "muse-01"}, "anchor": [0.325, 1.12], "height": 1.16, "parallax": 0.05, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
   "skin": {"id": "aurestia.velvet", "accent": "#C22A40"},
   "motion": {"pointer": 1, "gyro": 1, "beat": 0.3},
   "layouts": {

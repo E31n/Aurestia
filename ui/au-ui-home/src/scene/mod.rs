@@ -38,6 +38,45 @@ use std::sync::Arc;
 use crate::StageArea;
 use crate::area::at;
 
+fn percent_decode(input: &str) -> Option<String> {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3])
+            && let Ok(val) = u8::from_str_radix(hex, 16)
+        {
+            out.push(val);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Decode the complete UTF-8 outfit name for both the gallery and local model lookup.
+pub(crate) fn outfit_label(art: &ArtRef) -> Option<String> {
+    let ArtRef::Link { url, .. } = art else {
+        return None;
+    };
+    if !url.contains("/arkpedia-skin-assets") {
+        return None;
+    }
+    let file = url.rsplit('/').next()?;
+    let file = file.split(['?', '#']).next()?;
+    let decoded = percent_decode(file)?;
+    let stem = decoded
+        .strip_suffix(".webp")
+        .or_else(|| decoded.strip_suffix(".WEBP"))
+        .unwrap_or(&decoded);
+    let label = stem.trim().to_owned();
+    (!label.is_empty()).then_some(label)
+}
+
 pub fn register(_: &mut Registry) {}
 
 /// Keep the whole picture, including transparent margins, in the sign's square.

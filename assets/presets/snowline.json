@@ -3,7 +3,7 @@
   "id": "aurestia.snowline",
   "name": "Snowline",
   "scene": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-image-assets@9036787cf6b7b182ac5d2b9e166b8b63f53620e1/content-art/integrated-strategies/cg/pic_rogue_3_31.webp", "fallback": "dawn-relay"}, "fit": "cover", "focal": [0.5, 0.62], "dim": 0, "parallax": 0.02, "effects": [{"effect": "snow", "amount": 0.7}]},
-  "hero": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/SilverAsh%20the%20Reignfrost%20-%20Base.webp", "fallback": "muse-01"}, "anchor": [0.345, 1.2], "height": 1.2, "parallax": 0.05, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
+  "hero": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/SilverAsh%20the%20Reignfrost%20-%20%E9%9B%AA%E8%A6%86%E4%BC%A6%E5%9F%8E.webp", "fallback": "muse-01"}, "anchor": [0.345, 1.2], "height": 1.2, "parallax": 0.05, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
   "skin": {"id": "aurestia.snowline", "accent": "#D12843"},
   "motion": {"pointer": 1, "gyro": 1, "beat": 0.3},
   "layouts": {

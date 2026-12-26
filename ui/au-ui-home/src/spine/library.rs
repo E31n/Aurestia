@@ -25,7 +25,7 @@ struct Index {
 #[derive(Default)]
 struct Cache {
     dir: Option<String>,
-    loading: bool,
+    paths: HashMap<String, Option<String>>,
     index: Option<Arc<Index>>,
 }
 
@@ -87,44 +87,8 @@ fn safe_join(root: &Path, rel: &str) -> Option<PathBuf> {
     joined.starts_with(root).then_some(joined)
 }
 
-fn percent_decode(input: &str) -> Option<String> {
-    let bytes = input.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%'
-            && i + 2 < bytes.len()
-            && let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3])
-            && let Ok(val) = u8::from_str_radix(hex, 16)
-        {
-            out.push(val);
-            i += 3;
-        } else {
-            out.push(bytes[i]);
-            i += 1;
-        }
-    }
-    String::from_utf8(out).ok()
-}
-
-/// Extracts the normalized outfit label (e.g. `"kal'tsit - remnant"`) from a
-/// skin-asset link URL. Returns `None` for arbitrary URLs or local files.
 fn skin_label(art: &ArtRef) -> Option<String> {
-    let ArtRef::Link { url, .. } = art else {
-        return None;
-    };
-    if !url.contains("/arkpedia-skin-assets") {
-        return None;
-    }
-    let file = url.rsplit('/').next()?;
-    let file = file.split(['?', '#']).next()?;
-    let decoded = percent_decode(file)?;
-    let stem = decoded
-        .strip_suffix(".webp")
-        .or_else(|| decoded.strip_suffix(".WEBP"))
-        .unwrap_or(&decoded);
-    let label = stem.trim().to_ascii_lowercase();
-    (!label.is_empty()).then_some(label)
+    crate::scene::outfit_label(art).map(|label| label.to_ascii_lowercase())
 }
 
 /// Maps verified outfit labels to manifest skin IDs. Only confirmed IDs appear
@@ -135,14 +99,19 @@ fn skin_ids(label: &str) -> &'static [&'static str] {
         "ines - under the flaming dome" => &["char_4087_ines@boc#8"],
         "kal'tsit - remnant" => &["char_003_kalts@boc#6"],
         "lappland the decadenza - base" | "lappland the decadenza - elite 2" => &["char_1038_whitw2#2"],
+        "lappland the decadenza - unruly humbleness" => &["char_1038_whitw2@sale#15"],
         "phantom - focus" => &["char_250_phatom@sale#4"],
         "rosmontis - an airy dream" => &["char_391_rosmon@sale#16"],
         "rosmontis - become anew" => &["char_391_rosmon@epoque#17"],
         "rosmontis - elite 2" => &["char_391_rosmon#2"],
         "shu - base" | "shu - elite 2" => &["char_2025_shu#2"],
+        "shu - 源远流长" => &["char_2025_shu@nlc#1"],
         "silverash the reignfrost - base" | "silverash the reignfrost - elite 2" => &["char_1045_svash2#2"],
+        // The interactive variant also has touch and hold animations.
+        "silverash the reignfrost - 雪覆伦城" => &["char_1045_svash2@sale#20^sp_dyn", "char_1045_svash2@sale#20"],
         "skadi the corrupting heart - base" | "skadi the corrupting heart - elite 2" => &["char_1012_skadi2#2"],
         "virtuosa - base" | "virtuosa - elite 2" => &["char_245_cello#2"],
+        "virtuosa - diversity oneness" => &["char_245_cello@sale#12"],
         _ => &[],
     }
 }
@@ -177,36 +146,46 @@ fn resolve_in(index: &Index, art: &ArtRef) -> Option<PathBuf> {
 /// refreshes the window when ready.
 pub(crate) fn lookup(art: Option<&ArtRef>, settings: &SettingsSlice, cx: &mut App) -> Option<String> {
     let art = art?;
-    skin_label(art)?;
+    let label = skin_label(art)?;
     let dir = configured_dir(settings)?;
-    let ready = {
-        let mut guard = cache().lock().ok()?;
-        if guard.dir.as_deref() == Some(dir.as_str()) {
-            guard.index.clone()
-        } else {
-            guard.dir = Some(dir.clone());
-            guard.loading = true;
-            guard.index = None;
-            let requested = dir.clone();
-            cx.spawn(async move |cx| {
-                let loaded = cx
-                    .background_executor()
-                    .spawn(async move { load_index(Path::new(&requested)).map(Arc::new) })
-                    .await;
-                if let Ok(mut guard) = cache().lock()
-                    && guard.dir.as_deref() == Some(dir.as_str())
-                {
-                    guard.index = loaded;
-                    guard.loading = false;
-                }
-                cx.refresh();
+    let mut guard = cache().lock().ok()?;
+    if guard.dir.as_deref() != Some(dir.as_str()) {
+        *guard = Cache {
+            dir: Some(dir.clone()),
+            ..Cache::default()
+        };
+    }
+    // Cache hits and misses. Resolving model.json and canonicalizing the
+    // skeleton path on every frame competes with the renderer on the UI thread.
+    if let Some(path) = guard.paths.get(&label) {
+        return path.clone();
+    }
+    guard.paths.insert(label.clone(), None);
+    let index = guard.index.clone();
+    let art = art.clone();
+    let requested = dir.clone();
+    cx.spawn(async move |cx| {
+        let (index, path) = cx
+            .background_executor()
+            .spawn(async move {
+                let index = index.or_else(|| load_index(Path::new(&requested)).map(Arc::new));
+                let path = index
+                    .as_ref()
+                    .and_then(|i| resolve_in(i, &art))
+                    .and_then(|path| path.into_os_string().into_string().ok());
+                (index, path)
             })
-            .detach();
-            None
+            .await;
+        if let Ok(mut guard) = cache().lock()
+            && guard.dir.as_deref() == Some(dir.as_str())
+        {
+            guard.index = index;
+            guard.paths.insert(label, path);
         }
-    }?;
-    let path = resolve_in(&ready, art)?;
-    path.into_os_string().into_string().ok()
+        cx.refresh();
+    })
+    .detach();
+    None
 }
 
 #[cfg(test)]
@@ -248,6 +227,40 @@ mod tests {
             "dorothy - base",
         ] {
             assert!(skin_ids(unmapped).is_empty(), "should not map {unmapped}");
+        }
+    }
+
+    #[test]
+    fn preset_outfits_use_the_requested_portrait_and_only_an_exact_animation() {
+        let docs = au_home::presets::builtin_presets().expect("presets");
+        for (preset, label, model) in [
+            (
+                "velvet",
+                "Lappland the Decadenza - Unruly Humbleness",
+                Some("char_1038_whitw2@sale#15"),
+            ),
+            (
+                "afterimage",
+                "Virtuosa - Diversity Oneness",
+                Some("char_245_cello@sale#12"),
+            ),
+            ("harvest", "Shu - 源远流长", Some("char_2025_shu@nlc#1")),
+            (
+                "snowline",
+                "SilverAsh the Reignfrost - 雪覆伦城",
+                Some("char_1045_svash2@sale#20^sp_dyn"),
+            ),
+            ("night", "Tragodia - Elite 2", None),
+            ("radiograph", "Aphrissa - Elite 2", None),
+            ("orrery", "Dorothy - Hand of Destiny", None),
+        ] {
+            let doc = docs
+                .iter()
+                .find(|d| d.id == format!("aurestia.{preset}"))
+                .expect("built-in");
+            let art = &doc.hero.as_ref().expect("portrait").art;
+            assert_eq!(crate::scene::outfit_label(art).as_deref(), Some(label));
+            assert_eq!(skin_ids(&skin_label(art).expect("label")).first().copied(), model);
         }
     }
 
@@ -294,6 +307,7 @@ mod tests {
     #[test]
     #[ignore = "set AURESTIA_L2D_DIR to verify real local Spine packs"]
     fn local_library_presets_open_and_render() {
+        use crate::spine::{LOBBY_HEIGHT, Role, Runtime};
         let dir = std::env::var("AURESTIA_L2D_DIR").expect("AURESTIA_L2D_DIR");
         let index = load_index(Path::new(&dir)).expect("load local L2D index");
         let presets = au_home::presets::builtin_presets().expect("presets");
@@ -304,16 +318,22 @@ mod tests {
                 eprintln!("SKIP  {} (no local L2D match)", doc.name);
                 continue;
             };
-            let mut runtime = crate::spine::Runtime::open(&skel)
-                .unwrap_or_else(|| panic!("failed to open {} ({})", doc.name, skel.display()));
+            let mut runtime =
+                Runtime::open(&skel).unwrap_or_else(|| panic!("failed to open {} ({})", doc.name, skel.display()));
             let frame = runtime
-                .frame(720, 0, false, false)
+                .frame(LOBBY_HEIGHT, 0, false, false)
                 .unwrap_or_else(|| panic!("failed to render {} ({})", doc.name, skel.display()));
             assert!(
                 frame.pixels().any(|p| p[3] > 0),
                 "blank frame for {} ({})",
                 doc.name,
                 skel.display()
+            );
+            assert!(
+                frame.height() >= LOBBY_HEIGHT,
+                "undersized frame for {}: {:?}",
+                doc.name,
+                frame.dimensions()
             );
             let roles = runtime.rig.roles();
             assert!(roles[0].is_some(), "missing idle role for {}", doc.name);
@@ -325,6 +345,21 @@ mod tests {
                 frame.height(),
                 runtime.gpu.is_some()
             );
+            for role in [Role::Touch, Role::Special] {
+                if roles[role as usize].is_some() {
+                    runtime.clock.start(role);
+                    let response = runtime
+                        .frame(LOBBY_HEIGHT, 100, false, false)
+                        .unwrap_or_else(|| panic!("failed {role:?} frame for {}", doc.name));
+                    assert!(response.height() >= LOBBY_HEIGHT && response.pixels().any(|p| p[3] > 0));
+                }
+            }
+            runtime.gpu = None;
+            runtime.tried_gpu = true;
+            let software = runtime
+                .frame(LOBBY_HEIGHT, 200, false, true)
+                .unwrap_or_else(|| panic!("failed CPU frame for {}", doc.name));
+            assert!(software.height() >= LOBBY_HEIGHT && software.pixels().any(|p| p[3] > 0));
             matched += 1;
         }
         assert!(matched > 0, "expected at least one matched preset");

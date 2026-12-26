@@ -39,6 +39,24 @@ impl Bounds {
     pub fn valid(self) -> bool {
         (0..2).all(|i| (self.max[i] - self.min[i]).is_finite() && self.max[i] > self.min[i])
     }
+
+    /// Preserve aspect ratio and a one-pixel border. Leave room for wide
+    /// illustrations at 1200p, while bounding scratch space on large displays.
+    pub fn frame_size(self, height: u32) -> Option<(u32, u32, f32)> {
+        if !self.valid() {
+            return None;
+        }
+        let width = self.max[0] - self.min[0];
+        let tall = self.max[1] - self.min[1];
+        let scale = ((height.clamp(4, 4096) - 2) as f32 / tall)
+            .min(4094. / width)
+            .min((4_194_304. / (width * tall)).sqrt());
+        if !scale.is_finite() || scale <= 0. {
+            return None;
+        }
+        let dimension = |size: f32| ((size * scale).ceil() as u32 + 2).min(4096);
+        Some((dimension(width), dimension(tall), scale))
+    }
 }
 
 #[derive(Clone, Copy)]

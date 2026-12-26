@@ -154,13 +154,29 @@ fn frame_is_upright_bounded_and_not_double_drawn() {
     let mut runtime = Runtime::new(rig, atlas()).expect("runtime");
     runtime.tried_gpu = true;
     let image = runtime.draw(9000).expect("pixels");
-    assert!(image.len() <= 4 * 1024 * 1024);
+    // This fixture sweeps across more than four times its height. The
+    // texture edge limit wins without stretching the animation vertically.
+    assert_eq!(image.width(), 4096);
+    assert!(image.height() <= LOBBY_HEIGHT);
     let visible: Vec<_> = image.pixels().filter(|p| p[3] != 0).collect();
     let top = visible.first().expect("non-empty");
     assert!(top[2] > top[0], "red at top in BGRA");
     let bottom = visible.last().expect("non-empty");
     assert!(bottom[0] > bottom[2]);
     assert!(json::parse(b"{").is_none());
+}
+
+#[test]
+fn wide_lobby_art_keeps_the_requested_height_and_aspect_ratio() {
+    for width in [900., 1200., 1920., 2560.] {
+        let bounds = geometry::Bounds {
+            min: [0., 0.],
+            max: [width, 1200.],
+        };
+        let (w, h, scale) = bounds.frame_size(LOBBY_HEIGHT).expect("frame size");
+        assert_eq!(h, 1200);
+        assert!(((w - 2) as f32 - width * scale).abs() < 1.);
+    }
 }
 
 #[test]

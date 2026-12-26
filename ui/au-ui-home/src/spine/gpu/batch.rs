@@ -17,21 +17,8 @@ impl Batch {
     pub fn prepare(&mut self, atlas: &Atlas, draw: &[Draw<'_>], bounds: Bounds, height: u32) -> Option<Extent3d> {
         self.vertices.clear();
         self.commands.clear();
-        if !bounds.valid() {
-            return None;
-        }
+        let (w, h, scale) = bounds.frame_size(height)?;
         let [left, bottom] = bounds.min;
-        let width = bounds.max[0] - left;
-        let tall = bounds.max[1] - bottom;
-        // Limit both long edges and total pixels, including on a high-DPI screen.
-        let scale = ((height.clamp(4, 2048) - 2) as f32 / tall)
-            .min(2046. / width)
-            .min((2_000_000. / (width * tall)).sqrt());
-        if !scale.is_finite() || scale <= 0. {
-            return None;
-        }
-        let w = (width * scale).ceil() as u32 + 2;
-        let h = (tall * scale).ceil() as u32 + 2;
         let mut budget = 96_000_000usize;
         let mut mask = None;
         for (i, d) in draw.iter().enumerate() {
@@ -95,8 +82,8 @@ impl Batch {
                         (y + rh - 0.5) * sy,
                     ]);
                 }
-                let span = |i: usize| (high[i] - low[i]).ceil().clamp(1., 2048.) as usize;
-                budget = budget.checked_sub(span(0) * span(1))?;
+                let span = |i: usize, extent: u32| (high[i] - low[i]).ceil().clamp(1., extent as f32) as usize;
+                budget = budget.checked_sub(span(0, w) * span(1, h))?;
             }
             let end = self.vertices.len() as u32;
             if start == end {

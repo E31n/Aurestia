@@ -3,7 +3,7 @@
   "id": "aurestia.night",
   "name": "Night watch",
   "scene": {"art": {"kind": "cover"}, "fit": "cover", "focal": [0.5, 0.5], "dim": 0.35, "blur": 40, "parallax": 0.0},
-  "hero": {"art": {"kind": "link", "url": "https://assets.arkpedia.net/arkpedia/arkpedia-skin-assets/8f744a4c7c56082f1563dc5787c1c449a1d41770/six-star-skins/Phantom%20-%20Focus.webp", "fallback": "muse-01"}, "anchor": [0.33, 0.99], "height": 0.96, "parallax": 0.03, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
+  "hero": {"art": {"kind": "link", "url": "https://cdn.jsdelivr.net/gh/arkpedia/arkpedia-skin-assets@2de60c2701a4f3b6a32850028e6f91222add5505/six-star-skins/Tragodia%20-%20Elite%202.webp", "fallback": "muse-01"}, "anchor": [0.33, 0.99], "height": 0.96, "parallax": 0.03, "idle": "still", "reactions": [{"when": "like", "gesture": "notes"}]},
   "skin": {"id": "aurestia.signal", "accent": "auto"},
   "motion": {"pointer": 1.0, "gyro": 1.0, "beat": 0.0},
   "layouts": {
