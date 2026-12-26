@@ -1372,10 +1372,9 @@
     "SOUND-03": {
       "id": "SOUND-03",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_NmDYSJobvtZIOUjvajanL_AT",
       "runId": "run_e0f8295abb796d6e",
       "resources": [
         "ui/au-ui-player/src/sound/",
@@ -1387,8 +1386,10 @@
         "ui/au-ui-player/i18n/en/sound.ftl"
       ],
       "claimedAt": "2026-12-26T22:57:00Z",
-      "updatedAt": "2026-12-26T22:57:00Z",
-      "featureId": "UI-REFINE-03"
+      "updatedAt": "2026-12-26T23:36:44Z",
+      "featureId": "UI-REFINE-03",
+      "releasedAt": "2026-12-26T23:36:44Z",
+      "releaseReason": "UI refinement integrated and verified"
     },
     "KEYS-03": {
       "id": "KEYS-03",
@@ -3365,6 +3366,15 @@
       "type": "release",
       "kind": "task",
       "id": "PARENT-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "UI refinement integrated and verified"
+    },
+    {
+      "at": "2026-12-26T23:36:44Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SOUND-03",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "UI refinement integrated and verified"
