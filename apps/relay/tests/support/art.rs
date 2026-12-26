@@ -36,6 +36,10 @@ async fn fixture() -> SocketAddr {
             "/redirect",
             get(|| async { Redirect::temporary("http://other.test/image") }),
         )
+        .route(
+            "/different-host",
+            get(|| async { Redirect::temporary("http://static.zerochan.net/image") }),
+        )
         .route("/next", get(|| async { Redirect::temporary("/image") }))
         .route(
             "/fake",
@@ -92,6 +96,16 @@ async fn art_only_from_allowed_hosts() {
         )
         .await;
     assert_eq!(result.unwrap_err(), 403);
+    let result = art()
+        .fetch(
+            Url::parse("http://images.test/different-host").unwrap(),
+            async |host: &str, _| {
+                assert_eq!(host, "images.test");
+                Ok(peer)
+            },
+        )
+        .await;
+    assert_eq!(result.unwrap_err(), 403);
 }
 
 #[tokio::test]
@@ -138,6 +152,18 @@ async fn no_way_into_the_home_network() {
         .unwrap();
     assert_eq!(calls.into_inner(), 2);
     assert_eq!(result.headers()["content-type"], "image/png");
+
+    let first = std::sync::atomic::AtomicBool::new(true);
+    let result = art()
+        .fetch(Url::parse("http://images.test/next").unwrap(), async |_, _| {
+            if first.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                Ok(peer)
+            } else {
+                checked_address([peer])
+            }
+        })
+        .await;
+    assert_eq!(result.unwrap_err(), 403);
 }
 
 #[tokio::test]
@@ -159,4 +185,18 @@ async fn limits_include_dns_in_the_fifteen_seconds() {
         .await;
     assert_eq!(result.unwrap_err(), 504);
     assert_eq!(start.elapsed(), Duration::from_secs(15));
+}
+
+#[tokio::test(start_paused = true)]
+async fn client_windows_are_independent_and_expire() {
+    let service = art();
+    let one = IpAddr::from([192, 0, 2, 1]);
+    for _ in 0..60 {
+        service.admit(one).unwrap();
+    }
+    service.admit(IpAddr::from([192, 0, 2, 2])).unwrap();
+    tokio::time::advance(Duration::from_secs(59)).await;
+    assert_eq!(service.admit(one).unwrap_err(), 429);
+    tokio::time::advance(Duration::from_secs(1)).await;
+    service.admit(one).unwrap();
 }

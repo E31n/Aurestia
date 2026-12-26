@@ -129,7 +129,7 @@ impl Art {
                     .filter(|s| !s.trim().is_empty())
                     .ok_or(StatusCode::BAD_GATEWAY)?;
                 let next = url.join(location).map_err(|_| StatusCode::BAD_GATEWAY)?;
-                if hop == 5 || (url.scheme() == "https" && next.scheme() != "https") {
+                if hop == 5 || next.domain() != Some(host) || (url.scheme() == "https" && next.scheme() != "https") {
                     return Err(StatusCode::FORBIDDEN);
                 }
                 url = next;

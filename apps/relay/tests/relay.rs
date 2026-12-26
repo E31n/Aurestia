@@ -200,6 +200,16 @@ async fn is_not_an_open_proxy() {
         let res = relay.client.patch(format!("{}{path}", relay.url)).send().await.unwrap();
         assert_eq!(res.status(), 405);
     }
+    for (header, value) in [("sec-fetch-site", "cross-site"), ("sec-fetch-dest", "script")] {
+        let res = relay
+            .client
+            .get(format!("{}/proxy/server/music/stream", relay.url))
+            .header(header, value)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), 403);
+    }
     for path in ["//other.test/path", "/%252e%252e/music", "/a%2fb"] {
         assert_eq!(relay.get(&format!("/proxy/server/music{path}")).await.status(), 400);
     }
