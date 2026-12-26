@@ -622,3 +622,16 @@ fn deleting_asks_first(cx: &mut TestAppContext) {
     frame(cx);
     assert_eq!(engine.intents().last(), Some(&delete));
 }
+
+#[gpui_kit::test]
+fn first_playlist_keeps_likes_and_a_way_to_find_music(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    answer_playlists(&engine, &[]);
+    answer_liked_count(&engine, 3);
+    let (ui, cx) = open(cx, engine, at(RouteKind::Playlists, None));
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, t!("playlists.no-playlists-title").as_ref()));
+    assert!(contains_text(&shown, t!("kit.songs", count = 3).as_ref()));
+    click(cx, "playlists-start");
+    assert_eq!(cx.update(|_, cx| ui.nav.current(cx)).kind, RouteKind::Tracks);
+}

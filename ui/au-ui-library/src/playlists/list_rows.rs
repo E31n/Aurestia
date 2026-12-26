@@ -1,4 +1,4 @@
-//! The rows of the playlists page: liked songs and each playlist.
+//! Only the visible rows of cover cards are built.
 
 use au_contracts::engine::{DownloadIntent, Intent, LibraryIntent, PlayTarget, PlaylistIntent, QueueIntent, Start};
 use au_contracts::model::Playlist;
@@ -23,56 +23,42 @@ impl PlaylistsView {
     pub(super) fn render_rows(
         &mut self,
         range: std::ops::Range<usize>,
+        columns: usize,
+        size: f32,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let tokens = *Tokens::get(cx);
-        let mut out = Vec::with_capacity(range.len());
-        for index in range {
-            if index == 0 {
-                out.push(self.liked_row(&tokens, window, cx));
-                continue;
-            }
-            let playlist = match &self.playlists {
-                Load::Ready(list) => list.get(index - 1).cloned(),
-                _ => None,
-            };
-            match playlist {
-                Some(playlist) => out.push(self.playlist_row(index - 1, playlist, &tokens, window, cx)),
-                None => out.push(
-                    div()
-                        .id(("playlist-empty", index))
-                        .h(px(64.0))
-                        .w_full()
-                        .flex()
-                        .items_center()
-                        .px(px(8.0))
-                        .child(
-                            v_flex()
-                                .gap_1()
-                                .child(
-                                    div()
-                                        .text_size(px(14.0))
-                                        .child(text!(t!("playlists.no-playlists-title"))),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(12.0))
-                                        .text_color(tokens.ink_muted)
-                                        .child(text!(t!("playlists.no-playlists-help"))),
-                                ),
-                        )
-                        .into_any_element(),
-                ),
-            }
-        }
-        out
+        let Load::Ready(lists) = &self.playlists else {
+            return Vec::new();
+        };
+        range
+            .map(|row| {
+                let mut line = h_flex().items_start().w_full().gap(px(16.)).h(px(size + 84.));
+                for index in row * columns..((row + 1) * columns).min(lists.len() + 1) {
+                    line = line.child(if index == 0 {
+                        self.liked_row(size, &tokens, window, cx)
+                    } else {
+                        self.playlist_row(index - 1, &lists[index - 1], size, &tokens, window, cx)
+                    });
+                }
+                line.into_any_element()
+            })
+            .collect()
     }
 
-    fn liked_row(&self, tokens: &Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let count = self.liked_total.unwrap_or(0);
+    pub(super) fn liked_row(
+        &self,
+        size: f32,
+        tokens: &Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let name = t!("playlists.liked-songs");
-        let songs = t!("kit.songs", count = count);
+        let songs = self
+            .liked_total
+            .map(|count| t!("kit.songs", count = count))
+            .unwrap_or_default();
         let label = format!("{name} — {songs}");
         let route = Route {
             kind: RouteKind::Playlist,
@@ -94,12 +80,11 @@ impl PlaylistsView {
             .aria_label(label)
             .track_focus(&focus)
             .tab_index(0)
-            .h(px(64.0))
-            .w_full()
+            .w(px(size))
+            .flex_shrink_0()
             .flex()
-            .items_center()
-            .gap_4()
-            .px(px(8.0))
+            .flex_col()
+            .gap_1()
             .rounded(px(8.0))
             .hover(|style| style.bg(tokens.surface))
             .on_click(move |_: &ClickEvent, window, cx| {
@@ -128,16 +113,16 @@ impl PlaylistsView {
                 }));
                 cx.notify();
             }))
-            .child(heart_tile(px(48.0), tokens))
+            .child(heart_tile(px(size), tokens))
             .child(
                 v_flex()
-                    .flex_1()
+                    .w_full()
                     .min_w_0()
                     .gap_1()
                     .child(
                         div()
                             .truncate()
-                            .text_size(px(15.0))
+                            .text_size(px(13.0))
                             .child(text!(id = "liked-songs-name", name)),
                     )
                     .child(
@@ -157,7 +142,8 @@ impl PlaylistsView {
     fn playlist_row(
         &self,
         slot: usize,
-        playlist: Playlist,
+        playlist: &Playlist,
+        size: f32,
         tokens: &Tokens,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -258,12 +244,19 @@ impl PlaylistsView {
             .on_click(|_: &ClickEvent, _, cx| cx.stop_propagation())
             .child(more_button);
 
-        let mut meta = h_flex().items_center().gap_2();
+        let mut meta = h_flex().w_full().items_center().gap_2();
         meta = meta.child(
             div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
                 .text_size(px(12.0))
                 .text_color(tokens.ink_muted)
-                .child(text!(SharedString::from(format!("{songs} · {length}")))),
+                .child(text!(SharedString::from(if playlist.duration_ms == 0 {
+                    songs
+                } else {
+                    format!("{songs} · {length}")
+                }))),
         );
         meta = meta.child(sync_badge(playlist.sync, tokens, "playlist-row-sync", id.0 as u64));
 
@@ -275,12 +268,11 @@ impl PlaylistsView {
             .aria_label(SharedString::from(label))
             .track_focus(&focus)
             .tab_index(0)
-            .h(px(64.0))
-            .w_full()
+            .w(px(size))
+            .flex_shrink_0()
             .flex()
-            .items_center()
-            .gap_4()
-            .px(px(8.0))
+            .flex_col()
+            .gap_1()
             .rounded(px(8.0))
             .hover(|style| style.bg(tokens.surface))
             .on_click(move |_: &ClickEvent, window, cx| {
@@ -309,19 +301,18 @@ impl PlaylistsView {
                 }));
                 cx.notify();
             }))
-            .child(cover(playlist.cover, px(48.0)))
+            .child(cover(playlist.cover, px(size)))
             .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
+                h_flex()
+                    .w_full()
                     .gap_1()
-                    .child(div().truncate().text_size(px(15.0)).child(text!(
+                    .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).child(text!(
                         id = ElementId::NamedInteger("playlist-row-name".into(), id.0 as u64),
                         SharedString::from(playlist.name.clone())
                     )))
-                    .child(meta),
+                    .child(more),
             )
-            .child(more);
+            .child(meta);
         if check_focus.is_focused(window) && window.last_input_was_keyboard() {
             row = row.focus_ring_style(window, cx);
         }

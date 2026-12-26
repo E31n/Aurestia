@@ -25,7 +25,9 @@ save = Save
 cancel = Cancel
 
 no-playlists-title = No playlists yet
-no-playlists-help = Use New playlist to make one.
+no-playlists-help = Pick songs from your library and choose Add to playlist, or start with a smart playlist that updates itself.
+load-failed = Couldn’t load playlists
+load-help = Check your sources and try again.
 
 liked-empty-title = No liked songs yet
 liked-empty-help = Press the heart on a song to keep it here.

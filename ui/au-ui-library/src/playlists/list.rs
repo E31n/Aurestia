@@ -4,14 +4,14 @@ use au_contracts::engine::{Intent, PlaylistIntent, Query, QueryResult, TrackFilt
 use au_contracts::ids::PlaylistId;
 use au_contracts::model::Playlist;
 use au_contracts::nav::Route;
-use au_ui_kit::controls::{ButtonVariants as _, IconName, button, field, field_state, skeleton};
+use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, field, field_state, skeleton};
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, Focusable as _, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, Styled, Subscription, Task, TestSupportExt as _, UniformListScrollHandle,
-    Window, div, px, uniform_list,
+    IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled, Subscription, Task,
+    TestSupportExt as _, UniformListScrollHandle, Window, div, px, text, uniform_list,
 };
 
 use crate::tracks::ui::{FocusPool, Load};
@@ -36,6 +36,7 @@ pub(super) struct PlaylistsView {
     pub(super) editor: Option<Editor>,
     pub(super) playlists: Load<Vec<Playlist>>,
     pub(super) liked_total: Option<u32>,
+    width: f32,
     revision: u64,
     generation: u64,
     scroll: UniformListScrollHandle,
@@ -58,6 +59,7 @@ impl PlaylistsView {
             editor: None,
             playlists: Load::Loading,
             liked_total: None,
+            width: 0.,
             revision,
             generation: 0,
             scroll: UniformListScrollHandle::new(),
@@ -96,7 +98,7 @@ impl PlaylistsView {
                 }
                 view.playlists = match lists {
                     Ok(QueryResult::Playlists(list)) => Load::Ready(list),
-                    _ => Load::Ready(Vec::new()),
+                    _ => Load::Missing,
                 };
                 view.liked_total = match liked {
                     Ok(QueryResult::Tracks(page)) => Some(page.total),
@@ -155,13 +157,9 @@ impl Render for PlaylistsView {
             Load::Ready(list) => list.len(),
             _ => 0,
         };
-        let rows = match &self.playlists {
-            Load::Ready(list) => 1 + list.len() + usize::from(list.is_empty()),
-            _ => 0,
-        };
-        if rows > 0 {
-            self.focus.ensure(rows, cx);
-        }
+        let (columns, size) = crate::page::grid_size(self.width, 180.);
+        let rows = (1 + count).div_ceil(columns);
+        self.focus.ensure(count + 1, cx);
         let new_button = button("playlist-new", t!("playlists.new-playlist"))
             .primary()
             .icon(IconName::Add)
@@ -180,7 +178,11 @@ impl Render for PlaylistsView {
         };
         let mut page = crate::page::page(window, &tokens).child(crate::page::header(
             t!("playlists.title"),
-            t!("playlists.count", count = count),
+            text!(if matches!(self.playlists, Load::Ready(_)) {
+                t!("playlists.count", count = count)
+            } else {
+                gpui_kit::SharedString::default()
+            }),
             Some(actions.max_w_full().into_any_element()),
             &tokens,
         ));
@@ -189,7 +191,59 @@ impl Render for PlaylistsView {
         }
         let body: AnyElement = match &self.playlists {
             Load::Loading => skeleton_rows().into_any_element(),
-            Load::Ready(_) | Load::Missing => {
+            Load::Missing => empty_state(
+                IconName::DangerTriangle,
+                t!("playlists.load-failed"),
+                t!("playlists.load-help"),
+            )
+            .action(button("playlists-retry", t!("downloads.retry")).on_click(cx.listener(
+                |view, _: &ClickEvent, _, cx| {
+                    view.playlists = Load::Loading;
+                    view.load(cx);
+                    cx.notify();
+                },
+            )))
+            .into_any_element(),
+            Load::Ready(lists) if lists.is_empty() => {
+                let liked = self.liked_row(size, &tokens, window, cx);
+                let create = button("playlists-start", t!("playlists.empty-action")).on_click({
+                    let nav = self.ui.nav.clone();
+                    move |_, _, cx| {
+                        nav.go(
+                            Route {
+                                kind: au_contracts::nav::RouteKind::Tracks,
+                                id: None,
+                                text: None,
+                            },
+                            cx,
+                        )
+                    }
+                });
+                let hint = empty_state(
+                    IconName::Playlist2,
+                    t!("playlists.no-playlists-title"),
+                    t!("playlists.no-playlists-help"),
+                )
+                .action(create);
+                let layout = if crate::page::narrow(window) {
+                    v_flex().items_center()
+                } else {
+                    h_flex().items_start()
+                };
+                div()
+                    .id("playlists-empty")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .child(
+                        layout
+                            .w_full()
+                            .gap_4()
+                            .child(liked)
+                            .child(div().flex_1().min_w_0().min_h(px(220.)).child(hint)),
+                    )
+                    .into_any_element()
+            }
+            Load::Ready(_) => {
                 let list = uniform_list(
                     "playlists-list",
                     rows,
@@ -198,7 +252,7 @@ impl Render for PlaylistsView {
                               range: std::ops::Range<usize>,
                               window: &mut Window,
                               cx: &mut Context<PlaylistsView>| {
-                            view.render_rows(range, window, cx)
+                            view.render_rows(range, columns, size, window, cx)
                         },
                     ),
                 )
@@ -207,7 +261,17 @@ impl Render for PlaylistsView {
                 div().size_full().relative().child(list).into_any_element()
             }
         };
-        page.child(div().flex_1().min_h_0().w_full().relative().child(body))
+        page.child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .relative()
+                .child(crate::page::measure_width(self.width, cx, |view, width| {
+                    view.width = width
+                }))
+                .child(body),
+        )
     }
 }
 

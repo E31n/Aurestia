@@ -3,7 +3,8 @@
 use au_ui_kit::Tokens;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, Div, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div, px, text,
+    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _, Window, canvas,
+    div, px, text,
 };
 
 pub(crate) fn narrow(window: &Window) -> bool {
@@ -50,4 +51,53 @@ pub(crate) fn header(title: SharedString, detail: impl IntoElement, tools: Optio
                 )
                 .children(tools),
         )
+}
+
+/// Measure the content column, excluding the shell and the page margins.
+pub(crate) fn measure_width<V: 'static>(
+    previous: f32,
+    cx: &Context<V>,
+    set: fn(&mut V, f32),
+) -> impl IntoElement + use<V> {
+    let view = cx.weak_entity();
+    canvas(
+        move |bounds, window, cx| {
+            let width = bounds.size.width.as_f32();
+            if width > 0. && (width - previous).abs() > 0.5 {
+                window.defer(cx, move |_, cx| {
+                    let _ = view.update(cx, |view, cx| {
+                        set(view, width);
+                        cx.notify();
+                    });
+                });
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+}
+
+/// Fit complete cards and leave the unused slots in the last row blank.
+pub(crate) fn grid_size(width: f32, target: f32) -> (usize, f32) {
+    let width = if width > 0. { width } else { target };
+    let columns = ((width + 16.) / (target + 16.)).round().max(1.) as usize;
+    (columns, ((width + 16.) / columns as f32 - 16.).min(260.))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::grid_size;
+
+    #[test]
+    fn cards_fit_the_column_including_gutters() {
+        for width in [110., 288., 328., 688., 1150., 1440.] {
+            let (count, size) = grid_size(width, 180.);
+            assert!(size > 0. && size <= 260.);
+            assert!((size + 16.) * count as f32 - 16. <= width + 0.01);
+        }
+        assert_eq!(grid_size(328., 180.), (2, 156.));
+    }
 }
