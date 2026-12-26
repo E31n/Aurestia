@@ -39,7 +39,8 @@ requirements = ["R-OS-04"]
 
 ## Build
 
-- Discord: at most one update every 15 s; no cover upload anywhere.
+- Discord: at most one update every 15 s; no cover upload anywhere and no private/local server URLs in IPC messages.
+  When `discord.presence` is enabled and not offline-only, look up a public HTTPS cover URL via ADR-65 (`CoverSearch::find`, checking `found_covers` first and caching misses for 30 days). Re-validate the URL as a public HTTPS address before putting it in `assets.large_image` (with `assets.large_text` set to album or title); when no cover is found, fall back to `ui.discord.default_image` if set or omit `large_image` so Discord shows the application's default logo.
 - Tray entries and global shortcuts are actions ([07-widgets](../contracts/07-widgets.md#actions)), sent with `HomeIntent::Act`. A shortcut can therefore do anything a tile can.
 
 ## Verify
