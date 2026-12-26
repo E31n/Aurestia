@@ -266,6 +266,13 @@ async fn execute(
             }
             continue;
         }
+        if body.headers().is_html() {
+            return Outcome::Failed {
+                error: CoreError::new(ErrorCode::Corrupt, "the download returned a web page"),
+                bytes_done: part_len,
+                bytes_total: total,
+            };
+        }
         if body
             .headers()
             .get("content-encoding")

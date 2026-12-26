@@ -568,6 +568,33 @@ async fn full_disk_pauses_with_reason() {
 }
 
 #[tokio::test]
+async fn successful_login_page_is_not_saved_as_music() {
+    let kit = Kit::new().await;
+    let (_, version) = kit
+        .add(remote("song", "Title", "Artist", "Album", None, Codec::Flac, 120_000))
+        .await;
+    let server = FixtureServer::start(vec![
+        Route::new("/song", "<html></html>").kind("Text/HTML; charset=utf-8"),
+    ])
+    .await;
+    let provider = Arc::new(HttpProvider::new(kit.source, &server.url(), audio_format(Codec::Flac)));
+    let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
+    let offline = kit.offline(provider, network_rx, plain_limits());
+    offline.ready().await;
+    offline.enqueue(vec![version], Quality::Original);
+    let mut items = offline.items();
+    let failed = tokio::time::timeout(
+        Duration::from_secs(5),
+        wait_state(&mut items, version, DownloadState::Failed),
+    )
+    .await
+    .unwrap();
+    assert_eq!(failed.error.unwrap().code, ErrorCode::Corrupt);
+    assert_eq!(failed.bytes_done, 0);
+    assert!(offline.local_path(version).is_none());
+}
+
+#[tokio::test]
 async fn downloaded_plays_offline() {
     let kit = Kit::new().await;
     let source_b = add_source(&kit.db, "Second").await;

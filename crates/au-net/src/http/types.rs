@@ -100,6 +100,14 @@ impl Headers {
         self.entries.iter().map(|(name, value)| (name.as_str(), value.as_str()))
     }
 
+    /// Login and error pages can arrive with a successful HTTP status.
+    pub fn is_html(&self) -> bool {
+        self.get_all("content-type").any(|value| {
+            let mime = value.split_once(';').map_or(value, |(mime, _)| mime).trim();
+            mime.eq_ignore_ascii_case("text/html") || mime.eq_ignore_ascii_case("application/xhtml+xml")
+        })
+    }
+
     /// Parses `Retry-After` when it is a number of seconds, as servers send it for `429` and `503`.
     pub fn retry_after_ms(&self) -> Option<u64> {
         let seconds = self.get("retry-after")?.trim().parse::<u64>().ok()?;
