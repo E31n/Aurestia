@@ -740,6 +740,11 @@ fn grid_moves_and_opens_on_enter(cx: &mut TestAppContext) {
     frame(cx);
     assert_eq!(tile_selected(cx, 0), Some(true));
 
+    key(cx, "end");
+    assert_eq!(tile_selected(cx, 29), Some(true));
+    key(cx, "home");
+    assert_eq!(tile_selected(cx, 0), Some(true));
+
     key(cx, "right");
     assert_eq!(tile_selected(cx, 1), Some(true));
     assert_eq!(tile_selected(cx, 0), Some(false));
