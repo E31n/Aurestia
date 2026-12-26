@@ -842,10 +842,9 @@
     "PERF-30": {
       "id": "PERF-30",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_cbOyw3vNT938aTMtcV9jviHn",
       "runId": "run_5e97ae4b51179ad6",
       "resources": [
         "ui/au-ui-home/src/spine/gpu/mod.rs",
@@ -854,8 +853,10 @@
         "ui/au-ui-kit/src/visualizer/signal.rs"
       ],
       "claimedAt": "2026-12-26T19:03:01Z",
-      "updatedAt": "2026-12-26T19:03:01Z",
-      "featureId": "PACKS-30"
+      "updatedAt": "2026-12-26T19:34:12Z",
+      "featureId": "PACKS-30",
+      "releasedAt": "2026-12-26T19:34:12Z",
+      "releaseReason": "Merged into develop"
     }
   },
   "events": [
@@ -1851,6 +1852,15 @@
         "ui/au-ui-home/src/spine/tests.rs",
         "ui/au-ui-kit/src/visualizer/signal.rs"
       ]
+    },
+    {
+      "at": "2026-12-26T19:34:12Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PERF-30",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop"
     }
   ]
 }
