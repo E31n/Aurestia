@@ -38,6 +38,7 @@ fn frame(op: u32, data: Value) -> Vec<u8> {
 }
 
 fn command(activity: &Value, nonce: u64) -> Vec<u8> {
+    let activity = super::sanitize_activity(activity);
     frame(
         1,
         json!({
@@ -84,5 +85,54 @@ impl Drop for Session {
     fn drop(&mut self) {
         // Never wait for a peer on exit. Closing the IPC stream also removes this process's activity.
         let _ = self.stream.try_write(&command(&Value::Null, self.nonce + 1));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn decode(bytes: &[u8]) -> Value {
+        let len = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize;
+        serde_json::from_slice(&bytes[8..8 + len]).expect("valid frame json")
+    }
+
+    #[test]
+    fn command_sanitizes_large_image_urls() {
+        let bad = json!({
+            "details": "Song",
+            "state": "Artist",
+            "assets": {
+                "large_image": "http://192.168.1.5:4533/rest/getCoverArt",
+                "large_text": "Private Album"
+            }
+        });
+        let parsed = decode(&command(&bad, 1));
+        assert_eq!(
+            parsed["args"]["activity"],
+            json!({"details": "Song", "state": "Artist"})
+        );
+
+        let good = json!({
+            "details": "Song",
+            "state": "Artist",
+            "assets": {
+                "large_image": "https://coverartarchive.org/release-group/mbid-1/front-1200",
+                "large_text": "Public Album"
+            }
+        });
+        let parsed = decode(&command(&good, 2));
+        assert_eq!(parsed["args"]["activity"], good);
+
+        let asset_key = json!({
+            "details": "Song",
+            "state": "Artist",
+            "assets": {
+                "large_image": "aurestia_logo",
+                "large_text": "Public Album"
+            }
+        });
+        let parsed = decode(&command(&asset_key, 3));
+        assert_eq!(parsed["args"]["activity"], asset_key);
     }
 }

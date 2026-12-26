@@ -58,11 +58,20 @@ impl Extras {
     }
 
     pub fn start_on(engine: Arc<dyn EngineApi>, rt: Arc<dyn Runtime>, labels: Labels) -> Result<Self, CoreError> {
+        Self::start_with_covers(engine, rt, labels, discord::NoCovers)
+    }
+
+    pub fn start_with_covers(
+        engine: Arc<dyn EngineApi>,
+        rt: Arc<dyn Runtime>,
+        labels: Labels,
+        covers: impl discord::CoverUrl,
+    ) -> Result<Self, CoreError> {
         let (send, ready) = oneshot::channel();
         let guard = native::start(engine.clone(), labels, send)?;
         Ok(Self {
             _guard: guard,
-            _presence: discord::start(engine.as_ref(), rt),
+            _presence: discord::start_covers(engine.as_ref(), rt, covers),
             _engine: engine,
             ready,
         })

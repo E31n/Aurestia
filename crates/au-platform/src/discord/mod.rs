@@ -6,13 +6,134 @@ use std::io;
 use std::sync::Arc;
 
 use au_contracts::engine::{EngineApi, PlayStatus, PlaybackSlice, SettingsSlice};
-use au_contracts::rt::{Runtime, TaskHandle};
+use au_contracts::ids::TrackId;
+use au_contracts::rt::{BoxFut, Runtime, TaskHandle};
 use serde_json::{Value, json};
 
 const INTERVAL: u64 = 15_000;
+const COVER_TIMEOUT_MS: u64 = 10_000;
+const MAX_COVER_URL_LEN: usize = 256;
+const MAX_ASSET_KEY_LEN: usize = 128;
+
+/// Resolves a verified public HTTPS cover URL for a playing track. Never returns local or private server URLs.
+pub trait CoverUrl: Send + Sync + 'static {
+    fn cover_url(&self, track: TrackId) -> BoxFut<'_, Option<String>>;
+}
+
+/// Default resolver that never fetches online covers.
+pub struct NoCovers;
+
+impl CoverUrl for NoCovers {
+    fn cover_url(&self, _: TrackId) -> BoxFut<'_, Option<String>> {
+        Box::pin(async { None })
+    }
+}
+
+/// Re-validates that a cover URL is a public HTTPS address safe to send over Discord IPC.
+pub fn valid_cover_url(url: &str) -> Option<&str> {
+    if url.is_empty() || url.len() > MAX_COVER_URL_LEN {
+        return None;
+    }
+    if url.chars().any(|c| c.is_whitespace() || c.is_control() || c == '\\') {
+        return None;
+    }
+    let rest = url.strip_prefix("https://")?;
+    let authority = rest.split(['/', '?', '#']).next()?;
+    if authority.is_empty() || authority.contains('@') {
+        return None;
+    }
+    let (host, port) = match authority.split_once(':') {
+        None => (authority, None),
+        Some((host, port)) => (host, Some(port)),
+    };
+    if let Some(port) = port
+        && (port.is_empty()
+            || !port.bytes().all(|b| b.is_ascii_digit())
+            || port.parse::<u16>().ok().is_none_or(|n| n == 0))
+    {
+        return None;
+    }
+    if !is_public_hostname(host) {
+        return None;
+    }
+    Some(url)
+}
+
+fn is_public_hostname(host: &str) -> bool {
+    let host = host.strip_suffix('.').unwrap_or(host);
+    if host.is_empty() || host.starts_with('[') || host.parse::<std::net::Ipv4Addr>().is_ok() {
+        return false;
+    }
+    let lower = host.to_ascii_lowercase();
+    if !lower.contains('.')
+        || lower == "localhost"
+        || lower.ends_with(".localhost")
+        || lower.ends_with(".local")
+        || lower.ends_with(".internal")
+        || lower.ends_with(".lan")
+        || lower.ends_with(".home.arpa")
+        || lower
+            .rsplit('.')
+            .next()
+            .is_some_and(|tld| tld.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return false;
+    }
+    lower.split('.').all(|part| {
+        !part.is_empty()
+            && !part.starts_with('-')
+            && !part.ends_with('-')
+            && part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    })
+}
+
+/// Validates a Discord application Art Asset key (never a URL or path).
+pub fn valid_asset_key(key: &str) -> Option<&str> {
+    let key = key.trim();
+    if key.is_empty() || key.len() > MAX_ASSET_KEY_LEN {
+        return None;
+    }
+    if key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
+        Some(key)
+    } else {
+        None
+    }
+}
+
+pub(super) fn sanitize_activity(activity: &Value) -> Value {
+    let mut clean = activity.clone();
+    let drop_assets = if let Some(assets) = clean.get_mut("assets").and_then(Value::as_object_mut) {
+        let keep = assets
+            .get("large_image")
+            .and_then(Value::as_str)
+            .is_some_and(|value| valid_cover_url(value).is_some() || valid_asset_key(value).is_some());
+        if !keep {
+            assets.remove("large_image");
+            assets.remove("large_text");
+        }
+        assets.is_empty()
+    } else {
+        false
+    };
+    if drop_assets && let Some(obj) = clean.as_object_mut() {
+        obj.remove("assets");
+    }
+    clean
+}
 
 /// The application id is used only for the handshake. Never serialize a Track into a Discord message.
 pub fn activity(settings: &SettingsSlice, playback: &PlaybackSlice) -> Option<(String, Value)> {
+    activity_with_cover(settings, playback, None)
+}
+
+/// Builds a Discord `SET_ACTIVITY` payload with an optional verified public HTTPS cover URL,
+/// falling back to `ui.discord.default_image` when set (or omitting `large_image` so Discord
+/// shows the application's default logo).
+pub fn activity_with_cover(
+    settings: &SettingsSlice,
+    playback: &PlaybackSlice,
+    cover_url: Option<&str>,
+) -> Option<(String, Value)> {
     if !settings.discord_presence() || settings.privacy_offline_only() || playback.status != PlayStatus::Playing {
         return None;
     }
@@ -28,11 +149,30 @@ pub fn activity(settings: &SettingsSlice, playback: &PlaybackSlice) -> Option<(S
         .collect::<Vec<_>>()
         .join(", ");
     let limit = |text: &str| text.chars().take(128).collect::<String>();
-    Some((id, json!({"details": limit(&track.title), "state": limit(&artist)})))
+    let mut payload = json!({"details": limit(&track.title), "state": limit(&artist)});
+    let default_image = settings.ui::<String>("discord.default_image");
+    let large_image = cover_url
+        .and_then(valid_cover_url)
+        .or_else(|| default_image.as_deref().and_then(valid_asset_key));
+    if let Some(image) = large_image {
+        let label = track
+            .album
+            .as_ref()
+            .map(|album| album.title.trim())
+            .filter(|title| !title.is_empty())
+            .unwrap_or(&track.title);
+        let mut assets = json!({"large_image": image});
+        let large_text = limit(label);
+        if !large_text.is_empty() {
+            assets["large_text"] = json!(large_text);
+        }
+        payload["assets"] = assets;
+    }
+    Some((id, payload))
 }
 
-pub(super) fn start(engine: &dyn EngineApi, rt: Arc<dyn Runtime>) -> TaskHandle {
-    start_with::<pipe::Session>(engine, rt)
+pub(super) fn start_covers(engine: &dyn EngineApi, rt: Arc<dyn Runtime>, covers: impl CoverUrl) -> TaskHandle {
+    start_with_covers::<pipe::Session>(engine, rt, covers)
 }
 
 /// A local connection. Dropping one clears its activity, including when the task is cancelled.
@@ -43,6 +183,14 @@ pub trait Connection: Sized + Send + 'static {
 }
 
 pub fn start_with<C: Connection>(engine: &dyn EngineApi, rt: Arc<dyn Runtime>) -> TaskHandle {
+    start_with_covers::<C>(engine, rt, NoCovers)
+}
+
+pub fn start_with_covers<C: Connection>(
+    engine: &dyn EngineApi,
+    rt: Arc<dyn Runtime>,
+    covers: impl CoverUrl,
+) -> TaskHandle {
     let mut settings = engine.slices().settings.clone();
     let mut playback = engine.slices().playback.clone();
     let clock = rt.clone();
@@ -51,15 +199,50 @@ pub fn start_with<C: Connection>(engine: &dyn EngineApi, rt: Arc<dyn Runtime>) -
         Box::pin(async move {
             let mut connection: Option<C> = None;
             let mut published: Option<(String, Value)> = None;
+            let mut resolved: Option<(TrackId, Option<String>)> = None;
             let mut next = 0_u64;
             loop {
-                let wanted = activity(&settings.borrow_and_update(), &playback.borrow_and_update());
-                if wanted.is_none() || published.as_ref().map(|(id, _)| id) != wanted.as_ref().map(|(id, _)| id) {
+                let current_settings = settings.borrow_and_update().clone();
+                let current_playback = playback.borrow_and_update().clone();
+                let base = activity(&current_settings, &current_playback);
+                let track_id = current_playback.track.as_ref().map(|track| track.id);
+                if base.is_none() || published.as_ref().map(|(id, _)| id) != base.as_ref().map(|(id, _)| id) {
                     connection = None;
                     published = None;
                 }
-                let pending = wanted != published;
+                if !current_settings.discord_presence() || current_settings.privacy_offline_only() {
+                    resolved = None;
+                }
+                let cached_cover = resolved
+                    .as_ref()
+                    .filter(|(tid, _)| Some(*tid) == track_id)
+                    .and_then(|(_, url)| url.as_deref());
+                let wanted = activity_with_cover(&current_settings, &current_playback, cached_cover);
+                let needs_cover =
+                    wanted.is_some() && track_id.is_some() && resolved.as_ref().map(|(tid, _)| *tid) != track_id;
+                let pending = wanted != published || needs_cover;
                 let delay = next.saturating_sub(clock.mono_ms());
+                if needs_cover
+                    && delay == 0
+                    && let Some(tid) = track_id
+                {
+                    let lookup = tokio::select! {
+                        biased;
+                        result = settings.changed() => {
+                            if result.is_err() { break; }
+                            continue;
+                        }
+                        result = playback.changed() => {
+                            if result.is_err() { break; }
+                            continue;
+                        }
+                        url = covers.cover_url(tid) => url,
+                        _ = clock.sleep_ms(COVER_TIMEOUT_MS) => None,
+                    };
+                    let safe = lookup.and_then(|url| valid_cover_url(&url).map(str::to_owned));
+                    resolved = Some((tid, safe));
+                    continue;
+                }
                 if pending
                     && delay == 0
                     && let Some((id, data)) = &wanted
