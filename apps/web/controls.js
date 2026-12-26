@@ -14,6 +14,7 @@ function playback(title, playing, position, duration, saved) {
   if (el("toggle").textContent !== action) el("toggle").textContent = action;
   seek.disabled = !duration;
   seek.max = duration;
+  seek.dataset.confirmed = position;
   if (!dragging) {
     seek.value = position;
     seek.setAttribute("aria-valuetext", time(position) + " / " + time(duration));
