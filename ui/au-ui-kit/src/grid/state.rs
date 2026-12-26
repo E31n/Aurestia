@@ -523,6 +523,7 @@ impl Render for GridState {
         .size_full();
         let mut outer = div()
             .id("cover-grid")
+            .key_context("CoverGrid")
             .role(Role::Grid)
             .aria_label(t!("kit.cover-grid"))
             .track_focus(&self.focus_handle)

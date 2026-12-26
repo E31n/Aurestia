@@ -790,6 +790,63 @@ fn widget_commands_need_their_permission(cx: &mut TestAppContext) {
     );
 }
 
+struct AlbumGrid(UiCx);
+
+impl Render for AlbumGrid {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        use au_ui_kit::grid::{AlbumSource, CoverGrid};
+        div().size_full().child(CoverGrid::new(
+            AlbumSource::new(au_contracts::engine::AlbumFilter::All),
+            &self.0,
+        ))
+    }
+}
+
+#[gpui_kit::test]
+fn grid_arrows_navigate_without_seeking(cx: &mut TestAppContext) {
+    use au_contracts::engine::{AlbumFilter, AlbumPage, AlbumSort};
+    use au_contracts::model::Album;
+    let mut reg = Registry::default();
+    reg.view(RouteKind::Albums, |_, ui, _, cx| cx.new(|_| AlbumGrid(ui)).into());
+    let (session, cx) = open(cx, reg, route(RouteKind::Albums), |engine| {
+        engine.answer(
+            Query::Albums {
+                filter: AlbumFilter::All,
+                sort: AlbumSort::default(),
+                offset: 0,
+                limit: 200,
+            },
+            QueryResult::Albums(AlbumPage {
+                items: (1..=2)
+                    .map(|id| Album {
+                        id: AlbumId(id),
+                        title: format!("Album {id}"),
+                        artist: None,
+                        year: None,
+                        cover: None,
+                        track_count: 1,
+                        duration_ms: 60000,
+                        compilation: false,
+                        added_at: 0,
+                    })
+                    .collect(),
+                total: 2,
+                offset: 0,
+            }),
+        );
+    });
+    frame(cx);
+    cx.update(|window, cx| window.click(("grid-tile", 0usize), cx));
+    frame(cx);
+    cx.simulate_keystrokes("right");
+    frame(cx);
+    assert!(action_intents(&session.engine).is_empty());
+    assert_eq!(
+        cx.update(|window, _| window.try_find(("grid-tile", 1usize)).and_then(|tile| tile.selected())),
+        Some(true)
+    );
+}
+
 #[gpui_kit::test]
 fn space_toggles_playback_unless_typing(cx: &mut TestAppContext) {
     let mut reg = Registry::default();

@@ -100,6 +100,15 @@ pub(crate) fn handle(
         return false;
     }
     let modifiers = stroke.modifiers;
+    if !modifiers.modified()
+        && matches!(
+            stroke.key.as_str(),
+            "left" | "right" | "up" | "down" | "home" | "end" | "enter"
+        )
+        && event.context_stack.iter().any(|context| context.contains("CoverGrid"))
+    {
+        return false;
+    }
     if !modifiers.control
         && !modifiers.platform
         && !modifiers.alt
