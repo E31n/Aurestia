@@ -775,6 +775,22 @@
       "claimedAt": "2026-12-26T18:24:18Z",
       "updatedAt": "2026-12-26T18:24:18Z",
       "featureId": "LEAN-29"
+    },
+    "VERIFY-29": {
+      "id": "VERIFY-29",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_VJcgjT87MTyTI_h42MBmYsjC",
+      "runId": "run_82574001e13753d1",
+      "resources": [
+        "tools/README.md",
+        "tools/tests/test_theme_bundle.py"
+      ],
+      "claimedAt": "2026-12-26T18:31:33Z",
+      "updatedAt": "2026-12-26T18:31:33Z",
+      "featureId": "LEAN-29"
     }
   },
   "events": [
@@ -1667,6 +1683,19 @@
         "crates/au-store/src/settings/presets.rs",
         "ui/au-ui-shell/src/settings/view.rs",
         "ui/au-ui-shell/i18n/en/settings.ftl"
+      ]
+    },
+    {
+      "at": "2026-12-26T18:31:33Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "VERIFY-29",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_82574001e13753d1",
+      "resources": [
+        "tools/README.md",
+        "tools/tests/test_theme_bundle.py"
       ]
     }
   ]
