@@ -986,3 +986,65 @@ async fn saved_downloads_are_restored_across_metadata_batches() {
     assert!(saved.iter().any(|item| item.version == first && item.title == "Title"));
     assert!(saved.iter().any(|item| item.title == "Copy 500"));
 }
+
+#[tokio::test]
+async fn failed_cache_promotion_keeps_the_existing_download() {
+    let kit = Kit::new().await;
+    let (_, version) = kit
+        .add(remote("song", "Title", "Artist", "Album", None, Codec::Flac, 120_000))
+        .await;
+    let old = "/data/downloads/Artist/Album/Title.flac";
+    let cached = "/cache/playback/new.flac";
+    kit.files.write(old, vec![1, 2, 3]).await.unwrap();
+    kit.files.write(cached, vec![4, 5]).await.unwrap();
+    let media = MediaRepo::new(kit.db.clone());
+    media
+        .save_download(au_store::media::DownloadRecord {
+            version,
+            state: DownloadState::Done,
+            quality: Quality::Original,
+            path: Some(old.into()),
+            bytes_done: 3,
+            bytes_total: Some(3),
+            error: None,
+            created_at: START,
+        })
+        .await
+        .unwrap();
+    media
+        .cache_touch(CACHE_KIND, &version.0.to_string(), cached, 2, START)
+        .await
+        .unwrap();
+    kit.db
+        .write("reject-replacement", |tx| {
+            tx.execute_batch(
+                "CREATE TRIGGER reject_replacement BEFORE UPDATE ON downloads
+            BEGIN SELECT RAISE(ABORT, 'write failed'); END;",
+            )
+        })
+        .await
+        .unwrap();
+    let provider = Arc::new(HttpProvider::new(
+        kit.source,
+        "https://example.test",
+        audio_format(Codec::Flac),
+    ));
+    let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
+    let offline = kit.offline(provider, network_rx, plain_limits());
+    offline.ready().await;
+    let mut items = offline.items();
+    offline.enqueue(vec![version], Quality::Kbps128);
+    let failed = tokio::time::timeout(
+        Duration::from_secs(5),
+        wait_state(&mut items, version, DownloadState::Failed),
+    )
+    .await
+    .unwrap();
+    assert_eq!(failed.bytes_done, 3);
+    assert_eq!(offline.local_path(version).as_deref(), Some(old));
+    assert_eq!(kit.files.read(old).await.unwrap(), [1, 2, 3]);
+    assert_eq!(
+        media.download(version).await.unwrap().unwrap().path.as_deref(),
+        Some(old)
+    );
+}
