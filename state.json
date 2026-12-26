@@ -735,6 +735,29 @@
       "featureId": "POLISH-28",
       "releasedAt": "2026-12-26T13:25:24Z",
       "releaseReason": "Merged into develop at 4fb1b5a"
+    },
+    "BUNDLE-29": {
+      "id": "BUNDLE-29",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_5c_F-lz2KaF8owy1uP2WeTM0",
+      "runId": "run_4a1af4a9cb501c38",
+      "resources": [
+        "crates/au-theme/build.rs",
+        "crates/au-theme/src/skin/",
+        "crates/au-theme/Cargo.toml",
+        "crates/au-theme/tests/optional.rs",
+        "crates/au-engine/src/compose/desktop.rs",
+        "crates/au-engine/src/handlers/home/documents.rs",
+        "Cargo.lock",
+        "tools/theme_bundle.py",
+        "ui/au-ui-shell/tests/settings.rs"
+      ],
+      "claimedAt": "2026-12-26T18:19:28Z",
+      "updatedAt": "2026-12-26T18:19:28Z",
+      "featureId": "LEAN-29"
     }
   },
   "events": [
@@ -1594,6 +1617,26 @@
       "environment": "ThunderBlaze",
       "runId": "run_69e175ec14884cad",
       "resources": []
+    },
+    {
+      "at": "2026-12-26T18:19:28Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "BUNDLE-29",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_4a1af4a9cb501c38",
+      "resources": [
+        "crates/au-theme/build.rs",
+        "crates/au-theme/src/skin/",
+        "crates/au-theme/Cargo.toml",
+        "crates/au-theme/tests/optional.rs",
+        "crates/au-engine/src/compose/desktop.rs",
+        "crates/au-engine/src/handlers/home/documents.rs",
+        "Cargo.lock",
+        "tools/theme_bundle.py",
+        "ui/au-ui-shell/tests/settings.rs"
+      ]
     }
   ]
 }
