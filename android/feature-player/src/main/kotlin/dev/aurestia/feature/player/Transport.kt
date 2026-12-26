@@ -61,10 +61,15 @@ fun Transport(core: CoreClient, playing: Boolean, modifier: Modifier = Modifier)
 @Composable
 internal fun PlayerSeek(core: CoreClient, playback: PlaybackSlice, modifier: Modifier = Modifier) {
     key(playback.play) {
-        val clock by rememberPlayhead(core, playback)
-        var pending by remember { mutableStateOf<PlaybackIntent.SeekTo?>(null) }
-        val wait = pending?.takeIf { it.sequence > playback.seekSequence }
-        Seekbar(wait?.ms ?: clock, playback.durationMs, modifier) { pending = core.seek(playback, it) }
+        val playhead = remember { Playhead() }
+        var chosen by remember { mutableIntStateOf(0) }
+        val position by rememberPlayhead(core, playback, playhead, chosen)
+        Seekbar(position, playback.durationMs, modifier) {
+            if (core.playback.value.play == playback.play) {
+                playhead.letGo(it, core)
+                chosen++
+            }
+        }
     }
 }
 

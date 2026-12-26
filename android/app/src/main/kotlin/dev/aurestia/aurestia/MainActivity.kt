@@ -1,67 +1,78 @@
 package dev.aurestia.aurestia
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.*
+import dev.aurestia.feature.settings.registerSettings
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import dev.aurestia.bridge.CoreClient
+import dev.aurestia.bridge.RouteKind
+import dev.aurestia.design.*
+import dev.aurestia.feature.library.registerLibrary
+import dev.aurestia.feature.lyrics.LyricsScreen
+import dev.aurestia.feature.player.registerPlayer
+import dev.aurestia.feature.sound.registerSound
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+/** Test applications can supply a client without starting the native playback service. */
+interface ScreenHost { val client: CoreClient }
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
-        super.onCreate(savedInstanceState)
-        setContent {
-            AurestiaApp()
-        }
-    }
-}
+    private var pending by mutableStateOf<Uri?>(null)
 
-@Composable
-fun AurestiaApp(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-) {
-    val colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()
-    MaterialTheme(colorScheme = colorScheme) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
-                )
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        pending = if (savedInstanceState == null) incoming(intent)
+            else savedInstanceState.getString("pending")?.let(Uri::parse)
+        val core = (application as? ScreenHost)?.client ?: (application as AurestiaApplication).core
+        setContent {
+            val theme by core.theme.collectAsStateWithLifecycle()
+            val registry = remember { screens() }
+            AurestiaTheme(theme) {
+                val light = Tokens.colors.background.luminance() > .45f
+                val view = LocalView.current
+                SideEffect {
+                    val controller = WindowCompat.getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = light
+                    controller.isAppearanceLightNavigationBars = light
+                }
+                val uri = pending
+                LiveAudio(application as? AurestiaApplication) {
+                    AppScaffold(core, registry, uri?.let(::routeForLink)) { pending = null }
+                }
+                if (uri?.scheme == "content") ExternalAudio(core, uri) { pending = null }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        incoming(intent)?.let { pending = it }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pending", pending?.toString())
+        super.onSaveInstanceState(outState)
+    }
+
+    internal fun incoming(intent: Intent): Uri? = intent.data?.takeIf {
+        intent.action == Intent.ACTION_VIEW && (it.scheme == "aurestia" ||
+            (it.scheme == "content" && intent.type?.startsWith("audio/") == true))
+    }
+}
+
+internal fun screens() = ScreenRegistry().also { registry ->
+    registry.register(RouteKind.Home) { core, _, open, _ -> Lobby(core, open) }
+    registerLibrary(registry)
+    registerSound(registry)
+    registerSettings(registry)
+    registerPlayer(registry) { LyricsScreen(it) }
 }
