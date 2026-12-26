@@ -1,0 +1,108 @@
+"""Build reproducible optional desktop skin archives, or install one from a trusted local catalog.
+
+    python tools/theme_bundle.py build ./out
+    python tools/theme_bundle.py install ./out/catalog.json snowline --data-dir ./profile/data
+    python tools/theme_bundle.py install ./out/catalog.json snowline --data-dir ./profile/data --cdn https://host/themes/
+
+Use the catalog shipped with your build. The app verifies installed assets independently.
+"""
+import argparse
+import hashlib
+import io
+import json
+import re
+import tempfile
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+
+SKINS = Path(__file__).resolve().parents[1] / "assets" / "skins"
+LIMIT = 8 * 1024 * 1024
+
+
+def build(out):
+    out.mkdir(parents=True, exist_ok=True)
+    catalog = {}
+    sources = {d.name: [(p.relative_to(d).as_posix(), p) for p in sorted(d.rglob("*")) if p.is_file()]
+               for d in SKINS.iterdir() if d.is_dir() and d.name != "signal"}
+    for layout in ("shelf", "night"):
+        sources[layout] = [("preset.json", SKINS.parent / "presets" / f"{layout}.json")]
+    for theme, files in sorted(sources.items()):
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w") as archive:
+            for name, file in files:
+                info = zipfile.ZipInfo(name)
+                info.create_system = 3
+                archive.writestr(info, file.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+        raw = output.getvalue()
+        digest = hashlib.sha256(raw).hexdigest()
+        filename = f"{theme}-{digest[:16]}.zip"
+        (out / filename).write_bytes(raw)
+        catalog[theme] = dict(file=filename, size=len(raw), sha256=digest)
+    (out / "catalog.json").write_text(json.dumps(catalog, indent=2), encoding="utf8")
+    print(f"{len(catalog)} archives, {sum(e['size'] for e in catalog.values())} bytes")
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def install(catalog, name, data_dir, cdn):
+    if not re.fullmatch("[a-z0-9][a-z0-9-]*", name):
+        raise ValueError("Invalid theme name")
+    entry = json.loads(catalog.read_text(encoding="utf8"))[name]
+    filename = f"{name}-{entry['sha256'][:16]}.zip"
+    if not re.fullmatch("[a-f0-9]{64}", entry["sha256"]) or not 0 < entry["size"] <= LIMIT:
+        raise ValueError("Invalid theme catalog")
+    root = data_dir / "themes"
+    dest = root / name
+    if dest.exists():
+        raise FileExistsError(f"Theme already present at {dest}")
+    if cdn:
+        url = urllib.parse.urlsplit(cdn)
+        if url.scheme != "https" or not url.hostname or url.username or url.query or url.fragment:
+            raise ValueError("Expected an HTTPS directory URL")
+        with urllib.request.build_opener(NoRedirect).open(cdn.rstrip("/") + "/" + filename, timeout=20) as remote:
+            raw = remote.read(entry["size"] + 1)
+    else:
+        with (catalog.parent / filename).open("rb") as local:
+            raw = local.read(entry["size"] + 1)
+    if len(raw) != entry["size"] or hashlib.sha256(raw).hexdigest() != entry["sha256"]:
+        raise ValueError("Theme does not match the catalog")
+    root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=root) as tmp, zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        stage = Path(tmp) / name
+        remaining = LIMIT
+        for info in archive.infolist():
+            parts = info.filename.split("/")
+            if not all(re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", part) for part in parts):
+                raise ValueError("Invalid theme path")
+            remaining -= info.file_size
+            if remaining < 0:
+                raise ValueError("Theme too large")
+            target = stage.joinpath(*parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as file:
+                file.write(archive.read(info))
+        if not any((stage / filename).is_file() for filename in ("skin.json", "preset.json")):
+            raise ValueError("Missing skin or layout")
+        stage.rename(dest)
+    print(f"Installed {name}. Restart Aurestia to load it.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("build").add_argument("out", type=Path)
+    add = commands.add_parser("install")
+    add.add_argument("catalog", type=Path)
+    add.add_argument("name")
+    add.add_argument("--data-dir", required=True, type=Path, help="App data directory containing aurestia.db")
+    add.add_argument("--cdn", help="Optional HTTPS base URL. Without it, read the local archive.")
+    args = parser.parse_args()
+    if args.action == "build":
+        build(args.out)
+    else:
+        install(args.catalog, args.name, args.data_dir, args.cdn)

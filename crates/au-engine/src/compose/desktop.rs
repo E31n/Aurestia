@@ -71,6 +71,7 @@ async fn compose(
     rt: Arc<dyn Runtime>,
     sink: Box<dyn Sink>,
 ) -> Result<Desktop, CoreError> {
+    au_theme::skin::load_theme_directory(&paths.data.join("themes"));
     let cfg = DbConfig {
         location: DbLocation::File(paths.data.join("aurestia.db")),
         readers: 4,

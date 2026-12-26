@@ -1,23 +1,33 @@
-//! Both sources use the same reader. Packed skins never consult the host filesystem.
+//! Embedded and verified optional skins use the same in-memory reader.
 
+use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
+use std::sync::OnceLock;
 
 use super::{Opened, Skin, SkinProblem, problem, read, variant_name};
 
-/// A folder embedded at compile time, including fonts, textures, icons and sounds.
+enum Files {
+    Embedded(&'static [(&'static str, &'static [u8])]),
+    Installed(Vec<(&'static str, Vec<u8>)>),
+}
+
+/// A skin and its fonts, textures, icons and sounds.
 pub struct PackedSkin {
     pub folder: &'static str,
-    files: &'static [(&'static str, &'static [u8])],
+    files: Files,
 }
 
 impl PackedSkin {
-    pub fn file(&self, name: &str) -> Option<&'static [u8]> {
-        self.files
-            .iter()
-            .find(|(path, _)| *path == name)
-            .map(|(_, bytes)| *bytes)
+    pub fn file(&self, name: &str) -> Option<&[u8]> {
+        match &self.files {
+            Files::Embedded(files) => files.iter().find(|(path, _)| *path == name).map(|(_, data)| *data),
+            Files::Installed(files) => files
+                .iter()
+                .find(|(path, _)| *path == name)
+                .map(|(_, data)| data.as_slice()),
+        }
     }
 
     pub fn open(&self) -> Result<Opened, Vec<SkinProblem>> {
@@ -30,8 +40,83 @@ impl PackedSkin {
     }
 }
 
-pub fn packed_skins() -> &'static [PackedSkin] {
+struct Spec {
+    folder: &'static str,
+    files: &'static [(&'static str, usize, [u8; 32])],
+}
+
+const OPTIONAL: &[Spec] = include!(concat!(env!("OUT_DIR"), "/optional.rs"));
+struct Bundle {
+    skins: Vec<PackedSkin>,
+    presets: Vec<String>,
+}
+static BUNDLE: OnceLock<Bundle> = OnceLock::new();
+
+fn bundle(root: Option<&Path>) -> Bundle {
+    let mut skins = embedded();
+    let mut presets = vec!["aurestia.signal".to_owned()];
+    if let Some(root) = root {
+        for spec in OPTIONAL {
+            if let Some(skin) = spec.load(root) {
+                presets.push(format!("aurestia.{}", skin.folder));
+                if skin.file("skin.json").is_some() {
+                    skins.push(skin);
+                }
+            }
+        }
+    }
+    Bundle { skins, presets }
+}
+
+fn current() -> &'static Bundle {
+    BUNDLE.get_or_init(|| bundle(None))
+}
+
+fn embedded() -> Vec<PackedSkin> {
     include!(concat!(env!("OUT_DIR"), "/skins.rs"))
+}
+
+/// Called once by desktop startup before any renderer or engine reads its skins.
+/// Only exact files from this build can claim a built-in skin ID.
+pub fn load_theme_directory(root: &Path) {
+    if OPTIONAL.is_empty() {
+        return;
+    }
+    BUNDLE.get_or_init(|| bundle(Some(root)));
+}
+
+impl Spec {
+    fn load(&self, root: &Path) -> Option<PackedSkin> {
+        use std::io::Read;
+        let mut files = Vec::with_capacity(self.files.len());
+        let dir = root.join(self.folder);
+        for &(path, len, expected) in self.files {
+            let file = fs::File::open(dir.join(path)).ok()?;
+            let meta = file.metadata().ok()?;
+            if !meta.is_file() || meta.len() != len as u64 {
+                return None;
+            }
+            let mut bytes = Vec::with_capacity(len);
+            file.take(len as u64 + 1).read_to_end(&mut bytes).ok()?;
+            if bytes.len() != len || <[u8; 32]>::from(Sha256::digest(&bytes)) != expected {
+                return None;
+            }
+            files.push((path, bytes));
+        }
+        Some(PackedSkin {
+            folder: self.folder,
+            files: Files::Installed(files),
+        })
+    }
+}
+
+pub fn packed_skins() -> &'static [PackedSkin] {
+    &current().skins
+}
+
+/// None means the full catalog. Never restrict user-created layouts.
+pub fn bundled_presets() -> Option<&'static [String]> {
+    (!OPTIONAL.is_empty()).then(|| current().presets.as_slice())
 }
 
 /// Report mistakes in bundled data rather than silently shipping a different look.

@@ -11,28 +11,44 @@ use super::SettingsRepo;
 impl SettingsRepo {
     /// Every preset, with its skin and which one is active.
     pub fn presets(&self) -> BoxFut<'static, Result<Vec<PresetSummary>, CoreError>> {
+        self.available_presets(None)
+    }
+
+    /// An unavailable built-in can return on the next launch. Leave its record and all user presets intact.
+    pub fn available_presets(
+        &self,
+        installed: Option<&'static [String]>,
+    ) -> BoxFut<'static, Result<Vec<PresetSummary>, CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
-            db.read(|conn| {
-                let mut stmt = conn
-                    .prepare("SELECT id, name, doc_json, builtin IS NOT NULL, active FROM home_presets ORDER BY id")?;
+            db.read(move |conn| {
+                let mut stmt =
+                    conn.prepare("SELECT id, name, doc_json, builtin, active FROM home_presets ORDER BY id")?;
                 let rows = stmt.query_map([], |row| {
+                    let builtin: Option<String> = row.get(3)?;
+                    if let (Some(ids), Some(key)) = (installed, &builtin)
+                        && !ids.contains(key)
+                    {
+                        return Ok(None);
+                    }
                     let doc_json: String = row.get(2)?;
                     let skin = match serde_json::from_str::<HomeDoc>(&doc_json) {
                         Ok(doc) => doc.skin.id,
                         Err(_) => SkinRef::default().id,
                     };
-                    Ok(PresetSummary {
+                    Ok(Some(PresetSummary {
                         id: PresetId(row.get(0)?),
                         name: row.get(1)?,
-                        builtin: row.get::<_, i64>(3)? != 0,
+                        builtin: builtin.is_some(),
                         active: row.get::<_, i64>(4)? != 0,
                         skin,
-                    })
+                    }))
                 })?;
                 let mut presets = Vec::new();
                 for row in rows {
-                    presets.push(row?);
+                    if let Some(preset) = row? {
+                        presets.push(preset);
+                    }
                 }
                 Ok(presets)
             })

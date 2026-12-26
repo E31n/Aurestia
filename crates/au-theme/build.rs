@@ -1,17 +1,27 @@
 //! Generate a stable list of file references, including nested assets for wasm.
 
+use sha2::{Digest, Sha256};
 use std::env;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 fn main() -> io::Result<()> {
+    println!("cargo:rerun-if-env-changed=AURESTIA_THEME_BUNDLE");
+    let compact = match env::var("AURESTIA_THEME_BUNDLE").as_deref() {
+        Err(_) | Ok("full") => false,
+        Ok("signal") if env::var("CARGO_CFG_TARGET_FAMILY").as_deref() != Ok("wasm") => true,
+        _ => return Err(io::Error::other("expected full or signal (desktop only)")),
+    };
     let root = Path::new("../../assets/skins");
     // Watching only the files we found would miss a newly installed skin.
     writeln!(io::stdout(), "cargo:rerun-if-changed={}", root.display())?;
     let output = env::var_os("OUT_DIR").ok_or_else(|| io::Error::other("missing build output directory"))?;
-    let mut index = fs::File::create(PathBuf::from(output).join("skins.rs"))?;
-    writeln!(index, "&[")?;
+    let out = PathBuf::from(output);
+    let mut index = fs::File::create(out.join("skins.rs"))?;
+    let mut catalog = fs::File::create(out.join("optional.rs"))?;
+    writeln!(index, "vec![")?;
+    writeln!(catalog, "&[")?;
     for entry in entries(root)? {
         if !entry.file_type()?.is_dir() {
             continue;
@@ -24,7 +34,17 @@ fn main() -> io::Result<()> {
         if !files.iter().any(|file| file == "skin.json") {
             return Err(io::Error::other(format!("{name} has no skin.json")));
         }
-        writeln!(index, "PackedSkin {{ folder: {name:?}, files: &[")?;
+        if compact && name != "signal" {
+            writeln!(catalog, "Spec {{ folder: {name:?}, files: &[")?;
+            for file in files {
+                let bytes = fs::read(dir.join(&file))?;
+                let hash: [u8; 32] = Sha256::digest(&bytes).into();
+                writeln!(catalog, "({file:?}, {}, {hash:?}),", bytes.len())?;
+            }
+            writeln!(catalog, "] }},")?;
+            continue;
+        }
+        writeln!(index, "PackedSkin {{ folder: {name:?}, files: Files::Embedded(&[")?;
         for file in files {
             let relative = format!("/../../assets/skins/{name}/{file}");
             writeln!(
@@ -32,8 +52,23 @@ fn main() -> io::Result<()> {
                 "({file:?}, include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), {relative:?}))),"
             )?;
         }
-        writeln!(index, "] }},")?;
+        writeln!(index, "]) }},")?;
     }
+    // Two alternate layouts use Signal's materials. They only need a layout file.
+    if compact {
+        for name in ["night", "shelf"] {
+            let path = format!("../../assets/presets/{name}.json");
+            println!("cargo:rerun-if-changed={path}");
+            let bytes = fs::read(path)?;
+            let hash: [u8; 32] = Sha256::digest(&bytes).into();
+            writeln!(
+                catalog,
+                "Spec {{ folder: {name:?}, files: &[(\"preset.json\", {}, {hash:?})] }},",
+                bytes.len()
+            )?;
+        }
+    }
+    writeln!(catalog, "]")?;
     writeln!(index, "]")
 }
 

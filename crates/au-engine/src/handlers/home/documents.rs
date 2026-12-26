@@ -32,7 +32,7 @@ impl Documents {
     pub(super) async fn restore(cx: &EngineCx) -> Result<Self, CoreError> {
         let repo = SettingsRepo::new(cx.db()?.clone());
         install(cx, &repo).await?;
-        let mut presets = repo.presets().await?;
+        let mut presets = repo.available_presets(au_theme::skin::bundled_presets()).await?;
         let selected = presets.iter().find(|row| row.active).map(|row| row.id);
         if let Some(id) = selected
             && let Some(opened) = read(cx, &repo, id).await?
@@ -296,7 +296,12 @@ impl Documents {
 /// the user, since the first change makes a copy.
 async fn install(cx: &EngineCx, repo: &SettingsRepo) -> Result<(), CoreError> {
     let key = || SettingKey::Ui("engine.home.presets".into());
-    let edition = serde_json::json!(presets::edition());
+    let installed = au_theme::skin::bundled_presets();
+    let edition = if let Some(ids) = installed {
+        serde_json::json!([presets::edition(), ids])
+    } else {
+        serde_json::json!(presets::edition())
+    };
     if repo.get(key()).await? == edition {
         return Ok(());
     }
@@ -308,6 +313,9 @@ async fn install(cx: &EngineCx, repo: &SettingsRepo) -> Result<(), CoreError> {
         }
     };
     for doc in docs {
+        if installed.is_some_and(|ids| !ids.contains(&doc.id)) {
+            continue;
+        }
         let id = doc.id.clone();
         repo.save_preset(None, doc.name.clone(), doc, Some(id), cx.rt.unix_ms())
             .await?;
