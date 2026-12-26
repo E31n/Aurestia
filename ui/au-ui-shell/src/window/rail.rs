@@ -1,7 +1,7 @@
 //! The rail at the left: the places of the app, then the playlists and albums somebody comes back to, then how the
 //! library is doing. Closed it keeps the pictures and drops the words.
 
-use au_contracts::engine::{PlaybackSlice, Query, QueryResult, RecentKind, SourceState};
+use au_contracts::engine::{Query, QueryResult, RecentKind, SourceState};
 use au_contracts::ids::{AlbumId, CoverId};
 use au_contracts::model::{Playlist, Track};
 use au_contracts::nav::{Route, RouteKind};
@@ -75,8 +75,7 @@ pub(super) fn draw(
                 .flex_shrink_0()
                 .bg(edge),
         )
-        .child(div().flex_1().min_h_0().w_full().child(shelf.clone()))
-        .children((!icons_only).then(|| status(ui, tokens)).flatten())
+        .child(div().flex_1().min_h_0().w_full().child(shelf))
         .child(place(ui, last, route, icons_only, tokens));
     rail.child(places)
 }
@@ -220,8 +219,9 @@ pub(super) struct Shelf {
     playlists: Vec<Playlist>,
     played: Vec<Played>,
     revision: Option<u64>,
-    play: u64,
-    _load: Option<Task<()>>,
+    _playback: Task<()>,
+    _lists: Option<Task<()>>,
+    _albums: Option<Task<()>>,
 }
 
 impl Shelf {
@@ -232,25 +232,30 @@ impl Shelf {
                 shelf.load(cx);
             }
         });
-        follow(
-            &slices.playback,
-            cx,
-            |shelf: &mut Self, playback: std::sync::Arc<PlaybackSlice>, cx| {
-                if std::mem::replace(&mut shelf.play, playback.play) != playback.play {
-                    shelf.load(cx);
+        // A position tick should neither redraw every cover nor read all playlists.
+        let mut playback = slices.playback.clone();
+        let mut play = playback.borrow_and_update().play;
+        let watch_play = cx.spawn(async move |shelf, cx| {
+            while playback.changed().await.is_ok() {
+                let next = playback.borrow_and_update().play;
+                if next != play {
+                    play = next;
+                    if shelf.update(cx, |shelf: &mut Self, cx| shelf.load_albums(cx)).is_err() {
+                        break;
+                    }
                 }
-            },
-        );
+            }
+        });
         follow(&slices.sources, cx, |_: &mut Self, _, _| {});
         let revision = slices.library.borrow().revision;
-        let play = slices.playback.borrow().play;
         let mut shelf = Self {
             ui,
             playlists: Vec::new(),
             played: Vec::new(),
             revision: Some(revision),
-            play,
-            _load: None,
+            _playback: watch_play,
+            _lists: None,
+            _albums: None,
         };
         shelf.load(cx);
         shelf
@@ -258,30 +263,40 @@ impl Shelf {
 
     fn load(&mut self, cx: &mut Context<Self>) {
         let engine = self.ui.engine.clone();
-        self._load = Some(cx.spawn(async move |shelf, cx| {
-            let playlists = engine.query(Query::Playlists).await;
-            let played = engine
-                .query(Query::Recent {
-                    what: RecentKind::Played,
-                    limit: PLAYED,
-                })
-                .await;
-            let _ = shelf.update(cx, |shelf, cx| {
-                // What could not be read stays as it was.
-                if let Ok(QueryResult::Playlists(mut lists)) = playlists {
-                    lists.sort_by_key(|list| std::cmp::Reverse(list.updated_at));
-                    lists.truncate(PLAYLISTS);
+        self._lists = Some(cx.spawn(async move |shelf, cx| {
+            if let Ok(QueryResult::Playlists(mut lists)) = engine.query(Query::Playlists).await {
+                lists.sort_by_key(|list| std::cmp::Reverse(list.updated_at));
+                lists.truncate(PLAYLISTS);
+                let _ = shelf.update(cx, |shelf, cx| {
                     shelf.playlists = lists;
-                }
-                if let Ok(QueryResult::Recent(items)) = played {
-                    let mut played: Vec<Played> = Vec::new();
-                    for one in items.into_iter().filter_map(|item| Played::of(item.track?)) {
-                        if played.len() < ALBUMS && played.iter().all(|known| known.album != one.album) {
-                            played.push(one);
-                        }
+                    cx.notify();
+                });
+            }
+        }));
+        self.load_albums(cx);
+    }
+
+    fn load_albums(&mut self, cx: &mut Context<Self>) {
+        let engine = self.ui.engine.clone();
+        self._albums = Some(cx.spawn(async move |shelf, cx| {
+            let query = Query::Recent {
+                what: RecentKind::Played,
+                limit: PLAYED,
+            };
+            let Ok(QueryResult::Recent(items)) = engine.query(query).await else {
+                return;
+            };
+            let mut played: Vec<Played> = Vec::new();
+            for one in items.into_iter().filter_map(|item| Played::of(item.track?)) {
+                if played.iter().all(|known| known.album != one.album) {
+                    played.push(one);
+                    if played.len() == ALBUMS {
+                        break;
                     }
-                    shelf.played = played;
                 }
+            }
+            let _ = shelf.update(cx, |shelf, cx| {
+                shelf.played = played;
                 cx.notify();
             });
         }));
@@ -315,9 +330,14 @@ impl Shelf {
                 .into_any_element(),
         };
         let nav = self.ui.nav.clone();
+        let tooltip = if below.is_empty() {
+            title.clone()
+        } else {
+            t!("shell.rail-item", title = title.to_string(), detail = below.to_string())
+        };
         let mut row = Button::new(id)
             .ghost()
-            .accessibility_label(title.clone())
+            .accessibility_label(tooltip.clone())
             .flex_shrink_0()
             .rounded(px(10.0))
             .selected(selected)
@@ -330,7 +350,7 @@ impl Shelf {
             return row
                 .size(px(40.0))
                 .p_0()
-                .tooltip(title)
+                .tooltip(tooltip)
                 .child(picture)
                 .into_any_element();
         }
@@ -386,15 +406,16 @@ impl Picture {
 }
 
 impl Render for Shelf {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let icons_only = !super::frame::wide(cx);
+        let icons_only = !super::frame::wide(cx) || f32::from(window.viewport_size().width) < 1100.0;
         let heading = |id: &'static str, words: SharedString| {
             (!icons_only).then(|| {
                 div()
                     .w_full()
                     .px(px(8.0))
-                    .pt_2()
+                    .flex_shrink_0()
+                    .pt_3()
                     .pb_1()
                     .text_size(px(12.0))
                     .font_weight(FontWeight::MEDIUM)
@@ -405,7 +426,9 @@ impl Render for Shelf {
         let mut shelf = div()
             .id("shell-shelf")
             .test_support()
-            .size_full()
+            .flex_1()
+            .min_h_0()
+            .w_full()
             .overflow_y_scroll()
             .flex()
             .flex_col()
@@ -450,6 +473,11 @@ impl Render for Shelf {
                 ));
             }
         }
-        shelf
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(shelf)
+            .children((!icons_only).then(|| status(&self.ui, &tokens)).flatten())
     }
 }

@@ -532,6 +532,12 @@ fn narrow_window_switches_layout(cx: &mut TestAppContext) {
     );
     assert!(!present(cx, "shell-volume-slot"), "the phone bar is compact");
     assert!(present(cx, "shell-like-slot"));
+    resize(cx, 360.0);
+    for i in 0..8_usize {
+        let button = bounds_of(cx, ("shell-nav-bottom", i));
+        assert!(width_of(button) >= 40.0);
+        assert!(button.origin.x >= px(0.0) && button.origin.x + button.size.width <= px(360.0));
+    }
 }
 
 #[gpui_kit::test]
@@ -1045,6 +1051,14 @@ fn the_sidebar_opens_and_closes(cx: &mut TestAppContext) {
     frame(cx);
     assert!((width_of(bounds_of(cx, "shell-rail")) - 220.0).abs() < 1.0);
     assert!((settled(cx) - 220.0).abs() < 1.0);
+    cx.simulate_resize(Size {
+        width: px(900.0),
+        height: px(800.0),
+    });
+    frame(cx);
+    assert!((width_of(bounds_of(cx, "shell-rail")) - 56.0).abs() < 1.0);
+    cx.simulate_resize(DESKTOP);
+    frame(cx);
     press(cx, "Close the sidebar");
     assert!((settled(cx) - 56.0).abs() < 1.0);
 }
@@ -1094,7 +1108,8 @@ fn the_sidebar_holds_playlists_and_what_was_played(cx: &mut TestAppContext) {
         cx.executor().advance_clock(Duration::from_millis(16));
         frame(cx);
     }
-    let _ = tree_nodes(cx); // no two texts may have one name
+    let shown = tree_nodes(cx); // no two texts may have one name
+    assert!(labelled(&shown, "Recently played albums"));
     let newer = top_of(bounds_of(cx, ("shell-playlist", 2_u64)));
     assert!(
         newer < top_of(bounds_of(cx, ("shell-playlist", 1_u64))),
