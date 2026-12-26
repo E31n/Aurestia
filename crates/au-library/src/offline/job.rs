@@ -17,7 +17,7 @@ use self::helpers::{
 };
 use super::meta::{self, JobMeta};
 use super::worker::{Event, Outcome};
-use super::{FreeBytes, file_exists, file_len, remove_if_there};
+use super::{FreeBytes, file_len, remove_if_there};
 
 const MAX_RESTARTS: u32 = 3;
 
@@ -73,13 +73,10 @@ async fn execute(
 ) -> Outcome {
     let part_len = file_len(files, &spec.parts_dir, &spec.part_name).await.unwrap_or(0);
     let mut meta = meta::load(files, &spec.meta_path).await;
-    let empty_done = meta
-        .as_ref()
-        .is_some_and(|m| m.total == Some(0) && m.format.is_some() && m.quality == spec.quality);
-    if part_len == 0 && !empty_done {
+    if part_len == 0 {
         meta = None;
         remove_if_there(files, &spec.meta_path).await;
-    } else if part_len > 0 && meta.is_none() {
+    } else if meta.is_none() {
         remove_if_there(files, &spec.part_path).await;
     }
     let mut furthest = part_len;
@@ -112,7 +109,7 @@ async fn execute(
             && m.quality == spec.quality
             && m.total == Some(part_len)
             && let Some(format) = m.format
-            && (part_len > 0 || file_exists(files, &spec.part_path).await)
+            && part_len > 0
         {
             return Outcome::Done {
                 bytes: part_len,
@@ -479,6 +476,13 @@ async fn execute(
             return Outcome::Failed {
                 error: CoreError::new(ErrorCode::Corrupt, "the download is longer than announced"),
                 bytes_done: at,
+                bytes_total: new_total,
+            };
+        }
+        if at == 0 {
+            return Outcome::Failed {
+                error: CoreError::new(ErrorCode::Corrupt, "the download was empty"),
+                bytes_done: 0,
                 bytes_total: new_total,
             };
         }

@@ -569,14 +569,21 @@ async fn full_disk_pauses_with_reason() {
 
 #[tokio::test]
 async fn successful_login_page_is_not_saved_as_music() {
+    expect_corrupt_download(Route::new("/song", "<html></html>").kind("Text/HTML; charset=utf-8")).await;
+}
+
+#[tokio::test]
+async fn mislabeled_page_or_empty_response_is_not_saved_as_music() {
+    expect_corrupt_download(Route::new("/song", "\u{feff}  <!DOCTYPE HTML><html>").kind("audio/flac")).await;
+    expect_corrupt_download(Route::new("/song", "").kind("audio/flac")).await;
+}
+
+async fn expect_corrupt_download(route: Route) {
     let kit = Kit::new().await;
     let (_, version) = kit
         .add(remote("song", "Title", "Artist", "Album", None, Codec::Flac, 120_000))
         .await;
-    let server = FixtureServer::start(vec![
-        Route::new("/song", "<html></html>").kind("Text/HTML; charset=utf-8"),
-    ])
-    .await;
+    let server = FixtureServer::start(vec![route]).await;
     let provider = Arc::new(HttpProvider::new(kit.source, &server.url(), audio_format(Codec::Flac)));
     let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
     let offline = kit.offline(provider, network_rx, plain_limits());

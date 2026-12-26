@@ -53,6 +53,20 @@ pub(super) async fn flush_buffer(
     if buffer.is_empty() {
         return Ok(());
     }
+    // Inspect the first buffered write so a split or mislabeled login page cannot become a saved song.
+    if *at == 0 {
+        let start = buffer
+            .strip_prefix(b"\xef\xbb\xbf")
+            .unwrap_or(buffer)
+            .trim_ascii_start();
+        if start.get(..5).is_some_and(|s| s.eq_ignore_ascii_case(b"<html"))
+            || start
+                .get(..14)
+                .is_some_and(|s| s.eq_ignore_ascii_case(b"<!doctype html"))
+        {
+            return Err(CoreError::new(ErrorCode::Corrupt, "the download returned a web page"));
+        }
+    }
     let data = std::mem::take(buffer);
     let expected = at.saturating_add(data.len() as u64);
     let new_len = files.append(part_path, data).await?;
