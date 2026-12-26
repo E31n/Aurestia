@@ -4,18 +4,18 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use au_contracts::engine::{CloseAction, EngineApi, Intent, SettingKey, SettingsIntent};
+use au_contracts::engine::{CloseAction, EngineApi, Intent, SettingKey, SettingsIntent, SettingsSlice};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::home::Action;
-use au_ui_kit::controls::{ButtonVariants as _, button, field, field_state};
-use au_ui_kit::{Control, Registry, SettingRow, SettingsPage, Tokens, UiCx, follow, t};
+use au_ui_kit::controls::{ButtonVariants as _, Disableable as _, button, field, field_state, icon_button};
+use au_ui_kit::{Control, IconName, Registry, SettingRow, SettingsPage, Tokens, UiCx, follow, t};
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::input::InputState;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, Global, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
     Window, div, px, text,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::toggle;
 
@@ -52,18 +52,17 @@ pub fn desktop(reg: &mut Registry) {
                 help: "mini.id-help",
                 control: Control::Custom(|_, ui, window, cx| {
                     let input = field_state(t!("mini.id"), window, cx);
-                    if let Some(id) = ui
-                        .engine
-                        .slices()
-                        .settings
-                        .borrow()
-                        .ui::<String>("discord.application_id")
-                    {
-                        input.update(cx, |state, cx| state.set_value(id, window, cx));
-                    }
+                    let saved = application_id(&ui.engine.slices().settings.borrow()).to_owned();
+                    input.update(cx, |state, cx| state.set_value(saved.clone(), window, cx));
                     cx.new(|cx| {
                         follow(&ui.engine.slices().settings, cx, |_, _, _| {});
-                        ApplicationId { ui, input }
+                        cx.subscribe(&input, |_, _, event: &InputEvent, cx| {
+                            if matches!(event, InputEvent::Change) {
+                                cx.notify();
+                            }
+                        })
+                        .detach();
+                        ApplicationId { ui, input, saved }
                     })
                     .into()
                 }),
@@ -94,46 +93,96 @@ impl Render for Launch {
 struct ApplicationId {
     ui: UiCx,
     input: Entity<InputState>,
+    saved: String,
 }
 
-pub(crate) fn valid_id(id: &str) -> bool {
+// The shell also builds for web, where au_platform::discord is unavailable.
+const DEFAULT_APPLICATION_ID: &str = "1586247275464630294";
+
+fn id_key() -> SettingKey {
+    SettingKey::Ui("discord.application_id".into())
+}
+
+fn application_id(settings: &SettingsSlice) -> &str {
+    match settings.values.get(&id_key()) {
+        None | Some(Value::Null) => DEFAULT_APPLICATION_ID,
+        Some(Value::String(id)) if id.trim().is_empty() => DEFAULT_APPLICATION_ID,
+        Some(Value::String(id)) => id.trim(),
+        Some(_) => "",
+    }
+}
+
+fn valid_id(id: &str) -> bool {
     id.bytes().all(|b| b.is_ascii_digit()) && id.parse::<u64>().is_ok_and(|n| n != 0)
 }
 
+pub(crate) fn valid_application_id(settings: &SettingsSlice) -> bool {
+    valid_id(application_id(settings))
+}
+
+impl ApplicationId {
+    fn save(&self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (value, intent) = if id.is_empty() || id == DEFAULT_APPLICATION_ID {
+            (DEFAULT_APPLICATION_ID, SettingsIntent::Reset { key: id_key() })
+        } else if valid_id(id) {
+            (
+                id,
+                SettingsIntent::Set {
+                    key: id_key(),
+                    value: json!(id),
+                },
+            )
+        } else {
+            return;
+        };
+        self.input
+            .update(cx, |state, cx| state.set_value(value.to_owned(), window, cx));
+        self.ui.engine.dispatch(Intent::Settings(intent));
+        cx.notify();
+    }
+}
+
 impl Render for ApplicationId {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let engine = self.ui.engine.clone();
-        let input = self.input.clone();
-        let current = engine
-            .slices()
-            .settings
-            .borrow()
-            .ui::<String>("discord.application_id")
-            .unwrap_or_default();
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let settings = self.ui.engine.slices().settings.borrow();
+        let current = application_id(&settings);
+        if current != self.saved {
+            self.saved = current.to_owned();
+            self.input
+                .update(cx, |state, cx| state.set_value(self.saved.clone(), window, cx));
+        }
+        let draft = self.input.read(cx).value();
+        let invalid = !draft.trim().is_empty() && !valid_id(draft.trim());
+        let reset = t!("settings.reset", name = t!("mini.id").to_string());
         let mut column = div().flex().flex_col().gap_1().child(
             div()
                 .flex()
                 .gap_2()
                 .items_center()
-                .child(field(&self.input, t!("mini.id")).w(px(196.0)))
-                .child(button("mini-id-save", t!("mini.save")).on_click(move |_, _, cx| {
-                    let id = input.read(cx).value().trim().to_owned();
-                    engine.dispatch(Intent::Settings(SettingsIntent::Set {
-                        key: SettingKey::Ui("discord.application_id".into()),
-                        value: json!(id),
-                    }));
-                })),
+                .child(field(&self.input, t!("mini.id")).id("mini-id-input").w(px(196.0)))
+                .child(
+                    button("mini-id-save", t!("mini.save"))
+                        .disabled(invalid)
+                        .on_click(cx.listener(|view, _, window, cx| {
+                            let draft = view.input.read(cx).value();
+                            view.save(draft.trim(), window, cx);
+                        })),
+                )
+                .child(
+                    icon_button("mini-id-reset", IconName::UndoLeftRound, reset)
+                        .on_click(cx.listener(|view, _, window, cx| view.save("", window, cx))),
+                ),
         );
-        if !valid_id(&current) {
-            let hint = if current.is_empty() {
-                t!("mini.no-id")
-            } else {
+        if invalid || !valid_id(current) {
+            let hint = if invalid {
                 t!("mini.bad-id")
+            } else {
+                t!("mini.invalid-saved-id")
             };
             column = column.child(
                 div()
                     .text_size(px(12.0))
-                    .text_color(Tokens::get(cx).ink_muted)
+                    .text_color(Tokens::get(cx).warning)
                     .child(text!(hint)),
             );
         }

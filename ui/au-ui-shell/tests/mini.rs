@@ -4,12 +4,16 @@
 use std::sync::Arc;
 
 use au_contracts::engine::{Intent, PlaybackIntent, SettingKey, SettingsIntent, SettingsSlice};
+use au_contracts::nav::{Route, RouteKind};
 use au_testkit::FakeEngine;
 use au_ui_kit::{Control, Nav, Registry, UiCx, home, t};
 use au_ui_shell::mini::{Mini, options, remember};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{AppContext, Bounds, Modifiers, TestAppContext, WindowBounds, WindowKind, point, px, size};
+use gpui_kit::{
+    AppContext, Bounds, Modifiers, TestAppContext, VisualTestContext, WindowBounds, WindowKind, point, px, size,
+};
+use serde_json::json;
 
 #[test]
 fn desktop_groups_existing_settings_once() {
@@ -40,6 +44,116 @@ fn desktop_groups_existing_settings_once() {
             .iter()
             .any(|c| c.id == "desktop-quit" && c.widgets.is_none())
     );
+}
+
+#[gpui_kit::test]
+fn discord_settings_allow_opt_in_overrides_and_reset(cx: &mut TestAppContext) {
+    fn draw(cx: &mut VisualTestContext) {
+        cx.run_until_parked();
+        cx.update(|window, cx| window.render_frame(cx));
+    }
+    fn assert_default_id(cx: &mut VisualTestContext) {
+        let tree = cx
+            .update(|window, _| window.debug_a11y_tree_json())
+            .expect("settings tree");
+        assert!(tree.contains("1586247275464630294"));
+    }
+    fn click(cx: &mut VisualTestContext, id: &'static str) {
+        cx.update(|window, cx| window.click(id, cx));
+        draw(cx);
+    }
+    fn replace(cx: &mut VisualTestContext, value: &str) {
+        click(cx, "mini-id-input");
+        cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+            "cmd-a backspace"
+        } else {
+            "ctrl-a backspace"
+        });
+        if !value.is_empty() {
+            cx.simulate_input(value);
+        }
+        draw(cx);
+    }
+    cx.update(au_ui_kit::init);
+    let engine = FakeEngine::new();
+    let route = Route {
+        kind: RouteKind::Settings,
+        id: None,
+        text: Some("desktop".into()),
+    };
+    let ui = cx.update(|cx| {
+        let ui = UiCx {
+            engine: engine.clone(),
+            nav: Nav::new(route.clone(), cx),
+        };
+        ui.share(cx);
+        ui
+    });
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let mut registry = Registry::default();
+        au_ui_shell::mini::desktop(&mut registry);
+        au_ui_shell::register(&mut registry);
+        registry.install(cx);
+        Root::new(Registry::open(route, &ui, window, cx), window, cx)
+    });
+    cx.simulate_resize(au_ui_kit::testing::DESKTOP);
+    cx.simulate_accessibility_activation();
+    draw(cx);
+    let blocked = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.find("control-discord.presence").disabled().unwrap_or(false))
+    };
+    assert_default_id(cx);
+    assert!(!blocked(cx));
+    click(cx, "switch-discord.presence");
+    assert!(engine.intents().contains(&Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::DiscordPresence,
+        value: json!(true),
+    })));
+
+    let key = SettingKey::Ui("discord.application_id".into());
+    let before = engine.intents();
+    replace(cx, "0");
+    click(cx, "mini-id-save");
+    assert_eq!(engine.intents(), before);
+    replace(cx, " 42 ");
+    click(cx, "mini-id-save");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: key.clone(),
+            value: json!("42"),
+        }))
+    );
+    let mut settings = SettingsSlice::default();
+    Arc::make_mut(&mut settings.values).insert(key.clone(), json!("42"));
+    engine.set_settings(settings.clone());
+    draw(cx);
+    replace(cx, "");
+    click(cx, "mini-id-save");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Reset { key: key.clone() }))
+    );
+    Arc::make_mut(&mut settings.values).insert(key.clone(), json!("bad"));
+    engine.set_settings(settings.clone());
+    draw(cx);
+    assert!(blocked(cx));
+    let count = engine.intents().len();
+    click(cx, "mini-id-reset");
+    assert_eq!(engine.intents().len(), count + 1);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Reset { key: key.clone() }))
+    );
+    Arc::make_mut(&mut settings.values).insert(key, json!("  "));
+    engine.set_settings(settings.clone());
+    draw(cx);
+    assert_default_id(cx);
+    assert!(!blocked(cx));
+    Arc::make_mut(&mut settings.values).insert(SettingKey::PrivacyOfflineOnly, json!(true));
+    engine.set_settings(settings);
+    draw(cx);
+    assert!(blocked(cx));
 }
 
 #[gpui_kit::test]
