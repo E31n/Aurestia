@@ -2,7 +2,6 @@
 
 use std::sync::{Arc, LazyLock};
 
-use au_contracts::audio::OutputDevice;
 use au_contracts::engine::{
     Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, QueueIntent, RepeatMode, ShuffleMode,
     SleepMode,
@@ -629,35 +628,27 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
 }
 
 pub(super) fn output_button(view: &BarView<'_>) -> AnyElement {
-    let outputs = view.slice.outputs.clone();
-    let current = view.slice.output.as_ref().map(|device| device.key.clone());
-    let engine = view.ui.engine.clone();
-    let nav_ui = view.ui.nav.clone();
+    let ui = view.ui.clone();
     slot(
         "shell-output-slot",
         icon_button("shell-output", IconName::Speaker, t!("shell.output"))
             .sized(px(30.0), px(18.0))
-            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
-                populate_output_menu(menu, &outputs, current.as_deref(), &engine, &nav_ui)
-            }),
+            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| populate_output_menu(menu, &ui)),
     )
 }
 
-fn populate_output_menu(
-    menu: PopupMenu,
-    outputs: &[OutputDevice],
-    current: Option<&str>,
-    engine: &Arc<dyn au_contracts::engine::EngineApi>,
-    nav_ui: &au_ui_kit::Nav,
-) -> PopupMenu {
-    let system_engine = engine.clone();
+// Read devices only when the menu opens. A position tick should not copy their names.
+fn populate_output_menu(menu: PopupMenu, ui: &UiCx) -> PopupMenu {
+    let slice = ui.engine.slices().playback.borrow().clone();
+    let current = slice.output.as_ref().map(|device| device.key.as_str());
+    let system_engine = ui.engine.clone();
     let system_item = menu_item(t!("shell.output-system"), IconName::Monitor, move |_, _| {
         system_engine.dispatch(Intent::Playback(PlaybackIntent::SelectOutput { device: None }));
     })
     .checked(current.is_none());
     let mut menu = menu.check_side(Side::Right).item(system_item);
-    for device in outputs {
-        let dev_engine = engine.clone();
+    for device in &slice.outputs {
+        let dev_engine = ui.engine.clone();
         let key = device.key.clone();
         let selected = current == Some(device.key.as_str());
         let item = menu_item(device.name.clone(), IconName::Speaker, move |_, _| {
@@ -668,8 +659,8 @@ fn populate_output_menu(
         .checked(selected);
         menu = menu.item(item);
     }
-    let sound_nav = nav_ui.clone();
-    let ambient_nav = nav_ui.clone();
+    let sound_nav = ui.nav.clone();
+    let ambient_nav = ui.nav.clone();
     menu.separator()
         .item(menu_item(t!("shell.output-sound"), IconName::Settings, move |_, cx| {
             sound_nav.go(nav::route(RouteKind::Sound), cx);
@@ -828,8 +819,6 @@ pub(super) struct MenuSnapshot {
     pub(super) ui: UiCx,
     pub(super) layout: BarLayout,
     pub(super) overflow: Vec<BarButton>,
-    pub(super) outputs: Vec<OutputDevice>,
-    pub(super) current_output: Option<String>,
     pub(super) speed: f32,
     pub(super) sleep: SleepMode,
     pub(super) muted: bool,
@@ -842,8 +831,6 @@ impl MenuSnapshot {
             ui: view.ui.clone(),
             layout: view.layout.clone(),
             overflow,
-            outputs: view.slice.outputs.clone(),
-            current_output: view.slice.output.as_ref().map(|device| device.key.clone()),
             speed: view.slice.dsp.speed,
             sleep: view.slice.sleep.map(|state| state.mode).unwrap_or(SleepMode::Off),
             muted: view.slice.dsp.muted,
@@ -938,16 +925,13 @@ fn add_overflow_item(
             }))
         }
         BarButton::Output => {
-            let outputs = snapshot.outputs.clone();
-            let current = snapshot.current_output.clone();
-            let engine = snapshot.ui.engine.clone();
-            let nav_ui = snapshot.ui.nav.clone();
+            let ui = snapshot.ui.clone();
             menu.submenu_with_icon(
                 Some(gpui_kit::component::Icon::new(IconName::Speaker)),
                 t!("shell.output"),
                 window,
                 cx,
-                move |sub, _, _| populate_output_menu(sub, &outputs, current.as_deref(), &engine, &nav_ui),
+                move |sub, _, _| populate_output_menu(sub, &ui),
             )
         }
         BarButton::Queue => {

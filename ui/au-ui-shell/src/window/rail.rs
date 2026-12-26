@@ -267,6 +267,7 @@ impl Shelf {
             if let Ok(QueryResult::Playlists(mut lists)) = engine.query(Query::Playlists).await {
                 lists.sort_by_key(|list| std::cmp::Reverse(list.updated_at));
                 lists.truncate(PLAYLISTS);
+                lists.shrink_to_fit();
                 let _ = shelf.update(cx, |shelf, cx| {
                     shelf.playlists = lists;
                     cx.notify();
