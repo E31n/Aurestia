@@ -92,7 +92,7 @@ impl Page {
         let size = self.title_size;
         let available = self.title_available;
         let text: SharedString = self.track.title.clone().into();
-        let overflows = f32::from(self.title_width) > available + 0.5;
+        let overflows = f32::from(self.title_width) > available * 2.0;
         let base = div()
             .id("now-playing-title")
             .test_support()
@@ -106,7 +106,14 @@ impl Page {
             .text_color(self.tokens.ink);
         if !overflows || self.reduce_motion || !self.animating {
             return base
-                .child(div().w_full().min_w_0().truncate().child(text!(text)))
+                .child(
+                    div()
+                        .w_full()
+                        .min_w_0()
+                        .line_clamp(2)
+                        .text_ellipsis()
+                        .child(text!(text)),
+                )
                 .into_any_element();
         }
         let overflow = (f32::from(self.title_width) - available).max(1.0);
@@ -153,11 +160,15 @@ impl Page {
                 text: None,
             };
             let name = div()
+                .min_w_0()
+                .truncate()
                 .text_size(px(15.0))
                 .text_color(self.tokens.ink_muted)
                 .child(artist.name.clone());
             let link = Button::new(("now-playing-artist", index))
                 .text()
+                .max_w_full()
+                .min_w_0()
                 .accessibility_label(artist.name.clone())
                 .child(name)
                 .on_click(move |_, _, cx| {
@@ -277,7 +288,6 @@ impl Page {
             .flex_shrink_0()
             .flex()
             .flex_col()
-            .gap(px(6.0))
             .child(
                 div()
                     .id("now-playing-track")
@@ -404,7 +414,7 @@ impl Page {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(8.0))
+            .gap(px(2.0))
             .child(div().id("now-playing-shuffle-slot").test_support().child(shuffle))
             .child(div().id("now-playing-previous-slot").test_support().child(previous))
             .child(div().id("now-playing-play-slot").test_support().child(play))
@@ -446,7 +456,7 @@ impl Page {
         let volume_group = div()
             .flex()
             .flex_1()
-            .min_w_0()
+            .min_w(px(106.0))
             .max_w(px(if self.phone { 140.0 } else { 170.0 }))
             .items_center()
             .gap(px(6.0))
@@ -533,8 +543,8 @@ impl Page {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(12.0))
-            .pt(px(4.0))
+            .gap(px(8.0))
+            .flex_wrap()
             .child(volume_group)
             .child(actions)
             .into_any_element()

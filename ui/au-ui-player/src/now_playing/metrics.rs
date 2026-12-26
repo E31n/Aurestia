@@ -5,27 +5,49 @@ use gpui_kit::{Context, FontWeight, Pixels, TextRun, Window, px};
 
 use super::NowPlaying;
 
-/// Cover art size: the approved mockup's at 1280 by 800, and larger in a larger window.
-pub(super) fn cover_px(split: bool, small: bool, phone: bool, width: f32, height: f32) -> f32 {
-    if phone {
-        let avail = (width - 40.0).min(height * 0.42);
-        return if small {
-            avail.clamp(140.0, 240.0)
-        } else {
-            avail.clamp(160.0, 340.0)
-        };
-    }
-    if split {
-        if small {
-            (height * 0.275).min(width * 0.20).clamp(150.0, 320.0)
-        } else {
-            (height * 0.37).min(width * 0.23).clamp(180.0, 440.0)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn art_and_controls_fit_even_beside_an_expanded_sidebar() {
+        for width in [500.0, 664.0, 800.0, 1060.0, 1395.0, 1800.0] {
+            let cover = cover_px(false, false, false, width, 840.0);
+            let controls = controls_width_px(false, false, width);
+            assert!(cover + controls + stage_gap(width) + 2.0 * stage_pad(width) <= width + 1.0);
         }
-    } else if small {
-        (height * 0.375).min(width * 0.28).clamp(180.0, 420.0)
-    } else {
-        (height * 0.55).min(width * 0.38).clamp(240.0, 640.0)
+        assert!(controls_width_px(false, false, 1395.0) >= 520.0);
+        assert!(cover_px(false, false, false, 1395.0, 840.0) >= 500.0);
     }
+
+    #[test]
+    fn titles_shrink_before_they_move() {
+        assert_eq!(fit_title(40.0, 300.0, 420.0), (40.0, 300.0));
+        let (size, width) = fit_title(40.0, 500.0, 420.0);
+        assert!((30.0..40.0).contains(&size));
+        assert!(width <= 420.0);
+        assert!(fit_title(26.0, 1800.0, 240.0).0 >= 20.0);
+    }
+}
+
+pub(super) fn stage_pad(width: f32) -> f32 {
+    if width < 800.0 { 16.0 } else { 32.0 }
+}
+
+pub(super) fn stage_gap(width: f32) -> f32 {
+    (width * 0.04).clamp(16.0, 64.0)
+}
+
+/// Keep the controls reachable even in a short window. The stack can scroll below this size.
+pub(super) fn cover_px(split: bool, small: bool, phone: bool, width: f32, height: f32) -> f32 {
+    let controls = controls_width_px(split, phone, width);
+    let size = if phone || split {
+        (height - 352.0).max(96.0).min(controls).min(440.0)
+    } else {
+        let available = width - controls - stage_gap(width) - 2.0 * stage_pad(width);
+        available.min(height * 0.68).min(width * 0.42).clamp(60.0, 720.0)
+    };
+    (size * if small { 0.72 } else { 1.0 }).floor()
 }
 
 /// The size of the track title.
@@ -42,12 +64,22 @@ pub(super) fn title_px(split: bool, phone: bool, width: f32) -> f32 {
 /// How wide the text and controls column sits on each layout.
 pub(super) fn controls_width_px(split: bool, phone: bool, width: f32) -> f32 {
     if phone {
-        (width - 40.0).max(0.0)
+        (width - 32.0).clamp(0.0, 480.0)
     } else if split {
-        (width * 0.36).clamp(280.0, 360.0).max((width * 0.24).min(460.0))
+        (width * 0.36).clamp(280.0, 460.0)
     } else {
-        (width * 0.38).clamp(320.0, 420.0).max((width * 0.26).min(520.0))
+        (width * 0.40).clamp(280.0, 620.0)
     }
+}
+
+/// Scale measured glyphs together, leaving a little room for rounding at the new size.
+pub(super) fn fit_title(size: f32, measured: f32, available: f32) -> (f32, f32) {
+    if measured <= available {
+        return (size, measured);
+    }
+    let minimum = (size * 0.72).max(20.0);
+    let fitted = (size * (available - 2.0) / measured).floor().max(minimum);
+    (fitted, measured * fitted / size)
 }
 
 /// The width the title takes when it is drawn at `size` px.
