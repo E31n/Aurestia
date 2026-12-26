@@ -6,6 +6,7 @@
 #[path = "../src/card.rs"]
 mod card;
 #[path = "../src/decor.rs"]
+#[expect(dead_code, reason = "the tiles use more of it than this picture does")]
 mod decor;
 #[path = "../src/material.rs"]
 mod material;
