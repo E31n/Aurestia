@@ -146,6 +146,20 @@ fn actions_reach_the_app(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn right_click_prefers_hold_and_falls_back_to_the_menu(cx: &mut TestAppContext) {
+    let engine = engine(fixture(pair()));
+    let (_, view) = open(cx, engine.clone());
+    for (x, menu) in [(160., false), (380., true)] {
+        let at = point(px(x), px(140.));
+        view.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+        view.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+        paint(view);
+        assert_eq!(actions(&engine), ["hold"]);
+        assert_eq!(view.debug_bounds("menu-edit").is_some(), menu);
+    }
+}
+
+#[gpui_kit::test]
 fn keyboard_walks_tiles(cx: &mut TestAppContext) {
     let engine = engine(fixture(pair()));
     let (_, view) = open(cx, engine.clone());

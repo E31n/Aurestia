@@ -249,6 +249,10 @@ impl State {
         live.held || flushed
     }
 
+    pub(crate) fn awaiting_hold(&self) -> bool {
+        self.living.held && self.living.press.deadline().is_some()
+    }
+
     pub(crate) fn up(&mut self, at: At, ui: &UiCx) -> bool {
         self.drag(at);
         let live = &mut self.living;
