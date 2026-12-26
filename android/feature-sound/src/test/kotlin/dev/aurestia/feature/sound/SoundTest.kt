@@ -1,0 +1,44 @@
+package dev.aurestia.feature.sound
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import dev.aurestia.bridge.*
+import dev.aurestia.design.*
+import dev.aurestia.testing.FakeCore
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SoundTest {
+    @get:Rule val ui = createComposeRule()
+    private val core = FakeCore()
+    private val visits = mutableListOf<Route>()
+    private fun show(route: Route) {
+        val registry = ScreenRegistry().also { registerSound(it) }
+        ui.setContent { AurestiaTheme(core.theme.value) { registry.Show(core, route, { visits.add(it) }, {}) } }
+    }
+
+    private fun tap(text: String) {
+        ui.onNodeWithText(text).assertIsDisplayed().performClick()
+        ui.waitForIdle()
+    }
+
+    @Test fun preset_changes_all_ten_bands() {
+        val curve = flat.copy(preampDb = -2f)
+        core.sound.value = SoundSlice(listOf(EqProfile(1, "Warm", EqOrigin.Builtin, curve)), emptyList(), null)
+        show(RouteKind.Sound.route())
+        tap("Warm")
+        assertEquals(Intent.Playback(PlaybackIntent.SetEq(curve)), core.intents.single())
+    }
+
+    @Test fun ambient_adds_a_layer() {
+        show(RouteKind.Ambient.route())
+        tap("Rain")
+        assertEquals(Intent.Playback(PlaybackIntent.SetAmbient(listOf(AmbientLayer("rain", .25f)))), core.intents.single())
+    }
+}
