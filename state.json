@@ -1354,10 +1354,9 @@
     "NOW-03": {
       "id": "NOW-03",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_E1j9K8MK5XtxIPv_UvxcBwF0",
       "runId": "run_187024860cc4d8d4",
       "resources": [
         "ui/au-ui-player/src/now_playing/",
@@ -1366,8 +1365,10 @@
         "ui/au-ui-kit/src/controls/seek_bar.rs"
       ],
       "claimedAt": "2026-12-26T22:56:50Z",
-      "updatedAt": "2026-12-26T22:56:50Z",
-      "featureId": "UI-REFINE-03"
+      "updatedAt": "2026-12-26T23:36:51Z",
+      "featureId": "UI-REFINE-03",
+      "releasedAt": "2026-12-26T23:36:51Z",
+      "releaseReason": "UI refinement integrated and verified"
     },
     "SOUND-03": {
       "id": "SOUND-03",
@@ -3375,6 +3376,15 @@
       "type": "release",
       "kind": "task",
       "id": "SOUND-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "UI refinement integrated and verified"
+    },
+    {
+      "at": "2026-12-26T23:36:51Z",
+      "type": "release",
+      "kind": "task",
+      "id": "NOW-03",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "UI refinement integrated and verified"
