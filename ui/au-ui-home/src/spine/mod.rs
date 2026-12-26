@@ -315,9 +315,7 @@ impl Runtime {
             // Initialization can fail midway through the upload. Recover on
             // this worker, just once, for both partial uploads and device loss.
             self.gpu = None;
-            for page in &mut self.atlas.pages {
-                page.use_cpu()?;
-            }
+            self.atlas.restore_pixels()?;
         }
         raster::render(&self.atlas, &geometry, self.bounds, height)
     }

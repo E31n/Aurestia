@@ -402,6 +402,7 @@ mod tests {
                 }
             }
             runtime.gpu = None;
+            runtime.atlas.restore_pixels().expect("recover after device loss");
             runtime.tried_gpu = true;
             let software = runtime
                 .frame(LOBBY_HEIGHT, 200, false, true)
