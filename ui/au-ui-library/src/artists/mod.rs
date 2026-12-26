@@ -29,22 +29,16 @@ impl ArtistsView {
 }
 
 impl Render for ArtistsView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let count = self.ui.engine.slices().library.borrow().artists;
         let empty = crate::tracks::ui::library_is_empty(&self.ui);
-        let mut page = div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap_6()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
-            .child(crate::tracks::ui::page_header(
-                t!("library.artists-title"),
-                t!("library.artists", count = count),
-            ));
+        let mut page = crate::page::page(window, &tokens).child(crate::page::header(
+            t!("library.artists-title"),
+            t!("library.artists", count = count),
+            None,
+            &tokens,
+        ));
         if empty {
             page = page.child(
                 div()

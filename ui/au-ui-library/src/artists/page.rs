@@ -80,7 +80,7 @@ impl ArtistView {
 }
 
 impl Render for ArtistView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let (top, albums, appears) = match &self.state {
             Load::Ready(detail) => (detail.top.len(), detail.albums.len(), detail.appears_on.len()),
@@ -109,12 +109,7 @@ impl Render for ArtistView {
             )
             .into_any_element(),
         };
-        div()
-            .size_full()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
-            .child(body)
+        crate::page::page(window, &tokens).child(body)
     }
 }
 

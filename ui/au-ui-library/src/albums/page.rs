@@ -80,7 +80,7 @@ impl AlbumView {
 impl Render for AlbumView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let narrow = f32::from(window.viewport_size().width) < 560.0;
+        let narrow = crate::page::narrow(window);
         let rows: usize = match &self.state {
             Load::Ready(detail) => detail.discs.iter().map(|disc| disc.len()).sum(),
             _ => 0,
@@ -98,12 +98,7 @@ impl Render for AlbumView {
                 .into_any_element(),
             Load::Ready(detail) => album_page(&self.ui, &self.focus, detail, narrow, &tokens).into_any_element(),
         };
-        div()
-            .size_full()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
-            .child(body)
+        crate::page::page(window, &tokens).child(body)
     }
 }
 

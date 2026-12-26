@@ -313,7 +313,7 @@ impl PlaylistView {
 impl Render for PlaylistView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let narrow = f32::from(window.viewport_size().width) < 560.0;
+        let narrow = crate::page::narrow(window);
         let loaded = match &self.playlist {
             Load::Ready(playlist) => Some(playlist.clone()),
             _ => None,
@@ -353,11 +353,6 @@ impl Render for PlaylistView {
                 ))
                 .into_any_element()
         };
-        div()
-            .size_full()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
-            .child(body)
+        crate::page::page(window, &tokens).child(body)
     }
 }

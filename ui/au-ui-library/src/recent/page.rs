@@ -14,7 +14,7 @@ use gpui_kit::{
 
 use crate::mixes::{DiscoverTab, discover_tabs};
 use crate::stats::time::format_date_ms;
-use crate::tracks::ui::{FocusPool, artists_line, format_duration_ms, page_header};
+use crate::tracks::ui::{FocusPool, artists_line, format_duration_ms};
 
 const RECENT_LIMIT: u32 = 24;
 
@@ -205,14 +205,13 @@ impl Render for RecentView {
             }
         };
 
-        v_flex()
-            .size_full()
-            .gap_5()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
-            .child(discover_tabs(DiscoverTab::Recent, &self.ui, &tokens))
-            .child(page_header(t!("discover.recent-title"), t!("discover.recent-subtitle")))
+        crate::page::page(window, &tokens)
+            .child(crate::page::header(
+                t!("discover.recent-title"),
+                t!("discover.recent-subtitle"),
+                Some(discover_tabs(DiscoverTab::Recent, &self.ui, &tokens)),
+                &tokens,
+            ))
             .child(div().flex_1().min_h_0().w_full().child(body))
     }
 }

@@ -13,7 +13,7 @@ use gpui_kit::{
     Styled as _, Task, TestSupportExt as _, Window, div, px, text,
 };
 
-use crate::tracks::ui::{FocusPool, page_header};
+use crate::tracks::ui::FocusPool;
 
 use super::{DiscoverTab, discover_tabs};
 
@@ -119,14 +119,13 @@ impl Render for MixesView {
             }
         };
 
-        v_flex()
-            .size_full()
-            .gap_5()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
-            .child(discover_tabs(DiscoverTab::Mixes, &self.ui, &tokens))
-            .child(page_header(t!("discover.mixes-title"), subtitle))
+        crate::page::page(window, &tokens)
+            .child(crate::page::header(
+                t!("discover.mixes-title"),
+                subtitle,
+                Some(discover_tabs(DiscoverTab::Mixes, &self.ui, &tokens)),
+                &tokens,
+            ))
             .child(div().flex_1().min_h_0().w_full().child(body))
     }
 }

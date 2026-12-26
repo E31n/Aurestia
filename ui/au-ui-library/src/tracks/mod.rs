@@ -44,34 +44,21 @@ impl TracksView {
 }
 
 impl Render for TracksView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let count = self.ui.engine.slices().library.borrow().tracks;
         let empty = ui::library_is_empty(&self.ui);
         let arriving = !empty && ui::library_is_arriving(&self.ui);
-        let mut page = div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap_6()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink);
-        if empty || arriving {
-            page = page.child(ui::page_header(
-                t!("library.songs-title"),
-                t!("kit.songs", count = count),
-            ));
+        let mut page = crate::page::page(window, &tokens);
+        let tools = (!empty && !arriving).then(|| {
+            filter::tracks_filter_button(&self.ui, &self.filter, cx.entity().downgrade(), cx).into_any_element()
+        });
+        let subtitle = if self.filter == TrackFilter::All || empty || arriving {
+            t!("kit.songs", count = count)
         } else {
-            let subtitle: Option<SharedString> =
-                (self.filter == TrackFilter::All).then(|| t!("kit.songs", count = count));
-            let filter_button = filter::tracks_filter_button(&self.ui, &self.filter, cx.entity().downgrade(), cx);
-            page = page.child(ui::page_header_with_tools(
-                t!("library.songs-title"),
-                subtitle,
-                filter_button,
-            ));
-        }
+            SharedString::default()
+        };
+        page = page.child(crate::page::header(t!("library.songs-title"), subtitle, tools, &tokens));
         if empty {
             page = page.child(
                 div()

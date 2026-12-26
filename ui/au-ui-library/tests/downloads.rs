@@ -327,6 +327,16 @@ fn sample_track() -> Track {
 }
 
 #[gpui_kit::test]
+fn empty_downloads_offer_music_without_a_pause_action(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, FakeEngine::new(), at(RouteKind::Downloads, None));
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, t!("downloads.downloads-label").as_str()));
+    assert!(contains_text(&shown, t!("downloads.empty-title").as_str()));
+    assert!(named(&shown, "Button", t!("downloads.empty-action").as_str()));
+    assert!(!named(&shown, "Button", t!("downloads.pause-all").as_str()));
+}
+
+#[gpui_kit::test]
 fn space_adds_up(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_downloads(sample_slice(Some(12 * GIB)));

@@ -166,18 +166,13 @@ impl Render for SearchView {
                 .w_full()
         });
         let empty = self.text.trim().is_empty();
-        let header = (own_field.is_some() || !empty).then(|| {
-            v_flex()
-                .flex_shrink_0()
-                .gap_2()
-                .px_4()
-                .py_3()
-                .border_b_1()
-                .border_color(tokens.border)
-                .bg(tokens.surface)
-                .children(own_field)
-                .when(!empty, |this| this.child(self.filter_bar(cx)))
-        });
+        let detail = if empty {
+            let count = self.ui.engine.slices().library.borrow().tracks;
+            t!("kit.songs", count = count).into_any_element()
+        } else {
+            self.filter_bar(cx)
+        };
+        let header = crate::page::header(t!("find.search-label"), detail, None, &tokens);
         let body = if empty {
             self.idle(cx)
         } else if self.nothing_found() {
@@ -185,14 +180,10 @@ impl Render for SearchView {
         } else {
             self.results(window, cx)
         };
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
+        crate::page::page(window, &tokens)
             .text_size(px(14.0))
-            .children(header)
+            .child(header)
+            .children(own_field)
             .child(div().flex_1().min_h_0().relative().child(body))
     }
 }

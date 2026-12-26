@@ -12,7 +12,7 @@ use au_contracts::ids::{CoverId, TrackId};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, t};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::h_flex;
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, SharedString, Styled, Window, div, px, text, uniform_list,
@@ -115,39 +115,21 @@ impl DownloadsView {
             used = cache_used.as_str(),
             limit = cache_limit.as_str()
         );
-        let mut stats = h_flex().flex_1().min_w_0().items_center().gap_6();
-        stats = stats
-            .child(stat(
-                "downloads-stat-used",
-                t!("downloads.downloads-label"),
-                SharedString::from(used),
-                tokens,
-            ))
-            .child(stat(
-                "downloads-stat-cache",
-                t!("downloads.cache-label"),
-                cache_text,
-                tokens,
-            ));
+        let mut stats = h_flex()
+            .flex_wrap()
+            .gap_x_4()
+            .gap_y_1()
+            .child(div().id("downloads-stat-used").child(text!(SharedString::from(used))))
+            .child(stat("downloads-stat-cache", t!("downloads.cache-label"), cache_text));
         if let Some(free) = slice.free_bytes {
             stats = stats.child(stat(
                 "downloads-stat-free",
                 t!("downloads.free-label"),
-                SharedString::from(format_bytes(free)),
-                tokens,
+                format_bytes(free).into(),
             ));
         }
-        h_flex()
-            .flex_shrink_0()
-            .items_center()
-            .gap_6()
-            .px_6()
-            .py_4()
-            .bg(tokens.surface)
-            .border_b_1()
-            .border_color(tokens.border)
-            .child(stats)
-            .child(toggle)
+        let action = (paused || !slice.items.is_empty()).then(|| toggle.into_any_element());
+        crate::page::header(t!("downloads.downloads-label"), stats, action, tokens)
     }
 
     fn empty_placeholder(&self) -> impl IntoElement {
@@ -174,21 +156,12 @@ impl DownloadsView {
     }
 }
 
-fn stat(id: &'static str, label: SharedString, value: SharedString, tokens: &Tokens) -> impl IntoElement {
-    v_flex()
-        .id(id)
-        .gap_0p5()
-        .child(
-            div()
-                .text_size(px(12.0))
-                .text_color(tokens.ink_muted)
-                .child(text!(label)),
-        )
-        .child(div().text_size(px(16.0)).text_color(tokens.ink).child(text!(value)))
+fn stat(id: &'static str, label: SharedString, value: SharedString) -> impl IntoElement {
+    h_flex().id(id).gap_1().child(text!(label)).child(text!(value))
 }
 
 impl Render for DownloadsView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let slice = self.ui.engine.slices().downloads.borrow().clone();
         let bar = self.bar(&slice, &tokens);
@@ -215,12 +188,7 @@ impl Render for DownloadsView {
             .size_full();
             div().size_full().child(list).into_any_element()
         };
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
+        crate::page::page(window, &tokens)
             .text_size(px(14.0))
             .child(bar)
             .child(div().flex_1().min_h_0().relative().child(body))

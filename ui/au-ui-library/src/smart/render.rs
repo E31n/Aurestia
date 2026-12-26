@@ -17,7 +17,7 @@ use super::{Editor, Part};
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let narrow = window.viewport_size().width < px(560.);
+        let narrow = crate::page::narrow(window);
         let mut page = v_flex()
             .w_full()
             .max_w(px(860.))
@@ -75,18 +75,14 @@ impl Render for Editor {
             page = page.child(div().text_size(px(13.)).text_color(tokens.ink_muted).child(text!(info)));
         }
         page = page.child(self.order(window, cx)).child(self.results(&tokens, cx));
-        v_flex()
+        crate::page::page(window, &tokens)
             .id("smart-editor")
             .test_support()
             .size_full()
-            .items_center()
             .track_focus(&self.focus)
             .overflow_y_scroll()
             .track_scroll(&self.memory.borrow().scroll)
-            .bg(tokens.background)
-            .text_color(tokens.ink)
             .text_size(px(14.))
-            .p(if narrow { px(16.) } else { px(24.) })
             .child(page)
     }
 }

@@ -141,7 +141,7 @@ impl AlbumsView {
 }
 
 impl Render for AlbumsView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let empty = crate::tracks::ui::library_is_empty(&self.ui);
         let arriving = !empty && crate::tracks::ui::library_is_arriving(&self.ui);
@@ -156,29 +156,16 @@ impl Render for AlbumsView {
             self.filtered_total.map(|count| t!("kit.albums", count = count))
         };
 
-        let mut page = div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap_6()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink);
+        let mut page = crate::page::page(window, &tokens);
 
-        if empty || arriving {
-            page = page.child(crate::tracks::ui::page_header(
-                t!("library.albums-title"),
-                subtitle.unwrap_or_default(),
-            ));
-        } else {
-            let tools = albums_tools(&self.ui, &self.prefs, cx.entity().downgrade(), cx);
-            page = page.child(crate::tracks::ui::page_header_with_tools(
-                t!("library.albums-title"),
-                subtitle,
-                tools,
-            ));
-        }
-
+        let tools = (!empty && !arriving)
+            .then(|| albums_tools(&self.ui, &self.prefs, cx.entity().downgrade(), cx).into_any_element());
+        page = page.child(crate::page::header(
+            t!("library.albums-title"),
+            subtitle.unwrap_or_default(),
+            tools,
+            &tokens,
+        ));
         if empty {
             page = page.child(
                 div()

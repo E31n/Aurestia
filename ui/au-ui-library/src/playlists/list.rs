@@ -14,7 +14,7 @@ use gpui_kit::{
     Window, div, px, uniform_list,
 };
 
-use crate::tracks::ui::{FocusPool, Load, page_header};
+use crate::tracks::ui::{FocusPool, Load};
 
 pub(super) fn open(route: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
     if route.text.as_deref() == Some(crate::smart::PAGE) {
@@ -178,29 +178,12 @@ impl Render for PlaylistsView {
                     .on_click(move |_, window, cx| super::m3u::import(&ui, window, cx)),
             )
         };
-        let heading = if window.viewport_size().width < px(640.) {
-            v_flex().items_start()
-        } else {
-            h_flex().items_end().justify_between()
-        };
-        let mut page = v_flex()
-            .size_full()
-            .gap_4()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
-            .child(
-                heading
-                    .w_full()
-                    .flex_shrink_0()
-                    .gap_4()
-                    .child(
-                        div()
-                            .min_w_0()
-                            .child(page_header(t!("playlists.title"), t!("playlists.count", count = count))),
-                    )
-                    .child(actions),
-            );
+        let mut page = crate::page::page(window, &tokens).child(crate::page::header(
+            t!("playlists.title"),
+            t!("playlists.count", count = count),
+            Some(actions.max_w_full().into_any_element()),
+            &tokens,
+        ));
         if self.editor.is_some() {
             page = page.child(self.name_form(cx));
         }
@@ -232,6 +215,7 @@ impl PlaylistsView {
     fn name_form(&self, cx: &mut Context<Self>) -> AnyElement {
         h_flex()
             .id("playlist-name-form")
+            .flex_wrap()
             .test_support()
             .w_full()
             .flex_shrink_0()
@@ -240,7 +224,7 @@ impl PlaylistsView {
             .child(
                 field(&self.input, t!("playlists.name-label"))
                     .id("playlist-name-input")
-                    .w(px(280.0)),
+                    .w_full(),
             )
             .child(
                 button("playlist-save", t!("playlists.save"))

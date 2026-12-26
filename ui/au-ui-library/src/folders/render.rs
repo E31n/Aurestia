@@ -23,12 +23,7 @@ impl Render for FolderView {
         let tokens = *Tokens::get(cx);
         let header = self.header(&tokens, cx);
         let content = self.content(&tokens, window, cx);
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
+        crate::page::page(window, &tokens)
             .text_size(px(14.0))
             .child(header)
             .child(div().flex_1().min_h_0().relative().child(content))
@@ -37,21 +32,34 @@ impl Render for FolderView {
 
 impl FolderView {
     fn header(&self, tokens: &Tokens, cx: &mut Context<Self>) -> Div {
-        let back = icon_button("folder-back", IconName::ArrowLeft, t!("find.folder-back"))
-            .disabled(self.at == 0)
-            .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.go_back(cx)));
-        let forward = icon_button("folder-forward", IconName::ArrowRight, t!("find.folder-forward"))
-            .disabled(self.at + 1 >= self.history.len())
-            .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.go_forward(cx)));
+        let rtl = gpui_kit::base::LayoutDirection::global(cx).is_rtl();
+        let back = icon_button(
+            "folder-back",
+            if rtl { IconName::ArrowRight } else { IconName::ArrowLeft },
+            t!("find.folder-back"),
+        )
+        .disabled(self.at == 0)
+        .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.go_back(cx)));
+        let forward = icon_button(
+            "folder-forward",
+            if rtl { IconName::ArrowLeft } else { IconName::ArrowRight },
+            t!("find.folder-forward"),
+        )
+        .disabled(self.at + 1 >= self.history.len())
+        .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.go_forward(cx)));
         let crumbs = self.crumbs();
         let last = crumbs.len().saturating_sub(1);
-        let mut trail = h_flex().flex_1().min_w_0().items_center().gap_1().overflow_hidden();
+        let mut trail = h_flex().min_w_0().items_center().gap_1().overflow_hidden();
         for (index, (label, path)) in crumbs.into_iter().enumerate() {
             if index > 0 {
                 trail = trail.child(
-                    Icon::new(IconName::AltArrowRight)
-                        .with_size(gpui_kit::component::Size::Size(px(12.0)))
-                        .text_color(tokens.ink_subtle),
+                    Icon::new(if rtl {
+                        IconName::AltArrowLeft
+                    } else {
+                        IconName::AltArrowRight
+                    })
+                    .with_size(gpui_kit::component::Size::Size(px(12.0)))
+                    .text_color(tokens.ink_subtle),
                 );
             }
             let click = cx.listener(move |view: &mut FolderView, _: &ClickEvent, _, cx| {
@@ -68,19 +76,19 @@ impl FolderView {
             .icon(IconName::Play)
             .disabled(self.source.is_none())
             .on_click(cx.listener(|view, _: &ClickEvent, _, _| view.play_current()));
-        h_flex()
-            .flex_shrink_0()
+        let controls = h_flex()
+            .max_w_full()
             .items_center()
             .gap_2()
-            .px_4()
-            .py_3()
-            .border_b_1()
-            .border_color(tokens.border)
-            .bg(tokens.surface)
             .child(back)
             .child(forward)
-            .child(trail)
-            .child(play)
+            .child(trail);
+        crate::page::header(
+            t!("find.browse-folders"),
+            controls,
+            Some(play.into_any_element()),
+            tokens,
+        )
     }
 
     fn crumbs(&self) -> Vec<(String, String)> {

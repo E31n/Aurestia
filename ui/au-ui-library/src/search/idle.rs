@@ -45,7 +45,7 @@ impl SearchView {
                 .into_any_element();
         }
         let tokens = *Tokens::get(cx);
-        let mut page = v_flex().p_4().gap_6();
+        let mut page = v_flex().w_full().gap_6();
         if !self.recent.is_empty() {
             page = page.child(self.recent_part(&tokens, cx));
         }

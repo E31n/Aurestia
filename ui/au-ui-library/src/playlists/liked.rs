@@ -192,7 +192,7 @@ impl LikedView {
 impl Render for LikedView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let narrow = f32::from(window.viewport_size().width) < 560.0;
+        let narrow = crate::page::narrow(window);
         let empty = self.loaded && self.total == Some(0);
         let body: AnyElement = if empty {
             empty_state(
@@ -211,12 +211,7 @@ impl Render for LikedView {
                 ))
                 .into_any_element()
         };
-        v_flex()
-            .size_full()
-            .gap_6()
-            .p_6()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
+        crate::page::page(window, &tokens)
             .child(self.header(&tokens, narrow))
             .child(div().flex_1().min_h_0().w_full().relative().child(body))
     }
