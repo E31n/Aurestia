@@ -1,8 +1,10 @@
 //! Pictures from the engine: covers, scenes, art of skins.
 
+use std::sync::Arc;
+
 #[cfg(target_family = "wasm")]
 use gpui_kit::img;
-use gpui_kit::{Img, SharedString};
+use gpui_kit::{App, Img, RenderImage, SharedString, Window};
 use image::{RgbaImage, imageops};
 
 /// The picture at a `path` of a slice. On a computer and a phone that is a file. In the browser it is only a key, and the
@@ -21,6 +23,29 @@ pub fn small_picture(path: impl Into<SharedString>) -> Img {
 #[cfg(target_family = "wasm")]
 pub fn small_picture(path: impl Into<SharedString>) -> Img {
     picture(path)
+}
+
+/// A picture that comes with the program, like the paper of a skin. Nothing until it is decoded. The `name` tells it from
+/// all others.
+#[cfg(not(target_family = "wasm"))]
+pub fn packed_picture(
+    name: impl Into<SharedString>,
+    bytes: &'static [u8],
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<Arc<RenderImage>> {
+    local::packed(name.into(), bytes, window, cx)
+}
+
+#[cfg(target_family = "wasm")]
+pub fn packed_picture(
+    _: impl Into<SharedString>,
+    bytes: &'static [u8],
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<Arc<RenderImage>> {
+    let format = crate::cover::format_of(bytes)?;
+    Arc::new(gpui_kit::Image::from_bytes(format, bytes.to_vec())).use_render_image(window, cx)
 }
 
 /// Makes the longer side `limit` pixels at most. What is transparent gives nothing of its colour to the edges.
@@ -53,24 +78,60 @@ pub fn shrink(image: RgbaImage, limit: u32) -> RgbaImage {
 }
 
 /// GPUI keeps every file it has ever shown, decoded and as large as it is. Here they are only as large as somebody sees
-/// them, and those that were not drawn for longest go when there are too many.
+/// them, and those that were not drawn for longest go when there are too many. They are on the disk, and back in a moment.
 #[cfg(not(target_family = "wasm"))]
 mod local {
     use std::collections::HashMap;
     use std::future::Future;
+    use std::hash::{Hash, Hasher};
     use std::sync::Arc;
     use std::time::Duration;
 
-    use gpui_kit::{App, Asset, Global, Image, ImageCacheError, Img, RenderImage, SharedString, img};
+    use gpui_kit::{App, Asset, Global, Image, ImageCacheError, Img, RenderImage, SharedString, Window, img};
     use image::{Frame, RgbaImage};
 
     use super::shrink;
 
-    const LIMIT: usize = 48 << 20;
+    /// What is on screen may be more.
+    const LIMIT: usize = 16 << 20;
+    /// Until it looks again when all of it was on screen.
+    const AGAIN: Duration = Duration::from_secs(4);
     /// Of a file. What is larger is no picture for a tile.
     const LONGEST: u64 = 32 << 20;
 
-    type Key = (SharedString, u32);
+    #[derive(Clone)]
+    struct Key {
+        name: SharedString,
+        limit: u32,
+        /// Otherwise the name is the path of a file.
+        packed: Option<&'static [u8]>,
+    }
+
+    impl PartialEq for Key {
+        fn eq(&self, other: &Self) -> bool {
+            (&self.name, self.limit, self.packed.is_some()) == (&other.name, other.limit, other.packed.is_some())
+        }
+    }
+
+    impl Eq for Key {}
+
+    impl Hash for Key {
+        fn hash<H: Hasher>(&self, state: &mut H) {
+            (&self.name, self.limit, self.packed.is_some()).hash(state);
+        }
+    }
+
+    impl Key {
+        fn read(&self) -> Result<Vec<u8>, ImageCacheError> {
+            if let Some(bytes) = self.packed {
+                return Ok(bytes.to_vec());
+            }
+            if std::fs::metadata(self.name.as_ref())?.len() > LONGEST {
+                return Err(ImageCacheError::Asset(format!("{} is too large", self.name).into()));
+            }
+            Ok(std::fs::read(self.name.as_ref())?)
+        }
+    }
 
     enum File {}
 
@@ -78,20 +139,17 @@ mod local {
         type Source = Key;
         type Output = Result<Arc<RenderImage>, ImageCacheError>;
 
-        fn load((path, limit): Key, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+        fn load(key: Key, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
             let renderer = cx.svg_renderer();
             async move {
                 let other = |text: String| ImageCacheError::Asset(text.into());
-                if std::fs::metadata(path.as_ref())?.len() > LONGEST {
-                    return Err(other(format!("{path} is too large")));
-                }
-                let bytes = std::fs::read(path.as_ref())?;
-                let format =
-                    crate::cover::format_of(&bytes).ok_or_else(|| other(format!("{path} has an unknown format")))?;
+                let bytes = key.read()?;
+                let format = crate::cover::format_of(&bytes)
+                    .ok_or_else(|| other(format!("{} has an unknown format", key.name)))?;
                 let whole = Image::from_bytes(format, bytes)
                     .to_image_data(renderer)
                     .map_err(|error| other(error.to_string()))?;
-                Ok(smaller(&whole, limit).unwrap_or(whole))
+                Ok(smaller(&whole, key.limit).unwrap_or(whole))
             }
         }
     }
@@ -148,15 +206,36 @@ mod local {
         }
     }
 
-    pub(super) fn at_most(path: SharedString, limit: u32) -> Img {
-        let key = (path, limit);
-        img(move |window: &mut gpui_kit::Window, cx: &mut App| {
-            let result = window.use_asset::<File>(&key, cx)?;
-            if let Ok(image) = &result {
-                keep(&key, image, cx);
-            }
-            Some(result)
-        })
+    pub(super) fn at_most(name: SharedString, limit: u32) -> Img {
+        let key = Key {
+            name,
+            limit,
+            packed: None,
+        };
+        img(move |window: &mut Window, cx: &mut App| shown(&key, window, cx))
+    }
+
+    pub(super) fn packed(
+        name: SharedString,
+        bytes: &'static [u8],
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Arc<RenderImage>> {
+        let key = Key {
+            name,
+            // One that is repeated has to keep its size.
+            limit: u32::MAX,
+            packed: Some(bytes),
+        };
+        shown(&key, window, cx)?.ok()
+    }
+
+    fn shown(key: &Key, window: &mut Window, cx: &mut App) -> Option<<File as Asset>::Output> {
+        let result = window.use_asset::<File>(key, cx)?;
+        if let Ok(image) = &result {
+            keep(key, image, cx);
+        }
+        Some(result)
     }
 
     fn keep(key: &Key, image: &Arc<RenderImage>, cx: &mut App) {
@@ -178,24 +257,106 @@ mod local {
     }
 
     /// A view that has not changed is not drawn again, so nobody knows what is on screen. Everything is drawn once more,
-    /// and what was not among it can go.
+    /// and what was not among it can go. A page that shows more than the limit is left alone until it is closed.
     fn clean(cx: &mut App) {
         cx.spawn(async move |cx| {
-            cx.update(|cx| {
-                cx.default_global::<Kept>().round += 1;
-                cx.refresh_windows();
-            });
-            cx.background_executor().timer(Duration::from_millis(500)).await;
-            cx.update(|cx| {
-                let kept = cx.default_global::<Kept>();
-                kept.cleaning = false;
-                for (key, image) in kept.surplus() {
-                    cx.remove_asset::<File>(&key);
-                    cx.drop_image(image, None);
+            loop {
+                cx.update(|cx| {
+                    cx.default_global::<Kept>().round += 1;
+                    cx.refresh_windows();
+                });
+                cx.background_executor().timer(Duration::from_millis(500)).await;
+                let done = cx.update(|cx| {
+                    let kept = cx.default_global::<Kept>();
+                    let gone = kept.surplus();
+                    kept.cleaning = kept.used > LIMIT;
+                    let done = !kept.cleaning;
+                    for (key, image) in gone {
+                        cx.remove_asset::<File>(&key);
+                        cx.drop_image(image, None);
+                    }
+                    done
+                });
+                if done {
+                    break;
                 }
-            });
+                cx.background_executor().timer(AGAIN).await;
+            }
         })
         .detach();
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use gpui_kit::{Context, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext, div, px};
+        use image::ImageFormat;
+
+        use super::*;
+
+        /// 1 MB each when decoded.
+        const SIDE: u32 = 512;
+
+        struct Page {
+            shown: std::ops::Range<usize>,
+            bytes: &'static [u8],
+        }
+
+        impl Render for Page {
+            fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let pictures: Vec<_> = self
+                    .shown
+                    .clone()
+                    .filter_map(|n| packed(format!("test/{n}").into(), self.bytes, window, cx))
+                    .collect();
+                div()
+                    .size_full()
+                    .children(pictures.into_iter().map(|picture| img(picture).size(px(20.))))
+            }
+        }
+
+        fn used(cx: &mut gpui_kit::VisualTestContext) -> (usize, usize) {
+            cx.update(|_, cx| {
+                let kept = cx.default_global::<Kept>();
+                (kept.used >> 20, kept.shown.len())
+            })
+        }
+
+        fn rest(cx: &mut gpui_kit::VisualTestContext) {
+            for _ in 0..4 {
+                cx.executor().advance_clock(AGAIN);
+                cx.run_until_parked();
+            }
+        }
+
+        #[gpui_kit::test]
+        fn what_is_on_screen_stays_and_the_rest_goes(cx: &mut TestAppContext) {
+            let mut png = std::io::Cursor::new(Vec::new());
+            RgbaImage::new(SIDE, SIDE)
+                .write_to(&mut png, ImageFormat::Png)
+                .expect("a picture");
+            let bytes: &'static [u8] = Box::leak(png.into_inner().into_boxed_slice());
+            let (page, cx) = cx.add_window_view(|_, _| Page { shown: 0..30, bytes });
+            cx.run_until_parked();
+            rest(cx);
+            assert_eq!(used(cx), (30, 30), "a full page is over the limit and still complete");
+
+            let show = |shown: std::ops::Range<usize>, cx: &mut gpui_kit::VisualTestContext| {
+                page.update(cx, |page, cx| {
+                    page.shown = shown;
+                    cx.notify();
+                });
+                cx.run_until_parked();
+                rest(cx);
+            };
+            show(0..2, cx);
+            assert_eq!(used(cx), (LIMIT >> 20, LIMIT >> 20), "the page is closed");
+            for turn in 0..10 {
+                show(turn * 30..turn * 30 + 20, cx);
+                assert_eq!(used(cx).0, 20, "turn {turn}");
+                show(0..2, cx);
+                assert!(used(cx).0 <= LIMIT >> 20, "turn {turn}");
+            }
+        }
     }
 }
 

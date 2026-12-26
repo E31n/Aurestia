@@ -10,7 +10,7 @@ use au_contracts::theme::Rgba;
 use au_theme::skin::{DrawnPaint, DrawnTile, ResolvedSkin, packed_skins};
 use au_ui_kit::drawing::drawing;
 use au_ui_kit::visualizer::{DisplayFrame, Style, spectrum};
-use au_ui_kit::{Tokens, colour, font_family};
+use au_ui_kit::{Tokens, colour, font_family, packed_picture};
 use gpui_kit::{
     App, Bounds, BoxShadow, Div, Global, Image, ImageFormat, ObjectFit, ParentElement as _, Pixels, Styled as _,
     StyledImage as _, Window, canvas, div, img, linear_color_stop, linear_gradient, point, px, size,
@@ -171,16 +171,13 @@ pub(crate) fn surface(
             .and_then(|dir| packed_skins().iter().find(|s| s.folder == dir))
             .and_then(|skin| skin.file(&texture.file))
     {
-        let format = match texture.file.rsplit('.').next() {
-            Some("jpg" | "jpeg") => ImageFormat::Jpeg,
-            Some("webp") => ImageFormat::Webp,
-            _ => ImageFormat::Png,
-        };
-        let picture = Arc::new(Image::from_bytes(format, bytes.to_vec()));
+        let name = format!("skins/{}/{}", folder.unwrap_or_default(), texture.file);
+        let picture = packed_picture(name, bytes, window, cx);
         let layer = div().absolute().inset_0().overflow_hidden().opacity(texture.opacity);
         if !texture.tile {
-            base = base.child(layer.child(img(picture).size_full().object_fit(ObjectFit::Cover).rounded(radius)));
-        } else if let Some(texture) = picture.use_render_image(window, cx) {
+            let cover = |picture| img(picture).size_full().object_fit(ObjectFit::Cover).rounded(radius);
+            base = base.child(layer.children(picture.map(cover)));
+        } else if let Some(texture) = picture {
             base = base.child(
                 layer.child(
                     canvas(
