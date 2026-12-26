@@ -145,12 +145,10 @@ impl EngineSide {
 
     /// Handles one message from a screen. Malformed messages are logged and dropped.
     pub fn receive(&self, message: &[u8]) {
-        let decoded: Up = match protocol::decode(message) {
-            Ok(decoded) => decoded,
-            Err(why) => {
-                tracing::error!(bytes = message.len(), error = %why, "refusing a message that cannot be read");
-                return;
-            }
+        // A decoder error can quote the contents of the message.
+        let Ok(decoded) = protocol::decode::<Up>(message) else {
+            tracing::error!(bytes = message.len(), "refusing a message that cannot be read");
+            return;
         };
 
         match decoded {
