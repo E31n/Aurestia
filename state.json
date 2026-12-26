@@ -1389,6 +1389,31 @@
       "claimedAt": "2026-12-26T22:57:00Z",
       "updatedAt": "2026-12-26T22:57:00Z",
       "featureId": "UI-REFINE-03"
+    },
+    "KEYS-03": {
+      "id": "KEYS-03",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_Wrwura1qy5IT5Pz2zOIQY9Gq",
+      "runId": "run_00a798ea4b9e8414",
+      "resources": [
+        "ui/au-ui-shell/src/settings/shortcuts.rs",
+        "ui/au-ui-shell/src/settings/controls.rs",
+        "ui/au-ui-shell/src/settings/pages.rs",
+        "ui/au-ui-shell/src/settings/choices.rs",
+        "ui/au-ui-shell/src/settings/mod.rs",
+        "ui/au-ui-shell/src/settings/info.rs",
+        "ui/au-ui-shell/src/settings/format.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/src/settings/bindings.rs",
+        "ui/au-ui-shell/tests/shortcuts.rs",
+        "crates/au-platform/src/hotkeys/"
+      ],
+      "claimedAt": "2026-12-26T22:57:16Z",
+      "updatedAt": "2026-12-26T22:57:16Z",
+      "featureId": "UI-REFINE-03"
     }
   },
   "events": [
@@ -3031,6 +3056,28 @@
         "ui/au-ui-kit/src/controls/slider.rs",
         "ui/au-ui-shell/tests/settings.rs",
         "ui/au-ui-player/i18n/en/sound.ftl"
+      ]
+    },
+    {
+      "at": "2026-12-26T22:57:16Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "KEYS-03",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_00a798ea4b9e8414",
+      "resources": [
+        "ui/au-ui-shell/src/settings/shortcuts.rs",
+        "ui/au-ui-shell/src/settings/controls.rs",
+        "ui/au-ui-shell/src/settings/pages.rs",
+        "ui/au-ui-shell/src/settings/choices.rs",
+        "ui/au-ui-shell/src/settings/mod.rs",
+        "ui/au-ui-shell/src/settings/info.rs",
+        "ui/au-ui-shell/src/settings/format.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/src/settings/bindings.rs",
+        "ui/au-ui-shell/tests/shortcuts.rs",
+        "crates/au-platform/src/hotkeys/"
       ]
     }
   ]
