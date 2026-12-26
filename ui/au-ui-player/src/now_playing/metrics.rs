@@ -5,31 +5,6 @@ use gpui_kit::{Context, FontWeight, Pixels, TextRun, Window, px};
 
 use super::NowPlaying;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn art_and_controls_fit_even_beside_an_expanded_sidebar() {
-        for width in [500.0, 664.0, 800.0, 1060.0, 1395.0, 1800.0] {
-            let cover = cover_px(false, false, false, width, 840.0);
-            let controls = controls_width_px(false, false, width);
-            assert!(cover + controls + stage_gap(width) + 2.0 * stage_pad(width) <= width + 1.0);
-        }
-        assert!(controls_width_px(false, false, 1395.0) >= 520.0);
-        assert!(cover_px(false, false, false, 1395.0, 840.0) >= 500.0);
-    }
-
-    #[test]
-    fn titles_shrink_before_they_move() {
-        assert_eq!(fit_title(40.0, 300.0, 420.0), (40.0, 300.0));
-        let (size, width) = fit_title(40.0, 500.0, 420.0);
-        assert!((30.0..40.0).contains(&size));
-        assert!(width <= 420.0);
-        assert!(fit_title(26.0, 1800.0, 240.0).0 >= 20.0);
-    }
-}
-
 pub(super) fn stage_pad(width: f32) -> f32 {
     if width < 800.0 { 16.0 } else { 32.0 }
 }
@@ -138,4 +113,29 @@ pub(super) fn marquee_ease(phase: f32) -> f32 {
 
 fn ease(share: f32) -> f32 {
     share * share * (3.0 - 2.0 * share)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn art_and_controls_fit_even_beside_an_expanded_sidebar() {
+        for width in [500.0, 664.0, 800.0, 1060.0, 1395.0, 1800.0] {
+            let cover = cover_px(false, false, false, width, 840.0);
+            let controls = controls_width_px(false, false, width);
+            assert!(cover + controls + stage_gap(width) + 2.0 * stage_pad(width) <= width + 1.0);
+        }
+        assert!(controls_width_px(false, false, 1395.0) >= 520.0);
+        assert!(cover_px(false, false, false, 1395.0, 840.0) >= 500.0);
+    }
+
+    #[test]
+    fn titles_shrink_before_they_move() {
+        assert_eq!(fit_title(40.0, 300.0, 420.0), (40.0, 300.0));
+        let (size, width) = fit_title(40.0, 500.0, 420.0);
+        assert!((30.0..40.0).contains(&size));
+        assert!(width <= 420.0);
+        assert!(fit_title(26.0, 1800.0, 240.0).0 >= 20.0);
+    }
 }

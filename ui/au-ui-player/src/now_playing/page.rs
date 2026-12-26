@@ -24,21 +24,21 @@ use super::metrics::{
 use crate::nerds;
 
 /// Everything one frame of the page is built from.
-pub(super) struct Page {
+pub(super) struct Page<'a> {
     pub(super) tokens: Tokens,
     pub(super) ui: UiCx,
     pub(super) seek: Entity<SliderState>,
     pub(super) volume: Entity<SliderState>,
     pub(super) weak: WeakEntity<NowPlaying>,
-    pub(super) track: Track,
-    pub(super) slice: Arc<PlaybackSlice>,
+    pub(super) track: &'a Track,
+    pub(super) slice: &'a PlaybackSlice,
     pub(super) shuffle: ShuffleMode,
     pub(super) repeat: RepeatMode,
     pub(super) position: u32,
     pub(super) trimming: Option<super::trim::Trimming>,
-    pub(super) bookmarks: Vec<Bookmark>,
+    pub(super) bookmarks: &'a [Bookmark],
     pub(super) waveform: Option<Arc<[u8]>>,
-    pub(super) config: Config,
+    pub(super) config: &'a Config,
     pub(super) slot: Option<AnyView>,
     pub(super) split: bool,
     pub(super) slide: f32,
@@ -87,7 +87,7 @@ impl Render for NowPlaying {
             && (self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek))
             && !(phone && split);
         self.sync_waveform(track_id.filter(|_| show_waveform), cx);
-        let Some(track) = slice.track.clone() else {
+        let Some(track) = slice.track.as_ref() else {
             return empty_page(&self.ui, &tokens, self.config.background);
         };
 
@@ -103,7 +103,7 @@ impl Render for NowPlaying {
         };
         let (title_size, title_width) = fit_title(title_size, title_width, title_available);
         let line = if self.config.show_quality && !self.config.hidden.contains(&Hidden::Nerds) {
-            nerds::line(&nerds::Facts::of(&slice, &track, position))
+            nerds::line(&nerds::Facts::of(&slice, track, position))
         } else {
             String::new()
         };
@@ -120,14 +120,14 @@ impl Render for NowPlaying {
             volume: self.volume.clone(),
             weak: cx.weak_entity(),
             track,
-            slice,
+            slice: &slice,
             shuffle,
             repeat,
             position,
             trimming: self.trimming,
-            bookmarks: self.bookmarks.clone(),
+            bookmarks: &self.bookmarks,
             waveform: self.waveform.clone(),
-            config: self.config.clone(),
+            config: &self.config,
             slot,
             split,
             slide,
@@ -148,7 +148,7 @@ impl Render for NowPlaying {
     }
 }
 
-impl Page {
+impl Page<'_> {
     pub(super) fn render(&self) -> AnyElement {
         let mut root = div()
             .id("now-playing-page")

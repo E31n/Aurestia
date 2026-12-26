@@ -216,7 +216,7 @@ impl NowPlaying {
     }
 }
 
-impl Page {
+impl Page<'_> {
     pub(super) fn trim_menu(&self) -> impl Fn(PopupMenu) -> PopupMenu + use<> {
         let weak = self.weak.clone();
         let id = self.track.id;
@@ -267,7 +267,7 @@ impl Page {
     }
 
     pub(super) fn trim_marks(&self) -> Option<RangeMarks> {
-        let edit = self.trimming.or_else(|| Trimming::new(&self.slice))?;
+        let edit = self.trimming.or_else(|| Trimming::new(self.slice))?;
         if self.trimming.is_none() && edit.selection() == Trim::default() {
             return None;
         }

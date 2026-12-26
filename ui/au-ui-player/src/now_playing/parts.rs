@@ -26,7 +26,7 @@ use super::{format_time, tabular};
 
 const SEEK_HEIGHT: f32 = 44.0;
 
-impl Page {
+impl Page<'_> {
     pub(super) fn header_row(&self) -> Option<AnyElement> {
         let title = self.shows(Hidden::Title);
         let artist = self.shows(Hidden::Artist);

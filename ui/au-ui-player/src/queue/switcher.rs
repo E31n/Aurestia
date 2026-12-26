@@ -11,8 +11,8 @@ use gpui_kit::{
     StatefulInteractiveElement, Styled, TestSupportExt, div, px, text,
 };
 
+use super::QueueView;
 use super::row::DragEntry;
-use super::{QueueView, format_time};
 
 impl QueueView {
     pub(super) fn render_header(&self, _tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
