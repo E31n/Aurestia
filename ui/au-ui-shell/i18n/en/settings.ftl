@@ -184,10 +184,13 @@ shortcuts-empty = No commands yet.
 shortcuts-none = No keys
 
 about-version-label = Version
-about-version-help = The version of Aurestia you are running.
+about-copy = Copy version
+about-source = Source code
+about-issue = Report an issue
+about-support = Support on Ko-fi
 about-version-unknown = Unknown
 about-licences-label = Licences and credits
-about-licences-help = The licence of Aurestia and of everything it uses.
+about-licences-help = Aurestia is free software. These projects and contributors make it possible.
 
 login-connect = Connect
 login-logout = Log out

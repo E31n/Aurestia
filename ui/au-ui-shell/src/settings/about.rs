@@ -1,10 +1,12 @@
 //! The About page: version and the generated licence list.
 
 use au_contracts::nav::Route;
-use au_ui_kit::{Tokens, UiCx, follow, t};
+use au_ui_kit::controls::{Sizable as _, button};
+use au_ui_kit::{IconName, Tokens, UiCx, follow, t};
+use gpui_kit::component::Icon;
 use gpui_kit::{
-    AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    Styled as _, Window, div, px, text,
+    AnyView, App, AppContext as _, ClipboardItem, Context, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Styled as _, Window, div, px, text,
 };
 
 /// Replaced by the release build with every licence of the lock file and every `NOTICE.md`.
@@ -31,11 +33,84 @@ impl Render for VersionView {
         } else {
             gpui_kit::SharedString::from(version)
         };
+        let platform = format!("{} · {}", std::env::consts::OS, std::env::consts::ARCH);
+        let identity = format!("Aurestia {value} ({platform})");
+        let heading = div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .size(px(60.))
+                    .rounded(px(16.))
+                    .bg(tokens.accent_soft)
+                    .child(
+                        Icon::new(IconName::AurestiaStar)
+                            .with_size(px(38.))
+                            .text_color(tokens.accent_soft_ink),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_size(px(23.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(tokens.ink)
+                            .child(text!("Aurestia")),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap_1()
+                            .child(text!(t!("settings.about.version-label")))
+                            .child(text!(value))
+                            .child(div().pl_2().child(text!(platform))),
+                    ),
+            );
+        let actions = div()
+            .flex()
+            .flex_wrap()
+            .gap_2()
+            .child(
+                button("about-copy", t!("settings.about.copy"))
+                    .icon(IconName::ClipboardCopy)
+                    .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(identity.clone()))),
+            )
+            .child(
+                button("about-source", t!("settings.about.source"))
+                    .icon(IconName::SquareTopUp)
+                    .on_click(|_, _, cx| cx.open_url("https://github.com/E31n/Aurestia")),
+            )
+            .child(
+                button("about-issue", t!("settings.about.issue"))
+                    .icon(IconName::SquareTopUp)
+                    .on_click(|_, _, cx| cx.open_url("https://github.com/E31n/Aurestia/issues/new")),
+            )
+            .child(
+                button("about-support", t!("settings.about.support"))
+                    .icon(IconName::Heart)
+                    .on_click(|_, _, cx| cx.open_url("https://ko-fi.com/thunderblaze")),
+            );
         div()
             .id("about-version")
+            .flex()
+            .flex_col()
+            .gap_4()
+            .min_w_0()
+            .w_full()
             .text_size(px(14.0))
             .text_color(tokens.ink_muted)
-            .child(text!(value))
+            .child(heading)
+            .child(actions)
     }
 }
 
@@ -48,20 +123,22 @@ struct LicencesView;
 impl Render for LicencesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let mut block = div().flex().flex_col().gap_2().min_w_0().w_full();
-        for (index, line) in LICENCES
-            .lines()
-            .map(str::trim_end)
-            .filter(|line| !line.is_empty())
-            .enumerate()
-        {
+        let mut block = div().flex().flex_col().gap_1().min_w_0().w_full();
+        let mut paragraph = false;
+        for (index, line) in LICENCES.lines().map(str::trim_end).enumerate() {
+            if line.is_empty() {
+                paragraph = index > 0;
+                continue;
+            }
             block = block.child(
                 div()
+                    .pt(px(if paragraph { 10. } else { 0. }))
                     .text_size(px(13.))
                     .line_height(px(20.))
                     .text_color(tokens.ink_muted)
                     .child(text!(id = ("settings-licences-line", index), line)),
             );
+            paragraph = false;
         }
         block
     }

@@ -308,11 +308,7 @@ fn about_page() -> SettingsPage {
         "info-circle",
         110,
         vec![
-            row(
-                "settings.about.version-label",
-                "settings.about.version-help",
-                Control::Custom(about::version),
-            ),
+            row("settings.about.version-label", "", Control::Custom(about::version)),
             row(
                 "settings.about.licences-label",
                 "settings.about.licences-help",
