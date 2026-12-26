@@ -93,7 +93,7 @@ fn playback(slice: &PlaybackSlice) -> (PlayStatus, Option<f32>, Option<au_contra
 }
 
 /// During startup the document can arrive before the engine's resolved skin and palette.
-fn selected(home: &HomeSlice) -> &Skin {
+pub(crate) fn selected(home: &HomeSlice) -> &Skin {
     if home.skin.id == home.doc.skin.id || home.skin.id != Skin::default().id {
         return &home.skin;
     }

@@ -1,4 +1,4 @@
-use au_contracts::home::{Corner, Paint, Tile, TileStyle, Variant};
+use au_contracts::home::{ArtRef, Corner, FontRef, Paint, SkinFonts, Tile, TileStyle, Variant};
 use au_ui_kit::{Tokens, t};
 use gpui_kit::{Hsla, SharedString, rgba};
 
@@ -84,7 +84,72 @@ pub(super) fn colours(t: &Tokens, choose: impl Fn(Option<&'static str>) -> (Acti
     Control::Colours(items)
 }
 
-pub(super) fn rows(rows: &mut Vec<Row>, tiles: &[Tile], t: &Tokens) {
+fn typefaces(tiles: &[Tile], fonts: &SkinFonts) -> Control {
+    let item = |label, font| {
+        let selected = tiles.iter().all(|tile| tile.style.font == font);
+        Item::new(label, Action::Font(font), selected)
+    };
+    let mut items = vec![
+        item(t!("tile_settings.skin"), None),
+        item(au_ui_kit::font_family().into(), Some(FontRef::default())),
+    ];
+    for font in [&fonts.body, &fonts.display, &fonts.numeral]
+        .into_iter()
+        .chain(fonts.label.as_ref())
+    {
+        if items
+            .iter()
+            .any(|item| matches!(&item.action, Action::Font(Some(existing)) if existing == font))
+        {
+            continue;
+        }
+        let name = if font.file.is_some() && !font.family.is_empty() {
+            font.family.as_str()
+        } else {
+            au_ui_kit::font_family()
+        };
+        items.push(item(format!("{name} {}", font.weight).into(), Some(font.clone())));
+    }
+    Control::Menu(items)
+}
+
+fn pictures(tiles: &[Tile]) -> Control {
+    let all = |picture| tiles.iter().all(|tile| tile.style.picture == picture);
+    let mut items = vec![
+        Item::new(t!("tile_settings.none"), Action::Picture(None), all(None)),
+        Item::new(
+            t!("tile_settings.cover"),
+            Action::Picture(Some(ArtRef::Cover)),
+            all(Some(ArtRef::Cover)),
+        ),
+    ];
+    if let Some(art) = &tiles[0].style.picture
+        && *art != ArtRef::Cover
+        && all(Some(art.clone()))
+    {
+        let label = match art {
+            ArtRef::File { path } => std::path::Path::new(path)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .map(|name| SharedString::from(name.to_owned())),
+            _ => None,
+        };
+        items.push(Item::new(
+            label.unwrap_or_else(|| t!("tile_settings.picture")),
+            Action::Picture(Some(art.clone())),
+            true,
+        ));
+    }
+    #[cfg(not(target_family = "wasm"))]
+    items.push(Item::new(
+        t!("tile_settings.choose-picture"),
+        Action::PickPicture,
+        false,
+    ));
+    Control::Menu(items)
+}
+
+pub(super) fn rows(rows: &mut Vec<Row>, tiles: &[Tile], t: &Tokens, fonts: &SkinFonts) {
     let item = |label: SharedString, look: Look| Item::new(label, Action::Style(look), look.selected(tiles));
     rows.push(Row::new("look", t!("tile_settings.look"), Control::Heading));
     let variants = [
@@ -123,6 +188,8 @@ pub(super) fn rows(rows: &mut Vec<Row>, tiles: &[Tile], t: &Tokens) {
             item(t!("tile_settings.none"), Look::Ground(Ground::None)),
         ]),
     ));
+    rows.push(Row::new("look-picture", t!("tile_settings.picture"), pictures(tiles)));
+    rows.push(Row::new("look-font", t!("tile_settings.font"), typefaces(tiles, fonts)));
     rows.push(Row::new(
         "look-size",
         t!("tile_settings.text-size"),

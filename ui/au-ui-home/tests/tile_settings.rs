@@ -309,6 +309,42 @@ fn blur_saves_before_the_next_control(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn font_and_background_belong_to_one_tile(cx: &mut TestAppContext) {
+    let fake = sample(false);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    click(v, "tile-setting-look-font");
+    key(v, "down enter");
+    let first = replay(v, &fake, 0);
+    assert_eq!(first[0].style.font, Some(Default::default()));
+    click(v, "tile-setting-look-picture");
+    key(v, "down enter");
+    let next = replay(v, &fake, 1);
+    assert_eq!(next[0].style.picture, Some(au_contracts::home::ArtRef::Cover));
+    assert_eq!(next[0].style.font, first[0].style.font);
+    assert_eq!(next[0].id, "one");
+    assert_eq!(next[0].config, json!({"keep":1}));
+    click(v, "tile-setting-look-font");
+    key(v, "up enter");
+    assert_eq!(replay(v, &fake, 2)[0].style.font, None);
+}
+
+#[gpui_kit::test]
+fn a_gif_can_replace_the_tile_background(cx: &mut TestAppContext) {
+    let fake = sample(false);
+    let v = open(cx, fake.clone());
+    key(v, "e tab enter");
+    click(v, "tile-setting-look-picture");
+    key(v, "down down enter");
+    v.simulate_path_prompt_response(|_| Some(vec!["paper.gif".into()]));
+    paint(v);
+    let changed = replay(v, &fake, 0);
+    assert!(
+        matches!(&changed[0].style.picture, Some(au_contracts::home::ArtRef::File { path }) if path == "paper.gif")
+    );
+}
+
+#[gpui_kit::test]
 fn styling_and_reset(cx: &mut TestAppContext) {
     let fake = sample(false);
     let v = open(cx, fake.clone());

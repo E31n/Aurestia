@@ -17,7 +17,15 @@ use super::{
 use crate::{StageArea, area::at, editor, stage::Stage};
 
 const ROW: f32 = 36.;
-const PAD: f32 = 16.;
+const PAD: f32 = 12.;
+
+fn row_height(row: &Row) -> f32 {
+    if matches!(row.control, Control::Colours(_)) {
+        54.
+    } else {
+        ROW
+    }
+}
 
 fn shadow(t: &Tokens) -> Vec<BoxShadow> {
     vec![BoxShadow {
@@ -131,7 +139,7 @@ impl Stage {
             .map(|p| p.bounds)
             .collect::<Vec<_>>();
         let view = self.editor.viewport;
-        let content = px(2. * PAD + ROW * s.rows.len() as f32);
+        let content = px(2. * PAD + s.rows.iter().map(row_height).sum::<f32>());
         // Reserve the possible growth before positioning. Changing a style must not shift the controls.
         let hidden = s.hidden_rows;
         // The bar under the lobby stays free.
@@ -160,7 +168,8 @@ impl Cluster {
             let mut line = div()
                 .id(format!("tile-row-{}", row.id))
                 .w_full()
-                .h(px(ROW))
+                .h(px(row_height(row)))
+                .flex_shrink_0()
                 .flex()
                 .items_center()
                 .justify_between()
@@ -172,6 +181,14 @@ impl Cluster {
                 }
             }
             match &row.control {
+                Control::Colours(_) => {
+                    line = line
+                        .flex_col()
+                        .items_start()
+                        .gap(px(2.))
+                        .child(div().truncate().child(text!(row.label.clone())))
+                        .children(self.control(row, cx));
+                }
                 Control::Head => {
                     line = line
                         .child(
@@ -218,8 +235,13 @@ impl Cluster {
                     );
                 }
                 _ => {
+                    let label = if row.id == "look-picture" && self.picture_error {
+                        t!("editor.art-not-an-image")
+                    } else {
+                        row.label.clone()
+                    };
                     line = line
-                        .child(div().flex_1().min_w_0().truncate().child(text!(row.label.clone())))
+                        .child(div().flex_1().min_w_0().truncate().child(text!(label)))
                         .children(self.control(row, cx));
                 }
             }
@@ -284,12 +306,29 @@ impl Cluster {
             }
             Control::Menu(_) | Control::Icon(_) => {
                 let menu = &self.menus.get(&key)?.state;
+                let mut width = px(176.);
+                if let Control::Icon(chosen) = &row.control
+                    && let Some(name) = IconName::from_name(chosen)
+                {
+                    width -= px(24.);
+                    base = base
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(icon(name.name()).size(px(18.)));
+                }
                 base.w(px(176.))
                     .h(px(32.))
-                    .child(dropdown(id, menu, label, px(176.), false, cx))
+                    .child(dropdown(id, menu, label, width, false, cx))
             }
             Control::Colours(items) => {
-                base = base.flex().items_center().role(Role::Group).aria_label(label);
+                base = base
+                    .w_full()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .role(Role::Group)
+                    .aria_label(label);
                 for (index, item) in items.iter().enumerate() {
                     base = base.child(swatch(&id, index, item, cx));
                 }
@@ -361,7 +400,7 @@ fn swatch(id: &str, index: usize, item: &Item, cx: &mut Context<Stage>) -> AnyEl
     div()
         .debug_selector(|| selector.clone())
         .id(selector)
-        .size(px(23.))
+        .size(px(28.))
         .flex()
         .items_center()
         .justify_center()

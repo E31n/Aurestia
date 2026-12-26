@@ -6,7 +6,7 @@ mod look;
 use std::collections::HashMap;
 
 use au_contracts::engine::{Query, QueryResult};
-use au_contracts::home::{EditOp, Tile};
+use au_contracts::home::{ArtRef, EditOp, FontRef, Tile};
 use au_contracts::widget::{FieldKind, SettingField};
 use au_ui_kit::controls::{DropdownState, SliderState};
 use au_ui_kit::{Registry, t};
@@ -32,6 +32,10 @@ type BoxPx = Bounds<Pixels>;
 enum Action {
     Set(String, Option<Value>),
     Style(Look),
+    Font(Option<FontRef>),
+    Picture(Option<ArtRef>),
+    #[cfg(not(target_family = "wasm"))]
+    PickPicture,
     Reset,
 }
 
@@ -49,6 +53,10 @@ impl Action {
                 }
             }
             Action::Style(look) => look.apply(&mut tile.style),
+            Action::Font(font) => tile.style.font.clone_from(font),
+            #[cfg(not(target_family = "wasm"))]
+            Action::PickPicture => {}
+            Action::Picture(picture) => tile.style.picture.clone_from(picture),
             Action::Reset => {
                 tile.style = Default::default();
                 tile.config = json!({});
@@ -80,6 +88,9 @@ pub(crate) struct Cluster {
     playlists: Vec<(Value, String)>,
     loading: bool,
     _query: Option<Task<()>>,
+    #[cfg(not(target_family = "wasm"))]
+    _picker: Option<Task<()>>,
+    picture_error: bool,
     card: Option<BoxPx>,
     scroll: ScrollHandle,
     rows: Vec<Row>,
@@ -218,6 +229,9 @@ impl Stage {
             playlists: Vec::new(),
             loading,
             _query: query,
+            #[cfg(not(target_family = "wasm"))]
+            _picker: None,
+            picture_error: false,
             card: None,
             scroll: ScrollHandle::new(),
             rows: Vec::new(),
@@ -248,10 +262,54 @@ impl Stage {
         }
     }
 
+    #[cfg(not(target_family = "wasm"))]
+    fn pick_tile_picture(&mut self, cx: &mut Context<Self>) {
+        let Some(settings) = &mut self.editor.settings else {
+            return;
+        };
+        // Restore the actual choice even if the native picker is cancelled.
+        settings.row_tokens = None;
+        cx.notify();
+        let picker = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(t!("tile_settings.choose-picture")),
+        });
+        // Closing or replacing the selection drops this task too.
+        settings._picker = Some(cx.spawn(async move |stage, cx| {
+            let Ok(Ok(Some(paths))) = picker.await else { return };
+            let Some(path) = paths.into_iter().next() else { return };
+            let allowed = path.extension().and_then(|s| s.to_str()).is_some_and(|ext| {
+                ["png", "apng", "gif", "webp", "jpg", "jpeg"]
+                    .iter()
+                    .any(|format| ext.eq_ignore_ascii_case(format))
+            });
+            let _ = stage.update(cx, |stage, cx| {
+                if allowed && let Some(path) = path.to_str() {
+                    stage.change(Action::Picture(Some(ArtRef::File { path: path.to_owned() })), cx);
+                } else if let Some(s) = &mut stage.editor.settings {
+                    s.picture_error = true;
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
     fn change(&mut self, action: Action, cx: &mut Context<Self>) {
         let Some(kind) = self.area.as_ref().map(|a| a.kind) else {
             return;
         };
+        #[cfg(not(target_family = "wasm"))]
+        if matches!(action, Action::PickPicture) {
+            self.pick_tile_picture(cx);
+            return;
+        }
+        if matches!(action, Action::Picture(_))
+            && let Some(s) = &mut self.editor.settings
+        {
+            s.picture_error = false;
+        }
         for mut tile in self.selection() {
             action.apply(&mut tile);
             self.edit(
