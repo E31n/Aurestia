@@ -619,10 +619,9 @@
     "CORE-28": {
       "id": "CORE-28",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_Ffoa3VYbUSACs4-mxn5qIBD9",
       "runId": "run_19ac411322f7512e",
       "resources": [
         "crates/au-engine/src/spine/builder.rs",
@@ -644,8 +643,10 @@
         "ui/au-ui-shell/i18n/en/sources.ftl"
       ],
       "claimedAt": "2026-12-26T12:41:36Z",
-      "updatedAt": "2026-12-26T12:41:36Z",
-      "featureId": "POLISH-28"
+      "updatedAt": "2026-12-26T13:25:52Z",
+      "featureId": "POLISH-28",
+      "releasedAt": "2026-12-26T13:25:52Z",
+      "releaseReason": "Merged into develop at 4fb1b5a"
     },
     "INTERACTION-28": {
       "id": "INTERACTION-28",
@@ -1539,6 +1540,15 @@
       "type": "release",
       "kind": "task",
       "id": "INTERACTION-28",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 4fb1b5a"
+    },
+    {
+      "at": "2026-12-26T13:25:52Z",
+      "type": "release",
+      "kind": "task",
+      "id": "CORE-28",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 4fb1b5a"
