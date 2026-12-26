@@ -109,7 +109,7 @@ impl Decoder {
             if rate == 0 || channels == 0 {
                 return Err(CoreError::new(ErrorCode::Corrupt, "MPEG audio has no channel layout"));
             }
-            let (stream, total) = Mp3Stream::open(source.at_start(), params, track_id, num_frames, delay)?;
+            let (stream, total) = Mp3Stream::open(source.at_start(), params, track_id, delay, track.padding)?;
             let actual = AudioFormat {
                 codec,
                 sample_rate_hz: Some(rate),

@@ -35,8 +35,8 @@ impl Mp3Stream {
         source: SourceHandle,
         params: AudioCodecParameters,
         track_id: u32,
-        num_frames: Option<u64>,
         delay: Option<u32>,
+        padding: Option<u32>,
     ) -> Result<(Self, u64), CoreError> {
         let rate = params
             .sample_rate
@@ -57,21 +57,19 @@ impl Mp3Stream {
         let len = source.byte_len_cached();
         let mut reader = BufReader::with_capacity(64 * 1024, source);
         let start = id3v2_end(&mut reader, len)?;
-        let end_pts_i64 = match num_frames {
-            Some(frames) => Some(i64::try_from(frames).map_err(|_| corrupt("MPEG frame count is too large"))?),
-            None => None,
-        };
         let delay = i64::from(delay.unwrap_or(0));
-        let frames = scan_frames(&mut reader, len, rate, channels, start, delay, end_pts_i64)?;
-        if frames.is_empty() {
-            return Err(corrupt("no MPEG audio frames were found"));
-        }
-        let total_frames: u64 = frames.iter().map(|frame| u64::from(frame.clean_dur)).sum();
+        let frames = scan_frames(&mut reader, len, rate, channels, start, delay)?;
+        // The Xing count can be stale after editing. The index already knows the real end, less encoder delay.
+        let last = frames
+            .last()
+            .ok_or_else(|| corrupt("no MPEG audio frames were found"))?;
+        let end = (last.end() - i64::from(padding.unwrap_or(0))).max(0);
+        let total_frames = end as u64;
         let stream = Self {
             reader,
             frames,
             total_frames,
-            end_pts: end_pts_i64.map(Timestamp::new),
+            end_pts: Some(Timestamp::new(end)),
             decoder,
             track_id,
             cursor: 0,
@@ -88,9 +86,7 @@ impl Mp3Stream {
             self.finish();
             return Ok(());
         }
-        let index = self
-            .frames
-            .partition_point(|frame| frame.clean_start + u64::from(frame.clean_dur) <= target);
+        let index = self.frames.partition_point(|frame| frame.end() <= target as i64);
         if self.frames.get(index).is_none() {
             self.finish();
             return Ok(());
@@ -104,7 +100,7 @@ impl Mp3Stream {
         self.cursor = start;
         self.decoder.reset();
         self.finished = false;
-        self.deliver.skip_frames = target.saturating_sub(self.frames[start].clean_start);
+        self.deliver.skip_frames = target.saturating_sub(self.frames[start].pts.max(0) as u64);
         self.deliver.remaining_frames = Some(self.total_frames.saturating_sub(target));
         Ok(())
     }

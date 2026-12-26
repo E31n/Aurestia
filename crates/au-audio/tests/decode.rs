@@ -307,3 +307,21 @@ fn a_late_stream_goes_on_at_the_same_frame() {
         assert_eq!(error.code, ErrorCode::Offline, "{name}");
     }
 }
+
+fn mp3_with_reported_count(count: u32) -> Vec<u8> {
+    let mut bytes = std::fs::read(fixture("sine-1.mp3")).unwrap();
+    let info = bytes.windows(4).position(|w| w == b"Info" || w == b"Xing").unwrap();
+    bytes[info + 8..info + 12].copy_from_slice(&count.to_be_bytes());
+    bytes
+}
+
+#[test]
+fn mp3_uses_the_frame_index_even_when_the_header_count_is_wrong() {
+    for count in [0, 8, 500] {
+        let mut decoder = open_bytes(mp3_with_reported_count(count), hint(Codec::Mp3)).unwrap();
+        assert_eq!(decoder.frames(), Some(72_000));
+        assert_eq!(decode_all(&mut decoder).len(), 72_000);
+        decoder.seek_frame(71_000).unwrap();
+        assert_eq!(decode_all(&mut decoder).len(), 1_000);
+    }
+}
