@@ -94,7 +94,17 @@ impl Painter<'_> {
                     continue;
                 }
                 let coord = std::array::from_fn(|i| (uv[0][i] * u + uv[1][i] * v + uv[2][i] * t) * inv);
-                let color = sample(self.page, self.region, coord);
+                let coord = draw
+                    .material
+                    .as_ref()
+                    .map_or(coord, |fx| fx.coord(coord, self.region.size));
+                let mut color = sample(self.page, self.region, coord);
+                if let Some(fx) = &draw.material {
+                    let alpha = color[3] * (1. + fx.params[14][3]);
+                    for c in &mut color[..3] {
+                        *c *= alpha;
+                    }
+                }
                 blend(self.canvas.get_pixel_mut(x, y), color, draw.color, draw.blend);
             }
         }

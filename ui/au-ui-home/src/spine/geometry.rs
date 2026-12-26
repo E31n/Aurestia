@@ -3,6 +3,9 @@ use atlas::Region;
 use pose::Delta;
 
 pub(super) struct Draw<'a> {
+    pub slot: usize,
+    pub colors: &'a [Color],
+    pub material: Option<Box<layers::Material>>,
     pub points: Vec<Point>,
     pub uv: Vec<Point>,
     pub triangles: &'a [u16],
@@ -60,10 +63,10 @@ impl Bounds {
 }
 
 #[derive(Clone, Copy)]
-struct Matrix {
-    pos: Point,
-    x: Point,
-    y: Point,
+pub(super) struct Matrix {
+    pub pos: Point,
+    pub x: Point,
+    pub y: Point,
 }
 
 impl Matrix {
@@ -139,6 +142,11 @@ impl Rig {
     }
 
     pub(super) fn geometry<'a>(&'a self, pose: &Pose<'_>, atlas: &'a Atlas) -> Option<Vec<Draw<'a>>> {
+        let bones = Self::matrices(pose)?;
+        self.attachments(pose, atlas, &bones)
+    }
+
+    pub(super) fn matrices(pose: &Pose<'_>) -> Option<Vec<Matrix>> {
         let mut bones = Vec::new();
         for b in &pose.bones {
             let mut m = Matrix::local(b.pos, b.rotation, b.scale, b.shear);
@@ -147,6 +155,10 @@ impl Rig {
             }
             bones.push(m);
         }
+        Some(bones)
+    }
+
+    fn attachments<'a>(&'a self, pose: &Pose<'_>, atlas: &'a Atlas, bones: &[Matrix]) -> Option<Vec<Draw<'a>>> {
         let mut draw = Vec::new();
         let mut clip = None;
         let mut budget = 500_000usize;
@@ -183,6 +195,9 @@ impl Rig {
             }
             let delta = pose.deforms.get(&deform).map_or(&[][..], Vec::as_slice);
             let mut d = Draw {
+                slot: i,
+                colors: &[],
+                material: None,
                 points: Vec::new(),
                 uv: Vec::new(),
                 triangles: &[],
@@ -195,7 +210,7 @@ impl Rig {
                 if vertices.len() > 2048 {
                     continue;
                 }
-                d.points = transform(vertices, &bones, slot.bone, delta)?;
+                d.points = transform(vertices, bones, slot.bone, delta)?;
                 clip = Some((draw.len(), *end));
                 draw.push(d);
                 continue;
@@ -227,7 +242,7 @@ impl Rig {
                     triangles,
                     vertices,
                 } => {
-                    d.points = transform(vertices, &bones, slot.bone, delta)?;
+                    d.points = transform(vertices, bones, slot.bone, delta)?;
                     d.uv = uv.iter().map(|&p| r.mesh_uv(p)).collect();
                     d.triangles = triangles;
                 }

@@ -7,6 +7,7 @@ mod binary;
 mod geometry;
 mod gpu;
 mod json;
+mod layers;
 pub(crate) mod library;
 mod pack;
 mod pose;
@@ -32,6 +33,8 @@ const WHITE: Color = [1.; 4];
 
 #[derive(Default)]
 struct Rig {
+    bone_names: Vec<Name>,
+    slot_names: Vec<Name>,
     roles: std::sync::OnceLock<[Option<usize>; 3]>,
     bones: Vec<Bone>,
     slots: Vec<Slot>,
@@ -181,6 +184,7 @@ pub(crate) enum Role {
 #[derive(Default)]
 pub(crate) struct Clock {
     last: Option<u64>,
+    elapsed: f32,
     idle: f32,
     time: f32,
     role: Role,
@@ -210,6 +214,7 @@ impl Clock {
             .last
             .replace(now)
             .map_or(0., |last| now.saturating_sub(last).min(100) as f32 / 1000.);
+        self.elapsed += dt;
         let roles = rig.roles();
         if let Some(idle) = roles[0] {
             self.idle = (self.idle + dt) % rig.animations[idle].duration.max(0.001);
@@ -252,6 +257,8 @@ pub(crate) struct Runtime {
     canvas: RgbaImage,
     gpu: Option<Box<gpu::Renderer>>,
     tried_gpu: bool,
+    layers: Option<layers::Scene>,
+    pub(crate) hit: Option<RgbaImage>,
 }
 
 impl Runtime {
@@ -276,6 +283,8 @@ impl Runtime {
             canvas: RgbaImage::new(0, 0),
             gpu: None,
             tried_gpu: false,
+            layers: None,
+            hit: None,
         })
     }
 
@@ -287,7 +296,12 @@ impl Runtime {
     fn draw(&mut self, height: u32) -> Option<RgbaImage> {
         let pose = self.clock.pose(&self.rig);
         let geometry = self.rig.geometry(&pose, &self.atlas)?;
-        self.bounds.include(&geometry);
+        let geometry = if let Some(scene) = &self.layers {
+            scene.compose(&pose, &self.clock, geometry)
+        } else {
+            self.bounds.include(&geometry);
+            geometry
+        };
         if height >= 320 && !self.tried_gpu {
             self.tried_gpu = true;
             self.gpu = gpu::Renderer::new(&self.atlas).map(Box::new);

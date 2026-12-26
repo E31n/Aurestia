@@ -18,7 +18,8 @@ const TIMEOUT: Duration = Duration::from_secs(2);
 pub(super) struct Renderer {
     device: Device,
     queue: Queue,
-    pages: Vec<BindGroup>,
+    pages: Vec<TextureView>,
+    groups: std::collections::HashMap<[usize; 7], BindGroup>,
     pipelines: pipeline::Pipelines,
     target: Option<Target>,
     vertices: Buffer,
@@ -108,13 +109,14 @@ impl Renderer {
                     scaled = Some(image::imageops::thumbnail(src, size.width / 2, size.height / 2));
                 }
             }
-            pages.push(pipelines.bind(&device, &image.create_view(&Default::default())));
+            pages.push(image.create_view(&Default::default()));
         }
         let vertices = buffer(&device, 65536, BufferUsages::VERTEX | BufferUsages::COPY_DST);
         Some(Self {
             device,
             queue,
             pages,
+            groups: Default::default(),
             pipelines,
             target: None,
             vertices,
@@ -144,7 +146,7 @@ impl Renderer {
                 view_formats: &[],
             })
             .create_view(&Default::default());
-        let sample = self.pipelines.bind(&self.device, &layer);
+        let sample = self.pipelines.bind(&self.device, [&layer; 7]);
         let output = texture(
             &self.device,
             size,
@@ -176,6 +178,13 @@ impl Renderer {
         height: u32,
     ) -> Option<RgbaImage> {
         let size = self.batch.prepare(atlas, draw, bounds, height)?;
+        self.queue
+            .write_buffer(&self.pipelines.params, 0, bytemuck::cast_slice(&self.batch.params));
+        for cmd in &self.batch.commands {
+            self.groups
+                .entry(cmd.pages)
+                .or_insert_with(|| self.pipelines.bind(&self.device, cmd.pages.map(|i| &self.pages[i])));
+        }
         if self.target.as_ref().is_none_or(|t| t.size != size) {
             self.target = Some(self.target(size));
         }
@@ -199,7 +208,7 @@ impl Renderer {
             for cmd in &self.batch.commands {
                 if active != cmd.clip.as_ref() {
                     pass.set_pipeline(&self.pipelines.mask);
-                    pass.set_bind_group(0, self.pages.first()?, &[]);
+                    pass.set_bind_group(0, self.groups.get(&cmd.pages)?, &[]);
                     for range in active.into_iter().chain(cmd.clip.as_ref()) {
                         pass.draw(range.clone(), 0..1);
                     }
@@ -207,8 +216,8 @@ impl Renderer {
                     pass.set_stencil_reference(u32::from(active.is_some()));
                 }
                 pass.set_pipeline(self.pipelines.layers.get(cmd.mode)?);
-                pass.set_bind_group(0, self.pages.get(cmd.page)?, &[]);
-                pass.draw(cmd.range.clone(), 0..1);
+                pass.set_bind_group(0, self.groups.get(&cmd.pages)?, &[]);
+                pass.draw(cmd.range.clone(), cmd.material..cmd.material + 1);
             }
         }
         {

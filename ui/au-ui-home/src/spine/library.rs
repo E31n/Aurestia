@@ -320,6 +320,10 @@ mod tests {
             };
             let mut runtime =
                 Runtime::open(&skel).unwrap_or_else(|| panic!("failed to open {} ({})", doc.name, skel.display()));
+            if skel.with_file_name("layers.json").exists() {
+                assert!(runtime.layers.is_some(), "missing layers for {}", doc.name);
+                assert!(runtime.hit.is_some());
+            }
             let frame = runtime
                 .frame(LOBBY_HEIGHT, 0, false, false)
                 .unwrap_or_else(|| panic!("failed to render {} ({})", doc.name, skel.display()));
@@ -347,11 +351,21 @@ mod tests {
             );
             for role in [Role::Touch, Role::Special] {
                 if roles[role as usize].is_some() {
+                    let gpu = runtime.gpu.is_some();
                     runtime.clock.start(role);
                     let response = runtime
                         .frame(LOBBY_HEIGHT, 100, false, false)
                         .unwrap_or_else(|| panic!("failed {role:?} frame for {}", doc.name));
                     assert!(response.height() >= LOBBY_HEIGHT && response.pixels().any(|p| p[3] > 0));
+                    let duration = runtime.rig.animations[roles[role as usize].unwrap()].duration;
+                    for n in 1..10 {
+                        runtime.clock.time = duration * n as f32 / 10.;
+                        let mid = runtime
+                            .draw(LOBBY_HEIGHT)
+                            .unwrap_or_else(|| panic!("{} {role:?} {n}", doc.name));
+                        assert_eq!(mid.dimensions(), frame.dimensions());
+                        assert_eq!(runtime.gpu.is_some(), gpu, "{} {role:?} {n}", doc.name);
+                    }
                 }
             }
             runtime.gpu = None;

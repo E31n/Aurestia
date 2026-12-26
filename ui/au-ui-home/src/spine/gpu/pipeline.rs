@@ -6,30 +6,43 @@ pub(super) struct Pipelines {
     pub output: RenderPipeline,
     layout: BindGroupLayout,
     sampler: Sampler,
+    pub params: Buffer,
 }
 
 impl Pipelines {
     pub fn new(device: &Device) -> Self {
+        let params = buffer(device, 4096 * 320, BufferUsages::COPY_DST | BufferUsages::STORAGE);
+        let mut entries: Vec<_> = (0..7)
+            .map(|binding| BindGroupLayoutEntry {
+                binding,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Float { filterable: true },
+                    view_dimension: TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            })
+            .collect();
+        entries.push(BindGroupLayoutEntry {
+            binding: 7,
+            visibility: ShaderStages::FRAGMENT,
+            ty: BindingType::Sampler(SamplerBindingType::Filtering),
+            count: None,
+        });
+        entries.push(BindGroupLayoutEntry {
+            binding: 8,
+            visibility: ShaderStages::FRAGMENT,
+            ty: BindingType::Buffer {
+                ty: BufferBindingType::Storage { read_only: true },
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        });
         let layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("lobby atlas"),
-            entries: &[
-                BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: ShaderStages::FRAGMENT,
-                    ty: BindingType::Texture {
-                        sample_type: TextureSampleType::Float { filterable: true },
-                        view_dimension: TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: ShaderStages::FRAGMENT,
-                    ty: BindingType::Sampler(SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
+            entries: &entries,
         });
         let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: None,
@@ -149,23 +162,31 @@ impl Pipelines {
             output,
             layout,
             sampler,
+            params,
         }
     }
 
-    pub fn bind(&self, device: &Device, view: &TextureView) -> BindGroup {
+    pub fn bind(&self, device: &Device, views: [&TextureView; 7]) -> BindGroup {
+        let mut entries: Vec<_> = views
+            .iter()
+            .enumerate()
+            .map(|(i, v)| BindGroupEntry {
+                binding: i as u32,
+                resource: BindingResource::TextureView(v),
+            })
+            .collect();
+        entries.push(BindGroupEntry {
+            binding: 7,
+            resource: BindingResource::Sampler(&self.sampler),
+        });
+        entries.push(BindGroupEntry {
+            binding: 8,
+            resource: self.params.as_entire_binding(),
+        });
         device.create_bind_group(&BindGroupDescriptor {
             label: None,
             layout: &self.layout,
-            entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: BindingResource::TextureView(view),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: BindingResource::Sampler(&self.sampler),
-                },
-            ],
+            entries: &entries,
         })
     }
 }

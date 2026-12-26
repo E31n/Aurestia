@@ -32,6 +32,7 @@ type Output = Result<(Runtime, Option<Image>), ArtProblem>;
 pub(super) struct Pack {
     path: String,
     current: Option<Surface>,
+    pub(super) hit: Option<[Image; 2]>,
     runtime: Option<Runtime>,
     pending: Option<Task<()>>,
     next: Rc<RefCell<Option<Output>>>,
@@ -57,6 +58,13 @@ impl Pack {
         if self.failed {
             return false;
         }
+        // Consume repeats without restarting a cue or cutting a hold short.
+        if self
+            .auto_once
+            .is_some_and(|(_, active)| active == role || active == Role::Special)
+        {
+            return true;
+        }
         self.auto_serial = self.auto_serial.wrapping_add(1);
         self.auto_once = Some((self.auto_serial, role));
         true
@@ -73,7 +81,11 @@ impl Pack {
         let mut finished = None;
         if let Some(result) = self.next.take() {
             self.pending = None;
-            let (runtime, image) = result?;
+            let (mut runtime, image) = result?;
+            if let Some(mask) = runtime.hit.take() {
+                let flipped = image::imageops::flip_horizontal(&mask);
+                self.hit = Some([mask, flipped].map(|p| Arc::new(RenderImage::new([Frame::new(p)]))));
+            }
             if let Some(sent) = self.request {
                 if !runtime.clock.playing() {
                     finished = sent.once;
@@ -230,4 +242,22 @@ impl Player {
         }
         Some(frame)
     }
+}
+
+#[test]
+fn repeated_taps_do_not_restart_or_cancel_a_hold() {
+    let mut pack = Pack::default();
+    assert!(pack.trigger(Role::Touch));
+    let tap = pack.auto_once;
+    assert!(pack.trigger(Role::Touch));
+    assert_eq!(pack.auto_once, tap);
+    assert!(pack.trigger(Role::Special));
+    let special = pack.auto_once;
+    assert_ne!(special, tap);
+    assert!(pack.trigger(Role::Touch));
+    assert!(pack.trigger(Role::Special));
+    assert_eq!(pack.auto_once, special);
+    pack.auto_once = None;
+    assert!(pack.trigger(Role::Touch));
+    assert_ne!(pack.auto_once, tap);
 }

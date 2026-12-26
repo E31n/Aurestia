@@ -42,6 +42,16 @@ pub(super) struct Region {
 }
 
 impl Region {
+    pub(super) fn full(page: usize, size: Point) -> Self {
+        Self {
+            page,
+            size,
+            original: size,
+            stride: 1.,
+            ..Self::default()
+        }
+    }
+
     // Positions in the trimmed, upright texture, measured from its top left.
     pub fn uv(&self, [u, v]: Point) -> Point {
         let [w, h] = self.size;

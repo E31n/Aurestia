@@ -1,7 +1,8 @@
 use super::*;
 
 pub(super) struct Command {
-    pub page: usize,
+    pub pages: [usize; 7],
+    pub material: u32,
     pub clip: Option<std::ops::Range<u32>>,
     pub mode: usize,
     pub range: std::ops::Range<u32>,
@@ -10,6 +11,7 @@ pub(super) struct Command {
 #[derive(Default)]
 pub(super) struct Batch {
     pub vertices: Vec<[f32; 12]>,
+    pub params: Vec<[[f32; 4]; 20]>,
     pub commands: Vec<Command>,
 }
 
@@ -17,6 +19,8 @@ impl Batch {
     pub fn prepare(&mut self, atlas: &Atlas, draw: &[Draw<'_>], bounds: Bounds, height: u32) -> Option<Extent3d> {
         self.vertices.clear();
         self.commands.clear();
+        self.params.clear();
+        self.params.push([[0.; 4]; 20]);
         let (w, h, scale) = bounds.frame_size(height)?;
         let [left, bottom] = bounds.min;
         let mut budget = 96_000_000usize;
@@ -52,6 +56,16 @@ impl Batch {
             let page = atlas.pages.get(region.page)?;
             let sx = 1. / (region.stride * page.width() as f32);
             let sy = 1. / (region.stride * page.height() as f32);
+            let mut pages = [region.page; 7];
+            let mut material = 0;
+            if let Some(fx) = &d.material {
+                pages = fx.pages;
+                material = self.params.len() as u32;
+                if material >= 4096 {
+                    return None;
+                }
+                self.params.push(fx.params);
+            }
             let [x, y] = region.xy;
             let [rw, rh] = region.packed();
             let start = self.vertices.len() as u32;
@@ -66,12 +80,14 @@ impl Batch {
                         low[n] = low[n].min(pos[n]);
                         high[n] = high[n].max(pos[n]);
                     }
-                    let [r, g, b, a] = d.color;
+                    let tint = d.colors.get(idx as usize).copied().unwrap_or(super::super::WHITE);
+                    let [r, g, b, a]: [f32; 4] = std::array::from_fn(|i| d.color[i] * tint[i]);
+                    let (u, v) = if material == 0 { (u * sx, v * sy) } else { (u, v) };
                     self.vertices.push([
                         pos[0] * 2. / w as f32 - 1.,
                         pos[1] * 2. / h as f32 - 1.,
-                        u * sx,
-                        v * sy,
+                        u,
+                        v,
                         r,
                         g,
                         b,
@@ -82,7 +98,11 @@ impl Batch {
                         (y + rh - 0.5) * sy,
                     ]);
                 }
-                let span = |i: usize, extent: u32| (high[i] - low[i]).ceil().clamp(1., extent as f32) as usize;
+                let span =
+                    |i: usize, extent: u32| (high[i].min(extent as f32) - low[i].max(0.)).ceil().max(0.) as usize;
+                if self.vertices.len() > 500_000 {
+                    return None;
+                }
                 budget = budget.checked_sub(span(0, w) * span(1, h))?;
             }
             let end = self.vertices.len() as u32;
@@ -90,7 +110,8 @@ impl Batch {
                 continue;
             }
             if let Some(prev) = self.commands.last_mut()
-                && prev.page == region.page
+                && prev.pages == pages
+                && prev.material == material
                 && prev.mode == mode
                 && prev.clip == clip
                 && prev.range.end == start
@@ -98,7 +119,8 @@ impl Batch {
                 prev.range.end = end;
             } else {
                 self.commands.push(Command {
-                    page: region.page,
+                    pages,
+                    material,
                     clip,
                     mode,
                     range: start..end,

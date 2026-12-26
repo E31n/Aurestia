@@ -23,8 +23,8 @@ impl Runtime {
         let atlas = path.with_extension("atlas");
         let atlas = if atlas.is_file() { atlas } else { unique(&dir, "atlas")? };
         let data = read(&within(&dir, &atlas)?, 2 << 20)?;
-        let pma = model(&dir)
-            .is_some_and(|m| path.file_name() == Some(std::ffi::OsStr::new(&m.skeleton.file)) && m.premultiplied_alpha);
+        let metadata = model(&dir).filter(|m| path.file_name() == Some(std::ffi::OsStr::new(&m.skeleton.file)));
+        let pma = metadata.as_ref().is_some_and(|m| m.premultiplied_alpha);
         let atlas = Atlas::parse(std::str::from_utf8(&data).ok()?, pma, |name, remaining| {
             let file = within(&dir, &dir.join(name))?;
             let page = File::open(file).ok()?;
@@ -38,7 +38,31 @@ impl Runtime {
                 au_ui_kit::clip::atlas_page(std::io::BufReader::new(page), remaining)
             }
         })?;
-        Self::new(rig, atlas)
+        let mut runtime = Self::new(rig, atlas)?;
+        if metadata.is_some()
+            && let Some(scene) = layers::Scene::load(&dir, &runtime.rig, &mut runtime.atlas)
+        {
+            runtime.bounds = scene.bounds;
+            runtime.layers = Some(scene);
+        }
+        // Clicks target solid parts of the idle character, never the surrounding effects.
+        if let Some(geometry) = runtime.rig.geometry(&runtime.clock.pose(&runtime.rig), &runtime.atlas)
+            && let Some(mut mask) = raster::render(&mut runtime.canvas, &runtime.atlas, &geometry, runtime.bounds, 160)
+        {
+            // Some packs attach opaque scenery directly to skeleton slots.
+            // Keep the outside margins of these illustrations click-through.
+            let margin = if runtime.layers.is_some() { mask.width() / 6 } else { 0 };
+            let right = mask.width() - margin;
+            for (x, _, pixel) in mask.enumerate_pixels_mut() {
+                pixel[3] = if (margin..right).contains(&x) && pixel[3] >= 128 {
+                    255
+                } else {
+                    0
+                };
+            }
+            runtime.hit = Some(mask);
+        }
+        Some(runtime)
     }
 }
 
@@ -53,7 +77,7 @@ pub(super) fn read(path: &Path, limit: u64) -> Option<Vec<u8>> {
     (bytes.len() as u64 <= limit).then_some(bytes)
 }
 
-fn within(dir: &Path, path: &Path) -> Option<PathBuf> {
+pub(super) fn within(dir: &Path, path: &Path) -> Option<PathBuf> {
     let path = path.canonicalize().ok()?;
     path.starts_with(dir).then_some(path)
 }

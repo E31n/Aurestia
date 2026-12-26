@@ -45,7 +45,7 @@ pub(super) fn parse(data: &[u8]) -> Option<Rig> {
         return None;
     }
     for i in 0..n {
-        r.string()?;
+        rig.bone_names.push(r.string()?);
         let parent = if i == 0 {
             None
         } else {
@@ -76,7 +76,7 @@ pub(super) fn parse(data: &[u8]) -> Option<Rig> {
         return None;
     }
     for _ in 0..n {
-        r.string()?;
+        rig.slot_names.push(r.string()?);
         let bone = r.uint()?;
         rig.bones.get(bone)?;
         let color = r.color()?;

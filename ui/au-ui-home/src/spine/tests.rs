@@ -59,7 +59,7 @@ fn atlas_preserves_trim_rotation_pages_and_pma() {
     assert!(Atlas::parse("../x.png\nface\nsize:1,1", false, |_, _| panic!("escaped root")).is_none());
 }
 
-fn fixture() -> Vec<u8> {
+pub(super) fn fixture() -> Vec<u8> {
     serde_json::to_vec(&json!({
         "skeleton":{"spine":"3.8.99"},
         "bones":[{"name":"root"},{"name":"child","parent":"root","x":1}],
@@ -215,6 +215,9 @@ fn synthetic_frame_time() {
     };
     let mut draws: Vec<_> = (0..2)
         .map(|i| Draw {
+            slot: 0,
+            colors: &[],
+            material: None,
             points: vec![[0., 0.], [2048., 0.], [2048., 1536.], [0., 1536.]],
             uv: vec![[0., 0.], [2048., 0.], [2048., 1536.], [0., 1536.]],
             triangles: &[0, 1, 2, 2, 3, 0],
@@ -259,6 +262,9 @@ fn synthetic_frame_time() {
     draws.insert(
         0,
         Draw {
+            slot: 0,
+            colors: &[],
+            material: None,
             points: vec![
                 [0., 0.],
                 [2048., 0.],

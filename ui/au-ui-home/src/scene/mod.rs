@@ -394,6 +394,8 @@ pub fn layer(
     let preparing_rig = hero_frame.is_none() && state.living.muse.has_rig();
     area.hero_image = if preparing_rig {
         None
+    } else if let Some(mask) = state.living.muse.rig_mask(doc.hero.as_ref().is_some_and(|h| h.flip)) {
+        Some(mask)
     } else {
         hero_frame
             .clone()

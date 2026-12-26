@@ -39,6 +39,7 @@ pub(super) fn parse(bytes: &[u8]) -> Option<Rig> {
         if rig.bones.len() >= 8192 {
             return None;
         }
+        rig.bone_names.push(b["name"].as_str()?.into());
         bones.insert(b["name"].as_str()?, rig.bones.len());
         rig.bones.push(Bone {
             parent,
@@ -59,6 +60,7 @@ pub(super) fn parse(bytes: &[u8]) -> Option<Rig> {
         if rig.slots.len() >= 8192 {
             return None;
         }
+        rig.slot_names.push(s["name"].as_str()?.into());
         slots.insert(s["name"].as_str()?, rig.slots.len());
         rig.slots.push(Slot {
             bone: *bones.get(s["bone"].as_str()?)?,

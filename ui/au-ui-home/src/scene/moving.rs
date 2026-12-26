@@ -135,6 +135,13 @@ impl Player {
         })
     }
 
+    pub fn rig_mask(&self, _flip: bool) -> Option<Image> {
+        #[cfg(not(target_family = "wasm"))]
+        return Some(self.rig.as_ref()?.hit.as_ref()?[usize::from(_flip)].clone());
+        #[cfg(target_family = "wasm")]
+        None
+    }
+
     pub fn has_rig(&self) -> bool {
         #[cfg(not(target_family = "wasm"))]
         return self.rig.as_ref().is_some_and(rig::Pack::available);
