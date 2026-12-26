@@ -50,7 +50,7 @@ Aurestia checks embedded lyrics, a neighbouring LRC file and your server before 
 | --- | --- |
 | [![Pink frequency bars radiating from the cover of Idol](docs/screenshots/burst.webp)](docs/screenshots/burst.webp) | [![Blue and violet mirrored bars responding to Models](docs/screenshots/mirror.webp)](docs/screenshots/mirror.webp) |
 
-Pick from **12 visualizers**. Try Ring or Burst around the cover, tune the gap and rotation, or switch to a [spectrogram or ASCII display](docs/SCREENSHOTS.md#visualizers). The palette can follow the cover as the track changes. Open the track information overlay to inspect the codec, bitrate, sample rate and playback source.
+Pick from **18 visualizers**. Wrap the cover in Halo, watch the last few beats ripple through Ridges, or turn your lobby into an LED meter. You can also switch to a [spectrogram or ASCII display](docs/SCREENSHOTS.md#visualizers). The palette can follow the cover as the track changes. Open the track information overlay to inspect the codec, bitrate, sample rate and playback source.
 
 Use **←** and **→** to change styles, **F** for fullscreen, **L** for lyrics, **I** for track information and **O** for options.
 
