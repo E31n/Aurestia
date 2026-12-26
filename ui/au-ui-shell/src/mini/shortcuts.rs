@@ -77,6 +77,7 @@ pub(super) fn view(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> Any
         cx.observe_global::<Status>(|editor, cx| {
             if editor.pending.as_ref() == Some(&cx.global::<Status>().keys) {
                 editor.pending = None;
+                editor.confirmation = None;
             }
             cx.notify();
         })
@@ -94,6 +95,7 @@ pub(super) fn view(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> Any
             ui,
             input,
             pending: None,
+            confirmation: None,
             editing: None,
             error: None,
         }
@@ -197,11 +199,30 @@ struct Editor {
     // Compose consecutive edits locally while the store is writing. Only the
     // confirmed settings snapshot is allowed to change native registrations.
     pending: Option<Keys>,
+    confirmation: Option<gpui_kit::Task<()>>,
     editing: Option<Row>,
     error: Option<SharedString>,
 }
 
 impl Editor {
+    fn stage(&mut self, keys: Keys, cx: &mut Context<Self>) {
+        self.pending = Some(keys);
+        // Settings dispatch has no error reply. If confirmation never arrives, return
+        // to the registered map. A late settings snapshot is still applied normally.
+        self.confirmation = Some(cx.spawn(async move |editor, cx| {
+            cx.background_executor().timer(std::time::Duration::from_secs(5)).await;
+            let _ = editor.update(cx, |editor, cx| {
+                if let Some(draft) = editor.pending.take()
+                    && draft != cx.global::<Status>().keys
+                {
+                    editor.error = Some(t!("mini.unconfirmed"));
+                    editor.editing = None;
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
     fn edit(&mut self, row: Row, window: &mut Window, cx: &mut Context<Self>) {
         self.editing = Some(row);
         self.error = None;
@@ -225,7 +246,7 @@ impl Editor {
     fn change(&mut self, row: &Row, replacement: Option<&str>, cx: &mut Context<Self>) {
         match cx.global::<Status>().change(self.pending.as_ref(), row, replacement) {
             Ok((draft, intent)) => {
-                self.pending = Some(draft);
+                self.stage(draft, cx);
                 self.ui.engine.dispatch(Intent::Settings(intent));
                 self.finish(cx);
             }
@@ -356,7 +377,7 @@ impl Render for Editor {
         } else {
             column = column.child(div().flex().flex_wrap().gap_2().pt_1().child(self.add(cx)).child(
                 button("global-reset", t!("mini.reset")).on_click(cx.listener(|editor, _, _, cx| {
-                    editor.pending = Some(cx.global::<Status>().defaults.clone());
+                    editor.stage(cx.global::<Status>().defaults.clone(), cx);
                     editor.ui.engine.dispatch(Intent::Settings(SettingsIntent::Reset {
                         key: SettingKey::Ui(SETTING.into()),
                     }));

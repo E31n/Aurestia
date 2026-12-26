@@ -145,4 +145,15 @@ fn global_shortcuts_edit_clear_and_reset_without_overwriting_other_actions(cx: &
     );
     cx.update(|_, cx| mini::sync_shortcuts(&SettingsSlice::default(), cx));
     assert_eq!(activations.borrow()[2], json!({"Ctrl+Alt+A": open}));
+    draw(cx);
+    click(cx, "global-clear-0");
+    cx.executor().advance_clock(std::time::Duration::from_secs(6));
+    draw(cx);
+    assert!(
+        cx.update(|window, _| window.debug_a11y_tree_json())
+            .unwrap()
+            .contains("Could not confirm")
+    );
+    click(cx, "global-clear-0");
+    assert_eq!(activations.borrow().len(), 3);
 }

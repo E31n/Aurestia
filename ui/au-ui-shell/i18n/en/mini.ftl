@@ -19,6 +19,7 @@ add = Add shortcut
 cancel = Cancel
 reset = Reset all
 retry = Retry shortcuts
+unconfirmed = Could not confirm the shortcut change. Showing the last saved shortcuts.
 changed = This shortcut has changed. Select it again to edit.
 conflict = { $keys } is already in use.
 invalid = { $keys } is not a valid shortcut.
