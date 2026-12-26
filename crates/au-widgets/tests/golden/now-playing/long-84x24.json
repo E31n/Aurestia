@@ -35,7 +35,7 @@
                 "size": 13.0,
                 "round": 6.5,
                 "enter": "fade",
-                "key": "1:0:101:1"
+                "key": "1:101:1"
               },
               {
                 "kind": "space",
@@ -274,7 +274,7 @@
                     "grow": 1.0,
                     "w": 14.5,
                     "lift": 0.5,
-                    "key": "1:0:102:2",
+                    "key": "1:102:2",
                     "label": "Play أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Gull atlas Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
                   },
                   {
@@ -329,7 +329,7 @@
                         "grow": 1.0,
                         "w": 14.5,
                         "lift": 0.5,
-                        "key": "1:0:103:3",
+                        "key": "1:103:3",
                         "label": "Play أضواء بعيدة فوق المدينة الصامتة عند آخر محطة قبل الفجر Tin orchard Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain Echoes of rain "
                       }
                     ],
