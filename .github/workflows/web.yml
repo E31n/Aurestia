@@ -1,0 +1,27 @@
+name: Web container
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and start the read-only container
+        working-directory: deploy
+        run: docker compose up --build --wait --wait-timeout 90
+      - name: Check the relay and web bundle
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:7700/health
+          curl --fail --silent --show-error http://127.0.0.1:7700/aurestia.json
+          curl --fail --silent --show-error --head http://127.0.0.1:7700/
+      - name: Stop the container
+        if: always()
+        working-directory: deploy
+        run: docker compose down
