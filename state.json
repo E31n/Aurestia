@@ -3012,19 +3012,28 @@
       "updatedAt": "2026-12-27T23:47:17Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "FILLS-97A-2": {
+      "id": "FILLS-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_BLCT6tLHwCHcZgS59wv_9xb8",
+      "runId": "run_6cb97cdd0fc27a67",
+      "resources": [
+        "ui/au-ui-home/src/editor/sheet/tiles.rs",
+        "ui/au-ui-kit/src/grid/state.rs",
+        "ui/au-ui-library/src/albums/list.rs",
+        "ui/au-ui-library/src/playlists/list_rows.rs"
+      ],
+      "claimedAt": "2026-12-27T23:48:43Z",
+      "updatedAt": "2026-12-27T23:48:43Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T20:38:49Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "SHOWCASE-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_0db022fac08ca72e",
-      "resources": []
-    },
     {
       "at": "2026-12-26T20:39:33Z",
       "type": "claim",
@@ -5461,6 +5470,21 @@
         "ui/au-ui-library/src/stats/share.rs",
         "ui/au-ui-player/src/sound/graph.rs",
         "CHANGELOG.md"
+      ]
+    },
+    {
+      "at": "2026-12-27T23:48:43Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "FILLS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_6cb97cdd0fc27a67",
+      "resources": [
+        "ui/au-ui-home/src/editor/sheet/tiles.rs",
+        "ui/au-ui-kit/src/grid/state.rs",
+        "ui/au-ui-library/src/albums/list.rs",
+        "ui/au-ui-library/src/playlists/list_rows.rs"
       ]
     }
   ]
