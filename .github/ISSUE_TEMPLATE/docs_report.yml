@@ -1,0 +1,42 @@
+name: Documentation issue
+description: Report missing, unclear, or outdated documentation across README, guides, or release notes.
+title: "[Docs]: "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help keep Aurestia's documentation accurate across desktop, Android, web, and self-hosting guides.
+
+  - type: input
+    id: doc_path
+    attributes:
+      label: Document or section
+      description: File path or heading where you noticed the issue.
+      placeholder: "e.g. docs/INSTALL.md#android or README.md#build-and-contribute"
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: What is unclear, missing, or outdated?
+      description: Describe the discrepancy or what you expected the document to explain.
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested fix
+      description: Optional. Paste proposed wording or steps if you have them.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy_checks
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed personal paths, credentials, and server addresses from this report.
+          required: true

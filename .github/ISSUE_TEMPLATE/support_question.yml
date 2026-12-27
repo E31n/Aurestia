@@ -1,0 +1,66 @@
+name: Setup or usage question
+description: Ask for help with installation, servers, relay hosting, packaging, or client differences.
+title: "[Question]: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form if you are unsure whether something is a bug or need help with installation, profiles, music servers, Android HTTPS, plugins, or the self-hosted relay.
+
+        **Privacy check:** Never post passwords, API tokens, real server URLs/IPs, signing keys, or personal file paths.
+
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Topic
+      options:
+        - Installing or verifying a release (checksums, portable mode)
+        - Connecting OpenSubsonic, Navidrome, or Jellyfin
+        - Web bundle, relay, Docker, or HTTPS reverse proxy
+        - Android APK, HTTPS streaming, or offline storage
+        - Lobby customization, themes, widgets, or optional packs
+        - Plugins & permitted domains
+        - Building from source or packaging (Windows, Linux, macOS, Arch)
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / client
+      options:
+        - Desktop — Windows
+        - Desktop — Linux
+        - Desktop — macOS
+        - Android
+        - Web (browser + relay)
+        - Self-hosted relay / Docker
+        - Multiple / not applicable
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: "e.g. 0.1.0 or commit abc12345"
+    validations:
+      required: false
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Question and context
+      description: Share what you are trying to do, what documentation you already followed, and any redacted error output.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy_checks
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed credentials, tokens, server addresses, signing keys, and personal paths from this question.
+          required: true

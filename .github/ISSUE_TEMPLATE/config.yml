@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Installation & troubleshooting
+    url: https://github.com/E31n/Aurestia/blob/HEAD/docs/INSTALL.md
+    about: Check checksums, platform prerequisites, portable mode, Android HTTPS, and relay setup.
+  - name: Feature guide & platform scope
+    url: https://github.com/E31n/Aurestia/blob/HEAD/docs/FEATURES.md
+    about: Review what is supported on desktop, Android, and web in the current release.
+  - name: Release notes
+    url: https://github.com/E31n/Aurestia/blob/HEAD/docs/releases/v0.1.0.md
+    about: Known limitations, packaging notes, and what to check before reporting an issue.
