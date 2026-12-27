@@ -2133,10 +2133,9 @@
     "LAYOUT-07": {
       "id": "LAYOUT-07",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_MV-L8gdr_zmhRNdyatdZJ0-D",
       "runId": "run_4224b34f2f90a821",
       "resources": [
         "ui/au-ui-library/src/playlists/",
@@ -2150,8 +2149,10 @@
         "ui/au-ui-library/i18n/en/playlists.ftl"
       ],
       "claimedAt": "2026-12-27T03:02:20Z",
-      "updatedAt": "2026-12-27T03:02:20Z",
-      "featureId": "DETAIL-07"
+      "updatedAt": "2026-12-27T03:26:35Z",
+      "featureId": "DETAIL-07",
+      "releasedAt": "2026-12-27T03:26:35Z",
+      "releaseReason": "Completed detail pages and player controls"
     },
     "PLAYER-07": {
       "id": "PLAYER-07",
@@ -2210,23 +2211,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T08:46:37Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "DISCORD-ID-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_c77b27dc58cfcb5e",
-      "resources": [
-        "crates/au-platform/src/discord/",
-        "crates/au-platform/tests/extras.rs",
-        "ui/au-ui-shell/src/mini/",
-        "ui/au-ui-shell/src/settings/controls.rs",
-        "ui/au-ui-shell/i18n/en/mini.ftl",
-        "ui/au-ui-shell/tests/mini.rs"
-      ]
-    },
     {
       "at": "2026-12-26T08:47:43Z",
       "type": "claim",
@@ -4570,6 +4554,15 @@
       "type": "release",
       "kind": "task",
       "id": "ARTIST-07",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed detail pages and player controls"
+    },
+    {
+      "at": "2026-12-27T03:26:35Z",
+      "type": "release",
+      "kind": "task",
+      "id": "LAYOUT-07",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed detail pages and player controls"
