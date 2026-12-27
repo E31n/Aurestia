@@ -484,9 +484,13 @@ impl Render for GridState {
                                             .text_color(if selected { tokens.ink } else { tokens.ink_muted })
                                             .child(second.clone()),
                                     )
-                                    .on_click(cx.listener(move |grid, _: &ClickEvent, _, cx| {
+                                    .on_click(cx.listener(move |grid, event: &ClickEvent, window, cx| {
+                                        window.focus(&grid.focus_handle, cx);
                                         cx.stop_propagation();
-                                        grid.ui.nav.go(route.clone(), cx);
+                                        if grid.selection.click_title(index, event.modifiers(), cx) {
+                                            grid.ui.nav.go(route.clone(), cx);
+                                        }
+                                        cx.notify();
                                     }));
                                 let tile_element = v_flex()
                                     .id(("grid-tile", index))

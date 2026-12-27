@@ -86,9 +86,20 @@ impl CoverSelection {
         Some(if compact { check.small() } else { check })
     }
 
-    /// A plain second click opens a picked cover. Modified clicks always adjust the selection.
+    /// A plain second click opens a single picked cover. Modified clicks or clicks while
+    /// multiple covers are selected adjust the selection instead of opening.
     pub fn click_cover(&mut self, index: usize, mods: Modifiers, cx: &App) -> bool {
-        if self.contains(index) && !mods.shift && !mods.secondary(cx) {
+        if self.contains(index) && !self.multiple() && !mods.shift && !mods.secondary(cx) {
+            return true;
+        }
+        self.select(index, mods, false, cx);
+        false
+    }
+
+    /// A plain click on a title opens outside multi-selection. Modified clicks or clicks while
+    /// multiple covers are selected adjust the selection instead of opening.
+    pub fn click_title(&mut self, index: usize, mods: Modifiers, cx: &App) -> bool {
+        if !self.multiple() && !mods.shift && !mods.secondary(cx) {
             return true;
         }
         self.select(index, mods, false, cx);

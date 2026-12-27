@@ -479,11 +479,14 @@ impl Render for AlbumList {
                             }
                             let click = cx.listener(
                                 move |list: &mut AlbumList,
-                                      _: &ClickEvent,
+                                      event: &ClickEvent,
                                       window: &mut Window,
                                       cx: &mut Context<AlbumList>| {
                                     window.focus(&list.focus_handle, cx);
-                                    list.open_index(index, cx);
+                                    if list.selection.click_title(index, event.modifiers(), cx) {
+                                        list.open_index(index, cx);
+                                    }
+                                    cx.notify();
                                 },
                             );
                             let mut row = h_flex()

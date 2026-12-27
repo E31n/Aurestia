@@ -1132,7 +1132,144 @@ fn album_grid_range_and_context_actions_use_selection_order(cx: &mut TestAppCont
     key(cx, "enter");
     frame(cx);
     assert_eq!(engine.intents(), before, "never start a partial group");
+    // Both 0 and 2 are selected; plain-clicking caption 0 narrows to 0 first, then opens on the next click.
+    cx.update(|w, c| w.click(("grid-caption", 0usize), c));
+    frame(cx);
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Albums, None));
+    assert_eq!(cx.update(|w, _| w.find(("grid-tile", 0usize)).selected()), Some(true));
+    assert_eq!(cx.update(|w, _| w.find(("grid-tile", 2usize)).selected()), Some(false));
     cx.update(|w, c| w.click(("grid-caption", 0usize), c));
     frame(cx);
     assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Album, Some(1)));
+}
+
+#[gpui_kit::test]
+fn album_grid_title_selection_and_multi_reduce(cx: &mut TestAppContext) {
+    use au_contracts::engine::{AlbumFilter, AlbumPage, AlbumSort};
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 3,
+        albums: 3,
+        revision: 1,
+        ..Default::default()
+    });
+    let albums: Vec<_> = (1..=3).map(|id| album(id, "Album", None, false)).collect();
+    engine.answer(
+        Query::Albums {
+            filter: AlbumFilter::All,
+            sort: AlbumSort::default(),
+            offset: 0,
+            limit: 200,
+        },
+        QueryResult::Albums(AlbumPage {
+            items: albums,
+            offset: 0,
+            total: 3,
+        }),
+    );
+    let (ui, cx) = open(cx, engine, at(RouteKind::Albums, None));
+    let selected = |cx: &mut VisualTestContext, i: usize| {
+        cx.update(|window, _| window.find(("grid-tile", i)).selected()) == Some(true)
+    };
+    let secondary = cx.update(|_, cx| Modifiers::secondary_key(cx));
+    let shift = Modifiers {
+        shift: true,
+        ..Default::default()
+    };
+
+    cx.update(|w, c| w.click_with_modifiers(("grid-caption", 0usize), secondary, c));
+    frame(cx);
+    assert!(selected(cx, 0) && !selected(cx, 1) && !selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Albums, None));
+
+    cx.update(|w, c| w.click_with_modifiers(("grid-caption", 2usize), shift, c));
+    frame(cx);
+    assert!(selected(cx, 0) && selected(cx, 1) && selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Albums, None));
+
+    cx.update(|w, c| w.click_with_modifiers(("grid-caption", 1usize), secondary, c));
+    frame(cx);
+    assert!(selected(cx, 0) && !selected(cx, 1) && selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Albums, None));
+
+    // Plain-clicking an already-selected thumbnail during multi-selection narrows to that item.
+    cx.update(|w, c| w.click(("grid-art", 0usize), c));
+    frame(cx);
+    assert!(selected(cx, 0) && !selected(cx, 1) && !selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Albums, None));
+
+    cx.update(|w, c| w.click_with_modifiers(("grid-caption", 2usize), secondary, c));
+    frame(cx);
+    assert!(selected(cx, 0) && selected(cx, 2));
+
+    // Plain-clicking an already-selected title during multi-selection narrows to that item.
+    cx.update(|w, c| w.click(("grid-caption", 0usize), c));
+    frame(cx);
+    assert!(selected(cx, 0) && !selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Albums, None));
+
+    // Unmodified title click outside multi-selection opens directly.
+    cx.update(|w, c| w.click(("grid-caption", 1usize), c));
+    frame(cx);
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Album, Some(2)));
+}
+
+#[gpui_kit::test]
+fn artist_grid_title_selection_and_multi_reduce(cx: &mut TestAppContext) {
+    use au_contracts::engine::ArtistPage;
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 3,
+        artists: 3,
+        revision: 1,
+        ..Default::default()
+    });
+    engine.answer(
+        Query::Artists { offset: 0, limit: 200 },
+        QueryResult::Artists(ArtistPage {
+            items: vec![artist(1, "One"), artist(2, "Two"), artist(3, "Three")],
+            total: 3,
+            offset: 0,
+        }),
+    );
+    let (ui, cx) = open(cx, engine, at(RouteKind::Artists, None));
+    let selected = |cx: &mut VisualTestContext, i: usize| {
+        cx.update(|window, _| window.find(("grid-tile", i)).selected()) == Some(true)
+    };
+    let secondary = cx.update(|_, cx| Modifiers::secondary_key(cx));
+    let shift = Modifiers {
+        shift: true,
+        ..Default::default()
+    };
+
+    cx.update(|w, c| w.click_with_modifiers(("grid-caption", 0usize), secondary, c));
+    frame(cx);
+    assert!(selected(cx, 0) && !selected(cx, 1) && !selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Artists, None));
+
+    cx.update(|w, c| w.click_with_modifiers(("grid-caption", 2usize), shift, c));
+    frame(cx);
+    assert!(selected(cx, 0) && selected(cx, 1) && selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Artists, None));
+
+    cx.update(|w, c| w.click(("grid-art", 1usize), c));
+    frame(cx);
+    assert!(!selected(cx, 0) && selected(cx, 1) && !selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Artists, None));
+
+    cx.update(|w, c| w.click_with_modifiers(("grid-caption", 0usize), secondary, c));
+    frame(cx);
+    assert!(selected(cx, 0) && selected(cx, 1));
+
+    cx.update(|w, c| w.click(("grid-caption", 0usize), c));
+    frame(cx);
+    assert!(selected(cx, 0) && !selected(cx, 1));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Artists, None));
+
+    // Unmodified title click with no selection opens directly.
+    key(cx, "escape");
+    assert!(!selected(cx, 0));
+    cx.update(|w, c| w.click(("grid-caption", 2usize), c));
+    frame(cx);
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Artist, Some(3)));
 }

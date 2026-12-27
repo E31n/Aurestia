@@ -19,7 +19,7 @@ use au_ui_kit::testing::{DESKTOP, theme};
 use au_ui_kit::{Nav, Registry, UiCx, set_theme, t};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{TestAppContext, VisualTestContext, point, px};
+use gpui_kit::{Modifiers, TestAppContext, VisualTestContext, point, px};
 use serde_json::{Value, json};
 
 fn route(kind: RouteKind) -> Route {
@@ -844,4 +844,80 @@ fn album_list_retries_a_failed_first_page(cx: &mut TestAppContext) {
     frame(cx);
     frame(cx);
     assert!(contains_text(&tree_nodes(cx), "Available again"));
+}
+
+#[gpui_kit::test]
+fn albums_list_titles_adjust_selection_and_reduce_multi(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 12,
+        albums: 3,
+        artists: 3,
+        total_ms: 0,
+        analysed: 0,
+        revision: 1,
+    });
+    engine.set_settings(with_albums_pref(json!({ "layout": "list" })));
+    answer_albums(
+        &engine,
+        AlbumFilter::All,
+        AlbumSort::default(),
+        vec![
+            make_album(1, "Alpha", Some((1, "Mira")), Some(2020), 4),
+            make_album(2, "Bravo", Some((2, "Juno")), Some(2021), 4),
+            make_album(3, "Charlie", Some((3, "Ada")), Some(2022), 4),
+        ],
+    );
+
+    let (ui, cx) = open(cx, engine, route(RouteKind::Albums));
+    let selected =
+        |cx: &mut VisualTestContext, i: usize| cx.update(|w, _| w.find(("album-list-row", i)).selected()) == Some(true);
+    let secondary = cx.update(|_, cx| Modifiers::secondary_key(cx));
+    let shift = Modifiers {
+        shift: true,
+        ..Default::default()
+    };
+
+    cx.update(|w, c| w.click_with_modifiers(("album-list-row", 0usize), secondary, c));
+    frame(cx);
+    assert!(selected(cx, 0) && !selected(cx, 1) && !selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), route(RouteKind::Albums));
+
+    cx.update(|w, c| w.click_with_modifiers(("album-list-row", 2usize), shift, c));
+    frame(cx);
+    assert!(selected(cx, 0) && selected(cx, 1) && selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), route(RouteKind::Albums));
+
+    cx.update(|w, c| w.click_with_modifiers(("album-list-row", 1usize), secondary, c));
+    frame(cx);
+    assert!(selected(cx, 0) && !selected(cx, 1) && selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), route(RouteKind::Albums));
+
+    // Plain-clicking an already-selected cover during multi-selection narrows to that row.
+    cx.update(|w, c| w.click(("album-list-cover", 0usize), c));
+    frame(cx);
+    assert!(selected(cx, 0) && !selected(cx, 1) && !selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), route(RouteKind::Albums));
+
+    cx.update(|w, c| w.click_with_modifiers(("album-list-row", 2usize), secondary, c));
+    frame(cx);
+    assert!(selected(cx, 0) && selected(cx, 2));
+
+    // Plain-clicking an already-selected row/title during multi-selection narrows to that row.
+    cx.update(|w, c| w.click(("album-list-row", 2usize), c));
+    frame(cx);
+    assert!(!selected(cx, 0) && selected(cx, 2));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), route(RouteKind::Albums));
+
+    // Unmodified row/title click outside multi-selection opens directly.
+    cx.update(|w, c| w.click(("album-list-row", 0usize), c));
+    frame(cx);
+    assert_eq!(
+        cx.read(|cx| ui.nav.current(cx)),
+        Route {
+            kind: RouteKind::Album,
+            id: Some(1),
+            text: None,
+        }
+    );
 }
