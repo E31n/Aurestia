@@ -1865,10 +1865,9 @@
     "FILTER-04": {
       "id": "FILTER-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_ddCFz0CV55MiYuLu1Gl9vvxW",
       "runId": "run_ed9a44eda6dff916",
       "resources": [
         "ui/au-ui-home/src/editor/sheet/tiles.rs",
@@ -1877,8 +1876,10 @@
         "crates/au-library/src/playlist_sync/"
       ],
       "claimedAt": "2026-12-27T00:28:57Z",
-      "updatedAt": "2026-12-27T00:28:57Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:19:02Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:19:02Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "SYNC-04": {
       "id": "SYNC-04",
@@ -4264,6 +4265,15 @@
       "type": "release",
       "kind": "task",
       "id": "SYNC-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:19:02Z",
+      "type": "release",
+      "kind": "task",
+      "id": "FILTER-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
