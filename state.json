@@ -1864,6 +1864,21 @@
       "claimedAt": "2026-12-27T00:28:57Z",
       "updatedAt": "2026-12-27T00:28:57Z",
       "featureId": "LIBRARY-04"
+    },
+    "SYNC-04": {
+      "id": "SYNC-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_ylkE3w2CXW3IPZbXFUVDt5zx",
+      "runId": "run_b54de178a2d33d04",
+      "resources": [
+        "crates/au-library/tests/playlist_sync.rs"
+      ],
+      "claimedAt": "2026-12-27T00:29:46Z",
+      "updatedAt": "2026-12-27T00:29:46Z",
+      "featureId": "LIBRARY-04"
     }
   },
   "events": [
@@ -4003,6 +4018,18 @@
         "ui/au-ui-kit/src/track_list/selection.rs",
         "crates/au-engine/src/handlers/playlists/",
         "crates/au-library/src/playlist_sync/"
+      ]
+    },
+    {
+      "at": "2026-12-27T00:29:46Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SYNC-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_b54de178a2d33d04",
+      "resources": [
+        "crates/au-library/tests/playlist_sync.rs"
       ]
     }
   ]
