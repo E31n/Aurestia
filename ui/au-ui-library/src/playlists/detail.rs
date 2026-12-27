@@ -4,19 +4,19 @@ use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use au_contracts::engine::{Intent, PlaylistIntent, Query, QueryResult, Spot};
-use au_contracts::ids::{CoverId, PlaylistId, SourceId};
+use au_contracts::engine::{Query, QueryResult, Spot};
+use au_contracts::ids::{PlaylistId, SourceId};
 use au_contracts::model::{Playlist, SyncState};
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, field_state};
+use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state};
 use au_ui_kit::pagination::Pagination;
+use au_ui_kit::playlist::Artwork;
 use au_ui_kit::{Tokens, UiCx, follow, t};
-use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::v_flex;
 use gpui_kit::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, FocusHandle, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, Styled, Subscription, Task, TestSupportExt as _, UniformListScrollHandle,
-    Window, div, px, text, uniform_list,
+    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Styled, Task, TestSupportExt as _, UniformListScrollHandle, Window, div, px, text,
+    uniform_list,
 };
 
 use crate::tracks::ui::{Load, detail_loading};
@@ -25,9 +25,8 @@ use super::common::conflict_banner;
 use super::logic::{PAGE_SIZE, PItem, PlaylistSort};
 use super::rows;
 
-pub(super) fn open(id: PlaylistId, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
-    let input = field_state(t!("playlists.name-placeholder"), window, cx);
-    cx.new(|cx| PlaylistView::new(id, ui, input, cx)).into()
+pub(super) fn open(id: PlaylistId, ui: UiCx, _window: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|cx| PlaylistView::new(id, ui, cx)).into()
 }
 
 pub(super) struct PlaylistView {
@@ -51,19 +50,12 @@ pub(super) struct PlaylistView {
     pub(super) selection: OnceCell<Rc<[Spot]>>,
     failed: bool,
     pub(super) scroll: UniformListScrollHandle,
-    pub(super) input: Entity<InputState>,
-    pub(super) renaming: bool,
-    pub(super) _input: Subscription,
+    pub(super) artwork: Artwork,
 }
 
 impl PlaylistView {
-    fn new(id: PlaylistId, ui: UiCx, input: Entity<InputState>, cx: &mut Context<Self>) -> Self {
+    fn new(id: PlaylistId, ui: UiCx, cx: &mut Context<Self>) -> Self {
         let revision = ui.engine.slices().library.borrow().revision;
-        let events = cx.subscribe(&input, |view: &mut Self, _input, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
-                view.save_rename(cx);
-            }
-        });
         let mut view = Self {
             ui,
             id,
@@ -85,9 +77,7 @@ impl PlaylistView {
             selection: OnceCell::new(),
             failed: false,
             scroll: UniformListScrollHandle::new(),
-            input,
-            renaming: false,
-            _input: events,
+            artwork: Artwork::default(),
         };
         let slice = view.ui.engine.slices().library.clone();
         follow(&slice, cx, |view: &mut Self, slice, cx| {
@@ -119,6 +109,7 @@ impl PlaylistView {
         self.sources = None;
         let task = cx.spawn(async move |view, cx| {
             let answer = engine.query(Query::Playlists).await;
+            let artwork = Artwork::load(engine.as_ref(), std::iter::once(id)).await;
             let sources = super::sources::load(engine.as_ref()).await.remove(&id);
             let _ = view.update(cx, move |view, cx| {
                 if view.generation != generation {
@@ -135,6 +126,7 @@ impl PlaylistView {
                 match found {
                     Some(playlist) => {
                         let total = playlist.track_count;
+                        view.artwork = artwork;
                         view.sources = sources;
                         view.playlist = Load::Ready(playlist);
                         view.total = Some(total);
@@ -250,15 +242,6 @@ impl PlaylistView {
         items.get(offset)
     }
 
-    pub(super) fn first_covers(&self) -> Vec<Option<CoverId>> {
-        let total = self.total.unwrap_or(0).min(4);
-        let mut out = Vec::with_capacity(total as usize);
-        for index in 0..total {
-            out.push(self.item_at_index(index).and_then(|item| item.track.cover));
-        }
-        out
-    }
-
     fn prepare_order(&mut self, total: u32, sort: PlaylistSort) -> bool {
         if self.sorted.len() == total as usize {
             return true;
@@ -293,23 +276,6 @@ impl PlaylistView {
         self.anchor = None;
         self.focus.clear();
         self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
-        cx.notify();
-    }
-
-    pub(super) fn save_rename(&mut self, cx: &mut Context<Self>) {
-        if !self.renaming {
-            return;
-        }
-        let value = self.input.read(cx).value().to_string();
-        let name = value.trim().to_string();
-        if name.is_empty() {
-            cx.notify();
-            return;
-        }
-        self.renaming = false;
-        self.ui
-            .engine
-            .dispatch(Intent::Playlist(PlaylistIntent::Rename { id: self.id, name }));
         cx.notify();
     }
 

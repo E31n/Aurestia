@@ -1,20 +1,18 @@
 //! The list of playlists and the "Liked songs" entry.
 
-use au_contracts::engine::{Intent, PlaylistIntent, Query, QueryResult, TrackFilter, TrackSort};
-use au_contracts::engine::{PlayTarget, QueueIntent};
-use au_contracts::ids::PlaylistId;
+use au_contracts::engine::{Intent, PlayTarget, Query, QueryResult, QueueIntent, TrackFilter, TrackSort};
 use au_contracts::model::Playlist;
 use au_contracts::nav::Route;
-use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, field, field_state, skeleton};
+use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, skeleton};
 use au_ui_kit::grid::CoverSelection;
 use au_ui_kit::pagination::Pagination;
+use au_ui_kit::playlist::Artwork;
 use au_ui_kit::{Tokens, UiCx, follow, t};
-use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, StatefulInteractiveElement as _, Styled, Subscription, Task, TestSupportExt as _,
-    UniformListScrollHandle, Window, div, px, text, uniform_list,
+    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled, Task, UniformListScrollHandle, Window, div,
+    px, text, uniform_list,
 };
 
 use crate::tracks::ui::{FocusPool, Load};
@@ -23,14 +21,12 @@ pub(super) fn open(route: Route, ui: UiCx, window: &mut Window, cx: &mut App) ->
     if route.text.as_deref() == Some(crate::smart::PAGE) {
         return crate::smart::open(ui, window, cx);
     }
-    let input = field_state(t!("playlists.name-placeholder"), window, cx);
-    cx.new(|cx| PlaylistsView::new(ui, input, cx)).into()
+    cx.new(|cx| PlaylistsView::new(ui, cx)).into()
 }
 
 pub(super) struct PlaylistsView {
     pub(super) ui: UiCx,
-    pub(super) input: Entity<InputState>,
-    pub(super) renaming: Option<PlaylistId>,
+    pub(super) artwork: Artwork,
     pub(super) sources: super::sources::PlaylistSources,
     pub(super) playlists: Load<Vec<Playlist>>,
     pub(super) selection: CoverSelection,
@@ -42,21 +38,14 @@ pub(super) struct PlaylistsView {
     scroll: UniformListScrollHandle,
     pub(super) focus: FocusPool,
     _task: Option<Task<()>>,
-    _input: Subscription,
 }
 
 impl PlaylistsView {
-    fn new(ui: UiCx, input: Entity<InputState>, cx: &mut Context<Self>) -> Self {
+    fn new(ui: UiCx, cx: &mut Context<Self>) -> Self {
         let revision = ui.engine.slices().library.borrow().revision;
-        let events = cx.subscribe(&input, |view: &mut Self, _input, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
-                view.save_editor(cx);
-            }
-        });
         let mut view = Self {
             ui,
-            input,
-            renaming: None,
+            artwork: Artwork::default(),
             sources: Default::default(),
             playlists: Load::Loading,
             selection: Default::default(),
@@ -68,7 +57,6 @@ impl PlaylistsView {
             scroll: UniformListScrollHandle::new(),
             focus: FocusPool::default(),
             _task: None,
-            _input: events,
         };
         let slice = view.ui.engine.slices().library.clone();
         follow(&slice, cx, |view: &mut Self, slice, cx| {
@@ -89,6 +77,12 @@ impl PlaylistsView {
         let engine = self.ui.engine.clone();
         let task = cx.spawn(async move |view, cx| {
             let lists = engine.query(Query::Playlists).await;
+            let artwork = match &lists {
+                Ok(QueryResult::Playlists(lists)) => {
+                    Artwork::load(engine.as_ref(), lists.iter().map(|list| list.id)).await
+                }
+                _ => Artwork::default(),
+            };
             let sources = super::sources::load(engine.as_ref()).await;
             let liked = engine
                 .query(Query::Tracks {
@@ -102,6 +96,7 @@ impl PlaylistsView {
                 if view.generation != generation {
                     return;
                 }
+                view.artwork = artwork;
                 view.sources = sources;
                 // A reload can reorder or remove the playlists referenced by selection indices.
                 view.selection = Default::default();
@@ -135,27 +130,6 @@ impl PlaylistsView {
     pub(super) fn pagination(&self, playlists: usize) -> Pagination {
         // The built-in Liked tile occupies slot zero.
         Pagination::new(self.page, playlists + 1)
-    }
-
-    fn save_editor(&mut self, cx: &mut Context<Self>) {
-        let Some(id) = self.renaming else {
-            return;
-        };
-        let value = self.input.read(cx).value().to_string();
-        let name = value.trim().to_string();
-        if name.is_empty() {
-            return;
-        }
-        self.renaming = None;
-        self.ui
-            .engine
-            .dispatch(Intent::Playlist(PlaylistIntent::Rename { id, name }));
-        cx.notify();
-    }
-
-    fn cancel_editor(&mut self, cx: &mut Context<Self>) {
-        self.renaming = None;
-        cx.notify();
     }
 }
 
@@ -222,7 +196,7 @@ impl Render for PlaylistsView {
                     )),
                 )
         };
-        let mut page = crate::page::page(window, &tokens).child(crate::page::header(
+        let page = crate::page::page(window, &tokens).child(crate::page::header(
             t!("playlists.title"),
             text!(if matches!(self.playlists, Load::Ready(_)) {
                 t!("playlists.count", count = count)
@@ -232,9 +206,6 @@ impl Render for PlaylistsView {
             Some(actions.max_w_full().into_any_element()),
             &tokens,
         ));
-        if self.renaming.is_some() {
-            page = page.child(self.name_form(cx));
-        }
         let body: AnyElement = match &self.playlists {
             Load::Loading => skeleton_rows().into_any_element(),
             Load::Missing | Load::Failed => empty_state(
@@ -322,34 +293,6 @@ impl Render for PlaylistsView {
                 }))
                 .child(body),
         )
-    }
-}
-
-impl PlaylistsView {
-    fn name_form(&self, cx: &mut Context<Self>) -> AnyElement {
-        h_flex()
-            .id("playlist-name-form")
-            .flex_wrap()
-            .test_support()
-            .w_full()
-            .flex_shrink_0()
-            .items_center()
-            .gap_2()
-            .child(
-                field(&self.input, t!("playlists.name-label"))
-                    .id("playlist-name-input")
-                    .w_full(),
-            )
-            .child(
-                button("playlist-save", t!("playlists.save"))
-                    .primary()
-                    .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.save_editor(cx))),
-            )
-            .child(
-                button("playlist-cancel", t!("playlists.cancel"))
-                    .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.cancel_editor(cx))),
-            )
-            .into_any_element()
     }
 }
 

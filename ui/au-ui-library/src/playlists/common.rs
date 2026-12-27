@@ -2,16 +2,14 @@
 
 use super::sources::Sync;
 use au_contracts::engine::{Intent, Notice, NoticeLevel, PlaylistIntent};
-use au_contracts::ids::{CoverId, PlaylistId};
 use au_contracts::model::Playlist;
-use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::controls::{ButtonVariants as _, IconName, button};
-use au_ui_kit::cover::cover;
+use au_ui_kit::controls::{ButtonVariants as _, IconName, PopupMenu, button, menu_item};
+use au_ui_kit::playlist::Artwork;
 use au_ui_kit::{Tokens, UiCx, t};
-use gpui_kit::component::{Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Role,
-    StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px, text,
+    AnyElement, App, Context, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
+    Role, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px, text,
 };
 
 use crate::tracks::ui::format_duration_ms;
@@ -26,31 +24,44 @@ pub(super) fn say(ui: &UiCx, level: NoticeLevel, key: &str, window: &mut Window,
     au_ui_kit::controls::toast(&notice, ui, window, cx);
 }
 
-/// Deleting cannot be undone, so it asks first.
-pub(super) fn ask_delete(ui: &UiCx, id: PlaylistId, name: &str, window: &mut Window, cx: &mut App) {
+/// The library can additionally export files and share compatible server playlists.
+pub(super) fn actions(
+    artwork: &Artwork,
+    ui: &UiCx,
+    playlist: &Playlist,
+    share: bool,
+) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + Clone + use<> {
+    let actions = artwork.menu(ui, playlist);
     let ui = ui.clone();
-    let name = name.to_owned();
-    window.open_alert_dialog(cx, move |alert, _, _| {
-        let ui = ui.clone();
-        alert
-            .title(t!("playlists.delete-title", name = name.clone()))
-            .description(t!("playlists.delete-help"))
-            .confirm()
-            .ok_text(t!("playlists.delete"))
-            .cancel_text(t!("playlists.cancel"))
-            .on_ok(move |_, _, cx| {
-                ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Delete { id }));
-                ui.nav.go(
-                    Route {
-                        kind: RouteKind::Playlists,
-                        id: None,
-                        text: None,
+    let id = playlist.id;
+    let count = playlist.track_count;
+    #[cfg(not(target_family = "wasm"))]
+    let name = playlist.name.clone();
+    move |menu, window, cx| {
+        actions.apply(menu, window, cx, |menu| {
+            let menu = if share {
+                let ui = ui.clone();
+                menu.item(menu_item(t!("playlists.share"), IconName::Share, move |window, cx| {
+                    super::share::copy(&ui, id, count, window, cx);
+                }))
+            } else {
+                menu
+            };
+            #[cfg(not(target_family = "wasm"))]
+            let menu = {
+                let ui = ui.clone();
+                let name = name.clone();
+                menu.item(menu_item(
+                    t!("playlists.export"),
+                    IconName::Export,
+                    move |window, cx| {
+                        super::m3u::save(&ui, id, &name, window, cx);
                     },
-                    cx,
-                );
-                true
-            })
-    });
+                ))
+            };
+            menu
+        })
+    }
 }
 
 pub(super) fn sync_badge(sync: Sync, tokens: &Tokens, prefix: &'static str, key: u64) -> AnyElement {
@@ -96,39 +107,6 @@ pub(super) fn source_label(summary: &super::sources::Summary, tokens: &Tokens) -
                 .child(text!(summary.label.clone())),
         )
         .into_any_element()
-}
-
-/// The cover of a playlist, or a small collage of its first songs when it has none.
-pub(super) fn playlist_cover(playlist: &Playlist, covers: &[Option<CoverId>], size: Pixels) -> AnyElement {
-    if let Some(id) = playlist.cover {
-        return cover(Some(id), size).into_any_element();
-    }
-    let found: Vec<CoverId> = covers.iter().flatten().copied().take(4).collect();
-    match found.len() {
-        0 => cover(None, size).into_any_element(),
-        1 => cover(Some(found[0]), size).into_any_element(),
-        _ => {
-            let tile = px(((size.as_f32() - 2.0) / 2.0).max(1.0));
-            let slots = [
-                Some(found[0]),
-                found.get(1).copied(),
-                found.get(2).copied(),
-                found.get(3).copied(),
-            ];
-            v_flex()
-                .gap(px(2.0))
-                .child(collage_row(slots[0], slots[1], tile))
-                .child(collage_row(slots[2], slots[3], tile))
-                .into_any_element()
-        }
-    }
-}
-
-fn collage_row(first: Option<CoverId>, second: Option<CoverId>, tile: Pixels) -> impl IntoElement {
-    h_flex()
-        .gap(px(2.0))
-        .child(cover(first, tile))
-        .child(cover(second, tile))
 }
 
 pub(super) fn heart_tile(size: Pixels, tokens: &Tokens) -> AnyElement {

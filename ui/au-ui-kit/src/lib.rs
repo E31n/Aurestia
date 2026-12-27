@@ -20,6 +20,7 @@ pub mod optional;
 pub mod pagination;
 mod picture;
 mod playhead;
+pub mod playlist;
 mod registry;
 pub mod strings;
 pub mod sung_line;

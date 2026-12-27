@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use au_contracts::engine::{SmartRules, TrackPage};
+use au_contracts::engine::{PlaylistArtwork, SmartRules, TrackPage};
 use au_contracts::error::CoreError;
 use au_contracts::ids::{PlaylistId, SourceId, TrackId};
 use au_contracts::model::{Playlist, PlaylistKind};
@@ -93,7 +93,7 @@ pub(super) async fn playlists(cx: &EngineCx) -> Result<Vec<Playlist>, CoreError>
             let selected = selection(cx, list.id, rules).await?;
             list.track_count = u32::try_from(selected.ids.len()).unwrap_or(u32::MAX);
             list.duration_ms = selected.duration_ms;
-            list.cover = selected.cover;
+            list.cover = list.cover.or(selected.cover);
         }
     }
     // A list of a source that is off, with nothing left in it to see.
@@ -112,6 +112,22 @@ pub(super) async fn playlists(cx: &EngineCx) -> Result<Vec<Playlist>, CoreError>
         .lists
         .retain(|id, _| lists.iter().any(|list| list.id == *id));
     Ok(lists)
+}
+
+pub(super) async fn artwork(cx: &EngineCx, ids: Vec<PlaylistId>) -> Result<Vec<PlaylistArtwork>, CoreError> {
+    let rows = PlaylistRepo::new(cx.db()?.clone()).artwork(ids).await?;
+    let mut result = Vec::with_capacity(rows.len());
+    for (mut art, rules) in rows {
+        if art.custom.is_none()
+            && let Some(rules) = rules
+        {
+            let selected = selection(cx, art.id, &rules).await?;
+            let first = page(cx, &selected.ids, 0, 4).await?;
+            art.tracks = first.items.into_iter().map(|track| track.cover).collect();
+        }
+        result.push(art);
+    }
+    Ok(result)
 }
 
 pub(super) async fn items(

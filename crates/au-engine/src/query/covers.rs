@@ -8,6 +8,7 @@ use au_contracts::provider::Providers as _;
 use au_contracts::rt::BoxFut;
 use au_net::images::{CoverFetch, Covers};
 use au_store::media::MediaRepo;
+use au_store::playlists::PlaylistRepo;
 
 use crate::spine::{EngineCx, ProviderSet};
 
@@ -56,6 +57,9 @@ impl CoverFetch for ProviderCovers {
                     return provider.cover(key, 400).await;
                 }
                 return provider.cover(&record.cover_key, REQUEST_PX).await;
+            }
+            if record.cover_key.starts_with(PlaylistRepo::PICTURE_PREFIX) {
+                return PlaylistRepo::new(db).picture(id).await;
             }
             let settings = cx.slices.settings.get();
             if !settings.covers_online() || settings.privacy_offline_only() {

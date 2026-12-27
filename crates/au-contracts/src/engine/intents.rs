@@ -54,6 +54,16 @@ pub enum LibraryIntent {
     },
 }
 
+/// A device-local choice. A picked file is imported once, never sent to the source.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum PlaylistCover {
+    Automatic,
+    First,
+    File { path: String },
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[non_exhaustive]
@@ -66,6 +76,10 @@ pub enum PlaylistIntent {
     Rename {
         id: PlaylistId,
         name: String,
+    },
+    SetCover {
+        id: PlaylistId,
+        choice: PlaylistCover,
     },
     Delete {
         id: PlaylistId,

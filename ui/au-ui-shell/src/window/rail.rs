@@ -6,8 +6,9 @@ use au_contracts::ids::{AlbumId, CoverId};
 use au_contracts::model::{Playlist, Track};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{FrostLevel, frosted};
-use au_ui_kit::controls::{ButtonVariants as _, Selectable as _, icon_button, navigation_button};
+use au_ui_kit::controls::{ButtonVariants as _, ContextMenuExt as _, Selectable as _, icon_button, navigation_button};
 use au_ui_kit::cover::cover;
+use au_ui_kit::playlist::Artwork;
 use au_ui_kit::{IconName, Tokens, UiCx, follow, t, type_size};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Icon, Sizable as _};
@@ -227,6 +228,7 @@ impl Played {
 pub(super) struct Shelf {
     ui: UiCx,
     playlists: Vec<Playlist>,
+    artwork: Artwork,
     played: Vec<Played>,
     revision: Option<u64>,
     _playback: Task<()>,
@@ -261,6 +263,7 @@ impl Shelf {
         let mut shelf = Self {
             ui,
             playlists: Vec::new(),
+            artwork: Artwork::default(),
             played: Vec::new(),
             revision: Some(revision),
             _playback: watch_play,
@@ -278,7 +281,9 @@ impl Shelf {
                 lists.sort_by_key(|list| std::cmp::Reverse(list.updated_at));
                 lists.truncate(PLAYLISTS);
                 lists.shrink_to_fit();
+                let artwork = Artwork::load(engine.as_ref(), lists.iter().map(|list| list.id)).await;
                 let _ = shelf.update(cx, |shelf, cx| {
+                    shelf.artwork = artwork;
                     shelf.playlists = lists;
                     cx.notify();
                 });
@@ -317,7 +322,7 @@ impl Shelf {
         &self,
         id: impl Into<ElementId>,
         to: Route,
-        picture: Picture,
+        picture: Picture<'_>,
         words: (SharedString, SharedString),
         icons_only: bool,
         cx: &mut Context<Self>,
@@ -327,6 +332,7 @@ impl Shelf {
         let (title, below) = words;
         let side = px(if icons_only { 36.0 } else { 34.0 });
         let picture = match picture {
+            Picture::Playlist(list) => self.artwork.picture(list, side),
             Picture::Cover(id) => cover(Some(id), side).round(px(7.0)).into_any_element(),
             Picture::Icon(icon) => div()
                 .flex()
@@ -406,12 +412,13 @@ impl Shelf {
     }
 }
 
-enum Picture {
+enum Picture<'a> {
+    Playlist(&'a Playlist),
     Cover(CoverId),
     Icon(IconName),
 }
 
-impl Picture {
+impl Picture<'_> {
     fn of(cover: Option<CoverId>, icon: IconName) -> Self {
         cover.map_or(Self::Icon(icon), Self::Cover)
     }
@@ -454,17 +461,25 @@ impl Render for Shelf {
                     id: Some(list.id.0),
                     text: None,
                 };
-                shelf = shelf.child(self.row(
+                let row = self.row(
                     ("shell-playlist", list.id.0 as u64),
                     to,
-                    Picture::of(list.cover, IconName::Playlist2),
+                    Picture::Playlist(list),
                     (
                         list.name.clone().into(),
                         t!("shell.rail-songs", count = list.track_count),
                     ),
                     icons_only,
                     cx,
-                ));
+                );
+                let menu = self.artwork.menu(&self.ui, list);
+                let wrapper = div()
+                    .id(("shell-playlist-context", list.id.0 as u64))
+                    .flex_shrink_0()
+                    .child(row);
+                let wrapper = if icons_only { wrapper } else { wrapper.w_full() };
+                shelf = shelf
+                    .child(wrapper.context_menu(move |popup, window, cx| menu.apply(popup, window, cx, |menu| menu)));
             }
         }
         if !self.played.is_empty() {

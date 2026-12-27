@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use au_contracts::engine::{Intent, Notice, NoticeLevel, PlayTarget, PlaylistIntent, Spot};
+use au_contracts::engine::{Intent, Notice, NoticeLevel, PlayTarget, PlaylistCover, PlaylistIntent, Spot};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{PlaylistId, SourceId, TrackId, UnixMs};
 use au_contracts::model::{Playlist, SyncState};
@@ -18,6 +18,7 @@ pub(super) async fn handle(cx: &EngineCx, intent: PlaylistIntent) -> Result<(), 
     match intent {
         PlaylistIntent::Create { name, what, source } => create(cx, &sync, name, what, source).await,
         PlaylistIntent::Rename { id, name } => rename(cx, &sync, id, name).await,
+        PlaylistIntent::SetCover { id, choice } => set_cover(cx, &sync, id, choice).await,
         PlaylistIntent::Delete { id } => delete(cx, &sync, id).await,
         PlaylistIntent::Add { id, what } => add(cx, &sync, id, what).await,
         PlaylistIntent::Remove { id, spots } => remove(cx, &sync, id, spots).await,
@@ -162,6 +163,29 @@ async fn rename(cx: &EngineCx, sync: &PlaylistSync, id: PlaylistId, name: String
         (target, copied)
     };
     finished(cx, sync, &repo, target, true, copied).await
+}
+
+async fn set_cover(cx: &EngineCx, sync: &PlaylistSync, id: PlaylistId, choice: PlaylistCover) -> Result<(), CoreError> {
+    let (first_only, jpeg) = match choice {
+        PlaylistCover::Automatic => (false, None),
+        PlaylistCover::First => (true, None),
+        PlaylistCover::File { path } => {
+            let bytes = cx.platform.read_chosen(&path, 16 << 20).await?;
+            (false, Some(au_net::images::imported_cover(&bytes)?))
+        }
+        _ => return unfilled(),
+    };
+    // Never hold the sync lock across the file read or image decoding.
+    let _edit = sync.edit().await;
+    if !sync.writable(id).await? {
+        return Err(CoreError::new(
+            ErrorCode::PermissionDenied,
+            "this playlist is read-only",
+        ));
+    }
+    repo(cx)?.set_artwork(id, first_only, jpeg, cx.rt.unix_ms()).await?;
+    bump(cx);
+    Ok(())
 }
 
 async fn delete(cx: &EngineCx, sync: &PlaylistSync, id: PlaylistId) -> Result<(), CoreError> {

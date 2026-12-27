@@ -1,23 +1,21 @@
 //! Only the visible rows of cover cards are built.
 
-use au_contracts::engine::{DownloadIntent, Intent, LibraryIntent, PlayTarget, PlaylistIntent, QueueIntent, Start};
+use au_contracts::engine::{Intent, LibraryIntent, PlaylistIntent};
 use au_contracts::model::Playlist;
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::controls::{DropdownMenu as _, IconName, icon_button, menu_item};
-use au_ui_kit::cover::cover;
+use au_ui_kit::controls::{ContextMenuExt as _, DropdownMenu as _, IconName, icon_button};
 use au_ui_kit::track_list::DragTracks;
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, ElementId, Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div,
-    px, text,
+    AnyElement, ClickEvent, Context, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
+    Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px, text,
 };
 
 use crate::tracks::ui::{Load, format_duration_ms};
 
-use super::common::{ask_delete, heart_tile, source_label, sync_badge};
+use super::common::{actions, heart_tile, source_label, sync_badge};
 use super::list::PlaylistsView;
 
 struct PlaylistTile<'a> {
@@ -47,7 +45,7 @@ impl PlaylistsView {
             .size(px(side))
             .flex_shrink_0()
             .child(match tile.playlist {
-                Some(p) => cover(p.cover, px(side)).into_any_element(),
+                Some(p) => self.artwork.picture(p, px(side)),
                 None => heart_tile(px(side), tokens),
             })
             .children(self.selection.checkbox(
@@ -273,91 +271,13 @@ impl PlaylistsView {
             summary.label,
             summary.sync.label()
         );
-        let entity = cx.entity();
-        let input = self.input.clone();
-        let engine = self.ui.engine.clone();
-        let ui = self.ui.clone();
-        let quality = self.ui.engine.slices().settings.borrow().downloads_quality();
-        let name = playlist.name.clone();
-        let share = summary.share;
-        let count = playlist.track_count;
+        let menu = actions(&self.artwork, &self.ui, playlist, summary.share);
         let more_button = icon_button(
             ElementId::NamedInteger("playlist-more".into(), id.0 as u64),
             IconName::MenuDots,
             t!("playlists.more"),
         )
-        .dropdown_menu(move |menu, window, _| {
-            let menu = au_ui_kit::controls::popup_menu(menu, window);
-            let engine_play = engine.clone();
-            let engine_next = engine.clone();
-            let engine_append = engine.clone();
-            let engine_download = engine.clone();
-            let ui_delete = ui.clone();
-            let name_delete = name.clone();
-            let entity_rename = entity.clone();
-            let input_rename = input.clone();
-            let name_rename = name.clone();
-            let menu = menu
-                .item(menu_item(t!("kit.menu-play"), IconName::Play, move |_, _| {
-                    engine_play.dispatch(Intent::Queue(QueueIntent::Play {
-                        what: PlayTarget::Playlist(id),
-                        start: Start::First,
-                        shuffle: None,
-                    }));
-                }))
-                .item(menu_item(
-                    t!("kit.menu-play-next"),
-                    IconName::ListArrowUp,
-                    move |_, _| {
-                        engine_next.dispatch(Intent::Queue(QueueIntent::PlayNext {
-                            what: PlayTarget::Playlist(id),
-                        }));
-                    },
-                ))
-                .item(menu_item(
-                    t!("kit.menu-add-to-queue"),
-                    IconName::ListArrowDown,
-                    move |_, _| {
-                        engine_append.dispatch(Intent::Queue(QueueIntent::Append {
-                            what: PlayTarget::Playlist(id),
-                        }));
-                    },
-                ))
-                .separator()
-                .item(menu_item(
-                    t!("kit.menu-download"),
-                    IconName::CloudDownload,
-                    move |_, _| {
-                        engine_download.dispatch(Intent::Download(DownloadIntent::Add {
-                            what: PlayTarget::Playlist(id),
-                            quality,
-                        }));
-                    },
-                ));
-            let menu = if share {
-                let ui = ui.clone();
-                menu.item(menu_item(t!("playlists.share"), IconName::Share, move |window, cx| {
-                    super::share::copy(&ui, id, count, window, cx);
-                }))
-            } else {
-                menu
-            };
-            menu.separator()
-                .item(menu_item(t!("playlists.rename"), IconName::Pen, move |window, cx| {
-                    input_rename.update(cx, |state, cx| state.set_value(name_rename.clone(), window, cx));
-                    let handle = input_rename.read(cx).focus_handle(cx);
-                    window.focus(&handle, cx);
-                    entity_rename.update(cx, |view, cx| {
-                        view.renaming = Some(id);
-                        cx.notify();
-                    });
-                }))
-                .item(menu_item(
-                    t!("playlists.delete"),
-                    IconName::TrashBinTrash,
-                    move |window, cx| ask_delete(&ui_delete, id, &name_delete, window, cx),
-                ))
-        });
+        .dropdown_menu(menu.clone());
         let more = div()
             .id(("playlist-more-wrap", slot))
             .flex_shrink_0()
@@ -392,7 +312,7 @@ impl PlaylistsView {
             .child(meta)
             .child(source_label(&summary, tokens))
             .child(sync_badge(summary.sync, tokens, "playlist-row-sync", id.0 as u64));
-        self.tile(
+        let row = self.tile(
             PlaylistTile {
                 index,
                 name: &playlist.name,
@@ -404,6 +324,12 @@ impl PlaylistsView {
             tokens,
             window,
             cx,
-        )
+        );
+        div()
+            .id(("playlist-context", id.0 as u64))
+            .flex_shrink_0()
+            .child(row)
+            .context_menu(menu)
+            .into_any_element()
     }
 }

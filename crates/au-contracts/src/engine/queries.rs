@@ -49,6 +49,9 @@ pub enum Query {
     Playlists,
     /// Effective sources of visible recordings across manual playlists.
     PlaylistSources,
+    PlaylistArtwork {
+        ids: Vec<PlaylistId>,
+    },
     PlaylistItems {
         id: PlaylistId,
         offset: u32,
@@ -134,6 +137,17 @@ pub enum Query {
     },
 }
 
+/// Visible songs in playlist order. Missing pictures keep their position in the grid.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistArtwork {
+    pub id: PlaylistId,
+    pub custom: Option<CoverId>,
+    pub first_only: bool,
+    pub tracks: Vec<Option<CoverId>>,
+    pub read_only: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "value", rename_all = "camelCase")]
 #[non_exhaustive]
@@ -147,6 +161,7 @@ pub enum QueryResult {
     Artist(ArtistDetail),
     Playlists(Vec<Playlist>),
     PlaylistSources(Vec<(PlaylistId, Vec<SourceId>)>),
+    PlaylistArtwork(Vec<PlaylistArtwork>),
     Folder(FolderPage),
     Search(SearchHits),
     /// For `SearchSource`.

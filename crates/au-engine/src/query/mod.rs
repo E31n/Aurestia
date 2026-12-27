@@ -66,6 +66,7 @@ pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, C
         Query::Album { id } => Ok(QueryResult::Album(library.album(id).await?)),
         Query::Artist { id } => Ok(QueryResult::Artist(library.artist(id).await?)),
         Query::Playlists => Ok(QueryResult::Playlists(smart::playlists(cx).await?)),
+        Query::PlaylistArtwork { ids } => Ok(QueryResult::PlaylistArtwork(smart::artwork(cx, ids).await?)),
         Query::PlaylistSources => Ok(QueryResult::PlaylistSources(
             PlaylistRepo::new(db.clone()).sources().await?,
         )),

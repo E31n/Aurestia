@@ -1,18 +1,20 @@
-//! The header of one playlist: cover, facts, actions and the rename field.
+//! The header of one playlist: cover, facts, actions and playlist menu.
 
 use au_contracts::engine::PlayTarget;
 use au_contracts::model::Playlist;
-use au_ui_kit::controls::{ButtonVariants as _, DropdownMenu as _, IconName, button, field, icon_button, menu_item};
+use au_ui_kit::controls::{
+    ButtonVariants as _, ContextMenuExt as _, DropdownMenu as _, IconName, button, icon_button, menu_item,
+};
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, Focusable as _, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, Styled, TestSupportExt as _, div, px, text,
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled,
+    div, px, text,
 };
 
 use crate::tracks::ui::format_duration_ms;
 
-use super::common::{ask_delete, playlist_cover, source_label, sync_badge};
+use super::common::{actions, source_label, sync_badge};
 use super::detail::PlaylistView;
 use super::logic::PlaylistSort;
 
@@ -30,8 +32,15 @@ impl PlaylistView {
         let length = format_duration_ms(playlist.duration_ms);
         let meta = format!("{songs} · {length}");
 
-        let covers = self.first_covers();
-        let art = playlist_cover(playlist, &covers, crate::detail::art_size(narrow));
+        let menu = actions(&self.artwork, &self.ui, playlist, summary.share);
+        let size = crate::detail::art_size(narrow);
+        let art = div()
+            .id("playlist-header-art")
+            .size(size)
+            .flex_shrink_0()
+            .child(self.artwork.picture(playlist, size))
+            .context_menu(menu.clone())
+            .into_any_element();
 
         let current_sort = self.sort;
         let sort_entity = cx.entity();
@@ -63,48 +72,7 @@ impl PlaylistView {
                 menu
             });
 
-        let entity = cx.entity();
-        let input = self.input.clone();
-        let ui = self.ui.clone();
-        let actions = au_ui_kit::track_list::Menu::collection(&ui, PlayTarget::Playlist(id));
-        let name = playlist.name.clone();
-        let more = icon_button("playlist-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(
-            move |menu, window, cx| {
-                let menu = actions.clone().apply(menu, window, cx);
-                let ui_delete = ui.clone();
-                let ui_save = ui.clone();
-                let name_save = name.clone();
-                let name_delete = name.clone();
-                let entity_rename = entity.clone();
-                let input_rename = input.clone();
-                let name_rename = name.clone();
-                menu.item(menu_item(
-                    t!("playlists.export"),
-                    IconName::Export,
-                    move |window, cx| {
-                        #[cfg(not(target_family = "wasm"))]
-                        super::m3u::save(&ui_save, id, &name_save, window, cx);
-                        #[cfg(target_family = "wasm")]
-                        let _ = (&ui_save, &name_save, window, cx);
-                    },
-                ))
-                .separator()
-                .item(menu_item(t!("playlists.rename"), IconName::Pen, move |window, cx| {
-                    input_rename.update(cx, |state, cx| state.set_value(name_rename.clone(), window, cx));
-                    let handle = input_rename.read(cx).focus_handle(cx);
-                    window.focus(&handle, cx);
-                    entity_rename.update(cx, |view, cx| {
-                        view.renaming = true;
-                        cx.notify();
-                    });
-                }))
-                .item(menu_item(
-                    t!("playlists.delete"),
-                    IconName::TrashBinTrash,
-                    move |window, cx| ask_delete(&ui_delete, id, &name_delete, window, cx),
-                ))
-            },
-        );
+        let more = icon_button("playlist-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(menu);
 
         let info = v_flex().min_w_0().flex_1().gap(px(8.));
         let mut actions = crate::detail::playback_actions("playlist", &self.ui, &PlayTarget::Playlist(id));
@@ -126,7 +94,7 @@ impl PlaylistView {
                 }),
             );
         }
-        let mut info = info
+        let info = info
             .child(
                 div()
                     .truncate()
@@ -149,35 +117,6 @@ impl PlaylistView {
                     .child(sync_badge(summary.sync, tokens, "playlist-sync", id.0 as u64)),
             )
             .child(actions.child(sort).child(more));
-        if self.renaming {
-            let form = h_flex()
-                .id("playlist-rename-form")
-                .flex_wrap()
-                .test_support()
-                .pt_1()
-                .items_center()
-                .gap_2()
-                .child(
-                    field(&self.input, t!("playlists.name-label"))
-                        .id("playlist-rename-input")
-                        .w(px(260.0))
-                        .max_w_full(),
-                )
-                .child(
-                    button("playlist-rename-save", t!("playlists.save"))
-                        .primary()
-                        .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.save_rename(cx))),
-                )
-                .child(
-                    button("playlist-rename-cancel", t!("playlists.cancel")).on_click(cx.listener(
-                        |view, _: &ClickEvent, _, cx| {
-                            view.renaming = false;
-                            cx.notify();
-                        },
-                    )),
-                );
-            info = info.child(form);
-        }
         crate::detail::cover_and_info(art, info.into_any_element(), narrow)
     }
 }

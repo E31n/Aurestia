@@ -53,6 +53,32 @@ async fn fill(db: &Db, count: usize) -> Fixture {
 }
 
 #[tokio::test]
+async fn custom_playlist_pictures_are_independent_and_replaced_atomically() {
+    let repo = PlaylistRepo::new(open().await);
+    let left = repo.create(NewPlaylist::manual("Left"), 1).await.unwrap();
+    let right = repo.create(NewPlaylist::manual("Right"), 1).await.unwrap();
+    repo.set_artwork(left, false, Some(vec![1]), 2).await.unwrap();
+    repo.set_artwork(right, false, Some(vec![2]), 2).await.unwrap();
+    let rows = repo.artwork(vec![left, right]).await.unwrap();
+    let old = rows[0].0.custom.unwrap();
+    let other = rows[1].0.custom.unwrap();
+    assert_ne!(old, other);
+
+    repo.set_artwork(left, false, Some(vec![3]), 3).await.unwrap();
+    let replacement = repo.artwork(vec![left]).await.unwrap()[0].0.custom.unwrap();
+    assert_ne!(old, replacement);
+    assert_eq!(repo.picture(old).await.unwrap_err().code, ErrorCode::NotFound);
+    assert_eq!(repo.picture(replacement).await.unwrap(), vec![3]);
+    repo.set_artwork(left, true, None, 4).await.unwrap();
+    let rows = repo.artwork(vec![left]).await.unwrap();
+    assert!(rows[0].0.first_only && rows[0].0.custom.is_none());
+    assert_eq!(repo.picture(replacement).await.unwrap_err().code, ErrorCode::NotFound);
+    assert_eq!(repo.picture(other).await.unwrap(), vec![2]);
+    repo.delete(right).await.unwrap();
+    assert_eq!(repo.picture(other).await.unwrap_err().code, ErrorCode::NotFound);
+}
+
+#[tokio::test]
 async fn playlists_list_and_edit() {
     let db = open().await;
     let fixture = fill(&db, 4).await;

@@ -1,5 +1,6 @@
 //! Playlists and the cheap edits that keep their order.
 
+mod artwork;
 mod items;
 mod meta;
 mod ranks;
