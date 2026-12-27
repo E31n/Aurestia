@@ -2359,18 +2359,35 @@
       "claimedAt": "2026-12-27T04:13:40Z",
       "updatedAt": "2026-12-27T04:13:40Z",
       "featureId": "TABLES-09"
+    },
+    "ROWS-09": {
+      "id": "ROWS-09",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_75rshoiLj81Hpw_0wKmcwaRK",
+      "runId": "run_14f1eed48554c0b5",
+      "resources": [
+        "ui/au-ui-library/src/albums/page.rs",
+        "ui/au-ui-library/src/artists/page.rs",
+        "ui/au-ui-library/src/artists/overview.rs",
+        "ui/au-ui-library/src/tracks/",
+        "ui/au-ui-library/src/detail.rs",
+        "ui/au-ui-library/i18n/en/library.ftl",
+        "ui/au-ui-library/tests/library.rs",
+        "ui/au-ui-library/tests/artists.rs",
+        "ui/au-ui-library/tests/shots/",
+        "ui/au-ui-kit/src/track_list/",
+        "ui/au-ui-kit/tests/shots/",
+        "ui/au-ui-kit/i18n/en/"
+      ],
+      "claimedAt": "2026-12-27T04:13:49Z",
+      "updatedAt": "2026-12-27T04:13:49Z",
+      "featureId": "TABLES-09"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T10:18:14Z",
-      "type": "release",
-      "kind": "task",
-      "id": "ART-NOTICE-DOC-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop at 9b82d3e"
-    },
     {
       "at": "2026-12-26T10:18:21Z",
       "type": "release",
@@ -4735,6 +4752,29 @@
         "ui/au-ui-kit/tests/lists.rs",
         "ui/au-ui-library/tests/playlists.rs",
         "ui/au-ui-library/tests/albums.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T04:13:49Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "ROWS-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_14f1eed48554c0b5",
+      "resources": [
+        "ui/au-ui-library/src/albums/page.rs",
+        "ui/au-ui-library/src/artists/page.rs",
+        "ui/au-ui-library/src/artists/overview.rs",
+        "ui/au-ui-library/src/tracks/",
+        "ui/au-ui-library/src/detail.rs",
+        "ui/au-ui-library/i18n/en/library.ftl",
+        "ui/au-ui-library/tests/library.rs",
+        "ui/au-ui-library/tests/artists.rs",
+        "ui/au-ui-library/tests/shots/",
+        "ui/au-ui-kit/src/track_list/",
+        "ui/au-ui-kit/tests/shots/",
+        "ui/au-ui-kit/i18n/en/"
       ]
     }
   ]
