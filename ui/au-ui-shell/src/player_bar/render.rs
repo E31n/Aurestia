@@ -156,7 +156,7 @@ impl Render for PlayerBar {
                         cx,
                     ));
                 bar.pt(px(3.0))
-                    .child(edge_seek(&view, 3.0))
+                    .child(edge_seek(&view, 3.0, window, cx))
                     .child(left)
                     .child(centre)
                     .child(right)
@@ -176,7 +176,7 @@ impl Render for PlayerBar {
                         cx,
                     ));
                 bar.pt(px(2.0))
-                    .child(edge_seek(&view, 2.0))
+                    .child(edge_seek(&view, 2.0, window, cx))
                     .child(left)
                     .child(centre)
                     .child(right)

@@ -137,9 +137,18 @@ fn waves_run_along_and_come_to_rest() {
 }
 
 #[gpui_kit::test]
-fn less_motion_is_shorter(cx: &mut TestAppContext) {
+fn reduced_motion_skips_the_fill_and_fade(cx: &mut TestAppContext) {
     let (engine, splash, cx) = open(cx, RouteKind::Tracks, true);
-    assert!(run(&engine, &splash, cx, 0, 1_000));
+    assert!(run(&engine, &splash, cx, 0, 0));
+}
+
+#[gpui_kit::test]
+fn reduced_motion_waits_for_the_lobby_without_requesting_animation_frames(cx: &mut TestAppContext) {
+    let (engine, splash, cx) = open(cx, RouteKind::Home, true);
+    assert!(!run(&engine, &splash, cx, 0, 0));
+    assert_eq!(cx.update(|window, cx| window.simulate_next_frame(cx)), 0);
+    engine.set_home(arrived());
+    assert!(run(&engine, &splash, cx, 40, 0));
 }
 
 #[test]

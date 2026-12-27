@@ -16,6 +16,7 @@ use au_contracts::engine::Bookmark;
 use au_contracts::ids::TrackId;
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{SliderEvent, SliderState, slider_state};
+use au_ui_kit::motion::Reveal;
 use au_ui_kit::{Playhead, Registry, UiCx, follow, follow_when};
 use gpui_kit::{App, AppContext as _, Entity, Subscription, Task, Window};
 
@@ -90,6 +91,10 @@ impl NowPlaying {
             );
             Self {
                 ui,
+                shown_track: slice.track.as_ref().map(|track| track.id),
+                song: Reveal::default(),
+                shown_panel: config.panel,
+                panel_reveal: Reveal::default(),
                 config,
                 slots: slots::Slots::default(),
                 area: None,
@@ -117,6 +122,10 @@ impl NowPlaying {
 
 struct NowPlaying {
     ui: UiCx,
+    shown_track: Option<TrackId>,
+    song: Reveal,
+    shown_panel: layout::Panel,
+    panel_reveal: Reveal,
     config: layout::Config,
     slots: slots::Slots,
     area: Option<gpui_kit::Size<gpui_kit::Pixels>>,

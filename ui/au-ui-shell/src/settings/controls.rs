@@ -36,7 +36,6 @@ enum Kind {
     SeekStep,
     CloseAction,
     ThemeMode,
-    ReduceMotion,
     Accent { input: Entity<InputState> },
     Contrast { slider: Entity<SliderState> },
     Text { input: Entity<InputState> },
@@ -92,11 +91,11 @@ impl KeyControl {
                 | SettingKey::ScrobbleLastfm
                 | SettingKey::HomeShowOnStart
                 | SettingKey::DiscordPresence
+                | SettingKey::ThemeReduceMotion
                 | SettingKey::PrivacyOfflineOnly => Kind::Bool,
                 SettingKey::PlaybackSeekStep => Kind::SeekStep,
                 SettingKey::DesktopCloseAction => Kind::CloseAction,
                 SettingKey::ThemeMode => Kind::ThemeMode,
-                SettingKey::ThemeReduceMotion => Kind::ReduceMotion,
                 SettingKey::ThemeAccent => {
                     let input = text_input(&accent_display(&initial), window, cx);
                     subs.push(subscribe_text(cx, window, &input, key.clone()));
@@ -211,7 +210,6 @@ impl KeyControl {
             | Kind::SeekStep
             | Kind::CloseAction
             | Kind::ThemeMode
-            | Kind::ReduceMotion
             | Kind::Layers
             | Kind::Folder
             | Kind::Unsupported => {}
@@ -232,7 +230,6 @@ impl KeyControl {
             Kind::SeekStep => choices::seek_step(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::CloseAction => choices::close(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::ThemeMode => choices::mode(&self.key, self.ui.engine.clone(), current, label, blocked),
-            Kind::ReduceMotion => choices::motion(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::Accent { input } => {
                 choices::accent(&self.key, self.ui.engine.clone(), current, input, label, blocked)
             }
@@ -270,15 +267,24 @@ impl KeyControl {
     }
 
     fn bool_control(&self, current: &Value, label: &SharedString, blocked: bool) -> AnyElement {
-        let on = current.as_bool().unwrap_or(false);
+        // The stored preference is negative. Enabling animations releases the override
+        // and lets the system decide, just like resetting this row.
+        let animations = self.key == SettingKey::ThemeReduceMotion;
+        let stored = current.as_bool().unwrap_or(false);
+        let on = if animations { !stored } else { stored };
         let engine = self.ui.engine.clone();
         let key = self.key.clone();
         switch_only(format!("switch-{}", self.key), label.clone(), on)
             .disabled(blocked)
             .on_change(move |next: &bool, _, _| {
-                engine.dispatch(Intent::Settings(SettingsIntent::Set {
-                    key: key.clone(),
-                    value: Value::Bool(*next),
+                let key = key.clone();
+                engine.dispatch(Intent::Settings(if animations && *next {
+                    SettingsIntent::Reset { key }
+                } else {
+                    SettingsIntent::Set {
+                        key,
+                        value: Value::Bool(if animations { !*next } else { *next }),
+                    }
                 }));
             })
             .into_any_element()

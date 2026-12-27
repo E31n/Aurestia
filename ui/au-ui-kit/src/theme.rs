@@ -113,7 +113,13 @@ pub fn colour(from: Rgba) -> Hsla {
     gpui_kit::rgba(from.0).into()
 }
 
-fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {
+pub(crate) fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {
+    if share == 0.0 {
+        return from;
+    }
+    if share == 1.0 {
+        return to;
+    }
     let (from, to) = (gpui_kit::Rgba::from(from), gpui_kit::Rgba::from(to));
     let between = |a: f32, b: f32| a + (b - a) * share;
     gpui_kit::Rgba {
@@ -136,6 +142,7 @@ struct Colours {
     goal: Tokens,
     backdrop: Option<CoverId>,
     paused: bool,
+    system_before_override: Option<bool>,
     /// Runs while they change. Dropping it stops the change.
     blend: Option<Task<()>>,
 }
@@ -196,6 +203,7 @@ pub(crate) fn init(cx: &mut App) {
         goal: shown,
         backdrop: None,
         paused: false,
+        system_before_override: None,
         blend: None,
     });
     dress(&shown, cx);
@@ -225,14 +233,22 @@ pub fn set_theme_paused(paused: bool, cx: &mut App) {
 ///
 /// The shell calls it for every new [`ThemeSlice`]. No screen has to do anything: it is drawn again and keeps its state.
 pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
-    set_reduce_motion_preference(
-        if theme.reduce_motion {
-            ReduceMotionPreference::Reduce
-        } else {
-            ReduceMotionPreference::System
-        },
-        cx,
-    );
+    let previous = cx.global::<Colours>().system_before_override;
+    if theme.reduce_motion {
+        if previous.is_none() {
+            let system = cx.reduce_motion();
+            cx.global_mut::<Colours>().system_before_override = Some(system);
+        }
+        set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx);
+    } else {
+        // System keeps the current flag if the platform has no reading (including
+        // web). Restore the pre-override fallback first. A newer OS reading wins.
+        if let Some(system) = previous {
+            cx.global_mut::<Colours>().system_before_override = None;
+            cx.set_reduce_motion(system);
+        }
+        set_reduce_motion_preference(ReduceMotionPreference::System, cx);
+    }
     let goal = Tokens::from(&*theme.tokens).lines_from(theme.contrast);
     let backdrop = theme.backdrop;
     let (same_goal, same_backdrop, paused, from) = {
@@ -244,15 +260,11 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
             colours.shown,
         )
     };
-    if same_goal && same_backdrop {
+    let instant = cx.reduce_motion() || paused;
+    if same_goal && same_backdrop && (!instant || from == goal) {
         return;
     }
-    if same_goal {
-        cx.global_mut::<Colours>().backdrop = backdrop;
-        cx.refresh_windows();
-        return;
-    }
-    if cx.reduce_motion() || paused {
+    if instant {
         let colours = cx.global_mut::<Colours>();
         colours.shown = goal;
         colours.goal = goal;
@@ -261,13 +273,22 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
         dress(&goal, cx);
         return;
     }
+    if same_goal {
+        cx.global_mut::<Colours>().backdrop = backdrop;
+        cx.refresh_windows();
+        return;
+    }
     let began = cx.background_executor().now();
     let blend = cx.spawn(async move |cx| {
         loop {
             cx.background_executor().timer(STEP).await;
             let arrived = cx.update(|cx| {
                 let since = cx.background_executor().now().saturating_duration_since(began);
-                let share = (since.as_secs_f32() / BLEND.as_secs_f32()).min(1.0);
+                let share = if cx.reduce_motion() {
+                    1.0
+                } else {
+                    (since.as_secs_f32() / BLEND.as_secs_f32()).min(1.0)
+                };
                 let shown = if share < 1.0 {
                     from.blend(&goal, ease_out_cubic(share))
                 } else {

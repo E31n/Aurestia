@@ -24,6 +24,17 @@ pub(super) fn all() -> Vec<SettingsPage> {
         playback(),
         lyrics(),
         appearance(),
+        page(
+            "animations",
+            "settings.page.animations",
+            "wind",
+            55,
+            vec![row(
+                "settings.animations.enabled-label",
+                "settings.animations.enabled-help",
+                Control::Key(SettingKey::ThemeReduceMotion),
+            )],
+        ),
         scrobbling(),
         downloads(),
         plugins_page(),
@@ -154,11 +165,6 @@ fn appearance() -> SettingsPage {
                 "settings.appearance.contrast-label",
                 "settings.appearance.contrast-help",
                 Control::Key(SettingKey::ThemeContrast),
-            ),
-            row(
-                "settings.appearance.motion-label",
-                "settings.appearance.motion-help",
-                Control::Key(SettingKey::ThemeReduceMotion),
             ),
             row(
                 "settings.appearance.language-label",

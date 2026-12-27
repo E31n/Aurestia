@@ -364,6 +364,35 @@ fn modified_combines_with_search_and_updates_after_reset(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
+fn animations_switch_releases_the_reduced_motion_override(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-page-animations");
+    let id = "switch-theme.reduce_motion";
+    let key = SettingKey::ThemeReduceMotion;
+    assert!(labelled(&tree_nodes(cx), t!("settings.animations.enabled-help")));
+    assert_eq!(checked(cx, id), Some(true));
+    click(cx, id);
+    let disable = Intent::Settings(SettingsIntent::Set {
+        key: key.clone(),
+        value: json!(true),
+    });
+    assert_eq!(engine.intents(), vec![disable.clone()]);
+    engine.set_settings(settings(&[(key.clone(), json!(true))], Vec::new()));
+    frame(cx);
+    assert_eq!(checked(cx, id), Some(false));
+    click(cx, id);
+    assert_eq!(
+        engine.intents(),
+        vec![disable, Intent::Settings(SettingsIntent::Reset { key: key.clone() })]
+    );
+    // The old explicit "do not reduce" setting also permits animations.
+    engine.set_settings(settings(&[(key, json!(false))], Vec::new()));
+    frame(cx);
+    assert_eq!(checked(cx, id), Some(true));
+}
+
+#[gpui_kit::test]
 fn reset_single_setting(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_settings(settings(
@@ -906,7 +935,7 @@ fn every_setting_appears_once() {
     let mut registry = Registry::default();
     au_ui_shell::register(&mut registry);
     let pages = registry.pages();
-    assert_eq!(pages.len(), 9, "one more or less is a decision");
+    assert_eq!(pages.len(), 10, "one more or less is a decision");
     let mut seen: BTreeMap<SettingKey, usize> = BTreeMap::new();
     for page in pages {
         assert!(t!(page.title).as_str() != page.title, "page {} has a title", page.id);

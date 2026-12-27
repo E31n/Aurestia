@@ -189,6 +189,31 @@ fn theme_crossfade(cx: &mut TestAppContext) {
     assert_eq!(shown(cx), dark, "with less motion it is there at once");
 }
 
+#[gpui_kit::test]
+fn disabling_during_a_blend_finishes_it_and_restores_the_system_flag(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        au_ui_kit::init(cx);
+        cx.set_reduce_motion(false);
+        set_theme(&moving(ThemeMode::Light), cx);
+    });
+    cx.executor().advance_clock(BLEND / 2);
+    cx.run_until_parked();
+    cx.update(|cx| {
+        let light = theme(ThemeMode::Light);
+        let goal = colour(light.tokens.background);
+        assert_ne!(Tokens::get(cx).background, goal);
+        set_theme(&light, cx);
+        assert!(cx.reduce_motion());
+        assert_eq!(Tokens::get(cx).background, goal);
+        set_theme(&moving(ThemeMode::Light), cx);
+        assert!(!cx.reduce_motion());
+        cx.set_reduce_motion(true);
+        set_theme(&light, cx);
+        set_theme(&moving(ThemeMode::Light), cx);
+        assert!(cx.reduce_motion(), "the system still asks for less motion");
+    });
+}
+
 struct OneSlider {
     state: Entity<SliderState>,
     /// The value, and whether that was the end of a change.

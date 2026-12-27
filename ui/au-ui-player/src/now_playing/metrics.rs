@@ -74,20 +74,6 @@ pub(super) fn measure_title(window: &Window, title: &str, size: f32) -> Pixels {
     window.text_system().layout_line(title, px(size), &[run], None).width
 }
 
-/// How far the cover slides in and how much the text has faded in after a song change: both 0 to 1.
-///
-/// The spring rolls toward 1 and back to 0 on every new `play`, so each new song arrives from the same side at once.
-pub(super) fn song_reveal(play: u64, window: &mut Window, cx: &mut Context<NowPlaying>) -> (f32, f32) {
-    let odd = (play & 1) == 1;
-    let target = if odd { 1.0 } else { 0.0 };
-    let value = spring("now-playing-song", target, Preset::Smooth, window, cx);
-    if odd {
-        (1.0 - value, value)
-    } else {
-        (value, 1.0 - value)
-    }
-}
-
 /// Corner radius of the play button: circle when paused, rounded square when playing.
 pub(super) fn play_radius(playing: bool, size: f32, window: &mut Window, cx: &mut Context<NowPlaying>) -> f32 {
     let target = if playing { (size * 0.29).round() } else { size * 0.5 };
