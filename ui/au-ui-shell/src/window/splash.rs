@@ -1,6 +1,7 @@
 //! What covers the window until the first page is there: the logo, which slowly fills with the accent colour.
 
 use std::f32::consts::TAU;
+use std::time::Duration;
 
 use super::water::Water;
 use au_contracts::home::{ArtState, HomeDoc, Tile};
@@ -10,7 +11,8 @@ use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::{
     AnyElement, App, Bounds, ContentMask, Context, Hsla, InteractiveElement as _, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, ParentElement as _, Pixels, Point, Render, Rgba, Role,
-    StatefulInteractiveElement as _, Styled as _, TransformationMatrix, Window, canvas, div, point, px, size, white,
+    StatefulInteractiveElement as _, Styled as _, Task, TransformationMatrix, Window, canvas, div, point, px, size,
+    white,
 };
 
 const LOGO: &str = "icons/aurestia-star.svg";
@@ -43,9 +45,12 @@ impl Pour {
     pub fn step(&mut self, seconds: f32, ready: bool, still: bool) {
         // Patience is elapsed time, even after a pause or on a slow display.
         self.time += seconds.max(0.0);
-        if self.time >= PATIENCE + 2.0 {
+        if self.time >= PATIENCE + 2.0 || (still && (ready || self.time >= PATIENCE)) {
             self.level = 1.0;
             self.full = 1.0;
+            return;
+        }
+        if still {
             return;
         }
         let seconds = seconds.clamp(0.0, 0.05);
@@ -53,9 +58,7 @@ impl Pour {
             self.full += seconds;
         } else {
             let ready = ready || self.time > PATIENCE;
-            let speed = if still {
-                if ready { 4.0 } else { 0.0 }
-            } else if ready {
+            let speed = if ready {
                 SPEED
             } else {
                 SPEED * (1.0 - self.level / WAITS_AT).max(0.0)
@@ -85,6 +88,7 @@ pub struct Splash {
     water: Water,
     pointer: Option<Point<Pixels>>,
     last_ms: Option<u64>,
+    check_ready: Option<Task<()>>,
     /// 0 white, 1 the colour of the song.
     tint: f32,
 }
@@ -98,6 +102,7 @@ impl Splash {
             water: Water::default(),
             pointer: None,
             last_ms: None,
+            check_ready: None,
             tint: 0.0,
         }
     }
@@ -174,12 +179,23 @@ impl Render for Splash {
             cx.notify();
             return div().into_any_element();
         }
-        if !still {
-            self.water.step(passed);
-        }
-        window.request_animation_frame();
-
         let tokens = *Tokens::get(cx);
+        if still {
+            // Widget frames can arrive without a home update. Check until the same
+            // deadline, without running a display-rate loop for a static logo.
+            if self.check_ready.is_none() {
+                self.check_ready = Some(cx.spawn(async move |splash, cx| {
+                    cx.background_executor().timer(Duration::from_millis(100)).await;
+                    let _ = splash.update(cx, |splash, cx| {
+                        splash.check_ready = None;
+                        cx.notify();
+                    });
+                }));
+            }
+        } else {
+            self.water.step(passed);
+            window.request_animation_frame();
+        }
         // Without a song there is no colour of its own yet, and the logo is white. The colours on the screen still
         // come from the gold of the app then, so this takes the ones they are going to be.
         if theme.backdrop.is_some() {
@@ -187,7 +203,7 @@ impl Render for Splash {
             self.tint = (self.tint + step).min(1.0);
         }
         let ink = tinted(mark(&tokens), Tokens::from(&*theme.tokens).accent, self.tint);
-        div()
+        let surface = div()
             .id("splash")
             .role(Role::ProgressIndicator)
             .aria_label(t!("shell.opening"))
@@ -195,7 +211,13 @@ impl Render for Splash {
             .inset_0()
             .occlude()
             .bg(tokens.background)
-            .opacity(self.pour.cover())
+            .opacity(self.pour.cover());
+        if still {
+            return surface
+                .child(logo(Pour::default(), Water::default(), ink))
+                .into_any_element();
+        }
+        surface
             .on_mouse_move(cx.listener(|splash, event: &MouseMoveEvent, window, _| splash.stir(event.position, window)))
             .on_mouse_down(
                 MouseButton::Left,

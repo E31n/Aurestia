@@ -9,7 +9,7 @@ use au_contracts::engine::{
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{
     ButtonVariants, Disableable, DropdownMenu, IconSized as _, PopupMenu, SliderState, icon, icon_button, icon_toggle,
-    menu_choice, menu_item, popup_menu, slider,
+    menu_choice, menu_item, moving_icon, popup_menu, slider,
 };
 use au_ui_kit::loading::{loading_button, loading_line, loading_ring};
 use au_ui_kit::motion::{Preset, spring_with_travel};
@@ -305,29 +305,36 @@ pub(super) fn repeat_button(view: &BarView<'_>, size: f32) -> AnyElement {
     )
 }
 
+fn transport_icon(
+    id: &'static str,
+    button: gpui_kit::component::button::Button,
+    size: f32,
+    enabled: bool,
+) -> AnyElement {
+    if enabled {
+        moving_icon(id, button, px(size), px(18.0)).into_any_element()
+    } else {
+        button.sized(px(size), px(18.0)).disabled(true).into_any_element()
+    }
+}
+
 pub(super) fn previous_button(view: &BarView<'_>, size: f32) -> AnyElement {
     let engine = view.ui.engine.clone();
+    let button = icon_button("shell-previous", IconName::SkipPrevious, t!("shell.previous"))
+        .on_click(move |_, _, _| engine.dispatch(Intent::Playback(PlaybackIntent::Previous)));
     slot(
         "shell-previous-slot",
-        icon_button("shell-previous", IconName::SkipPrevious, t!("shell.previous"))
-            .sized(px(size), px(18.0))
-            .disabled(!view.has_track)
-            .on_click(move |_, _, _| {
-                engine.dispatch(Intent::Playback(PlaybackIntent::Previous));
-            }),
+        transport_icon("previous-motion", button, size, view.has_track),
     )
 }
 
 pub(super) fn next_button(view: &BarView<'_>, size: f32) -> AnyElement {
     let engine = view.ui.engine.clone();
+    let button = icon_button("shell-next", IconName::SkipNext, t!("shell.next"))
+        .on_click(move |_, _, _| engine.dispatch(Intent::Playback(PlaybackIntent::Next)));
     slot(
         "shell-next-slot",
-        icon_button("shell-next", IconName::SkipNext, t!("shell.next"))
-            .sized(px(size), px(18.0))
-            .disabled(!view.has_track)
-            .on_click(move |_, _, _| {
-                engine.dispatch(Intent::Playback(PlaybackIntent::Next));
-            }),
+        transport_icon("next-motion", button, size, view.has_track),
     )
 }
 
@@ -356,10 +363,8 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
     let failed = view.failed;
     let btn = icon_button("shell-play", play_icon, play_label)
         .primary()
-        .sized(px(size), px(18.0))
         .rounded(px(radius))
         .text_color(view.tokens.accent_ink)
-        .disabled(!view.has_track)
         .on_click(move |_, _, _| {
             let intent = if failed {
                 PlaybackIntent::Play
@@ -368,6 +373,7 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
             };
             engine.dispatch(Intent::Playback(intent));
         });
+    let btn = transport_icon("play-motion", btn, size, view.has_track);
     let inner: AnyElement = if view.loading {
         let color = view.tokens.accent_ink.opacity(0.85);
         div()
@@ -380,7 +386,7 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
             .child(loading_ring("shell-play-ring", color, view.reduce_motion))
             .into_any_element()
     } else {
-        btn.into_any_element()
+        btn
     };
     slot("shell-play-slot", inner)
 }
@@ -463,13 +469,20 @@ pub(super) fn classic_seek(view: &BarView<'_>) -> AnyElement {
         .into_any_element()
 }
 
-pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32) -> AnyElement {
+pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32, window: &mut Window, cx: &mut App) -> AnyElement {
     let interactive = !view.loading && view.slice.duration_ms > 0 && view.has_track;
-    let height = if view.seek_hovered && interactive {
-        6.0
-    } else {
-        base_height
-    };
+    let height = spring_with_travel(
+        "edge-seek-height",
+        if view.seek_hovered && interactive {
+            6.0
+        } else {
+            base_height
+        },
+        Preset::Snappy,
+        interactive && !view.reduce_motion,
+        window,
+        cx,
+    );
     let bar: AnyElement = if view.loading {
         loading_band(base_height, 0.0, view.tokens, view.reduce_motion)
     } else if view.slice.duration_ms == 0 {
@@ -610,7 +623,6 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
     let engine = view.ui.engine.clone();
     let next_muted = !muted;
     let mute = icon_button("shell-mute", icon_name, label)
-        .sized(px(VOLUME_MUTE), px(16.0))
         .text_color(if muted {
             view.tokens.accent
         } else {
@@ -623,8 +635,7 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
         "shell-volume-slot",
         div()
             .w(px(VOLUME_TRACK))
-            .opacity(if view.slice.dsp.muted { 0.45 } else { 1.0 })
-            .child(slider(view.volume, t!("shell.volume"))),
+            .child(slider(view.volume, t!("shell.volume")).dimmed(view.slice.dsp.muted)),
     );
     let weak = view.weak.clone();
     div()
@@ -642,7 +653,7 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
                 let _ = weak.update(cx, |bar, cx| bar.adjust_volume_by(step, cx));
             }
         })
-        .child(mute)
+        .child(moving_icon("mute-motion", mute, px(VOLUME_MUTE), px(16.0)))
         .child(slider_slot)
         .into_any_element()
 }

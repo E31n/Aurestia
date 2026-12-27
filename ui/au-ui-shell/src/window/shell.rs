@@ -5,7 +5,7 @@ use std::time::Duration;
 use au_contracts::engine::{Intent, SettingKey, SettingsIntent, ThemeIntent};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
-use au_ui_kit::controls::{IconSized as _, Selectable, icon_button};
+use au_ui_kit::controls::{IconSized as _, Selectable, icon_button, navigation_button};
 use au_ui_kit::motion::{Preset, spring_with_travel};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, set_theme, set_theme_paused, top_field};
 use gpui_kit::component::WindowExt as _;
@@ -95,6 +95,11 @@ impl Shell {
             registry.install(cx);
         }
         crate::settings::fonts::watch(&self.ui, cx);
+        // The engine may have loaded the saved override before we subscribed.
+        let theme = self.ui.engine.slices().theme.borrow().clone();
+        if theme.reduce_motion {
+            set_theme(&theme, cx);
+        }
         follow(&self.ui.engine.slices().theme, cx, |_: &mut Self, theme, cx| {
             set_theme(&theme, cx);
         });
@@ -254,7 +259,7 @@ impl Shell {
             } else {
                 tokens.ink_muted
             };
-            let mut item = icon_button(("shell-nav-bottom", index), icon, label)
+            let item = icon_button(("shell-nav-bottom", index), icon, label)
                 .sized(target, px(20.0))
                 .rounded(px(999.0))
                 .text_color(fg)
@@ -263,9 +268,7 @@ impl Shell {
                 .on_click(cx.listener(move |shell: &mut Shell, _: &ClickEvent, _, cx| {
                     shell.ui.nav.go(nav::route(kind), cx);
                 }));
-            if selected {
-                item = item.bg(tokens.accent_soft);
-            }
+            let item = navigation_button(("bottom-highlight", index), item, selected, tokens);
             bar = bar.child(div().flex().justify_center().child(item));
         }
         bar

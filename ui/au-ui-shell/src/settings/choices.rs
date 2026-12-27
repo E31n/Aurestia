@@ -174,46 +174,6 @@ pub(super) fn accent(
     row.into_any_element()
 }
 
-pub(super) fn motion(
-    key: &SettingKey,
-    engine: Arc<dyn EngineApi>,
-    current: &Value,
-    label: &SharedString,
-    blocked: bool,
-) -> AnyElement {
-    let key = key.clone();
-    let chosen = if current.is_null() {
-        0
-    } else if current.as_bool() == Some(true) {
-        1
-    } else {
-        2
-    };
-    let labels = vec![
-        t!("settings.motion-system"),
-        t!("settings.motion-on"),
-        t!("settings.motion-off"),
-    ];
-    choices_control(
-        format!("choices-{key}"),
-        label.clone(),
-        labels,
-        chosen,
-        blocked,
-        move |index, _, _| {
-            let value = match index {
-                0 => Value::Null,
-                1 => Value::Bool(true),
-                _ => Value::Bool(false),
-            };
-            engine.dispatch(Intent::Settings(SettingsIntent::Set {
-                key: key.clone(),
-                value,
-            }));
-        },
-    )
-}
-
 fn choices_control(
     id: String,
     label: SharedString,

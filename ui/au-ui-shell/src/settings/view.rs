@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use au_contracts::engine::SettingKey;
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::field_state;
+use au_ui_kit::motion::{Preset, Reveal};
 use au_ui_kit::{Control, Registry, Tokens, UiCx, ViewFactory, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -60,6 +61,7 @@ pub(super) struct SettingsView {
     search: Entity<InputState>,
     query: String,
     active: String,
+    reveal: Reveal,
     modified: bool,
     scroll: ScrollHandle,
     _search: Subscription,
@@ -142,6 +144,7 @@ impl SettingsView {
                 search,
                 query,
                 active,
+                reveal: Reveal::default(),
                 modified: false,
                 scroll: ScrollHandle::default(),
                 _search: search_events,
@@ -157,6 +160,9 @@ impl Render for SettingsView {
         let widgets = self.ui.engine.slices().widgets.borrow().clone();
         let query = self.query.trim().to_lowercase();
         let filtering = self.modified || !query.is_empty();
+        let left = self
+            .reveal
+            .remaining("settings-section", Preset::Snappy, !filtering, window, cx);
         let changed = |row: &RowData| match &row.control {
             RowControl::Key(key) => settings.values.contains_key(key) && is_changed(key, &settings),
             RowControl::Custom(_) if row.label == "settings.appearance.font-label" => {
@@ -247,7 +253,11 @@ impl Render for SettingsView {
         }
 
         let sidebar = self.navigation(narrow, filtering, count, cx);
-        let content = self.sections(&sections, settings.as_ref(), narrow, stacked, filtering, cx);
+        let content = self
+            .sections(&sections, settings.as_ref(), narrow, stacked, filtering, cx)
+            .relative()
+            .top(px(7.0 * left))
+            .opacity(1.0 - 0.35 * left);
 
         let body = div().size_full().flex().bg(tokens.background).text_color(tokens.ink);
         let body = if narrow { body.flex_col() } else { body };
@@ -297,7 +307,7 @@ fn group_title(page: &PageData, row: &RowData) -> Option<&'static str> {
         RowControl::Key(LyricsTranslateAlways | LyricsTranslateTo) => "settings.group-translation",
         RowControl::Key(LyricsLayers) => "settings.group-display",
         RowControl::Key(ThemeMode | ThemeAccent | ThemeContrast) => "settings.group-theme",
-        RowControl::Key(ThemeReduceMotion | AppLanguage) => "settings.group-interface",
+        RowControl::Key(AppLanguage) => "settings.group-interface",
         RowControl::Key(PrivacyOfflineOnly) => "settings.group-network",
         RowControl::Key(LyricsOnline | CoversOnline) => "settings.group-services",
         RowControl::Key(ArtZerochanUser | LyricsTranslateService) => "settings.group-access",

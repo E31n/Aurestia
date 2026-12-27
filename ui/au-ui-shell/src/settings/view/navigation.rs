@@ -1,6 +1,6 @@
 //! Search and category navigation. The rail becomes a scrolling strip in narrow windows.
 use au_ui_kit::controls::{
-    ButtonVariants as _, IconSized as _, Selectable as _, Sizable as _, field, icon, icon_button,
+    ButtonVariants as _, IconSized as _, Selectable as _, Sizable as _, field, icon, icon_button, navigation_button,
 };
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::component::{Icon, button::Button, scroll::ScrollableElement as _};
@@ -89,7 +89,7 @@ impl SettingsView {
                         .child(title.clone()),
                 );
             let page_id = page.id;
-            let mut button = Button::new(format!("settings-page-{}", page.id))
+            let button = Button::new(format!("settings-page-{}", page.id))
                 .ghost()
                 .accessibility_label(title)
                 .child(content)
@@ -100,6 +100,9 @@ impl SettingsView {
                 .rounded(px(10.))
                 .justify_start()
                 .on_click(cx.listener(move |view: &mut Self, _: &ClickEvent, window, cx| {
+                    if view.active != page_id || view.modified || !view.query.is_empty() {
+                        view.reveal.advance();
+                    }
                     view.active = page_id.to_owned();
                     view.scroll.set_offset(Default::default());
                     view.modified = false;
@@ -109,10 +112,8 @@ impl SettingsView {
                     }
                     cx.notify();
                 }));
-            if selected {
-                button = button.bg(tokens.accent_soft);
-            }
-            pages = pages.child(if narrow { button } else { button.w_full() });
+            let button = if narrow { button } else { button.w_full() };
+            pages = pages.child(navigation_button(("settings-highlight", i), button, selected, &tokens));
         }
         let mut search = div()
             .id("settings-top")

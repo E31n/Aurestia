@@ -8,6 +8,7 @@ use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
 use au_ui_kit::controls::{ButtonVariants, IconSized as _, Sizable as _, SliderState, button, icon_button};
 use au_ui_kit::cover::cover;
+use au_ui_kit::motion::Preset;
 use au_ui_kit::{IconName, Tokens, UiCx, t};
 use gpui_kit::base::LayoutDirection;
 use gpui_kit::{
@@ -19,7 +20,7 @@ use gpui_kit::{
 use super::NowPlaying;
 use super::layout::{BackgroundMode, Config, Hidden, Panel, SeekStyle};
 use super::metrics::{
-    controls_width_px, cover_px, fit_title, measure_title, play_radius, song_reveal, stage_gap, stage_pad, title_px,
+    controls_width_px, cover_px, fit_title, measure_title, play_radius, stage_gap, stage_pad, title_px,
 };
 use crate::nerds;
 
@@ -41,6 +42,7 @@ pub(super) struct Page<'a> {
     pub(super) config: &'a Config,
     pub(super) slot: Option<AnyView>,
     pub(super) split: bool,
+    panel_left: f32,
     pub(super) slide: f32,
     pub(super) alpha: f32,
     pub(super) play_radius: f32,
@@ -116,7 +118,20 @@ impl Render for NowPlaying {
         let playing = matches!(slice.status, PlayStatus::Playing | PlayStatus::Buffering);
         let play_size = if phone || split { 64.0 } else { 68.0 };
         let play_radius = play_radius(playing, play_size, window, cx);
-        let (slide, alpha) = song_reveal(slice.play, window, cx);
+        // A replay keeps the same cover. Several skips can land in one frame.
+        if self.shown_track.replace(track.id) != Some(track.id) {
+            self.song.advance();
+        }
+        let slide = self
+            .song
+            .remaining("now-playing-song", Preset::Smooth, stage && !reduce_motion, window, cx);
+        if panel != self.shown_panel {
+            self.shown_panel = panel;
+            self.panel_reveal.advance();
+        }
+        let panel_left =
+            self.panel_reveal
+                .remaining("now-playing-panel", Preset::Snappy, split && !reduce_motion, window, cx);
         let page = Page {
             tokens,
             ui: self.ui.clone(),
@@ -134,8 +149,9 @@ impl Render for NowPlaying {
             config: &self.config,
             slot,
             split,
+            panel_left,
             slide,
-            alpha,
+            alpha: 1.0 - 0.55 * slide * slide,
             play_radius,
             line,
             phone,
@@ -346,6 +362,8 @@ impl Page<'_> {
             .id(panel.id())
             .test_support()
             .relative()
+            .left(px(if self.rtl { -10.0 } else { 10.0 }) * self.panel_left)
+            .opacity(1.0 - 0.32 * self.panel_left)
             .size_full()
             .rounded(px(20.0))
             .overflow_hidden()

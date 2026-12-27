@@ -8,8 +8,8 @@ use au_contracts::engine::{
 };
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{
-    ButtonVariants, DropdownMenu, IconSized as _, SeekLook, icon_button, icon_toggle, menu_item, popup_menu, seek_bar,
-    slider,
+    ButtonVariants, DropdownMenu, IconSized as _, SeekLook, icon_button, icon_toggle, menu_item, moving_icon,
+    popup_menu, seek_bar, slider,
 };
 use au_ui_kit::loading::{loading_button, loading_line};
 use au_ui_kit::{IconName, t};
@@ -367,9 +367,9 @@ impl Page<'_> {
             IconName::SkipPrevious,
             t!("now_playing.previous"),
         )
-        .sized(px(44.0), px(24.0))
         .text_color(self.tokens.ink)
         .on_click(move |_, _, _| previous_engine.dispatch(Intent::Playback(PlaybackIntent::Previous)));
+        let previous = moving_icon("previous-motion", previous, px(44.0), px(24.0));
 
         let play_engine = self.ui.engine.clone();
         let play = if self.slice.status == PlayStatus::Loading {
@@ -382,20 +382,19 @@ impl Page<'_> {
                 self.reduce_motion,
             )
         } else {
-            icon_button("now-playing-play", play_icon, play_label)
+            let button = icon_button("now-playing-play", play_icon, play_label)
                 .primary()
-                .sized(px(play_size), px(26.0))
                 .rounded(px(self.play_radius))
                 .text_color(self.tokens.accent_ink)
-                .on_click(move |_, _, _| play_engine.dispatch(Intent::Playback(PlaybackIntent::Toggle)))
-                .into_any_element()
+                .on_click(move |_, _, _| play_engine.dispatch(Intent::Playback(PlaybackIntent::Toggle)));
+            moving_icon("play-motion", button, px(play_size), px(26.0)).into_any_element()
         };
 
         let next_engine = self.ui.engine.clone();
         let next = icon_button("now-playing-next", IconName::SkipNext, t!("now_playing.next"))
-            .sized(px(44.0), px(24.0))
             .text_color(self.tokens.ink)
             .on_click(move |_, _, _| next_engine.dispatch(Intent::Playback(PlaybackIntent::Next)));
+        let next = moving_icon("next-motion", next, px(44.0), px(24.0));
 
         let repeat_on = self.repeat != RepeatMode::Off;
         let repeat_icon = if self.repeat == RepeatMode::One {
@@ -451,7 +450,6 @@ impl Page<'_> {
                 t!("now_playing.unmute")
             },
         )
-        .sized(px(36.0), px(18.0))
         .text_color(if muted {
             self.tokens.accent
         } else {
@@ -461,6 +459,7 @@ impl Page<'_> {
             mute_engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on: next_muted }));
         });
 
+        let mute = moving_icon("mute-motion", mute, px(36.0), px(18.0));
         let volume_group = div()
             .flex()
             .flex_1()

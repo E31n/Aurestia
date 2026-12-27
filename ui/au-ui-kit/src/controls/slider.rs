@@ -9,6 +9,7 @@ use gpui_kit::{
 /// `Change` comes with every movement, `Release` once at the end. A key does both at once.
 pub use gpui_kit::component::slider::{SliderEvent, SliderState};
 
+use crate::motion::{Preset, spring};
 use crate::theme::Tokens;
 
 /// From `min` to `max`. A finger goes anywhere. The arrow keys move it by a hundredth, which is what the library does
@@ -141,17 +142,25 @@ impl Slider {
 impl RenderOnce for Slider {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let rtl = gpui_kit::base::LayoutDirection::global(cx).is_rtl();
+        let opacity: f32 = if self.disabled {
+            0.45
+        } else if self.dimmed {
+            0.6
+        } else {
+            1.0
+        };
+        let opacity = spring(
+            (("slider", self.state.entity_id()), "opacity"),
+            opacity,
+            Preset::Snappy,
+            window,
+            cx,
+        );
         let root = div()
             .id(("au-slider", self.state.entity_id()))
             .relative()
             .w_full()
-            .opacity(if self.disabled {
-                0.45
-            } else if self.dimmed {
-                0.6
-            } else {
-                1.0
-            });
+            .opacity(opacity.clamp(0.0, 1.0));
         if self.comfortable {
             return root.child(self.setting_track(rtl, window, cx));
         }

@@ -3,6 +3,7 @@
 page-playback = Playback
 page-lyrics = Lyrics
 page-appearance = Appearance
+page-animations = Animations
 page-scrobbling = Scrobbling
 page-downloads = Downloads and storage
 page-plugins = Plugins
@@ -54,10 +55,6 @@ mode-system = Follow system
 mode-light = Light
 mode-dark = Dark
 mode-amoled = Black
-
-motion-system = Follow system
-motion-on = On
-motion-off = Off
 
 close-ask = Ask
 close-tray = Keep playing in the tray
@@ -128,8 +125,8 @@ appearance-accent-label = Colours
 appearance-accent-help = The app can take its colours from the cover of the song, stay grey, or use one colour you choose.
 appearance-contrast-label = Contrast
 appearance-contrast-help = Make text and borders stronger.
-appearance-motion-label = Reduce motion
-appearance-motion-help = Follow the system, or turn animations down on or off.
+animations-enabled-label = Enable animations
+animations-enabled-help = Animate page changes, controls and the player. If your device asks to reduce motion, animations stay off.
 appearance-font-label = Interface font
 appearance-font-help = Choose a font installed on this device.
 appearance-font-default = Default (Inter)

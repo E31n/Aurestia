@@ -6,7 +6,7 @@ use au_contracts::ids::{AlbumId, CoverId};
 use au_contracts::model::{Playlist, Track};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{FrostLevel, frosted};
-use au_ui_kit::controls::{ButtonVariants as _, Selectable as _, icon_button};
+use au_ui_kit::controls::{ButtonVariants as _, Selectable as _, icon_button, navigation_button};
 use au_ui_kit::cover::cover;
 use au_ui_kit::{IconName, Tokens, UiCx, follow, t};
 use gpui_kit::component::button::Button;
@@ -64,7 +64,7 @@ pub(super) fn draw(
         .gap_1();
     let last = nav::RAIL.len() - 1;
     for index in 0..last {
-        places = places.child(place(ui, index, route, icons_only, tokens));
+        places = places.child(place(ui, index, route, width, tokens));
     }
     let content = div()
         .flex()
@@ -86,11 +86,11 @@ pub(super) fn draw(
                 .bg(edge),
         )
         .child(div().flex_1().min_h(px(72.0)).w_full().child(shelf))
-        .child(place(ui, last, route, icons_only, tokens));
+        .child(place(ui, last, route, width, tokens));
     rail.child(content)
 }
 
-fn place(ui: &UiCx, index: usize, route: &Route, icons_only: bool, tokens: &Tokens) -> AnyElement {
+fn place(ui: &UiCx, index: usize, route: &Route, width: f32, tokens: &Tokens) -> AnyElement {
     let (kind, icon) = nav::RAIL[index];
     let selected = nav::rail_place(route.kind) == kind;
     let label = nav::title(kind);
@@ -100,7 +100,7 @@ fn place(ui: &UiCx, index: usize, route: &Route, icons_only: bool, tokens: &Toke
     } else {
         tokens.ink_muted
     };
-    let mut button = if icons_only {
+    let mut button = if width < 150.0 {
         icon_button(("shell-nav", index), icon, label).sized_for_rail()
     } else {
         // A label of its own would be centred, and the icons would not stand in one line.
@@ -114,6 +114,7 @@ fn place(ui: &UiCx, index: usize, route: &Route, icons_only: bool, tokens: &Toke
             .child(Icon::new(icon).with_size(px(18.0)))
             .child(
                 div()
+                    .opacity(((width - 150.0) / 70.0).clamp(0.0, 1.0))
                     .text_size(px(14.0))
                     .font_weight(if selected {
                         FontWeight::SEMIBOLD
@@ -136,10 +137,7 @@ fn place(ui: &UiCx, index: usize, route: &Route, icons_only: bool, tokens: &Toke
         .selected(selected)
         .aria_selected(selected)
         .on_click(move |_, _, cx| nav.go(nav::route(kind), cx));
-    if selected {
-        button = button.bg(tokens.accent_soft);
-    }
-    button.into_any_element()
+    navigation_button(("rail-highlight", index), button, selected, tokens).into_any_element()
 }
 
 trait ForRail {

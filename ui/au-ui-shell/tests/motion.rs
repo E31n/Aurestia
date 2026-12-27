@@ -15,8 +15,8 @@ use au_ui_shell::window::Shell;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    AppContext, Context, InteractiveElement as _, IntoElement, Pixels, Point, Render, Styled, TestAppContext,
-    TestSupportExt as _, VisualTestContext, Window, div,
+    AppContext, Context, InteractiveElement as _, IntoElement, Modifiers, MouseButton, Pixels, Point, Render, Styled,
+    TestAppContext, TestSupportExt as _, VisualTestContext, Window, div,
 };
 
 struct Page;
@@ -162,6 +162,31 @@ fn player_rises_and_reduced_motion_cancels_in_flight(cx: &mut TestAppContext) {
     });
     frame(cx, 25);
     assert_eq!(origin(cx, "motion-page"), rest);
+    cx.update(|_, cx| nav.go(route(RouteKind::Player), cx));
+    frame(cx, 0);
+    assert!(origin(cx, "motion-page").y > rest.y, "a new visit can move again");
+}
+
+#[gpui_kit::test]
+fn transport_feedback_keeps_its_target_and_stops_when_disabled(cx: &mut TestAppContext) {
+    let (_, engine, cx) = open(cx);
+    let bounds = |cx: &mut VisualTestContext| cx.update(|window, _| window.find("shell-play-slot").bounds());
+    let rest = bounds(cx);
+    let at = rest.center();
+    cx.simulate_mouse_move(at, None, Modifiers::default());
+    frame(cx, 0);
+    assert!(frame(cx, 60) > 0, "hover starts the icon spring");
+    assert_eq!(bounds(cx), rest);
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+    frame(cx, 0);
+    assert!(frame(cx, 40) > 0);
+    assert_eq!(bounds(cx), rest);
+    engine.set_theme(theme(ThemeMode::Dark));
+    frame(cx, 0);
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    frame(cx, 0);
+    assert_eq!(frame(cx, 40), 0);
+    assert_eq!(bounds(cx), rest);
 }
 
 #[gpui_kit::test]

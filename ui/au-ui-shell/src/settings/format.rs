@@ -154,11 +154,7 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
             _ => t!("settings.accent-auto"),
         },
         SettingKey::ThemeContrast => t!("settings.percent", value = value.as_u64().unwrap_or(0).to_string()),
-        SettingKey::ThemeReduceMotion => match value.as_bool() {
-            Some(true) => t!("settings.motion-on"),
-            Some(false) => t!("settings.motion-off"),
-            None => t!("settings.motion-system"),
-        },
+        SettingKey::ThemeReduceMotion => bool_label(!value.as_bool().unwrap_or(false)),
         SettingKey::ArtZerochanUser => string_or(value, t!("settings.account-none")),
         SettingKey::ConnectRelay => string_or(value, t!("settings.relay-none")),
         SettingKey::ConnectDeviceName => string_or(value, t!("settings.device-default")),

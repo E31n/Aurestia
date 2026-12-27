@@ -3,9 +3,10 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::component::sheet::Sheet;
 use gpui_kit::component::{Icon, Placement, Sizable as _, WindowExt};
-use gpui_kit::{App, Entity, ParentElement as _, SharedString, Styled as _, Window, div, px};
+use gpui_kit::{AnimationExt as _, App, Entity, ParentElement as _, SharedString, Styled as _, Window, div, px};
 
 use crate::icons::IconName;
+use crate::motion::Preset;
 use crate::registry::UiCx;
 use crate::{strings, t};
 
@@ -74,6 +75,9 @@ fn menu_label(label: SharedString, native_size: bool) -> PopupMenuItem {
             .items_center()
             .px(px(6.))
             .child(div().min_w_0().truncate().child(label.clone()))
+            .with_spring("menu-label", Preset::Snappy.toward(1.0).from(0.0), |row, progress| {
+                row.opacity(0.65 + 0.35 * progress.clamp(0.0, 1.0))
+            })
     })
     .accessibility_label(name)
 }

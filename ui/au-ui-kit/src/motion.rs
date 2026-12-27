@@ -4,7 +4,7 @@ use std::f32::consts::TAU;
 use std::time::Duration;
 
 use gpui_kit::base::motion::{self, Spring, TransitionId};
-use gpui_kit::{App, SpringConfig, SpringTarget, Window};
+use gpui_kit::{App, SpringAnimation, SpringConfig, SpringTarget, Window};
 
 /// The three springs of the app, by stiffness and damping.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,6 +19,13 @@ pub enum Preset {
 
 impl Preset {
     pub const ALL: [Self; 3] = [Self::Snappy, Self::Smooth, Self::Soft];
+
+    /// For elements built outside a render context. GPUI's `with_spring` also
+    /// honours the app motion flag and stops requesting frames at rest.
+    pub fn toward(self, target: f32) -> SpringAnimation<f32> {
+        let (stiffness, damping) = self.stiffness_and_damping();
+        SpringAnimation::new(SpringConfig::new(stiffness, damping, 1.0)).to(target)
+    }
 
     const fn stiffness_and_damping(self) -> (f32, f32) {
         match self {
@@ -69,6 +76,7 @@ pub fn spring_with_travel<T: SpringTarget>(
     window: &mut Window,
     cx: &mut App,
 ) -> T::Output {
+    let travel = travel && window.is_visible();
     motion::spring(id, target, Spring::from(preset).with_travel(travel), window, cx)
 }
 
