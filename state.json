@@ -2479,17 +2479,18 @@
     "NOTES-010": {
       "id": "NOTES-010",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_PK7ZFxe4qfGgbC1gcqAV2BoB",
       "runId": "run_50a5015de64f9ea2",
       "resources": [
         "tools/tests/test_release.py"
       ],
       "claimedAt": "2026-12-27T05:04:15Z",
-      "updatedAt": "2026-12-27T05:04:15Z",
-      "featureId": "SHIP-010"
+      "updatedAt": "2026-12-27T06:16:27Z",
+      "featureId": "SHIP-010",
+      "releasedAt": "2026-12-27T06:16:27Z",
+      "releaseReason": "Published v0.1.0 with six packages and checksums"
     },
     "BRIDGE-010": {
       "id": "BRIDGE-010",
@@ -2509,34 +2510,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T12:41:36Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "CORE-28",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_19ac411322f7512e",
-      "resources": [
-        "crates/au-engine/src/spine/builder.rs",
-        "crates/au-engine/src/spine/ask.rs",
-        "crates/au-engine/src/handlers/settings/",
-        "crates/au-engine/src/handlers/queue/songs.rs",
-        "crates/au-engine/src/handlers/library/mod.rs",
-        "crates/au-engine/src/handlers/scrobble/",
-        "crates/au-engine/src/handlers/sources/",
-        "crates/au-engine/tests/scrobble.rs",
-        "crates/au-engine/tests/sources.rs",
-        "crates/au-net/src/http/net.rs",
-        "crates/au-scrobble/src/queue.rs",
-        "crates/au-engine/Cargo.toml",
-        "crates/au-store/src/library/entries.rs",
-        "crates/au-store/src/library/tracks.rs",
-        "ui/au-ui-shell/src/sources/",
-        "ui/au-ui-shell/tests/onboarding.rs",
-        "ui/au-ui-shell/i18n/en/sources.ftl"
-      ]
-    },
     {
       "at": "2026-12-26T12:49:38Z",
       "type": "claim",
@@ -4888,6 +4861,15 @@
       "type": "release",
       "kind": "task",
       "id": "BRIDGE-010",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Published v0.1.0 with six packages and checksums"
+    },
+    {
+      "at": "2026-12-27T06:16:27Z",
+      "type": "release",
+      "kind": "task",
+      "id": "NOTES-010",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Published v0.1.0 with six packages and checksums"
