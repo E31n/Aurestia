@@ -346,10 +346,9 @@
     "PLAYER-97A28B": {
       "id": "PLAYER-97A28B",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_CT__l938S1qGUnQbrDcsg1MJ",
       "runId": "run_86bcb907c555921f",
       "resources": [
         "ui/au-ui-kit/src/controls/overlays.rs",
@@ -361,8 +360,10 @@
         "crates/au-store/src/playlists/"
       ],
       "claimedAt": "2026-12-27T22:14:59Z",
-      "updatedAt": "2026-12-27T22:14:59Z",
-      "registryRevision": 9
+      "updatedAt": "2026-12-27T22:54:07Z",
+      "registryRevision": 9,
+      "releasedAt": "2026-12-27T22:54:07Z",
+      "releaseReason": "local edits integrated"
     }
   },
   "tasks": {
@@ -2816,18 +2817,6 @@
   },
   "events": [
     {
-      "at": "2026-12-26T20:21:10Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "FFI-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_9b5239ce87e095a3",
-      "resources": [
-        "crates/au-ffi/src/tests.rs"
-      ]
-    },
-    {
       "at": "2026-12-26T20:25:51Z",
       "type": "release",
       "kind": "task",
@@ -5166,6 +5155,15 @@
       "type": "release",
       "kind": "task",
       "id": "VIZ-97A28B",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "local edits integrated"
+    },
+    {
+      "at": "2026-12-27T22:54:07Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "PLAYER-97A28B",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "local edits integrated"
