@@ -1846,6 +1846,24 @@
       "claimedAt": "2026-12-27T00:24:06Z",
       "updatedAt": "2026-12-27T00:24:06Z",
       "featureId": "LIBRARY-04"
+    },
+    "FILTER-04": {
+      "id": "FILTER-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_ddCFz0CV55MiYuLu1Gl9vvxW",
+      "runId": "run_ed9a44eda6dff916",
+      "resources": [
+        "ui/au-ui-home/src/editor/sheet/tiles.rs",
+        "ui/au-ui-kit/src/track_list/selection.rs",
+        "crates/au-engine/src/handlers/playlists/",
+        "crates/au-library/src/playlist_sync/"
+      ],
+      "claimedAt": "2026-12-27T00:28:57Z",
+      "updatedAt": "2026-12-27T00:28:57Z",
+      "featureId": "LIBRARY-04"
     }
   },
   "events": [
@@ -3970,6 +3988,21 @@
       "runId": "run_08b8fca5044e8f16",
       "resources": [
         "crates/au-widgets/tests/golden/hud-status/"
+      ]
+    },
+    {
+      "at": "2026-12-27T00:28:57Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "FILTER-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_ed9a44eda6dff916",
+      "resources": [
+        "ui/au-ui-home/src/editor/sheet/tiles.rs",
+        "ui/au-ui-kit/src/track_list/selection.rs",
+        "crates/au-engine/src/handlers/playlists/",
+        "crates/au-library/src/playlist_sync/"
       ]
     }
   ]
