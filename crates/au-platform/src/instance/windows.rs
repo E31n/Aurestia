@@ -2,7 +2,7 @@
 
 use std::ffi::OsString;
 use std::fs::{File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::sync::Arc;
@@ -18,7 +18,7 @@ use windows::Win32::Security::{OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR,
 use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX, SECURITY_ANONYMOUS};
 use windows::Win32::System::Pipes::{
     ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeServerProcessId, PIPE_REJECT_REMOTE_CLIENTS,
-    PIPE_TYPE_BYTE, PIPE_WAIT,
+    PIPE_TYPE_BYTE, PIPE_WAIT, PeekNamedPipe,
 };
 use windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
 use windows::core::{PCWSTR, PWSTR};
@@ -159,6 +159,40 @@ fn allow_foreground(client: &File, sid: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// Only read bytes already waiting on this connection. A stalled second
+/// process must not hold the single listener open indefinitely.
+struct Incoming<'a> {
+    file: &'a File,
+    stop: &'a AtomicBool,
+    deadline: Instant,
+}
+
+impl Read for Incoming<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        while !self.stop.load(Ordering::SeqCst) && Instant::now() < self.deadline {
+            let mut available = 0;
+            // SAFETY: the listener owns the only reader, the handle is live,
+            // and the output count is valid for this call.
+            unsafe {
+                PeekNamedPipe(
+                    HANDLE(self.file.as_raw_handle()),
+                    None,
+                    0,
+                    None,
+                    Some(&mut available),
+                    None,
+                )?;
+            }
+            if available != 0 {
+                let count = buf.len().min(available as usize);
+                return self.file.read(&mut buf[..count]);
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        Err(io::ErrorKind::TimedOut.into())
+    }
+}
+
 fn serve(file: File, stop: Arc<AtomicBool>, on_second: impl Fn(Vec<OsString>)) {
     let handle = HANDLE(file.as_raw_handle());
     while !stop.load(Ordering::SeqCst) {
@@ -168,15 +202,45 @@ fn serve(file: File, stop: Arc<AtomicBool>, on_second: impl Fn(Vec<OsString>)) {
         if stop.load(Ordering::SeqCst) {
             break;
         }
-        let mut reader = &file;
+        let mut reader = Incoming {
+            file: &file,
+            stop: &stop,
+            deadline: Instant::now() + Duration::from_secs(2),
+        };
         if connected && let Some(args) = read_frame(&mut reader) {
             on_second(args);
             let mut writer = &file;
-            let _ = writer.write_all(&[ACK]);
-            // Wait for the client to read the ACK before disconnecting.
-            let _ = file.sync_all();
+            if writer.write_all(&[ACK]).is_ok() {
+                // The client closes after reading the acknowledgement. Wait for
+                // that close with the same deadline instead of blocking in flush.
+                let _ = reader.read(&mut [0]);
+            }
         }
         // SAFETY: disconnects the currently connected client from this live pipe server handle.
         let _ = unsafe { DisconnectNamedPipe(handle) };
     }
+}
+
+#[test]
+fn a_stalled_client_cannot_block_handoff_or_shutdown() {
+    let name = format!("aurestia-stalled-{}", std::process::id());
+    let (send, receive) = std::sync::mpsc::channel();
+    let guard = start(&name, &[], move |args| send.send(args).unwrap())
+        .unwrap()
+        .unwrap();
+    let mut stalled = connect(&guard.pipe).unwrap();
+    stalled.write_all(&[1]).unwrap();
+    assert!(start(&name, &[], |_| {}).unwrap().is_none());
+    assert!(receive.recv_timeout(Duration::from_secs(1)).unwrap().is_empty());
+    drop(stalled);
+    let deadline = Instant::now() + Duration::from_secs(1);
+    let _idle = loop {
+        match connect(&guard.pipe) {
+            Ok(file) => break file,
+            Err(e) if is_busy(&e) && Instant::now() < deadline => thread::sleep(Duration::from_millis(5)),
+            Err(e) => panic!("{e}"),
+        }
+    };
+    drop(guard);
+    assert!(Instant::now() < deadline);
 }
