@@ -118,6 +118,7 @@ impl Stage {
             Front | Behind | Lock => self.arrange(&area, action, cx),
             Remove => self.remove_selected(&area, cx),
             Replace => self.open_characters(window, cx),
+            Link(layer) => self.open_art_link(layer, window, cx),
             Paste(layer) => self.paste(Some(layer), cx),
             #[cfg(not(target_family = "wasm"))]
             BackgroundFile => self.choose_art_file(super::art::Layer::Background, cx),

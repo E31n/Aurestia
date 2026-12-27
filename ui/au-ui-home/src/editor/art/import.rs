@@ -2,8 +2,8 @@
 use std::path::{Path, PathBuf};
 
 use au_contracts::engine::{Query, QueryResult};
-use au_contracts::home::ArtProblem;
-use au_ui_kit::t;
+use au_contracts::home::{ArtPreview, ArtProblem};
+use au_ui_kit::{UiCx, t};
 use gpui_kit::{ClipboardEntry, ClipboardItem, Context, SharedString};
 use image::{DynamicImage, GenericImageView as _, ImageDecoder as _, ImageFormat, ImageReader};
 
@@ -104,17 +104,26 @@ impl Stage {
 
     fn take_link(&mut self, link: String, target: Option<Layer>, cx: &mut Context<Self>) {
         self.note(t!("editor.checking"), cx);
-        let answer = self.ui.engine.query(Query::ArtPreview { link });
+        let answer = preview(&self.ui, link);
         self.editor.art.work = Some(cx.spawn(async move |stage, cx| {
             let answer = answer.await;
             let _ = stage.update(cx, |stage, cx| match answer {
-                Ok(QueryResult::ArtPreview(Ok(found))) => {
+                Ok(found) => {
                     stage.import_picture(Picture::Link(found.image_url), target, found.has_alpha, cx);
                 }
-                Ok(QueryResult::ArtPreview(Err(reason))) => stage.note(problem(reason), cx),
-                _ => stage.note(t!("editor.art-failed"), cx),
+                Err(message) => stage.note(message, cx),
             });
         }));
+    }
+}
+
+pub(super) fn preview(ui: &UiCx, link: String) -> impl Future<Output = Result<ArtPreview, SharedString>> + use<> {
+    let answer = ui.engine.query(Query::ArtPreview { link });
+    async move {
+        match answer.await {
+            Ok(QueryResult::ArtPreview(result)) => result.map_err(problem),
+            _ => Err(t!("editor.art-failed")),
+        }
     }
 }
 
@@ -129,11 +138,12 @@ fn problem(reason: ArtProblem) -> SharedString {
     }
 }
 
-fn link(words: &str) -> Option<&str> {
+pub(super) fn link(words: &str) -> Option<&str> {
     let words = words.trim();
     let (scheme, rest) = words.split_once("://")?;
     let web = scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http");
-    (web && !rest.is_empty() && !words.contains(char::is_whitespace)).then_some(words)
+    let host = rest.split(['/', '?', '#']).next()?;
+    (web && !host.is_empty() && !words.contains(char::is_whitespace)).then_some(words)
 }
 
 fn is_picture(path: &Path) -> bool {

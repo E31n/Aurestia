@@ -16,8 +16,8 @@ use au_testkit::FakeEngine;
 use au_ui_kit::{set_theme, t};
 use gpui_kit::component::Root;
 use gpui_kit::{
-    Bounds, ClipboardItem, ExternalPaths, FileDropEvent, Image, ImageFormat, Keystroke, Modifiers, MouseButton, Pixels,
-    Point, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size,
+    Bounds, ClipboardEntry, ClipboardItem, ExternalPaths, FileDropEvent, Image, ImageFormat, Keystroke, Modifiers,
+    MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size,
 };
 use image::{Rgba, RgbaImage};
 use serde_json::json;
@@ -643,6 +643,22 @@ fn replace_keeps_the_pose_in_one_edit(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn clipboard_picture_file_still_goes_directly_to_the_character(cx: &mut TestAppContext) {
+    let fake = engine(fixture(lobby()));
+    let v = open(cx, fake.clone());
+    let sample = Sample::picture("clipboard-opaque", false);
+    let files = ExternalPaths([sample.0.clone()].into_iter().collect());
+    v.update(|_, cx| cx.write_to_clipboard(ClipboardEntry::ExternalPaths(files).into()));
+    key(v, "e");
+    for id in ["editor-character-menu", "character-paste"] {
+        let button = bounds(v, id);
+        press(v, button.center());
+    }
+    assert_eq!(new_hero(&fake, 0).expect("pasted character").art, sample.art());
+    assert!(v.debug_bounds("art-link-dialog").is_none());
+}
+
+#[gpui_kit::test]
 fn explicit_paste_keeps_an_opaque_picture_on_the_character(cx: &mut TestAppContext) {
     let fake = engine(fixture(lobby()));
     let v = open(cx, fake.clone());
@@ -664,7 +680,13 @@ fn explicit_paste_keeps_an_opaque_picture_on_the_character(cx: &mut TestAppConte
     press(v, chest());
     let replace = bounds(v, "editor-replace");
     press(v, replace.center());
-    key(v, "right enter");
+    key(v, "p a s t e enter");
+    assert!(v.debug_bounds("editor-sheet").is_none());
+    assert!(v.debug_bounds("art-link-dialog").is_some());
+    assert!(changes(&fake).is_empty());
+    key(v, "ctrl-v");
+    assert!(!fake.asked().iter().any(|q| matches!(q, Query::ArtPreview { .. })));
+    key(v, "enter");
     let hero = new_hero(&fake, 0).expect("character");
     assert!(matches!(hero.art, ArtRef::Link { url, .. } if url == LINK));
     assert!(v.debug_bounds("editor-offer").is_none());

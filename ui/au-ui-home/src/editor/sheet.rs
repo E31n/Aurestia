@@ -1,4 +1,4 @@
-//! Mount only the visible rows and, during a drag, the one preview under the pointer.
+//! The picker mounts a live tile only while dragging it onto the lobby.
 use au_contracts::engine::{Intent, WidgetIntent, WidgetsSlice};
 use au_contracts::home::{EditOp, Rect, Size, Tile, TileStyle};
 use au_contracts::widget::{WidgetFrame, WidgetInfo};
@@ -31,6 +31,7 @@ use super::{
 use crate::{StageArea, area::at, blocks, material, stage::Stage};
 
 mod characters;
+mod tiles;
 use characters::Gallery;
 
 enum Choice<'a> {
@@ -216,20 +217,18 @@ impl Stage {
                 self.editor.cancel();
             }
             "enter" | "space" if sheet.close => sheet.clear_in(&self.ui, window, cx),
-            "enter" | "space" if key == "enter" || !typing => {
-                match choices.get(sheet.index) {
-                    Some(Choice::Character(id)) => self.choose_character(*id, window, cx),
-                    Some(Choice::Tile(i)) => {
-                        if let Some(area) = self.area.clone() {
-                            self.add(&area, &i.id.0, None, cx);
+            "enter" | "space" if key == "enter" || !typing => match choices.get(sheet.index) {
+                Some(Choice::Character(id)) => self.choose_character(*id, window, cx),
+                Some(Choice::Tile(i)) => {
+                    if let Some(area) = self.area.clone() {
+                        self.add(&area, &i.id.0, None, cx);
+                        if typing {
+                            window.blur(cx);
                         }
                     }
-                    None => {}
                 }
-                if !self.editor.sheet.open() && typing {
-                    window.blur(cx);
-                }
-            }
+                None => {}
+            },
             "tab" | "left" | "right" | "up" | "down" => {
                 let tab = key == "tab";
                 let back = key == "left" || key == "up" || tab && k.modifiers.shift;
@@ -476,85 +475,6 @@ impl Sheet {
 }
 
 impl Sheet {
-    fn card(
-        &mut self,
-        i: &WidgetInfo,
-        b: BoxPx,
-        active: bool,
-        ui: &UiCx,
-        window: &mut Window,
-        cx: &mut Context<Stage>,
-    ) -> impl gpui_kit::IntoElement + use<> {
-        let id = &i.id.0;
-        let t = *Tokens::get(cx);
-        let dimensions = Size {
-            w: i.default.w.max(1.),
-            h: i.default.h.max(1.),
-        };
-        let height = (b.size.height - px(28.)).max(px(1.));
-        let unit = ((b.size.width.as_f32() - 20.) / dimensions.w)
-            .min((height.as_f32() - 20.) / dimensions.h)
-            .max(0.01);
-        let face = BoxPx::centered_at(
-            point(b.center().x, b.origin.y + height / 2.),
-            size(px(unit * dimensions.w), px(unit * dimensions.h)),
-        );
-        let miniature = self.miniature(id, face, dimensions, ui, window, cx);
-        let description = self
-            .live
-            .get(id)
-            .and_then(|m| m.frame.root.common.label.clone())
-            .unwrap_or_default();
-        let widget = id.clone();
-        let page = cx.weak_entity();
-        let mut card = div()
-            .relative()
-            .size_full()
-            .id(format!("sheet-{id}"))
-            .debug_selector(|| format!("card-{id}"))
-            .role(Role::Button)
-            .aria_label(i.name.clone())
-            .aria_description(description)
-            .aria_selected(active)
-            .cursor(gpui_kit::CursorStyle::OpenHand)
-            .on_a11y_action(AccessibleAction::Click, move |_, _, cx| {
-                let _ = page.update(cx, |s, cx| {
-                    if let Some(a) = s.area.clone() {
-                        s.add(&a, &widget, None, cx);
-                    }
-                });
-            })
-            .rounded(px(12.))
-            .overflow_hidden()
-            .bg(t.surface_raised)
-            .hover(move |style| style.bg(t.pressable(0.12)))
-            .text_color(t.ink)
-            .text_size(px(13.))
-            .child(at(face, b).child(miniature))
-            .child(
-                div()
-                    .absolute()
-                    .bottom(px(8.))
-                    .left(px(10.))
-                    .right(px(10.))
-                    .text_center()
-                    .whitespace_nowrap()
-                    .overflow_hidden()
-                    .child(text!(i.name.clone())),
-            );
-        if active && let Some(search) = &self.search {
-            card = card.track_focus(&search.grid).child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .rounded(px(12.))
-                    .border_2()
-                    .border_color(t.focus),
-            );
-        }
-        card
-    }
-
     fn header(&self, grid: &Grid, cx: &Context<Stage>) -> Div {
         let mut header = div().absolute().inset_0();
         if let Some(search) = &self.search {
@@ -586,7 +506,13 @@ impl Sheet {
                 close = close.bg(t.accent_soft);
             }
             header = header
-                .child(at(grid.field, grid.panel).child(field(&search.input, self.prompt()).w_full()))
+                .child(
+                    at(grid.field, grid.panel).child(
+                        field(&search.input, self.prompt())
+                            .prefix(Icon::new(IconName::Search))
+                            .w_full(),
+                    ),
+                )
                 .child(close);
         }
         header
@@ -643,7 +569,7 @@ impl Editor {
                 match i {
                     Choice::Tile(i) => {
                         sheet.visible.push((i.id.0.clone(), b));
-                        panel = panel.child(slot.child(sheet.card(i, b, active, ui, window, cx)));
+                        panel = panel.child(slot.child(sheet.card(i, b, active, cx)));
                     }
                     Choice::Character(id) => {
                         if let Some(gallery) = &mut sheet.gallery {
