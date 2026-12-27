@@ -1963,10 +1963,9 @@
     "BRIDGE-05": {
       "id": "BRIDGE-05",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_VOe3fUys12K8_Z3kwZCwwTOt",
       "runId": "run_4ad8206f32be25f6",
       "resources": [
         "android/core-bridge/generate.py",
@@ -1974,8 +1973,10 @@
         "android/core-bridge/src/test/kotlin/dev/aurestia/bridge/Contracts.kt"
       ],
       "claimedAt": "2026-12-27T01:36:42Z",
-      "updatedAt": "2026-12-27T01:36:42Z",
-      "featureId": "DEFAULT-05"
+      "updatedAt": "2026-12-27T01:58:05Z",
+      "featureId": "DEFAULT-05",
+      "releasedAt": "2026-12-27T01:58:05Z",
+      "releaseReason": "Completed bundled lobby default and release fixes"
     },
     "LAYOUT-05": {
       "id": "LAYOUT-05",
@@ -2025,19 +2026,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-24T09:41:26Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SPK-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_c725806d63c61975",
-      "resources": [
-        "spikes/SPK-03/",
-        "plan/spikes/SPK-03.md"
-      ]
-    },
     {
       "at": "2026-12-24T09:41:38Z",
       "type": "claim",
@@ -4408,6 +4396,15 @@
         "crates/au-engine/src/handlers/home/pictures.rs",
         "crates/au-engine/tests/home.rs"
       ]
+    },
+    {
+      "at": "2026-12-27T01:58:05Z",
+      "type": "release",
+      "kind": "task",
+      "id": "BRIDGE-05",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed bundled lobby default and release fixes"
     }
   ]
 }
