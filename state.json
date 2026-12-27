@@ -2182,18 +2182,19 @@
     "COMMON-07": {
       "id": "COMMON-07",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_nI0cYHMRwKYGCvktGJycAbCf",
       "runId": "run_9e1406f0f7c0a9fb",
       "resources": [
         "ui/au-ui-kit/src/track_list/menu.rs",
         "ui/au-ui-kit/src/track_list/mod.rs"
       ],
       "claimedAt": "2026-12-27T03:02:57Z",
-      "updatedAt": "2026-12-27T03:02:57Z",
-      "featureId": "DETAIL-07"
+      "updatedAt": "2026-12-27T03:26:51Z",
+      "featureId": "DETAIL-07",
+      "releasedAt": "2026-12-27T03:26:51Z",
+      "releaseReason": "Completed detail pages and player controls"
     },
     "SONG-ACTIONS-07": {
       "id": "SONG-ACTIONS-07",
@@ -2212,19 +2213,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T08:53:09Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "LOBBY-RENDER-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_b3ccdf291876c2d7",
-      "resources": [
-        "ui/au-ui-home/Cargo.toml",
-        "Cargo.lock"
-      ]
-    },
     {
       "at": "2026-12-26T09:06:54Z",
       "type": "release",
@@ -4554,6 +4542,15 @@
       "type": "release",
       "kind": "task",
       "id": "PLAYER-07",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed detail pages and player controls"
+    },
+    {
+      "at": "2026-12-27T03:26:51Z",
+      "type": "release",
+      "kind": "task",
+      "id": "COMMON-07",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed detail pages and player controls"
