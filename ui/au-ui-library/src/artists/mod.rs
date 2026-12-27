@@ -1,11 +1,16 @@
 //! Artists.
 
+mod overview;
 mod page;
 
 use au_contracts::nav::{Route, RouteKind};
+use au_ui_kit::controls::{IconName, empty_state};
 use au_ui_kit::grid::{ArtistSource, CoverGrid};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, t};
-use gpui_kit::{AnyView, App, AppContext as _, Context, IntoElement, ParentElement, Render, Styled, Window, div, text};
+use gpui_kit::{
+    AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement, Render, Styled,
+    TestSupportExt as _, Window, div, px, text,
+};
 
 pub fn register(reg: &mut Registry) {
     reg.view(RouteKind::Artists, open_list);
@@ -32,33 +37,37 @@ impl Render for ArtistsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let count = self.ui.engine.slices().library.borrow().artists;
-        let empty = crate::tracks::ui::library_is_empty(&self.ui);
-        let mut page = crate::page::page(window, &tokens).child(crate::page::header(
+        let page = crate::page::page(window, &tokens).child(crate::page::header(
             t!("library.artists-title"),
             text!(t!("library.artists", count = count)),
             None,
             &tokens,
         ));
-        if empty {
-            page = page.child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .child(crate::tracks::ui::empty_library_state(&self.ui)),
-            );
+        let body = div().flex_1().min_h_0().w_full();
+        let body = if crate::tracks::ui::library_is_empty(&self.ui) {
+            body.child(crate::tracks::ui::empty_library_state(&self.ui))
         } else if crate::tracks::ui::library_is_arriving(&self.ui) {
-            page = page.child(
+            body.child(crate::tracks::ui::arriving_library_state(&self.ui, cx))
+        } else if count == 0 {
+            body.child(
                 div()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .child(crate::tracks::ui::arriving_library_state(&self.ui, cx)),
-            );
+                    .id("artists-no-credits")
+                    .test_support()
+                    .size_full()
+                    .child(empty_state(
+                        IconName::UserSpeakRounded,
+                        t!("library.no-artists-title"),
+                        t!("library.no-artists-help"),
+                    )),
+            )
         } else {
             let grid = CoverGrid::new(ArtistSource::new(), &self.ui);
-            page = page.child(div().flex_1().min_h_0().w_full().child(grid));
-        }
-        page
+            body.child(if crate::page::narrow(window) {
+                grid.tile_width(px(148.))
+            } else {
+                grid
+            })
+        };
+        page.child(body)
     }
 }
