@@ -48,6 +48,7 @@ fn page_name(kind: RouteKind) -> &'static str {
         RouteKind::Lyrics => "Lyrics page",
         RouteKind::Tracks => "Tracks page",
         RouteKind::Albums => "Albums page",
+        RouteKind::Artists => "Artists page",
         RouteKind::Playlists => "Playlists page",
         RouteKind::Search => "Search page",
         _ => "Some page",
@@ -107,6 +108,9 @@ fn register_pages(reg: &mut Registry) {
         RouteKind::Lyrics,
         RouteKind::Tracks,
         RouteKind::Albums,
+        RouteKind::Album,
+        RouteKind::Artists,
+        RouteKind::Artist,
         RouteKind::Playlists,
         RouteKind::Search,
     ] {
@@ -485,7 +489,7 @@ fn time_moves_between_updates(cx: &mut TestAppContext) {
 fn narrow_window_switches_layout(cx: &mut TestAppContext) {
     let mut reg = Registry::default();
     register_pages(&mut reg);
-    let (_, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
         engine.set_playback(paused_slice());
     });
 
@@ -510,6 +514,15 @@ fn narrow_window_switches_layout(cx: &mut TestAppContext) {
     resize(cx, 1_099.0);
     assert!(!present(cx, "shell-output-slot"));
 
+    cx.simulate_resize(Size {
+        width: px(900.0),
+        height: px(500.0),
+    });
+    frame(cx);
+    let settings = bounds_of(cx, ("shell-nav", 9_usize));
+    assert!(settings.bottom() <= bounds_of(cx, "shell-player-bar").top());
+    assert!(bounds_of(cx, ("shell-nav", 3_usize)).bottom() <= settings.top());
+
     resize(cx, 720.0);
     assert!(present(cx, "shell-rail"), "720 px is still the desktop layout");
     assert!(!present(cx, "shell-bottom-nav"));
@@ -533,10 +546,72 @@ fn narrow_window_switches_layout(cx: &mut TestAppContext) {
     assert!(!present(cx, "shell-volume-slot"), "the phone bar is compact");
     assert!(present(cx, "shell-like-slot"));
     resize(cx, 360.0);
-    for i in 0..8_usize {
+    let nav = bounds_of(cx, "shell-bottom-nav");
+    let first = bounds_of(cx, ("shell-nav-bottom", 0_usize));
+    let second_row = bounds_of(cx, ("shell-nav-bottom", 5_usize));
+    assert!(first.bottom() <= second_row.top());
+    for i in 0..10_usize {
         let button = bounds_of(cx, ("shell-nav-bottom", i));
-        assert!(width_of(button) >= 40.0);
+        assert!(width_of(button) >= 40.0 && height_of(button) >= 40.0);
         assert!(button.origin.x >= px(0.0) && button.origin.x + button.size.width <= px(360.0));
+        assert!(top_of(button) >= top_of(nav) && top_of(button) + height_of(button) <= 800.0);
+    }
+    for (index, kind) in [(2_usize, RouteKind::Albums), (3, RouteKind::Artists)] {
+        let id = ("shell-nav-bottom", index);
+        cx.update(|window, cx| window.click(id, cx));
+        frame(cx);
+        assert_eq!(current(&session, cx), route(kind));
+        assert_eq!(cx.update(|window, _| window.find(id).selected()), Some(true));
+    }
+}
+
+#[gpui_kit::test]
+fn library_details_keep_their_sidebar_tab_and_link_back_to_the_list(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |_| {});
+    for (index, detail, list) in [
+        (2_usize, RouteKind::Album, RouteKind::Albums),
+        (3, RouteKind::Artist, RouteKind::Artists),
+    ] {
+        let mut item = route(detail);
+        item.id = Some(42);
+        cx.update(|_, cx| session.ui.nav.go(item, cx));
+        frame(cx);
+        for tab in 1..=3_usize {
+            let selected = cx.update(|window, _| window.find(("shell-nav", tab)).selected());
+            assert_eq!(selected, Some(tab == index), "{detail:?}, tab {tab}");
+        }
+        cx.update(|window, cx| window.click(("shell-nav", index), cx));
+        frame(cx);
+        assert_eq!(current(&session, cx), route(list));
+        assert!(labelled(&tree_nodes(cx), page_name(list)));
+    }
+}
+
+#[gpui_kit::test]
+fn songs_albums_and_artists_are_consecutive_keyboard_stops(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |_| {});
+    let focused = |cx: &mut VisualTestContext, index: usize| {
+        cx.update(|window, _| window.find(("shell-nav", index)).focused()) == Some(true)
+    };
+    for _ in 0..48 {
+        cx.update(|window, cx| window.focus_next(cx));
+        frame(cx);
+        if focused(cx, 1) {
+            break;
+        }
+    }
+    assert!(focused(cx, 1), "Songs is reachable with Tab");
+    for (index, kind) in [(2_usize, RouteKind::Albums), (3, RouteKind::Artists)] {
+        cx.simulate_keystrokes("tab");
+        frame(cx);
+        assert!(focused(cx, index), "Tab reaches {kind:?}");
+        cx.simulate_keystrokes("enter");
+        frame(cx);
+        assert_eq!(current(&session, cx), route(kind));
     }
 }
 
@@ -1006,7 +1081,9 @@ fn player_opens_from_player_bar(cx: &mut TestAppContext) {
     let shown = tree_nodes(cx);
     for expected in [
         "Lobby",
-        "Library",
+        "Songs",
+        "Albums",
+        "Artists",
         "Playlists",
         "Search",
         "Mixes",
