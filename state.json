@@ -2063,18 +2063,24 @@
       "claimedAt": "2026-12-27T02:29:01Z",
       "updatedAt": "2026-12-27T02:29:01Z",
       "featureId": "PICK-06"
+    },
+    "PICK-SHOTS-06": {
+      "id": "PICK-SHOTS-06",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_pM3yFZ-K5ErfEaB0guqwkBmR",
+      "runId": "run_e338e6baad436424",
+      "resources": [
+        "ui/au-ui-kit/src/testing.rs"
+      ],
+      "claimedAt": "2026-12-27T02:37:16Z",
+      "updatedAt": "2026-12-27T02:37:16Z",
+      "featureId": "PICK-06"
     }
   },
   "events": [
-    {
-      "at": "2026-12-25T05:44:03Z",
-      "type": "release",
-      "kind": "task",
-      "id": "SPK-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "merged"
-    },
     {
       "at": "2026-12-25T05:44:10Z",
       "type": "release",
@@ -4427,6 +4433,18 @@
         "ui/au-ui-library/src/artists/",
         "ui/au-ui-library/tests/",
         "ui/au-ui-library/src/tracks/"
+      ]
+    },
+    {
+      "at": "2026-12-27T02:37:16Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "PICK-SHOTS-06",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_e338e6baad436424",
+      "resources": [
+        "ui/au-ui-kit/src/testing.rs"
       ]
     }
   ]
