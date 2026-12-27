@@ -12,7 +12,7 @@ use gpui_kit::{
 };
 
 use super::curve::{smooth_open, trace_open};
-use super::signal::{COLUMNS, ROWS, band};
+use super::signal::{COLUMNS, ROWS, band, smooth_band};
 use super::{DisplayFrame, Kind, Looked, Style};
 
 struct Plot<'a> {
@@ -99,6 +99,19 @@ fn vertical_gradient(top: Hsla, bottom: Hsla) -> Background {
     linear_gradient(180.0, linear_color_stop(top, 0.0), linear_color_stop(bottom, 1.0))
 }
 
+fn lerp_sample(values: &[f32], t: f32) -> f32 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    let last = values.len() - 1;
+    let pos = t.clamp(0.0, 1.0) * last as f32;
+    let idx = (pos as usize).min(last);
+    let frac = pos - idx as f32;
+    let a = values[idx];
+    let b = values[(idx + 1).min(last)];
+    a + (b - a) * frac
+}
+
 fn paint(window: &mut Window, path: PathBuilder, color: impl Into<Background>) {
     if let Ok(path) = path.build() {
         window.paint_path(path, color);
@@ -123,6 +136,10 @@ impl Plot<'_> {
         (band(values, index, count) * self.gain).min(1.0)
     }
 
+    fn smooth_level(&self, values: &[f32], index: usize, count: usize) -> f32 {
+        (smooth_band(values, index, count) * self.gain).min(1.0)
+    }
+
     /// The level of one of `count` columns, beside each other.
     fn column(&self, values: &[f32], index: usize, count: usize) -> f32 {
         if !self.look.centred || count < 2 {
@@ -135,6 +152,19 @@ impl Plot<'_> {
             index - count / 2
         };
         self.level(values, from_middle, half)
+    }
+
+    fn smooth_column(&self, values: &[f32], index: usize, count: usize) -> f32 {
+        if !self.look.centred || count < 2 {
+            return self.smooth_level(values, index, count);
+        }
+        let half = count.div_ceil(2);
+        let from_middle = if index < half {
+            half - 1 - index
+        } else {
+            index - count / 2
+        };
+        self.smooth_level(values, from_middle, half)
     }
 
     /// The length somebody has chosen, 1 is what the style does by itself.
@@ -291,8 +321,7 @@ impl Plot<'_> {
             for (i, slot) in pts.iter_mut().take(steps + 1).enumerate() {
                 let x = i as f32 / steps as f32;
                 let taper = (PI * x).sin();
-                let index = i * (samples.len() - 1) / steps;
-                let signal = (samples[index] * self.gain).clamp(-1.0, 1.0);
+                let signal = (lerp_sample(samples, x) * self.gain).clamp(-1.0, 1.0);
                 let y = (0.5 + taper * (offset + signal * amp * self.length())).clamp(0.01, 0.99);
                 *slot = self.at(x * self.w, y * self.h);
             }
@@ -307,7 +336,7 @@ impl Plot<'_> {
         let steps = (self.w as usize / 3).clamp(24, 127);
         let mut pts = [point(px(0.0), px(0.0)); 128];
         for line in 0..lines {
-            let amplitude = self.level(self.frame.bars(), line, lines);
+            let amplitude = self.smooth_level(self.frame.curve(), line, lines);
             let thickness = (self.h * 0.004).clamp(1.0, 5.0);
             for (i, slot) in pts.iter_mut().take(steps + 1).enumerate() {
                 let x = i as f32 / steps as f32;
@@ -328,10 +357,12 @@ impl Plot<'_> {
         let count = self.count.clamp(8, 128);
         let mut raw = [0.0_f32; 128];
         for (i, slot) in raw.iter_mut().take(count).enumerate() {
-            *slot = self.column(self.frame.bars(), i, count);
+            *slot = self.smooth_column(self.frame.curve(), i, count);
         }
+        let mut pass = [0.0_f32; 128];
         let mut smooth = [0.0_f32; 128];
-        smooth_open(&raw, count, &mut smooth);
+        smooth_open(&raw, count, &mut pass);
+        smooth_open(&pass, count, &mut smooth);
 
         let baseline = self.h * 0.86;
         let range = self.h * 0.70 * self.length();
@@ -400,7 +431,7 @@ impl Plot<'_> {
             for (i, slot) in points.iter_mut().enumerate() {
                 let t = i as f32 / (ROWS - 1) as f32;
                 let level = if line + 1 == lines {
-                    self.level(self.frame.bars(), i, ROWS)
+                    self.smooth_level(self.frame.curve(), i, ROWS)
                 } else {
                     (column[i] * self.frame.history_gain * self.gain).min(1.0)
                 };

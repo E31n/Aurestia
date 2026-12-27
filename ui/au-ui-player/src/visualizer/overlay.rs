@@ -11,6 +11,25 @@ use gpui_kit::{
 
 use crate::nerds;
 
+/// Soft top fade so fullscreen song details stay legible over bright artwork or strokes.
+pub(super) fn top_scrim(tokens: &Tokens) -> AnyElement {
+    let shade = linear_gradient(
+        180.0,
+        linear_color_stop(tokens.background.opacity(0.72), 0.0),
+        linear_color_stop(tokens.background.opacity(0.0), 1.0),
+    );
+    div()
+        .id("visualizer-top-scrim")
+        .test_support()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .h(px(140.0))
+        .bg(shade)
+        .into_any_element()
+}
+
 /// Soft bottom fade so overlay text stays legible over bright artwork without boxes or borders.
 pub(super) fn bottom_scrim(tokens: &Tokens) -> AnyElement {
     let shade = linear_gradient(
@@ -28,8 +47,9 @@ pub(super) fn bottom_scrim(tokens: &Tokens) -> AnyElement {
         .into_any_element()
 }
 
-/// Bottom-left song title, artists and audio quality line. Returns `None` when nothing is loaded.
-pub(super) fn info(ui: &UiCx, tokens: &Tokens, narrow: bool) -> Option<AnyElement> {
+/// Song title, artists and audio quality details. Placed top-left in fullscreen or on narrow viewports,
+/// and bottom-left on wide windowed layouts. Returns `None` when nothing is loaded.
+pub(super) fn info(ui: &UiCx, tokens: &Tokens, full: bool, narrow: bool) -> Option<AnyElement> {
     let playback = ui.engine.slices().playback.borrow();
     let track = playback.track.as_ref()?;
     let position = playback.position_at(ui.engine.mono_ms());
@@ -47,6 +67,7 @@ pub(super) fn info(ui: &UiCx, tokens: &Tokens, narrow: bool) -> Option<AnyElemen
         .test_support()
         .flex()
         .flex_col()
+        .items_start()
         .gap(px(2.0))
         .max_w(px(360.0))
         .min_w_0()
@@ -81,6 +102,8 @@ pub(super) fn info(ui: &UiCx, tokens: &Tokens, narrow: bool) -> Option<AnyElemen
 
     let position = if narrow {
         div().absolute().top(px(12.0)).left(px(16.0)).right(px(16.0))
+    } else if full {
+        div().absolute().top(px(24.0)).left(px(28.0))
     } else {
         div().absolute().bottom(px(24.0)).left(px(28.0))
     };

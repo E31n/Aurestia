@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Changed
+
+- Fullscreen visualizer places song title, artist and audio quality details in the top-left corner with a soft contrast scrim, adds a persistent blurred album cover background toggle reusing the shared backdrop blur, and smooths waveforms and flowing visualizer curves with time-based attack/release interpolation while preserving reduced motion and idle rest.
+
 ### Fixed
 
 - Web releases and the web container encode the bundled background as full-resolution WebP to keep the initial download within 12 MB. The build reports missing FFmpeg or libwebp support directly.

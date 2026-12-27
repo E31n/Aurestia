@@ -573,3 +573,92 @@ fn steady_wave_locks_a_held_sine_and_lifts_quiet_audio() {
     assert_eq!(q_peak, 0.0);
     assert!(q_out.iter().all(|&v| v == 0.0));
 }
+
+#[test]
+fn curve_and_wave_smooth_transitions_and_rest() {
+    let high = Frame {
+        bars: vec![1.0; 128],
+        wave: vec![1.0; 128],
+        ..Frame::default()
+    };
+    let low = Frame {
+        bars: vec![0.0; 128],
+        wave: vec![0.0; 128],
+        ..Frame::default()
+    };
+
+    // Two-pole curve and wave ease in without snapping, and reduced motion stays calm.
+    let mut normal = DisplayFrame::default();
+    let mut calm = DisplayFrame::default();
+    normal.advance(Some(&high), 0.02, false);
+    calm.advance(Some(&high), 0.02, true);
+    assert!(normal.curve()[0] > 0.0 && normal.curve()[0] < normal.bars()[0]);
+    assert!(calm.curve()[0] > 0.0 && calm.curve()[0] < normal.curve()[0] * 0.2);
+    assert!(normal.wave()[0] > 0.0 && normal.wave()[0] < 0.7);
+    assert!(calm.wave()[0] > 0.0 && calm.wave()[0] < normal.wave()[0] * 0.2);
+
+    // Attack rises faster than release falls over the same interval.
+    let mut attack = DisplayFrame::default();
+    let mut release = DisplayFrame::default();
+    for _ in 0..80 {
+        release.advance(Some(&high), 0.02, false);
+    }
+    let peak_curve = release.curve()[0];
+    let peak_wave = release.wave()[0];
+    for _ in 0..2 {
+        attack.advance(Some(&high), 0.02, false);
+        release.advance(Some(&low), 0.02, false);
+    }
+    assert!(attack.curve()[0] > peak_curve - release.curve()[0]);
+    assert!(attack.wave()[0] > peak_wave - release.wave()[0]);
+
+    // Flipping wave polarity eases across zero instead of jumping in one frame.
+    let mut flip = DisplayFrame::default();
+    for _ in 0..80 {
+        flip.advance(Some(&high), 0.02, false);
+    }
+    flip.advance(Some(&low), 0.02, false);
+    assert!(flip.wave()[0] > 0.0 && flip.wave()[0] < peak_wave);
+
+    // Both normal and reduced motion settle to exact zero and stop animating within 2.4 s.
+    for reduced in [false, true] {
+        let mut frame = DisplayFrame::default();
+        for _ in 0..100 {
+            frame.advance(Some(&high), 0.02, reduced);
+        }
+        let mut moving = true;
+        for _ in 0..120 {
+            moving = frame.advance(None, 0.02, reduced);
+        }
+        assert!(!moving, "frame must stop animating (reduced={reduced})");
+        assert!(
+            frame
+                .bars()
+                .iter()
+                .chain(frame.curve())
+                .chain(frame.peaks())
+                .chain(frame.wave())
+                .all(|&v| v == 0.0),
+            "every envelope must return to exact zero (reduced={reduced})"
+        );
+    }
+}
+
+#[test]
+fn curve_and_wave_are_framerate_independent() {
+    let high = Frame {
+        bars: vec![1.0; 128],
+        wave: vec![1.0; 128],
+        ..Frame::default()
+    };
+    let mut fps_50 = DisplayFrame::default();
+    let mut fps_100 = DisplayFrame::default();
+    for _ in 0..2 {
+        fps_50.advance(Some(&high), 0.02, false);
+    }
+    for _ in 0..4 {
+        fps_100.advance(Some(&high), 0.01, false);
+    }
+    assert!((fps_50.curve()[0] - fps_100.curve()[0]).abs() < 0.06);
+    assert!((fps_50.wave()[0] - fps_100.wave()[0]).abs() < 0.06);
+}

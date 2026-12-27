@@ -462,3 +462,121 @@ fn options_anchor_to_controls_and_ring_has_rotate_and_gap(cx: &mut TestAppContex
     view.update(|window, cx| window.click("visualizer-reset", cx));
     draw(view);
 }
+
+#[gpui_kit::test]
+fn fullscreen_info_moves_to_top_left_with_scrim(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(sample_playback());
+    let (_, view) = open_with(cx, None, engine);
+
+    view.simulate_resize(gpui_kit::size(px(1600.0), px(900.0)));
+    draw(view);
+    let windowed = view.update(|window, _| window.find("visualizer-info").bounds());
+    assert!(windowed.left() < px(60.0), "{windowed:?}");
+    assert!(windowed.bottom() > px(450.0), "{windowed:?}");
+    assert!(!shown(view, "visualizer-top-scrim"));
+
+    view.simulate_keystrokes("f");
+    draw(view);
+    assert!(view.update(|window, _| window.is_fullscreen()));
+    let fullscreen = view.update(|window, _| window.find("visualizer-info").bounds());
+    assert!(fullscreen.left() < px(60.0), "{fullscreen:?}");
+    assert!(fullscreen.top() < px(40.0), "{fullscreen:?}");
+    assert!(fullscreen.bottom() < px(200.0), "{fullscreen:?}");
+    assert!(shown(view, "visualizer-top-scrim"));
+
+    view.simulate_keystrokes("i");
+    draw(view);
+    assert!(!shown(view, "visualizer-info"));
+    assert!(!shown(view, "visualizer-top-scrim"));
+    view.simulate_keystrokes("i");
+    draw(view);
+    assert!(shown(view, "visualizer-info"));
+    assert!(shown(view, "visualizer-top-scrim"));
+
+    // Narrow fullscreen keeps the details block top-left with contrast scrim.
+    view.simulate_resize(gpui_kit::size(px(800.0), px(600.0)));
+    draw(view);
+    let narrow = view.update(|window, _| window.find("visualizer-info").bounds());
+    assert!(narrow.left() < px(32.0), "{narrow:?}");
+    assert!(narrow.top() < px(32.0), "{narrow:?}");
+    assert!(shown(view, "visualizer-top-scrim"));
+
+    // Idle fullscreen hides controls while keeping song details and top scrim visible.
+    view.executor().advance_clock(Duration::from_secs(2));
+    draw(view);
+    assert!(!shown(view, "visualizer-controls"));
+    assert!(shown(view, "visualizer-info"));
+    assert!(shown(view, "visualizer-top-scrim"));
+
+    // Leaving fullscreen on a wide window returns the info block to bottom-left.
+    view.simulate_resize(gpui_kit::size(px(1600.0), px(900.0)));
+    view.simulate_keystrokes("escape");
+    draw(view);
+    let restored = view.update(|window, _| window.find("visualizer-info").bounds());
+    assert!(restored.bottom() > px(450.0), "{restored:?}");
+    assert!(!shown(view, "visualizer-top-scrim"));
+}
+
+#[gpui_kit::test]
+fn blurred_background_option_persists_and_survives_reset(cx: &mut TestAppContext) {
+    let (engine, view) = open_with(cx, None, FakeEngine::new());
+    assert!(shown(view, "visualizer-backdrop"));
+
+    view.simulate_keystrokes("o");
+    draw(view);
+    assert!(shown(view, "visualizer-blurred-background"));
+    view.update(|window, cx| window.click("visualizer-blurred-background", cx));
+    draw(view);
+    assert!(!shown(view, "visualizer-backdrop"));
+
+    let saved = engine
+        .intents()
+        .into_iter()
+        .filter_map(|intent| match intent {
+            Intent::Settings(SettingsIntent::Set { key, value }) if key == SettingKey::Ui("visualizer".into()) => {
+                Some(value)
+            }
+            _ => None,
+        })
+        .next_back()
+        .expect("saved visualizer settings");
+    assert_eq!(saved["blurredBackground"], json!(false));
+
+    // Resetting one style's look does not turn the page background back on.
+    view.update(|window, cx| window.click("visualizer-tips", cx));
+    draw(view);
+    view.update(|window, cx| window.click("visualizer-reset", cx));
+    draw(view);
+    assert!(!shown(view, "visualizer-backdrop"));
+
+    // Reopening from saved preferences preserves the disabled blurred background.
+    let mut off_values = BTreeMap::new();
+    off_values.insert(
+        SettingKey::Ui("visualizer".into()),
+        json!({ "style": "bars", "info": true, "lyrics": true, "blurredBackground": false }),
+    );
+    let restored = FakeEngine::new();
+    restored.set_settings(SettingsSlice {
+        values: Arc::new(off_values),
+        logins: Vec::new(),
+    });
+    let (restored, view) = open_with(cx, None, restored);
+    assert!(!shown(view, "visualizer-backdrop"));
+    assert!(restored.intents().is_empty());
+
+    // Older saved preferences without the field default to blurred background enabled.
+    let mut legacy_values = BTreeMap::new();
+    legacy_values.insert(
+        SettingKey::Ui("visualizer".into()),
+        json!({ "style": "bars", "info": true, "lyrics": true }),
+    );
+    let legacy = FakeEngine::new();
+    legacy.set_settings(SettingsSlice {
+        values: Arc::new(legacy_values),
+        logins: Vec::new(),
+    });
+    let (legacy, view) = open_with(cx, None, legacy);
+    assert!(shown(view, "visualizer-backdrop"));
+    assert!(legacy.intents().is_empty());
+}

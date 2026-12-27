@@ -33,7 +33,7 @@ impl Plot<'_> {
         let mut raw = [0.0_f32; 96];
         for (i, raw) in raw.iter_mut().enumerate().take(n) {
             let mirrored = if i < half { i } else { n - 1 - i };
-            let level = self.level(self.frame.bars(), mirrored, half);
+            let level = self.smooth_level(self.frame.curve(), mirrored, half);
             *raw = level.powf(0.7);
         }
         let mut smooth = [0.0_f32; 96];
@@ -158,7 +158,7 @@ impl Plot<'_> {
         let step = TAU / n as f32;
         let mut bands = [0.0; 96];
         for (i, level) in bands[..n].iter_mut().enumerate() {
-            *level = self.level(self.frame.bars(), i.min(n - 1 - i), n / 2).sqrt();
+            *level = self.smooth_level(self.frame.curve(), i.min(n - 1 - i), n / 2).sqrt();
         }
         let mut smooth = [0.0; 96];
         smooth_closed(&bands, n, &mut smooth);

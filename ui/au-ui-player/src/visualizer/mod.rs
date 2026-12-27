@@ -20,8 +20,8 @@ use au_ui_kit::{Registry, Tokens, UiCx};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
     AppContext as _, Context, InteractiveElement as _, IntoElement, KeyDownEvent, Keystroke, ParentElement as _,
-    PlatformInput, Point, Render, Styled as _, Subscription, Task, Window, anchored, canvas, deferred, div, point, px,
-    size,
+    PlatformInput, Point, Render, Styled as _, Subscription, Task, TestSupportExt as _, Window, anchored, canvas,
+    deferred, div, point, px, size,
 };
 
 use self::options::Options;
@@ -156,7 +156,8 @@ impl Visualizer {
                     if next.status != old.status || next.track != old.track {
                         view.sync_lyric_tick(window, cx);
                     }
-                    let cover_moved = next.cover != old.cover && view.style.around_art();
+                    let cover_moved =
+                        next.cover != old.cover && (view.style.around_art() || view.prefs.blurred_background);
                     let info_moved = view.prefs.info
                         && (next.track != old.track
                             || next.format != old.format
@@ -273,6 +274,16 @@ impl Visualizer {
         cx.notify();
     }
 
+    fn set_blurred_background(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.prefs.blurred_background == on {
+            return;
+        }
+        self.prefs.blurred_background = on;
+        self.save();
+        self.reveal(window, cx);
+        cx.notify();
+    }
+
     fn toggle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.timeout = None;
         self.hidden = false;
@@ -328,7 +339,6 @@ impl Render for Visualizer {
         } else if !self.hidden && self.timeout.is_none() && self.options.is_none() && !self.choosing {
             self.reveal(window, cx);
         }
-        backdrop::sync(window, cx);
         let tokens = *Tokens::get(cx);
         let mut stage = div()
             .relative()
@@ -338,8 +348,18 @@ impl Render for Visualizer {
             .text_color(tokens.ink)
             .occlude()
             .on_mouse_move(cx.listener(|view, _, window, cx| view.reveal(window, cx)))
-            .on_any_mouse_down(cx.listener(|view, _, window, cx| view.reveal(window, cx)))
-            .child(veil());
+            .on_any_mouse_down(cx.listener(|view, _, window, cx| view.reveal(window, cx)));
+        if self.prefs.blurred_background {
+            backdrop::sync(window, cx);
+            stage = stage.child(
+                div()
+                    .id("visualizer-backdrop")
+                    .test_support()
+                    .absolute()
+                    .inset_0()
+                    .child(veil()),
+            );
+        }
 
         // The lyric line keeps its place between two lines too, so that the picture does not jump.
         // The toolbar's two groups occupy separate rows on phone-sized windows.
@@ -353,6 +373,7 @@ impl Render for Visualizer {
             70.0
         };
         let narrow = window.viewport_size().width < px(if full { 1180.0 } else { 1400.0 });
+        let info_at_top = full || narrow;
         let setup = self.prefs.setup(self.style);
         let hole = f32::from(setup.look.hole) / 100.0;
         let mut picture = div().relative().size_full().child(spectrum(
@@ -378,6 +399,8 @@ impl Render for Visualizer {
                 .px(px(24.0))
                 .pt(px(if narrow && self.prefs.info {
                     88.0
+                } else if full && self.prefs.info {
+                    96.0
                 } else if full {
                     16.0
                 } else {
@@ -388,7 +411,7 @@ impl Render for Visualizer {
         );
 
         let info = if self.prefs.info {
-            overlay::info(&self.ui, &tokens, narrow)
+            overlay::info(&self.ui, &tokens, full, narrow)
         } else {
             None
         };
@@ -397,7 +420,10 @@ impl Render for Visualizer {
         } else {
             None
         };
-        if (info.is_some() && !narrow) || lyric.is_some() {
+        if info.is_some() && info_at_top {
+            stage = stage.child(overlay::top_scrim(&tokens));
+        }
+        if (info.is_some() && !info_at_top) || lyric.is_some() {
             stage = stage.child(overlay::bottom_scrim(&tokens));
         }
         if let Some(info) = info {
