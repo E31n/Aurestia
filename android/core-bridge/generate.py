@@ -44,6 +44,8 @@ def kotlin(t, shadow):
     t = t.strip().replace("serde_json::", "")
     if t == "Result<ArtPreview, ArtProblem>":
         return "ArtResult"
+    if t == "(PlaylistId, Vec<SourceId>)":
+        return "PlaylistSourceEntry"
     if t.startswith("["):
         t = "Vec<" + t[1:].split(";")[0] + ">"
     if "<" in t:

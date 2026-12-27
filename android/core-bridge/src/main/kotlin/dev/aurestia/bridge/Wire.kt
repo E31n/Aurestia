@@ -34,6 +34,22 @@ internal abstract class Wire<T>(name: String) : KSerializer<T> {
     }
 }
 
+// Rust serializes each playlist and its sources as a two-element JSON array.
+@Serializable(with = PlaylistSourceEntryWire::class)
+data class PlaylistSourceEntry(val playlist: PlaylistId, val sources: List<SourceId>)
+
+internal object PlaylistSourceEntryWire : Wire<PlaylistSourceEntry>("PlaylistSourceEntry") {
+    override fun Json.write(value: PlaylistSourceEntry) = buildJsonArray {
+        add(value.playlist)
+        add(encodeToJsonElement(value.sources))
+    }
+
+    override fun Json.read(element: JsonElement) = element.jsonArray.run {
+        require(size == 2)
+        PlaylistSourceEntry(get(0).jsonPrimitive.long, decodeFromJsonElement<List<SourceId>>(get(1)))
+    }
+}
+
 internal object PointWire : Wire<Point>("Point") {
     override fun Json.write(value: Point) = encodeToJsonElement(listOf(value.x, value.y))
     override fun Json.read(element: JsonElement) = element.jsonArray.run {

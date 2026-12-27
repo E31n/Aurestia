@@ -761,6 +761,8 @@ sealed interface DownloadIntent {
     data class SetCacheLimit(
         val bytes: Long,
     ) : DownloadIntent
+    @Serializable @SerialName("clearPlaybackCache")
+    data object ClearPlaybackCache : DownloadIntent
     @Serializable @SerialName("pauseAll")
     data object PauseAll : DownloadIntent
     @Serializable @SerialName("resumeAll")
@@ -1281,6 +1283,8 @@ sealed interface Query {
     ) : Query
     @Serializable @SerialName("playlists")
     data object Playlists : Query
+    @Serializable @SerialName("playlistSources")
+    data object PlaylistSources : Query
     @Serializable @SerialName("playlistItems")
     data class PlaylistItems(
         val id: PlaylistId,
@@ -1407,6 +1411,10 @@ sealed interface QueryResult {
     @Serializable @SerialName("playlists")
     data class Playlists(
         val value: kotlin.collections.List<Playlist>,
+    ) : QueryResult
+    @Serializable @SerialName("playlistSources")
+    data class PlaylistSources(
+        val value: kotlin.collections.List<PlaylistSourceEntry>,
     ) : QueryResult
     @Serializable @SerialName("folder")
     data class Folder(
