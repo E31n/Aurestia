@@ -2271,30 +2271,21 @@
     "COMPACT-08": {
       "id": "COMPACT-08",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_ZOt-Fng1pR4MTmQtfJr6Xjnc",
       "runId": "run_4d8ed581b4c37ad1",
       "resources": [
         "ui/au-ui-library/src/albums/list.rs"
       ],
       "claimedAt": "2026-12-27T03:31:29Z",
-      "updatedAt": "2026-12-27T03:31:29Z",
-      "featureId": "LIBRARY-08"
+      "updatedAt": "2026-12-27T03:58:44Z",
+      "featureId": "LIBRARY-08",
+      "releasedAt": "2026-12-27T03:58:44Z",
+      "releaseReason": "Completed selection, statistics and animations"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T09:55:27Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "LISTENING-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_51a9ffef42ea5fbb",
-      "resources": []
-    },
     {
       "at": "2026-12-26T09:55:34Z",
       "type": "claim",
@@ -4637,6 +4628,15 @@
       "type": "release",
       "kind": "task",
       "id": "BROWSE-08",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed selection, statistics and animations"
+    },
+    {
+      "at": "2026-12-27T03:58:44Z",
+      "type": "release",
+      "kind": "task",
+      "id": "COMPACT-08",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed selection, statistics and animations"
