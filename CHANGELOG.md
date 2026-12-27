@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Added
+
+- Large song, album, artist and playlist views now have page controls every 1,000 entries. Selections stay on the current page, and playing a song continues in the full result order.
+
 ### Fixed
 
 - Web releases and the web container encode the bundled background as full-resolution WebP to keep the initial download within 12 MB. The build reports missing FFmpeg or libwebp support directly.

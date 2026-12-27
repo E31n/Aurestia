@@ -9,6 +9,7 @@ use au_contracts::ids::{CoverId, PlaylistId, SourceId};
 use au_contracts::model::{Playlist, SyncState};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, field_state};
+use au_ui_kit::pagination::Pagination;
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::v_flex;
@@ -37,6 +38,7 @@ pub(super) struct PlaylistView {
     pub(super) revision: u64,
     pub(super) generation: u64,
     pub(super) total: Option<u32>,
+    page: usize,
     pub(super) pages: BTreeMap<u32, Vec<PItem>>,
     pub(super) in_flight: BTreeSet<u32>,
     pub(super) _tasks: BTreeMap<u32, Task<()>>,
@@ -70,6 +72,7 @@ impl PlaylistView {
             revision,
             generation: 0,
             total: None,
+            page: 0,
             pages: BTreeMap::new(),
             in_flight: BTreeSet::new(),
             _tasks: BTreeMap::new(),
@@ -135,6 +138,10 @@ impl PlaylistView {
                         view.sources = sources;
                         view.playlist = Load::Ready(playlist);
                         view.total = Some(total);
+                        let page = Pagination::new(view.page, total as usize);
+                        if page.index() != view.page {
+                            view.change_page(page.index(), cx);
+                        }
                         if total > 0 {
                             view.request_page(0, generation, cx);
                         }
@@ -187,6 +194,10 @@ impl PlaylistView {
                         return;
                     }
                     view.total = Some(data.total);
+                    let page_index = Pagination::new(view.page, data.total as usize).index();
+                    if view.page != page_index {
+                        view.change_page(page_index, cx);
+                    }
                     view.selection.take();
                     view.sorted.clear();
                     let items = data
@@ -267,13 +278,21 @@ impl PlaylistView {
         }
         self.sort = sort;
         self.sorted.clear();
-        self.selection.take();
-        self.selected.clear();
-        self.anchor = None;
+        self.change_page(0, cx);
         if sort.is_some() {
             let generation = self.generation;
             self.fill_pages(generation, cx);
         }
+        cx.notify();
+    }
+
+    fn change_page(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.page = Pagination::new(index, self.total.unwrap_or(0) as usize).index();
+        self.selection.take();
+        self.selected.clear();
+        self.anchor = None;
+        self.focus.clear();
+        self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
         cx.notify();
     }
 
@@ -361,7 +380,9 @@ impl PlaylistView {
         {
             return rows::loading_rows();
         }
-        let count = total as usize + usize::from(self.manual() && self.sort.is_none());
+        let pagination = Pagination::new(self.page, total as usize);
+        let rows = pagination.range();
+        let count = rows.len() + usize::from(rows.end == total as usize && self.manual() && self.sort.is_none());
         let list = uniform_list(
             "playlist-tracks",
             count,
@@ -369,12 +390,18 @@ impl PlaylistView {
                 move |view: &mut PlaylistView,
                       range: std::ops::Range<usize>,
                       window: &mut Window,
-                      cx: &mut Context<PlaylistView>| view.render_rows(range, window, cx),
+                      cx: &mut Context<PlaylistView>| {
+                    view.render_rows(rows.start + range.start..rows.start + range.end, window, cx)
+                },
             ),
         )
         .size_full()
         .track_scroll(&self.scroll);
-        div().size_full().relative().child(list).into_any_element()
+        pagination.wrap(
+            div().size_full().relative().child(list),
+            &cx.entity(),
+            Self::change_page,
+        )
     }
 }
 

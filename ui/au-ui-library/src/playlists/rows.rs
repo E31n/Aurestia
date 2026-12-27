@@ -172,7 +172,7 @@ impl PlaylistView {
             move |view: &mut PlaylistView, event: &ClickEvent, window: &mut Window, cx: &mut Context<PlaylistView>| {
                 window.focus(&click_focus, cx);
                 if crate::page::activates_row(event) {
-                    view.play_song(track_id);
+                    view.play_song(row_index);
                 } else {
                     view.click_select(spot_index, window, cx);
                 }
@@ -210,7 +210,7 @@ impl PlaylistView {
                 }
                 let space = key == "space" || key == " " || event.keystroke.key_char.as_deref() == Some(" ");
                 if key == "enter" {
-                    view.play_song(track_id);
+                    view.play_song(row_index);
                     window.prevent_default();
                     cx.stop_propagation();
                 } else if space {

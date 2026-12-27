@@ -7,6 +7,7 @@ use au_contracts::model::Playlist;
 use au_contracts::nav::Route;
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, field, field_state, skeleton};
 use au_ui_kit::grid::CoverSelection;
+use au_ui_kit::pagination::Pagination;
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
@@ -34,6 +35,7 @@ pub(super) struct PlaylistsView {
     pub(super) playlists: Load<Vec<Playlist>>,
     pub(super) selection: CoverSelection,
     pub(super) liked_total: Option<u32>,
+    page: usize,
     width: f32,
     revision: u64,
     generation: u64,
@@ -59,6 +61,7 @@ impl PlaylistsView {
             playlists: Load::Loading,
             selection: Default::default(),
             liked_total: None,
+            page: 0,
             width: 0.,
             revision,
             generation: 0,
@@ -103,7 +106,13 @@ impl PlaylistsView {
                 // A reload can reorder or remove the playlists referenced by selection indices.
                 view.selection = Default::default();
                 view.playlists = match lists {
-                    Ok(QueryResult::Playlists(list)) => Load::Ready(list),
+                    Ok(QueryResult::Playlists(list)) => {
+                        let page = Pagination::new(view.page, list.len() + 1);
+                        if view.page != page.index() {
+                            view.change_page(page.index(), cx);
+                        }
+                        Load::Ready(list)
+                    }
                     _ => Load::Failed,
                 };
                 view.liked_total = match liked {
@@ -114,6 +123,18 @@ impl PlaylistsView {
             });
         });
         self._task = Some(task);
+    }
+
+    fn change_page(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.page = index;
+        self.selection = Default::default();
+        self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
+        cx.notify();
+    }
+
+    pub(super) fn pagination(&self, playlists: usize) -> Pagination {
+        // The built-in Liked tile occupies slot zero.
+        Pagination::new(self.page, playlists + 1)
     }
 
     fn save_editor(&mut self, cx: &mut Context<Self>) {
@@ -146,8 +167,9 @@ impl Render for PlaylistsView {
             _ => 0,
         };
         let (columns, size) = crate::page::grid_size(self.width, 180.);
-        let rows = (1 + count).div_ceil(columns);
-        self.focus.ensure(count + 1, cx);
+        let pagination = self.pagination(count);
+        let rows = pagination.range().len().div_ceil(columns);
+        self.focus.ensure(pagination.range().len(), cx);
         let new_button = button("playlist-new", t!("playlists.new-playlist"))
             .primary()
             .icon(IconName::Add)
@@ -282,7 +304,11 @@ impl Render for PlaylistsView {
                 )
                 .size_full()
                 .track_scroll(&self.scroll);
-                div().size_full().relative().child(list).into_any_element()
+                pagination.wrap(
+                    div().size_full().relative().child(list),
+                    &cx.entity(),
+                    Self::change_page,
+                )
             }
         };
         page.child(

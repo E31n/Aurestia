@@ -9,6 +9,8 @@ use std::time::Duration;
 
 use gpui_kit::Task;
 
+use crate::pagination::Pagination;
+
 pub(crate) const PAGE_SIZE: u32 = 200;
 pub(crate) const MAX_PAGES: usize = 5;
 pub(crate) const SETTLE: Duration = Duration::from_millis(60);
@@ -37,6 +39,7 @@ pub(crate) struct Plan {
 
 pub(crate) struct Pager<T> {
     total: Option<u32>,
+    index: usize,
     pages: BTreeMap<u32, Page<T>>,
     in_flight: HashMap<u32, InFlight>,
     tasks: HashMap<u32, Task<()>>,
@@ -51,6 +54,7 @@ impl<T> Pager<T> {
     pub fn new(revision: u64) -> Self {
         Self {
             total: None,
+            index: 0,
             pages: BTreeMap::new(),
             in_flight: HashMap::new(),
             tasks: HashMap::new(),
@@ -70,14 +74,24 @@ impl<T> Pager<T> {
         self.total
     }
 
+    pub fn pagination(&self) -> Pagination {
+        Pagination::new(self.index, self.total.unwrap_or(0) as usize)
+    }
+
+    pub fn needs_clamp(&self) -> bool {
+        self.index != self.pagination().index()
+    }
+
     pub fn rows_count(&self) -> usize {
-        self.total.unwrap_or(0) as usize
+        self.pagination().range().len()
+    }
+
+    pub fn absolute(&self, row: usize) -> usize {
+        self.pagination().range().start + row
     }
 
     pub fn item(&self, row: usize) -> Option<&T> {
-        let page = (row / PAGE_SIZE as usize) as u32;
-        let offset = row % PAGE_SIZE as usize;
-        self.pages.get(&page).and_then(|page| page.items.get(offset))
+        self.current_item(self.absolute(row))
     }
 
     /// Position-based actions must not target a stale page during a refresh.
@@ -92,6 +106,9 @@ impl<T> Pager<T> {
         let max = self.total.map(|total| total as usize);
         let mut rows = Vec::new();
         for (page, entry) in &self.pages {
+            if entry.revision != self.revision {
+                continue;
+            }
             let start = *page as usize * PAGE_SIZE as usize;
             for (offset, item) in entry.items.iter().enumerate() {
                 let row = start + offset;
@@ -114,21 +131,18 @@ impl<T> Pager<T> {
         }
     }
 
-    /// Drops every page, keeping the visible range, and asks for the pages it needs.
-    pub fn restart(&mut self) -> Vec<u32> {
+    /// New pages and sorts start at the top, even when the table sees no
+    /// change to its local visible range and sends no new scroll event.
+    pub fn restart(&mut self, index: usize) -> u32 {
+        self.index = Pagination::new(index, self.total.unwrap_or(0) as usize).index();
         self.pages.clear();
         self.in_flight.clear();
         self.tasks.clear();
-        // Sorting changes the order only. Reporting zero rows here would empty
-        // the viewport and cancel the replacement requests on the next frame.
         self.started = true;
-        let needed = self.needed_pages();
-        let missing = self.missing_pages(&needed);
-        if missing.is_empty() && self.visible.is_empty() {
-            vec![0]
-        } else {
-            missing
-        }
+        self.direction = Direction::Down;
+        let range = self.pagination().range();
+        self.visible = range.start..range.start + self.visible.len().max(1).min(range.len());
+        (range.start / PAGE_SIZE as usize) as u32
     }
 
     pub fn visible_changed(&mut self, range: Range<usize>) -> Plan {
@@ -184,8 +198,8 @@ impl<T> Pager<T> {
         }
         let needed = self.visible_pages();
         let mut missing = self.missing_pages(&needed);
-        if missing.is_empty() && needed.is_empty() && self.pages.is_empty() {
-            missing.push(0);
+        if needed.is_empty() {
+            missing.push((self.pagination().range().start / PAGE_SIZE as usize) as u32);
         }
         Some(Plan {
             pages: missing,
@@ -267,8 +281,13 @@ impl<T> Pager<T> {
         if pages.is_empty() {
             return pages;
         }
-        let page_count = self.total.map(|total| total.div_ceil(PAGE_SIZE));
-        let inside = |page: u32| page_count.is_none_or(|count| page < count);
+        let inside = |page: u32| {
+            self.total.is_none()
+                || self
+                    .pagination()
+                    .range()
+                    .contains(&(page as usize * PAGE_SIZE as usize))
+        };
         let extra = match self.direction {
             Direction::Down => pages.last().copied().and_then(|last| last.checked_add(1)),
             Direction::Up => pages.first().copied().and_then(|first| first.checked_sub(1)),
@@ -362,6 +381,23 @@ impl<T> Pager<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn jumping_and_resorting_cancel_outstanding_chunks_and_bound_prefetch() {
+        let mut pager = Pager::<u32>::new(1);
+        let first = pager.next_generation(0, 1);
+        assert!(pager.on_page_answer(0, first, 1, vec![1], 2_001));
+        pager.visible_changed(990..1000);
+        assert_eq!(pager.plan_rest(), [4]);
+        let late = pager.next_generation(4, 1);
+        assert_eq!(pager.restart(1), 5);
+        assert!(!pager.on_page_answer(4, late, 1, vec![999], 2_001));
+        let next = pager.next_generation(5, 1);
+        assert!(pager.on_page_answer(5, next, 1, vec![1001], 2_001));
+        assert_eq!(pager.item(0), Some(&1001));
+        assert_eq!(pager.restart(0), 0);
+        assert_eq!(pager.item(0), None);
+    }
 
     #[test]
     fn the_first_import_refreshes_an_empty_list() {

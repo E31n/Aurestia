@@ -17,6 +17,7 @@ pub mod loading;
 pub mod motion;
 mod nav;
 pub mod optional;
+pub mod pagination;
 mod picture;
 mod playhead;
 mod registry;

@@ -11,6 +11,7 @@ use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ContextMenuExt, skeleton};
 use au_ui_kit::cover::cover;
 use au_ui_kit::grid::{AlbumSource, CoverSelection};
+use au_ui_kit::pagination::Pagination;
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -37,6 +38,7 @@ pub(super) struct AlbumList {
     query_gen: u64,
     on_total: OnTotal,
     total: Option<u32>,
+    page: usize,
     pages: BTreeMap<u32, Vec<Album>>,
     in_flight: HashMap<u32, InFlight>,
     tasks: HashMap<u32, Task<()>>,
@@ -74,6 +76,7 @@ impl AlbumList {
             query_gen,
             on_total: Rc::new(on_total),
             total: None,
+            page: 0,
             pages: BTreeMap::new(),
             in_flight: HashMap::new(),
             tasks: HashMap::new(),
@@ -101,6 +104,7 @@ impl AlbumList {
         self.query_gen = query_gen;
         self.revision = self.ui.engine.slices().library.borrow().revision;
         self.total = None;
+        self.page = 0;
         self.pages.clear();
         self.failed.clear();
         self.in_flight.clear();
@@ -112,6 +116,26 @@ impl AlbumList {
         self.scroll.0.borrow().base_handle.set_offset(point(px(0.0), px(0.0)));
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         self.request_page(0, cx);
+        cx.notify();
+    }
+
+    fn pagination(&self) -> Pagination {
+        Pagination::new(self.page, self.rows_count())
+    }
+
+    fn change_page(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.page = Pagination::new(index, self.rows_count()).index();
+        self.visible = 0..0;
+        self.direction_down = true;
+        self.selection = CoverSelection::default();
+        self.rest = None;
+        self.failed.clear();
+        self.in_flight.clear();
+        self.tasks.clear();
+        self.pages.clear();
+        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        let first = self.pagination().range().start as u32 / PAGE_SIZE;
+        self.request_page(first, cx);
         cx.notify();
     }
 
@@ -142,7 +166,7 @@ impl AlbumList {
         self.rest = None;
         let mut pages = self.visible_pages();
         if pages.is_empty() || self.total == Some(0) {
-            pages.push(0);
+            pages.push(self.pagination().range().start as u32 / PAGE_SIZE);
         }
         for page in pages {
             self.request_page(page, cx);
@@ -230,6 +254,9 @@ impl AlbumList {
                 for old in obsolete {
                     list.pages.remove(&old);
                 }
+                if list.pagination().index() != list.page {
+                    list.change_page(list.pagination().index(), cx);
+                }
                 list.clamp_selection();
                 let on_total = list.on_total.clone();
                 on_total(query_gen, total, cx);
@@ -255,8 +282,13 @@ impl AlbumList {
         if pages.is_empty() {
             return pages;
         }
-        let page_count = self.total.map(|total| total.div_ceil(PAGE_SIZE));
-        let inside = |page: u32| page_count.is_none_or(|count| page < count);
+        let inside = |page: u32| {
+            self.total.is_none()
+                || self
+                    .pagination()
+                    .range()
+                    .contains(&(page as usize * PAGE_SIZE as usize))
+        };
         let extra = if self.direction_down {
             pages.last().copied().and_then(|last| last.checked_add(1))
         } else {
@@ -351,30 +383,31 @@ impl AlbumList {
     }
 
     fn move_selection(&mut self, key: &str, mods: gpui_kit::Modifiers, cx: &mut Context<Self>) {
-        let total = self.rows_count();
-        if total == 0 {
+        let page = self.pagination().range();
+        let total = page.end;
+        if page.is_empty() {
             return;
         }
         let next = match self.selection.cursor() {
-            _ if key == "home" => 0,
+            _ if key == "home" => page.start,
             _ if key == "end" => total - 1,
-            None => 0,
+            None => page.start,
             Some(current) if key == "down" => (current + 1).min(total - 1),
-            Some(current) => current.saturating_sub(1),
+            Some(current) => current.saturating_sub(1).max(page.start),
         };
         self.selection.select(next, mods, true, cx);
-        self.scroll.scroll_to_item(next, ScrollStrategy::Nearest);
+        self.scroll.scroll_to_item(next - page.start, ScrollStrategy::Nearest);
         cx.notify();
     }
 
     fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
         let mods = event.keystroke.modifiers;
-        let total = self.rows_count();
-        if mods.alt || total == 0 {
+        let page = self.pagination().range();
+        if mods.alt || page.is_empty() {
             return;
         }
-        if self.selection.shortcut(event, total, cx) {
+        if self.selection.shortcut_in(event, page, cx) {
             cx.notify();
         } else if matches!(key, "up" | "down" | "home" | "end") {
             self.move_selection(key, mods, cx);
@@ -408,7 +441,7 @@ impl Render for AlbumList {
             });
         }
         let row_count = match self.total {
-            Some(total) => total as usize,
+            Some(_) => self.pagination().range().len(),
             None => 8,
         };
         let list = uniform_list(
@@ -416,6 +449,8 @@ impl Render for AlbumList {
             row_count,
             cx.processor(
                 move |list: &mut AlbumList, range: Range<usize>, window: &mut Window, cx: &mut Context<AlbumList>| {
+                    let start = list.pagination().range().start;
+                    let range = start + range.start..start + range.end;
                     list.visible_rows(range.clone(), cx);
                     let tokens = *Tokens::get(cx);
                     let mut rows = Vec::with_capacity(range.len());
@@ -637,7 +672,7 @@ impl Render for AlbumList {
         if self.focus_handle.is_focused(window) && window.last_input_was_keyboard() {
             outer = outer.focus_ring_style(window, cx);
         }
-        outer.into_any_element()
+        self.pagination().wrap(outer, &cx.entity(), Self::change_page)
     }
 }
 

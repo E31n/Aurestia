@@ -7,6 +7,7 @@ use au_ui_kit::controls::{
     ButtonVariants as _, ContextMenuExt as _, DropdownMenu as _, IconName, button, field, field_state, icon_button,
 };
 use au_ui_kit::grid::CoverSelection;
+use au_ui_kit::pagination::Pagination;
 use au_ui_kit::track_list::track_menu;
 use au_ui_kit::{Tokens, UiCx, t};
 use gpui_kit::component::{
@@ -128,6 +129,7 @@ pub(crate) struct SongTable {
     target: PlayTarget,
     tracks: Vec<Vec<Track>>,
     visible: Vec<(usize, Vec<usize>)>,
+    page: usize,
     ids: Vec<TrackId>,
     headings: Vec<DiscHeading>,
     sort: Sort,
@@ -148,6 +150,7 @@ impl SongTable {
             let change = cx.subscribe(&input, |view: &mut Self, input, event, cx| {
                 if matches!(event, InputEvent::Change) {
                     view.query = input.read(cx).value().trim().to_lowercase();
+                    view.change_page(0, cx);
                     view.refresh(cx);
                 }
             });
@@ -156,6 +159,7 @@ impl SongTable {
                 target: PlayTarget::Tracks(Vec::new()),
                 tracks: vec![],
                 visible: vec![],
+                page: 0,
                 ids: vec![],
                 headings: vec![],
                 sort: Sort::Order,
@@ -227,9 +231,16 @@ impl SongTable {
         }
         // Play-count and metadata updates need not disturb the selection or scroll position.
         if previous != self.ids {
-            self.selection = Default::default();
-            self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
+            self.change_page(0, cx);
         }
+        cx.notify();
+    }
+
+    fn change_page(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.page = Pagination::new(index, self.ids.len()).index();
+        self.selection = Default::default();
+        self.focus.clear();
+        self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
         cx.notify();
     }
 
@@ -277,11 +288,12 @@ impl SongTable {
                 .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
                     view.reverse = view.sort == sort && !view.reverse;
                     view.sort = sort;
+                    view.change_page(0, cx);
                     view.refresh(cx);
                 }))
         };
-        let count = self.ids.len();
-        let all = count > 0 && self.selection.indices().len() == count;
+        let page = Pagination::new(self.page, self.ids.len()).range();
+        let all = !page.is_empty() && self.selection.indices().len() == page.len();
         h_flex()
             .w_full()
             .flex_shrink_0()
@@ -294,10 +306,10 @@ impl SongTable {
                     .indeterminate(!all && !self.selection.indices().is_empty())
                     .on_click(cx.listener(move |view, _, _, cx| {
                         view.selection = Default::default();
-                        if !all && count > 0 {
-                            view.selection.select(0, Default::default(), false, cx);
+                        if !all && !page.is_empty() {
+                            view.selection.select(page.start, Default::default(), false, cx);
                             view.selection.select(
-                                count - 1,
+                                page.end - 1,
                                 gpui_kit::Modifiers {
                                     shift: true,
                                     ..Default::default()
@@ -478,7 +490,10 @@ impl SongTable {
                         view.selection.toggle(index);
                     } else if event.keystroke.key == "enter" {
                         view.play(index);
-                    } else if !view.selection.shortcut(event, view.ids.len(), cx) {
+                    } else if !view
+                        .selection
+                        .shortcut_in(event, Pagination::new(view.page, view.ids.len()).range(), cx)
+                    {
                         return;
                     }
                     window.prevent_default();
@@ -495,10 +510,24 @@ impl SongTable {
     }
 }
 
+/// Headings belong to the page of their first song and never consume a song slot.
+fn display_rows(headings: &[DiscHeading], songs: Range<usize>) -> Range<usize> {
+    let boundary = |song: usize| {
+        song + headings
+            .iter()
+            .enumerate()
+            .take_while(|(disc, heading)| heading.start - *disc < song)
+            .count()
+    };
+    boundary(songs.start)..boundary(songs.end)
+}
+
 impl Render for SongTable {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let album = matches!(self.target, PlayTarget::Album(_));
-        let count = self.ids.len() + self.headings.len();
+        let pagination = Pagination::new(self.page, self.ids.len());
+        let rows = display_rows(&self.headings, pagination.range());
+        let count = rows.len();
         let body = v_flex()
             .relative()
             .child(crate::page::measure_width(self.width, cx, |view, width| {
@@ -511,18 +540,21 @@ impl Render for SongTable {
         if count == 0 {
             return body.child(div().p_3().child(text!(t!("library.no-matching-songs"))));
         }
-        if album {
+        let body = if album {
             let list = uniform_list(
                 "album-tracks",
                 count,
-                cx.processor(|view, range, window, cx| view.rows(range, window, cx)),
+                cx.processor(move |view, range: Range<usize>, window, cx| {
+                    view.rows(rows.start + range.start..rows.start + range.end, window, cx)
+                }),
             )
             .track_scroll(&self.scroll)
             .size_full();
             body.size_full().child(div().flex_1().min_h_0().w_full().child(list))
         } else {
-            body.children(self.rows(0..count, window, cx))
-        }
+            body.children(self.rows(rows, window, cx))
+        };
+        body.children(pagination.controls(&cx.entity(), Self::change_page))
     }
 }
 
@@ -539,6 +571,9 @@ mod tests {
             ids: Rc::default(),
         };
         let headings = [heading(0, 1), heading(3, 3)];
+        assert_eq!(display_rows(&headings, 0..2), 0..3);
+        assert_eq!(display_rows(&headings, 2..5), 3..7);
+        assert_eq!(display_rows(&headings, 4..6), 6..8);
         assert_eq!(row_at(&headings, 3), Row::Heading(1));
         assert_eq!(
             row_at(&headings, 4),

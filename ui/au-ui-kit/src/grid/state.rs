@@ -154,6 +154,16 @@ impl GridState {
         }
     }
 
+    fn change_page(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.rest = None;
+        self.selection = CoverSelection::default();
+        self.visible = 0..0;
+        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        let page = self.pager.restart(index);
+        self.request_page(page, cx);
+        cx.notify();
+    }
+
     fn set_width(&mut self, width: f32, cx: &mut Context<Self>) {
         if (width - self.container_width).abs() < 0.5 {
             return;
@@ -165,7 +175,7 @@ impl GridState {
     }
 
     fn clamp_selection(&mut self) {
-        self.selection.clamp(self.pager.rows_count());
+        self.selection.clamp(self.pager.pagination().range().end);
     }
 
     fn change_size(&mut self, delta: f32, cx: &mut Context<Self>) {
@@ -249,6 +259,9 @@ impl GridState {
                 let total = page_data.total;
                 let items = page_data.items;
                 if grid.pager.on_page_answer(page, generation, revision, items, total) {
+                    if grid.pager.needs_clamp() {
+                        grid.change_page(grid.pager.pagination().index(), cx);
+                    }
                     grid.clamp_selection();
                     if let Some(on_total) = grid.on_total.clone() {
                         on_total(total, cx);
@@ -262,11 +275,14 @@ impl GridState {
 
     fn visible_rows(&mut self, rows: Range<usize>, cx: &mut Context<Self>) {
         let cols = self.cols.max(1);
-        let end = match self.pager.total() {
-            Some(total) => rows.end.saturating_mul(cols).min(total as usize),
-            None => rows.end.saturating_mul(cols),
-        };
-        let start = rows.start.saturating_mul(cols).min(end);
+        let page = self.pager.pagination().range();
+        let end = page.start
+            + rows.end.saturating_mul(cols).min(if self.pager.total().is_some() {
+                page.len()
+            } else {
+                usize::MAX
+            });
+        let start = page.start + rows.start.saturating_mul(cols).min(end - page.start);
         let range = start..end;
         if range == self.visible {
             return;
@@ -286,35 +302,37 @@ impl GridState {
     }
 
     fn move_selection(&mut self, key: &str, mods: gpui_kit::Modifiers, cx: &mut Context<Self>) {
-        let total = self.pager.rows_count();
-        if total == 0 {
+        let page = self.pager.pagination().range();
+        let total = page.end;
+        if page.is_empty() {
             return;
         }
         let cols = self.cols.max(1);
         let next = match (self.selection.cursor(), key) {
-            (_, "home") => 0,
+            (_, "home") => page.start,
             (_, "end") => total - 1,
-            (None, _) => self.visible.start.min(total - 1),
+            (None, _) => self.visible.start.clamp(page.start, total - 1),
             (Some(current), key) => match key {
-                "left" => current.saturating_sub(1),
+                "left" => current.saturating_sub(1).max(page.start),
                 "right" => (current + 1).min(total - 1),
-                "up" => current.saturating_sub(cols),
+                "up" => current.saturating_sub(cols).max(page.start),
                 "down" => current.saturating_add(cols).min(total - 1),
                 _ => return,
             },
         };
         self.selection.select(next, mods, true, cx);
-        self.scroll.scroll_to_item(next / cols, ScrollStrategy::Nearest);
+        self.scroll
+            .scroll_to_item((next - page.start) / cols, ScrollStrategy::Nearest);
         cx.notify();
     }
 
     fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let mods = event.keystroke.modifiers;
-        let total = self.pager.rows_count();
-        if mods.alt || total == 0 {
+        let page = self.pager.pagination().range();
+        if mods.alt || page.is_empty() {
             return;
         }
-        if self.selection.shortcut(event, total, cx) {
+        if self.selection.shortcut_in(event, page, cx) {
             cx.notify();
             window.prevent_default();
             cx.stop_propagation();
@@ -394,7 +412,7 @@ impl Render for GridState {
             self.clamp_selection();
         }
         let row_count = match self.pager.total() {
-            Some(total) => (total as usize).div_ceil(cols),
+            Some(_) => self.pager.rows_count().div_ceil(cols),
             None => 4,
         };
         let list = uniform_list(
@@ -413,15 +431,16 @@ impl Render for GridState {
                     let tile = tile_width_px(width, cols);
                     let row_height = tile + CAPTION;
                     let known = grid.pager.total().is_some();
-                    let total = grid.pager.rows_count();
+                    let page = grid.pager.pagination().range();
                     let mut rows = Vec::with_capacity(range.len());
                     for row_ix in range {
                         let mut row = h_flex().w_full().h(px(row_height)).gap(px(GAP)).items_start();
                         for col_ix in 0..cols {
-                            let index = row_ix * cols + col_ix;
-                            if known && index >= total {
+                            let local = row_ix * cols + col_ix;
+                            if known && local >= page.len() {
                                 break;
                             }
+                            let index = page.start + local;
                             if !known {
                                 row =
                                     row.child(div().w(px(tile)).h(px(tile)).rounded(px(8.0)).bg(tokens.surface_raised));
@@ -587,7 +606,7 @@ impl Render for GridState {
         if self.focus_handle.is_focused(window) && window.last_input_was_keyboard() {
             outer = outer.focus_ring_style(window, cx);
         }
-        outer
+        self.pager.pagination().wrap(outer, &cx.entity(), Self::change_page)
     }
 }
 

@@ -3,7 +3,6 @@
 use std::rc::Rc;
 
 use au_contracts::engine::{Intent, PlayTarget, PlaylistIntent, QueueIntent, Spot, Start};
-use au_contracts::ids::TrackId;
 use au_ui_kit::track_list::DragTracks;
 use gpui_kit::{Context, Window};
 
@@ -64,10 +63,24 @@ impl PlaylistView {
         });
     }
 
-    pub(super) fn play_song(&self, track: TrackId) {
+    pub(super) fn play_song(&self, row: usize) {
+        let what = if self.sort.is_some() {
+            let Some(ids) = self
+                .sorted
+                .iter()
+                .map(|&spot| self.item_at_index(spot).map(|item| item.track.id))
+                .collect::<Option<Vec<_>>>()
+            else {
+                return;
+            };
+            PlayTarget::Tracks(ids)
+        } else {
+            PlayTarget::Playlist(self.id)
+        };
+        // A playlist may contain the same song more than once.
         self.ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
-            what: PlayTarget::Playlist(self.id),
-            start: Start::Song { id: track },
+            what,
+            start: Start::Place { index: row as u32 },
             shuffle: None,
         }));
     }

@@ -29,9 +29,17 @@ struct PlaylistTile<'a> {
 }
 
 impl PlaylistsView {
+    fn focus_index(&self, index: usize) -> usize {
+        let count = match &self.playlists {
+            Load::Ready(lists) => lists.len(),
+            _ => 0,
+        };
+        index - self.pagination(count).range().start
+    }
+
     fn artwork(&self, tile: &PlaylistTile<'_>, side: f32, tokens: &Tokens, cx: &Context<Self>) -> AnyElement {
         let index = tile.index;
-        let focus = self.focus.get(index).clone();
+        let focus = self.focus.get(self.focus_index(index)).clone();
         div()
             .id(("playlist-art", index))
             .test_support()
@@ -73,10 +81,11 @@ impl PlaylistsView {
         let Load::Ready(lists) = &self.playlists else {
             return Vec::new();
         };
+        let page = self.pagination(lists.len()).range();
         range
             .map(|row| {
                 let mut line = h_flex().items_start().w_full().gap(px(16.)).h(px(size + 128.));
-                for index in row * columns..((row + 1) * columns).min(lists.len() + 1) {
+                for index in page.start + row * columns..(page.start + (row + 1) * columns).min(page.end) {
                     line = line.child(if index == 0 {
                         self.liked_row(size, &tokens, window, cx)
                     } else {
@@ -166,7 +175,7 @@ impl PlaylistsView {
         };
         let nav = self.ui.nav.clone();
         let nav_key = nav.clone();
-        let focus = self.focus.get(index).clone();
+        let focus = self.focus.get(self.focus_index(index)).clone();
         let click_focus = focus.clone();
         let check_focus = focus.clone();
 
@@ -208,7 +217,8 @@ impl PlaylistsView {
                     view.selection.toggle(index);
                     true
                 } else if let Load::Ready(lists) = &view.playlists {
-                    view.selection.shortcut(event, lists.len() + 1, cx)
+                    let page = view.pagination(lists.len());
+                    view.selection.shortcut_in(event, page.range(), cx)
                 } else {
                     false
                 };
