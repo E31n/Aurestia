@@ -21,6 +21,33 @@ use super::format::{close_label, mode_label, parse, seek_label};
 /// What an own colour begins with: the gold of the app.
 const OWN_COLOUR: Rgba = Rgba(0xE9B4_4CFF);
 
+pub(super) fn visualizer_colours(
+    key: &SettingKey,
+    engine: Arc<dyn EngineApi>,
+    gradient: bool,
+    label: &SharedString,
+) -> AnyElement {
+    let key = key.clone();
+    choices_control(
+        format!("choices-{key}"),
+        label.clone(),
+        vec![t!("visualizer.gradient"), t!("visualizer.single-colour")],
+        usize::from(!gradient),
+        false,
+        move |index, _, _| {
+            let intent = if index == 0 {
+                SettingsIntent::Reset { key: key.clone() }
+            } else {
+                SettingsIntent::Set {
+                    key: key.clone(),
+                    value: Value::Bool(false),
+                }
+            };
+            engine.dispatch(Intent::Settings(intent));
+        },
+    )
+}
+
 pub(super) fn seek_step(
     key: &SettingKey,
     engine: Arc<dyn EngineApi>,

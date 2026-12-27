@@ -2,7 +2,7 @@
 
 use au_contracts::nav::Route;
 use au_ui_kit::controls::{Sizable as _, button};
-use au_ui_kit::{IconName, Tokens, UiCx, follow, t};
+use au_ui_kit::{IconName, Tokens, UiCx, follow, t, type_size};
 use gpui_kit::component::{Icon, link::Link};
 use gpui_kit::{
     AnyView, App, AppContext as _, ClipboardItem, Context, FontWeight, InteractiveElement as _, IntoElement,
@@ -61,7 +61,7 @@ impl Render for VersionView {
                     .gap_1()
                     .child(
                         div()
-                            .text_size(px(23.))
+                            .text_size(type_size(23.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(tokens.ink)
                             .child(text!("Aurestia")),
@@ -118,7 +118,7 @@ impl Render for VersionView {
             .gap_4()
             .min_w_0()
             .w_full()
-            .text_size(px(14.0))
+            .text_base()
             .text_color(tokens.ink_muted)
             .child(heading)
             .child(creator)
@@ -158,8 +158,8 @@ impl Render for LicencesView {
             block = block.child(
                 div()
                     .pt(px(if paragraph { 10. } else { 0. }))
-                    .text_size(px(13.))
-                    .line_height(px(20.))
+                    .text_size(type_size(13.))
+                    .line_height(type_size(20.))
                     .text_color(tokens.ink_muted)
                     .child(content),
             );

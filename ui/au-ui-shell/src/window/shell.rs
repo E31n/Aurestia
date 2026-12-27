@@ -340,6 +340,7 @@ impl Render for Shell {
         let mut root = div()
             .relative()
             .size_full()
+            .text_base()
             .flex()
             .flex_col()
             .bg(tokens.background)

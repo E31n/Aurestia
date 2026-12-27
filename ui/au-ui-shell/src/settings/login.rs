@@ -66,7 +66,7 @@ impl LoginView {
             .gap_3()
             .child(
                 div()
-                    .text_size(px(14.0))
+                    .text_base()
                     .text_color(tokens.positive)
                     .child(text!(t!("settings.login.on", name = name))),
             )
@@ -80,7 +80,7 @@ impl LoginView {
         if let Some(message) = error {
             form = form.child(
                 div()
-                    .text_size(px(14.0))
+                    .text_base()
                     .text_color(tokens.danger)
                     .child(text!(t!("settings.login.failed", error = message))),
             );
@@ -131,7 +131,7 @@ impl LoginView {
             _ => {
                 form = form.child(
                     div()
-                        .text_size(px(14.0))
+                        .text_base()
                         .text_color(tokens.ink_muted)
                         .child(text!(t!("settings.login.unsupported"))),
                 );
@@ -156,14 +156,14 @@ impl Render for LoginView {
             Some(LoginState::On { name }) => self.signed_in(name, tokens, cx),
             Some(LoginState::Waiting { .. }) => div()
                 .id(format!("{suffix}-waiting"))
-                .text_size(px(14.0))
+                .text_base()
                 .text_color(tokens.ink_muted)
                 .child(text!(t!("settings.login.waiting")))
                 .into_any_element(),
             Some(LoginState::Failed { error }) => self.login_form(Some(error.message), blocked, tokens, cx),
             Some(LoginState::Off) | None => self.login_form(None, blocked, tokens, cx),
             _ => div()
-                .text_size(px(14.0))
+                .text_base()
                 .text_color(tokens.ink_muted)
                 .child(text!(t!("settings.login.unsupported")))
                 .into_any_element(),

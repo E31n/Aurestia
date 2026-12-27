@@ -2,7 +2,7 @@
 
 use au_contracts::engine::{SettingsSlice, WidgetsSlice};
 use au_contracts::widget::Permission;
-use au_ui_kit::{Tokens, t};
+use au_ui_kit::{Tokens, t, type_size};
 use gpui_kit::base::A11yDisabledExt as _;
 use gpui_kit::{
     AnyElement, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _,
@@ -72,13 +72,13 @@ pub(super) fn widget_row(widget: &PrivacyWidget, settings: &SettingsSlice, token
                 .gap_1()
                 .child(
                     div()
-                        .text_size(px(15.0))
+                        .text_size(type_size(15.0))
                         .text_color(tokens.ink)
                         .child(text!(widget.name.clone())),
                 )
                 .child(
                     div()
-                        .text_size(px(13.0))
+                        .text_size(type_size(13.0))
                         .text_color(tokens.ink_muted)
                         .child(text!(widget.help.clone())),
                 ),
@@ -92,7 +92,7 @@ pub(super) fn widget_row(widget: &PrivacyWidget, settings: &SettingsSlice, token
                 .flex_shrink_0()
                 .child(
                     div()
-                        .text_size(px(13.0))
+                        .text_size(type_size(13.0))
                         .text_color(tokens.ink_muted)
                         .child(text!(state)),
                 ),

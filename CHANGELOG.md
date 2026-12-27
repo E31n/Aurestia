@@ -7,7 +7,8 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Added
 
 - Press Play on an empty queue to start random library playback. Autoplay skips tracks already in the queue and is on by default. Turn it off in the queue or Playback settings. Empty extra queues can be removed.
-- Choose Gradient or Single colour in the visualizer. The choice persists across sessions.
+- Preview an interface font size from 8 to 24 px. Font and language selectors align, the settings sidebar has its own background and storage settings show playback cache usage.
+- Choose Gradient or Single colour in the visualizer or Settings → Appearance. Both controls use the same saved preference.
 
 ### Changed
 

@@ -2,7 +2,7 @@
 use au_ui_kit::controls::{
     ButtonVariants as _, IconSized as _, Selectable as _, Sizable as _, field, icon, icon_button, navigation_button,
 };
-use au_ui_kit::{IconName, Tokens, t};
+use au_ui_kit::{IconName, Tokens, t, type_size};
 use gpui_kit::component::{Icon, button::Button, scroll::ScrollableElement as _};
 use gpui_kit::{
     ClickEvent, Context, Div, FontWeight, InteractiveElement as _, ParentElement as _, Styled as _, div, px, text,
@@ -15,6 +15,16 @@ pub(super) const SIDEBAR: f32 = 260.;
 impl SettingsView {
     pub(super) fn navigation(&self, narrow: bool, filtering: bool, count: usize, cx: &mut Context<Self>) -> Div {
         let tokens = *Tokens::get(cx);
+        // A quiet tint separates this second level of navigation from the app rail and the page.
+        let ground = tokens
+            .surface
+            .blend(tokens.ink.opacity(0.035))
+            .blend(tokens.accent.opacity(0.045));
+        let edge = if tokens.lined() {
+            tokens.border
+        } else {
+            tokens.ink.opacity(0.09)
+        };
         let pages = div().id("settings-pages").flex().gap_1().min_h_0();
         let mut pages = if narrow {
             // Leave the scrollbar its own strip below the 42 px category buttons.
@@ -40,11 +50,11 @@ impl SettingsView {
                     .gap_3()
                     .px_1()
                     .child(Icon::new(IconName::Filter).with_size(px(18.)))
-                    .child(div().text_size(px(14.)).child(changed_label))
+                    .child(div().min_w_0().truncate().text_base().child(changed_label))
                     .child(div().flex_1())
                     .child(
                         div()
-                            .text_size(px(13.))
+                            .text_size(type_size(13.))
                             .font_weight(FontWeight::MEDIUM)
                             .rounded(px(10.))
                             .px_2()
@@ -61,7 +71,7 @@ impl SettingsView {
         pages = pages.child(if narrow { modified } else { modified.w_full() });
         for (i, page) in self.pages.iter().enumerate() {
             if !narrow && (i == 0 || page.id == "shortcuts") {
-                pages = pages.child(div().mx_2().my_2().h(px(1.)).flex_shrink_0().bg(tokens.border));
+                pages = pages.child(div().mx_2().my_2().h(px(1.)).flex_shrink_0().bg(edge));
             }
             let selected = !filtering && page.id == self.active;
             let fg = if selected {
@@ -80,7 +90,9 @@ impl SettingsView {
                 .child(icon(page.icon).with_size(px(18.)))
                 .child(
                     div()
-                        .text_size(px(14.))
+                        .min_w_0()
+                        .truncate()
+                        .text_base()
                         .font_weight(if selected {
                             FontWeight::SEMIBOLD
                         } else {
@@ -154,20 +166,20 @@ impl SettingsView {
             .px(px(14.))
             .pb_3()
             .gap_3()
-            .bg(tokens.surface);
+            .bg(ground);
         if narrow {
-            sidebar.w_full().pt_3().pb_0().border_b_1().border_color(tokens.border)
+            sidebar.w_full().pt_3().pb_0().border_b_1().border_color(edge)
         } else {
             sidebar
                 .w(px(SIDEBAR))
                 .pt(px(28.))
                 .border_r_1()
-                .border_color(tokens.border)
+                .border_color(edge)
                 .child(
                     div()
                         .px_2()
                         .pb_2()
-                        .text_size(px(22.))
+                        .text_size(type_size(22.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(text!(t!("shell.page-settings"))),
                 )

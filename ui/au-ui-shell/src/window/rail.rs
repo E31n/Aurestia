@@ -8,7 +8,7 @@ use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{FrostLevel, frosted};
 use au_ui_kit::controls::{ButtonVariants as _, Selectable as _, icon_button, navigation_button};
 use au_ui_kit::cover::cover;
-use au_ui_kit::{IconName, Tokens, UiCx, follow, t};
+use au_ui_kit::{IconName, Tokens, UiCx, follow, t, type_size};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::{
@@ -115,7 +115,9 @@ fn place(ui: &UiCx, index: usize, route: &Route, width: f32, tokens: &Tokens) ->
             .child(
                 div()
                     .opacity(((width - 150.0) / 70.0).clamp(0.0, 1.0))
-                    .text_size(px(14.0))
+                    .min_w_0()
+                    .truncate()
+                    .text_base()
                     .font_weight(if selected {
                         FontWeight::SEMIBOLD
                     } else {
@@ -188,7 +190,7 @@ fn status(ui: &UiCx, tokens: &Tokens) -> Option<AnyElement> {
             .py_1()
             .truncate()
             .cursor_pointer()
-            .text_size(px(12.0))
+            .text_size(type_size(12.0))
             .text_color(if wrong { tokens.warning } else { tokens.ink_subtle })
             .on_click(move |_, _, cx| nav.go(nav::route(RouteKind::Sources), cx))
             .child(text!(words))
@@ -365,6 +367,7 @@ impl Shelf {
         }
         row.w_full()
             .h(px(44.0))
+            .min_h(type_size(40.))
             .child(
                 div()
                     .w_full()
@@ -384,7 +387,7 @@ impl Shelf {
                                 div()
                                     .w_full()
                                     .truncate()
-                                    .text_size(px(13.0))
+                                    .text_size(type_size(13.0))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(if selected { tokens.accent_soft_ink } else { tokens.ink })
                                     .child(title),
@@ -393,7 +396,7 @@ impl Shelf {
                                 div()
                                     .w_full()
                                     .truncate()
-                                    .text_size(px(11.5))
+                                    .text_size(type_size(11.5))
                                     .text_color(tokens.ink_muted)
                                     .child(below),
                             ),
@@ -426,7 +429,7 @@ impl Render for Shelf {
                     .flex_shrink_0()
                     .pt_3()
                     .pb_1()
-                    .text_size(px(12.0))
+                    .text_size(type_size(12.0))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(tokens.ink_subtle)
                     .child(text!(id = id, words))

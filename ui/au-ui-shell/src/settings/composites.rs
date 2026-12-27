@@ -117,7 +117,7 @@ pub(super) fn shuffle(
             let label = t!(label_key);
             let name = div()
                 .min_w_0()
-                .text_size(px(14.))
+                .text_base()
                 .text_color(tokens.ink)
                 .child(text!(id = ("shuffle-label", index), label.clone()));
             let value = div()
@@ -127,7 +127,7 @@ pub(super) fn shuffle(
                 .flex_shrink_0()
                 .text_right()
                 .font_weight(gpui_kit::FontWeight::MEDIUM)
-                .text_size(px(14.))
+                .text_base()
                 .text_color(tokens.ink_muted)
                 .child(text!(id = ("shuffle-value", index), value));
             let track = div()

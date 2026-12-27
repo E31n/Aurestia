@@ -1,5 +1,7 @@
 //! Settings.
 
+const VISUAL_GRADIENT: &str = "visualizer.gradient";
+
 mod about;
 mod cache;
 mod choices;

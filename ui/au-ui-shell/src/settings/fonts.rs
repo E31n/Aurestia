@@ -2,17 +2,20 @@
 
 use au_contracts::engine::{Intent, SettingKey, SettingsIntent, SettingsSlice};
 use au_contracts::nav::Route;
-use au_ui_kit::controls::{DropdownState, Entry, dropdown, dropdown_state, icon_button, on_choose};
-use au_ui_kit::{IconName, Tokens, UiCx, follow_when, font_family, set_ui_font, t};
+use au_ui_kit::controls::{DropdownState, Entry, dropdown, dropdown_state, on_choose};
+use au_ui_kit::{Tokens, UiCx, follow_when, font_family, set_ui_font, t, type_size};
 use gpui_kit::{
     AnyView, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     Styled as _, Subscription, TestSupportExt as _, Window, div, px, text,
 };
 use serde_json::json;
 
-const SETTING: &str = "font.family";
+pub(super) mod size;
 
-fn key() -> SettingKey {
+const SETTING: &str = "font.family";
+pub(super) const FIELD_WIDTH: f32 = 248.;
+
+pub(super) fn key() -> SettingKey {
     SettingKey::Ui(SETTING.into())
 }
 
@@ -55,12 +58,14 @@ pub(crate) fn watch<V: 'static>(ui: &UiCx, cx: &mut Context<V>) {
     let settings = &ui.engine.slices().settings;
     follow_when(settings, cx, changed, |_, settings, cx| apply(&settings, cx));
     apply(&settings.borrow(), cx);
+    size::watch(ui, cx);
 }
 
 struct Picker {
     ui: UiCx,
     families: Vec<String>,
     list: Entity<DropdownState>,
+    seen: Option<String>,
     _choice: Subscription,
 }
 
@@ -73,7 +78,12 @@ fn picker_with_families(ui: UiCx, families: Vec<String>, window: &mut Window, cx
     cx.new(|cx| {
         let mut entries = vec![Entry::new("", t!("settings.appearance.font-default"))];
         entries.extend(families.iter().map(|name| Entry::new(name.clone(), name.clone())));
-        let list = dropdown_state(entries, "", window, cx);
+        let seen = ui.engine.slices().settings.borrow().ui::<String>(SETTING);
+        let selected = seen
+            .as_deref()
+            .filter(|name| installed(name, &families))
+            .unwrap_or_default();
+        let list = dropdown_state(entries, selected, window, cx);
         let choice = on_choose(&list, cx, |picker: &mut Picker, family, _| {
             picker.ui.engine.dispatch(Intent::Settings(preference(family)));
         });
@@ -82,6 +92,7 @@ fn picker_with_families(ui: UiCx, families: Vec<String>, window: &mut Window, cx
             ui,
             families,
             list,
+            seen,
             _choice: choice,
         }
     })
@@ -93,66 +104,51 @@ impl Render for Picker {
         let settings = self.ui.engine.slices().settings.borrow();
         let saved = settings.ui::<String>(SETTING);
         let family = saved.as_deref().filter(|name| installed(name, &self.families));
-        let selected = family.unwrap_or_default();
-        if self
-            .list
-            .read(cx)
-            .selected_value()
-            .is_none_or(|value| value != selected)
-        {
+        // Setting the value clears the search query. Only resync when the saved preference changes.
+        if saved != self.seen {
+            self.seen.clone_from(&saved);
+            let selected = family.unwrap_or_default();
             self.list.update(cx, |list, cx| {
                 list.set_selected_value(&selected.to_owned().into(), window, cx)
             });
         }
 
-        let label = t!("settings.appearance.font-label");
-        // The menu and reset action must remain legible even for a symbol face.
-        let mut controls = div()
+        // Keep the choices legible even when previewing a symbol face.
+        let mut panel = div()
             .font_family(font_family())
             .flex()
-            .items_center()
-            .gap_2()
+            .flex_col()
+            .gap_1()
+            .w(px(FIELD_WIDTH))
+            .max_w_full()
             .min_w_0()
             .child(dropdown(
                 "choices-ui.font.family",
                 &self.list,
-                label.clone(),
-                px(248.),
+                t!("settings.appearance.font-label"),
+                px(FIELD_WIDTH),
                 self.families.is_empty(),
                 cx,
-            ));
-        let modified = settings.values.contains_key(&key());
-        if modified {
-            let engine = self.ui.engine.clone();
-            let reset = t!("settings.reset", name = label.to_string());
-            controls = controls.child(
-                icon_button("reset-ui.font.family", IconName::UndoLeftRound, reset)
-                    .on_click(move |_, _, _| engine.dispatch(Intent::Settings(preference("")))),
-            );
-        }
-        let mut panel = div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .w(px(288.))
-            .max_w_full()
-            .min_w_0()
-            .child(controls)
+            ))
             .child(
                 div()
                     .id("ui-font-preview")
+                    .w_full()
+                    .min_w_0()
+                    .truncate()
                     .font_family(family.unwrap_or(font_family()).to_owned())
-                    .text_size(px(14.))
-                    .line_height(px(20.))
-                    .child(text!(t!("settings.appearance.font-preview")))
+                    .text_base()
+                    .line_height(type_size(20.))
+                    .text_color(Tokens::get(cx).ink_muted)
+                    .child(t!("settings.appearance.font-preview"))
                     .test_support(),
             );
-        if modified && family.is_none() {
+        if settings.values.contains_key(&key()) && family.is_none() {
             panel = panel.child(
                 div()
                     .id("ui-font-missing")
                     .text_color(Tokens::get(cx).warning)
-                    .text_size(px(13.))
+                    .text_size(type_size(13.))
                     .child(text!(t!("settings.appearance.font-missing")))
                     .test_support(),
             );

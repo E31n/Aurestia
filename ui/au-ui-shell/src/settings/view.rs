@@ -32,6 +32,16 @@ struct RowData {
     control: RowControl,
 }
 
+impl RowData {
+    fn font_key(&self) -> Option<SettingKey> {
+        match self.label {
+            "settings.appearance.font-label" => Some(super::fonts::key()),
+            "settings.appearance.font-size-label" => Some(super::fonts::size::key()),
+            _ => None,
+        }
+    }
+}
+
 struct PageData {
     id: &'static str,
     title: &'static str,
@@ -161,10 +171,7 @@ impl Render for SettingsView {
         );
         let changed = |row: &RowData| match &row.control {
             RowControl::Key(key) => settings.values.contains_key(key) && is_changed(key, &settings),
-            RowControl::Custom(_) if row.label == "settings.appearance.font-label" => {
-                settings.values.contains_key(&SettingKey::Ui("font.family".into()))
-            }
-            _ => false,
+            RowControl::Custom(_) => row.font_key().is_some_and(|key| settings.values.contains_key(&key)),
         };
         let count = self
             .pages
@@ -183,6 +190,7 @@ impl Render for SettingsView {
             220.0
         };
         let gutters = if narrow { 60. } else { navigation::SIDEBAR + 100. };
+        // Keep the slider in the same column throughout a font-size drag.
         let stacked = width - rail - gutters < 550.;
         let widget_rows = if !self.modified && (!query.is_empty() || self.active == "privacy") {
             privacy_widgets(widgets.as_ref())
@@ -303,12 +311,13 @@ fn group_title(page: &PageData, row: &RowData) -> Option<&'static str> {
         RowControl::Key(LyricsTranslateAlways | LyricsTranslateTo) => "settings.group-translation",
         RowControl::Key(LyricsLayers) => "settings.group-display",
         RowControl::Key(ThemeMode | ThemeAccent | ThemeContrast) => "settings.group-theme",
+        RowControl::Key(Ui(name)) if name == super::VISUAL_GRADIENT => "settings.group-theme",
         RowControl::Key(AppLanguage) => "settings.group-interface",
         RowControl::Key(PrivacyOfflineOnly) => "settings.group-network",
         RowControl::Key(LyricsOnline | CoversOnline) => "settings.group-services",
         RowControl::Key(ArtZerochanUser | LyricsTranslateService) => "settings.group-access",
         _ => match row.label {
-            "settings.appearance.font-label" => "settings.group-interface",
+            "settings.appearance.font-label" | "settings.appearance.font-size-label" => "settings.group-interface",
             "settings.storage.clear-label" => "settings.group-cache",
             "settings.appearance.home-label" => "settings.group-theme",
             "settings.privacy.sources-label" => "settings.group-network",

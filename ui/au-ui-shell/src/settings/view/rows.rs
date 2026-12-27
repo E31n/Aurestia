@@ -1,7 +1,7 @@
 //! Layout shared by normal, modified and search results.
 use au_contracts::engine::{Intent, SettingKey, SettingsIntent, SettingsSlice};
 use au_ui_kit::controls::{IconSized as _, Sizable as _, empty_state, icon, icon_button};
-use au_ui_kit::{IconName, Tokens, t};
+use au_ui_kit::{IconName, Tokens, t, type_size};
 use gpui_kit::component::button::Button;
 use gpui_kit::{
     AnyElement, Context, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _,
@@ -58,8 +58,8 @@ impl SettingsView {
         let mut heading = div().flex().flex_wrap().items_center().gap_2().min_h(px(22.)).child(
             div()
                 .min_w_0()
-                .text_size(px(15.))
-                .line_height(px(22.))
+                .text_size(type_size(15.))
+                .line_height(type_size(22.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(tokens.ink)
                 .child(text!(label.clone())),
@@ -75,16 +75,20 @@ impl SettingsView {
                     .min_w_0()
                     .items_center()
                     .gap_1()
-                    .text_size(px(13.))
+                    .text_size(type_size(13.))
                     .text_color(tokens.ink_muted)
                     .child(self.reset_button(key, &label))
                     .child(div().min_w_0().child(text!(default_text))),
             );
+        } else if let Some(key) = row.font_key()
+            && settings.values.contains_key(&key)
+        {
+            heading = heading.child(self.reset_button(&key, &label));
         }
         let description = div().min_w_0().flex().flex_col().gap_1().child(heading).child(
             div()
-                .text_size(px(13.))
-                .line_height(px(20.))
+                .text_size(type_size(13.))
+                .line_height(type_size(20.))
                 .text_color(tokens.ink_muted)
                 .child(text!(t!(row.help))),
         );
@@ -180,7 +184,7 @@ impl SettingsView {
                             .child(
                                 div()
                                     .min_w_0()
-                                    .text_size(px(if filtering {
+                                    .text_size(type_size(if filtering {
                                         20.
                                     } else if narrow {
                                         23.
@@ -209,7 +213,7 @@ impl SettingsView {
                         section_box = section_box.child(
                             div()
                                 .px_1()
-                                .text_size(px(15.))
+                                .text_size(type_size(15.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(tokens.ink_muted)
                                 .child(text!(id = key, t!(key))),
@@ -226,7 +230,7 @@ impl SettingsView {
                             .child(
                                 div()
                                     .px_1()
-                                    .text_size(px(15.))
+                                    .text_size(type_size(15.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(tokens.ink_muted)
                                     .child(text!(t!("settings.group-widgets"))),

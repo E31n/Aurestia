@@ -45,6 +45,14 @@ pub use self::registry::{Command, Control, Refused, Registry, SettingRow, Settin
 pub use self::theme::{BLEND, FONT, Tokens, colour, font_family, set_theme, set_theme_paused, set_ui_font};
 pub use self::zoom::Zoomed;
 
+/// The baseline for interface type and line heights, in logical pixels.
+pub const ROOT_FONT_SIZE: u8 = 14;
+
+/// Keep the type hierarchy proportional to the user's root size without scaling window geometry.
+pub fn type_size(design_px: f32) -> gpui_kit::Rems {
+    gpui_kit::rems(design_px / f32::from(ROOT_FONT_SIZE))
+}
+
 /// Once, before the first window: controls, fonts and the first colours.
 pub fn init(cx: &mut App) {
     gpui_kit::init(cx);

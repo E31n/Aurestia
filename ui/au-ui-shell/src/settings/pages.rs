@@ -206,6 +206,11 @@ fn appearance() -> SettingsPage {
                 Control::Key(SettingKey::ThemeContrast),
             ),
             row(
+                "visualizer.colours",
+                "settings.appearance.visualizer-help",
+                Control::Key(SettingKey::Ui(super::VISUAL_GRADIENT.into())),
+            ),
+            row(
                 "settings.appearance.language-label",
                 "settings.appearance.language-help",
                 Control::Key(SettingKey::AppLanguage),
@@ -214,6 +219,11 @@ fn appearance() -> SettingsPage {
                 "settings.appearance.font-label",
                 "settings.appearance.font-help",
                 Control::Custom(super::fonts::picker),
+            ),
+            row(
+                "settings.appearance.font-size-label",
+                "settings.appearance.font-size-help",
+                Control::Custom(super::fonts::size::picker),
             ),
         ],
     )

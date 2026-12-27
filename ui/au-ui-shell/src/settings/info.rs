@@ -1,11 +1,11 @@
 //! Rows on Network and privacy that only say what a service is doing.
 
 use au_contracts::nav::Route;
-use au_ui_kit::{Tokens, UiCx, follow, t};
+use au_ui_kit::{Tokens, UiCx, follow, t, type_size};
 use gpui_kit::base::A11yDisabledExt as _;
 use gpui_kit::{
     AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    Styled as _, TestSupportExt as _, Window, div, px, text,
+    Styled as _, TestSupportExt as _, Window, div, text,
 };
 
 #[derive(Clone, Copy)]
@@ -71,7 +71,7 @@ impl Render for NoteView {
             .flex()
             .items_center()
             .min_w_0()
-            .text_size(px(13.))
+            .text_size(type_size(13.))
             .text_color(tokens.ink_muted)
             .child(text!(note))
             .test_support()

@@ -2,7 +2,7 @@
 
 use au_contracts::nav::Route;
 use au_ui_kit::controls::button;
-use au_ui_kit::{Registry, Tokens, UiCx, follow, t};
+use au_ui_kit::{Registry, Tokens, UiCx, follow, t, type_size};
 use gpui_kit::{
     AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     Styled as _, Window, div, px, text,
@@ -52,13 +52,13 @@ impl Render for ShortcutsView {
                     .w_full()
                     .child(
                         div()
-                            .text_size(px(14.0))
+                            .text_base()
                             .child(text!(id = ("settings-shortcut-title", index), title)),
                     )
                     .child(
                         div()
                             .min_w_0()
-                            .text_size(px(13.))
+                            .text_size(type_size(13.))
                             .text_color(tokens.ink)
                             .rounded(px(7.))
                             .border_1()

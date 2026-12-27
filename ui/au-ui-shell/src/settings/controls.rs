@@ -6,7 +6,7 @@ use au_ui_kit::controls::{
     on_choose, slider, switch_only,
 };
 use au_ui_kit::motion::Category;
-use au_ui_kit::{Tokens, UiCx, follow_when, strings, t};
+use au_ui_kit::{Tokens, UiCx, follow_when, strings, t, type_size};
 use gpui_kit::base::A11yDisabledExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
@@ -37,6 +37,7 @@ enum Kind {
     SeekStep,
     CloseAction,
     ThemeMode,
+    VisualizerColours,
     Accent { input: Entity<InputState> },
     Contrast { slider: Entity<SliderState> },
     Text { input: Entity<InputState> },
@@ -74,6 +75,14 @@ impl KeyControl {
                 },
                 |_: &mut Self, _, _| {},
             );
+            if key == SettingKey::CacheLimitBytes {
+                follow_when(
+                    &ui.engine.slices().downloads,
+                    cx,
+                    |old, next| old.cache_bytes != next.cache_bytes,
+                    |_: &mut Self, _, _| {},
+                );
+            }
             let initial = {
                 let slice = ui.engine.slices().settings.borrow().clone();
                 effective(&key, slice.as_ref())
@@ -98,6 +107,7 @@ impl KeyControl {
                 SettingKey::PlaybackSeekStep => Kind::SeekStep,
                 SettingKey::DesktopCloseAction => Kind::CloseAction,
                 SettingKey::ThemeMode => Kind::ThemeMode,
+                SettingKey::Ui(name) if name == super::VISUAL_GRADIENT => Kind::VisualizerColours,
                 SettingKey::ThemeAccent => {
                     let input = text_input(&accent_display(&initial), window, cx);
                     subs.push(subscribe_text(cx, window, &input, key.clone()));
@@ -212,6 +222,7 @@ impl KeyControl {
             | Kind::SeekStep
             | Kind::CloseAction
             | Kind::ThemeMode
+            | Kind::VisualizerColours
             | Kind::Layers
             | Kind::Folder
             | Kind::Unsupported => {}
@@ -231,6 +242,12 @@ impl KeyControl {
             Kind::Bool => self.bool_control(current, label, blocked),
             Kind::SeekStep => choices::seek_step(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::CloseAction => choices::close(&self.key, self.ui.engine.clone(), current, label, blocked),
+            Kind::VisualizerColours => choices::visualizer_colours(
+                &self.key,
+                self.ui.engine.clone(),
+                current.as_bool().unwrap_or(true),
+                label,
+            ),
             Kind::ThemeMode => choices::mode(&self.key, self.ui.engine.clone(), current, label, blocked),
             Kind::Accent { input } => {
                 choices::accent(&self.key, self.ui.engine.clone(), current, input, label, blocked)
@@ -246,7 +263,7 @@ impl KeyControl {
                 format!("choices-{}", self.key),
                 list,
                 label.clone(),
-                px(248.),
+                px(super::fonts::FIELD_WIDTH),
                 blocked,
                 cx,
             )
@@ -261,7 +278,7 @@ impl KeyControl {
             }
             Kind::Shuffle(shuffle) => composites::shuffle(shuffle, compact, cx, blocked, tokens),
             Kind::Unsupported => div()
-                .text_size(px(13.0))
+                .text_size(type_size(13.0))
                 .text_color(tokens.ink_muted)
                 .child(text!(t!("settings.value-edited-elsewhere")))
                 .into_any_element(),
@@ -298,7 +315,7 @@ impl KeyControl {
         let place = div()
             .min_w_0()
             .max_w_full()
-            .text_size(px(13.0))
+            .text_size(type_size(13.0))
             .text_color(tokens.ink_muted)
             .child(text!(format_value(&self.key, current)));
         let row = div()
@@ -353,7 +370,14 @@ impl KeyControl {
         } else {
             t!("settings.percent", value = value.round().to_string())
         };
-        div()
+        let usage = (self.key == SettingKey::CacheLimitBytes).then(|| {
+            let bytes = self.ui.engine.slices().downloads.borrow().cache_bytes;
+            t!(
+                "settings.cache-used",
+                size = super::format::used_bytes(bytes).to_string()
+            )
+        });
+        let row = div()
             .flex()
             .items_center()
             .gap_2()
@@ -369,9 +393,24 @@ impl KeyControl {
                 div()
                     .w(px(80.))
                     .text_right()
-                    .text_size(px(13.0))
+                    .text_size(type_size(13.0))
                     .text_color(tokens.ink_muted)
                     .child(text!(shown)),
+            );
+        let Some(usage) = usage else {
+            return row.into_any_element();
+        };
+        div()
+            .flex()
+            .flex_col()
+            .max_w_full()
+            .items_end()
+            .child(row)
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(id = "cache-used", usage)),
             )
             .into_any_element()
     }
@@ -395,16 +434,20 @@ impl Render for KeyControl {
         let blocked = invalid_id || (slice.privacy_offline_only() && is_network_key(&self.key));
         let compact = window.viewport_size().width < px(520.);
         let inner = self.control(&current, &label, blocked, &tokens, compact, cx);
-        div()
+        let control = div()
             .id(format!("control-{}", self.key))
             .key_context("Input mode=setting")
             .min_w_0()
             .flex()
             .items_center()
             .gap_2()
-            .child(inner)
-            .test_support()
-            .a11y_disabled(blocked)
+            .child(inner);
+        let control = if self.key == SettingKey::AppLanguage {
+            control.w(px(super::fonts::FIELD_WIDTH)).max_w_full()
+        } else {
+            control
+        };
+        control.test_support().a11y_disabled(blocked)
     }
 }
 

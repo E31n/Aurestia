@@ -28,7 +28,7 @@ pub(super) fn parse<T: DeserializeOwned>(value: &Value) -> Option<T> {
 }
 
 pub(super) fn is_changed(key: &SettingKey, settings: &SettingsSlice) -> bool {
-    if Category::from_key(key).is_some() {
+    if Category::from_key(key).is_some() || matches!(key, SettingKey::Ui(name) if name == super::VISUAL_GRADIENT) {
         return effective(key, settings).as_bool() == Some(false);
     }
     effective(key, settings) != key.default_value()
@@ -172,6 +172,13 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
         },
         SettingKey::PlaybackDsp => t!("settings.sound-default"),
         SettingKey::Ui(_) if Category::from_key(key).is_some() => bool_label(value.as_bool().unwrap_or(true)),
+        SettingKey::Ui(name) if name == super::VISUAL_GRADIENT => {
+            if value.as_bool().unwrap_or(true) {
+                t!("visualizer.gradient")
+            } else {
+                t!("visualizer.single-colour")
+            }
+        }
         SettingKey::Ui(_) => t!("settings.ui-value"),
         _ => t!("settings.value-unknown"),
     }
@@ -185,6 +192,24 @@ fn string_or(value: &Value, empty: SharedString) -> SharedString {
     match value.as_str() {
         Some(text) if !text.is_empty() => SharedString::from(text.to_owned()),
         _ => empty,
+    }
+}
+
+pub(super) fn used_bytes(bytes: u64) -> SharedString {
+    if bytes >= GIB {
+        t!(
+            "settings.gigabytes",
+            value = format!("{:.2}", bytes as f64 / GIB as f64)
+        )
+    } else if bytes >= MIB {
+        t!(
+            "settings.megabytes",
+            value = format!("{:.1}", bytes as f64 / MIB as f64)
+        )
+    } else if bytes >= 1024 {
+        t!("settings.kilobytes", value = format!("{:.1}", bytes as f64 / 1024.0))
+    } else {
+        bytes_label(bytes)
     }
 }
 

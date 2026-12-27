@@ -12,7 +12,7 @@ use au_ui_kit::controls::{
     ButtonVariants as _, Sizable as _, button, card, empty_state, field, field_state, icon, icon_button, segmented,
     switch_only,
 };
-use au_ui_kit::{IconName, Tokens, UiCx, follow, t};
+use au_ui_kit::{IconName, Tokens, UiCx, follow, t, type_size};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _,
@@ -81,8 +81,8 @@ impl PluginsView {
         let line = |id: &'static str, place: usize, words: SharedString, ink| {
             div()
                 .min_w_0()
-                .text_size(px(13.5))
-                .line_height(px(20.))
+                .text_size(type_size(13.5))
+                .line_height(type_size(20.))
                 .text_color(ink)
                 .child(text!(id = (id, place), words))
         };
@@ -94,13 +94,13 @@ impl PluginsView {
                 .gap_2()
                 .child(
                     div()
-                        .text_size(px(16.))
+                        .text_size(type_size(16.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(text!(SharedString::from(plugin.name.clone()))),
                 )
                 .child(
                     div()
-                        .text_size(px(13.0))
+                        .text_size(type_size(13.0))
                         .text_color(tokens.ink_subtle)
                         .child(about.join("  ")),
                 ),
@@ -247,7 +247,7 @@ impl PluginsView {
             for (place, option) in plugin.options.iter().enumerate() {
                 let control = self.option(&id, index * 100 + place, option, window, cx);
                 let mut said = div().flex().min_w_0().flex_col().gap_1().child(
-                    div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(text!(
+                    div().text_base().font_weight(FontWeight::MEDIUM).child(text!(
                         id = ("plugin-option-label", place),
                         SharedString::from(option.label.clone())
                     )),
@@ -385,7 +385,7 @@ impl Render for PluginsView {
         let sources = self.ui.engine.slices().sources.borrow().clone();
         let Some(folder) = sources.plugin_folder.clone() else {
             return div()
-                .text_size(px(13.0))
+                .text_size(type_size(13.0))
                 .text_color(tokens.ink_muted)
                 .child(text!(t!("settings.plugins.not-here")))
                 .into_any_element();
@@ -393,7 +393,7 @@ impl Render for PluginsView {
         let mut page = div().w_full().flex().flex_col().gap_4().child(
             div()
                 .max_w(px(640.0))
-                .text_size(px(13.0))
+                .text_size(type_size(13.0))
                 .text_color(tokens.ink_muted)
                 .child(text!(t!("settings.plugins.help"))),
         );
