@@ -2853,18 +2853,30 @@
       "registryRevision": 9,
       "releasedAt": "2026-12-27T22:52:18Z",
       "releaseReason": "local edits integrated"
+    },
+    "CLOCK-97A-2": {
+      "id": "CLOCK-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_yq3rnogb7UrxMowCEPZwGDDT",
+      "runId": "run_4648d422836c29e8",
+      "resources": [
+        "crates/au-engine/src/handlers/playback/",
+        "crates/au-audio/src/",
+        "crates/au-provider-subsonic/src/",
+        "crates/au-provider-jellyfin/src/",
+        "crates/au-engine/src/handlers/queue/entries.rs",
+        "crates/au-store/src/library/tracks.rs"
+      ],
+      "claimedAt": "2026-12-27T23:35:44Z",
+      "updatedAt": "2026-12-27T23:35:44Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T20:25:58Z",
-      "type": "release",
-      "kind": "task",
-      "id": "DRAIN-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Release batch merged and tagged"
-    },
     {
       "at": "2026-12-26T20:26:05Z",
       "type": "release",
@@ -5234,6 +5246,23 @@
         "ui/au-ui-player/src/now_playing/",
         "ui/au-ui-player/src/queue/",
         "ui/au-ui-player/i18n/en/queue.ftl"
+      ]
+    },
+    {
+      "at": "2026-12-27T23:35:44Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "CLOCK-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_4648d422836c29e8",
+      "resources": [
+        "crates/au-engine/src/handlers/playback/",
+        "crates/au-audio/src/",
+        "crates/au-provider-subsonic/src/",
+        "crates/au-provider-jellyfin/src/",
+        "crates/au-engine/src/handlers/queue/entries.rs",
+        "crates/au-store/src/library/tracks.rs"
       ]
     }
   ]
