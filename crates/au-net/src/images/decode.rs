@@ -33,10 +33,12 @@ pub fn decode(bytes: &[u8], max_side: u32) -> Result<Rgba, CoreError> {
     Ok(Rgba { width, height, pixels })
 }
 
-/// Checks the header without reading pixels, with the same limits as [`decode`].
+/// A valid header is insufficient. A short response can still have intact dimensions.
 pub(super) fn validate_image(bytes: &[u8], max_side: u32) -> Result<(), CoreError> {
-    let (_decoder, _orientation) = open_image(bytes, max_side)?;
-    Ok(())
+    let (decoder, _) = open_image(bytes, max_side)?;
+    DynamicImage::from_decoder(decoder)
+        .map(|_| ())
+        .map_err(|_| invalid("cover cannot be decoded"))
 }
 
 type Decoder<'a> = Box<dyn ImageDecoder + 'a>;

@@ -55,7 +55,7 @@ fn answer(path: &str, extra: Value) -> Route {
 
 async fn navidrome(song: &[u8]) -> FixtureServer {
     let album = json!({
-        "id": "al-1", "name": "First Light", "artist": "Server Artist", "artistId": "ar-1", "songCount": 2,
+        "id": "al-1", "name": "First Light", "artist": "Meadow, Cove & Hill", "artistId": "ar-1", "songCount": 2,
         "duration": 4, "created": "2024-01-01T00:00:00Z", "year": 2024
     });
     let songs: Vec<Value> = ["Harbour", "Lantern"]
@@ -64,7 +64,7 @@ async fn navidrome(song: &[u8]) -> FixtureServer {
         .map(|(index, title)| {
             json!({
                 "id": format!("s{index}"), "parent": "al-1", "isDir": false, "title": title, "album": "First Light",
-                "artist": "Server Artist", "track": index + 1, "size": song.len(), "contentType": "audio/wav",
+                "artist": "Meadow, Cove & Hill", "track": index + 1, "size": song.len(), "contentType": "audio/wav",
                 "suffix": "wav", "duration": 4, "bitRate": 800, "created": "2024-01-02T00:00:00Z", "mediaType": "song"
             })
         })
@@ -82,6 +82,19 @@ async fn navidrome(song: &[u8]) -> FixtureServer {
         answer("getAlbum", json!({ "album": detail })),
         answer("getStarred2", json!({ "starred2": {} })),
         answer("getPlaylists", json!({ "playlists": { "playlist": [] } })),
+        answer(
+            "search3",
+            json!({"searchResult3":{"artist":[
+                {"name":"Meadow","coverArt":"ar-1"},{"name":"Cove","coverArt":"ar-2"},{"name":"Hill"}
+            ]}}),
+        )
+        .delay_ms(200),
+        // A one-pixel GIF. Both components can safely share a content hash.
+        Route::new(
+            "/rest/getCoverArt.view",
+            b"GIF89a\x01\0\x01\0\x80\0\0\x42\x7f\xfa\0\0\0,\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0;".to_vec(),
+        )
+        .kind("image/gif"),
         answer("star", json!({})),
         answer("scrobble", json!({})),
         Route::new("/rest/stream.view", song).kind("audio/wav"),
@@ -249,6 +262,56 @@ fn a_folder_is_added_once() {
         app.engine.dispatch(folder(&music));
         library.wait_for(|l| l.tracks == 2).await.expect("read again");
         assert_eq!(app.engine.slices().sources.borrow().sources.len(), 1);
+        app.shutdown().await;
+    });
+}
+
+#[test]
+fn artist_credit_reaches_the_list_detail_and_cover_cache() {
+    on_runtime(|rt| async move {
+        let dir = tempfile::tempdir().unwrap();
+        let server = navidrome(&[]).await;
+        let app = with_keychain(
+            Paths::portable(dir.path()),
+            rt.clone(),
+            Box::new(NullSink::new(rt.clone())),
+            Arc::new(MemoryKeychain::default()),
+        )
+        .await
+        .unwrap();
+        app.engine
+            .dispatch(add(SourceKind::Subsonic, "Home", Some(server.url()), json!({})));
+        let mut library = app.engine.slices().library.clone();
+        let artist = loop {
+            library.changed().await.unwrap();
+            let QueryResult::Artists(page) = app.engine.query(Query::Artists { offset: 0, limit: 5 }).await.unwrap()
+            else {
+                panic!()
+            };
+            if let Some(artist) = page
+                .items
+                .into_iter()
+                .find(|a| a.name == "Meadow, Cove & Hill" && a.cover.is_some())
+            {
+                break artist;
+            }
+        };
+        let QueryResult::Artist(detail) = app.engine.query(Query::Artist { id: artist.id }).await.unwrap() else {
+            panic!()
+        };
+        assert_eq!(detail.artist.cover, artist.cover);
+        let id = artist.cover.unwrap();
+        let first = app.engine.query(Query::Cover { id, px: 128 }).await.unwrap();
+        assert!(matches!(first, QueryResult::Cover(_)));
+        assert_eq!(app.engine.query(Query::Cover { id, px: 128 }).await.unwrap(), first);
+        assert_eq!(
+            server
+                .requests()
+                .iter()
+                .filter(|r| r.target.contains("getCoverArt"))
+                .count(),
+            2
+        );
         app.shutdown().await;
     });
 }

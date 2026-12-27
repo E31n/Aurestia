@@ -10,6 +10,7 @@ pub(crate) struct Envelope {
 
 #[derive(Deserialize)]
 pub(crate) struct Reply {
+    pub(crate) artists: Option<ArtistIndex>,
     #[serde(default)]
     pub(crate) status: String,
     #[serde(default)]
@@ -184,6 +185,8 @@ pub(crate) struct ItemGenre {
 
 #[derive(Clone, Debug, Default, Deserialize)]
 pub(crate) struct Artist {
+    #[serde(rename = "coverArt")]
+    pub(crate) cover_art: Option<String>,
     #[serde(default)]
     pub(crate) name: String,
 }
@@ -203,6 +206,8 @@ pub(crate) struct ReplayGainJson {
 
 #[derive(Deserialize)]
 pub(crate) struct SearchResult3 {
+    #[serde(default, deserialize_with = "one_or_many")]
+    pub(crate) artist: Vec<Artist>,
     #[serde(default, deserialize_with = "one_or_many")]
     pub(crate) song: Vec<Song>,
 }
@@ -284,4 +289,10 @@ where
         Some(Many::One(value)) => vec![value],
         Some(Many::More(values)) => values,
     })
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ArtistIndex {
+    #[serde(default, deserialize_with = "one_or_many")]
+    pub(crate) index: Vec<SearchResult3>,
 }

@@ -428,3 +428,53 @@ async fn songs_to_analyse_are_on_this_device() {
         "a newer way to analyse asks again"
     );
 }
+
+#[tokio::test]
+async fn portraits_and_collage_parts_stay_live_until_the_credit_changes() {
+    use au_contracts::ids::ArtistId;
+    use au_store::library::LibraryRepo;
+    let db = open().await;
+    let seeded = seed(&db).await;
+    let source = seeded.source;
+    let repo = MediaRepo::new(db.clone());
+    let artist = db
+        .write("credit", move |tx| {
+            tx.execute(
+                "INSERT INTO artists(name,sort_name,match_key) VALUES ('A & B','ab','a b')",
+                [],
+            )?;
+            let artist = ArtistId(tx.last_insert_rowid());
+            tx.execute(
+                "INSERT INTO track_artists(track_id,position,artist_id) VALUES (?1,0,?2)",
+                (seeded.track.0, artist.0),
+            )?;
+            Ok(artist)
+        })
+        .await
+        .unwrap();
+    assert_eq!(repo.artist_credits(source).await.unwrap(), [(artist, "A & B".into())]);
+    let a = repo.ensure_cover(source, "one").await.unwrap();
+    let b = repo.ensure_cover(source, "two").await.unwrap();
+    let collage = repo.artist_collage(source, &[a, b]).await.unwrap();
+    assert_eq!(
+        repo.cover(collage).await.unwrap().unwrap().collage_parts().unwrap(),
+        [a, b]
+    );
+    assert!(
+        repo.set_artist_pictures(source, vec![(artist, Some(collage))])
+            .await
+            .unwrap()
+    );
+    assert!(repo.cover_usage().await.unwrap().is_none());
+    db.write("synced", |tx| tx.execute("UPDATE sources SET last_sync_at=1", []))
+        .await
+        .unwrap();
+    let (_, used) = repo.cover_usage().await.unwrap().unwrap();
+    assert_eq!(used, [a, b, collage].into_iter().collect());
+    assert_eq!(
+        LibraryRepo::new(db.clone()).artists(0, 1).await.unwrap().items[0].cover,
+        Some(collage)
+    );
+    repo.set_artist_pictures(source, vec![(artist, Some(a))]).await.unwrap();
+    assert_eq!(repo.cover_usage().await.unwrap().unwrap().1, [a].into_iter().collect());
+}

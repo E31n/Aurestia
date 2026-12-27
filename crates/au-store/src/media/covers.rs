@@ -17,7 +17,7 @@ pub struct CoverRecord {
     pub palette_json: Option<String>,
 }
 
-fn raw_cover(row: &rusqlite::Row<'_>) -> rusqlite::Result<CoverRecord> {
+pub(super) fn raw_cover(row: &rusqlite::Row<'_>) -> rusqlite::Result<CoverRecord> {
     let source: Option<i64> = row.get(1)?;
     Ok(CoverRecord {
         id: CoverId(row.get(0)?),

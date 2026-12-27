@@ -256,3 +256,25 @@ fn ratings_are_unsupported() {
     }
     assert!(fake.seen().is_empty(), "ratings make no request");
 }
+
+#[test]
+fn artist_directory_pages_primary_images_separately() {
+    let (rt, fake, net) = fake_net(move |seen| match seen.path() {
+        "/Artists" => {
+            assert_eq!(seen.query("enableImageTypes").as_deref(), Some("Primary"));
+            let items = if seen.query("startIndex").as_deref() == Some("0") {
+                json!([{"Name":"No art","Id":"a"},{"Name":"Port","Id":"b","ImageTags":{"Primary":"tag"}}])
+            } else {
+                json!([{"Name":"Side","Id":"c","ImageTags":{"Primary":"tag"}}])
+            };
+            Answer::json(json!({"Items":items,"TotalRecordCount":3}))
+        }
+        _ => Answer::status(404, Vec::new()),
+    });
+    let provider = token_provider(net, rt.clone());
+    let pictures = rt.block_on(provider.artist_pictures()).unwrap();
+    assert_eq!(pictures.len(), 2);
+    assert_eq!(pictures["port"], "b");
+    assert_eq!(pictures["side"], "c");
+    assert_eq!(fake.seen().iter().filter(|r| r.path() == "/Artists").count(), 2);
+}

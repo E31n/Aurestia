@@ -3,6 +3,7 @@
 mod expand;
 mod listen;
 mod mutate;
+mod portraits;
 
 use std::sync::Arc;
 

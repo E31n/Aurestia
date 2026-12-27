@@ -906,3 +906,37 @@ async fn stream_request() {
     assert_eq!(param(&query, "maxBitRate").as_deref(), Some("128"));
     assert_eq!(requests_to(&server, DECISION).len(), 2);
 }
+
+#[tokio::test]
+async fn portraits_page_song_only_credits_and_stop_repeated_pages() {
+    let artists: Vec<_> = (0..500)
+        .map(|n| json!({"name":format!("Solo {n}"),"coverArt":format!("image{n}")}))
+        .collect();
+    let server = FixtureServer::start(vec![
+        json_route(EXTENSIONS, extensions_reply(&[])),
+        json_route(SEARCH3, ok_reply(json!({"searchResult3":{"artist":artists}}))),
+    ])
+    .await;
+    let provider = make_provider(config(&server.url(), Some("listener")), Some("fixture"));
+    let pictures = provider.artist_pictures().await.unwrap();
+    assert_eq!(pictures["solo 499"], "image499");
+    let requests = requests_to(&server, SEARCH3);
+    assert_eq!(requests.len(), 2);
+    assert_eq!(param(&all_params(&requests[1]), "artistOffset").as_deref(), Some("500"));
+    assert_eq!(param(&all_params(&requests[0]), "songCount").as_deref(), Some("0"));
+}
+
+#[tokio::test]
+async fn portraits_allow_a_single_artist_in_the_legacy_index() {
+    let server = FixtureServer::start(vec![
+        json_route(EXTENSIONS, extensions_reply(&[])),
+        json_route(SEARCH3, ok_reply(json!({"searchResult3":{}}))),
+        json_route(
+            "/rest/getArtists.view",
+            ok_reply(json!({"artists":{"index":{"artist":{"name":"Fable","coverArt":"key"}}}})),
+        ),
+    ])
+    .await;
+    let provider = make_provider(config(&server.url(), Some("listener")), Some("fixture"));
+    assert_eq!(provider.artist_pictures().await.unwrap()["fable"], "key");
+}

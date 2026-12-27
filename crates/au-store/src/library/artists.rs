@@ -53,7 +53,9 @@ pub(crate) fn load_artists(conn: &Connection, ids: &[i64]) -> rusqlite::Result<V
             }
         }
         let sql = format!(
-            "SELECT a.id, a.name, coalesce(a.cover_id, \
+            "SELECT a.id, a.name, coalesce( \
+                (SELECT c.id FROM covers c LEFT JOIN sources s ON s.id=c.source_id \
+                 WHERE c.id=a.cover_id AND (c.source_id IS NULL OR s.enabled)), \
                 (SELECT cover_id FROM artist_credits WHERE artist_id = a.id AND cover_id IS NOT NULL \
                  ORDER BY position, track_id LIMIT 1)), \
                 (SELECT count(DISTINCT track_id) FROM artist_credits WHERE artist_id = a.id) \

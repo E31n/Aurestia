@@ -2,6 +2,7 @@
 
 mod analysis;
 mod art;
+mod artist_pictures;
 mod cache;
 mod covers;
 mod downloads;

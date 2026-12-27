@@ -33,9 +33,28 @@ impl CoverFetch for ProviderCovers {
                 .await?
                 .ok_or_else(|| CoreError::new(ErrorCode::NotFound, "no such cover"))?;
             if let Some(source) = record.source {
+                if let Some(parts) = record.collage_parts() {
+                    let cache = covers(&cx)?;
+                    let repo = MediaRepo::new(db);
+                    let mut images = Vec::with_capacity(parts.len());
+                    for part in parts {
+                        let component = repo
+                            .cover(part)
+                            .await?
+                            .filter(|c| c.source == Some(source) && c.collage_parts().is_none())
+                            .ok_or_else(|| CoreError::new(ErrorCode::NotFound, "missing portrait"))?;
+                        images.push(cache.original(component.id).await?);
+                    }
+                    return au_net::images::collage(&images);
+                }
                 let provider = providers
                     .get(source)
                     .ok_or_else(|| CoreError::new(ErrorCode::NotFound, "no source can give this cover"))?;
+                // Navidrome's placeholder fingerprints are for a 400 px request.
+                // Portrait keys use a separate namespace from album artwork.
+                if let Some(key) = record.cover_key.strip_prefix("\0portrait:") {
+                    return provider.cover(key, 400).await;
+                }
                 return provider.cover(&record.cover_key, REQUEST_PX).await;
             }
             let settings = cx.slices.settings.get();

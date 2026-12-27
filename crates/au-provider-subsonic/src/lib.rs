@@ -140,6 +140,10 @@ impl MediaProvider for SubsonicProvider {
         Box::pin(async move { search::search(self, query, limit).await })
     }
 
+    fn artist_pictures(&self) -> BoxFut<'_, Result<std::collections::BTreeMap<String, String>, CoreError>> {
+        Box::pin(cover::artists(self))
+    }
+
     fn cover<'a>(&'a self, key: &'a str, px: u32) -> BoxFut<'a, Result<Vec<u8>, CoreError>> {
         Box::pin(async move { cover::cover(self, key, px).await })
     }

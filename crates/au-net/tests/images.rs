@@ -675,3 +675,73 @@ fn cached_256_comes_back_within_two_milliseconds() {
     }
     assert!(fastest < Duration::from_millis(2), "the cached cover took {fastest:?}");
 }
+
+#[test]
+fn prune_across_restarts_protects_shared_and_newer_hashes() {
+    let rt = FakeRuntime::new();
+    let files = FakeFiles::new();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let fetch = Arc::new(ByIdFetch {
+        calls: calls.clone(),
+        images: Arc::new(BTreeMap::from([
+            (1, picture(40, 40, 1)),
+            (2, picture(40, 40, 1)),
+            (3, picture(40, 40, 3)),
+            (4, picture(40, 40, 4)),
+        ])),
+    });
+    let cache = || Covers::new(files.clone(), "/cache/covers".into(), fetch.clone(), rt.clone());
+    let covers = cache();
+    for id in 1..=4 {
+        rt.block_on(covers.get(CoverId(id), 64)).unwrap();
+    }
+    drop(covers);
+    let covers = cache();
+    rt.block_on(covers.prune(3, &[CoverId(2)].into_iter().collect()));
+    let paths = files.paths();
+    assert_eq!(paths.iter().filter(|path| path.ends_with(".jpg")).count(), 2);
+    assert_eq!(
+        paths
+            .iter()
+            .filter(|path| path.ends_with(".orig") && !path.contains("/index/"))
+            .count(),
+        2
+    );
+    for id in [2, 4] {
+        rt.block_on(covers.get(CoverId(id), 64)).unwrap();
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
+    rt.block_on(covers.get(CoverId(3), 64)).unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 5);
+}
+
+#[test]
+fn collages_fill_a_square_and_refuse_bad_inputs() {
+    use au_net::images::collage;
+    let images: Vec<_> = (1..=5).map(|n| picture(21, 16, n)).collect();
+    for n in 2..=4 {
+        let image = decode(&collage(&images[..n]).unwrap(), 512).unwrap();
+        assert_eq!((image.width, image.height), (512, 512));
+        assert!(pixel(&image, 500, 500)[0] > 10);
+    }
+    assert!(collage(&images).is_err());
+    assert!(collage(&[vec![], images[0].clone()]).is_err());
+}
+
+#[test]
+fn malformed_images_are_never_published_as_originals() {
+    let rt = FakeRuntime::new();
+    for data in [b"<html>invalid</html>".to_vec(), picture(20, 20, 1)[..100].to_vec()] {
+        let files = FakeFiles::new();
+        let fetch = Arc::new(StaticFetch {
+            calls: Arc::default(),
+            bytes: Arc::new(data),
+            error: None,
+            delay_ms: 0,
+            rt: rt.clone(),
+        });
+        let cache = Covers::new(files.clone(), "/cache/covers".into(), fetch, rt.clone());
+        assert!(rt.block_on(cache.original(CoverId(10))).is_err());
+        assert!(files.paths().is_empty());
+    }
+}

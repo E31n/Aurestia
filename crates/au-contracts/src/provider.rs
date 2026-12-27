@@ -101,6 +101,10 @@ pub trait MediaProvider: MaybeSend + MaybeSync {
     fn search<'a>(&'a self, _query: &'a str, _limit: u32) -> BoxFut<'a, Result<Vec<RemoteTrack>, CoreError>> {
         unsupported()
     }
+    /// Artist names and provider cover keys, fetched independently of the track scan.
+    fn artist_pictures(&self) -> BoxFut<'_, Result<BTreeMap<String, String>, CoreError>> {
+        unsupported()
+    }
     fn cover<'a>(&'a self, _key: &'a str, _px: u32) -> BoxFut<'a, Result<Vec<u8>, CoreError>> {
         unsupported()
     }

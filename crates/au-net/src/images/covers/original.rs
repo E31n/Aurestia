@@ -72,6 +72,7 @@ async fn fetch_and_store(inner: Arc<Inner>, id: CoverId) -> FetchOut {
     validate_image(&bytes, MAX_COVER_SIDE)?;
     let hash = sha256_hex(&bytes);
     let path = inner.image_path(&hash, "orig");
+    let _publish = inner.publishing.read().await;
     if inner.store_file(&path, &bytes).await {
         inner
             .store_index(&inner.index_path(&format!("{}.orig", id.0)), &hash)

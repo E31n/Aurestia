@@ -1,6 +1,7 @@
 //! The cover cache: content-addressed files, shared fetches and least-recently-used trimming.
 
 mod original;
+mod prune;
 mod trim;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -42,6 +43,7 @@ struct Inner {
     fetch: Arc<dyn CoverFetch>,
     rt: Arc<dyn Runtime>,
     state: Mutex<State>,
+    publishing: tokio::sync::RwLock<()>,
 }
 
 #[derive(Default)]
@@ -90,6 +92,7 @@ impl Covers {
                 fetch,
                 rt,
                 state: Mutex::new(State::default()),
+                publishing: tokio::sync::RwLock::new(()),
             }),
         }
     }
@@ -220,6 +223,7 @@ async fn make_bucket(inner: Arc<Inner>, id: CoverId, bucket: u32) -> BucketOut {
     let encoded = encode_jpeg(decoded, bucket)?;
     let hash = sha256_hex(&encoded);
     let path = inner.image_path(&hash, "jpg");
+    let _publish = inner.publishing.read().await;
     let stored = inner.store_file(&path, &encoded).await;
     if stored {
         inner

@@ -21,9 +21,10 @@ pub(super) async fn run(cx: EngineCx, mut events: UnboundedReceiver<Event>, hold
                 completed,
                 ..
             } => record_play(&cx, track, version, started_at, heard_ms, completed).await,
-            Event::ScanFinished { .. } => {
+            Event::ScanFinished { source } => {
                 refresh_counts(&cx, true).await;
                 warm_search(&cx);
+                super::portraits::after_scan(&cx, source);
             }
             Event::LengthLearned { version, duration_ms } => learn_length(&cx, version, duration_ms).await,
             Event::TrackAnalysed { .. } => refresh_counts(&cx, true).await,
