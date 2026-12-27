@@ -2013,41 +2013,22 @@
     "FAILOVER-05": {
       "id": "FAILOVER-05",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_S1k4_hdCw6971cZ1umjwIxI0",
       "runId": "run_6ae4c9c25c02f96e",
       "resources": [
         "crates/au-engine/src/handlers/home/pictures.rs",
         "crates/au-engine/tests/home.rs"
       ],
       "claimedAt": "2026-12-27T01:50:53Z",
-      "updatedAt": "2026-12-27T01:50:53Z",
-      "featureId": "DEFAULT-05"
+      "updatedAt": "2026-12-27T01:58:28Z",
+      "featureId": "DEFAULT-05",
+      "releasedAt": "2026-12-27T01:58:28Z",
+      "releaseReason": "Completed bundled lobby default and release fixes"
     }
   },
   "events": [
-    {
-      "at": "2026-12-24T10:24:05Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "FND-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_340b79f95a5e7b4e",
-      "resources": [
-        "Cargo.toml",
-        "Cargo.lock",
-        "deny.toml",
-        "clippy.toml",
-        "crates/",
-        "ui/",
-        "apps/",
-        "assets/",
-        "tools/README.md"
-      ]
-    },
     {
       "at": "2026-12-24T11:38:37Z",
       "type": "release",
@@ -4397,6 +4378,15 @@
       "type": "release",
       "kind": "task",
       "id": "STAGE-05",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed bundled lobby default and release fixes"
+    },
+    {
+      "at": "2026-12-27T01:58:28Z",
+      "type": "release",
+      "kind": "task",
+      "id": "FAILOVER-05",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed bundled lobby default and release fixes"
