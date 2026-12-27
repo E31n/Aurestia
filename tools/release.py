@@ -132,6 +132,32 @@ def aur(out):
             "@SHA256@", digest).replace("@DESKTOP@", sha(ROOT / "packaging/aur/aurestia.desktop")).encode())
 
 
+def release_text(targets):
+    heading, body = (ROOT / "docs/releases" / f"{TAG}.md").read_text(encoding="utf-8").split("\n", 1)
+    title = heading.removeprefix("# ").strip()
+    if not title or VERSION not in title:
+        raise ValueError("Add a versioned title to the release notes")
+    labels = {
+        "windows-x86_64": ("Windows", "64-bit ZIP · extract and run `aurestia-desktop.exe`"),
+        "linux-x86_64": ("Linux", "x86-64 · extract and run `aurestia-desktop`"),
+        "macos-arm64": ("macOS", "Apple silicon · open `Aurestia.app`"),
+        "macos-x86_64": ("macOS", "Intel · open `Aurestia.app`"),
+        "android": ("Android", "Signed APK · Android 8+ on arm64 or x86-64"),
+        "web": ("Web", "Self-hosted client · serve the extracted web folder"),
+    }
+    base = f"https://github.com/{REPO}/releases/download/{TAG}"
+    rows = ["| Platform | Download | Getting started |", "| --- | --- | --- |"]
+    for target in PLATFORMS:
+        if target in targets:
+            platform, hint = labels[target]
+            name = filename(target)
+            rows.append(f"| {platform} | [{name}]({base}/{name}) | {hint} |")
+    table = "\n".join(rows) + f"\n\n[SHA-256 checksums]({base}/SHA256SUMS)"
+    if "<!-- downloads -->" not in body:
+        body += "\n\n## Downloads\n\n<!-- downloads -->"
+    return title, body.strip().replace("<!-- downloads -->", table) + "\n"
+
+
 def publish(out, targets, commit):
     # Require a clean checkout of the reviewed commit and its exact remote tag.
     def git(*args):
@@ -153,10 +179,9 @@ def publish(out, targets, commit):
                 tar.getmember("aurestia/LICENSE")
     sums = out / "SHA256SUMS"
     sums.write_bytes("".join(f"{sha(p)}  {p.name}\n" for p in paths).encode())
-    notes = (ROOT / "docs/releases" / f"{TAG}.md").read_text(encoding="utf-8")
-    notes += "\n\n## Available builds\n\n" + "".join(f"- `{p.name}`\n" for p in paths)
+    title, notes = release_text(targets)
     subprocess.run(["gh", "release", "create", TAG, "--repo", REPO, "--verify-tag",
-                    "--title", "Aurestia " + VERSION, "--notes-file", "-", *paths, sums],
+                    "--title", title, "--notes-file", "-", *paths, sums],
                    input=notes.encode(), check=True)
 
 

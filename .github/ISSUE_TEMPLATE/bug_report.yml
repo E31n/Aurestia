@@ -1,0 +1,120 @@
+name: Bug report
+description: Report broken behavior on desktop, Android, web, or the self-hosted relay.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue with Aurestia.
+
+        **Privacy check before submitting:** Please redact or remove passwords, tokens, API keys, server addresses/IPs, personal file paths or usernames, private playlists, copyrighted lyrics/artwork, and Discord user details from any text, logs, or screenshots.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / client
+      description: Select the client or component where the problem occurs.
+      options:
+        - Desktop — Windows (x86_64)
+        - Desktop — Linux (x86_64)
+        - Desktop — macOS (arm64)
+        - Desktop — macOS (x86_64)
+        - Android (APK / Compose + Media3)
+        - Web (browser + Wasm)
+        - Self-hosted relay / Docker
+        - Build from source / packaging
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Aurestia version or commit
+      description: Find this in Settings → About, the downloaded archive name, or `git rev-parse --short HEAD`.
+      placeholder: "e.g. 0.1.0 (portable ZIP), APK 0.1.0, or commit abc12345"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: OS, device, or browser details
+      description: Include the OS version, Android version/device, or browser version. Add GPU/audio device details if relevant to rendering or playback.
+      placeholder: "e.g. Windows 11 24H2 / Ubuntu 24.04 (Wayland) / Android 15 / Firefox 140"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: source_type
+    attributes:
+      label: Music source or feature area
+      multiple: true
+      options:
+        - Local files / folders
+        - OpenSubsonic / Navidrome
+        - Jellyfin
+        - Optional HTTP plugin (external source)
+        - Playback / audio / equalizer / ReplayGain
+        - Queue / playlists / smart playlists
+        - Lyrics / readings / practice mode / bookmarks
+        - Lobby / themes / widgets / character packs
+        - Visualizers
+        - Downloads / playback cache / offline mode
+        - Discord Rich Presence / scrobbling (ListenBrainz, Last.fm)
+        - Settings / shortcuts / appearance / motion
+        - Single-instance launch / tray / notifications
+        - Relay / reverse proxy / HTTPS
+        - Other
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the problem clearly and mention whether it happens every time or intermittently.
+      placeholder: "When I..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Provide the shortest sequence of steps that triggers the bug.
+      placeholder: |
+        1. Open...
+        2. Select...
+        3. Observe...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs, error messages, or screenshots
+      description: Paste only relevant redacted lines. Replace personal paths (e.g. `C:\Users\<user>\Music`) and server URLs (e.g. `https://<server>`) before pasting.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy_checks
+    attributes:
+      label: Privacy & scope checks
+      options:
+        - label: I removed credentials, tokens, server addresses, personal file paths, and private media from this report.
+          required: true
+        - label: I checked that this issue does not involve unauthorized redistribution of third-party character packs, dictionaries, or copyrighted assets.
+          required: true
+        - label: I verified this happens with a current release or commit (and checked the docs for known first-release limitations).
+          required: false

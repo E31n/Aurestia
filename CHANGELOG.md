@@ -1,0 +1,41 @@
+# Changelog
+
+Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-27
+
+First release. See the [release notes](docs/releases/v0.1.0.md) and [installation guide](docs/INSTALL.md) for platform details.
+
+### Library and playback
+
+- Browse local folders, OpenSubsonic, Navidrome and Jellyfin through one library. Group compilations by album artist and filter the artist catalogue by name, releases or song count.
+- Select songs, albums, artists and playlists in order. Sort and filter album tracks, explore guest appearances and play individual discs. Android and Rust share the artist search filter.
+- Save separate queues, build smart playlists, set bookmarks and loop passages for practice.
+- See the source and sync status of mixed playlists. Keep multi-server playlists local and share eligible single-server playlists.
+- Download music for offline playback, set streaming quality by network and clear unused playback cache separately from saved downloads.
+
+### Desktop experience
+
+- Customize 13 lobby themes with rearrangeable tiles, widgets and independent character and background controls. A bundled waterfall scene provides an offline fallback.
+- Display synchronized lyrics, romanization and translation where available. Adjust timing without closing the lyrics panel.
+- Choose from 18 visualizers, use a waveform seek bar, mix ambient sounds and save equalizer settings by output device.
+- Edit global shortcuts, switch mini-player layouts, choose a font and adjust 16 animation categories. System reduced motion takes priority.
+- Explore recent listening, rankings, streaks and activity by day and hour. Enable scrobbling or Discord Rich Presence individually.
+- Route newly opened files to the running desktop player. Release uploaded animation pixels and reuse shared textures to reduce lobby memory usage.
+
+### Distribution and contribution
+
+- Package Windows, Linux, Apple silicon and Intel macOS builds, a self-hosted web client and a locally signed Android APK. Generate an Arch package recipe from the Linux archive.
+- Include direct platform download links and checksums in release notes. Keep signing credentials outside the repository.
+- Add a pull request checklist and issue forms for bugs, feature requests, documentation and support. Require a changelog update with every commit.
+
+### Known limitations
+
+- Windows builds are unsigned. macOS bundles are ad hoc signed without notarization. Android streaming requires HTTPS.
+- Desktop, web and Android feature sets differ. Casting, handoff and listening rooms remain experimental.
+- The relay needs external access controls for exposure beyond loopback. Third-party animation packs, music and the optional Japanese dictionary are excluded from standard builds.
+
+[Unreleased]: https://github.com/E31n/Aurestia/compare/v0.1.0...develop
+[0.1.0]: https://github.com/E31n/Aurestia/releases/tag/v0.1.0

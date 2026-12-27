@@ -13,6 +13,7 @@ Where this section and the TRI block below differ, this section wins:
 - **Merging:** a card goes into `develop` when its tests and every check pass, run by the coordinator on exactly that commit. The reviewer looks at everything before it goes into `critical`, and `critical` changes only with the owner's yes to a batch. Cards with `gate = "owner"` need that yes before `develop` as well (ADR-64).
 - **Pushing:** only the coordinator pushes: `develop` after a merge, `critical` after an approved batch. Never force.
 - **CI:** GitHub workflows are started by hand only (ADR-24). Never add an automatic trigger.
+- Every commit must update [CHANGELOG.md](CHANGELOG.md), including changes to code, tests, docs, tooling and repository policy. Add or refine a meaningful entry under `## [Unreleased]` describing the effect for users or contributors. Consolidate related changes and avoid duplicate or filler entries. In the release commit, move the accumulated entries into the dated version section and leave Unreleased ready for the next commit.
 - **Commits:** small and conventional, by the owner's account. No `Co-Authored-By`, no "Generated with" lines and no names of AI tools, models or agents, whatever your tool adds.
 - **Publishing:** the repository stays private. Making it public, publishing a release or sharing it is the owner's decision alone.
 - **Never commit** secrets, server addresses, copyrighted art or lyrics, or AGPL code.

@@ -1,0 +1,84 @@
+name: Feature request
+description: Suggest an improvement for Aurestia on desktop, Android, web, or the shared engine.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping shape Aurestia! Please keep examples free of personal paths, server addresses, credentials, and copyrighted media.
+
+  - type: dropdown
+    id: target_platforms
+    attributes:
+      label: Target platform(s)
+      multiple: true
+      options:
+        - All clients (shared engine / contracts)
+        - Desktop (Windows / Linux / macOS)
+        - Android (Compose / Media3)
+        - Web (browser / Wasm)
+        - Self-hosted relay / deployment
+        - Plugins / SDK / optional packs
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Feature area
+      options:
+        - Library, search, sorting & sources
+        - Playback, audio, DSP & equalizer
+        - Queue, playlists & smart playlists
+        - Lyrics, readings, translation & practice mode
+        - Lobby, themes, widgets & customization
+        - Visualizers
+        - Downloads, cache & offline mode
+        - Privacy & integrations (Discord, scrobbling)
+        - Accessibility, localization & motion
+        - Packaging, self-hosting & relay
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What workflow is missing, awkward, or limiting today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe how you would like this to work and any settings or controls it should expose.
+    validations:
+      required: true
+
+  - type: textarea
+    id: privacy_accessibility
+    attributes:
+      label: Offline, privacy, or accessibility considerations
+      description: Optional. Does this require new network requests, external services, permissions, keyboard shortcuts, or reduced-motion handling?
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Optional. Mention any workarounds or other approaches you considered.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy_checks
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed personal paths, credentials, server addresses, and private media from this request.
+          required: true

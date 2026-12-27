@@ -1512,6 +1512,13 @@ sealed interface TrackFilter {
     data class Rules(
         val value: SmartRules,
     ) : TrackFilter
+    @Serializable @SerialName("artistSearch")
+    data class ArtistSearch(val value: Payload) : TrackFilter {
+        @Serializable data class Payload(val artist: ArtistId, val text: String)
+        constructor(artist: ArtistId, text: String) : this(Payload(artist, text))
+        val artist get() = value.artist
+        val text get() = value.text
+    }
 }
 
 @Serializable

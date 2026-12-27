@@ -9,6 +9,17 @@ from tools import release
 
 
 class Distribution(unittest.TestCase):
+    def test_notes_list_only_available_packages(self):
+        title, body = release.release_text(["windows-x86_64", "android"])
+        self.assertIn(release.VERSION, title)
+        self.assertNotIn("<!-- downloads -->", body)
+        self.assertNotIn("-unsigned.apk", body)
+        base = f"https://github.com/{release.REPO}/releases/download/{release.TAG}"
+        for target in release.PLATFORMS:
+            link = base + "/" + release.filename(target)
+            self.assertEqual(link in body, target in ("windows-x86_64", "android"))
+        self.assertIn(base + "/SHA256SUMS", body)
+
     def test_product_names(self):
         self.assertEqual(len(set(map(release.filename, release.PLATFORMS))), 6)
         self.assertIn('versionName = "' + release.VERSION + '"',

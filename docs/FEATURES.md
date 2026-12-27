@@ -13,7 +13,7 @@ Open **Lobby** and select the sliders in the control strip. The edit toolbar let
 - **Themes.** Try Signal for a palette that follows the cover. The other presets are Snowline, Velvet, Harvest, Shelf, Night watch, Samizdat, Radiograph, Afterimage, Witching Hour, Orrery, Remnant and Under the Flaming Dome. The presets include layout and typography. A linked portrait may need a network connection. Every theme can override the bundled waterfall background. If the chosen image is missing or unreadable, the waterfall scene is available offline.
 - **Characters.** Select the portrait to adjust its size, position or orientation, or remove it. The picker accepts a local file or link. Desktop supports compatible Spine 3.8 skeleton, atlas and texture packs. Backdrops and particles depend on the supplied layers. The L2D label here refers to these animations. Cubism model files are a different format.
 - **Optional content.** If a matching catalog ships alongside the executable, the theme card offers an install button with the compressed size. Browsing does not download the animation library. Installed packs stay in the profile and can be reused offline. The standard source and release archives exclude third-party character models. See [pack preparation](../tools/README.md#desktop-animation-and-dictionary-packs).
-- **Comfort.** Use Appearance to change contrast, colour mode, accent, language or reduced motion. Turn on reduced motion when an animated lobby makes the controls harder to follow.
+- **Comfort.** Use Appearance to change contrast, colour mode, accent or font. Open **Settings → Animations** to adjust individual effects or turn them all off. The master switch preserves the individual choices.
 
 ## Bring in music
 
