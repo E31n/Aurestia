@@ -447,7 +447,9 @@ fn playlist_entries_and_back(cx: &mut TestAppContext) {
     assert!(shown(cx, "Unplayed gems"));
     key(cx, "escape");
     visit(cx);
-    click(cx, ("playlist-row", 0usize));
+    click(cx, ("playlist-art", 1usize));
+    assert!(shown(cx, "Clear selection"));
+    click(cx, ("playlist-art", 1usize));
     visit(cx);
     assert!(shown(cx, "No songs match these rules"));
     click(cx, "playlist-edit-rules");
