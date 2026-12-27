@@ -2040,18 +2040,32 @@
       "featureId": "DEFAULT-05",
       "releasedAt": "2026-12-27T01:58:28Z",
       "releaseReason": "Completed bundled lobby default and release fixes"
+    },
+    "PICK-UI-06": {
+      "id": "PICK-UI-06",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_NAeselVrto34mJq60pxeLQQ4",
+      "runId": "run_29804848cd7d9c5d",
+      "resources": [
+        "ui/au-ui-kit/src/grid/",
+        "ui/au-ui-kit/src/track_list/",
+        "ui/au-ui-kit/src/theme.rs",
+        "ui/au-ui-kit/i18n/en/kit.ftl",
+        "ui/au-ui-kit/tests/",
+        "ui/au-ui-library/src/albums/",
+        "ui/au-ui-library/src/artists/",
+        "ui/au-ui-library/tests/",
+        "ui/au-ui-library/src/tracks/"
+      ],
+      "claimedAt": "2026-12-27T02:29:01Z",
+      "updatedAt": "2026-12-27T02:29:01Z",
+      "featureId": "PICK-06"
     }
   },
   "events": [
-    {
-      "at": "2026-12-25T05:43:56Z",
-      "type": "release",
-      "kind": "task",
-      "id": "FND-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "merged"
-    },
     {
       "at": "2026-12-25T05:44:03Z",
       "type": "release",
@@ -4394,6 +4408,26 @@
       "environment": "ThunderBlaze",
       "runId": "run_8d20ec03c300cf58",
       "resources": []
+    },
+    {
+      "at": "2026-12-27T02:29:01Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "PICK-UI-06",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_29804848cd7d9c5d",
+      "resources": [
+        "ui/au-ui-kit/src/grid/",
+        "ui/au-ui-kit/src/track_list/",
+        "ui/au-ui-kit/src/theme.rs",
+        "ui/au-ui-kit/i18n/en/kit.ftl",
+        "ui/au-ui-kit/tests/",
+        "ui/au-ui-library/src/albums/",
+        "ui/au-ui-library/src/artists/",
+        "ui/au-ui-library/tests/",
+        "ui/au-ui-library/src/tracks/"
+      ]
     }
   ]
 }
