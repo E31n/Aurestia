@@ -2317,19 +2317,29 @@
       "claimedAt": "2026-12-27T04:13:22Z",
       "updatedAt": "2026-12-27T04:13:22Z",
       "featureId": "TABLES-09"
+    },
+    "ARTISTS-09": {
+      "id": "ARTISTS-09",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_avpSKd0vkpRABVcQksuHBOqM",
+      "runId": "run_0a78b65df7913b3b",
+      "resources": [
+        "ui/au-ui-library/src/artists/mod.rs",
+        "ui/au-ui-library/src/artists/browse.rs",
+        "ui/au-ui-library/src/artists/index.rs",
+        "ui/au-ui-library/tests/artist_index.rs",
+        "ui/au-ui-library/i18n/en/artist.ftl",
+        "ui/au-ui-kit/src/grid/source.rs"
+      ],
+      "claimedAt": "2026-12-27T04:13:31Z",
+      "updatedAt": "2026-12-27T04:13:31Z",
+      "featureId": "TABLES-09"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T10:17:10Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "ART-NOTICE-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_c121b842512fd831",
-      "resources": []
-    },
     {
       "at": "2026-12-26T10:17:20Z",
       "type": "claim",
@@ -4679,6 +4689,23 @@
         "ui/au-ui-kit/src/lib.rs",
         "ui/au-ui-kit/tests/kit.rs",
         "ui/au-ui-player/src/"
+      ]
+    },
+    {
+      "at": "2026-12-27T04:13:31Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "ARTISTS-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_0a78b65df7913b3b",
+      "resources": [
+        "ui/au-ui-library/src/artists/mod.rs",
+        "ui/au-ui-library/src/artists/browse.rs",
+        "ui/au-ui-library/src/artists/index.rs",
+        "ui/au-ui-library/tests/artist_index.rs",
+        "ui/au-ui-library/i18n/en/artist.ftl",
+        "ui/au-ui-kit/src/grid/source.rs"
       ]
     }
   ]
