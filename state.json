@@ -2157,10 +2157,9 @@
     "PLAYER-07": {
       "id": "PLAYER-07",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_gWBaQI5xOla41l0jMlif3TNQ",
       "runId": "run_414a3e888c88ab0a",
       "resources": [
         "ui/au-ui-shell/src/player_bar/",
@@ -2175,8 +2174,10 @@
         "ui/au-ui-kit/tests/shots/"
       ],
       "claimedAt": "2026-12-27T03:02:29Z",
-      "updatedAt": "2026-12-27T03:02:29Z",
-      "featureId": "DETAIL-07"
+      "updatedAt": "2026-12-27T03:26:43Z",
+      "featureId": "DETAIL-07",
+      "releasedAt": "2026-12-27T03:26:43Z",
+      "releaseReason": "Completed detail pages and player controls"
     },
     "COMMON-07": {
       "id": "COMMON-07",
@@ -2211,25 +2212,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T08:47:43Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "LOBBY-ART-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_6d129455c63d2a3c",
-      "resources": [
-        "ui/au-ui-home/src/editor/keys.rs",
-        "ui/au-ui-home/src/editor/bar.rs",
-        "ui/au-ui-home/src/editor/sheet.rs",
-        "ui/au-ui-home/src/spine/",
-        "ui/au-ui-home/tests/art.rs",
-        "assets/operators.txt",
-        "Cargo.toml",
-        "plan/contracts/06-home.md"
-      ]
-    },
     {
       "at": "2026-12-26T08:53:09Z",
       "type": "claim",
@@ -4563,6 +4545,15 @@
       "type": "release",
       "kind": "task",
       "id": "LAYOUT-07",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed detail pages and player controls"
+    },
+    {
+      "at": "2026-12-27T03:26:43Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PLAYER-07",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed detail pages and player controls"
