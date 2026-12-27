@@ -47,6 +47,8 @@ pub enum Query {
         id: ArtistId,
     },
     Playlists,
+    /// Effective sources of visible recordings across manual playlists.
+    PlaylistSources,
     PlaylistItems {
         id: PlaylistId,
         offset: u32,
@@ -144,6 +146,7 @@ pub enum QueryResult {
     Album(AlbumDetail),
     Artist(ArtistDetail),
     Playlists(Vec<Playlist>),
+    PlaylistSources(Vec<(PlaylistId, Vec<SourceId>)>),
     Folder(FolderPage),
     Search(SearchHits),
     /// For `SearchSource`.

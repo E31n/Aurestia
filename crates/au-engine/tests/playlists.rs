@@ -539,6 +539,30 @@ fn edit_shows_at_once_and_syncs_later() {
 }
 
 #[test]
+fn playlist_sources_only_include_distinct_matching_recordings() {
+    let kit = Kit::new();
+    let a = add_source(&kit, "First");
+    let b = add_source(&kit, "Second");
+    let first = seed(&kit, a, &[remote("one", "Alpha"), remote("two", "Beta")]);
+    let second = seed(&kit, b, &[remote("three", "Gamma")]);
+    let engine = kit.engine();
+    kit.rt.run_until_idle();
+    let id = create_local(&kit, &engine, "Mixed");
+    playlist_intent(
+        &kit,
+        &engine,
+        PlaylistIntent::Add {
+            id,
+            what: PlayTarget::Tracks(vec![first["one"], second["three"], first["two"]]),
+        },
+    );
+    assert_eq!(
+        query(&kit, &engine, Query::PlaylistSources),
+        QueryResult::PlaylistSources(vec![(id, vec![a, b])])
+    );
+}
+
+#[test]
 fn add_takes_any_target() {
     let kit = Kit::new();
     let local = add_source(&kit, "Files");

@@ -66,6 +66,9 @@ pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, C
         Query::Album { id } => Ok(QueryResult::Album(library.album(id).await?)),
         Query::Artist { id } => Ok(QueryResult::Artist(library.artist(id).await?)),
         Query::Playlists => Ok(QueryResult::Playlists(smart::playlists(cx).await?)),
+        Query::PlaylistSources => Ok(QueryResult::PlaylistSources(
+            PlaylistRepo::new(db.clone()).sources().await?,
+        )),
         Query::PlaylistItems { id, offset, limit } => {
             if let Some(page) = smart::items(cx, id, offset, limit).await? {
                 return Ok(QueryResult::Tracks(page));
