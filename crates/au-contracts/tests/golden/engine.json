@@ -442,6 +442,7 @@
 {"kind":"liked"},
 {"kind":"album","value":7},
 {"kind":"artist","value":8},
+{"kind":"artistSearch","value":{"artist":8,"text":"night"}},
 {"kind":"genre","value":"value"},
 {"kind":"source","value":9},
 {"kind":"rules","value":{"limit":100,"matchAll":true,"rules":[{"field":"title","negate":true,"op":"is","value":{"kind":"text","value":"value"}}],"sort":{"by":"artist","descending":true}}}
