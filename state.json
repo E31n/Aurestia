@@ -2068,29 +2068,21 @@
     "PICK-SHOTS-06": {
       "id": "PICK-SHOTS-06",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_pM3yFZ-K5ErfEaB0guqwkBmR",
       "runId": "run_e338e6baad436424",
       "resources": [
         "ui/au-ui-kit/src/testing.rs"
       ],
       "claimedAt": "2026-12-27T02:37:16Z",
-      "updatedAt": "2026-12-27T02:37:16Z",
-      "featureId": "PICK-06"
+      "updatedAt": "2026-12-27T02:56:01Z",
+      "featureId": "PICK-06",
+      "releasedAt": "2026-12-27T02:56:01Z",
+      "releaseReason": "Completed library selection and menus"
     }
   },
   "events": [
-    {
-      "at": "2026-12-25T05:44:17Z",
-      "type": "release",
-      "kind": "task",
-      "id": "ENV-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "merged"
-    },
     {
       "at": "2026-12-25T05:44:24Z",
       "type": "release",
@@ -4444,6 +4436,15 @@
       "type": "release",
       "kind": "task",
       "id": "PICK-UI-06",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed library selection and menus"
+    },
+    {
+      "at": "2026-12-27T02:56:01Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PICK-SHOTS-06",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed library selection and menus"
