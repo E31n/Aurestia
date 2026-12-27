@@ -9,9 +9,9 @@ use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, Focusable as _, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled, Subscription, Task,
-    TestSupportExt as _, UniformListScrollHandle, Window, div, px, text, uniform_list,
+    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled, Subscription, Task, TestSupportExt as _,
+    UniformListScrollHandle, Window, div, px, text, uniform_list,
 };
 
 use crate::tracks::ui::{FocusPool, Load};
@@ -24,16 +24,11 @@ pub(super) fn open(route: Route, ui: UiCx, window: &mut Window, cx: &mut App) ->
     cx.new(|cx| PlaylistsView::new(ui, input, cx)).into()
 }
 
-#[derive(Clone, Copy)]
-pub(super) enum Editor {
-    New,
-    Rename(PlaylistId),
-}
-
 pub(super) struct PlaylistsView {
     pub(super) ui: UiCx,
     pub(super) input: Entity<InputState>,
-    pub(super) editor: Option<Editor>,
+    pub(super) renaming: Option<PlaylistId>,
+    pub(super) sources: super::sources::PlaylistSources,
     pub(super) playlists: Load<Vec<Playlist>>,
     pub(super) liked_total: Option<u32>,
     width: f32,
@@ -56,7 +51,8 @@ impl PlaylistsView {
         let mut view = Self {
             ui,
             input,
-            editor: None,
+            renaming: None,
+            sources: Default::default(),
             playlists: Load::Loading,
             liked_total: None,
             width: 0.,
@@ -74,16 +70,19 @@ impl PlaylistsView {
                 view.load(cx);
             }
         });
+        follow(&view.ui.engine.slices().sources, cx, |_, _, _| {});
         view.load(cx);
         view
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
+        self.sources.clear();
         self.generation = self.generation.wrapping_add(1);
         let generation = self.generation;
         let engine = self.ui.engine.clone();
         let task = cx.spawn(async move |view, cx| {
             let lists = engine.query(Query::Playlists).await;
+            let sources = super::sources::load(engine.as_ref()).await;
             let liked = engine
                 .query(Query::Tracks {
                     filter: TrackFilter::Liked,
@@ -96,6 +95,7 @@ impl PlaylistsView {
                 if view.generation != generation {
                     return;
                 }
+                view.sources = sources;
                 view.playlists = match lists {
                     Ok(QueryResult::Playlists(list)) => Load::Ready(list),
                     _ => Load::Failed,
@@ -110,42 +110,24 @@ impl PlaylistsView {
         self._task = Some(task);
     }
 
-    fn begin_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.input.update(cx, |state, cx| state.set_value("", window, cx));
-        let handle = self.input.read(cx).focus_handle(cx);
-        window.focus(&handle, cx);
-        self.editor = Some(Editor::New);
-        cx.notify();
-    }
-
     fn save_editor(&mut self, cx: &mut Context<Self>) {
-        let Some(editor) = self.editor else {
+        let Some(id) = self.renaming else {
             return;
         };
         let value = self.input.read(cx).value().to_string();
         let name = value.trim().to_string();
         if name.is_empty() {
-            self.editor = Some(editor);
-            cx.notify();
             return;
         }
-        self.editor = None;
-        match editor {
-            Editor::New => self.ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Create {
-                name,
-                what: None,
-                source: None,
-            })),
-            Editor::Rename(id) => self
-                .ui
-                .engine
-                .dispatch(Intent::Playlist(PlaylistIntent::Rename { id, name })),
-        }
+        self.renaming = None;
+        self.ui
+            .engine
+            .dispatch(Intent::Playlist(PlaylistIntent::Rename { id, name }));
         cx.notify();
     }
 
     fn cancel_editor(&mut self, cx: &mut Context<Self>) {
-        self.editor = None;
+        self.renaming = None;
         cx.notify();
     }
 }
@@ -163,7 +145,9 @@ impl Render for PlaylistsView {
         let new_button = button("playlist-new", t!("playlists.new-playlist"))
             .primary()
             .icon(IconName::Add)
-            .on_click(cx.listener(|view, _: &ClickEvent, window, cx| view.begin_create(window, cx)));
+            .on_click(cx.listener(|view, _: &ClickEvent, window, cx| {
+                au_ui_kit::track_list::open_playlist_creator(None, None, view.ui.clone(), window, cx);
+            }));
         let ui = self.ui.clone();
         let smart =
             button("playlist-new-smart", t!("smart.new")).on_click(move |_, _, cx| crate::smart::show(&ui, None, cx));
@@ -186,7 +170,7 @@ impl Render for PlaylistsView {
             Some(actions.max_w_full().into_any_element()),
             &tokens,
         ));
-        if self.editor.is_some() {
+        if self.renaming.is_some() {
             page = page.child(self.name_form(cx));
         }
         let body: AnyElement = match &self.playlists {

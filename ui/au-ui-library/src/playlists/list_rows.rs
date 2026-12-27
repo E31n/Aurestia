@@ -16,8 +16,8 @@ use gpui_kit::{
 
 use crate::tracks::ui::{Load, format_duration_ms};
 
-use super::common::{ask_delete, heart_tile, sync_badge, sync_label};
-use super::list::{Editor, PlaylistsView};
+use super::common::{ask_delete, heart_tile, source_label, sync_badge};
+use super::list::PlaylistsView;
 
 impl PlaylistsView {
     pub(super) fn render_rows(
@@ -34,7 +34,7 @@ impl PlaylistsView {
         };
         range
             .map(|row| {
-                let mut line = h_flex().items_start().w_full().gap(px(16.)).h(px(size + 84.));
+                let mut line = h_flex().items_start().w_full().gap(px(16.)).h(px(size + 116.));
                 for index in row * columns..((row + 1) * columns).min(lists.len() + 1) {
                     line = line.child(if index == 0 {
                         self.liked_row(size, &tokens, window, cx)
@@ -148,8 +148,13 @@ impl PlaylistsView {
         let manual = playlist.rules.is_none();
         let songs = t!("kit.songs", count = playlist.track_count).to_string();
         let length = format_duration_ms(playlist.duration_ms);
-        let sync = sync_label(playlist.sync).to_string();
-        let label = format!("{} — {songs}, {length}, {sync}", playlist.name);
+        let summary = super::sources::summary(&self.ui, playlist, self.sources.get(&id).map(Vec::as_slice));
+        let label = format!(
+            "{} — {songs}, {length}, {}, {}",
+            playlist.name,
+            summary.label,
+            summary.sync.label()
+        );
         let route = Route {
             kind: RouteKind::Playlist,
             id: Some(id.0),
@@ -168,6 +173,8 @@ impl PlaylistsView {
         let ui = self.ui.clone();
         let quality = self.ui.engine.slices().settings.borrow().downloads_quality();
         let name = playlist.name.clone();
+        let share = summary.share;
+        let count = playlist.track_count;
         let more_button = icon_button(
             ElementId::NamedInteger("playlist-more".into(), id.0 as u64),
             IconName::MenuDots,
@@ -184,57 +191,66 @@ impl PlaylistsView {
             let entity_rename = entity.clone();
             let input_rename = input.clone();
             let name_rename = name.clone();
-            menu.item(menu_item(t!("kit.menu-play"), IconName::Play, move |_, _| {
-                engine_play.dispatch(Intent::Queue(QueueIntent::Play {
-                    what: PlayTarget::Playlist(id),
-                    start: Start::First,
-                    shuffle: None,
-                }));
-            }))
-            .item(menu_item(
-                t!("kit.menu-play-next"),
-                IconName::ListArrowUp,
-                move |_, _| {
-                    engine_next.dispatch(Intent::Queue(QueueIntent::PlayNext {
+            let menu = menu
+                .item(menu_item(t!("kit.menu-play"), IconName::Play, move |_, _| {
+                    engine_play.dispatch(Intent::Queue(QueueIntent::Play {
                         what: PlayTarget::Playlist(id),
+                        start: Start::First,
+                        shuffle: None,
                     }));
-                },
-            ))
-            .item(menu_item(
-                t!("kit.menu-add-to-queue"),
-                IconName::ListArrowDown,
-                move |_, _| {
-                    engine_append.dispatch(Intent::Queue(QueueIntent::Append {
-                        what: PlayTarget::Playlist(id),
-                    }));
-                },
-            ))
-            .separator()
-            .item(menu_item(
-                t!("kit.menu-download"),
-                IconName::CloudDownload,
-                move |_, _| {
-                    engine_download.dispatch(Intent::Download(DownloadIntent::Add {
-                        what: PlayTarget::Playlist(id),
-                        quality,
-                    }));
-                },
-            ))
-            .separator()
-            .item(menu_item(t!("playlists.rename"), IconName::Pen, move |window, cx| {
-                input_rename.update(cx, |state, cx| state.set_value(name_rename.clone(), window, cx));
-                let handle = input_rename.read(cx).focus_handle(cx);
-                window.focus(&handle, cx);
-                entity_rename.update(cx, |view, cx| {
-                    view.editor = Some(Editor::Rename(id));
-                    cx.notify();
-                });
-            }))
-            .item(menu_item(
-                t!("playlists.delete"),
-                IconName::TrashBinTrash,
-                move |window, cx| ask_delete(&ui_delete, id, &name_delete, window, cx),
-            ))
+                }))
+                .item(menu_item(
+                    t!("kit.menu-play-next"),
+                    IconName::ListArrowUp,
+                    move |_, _| {
+                        engine_next.dispatch(Intent::Queue(QueueIntent::PlayNext {
+                            what: PlayTarget::Playlist(id),
+                        }));
+                    },
+                ))
+                .item(menu_item(
+                    t!("kit.menu-add-to-queue"),
+                    IconName::ListArrowDown,
+                    move |_, _| {
+                        engine_append.dispatch(Intent::Queue(QueueIntent::Append {
+                            what: PlayTarget::Playlist(id),
+                        }));
+                    },
+                ))
+                .separator()
+                .item(menu_item(
+                    t!("kit.menu-download"),
+                    IconName::CloudDownload,
+                    move |_, _| {
+                        engine_download.dispatch(Intent::Download(DownloadIntent::Add {
+                            what: PlayTarget::Playlist(id),
+                            quality,
+                        }));
+                    },
+                ));
+            let menu = if share {
+                let ui = ui.clone();
+                menu.item(menu_item(t!("playlists.share"), IconName::Share, move |window, cx| {
+                    super::share::copy(&ui, id, count, window, cx);
+                }))
+            } else {
+                menu
+            };
+            menu.separator()
+                .item(menu_item(t!("playlists.rename"), IconName::Pen, move |window, cx| {
+                    input_rename.update(cx, |state, cx| state.set_value(name_rename.clone(), window, cx));
+                    let handle = input_rename.read(cx).focus_handle(cx);
+                    window.focus(&handle, cx);
+                    entity_rename.update(cx, |view, cx| {
+                        view.renaming = Some(id);
+                        cx.notify();
+                    });
+                }))
+                .item(menu_item(
+                    t!("playlists.delete"),
+                    IconName::TrashBinTrash,
+                    move |window, cx| ask_delete(&ui_delete, id, &name_delete, window, cx),
+                ))
         });
         let more = div()
             .id(("playlist-more-wrap", slot))
@@ -242,21 +258,16 @@ impl PlaylistsView {
             .on_click(|_: &ClickEvent, _, cx| cx.stop_propagation())
             .child(more_button);
 
-        let mut meta = h_flex().w_full().items_center().gap_2();
-        meta = meta.child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_size(px(12.0))
-                .text_color(tokens.ink_muted)
-                .child(text!(SharedString::from(if playlist.duration_ms == 0 {
-                    songs
-                } else {
-                    format!("{songs} · {length}")
-                }))),
-        );
-        meta = meta.child(sync_badge(playlist.sync, tokens, "playlist-row-sync", id.0 as u64));
+        let meta = div()
+            .w_full()
+            .truncate()
+            .text_size(px(12.0))
+            .text_color(tokens.ink_muted)
+            .child(text!(SharedString::from(if playlist.duration_ms == 0 {
+                songs
+            } else {
+                format!("{songs} · {length}")
+            })));
 
         let mut row = div()
             .id(("playlist-row", slot))
@@ -307,7 +318,9 @@ impl PlaylistsView {
                     )))
                     .child(more),
             )
-            .child(meta);
+            .child(meta)
+            .child(source_label(&summary, tokens))
+            .child(sync_badge(summary.sync, tokens, "playlist-row-sync", id.0 as u64));
         if check_focus.is_focused(window) && window.last_input_was_keyboard() {
             row = row.focus_ring_style(window, cx);
         }

@@ -5,11 +5,16 @@
 use std::sync::Arc;
 
 use au_contracts::engine::{
-    Intent, LibrarySlice, PlaylistIntent, Query, QueryResult, Spot, TrackFilter, TrackPage, TrackSort,
+    Intent, LibrarySlice, PlaylistIntent, Query, QueryResult, SourceState, SourceStatus, SourcesSlice, Spot,
+    TrackFilter, TrackPage, TrackSort,
 };
-use au_contracts::ids::{ArtistId, PlaylistId, TrackId};
-use au_contracts::model::{ArtistRef, Playlist, PlaylistKind, SyncState, Track, TrackState, Trim};
+use au_contracts::ids::{ArtistId, PlaylistId, SourceId, TrackId, VersionId};
+use au_contracts::model::{
+    ArtistRef, AudioFormat, Availability, Codec, Playlist, PlaylistKind, ReplayGain, SyncState, Track, TrackState,
+    TrackVersion, Trim,
+};
 use au_contracts::nav::{Route, RouteKind};
+use au_contracts::provider::{Capabilities, SourceConfig, SourceKind};
 use au_contracts::theme::ThemeMode;
 use au_testkit::FakeEngine;
 use au_ui_kit::testing::{DESKTOP, shot, theme};
@@ -141,7 +146,7 @@ fn playlist(id: i64, name: &str, sync: SyncState, tracks: &[Track]) -> Playlist 
         track_count: tracks.len() as u32,
         duration_ms: tracks.iter().map(|track| u64::from(track.duration_ms)).sum(),
         cover: None,
-        source: None,
+        source: (sync != SyncState::LocalOnly).then_some(SourceId(2)),
         sync,
         updated_at: 1_700_000_000_000,
         rules: None,
@@ -150,6 +155,65 @@ fn playlist(id: i64, name: &str, sync: SyncState, tracks: &[Track]) -> Playlist 
 
 fn answer_playlists(engine: &FakeEngine, playlists: &[Playlist]) {
     engine.answer(Query::Playlists, QueryResult::Playlists(playlists.to_vec()));
+    engine.set_sources(SourcesSlice {
+        sources: [
+            (1, "Folder", SourceKind::Local),
+            (2, "North", SourceKind::Subsonic),
+            (3, "South", SourceKind::Jellyfin),
+        ]
+        .into_iter()
+        .map(|(id, name, kind)| SourceStatus {
+            config: SourceConfig {
+                id: SourceId(id),
+                kind,
+                name: name.to_owned(),
+                enabled: true,
+                priority: 0,
+                base_url: None,
+                username: None,
+                options: Value::Null,
+            },
+            state: SourceState::Idle,
+            tracks: 0,
+            last_sync_at: None,
+            capabilities: Capabilities::PLAYLISTS_WRITE,
+        })
+        .collect(),
+        ..SourcesSlice::default()
+    });
+    engine.answer(
+        Query::PlaylistSources,
+        QueryResult::PlaylistSources(
+            playlists
+                .iter()
+                .map(|p| (p.id, vec![p.source.unwrap_or(SourceId(1))]))
+                .collect(),
+        ),
+    );
+}
+
+fn version(id: i64) -> TrackVersion {
+    TrackVersion {
+        id: VersionId(id),
+        source: SourceId(id),
+        item: "private/folder/song?token=hidden".into(),
+        title: String::new(),
+        album: None,
+        format: AudioFormat {
+            codec: Codec::Flac,
+            sample_rate_hz: None,
+            bit_depth: None,
+            channels: None,
+            bitrate_kbps: None,
+        },
+        size_bytes: None,
+        availability: if id == 1 {
+            Availability::Local
+        } else {
+            Availability::Online
+        },
+        gain: ReplayGain::default(),
+    }
 }
 
 fn answer_items(engine: &FakeEngine, id: PlaylistId, tracks: &[Track]) {
@@ -447,6 +511,174 @@ fn sync_badges(cx: &mut TestAppContext) {
     }
     assert!(contains_text(&shown, t!("playlists.liked-songs").as_ref()));
     assert!(contains_text(&shown, t!("kit.songs", count = 2).as_ref()));
+}
+
+#[gpui_kit::test]
+fn mixed_sources_override_synced_and_label_effective_versions(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut tracks = sample_tracks();
+    tracks.truncate(3);
+    tracks[0].versions = vec![version(1), version(2)];
+    tracks[1].versions = vec![version(3), version(1)];
+    tracks[2].versions = vec![version(3)];
+    let member = playlist(1, "Mix", SyncState::Synced, &tracks);
+    answer_playlists(&engine, std::slice::from_ref(&member));
+    answer_items(&engine, member.id, &tracks);
+    engine.answer(
+        Query::PlaylistSources,
+        QueryResult::PlaylistSources(vec![(member.id, vec![SourceId(1), SourceId(2), SourceId(3)])]),
+    );
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Playlist, Some(1)));
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, t!("playlists.source-many-local").as_ref()));
+    assert!(contains_text(&shown, t!("playlists.sync-local").as_ref()));
+    assert!(!contains_text(&shown, t!("playlists.sync-synced").as_ref()));
+    for (slot, name) in ["North", "Folder", "South"].into_iter().enumerate() {
+        assert!(label_of(cx, ("playlist-row", slot)).unwrap().contains(name));
+    }
+    assert!(cx.update(|window, _| window.try_find("playlist-share").is_none()));
+    engine.answer(
+        Query::PlaylistSources,
+        QueryResult::PlaylistSources(vec![(member.id, vec![SourceId(1), SourceId(2)])]),
+    );
+    engine.set_library(library(2));
+    frame(cx);
+    assert!(contains_text(
+        &tree_nodes(cx),
+        t!("playlists.source-plus-local", name = "North").as_ref()
+    ));
+    assert!(cx.update(|window, _| window.try_find("playlist-share").is_none()));
+}
+
+#[gpui_kit::test]
+fn share_copies_only_song_metadata_and_requires_known_sources(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut tracks = sample_tracks();
+    tracks.truncate(2);
+    tracks[0].versions = vec![version(1), version(2)];
+    tracks[1].versions = vec![version(2)];
+    let member = playlist(1, "Mix", SyncState::Synced, &tracks);
+    answer_playlists(&engine, std::slice::from_ref(&member));
+    answer_items(&engine, member.id, &tracks);
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Playlist, Some(1)));
+    click(cx, "playlist-share");
+    let copied = cx
+        .update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()))
+        .unwrap();
+    assert_eq!(copied, "The Testers - Alpha\nThe Testers - Bravo");
+    answer_items(&engine, member.id, &tracks[..1]);
+    click(cx, "playlist-share");
+    assert_eq!(
+        cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()))
+            .as_deref(),
+        Some(copied.as_str())
+    );
+    tracks[0].title = "/private/song.flac".into();
+    answer_items(&engine, member.id, &tracks);
+    click(cx, "playlist-share");
+    assert_eq!(
+        cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text())),
+        Some(copied)
+    );
+    engine.answer(Query::PlaylistSources, QueryResult::PlaylistSources(vec![]));
+    engine.set_library(library(2));
+    frame(cx);
+    assert!(contains_text(&tree_nodes(cx), t!("playlists.source-unknown").as_ref()));
+    assert!(cx.update(|window, _| window.try_find("playlist-share").is_none()));
+}
+
+#[gpui_kit::test]
+fn empty_and_unavailable_sources_do_not_claim_synced_tracks(cx: &mut TestAppContext) {
+    use au_contracts::error::{CoreError, ErrorCode};
+
+    let engine = FakeEngine::new();
+    let tracks = sample_tracks();
+    let lists = [
+        playlist(1, "Empty", SyncState::Pending, &[]),
+        playlist(2, "Unknown", SyncState::Synced, &tracks),
+        playlist(3, "Cross-server", SyncState::Synced, &tracks),
+    ];
+    answer_playlists(&engine, &lists);
+    engine.answer(
+        Query::PlaylistSources,
+        QueryResult::PlaylistSources(vec![
+            (PlaylistId(1), Vec::new()),
+            (PlaylistId(2), Vec::new()),
+            (PlaylistId(3), vec![SourceId(2), SourceId(3)]),
+        ]),
+    );
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Playlists, None));
+    let row = |cx: &mut VisualTestContext, slot: usize| label_of(cx, ("playlist-row", slot)).unwrap();
+    assert!(row(cx, 0).contains("North"));
+    assert!(row(cx, 0).contains(t!("playlists.sync-waiting").as_ref()));
+    assert!(row(cx, 1).contains(t!("playlists.source-unknown").as_ref()));
+    assert!(row(cx, 2).contains(t!("playlists.source-many").as_ref()));
+    assert!(row(cx, 2).contains(t!("playlists.sync-local").as_ref()));
+    engine.refuse(
+        Query::PlaylistSources,
+        CoreError::new(ErrorCode::Unsupported, "unavailable"),
+    );
+    engine.set_library(library(2));
+    frame(cx);
+    assert!(row(cx, 2).contains(t!("playlists.sync-unknown").as_ref()));
+}
+
+#[gpui_kit::test]
+fn new_playlist_chooses_remote_or_unsynced_storage(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    answer_playlists(&engine, &[]);
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Playlists, None));
+    for (choice, source) in [
+        (ElementId::from(("create-playlist-source", 1usize)), Some(SourceId(2))),
+        (ElementId::from("create-playlist-multiple"), None),
+        (ElementId::from(("create-playlist-source", 0usize)), None),
+    ] {
+        click(cx, "playlist-new");
+        cx.simulate_input("Evening");
+        frame(cx);
+        click(cx, choice);
+        click(cx, "create-playlist-submit");
+        assert_eq!(
+            engine.intents().last(),
+            Some(&Intent::Playlist(PlaylistIntent::Create {
+                name: "Evening".into(),
+                what: None,
+                source,
+            }))
+        );
+    }
+    assert_eq!(engine.intents().len(), 3);
+}
+
+#[gpui_kit::test]
+fn imported_tracks_and_name_survive_the_destination_picker(cx: &mut TestAppContext) {
+    use au_contracts::engine::PlayTarget;
+
+    let engine = FakeEngine::new();
+    answer_playlists(&engine, &[]);
+    let (ui, cx) = open(cx, engine.clone(), at(RouteKind::Playlists, None));
+    let songs = PlayTarget::Tracks(vec![TrackId(8), TrackId(3)]);
+    cx.update(|window, cx| {
+        au_ui_kit::track_list::open_playlist_creator(
+            Some(("Road Trip".into(), t!("kit.songs", count = 2))),
+            Some(songs.clone()),
+            ui,
+            window,
+            cx,
+        );
+    });
+    frame(cx);
+    assert!(engine.intents().is_empty());
+    click(cx, ("create-playlist-source", 2usize));
+    click(cx, "create-playlist-submit");
+    assert_eq!(
+        engine.intents(),
+        vec![Intent::Playlist(PlaylistIntent::Create {
+            name: "Road Trip".into(),
+            what: Some(songs),
+            source: Some(SourceId(3)),
+        })]
+    );
 }
 
 #[gpui_kit::test]

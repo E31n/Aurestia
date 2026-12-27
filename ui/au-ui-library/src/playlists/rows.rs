@@ -137,8 +137,21 @@ impl PlaylistView {
         let check_focus = focus.clone();
         let playlist_id = self.id;
 
+        let mut artists = artists_line(&item.track.artists);
+        if let crate::tracks::ui::Load::Ready(playlist) = &self.playlist
+            && self.sources.as_deref().is_none_or(|ids| match ids {
+                [id] => playlist.source.is_some_and(|source| source != *id),
+                _ => true,
+            })
+        {
+            let source = super::sources::song_source(&self.ui, playlist.source, &item.track);
+            artists = if artists.is_empty() {
+                source.to_string()
+            } else {
+                format!("{source} · {artists}")
+            };
+        }
         let title = item.track.title;
-        let artists = artists_line(&item.track.artists);
         let duration = format_duration_ms(u64::from(item.track.duration_ms));
         let cover_id = item.track.cover;
         let label = if artists.is_empty() {
