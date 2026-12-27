@@ -3031,28 +3031,25 @@
       "updatedAt": "2026-12-27T23:48:43Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "ACCENTS-97A-2": {
+      "id": "ACCENTS-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_z_i6MI7t5PkdpfWuzKvcScr-",
+      "runId": "run_31a801db071560e1",
+      "resources": [
+        "ui/au-ui-kit/src/theme/accents.rs"
+      ],
+      "claimedAt": "2026-12-27T23:49:53Z",
+      "updatedAt": "2026-12-27T23:49:53Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T20:39:33Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "PROMO-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_d5f73a7a813a2041",
-      "resources": [
-        "docs/",
-        "README.md",
-        ".github/workflows/release.yml",
-        "tools/release.py",
-        "crates/au-platform/src/network/macos.rs",
-        "packaging/",
-        "Cargo.toml",
-        "Cargo.lock"
-      ]
-    },
     {
       "at": "2026-12-26T20:53:22Z",
       "type": "release",
@@ -5485,6 +5482,18 @@
         "ui/au-ui-kit/src/grid/state.rs",
         "ui/au-ui-library/src/albums/list.rs",
         "ui/au-ui-library/src/playlists/list_rows.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T23:49:53Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "ACCENTS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_31a801db071560e1",
+      "resources": [
+        "ui/au-ui-kit/src/theme/accents.rs"
       ]
     }
   ]
