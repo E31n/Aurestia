@@ -303,6 +303,18 @@
       "updatedAt": "2026-12-27T05:01:22Z",
       "releasedAt": "2026-12-27T05:01:22Z",
       "releaseReason": "Completed tables, catalogue, selection and motion"
+    },
+    "SHIP-010": {
+      "id": "SHIP-010",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_si_Fifn9fCwqQ8hqPpSi-zQy",
+      "runId": "run_4ec3060944893b8d",
+      "resources": [],
+      "claimedAt": "2026-12-27T05:02:17Z",
+      "updatedAt": "2026-12-27T05:02:17Z"
     }
   },
   "tasks": {
@@ -2447,18 +2459,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T12:11:52Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "ROTATE-TEST-27",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_f4a1d9fcaa8f20ee",
-      "resources": [
-        "ui/au-ui-kit/tests/visualizer.rs"
-      ]
-    },
     {
       "at": "2026-12-26T12:15:41Z",
       "type": "release",
@@ -4826,6 +4826,16 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed tables, catalogue, selection and motion"
+    },
+    {
+      "at": "2026-12-27T05:02:17Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "SHIP-010",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_4ec3060944893b8d",
+      "resources": []
     }
   ]
 }
