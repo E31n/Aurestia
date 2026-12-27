@@ -2580,10 +2580,9 @@
     "VIZ-10": {
       "id": "VIZ-10",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_wKI5vQEwnwTsRxZgcYgoV2DO",
       "runId": "run_20fcbecc6a2ca557",
       "resources": [
         "ui/au-ui-player/src/visualizer/",
@@ -2593,8 +2592,10 @@
         "ui/au-ui-player/tests/visualizer.rs"
       ],
       "claimedAt": "2026-12-27T08:59:41Z",
-      "updatedAt": "2026-12-27T08:59:41Z",
-      "featureId": "PLAYER-10"
+      "updatedAt": "2026-12-27T09:31:47Z",
+      "featureId": "PLAYER-10",
+      "releasedAt": "2026-12-27T09:31:47Z",
+      "releaseReason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
     },
     "PAGE-10": {
       "id": "PAGE-10",
@@ -2660,26 +2661,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T18:19:28Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "BUNDLE-29",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_4a1af4a9cb501c38",
-      "resources": [
-        "crates/au-theme/build.rs",
-        "crates/au-theme/src/skin/",
-        "crates/au-theme/Cargo.toml",
-        "crates/au-theme/tests/optional.rs",
-        "crates/au-engine/src/compose/desktop.rs",
-        "crates/au-engine/src/handlers/home/documents.rs",
-        "Cargo.lock",
-        "tools/theme_bundle.py",
-        "ui/au-ui-shell/tests/settings.rs"
-      ]
-    },
     {
       "at": "2026-12-26T18:24:18Z",
       "type": "claim",
@@ -5049,6 +5030,15 @@
       "type": "release",
       "kind": "task",
       "id": "PICK-10",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
+    },
+    {
+      "at": "2026-12-27T09:31:47Z",
+      "type": "release",
+      "kind": "task",
+      "id": "VIZ-10",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
