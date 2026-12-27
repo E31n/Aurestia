@@ -1767,6 +1767,22 @@
       "claimedAt": "2026-12-27T00:19:23Z",
       "updatedAt": "2026-12-27T00:19:23Z",
       "featureId": "LIBRARY-04"
+    },
+    "HUD-04": {
+      "id": "HUD-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_9mJy5_0KYJOyouRNMYAxviyu",
+      "runId": "run_7f60b3b9bb588d31",
+      "resources": [
+        "assets/widgets/hud-status/widget.json",
+        "crates/au-widgets/tests/builtin_live.rs"
+      ],
+      "claimedAt": "2026-12-27T00:20:01Z",
+      "updatedAt": "2026-12-27T00:20:01Z",
+      "featureId": "LIBRARY-04"
     }
   },
   "events": [
@@ -3827,6 +3843,19 @@
         "ui/au-ui-library/tests/shots/",
         "ui/au-ui-kit/tests/shots/",
         "ui/au-ui-shell/tests/shots/"
+      ]
+    },
+    {
+      "at": "2026-12-27T00:20:01Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "HUD-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_7f60b3b9bb588d31",
+      "resources": [
+        "assets/widgets/hud-status/widget.json",
+        "crates/au-widgets/tests/builtin_live.rs"
       ]
     }
   ]
