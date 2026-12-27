@@ -2006,18 +2006,25 @@
       "claimedAt": "2026-12-27T01:44:15Z",
       "updatedAt": "2026-12-27T01:44:15Z",
       "featureId": "DEFAULT-05"
+    },
+    "FAILOVER-05": {
+      "id": "FAILOVER-05",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_S1k4_hdCw6971cZ1umjwIxI0",
+      "runId": "run_6ae4c9c25c02f96e",
+      "resources": [
+        "crates/au-engine/src/handlers/home/pictures.rs",
+        "crates/au-engine/tests/home.rs"
+      ],
+      "claimedAt": "2026-12-27T01:50:53Z",
+      "updatedAt": "2026-12-27T01:50:53Z",
+      "featureId": "DEFAULT-05"
     }
   },
   "events": [
-    {
-      "at": "2026-12-24T09:39:36Z",
-      "type": "release",
-      "kind": "task",
-      "id": "FND-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "merged"
-    },
     {
       "at": "2026-12-24T09:41:26Z",
       "type": "claim",
@@ -4387,6 +4394,19 @@
       "runId": "run_d361b8fe7e52b553",
       "resources": [
         "ui/au-ui-home/tests/stage.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T01:50:53Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "FAILOVER-05",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_6ae4c9c25c02f96e",
+      "resources": [
+        "crates/au-engine/src/handlers/home/pictures.rs",
+        "crates/au-engine/tests/home.rs"
       ]
     }
   ]
