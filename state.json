@@ -2393,10 +2393,9 @@
     "SEARCH-09": {
       "id": "SEARCH-09",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_Yojd3AUTgLRL9hmriGZaAoft",
       "runId": "run_ac5b408dabc90dcb",
       "resources": [
         "crates/au-contracts/src/engine/queries.rs",
@@ -2406,8 +2405,10 @@
         "ui/au-ui-library/src/mixes/mod.rs"
       ],
       "claimedAt": "2026-12-27T04:15:15Z",
-      "updatedAt": "2026-12-27T04:15:15Z",
-      "featureId": "TABLES-09"
+      "updatedAt": "2026-12-27T05:00:57Z",
+      "featureId": "TABLES-09",
+      "releasedAt": "2026-12-27T05:00:57Z",
+      "releaseReason": "Completed tables, catalogue, selection and motion"
     },
     "EFFECTS-09": {
       "id": "EFFECTS-09",
@@ -2443,15 +2444,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T11:58:29Z",
-      "type": "release",
-      "kind": "task",
-      "id": "LAYER-FX-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop"
-    },
     {
       "at": "2026-12-26T11:58:36Z",
       "type": "release",
@@ -4824,6 +4816,15 @@
       "type": "release",
       "kind": "task",
       "id": "ROWS-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed tables, catalogue, selection and motion"
+    },
+    {
+      "at": "2026-12-27T05:00:57Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SEARCH-09",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed tables, catalogue, selection and motion"
