@@ -2726,19 +2726,20 @@
     "SETTINGS-97A28B": {
       "id": "SETTINGS-97A28B",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_VKb68T_q0HC5i1NNh0CfGnjM",
       "runId": "run_78c5a5c791b36c8b",
       "resources": [
         "ui/au-ui-shell/src/settings/",
         "ui/au-ui-kit/src/controls/choices.rs"
       ],
       "claimedAt": "2026-12-27T22:27:47Z",
-      "updatedAt": "2026-12-27T22:27:47Z",
+      "updatedAt": "2026-12-27T22:52:05Z",
       "featureId": "PLAYER-97A28B",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-27T22:52:05Z",
+      "releaseReason": "local edits integrated"
     },
     "TIMING-97A28B": {
       "id": "TIMING-97A28B",
@@ -2811,22 +2812,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T19:57:49Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "FIXDIST-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_30fd1dc9a7bd8b1a",
-      "resources": [
-        "apps/desktop/src/options.rs",
-        "apps/desktop/src/main.rs",
-        "ui/au-ui-shell/src/settings/licences.txt",
-        "tools/script-guest.ps1",
-        "crates/au-script/guest.wasm"
-      ]
-    },
     {
       "at": "2026-12-26T20:08:56Z",
       "type": "claim",
@@ -5181,6 +5166,15 @@
       "type": "release",
       "kind": "task",
       "id": "TIMING-97A28B",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "local edits integrated"
+    },
+    {
+      "at": "2026-12-27T22:52:05Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SETTINGS-97A28B",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "local edits integrated"
