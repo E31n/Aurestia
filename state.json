@@ -2366,10 +2366,9 @@
     "ROWS-09": {
       "id": "ROWS-09",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_75rshoiLj81Hpw_0wKmcwaRK",
       "runId": "run_14f1eed48554c0b5",
       "resources": [
         "ui/au-ui-library/src/albums/page.rs",
@@ -2386,8 +2385,10 @@
         "ui/au-ui-kit/i18n/en/"
       ],
       "claimedAt": "2026-12-27T04:13:49Z",
-      "updatedAt": "2026-12-27T04:13:49Z",
-      "featureId": "TABLES-09"
+      "updatedAt": "2026-12-27T05:00:49Z",
+      "featureId": "TABLES-09",
+      "releasedAt": "2026-12-27T05:00:49Z",
+      "releaseReason": "Completed tables, catalogue, selection and motion"
     },
     "SEARCH-09": {
       "id": "SEARCH-09",
@@ -2442,19 +2443,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T11:43:01Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "LAYER-FX-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_c4123db1792f5e50",
-      "resources": [
-        "ui/au-ui-home/src/spine/",
-        "ui/au-ui-home/src/area.rs"
-      ]
-    },
     {
       "at": "2026-12-26T11:58:29Z",
       "type": "release",
@@ -4827,6 +4815,15 @@
       "type": "release",
       "kind": "task",
       "id": "CARD-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed tables, catalogue, selection and motion"
+    },
+    {
+      "at": "2026-12-27T05:00:49Z",
+      "type": "release",
+      "kind": "task",
+      "id": "ROWS-09",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed tables, catalogue, selection and motion"
