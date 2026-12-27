@@ -4,6 +4,7 @@ mod dialogs;
 mod menu;
 pub mod metrics;
 mod page;
+mod tuning;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -39,6 +40,9 @@ pub struct LyricsView {
     doc_ptr: Option<Arc<LyricsDoc>>,
     track: Option<TrackId>,
     offset_ms: i32,
+    tuning: bool,
+    pending_offset: Option<i32>,
+    offset_timeout: Option<Task<()>>,
     pub(super) following: bool,
     pause_timer: Option<Task<()>>,
     scroll_epoch: usize,
@@ -81,6 +85,9 @@ impl LyricsView {
                 doc_ptr: initial_lyrics.doc.clone(),
                 track: initial_lyrics.track,
                 offset_ms: initial_lyrics.offset_ms,
+                tuning: false,
+                pending_offset: None,
+                offset_timeout: None,
                 following: true,
                 pause_timer: None,
                 scroll_epoch: 0,
@@ -173,6 +180,13 @@ impl LyricsView {
             (None, None) => false,
             _ => true,
         };
+        if track_changed || doc_changed || self.pending_offset == Some(slice.offset_ms) {
+            self.pending_offset = None;
+            self.offset_timeout = None;
+        }
+        if track_changed || doc_changed {
+            self.tuning = false;
+        }
         let offset_changed = self.offset_ms != slice.offset_ms;
         if !track_changed && !doc_changed && !offset_changed {
             return;

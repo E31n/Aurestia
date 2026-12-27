@@ -36,8 +36,11 @@ sync-none = Unsynced
 
 offset-section = Timing
 offset-current = Timing: { $value }
-offset-earlier = Earlier (+0.1 s)
-offset-later = Later (−0.1 s)
+offset-adjust = Adjust timing
+offset-earlier = Earlier
+offset-later = Later
+offset-close = Close timing controls
+offset-step = { $direction } by { $amount }
 offset-reset = Reset timing
 
 search = Search lyrics…

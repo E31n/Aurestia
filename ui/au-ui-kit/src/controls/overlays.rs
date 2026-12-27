@@ -53,7 +53,8 @@ pub fn popup_menu(menu: PopupMenu, window: &Window) -> PopupMenu {
     let width = (viewport.width - px(24.)).clamp(px(1.), px(440.));
     menu.min_w(width.min(px(224.)))
         .max_w(width)
-        .max_h((viewport.height - px(48.)).clamp(px(40.), px(480.)))
+        // Use the available height before adding a scroll thumb on long menus.
+        .max_h((viewport.height - px(48.)).clamp(px(40.), px(600.)))
         .scrollable(true)
 }
 

@@ -822,12 +822,16 @@ fn lyrics_menu_remembers_text_size(cx: &mut TestAppContext) {
     let small = bounds_of(view, ("lyrics-line", 0usize)).size.height;
     view.update(|window, cx| window.click("lyrics-menu", cx));
     frame(view);
+    // Three layer switches precede the text size submenu.
+    view.simulate_keystrokes("down down down down");
+    frame(view);
+    view.simulate_keystrokes("enter");
+    frame(view);
     let nodes = tree_nodes(view);
     for label in ["Smaller", "Normal", "Larger", "Very large"] {
         assert!(has_menu_item(&nodes, label));
     }
-    // Three layer switches precede the four sizes.
-    view.simulate_keystrokes("down down down down down down down");
+    view.simulate_keystrokes("down down down");
     frame(view);
     view.simulate_keystrokes("enter");
     frame(view);
@@ -1050,8 +1054,7 @@ fn menu_offers_choices_offset_and_refetch(cx: &mut TestAppContext) {
     view.update(|window, cx| window.click("lyrics-menu", cx));
     frame(view);
     let nodes = tree_nodes(view);
-    assert!(has_menu_item(&nodes, "Earlier (+0.1 s)"));
-    assert!(has_menu_item(&nodes, "Later (\u{2212}0.1 s)"));
+    assert!(has_menu_item(&nodes, "Adjust timing"));
     assert!(has_menu_item(&nodes, "Look again"));
 }
 
@@ -1119,6 +1122,20 @@ fn pictures_of_lyrics() {
         ThemeMode::Dark,
         move |window, cx| render_shot(invented_japanese_doc(), 4_500, all_layers, window, cx),
     );
+    au_ui_kit::testing::shot_after(
+        "lyrics/options",
+        gpui_kit::size(px(440.), px(470.)),
+        ThemeMode::Dark,
+        move |window, cx| render_shot(invented_japanese_doc(), 4500, all_layers, window, cx),
+        |w, cx| w.click("lyrics-menu", cx),
+    );
+    au_ui_kit::testing::shot_after(
+        "lyrics/timing",
+        DESKTOP,
+        ThemeMode::Dark,
+        move |window, cx| render_shot(invented_word_doc(), 5450, LyricLayers::default(), window, cx),
+        |w, cx| w.click("lyrics-timing", cx),
+    );
     shot(
         "lyrics/word-sync-mid-word",
         DESKTOP,
@@ -1131,4 +1148,40 @@ fn pictures_of_lyrics() {
         ThemeMode::Dark,
         move |window, cx| render_shot(invented_long_english_doc(), 6_000, LyricLayers::default(), window, cx),
     );
+}
+
+#[gpui_kit::test]
+fn timing_is_adjustable_without_reopening_the_menu(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(playback(PlayStatus::Paused, 1500));
+    engine.set_lyrics(LyricsSlice {
+        track: Some(TRACK_ID),
+        state: LyricsState::Ready,
+        doc: Some(invented_word_doc()),
+        ..Default::default()
+    });
+    prepare_cover(&engine);
+    let (_, view) = open(cx, engine.clone(), true);
+    view.update(|window, cx| window.click("lyrics-timing", cx));
+    frame(view);
+    for (id, ms) in [
+        ("lyrics-step-1000", 1000),
+        ("lyrics-step-100", 1100),
+        ("lyrics-step--100", 1000),
+        ("lyrics-step--1000", 0),
+        ("lyrics-step--1000", -1000),
+        ("lyrics-timing-reset", 0),
+    ] {
+        view.update(|w, cx| w.click(id, cx));
+        frame(view);
+        assert_eq!(
+            engine.intents().last(),
+            Some(&Intent::Lyrics(LyricsIntent::SetOffset { ms }))
+        );
+        assert!(present(view, "lyrics-step-1000"));
+    }
+    engine.set_lyrics(LyricsSlice::default());
+    frame(view);
+    assert!(!present(view, "lyrics-step-1000"));
+    assert!(!present(view, "lyrics-timing"));
 }

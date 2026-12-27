@@ -110,6 +110,7 @@ impl Render for LyricsView {
         }
 
         root.child(self.render_header(slice.as_ref(), playback.as_ref(), &tokens, standalone, layout_width))
+            .children(self.tuning.then(|| self.tuning_bar(&tokens, cx)))
             .child(div().relative().flex_1().min_h_0().min_w_0().child(content))
             .children(self.practice.clone().map(|practice| {
                 div()
@@ -157,6 +158,23 @@ impl LyricsView {
             .flex_shrink_0()
             .items_center()
             .gap(px(4.0))
+            .children(slice.doc.as_deref().filter(|d| d.sync != SyncLevel::None).map(|_| {
+                let weak = self.weak.clone();
+                icon_button("lyrics-timing", IconName::ClockCircle, t!("lyrics.offset-adjust"))
+                    .sized(px(32.), px(18.))
+                    .rounded_full()
+                    .text_color(if self.tuning || slice.offset_ms != 0 {
+                        tokens.accent
+                    } else {
+                        tokens.ink_muted
+                    })
+                    .on_click(move |_, _, cx| {
+                        let _ = weak.update(cx, |view, cx| {
+                            view.tuning = !view.tuning;
+                            cx.notify();
+                        });
+                    })
+            }))
             .child(practise)
             .child(menu::menu_button(self.weak.clone(), slice, tokens));
 

@@ -6,23 +6,21 @@ use au_ui_kit::controls::{
     DropdownMenu as _, IconSized as _, PopupMenu, icon_button, menu_choice, menu_item, popup_menu,
 };
 use au_ui_kit::{IconName, Tokens, strings, t};
-use gpui_kit::component::Side;
+
 use gpui_kit::{AnyElement, IntoElement, Styled as _, WeakEntity, px};
 
 use super::LyricsView;
 use super::dialogs;
 use super::metrics::{
-    AvailableLayers, SIZE_PERCENT, active_choice_key, format_offset_s, origin_label_key, size_percent, sync_label_key,
+    AvailableLayers, SIZE_PERCENT, active_choice_key, origin_label_key, size_percent, sync_label_key,
 };
-
-const OFFSET_STEP_MS: i32 = 100;
 
 /// Small quiet menu button that opens the lyrics options dropdown.
 pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tokens: &Tokens) -> AnyElement {
     let doc = slice.doc.clone();
     let choices = slice.choices.clone();
     let layers = slice.layers;
-    let offset_ms = slice.offset_ms;
+
     let translating = slice.translating;
     let track = slice.track;
     icon_button("lyrics-menu", IconName::MenuDots, t!("lyrics.menu"))
@@ -64,7 +62,11 @@ pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tok
                 .upgrade()
                 .map(|view| size_percent(&view.read(cx).ui.engine.slices().settings.borrow()))
                 .unwrap_or(100);
-            build_menu(menu, weak.clone(), doc.as_deref(), &choices, layers, offset_ms, size)
+            let select = weak.clone();
+            let sizes = PopupMenu::build(window, cx, move |submenu, window, _| {
+                size_menu(popup_menu(submenu, window), select.clone(), size)
+            });
+            build_menu(menu, weak.clone(), doc.as_deref(), &choices, layers, sizes)
         })
         .into_any_element()
 }
@@ -75,10 +77,9 @@ fn build_menu(
     doc: Option<&LyricsDoc>,
     choices: &[LyricsChoice],
     layers: LyricLayers,
-    offset_ms: i32,
-    size: u8,
+    sizes: gpui_kit::Entity<PopupMenu>,
 ) -> PopupMenu {
-    menu = menu.check_side(Side::Right);
+    // Keep checkmarks in the leading gutter, away from the scroll thumb.
 
     if let Some(doc) = doc {
         let available = AvailableLayers::of(doc);
@@ -129,39 +130,11 @@ fn build_menu(
         }
     }
 
-    menu = menu.label(t!("lyrics.size"));
-    let labels = [
-        t!("lyrics.size-smaller"),
-        t!("lyrics.size-normal"),
-        t!("lyrics.size-larger"),
-        t!("lyrics.size-very-large"),
-    ];
-    for (percent, label) in SIZE_PERCENT.into_iter().zip(labels) {
-        let select = weak.clone();
-        menu = menu.item(menu_choice(label).checked(size == percent).on_click(move |_, _, cx| {
-            let _ = select.update(cx, |view, cx| {
-                let mut settings = view.ui.engine.slices().settings.clone();
-                let previous = size_percent(&settings.borrow_and_update());
-                if previous == percent {
-                    return;
-                }
-                view.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
-                    key: SettingKey::Ui("lyrics-size".into()),
-                    value: percent.into(),
-                }));
-                // A paused view has no playback ticks to redraw it after the engine replies.
-                cx.spawn(async move |this, cx| {
-                    while settings.changed().await.is_ok() {
-                        if size_percent(&settings.borrow_and_update()) != previous {
-                            let _ = this.update(cx, |_, cx| cx.notify());
-                            break;
-                        }
-                    }
-                })
-                .detach();
-            });
-        }));
-    }
+    menu = menu.item(au_ui_kit::controls::menu_submenu(
+        t!("lyrics.size"),
+        IconName::Text,
+        sizes,
+    ));
     menu = menu.separator();
 
     if doc.is_some() || !choices.is_empty() {
@@ -190,38 +163,17 @@ fn build_menu(
     }
 
     if doc.is_some_and(|d| d.sync != SyncLevel::None) {
-        let formatted = format_offset_s(offset_ms);
-        menu = menu.label(t!("lyrics.offset-current", value = formatted.as_str()));
-
-        // Positive offset_ms shifts lyrics earlier in `au_lyrics::Timing`.
-        let weak_earlier = weak.clone();
-        let earlier = offset_ms.saturating_add(OFFSET_STEP_MS);
-        menu = menu.item(menu_item(t!("lyrics.offset-earlier"), IconName::Minus, move |_, cx| {
-            let _ = weak_earlier.update(cx, |view, cx| {
-                view.dispatch_lyrics(LyricsIntent::SetOffset { ms: earlier }, cx);
-            });
-        }));
-
-        let weak_later = weak.clone();
-        let later = offset_ms.saturating_sub(OFFSET_STEP_MS);
-        menu = menu.item(menu_item(t!("lyrics.offset-later"), IconName::Add, move |_, cx| {
-            let _ = weak_later.update(cx, |view, cx| {
-                view.dispatch_lyrics(LyricsIntent::SetOffset { ms: later }, cx);
-            });
-        }));
-
-        if offset_ms != 0 {
-            let weak_reset = weak.clone();
-            menu = menu.item(menu_item(
-                t!("lyrics.offset-reset"),
-                IconName::UndoLeft,
-                move |_, cx| {
-                    let _ = weak_reset.update(cx, |view, cx| {
-                        view.dispatch_lyrics(LyricsIntent::SetOffset { ms: 0 }, cx);
-                    });
-                },
-            ));
-        }
+        let toggle = weak.clone();
+        menu = menu.item(menu_item(
+            t!("lyrics.offset-adjust"),
+            IconName::ClockCircle,
+            move |_, cx| {
+                let _ = toggle.update(cx, |view, cx| {
+                    view.tuning = true;
+                    cx.notify();
+                });
+            },
+        ));
         menu = menu.separator();
     }
 
@@ -261,4 +213,40 @@ fn choice_label(choice: &LyricsChoice) -> String {
         label.push_str(found);
     }
     label
+}
+
+fn size_menu(mut menu: PopupMenu, weak: WeakEntity<LyricsView>, size: u8) -> PopupMenu {
+    let labels = [
+        t!("lyrics.size-smaller"),
+        t!("lyrics.size-normal"),
+        t!("lyrics.size-larger"),
+        t!("lyrics.size-very-large"),
+    ];
+    for (percent, label) in SIZE_PERCENT.into_iter().zip(labels) {
+        let select = weak.clone();
+        menu = menu.item(menu_choice(label).checked(size == percent).on_click(move |_, _, cx| {
+            let _ = select.update(cx, |view, cx| {
+                let mut settings = view.ui.engine.slices().settings.clone();
+                let previous = size_percent(&settings.borrow_and_update());
+                if previous == percent {
+                    return;
+                }
+                view.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
+                    key: SettingKey::Ui("lyrics-size".into()),
+                    value: percent.into(),
+                }));
+                // A paused view has no playback ticks to redraw it after the engine replies.
+                cx.spawn(async move |this, cx| {
+                    while settings.changed().await.is_ok() {
+                        if size_percent(&settings.borrow_and_update()) != previous {
+                            let _ = this.update(cx, |_, cx| cx.notify());
+                            break;
+                        }
+                    }
+                })
+                .detach();
+            });
+        }));
+    }
+    menu
 }
