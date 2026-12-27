@@ -1817,17 +1817,18 @@
     "FONT-WIRE-04": {
       "id": "FONT-WIRE-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_k9f0jra1mZfPseWLHmatt17S",
       "runId": "run_19e1edc94bd35289",
       "resources": [
         "ui/au-ui-kit/src/lib.rs"
       ],
       "claimedAt": "2026-12-27T00:21:30Z",
-      "updatedAt": "2026-12-27T00:21:30Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:18:48Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:18:48Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "CACHE-STORE-04": {
       "id": "CACHE-STORE-04",
@@ -4244,6 +4245,15 @@
       "type": "release",
       "kind": "task",
       "id": "EXTRA-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:18:48Z",
+      "type": "release",
+      "kind": "task",
+      "id": "FONT-WIRE-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
