@@ -95,6 +95,7 @@ impl Shell {
             registry.install(cx);
         }
         crate::settings::fonts::watch(&self.ui, cx);
+        crate::settings::updates::watch_settings(&self.ui, cx);
         let settings = &self.ui.engine.slices().settings;
         au_ui_kit::follow_when(
             settings,

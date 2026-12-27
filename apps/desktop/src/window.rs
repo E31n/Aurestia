@@ -14,7 +14,7 @@ use au_ui_shell::mini;
 use au_ui_shell::window::{Shell, Splash, zoom};
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, AsyncApp, Context, Entity, IntoElement, ParentElement, Render, SharedString,
-    Styled, Task, Window, div, px, text,
+    Styled, Task, Window, div, text,
 };
 
 fn route(kind: RouteKind) -> Route {
@@ -78,7 +78,6 @@ pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -
     let splash = cx.new(|cx| Splash::new(ui.clone(), cx));
     cx.new(|cx| {
         let slices = ui.engine.slices();
-        au_ui_shell::settings::updates::observe(cx);
         follow(&slices.system, cx, |_: &mut Frame, _, _| {});
         follow(&slices.sources, cx, |_: &mut Frame, _, _| {});
         follow(&slices.settings, cx, |_: &mut Frame, settings, cx| {
@@ -263,6 +262,7 @@ impl Render for Frame {
         let tokens = *Tokens::get(cx);
         let mut frame = div()
             .size_full()
+            .text_base()
             .flex()
             .flex_col()
             .child(div().flex_1().min_h_0().w_full().child(self.shell.clone()));
@@ -283,14 +283,10 @@ impl Render for Frame {
                     .py_2()
                     .bg(tokens.surface_raised)
                     .text_color(tokens.ink)
-                    .text_size(px(14.0))
                     .child(text!(message)),
             );
         }
-        frame
-            .children(au_ui_shell::settings::updates::banner(cx))
-            .relative()
-            .children(self.splash.clone())
+        frame.relative().children(self.splash.clone())
     }
 }
 

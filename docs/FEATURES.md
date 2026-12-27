@@ -4,6 +4,17 @@
 
 This guide follows the desktop interface in 0.0.2. Android has its own Compose screens and Media3 playback. Browser storage, filesystem access and audio controls depend on the browser. A feature in the shared engine does not guarantee the same controls on all three clients.
 
+## Desktop changes in development
+
+- Open Settings in the titlebar. Packaged desktop builds show update status there. Choose **Restart to update** after the download is ready. In **Appearance**, drag the font size from 8 to 24 px. Reset it to 14 px without changing the font family or window zoom.
+- Choose **Gradient** or **Single colour** in Appearance or the visualizer options. The two controls stay in sync.
+- Hover over the current song in the player bar to highlight its artwork, details and heart. The bar slides out on the lobby and Now Playing screens.
+- Click an album or artist song once to select it. Double-click or press Enter to play. Right-click the playing cover, title or artist for song actions.
+- Right-click an editable playlist in either sidebar layout and open **Playlist cover**. Choose a local file, the first song, or Automatic. Automatic uses a four-tile grid when there are at least four songs and the first cover otherwise. The choice stays on this device.
+- **Autoplay from library** is on by default. Press Play on an empty queue to draw a random song. The player skips tracks already in that queue and stops when none remain. Switch it off in the queue or Playback settings. Remove an empty queue when another queue exists.
+- Open **Settings → Desktop → Mini player** for the Standard, Tiny and Artwork layouts. Double-click the background or song text to bring back the main window. The buttons and timeline keep their own actions.
+- The lyrics menu and Settings share the Romanization preference. A line needs a reading to display romanized text.
+
 ## Build a lobby
 
 Open **Lobby** and select the sliders in the control strip. The edit toolbar lets you add a tile, choose a theme, change the background, undo an edit and finish. Editing a built-in layout creates a personal copy. Return to the original theme if you want to start again.

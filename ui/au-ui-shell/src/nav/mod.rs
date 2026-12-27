@@ -9,7 +9,7 @@ use au_ui_kit::{IconName, Registry, UiCx, t};
 use gpui_kit::{App, SharedString, Window};
 
 /// The places of the rail, in their order.
-pub(crate) const RAIL: [(RouteKind, IconName); 10] = [
+pub(crate) const RAIL: [(RouteKind, IconName); 9] = [
     (RouteKind::Home, IconName::HomeSmile),
     (RouteKind::Tracks, IconName::MusicNote),
     (RouteKind::Albums, IconName::Vinyl),
@@ -19,7 +19,6 @@ pub(crate) const RAIL: [(RouteKind, IconName); 10] = [
     (RouteKind::Mixes, IconName::Shuffle),
     (RouteKind::Downloads, IconName::Download),
     (RouteKind::Sources, IconName::Server),
-    (RouteKind::Settings, IconName::Settings),
 ];
 
 /// A route without an album, artist, playlist or text behind it.
@@ -94,7 +93,12 @@ impl PageMotion {
             (RouteKind::Player, _) => (0.0, -14.0),
             // The rail's destinations are peers. Only navigation within a section
             // or to a detail page suggests a horizontal direction.
-            (from, to) if rail_place(from) != rail_place(to) && RAIL.iter().any(|&(kind, _)| kind == to) => (0.0, 0.0),
+            (from, to)
+                if rail_place(from) != rail_place(to)
+                    && (to == RouteKind::Settings || RAIL.iter().any(|&(kind, _)| kind == to)) =>
+            {
+                (0.0, 0.0)
+            }
             _ => (if back { -22.0 } else { 22.0 }, 0.0),
         };
     }

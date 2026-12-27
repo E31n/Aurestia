@@ -53,7 +53,7 @@ pub(super) fn draw(
     } else {
         rail = rail.bg(tokens.surface);
     }
-    // In a short window the destinations scroll independently of the shelf and Settings.
+    // In a short window the destinations scroll independently of the shelf.
     let mut places = div()
         .id("shell-places")
         .w_full()
@@ -63,8 +63,7 @@ pub(super) fn draw(
         .flex_col()
         .items_center()
         .gap_1();
-    let last = nav::RAIL.len() - 1;
-    for index in 0..last {
+    for index in 0..nav::RAIL.len() {
         places = places.child(place(ui, index, route, width, tokens));
     }
     let content = div()
@@ -86,8 +85,7 @@ pub(super) fn draw(
                 .flex_shrink_0()
                 .bg(edge),
         )
-        .child(div().flex_1().min_h(px(72.0)).w_full().child(shelf))
-        .child(place(ui, last, route, width, tokens));
+        .child(div().flex_1().min_h(px(72.0)).w_full().child(shelf));
     rail.child(content)
 }
 

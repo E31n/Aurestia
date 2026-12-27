@@ -1,12 +1,14 @@
 //! Desktop owns networking, verification and installation. Other clients omit this panel.
 use au_contracts::engine::{Intent, SettingKey, SettingsIntent};
 use au_ui_kit::{
-    UiCx,
-    controls::{ButtonVariants as _, Disableable as _, button, switch_only},
-    follow, follow_when, t,
+    IconName, UiCx,
+    controls::{ButtonVariants as _, Disableable as _, Sizable as _, button, icon_button, switch_only},
+    follow, follow_when, t, type_size,
 };
-use gpui_kit::component::{h_flex, v_flex};
-use gpui_kit::{AnyElement, App, Context, Global, IntoElement, ParentElement as _, Styled as _, div, px, text};
+use gpui_kit::component::{button::Button, h_flex, v_flex};
+use gpui_kit::{
+    AnyElement, App, Context, Global, IntoElement, ParentElement as _, SharedString, Styled as _, div, px, text,
+};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -35,15 +37,10 @@ pub struct Updates {
 }
 impl Global for Updates {}
 
-pub fn observe<V: 'static>(cx: &mut Context<V>) {
-    if let Some(state) = cx.try_global::<Updates>() {
-        let status = state.status.clone();
-        follow(&status, cx, |_: &mut V, _, cx| cx.notify());
-    }
-}
-
-pub(super) fn watch_settings<V: 'static>(ui: &UiCx, cx: &mut Context<V>) {
-    observe(cx);
+pub(crate) fn watch_settings<V: 'static>(ui: &UiCx, cx: &mut Context<V>) {
+    let Some(state) = cx.try_global::<Updates>() else { return };
+    let status = state.status.clone();
+    follow(&status, cx, |_, _, _| {});
     follow_when(
         &ui.engine.slices().settings,
         cx,
@@ -64,30 +61,69 @@ fn restart(cx: &mut App) {
     }
 }
 
-pub fn banner(cx: &App) -> Option<AnyElement> {
+fn description(status: &Status) -> SharedString {
+    match status {
+        Status::Idle => t!("settings.update.idle"),
+        Status::Current => t!("settings.update.current"),
+        Status::Unavailable => t!("settings.update.unavailable"),
+        Status::Invalid => t!("settings.update.invalid"),
+        Status::Managed => t!("settings.update.managed"),
+        Status::Checking => t!("settings.update.checking"),
+        Status::Downloading(v) => t!("settings.update.downloading", version = v.clone()),
+        Status::Ready(v) => t!("settings.update.ready", version = v.clone()),
+    }
+}
+
+/// The desktop worker owns the staged file and only reports phases, never a byte count.
+pub(crate) fn title_action(ui: &UiCx, compact: bool, cx: &App) -> Option<Button> {
     let state = cx.try_global::<Updates>()?;
     let status = state.status.borrow();
-    let Status::Ready(version) = &**status else { return None };
-    let tokens = *au_ui_kit::Tokens::get(cx);
-    Some(
-        h_flex()
-            .flex_wrap()
-            .justify_between()
-            .gap_2()
-            .w_full()
-            .flex_shrink_0()
-            .px_4()
-            .py_2()
-            .bg(tokens.surface_raised)
-            .text_color(tokens.ink)
-            .child(text!(t!("settings.update.ready", version = version.clone())))
-            .child(
-                button("update-restart", t!("settings.update.restart"))
-                    .primary()
-                    .on_click(|_, _, cx| restart(cx)),
-            )
-            .into_any_element(),
-    )
+    let detail = description(&status);
+    let action = match &**status {
+        Status::Managed => return None,
+        Status::Ready(_) => {
+            let label = t!("settings.update.restart");
+            let restart_button = if compact {
+                icon_button("update-restart", IconName::Refresh, label)
+            } else {
+                button("update-restart", label).small().h(px(32.))
+            };
+            restart_button.primary().tooltip(detail).on_click(|_, _, cx| restart(cx))
+        }
+        _ if ui.engine.slices().settings.borrow().privacy_offline_only() => return None,
+        Status::Checking | Status::Downloading(_) => {
+            let progress = if compact {
+                Button::new("update-progress").size(px(32.))
+            } else {
+                let label = if matches!(&**status, Status::Checking) {
+                    t!("settings.update.busy-check")
+                } else {
+                    t!("settings.update.busy-download")
+                };
+                button("update-progress", label).small().h(px(32.))
+            };
+            progress.ghost().loading(true).accessibility_label(detail.clone()).tooltip(detail)
+        }
+        Status::Idle | Status::Current | Status::Invalid | Status::Unavailable => {
+            let icon = match &**status {
+                Status::Current => IconName::CheckCircle,
+                Status::Invalid | Status::Unavailable => IconName::DangerCircle,
+                _ => IconName::CloudDownload,
+            };
+            let tooltip = if matches!(&**status, Status::Idle) {
+                t!("settings.update.check")
+            } else {
+                t!("settings.update.check-again", status = detail.to_string())
+            };
+            let check = state.check.clone();
+            icon_button("shell-update-check", icon, t!("settings.update.check"))
+                .tooltip(tooltip)
+                .on_click(move |_, _, _| {
+                    let _ = check.try_send(());
+                })
+        }
+    };
+    Some(action)
 }
 
 pub(super) fn panel(ui: &UiCx, cx: &App) -> Option<AnyElement> {
@@ -96,19 +132,11 @@ pub(super) fn panel(ui: &UiCx, cx: &App) -> Option<AnyElement> {
     let offline = settings.privacy_offline_only();
     let status = state.status.borrow();
     let muted = au_ui_kit::Tokens::get(cx).ink_muted;
-    let reason = if offline {
+    let ready = matches!(&**status, Status::Ready(_));
+    let reason = if offline && !ready {
         t!("settings.update.offline")
     } else {
-        match &**status {
-            Status::Idle => t!("settings.update.idle"),
-            Status::Current => t!("settings.update.current"),
-            Status::Unavailable => t!("settings.update.unavailable"),
-            Status::Invalid => t!("settings.update.invalid"),
-            Status::Managed => t!("settings.update.managed"),
-            Status::Checking => t!("settings.update.checking"),
-            Status::Downloading(v) => t!("settings.update.downloading", version = v.clone()),
-            Status::Ready(v) => t!("settings.update.ready", version = v.clone()),
-        }
+        description(&status)
     };
     let mut panel = v_flex()
         .gap_3()
@@ -144,7 +172,7 @@ pub(super) fn panel(ui: &UiCx, cx: &App) -> Option<AnyElement> {
                             .child(text!(id = ("update-label", index), label.clone()))
                             .child(
                                 div()
-                                    .text_size(px(12.))
+                                    .text_size(type_size(12.))
                                     .text_color(muted)
                                     .child(text!(id = ("update-description", index), help)),
                             ),
@@ -157,22 +185,23 @@ pub(super) fn panel(ui: &UiCx, cx: &App) -> Option<AnyElement> {
                     })),
             );
         }
-        let check = state.check.clone();
-        panel = panel.child(
-            h_flex().child(
-                button("update-check", t!("settings.update.check"))
-                    .disabled(
-                        offline || matches!(&**status, Status::Checking | Status::Downloading(_) | Status::Ready(_)),
-                    )
-                    .on_click(move |_, _, _| {
-                        let _ = check.try_send(());
-                    }),
-            ),
-        );
+        let action = if ready {
+            button("about-update-restart", t!("settings.update.restart"))
+                .primary()
+                .on_click(|_, _, cx| restart(cx))
+        } else {
+            let check = state.check.clone();
+            button("update-check", t!("settings.update.check"))
+                .disabled(offline || matches!(&**status, Status::Checking | Status::Downloading(_)))
+                .on_click(move |_, _, _| {
+                    let _ = check.try_send(());
+                })
+        };
+        panel = panel.child(h_flex().child(action));
     }
     Some(
         panel
-            .child(div().text_color(muted).text_size(px(13.)).child(text!(reason)))
+            .child(div().text_color(muted).text_size(type_size(13.)).child(text!(reason)))
             .into_any_element(),
     )
 }

@@ -528,9 +528,9 @@ fn narrow_window_switches_layout(cx: &mut TestAppContext) {
         height: px(500.0),
     });
     frame(cx);
-    let settings = bounds_of(cx, ("shell-nav", 9_usize));
-    assert!(settings.bottom() <= bounds_of(cx, "shell-player-bar").top());
-    assert!(bounds_of(cx, ("shell-nav", 3_usize)).bottom() <= settings.top());
+    let settings = bounds_of(cx, "shell-settings");
+    assert!(settings.bottom() <= bounds_of(cx, ("shell-nav", 3_usize)).top());
+    assert!(!present(cx, ("shell-nav", 9_usize)));
 
     resize(cx, 720.0);
     assert!(present(cx, "shell-rail"), "720 px is still the desktop layout");
@@ -554,15 +554,16 @@ fn narrow_window_switches_layout(cx: &mut TestAppContext) {
     );
     assert!(!present(cx, "shell-volume-slot"), "the phone bar is compact");
     assert!(present(cx, "shell-like-slot"));
-    resize(cx, 360.0);
+    resize(cx, 350.0);
+    assert!(present(cx, "shell-settings"));
     let nav = bounds_of(cx, "shell-bottom-nav");
     let first = bounds_of(cx, ("shell-nav-bottom", 0_usize));
     let second_row = bounds_of(cx, ("shell-nav-bottom", 5_usize));
     assert!(first.bottom() <= second_row.top());
-    for i in 0..10_usize {
+    for i in 0..9_usize {
         let button = bounds_of(cx, ("shell-nav-bottom", i));
         assert!(width_of(button) >= 40.0 && height_of(button) >= 40.0);
-        assert!(button.origin.x >= px(0.0) && button.origin.x + button.size.width <= px(360.0));
+        assert!(button.origin.x >= px(0.0) && button.origin.x + button.size.width <= px(350.0));
         assert!(top_of(button) >= top_of(nav) && top_of(button) + height_of(button) <= 800.0);
     }
     for (index, kind) in [(2_usize, RouteKind::Albums), (3, RouteKind::Artists)] {

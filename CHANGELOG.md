@@ -11,6 +11,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - Choose Gradient or Single colour in the visualizer or Settings → Appearance. Both controls use the same saved preference.
 - Set a playlist image, use the first song or build an automatic four-cover grid. Right-click playlists in the expanded or collapsed sidebar for playlist actions.
 - Choose an artwork mini player with a full-cover layout, song details, playback controls and elapsed time. Click the timeline to seek or double-click the background to reopen the main window.
+- Open Settings from the titlebar. Packaged desktop builds show update status there and offer Restart to update when a verified download is ready.
 
 ### Changed
 
